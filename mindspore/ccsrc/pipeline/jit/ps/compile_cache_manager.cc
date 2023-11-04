@@ -184,7 +184,9 @@ std::pair<FuncGraphPtr, LayoutMap> LoadFuncGraphFromMindIR(const py::dict &weigh
   mindir_loader.set_has_parallel_info(has_parallel_info);
   mindspore::HashMap<std::string, AnfNodePtr> name_to_node;
   auto fg = mindir_loader.LoadMindIR(realpath.value(), &name_to_node);
+  MS_LOG(ERROR) << "Load mind ir fg : " << fg->ToString();
   auto &context = CompileCacheContext::GetInstance();
+  MS_LOG(ERROR) << "set front name to front node : " << name_to_node.size();
   context.SetFrontNameToFrontNode(name_to_node);
   context.SetFrontGraph(fg);
   context.InsertBackendGraphCachePath(fg, GetBackendCompileCachePathWithoutExtension(idx));
@@ -201,6 +203,11 @@ std::pair<FuncGraphPtr, LayoutMap> LoadFuncGraphFromMindIR(const py::dict &weigh
 }
 
 bool ExportFuncGraphToMindIR(const FuncGraphPtr &fg, const FuncGraphPtr &layout_fg, size_t idx) {
+  MS_LOG(ERROR) << "cache func graph, fg : " << fg->ToString();
+  if (layout_fg != nullptr) {
+    MS_LOG(ERROR) << "cache func graph, layout_fg : " << layout_fg->ToString();
+  }
+
   std::string compile_cache_path = GetCompileCachePath(idx);
   auto proto = GenBinaryProto(fg);
   if (proto == nullptr) {
@@ -432,6 +439,7 @@ FuncGraphPtr CompileCacheManager::GetCachedFuncGraph(const FuncGraphManagerPtr &
     return nullptr;
   }
   auto fg = pair.first;
+  MS_LOG(ERROR) << "LoadFuncGraphFromMindIR fg : " << fg->ToString();
   layout_map_ = pair.second;
 
   MS_LOG(WARNING) << "Use the compilation cache and execute the backend actions only. Be aware of correctness risks.";

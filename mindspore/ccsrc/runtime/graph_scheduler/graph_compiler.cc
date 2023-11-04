@@ -470,7 +470,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(INFO) << "Status record: start compile graph.";
+  MS_LOG(ERROR) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
@@ -574,7 +574,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
-  const auto &kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
+  KernelGraphPtr kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
   return CompileDynamicGraph(kernel_graph, device_context);
 }
 
@@ -613,6 +613,8 @@ GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, c
   (void)std::for_each(exec_nodes.begin(), exec_nodes.end(), [](const CNodePtr &node) {
     common::AnfAlgo::SetNodeAttr(kAttrMutableKernel, MakeValue(true), node);
   });
+
+  MS_LOG(ERROR) << "Export kernel graph compile cache";
 
   MS_LOG(INFO) << "Status record: end compile kernel_graph. kernel_graph id: " << graph_id;
   return graph_id;

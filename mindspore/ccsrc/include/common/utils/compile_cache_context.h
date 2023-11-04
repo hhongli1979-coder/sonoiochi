@@ -74,6 +74,7 @@ class COMMON_EXPORT CompileCacheContext {
   std::vector<FuncGraphPtr> GetChileGraphs() const { return child_graphs_; }
   void ClearChildGraphs() { child_graphs_.clear(); }
 
+  std::string GetBackendCompileCachePathWithoutExtension(const std::string &graph_string) const;
   // acquire backend graph cache path according to its correspond front_graph
   std::string GetBackendGraphCachePath(const FuncGraphPtr &front_graph) const;
   void InsertBackendGraphCachePath(const FuncGraphPtr &front_graph, const std::string &path);

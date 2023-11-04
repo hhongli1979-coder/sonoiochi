@@ -213,10 +213,10 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
   // Construct the graph run function ptr.
   compile::VmEvalFuncPtr run =
     std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
-      MS_LOG(DEBUG) << "Execute args size " << args.size();
+      MS_LOG(ERROR) << "Execute args size " << args.size();
       VectorRef outputs;
       mindrt_bc_ptr->RunGraph(actor_info, args, &outputs);
-      MS_LOG(DEBUG) << "out size " << outputs.size();
+      MS_LOG(ERROR) << "out size " << outputs.size();
       if (outputs.empty()) {
         return VectorRef();
       } else {

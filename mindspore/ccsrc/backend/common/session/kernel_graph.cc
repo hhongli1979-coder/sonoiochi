@@ -619,6 +619,7 @@ const std::vector<AnfNodePtr> &KernelGraph::inputs() const {
 }
 
 void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
+  MS_LOG(ERROR) << "FrontBackendMapAdd - front_anf : " << front_anf->ToString() << ", backend_anf : " << backend_anf->ToString();
   MS_EXCEPTION_IF_NULL(front_anf);
   MS_EXCEPTION_IF_NULL(backend_anf);
   if (front_backend_anf_map_.find(front_anf) != front_backend_anf_map_.end()) {
