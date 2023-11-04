@@ -213,10 +213,10 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
   // Construct the graph run function ptr.
   compile::VmEvalFuncPtr run =
     std::make_shared<compile::VmEvalFunc>([mindrt_bc_ptr, actor_info](const VectorRef &args) -> BaseRef {
-      MS_LOG(DEBUG) << "Execute args size " << args.size();
+      MS_LOG(ERROR) << "Execute args size " << args.size();
       VectorRef outputs;
       mindrt_bc_ptr->RunGraph(actor_info, args, &outputs);
-      MS_LOG(DEBUG) << "out size " << outputs.size();
+      MS_LOG(ERROR) << "out size " << outputs.size();
       if (outputs.empty()) {
         return VectorRef();
       } else {
@@ -341,6 +341,7 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
 }
 
 bool ParseAction(const ResourcePtr &resource) {
+  MS_LOG(ERROR) << "parse action";
   MS_EXCEPTION_IF_NULL(resource);
   TraceManager::OpenParserDebugInfoFlag();
   if (!resource->source_input()) {
@@ -365,7 +366,7 @@ bool ParseAction(const ResourcePtr &resource) {
     MS_LOG(INTERNAL_EXCEPTION) << "Attribute convert error with type:" << std::string(py::str(input));
   }
 
-  auto top_graph = converted_ret->cast<FuncGraphPtr>();
+  auto top_graph = converted_ret->cast<FuncGraphPtr>(); // TODO: 这里怎么生成的top_graph？
   if (top_graph == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
   }
@@ -1514,6 +1515,7 @@ bool AutoParallelAction(const ResourcePtr &resource) { return AutoParallelPass(r
 bool ValidateAction(const ResourcePtr &resource) { return ValidatePass(resource); }
 
 bool SetMindIRGraphAction(const ResourcePtr &resource) {
+  MS_LOG(ERROR) << "Set mind ir graph action";
   MS_EXCEPTION_IF_NULL(resource);
   resource->set_is_load(true);
   auto cell = py::cast<CellPtr>(resource->source_input());
@@ -1629,6 +1631,7 @@ static std::vector<ActionItem> CommonPipeline() {
 }
 
 std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
+  MS_LOG(ERROR) << "vm pipe line";
   is_cluster_initialized = distributed::cluster::ClusterContext::instance()->initialized();
   std::vector<ActionItem> actions;
   // If enable compilation cache and the cache is read successfully, only do the backend actions.
@@ -1680,6 +1683,7 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
 }
 
 std::vector<ActionItem> MindIRPipeline() {
+  MS_LOG(ERROR) << "mind ir pipe line";
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     MS_LOG(EXCEPTION)

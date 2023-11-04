@@ -104,11 +104,13 @@ void WaitLockedInputs(const std::shared_ptr<RunGraphTask> &task) {
 void CompileNodesTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
   MS_EXCEPTION_IF_NULL(segment_);
+  MS_LOG(ERROR) << "Start compile graph impl";
   graph_id_ = session_->CompileGraphImpl(segment_->nodes_, output_nodes_);
 }
 
 void CompileGraphTask::Run() {
   MS_EXCEPTION_IF_NULL(session_);
+  MS_LOG(ERROR) << "Start compile graph impl";
   graph_id_ = session_->CompileGraphImpl(NOT_NULL(func_graph_));
 }
 

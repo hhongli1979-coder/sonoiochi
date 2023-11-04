@@ -156,6 +156,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   MS_DECLARE_PARENT(KernelGraph, FuncGraph);
 
+  void print();
+
   const std::vector<AnfNodePtr> &inputs() const;
   std::vector<AnfNodePtr> *MutableInputs() const { return inputs_.get(); }
   void SetGraphInputs(const std::vector<AnfNodePtr> &inputs) {
@@ -458,12 +460,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     }
   }
 
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_inputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_inputs() const {
     return send_recv_pairs_for_parallel_op_inputs_;
   }
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_outputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_outputs() const {
     return send_recv_pairs_for_parallel_op_outputs_;
   }
 
@@ -536,6 +538,18 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void InferType();
   void PostNewCNode(const CNodePtr &cnode) const;
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
+
+  FuncGraphPtr func_graph_ref_;
+  int segment_id_;
+
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> &tuple_parameter_to_make_tuple_map() {
+    return tuple_parameter_to_make_tuple_map_;
+  };
+
+  void set_tuple_parameter_to_make_tuple_map(
+    mindspore::HashMap<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map) {
+    tuple_parameter_to_make_tuple_map_ = tuple_parameter_to_make_tuple_map;
+  }
 
  private:
   AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;

@@ -32,7 +32,7 @@ namespace {
 AnfNodePtr ConvertTupleInputToMakeTuple(const FuncGraphPtr &graph, const AnfNodePtr &tuple_anf) {
   MS_EXCEPTION_IF_NULL(tuple_anf);
   MS_EXCEPTION_IF_NULL(graph);
-
+  MS_LOG(ERROR) << "tuple_anf [INPUT] : " << tuple_anf->DebugString();
   if (!common::AnfAlgo::IsTupleOutput(tuple_anf)) {
     return tuple_anf;
   }
@@ -49,9 +49,11 @@ AnfNodePtr ConvertTupleInputToMakeTuple(const FuncGraphPtr &graph, const AnfNode
     return kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf);
   }
   auto make_tuple = kernel_graph->TransTupleToMakeTuple(tuple_anf);
+  MS_LOG(ERROR) << "make tuple : " << make_tuple->DebugString() << ", is cnode : " << make_tuple->isa<CNode>();
   MS_EXCEPTION_IF_NULL(make_tuple);
   kernel_graph->InsertTupleParameterToMakeTupleMap(tuple_anf, make_tuple);
   // replace graph inputs if input is a parameter
+  MS_LOG(ERROR) << "replace graph input";
   kernel_graph->ReplaceGraphInput(tuple_anf, make_tuple);
   return make_tuple;
 }
@@ -101,7 +103,7 @@ const AnfNodePtr ConvertTupleOutputToMaketuple::Process(const FuncGraphPtr &func
   for (size_t i = kIndex1; i < cnode->inputs().size(); ++i) {
     const auto &input = cnode->inputs()[i];
     if (IsNeedConvert(func_graph, input)) {
-      MS_LOG(INFO) << "Convert tuple input to make tuple for node:" << node->fullname_with_scope()
+      MS_LOG(ERROR) << "Convert tuple input to make tuple for node:" << node->fullname_with_scope()
                    << ", input node:" << input->fullname_with_scope();
       auto new_input = ConvertTupleInputToMakeTuple(func_graph, input);
       cnode->set_input(i, new_input);

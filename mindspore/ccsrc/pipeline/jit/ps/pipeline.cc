@@ -843,7 +843,7 @@ void GraphExecutorPy::SaveCompiledGraph(const std::string &phase) {
   // save the graph to GraphExecutorPy
   FuncGraphPtr func_graph = info_[phase]->resource->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  MS_LOG(INFO) << "Save compiled func graph(" << func_graph->ToString() << ") phase(" << phase << ")!";
+  MS_LOG(ERROR) << "Save compiled func graph(" << func_graph->ToString() << ") phase(" << phase << ")!";
   info_[phase]->func_graph = func_graph;
   func_graph->set_attr("phase", MakeValue(GetPhasePrefix(phase)));
 
@@ -994,6 +994,7 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   bool use_compile_cache = enable_compile_cache && resource->func_graph();
   ConfigManager::GetInstance().ResetQueue(queue_name_);
   auto &compile_cache_context = CompileCacheContext::GetInstance();
+  MS_LOG(ERROR) << "Enable compile cache";
   compile_cache_context.SetUseCompileCache(use_compile_cache);
 
   auto actions = GetPipeline(resource, phase_, use_vm);
@@ -1485,6 +1486,7 @@ void GraphExecutorPy::GeFirstInitParams() {
 #endif
 
 py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &phase_obj) {
+  MS_LOG(ERROR) << "run inner start, phase : " << py::cast<std::string>(phase_obj);
   // Init for dynamic-obfuscated model infer
   (void)mindspore::kernel::CustomizedOpaquePredicate::GetInstance().init_calling_count();
   // Mindspore debugger notify main thread to exit after one step, and will not run next step
@@ -1535,6 +1537,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
     return args;
   }
 #endif
+  MS_LOG(ERROR) << "start to find phase";
   auto iter = info_.find(phase);
   if (iter == info_.end()) {
     MS_LOG(INTERNAL_EXCEPTION) << "No executor info. found for phase: " << phase;
@@ -1544,8 +1547,10 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   if (args.size() > execute_info->arg_list_size) {
     MS_LOG(WARNING) << "The args size: " << args.size() << ", full_arg_size: " << execute_info->arg_list_size;
   }
+  MS_LOG(ERROR) << "start to process vm arg";
   ProcessVmArg(args, phase, &execute_info->arg_list);
   // Start to run phase.
+  MS_LOG(ERROR) << "start to get vm eval func";
   compile::VmEvalFuncPtr run = GetVmEvalFunc(phase);
   if (run == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find run graph func for " << phase;
@@ -1571,7 +1576,9 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
   MS_EXCEPTION_IF_NULL(output_abs);
   BaseRef value;
   for (int64_t i = 0; i < vm_loop; i++) {
+    MS_LOG(ERROR) << "run start : " << i;
     value = (*run)(execute_info->arg_list);
+    MS_LOG(ERROR) << "run end : " << i;
     bool need_recovery = distributed::recovery::RecoveryContext::GetInstance()->enable_recovery() &&
                          distributed::recovery::RecoveryContext::GetInstance()->need_reset();
     if (need_recovery) {
@@ -1581,7 +1588,7 @@ py::object GraphExecutorPy::RunInner(const py::tuple &args, const py::object &ph
     res = BaseRefToPyDataWithUserData(value, output_abs);
   }
 
-  MS_LOG(DEBUG) << "Run end";
+  MS_LOG(ERROR) << "Run inner end";
   return res;
 }  // namespace pipeline
 

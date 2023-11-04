@@ -86,6 +86,7 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
 
   bool is_parameter_data = node->isa<Parameter>() && (!common::AnfAlgo::IsParameterWeight(node->cast<ParameterPtr>()));
   if (!is_parameter_data) {
+    MS_LOG(ERROR) << "node is not parameter data";
     return false;
   }
   // Need to be updated every step.
@@ -95,6 +96,7 @@ bool IsHostQueueDSActor(const AnfNodePtr &node, const KernelGraphPtr &graph,
 
   if (strategy == GraphExecutionStrategy::kStep) {
     MS_EXCEPTION_IF_NULL(graph);
+    MS_LOG(ERROR) << "graph->execution_order().size() : " << graph->execution_order().size();
     return graph->execution_order().size() > 1;
   }
 

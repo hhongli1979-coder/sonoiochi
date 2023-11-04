@@ -604,6 +604,7 @@ void GraphScheduler::Schedule(const ActorSet *actor_set) {
 
 void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
                          GraphExecutionStrategy strategy) {
+  MS_LOG(ERROR) << "graph scheduler run start";
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(actor_set->data_prepare_actor_);
 #if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
@@ -657,6 +658,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   }
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   double start_time = GetTime();
+  MS_LOG(ERROR) << "dispatch prepare data message";
   ActorDispatcher::Send(actor_set->data_prepare_actor_->GetAID(), &DataPrepareActor::PrepareData, input_tensors,
                         &op_context, GraphExecutionStrategy::kPipeline);
 
@@ -690,6 +692,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
 #if defined(__linux__) && defined(WITH_BACKEND)
   DoDisasterRecovery(actor_set->name_);
 #endif
+  MS_LOG(ERROR) << "graph scheduler run end";
 }
 
 bool GraphScheduler::CheckSingleThreadRunningCondition(ActorSet *const actor_set,
@@ -1017,19 +1020,24 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
 
   for (size_t i = 0; i < graph_compiler_info.graphs_.size(); ++i) {
     const auto &graph = graph_compiler_info.graphs_[i];
+    MS_LOG(ERROR) << "graph : " << graph->ToString();
     const auto &graph_device_context = graph_compiler_info.device_contexts_[i];
     MS_EXCEPTION_IF_NULL(graph);
     // Build host queue data source actor.
     const std::vector<AnfNodePtr> &input_nodes = graph->input_nodes();
     const auto &root_parameters = graph_compiler_info.origin_parameters_order_;
 
+    MS_LOG(ERROR) << "input_nodes.size() : " << input_nodes.size();
     for (size_t j = 0; j < input_nodes.size(); j++) {
       const auto &input_node = input_nodes[j];
+      MS_LOG(ERROR) << "input_node : " << input_node->DebugString();
       MS_EXCEPTION_IF_NULL(input_node);
       const auto &device_context = device::FetchRealDeviceContext(input_node, graph_device_context);
       MS_EXCEPTION_IF_NULL(device_context);
 
+      MS_LOG(ERROR) << "ENTER";
       if (IsHostQueueDSActor(input_node, graph, root_parameters, graph_compiler_info.strategy_)) {
+        MS_LOG(ERROR) << "ENTER FAILED";
         // In control flow, parameters from subgraph need not init in data source actor.
         MS_EXCEPTION_IF_NULL(graph_compiler_info.control_node_parser_);
         if (graph_compiler_info.control_node_parser_->IsInited()) {
