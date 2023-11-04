@@ -1,0 +1,15 @@
+#operator softmax
+softmax:
+  args:
+    input:
+      dtype: tensor
+    dim:
+      dtype: int
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Softmax
+  pyboost: True
+
+
