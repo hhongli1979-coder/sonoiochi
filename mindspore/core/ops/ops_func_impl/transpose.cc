@@ -81,7 +81,7 @@ BaseShapePtr TransposeFuncImpl::InferShape(const PrimitivePtr &primitive,
     seen.insert(dim);
     out_shape.push_back(x_shape[dim]);
   }
-
+  MS_LOG(ERROR) << "==========Shape: " << ShapeVectorToString(out_shape);
   return std::make_shared<abstract::TensorShape>(out_shape);
 }
 

@@ -31,7 +31,7 @@ class EqualCount(nn.Cell):
 
 
 def get_output(*inp, enable_graph_kernel=False):
-    context.set_context(enable_graph_kernel=enable_graph_kernel)
+    context.set_context(enable_graph_kernel=enable_graph_kernel, mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path="/home/lilinjie/pop_ir")
     output = EqualCount()(*inp)
     return output
 

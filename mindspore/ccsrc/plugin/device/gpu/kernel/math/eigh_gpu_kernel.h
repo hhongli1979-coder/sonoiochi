@@ -44,19 +44,24 @@ class EighGpuKernelMod : public NativeGpuKernelMod {
   ~EighGpuKernelMod() = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
+    MS_LOG(ERROR) << "=========== " << kernel_name_;
     dtype_ = inputs[0]->dtype_id();
     compute_eigen_vectors_ = GetValue<bool>(primitive_->GetAttr("compute_eigenvectors"));
-    lower_ = GetValue<bool>(primitive_->GetAttr("lower"));
+    MS_LOG(ERROR) << "=========== " << kernel_name_;
+    lower_ = primitive_->HasAttr("lower") ? GetValue<bool>(primitive_->GetAttr("lower")) : true;
+    MS_LOG(ERROR) << "=========== " << kernel_name_;
     if (compute_eigen_vectors_) {
       jobz_ = CUSOLVER_EIG_MODE_VECTOR;
     } else {
       jobz_ = CUSOLVER_EIG_MODE_NOVECTOR;
     }
     cusolver_handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
+    MS_LOG(ERROR) << "=========== " << kernel_name_;
     return true;
   }
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
+    MS_LOG(ERROR) << "=========== " << kernel_name_;
     auto ret = KernelMod::Resize(inputs, outputs);
     if (ret != KRET_OK) {
       return ret;
@@ -70,6 +75,7 @@ class EighGpuKernelMod : public NativeGpuKernelMod {
 
     m_ = LongToSizeClipNeg(A_shape[0]);
     InitSizeLists();
+    MS_LOG(ERROR) << "=========== " << kernel_name_;
     return KRET_OK;
   }
 
