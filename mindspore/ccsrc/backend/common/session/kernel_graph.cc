@@ -636,9 +636,37 @@ const AnfNodePtrList &KernelGraph::inputs() const {
   return *inputs_;
 }
 
+void KernelGraph::print() {
+  auto kernel_graph_str = this->ToString();
+  MS_LOG(ERROR) << "print kernel graph : " << kernel_graph_str;
+  MS_LOG(ERROR) << kernel_graph_str << ", inputs size : " << inputs().size();
+  for (const auto &anf_node : inputs()) {
+    MS_LOG(ERROR) << kernel_graph_str << ", input node : " << anf_node->DebugString();
+  }
+  MS_LOG(ERROR) << kernel_graph_str << ", nodes size : " << nodes().size();
+  for (const auto &node : nodes()) {
+    MS_LOG(ERROR) << kernel_graph_str << ", anf node : " << node->DebugString();
+  }
+  MS_LOG(ERROR) << kernel_graph_str << ", graph value nodes size : " << graph_value_nodes().size();
+  for (const auto &value_node : graph_value_nodes()) {
+    MS_LOG(INFO) << kernel_graph_str << ", graph value node : " << value_node->DebugString()
+                 << ", in nodes : " << nodes().contains(value_node);
+  }
+  MS_LOG(ERROR) << kernel_graph_str << ", execution nodes size : " << execution_order().size();
+  for (const auto &cnode : execution_order()) {
+    MS_LOG(ERROR) << kernel_graph_str << ", cnode : " << cnode->DebugString();
+  }
+  MS_LOG(ERROR) << "print backend front anf map : ";
+  for (const auto &[key, value] : backend_front_anf_map()) {
+    MS_LOG(ERROR) << "key : " << key->ToString() << ", value : " << value->ToString();
+  }
+}
+
 void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
   MS_EXCEPTION_IF_NULL(front_anf);
   MS_EXCEPTION_IF_NULL(backend_anf);
+  MS_LOG(INFO) << "FrontBackendMapAdd front_anf : " << front_anf->DebugString()
+               << ", backend_anf : " << backend_anf->DebugString();
   if (front_backend_anf_map_.find(front_anf) != front_backend_anf_map_.end()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Anf " << front_anf->DebugString() << " has been exist in the front_backend_anf_map_";
   }
@@ -813,6 +841,8 @@ void KernelGraph::SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) {
 }
 
 void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter) {
+  MS_LOG(ERROR) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
+                << ", new graph input:" << new_parameter->DebugString();
   // update graph inputs
   MS_EXCEPTION_IF_NULL(old_parameter);
   MS_EXCEPTION_IF_NULL(new_parameter);
@@ -821,8 +851,6 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
   }
   for (size_t i = 0; i < inputs_->size(); i++) {
     if ((*inputs_)[i] == old_parameter) {
-      MS_LOG(INFO) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
-                   << ",new graph input:" << new_parameter->DebugString();
       (*inputs_)[i] = new_parameter;
       FrontBackendlMapUpdate(old_parameter, new_parameter);
       break;

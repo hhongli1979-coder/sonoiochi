@@ -845,7 +845,7 @@ void ProcessNodeToSegments(const std::string &cur_flag, const std::string &flag,
 std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph, bool *multi_target) {
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = TopoSort(graph->get_return());
-  MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
+  MS_LOG(ERROR) << "Split all nodes size:" << nodes.size();
   bool contain_multi_target = ContainMultiTarget(nodes);
   if (multi_target != nullptr) {
     *multi_target = contain_multi_target;
@@ -900,7 +900,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
         }
       }
       for (auto &succ : need_in_segement) {
-        MS_LOG(INFO) << "Find succ push to segment: " << succ->DebugString();
+        MS_LOG(ERROR) << "Find succ push to segment: " << succ->DebugString();
         segment_nodes.push_back(succ);
       }
       NodesToSegments(segment_nodes, &segments, &node_to_segment);
@@ -923,7 +923,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
       }
     }
   }
-  MS_LOG(DEBUG) << "Segment size:" << segments.size();
+  MS_LOG(ERROR) << "Segment size:" << segments.size();
   if (contain_multi_target) {
     AddSegmentDependency(graph, node_to_segment);
     RemoveUselessDependency(&segments);
