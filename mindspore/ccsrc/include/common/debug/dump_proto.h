@@ -45,6 +45,7 @@
 #include "abstract/abstract_function.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "mindspore/core/utils/system/env.h"
+#include "mindspore/ccsrc/include/backend/kernel_graph.h"
 #include "ir/functor.h"
 
 namespace mindspore {
@@ -122,6 +123,8 @@ class IrExporter {
   ModelProtoPtr GetDumpProto(const FuncGraphPtr &func_graph);
   ModelProtoPtr GetDumpProto(const FuncGraphPtr &root_graph, const std::vector<FuncGraphPtr> &child_graphs,
                              const std::vector<AnfNodePtr> &isolated_nodes);
+  ModelProtoPtr GetDumpProtoForKernelGraph(const FuncGraphPtr &func_graph,
+                                           const std::vector<AnfNodePtr> &isolated_nodes);
 
  private:
   IrExportBuilderPtr builder_;
@@ -138,6 +141,13 @@ class IrExportBuilder {
   bool BuildModel(const FuncGraphPtr &func_graph);
   bool BuildModel(const FuncGraphPtr &root_graph, const std::vector<FuncGraphPtr> &child_graphs,
                   const std::vector<AnfNodePtr> &isolated_nodes);
+  bool BuildModelForKernelGraph(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &isolated_nodes);
+  inline void ResetAuxiliaryData() {
+    nodeName_.clear();
+    node_name_map_.clear();
+    primitive_name_map_.clear();
+    graph_protos_.clear();
+  }
   ModelProtoPtr Model() { return model_; }
   bool BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
   bool BuildFuncGraphAttrs(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto);
@@ -221,6 +231,9 @@ COMMON_EXPORT ModelProtoPtr GenBinaryProto(const FuncGraphPtr &func_graph);
 COMMON_EXPORT bool DumpBinaryProto(const FuncGraphPtr &func_graph, const std::string &file_path);
 COMMON_EXPORT bool DumpBinaryProto(const FuncGraphPtr &root_graph, const std::vector<FuncGraphPtr> &child_graphs,
                                    const std::vector<AnfNodePtr> &isolated_nodes, const std::string &file_path);
+COMMON_EXPORT bool DumpBinaryProtoForKernelGraph(const FuncGraphPtr &func_graph,
+                                                 const std::vector<AnfNodePtr> &isolated_nodes,
+                                                 const std::string &file_path);
 COMMON_EXPORT void DumpIRProto(const FuncGraphPtr &func_graph, const std::string &suffix);
 
 COMMON_EXPORT std::string GetFuncGraphProtoJsonString(const FuncGraphPtr &func_graph);

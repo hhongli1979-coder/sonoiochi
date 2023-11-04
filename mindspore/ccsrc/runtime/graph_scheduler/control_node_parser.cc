@@ -1838,10 +1838,22 @@ void ControlNodeParser::ParseFrontNodeToKernelGraph(const std::vector<KernelGrap
     }
     const auto &front_to_backend_nodes = graph->front_backend_anf_map();
     for (const auto &front_to_backend_node : front_to_backend_nodes) {
-      MS_LOG(DEBUG) << "Add front node:" << front_to_backend_node.first->DebugString()
-                    << " for kernel graph:" << graph->ToString();
+      MS_LOG(INFO) << "Add front node:" << front_to_backend_node.first->DebugString()
+                   << " for kernel graph:" << graph->ToString();
       front_node_to_kernel_graph_[front_to_backend_node.first] = graph;
     }
+
+    // const auto &graph_segment = graph->graph_segment_;
+    // MS_EXCEPTION_IF_NULL(graph_segment);
+    // for (const auto &node : graph_segment->nodes_) {
+    //   MS_EXCEPTION_IF_NULL(node);
+    //   if (front_node_to_kernel_graph_.count(node) == 0) {
+    //     MS_LOG(ERROR) << "Update front node : " << node->DebugString() << " for kernel graph : " <<
+    //     graph->ToString(); front_node_to_kernel_graph_[node] = graph;
+    //   } else {
+    //     MS_LOG(ERROR) << "Exist front node : " << node->DebugString() << " for kernel graph : " << graph->ToString();
+    //   }
+    // }
   }
 }
 
