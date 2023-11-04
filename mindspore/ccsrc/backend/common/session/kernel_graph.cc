@@ -642,6 +642,12 @@ const AnfNodePtrList &KernelGraph::inputs() const {
 void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
   MS_EXCEPTION_IF_NULL(front_anf);
   MS_EXCEPTION_IF_NULL(backend_anf);
+  MS_LOG(INFO) << "FrontBackendMapAdd - front_anf : " << front_anf->DebugString()
+               << ", backend_anf : " << backend_anf->DebugString();
+  auto front_name = front_anf->user_data<std::string>(kUniqueCacheName);
+  auto back_name = backend_anf->user_data<std::string>(kUniqueCacheName);
+  MS_LOG(INFO) << "front name : " << (front_name ? *front_name : "")
+               << ", backend name : " << (back_name ? *back_name : "");
   if (front_backend_anf_map_.find(front_anf) != front_backend_anf_map_.end()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Anf " << front_anf->DebugString() << " has been exist in the front_backend_anf_map_";
   }
@@ -825,7 +831,7 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
   for (size_t i = 0; i < inputs_->size(); i++) {
     if ((*inputs_)[i] == old_parameter) {
       MS_LOG(INFO) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
-                   << ",new graph input:" << new_parameter->DebugString();
+                   << ", new graph input:" << new_parameter->DebugString();
       (*inputs_)[i] = new_parameter;
       FrontBackendlMapUpdate(old_parameter, new_parameter);
       break;
@@ -835,6 +841,10 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
 
 void KernelGraph::ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node) {
   MS_EXCEPTION_IF_NULL(inputs_);
+  MS_EXCEPTION_IF_NULL(old_anf_node);
+  MS_EXCEPTION_IF_NULL(new_anf_node);
+  MS_LOG(DEBUG) << "Replace node of graph, old_anf_node : " << old_anf_node->DebugString()
+                << ", new_anf_node : " << new_anf_node->DebugString() << ".";
   auto it = node_output_edges_.find(old_anf_node);
   if (it == node_output_edges_.end()) {
     MS_LOG(WARNING) << "Old node not found " << old_anf_node->DebugString();

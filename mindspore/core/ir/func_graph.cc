@@ -306,6 +306,13 @@ std::string FuncGraph::ToString() const {
   return buffer.str();
 }
 
+std::string FuncGraph::ToStringSimple() const {
+  std::ostringstream buffer;
+  auto debug_info = const_cast<FuncGraph *>(this)->debug_info();
+  buffer << mindspore::trace::Label(debug_info);
+  return buffer.str();
+}
+
 GraphDebugInfoPtr FuncGraph::debug_info() {
   MS_EXCEPTION_IF_NULL(this->debug_info_);
   if (this->debug_info_->get_graph() == nullptr) {
