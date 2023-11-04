@@ -93,7 +93,15 @@ int FFTWithSizeCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   signal_ndim_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
   inverse_ = inputs[kIndex2]->GetValueWithCheck<bool>();
   real_ = inputs[kIndex3]->GetValueWithCheck<bool>();
-  normalized_ = inputs[kIndex4]->GetValueWithCheck<int64_t>();
+  int64_t norm_type = inputs[kIndex4]->GetValueWithCheck<int64_t>();
+  if (norm_type == 0) {
+    normalized_ = "backward";
+  } else if (norm_type == 1) {
+    normalized_ = "forward";
+  } else if (norm_type == 2) {
+    normalized_ = "ortho";
+  }
+
   onesided_ = inputs[kIndex5]->GetValueWithCheck<bool>();
   raw_checked_signal_size_ = inputs[kIndex6]->GetValueWithCheck<std::vector<int64_t>>();
 
