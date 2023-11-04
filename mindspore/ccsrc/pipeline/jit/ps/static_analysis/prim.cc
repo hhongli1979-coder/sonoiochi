@@ -1750,6 +1750,31 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
       UpdateDebugInfo(new_node_to_fg, out_node->scope(), out_node->debug_info());
     }
   }
+  if (IsPrimitiveCNode(new_node, prim::kPrimMakeTuple)) {
+    auto new_cnode = new_node->cast<CNodePtr>();
+    const auto &inputs = new_cnode->inputs();
+    bool contains_fg = std::any_of(inputs.begin() + 1, inputs.end(), [](const AnfNodePtr &node) {
+      return IsValueNode<FuncGraph>(node);
+    });
+    if (contains_fg) {
+      AnfNodePtrList new_inputs{NewValueNode(prim::kPrimMakeTuple)};
+      std::transform(inputs.begin() + 1, inputs.end(), std::back_inserter(new_inputs), [](const AnfNodePtr &node)) {
+        if (!IsValueNode<FuncGraph>(node)) {
+          return node;
+        }
+        auto fg = GetValueNode<FuncGraphPtr>(node);
+        auto wrapper_obj = fg->python_obj();
+        if (wrapper_obj == nullptr || !wrapper_obj->isa<parse::PyObjectWrapper>()) {
+          return node;
+        }
+        auto py_obj = wrapper_obj->cast<parse::PyObjectWrapperPtr>()->obj();
+        return NewValueNode(std::make_shared<parse::InterpretObject>(py_obj));
+      };
+      auto cur_fg = new_cnode->func_graph();
+      MS_EXCEPTION_IF_NULL(cur_fg);
+      new_node = cur_fg->NewCNode(new_inputs);
+    }
+  }
 
   AnalysisEnginePtr eng = out_conf->engine();
   MS_EXCEPTION_IF_NULL(eng);
@@ -2033,7 +2058,12 @@ EvalResultPtr GetFuncAbstractAttr(const AbstractFunctionPtr &data_args, const Ab
       auto cls_obj = wrapper->obj();
       if (py::isinstance<Cell>(cls_obj) || py::hasattr(cls_obj, PYTHON_MS_CLASS)) {
         return GetClassAttrFromPyObject(cls_obj, wrapper->name(), args_abs_list, out_conf);
+      } else {
+        MS_LOG(ERROR) << "Current abs func: " << data_func_graph->ToString() << " has object not Cell or ms_class"
+                      << ". the object is: " << py::str(cls_obj);
       }
+    } else {
+      MS_LOG(ERROR) << "Current abs func: " << data_func_graph->ToString() << " has no python object.";
     }
     return nullptr;
   }
@@ -2061,6 +2091,18 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
   if (item_value->isa<ValueAny>()) {
     MS_LOG(INTERNAL_EXCEPTION) << "The value of the attribute could not be inferred: " << item_value->ToString();
   }
+
+  bool is_check = false;
+  ValuePtr attr_str_value = item_args->BuildValue();
+  MS_EXCEPTION_IF_NULL(attr_str_value);
+  if (attr_str_value->isa<StringImmPtr>()) {
+    auto attr_str = attr_str_value->cast<StringImmPtr>()->value();
+    is_check = (attr_str == "resnets");
+  }
+  if (is_check) {
+    MS_LOG(ERROR) << "Current abstract is: " << data_args->ToString();
+  }
+
 
   const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
   if (!allow_fallback_runtime && data_args->isa<abstract::AbstractScalar>()) {
@@ -2094,22 +2136,50 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
     }
   }
 
+  if (is_check) {
+    MS_LOG(ERROR) << "Start to get attribute.";
+  }
+
+  if (is_check) {
+    MS_LOG(ERROR) << "111111111111";
+  }
+
   auto res = GetFuncAbstractAttr(data_args->cast<AbstractFunctionPtr>(), args_abs_list, out_conf);
   if (res != nullptr) {
+    if (is_check) {
+      MS_LOG(ERROR) << "Enter GetFuncAbstractAttr and get result.";
+    }
     return res;
+  }
+
+  if (is_check) {
+    MS_LOG(ERROR) << "222222222222";
   }
 
   // Get attribute or method of AdapterTensor object.
   res = GetEvaluatedValueForAdapterTensorAttrOrMethod(engine, data_args, item_args, data_conf, out_conf);
   if (res != nullptr) {
+    if (is_check) {
+      MS_LOG(ERROR) << "Enter GetEvaluatedValueForAdapterTensorAttrOrMethod and get result.";
+    }
     return res;
+  }
+  if (is_check) {
+    MS_LOG(ERROR) << "3333333333333";
   }
   // Try to search method map, if not found, the data_type should be External type.
   TypePtr data_type = data_args->BuildType();
   MS_EXCEPTION_IF_NULL(data_type);
   // Not check if the data is from PyExecute CNode, since its Tensor output is pseud.
   if (!IsPyExecuteData(data_args) && pipeline::Resource::IsTypeInBuiltInMap(data_type->type_id())) {
+    if (is_check) {
+      MS_LOG(ERROR) << "Enter built in map and get result.";
+    }
     return GetEvaluatedValueForBuiltinTypeAttrOrMethod(engine, args_abs_list, data_conf, out_conf);
+  }
+  if (is_check) {
+    MS_LOG(ERROR) << "4444444444444";
+    MS_LOG(ERROR) << "Enter GetEvaluatedValueForNameSpace and get result.";
   }
   return GetEvaluatedValueForNameSpace(args_abs_list, out_conf);
 }
