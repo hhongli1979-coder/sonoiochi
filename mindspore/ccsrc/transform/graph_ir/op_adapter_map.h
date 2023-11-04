@@ -485,10 +485,16 @@ constexpr const char kNameBlendFaceBgPartOne[] = "BlendFaceBgPartOne";
 constexpr const char kNameNonZeroV2[] = "NonZeroV2";
 
 class OpAdapterDesc;
+using RegCreatorFunc = std::function<std::shared_ptr<OpAdapterDesc>()>;
 
 class OpAdapterMap {
  public:
   static mindspore::HashMap<std::string, std::shared_ptr<OpAdapterDesc>> &get();
+};
+
+class OpAdapterCreatorMap {
+ public:
+  static mindspore::HashMap<std::string, RegCreatorFunc> &get();
 };
 }  // namespace transform
 }  // namespace mindspore
