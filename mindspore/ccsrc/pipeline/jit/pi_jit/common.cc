@@ -342,7 +342,7 @@ static PyFrameObject *RebuildFrame(PyThreadState *tstate, PyCodeObject *co, cons
 
 static PyObject *GetClosure(const PyFrameObject *f) {
   int nfrees = PyTuple_GET_SIZE(f->f_code->co_freevars);
-  if (!nfrees) {
+  if (nfrees == 0) {
     return nullptr;
   }
   PyObject *closure = PyTuple_New(nfrees);
@@ -815,6 +815,9 @@ static py::object CodeHook(PyThreadState *tstate, JitCompileResults *c, PyFrameO
       MS_LOG(ERROR) << "recursive call, compiler call the code "
                     << std::string(py::str(reinterpret_cast<PyObject *>(frame->f_code))) << " which is compiling";
       break;
+    default:
+      MS_LOG(EXCEPTION) << "shouldn't reach here";
+      break;
   }
   PyObject *res = _PyEval_EvalFrameDefault(tstate, frame, 0);
   return py::reinterpret_steal<py::object>(res);
@@ -848,7 +851,7 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
 #endif
 
   // exception handler
-  if (exc) {
+  if (exc != 0) {
     return _PyEval_EvalFrameDefault(tstate, f, exc);
   }
 
