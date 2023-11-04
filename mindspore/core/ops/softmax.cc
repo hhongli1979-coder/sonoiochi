@@ -58,7 +58,12 @@ abstract::ShapePtr SoftMaxInferShape(const PrimitivePtr &primitive, const std::v
   }
 
   auto op_name = primitive->name();
-  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAxis));
+  std::vector<int64_t> axis;
+  if (primitive->HasAttr(kAxis)) {
+    axis = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAxis));
+  } else {
+    (void)axis.emplace_back(GetValue<int64_t>(input_args[1]->BuildValue()));
+  }
   (void)CheckAndConvertUtils::CheckValue<size_t>("length of axis", axis.size(), kGreaterEqual, 1, op_name);
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->BuildShape());
   if (shape_map.empty()) {
