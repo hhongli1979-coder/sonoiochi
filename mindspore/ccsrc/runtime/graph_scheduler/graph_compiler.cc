@@ -15,6 +15,7 @@
  */
 
 #include "runtime/graph_scheduler/graph_compiler.h"
+#include <chrono>
 #include <numeric>
 #include <map>
 #include <utility>
@@ -470,8 +471,57 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(INFO) << "Status record: start compile graph.";
+  MS_LOG(INFO) << "Status record: start compile graph, segment id : " << segment->segment_id_ << ".";
   auto nodes = segment->nodes_;
+  auto start_tick = std::chrono::high_resolution_clock::now();
+  // Try to use compile cache in kernel by kernel mode.
+  if (common::GetEnv(kGraphOpRun) == "1" && CompileCacheEnable()) {
+    MS_LOG(INFO) << "Compile cache is enabled.";
+    export_backend_compile_cache_ = true;
+    auto cached_kernel_graph =
+      session_->ConstructKernelGraphWithCompliationCache(segment->nodes_[0]->func_graph(), segment);
+    if (cached_kernel_graph != nullptr) {
+      MS_LOG(INFO) << "Kernel graph constructed with cache, graph : " << cached_kernel_graph->ToString() << ".";
+      auto manager = MakeManager({cached_kernel_graph});
+      if (manager) {
+        manager->AddFuncGraph(cached_kernel_graph);
+        cached_kernel_graph->set_manager(manager);
+      }
+      // Disable backend compile cache export switch since cache is ready.
+      export_backend_compile_cache_ = false;
+      use_cache_to_compile_graph_ = true;
+      GraphId graph_id;
+      if (run_in_pynative) {
+        MS_EXCEPTION_IF_NULL(session_);
+        // kernel_graph kernel does not support pynative mode now, print a warning here.
+        graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
+        graph_id = cached_kernel_graph->graph_id();
+      } else {
+        graph_id = CompileGraphImpl(cached_kernel_graph, device_context, run_in_pynative);
+      }
+
+      cached_kernel_graph->set_front_outputs(io_nodes.second);
+      cached_kernel_graph->set_root_graph_id(graph_id);
+      session_->DumpGraphs({cached_kernel_graph});
+
+      // The kernel_graph is not compiled yet in PyNative Mode.
+      // Need to cache output latter when the kernel_graph is compiled.
+      if (!run_in_pynative) {
+        // Cache the backend kernel_graph output nodes to front nodes with output index.
+        auto backend_node = cached_kernel_graph->output();
+        MS_EXCEPTION_IF_NULL(backend_node);
+        cached_kernel_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, io_nodes.second);
+      }
+      AnfAlgo::UpdateGraphValidRefPair(cached_kernel_graph);
+      auto cost =
+        std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() - start_tick)
+          .count();
+      MS_LOG(WARNING) << "Compile kernel graph with cache success : " << cached_kernel_graph->ToString()
+                      << ", cost : " << cost << "ms.";
+      return graph_id;
+    }
+  }
+
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
@@ -479,7 +529,14 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
     session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   SetGraphDependency(kernel_graph, segment);
-  return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
+  kernel_graph->func_graph_ref_ = segment->nodes_[0]->func_graph();
+  kernel_graph->segment_id_ = segment->segment_id_;
+  GraphId ret = CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
+  auto cost =
+    std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::high_resolution_clock::now() - start_tick)
+      .count();
+  MS_LOG(INFO) << "Compile kernel graph success : " << kernel_graph->ToString() << ", cost : " << cost << "ms.";
+  return ret;
 }
 
 GraphId GraphCompiler::CompileGraph(const KernelGraphPtr &kernel_graph,
@@ -574,7 +631,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
-  const auto &kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
+  KernelGraphPtr kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
   return CompileDynamicGraph(kernel_graph, device_context);
 }
 
@@ -732,6 +789,7 @@ GraphId GraphCompiler::CompileWholeGraphForGraphRunMode(const FuncGraphPtr &func
 
 GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
                                         bool run_in_pynative) const {
+  MS_LOG(INFO) << "Enter compile graph impl routine, graph : " << graph->ToString() << ".";
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(session_);
@@ -802,9 +860,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     }
   }
 
-  if (export_compile_cache_) {
-    session_->CacheKernelGraph(graph);
-  }
+  // After compilation, try to export kernel graph compilation cache.
+  ExportKernelGraph(graph);
   // Adjust kernel graph before run graph.
   device_context->GetKernelExecutor(false)->PreprocessBeforeRun(graph);
   graph->UpdateInternalParameter();
@@ -841,6 +898,19 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   graph->EnableRuntimeCache();
   return graph->graph_id();
+}
+
+void GraphCompiler::ExportKernelGraph(const KernelGraphPtr &kernel_graph) const {
+  // Export compile cache for segments sink.
+  if ((common::GetEnv(kGraphOpRun) == "1") && export_backend_compile_cache_) {
+    MS_LOG(WARNING) << "Try to export compilation cache, func graph : " << kernel_graph->func_graph_ref_->ToString()
+                    << ", kernel graph : " << kernel_graph->ToString() << ".";
+    session_->CacheKernelGraph(kernel_graph->func_graph_ref_, kernel_graph->segment_id_, kernel_graph);
+  }
+  // Export compile cache for whole graph sink.
+  if (export_compile_cache_) {
+    session_->CacheKernelGraph(kernel_graph);
+  }
 }
 
 KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {

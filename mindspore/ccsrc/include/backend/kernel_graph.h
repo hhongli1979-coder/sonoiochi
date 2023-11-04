@@ -538,6 +538,18 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void PostNewCNode(const CNodePtr &cnode) const;
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
 
+  FuncGraphPtr func_graph_ref_;
+  int segment_id_;
+
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> &tuple_parameter_to_make_tuple_map() {
+    return tuple_parameter_to_make_tuple_map_;
+  }
+
+  void set_tuple_parameter_to_make_tuple_map(
+    mindspore::HashMap<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map) {
+    tuple_parameter_to_make_tuple_map_ = tuple_parameter_to_make_tuple_map;
+  }
+
  private:
   AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
 
