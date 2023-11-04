@@ -650,11 +650,18 @@ class OpAdapter : public BaseOpAdapter {
     return output_size;
   }
 
-  static OperatorPtr getOp() {
+  OperatorPtr getOp() {
     if (op_ == nullptr) {
       op_ = std::make_shared<OpType>();
     }
     return op_;
+  }
+
+  static OperatorPtr getOpStatic() {
+    if (op_static_ == nullptr) {
+      op_static_ = std::make_shared<OpType>();
+    }
+    return op_static_;
   }
 
   static const mindspore::HashMap<int, InputDesc> input_map_;
@@ -676,8 +683,9 @@ class OpAdapter : public BaseOpAdapter {
   mindspore::HashMap<std::string, int> name_counts_;
   const std::shared_ptr<OpAdapterImpl> impl_;
   std::string op_type_;
+  OperatorPtr op_ = nullptr;
   // cache the Operator to avoid memory leak caused by 'std::make_shared<OpType>()'
-  inline static OperatorPtr op_ = nullptr;
+  inline static OperatorPtr op_static_ = nullptr;
 };
 
 template <typename T>
