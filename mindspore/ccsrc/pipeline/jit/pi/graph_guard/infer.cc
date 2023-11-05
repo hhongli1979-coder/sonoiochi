@@ -329,14 +329,14 @@ static bool HasTensor(py::object obj) {
   return false;
 }
 
-static AbstractBasePtrList ChangAbstractArgList(std::vector<PyObject *> args, bool *has_tensor, int *monad_count) {
+static AbstractBasePtrList ChangeAbstractArgList(std::vector<PyObject *> *args, bool *has_tensor, int *monad_count) {
   AbstractBasePtrList list;
-  for (size_t i = 0; i < args.size(); ++i) {
+  for (size_t i = 0; i < args->size(); ++i) {
     mindspore::ValuePtr converted = nullptr;
-    py::object param_obj = py::reinterpret_borrow<py::object>(args[i]);
+    py::object param_obj = py::reinterpret_borrow<py::object>((*args)[i]);
     if (IsStubTensor(param_obj)) {
       param_obj = python_adapter::CallPyObjMethod(param_obj, "stub_sync");
-      args[i] = param_obj.ptr();
+      (*args)[i] = param_obj.ptr();
     } else if (py::isinstance<Monad>(param_obj)) {
       *monad_count = *monad_count + 1;
     }
@@ -359,7 +359,7 @@ PyObject *InferEngine::InferPrimitive(PyObject *primitive, const std::vector<PyO
   int monad_count = 0;
   bool has_tensor = false;
   std::vector<PyObject *> arglist = args;
-  AbstractBasePtrList list = ChangAbstractArgList(arglist, &has_tensor, &monad_count);
+  AbstractBasePtrList list = ChangeAbstractArgList(&arglist, &has_tensor, &monad_count);
   py::object adapter_obj = py::reinterpret_borrow<py::object>(primitive);
   mindspore::PrimitivePyAdapterPtr prim_adapter = adapter_obj.cast<mindspore::PrimitivePyAdapterPtr>();
   mindspore::PrimitivePyPtr prim = prim_adapter->attached_primitive();
