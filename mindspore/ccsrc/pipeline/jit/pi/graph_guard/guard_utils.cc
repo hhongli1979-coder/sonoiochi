@@ -103,7 +103,7 @@ class ItemData {
 
   virtual ~ItemData() = default;
 
-  virtual bool operator==(const ItemData &obj) { return obj.tp_ == tp_; }
+  virtual bool operator==(const ItemData &obj) const { return obj.tp_ == tp_; }
 
   virtual std::string ToString() {
     if (tp_ == ItemType::PyNull) {
@@ -131,7 +131,7 @@ class IntData : public ItemData {
     intVar_ = PyLong_AsLong(obj);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     return ItemData::operator==(obj) && (!specialized_ || (((const IntData &)obj).intVar_ == intVar_));
   }
 
@@ -148,7 +148,7 @@ class FloatData : public ItemData {
     floatVar_ = PyFloat_AsDouble(obj);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     return ItemData::operator==(obj) && (!specialized_ || ((const FloatData &)obj).floatVar_ == floatVar_);
   }
 
@@ -165,7 +165,7 @@ class BoolData : public ItemData {
     boolVar_ = (obj == Py_True);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     return ItemData::operator==(obj) && (!specialized_ || ((const BoolData &)obj).boolVar_ == boolVar_);
   }
 
@@ -180,45 +180,41 @@ class BytesData : public ItemData {
   BytesData(PyObject *obj, bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::PyBytes, needSpecialize, recurseDepth), len_(PyBytes_Size(obj)) {
     if (needSpecialize) {
-      buf_ = reinterpret_cast<char *>(malloc(len_ * sizeof(char)));
+      buf_ = std::make_unique<uint8_t[]>(len_);
       if (buf_ != nullptr) {
         char *pBuf = PyBytes_AS_STRING(obj);
         if (pBuf != nullptr) {
-          memcpy(buf_, pBuf, len_);
+          memcpy(buf_.get(), pBuf, len_);
         } else {
-          free(buf_);
-          buf_ = nullptr;
+          buf_.release();
         }
       }
     } else {
-      buf_ = nullptr;
+      buf_.reset(nullptr);
     }
   }
 
-  virtual ~BytesData() {
-    if (buf_ != nullptr) {
-      free(buf_);
-    }
-  }
+  ~BytesData() override { buf_.release(); }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const BytesData &other = (const BytesData &)obj;
-      return len_ == other.len_ && ((specialized_ && (len_ == 0 || (buf_ != nullptr && other.buf_ != nullptr &&
-                                                                    memcmp(buf_, other.buf_, len_) == 0))) ||
-                                    (!specialized_));
+      return len_ == other.len_ &&
+             ((specialized_ && (len_ == 0 || (buf_ != nullptr && other.buf_ != nullptr &&
+                                              memcmp(buf_.get(), other.buf_.get(), len_) == 0))) ||
+              (!specialized_));
     }
     return false;
   }
 
   std::string ToString() override {
-    size_t bytes = (size_t)buf_;
+    size_t bytes = (size_t)(buf_.get());
     return DESC_STRING_L(bytes, len_) + DESC_END;
   }
 
  protected:
   Py_ssize_t len_;
-  char *buf_ = nullptr;
+  std::unique_ptr<uint8_t[]> buf_;
 };
 
 class StringData : public ItemData {
@@ -230,7 +226,7 @@ class StringData : public ItemData {
     }
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     return ItemData::operator==(obj) &&
            ((specialized_ && ((const StringData &)obj).strVal_.compare(strVal_) == 0) || (!specialized_));
   }
@@ -298,7 +294,7 @@ class ListData : public ItemData {
     }
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const ListData &list = (const ListData &)obj;
       if (list.listVar_.size() == listVar_.size()) {
@@ -374,7 +370,7 @@ class ComplexData : public ItemData {
     }
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     return ItemData::operator==(obj) && (!specialized_ || ((const ComplexData &)obj).complexVar_ == complexVar_);
   }
 
@@ -399,7 +395,7 @@ class SliceData : public ItemData {
     }
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const SliceData &other = (const SliceData &)obj;
       return (!specialized_ || (other.sliceVar_[0] == sliceVar_[0] && other.sliceVar_[1] == sliceVar_[1] &&
@@ -440,7 +436,7 @@ class DictData : public ItemData {
     }
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const DictData &other = (const DictData &)obj;
       if (other.listK_.size() == listK_.size() && other.listV_.size() == listV_.size()) {
@@ -509,7 +505,7 @@ class FunctionData : public ItemData {
     }
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const FunctionData &other = (const FunctionData &)obj;
       return code_ == other.code_ && *globals_ == *(other.globals_) && *module_ == *(other.module_) &&
@@ -540,7 +536,7 @@ class MethodData : public ItemData {
         refFunc_(CreateItem(PyMethod_GET_FUNCTION(obj), needSpecialize, recurseDepth)),
         refSelf_(CreateItem(PyMethod_GET_SELF(obj), needSpecialize, recurseDepth)) {}
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const MethodData &other = (const MethodData &)obj;
       return *refFunc_ == *(other.refFunc_) && *refSelf_ == *(other.refSelf_);
@@ -564,7 +560,7 @@ class InstanceMethodData : public ItemData {
       : ItemData(ItemType::PyInstanceMethod, needSpecialize, recurseDepth),
         refFunc_(CreateItem(PyInstanceMethod_GET_FUNCTION(obj), needSpecialize, recurseDepth)) {}
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const InstanceMethodData &other = (const InstanceMethodData &)obj;
       return *refFunc_ == *(other.refFunc_);
@@ -588,7 +584,7 @@ class TypeData : public ItemData {
     refType_ = reinterpret_cast<PyTypeObject *>(obj);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       return refType_ == ((const TypeData &)obj).refType_;
     }
@@ -620,30 +616,27 @@ class NumpyData : public ItemData {
     }
     if (arr.data() != nullptr) {
       if (needSpecialize) {
-        buf_ = reinterpret_cast<char *>(malloc(sizeof(char) * nbytes_));
+        buf_ = std::make_unique<uint8_t[]>(nbytes_);
         if (buf_ != NULL) {
-          memcpy(buf_, arr.data(), nbytes_);
+          memcpy(buf_.get(), arr.data(), nbytes_);
         }
       } else {
-        buf_ = NULL;
+        buf_.reset(nullptr);
       }
     } else {
-      buf_ = NULL;
+      buf_.reset(nullptr);
     }
   }
 
-  virtual ~NumpyData() {
-    if (buf_ != NULL && specialized_) {
-      free(buf_);
-    }
-  }
+  ~NumpyData() override { buf_.release(); }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const NumpyData &other = (const NumpyData &)obj;
       return dtype_ == other.dtype_ && size_ == other.size_ && ndim_ == other.ndim_ && nbytes_ == other.nbytes_ &&
              shape_ == other.shape_ && strides_ == other.strides_ &&
-             (!specialized_ || (buf_ != NULL && other.buf_ != NULL && memcmp(buf_, other.buf_, nbytes_) == 0));
+             (!specialized_ ||
+              (buf_ != NULL && other.buf_ != NULL && memcmp(buf_.get(), other.buf_.get(), nbytes_) == 0));
     }
     return false;
   }
@@ -667,7 +660,7 @@ class NumpyData : public ItemData {
   ssize_t nbytes_;
   std::vector<ssize_t> shape_;
   std::vector<ssize_t> strides_;
-  char *buf_;
+  std::unique_ptr<uint8_t[]> buf_;
 };
 
 class TensorTypeData : public ItemData {
@@ -679,7 +672,7 @@ class TensorTypeData : public ItemData {
     tpp_ = ptr->Clone();
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     return ItemData::operator==(obj) && (!specialized_ || *(((const TensorTypeData &)obj).tpp_) == *tpp_);
   }
 
@@ -701,7 +694,7 @@ class ParamInfoData : public ItemData {
     param_ = ptr->Clone();
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       if (!specialized_) {
         return true;
@@ -781,7 +774,7 @@ class MetaTensorData : public ItemData {
     StoreTensor(tensor_ptr);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const MetaTensorData &other = (const MetaTensorData &)obj;
       bool ret = tid_ == other.tid_ && shape_ == other.shape_ && format_.compare(other.format_) == 0 &&
@@ -853,18 +846,20 @@ class TensorData : public MetaTensorData {
     StoreTensor(tensor_ptr);
   }
 
-  bool IsBaseShapePtr(const TensorData &other) {
+  ~TensorData() override { data_ptr_.release(); }
+
+  bool IsBaseShapePtr(const TensorData &other) const {
     return (other.base_shape_ptr_ == nullptr && base_shape_ptr_ == other.base_shape_ptr_) ||
            (base_shape_ptr_ != nullptr && other.base_shape_ptr_ != nullptr &&
             *(other.base_shape_ptr_) == *(base_shape_ptr_));
   }
 
-  bool IsCastDtype(const TensorData &other) {
+  bool IsCastDtype(const TensorData &other) const {
     return (other.cast_dtype_ == nullptr && cast_dtype_ == nullptr) ||
            (other.cast_dtype_ != nullptr && cast_dtype_ != nullptr && *cast_dtype_ == *(other.cast_dtype_));
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (!ItemData::operator==(obj)) {
       return false;
     }
@@ -886,13 +881,15 @@ class TensorData : public MetaTensorData {
       }
     }
     if (specialized_) {
-      if (data_ == nullptr) {
-        ret = data_ == other.data_;
+      if (data_ptr_ == nullptr || other.data_ptr_ == nullptr) {
+        ret = data_len_ == other.data_len_;
+      } else if (data_len_ == other.data_len_) {
+        ret = memcmp(data_ptr_.get(), other.data_ptr_.get(), data_len_) == 0;
       } else {
-        ret = data_->equals(*(other.data_));
+        ret = false;
       }
     } else {
-      ret = data_ == other.data_;
+      ret = data_len_ == other.data_len_;
     }
     return ret;
   }
@@ -931,13 +928,22 @@ class TensorData : public MetaTensorData {
     }
     if (specialized_) {
       tensor_ptr->data_sync(true);
-      data_ = tensor_ptr->data_ptr();
+      auto data = tensor_ptr->data_ptr();
+      data_len_ = data->nbytes();
+      data_ptr_ = std::make_unique<uint8_t[]>(data_len_);
+      if (data_ptr_ != nullptr) {
+        memcpy(data_ptr_.get(), data->data(), data_len_);
+      }
+    } else {
+      data_ptr_.reset(nullptr);
+      data_len_ = tensor_ptr->data_ptr()->nbytes();
     }
   }
 
   bool init_flag_;
   bool is_forward_output_;
-  mindspore::tensor::TensorDataPtr data_;
+  std::unique_ptr<uint8_t[]> data_ptr_;
+  size_t data_len_;
   std::string id_;
   bool graph_output_;
   // bool updated_by_device_{false};
@@ -954,6 +960,29 @@ class TensorData : public MetaTensorData {
   std::vector<QuantizationParamPtr> quant_params_;
   std::string tensor_name_;
 };
+using TensorDataPtr = std::shared_ptr<TensorData>;
+
+static bool Equal(const TensorDataPtr &a, const TensorDataPtr &b, int recurseDepth) {
+  if (recurseDepth > 0) {
+    if (a == nullptr && b == nullptr) {
+      return true;
+    } else if (a != nullptr && b != nullptr) {
+      return *a == *b;
+    } else {
+      return false;
+    }
+  } else {
+    return (a == nullptr) == (b == nullptr);
+  }
+}
+
+static TensorDataPtr CreateTensorData(mindspore::tensor::TensorPtr tensor, bool needSpecialize, int recurseDepth) {
+  if (recurseDepth > 0) {
+    return (tensor == nullptr) ? nullptr : std::make_shared<TensorData>(tensor, needSpecialize, recurseDepth);
+  } else {
+    return nullptr;
+  }
+}
 
 class MapTensorData : public TensorData {
  public:
@@ -972,33 +1001,28 @@ class MapTensorData : public TensorData {
     evict_filter_value_ =
       tensor_ptr->evict_filter_value() == nullptr ? nullptr : tensor_ptr->evict_filter_value()->type()->Clone();
     value_shape_ = tensor_ptr->value_shape();
-    key_tensor_ptr_ = tensor_ptr->key_tensor();
-    value_tensor_ptr_ = tensor_ptr->value_tensor();
-    status_tensor_ptr_ = tensor_ptr->status_tensor();
-    if (recurseDepth > 0) {
-      key_tensor_ = std::make_shared<TensorData>(key_tensor_ptr_, needSpecialize, recurseDepth);
-      value_tensor_ = std::make_shared<TensorData>(value_tensor_ptr_, needSpecialize, recurseDepth);
-      status_tensor_ = std::make_shared<TensorData>(status_tensor_ptr_, needSpecialize, recurseDepth);
-    }
+    key_tensor_ = CreateTensorData(tensor_ptr->key_tensor(), needSpecialize, recurseDepth);
+    value_tensor_ = CreateTensorData(tensor_ptr->value_tensor(), needSpecialize, recurseDepth);
+    status_tensor_ = CreateTensorData(tensor_ptr->status_tensor(), needSpecialize, recurseDepth);
   }
 
-  bool IsPermitFilterValue(const MapTensorData &other) {
+  bool IsPermitFilterValue(const MapTensorData &other) const {
     return (other.default_value_ == nullptr && default_value_ == nullptr) ||
            (other.default_value_ != nullptr && default_value_ != nullptr && *default_value_ == *(other.default_value_));
   }
 
-  bool IsDefaultValue(const MapTensorData &other) {
+  bool IsDefaultValue(const MapTensorData &other) const {
     return (other.default_value_ == nullptr && default_value_ == nullptr) ||
            (other.default_value_ != nullptr && default_value_ != nullptr && *default_value_ == *(other.default_value_));
   }
 
-  bool IsEvictFilterValue(const MapTensorData &other) {
+  bool IsEvictFilterValue(const MapTensorData &other) const {
     return (other.evict_filter_value_ == nullptr && evict_filter_value_ == nullptr) ||
            (other.evict_filter_value_ != nullptr && evict_filter_value_ != nullptr &&
             *evict_filter_value_ == *(other.evict_filter_value_));
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (!ItemData::operator==(obj)) {
       return false;
     }
@@ -1006,11 +1030,9 @@ class MapTensorData : public TensorData {
     bool ret = TensorData::operator==(obj);
     return ret && other.key_dtype_ == key_dtype_ && other.key_shape_ == key_shape_ && IsDefaultValue(other) &&
            IsPermitFilterValue(other) && IsEvictFilterValue(other) && value_shape_ == other.value_shape_ &&
-           ((recurseDepth_ > 0 && *key_tensor_ == *(other.key_tensor_) && *value_tensor_ == *(other.value_tensor_) &&
-             *status_tensor_ == *(other.status_tensor_)) ||
-            (recurseDepth_ <= 0 && ((key_tensor_ptr_ == nullptr) == (other.key_tensor_ptr_ == nullptr)) &&
-             ((value_tensor_ptr_ == nullptr) == (other.value_tensor_ptr_ == nullptr)) &&
-             ((status_tensor_ptr_ == nullptr) == (other.status_tensor_ptr_ == nullptr))));
+           Equal(key_tensor_, other.key_tensor_, recurseDepth_) &&
+           Equal(value_tensor_, other.value_tensor_, recurseDepth_) &&
+           Equal(status_tensor_, other.status_tensor_, recurseDepth_);
   }
 
   std::string ToString() override {
@@ -1031,12 +1053,9 @@ class MapTensorData : public TensorData {
   TypePtr permit_filter_value_;
   TypePtr evict_filter_value_;
   ShapeVector value_shape_;
-  std::shared_ptr<TensorData> key_tensor_;
-  std::shared_ptr<TensorData> value_tensor_;
-  std::shared_ptr<TensorData> status_tensor_;
-  mindspore::tensor::TensorPtr key_tensor_ptr_;
-  mindspore::tensor::TensorPtr value_tensor_ptr_;
-  mindspore::tensor::TensorPtr status_tensor_ptr_;
+  TensorDataPtr key_tensor_;
+  TensorDataPtr value_tensor_;
+  TensorDataPtr status_tensor_;
 };
 
 class RowTensorData : public ItemData {
@@ -1047,21 +1066,15 @@ class RowTensorData : public ItemData {
     auto tensor_ptr = pyObj.cast<mindspore::tensor::RowTensorPtr>();
     data_type_ = tensor_ptr->data_type();
     shape_ = tensor_ptr->shape();
-    indices_ptr_ = tensor_ptr->GetIndices();
-    values_ptr_ = tensor_ptr->GetValues();
-    if (recurseDepth > 0) {
-      indices_ = std::make_shared<TensorData>(indices_ptr_, needSpecialize, recurseDepth);
-      values_ = std::make_shared<TensorData>(values_ptr_, needSpecialize, recurseDepth);
-    }
+    indices_ = CreateTensorData(tensor_ptr->GetIndices(), needSpecialize, recurseDepth);
+    values_ = CreateTensorData(tensor_ptr->GetValues(), needSpecialize, recurseDepth);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const RowTensorData &other = (const RowTensorData &)obj;
       return other.data_type_ == data_type_ && other.shape_ == shape_ &&
-             ((recurseDepth_ > 0 && *indices_ == *(other.indices_) && *values_ == *(other.values_)) ||
-              (recurseDepth_ <= 0 && (indices_ptr_ == nullptr) == (other.indices_ptr_ == nullptr) &&
-               (values_ptr_ == nullptr) == (other.values_ptr_ == nullptr)));
+             Equal(indices_, other.indices_, recurseDepth_) && Equal(values_, other.values_, recurseDepth_);
     }
     return false;
   }
@@ -1072,10 +1085,8 @@ class RowTensorData : public ItemData {
   }
 
  protected:
-  mindspore::tensor::TensorPtr indices_ptr_;
-  mindspore::tensor::TensorPtr values_ptr_;
-  std::shared_ptr<TensorData> indices_;
-  std::shared_ptr<TensorData> values_;
+  TensorDataPtr indices_;
+  TensorDataPtr values_;
   mindspore::TypeId data_type_;
   ShapeVector shape_;
 };
@@ -1088,21 +1099,15 @@ class COOTensorData : public ItemData {
     auto tensor_ptr = pyObj.cast<mindspore::tensor::COOTensorPtr>();
     data_type_ = tensor_ptr->data_type();
     shape_ = tensor_ptr->shape();
-    indices_ptr_ = tensor_ptr->GetIndices();
-    values_ptr_ = tensor_ptr->GetValues();
-    if (recurseDepth > 0) {
-      indices_ = std::make_shared<TensorData>(indices_ptr_, needSpecialize, recurseDepth);
-      values_ = std::make_shared<TensorData>(values_ptr_, needSpecialize, recurseDepth);
-    }
+    indices_ = CreateTensorData(tensor_ptr->GetIndices(), needSpecialize, recurseDepth);
+    values_ = CreateTensorData(tensor_ptr->GetValues(), needSpecialize, recurseDepth);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const COOTensorData &other = (const COOTensorData &)obj;
       return other.data_type_ == data_type_ && other.shape_ == shape_ &&
-             ((recurseDepth_ > 0 && *indices_ == *(other.indices_) && *values_ == *(other.values_)) ||
-              (recurseDepth_ <= 0 && (indices_ptr_ == nullptr) == (other.indices_ptr_ == nullptr) &&
-               (values_ptr_ == nullptr) == (other.values_ptr_ == nullptr)));
+             Equal(indices_, other.indices_, recurseDepth_) && Equal(values_, other.values_, recurseDepth_);
     }
     return false;
   }
@@ -1113,10 +1118,8 @@ class COOTensorData : public ItemData {
   }
 
  protected:
-  mindspore::tensor::TensorPtr indices_ptr_;
-  mindspore::tensor::TensorPtr values_ptr_;
-  std::shared_ptr<TensorData> indices_;
-  std::shared_ptr<TensorData> values_;
+  TensorDataPtr indices_;
+  TensorDataPtr values_;
   mindspore::TypeId data_type_;
   ShapeVector shape_;
 };
@@ -1129,24 +1132,17 @@ class CSRTensorData : public ItemData {
     auto tensor_ptr = pyObj.cast<mindspore::tensor::CSRTensorPtr>();
     data_type_ = tensor_ptr->data_type();
     shape_ = tensor_ptr->shape();
-    indices_ptr_ = tensor_ptr->GetIndices();
-    values_ptr_ = tensor_ptr->GetValues();
-    indptr_ptr_ = tensor_ptr->GetIndptr();
-    if (recurseDepth > 0) {
-      indices_ = std::make_shared<TensorData>(indices_ptr_, needSpecialize, recurseDepth);
-      values_ = std::make_shared<TensorData>(values_ptr_, needSpecialize, recurseDepth);
-      indptr_ = std::make_shared<TensorData>(indptr_ptr_, needSpecialize, recurseDepth);
-    }
+    indices_ = CreateTensorData(tensor_ptr->GetIndices(), needSpecialize, recurseDepth);
+    values_ = CreateTensorData(tensor_ptr->GetValues(), needSpecialize, recurseDepth);
+    indptr_ = CreateTensorData(tensor_ptr->GetIndptr(), needSpecialize, recurseDepth);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const CSRTensorData &other = (const CSRTensorData &)obj;
       return other.data_type_ == data_type_ && other.shape_ == shape_ &&
-             ((recurseDepth_ > 0 && *indices_ == *(other.indices_) && *values_ == *(other.values_) &&
-               *indptr_ == *(other.indptr_)) ||
-              (recurseDepth_ <= 0 && indices_ptr_ == other.indices_ptr_ && values_ptr_ == other.values_ptr_ &&
-               indptr_ptr_ == other.indptr_ptr_));
+             Equal(indices_, other.indices_, recurseDepth_) && Equal(values_, other.values_, recurseDepth_) &&
+             Equal(indptr_, other.indptr_, recurseDepth_);
     }
     return false;
   }
@@ -1158,12 +1154,9 @@ class CSRTensorData : public ItemData {
   }
 
  protected:
-  mindspore::tensor::TensorPtr indices_ptr_;
-  mindspore::tensor::TensorPtr values_ptr_;
-  mindspore::tensor::TensorPtr indptr_ptr_;
-  std::shared_ptr<TensorData> indices_;
-  std::shared_ptr<TensorData> values_;
-  std::shared_ptr<TensorData> indptr_;
+  TensorDataPtr indices_;
+  TensorDataPtr values_;
+  TensorDataPtr indptr_;
   mindspore::TypeId data_type_;
   ShapeVector shape_;
 };
@@ -1173,21 +1166,32 @@ class TensorDataData : public ItemData {
   TensorDataData(PyObject *obj, bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::Tensordata, needSpecialize, recurseDepth) {
     auto pyObj = py::cast<py::object>(obj);
-    data_ = pyObj.cast<mindspore::tensor::TensorDataPtr>();
-    size_ = data_->size();
-    itemsize_ = data_->itemsize();
-    nbytes_ = data_->nbytes();
-    ndim_ = data_->ndim();
+    auto data = pyObj.cast<mindspore::tensor::TensorDataPtr>();
+    size_ = data->size();
+    itemsize_ = data->itemsize();
+    nbytes_ = data->nbytes();
+    ndim_ = data->ndim();
+    if (specialized_) {
+      data_ptr_ = std::make_unique<uint8_t[]>(nbytes_);
+      if (data_ptr_ != nullptr) {
+        memcpy(data_ptr_.get(), data->data(), nbytes_);
+      }
+    } else {
+      data_ptr_.reset(nullptr);
+    }
   }
 
-  bool operator==(const ItemData &obj) override {
+  ~TensorDataData() override { data_ptr_.release(); }
+
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const TensorDataData &other = (const TensorDataData &)obj;
       if (specialized_) {
-        return data_->equals(*(other.data_));
+        return data_ptr_ != nullptr && other.data_ptr_ != nullptr && nbytes_ == other.nbytes_ &&
+               memcmp(data_ptr_.get(), other.data_ptr_.get(), nbytes_) == 0;
       } else {
         return size_ == other.size_ && itemsize_ == other.itemsize_ && nbytes_ == other.nbytes_ &&
-               ndim_ == other.ndim_ && (data_ == nullptr) == (other.data_ == nullptr);
+               ndim_ == other.ndim_ && (data_ptr_ == nullptr) == (other.data_ptr_ == nullptr);
       }
     }
     return false;
@@ -1199,7 +1203,7 @@ class TensorDataData : public ItemData {
   }
 
  protected:
-  mindspore::tensor::TensorDataPtr data_;
+  std::unique_ptr<uint8_t[]> data_ptr_;
   ssize_t size_;
   ssize_t itemsize_;
   ssize_t nbytes_;
@@ -1232,7 +1236,7 @@ class PrimitiveData : public ItemData {
     }
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const PrimitiveData &other = (const PrimitiveData &)obj;
       if (other.listK_.size() == listK_.size() && other.listV_.size() == listV_.size()) {
@@ -1304,7 +1308,7 @@ class CellData : public ItemData {
     Py_DECREF(ns);
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const CellData &other = (const CellData &)obj;
       for (size_t i = 0; i < listK_.size(); ++i) {
@@ -1339,7 +1343,7 @@ class UnknownData : public ItemData {
     refId_ = obj;
   }
 
-  bool operator==(const ItemData &obj) override {
+  bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       return refId_ == ((const UnknownData &)obj).refId_;
     }
@@ -1600,7 +1604,7 @@ class AttrGuard : public GuardItem {
     }
   }
 
-  virtual ~AttrGuard() {}
+  ~AttrGuard() = default;
 
   virtual bool Check(const PyFrameObject *frame) {
     PyObject *obj = GetObjectFromTrace(frame, var_);
