@@ -19,6 +19,7 @@
 #include "pybind_api/ir/cell_py.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/pi/utils/utils.h"
+#include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
 namespace jit {
@@ -586,7 +587,12 @@ class TypeData : public ItemData {
 
   bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
-      return refType_ == ((const TypeData &)obj).refType_;
+      PyTypeObject *otherType = ((const TypeData &)obj).refType_;
+      bool ret = refType_ == otherType;
+      if (!ret) {
+        ret = PyType_IsSubtype(refType_, otherType) || PyType_IsSubtype(otherType, refType_);
+      }
+      return ret;
     }
     return false;
   }
@@ -763,27 +769,50 @@ class MetaTensorData : public ItemData {
     } else {
       specialized_ = true;
     }
-    mindspore::tensor::MetaTensorPtr tensor_ptr;
+    mindspore::tensor::MetaTensorPtr tensor_ptr = nullptr;
     if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
       tensor_ptr = pyObj.cast<mindspore::tensor::MapTensorPtr>();
     } else if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
       tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
+    } else if (IsStubTensor(pyObj)) {
+      auto stub = PyObject_GetAttrString(obj, "stub");
+      if (stub != nullptr && stub != Py_None) {
+        is_stubtensor_ = true;
+        Py_DECREF(stub);
+      } else {
+        obj = PyObject_GetAttrString(obj, "tensor");
+        pyObj = py::cast<py::object>(obj);
+        Py_DECREF(obj);
+        tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
+      }
     } else {
       tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
     }
-    StoreTensor(tensor_ptr);
+    if (tensor_ptr != nullptr) {
+      StoreTensor(tensor_ptr);
+    } else {
+      obj = PyObject_GetAttrString(obj, "stub");
+      pyObj = py::cast<py::object>(obj);
+      auto ptr = pyObj.cast<mindspore::stub::StubNodePtr>();
+      StoreStubTensor(ptr);
+      Py_DECREF(obj);
+    }
   }
 
   bool operator==(const ItemData &obj) const override {
     if (ItemData::operator==(obj)) {
       const MetaTensorData &other = (const MetaTensorData &)obj;
-      bool ret = tid_ == other.tid_ && shape_ == other.shape_ && format_.compare(other.format_) == 0 &&
-                 host_format_.compare(other.host_format_) == 0 && is_parameter_ == other.is_parameter_ &&
-                 ((data_type_ == nullptr && other.data_type_ == nullptr) ||
-                  (data_type_ != nullptr && other.data_type_ != nullptr && *data_type_ == *(other.data_type_)));
-      if (is_parameter_ == true) {
-        ret = ret && ((param_ == nullptr && other.param_ == nullptr) ||
-                      (param_ != nullptr && other.param_ != nullptr && ParamInfoData::Equal(param_, other.param_)));
+      bool ret;
+      if (is_stubtensor_ || other.is_stubtensor_) {
+        ret = shape_ == other.shape_ && CheckDataType(other);
+      } else {
+        ret = tid_ == other.tid_ && shape_ == other.shape_ && format_.compare(other.format_) == 0 &&
+              host_format_.compare(other.host_format_) == 0 && is_parameter_ == other.is_parameter_ &&
+              CheckDataType(other);
+        if (is_parameter_ == true) {
+          ret = ret && ((param_ == nullptr && other.param_ == nullptr) ||
+                        (param_ != nullptr && other.param_ != nullptr && ParamInfoData::Equal(param_, other.param_)));
+        }
       }
       return ret;
     }
@@ -802,8 +831,14 @@ class MetaTensorData : public ItemData {
     for (size_t i = 0; i < shape_.size(); ++i) {
       shape += DESC_INDEX_V(shape_, i);
     }
+    std::string is_stubtensor = is_stubtensor_ ? "true" : "false";
     return DESC_STRING(tid_) + DESC(format_) + DESC(host_format_) + DESC_TOSTRING(data_type_) +
-           DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape);
+           DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape) + DESC(is_stubtensor);
+  }
+
+  bool CheckDataType(const MetaTensorData &other) const {
+    return (data_type_ == nullptr && other.data_type_ == nullptr) ||
+           (data_type_ != nullptr && other.data_type_ != nullptr && *data_type_ == *(other.data_type_));
   }
 
   void StoreTensor(mindspore::tensor::MetaTensorPtr tensor_ptr) {
@@ -812,9 +847,25 @@ class MetaTensorData : public ItemData {
     mindspore::tensor::DeviceInfo info = tensor_ptr->device_info();
     format_ = info.format_;
     host_format_ = info.host_format_;
-    data_type_ = info.data_type_ != nullptr ? info.data_type_->Clone() : nullptr;
+    data_type_ = tensor_ptr->Dtype();
     is_parameter_ = tensor_ptr->is_parameter();
     param_ = tensor_ptr->param_info() != nullptr ? tensor_ptr->param_info()->Clone() : nullptr;
+  }
+
+  void StoreStubTensor(mindspore::stub::StubNodePtr stub_ptr) {
+    auto base = stub_ptr->ToAbstract();
+    auto shape = base->BuildShape()->cast<abstract::ShapePtr>();
+    if (shape && !shape->IsDynamic()) {
+      shape_ = shape->shape();
+    } else {
+      shape_ = {};
+    }
+    auto dt = base->BuildType();
+    if (dt->isa<mindspore::TensorType>()) {
+      data_type_ = dt->cast<std::shared_ptr<mindspore::TensorType>>()->element();
+    } else {
+      data_type_ = dt;
+    }
   }
 
   mindspore::TypeId tid_;
@@ -823,6 +874,7 @@ class MetaTensorData : public ItemData {
   std::string host_format_;
   TypePtr data_type_;
   bool is_parameter_;
+  bool is_stubtensor_ = false;
   mindspore::ParamInfoPtr param_;
 };
 
@@ -835,15 +887,40 @@ class TensorData : public MetaTensorData {
   }
 
   TensorData(PyObject *obj, bool needSpecialize, int recurseDepth) : MetaTensorData(obj, needSpecialize, recurseDepth) {
+    is_stubtensor_ = false;
     tp_ = ItemType::Tensor;
     auto pyObj = py::cast<py::object>(obj);
-    mindspore::tensor::TensorPtr tensor_ptr;
+    mindspore::tensor::TensorPtr tensor_ptr = nullptr;
     if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
       tensor_ptr = pyObj.cast<mindspore::tensor::MapTensorPtr>();
+    } else if (IsStubTensor(pyObj)) {
+      if (specialized_) {
+        pyObj = python_adapter::CallPyObjMethod(pyObj, "stub_sync");
+        tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
+      } else {
+        auto stub = PyObject_GetAttrString(obj, "stub");
+        if (stub != nullptr && stub != Py_None) {
+          is_stubtensor_ = true;
+          Py_DECREF(stub);
+        } else {
+          obj = PyObject_GetAttrString(obj, "tensor");
+          pyObj = py::cast<py::object>(obj);
+          Py_DECREF(obj);
+          tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
+        }
+      }
     } else {
       tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
     }
-    StoreTensor(tensor_ptr);
+    if (tensor_ptr != nullptr) {
+      StoreTensor(tensor_ptr);
+    } else {
+      obj = PyObject_GetAttrString(obj, "stub");
+      pyObj = py::cast<py::object>(obj);
+      auto ptr = pyObj.cast<mindspore::stub::StubNodePtr>();
+      StoreStubTensor(ptr);
+      Py_DECREF(obj);
+    }
   }
 
   ~TensorData() override { data_ptr_.release(); }
@@ -865,6 +942,9 @@ class TensorData : public MetaTensorData {
     }
     bool ret = MetaTensorData::operator==(obj);
     const TensorData &other = (const TensorData &)obj;
+    if (is_stubtensor_ || other.is_stubtensor_) {
+      return ret;
+    }
     ret = ret && other.init_flag_ == init_flag_ && other.is_forward_output_ == is_forward_output_ &&
           /*other.id_.compare(id_) == 0 &&*/ other.graph_output_ == graph_output_ &&
           other.specialized_ == specialized_ && IsBaseShapePtr(other) && IsCastDtype(other) &&
@@ -880,18 +960,7 @@ class TensorData : public MetaTensorData {
         return false;
       }
     }
-    if (specialized_) {
-      if (data_ptr_ == nullptr || other.data_ptr_ == nullptr) {
-        ret = data_len_ == other.data_len_;
-      } else if (data_len_ == other.data_len_) {
-        ret = memcmp(data_ptr_.get(), other.data_ptr_.get(), data_len_) == 0;
-      } else {
-        ret = false;
-      }
-    } else {
-      ret = data_len_ == other.data_len_;
-    }
-    return ret;
+    return CheckData(other);
   }
 
   std::string ToString() override {
@@ -911,7 +980,24 @@ class TensorData : public MetaTensorData {
     return ret;
   }
 
+  bool CheckData(const TensorData &other) const {
+    bool ret;
+    if (specialized_) {
+      if (data_ptr_ == nullptr || other.data_ptr_ == nullptr) {
+        ret = data_len_ == other.data_len_;
+      } else if (data_len_ == other.data_len_) {
+        ret = memcmp(data_ptr_.get(), other.data_ptr_.get(), data_len_) == 0;
+      } else {
+        ret = false;
+      }
+    } else {
+      ret = data_len_ == other.data_len_;
+    }
+    return ret;
+  }
+
   void StoreTensor(mindspore::tensor::TensorPtr tensor_ptr) {
+    MetaTensorData::StoreTensor(tensor_ptr);
     init_flag_ = tensor_ptr->is_init();
     is_forward_output_ = tensor_ptr->is_forward_output();
     id_ = tensor_ptr->id();
@@ -1369,6 +1455,9 @@ template <typename T>
 ItemDataPtr CreateMutablePyData(PyObject *obj, bool need_specialize, int recurse_depth) {
   return std::make_shared<T>(obj, false, recurse_depth);
 }
+static bool CheckTensorObject(PyObject *obj) {
+  return py::isinstance<mindspore::tensor::Tensor>(obj) || IsStubTensor(py::cast<py::object>(obj));
+}
 static const std::vector<std::pair<CheckPyObjectFunc, CreatePyObjectFunc>> kFuncPyObjectConverter = {
   {[](PyObject *obj) -> bool { return PyLong_Check(obj) && !PyBool_Check(obj); }, CreatePyData<IntData>},
   {[](PyObject *obj) -> bool { return !!PyFloat_Check(obj); }, CreatePyData<FloatData>},
@@ -1390,7 +1479,7 @@ static const std::vector<std::pair<CheckPyObjectFunc, CreatePyObjectFunc>> kFunc
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::Type>(obj); }, CreatePyData<TensorTypeData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::MapTensor>(obj); },
    CreatePyData<MapTensorData>},
-  {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::Tensor>(obj); }, CreatePyData<TensorData>},
+  {[](PyObject *obj) -> bool { return CheckTensorObject(obj); }, CreatePyData<TensorData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::ParamInfo>(obj); }, CreatePyData<ParamInfoData>},
   {[](PyObject *obj) -> bool { return py::isinstance<mindspore::tensor::MetaTensor>(obj); },
    CreatePyData<MetaTensorData>},
@@ -1425,12 +1514,14 @@ static ItemDataPtr CreateItem(PyObject *obj, bool need_specialize, int recurse_d
   }
   if (recurse_depth < -1) {
     if (obj != NULL && obj != Py_None) {
+      PyObject *py_type;
       py::object py_obj = py::reinterpret_borrow<py::object>(obj);
       if (IsStubTensor(py_obj)) {
-        py_obj = python_adapter::CallPyObjMethod(py_obj, "stub_sync");
-        obj = py_obj.ptr();
+        py_type = GetMsTensorType();
+      } else {
+        py_type = reinterpret_cast<PyObject *>(Py_TYPE(obj));
       }
-      return std::make_shared<TypeData>(reinterpret_cast<PyObject *>(Py_TYPE(obj)), false, 0);
+      return std::make_shared<TypeData>(py_type, false, 0);
     } else {
       return std::make_shared<ItemData>(ItemType::PyNull, false, 0);
     }
@@ -1438,11 +1529,6 @@ static ItemDataPtr CreateItem(PyObject *obj, bool need_specialize, int recurse_d
   recurse_depth -= 1;
   ItemDataPtr dp;
   if (obj != NULL && obj != Py_None) {
-    py::object py_obj = py::reinterpret_borrow<py::object>(obj);
-    if (IsStubTensor(py_obj)) {
-      py_obj = python_adapter::CallPyObjMethod(py_obj, "stub_sync");
-      obj = py_obj.ptr();
-    }
     dp = CreateData(obj, need_specialize, recurse_depth);
   } else {
     dp = std::make_shared<ItemData>(ItemType::PyNull, need_specialize, recurse_depth);
@@ -1663,7 +1749,15 @@ GuardItemPtr GuardEqual(TracePtr obj, bool needSpecialize, int recurseDepth) {
 
 GuardItemPtr GuardType(TracePtr obj) { return std::make_shared<TypeGuard>(obj); }
 
-GuardItemPtr GuardId(TracePtr obj) { return std::make_shared<IdGuard>(obj); }
+GuardItemPtr GuardId(TracePtr obj) {
+  auto py_obj = obj->GetObject();
+  auto pyObj = py::cast<py::object>(obj->GetObject());
+  if (IsStubTensor(pyObj) || py::isinstance<mindspore::tensor::Tensor>(py_obj)) {
+    return GuardEqual(obj, false, INT_MAX);
+  } else {
+    return std::make_shared<IdGuard>(obj);
+  }
+}
 
 GuardItemPtr GuardAttr(TracePtr obj) {
   if (obj->GetTraceType() != TraceType::Attr) {
@@ -1681,6 +1775,32 @@ bool IsPyObjectEqual(PyObject *src, PyObject *dst) {
   ItemDataPtr dst_item = CreateItem(dst, true, INT_MAX);
   return *src_item == *dst_item;
 }
+
+static PyObject *g_ms_module = nullptr;
+static PyObject *g_tensor_type = nullptr;
+
+static bool InitMsModule() {
+  if (g_ms_module == nullptr) {
+    g_ms_module = PyImport_ImportModule("mindspore");
+  }
+  return g_ms_module != nullptr && g_ms_module != Py_None;
+}
+
+static bool InitMsTensor() {
+  if (g_tensor_type == nullptr && InitMsModule()) {
+    g_tensor_type = PyObject_GetAttrString(g_ms_module, "Tensor");
+  }
+  return g_tensor_type != nullptr && g_tensor_type != Py_None && PyType_Check(g_tensor_type);
+}
+
+PyObject *GetMsTensorType() {
+  if (InitMsTensor()) {
+    return g_tensor_type;
+  } else {
+    return nullptr;
+  }
+}
+
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore
