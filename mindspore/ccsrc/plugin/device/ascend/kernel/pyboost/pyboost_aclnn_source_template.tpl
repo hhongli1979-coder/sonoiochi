@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/pyboost/auto_generate/${op_name_lower}.h"
+#include "plugin/device/ascend/kernel/pyboost/auto_generate/${operator_name}.h"
 ${customize_include}
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
