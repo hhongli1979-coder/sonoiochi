@@ -183,7 +183,9 @@ abstract::TupleShapePtr MaxPoolWithArgmaxInferShape(const PrimitivePtr &primitiv
   Format format = Format(CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat)));
   const int64_t x_rank = 4;
   (void)CheckAndConvertUtils::CheckInteger("x_rank", SizeToLong(in_shape.size()), kEqual, x_rank, op_name);
+  MS_LOG(ERROR) << "==========186 kernel_name'" << op_name;
   auto kernel_size = GetValue<std::vector<int64_t>>(primitive->GetAttr(kKernelSize));
+  MS_LOG(ERROR) << "==========187 kernel_name'" << op_name;
   auto mode_str = primitive->GetAttr(kPadMode)->ToString();
   std::transform(mode_str.begin(), mode_str.end(), mode_str.begin(), ::toupper);
   PadMode pad_mode = PadMode::PAD;
@@ -194,7 +196,9 @@ abstract::TupleShapePtr MaxPoolWithArgmaxInferShape(const PrimitivePtr &primitiv
   }
   MS_EXCEPTION_IF_CHECK_FAIL((pad_mode == PadMode::SAME || pad_mode == PadMode::VALID),
                              "MaxPoolWithArgmax only supports pad mode 'SANE' or 'VALID', but get " + mode_str);
+  MS_LOG(ERROR) << "==========188 kernel_name'" << op_name;
   auto strides = GetValue<std::vector<int64_t>>(primitive->GetAttr(kStrides));
+  MS_LOG(ERROR) << "==========189 kernel_name'" << op_name;
   const int64_t attr_size = 4;
   (void)CheckAndConvertUtils::CheckInteger("kernel size", SizeToLong(kernel_size.size()), kEqual, attr_size, op_name);
   (void)CheckAndConvertUtils::CheckInteger("strides size", SizeToLong(strides.size()), kEqual, attr_size, op_name);

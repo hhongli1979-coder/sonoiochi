@@ -44,7 +44,7 @@ BaseShapePtr ExpandDimsFuncImpl::InferShape(const PrimitivePtr &primitive,
     expand_dims_shape.assign(input_x_shape_vec.begin(), input_x_shape_vec.end());
     (void)expand_dims_shape.insert(expand_dims_shape.begin() + axis, 1);
   }
-
+  MS_LOG(ERROR) << "==========Shape: " << ShapeVectorToString(expand_dims_shape);
   return std::make_shared<abstract::TensorShape>(expand_dims_shape);
 }
 

@@ -89,10 +89,15 @@ int ExtractImagePatchesKernelMod::Resize(const std::vector<KernelTensor *> &inpu
   input_row_size_ = t_input_shape[kIndex1];
 
   // get attr
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   auto ksizes = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   auto strides = inputs[kIndex2]->GetValueWithCheck<std::vector<int64_t>>();
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   auto rates = inputs[kIndex3]->GetValueWithCheck<std::vector<int64_t>>();
+  MS_LOG(ERROR) << "==========" << kernel_name_;
   mindspore::PadMode padding = static_cast<mindspore::PadMode>(inputs[kIndex4]->GetValueWithCheck<int64_t>());
+  MS_LOG(ERROR) << "==========" << kernel_name_;
 
   // After arg_handle: to_kernel_sizes, the ksizes tuple will return (input[2], input[3]).
   // strides and rates are the same as ksizes.

@@ -46,6 +46,7 @@ bool InstanceNormGradGpuKernelMod::Init(const std::vector<KernelTensor *> &input
     primitive_->HasAttr("inplace_algo") ? GetValue<std::string>(primitive_->GetAttr("inplace_algo")) : "cover";
   beta_data_diff_ = inplace_algo == "cover" ? 0 : 1;
   cudnn_data_type_ = GetCudnnDataType(TypeIdLabel(inputs[kIndex0]->dtype_id()));
+  MS_LOG(ERROR) << "==========" << kernel_name_;
 
   if (!MatchKernelFunc(kernel_name_, inputs, outputs)) {
     return false;

@@ -23,6 +23,23 @@ from mindspore.ops.functional import vmap
 from mindspore.ops.operations import _inner_ops as inner
 
 
+
+
+
+
+# class Net(nn.Cell):
+#     def __init__(self, op, axis):
+#         super(Net, self).__init__()
+#         if op == "Cummin":
+#             self.op = inner.Cummin(axis)
+#         elif op == "Cummax":
+#             self.op = ops.Cummax(axis)
+#         else:
+#             raise ValueError("op value error.")
+
+#     def construct(self, x):
+#         return self.op(x)
+
 class Net(nn.Cell):
     def __init__(self, op):
         super(Net, self).__init__()
@@ -36,6 +53,28 @@ class Net(nn.Cell):
     def construct(self, x, axis):
         return self.op(x, axis)
 
+
+# def cum_minmax_compare(op, x, expected, axis, data_type, is_vmap=False):
+#     x = np.array(x).astype(data_type)
+#     expected = (np.array(expected[0]).astype(data_type), np.array(expected[1]).astype(data_type))
+
+#     # Pynative
+#     context.set_context(mode=context.PYNATIVE_MODE, device_target="GPU")
+#     if not is_vmap:
+#         output = Net(op, axis)(Tensor(x))
+#     else:
+#         output = VmapNet(op, axis)(Tensor(x))
+#     assert np.allclose(output[0].asnumpy(), expected[0], equal_nan=True)
+#     assert np.allclose(output[1].asnumpy(), expected[1])
+
+#     # Graph
+#     context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
+#     if not is_vmap:
+#         output = Net(op, axis)(Tensor(x))
+#     else:
+#         output = VmapNet(op, axis)(Tensor(x))
+#     assert np.allclose(output[0].asnumpy(), expected[0], equal_nan=True)
+#     assert np.allclose(output[1].asnumpy(), expected[1])
 
 def cum_minmax_compare(op, x, expected, axis, data_type, is_vmap=False):
     x = np.array(x).astype(data_type)
@@ -134,6 +173,15 @@ def test_cumminmax_nan(data_type):
     cum_minmax_compare("Cummin", x, cummin_output, axis, data_type)
     cum_minmax_compare("Cummax", x, cummax_output, axis, data_type)
 
+
+# class VmapNet(nn.Cell):
+#     def __init__(self, op, axis):
+#         super(VmapNet, self).__init__()
+#         self.net = Net(op=op, axis=axis)
+#         self.ops = vmap(self.net, in_axes=0, out_axes=0)
+
+#     def construct(self, x):
+#         return self.ops(x)
 
 class VmapNet(nn.Cell):
     def __init__(self, op):
