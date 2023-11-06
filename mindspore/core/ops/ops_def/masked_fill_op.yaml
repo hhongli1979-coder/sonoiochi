@@ -1,0 +1,18 @@
+#operator masked_fill
+masked_fill:
+  args:
+    selfRef:
+      dtype: tensor
+    mask:
+      dtype: tensor
+    value:
+      dtype: tensor
+      type_cast: number
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: MaskedFill
+  pyboost: True
+
+
