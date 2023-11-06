@@ -83,6 +83,24 @@ void SetSummaryNodesRefCount(const KernelGraph *graph) {
   }
 }
 
+bool IsUsedBySummaryNode(const AnfNodePtr &node, const KernelGraph *graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  if (!graph->summary_node_exist()) {
+    return false;
+  }
+  const std::map<std::string, std::pair<AnfNodePtr, int>> &summary_nodes = graph->summary_nodes();
+  if (summary_nodes.empty()) {
+    return false;
+  }
+
+  for (const auto &item : summary_nodes) {
+    if (node == item.second.first) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool EnableBackendCompileCache(const FuncGraphPtr &func_graph, const device::DeviceType &device_type) {
   if (!CompileCacheEnable()) {
     return false;
@@ -225,8 +243,8 @@ void OptimizeNopNode(KernelGraph *graph) {
       continue;
     }
     // The nopnode which satisfies the following conditions cannot be eliminated and set to ref node:
-    // 1.dynamic shape 2.side effect 3. must not be eliminated.
-    if (graph->is_dynamic_shape() || common::AnfAlgo::HasMonadInput(cnode)) {
+    // 1.dynamic shape 2.side effect 3.used by summary node.
+    if (graph->is_dynamic_shape() || common::AnfAlgo::HasMonadInput(cnode) || IsUsedBySummaryNode(cnode, graph)) {
       (void)new_execution_order.emplace_back(cnode);
       (void)nop_nodes_need_set_ref.emplace_back(cnode);
     } else {
