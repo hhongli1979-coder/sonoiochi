@@ -58,11 +58,11 @@ TensorStorageInfoPtrList ViewCalcImpl(const PrimitivePtr &prim, const tensor::Te
                                       const std::vector<int64_t> &shape) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   auto old_tensor_info = GetOldTensorInfo(input_tensor);
-  auto old_shape = old_tensor_info->old_shape;
+  const auto &old_shape = old_tensor_info->old_shape;
   auto storage_offset = old_tensor_info->old_offset;
 
-  auto new_shape = update_shape(old_shape, shape);
-  auto new_strides = GetOriStrides(new_shape);
+  const auto &new_shape = update_shape(old_shape, shape);
+  const auto &new_strides = GetOriStrides(new_shape);
   auto new_storage_info =
     std::make_shared<TensorStorageInfo>(new_shape, new_strides, storage_offset, old_tensor_info->ori_shape,
                                         old_tensor_info->ori_strides, IsContiguous(new_shape, new_strides));
