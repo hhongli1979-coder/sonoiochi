@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,10 +18,11 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_SHAPE_CALC_KERNEL_H_
 
 #include <map>
+#include <set>
 #include <vector>
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "plugin/factory/ms_factory.h"
-#include "mindspore/core/ops/shape_calc.h"
+#include "ir/functor.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,7 +32,6 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
   ~ShapeCalcCpuKernelMod() override = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
-
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
@@ -44,10 +44,15 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
                                 const std::vector<KernelTensor *> &outputs) override;
 
  private:
-  ShapeCalcFunctorPtr functor_{nullptr};
+  ShapeVector GetInt64ValueFromAddr(void *addr, size_t idx);
+  ShapeCalcBaseFunctorPtr functor_{nullptr};
+  std::vector<bool> value_depend_;
   std::vector<int64_t> inputs_size_;
   std::vector<TypeId> inputs_type_;
+  ShapeArray input_shapes_;
   ShapeArray outs_shape_;
+  std::vector<std::vector<size_t>> pos_idx_;
+  bool is_dynamic_len_out_{false};
 };
 }  // namespace kernel
 }  // namespace mindspore
