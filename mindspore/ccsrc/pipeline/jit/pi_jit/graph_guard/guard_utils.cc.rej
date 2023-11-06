@@ -1,0 +1,26 @@
+--- mindspore/ccsrc/pipeline/jit/pi_jit/graph_guard/guard_utils.cc
++++ mindspore/ccsrc/pipeline/jit/pi_jit/graph_guard/guard_utils.cc
+@@ -19,6 +19,7 @@
+ #include "pybind_api/ir/cell_py.h"
+ #include "include/common/utils/convert_utils_py.h"
+ #include "pipeline/jit/pi_jit/utils/utils.h"
++#include "include/common/utils/stub_tensor.h"
+ 
+ namespace mindspore {
+ namespace jit {
+@@ -830,8 +859,14 @@ class MetaTensorData : public ItemData {
+     for (size_t i = 0; i < shape_.size(); ++i) {
+       shape += DESC_INDEX_V(shape_, i);
+     }
++    std::string is_stubtensor = is_stubtensor_ ? "true" : "false";
+     return DESC_STRING(tid_) + DESC(format_) + DESC(host_format_) + DESC_TOSTRING(data_type_) +
+-           DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape);
++           DESC_STRING(is_parameter_) + DESC(param_desc) + DESC(shape) + DESC(is_stubtensor);
++  }
++
++  bool CheckDataType(const MetaTensorData &other) const {
++    return (data_type_ == nullptr && other.data_type_ == nullptr) ||
++           (data_type_ != nullptr && other.data_type_ != nullptr && *data_type_ == *(other.data_type_));
+   }
+ 
+   void StoreTensor(mindspore::tensor::MetaTensorPtr tensor_ptr) {

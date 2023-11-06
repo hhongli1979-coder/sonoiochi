@@ -1,0 +1,10 @@
+--- mindspore/ccsrc/pipeline/jit/pi_jit/graph_guard/infer.cc
++++ mindspore/ccsrc/pipeline/jit/pi_jit/graph_guard/infer.cc
+@@ -26,6 +26,7 @@
+ #include "ir/cell.h"
+ #include "pipeline/jit/ps/resource.h"
+ #include "pipeline/jit/pi_jit/pydef.h"
++#include "pipeline/jit/pi_jit/graph_guard/guard_utils.h"
+ 
+ namespace mindspore {
+ namespace parse {
