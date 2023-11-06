@@ -29,17 +29,18 @@
 namespace mindspore {
 namespace kernel {
 template <typename T>
-class UnpackFwdGpuKernelMod : public NativeGpuKernelMod {
+class UnstackFwdGpuKernelMod : public NativeGpuKernelMod {
  public:
-  UnpackFwdGpuKernelMod()
+  UnstackFwdGpuKernelMod()
       : axis_(0), is_null_input_(false), output_num_(0), input_size_(1), dims_after_axis_(1), outputs_host_(nullptr) {}
-  ~UnpackFwdGpuKernelMod() override = default;
+  ~UnstackFwdGpuKernelMod() override = default;
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override {
     if (is_null_input_) {
       return true;
     }
+
     T *input = GetDeviceAddress<T>(inputs, 0);
     T **outputs_array = GetDeviceAddress<T *>(workspace, 0);
     for (size_t i = 0; i < outputs.size(); i++) {
@@ -57,28 +58,25 @@ class UnpackFwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
-    constexpr size_t input_num = 1;
+    constexpr size_t input_num = 2;
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num, kernel_name_);
     return true;
   }
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
-    if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
-      return ret;
-    }
-    axis_ = static_cast<int32_t>(GetValue<int64_t>(primitive_->GetAttr("axis")));
+    axis_ = LongToInt(inputs[kIndex1]->GetValueWithCheck<int64_t>());
     auto input_shape = inputs[kIndex0]->GetDeviceShapeVector();
     if (axis_ < 0) {
       axis_ += SizeToInt(input_shape.size());
     }
-    // To do:
-    // origin_data_format_ = GetValue<std::string>(primitive_->GetAttr("operator_origin_format"));
-    // auto input_format = FormatEnumToString(inputs[0]->format());
-    // axis_ = AxisTransform(origin_data_format_, input_format, axis_);
+    auto origin_data_format = kOpFormat_DEFAULT;
+    auto input_format = FormatEnumToString(inputs[0]->format());
+    axis_ = AxisTransform(origin_data_format, input_format, axis_);
 
-    output_num_ = LongToSize(GetValue<int64_t>(primitive_->GetAttr("num")));
+    output_num_ = outputs.size();
     outputs_host_ = std::make_unique<T *[]>(output_num_);
-    ResetResource();
+
+    Reset();
 
     for (size_t i = 0; i < output_num_; i++) {
       size_t _size = 1;
@@ -109,7 +107,7 @@ class UnpackFwdGpuKernelMod : public NativeGpuKernelMod {
   }
 
  private:
-  void ResetResource() noexcept {
+  void Reset() {
     is_null_input_ = false;
     input_size_ = 1;
     dims_after_axis_ = 1;
@@ -123,7 +121,6 @@ class UnpackFwdGpuKernelMod : public NativeGpuKernelMod {
   size_t input_size_;
   size_t dims_after_axis_;
   std::unique_ptr<T *[]> outputs_host_;
-  std::string origin_data_format_{};
 };
 }  // namespace kernel
 }  // namespace mindspore

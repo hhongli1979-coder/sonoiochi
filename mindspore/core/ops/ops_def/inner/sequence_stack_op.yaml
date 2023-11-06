@@ -1,0 +1,12 @@
+#operator sequence_stack
+sequence_stack:
+    args:
+        input_x:
+            dtype: tuple[tensor]
+            type_cast: list[tensor]
+        axis:
+            dtype: int
+            init: 0
+    returns:
+        output:
+            dtype: tensor

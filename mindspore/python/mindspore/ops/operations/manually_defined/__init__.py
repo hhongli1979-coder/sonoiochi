@@ -17,8 +17,6 @@
 Manually-defined operators.
 """
 
-from . import ops_def
-
 from .ops_def import *
 
 __all__ = []

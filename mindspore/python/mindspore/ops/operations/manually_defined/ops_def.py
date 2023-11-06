@@ -25,6 +25,7 @@ from mindspore.ops.auto_generate import gen_arg_handler as handler
 from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore._c_expression import Tensor as Tensor_
 
+
 class ScalarDiv(Primitive):
     r"""
     Computes the quotient of dividing the first input scalar by the second input scalar element-wise.
@@ -502,8 +503,10 @@ class ScalarBool(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarBool"""
+
     def __call__(self, x):
         return bool(x)
+
 
 scalar_div = ScalarDiv()
 scalar_mod = ScalarMod()
@@ -887,3 +890,10 @@ def infer_value_for_Tile(x, multiples):
     if x is None or multiples is None or None in multiples:
         return None
     return Tensor(np.tile(x.asnumpy(), multiples))
+
+
+def infer_value_for_Stack(input_x, axis):
+    if input_x is None or None in input_x or axis is None:
+        return None
+    input_np_array = [item.asnumpy() for item in input_x]
+    return Tensor(np.stack(input_np_array, axis=axis))

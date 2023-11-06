@@ -1465,6 +1465,7 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
   }
   // If there is dynamic input, set the dyn_input_sizes as an attribute and update the inputs.
   if (std::any_of(dyn_input_sizes.begin(), dyn_input_sizes.end(), [](int64_t s) { return s >= 0; })) {
+    plant_inputs[0] = AnfAlgo::ChangePrimitiveNodeAsSkipCheckInputNum(plant_inputs[0]);
     auto new_cnode = NewCNode(plant_inputs, graph, {cnode_ptr});
     MS_EXCEPTION_IF_NULL(new_cnode);
     new_cnode->set_abstract(cnode_ptr->abstract());

@@ -19,7 +19,7 @@ import mindspore.nn as nn
 import mindspore.ops as ops
 from mindspore import Tensor, context
 from mindspore.common import mutable
-from mindspore.ops.operations._sequence_ops import SequenceStack
+from mindspore.ops.auto_generate.gen_inner_ops_def import SequenceStack
 from sequence_help import context_prepare
 
 context.set_context(mode=context.GRAPH_MODE)

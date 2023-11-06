@@ -137,7 +137,6 @@ from ..deprecated import (identity, DropoutDoMask, MaxPoolWithArgmax,
                           TensorAdd, InplaceUpdate, ScatterNonAliasingAdd,
                           BatchToSpaceND, Unpack, GatherV2, DynamicShape, ScalarToArray, Pack)
 
-
 __all__ = [
     'HSVToRGB',
     'CeLU',

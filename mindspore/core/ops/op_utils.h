@@ -30,6 +30,7 @@
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
 #include "mindspore/core/ops/math_ops.h"
+#include "mindapi/base/macros.h"
 
 #ifndef MS_UNLIKELY
 #ifdef _MSC_VER
