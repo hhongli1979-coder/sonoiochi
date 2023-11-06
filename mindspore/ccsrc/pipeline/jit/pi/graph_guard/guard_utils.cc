@@ -674,8 +674,7 @@ class TensorTypeData : public ItemData {
   TensorTypeData(PyObject *obj, bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::TensorType, needSpecialize, recurseDepth) {
     auto pyObj = py::cast<py::object>(obj);
-    auto ptr = pyObj.cast<mindspore::TypePtr>();
-    tpp_ = ptr->Clone();
+    tpp_ = pyObj.cast<mindspore::TypePtr>();
   }
 
   bool operator==(const ItemData &obj) const override {
