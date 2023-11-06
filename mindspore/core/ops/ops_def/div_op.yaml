@@ -1,0 +1,19 @@
+#operator div
+div:
+  args:
+    input:
+      dtype: tensor
+      type_cast: number
+    other:
+      dtype: tensor
+      type_cast: number
+  args_signature:
+    same_type: (x, y)
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Div
+  pyboost: True
+
+

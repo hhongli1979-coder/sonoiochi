@@ -6,9 +6,13 @@ greater_equal:
     other:
       dtype: tensor
       type_cast: number
+  args_signature:
+    same_type: (x, y)
   returns:
     output:
       dtype: tensor
   class:
     name: GreaterEqual
   pyboost: True
+
+
