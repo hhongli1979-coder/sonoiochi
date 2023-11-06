@@ -20,6 +20,8 @@
 #include <functional>
 #include <unordered_set>
 #include <utility>
+#include "include/common/utils/utils.h"
+#include "ir/anf.h"
 #include "ops/sequence_ops.h"
 #include "ops/math_ops.h"
 #include "ops/array_ops.h"
@@ -449,8 +451,10 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
     return res;
   }
 
-  auto out =
-    Emit(kShapeCalcOpName, inputs, {{kAttrFunctor, functor}, {ops::kAttrValueDepend, MakeValue(value_depend)}});
+  auto out = Emit(kShapeCalcOpName, inputs,
+                  {{kAttrFunctor, functor},
+                   {ops::kAttrValueDepend, MakeValue(value_depend)},
+                   {kAttrInputIsDynamicShape, MakeValue(true)}});
   MS_EXCEPTION_IF_NULL(out);
   auto abs = out->abstract();
   MS_EXCEPTION_IF_NULL(abs);

@@ -49,6 +49,12 @@ bool TryGetValueArg(const AbstractBasePtr &abs, ShapeArray *args, std::vector<st
   size_t offset_base = args->size();
   pos_idx->push_back(std::vector<size_t>{offset_base});
   auto value_ptr = abs->GetValue();
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  if (!ops::IsValueKnown(value_ptr)) {
+    args->push_back(ShapeVector{});
+    return false;
+  }
+
   if (value_ptr->isa<Int64Imm>()) {
     auto scalar_optional = ops::GetScalarValue<int64_t>(value_ptr);
     if (scalar_optional.has_value()) {
@@ -160,7 +166,7 @@ class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
     }
 
     // multiple outputs
-    if (!is_dynamic_sequence && primitive->HasAttr(kOutputRealTuple)) {
+    if (!is_dynamic_sequence && primitive->HasAttr(kOutputRealTuple) && !out.empty()) {
       auto first_len = out[0];
       if (std::any_of(out.begin() + 1, out.end(), [first_len](int64_t len) { return first_len != len; })) {
         MS_LOG(EXCEPTION) << "For 'ShapeCalc', each output should have same size in dynamic length case.";
