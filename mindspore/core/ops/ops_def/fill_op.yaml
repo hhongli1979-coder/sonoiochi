@@ -1,0 +1,16 @@
+#operator fill
+fill:
+  args:
+    shape:
+      dtype: tuple[int]
+      type_cast: tensor
+    value:
+      dtype: number
+      type_cast: tensor
+  returns:
+    y:
+      dtype: tensor
+  class:
+    name: FillV2
+  function:
+    name: fill_
