@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,7 +19,6 @@
 #include <algorithm>
 #include "src/extendrt/delegate/tensorrt/tensorrt_utils.h"
 #include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/unstack.h"
 
 namespace mindspore::lite {
 int SplitTensorRT::IsSupport(const BaseOperatorPtr &base_operator, const std::vector<TensorInfo> &in_tensors,

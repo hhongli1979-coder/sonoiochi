@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PACK_CPU_KERNEL_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PACK_CPU_KERNEL_H_
+#ifndef MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_STACK_CPU_KERNEL_H_
+#define MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_STACK_CPU_KERNEL_H_
 
 #include <vector>
 #include <memory>
@@ -27,13 +27,10 @@
 
 namespace mindspore {
 namespace kernel {
-using complex64 = std::complex<float>;
-using complex128 = std::complex<double>;
-
-class PackFwdCpuKernelMod : public NativeCpuKernelMod {
+class StackFwdCpuKernelMod : public NativeCpuKernelMod {
  public:
-  PackFwdCpuKernelMod() = default;
-  ~PackFwdCpuKernelMod() override = default;
+  StackFwdCpuKernelMod() = default;
+  ~StackFwdCpuKernelMod() override = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
@@ -47,7 +44,7 @@ class PackFwdCpuKernelMod : public NativeCpuKernelMod {
   template <typename T>
   bool LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                     const std::vector<kernel::KernelTensor *> &outputs);
-  using PackFunc = std::function<bool(PackFwdCpuKernelMod *, const std::vector<kernel::KernelTensor *> &,
+  using PackFunc = std::function<bool(StackFwdCpuKernelMod *, const std::vector<kernel::KernelTensor *> &,
                                       const std::vector<kernel::KernelTensor *> &)>;
   static std::vector<std::pair<KernelAttr, PackFunc>> func_list_;
   PackFunc kernel_func_;
@@ -58,4 +55,4 @@ class PackFwdCpuKernelMod : public NativeCpuKernelMod {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_CPU_PACK_CPU_KERNEL_H_
+#endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_STACK_CPU_KERNEL_H_

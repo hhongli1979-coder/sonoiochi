@@ -1116,12 +1116,10 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       continue;
     }
     if (input_shapes.size() != 1) {
-      if (inputs_size == concat_size) {  // like concat
-        shape_inputs = input_shapes;
-        break;
-      } else {
-        MS_LOG(EXCEPTION) << "ExtractShape: Get input shape failed";
-      }
+      MS_LOG(DEBUG) << "ExtractShape: Get multiplies input shapes, use the first tuple for "
+                    << node->fullname_with_scope();
+      shape_inputs = input_shapes;
+      break;
     }
     shape_inputs.push_back(input_shapes[0]);
   }

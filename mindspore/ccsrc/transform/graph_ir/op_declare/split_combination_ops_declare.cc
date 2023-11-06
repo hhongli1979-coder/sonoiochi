@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -37,8 +37,8 @@ REG_ADPT_DESC(SplitD, kSplitDOpName, ADPT_DESC(Split))
 // Pack
 INPUT_MAP(Pack) = EMPTY_INPUT_MAP;
 DYN_INPUT_MAP(Pack) = {{1, DYN_INPUT_DESC(x)}};
-ATTR_MAP(Pack) = {{kAttrDynInputSizes, ATTR_DESC(N, AnyTraits<std::vector<int64_t>>(), 0)},
-                  {"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}};
+INPUT_ATTR_MAP(Pack) = {{2, ATTR_DESC(axis, AnyTraits<int64_t>())}};
+ATTR_MAP(Pack) = {{kAttrDynInputSizes, ATTR_DESC(N, AnyTraits<std::vector<int64_t>>(), 0)}};
 OUTPUT_MAP(Pack) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Stack, mindspore::kStackOpName, ADPT_DESC(Pack))
 REG_ADPT_DESC(Pack, prim::kPrimPack->name(), ADPT_DESC(Pack))

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,6 @@
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/instance_norm.h"
 #include "ops/nn_op_name.h"
-#include "ops/stack.h"
 #include "ops/tuple_get_item.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/adapter/acl/common/utils.h"
