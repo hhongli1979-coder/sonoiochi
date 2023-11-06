@@ -113,6 +113,42 @@ class ForwardExecutor {
   // Mix precision and Implicit transform
   void SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info, bool is_py_boost_cast) const;
 
+  template <typename TupType, typename T>
+  void UpdateValue(TupType &_tuple, T t) {
+    auto it = cast_operation()->cast_index_tensor().find(t);
+    if (it != cast_operation()->cast_index_tensor().end()) {
+      std::get<t>(_tuple) = it->second;
+    }
+  }
+
+  template <typename TupType, size_t... I>
+  void Update(TupType &_tuple, std::index_sequence<I...>) {
+    (..., (UpdateValue(_tuple, I)));
+  }
+
+  template <typename... T>
+  void Update(std::tuple<T...> &_tuple) {
+    Update(_tuple, std::make_index_sequence<sizeof...(T)>());
+  }
+
+  template <typename... T>
+  std::tuple<T...> SetPyboostCastForInputs(const FrontendOpRunInfoPtr &op_run_info, T... t) {
+    MS_EXCEPTION_IF_NULL(op_run_info);
+    // No need cast self
+    static constexpr auto kCast = "Cast";
+    auto res = std::make_tuple(t...);
+    if (op_run_info->base_op_run_info.op_name == kCast) {
+      return res;
+    }
+    cast_operation()->set_is_py_boost_cast(true);
+    cast_operation()->DoCast(op_run_info);
+    if (!cast_operation()->cast_index_tensor().empty()) {
+      Update(res);
+      cast_operation()->ClearCastTensorCache();
+    }
+    return res;
+  }
+
  private:
   compile::MindRTBackendPtr GetMindRtBackend(const string &cur_device_target);
   inline CastOperationPtr cast_operation() const {

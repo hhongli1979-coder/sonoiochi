@@ -906,6 +906,9 @@ void ForwardExecutor::SetCastForInputs(const FrontendOpRunInfoPtr &op_run_info, 
   }
   cast_operation()->set_is_py_boost_cast(is_py_boost_cast);
   cast_operation()->DoCast(op_run_info);
+  if (is_py_boost_cast) {
+    cast_operation()->ClearCastTensorCache();
+  }
 }
 
 void ForwardExecutor::ClearNodeAbsMap() const { infer_operation()->ClearNodeAbsCache(); }
