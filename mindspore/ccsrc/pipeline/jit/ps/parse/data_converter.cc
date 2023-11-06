@@ -31,7 +31,6 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/primfunc_utils.h"
 
 namespace mindspore {
 namespace parse {
