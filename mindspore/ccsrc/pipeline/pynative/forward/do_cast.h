@@ -37,6 +37,8 @@ class CastOperation {
   ValuePtr DoNormalCast(const FrontendOpRunInfoPtr &cast_run_info, const ValuePtr &v, const TypeId &type_id) const;
   void set_is_py_boost_cast(bool is_py_boost_cast) { is_py_boost_cast_ = is_py_boost_cast; }
   inline bool is_py_boost_cast() const { return is_py_boost_cast_; }
+  const mindspore::HashMap<size_t, tensor::TensorPtr> &cast_index_tensor() { return cast_index_tensor_; }
+  void ClearCastTensorCache() { cast_index_tensor_.clear(); }
 
  private:
   bool IsValueTypeInvalid(const ValuePtr &v) const;
@@ -67,6 +69,7 @@ class CastOperation {
  private:
   bool is_py_boost_cast_{false};
   ImplicitCastCache implicit_cast_map_;
+  mutable mindspore::HashMap<size_t, tensor::TensorPtr> cast_index_tensor_;
   mutable mindspore::HashMap<TypeId, PrimitivePtr> type_prim_cache_;
 };
 using CastOperationPtr = std::shared_ptr<CastOperation>;

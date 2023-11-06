@@ -545,3 +545,17 @@ def test_unsqueeze_ascend():
     input_x2 = 1
     output = unsqueeze(input_x1, input_x2)
     assert np.allclose(output.asnumpy(), [[1], [2], [3], [4]])
+
+
+def test_implicit_cast_ascend():
+    """
+    Feature: test implicit cast operator
+    Description: test implicit cast run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    x = Tensor(np.array([2]))
+    y = Tensor(np.array([3]), mindspore.float32)
+    out = add(x, y)
+    assert np.allclose(out.asnumpy(), np.array([5], mindspore.float32))
+

@@ -121,6 +121,18 @@ struct PyBoost {
   static void MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const std::vector<TensorPtr> &outpus);
   static void UpdateStubOutput(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &abstract);
   static void SetCastForInputs(std::vector<ValuePtr> &&inputs, const FrontendOpRunInfoPtr &op_run_info);
+  template <typename... T>
+  static std::tuple<T...> SetPyboostCastForInputs(const FrontendOpRunInfoPtr &op_run_info, T... t) {
+    MS_EXCEPTION_IF_NULL(op_run_info);
+    // For auto grad use
+    op_run_info->op_grad_info->input_value = {t...};
+    op_run_info->input_size = sizeof...(t);
+
+    const auto &pynative_executor = PyNativeAlgo::Common::GetPyNativeExecutor();
+    const auto &forward = pynative_executor->forward_executor();
+    return forward->SetPyboostCastForInputs(op_run_info, t...);
+  }
+
   static void UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const vector<ValuePtr> &op_inputs,
                               const FrontendOpRunInfoPtr &op_run_info);
 };

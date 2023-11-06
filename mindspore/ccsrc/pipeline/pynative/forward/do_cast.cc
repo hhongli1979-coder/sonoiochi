@@ -488,6 +488,7 @@ void CastOperation::DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
     MS_LOG(DEBUG) << "Implicit cast for " << op_run_info->base_op_run_info.op_name << " " << i
                   << "th input, and to type " << TypeIdToType(it->second)->ToString();
     input_args[i] = DoAutoCast(op_run_info, v, it->second, op_run_info->base_op_run_info.op_name, i);
+    cast_index_tensor_.emplace(i, input_args[i]->cast<tensor::TensorPtr>());
   }
 }
 
@@ -530,6 +531,7 @@ void CastOperation::SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run
     if (is_cast) {
       MS_EXCEPTION_IF_NULL(cast_output);
       op_run_info->op_grad_info->input_value[i] = cast_output;
+      cast_index_tensor_.emplace(i, cast_output->cast<tensor::TensorPtr>());
     }
   }
 }
