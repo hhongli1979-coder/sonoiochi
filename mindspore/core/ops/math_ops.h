@@ -97,6 +97,7 @@ GVAR_DEF(PrimitivePtr, kPrimMaximumGradGrad, std::make_shared<Primitive>("Maximu
 GVAR_DEF(PrimitivePtr, kPrimMedian, std::make_shared<Primitive>(kMedianOpName));
 GVAR_DEF(PrimitivePtr, kPrimMedianGrad, std::make_shared<Primitive>(kMedianGradOpName));
 GVAR_DEF(PrimitivePtr, kPrimReduceMean, std::make_shared<Primitive>(kReduceMeanOpName));
+GVAR_DEF(PrimitivePtr, kPrimMean, std::make_shared<Primitive>("Mean"));
 GVAR_DEF(PrimitivePtr, kPrimReduceMeanD, std::make_shared<Primitive>(kReduceMeanDOpName));
 GVAR_DEF(PrimitivePtr, kPrimReduceSum, std::make_shared<Primitive>(kReduceSumOpName));
 GVAR_DEF(PrimitivePtr, kPrimReduceAll, std::make_shared<Primitive>(kReduceAllOpName));
@@ -119,6 +120,7 @@ GVAR_DEF(PrimitivePtr, kPrimCos, std::make_shared<Primitive>(kCosOpName));
 GVAR_DEF(PrimitivePtr, kPrimGcd, std::make_shared<Primitive>("Gcd"));
 GVAR_DEF(PrimitivePtr, kPrimSub, std::make_shared<Primitive>(kSubOpName));
 GVAR_DEF(PrimitivePtr, kPrimSubExt, std::make_shared<Primitive>(kSubExtOpName));
+GVAR_DEF(PrimitivePtr, kPrimSum, std::make_shared<Primitive>("Sum"));
 GVAR_DEF(PrimitivePtr, kPrimHypot, std::make_shared<Primitive>("Hypot"));
 GVAR_DEF(PrimitivePtr, kPrimHeaviside, std::make_shared<Primitive>("Heaviside"));
 GVAR_DEF(PrimitivePtr, kPrimMul, std::make_shared<Primitive>(kMulOpName));
