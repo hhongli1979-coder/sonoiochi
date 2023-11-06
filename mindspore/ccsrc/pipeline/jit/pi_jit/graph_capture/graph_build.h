@@ -18,7 +18,7 @@
 
 #include <vector>
 #include <unordered_map>
-#include "pipeline/jit/pi_jit/graph_capture/graph.h"
+#include "pipeline/jit/pi/graph_capture/graph.h"
 
 namespace mindspore {
 namespace jit {

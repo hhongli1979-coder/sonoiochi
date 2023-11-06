@@ -21,11 +21,11 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "pipeline/jit/pi_jit/graph_capture/cfg.h"
-#include "pipeline/jit/pi_jit/graph_capture/loop.h"
-#include "pipeline/jit/pi_jit/graph_capture/node.h"
-#include "pipeline/jit/pi_jit/utils/allocator.h"
-#include "pipeline/jit/pi_jit/graph_guard/trace.h"
+#include "pipeline/jit/pi/graph_capture/cfg.h"
+#include "pipeline/jit/pi/graph_capture/loop.h"
+#include "pipeline/jit/pi/graph_capture/node.h"
+#include "pipeline/jit/pi/utils/allocator.h"
+#include "pipeline/jit/pi/graph_guard/trace.h"
 
 namespace mindspore {
 namespace jit {

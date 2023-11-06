@@ -20,10 +20,10 @@
 #include <set>
 #include <unordered_map>
 #include <vector>
-#include "pipeline/jit/pi_jit/graph_capture/graph.h"
-#include "pipeline/jit/pi_jit/graph_capture/graph_analyzer.h"
-#include "pipeline/jit/pi_jit/common.h"
-#include "pipeline/jit/pi_jit/utils/allocator.h"
+#include "pipeline/jit/pi/graph_capture/graph.h"
+#include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
+#include "pipeline/jit/pi/common.h"
+#include "pipeline/jit/pi/utils/allocator.h"
 
 #ifndef _Py_MAKECODEUNIT
 #ifdef WORDS_BIGENDIAN
