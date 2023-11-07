@@ -124,6 +124,8 @@ bool AscendMemAdapter::Initialize() {
 
   device_mem_base_addr_ = MallocFromRts(ms_used_hbm_size_);
   static_mem_offset_ = ms_used_hbm_size_;
+  semi_static_mem_base_ = 0;
+  semi_static_mem_offset_ = 0;
   cur_dynamic_mem_offset_ = 0;
   max_dynamic_mem_offset_ = 0;
   history_max_dynamic_mem_offset_ = 0;
@@ -168,13 +170,15 @@ uint8_t *AscendMemAdapter::MallocStaticDevMem(size_t size, const std::string &ta
   std::lock_guard<std::mutex> locker(mutex_);
   size = GetRoundUpAlignSize(size);
   if (!common::IsNeedProfileMemory() && (static_mem_offset_ < static_cast<int64_t>(size) ||
-                                         (static_mem_offset_ - static_cast<int64_t>(size)) < max_dynamic_mem_offset_)) {
+                                         (static_mem_offset_ - static_cast<int64_t>(size) < max_dynamic_mem_offset_) ||
+                                         (static_mem_offset_ - static_cast<int64_t>(size) < semi_static_mem_offset_))) {
     MS_LOG(INFO) << DevMemDetailInfo();
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Out of Memory!!! Request memory size: " << size
                       << "B, Memory Statistic:" << DevMemStatistics()
                       << "\nPlease try to reduce 'batch_size' or check whether exists extra large shape. For more "
                          "details, please refer to 'Out of Memory' at https://www.mindspore.cn .";
   }
+
   int64_t new_static_offset = static_mem_offset_ - static_cast<int64_t>(size);
   auto memory_block_ptr = device_mem_base_addr_ + new_static_offset;
   static_mem_offset_ = new_static_offset;
@@ -194,8 +198,21 @@ uint8_t *AscendMemAdapter::MallocDynamicDevMem(size_t size, const std::string &t
                          "details, please refer to 'Out of Memory' at https://www.mindspore.cn .";
   }
 
+  if ((semi_static_mem_offset_ - semi_static_mem_base_) != 0 && new_dynamic_offset > semi_static_mem_base_) {
+    MS_LOG(EXCEPTION) << "Dynamic memory and Semi-Static memory are overlapped."
+                      << ", semi_static_mem_base: " << semi_static_mem_base_
+                      << ", semi_static_mem_offset: " << semi_static_mem_offset_
+                      << ", cur_dynamic_mem_offset: " << cur_dynamic_mem_offset_ << ", alloc size: " << size;
+  }
+
   auto memory_block_ptr = device_mem_base_addr_ + cur_dynamic_mem_offset_;
   cur_dynamic_mem_offset_ = new_dynamic_offset;
+
+  if (semi_static_mem_offset_ - semi_static_mem_base_ == 0) {
+    semi_static_mem_base_ = cur_dynamic_mem_offset_;
+    semi_static_mem_offset_ = cur_dynamic_mem_offset_;
+  }
+
   max_dynamic_mem_offset_ = std::max(cur_dynamic_mem_offset_, max_dynamic_mem_offset_);
   history_max_dynamic_mem_offset_ = std::max(max_dynamic_mem_offset_, history_max_dynamic_mem_offset_);
   dynamic_memory_block_list_.push_back(std::make_shared<MemoryBlock>(memory_block_ptr, size, tag));
@@ -237,6 +254,12 @@ std::string AscendMemAdapter::DevMemDetailInfo() const {
   oss << "\nAddress \t Size \t tag \t";
   for (const auto &blk : static_memory_block_list_) {
     oss << "\n" << blk->mem_ptr << "\t" << blk->mem_size << "\t" << blk->mem_tag;
+  }
+
+  oss << "\nSemi-Static Memory Blocks:";
+  oss << "\nAddress \t Size \t tag \t";
+  for (const auto &blk : semi_static_memory_block_list_) {
+    oss << "\n" << blk.second->mem_ptr << "\t" << blk.second->mem_size << "\t" << blk.second->mem_tag;
   }
 
   oss << "\nDynamic Memory Blocks:";
@@ -318,6 +341,44 @@ bool AscendMemAdapter::FreeToRts(void *devPtr, const size_t size) const {
       MS_LOG(ERROR) << "aclrtFree mem [" << devPtr << "] fail, ret[" << ret << "]";
       return false;
     }
+  }
+  return true;
+}
+
+uint8_t *AscendMemAdapter::MallocSemiStaticDevMem(size_t size, const std::string &tag) {
+  std::lock_guard<std::mutex> locker(mutex_);
+
+  size = GetRoundUpAlignSize(size);
+  int64_t new_offset = semi_static_mem_offset_ + static_cast<int64_t>(size);
+  if (new_offset > static_mem_offset_) {
+    MS_LOG(INFO) << DevMemDetailInfo();
+    MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Out of Memory!!! Request memory size: " << size << "B, "
+                      << "\nPlease try to reduce 'batch_size' or check whether exists extra large shape. For more "
+                         "details, please refer to 'Out of Memory' at https://www.mindspore.cn .";
+  }
+
+  semi_static_mem_offset_ = new_offset;
+  auto memory_block_ptr = device_mem_base_addr_ + new_offset;
+  semi_static_memory_block_list_[memory_block_ptr] = std::make_shared<MemoryBlock>(memory_block_ptr, size, tag);
+  return memory_block_ptr;
+}
+
+bool AscendMemAdapter::FreeSemiStaticDevMem(uint8_t *ptr) {
+  std::lock_guard<std::mutex> locker(mutex_);
+
+  MS_LOG(INFO) << "Free semi static memory: " << reinterpret_cast<void *>(ptr);
+  auto iter = semi_static_memory_block_list_.find(ptr);
+  if (iter == semi_static_memory_block_list_.end()) {
+    MS_LOG(INFO) << DevMemDetailInfo();
+    MS_LOG(WARNING) << "Semi static memory not allocated before.";
+    return true;
+  }
+
+  semi_static_memory_block_list_.erase(iter);
+  if (semi_static_memory_block_list_.size() == 0) {
+    MS_LOG(INFO) << "Free all semi static memory";
+    semi_static_mem_base_ = 0;
+    semi_static_mem_offset_ = 0;
   }
   return true;
 }
