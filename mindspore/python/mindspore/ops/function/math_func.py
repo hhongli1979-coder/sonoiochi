@@ -7250,7 +7250,7 @@ def atleast_1d(inputs):
         Tensor or list[Tensor]. If returned a list, every element `a` in that list satisfies `a.ndim >= 1`.
 
     Raises:
-        TypeError: If the `input` is not a tensor or a list of tensors.
+        TypeError: If the `inputs` is not a tensor or a list of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7529,7 +7529,7 @@ def atleast_2d(inputs):
         Tensor or list[Tensor]. If returned a list, every element `a` in that list satisfies `a.ndim >= 2` .
 
     Raises:
-        TypeError: If the `input` is not a tensor or a list of tensors.
+        TypeError: If the `inputs` is not a tensor or a list of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7612,7 +7612,7 @@ def atleast_3d(inputs):
         a 2-D Tensor of shape :math:`(M, N)` becomes a tensor of shape :math:`(M, N, 1)`.
 
     Raises:
-        TypeError: If the `input` is not a tensor or a list of tensors.
+        TypeError: If the `inputs` is not a tensor or a list of tensors.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -13300,7 +13300,8 @@ def _get_output_shape(batch_size, x1_ret, x2_ret):
 
 def batch_dot(x1, x2, axes=None):
     """
-    Computation of batch dot product between samples in two tensors containing batch dims.
+    Computation of batch dot product between samples in two tensors containing batch dims, i.e. `x1` or `x2` 's
+    first dimension is batch size.
 
     .. math::
         output = x1[batch, :] * x2[batch, :]

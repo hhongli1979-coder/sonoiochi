@@ -25,6 +25,7 @@
 #include "ops/prompt_flash_attention.h"
 #include "ops/fusion/pad_fusion.h"
 #include "ops/slice.h"
+#include "ops/sequence_ops.h"
 
 namespace mindspore::opt {
 namespace {
@@ -416,44 +417,18 @@ const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForSDBSH() cons
 }
 
 const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForPg() const {
-  // Q reshape
-  auto reshape_q_input_1 = std::make_shared<Var>();  // input Q
-  MS_CHECK_TRUE_RET(reshape_q_input_1 != nullptr, {});
-  auto reshape_q_input_2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_q_input_2 != nullptr, {});
-  auto is_reshape_q = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape_q != nullptr, {});
-  auto reshape_q = VectorRef({is_reshape_q, reshape_q_input_1, reshape_q_input_2});
-  // Q transpose
-  auto is_transpose_q_param = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_transpose_q_param != nullptr, {});
-  auto is_transpose_q = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose_q != nullptr, {});
-  auto transpose_q = VectorRef({is_transpose_q, reshape_q, is_transpose_q_param});
   // q div
+  auto q = std::make_shared<Var>();  // input Q
   auto is_div_q_param = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(is_div_q_param != nullptr, {});
   auto is_div_q = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimRealDiv>);
   MS_CHECK_TRUE_RET(is_div_q != nullptr, {});
-  auto div_q = VectorRef({is_div_q, transpose_q, is_div_q_param});
-  // K reshape
-  auto reshape_k_input_1 = std::make_shared<Var>();  // input K
-  MS_CHECK_TRUE_RET(reshape_k_input_1 != nullptr, {});
-  auto reshape_k_input_2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_k_input_2 != nullptr, {});
-  auto is_reshape_k = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape_k != nullptr, {});
-  auto reshape_k = VectorRef({is_reshape_k, reshape_k_input_1, reshape_k_input_2});
-  // K transpose
-  auto is_transpose_k_param = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_transpose_k_param != nullptr, {});
-  auto is_transpose_k = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose_k != nullptr, {});
-  auto transpose_k = VectorRef({is_transpose_k, reshape_k, is_transpose_k_param});
+  auto div_q = VectorRef({is_div_q, q, is_div_q_param});
   // matmul 1
+  auto k = std::make_shared<Var>();  // input K
   auto is_matmul_1 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimBatchMatMul>);
   MS_CHECK_TRUE_RET(is_matmul_1 != nullptr, {});
-  auto matmul_1 = VectorRef({is_matmul_1, div_q, transpose_k});
+  auto matmul_1 = VectorRef({is_matmul_1, div_q, k});
   // cast 1
   auto is_cast_1_param = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(is_cast_1_param != nullptr, {});
@@ -462,19 +437,13 @@ const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForPg() const {
   auto cast_1 = VectorRef({is_cast_1, matmul_1, is_cast_1_param});
   // ===== attention mask =====
   // sub
-  auto sub_mask_input_1 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(sub_mask_input_1 != nullptr, {});
-  auto sub_mask_input_2 = std::make_shared<Var>();  // input attention mask
-  MS_CHECK_TRUE_RET(sub_mask_input_2 != nullptr, {});
-  auto is_mask_sub = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSub>);
-  MS_CHECK_TRUE_RET(is_mask_sub != nullptr, {});
-  auto mask_sub = VectorRef({is_mask_sub, sub_mask_input_1, sub_mask_input_2});
+  auto atten_mask = std::make_shared<Var>();
   // mul
   auto is_mask_mul_param = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(is_mask_mul_param != nullptr, {});
   auto is_mask_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMul>);
   MS_CHECK_TRUE_RET(is_mask_mul != nullptr, {});
-  auto mask_mul = VectorRef({is_mask_mul, mask_sub, is_mask_mul_param});
+  auto mask_mul = VectorRef({is_mask_mul, atten_mask, is_mask_mul_param});
   // ===== end attention mask =====
   // add
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAdd>);
@@ -490,24 +459,13 @@ const VectorRef FlashAttentionFusion::DefineFlashAttentionPatternForPg() const {
   auto is_cast_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimCast>);
   MS_CHECK_TRUE_RET(is_cast_2 != nullptr, {});
   auto cast_2 = VectorRef({is_cast_2, softmax, is_cast_2_param});
-  // V reshape
-  auto reshape_v_input_1 = std::make_shared<Var>();  // input V
-  MS_CHECK_TRUE_RET(reshape_v_input_1 != nullptr, {});
-  auto reshape_v_input_2 = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(reshape_v_input_2 != nullptr, {});
-  auto is_reshape_v = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimReshape>);
-  MS_CHECK_TRUE_RET(is_reshape_v != nullptr, {});
-  auto reshape_v = VectorRef({is_reshape_v, reshape_v_input_1, reshape_v_input_2});
-  // V transpose
-  auto is_transpose_v_param = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(is_transpose_v_param != nullptr, {});
-  auto is_transpose_v = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimTranspose>);
-  MS_CHECK_TRUE_RET(is_transpose_v != nullptr, {});
-  auto transpose_v = VectorRef({is_transpose_v, reshape_v, is_transpose_v_param});
+
   // matmul 2
+  auto v = std::make_shared<Var>();  // input V
   auto is_matmul_2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimBatchMatMul>);
   MS_CHECK_TRUE_RET(is_matmul_2 != nullptr, {});
-  auto matmul_2 = VectorRef({is_matmul_2, cast_2, transpose_v});
+  //  auto reshape_v_input_1 = std::make_shared<Var>();  // input V
+  auto matmul_2 = VectorRef({is_matmul_2, cast_2, v});
   return matmul_2;
 }
 
@@ -789,7 +747,9 @@ CNodePtr FlashAttentionFusion::CreateFAForBNSDWithAttenMask(const FuncGraphPtr &
     return CreatePromptFlashAttentionCnodeForBNSD(
       func_graph, node, q, k, v, atten_mask, input_tensor_q_shape[kNumIndex1], 0, scale_value, num_key_value_heads);
   } else {
-    MS_LOG(WARNING) << "seq len is 1, now not support incre flash attention.";
+    MS_LOG(INFO) << "seq len is 1, incre flash attention.";
+    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
+                                                 input_tensor_q_shape[kNumIndex1], scale_value, num_key_value_heads);
   }
   return nullptr;
 }
@@ -862,11 +822,9 @@ CNodePtr FlashAttentionFusion::CreateGQACNodeForBNSD(const FuncGraphPtr &func_gr
   return nullptr;
 }
 
-CNodePtr FlashAttentionFusion::CreateIncreFlashAttentionCnodeForBNSD(const FuncGraphPtr &func_graph,
-                                                                     const AnfNodePtr &node, const AnfNodePtr &q,
-                                                                     const AnfNodePtr &k, const AnfNodePtr &v,
-                                                                     const AnfNodePtr &atten_mask, int64_t num_heads,
-                                                                     int64_t next_token, float scale_value) const {
+CNodePtr FlashAttentionFusion::CreateIncreFlashAttentionCnodeForBNSD(
+  const FuncGraphPtr &func_graph, const AnfNodePtr &node, const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
+  const AnfNodePtr &atten_mask, int64_t num_heads, float scale_value, int64_t num_key_value_heads) const {
   MS_LOG(INFO) << "CreateIncreFlashAttentionCnodeForBNSD";
   // create op
   auto incre_flash_attention_prim = std::make_shared<ops::IncreFlashAttention>();
@@ -877,11 +835,14 @@ CNodePtr FlashAttentionFusion::CreateIncreFlashAttentionCnodeForBNSD(const FuncG
   // add attr
   incre_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
   incre_flash_attention_prim->AddAttr("input_layout", api::MakeValue("BNSD"));
-  incre_flash_attention_prim->AddAttr("next_tokens", api::MakeValue(next_token));
   incre_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
+  incre_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
 
-  MS_LOG(INFO) << "num heads: " << num_heads << ", input layout: BNSD, next tokens: " << next_token
-               << ", scale value: " << scale_value;
+  std::vector<int64_t> dyn_input_sizes = {-1, 1, 1, -1, -1, -1};
+  incre_flash_attention_prim->AddAttr("dyn_input_sizes", api::MakeValue(dyn_input_sizes));
+
+  MS_LOG(INFO) << "num heads: " << num_heads << ", input layout: BNSD, scale value: " << scale_value
+               << ", num_key_value_heads: " << num_key_value_heads << ", dyn_input_sizes:" << dyn_input_sizes;
   auto fa_prim_c = incre_flash_attention_prim->GetPrim();
   CNodePtr incre_flash_attention_cnode = nullptr;
   if (atten_mask != nullptr) {
@@ -1129,6 +1090,11 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForPg(const std::string &
     return CreatePromptFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
                                                   input_tensor_q_shape[kNumIndex1], 0, scale_value,
                                                   input_tensor_k_shape[kNumIndex1]);
+  } else {
+    MS_LOG(INFO) << "seq len is 1, incre flash attention.";
+    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
+                                                 input_tensor_q_shape[kNumIndex1], scale_value,
+                                                 input_tensor_q_shape[kNumIndex1]);
   }
   return nullptr;
 }
