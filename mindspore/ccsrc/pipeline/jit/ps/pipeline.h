@@ -37,6 +37,7 @@
 #include "pipeline/jit/ps/base.h"
 #include "frontend/parallel/strategy.h"
 #include "include/common/visible.h"
+#include "mindrt/include/fork_utils.h"
 
 namespace mindspore {
 // namespace to support pipeline structures definition
@@ -138,9 +139,15 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
                                   bool enable_tuple_broaden = false);
 
   void ClearCurConvertInput();
+  void WaitBeforeFork();
 
  private:
-  GraphExecutorPy() = default;
+  GraphExecutorPy() {
+    // Register fork event callbacks.
+    ForkUtils::GetInstance().RegisterCallbacks(this, &GraphExecutorPy::WaitBeforeFork,
+                                               static_cast<void (GraphExecutorPy::*)()>(nullptr),
+                                               static_cast<void (GraphExecutorPy::*)()>(nullptr));
+  }
   void ParallelPostProcess(const string &phase, bool use_compile_cache);
   void GetGeBackendPolicy() const;
   // filter some pipeline actions according to phase, e.g. when exporting onnx, it is no need to execute actions after

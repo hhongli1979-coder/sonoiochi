@@ -93,7 +93,8 @@ class PyNativeExecutor : public std::enable_shared_from_this<PyNativeExecutor> {
   PyNativeExecutor() {
     // Register fork event callbacks.
     ForkUtils::GetInstance().RegisterCallbacks(this, &PyNativeExecutor::WaitBeforeFork,
-                                               &PyNativeExecutor::ParentAfterFork, &PyNativeExecutor::ReinitAfterFork);
+                                               static_cast<void (PyNativeExecutor::*)()>(nullptr),
+                                               &PyNativeExecutor::ReinitAfterFork);
   }
   static std::shared_ptr<PyNativeExecutor> executor_;
   static std::mutex instance_lock_;
