@@ -313,7 +313,6 @@ void TensorPrintStdOut(const acltdtChannelHandle *) {
       }
 
       if (ret != ACL_SUCCESS) {
-        // MS_LOG(WARNING) << "AclHandle failed to receive tensor.ret = " << ret;
         break;
       }
       if (ConvertDataset2Tensor(acl_dataset)) {
