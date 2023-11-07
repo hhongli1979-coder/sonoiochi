@@ -185,7 +185,7 @@ static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<s
       item = GuardType(var);
     }
   } else if (py::isinstance<mindspore::Cell>(obj)) {
-    item = GuardId(var);
+    item = GuardEqual(var, true, INT_MAX);
   } else if (py::isinstance<mindspore::ParamInfo>(obj)) {
     item = GuardEqual(var, true, INT_MAX);
   } else {
