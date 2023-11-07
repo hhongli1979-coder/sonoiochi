@@ -315,7 +315,7 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
       }
 
       // we do consider the empty sequence could only be int64_t when it's an value depended arg
-      base_type = kNumberTypeInt64;
+      base_type = kNumberTypeInt32;
       MS_LOG(DEBUG) << "Empty sequence is detected and change the base_type from kTypeUnknown to kNumberTypeInt64.";
     }
 
@@ -329,7 +329,7 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
       if (GetMoreDataTypeSupported(base_type, info->op_type())) {
         continue;
       }
-      if (is_value_depend && base_type == kNumberTypeInt64) {
+      if (is_value_depend) {
         MS_LOG(DEBUG) << "When input is value_depend and dtype is int64, skip it." << cnode->fullname_with_scope();
         continue;
       }
@@ -433,12 +433,26 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node, ErrorAclType *
 bool AclHelper::IsInputDtypeSupport(const std::string &kernel_name, TypeId base_type, size_t idx) {
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   MS_EXCEPTION_IF_NULL(info);
+  if (idx >= info->GetNumInputsOfMsOpProto()) {
+    return true;
+  }
   auto input_supported_dtypes = info->input_supported_dtypes();
   if (!std::any_of(input_supported_dtypes[idx].begin(), input_supported_dtypes[idx].end(),
                    [base_type](const ::ge::DataType ge_type) { return ConvertGeType(ge_type) == base_type; })) {
     return false;
   }
   return true;
+}
+
+TypeId AclHelper::GetSupportInputDtypes(const std::string &kernel_name, size_t idx) {
+  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  MS_EXCEPTION_IF_NULL(info);
+  auto input_supported_dtypes = info->input_supported_dtypes();
+  auto iter = input_supported_dtypes.find(idx);
+  if (iter == input_supported_dtypes.end() || iter->second.empty()) {
+    MS_LOG(EXCEPTION) << "Can't find support dtypes:" << kernel_name << " input[" << idx << "].";
+  }
+  return ConvertGeType(iter->second[0]);
 }
 
 void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std::string> *input_formats,
