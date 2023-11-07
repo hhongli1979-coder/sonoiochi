@@ -288,6 +288,7 @@ void TensorPrintStdOut(const acltdtChannelHandle *) {
   int ret = ACL_SUCCESS;
   acltdtDataset *acl_dataset;
   while (true) {
+    usleep(100);
     do {
       acl_dataset = acltdtCreateDataset();
       if (acl_dataset == nullptr) {
@@ -313,7 +314,6 @@ void TensorPrintStdOut(const acltdtChannelHandle *) {
       }
 
       if (ret != ACL_SUCCESS) {
-        // MS_LOG(WARNING) << "AclHandle failed to receive tensor.ret = " << ret;
         break;
       }
       if (ConvertDataset2Tensor(acl_dataset)) {
