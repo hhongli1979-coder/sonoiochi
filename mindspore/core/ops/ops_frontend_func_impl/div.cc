@@ -95,7 +95,7 @@ class DivFrontendFuncImpl : public OpFrontendFuncImpl {
     MS_EXCEPTION_IF_NULL(y_tensor);
     auto x_shape = input_args[kIndex0]->GetShape()->GetShapeVector();
     auto y_shape = input_args[kIndex1]->GetShape()->GetShapeVector();
-    if (IsDynamic(x_shape) || IsDynamic(y_shape) || x_shape != y_shape) {
+    if (IsDynamic(x_shape) || IsDynamic(y_shape) || !IsMactchedShapeInferValue(x_shape, y_shape)) {
       return nullptr;
     }
     auto data_size = x_tensor->DataSize();
