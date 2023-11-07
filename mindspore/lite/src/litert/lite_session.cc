@@ -2129,4 +2129,13 @@ bool lite::LiteSession::IsMmapEnable() {
   return false;
 #endif
 }
+
+std::map<std::string, std::string> lite::LiteSession::GetUserInfo() const {
+  std::map<std::string, std::string> empty;
+  if (this->model_ != nullptr) {
+    return this->model_->user_info_;
+  }
+  return empty;
+}
 }  // namespace mindspore
+

@@ -357,6 +357,8 @@ class MS_API Model {
   Status Evaluate(std::shared_ptr<dataset::Dataset> ds, std::vector<TrainCallBack *> cbs);
 
   const std::shared_ptr<ModelImpl> impl() const { return impl_; }
+  
+  std::map<std::string, std::string> GetUserInfo() const;
 
  private:
   friend class Serialization;

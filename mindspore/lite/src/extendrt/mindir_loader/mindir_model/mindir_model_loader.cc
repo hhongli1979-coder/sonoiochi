@@ -57,6 +57,11 @@ bool MindirModelLoader::ConvertModel(const mind_ir::ModelProto &model_proto) {
     this->model_->graph_.version_ = model_proto.model_version();
   }
 
+  std::map<std::string, std::string> user_info;
+  for (const auto& info : model_proto.user_info()) {
+    user_info[info.first] = info.second;
+  }
+
   MS_CHECK_TRUE_MSG(
     ConvertPrimitives(model_proto), false,
     "MindirModelLoader: Import model failed, convert primitives error, please check the correctness of the file.");

@@ -600,4 +600,13 @@ float Model::GetLearningRate() {
   }
   return impl_->GetLearningRate();
 }
+
+std::map<std::string, std::string> Model::GetUserInfo() const{
+  std::map<std::string, std::string> empty;
+  if ((impl_ == nullptr) || (impl_->session_ == nullptr)) {
+    MS_LOG(ERROR) << "Model is null.";
+    return empty;
+  }
+  return impl_->session_->GetUserInfo();
+}
 }  // namespace mindspore

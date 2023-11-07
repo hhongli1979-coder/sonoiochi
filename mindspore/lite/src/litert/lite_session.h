@@ -139,6 +139,7 @@ class MS_API LiteSession {
 
   void SetModelId(std::string id) { model_id_ = id; }
   int UpdateWeights(std::vector<lite::Tensor *> modify_tensors);
+  std::map<std::string, std::string> GetUserInfo() const;
 
  protected:
   static void ConvertTensorsQuantParam(const schema::Tensor *src_tensor, lite::Tensor *dst_tensor);
