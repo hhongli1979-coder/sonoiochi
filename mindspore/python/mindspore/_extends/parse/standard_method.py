@@ -2584,10 +2584,6 @@ def ms_max_one_element(x):
     if isinstance(x, Tensor):
         tensor_shape = F.shape(x)
         tensor_shape_len = len(tensor_shape)
-        if tensor_shape_len == 0:
-            raise TypeError("Cannot iterate over a scalar tensor.")
-        if tensor_shape_len >= 2:
-            raise ValueError("The truth value of an array with more than one element is ambiguous.")
         return x.max()
     # Deal with Tensor in tuple or list
     if isinstance(x, (list, tuple)):

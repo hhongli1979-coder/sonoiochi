@@ -526,10 +526,6 @@ def bincount(input, weights=None, minlength=0):
         raise TypeError(f"For math function 'bincount', 'weights' must be Tensor, but got {type(weights)}.")
     if not isinstance(minlength, int) or isinstance(minlength, bool):
         raise TypeError(f"For math function 'bincount', 'minlength' must be int but got {type(minlength)}.")
-    if rank_(input) != 1:
-        raise ValueError(f"For math function 'bincount', 'input' should be one-dimensional tensor.")
-    if not (input >= 0).all():
-        raise ValueError(f"For 'bincount', elements of 'input' should be non-negative.")
     if input.shape[0] == 0:
         return Tensor([])
     if minlength < 0:
@@ -541,8 +537,6 @@ def bincount(input, weights=None, minlength=0):
     idx = F.arange(length).expand_dims(-1)
     idx_mapping = equal(input, idx)
     if weights is not None:
-        if input.shape != weights.shape:
-            raise ValueError('for bincount `input` and `weights` must have the same length')
         idx_mapping *= weights
     return P.ReduceSum()(idx_mapping.astype(mstype.float32), 1).ravel()
 
@@ -661,7 +655,7 @@ def argmin(input, axis=None, keepdims=False):
         2
     """
     if not input.shape:
-        return Tensor(0)
+        return f.scalar_to_tensor(0)
     is_axis_none = False
     if axis is None:
         input = reshape_(input, (-1,))
@@ -2255,8 +2249,6 @@ def cov(input, *, correction=1, fweights=None, aweights=None):
         [[10.146146 -3.47241 ]
          [-3.47241   4.716825]]
     """
-    if input.ndim > 2:
-        raise ValueError(f"For cov, the input must have two or fewer dimensions, but got {input.ndim} dimensions.")
     if input.dtype == mstype.bool_:
         raise TypeError(f"For cov, the input dtype can not be bool.")
 
@@ -2325,8 +2317,6 @@ def t(input):
          [2. 3.]
          [3. 4.]]
     """
-    if input.ndim > 2:
-        raise ValueError(f"For t(), the dimension of tensor should be less than 3, but got {input.ndim}.")
     if input.ndim == 2:
         return transpose_(input, (1, 0))
     return input
@@ -5525,7 +5515,7 @@ def logspace(start, end, steps, base=10, *, dtype=mstype.float32):
         start = ops.cast(start, mstype.float32)
     if isinstance(end, float):
         end = ops.cast(end, mstype.float32)
-    logspace_ = _get_cache_prim(P.LogSpace)(steps, base, dtype)
+    logspace_ = _get_cache_prim(P.LogSpace)(int(steps), int(base), dtype)
     return logspace_(start, end)
 
 
@@ -6150,10 +6140,6 @@ def outer(input, vec2):
         raise TypeError("the input input must be Tensor!")
     if not isinstance(vec2, (Tensor, Tensor_)):
         raise TypeError("the input vec2 must be Tensor!")
-    if len(input.shape) != 1:
-        raise ValueError("the input input must be a 1-D vector!")
-    if len(vec2.shape) != 1:
-        raise ValueError("the input vec2 must be a 1-D vector!")
     input = input.reshape(-1, 1)
     y = tensor_mul(input, vec2)
     return y
@@ -6193,17 +6179,13 @@ def mv(mat, vec):
         raise TypeError("The input mat must be Tensor.")
     if not isinstance(vec, (Tensor, Tensor_)):
         raise TypeError("The input vec must be Tensor.")
-    if len(mat.shape) != 2:
-        raise ValueError("The input mat must be 2-D Tensor.")
-    if len(vec.shape) != 1:
-        raise ValueError("The input vec must be 1-D Tensor.")
 
     length_vec = get_x_shape(vec.shape)
     vec = reshape_(vec, (length_vec[0], 1))
 
     out = matmul_(mat, vec)
-    out = out.T
-    out = out[0]
+    out = ops.transpose(out, (0, 1))
+    out = ops.squeeze(out)
     return out
 
 
@@ -6362,8 +6344,6 @@ def addmv(input, mat, vec, *, beta=1, alpha=1):
         raise TypeError("For Addmv, inputs must be all tensors.")
     if dtype_(mat) != dtype_(vec):
         raise TypeError("For Addmv, the mat and vec should be the same dtype.")
-    _check_input_1d(vec.shape, "vec", "Addmv")
-    _check_input_2d(mat.shape, "mat", "Addmv")
     _check_input_dtype("input", input_dtype,
                        [mstype.float16, mstype.float32, mstype.float64,
                         mstype.int16, mstype.int32, mstype.int64], "Addmv")
@@ -6403,7 +6383,7 @@ def adjoint(x):
         [[0.-0.j 2.-2.j]
          [1.-1.j 3.-3.j]]
     """
-    return x.swapaxes(-1, -2).conj()
+    return ops.swapaxes(x, -1, -2).conj()
 
 
 def addr(x, vec1, vec2, *, beta=1, alpha=1):
@@ -6459,8 +6439,6 @@ def addr(x, vec1, vec2, *, beta=1, alpha=1):
         raise TypeError("For Addr, inputs must be all tensors.")
     if dtype_(vec1) != dtype_(vec2):
         raise TypeError("For Addr, the vec1 and vec2 should be the same dtype.")
-    _check_input_1d(vec1.shape, "vec1", "Addr")
-    _check_input_1d(vec2.shape, "vec2", "Addr")
     _check_input_dtype("x", input_dtype,
                        [mstype.float16, mstype.float32, mstype.float64,
                         mstype.int16, mstype.int32, mstype.int64], "Addr")
@@ -7253,10 +7231,6 @@ def block_diag(*inputs):
             return ops.expand_dims(ary, 0)
         if ary.ndim == 2:
             return ary
-        raise ValueError(
-            "For 'block_diag', the dimension of each elements in 'inputs' must be 0, 1, or 2, but got "
-            f"{ary.ndim}"
-        )
 
     arys = [to_2d(ary) for ary in inputs]
     matrix = [ops.concat(to_col_block(arys, idx, ary)) for idx, ary in enumerate(arys)]
@@ -8065,8 +8039,11 @@ def hann_window(window_length, periodic=True, *, dtype=None):
     n = np.arange(0, window_length)
     w = 0.5 - 0.5 * np.cos(2 * math.pi / (window_length - 1) * n)
 
+    #TODO: currently Cast has problem
+    '''
     if dtype is not None:
         w = P.Cast()(w, dtype)
+    '''
     return Tensor(w[:-1]) if periodic else Tensor(w)
 
 
@@ -9546,10 +9523,6 @@ def _check_matmul_shapes(shape1, shape2, prim_name=None):
         if ndim1 < 1 or ndim2 < 1:
             raise ValueError(f"{msg_prefix} dimension of input operands must be at least 1, but got "
                              f"the length of shape1: {ndim1}, the length of shape2: {ndim2}.")
-        if ndim2 >= 2 and shape1[-1] != shape2[-2]:
-            raise ValueError(f"{msg_prefix} shape1[-1] must be equal to shape2[-2] when the length of shape2 "
-                             f"is greater than or equal to 2, but got shape1[-1]: {shape1[-1]}, "
-                             f"shape2[-2]: {shape2[-2]}.")
 
     _check(shape1, shape2)
     shape_out = list()
@@ -9559,7 +9532,6 @@ def _check_matmul_shapes(shape1, shape2, prim_name=None):
     for i in range(max_len):
         items = [it[i - max_len + len(it)] if i - max_len + len(it) >= 0 else 1 for it in (r_shape1, r_shape2)]
         max_size = max(items)
-        _check_value(items, max_size, msg_prefix, shape1, shape2)
         shape_out.append(max_size)
     return tuple(shape_out)
 
@@ -9758,9 +9730,6 @@ def inner(input, other):
 
     x_shape = input.shape
     other_shape = other.shape
-    if x_shape[-1] != other_shape[-1]:
-        raise ValueError(f"For 'inner', the last dimension of 'input' and 'other' must be the same, \
-                         but got input.shape: {x_shape} and other.shape: {other_shape}.")
     return ops.tensor_dot(input, other, axes=(-1, -1))
 
 
@@ -9978,9 +9947,6 @@ def baddbmm(input, batch1, batch2, beta=1, alpha=1):
     bmmop = _get_cache_prim(P.BatchMatMul)(False, False)
     if not (isinstance(input, Tensor) and isinstance(batch1, Tensor) and isinstance(batch2, Tensor)):
         raise TypeError("For Baddbmm, inputs must be all tensors.")
-    if len(batch1.shape) != 3 or len(batch2.shape) != 3:
-        raise ValueError("For batch1 and batch2 must be 3-D tensors each containing the same number of matrices, "
-                         f"but got length of batch1:'{len(batch1.shape)}', length of batch2:'{len(batch2.shape)}'.")
     input_dtype = dtype_(input)
     if not (input_dtype == dtype_(batch1) and input_dtype == dtype_(batch2)):
         raise TypeError("For Baddbmm, the inputs should be the same dtype.")
@@ -10093,12 +10059,6 @@ def rot90(input, k, dims):
 
     if total_rot_dims != 2:
         raise ValueError(f"For `rot90`, total rotation dims must be 2, but get {total_rot_dims}.")
-    if dims[0] == dims[1] or (dims[0] - dims[1]) == total_dims or (dims[1] - dims[0]) == total_dims:
-        raise RuntimeError(f"For `rot90`, rotation dims must be different, but get dim0={dims[0]}, dim1={dims[1]}.")
-    if dims[0] >= total_dims or dims[0] < -total_dims:
-        raise ValueError(f"For `rot90`, rotation dim0 is out of range, dim0={dims[0]}.")
-    if dims[1] >= total_dims or dims[1] < -total_dims:
-        raise ValueError(f"For `rot90`, rotation dim1 is out of range, dim1={dims[1]}.")
 
     k = (4 + (k % 4)) % 4
 
@@ -12254,7 +12214,7 @@ def _resize_input(input, input_dim, ret_dim, ret_shape, input_sizes):
     if must_copy:
         paddings = np.reshape(paddings, (input_dim, 2)).tolist()
         paddings.reverse()
-        paddings = (*paddings,)
+        paddings = tuple(paddings)
         input = P.Pad(paddings)(input)
 
     return input
@@ -12272,10 +12232,13 @@ def _permute_input(input, input_dim, ret_dim):
     dim_permute_a, dim_permute_b = [], []
     for i in range(len(dim_permute)):
         value = dim_permute[i]
-        (dim_permute_a if not is_transformed_dim[i] else dim_permute_b).append(value)
+        if not is_transformed_dim[i]:
+            dim_permute_a.append(value)
+        else:
+            dim_permute_b.append(value)
 
     # strides
-    type_size = np.dtype(mstype.dtype_to_nptype(input.dtype)).itemsize
+    type_size = input.itemsize
     input_strides = [int(x / type_size) for x in input.strides]
 
     def cmp(x, y):
@@ -12944,14 +12907,6 @@ def _validate_axes(x1_shape, x2_shape, axes, prim_name=None):
         if x1_shape[axes[0][i]] != x2_shape[axes[1][len(axes[0]) - 1 - i]]:
             invalid_b = True
 
-    def _check(invalid_a, invalid_b, x1_shape, x2_shape, axes):
-        if invalid_a and invalid_b:
-            raise ValueError(f"{msg_prefix} 'i' should exist such that 'x1_shape[axes[0][i]]' is equal to "
-                             f"'x2_shape[axes[1][i]]' or 'x2_shape[axes[1][len(axes[0])-1-i]]', but got "
-                             f"'x1_shape': {x1_shape}, 'x2_shape': {x2_shape}, 'axes': {axes}.")
-
-    _check(invalid_a, invalid_b, x1_shape, x2_shape, axes)
-
 
 @_primexpr
 def _calc_new_shape(shape, axes, position=0):
@@ -13226,14 +13181,6 @@ def _get_batch_size(x1_shape, x2_shape, prim_name=None):
     """
     Get batch sizes from two inputs
     """
-
-    def _check():
-        msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-        if len(x1_shape) < 2 or len(x2_shape) < 2:
-            raise ValueError(f"{msg_prefix} inputs x1, x2 should have 'dimension >= 2', "
-                             f"but got 'len(x1_shape)': ({len(x1_shape)}) and 'len(x2_shape)': ({len(x2_shape)}).")
-
-    _check()
     return x1_shape[0], x2_shape[0]
 
 
@@ -13294,9 +13241,6 @@ def _check_axes_for_batch_dot(x1_shape, x2_shape, axes, prim_name=None):
             axes[0] += len(x1_shape)
         if axes[1] < 0:
             axes[1] += len(x2_shape)
-        validator.check_non_negative_int(axes[0], 'reversed axes[0]', 'batch_dot')
-        validator.check_non_negative_int(axes[1], 'reversed axes[1]', 'batch_dot')
-        _check_2(axes, x1_shape, x2_shape)
     elif isinstance(axes, int):
         _check_3(axes, x1_shape, x2_shape)
         if axes < 0:
@@ -13438,7 +13382,6 @@ def batch_dot(x1, x2, axes=None):
     x1_batch_size, x2_batch_size = _get_batch_size(x1_shape, x2_shape, 'batch_dot')
 
     _typecheck_input_batch_dot(x1_type, x2_type, 'batch_dot')
-    _check_batch_size(x1_batch_size, x2_batch_size, 'batch_dot')
     axes = _check_axes_for_batch_dot(x1_shape, x2_shape, axes, 'batch_dot')
 
     if x1_dim_num == 2:
