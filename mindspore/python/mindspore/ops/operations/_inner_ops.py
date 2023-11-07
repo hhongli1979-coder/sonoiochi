@@ -26,6 +26,7 @@ from mindspore.ops.operations._scalar_ops import bit_or, bit_and
 from mindspore.ops.operations.comm_ops import ReduceOp
 from mindspore.ops import signature as sig
 from mindspore.ops.operations.math_ops import _infer_shape_reduce
+from mindspore.ops._tracefunc import _PackTensor
 from mindspore.ops.primitive import PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register, Primitive,\
     _run_op, _check_contains_variable
 from mindspore._c_expression import Tensor as Tensor_
@@ -36,6 +37,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.communication.management import GlobalComm, get_rank
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
+from mindspore._c_expression import PackNode
 from mindspore import ops
 
 # Bit operation
@@ -2555,6 +2557,8 @@ class ConvertToMsTensor(Primitive):
     def __call__(self, x):
         """Run in PyNative mode"""
         if isinstance(x, StubTensor):
+            if isinstance(x.stub, PackNode):
+                return _PackTensor(stub=x.stub, tensor=x.tensor)
             return StubTensor(stub=x.stub, tensor=x.tensor)
         return ops.deepcopy(x)
 
