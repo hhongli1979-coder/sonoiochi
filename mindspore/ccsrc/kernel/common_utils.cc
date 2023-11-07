@@ -750,6 +750,7 @@ const std::map<std::string, Format> format_relation_map = {{"DefaultFormat", For
                                                            {"HWCK", Format::HWCK},
                                                            {"KCHW", Format::KCHW},
                                                            {"CKHW", Format::CKHW},
+                                                           {"FRACTAL_NZ", Format::FRACTAL_NZ},
                                                            {"KHWC", Format::KHWC},
                                                            {"CHWK", Format::CHWK},
                                                            {"HW", Format::HW},
@@ -768,8 +769,7 @@ Format GetFormatFromStrToEnum(const std::string &format_str) {
   if (iter != format_relation_map.end()) {
     return iter->second;
   }
-  MS_LOG(DEBUG) << "The data format " << format_str << " can not be converted to enum.";
-  return Format::DEFAULT_FORMAT;
+  MS_LOG(EXCEPTION) << "The data format " << format_str << " can not be converted to enum.";
 }
 
 std::string GetFormatFromEnumToStr(Format format) {
