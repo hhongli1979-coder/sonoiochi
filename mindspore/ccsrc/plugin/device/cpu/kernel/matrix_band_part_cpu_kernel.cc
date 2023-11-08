@@ -212,11 +212,11 @@ bool MatrixBandPartCpuKernelMod::LaunchKernel(const std::vector<kernel::AddressP
   MS_EXCEPTION_IF_NULL(inputs[kIndex1]);
   MS_EXCEPTION_IF_NULL(inputs[kIndex2]);
   MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
-  const auto x_ptr = reinterpret_cast<T *>(inputs[kIndex0]->addr);
+  const auto x_ptr = static_cast<T *>(inputs[kIndex0]->addr);
   // Both the lower and upper have done the type check in C++ primitive.
-  const auto lower_ptr = reinterpret_cast<LU *>(inputs[kIndex1]->addr);
-  const auto upper_ptr = reinterpret_cast<LU *>(inputs[kIndex2]->addr);
-  auto output_ptr = reinterpret_cast<T *>(outputs[kIndex0]->addr);
+  const auto lower_ptr = static_cast<LU *>(inputs[kIndex1]->addr);
+  const auto upper_ptr = static_cast<LU *>(inputs[kIndex2]->addr);
+  auto output_ptr = static_cast<T *>(outputs[kIndex0]->addr);
 
   if (need_broadcast_) {
     return LaunchKernelBroadcast(x_ptr, lower_ptr, upper_ptr, output_ptr);

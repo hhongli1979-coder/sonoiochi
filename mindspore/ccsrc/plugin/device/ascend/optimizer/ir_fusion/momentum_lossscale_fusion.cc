@@ -17,7 +17,6 @@
 #include <memory>
 #include <vector>
 #include <string>
-#include "ops/ascend_op_name.h"
 #include "ops/nn_optimizer_ops.h"
 #include "ops/math_ops.h"
 #include "ops/framework_ops.h"

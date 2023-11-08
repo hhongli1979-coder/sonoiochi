@@ -21,13 +21,17 @@
 #include "utils/op_const.h"
 #include "utils/util.h"
 namespace ge {
+const int64_t kFourNum = 4;
+const int64_t kTwoNum = 2;
+const int64_t kThreeNum = 3;
+
 // ----------------AdjustHue Start-------------------
 IMPLEMT_INFERFUNC(AdjustHue, AdjustHueInfer) {
   auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
   auto images_desc = op_desc->MutableInputDesc(0);
 
   GeShape out;
-  auto ret = WithRankAtLeast(images_desc, 3, out, op);
+  auto ret = WithRankAtLeast(images_desc, kThreeNum, out, op);
   if (ret != GRAPH_SUCCESS) {
     std::string err_msg = GetShapeErrMsg(0, DebugString(images_desc->GetShape().GetDims()), "at least 3D");
     err_msg = string("failed to call WithRankAtLeast function, ") + err_msg;
@@ -57,7 +61,7 @@ static graphStatus AdjustSaturationCommInferShape(const Operator &op) {
   auto images_desc = op_desc->MutableInputDesc(0);
 
   GeShape out;
-  auto ret = WithRankAtLeast(images_desc, 3, out, op);
+  auto ret = WithRankAtLeast(images_desc, kThreeNum, out, op);
   if (ret != GRAPH_SUCCESS) {
     std::string err_msg = GetShapeErrMsg(0, DebugString(images_desc->GetShape().GetDims()), "at least 3D");
     err_msg = string("failed to call WithRankAtLeast function, ") + err_msg;
@@ -86,13 +90,13 @@ INFER_FUNC_REG(AdjustSaturation, AdjustSaturationInfer);
 // ----------------ExtractGlimpse-------------------
 IMPLEMT_INFERFUNC(ExtractGlimpse, ExtractGlimpseInfer) {
   Shape x_shape;
-  auto ret = WithRank(op.GetInputDesc(0), 4, x_shape, op);
+  auto ret = WithRank(op.GetInputDesc(0), kFourNum, x_shape, op);
   if (ret != GRAPH_SUCCESS) {
     OP_LOGE(TbeGetName(op), "input x must be 4-D");
     return GRAPH_PARAM_INVALID;
   }
   Shape offsets_shape;
-  ret = WithRank(op.GetInputDesc(2), 2, offsets_shape, op);
+  ret = WithRank(op.GetInputDesc(kTwoNum), kTwoNum, offsets_shape, op);
   if (ret != GRAPH_SUCCESS) {
     OP_LOGE(TbeGetName(op), "input offsets must be 2-D");
     return GRAPH_PARAM_INVALID;
@@ -557,13 +561,13 @@ graphStatus CropAndResizeInputRankCheck(const ge::Operator &op, const GeTensorDe
                                         const GeTensorDescPtr &boxes_desc, GeShape &boxes_shape,
                                         const GeTensorDescPtr &box_index_desc, GeShape &box_index_shape,
                                         const GeTensorDescPtr &crop_size_desc, GeShape &crop_size_shape) {
-  if (WithRank(x_desc, 4, x_shape, op) != GRAPH_SUCCESS) {
+  if (WithRank(x_desc, kFourNum, x_shape, op) != GRAPH_SUCCESS) {
     std::string err_msg = GetShapeErrMsg(0, DebugString(x_desc->GetShape().GetDims()), "4D");
     err_msg = string("failed to call WithRank, ") + err_msg;
     AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), err_msg);
     return GRAPH_FAILED;
   }
-  if (WithRank(boxes_desc, 2, boxes_shape, op) != GRAPH_SUCCESS) {
+  if (WithRank(boxes_desc, kTwoNum, boxes_shape, op) != GRAPH_SUCCESS) {
     std::string err_msg = GetShapeErrMsg(1, DebugString(boxes_desc->GetShape().GetDims()), "2D");
     err_msg = string("failed to call WithRank, ") + err_msg;
     AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), err_msg);
@@ -599,7 +603,7 @@ graphStatus CropAndResizeInputRankCheck(const ge::Operator &op, const GeTensorDe
   }
   CHECK(crop_size_dims.empty(), AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), string("empty crop_size dim.")),
         return GRAPH_FAILED);
-  if (crop_size_dims[0] != 2 && crop_size_dims[0] != UNKNOWN_DIM) {
+  if (crop_size_dims[0] != kTwoNum && crop_size_dims[0] != UNKNOWN_DIM) {
     std::string err_msg = ConcatString(
       "the 3rd input[crop_size] must be a 1-D tensor containing 2 elements,"
       " current shape is ",

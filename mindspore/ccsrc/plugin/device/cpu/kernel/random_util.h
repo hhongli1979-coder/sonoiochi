@@ -39,7 +39,7 @@ class GuardedPhiloxRandom {
 
   random::PhiloxRandom ReserveSamples128(uint64_t samples);
 
-  random::PhiloxRandom ReserveSamples32(int64_t samples) { return ReserveSamples128((samples + 3) / 4); }
+  random::PhiloxRandom ReserveSamples32(int64_t samples) { return ReserveSamples128((samples + kThreeNum) / kFourNum); }
 
   random::PhiloxRandom ReserveRandomOutputs(int64_t output_count, int multiplier) {
     int64_t conservative_sample_count = output_count * multiplier;
@@ -48,6 +48,8 @@ class GuardedPhiloxRandom {
 
  private:
   mutex mu_;
+  const size_t kThreeNum = 3;
+  const size_t kFourNum = 4;
   random::PhiloxRandom generator_;
   bool initialized_;
   uint64_t New64();

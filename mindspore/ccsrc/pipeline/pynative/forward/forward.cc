@@ -20,8 +20,6 @@
 #include <unordered_set>
 #include <vector>
 #include "ops/structure_op_name.h"
-#include "ops/conv_pool_op_name.h"
-#include "ops/nn_op_name.h"
 #include "ops/array_ops.h"
 #include "ops/framework_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
