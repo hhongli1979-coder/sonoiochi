@@ -19,7 +19,6 @@
 namespace mindspore::ops {
 class TileFrontendFuncImpl : public OpFrontendFuncImpl {
  public:
-  // Do not override this interface if the op has no InferValue
   ValuePtr InferValue(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) const override {
     return InferValueCallback::GetInstance().CallPyInferValue("Tile", input_args);
   }
