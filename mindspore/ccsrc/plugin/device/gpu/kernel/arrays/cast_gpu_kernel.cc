@@ -34,6 +34,8 @@ bool CastGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std
 
 int CastGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   input_size_ = 0;
+  MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
+  MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
   auto input_shape = inputs[kIndex0]->GetShapeVector();
   auto output_shape = outputs[kIndex0]->GetShapeVector();
   is_null_input_ =
@@ -42,7 +44,6 @@ int CastGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
     output_size_list_.push_back(0);
     return KRET_OK;
   }
-
   int ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
     return ret;

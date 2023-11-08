@@ -80,7 +80,7 @@ model_type_cxx_py_map = {
 def set_env(func):
     """set env for Ascend custom opp"""
 
-    def warpper(*args, **kwargs):
+    def wrapper(*args, **kwargs):
         current_path = os.path.dirname(os.path.abspath(__file__))
         mslite_ascend_ascendc_custom_kernel_path = os.path.join(current_path,
                                                                 "custom_kernels",
@@ -109,7 +109,7 @@ def set_env(func):
             logging.warning("mslite ascendc custom kernel path not found")
         return func(*args, **kwargs)
 
-    return warpper
+    return wrapper
 
 
 class Model(BaseModel):
@@ -149,25 +149,25 @@ class Model(BaseModel):
                 For example, "/home/user/config.txt". Default: ``""``.
 
                 - Usage 1: Set mixed precision inference. The content and description of the configuration file are as
-                      follows:
+                  follows:
 
-                      .. code-block::
+                  .. code-block::
 
-                          [execution_plan]
-                          [op_name1]=data_Type: float16 (The operator named op_name1 sets the data type as Float16)
-                          [op_name2]=data_Type: float32 (The operator named op_name2 sets the data type as Float32)
+                      [execution_plan]
+                      [op_name1]=data_Type: float16 (The operator named op_name1 sets the data type as Float16)
+                      [op_name2]=data_Type: float32 (The operator named op_name2 sets the data type as Float32)
 
                 - Usage 2: When GPU inference, set the configuration of TensorRT. The content and description of the
-                      configuration file are as follows:
+                  configuration file are as follows:
 
-                      .. code-block::
+                  .. code-block::
 
-                          [ms_cache]
-                          serialize_Path=[serialization model path](storage path of serialization model)
-                          [gpu_context]
-                          input_shape=input_Name: [input_dim] (Model input dimension, for dynamic shape)
-                          dynamic_Dims=[min_dim~max_dim] (dynamic dimension range of model input, for dynamic shape)
-                          opt_Dims=[opt_dim] (the optimal input dimension of the model, for dynamic shape)
+                      [ms_cache]
+                      serialize_Path=[serialization model path](storage path of serialization model)
+                      [gpu_context]
+                      input_shape=input_Name: [input_dim] (Model input dimension, for dynamic shape)
+                      dynamic_Dims=[min_dim~max_dim] (dynamic dimension range of model input, for dynamic shape)
+                      opt_Dims=[opt_dim] (the optimal input dimension of the model, for dynamic shape)
 
             config_dict (dict, optional): When you set config in this dict, the priority is higher than the
                 configuration items in config_path.
@@ -520,6 +520,8 @@ class ModelParallelRunner:
 
         Args:
             inputs (list[Tensor]): A list that includes all input Tensors in order.
+            outputs (list[Tensor], optional): A list that includes all output Tensors in order,
+                this tensor include output data buffer.
 
         Returns:
             list[Tensor], outputs, the model outputs are filled in the container in sequence.
@@ -731,7 +733,8 @@ class ModelGroup:
            TypeError: `models` is a list or tuple, but the elements are not all str or Model.
            RuntimeError: Failed to add model grouping information.
         """
-        check_isinstance("models", models, (list, tuple))
+        if not isinstance(models, (list, tuple)):
+            raise TypeError(f"models must be list/tuple, but got {type(models)}")
         if not models:
             raise RuntimeError(f"models cannot be empty")
         model0 = models[0]

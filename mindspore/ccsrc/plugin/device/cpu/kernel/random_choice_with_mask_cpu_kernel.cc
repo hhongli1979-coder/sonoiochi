@@ -104,7 +104,6 @@ int RandomChoiceWithMaskCpuKernelMod::Resize(const std::vector<KernelTensor *> &
   if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
   auto x_shape = inputs[kIndex0]->GetShapeVector();
   if (x_shape[0] == 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_
@@ -137,6 +136,10 @@ bool RandomChoiceWithMaskCpuKernelMod::Launch(const std::vector<kernel::KernelTe
   auto *tmp_output = reinterpret_cast<int *>(workspace[1]->device_ptr());
   auto *mask_dim = reinterpret_cast<int *>(workspace[2]->device_ptr());
   auto *output = reinterpret_cast<int *>(workspace[3]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_dim);
+  MS_EXCEPTION_IF_NULL(tmp_output);
+  MS_EXCEPTION_IF_NULL(mask_dim);
+  MS_EXCEPTION_IF_NULL(output);
   for (size_t b = 0; b < batch_size_; b++) {
     auto *input = reinterpret_cast<bool *>(inputs[0]->device_ptr()) + b * input_total_count_;
     auto *output_coordinate = reinterpret_cast<int32_t *>(outputs[0]->device_ptr()) + b * count_ * input_dim_size_;

@@ -44,6 +44,7 @@ bool LayerNormGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
   kernel_func_ = func_list_[index].second;
+  epsilon_ = GetValue<float>(primitive()->GetAttr(ops::kEpsilon));
   return true;
 }
 

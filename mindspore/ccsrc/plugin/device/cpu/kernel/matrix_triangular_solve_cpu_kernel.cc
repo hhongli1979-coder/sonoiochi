@@ -109,6 +109,9 @@ bool MatrixTriangularSolveCpuKernelMod::LaunchKernel(const std::vector<KernelTen
   auto a_addr = reinterpret_cast<T *>(inputs[0]->device_ptr());
   auto b_addr = reinterpret_cast<T *>(inputs[1]->device_ptr());
   auto output_addr = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(a_addr);
+  MS_EXCEPTION_IF_NULL(b_addr);
+  MS_EXCEPTION_IF_NULL(output_addr);
 
   size_t a_batch_size = m_ * m_;
   size_t b_batch_size = m_ * n_;

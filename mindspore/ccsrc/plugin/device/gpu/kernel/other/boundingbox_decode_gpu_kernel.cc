@@ -38,6 +38,7 @@ bool BoundingBoxDecodeGpuKernelMod::Init(const std::vector<KernelTensor *> &inpu
   }
 
   auto stds = primitive_->GetAttr("stds");
+  MS_EXCEPTION_IF_NULL(stds);
   if (stds->isa<ValueSequence>()) {
     stds_ = GetValue<std::vector<float>>(stds);
   } else if (stds->isa<FloatImm>()) {

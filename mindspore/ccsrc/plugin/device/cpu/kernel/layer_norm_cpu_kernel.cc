@@ -113,6 +113,12 @@ void LayerNormCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
   auto y = reinterpret_cast<T *>(outputs[kLayerNormOutputYIndex]->device_ptr());
   auto mean = reinterpret_cast<float *>(outputs[kLayerNormOutputMeanIndex]->device_ptr());
   auto var = reinterpret_cast<float *>(outputs[kLayerNormOutputVarIndex]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(gamma);
+  MS_EXCEPTION_IF_NULL(beta);
+  MS_EXCEPTION_IF_NULL(y);
+  MS_EXCEPTION_IF_NULL(mean);
+  MS_EXCEPTION_IF_NULL(var);
   size_t thread_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
   if (block_num_ < thread_num) {
     thread_num = block_num_;
@@ -137,6 +143,7 @@ void LayerNormCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
       if (block_var < 0) {
         block_var = 0;
       }
+      MS_EXCEPTION_IF_ZERO("Var + Epsilon", block_var + eps_);
       for (size_t j = i * block_size_; j < (i + 1) * block_size_; ++j) {
         auto param_shift = j % param_num_;
         y[j] = (x[j] - static_cast<T>(block_mean)) / static_cast<T>(std::sqrt(block_var + eps_)) * gamma[param_shift] +

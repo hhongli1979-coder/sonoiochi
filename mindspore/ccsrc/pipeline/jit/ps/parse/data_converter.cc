@@ -19,6 +19,7 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include <utility>
 #include <unordered_map>
+#include <algorithm>
 #include "mindspore/core/ops/structure_ops.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "pipeline/jit/ps/pipeline.h"
@@ -31,6 +32,7 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "frontend/operator/composite/multitype_funcgraph.h"
 
 namespace mindspore {
 namespace parse {
@@ -406,6 +408,10 @@ ValuePtr ConvertMetaFuncGraph(const py::object &obj, bool use_signature = false)
   if (meta == nullptr) {
     MS_LOG(ERROR) << "Resolve MetaFuncGraph error, get ptr is null";
     return nullptr;
+  }
+  auto multi = meta->cast<prim::MultitypeFuncGraphPtr>();
+  if (multi != nullptr) {
+    multi->set_meta_obj(obj);
   }
   if (use_signature) {
     return std::make_shared<prim::DoSignaturePrimitive>(meta->name(), meta);

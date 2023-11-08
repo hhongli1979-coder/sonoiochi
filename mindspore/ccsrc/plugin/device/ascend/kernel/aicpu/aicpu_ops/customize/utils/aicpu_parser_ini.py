@@ -66,6 +66,7 @@ cust_op_lists = [
     "div",
     "divnonan",
     "eig",
+    "eps",
     "exp",
     "expand",
     "expm1",
@@ -191,7 +192,10 @@ cust_op_lists = [
     "norepeatngram",
     "randint",
     "reversesequence",
-    "standardlaplace"
+    "environcreate",
+    "environdestroyall",
+    "environget",
+    "environset"
 ]
 
 

@@ -43,7 +43,9 @@ bool NextAfterCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
   T *x1 = static_cast<T *>(inputs[0]->device_ptr());
   T *x2 = static_cast<T *>(inputs[1]->device_ptr());
   T *output = static_cast<T *>(outputs[0]->device_ptr());
-
+  MS_EXCEPTION_IF_NULL(x1);
+  MS_EXCEPTION_IF_NULL(x2);
+  MS_EXCEPTION_IF_NULL(output);
   size_t elem_num = inputs[0]->size() / sizeof(T);
 
   for (size_t i = 0; i < elem_num; i++) {

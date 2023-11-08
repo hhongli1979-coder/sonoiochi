@@ -25,6 +25,6 @@ sinc:
                 >>> import numpy as np
                 >>> from mindspore import Tensor, ops
                 >>> input = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
-                >>> output = ops.Sinc(input)
+                >>> output = ops.sinc(input)
                 >>> print(output)
                 [0.47735003 0.8759357  0.7224278  0.47735003]

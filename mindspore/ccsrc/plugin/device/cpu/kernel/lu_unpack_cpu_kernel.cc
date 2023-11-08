@@ -92,8 +92,12 @@ void LuUnpackCpuKernelMod::LuUnpack(const std::vector<kernel::KernelTensor *> &i
                                     int64_t matrix_size, int64_t matrix_width, int64_t matrix_height,
                                     int64_t pivots_stride, int64_t L_stride, int64_t U_stride, T_data *const P_eye) {
   using MatrixMap = Eigen::Map<Eigen::Matrix<T_data, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor>>;
+  auto input_ptr = GetDeviceAddress<T_data>(inputs, kFirstInputIndex);
+  MS_EXCEPTION_IF_NULL(input_ptr);
   MatrixMap input(reinterpret_cast<T_data *>(inputs[kFirstInputIndex]->device_ptr()) + matrix_index * matrix_size,
                   matrix_width, matrix_height);
+  auto output_y2 = GetDeviceAddress<T_data>(outputs, kThirdOutputIndex);
+  MS_EXCEPTION_IF_NULL(output_y2);
   //  Triu
   if (matrix_width > matrix_height) {
     if (matrix_size <= 0) {
@@ -110,6 +114,8 @@ void LuUnpackCpuKernelMod::LuUnpack(const std::vector<kernel::KernelTensor *> &i
               matrix_width, matrix_height) = input.template triangularView<Eigen::Upper>();
   }
   //  Tril
+  auto output_y1 = GetDeviceAddress<T_data>(outputs, kSecondOutputIndex);
+  MS_EXCEPTION_IF_NULL(output_y1);
   if (matrix_height > matrix_width) {
     T_data *MiddlePtr = new T_data[matrix_size];
     MatrixMap MiddleData(MiddlePtr, matrix_width, matrix_height);
@@ -147,6 +153,7 @@ void LuUnpackCpuKernelMod::LuUnpack(const std::vector<kernel::KernelTensor *> &i
   }
   //  Index_select
   auto output_y0 = reinterpret_cast<T_data *>(outputs[kFirstOutputIndex]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_y0);
   auto output_size = outputs[kFirstOutputIndex]->size();
   size_t indices_num = final_order.size();
   size_t inner_size = Lu_data_dim1_unsigned;

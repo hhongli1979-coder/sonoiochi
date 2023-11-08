@@ -25,9 +25,9 @@ namespace mindspore::expander::bprop {
 
 NodePtr GetMatrixDiagPartAssit(BpropIRBuilder *ib, const ShapeVector &x_shape, TypePtr x_dtype) {
   auto base_eye = ib->Emit(
-    "Eye", {ib->Value(x_shape[x_shape.size() - 2]), ib->Value(x_shape[x_shape.size() - 1]), ib->EmitValue(x_dtype)});
+    "Eye", {ib->Value(x_shape[x_shape.size() - i2]), ib->Value(x_shape[x_shape.size() - 1]), ib->EmitValue(x_dtype)});
   base_eye = ib->Reshape(base_eye, {-1});
-  ShapeVector tile_shape(x_shape.begin(), x_shape.end() - 2);
+  ShapeVector tile_shape(x_shape.begin(), x_shape.end() - i2);
   auto tile = ib->Tile(base_eye, tile_shape);
   auto assist = ib->Reshape(tile, x_shape);
   return assist;
@@ -90,12 +90,6 @@ REG_BPROP_BUILDER("ResizeBilinearV2").SetUnusedInputs({i1, i4}).SetBody(BODYFUNC
 REG_BPROP_BUILDER("ConvertToDynamic").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   return {dout};
-});
-
-REG_BPROP_BUILDER("_VirtualPipelineEnd.NotReady").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("_VirtualPipelineEnd", {dout});
-  return {dx};
 });
 
 REG_BPROP_BUILDER("FillV2").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
@@ -253,9 +247,9 @@ REG_BPROP_BUILDER("DSDMatmul").SetBody(BODYFUNC(ib) {
   auto out = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex4);
   auto tmp = ib->Emit("DSDGrad", {w1_gm, w2_gm, v_gm, out, dout});
-  auto d_w1_gm = ib->TupleGetItem(tmp, 0);
-  auto d_w2_gm = ib->TupleGetItem(tmp, 1);
-  auto d_v_gm = ib->TupleGetItem(tmp, 2);
+  auto d_w1_gm = ib->TupleGetItem(tmp, kIndex0);
+  auto d_w2_gm = ib->TupleGetItem(tmp, kIndex1);
+  auto d_v_gm = ib->TupleGetItem(tmp, kIndex2);
   return {d_w1_gm, d_w2_gm, d_v_gm};
 });
 

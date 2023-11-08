@@ -69,6 +69,8 @@ bool EpsGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &in
                                    const std::vector<kernel::KernelTensor *> &outputs) {
   T *input = reinterpret_cast<T *>(inputs[0]->device_ptr());
   T *output = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(output);
   T min_val = getEpsilon<T>();
   CalEps(output_elements_, input, output, min_val, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   return true;

@@ -445,6 +445,11 @@ KernelAttr &KernelAttr::AddSkipCheckAttr(bool skip_check) {
   return *this;
 }
 
+KernelAttr &KernelAttr::AddRealTuple(const bool &is_real_tuple) {
+  is_real_tuple_ = is_real_tuple;
+  return *this;
+}
+
 KernelAttr &KernelAttr::AddOutInRef(size_t output_index, size_t input_index) {
   out_in_ref_map_[output_index] = input_index;
   return *this;

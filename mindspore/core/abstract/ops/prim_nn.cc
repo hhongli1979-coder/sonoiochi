@@ -33,17 +33,6 @@ int64_t GetAndCheckFormat(const ValuePtr &value) {
   return data_format;
 }
 
-AbstractBasePtr InferImplSparseApplyProximalAdagrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                                    const AbstractBasePtrList &args_abs_list) {
-  CheckRequiredArgsSize(primitive->name(), args_abs_list, 7);
-  AbstractBasePtrList elements;
-  const size_t args_size = 2;
-  for (size_t i = 0; i < args_size; ++i) {
-    elements.push_back(args_abs_list[i]->Clone()->Broaden());
-  }
-  return std::make_shared<AbstractTuple>(elements);
-}
-
 AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr &,
                                   const AbstractBasePtrList &args_abs_list) {
   // Inputs: a tensor.
@@ -55,9 +44,22 @@ AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr 
   return std::make_shared<AbstractTuple>(args_list);
 }
 
+AbstractBasePtr InferImplSparseApplyProximalAdagrad(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                                                    const AbstractBasePtrList &args_abs_list) {
+  const size_t size_expected = 7;
+  CheckRequiredArgsSize(primitive->name(), args_abs_list, size_expected);
+  AbstractBasePtrList elements;
+  const size_t args_size = 2;
+  for (size_t i = 0; i < args_size; ++i) {
+    elements.push_back(args_abs_list[i]->Clone()->Broaden());
+  }
+  return std::make_shared<AbstractTuple>(elements);
+}
+
 AbstractBasePtr InferImplSGD(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                              const AbstractBasePtrList &args_abs_list) {
-  CheckRequiredArgsSize(primitive->name(), args_abs_list, 6);
+  const size_t size_expected = 6;
+  CheckRequiredArgsSize(primitive->name(), args_abs_list, size_expected);
   AbstractBasePtrList elements;
   elements.push_back(args_abs_list[0]->Clone()->Broaden());
   return std::make_shared<AbstractTuple>(elements);

@@ -59,6 +59,7 @@ namespace {
 const std::set<std::string> kIgnoreGEShapeOps = {kSoftMarginLossOpName};
 mindspore::HashMap<std::string, size_t> feature_memorys;
 mindspore::HashMap<std::string, size_t> streams;
+constexpr size_t kNeedRecycleOutput = 5;
 
 void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me_types) {
   MS_EXCEPTION_IF_NULL(cnode_data);
@@ -339,17 +340,26 @@ std::multimap<std::string, ParameterPtr> FilterAllParameters(const KernelGraphPt
   return ret;
 }
 
+void SetParameterKernelInfo(const AnfNodePtr &node, const std::shared_ptr<device::KernelInfo> &kernel_info) {
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+  if (!build_info) {
+    MS_LOG(ERROR) << "Parameter doesn't have build info: " << node->DebugString()
+                  << ", full name: " << node->fullname_with_scope();
+    return;
+  }
+  std::vector<TypeId> refresh_output_types = {common::AnfAlgo::GetOutputInferDataType(node, 0)};
+  build_info->SetOutputsDeviceType(refresh_output_types);
+}
+
 void SetKernelInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   // If kernel build info has been set up. skip
   std::shared_ptr<device::KernelInfo> kernel_info =
     std::dynamic_pointer_cast<device::KernelInfo>(node->kernel_info_ptr());
-  kernel::KernelBuildInfoPtr build_info = nullptr;
-  if (kernel_info) {
-    build_info = kernel_info->GetMutableSelectKernelBuildInfo();
-    if (build_info) {
-      return;
-    }
+  if (utils::isa<ParameterPtr>(node)) {
+    SetParameterKernelInfo(node, kernel_info);
+    return;
   }
 
   if (!kernel_info) {
@@ -357,6 +367,8 @@ void SetKernelInfo(const AnfNodePtr &node) {
     MS_EXCEPTION_IF_NULL(kernel_info);
     node->set_kernel_info(kernel_info);
   }
+
+  auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
   if (!build_info) {
     auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
     MS_EXCEPTION_IF_NULL(builder);
@@ -551,6 +563,7 @@ void GeGraphExecutor::AllocFeatureMemory(const transform::RunOptions &options, s
   if (ret != transform::Status::SUCCESS) {
     MS_LOG(EXCEPTION) << "UpdateFeatureMemory for graph " << options.name << " failed.";
   }
+  memory_manager->ResetDynamicMemory();
   MS_LOG(INFO) << "End AllocFeatureMemory";
 }
 
@@ -686,6 +699,9 @@ void GeGraphExecutor::BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph
     if (HasAbstractMonad(output_node)) {
       continue;
     }
+    if (common::AnfAlgo::IsNoOuputNode(output_node)) {
+      continue;
+    }
     auto real_index = output_node->isa<ValueNode>() ? 0 : index;
     auto shapes = trans::GetRuntimePaddingShape(output_node, real_index);
     auto host_type = common::AnfAlgo::GetOutputInferDataType(output_node, real_index);
@@ -710,6 +726,16 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
+  size_t need_alloc_output_cnt = 0;
+  for (const auto &output : outputs) {
+    const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+    auto &output_node = output_with_index.first;
+    if (output_node->isa<Parameter>()) {
+      continue;
+    }
+    need_alloc_output_cnt++;
+  }
+
   for (const auto &output : outputs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     auto &output_node = output_with_index.first;
@@ -742,6 +768,12 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
     auto output_device_addr = std::make_shared<AscendDeviceAddress>(kernel_tensor);
     output_device_addr->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
     output_device_addr->set_is_ptr_persisted(true);
+    if (AscendMemAdapter::GetInstance().IsMemoryPoolRecycle() && need_alloc_output_cnt <= kNeedRecycleOutput) {
+      MS_LOG(INFO) << "Set Memory Pool Recycle, graph: " << kernel_graph->ToString()
+                   << ", node: " << output_node->fullname_with_scope();
+      output_device_addr->set_from_persistent_mem(true);
+      output_device_addr->set_need_recycle(true);
+    }
     AnfAlgo::SetOutputAddr(output_device_addr, index, output_node.get());
 
     // When both the input and output of NopNode are used as outputs, different memory needs to be allocated for them.
@@ -825,7 +857,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   MS_EXCEPTION_IF_NULL(graph);
   // cppcheck-suppress unreadVariable
   ContextReset reset_context(device_context_);
-  if (common::IsEnableRefMode()) {
+  if (IsEnableRefMode()) {
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     return CompileGraph(kg, compile_options);
   } else {
@@ -907,7 +939,11 @@ size_t GeGraphExecutor::GetGraphFeatureMemory(const FuncGraphPtr &graph) const {
     MS_LOG(EXCEPTION) << "Graph " << graph_name << " stream not found.";
   }
   MS_LOG(WARNING) << "Need Profile Memory, graph: " << graph_name << ", stream: " << stream_iter->second;
-  return iter->second;
+  auto max_static_memory_size = ResManager()->GetMaxUsedMemorySize();
+  auto feature_memory_size = iter->second;
+  auto total_memory_size = max_static_memory_size + feature_memory_size;
+  AscendMemAdapter::GetInstance().UpdateActualPeakMemory(total_memory_size);
+  return feature_memory_size;
 }
 
 bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs) const {
@@ -936,6 +972,25 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
       MS_LOG(EXCEPTION) << "Exec graph failed";
     }
   }
+
+  if (AscendMemAdapter::GetInstance().IsMemoryPoolRecycle()) {
+    auto max_static_memory_size = ResManager()->GetMaxUsedMemorySize();
+    auto iter = feature_memorys.find(graph_name);
+    if (iter == feature_memorys.end()) {
+      MS_LOG(EXCEPTION) << "Graph " << graph_name << " feature memory not found.";
+    }
+    auto feature_memory_size = iter->second;
+    size_t total_memory_size = max_static_memory_size + feature_memory_size;
+    size_t max_hbm_memory_size = static_cast<size_t>(AscendMemAdapter::GetInstance().GetMsUsedHbmSize());
+    AscendMemAdapter::GetInstance().UpdateActualPeakMemory(total_memory_size);
+    if (total_memory_size > max_hbm_memory_size) {
+      MS_LOG(EXCEPTION) << "Memory pool not enough, graph: " << graph_name
+                        << ", max_static_memory_size: " << max_static_memory_size
+                        << ", feature_memory_size: " << feature_memory_size
+                        << ", max_hbm_memory_size: " << max_hbm_memory_size;
+    }
+  }
+
   {
     // Release GIL before calling into (potentially long-running) C++ code
     GilReleaseWithCheck gil_release;
@@ -965,6 +1020,9 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
     MS_EXCEPTION_IF_NULL(output_node);
     if (HasAbstractMonad(output_node)) {
+      continue;
+    }
+    if (common::AnfAlgo::IsNoOuputNode(output_node)) {
       continue;
     }
     real_output_size++;
@@ -1004,7 +1062,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   MS_LOG(INFO) << "GE run graph " << graph_name << " start.";
-  if (common::IsEnableRefMode()) {
+  if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
       return false;
     }
@@ -1101,7 +1159,7 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
   }
 
   if (export_air) {
-    // export air can use session->AddGraph, it will cause atc error.
+    // export air can't use session->AddGraph, it will cause atc error.
     return anf_graph;
   }
 

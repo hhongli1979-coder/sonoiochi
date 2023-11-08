@@ -237,6 +237,14 @@ NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &multiples) {
   return Emit(kTileOpName, {node, multiples});
 }
 
+NodePtr Emitter::BroadcastTo(const NodePtr &x, const NodePtr &y) {
+  if (IsDynamic(x->shape()) || IsDynamic(y->shape())) {
+    return Emit("DynamicBroadcastTo", {x, Shape(y)});
+  }
+
+  return x->shape() == y->shape() ? x : Emit("BroadcastTo", {x}, {{"shape", MakeValue(y->shape())}});
+}
+
 NodePtr Emitter::ZerosLike(const NodePtr &node) {
   if (node->isa<ValueNode>()) {
     if (node->dtype()->type_id() == kMetaTypeNone) {
@@ -453,7 +461,7 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
 
   auto out = Emit(kShapeCalcOpName, inputs,
                   {{kAttrFunctor, functor},
-                   {ops::kAttrValueDepend, MakeValue(value_depend)},
+                   {ops::kAttrValueDepend, MakeValue(is_value_depend)},
                    {kAttrInputIsDynamicShape, MakeValue(true)}});
   MS_EXCEPTION_IF_NULL(out);
   auto abs = out->abstract();

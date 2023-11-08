@@ -271,7 +271,7 @@ def test_single_for():
         print("res:", res)
 
 
-@case_register.level1
+@case_register.level0
 @case_register.target_gpu
 def test_single_for_with_not_iterable_object():
     """

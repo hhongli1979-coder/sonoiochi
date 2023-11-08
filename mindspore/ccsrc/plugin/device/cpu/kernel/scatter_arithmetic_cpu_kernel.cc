@@ -28,6 +28,16 @@
 
 namespace mindspore {
 namespace kernel {
+namespace {
+template <typename T>
+void UpdateOutputData(T *output, size_t sz_out, T *input, size_t sz_in, const std::string &kernel_name) {
+  auto ret = memcpy_s(output, sz_out, input, sz_in);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name << "', memory copy failed. Error no: " << ret;
+  }
+}
+}  // namespace
+
 constexpr size_t kScatterArithmeticInputsNum = 3;
 constexpr size_t kScatterArithmeticOutputsNum = 1;
 

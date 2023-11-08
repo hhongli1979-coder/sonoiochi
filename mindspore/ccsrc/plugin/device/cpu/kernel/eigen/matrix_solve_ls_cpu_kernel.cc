@@ -211,6 +211,10 @@ bool MatrixSolveLsCpuKernelMod::ComplexCholesky(const std::vector<kernel::Kernel
   auto aptr = reinterpret_cast<std::complex<T> *>(inputs[0]->device_ptr());
   auto bptr = reinterpret_cast<std::complex<T> *>(inputs[1]->device_ptr());
   auto xptr = reinterpret_cast<std::complex<T> *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(l2);
+  MS_EXCEPTION_IF_NULL(aptr);
+  MS_EXCEPTION_IF_NULL(bptr);
+  MS_EXCEPTION_IF_NULL(xptr);
   int64_t m = matrix_shape_[dims - kNum2];
   int64_t k = matrix_shape_[dims - 1];
   int64_t n = 1;
@@ -246,6 +250,9 @@ bool MatrixSolveLsCpuKernelMod::RealQr(const std::vector<kernel::KernelTensor *>
   auto aptr = reinterpret_cast<T *>(inputs[0]->device_ptr());
   auto bptr = reinterpret_cast<T *>(inputs[1]->device_ptr());
   auto xptr = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(aptr);
+  MS_EXCEPTION_IF_NULL(bptr);
+  MS_EXCEPTION_IF_NULL(xptr);
   int64_t m = matrix_shape_[dims - kNum2];
   int64_t k = matrix_shape_[dims - 1];
   int64_t n = 1;
@@ -294,6 +301,9 @@ bool MatrixSolveLsCpuKernelMod::ComplexQr(const std::vector<kernel::KernelTensor
   auto aptr = reinterpret_cast<std::complex<T> *>(inputs[0]->device_ptr());
   auto bptr = reinterpret_cast<std::complex<T> *>(inputs[1]->device_ptr());
   auto xptr = reinterpret_cast<std::complex<T> *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(aptr);
+  MS_EXCEPTION_IF_NULL(bptr);
+  MS_EXCEPTION_IF_NULL(xptr);
   if (data_num >= kParallelDataNum) {
     auto sharder_matrix_solve_ls = [&](int64_t start, int64_t end) {
       for (int64_t i = start; i < end; i++) {
@@ -317,6 +327,10 @@ bool MatrixSolveLsCpuKernelMod::RealCholesky(const std::vector<kernel::KernelTen
   auto bptr = reinterpret_cast<T *>(inputs[1]->device_ptr());
   auto xptr = reinterpret_cast<T *>(outputs[0]->device_ptr());
   auto l2 = reinterpret_cast<double *>(inputs[2]->device_ptr());
+  MS_EXCEPTION_IF_NULL(l2);
+  MS_EXCEPTION_IF_NULL(aptr);
+  MS_EXCEPTION_IF_NULL(bptr);
+  MS_EXCEPTION_IF_NULL(xptr);
   int64_t m = matrix_shape_[dims - kNum2];
   int64_t k = matrix_shape_[dims - 1];
   int64_t n = 1;
@@ -373,10 +387,6 @@ int MatrixSolveLsCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
-  MS_EXCEPTION_IF_NULL(inputs[kMatrixInputIndex]);
-  MS_EXCEPTION_IF_NULL(inputs[kRhsInputIndex]);
-  MS_EXCEPTION_IF_NULL(inputs[kL2InputIndex]);
-  MS_EXCEPTION_IF_NULL(outputs[kOutputIndex]);
   matrix_shape_ = inputs[kMatrixInputIndex]->GetShapeVector();
   rhs_shape_ = inputs[kRhsInputIndex]->GetShapeVector();
   l2_shape_ = inputs[kL2InputIndex]->GetShapeVector();

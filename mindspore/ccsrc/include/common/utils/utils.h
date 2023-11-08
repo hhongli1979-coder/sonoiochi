@@ -522,6 +522,9 @@ constexpr auto kSliceStart = "start";
 constexpr auto kSliceStop = "stop";
 constexpr auto kSliceStep = "step";
 
+// graph parse
+constexpr auto kClassTensorType = "class_tensor_type";
+
 // graph type
 constexpr auto kFuncGraphTypeName = "FuncGraph";
 constexpr auto kKernelGraphTypeName = "KernelGraph";
@@ -606,6 +609,11 @@ constexpr auto kGeCache = "ge_cache";
 constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
 
+// recompute and parallel
+constexpr auto kRecomputeInsert = "recompute_insert";
+constexpr auto kAddedRecomputeDependAttr = "added_recompute_depend";
+constexpr auto kCondidateOverlapBlockId = "condidate_overlap_block_id";
+
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
 COMMON_EXPORT bool IsOneOfNotSupportedTransFormat(const std::string &format);
@@ -624,6 +632,8 @@ COMMON_EXPORT bool IsOneOfUnsignedType(const TypeId &type_id);
 
 COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
+
+COMMON_EXPORT bool IsEnableRefMode();
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

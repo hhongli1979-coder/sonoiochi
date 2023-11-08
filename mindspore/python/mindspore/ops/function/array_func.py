@@ -26,8 +26,7 @@ import mindspore.common.dtype as mstype
 from mindspore.ops import operations as P
 from mindspore.ops.primitive import constexpr
 from mindspore.ops.primitive import _primexpr
-import mindspore.ops.function as ops
-from mindspore.ops import functional as F
+import mindspore.ops as ops
 from mindspore.ops.operations._inner_ops import DynamicBroadcastTo
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
@@ -115,9 +114,9 @@ reduce_min = P.ReduceMin()
 
 @_primexpr
 def get_x_shape(x_shape):
-    if F.is_sequence_shape_unknown(x_shape):
+    if ops.is_sequence_shape_unknown(x_shape):
         return (-2,)
-    if F.is_sequence_value_unknown(x_shape):
+    if ops.is_sequence_value_unknown(x_shape):
         return (-1,)
     s = 1
     for i in x_shape:
@@ -151,7 +150,7 @@ def _get_type(x):
     """get the dtype of input"""
     if isinstance(x, Tensor):
         return x.dtype
-    return F.typeof(x)
+    return ops.typeof(x)
 
 
 def _get_max_type(start, end, step):
@@ -789,7 +788,7 @@ def full(size, fill_value, *, dtype=None):  # pylint: disable=redefined-outer-na
         raise TypeError(f"For 'ops.full', 'dtype' must be mindspore.type, but got {dtype}.")
     if isinstance(size, list):
         size = tuple(size)
-    return F.fill(dtype, size, fill_value)
+    return ops.fill(dtype, size, fill_value)
 
 
 def full_like(input, fill_value, *, dtype=None):
@@ -840,7 +839,7 @@ def chunk(input, chunks, axis=0):
     Cut the input Tensor into `chunks` sub-tensors along the specified axis.
 
     Note:
-        This function may return less then the specified number of chunks!
+        This function may return less than the specified number of chunks!
 
     Args:
         input (Tensor): A Tensor to be cut.
@@ -1268,7 +1267,7 @@ def searchsorted(sorted_sequence, values, *, out_int32=False, right=False):
 
     Returns:
         Tensor containing the indices from the innermost dimension of `sorted_sequence` such that,
-        if insert the corresponding value in the `values` tensor, the order of `sorted_sequence` would be preserved,
+        if insert the corresponding value in the `values` Tensor, the order of `sorted_sequence` would be preserved,
         whose datatype is int32 if out_int32 is ``True`` , otherwise int64, and shape is the same as the shape of
         `values`.
 
@@ -1589,8 +1588,12 @@ def flatten(input, order='C', *, start_dim=1, end_dim=-1):
         raise TypeError(f"For 'flatten', both 'start_dim' and 'end_dim' must be int.")
     check_flatten_order_const(order)
     if order == 'F':
-        perm = F.make_range(0, F.rank(input))
-        new_order = F.tuple_reversed(perm)
+        x_rank = rank_(input)
+        # If input is a 0-dimensional Tensor, a 1-dimensional Tensor will be returned.
+        if x_rank in (0, 1):
+            return reshape_(input, (-1,))
+        perm = ops.make_range(0, x_rank)
+        new_order = ops.tuple_reversed(perm)
         input = _get_cache_prim(P.Transpose)()(input, new_order)
 
     # Handle the default case.
@@ -1772,15 +1775,15 @@ def select(cond, x, y):
             input_y = cast_(input_y, mstype.float32)
 
     if is_x_tensor and is_y_tensor and is_cond_tensor:
-        x_shape = F.shape(x)
-        y_shape = F.shape(y)
-        cond_shape = F.shape(cond)
-        all_constant = F.isconstant(cond_shape) and F.isconstant(x_shape) and F.isconstant(y_shape)
+        x_shape = ops.shape(x)
+        y_shape = ops.shape(y)
+        cond_shape = ops.shape(cond)
+        all_constant = ops.isconstant(cond_shape) and ops.isconstant(x_shape) and ops.isconstant(y_shape)
         if all_constant and not _check_select_shape_same(cond_shape, x_shape, y_shape):
             broadcast_shape = _calc_broadcast_shape(cond_shape, x_shape, y_shape)
-            new_cond = F.broadcast_to(cond, broadcast_shape)
-            new_x = F.broadcast_to(x, broadcast_shape)
-            new_y = F.broadcast_to(y, broadcast_shape)
+            new_cond = ops.broadcast_to(cond, broadcast_shape)
+            new_x = ops.broadcast_to(x, broadcast_shape)
+            new_y = ops.broadcast_to(y, broadcast_shape)
             return tensor_select_(new_cond, new_x, new_y)
 
     return tensor_select_(cond, input_x, input_y)
@@ -3266,8 +3269,8 @@ def sort(input_x, axis=-1, descending=False):
             are sorted in descending order, or else sorted in ascending order. Default: ``False`` .
 
     .. warning::
-        Currently, the data types of Float16, UInt8, Int8, Int16, Int32, Int64 are well supported.
-        If use Float32, it may cause loss of accuracy.
+        Currently, the data types of float16, uint8, int8, int16, int32, int64 are well supported.
+        If use float32, it may cause loss of accuracy.
 
     Returns:
 
@@ -3552,7 +3555,7 @@ def tensor_scatter_add(input_x, indices, updates):
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of `input_x[indices]`. For more details, see use cases.
+    equal to the shape of `input_x[indices]`. For more details, see Examples.
 
     .. math::
         output\left [indices  \right ] = input\_x + update
@@ -3610,7 +3613,7 @@ def tensor_scatter_sub(input_x, indices, updates):
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of `input_x[indices]`. For more details, see use cases.
+    equal to the shape of `input_x[indices]`. For more details, see Examples.
 
     .. math::
         output[indices] = input\_x - update
@@ -3795,13 +3798,11 @@ def tensor_scatter_elements(input_x, indices, updates, axis=0, reduction="none")
           nondeterministic.
         - On Ascend, the reduction only support set to "none" for now.
         - On Ascend, the data type of `input_x` must be float16 or float32.
+        - This is an experimental API that is subject to change or deletion.
 
     Note:
         If some values of the `indices` exceed the upper or lower bounds of the index of `input_x`, instead of raising
         an index error, the corresponding `updates` will not be updated to `input_x`.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
 
     Args:
         input_x (Tensor): The target tensor. The rank must be at least 1.
@@ -3914,7 +3915,7 @@ def scatter(input, axis, index, src):
         [0. 0. 0. 0. 0.]
         [0. 0. 0. 0. 0.]]
     """
-    return F.tensor_scatter_elements(input_x=input, indices=index, updates=src, axis=axis)
+    return ops.tensor_scatter_elements(input_x=input, indices=index, updates=src, axis=axis)
 
 
 def _get_slice_scatter_const(x_shape, axis, start, end, step):
@@ -3973,6 +3974,8 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
          [1. 0. 1. 0. 1. 0.]
          [1. 0. 1. 0. 1. 0.]]
     """
+    _check_is_tensor("input", input, "slice_scatter")
+    _check_is_tensor("src", src, "slice_scatter")
     input_shape = input.shape
     input_rank, index, axis = _get_slice_scatter_const(input_shape, axis, start, end, step)
 
@@ -3988,6 +3991,8 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
     for _ in builtins.range(input_rank - axis - 1):
         index_tensor = index_tensor.expand_dims(-1)
     index_tensor = index_tensor.broadcast_to(src.shape)
+    if index_tensor.dtype not in mstype.int_type:
+        index_tensor = index_tensor.astype(mstype.int64)
     return tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
 
 
@@ -4026,10 +4031,12 @@ def select_scatter(input, src, axis, index):
           [1. 1. 1.]
           [0. 0. 0.]]]
     """
+    _check_is_tensor("input", input, "select_scatter")
+    _check_is_tensor("src", src, "select_scatter")
     src = src.expand_dims(axis=axis)
     x_rank = input.ndim
     axis = axis if axis >= 0 else axis + x_rank
-    index = index if index >= 0 else index + x_rank
+    index = index if index >= 0 else index + input.shape[axis]
     return slice_scatter(input, src, axis, start=index, end=index + 1)
 
 
@@ -4648,7 +4655,7 @@ def broadcast_to(input, shape):  # pylint: disable=redefined-outer-name
         [[1. 1.]
          [2. 2.]]
     """
-    if isinstance(shape, Tensor) or F.is_sequence_value_unknown(shape):
+    if isinstance(shape, Tensor) or ops.is_sequence_value_unknown(shape):
         _dyn_broadcast_to = _get_cache_prim(DynamicBroadcastTo)()
         return _dyn_broadcast_to(input, shape)
     _broadcast_to = _get_cache_prim(P.BroadcastTo)(shape)
@@ -5045,7 +5052,7 @@ def tensor_scatter_mul(input_x, indices, updates):
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of `input_x[indices]`. For more details, see use cases.
+    equal to the shape of `input_x[indices]`. For more details, see Examples.
 
     .. math::
         output[indices] = input\_x \times update
@@ -5105,7 +5112,7 @@ def tensor_scatter_div(input_x, indices, updates):
 
     The last axis of `indices` is the depth of each index vectors. For each index vector,
     there must be a corresponding value in `updates`. The shape of `updates` should be
-    equal to the shape of `input_x[indices]`. For more details, see use cases.
+    equal to the shape of `input_x[indices]`. For more details, see Examples.
 
     .. math::
         output\left [indices  \right ] = input\_x \div update
@@ -5758,11 +5765,11 @@ def tensor_split(input, indices_or_sections, axis=0):
 
             - If `indices_or_sections` is an integer n, input tensor will be split into n sections.
 
-              - If :math:`input.shape(axis)` can be divisible by n, sub-sections will have equal size
-                :math:`input.shape(axis) / n` .
-              - If :math:`input.shape(axis)` is not divisible by n, the first :math:`input.shape(axis) % n` sections
-                will have size :math:`input.shape(axis) // n + 1` , and the rest will have
-                size :math:`input.shape(axis) // n` .
+              - If :math:`input.shape[axis]` can be divisible by n, sub-sections will have equal size
+                :math:`input.shape[axis] / n` .
+              - If :math:`input.shape[axis]` is not divisible by n, the first :math:`input.shape[axis] \bmod n` sections
+                will have size :math:`input.shape[axis] // n + 1` , and the rest will have
+                size :math:`input.shape[axis] // n` .
             - If `indices_or_sections` is of type tuple(int) or list(int), the input tensor will be split at the
               indices in the list or tuple. For example, given parameters :math:`indices\_or\_sections=[1, 4]`
               and :math:`axis=0` , the input tensor will be split into sections :math:`input[:1]` ,
@@ -6485,10 +6492,10 @@ def fold(input, output_size, kernel_size, dilation=1, padding=0, stride=1):
     padding = _check_fold_param(padding, "padding")
     stride = _check_fold_param(stride, "stride")
     fold_op = _get_cache_prim(Col2Im)(kernel_size, dilation, padding, stride)
-    input_shape = F.shape(input)
+    input_shape = ops.shape(input)
     k = kernel_size[0] * kernel_size[-1]
     r_shape = input_shape[:1] + (-1, k) + input_shape[-1:]
-    input = F.reshape(input, r_shape)
+    input = ops.reshape(input, r_shape)
     return fold_op(input, output_size)
 
 
@@ -6537,9 +6544,7 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
     .. warning::
         - The output is a 3-dimensional Tensor whose shape is
           :math:`(N, C \times \prod(\text{kernel_size}), L)` .
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
+        - This is an experimental API that is subject to change or deletion.
 
     Args:
         input (Tensor): 4-D Tensor, supported dtypes: float16, float32, float64, complex64 and complex128.
@@ -6585,9 +6590,9 @@ def unfold(input, kernel_size, dilation=1, padding=0, stride=1):
                                         dilations=dilation,
                                         pads=padding)
     tmp = unfold_op(input)
-    tmp_shape = F.shape(tmp)
+    tmp_shape = ops.shape(tmp)
     out_shape = tmp_shape[:1] + (-1,) + tmp_shape[-1:]
-    out = F.reshape(tmp, out_shape)
+    out = ops.reshape(tmp, out_shape)
     return out
 
 
@@ -6641,7 +6646,7 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
     """
     x_ndim = input.ndim
     if x_ndim < 2:
-        raise ValueError(f"ops.diagonal requires an array of at least two dimensions")
+        raise ValueError(f"For 'ops.diagonal', the original tensor requires at least two dimensions, but got {x_ndim}")
     _check_attr_dtype("dim1", dim1, [int], "diagonal")
     _check_attr_dtype("dim2", dim2, [int], "diagonal")
     dtype = input.dtype
@@ -6657,36 +6662,36 @@ def diagonal(input, offset=0, dim1=0, dim2=1):
     x_shape = input.shape
     n, m = x_shape[-2:]
 
-    e = _get_cache_prim(P.Eye)()(n, m, dtype)
+    e = ops.eye(n, m, dtype)
     if offset >= m or offset <= -n:
         zero_shape = x_shape[:-2] + (0,)
         return ops.zeros(zero_shape, dtype)
     if offset != 0:
         e = e.astype(mstype.float32)
         if offset > 0:
-            e_left = F.fill(mstype.float32, (n, offset), 0)
+            e_left = ops.fill(mstype.float32, (n, offset), 0)
             e_right = e[..., 0:m - offset:1]
-            e = _get_cache_prim(P.Concat)(1)((e_left, e_right)).astype(dtype)
+            e = ops.cat((e_left, e_right), 1).astype(dtype)
         elif offset < 0:
-            e_upper = F.fill(mstype.float32, (-offset, m), 0)
+            e_upper = ops.fill(mstype.float32, (-offset, m), 0)
             e_lower = e[0:n + offset:1, ...]
-            e = _get_cache_prim(P.Concat)(0)((e_upper, e_lower)).astype(dtype)
-    e = F.broadcast_to(e, x_shape)
+            e = ops.cat((e_upper, e_lower), 0).astype(dtype)
+    e = ops.broadcast_to(e, x_shape)
 
-    prod_val = _get_cache_prim(P.Mul)()(input, e)
-    res = _get_cache_prim(P.ReduceSum)()(prod_val.astype(mstype.float32), -1)
+    prod_val = ops.mul(input, e)
+    res = ops.ReduceSum()(prod_val.astype(mstype.float32), -1)
 
     begin = ()
     for _ in ms_arrange(x_ndim - 2):
         begin += (0,)
-    last_dim_begin = np.max((0, -offset)).astype(np.int64)
+    last_dim_begin = builtins.max(0, -offset)
     begin += (last_dim_begin,)
     res_size = res.shape[:-1]
-    last_dim_end = np.min((x_shape[-2], np.max((0, (x_shape[-1] - offset))))) - last_dim_begin
+    last_dim_end = builtins.min(x_shape[-2], builtins.max(0, x_shape[-1] - offset)) - last_dim_begin
     if last_dim_end <= 0:
         return Tensor([])
     res_size += (last_dim_end,)
-    res = _get_cache_prim(P.Slice)()(res, begin, res_size)
+    res = ops.slice(res, begin, res_size)
     return res.astype(dtype)
 
 
@@ -6997,7 +7002,7 @@ def _check_axis_valid(axis, ndim):
     to the built-in operator (non-negative, int or tuple).
     """
     if axis is None:
-        axis = F.make_range(ndim)
+        axis = ops.make_range(ndim)
         return axis
     if isinstance(axis, (tuple, list)):
         axis = tuple(map(lambda x: _check_check_axis_in_range(x, ndim), axis))
@@ -7071,7 +7076,7 @@ def movedim(x, source, destination):
         >>> print(output.shape)
         (4, 3, 5)
     """
-    ndim = F.rank(x)
+    ndim = ops.rank(x)
     source = _check_axis_valid(source, ndim)
     destination = _check_axis_valid(destination, ndim)
     if len(source) != len(destination):
@@ -7146,7 +7151,7 @@ def swapaxes(input, axis0, axis1):
     if axis0 > axis1:
         axis0, axis1 = axis1, axis0
 
-    perm = F.make_range(0, input.ndim)
+    perm = ops.make_range(0, input.ndim)
     if axis1 + 1 < input.ndim:
         new_perm = perm[0:axis0] + perm[axis1:axis1 + 1] + \
                    perm[axis0 + 1:axis1] + perm[axis0:axis0 + 1] + perm[axis1 + 1:]
@@ -7187,7 +7192,7 @@ def swapdims(input, dim0, dim1):
         >>> print(output.shape)
         (4, 3, 2)
     '''
-    return F.swapaxes(input, dim0, dim1)
+    return ops.swapaxes(input, dim0, dim1)
 
 
 @constexpr
@@ -7264,7 +7269,7 @@ def repeat_interleave(input, repeats, axis=None):
 
 def repeat_elements(x, rep, axis=0):
     """
-    Repeat elements of a tensor along an axis, like `np.repeat` .
+    Repeat elements of a tensor along an axis, like `numpy.repeat` .
 
     Args:
         x (Tensor): The tensor to repeat values for. Must be of type: float16,
@@ -7299,7 +7304,7 @@ def repeat_elements(x, rep, axis=0):
         [[0 0 1 1 2 2]
          [3 3 4 4 5 5]]
     """
-    const_utils.check_type_valid(F.dtype(x), mstype.number_type, 'input x')
+    const_utils.check_type_valid(ops.dtype(x), mstype.number_type, 'input x')
     rep = _check_positive_int(rep, "rep", "repeat_elements")
     axis = _check_is_int(axis, "axis", "repeat_elements")
     shape_op = P.Shape()
@@ -7391,7 +7396,7 @@ def sequence_mask(lengths, maxlen=None):
     to_tensor_op = P.ScalarToTensor()
     shape_op = P.Shape()
 
-    const_utils.check_type_valid(F.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
+    const_utils.check_type_valid(ops.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
     _check_sequence_mask_input_len(shape_op(lengths), "sequence_mask")
 
     if maxlen is None:

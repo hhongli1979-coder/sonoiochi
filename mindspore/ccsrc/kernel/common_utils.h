@@ -159,6 +159,7 @@ class BACKEND_EXPORT KernelAttr {
                             const std::string &formatt = kOpFormat_DEFAULT);
   KernelAttr &AddAllSameAttr(bool all_same, size_t all_same_input_num = 1);
   KernelAttr &AddSkipCheckAttr(bool skip_check);
+  KernelAttr &AddRealTuple(const bool &is_real_tuple);
   KernelAttr &AddOutInRef(size_t output_index, size_t input_index);
   KernelAttr &AddAllOutInRef(bool all_out_in_ref);
 
@@ -166,8 +167,8 @@ class BACKEND_EXPORT KernelAttr {
   const DataType &GetOutputAttr(const size_t index) const { return output_type_[index]; }
   bool GetAllSame() const { return all_same_; }
   bool GetSkipCheck() const { return skip_check_; }
+  const bool &GetRealTuple() const { return is_real_tuple_; }
   size_t GetAllSameInputNum() const { return all_same_input_num_; }
-
   size_t GetInputSize() const { return input_type_.size(); }
   size_t GetOutputSize() const { return output_type_.size(); }
   const OutputInputRefMap &GetOutInRefMap() const { return out_in_ref_map_; }
@@ -186,6 +187,7 @@ class BACKEND_EXPORT KernelAttr {
   std::vector<DataType> output_type_;
   bool all_same_{false};
   bool skip_check_{false};
+  bool is_real_tuple_{false};
   size_t all_same_input_num_{0};
 
   // The map between kernel's output and input ref relationship.

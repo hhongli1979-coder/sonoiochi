@@ -304,6 +304,7 @@ def test_python_map_mp_seed_repeatability(set_seed_to=1337, set_num_parallel_wor
     Description: Test repeatability of Map op with Python multiprocessing with num_parallel_workers > 1
     Expectation: The set of seeds of each process would be the same as expected
     """
+
     # Generate md int numpy array from [[0, 1], [2, 3]] to [[63, 64], [65, 66]]
     def generator_md():
         for i in range(64):
@@ -391,6 +392,7 @@ def test_map_just_exchange_columns():
 
     def exchange_columns(col1, col2):
         return col2, col1
+
     dataset = dataset.map(operations=exchange_columns, input_columns=["data", "label"],
                           output_columns=["label", "data"])
 
@@ -411,6 +413,7 @@ def test_map_just_exchange_columns():
 
     def exchange_columns_three(col1, col2, col3):
         return col2, col3, col1
+
     dataset2 = dataset2.map(operations=exchange_columns_three, input_columns=["data", "data2", "label"],
                             output_columns=["data2", "label", "data"])
 
@@ -480,6 +483,7 @@ def test_map_multiprocessing_with_fixed_handle():
     """
 
     dataset = ds.GeneratorDataset(FakeData(), ["input_ids", "input_mask"])
+
     def long_running_op(col1, col2):
         data1 = np.ones([3, 65, 65], dtype=np.float64)
         data2 = np.ones([3, 60, 60], dtype=np.float64)
@@ -521,6 +525,7 @@ def test_map_multiprocessing_with_in_out_rowsize_exception():
     """
 
     dataset = ds.GeneratorDataset(FakeData(), ["input_ids", "input_mask"])
+
     def long_running_op(col1, col2):
         data1 = np.ones([3, 65, 65], dtype=np.float64)
         data2 = np.ones([3, 60, 60], dtype=np.float64)
@@ -565,6 +570,7 @@ def test_map_multiprocessing_with_in_out_rowsize():
     """
 
     dataset = ds.GeneratorDataset(FakeData(), ["input_ids", "input_mask"])
+
     def long_running_op(col1, col2):
         data1 = np.ones([3, 65, 65], dtype=np.float64)
         data2 = np.ones([3, 60, 60], dtype=np.float64)
@@ -608,6 +614,179 @@ def test_map_and_generatordataset_with_multiprocessing():
     assert dataset.output_types() == [np.float64, np.float64]
 
 
+def map_with_pyfunc_with_multi_ops(mode):
+    GLOBAL_EXECUTOR_LEN = len(transforms.EXECUTORS_LIST)
+
+    data_dir = "../data/dataset/testImageNetData2/train"
+    data2 = ds.ImageFolderDataset(dataset_dir=data_dir, shuffle=False)
+
+    def pyfunc2(img_bytes):
+        img_decode = vision.Decode()(img_bytes)
+
+        # resize
+        img_resize = vision.Resize(size=(64, 32))(img_decode)
+
+        # normalize
+        mean_vec = [0.475 * 255, 0.451 * 255, 0.392 * 255]
+        std_vec = [0.275 * 255, 0.267 * 255, 0.278 * 255]
+        img_normalize = vision.Normalize(mean=mean_vec, std=std_vec)(img_resize)
+        return img_normalize
+
+    # map with PyFunc transform which contains vision.Decode, vision.Resize and vision.Normalize
+    data2 = data2.map(pyfunc2, input_columns="image", python_multiprocessing=mode, num_parallel_workers=2)
+
+    for _ in range(5):
+        for item in data2.create_tuple_iterator(num_epochs=1, output_numpy=True):
+            assert item[0].shape == (64, 32, 3)
+            assert item[0].dtype == np.float32
+
+    time.sleep(1)
+    assert len(transforms.EXECUTORS_LIST) == GLOBAL_EXECUTOR_LEN
+
+
+class FakeDataWithTransform:
+    def __init__(self):
+        self.input_ids = np.ones((128, 128, 3), dtype=np.uint8)
+        self.input_mask = np.ones((100, 100, 3), dtype=np.int32)
+
+    def __getitem__(self, index):
+        img_resize = vision.Resize(size=(64, 32))(self.input_ids)
+        return img_resize, self.input_mask
+
+    def __len__(self):
+        return 10
+
+
+def generator_with_multi_transforms(mode):
+    GLOBAL_EXECUTOR_LEN = len(transforms.EXECUTORS_LIST)
+
+    # generator with vision.Resize transform
+    data2 = ds.GeneratorDataset(source=FakeDataWithTransform(), column_names=["image", "label"], shuffle=False,
+                                python_multiprocessing=mode, num_parallel_workers=2)
+
+    def pyfunc2(img):
+        # normalize
+        mean_vec = [0.475 * 255, 0.451 * 255, 0.392 * 255]
+        std_vec = [0.275 * 255, 0.267 * 255, 0.278 * 255]
+        img_normalize = vision.Normalize(mean=mean_vec, std=std_vec)(img)
+        return img_normalize
+
+    # map with PyFunc transform which contains vision.Normalize
+    data2 = data2.map(pyfunc2, input_columns="image", python_multiprocessing=mode, num_parallel_workers=2)
+
+    for _ in range(5):
+        for item in data2.create_tuple_iterator(num_epochs=1, output_numpy=True):
+            assert item[0].shape == (64, 32, 3)
+            assert item[0].dtype == np.float32
+
+    time.sleep(1)
+    assert len(transforms.EXECUTORS_LIST) == GLOBAL_EXECUTOR_LEN
+
+
+def test_generator_or_map_with_pyfunc_use_global_executor():
+    """
+    Feature: Generator op or Map op with pyfunc contains multi ops which use global executor
+    Description: Test generator or map with pyfunc
+    Expectation: The result is equal to the expected
+    """
+    map_with_pyfunc_with_multi_ops(True)
+    map_with_pyfunc_with_multi_ops(False)
+    generator_with_multi_transforms(True)
+    generator_with_multi_transforms(False)
+
+
+def create_dataset_with_two_workers_randomly_process_identical_images(fix_randomness, transform_type, multiprocessing):
+    """Create a dataset that use two workers to randomly process two identical images to test randomness."""
+    if fix_randomness:
+        ds.config.set_seed(0)
+
+    img = np.fromfile("../data/dataset/apple.jpg", dtype=np.uint8)
+    # create a dataset with two identical images
+    dataset = ds.NumpySlicesDataset([img, img], column_names=["image"], num_parallel_workers=2)
+
+    def random_add(image):
+        """
+        Randomly add some values to the image.
+
+        This function is used to test the recovery of randomness of the random
+        and numpy libraries in pyfunc.
+        """
+        image = np.array(image)
+        image += random.randint(1, 10)
+        image += np.random.randint(1, 10)
+        return image
+
+    # if to_pil is False, will use c++ implemented Decode and RandomCrop,
+    # otherwise will use python implemented ones
+    to_pil = (transform_type == "python")
+    transform = [vision.Decode(to_pil=to_pil),
+                 vision.RandomCrop((28, 28))]
+
+    # we must add a pyfunc when testing c++ transforms with multiprocessing,
+    # because multiprocessing cannot be enabled when only c++ transforms are included
+    if transform_type == "python" or multiprocessing:
+        transform.append(random_add)
+
+    # create two workers to process these two identical images
+    dataset = dataset.map(transform, input_columns=["image"], num_parallel_workers=2,
+                          python_multiprocessing=multiprocessing)
+    return dataset
+
+
+@pytest.mark.parametrize("fix_randomness", (False, True))
+@pytest.mark.parametrize("transform_type", ("cpp", "python"))
+@pytest.mark.parametrize("multiprocessing", (False, True))
+def test_randomness_across_workers(fix_randomness, transform_type, multiprocessing):
+    """
+    Feature: Map
+    Description: Test when map concurrent processing is turned on, each worker holds
+        its own independent random generator, so the random results are different
+    Expectation: Random results are different for each worker
+    """
+    original_seed = ds.config.get_seed()
+    dataset = create_dataset_with_two_workers_randomly_process_identical_images(fix_randomness, transform_type,
+                                                                                multiprocessing)
+    res = []
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+        res.append(data["image"])
+    ds.config.set_seed(original_seed)
+
+    # each worker owns independent generator so the results should be different
+    assert not np.array_equal(res[0], res[1])
+
+
+@pytest.mark.parametrize("fix_randomness", (False, True))
+@pytest.mark.parametrize("transform_type", ("cpp", "python"))
+@pytest.mark.parametrize("multiprocessing", (False, True))
+def test_reproducibility_of_random_transforms(fix_randomness, transform_type, multiprocessing):
+    """
+    Feature: Map
+    Description: Test when map concurrent processing is turned on, each worker holds
+        its own independent random generator, so the random results are different
+    Expectation: Random results are different for each worker
+    """
+    original_seed = ds.config.get_seed()
+    dataset = create_dataset_with_two_workers_randomly_process_identical_images(fix_randomness, transform_type,
+                                                                                multiprocessing)
+    # run the pipeline twice, when the random seed is set, the results should be consistent
+    # between the two times, ohtherwise they should be different
+    res_first_time = []
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+        res_first_time.append(data["image"])
+    res_second_time = []
+    for data in dataset.create_dict_iterator(num_epochs=1, output_numpy=True):
+        res_second_time.append(data["image"])
+    ds.config.set_seed(original_seed)
+
+    # currently, the results of random pyfunc with multi-threads cannot be fixed
+    if not multiprocessing and transform_type == "python":
+        expect_equal = False
+    else:
+        expect_equal = fix_randomness
+    for (data_first_time, data_second_time) in zip(res_first_time, res_second_time):
+        assert np.array_equal(data_first_time, data_second_time) == expect_equal
+
+
 if __name__ == '__main__':
     test_map_c_transform_exception()
     test_map_py_transform_exception()
@@ -624,3 +803,6 @@ if __name__ == '__main__':
     test_map_multiprocessing_with_in_out_rowsize()
     test_map_multiprocessing_with_in_out_rowsize_exception()
     test_map_and_generatordataset_with_multiprocessing()
+    test_generator_or_map_with_pyfunc_use_global_executor()
+    test_randomness_across_workers(fix_randomness=True, transform_type="cpp", multiprocessing=False)
+    test_reproducibility_of_random_transforms(fix_randomness=False, transform_type="python", multiprocessing=True)

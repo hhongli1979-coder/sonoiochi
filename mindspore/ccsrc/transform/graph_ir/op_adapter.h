@@ -25,6 +25,11 @@
 #include "transform/graph_ir/op_adapter_util.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/op_utils.h"
 namespace mindspore {
 namespace transform {
 class OpAdapterImpl {
@@ -77,7 +82,8 @@ class OpAdapterImpl {
   Status SetCustomOpInput(const CusOperatorPtr &op, int index, const OutHandler &handle) const;
   Status SetNormalOpInput(const OperatorPtr &op, int index, const OutHandler &handle);
   int setInput(const OperatorPtr &op, int index, const OutHandler &handle);
-  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec);
+  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec,
+               bool use_create_byindex_func = false, size_t dyn_index = 0);
   OutHandler getOutput(const OperatorPtr &op, int index);
   std::vector<OutHandler> getOutputs(const OperatorPtr &op) const;
   OutHandler getCustomOutput(const OperatorPtr &op, int index) const;
@@ -178,6 +184,26 @@ class OpAdapter : public BaseOpAdapter {
         MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
       }
       auto num = GetOutputSize(type);
+
+      auto judge_node = anf;
+      if (common::AnfAlgo::CheckPrimitiveType(anf, prim::kPrimReturn)) {
+        auto cnode = anf->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        judge_node = cnode->inputs()[1];
+      }
+
+      if (common::AnfAlgo::CheckPrimitiveType(judge_node, prim::kPrimMakeTuple)) {
+        auto cnode = judge_node->cast<CNodePtr>();
+        if (cnode != nullptr) {
+          auto inputs = cnode->inputs();
+          for (const auto &input : inputs) {
+            if (common::AnfAlgo::IsNoOuputNode(input)) {
+              --num;
+            }
+          }
+        }
+      }
+
       MS_LOG(INFO) << "create_dyn_output for node:" << anf->fullname_with_scope() << ", type:" << type->ToString()
                    << ", num:" << num;
       dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(num));
@@ -309,8 +335,9 @@ class OpAdapter : public BaseOpAdapter {
     return impl_->setInput(op, index, handle);
   }
 
-  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec) override {
-    return impl_->setInput(op, index, handler_vec);
+  int setInput(const OperatorPtr &op, int index, const std::shared_ptr<std::vector<OutHandler>> &handler_vec,
+               bool use_create_byindex_func = false, size_t dyn_index = 0) override {
+    return impl_->setInput(op, index, handler_vec, use_create_byindex_func, dyn_index);
   }
 
   OutHandler getOutput(const OperatorPtr &op, int index) override { return impl_->getOutput(op, index); }

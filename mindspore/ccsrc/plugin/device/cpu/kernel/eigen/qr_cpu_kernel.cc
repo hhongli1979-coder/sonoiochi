@@ -65,6 +65,9 @@ bool QrCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inp
   auto input_x = reinterpret_cast<T *>(inputs[0]->device_ptr());
   auto output_q = reinterpret_cast<T *>(outputs[0]->device_ptr());
   auto output_r = reinterpret_cast<T *>(outputs[1]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input_x);
+  MS_EXCEPTION_IF_NULL(output_q);
+  MS_EXCEPTION_IF_NULL(output_r);
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MartixXd;
   size_t p = std::min(m, n);
   size_t size_mn = m * n;

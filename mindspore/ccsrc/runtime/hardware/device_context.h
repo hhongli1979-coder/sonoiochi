@@ -141,6 +141,7 @@ class BACKEND_EXPORT DeviceResManager {
   // If force_bind is true, bind context to current thread every time;
   // Otherwise, only bind context to current thread for the first time.
   virtual bool BindDeviceToCurrentThread(bool force_bind) const { return true; }
+  virtual void ResetStreamAndCtx() {}
 
   // Relevant function to allocate and free device memory of raw ptr.
   virtual void *AllocateMemory(size_t size) const = 0;
@@ -158,6 +159,7 @@ class BACKEND_EXPORT DeviceResManager {
   // Relevant function to allocate and free device memory of DeviceAddress.
   virtual bool AllocateMemory(DeviceAddress *const &address) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
+  virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
   // Allocate host memory with raii and ref count
   virtual std::shared_ptr<void> AllocateHostMemory(size_t size) const {

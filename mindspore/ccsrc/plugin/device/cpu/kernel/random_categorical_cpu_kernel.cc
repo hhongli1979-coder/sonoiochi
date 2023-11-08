@@ -147,7 +147,6 @@ bool RandomCategoricalCpuKernel::LaunchKernel(const std::vector<kernel::KernelTe
 
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(output);
-
   int batch_size = input_shape_[0];
   int num_classes = input_shape_[input_shape_.size() - 1];
 

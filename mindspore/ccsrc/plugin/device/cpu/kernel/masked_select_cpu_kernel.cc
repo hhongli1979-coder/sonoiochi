@@ -74,6 +74,9 @@ bool MaskedSelectCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTens
   auto x = reinterpret_cast<T *>(inputs[0]->device_ptr());
   auto mask = reinterpret_cast<bool *>(inputs[1]->device_ptr());
   auto y = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(mask);
+  MS_EXCEPTION_IF_NULL(y);
   size_t j = 0;
   if (input_shape_a_ == input_shape_b_) {
     for (size_t i = 0; i < tensor_size_; ++i) {

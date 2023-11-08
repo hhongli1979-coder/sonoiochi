@@ -117,11 +117,11 @@ auto PackageParams(Tuple t) {
 
 // Get Workspace size and op executor.
 template <typename... Args>
-auto GenerateExecutor(const std::string &aclnn_api, Args &... args) {
+auto GenerateExecutor(const std::string &aclnn_api, const Args &... args) {
   auto workspace_func_name = aclnn_api + "GetWorkspaceSize";
   static const auto get_workspace_size_func_ptr = GetOpApiFunc(workspace_func_name.c_str());
   if (get_workspace_size_func_ptr == nullptr) {
-    MS_LOG(EXCEPTION) << get_workspace_size_func_ptr << " not in " << GetOpApiLibName() << ", please check!";
+    MS_LOG(EXCEPTION) << aclnn_api << " get_workspace_size func not in " << GetOpApiLibName() << ", please check!";
   }
   uint64_t workspace_size = 0;
   uint64_t *workspace_size_addr = &workspace_size;
@@ -193,7 +193,7 @@ ShapeVector UpdateOutputShape(const aclTensor *tensor);
   (#aclnn_api, __VA_ARGS__)
 
 #define GEN_EXECUTOR_CUSTOM(aclnn_api, ...)                                                        \
-  [](const std::string &api_name, auto &... args) -> auto {                                        \
+  [](const std::string &api_name, const auto &... args) -> auto {                                  \
     auto converted_params = transform::GenerateExecutor(api_name, args...);                        \
     auto real_params = std::get<0>(converted_params);                                              \
     return std::make_tuple(std::get<2>(converted_params),                                          \

@@ -113,6 +113,13 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
 }
 
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  // PyNative is only support ACL now on 910B.
+  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    auto enable_ge = common::GetEnv("MS_PYNATIVE_GE");
+    return enable_ge == "1" ? RunMode::kGraphMode : RunMode::kKernelMode;
+  }
   if (common::GetEnv("GRAPH_OP_RUN") == "1") {
     MS_LOG(INFO) << "RunMode::kKernelMode";
     return RunMode::kKernelMode;
@@ -146,7 +153,14 @@ void GeDeviceContext::Initialize() {
   }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
   device_res_manager_->Initialize();
-  if (common::IsEnableRefMode()) {
+
+  // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
+  int32_t is_heterogenous = 0;
+  (void)rtGetIsHeterogenous(&is_heterogenous);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogenous == 1);
+  InitGe(ms_context);
+
+  if (IsEnableRefMode()) {
     MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
     GetKernelExecutor(false)->Initialize();
     // DynamicKernelExecutor and KernenlExecutor should be equal for GE
@@ -156,11 +170,6 @@ void GeDeviceContext::Initialize() {
     GetKernelExecutor(true)->Initialize();
   }
 
-  // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
-  int32_t is_heterogenous = 0;
-  (void)rtGetIsHeterogenous(&is_heterogenous);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogenous == 1);
-  InitGe(ms_context);
   InitDump();
   if (ms_context->EnableAoeOnline()) {
     transform::InitializeAoeUtil();
@@ -327,12 +336,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   }
 
   (*ge_options)["rank_table_file"] = "";
-  auto env_ddk_version = common::GetEnv("DDK_VERSION");
-  if (!env_ddk_version.empty()) {
-    (*ge_options)["ge.DDK_version"] = env_ddk_version;
-  } else {
-    (*ge_options)["ge.DDK_version"] = "1.60.T17.B830";
-  }
   (*ge_options)["graphType"] = "1";
 
   SetDisableReuseMemoryFlag(ge_options);
@@ -345,18 +348,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   } else {
     (*ge_options)["ge.exec.jobId"] = "0";
     MS_LOG(INFO) << "JOB_ID is not set in ENV. Now set to default value 0";
-  }
-
-  auto env_fe_flag = common::GetEnv("FE_FLAG");
-  if (!env_fe_flag.empty()) {
-    (*ge_options)["ge.feFlag"] = env_fe_flag;
-    MS_LOG(INFO) << "Use FE, make sure fe lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
-  }
-
-  auto env_aicpu_flag = common::GetEnv("AICPU_FLAG");
-  if (!env_aicpu_flag.empty()) {
-    (*ge_options)["ge.aicpuFlag"] = env_aicpu_flag;
-    MS_LOG(INFO) << "Use AICPU, make sure aicpu lib is set in OPTION_EXEC_EXTERN_PLUGIN_PATH.";
   }
 
   if (CompileCacheEnable()) {
@@ -461,7 +452,10 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
                                      std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(inst_context);
   MS_EXCEPTION_IF_NULL(ge_options);
-  auto env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  auto env_table_file = common::GetEnv("MINDSPORE_HCCL_CONFIG_PATH");
+  if (env_table_file.empty()) {
+    env_table_file = common::GetEnv("RANK_TABLE_FILE");
+  }
   auto env_rank_id = common::GetEnv("RANK_ID");
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
@@ -488,15 +482,7 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
     // device id is still needed for non-distribute case
     (*ge_options)["ge.exec.deviceId"] = env_device_id;
     MS_LOG(INFO) << "No hccl mode. "
-                 << "If use hccl, make sure [RANK_TABLE_FILE,RANK_ID,DEVICE_ID,DEPLOY_MODE] all be set in ENV.";
-  }
-
-  auto env_deploy_mode = common::GetEnv("DEPLOY_MODE");
-  if (!env_deploy_mode.empty()) {
-    (*ge_options)["ge.exec.deployMode"] = env_deploy_mode;
-  } else {
-    (*ge_options)["ge.exec.deployMode"] = "0";
-    MS_LOG(INFO) << "DEPLOY_MODE is not set in ENV. Now set to default value 0";
+                 << "If use hccl, make sure [RANK_TABLE_FILE,RANK_ID,DEVICE_ID] all be set in ENV.";
   }
 }
 
@@ -565,6 +551,9 @@ DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
 
 constexpr auto kGeDevice = "GE";
 MS_REGISTER_DEVICE(kGeDevice, GeDeviceContext);
+#ifdef ASCEND_910B
+MS_REGISTER_DEVICE(kAscendDevice, GeDeviceContext);
+#endif
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

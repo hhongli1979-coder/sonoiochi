@@ -74,15 +74,15 @@ class AscendMsprofExporter:
         try:
             proc = Popen(cmd, stdout=PIPE, stderr=PIPE, text=True)
         except (FileNotFoundError, PermissionError, CalledProcessError) as exc:
-            raise RuntimeError(exc)
+            raise RuntimeError(exc) from exc
         try:
             outs, errs = proc.communicate(timeout=self._time_out)
-        except TimeoutExpired:
+        except TimeoutExpired as err:
             proc.kill()
             msg = "The possible cause is that too much data is collected " \
                   "and the export time is too long."
             logger.error(msg)
-            raise TimeoutError(msg)
+            raise TimeoutError(msg) from err
         logger.info(outs)
         if raise_error and errs != "":
             raise RuntimeError(errs)
@@ -143,8 +143,7 @@ class AscendMsprofExporter:
         summary_path = os.path.join(device_path, self._summary_dir)
         timeline_path = os.path.join(device_path, self._timeline_dir)
 
-        msprof_export_cmd = self._msprof_command_generator(prof_path)
-        self._run_cmd(msprof_export_cmd)
+        self._run_cmd(self._msprof_command_generator(prof_path))
 
         if not os.path.isdir(summary_path):
             msg = "Path {} is not a existing directory. Make sure there is " \
@@ -158,16 +157,15 @@ class AscendMsprofExporter:
             return None
 
         step_trace = defaultdict(list)
-        with open(step_trace_file, newline='', mode='r') as csvfile:
+        with os.fdopen(os.open(step_trace_file, os.O_RDONLY, 0o600), newline='', mode='r') as csvfile:
             reader = csv.reader(csvfile, delimiter=',', quotechar='"')
-            header = next(reader)
-            for index, value in enumerate(header):
+            for index, value in enumerate(next(reader)):
                 if value == 'Model ID':
-                    Model_ID = index
+                    model_id = index
                 if value == 'Iteration ID':
-                    Iteration_ID = index
+                    iteration_id = index
             for row in reader:
-                step_trace[int(row[Model_ID])].append(int(row[Iteration_ID]))
+                step_trace[int(row[model_id])].append(int(row[iteration_id]))
 
         if os.path.isdir(summary_path):
             shutil.rmtree(summary_path)
@@ -200,13 +198,19 @@ class AscendMsprofExporter:
 
         for model_id, value in step_trace.items():
             for iteration_id in value:
-                tag = f"_{device_id}_{model_id}_{iteration_id}.csv"
-                op_summary_file_name = self._op_summary_mark + tag
-                op_statistic_file = self._op_statistic_mark + tag
-                if op_summary_file_name not in op_summary:
+                tag = f"_{device_id}_{model_id}_{iteration_id}"
+                op_summary_name = self._op_summary_mark + tag + '.csv'
+                op_statistic_file = self._op_statistic_mark + tag + '.csv'
+                for name in op_summary:
+                    if tag in name:
+                        break
+                else:
                     logger.warning("[Profiler]The file {} was not found, " \
-                                   "perhaps the original data was not collected.".format(op_summary_file_name))
-                if op_statistic_file not in op_statistic:
+                                   "perhaps the original data was not collected.".format(op_summary_name))
+                for name in op_statistic:
+                    if tag in name:
+                        break
+                else:
                     logger.warning("[Profiler]The file {} was not found, " \
                                    "perhaps the original data was not collected.".format(op_statistic_file))
 

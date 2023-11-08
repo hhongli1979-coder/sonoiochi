@@ -29,19 +29,19 @@ from mindspore.ops._utils import get_broadcast_shape
 from mindspore.common._utils import is_shape_unknown, is_dim_unknown
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from mindspore import _checkparam as validator
-from mindspore._checkparam import _check_3d_int_or_tuple, is_pack_tensor
+from mindspore._checkparam import _check_3d_int_or_tuple
+from mindspore.ops._tracefunc import PackFunc
 from mindspore.common import dtype as mstype
 from mindspore.common._decorator import deprecated
 from mindspore.common.parameter import Parameter
 from mindspore.common import Tensor, CSRTensor, COOTensor
-from mindspore.ops.auto_generate import Split
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore._c_expression import CSRTensor as CSRTensor_
 from mindspore._c_expression import COOTensor as COOTensor_
 from ..auto_generate import (ExpandDims, Reshape, TensorShape, Transpose, Gather, OnesLike, ZerosLike, Argmax,
                              ReverseV2, Diag, Eye, ScatterNd, ResizeNearestNeighborV2, GatherNd, GatherD,
-                             Range, MaskedFill, RightShift, NonZero, ResizeNearestNeighbor, Cummax,
-                             Argmin, Identity, Concat)
+                             Range, MaskedFill, RightShift, NonZero, ResizeNearestNeighbor, Identity, Split,
+                             CumSum, CumProd, Cummax, Cummin, Argmin, Concat)
 from .manually_defined import Rank, Shape, Tile
 
 
@@ -311,7 +311,7 @@ class Cast(PrimitiveWithCheck):
                 data = x.data
                 if data.dtype == dtype:
                     return (True, x)
-            if isinstance(x, Tensor) and x.dtype == dtype and not is_pack_tensor(x):
+            if isinstance(x, Tensor) and x.dtype == dtype and not PackFunc.is_tracing():
                 x = Tensor(x)
                 x.set_cast_dtype()
                 return (True, x)
@@ -336,6 +336,8 @@ class Cast(PrimitiveWithCheck):
         np_dst_type = mstype.dtype_to_nptype(dst_type)
         if isinstance(x, (int, float)):
             value = Tensor(np.array(x).astype(np_dst_type), dtype=dst_type)
+        elif x.dtype == mstype.bfloat16:
+            value = Tensor(x.float().asnumpy().astype(np_dst_type), dtype=dst_type)
         else:
             value = Tensor(x.asnumpy().astype(np_dst_type), dtype=dst_type)
         return value
@@ -1353,16 +1355,16 @@ class FillV2(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['shape', 'value'], outputs=['y'])
 
     def check_elim(self, dims, x):
-        if x is None or (not isinstance(x, (Tensor, Tensor_))) or (x.shape != ()) or\
-            dims is None or (isinstance(dims, (tuple, list)) and dims) or\
-            isinstance(dims, (Tensor, Tensor_)):
+        if x is None or (not isinstance(x, (Tensor, Tensor_))) or (x.shape != ()) or \
+                dims is None or (isinstance(dims, (tuple, list)) and dims) or \
+                isinstance(dims, (Tensor, Tensor_)):
             return (False, None)
         return (True, x)
 
     def infer_value(self, dims, x):
-        if x is None or dims is None or\
-            (isinstance(dims, (tuple, list)) and dims) or\
-            isinstance(dims, (Tensor, Tensor_)):
+        if x is None or dims is None or \
+                (isinstance(dims, (tuple, list)) and dims) or \
+                isinstance(dims, (Tensor, Tensor_)):
             return None
         return x
 
@@ -2181,7 +2183,7 @@ def _get_stack_shape(value, x_shape, x_type, axis, prim_name):
 
     out_n = len(x_shape)
     for i in range(1, out_n):
-        if x_type[i] != x_type[i-1]:
+        if x_type[i] != x_type[i - 1]:
             raise TypeError(f"For {prim_name}, all types should be same, but got {x_type}")
 
     new_x_shape = []

@@ -120,11 +120,6 @@ TypePtr ParallelConcatInferType(const PrimitivePtr &primitive, const std::vector
 MIND_API_OPERATOR_IMPL(ParallelConcat, BaseOperator);
 AbstractBasePtr ParallelConcatInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) {
-  const int64_t kInputNum = 1;
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kInputNum, primitive->name());
-  for (const auto &item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
   auto infer_type = ParallelConcatInferType(primitive, input_args);
   auto infer_shape = ParallelConcatInferShape(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);

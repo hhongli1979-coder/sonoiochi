@@ -26,15 +26,15 @@
 namespace mindspore::ops {
 constexpr auto kAttrValueDepend = "value_depend";
 constexpr auto kNameShapeCalc = "ShapeCalc";
-constexpr auto kAttrInputShapesArray = "InputShapesArray";
-constexpr auto kAttrInputPosIdx = "InputPosIdx";
+constexpr auto kAttrCalcResult = "calc_result";
 class MIND_API ShapeCalc : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(ShapeCalc);
   ShapeCalc() : BaseOperator(kNameShapeCalc) { InitIOName({"inputs"}, {"outputs"}); }
 
   ShapeCalcBaseFunctorPtr get_functor() const;
-  std::vector<int64_t> get_value_depend() const;
+  std::vector<bool> get_value_depend() const;
+  ShapeArray get_calc_result() const;
 };
 
 MS_CORE_API bool TryGetShapeArg(const AbstractBasePtr &abs, ShapeArray *args,

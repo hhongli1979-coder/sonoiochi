@@ -294,7 +294,6 @@ CUST_INPUT_MAP(ArgMax) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(dimension)}};
 CUST_ATTR_MAP(ArgMax) = {};
 CUST_INPUT_ATTR_MAP(ArgMax) = {{3, ATTR_DESC(dtype, AnyTraits<GEType>())}};
 CUST_OUTPUT_MAP(ArgMax) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(ArgMax, kNameArgmax, CUST_ADPT_DESC(ArgMax));
 
 // ArgMaxD
 INPUT_MAP(ArgMaxD) = {{1, INPUT_DESC(x)}};
@@ -309,6 +308,11 @@ ATTR_INPUT_MAP(ArgMaxV2) = {{"axis", "dimension"}};
 ATTR_MAP(ArgMaxV2) = {{"output_type", ATTR_DESC(dtype, AnyTraits<GEType>())}};
 OUTPUT_MAP(ArgMaxV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ArgMaxV2, kNameArgMaxV2, ADPT_DESC(ArgMaxV2))
+#ifdef BUILD_LITE
+REG_ADPT_DESC(ArgMax, kNameArgmax, ADPT_DESC(ArgMaxV2));
+#else
+REG_ADPT_DESC(ArgMax, kNameArgmax, CUST_ADPT_DESC(ArgMax));
+#endif
 
 // ArgMaxWithValue
 INPUT_MAP(ArgMaxWithValue) = {{1, INPUT_DESC(x)}};

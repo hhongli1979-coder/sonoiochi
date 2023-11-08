@@ -24,6 +24,9 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.auto_generate import gen_arg_handler as handler
 from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore._c_expression import Tensor as Tensor_
+from mindspore.ops._tracefunc import PackFunc
+from mindspore.common._utils import is_shape_unknown
+from mindspore import _checkparam as validator
 
 class ScalarDiv(Primitive):
     r"""
@@ -800,6 +803,8 @@ class Tile(Primitive):
         if not isinstance(base_tensor, Tensor):
             raise TypeError(f"For '{self.name}', the type of 'input_x' must be Tensor, "
                             f"but got {type(base_tensor).__name__}.")
+        if PackFunc.is_tracing() and not PackFunc.current.is_pynative_mode:
+            return (False, None)
         if not isinstance(multiplier, tuple):
             raise TypeError(f"For '{self.name}', the type of 'multiplier' must be tuple, "
                             f"but got {type(multiplier).__name__}.")
@@ -903,6 +908,63 @@ def infer_value_for_Concat(input_x, axis):
     return Tensor(np.concatenate([x.asnumpy() for x in input_x], axis))
 
 
+def infer_value_for_ReduceSum(input_x, axis, keep_dims, skip_mode):
+    """Infer value for ReduceSum op."""
+    value = None
+    if input_x is not None and axis is not None:
+        value = input_x.asnumpy()
+        if isinstance(axis, int):
+            pass
+        elif axis:
+            axis = tuple(set(axis))
+        elif axis in ((), []) and skip_mode:
+            return input_x
+        else:
+            axis = tuple(range(len(value.shape)))
+        value = np.sum(value, axis, keepdims=keep_dims)
+        value = np.array(value)
+        value = Tensor(value)
+    return value
+
+
+def infer_value_for_ReduceMax(input_x, axis, keep_dims):
+    """Infer value for ReduceMax op."""
+    value = None
+    if input_x is not None and axis is not None:
+        value = input_x.asnumpy()
+        if isinstance(axis, int):
+            pass
+        elif axis:
+            axis = tuple(set(axis))
+        elif axis in ((), []):
+            return input_x
+        else:
+            axis = tuple(range(len(value.shape)))
+        value = np.sum(value, axis, keepdims=keep_dims)
+        value = np.array(value)
+        value = Tensor(value)
+    return value
+
+
+def infer_value_for_ReduceMin(input_x, axis, keep_dims):
+    """Infer value for ReduceMin op."""
+    value = None
+    if input_x is not None and axis is not None:
+        value = input_x.asnumpy()
+        if isinstance(axis, int):
+            pass
+        elif axis:
+            axis = tuple(set(axis))
+        elif axis in ((), []):
+            return input_x
+        else:
+            axis = tuple(range(len(value.shape)))
+        value = np.sum(value, axis, keepdims=keep_dims)
+        value = np.array(value)
+        value = Tensor(value)
+    return value
+
+
 def infer_value_for_Diag(input_x):
     """Infer value for Diag op."""
     if input_x is None:
@@ -919,3 +981,49 @@ def infer_value_for_Range(start, limit, delat, maxlen):
     if start is None or limit is None or delat is None or maxlen is None:
         return None
     return Tensor(np.arange(start, limit, delat))
+
+
+def infer_value_for_Reshape(x, shape):
+    """Infer value for Reshape op."""
+    def none_in_tuple_or_list(x):
+        return isinstance(x, (tuple, list)) and None in x
+    # for shape is not constant
+    if shape is None or none_in_tuple_or_list(shape) or x is None:
+        return None
+
+    if isinstance(shape, (Tensor, Tensor_)):
+        validator.check_tensor_dtype_valid("shape", mstype.TensorType(shape.dtype),
+                                           [mstype.int32, mstype.int64], "Reshape")
+        shape = shape.asnumpy().tolist()
+    else:
+        validator.check_value_type("shape", shape, [tuple], "Reshape")
+        shape = list(shape)
+
+    neg_index = -1
+    dim_prod = 1
+    for i, shp_i in enumerate(shape):
+        validator.check_value_type("shape[%d]" % i, shp_i, [int], "Reshape")
+        if shp_i == -1:
+            if neg_index != -1:
+                raise ValueError(f"For 'Reshape', there can be at most one '-1' in 'input_shape', "
+                                 f"but got {shape}.")
+            neg_index = i
+        else:
+            dim_prod *= shp_i
+    out = None
+    if not is_shape_unknown(x.shape):
+        x_shp = x.shape
+        if dim_prod <= 0:
+            raise ValueError(f"For 'Reshape', the shape of 'input_x' is {x_shp}, "
+                             f"the value of 'input_shape' is {shape}. "
+                             f"The product of 'input_shape' should > 0, but got {dim_prod}.")
+        arr_prod = np.prod(x_shp)
+        if neg_index != -1:
+            shape[neg_index] = int(arr_prod // dim_prod)
+            dim_prod *= shape[neg_index]
+        if dim_prod != arr_prod:
+            raise ValueError(f"For 'Reshape', the product of the 'input_x' shape "
+                             f"should be equal to product of 'input_shape', but got product of the"
+                             f" shape of 'input_x': {arr_prod}, product of 'input_shape': {dim_prod}.")
+        out = Tensor(x.asnumpy().reshape(shape))
+    return out

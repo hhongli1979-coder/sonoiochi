@@ -60,7 +60,6 @@ LRScheduler subclass dynamically changes the learning rate by calling the `step`
     :template: classtemplate.rst
 
     mindspore.experimental.optim.lr_scheduler.LRScheduler
-    mindspore.experimental.optim.lr_scheduler.ChainedScheduler
     mindspore.experimental.optim.lr_scheduler.ConstantLR
     mindspore.experimental.optim.lr_scheduler.CosineAnnealingLR
     mindspore.experimental.optim.lr_scheduler.CosineAnnealingWarmRestarts
@@ -70,7 +69,6 @@ LRScheduler subclass dynamically changes the learning rate by calling the `step`
     mindspore.experimental.optim.lr_scheduler.LinearLR
     mindspore.experimental.optim.lr_scheduler.MultiplicativeLR
     mindspore.experimental.optim.lr_scheduler.MultiStepLR
-    mindspore.experimental.optim.lr_scheduler.OneCycleLR
     mindspore.experimental.optim.lr_scheduler.PolynomialLR
     mindspore.experimental.optim.lr_scheduler.ReduceLROnPlateau
     mindspore.experimental.optim.lr_scheduler.SequentialLR

@@ -92,6 +92,9 @@ bool NoRepeatNGramCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTen
   auto *state_seq = reinterpret_cast<int32_t *>(inputs[kIndex0]->device_ptr());
   auto *log_probs = reinterpret_cast<T *>(inputs[kIndex1]->device_ptr());
   auto *output = reinterpret_cast<T *>(outputs[kIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(state_seq);
+  MS_EXCEPTION_IF_NULL(log_probs);
+  MS_EXCEPTION_IF_NULL(output);
   CheckAndInitParams();
 
   for (size_t i = 0; i < LongToSize(output_size_); i++) {

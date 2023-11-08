@@ -19,7 +19,7 @@
         - **metrics** (Union[dict, set]) - 用于模型评估的一组评价函数。例如：{'accuracy', 'recall'}。默认值： ``None`` 。
         - **eval_network** (Cell) - 用于评估的神经网络。未定义情况下，`Model` 会使用 `network` 和 `loss_fn` 封装一个 `eval_network` 。默认值： ``None`` 。
         - **eval_indexes** (list) - 在定义 `eval_network` 的情况下使用。如果 `eval_indexes` 为默认值None，`Model` 会将 `eval_network` 的所有输出传给 `metrics` 。如果配置 `eval_indexes` ，必须包含三个元素，分别为损失值、预测值和标签在 `eval_network` 输出中的位置，此时，损失值将传给损失评价函数，预测值和标签将传给其他评价函数。推荐使用评价函数的 :func:`mindspore.train.Metric.set_indexes` 代替 `eval_indexes` 。默认值： ``None`` 。
-        - **amp_level** (str) - `mindspore.amp.build_train_network` 的可选参数 `level` ， `level` 为混合精度等级，该参数支持["O0", "O1", "O2", "O3", "auto"]。默认值： ``"O0"`` 。
+        - **amp_level** (str) - `mindspore.amp.build_train_network <https://www.mindspore.cn/docs/zh-CN/master/api_python/amp/mindspore.amp.build_train_network.html>`_ 的可选参数 `level` ， `level` 为混合精度等级，该参数支持["O0", "O1", "O2", "O3", "auto"]。默认值： ``"O0"`` 。
 
           - "O0": 不变化。
           - "O1": 将白名单中的算子转为float16，剩余算子保持float32。白名单中的算子如下列表：[Conv1d, Conv2d, Conv3d, Conv1dTranspose, Conv2dTranspose, Conv3dTranspose, Dense, LSTMCell, RNNCell, GRUCell, MatMul, BatchMatMul, PReLU, ReLU, Ger]。
@@ -149,35 +149,35 @@
             - **backend** (str) - 选择预测后端，该参数为实验性质特性，主要用于MindSpore Lite云侧推理。默认值： ``None`` 。
             - **config** (dict，可选) - 当后端为 ‘lite’ 时，config 参数使能。config 包括两个部分：config_path（configPath，str）和 config_item（str，dict）。当 config_item 设置时，其优先级高于 config_path。设置推理的排名表文件。配置文件的内容如下：
 
-                config_path 定义配置文件的路径，用于在构建模型期间传递用户定义选项。在以下场景中，用户可能需要设置参数。例如："/home/user/config.ini"。默认值： ``""`` , 以下是 config.ini 文件的内容：
+              config_path 定义配置文件的路径，用于在构建模型期间传递用户定义选项。在以下场景中，用户可能需要设置参数。例如："/home/user/config.ini"。默认值： ``""`` , 以下是 config.ini 文件的内容：
 
-                .. code-block::
+              .. code-block::
 
-                    [ascend_context]
-                    rank_table_file=[path_a](storage initial path of the rank table file)
-                    [execution_plan]
-                    [op_name1]=data_type:float16（名字为op_name1的算子设置数据类型为Float16）
-                    [op_name2]=data_type:float32（名字为op_name2的算子设置数据类型为Float32）
+                  [ascend_context]
+                  rank_table_file=[path_a](storage initial path of the rank table file)
+                  [execution_plan]
+                  [op_name1]=data_type:float16（名字为op_name1的算子设置数据类型为Float16）
+                  [op_name2]=data_type:float32（名字为op_name2的算子设置数据类型为Float32）
 
-                当只配置config_path的方式如下：
+              当只配置config_path的方式如下：
 
-                .. code-block::
+              .. code-block::
 
-                    config = {"configPath" : "/home/user/config.ini"}
+                  config = {"configPath" : "/home/user/config.ini"}
 
-                config_dict 配置参数字典，当只配置config_dict的方式如下：
+              config_dict 配置参数字典，当只配置config_dict的方式如下：
 
-                .. code-block::
+              .. code-block::
 
-                    config = {"ascend_context" : {"rank_table_file" : "path_b"}, "execution_plan" : {"op_name1" : "data_type:float16", "op_name2" : "data_type:float32"}}
+                  config = {"ascend_context" : {"rank_table_file" : "path_b"}, "execution_plan" : {"op_name1" : "data_type:float16", "op_name2" : "data_type:float32"}}
 
-                当同时配置config_path 和 config_dict的方式如下：
+              当同时配置config_path 和 config_dict的方式如下：
 
-                .. code-block::
+              .. code-block::
 
-                    config = {"configPath" : "/home/user/config.ini", "ascend_context" : {"rank_table_file" : "path_b"}, "execution_plan" : {"op_name3" : "data_type:float16", "op_name4" : "data_type:float32"}}
+                  config = {"configPath" : "/home/user/config.ini", "ascend_context" : {"rank_table_file" : "path_b"}, "execution_plan" : {"op_name3" : "data_type:float16", "op_name4" : "data_type:float32"}}
 
-                注意到 config_dict 和 config_item均配置了"configPath"，此时以 config_dict 中的 "path_b" 为准。
+              注意到 config_dict 和 config_item均配置了"configPath"，此时以 config_dict 中的 "path_b" 为准。
 
         返回：
             返回预测结果，类型是Tensor或Tensor元组。

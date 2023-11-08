@@ -394,6 +394,9 @@ abstract::ShapePtr StridedSliceInferShape(const PrimitivePtr &primitive,
   const size_t x_index = 0;
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[x_index]->GetShape());
   auto x_shape = shape_map[kShape];
+  if (x_shape.size() == 0) {
+    MS_EXCEPTION(TypeError) << "For 'StridedSlice', input can not be a scalar.";
+  }
   ShapeVector begin_v;
   ShapeVector end_v;
   ShapeVector strides_v;

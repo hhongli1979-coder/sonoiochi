@@ -41,17 +41,17 @@ CustomAOTCpuKernelMod::~CustomAOTCpuKernelMod() {
 #endif
 }
 
-bool CustomAOTCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
-                                 const std::vector<KernelTensor *> &outputs) {
+void CustomAOTCpuKernelMod::SetKernelPath() {
   const auto &exec_info = GetValue<std::string>(primitive_->GetAttr("func_name"));
+
   if (auto pos = exec_info.find(":"); pos != std::string::npos) {
     auto path = exec_info.substr(0, pos);
-    if (primitive_->HasAttr("path_from_env") && GetValue<bool>(primitive_->GetAttr("path_from_env"))) {
+    if (primitive_->HasAttr("path_from_env") &&
+        GetValue<bool>(primitive_->GetAttr("path_from_env"))) {
       const char *path_in_env = std::getenv(path.c_str());
       if (path_in_env == nullptr) {
         MS_LOG(WARNING) << "For '" << kernel_name_ << "' on CPU, the attr path_from_env is set but the env var ["
                         << path << "] is empty. Use [" << path << "] as the path to the library instead.";
-
       } else {
         path = std::string(path_in_env);
       }
@@ -91,6 +91,12 @@ bool CustomAOTCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
       << "For '" << kernel_name_ << "' on CPU, user defined function path '" << exec_info
       << "' is illegal. Proper function path should follow the format of 'dir_path/file_name:func_name'";
   }
+}
+
+bool CustomAOTCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &outputs) {
+  kernel_name_ = primitive_->name();
+  SetKernelPath();
 
   for (size_t i = 0; i < inputs.size(); i++) {
     auto in_shape = inputs[i]->GetShapeVector();

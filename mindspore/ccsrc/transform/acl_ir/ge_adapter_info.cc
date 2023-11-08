@@ -32,6 +32,17 @@ void GeAdapterInfo::InitAclInputsAndOutputs() {
   InitParametersMap(adapter_->getOutputMap(), adapter_->getDynOutputMap(), false);
 }
 
+void GeAdapterInfo::InitRefMap() {
+  for (const auto &[output_index, output_param_info] : info_.output_idx_ms2ge) {
+    for (const auto &[input_index, input_param_info] : info_.input_idx_ms2ge) {
+      if (output_param_info.name == input_param_info.name) {
+        (void)info_.ref_map_.emplace(IntToSize(output_index), IntToSize(input_index));
+        break;
+      }
+    }
+  }
+}
+
 template <typename ParamMap, typename DynParamMap>
 void GeAdapterInfo::InitParametersMap(const ParamMap &params, const DynParamMap &dyn_params, bool is_input) {
   auto &mapping_flags = is_input ? info_.input_mapping_flags : info_.output_mapping_flags;
@@ -108,51 +119,40 @@ void GeAdapterInfo::InitOutputSupportedDataType() {
   }
 }
 
-void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, const ValuePtr &ms_value,
-                                                ValuePtr *ge_value) {
-  MS_EXCEPTION_IF_NULL(ge_value);
+void GeAdapterInfo::GetGeAttrValueByMsAttrValue(const std::string &attr_name, ValuePtr *ms_value) {
+  MS_EXCEPTION_IF_NULL(ms_value);
   // class Value is a abstract class
-  auto iter = get_attr_cache_.find({attr_name, ms_value});
+  auto iter = get_attr_cache_.find({attr_name, *ms_value});
   if (iter != get_attr_cache_.end()) {
-    *ge_value = iter->second;
+    *ms_value = iter->second;
     return;
   }
 
   int ret = 0;
-  if (ms_value != nullptr) {
-    ret = adapter_->setAttr(attr_name, ms_value);
-    if (ret != 0) {
-      MS_LOG(EXCEPTION) << "failed to set attr:" << attr_name << " for primitive " << info_.op_type;
-    }
-  }
-
-  ret = adapter_->getAttr(attr_name, ge_value);
+  auto old_value = *ms_value;
+  ret = adapter_->getAttr(attr_name, ms_value);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "failed to get attr:" << attr_name << " for primitive " << info_.op_type;
   }
-  get_attr_cache_[{attr_name, ms_value}] = *ge_value;
+  get_attr_cache_[{attr_name, old_value}] = *ms_value;
 }
 
-void GeAdapterInfo::GetGeAttrValueByMsInputValue(const uint32_t &input_idx, const ValuePtr &ms_value,
-                                                 ValuePtr *ge_value) {
-  MS_EXCEPTION_IF_NULL(ge_value);
+void GeAdapterInfo::GetGeAttrValueByMsInputValue(const uint32_t &input_idx, ValuePtr *ms_value) {
+  MS_EXCEPTION_IF_NULL(ms_value);
   // class Value is a abstract class
-  auto iter = get_input_attr_cache_.find({input_idx, ms_value});
+  auto iter = get_input_attr_cache_.find({input_idx, *ms_value});
   if (iter != get_input_attr_cache_.end()) {
-    *ge_value = iter->second;
+    *ms_value = iter->second;
     return;
   }
 
   int ret = 0;
-  ret = adapter_->setAttr(input_idx, ms_value);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "failed to set attr from input[" << input_idx << "] for primitive " << info_.op_type;
-  }
-  ret = adapter_->getAttr(input_idx, ge_value);
+  auto old_value = *ms_value;
+  ret = adapter_->getAttr(input_idx, ms_value);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "failed to get attr from input[" << input_idx << "] for primitive " << info_.op_type;
   }
-  get_input_attr_cache_[{input_idx, ms_value}] = *ge_value;
+  get_input_attr_cache_[{input_idx, old_value}] = *ms_value;
 }
 
 void GeAdapterInfo::InitAttrMap() {
@@ -196,6 +196,7 @@ void GeAdapterInfo::InitInfo() {
   InitAttrToInputMap();
 
   InitAclInputsAndOutputs();
+  InitRefMap();
   MS_LOG(DEBUG) << "INIT INFO:" << info_.op_type << " -- " << info_.input_supported_dtypes[0] << " --- "
                 << info_.output_supported_dtypes[0];
 }
@@ -206,6 +207,7 @@ GeAdapterManager &GeAdapterManager::GetInstance() {
 }
 
 GeAdapterInfoPtr GeAdapterManager::GetInfo(const std::string &prim_name, bool is_training = true) {
+  std::lock_guard<std::mutex> guard(lock_);
   auto iter = op_cache_.find(prim_name);
   if (iter != op_cache_.end()) {
     return iter->second;

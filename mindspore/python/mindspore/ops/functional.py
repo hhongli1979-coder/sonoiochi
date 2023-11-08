@@ -21,10 +21,11 @@ from mindspore.ops import _constants
 from mindspore.ops.function import *
 from mindspore.ops.auto_generate.gen_ops_def import *
 from mindspore.ops.function.array_func import narrow, flatten
+from mindspore.ops.function.math_func import all
 from mindspore.ops import operations as P
 from mindspore.ops.operations import array_ops
 from mindspore.ops.primitive import Primitive
-from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _sequence_ops
+from mindspore.ops.operations import _grad_ops, _csr_ops, _inner_ops, linalg_ops, _sequence_ops, other_ops
 from mindspore.ops.operations.math_ops import Median
 from mindspore.ops.operations.array_ops import UniqueConsecutive
 from mindspore.ops.operations.nn_ops import AdaptiveMaxPool2D
@@ -52,6 +53,7 @@ tensor_range = P.Range()
 tensor_scatter_update = P.TensorScatterUpdate()
 scatter_nd_update = P.ScatterNdUpdate()
 mixed_precision_cast = _inner_ops.MixedPrecisionCast()
+_py_interpret = other_ops.PyInterpret()
 
 # Dynamic shape
 is_sequence_value_unknown = Primitive("IsShapeUnKnown")
@@ -116,11 +118,11 @@ tensor_operator_registry.register('add', P.Add)
 tensor_operator_registry.register('addr', addr)
 tensor_operator_registry.register('addcdiv', P.Addcdiv)
 tensor_operator_registry.register('addcmul', P.Addcmul)
-tensor_operator_registry.register('all', P.ReduceAll)
+tensor_operator_registry.register('all', all)
 tensor_operator_registry.register('angle', angle)
 tensor_operator_registry.register('any', P.ReduceAny)
 tensor_operator_registry.register('atan2', atan2)
-tensor_operator_registry.register('abs', P.Abs)
+tensor_operator_registry.register('abs', abs)
 tensor_operator_registry.register('baddbmm', baddbmm)
 tensor_operator_registry.register('geqrf', geqrf)
 tensor_operator_registry.register('histc', histc)
@@ -154,10 +156,10 @@ tensor_operator_registry.register('negative', neg)
 tensor_operator_registry.register('amin', amin)
 tensor_operator_registry.register('amax', amax)
 tensor_operator_registry.register('aminmax', aminmax)
-tensor_operator_registry.register('mean', P.ReduceMean)
+tensor_operator_registry.register('mean', mean)
 tensor_operator_registry.register('prod', prod)
 tensor_operator_registry.register('round', P.Round)
-tensor_operator_registry.register('reshape', P.Reshape)
+tensor_operator_registry.register('reshape', reshape)
 tensor_operator_registry.register('reverse', P.ReverseV2)
 tensor_operator_registry.register('reverse_sequence', P.ReverseSequence)
 tensor_operator_registry.register('xlogy', P.Xlogy)
@@ -168,7 +170,7 @@ tensor_operator_registry.register('matmul', matmul)
 tensor_operator_registry.register('inner', inner)
 tensor_operator_registry.register('xdivy', P.Xdivy)
 tensor_operator_registry.register('argmax', argmax)
-tensor_operator_registry.register('argmin', P.Argmin)
+tensor_operator_registry.register('argmin', argmin)
 tensor_operator_registry.register('cumsum', P.CumSum)
 tensor_operator_registry.register('cummin', cummin)
 tensor_operator_registry.register('cummax', cummax)
@@ -208,7 +210,7 @@ tensor_operator_registry.register('log_matrix_determinant', log_matrix_determina
 tensor_operator_registry.register('matrix_determinant', matrix_determinant)
 tensor_operator_registry.register('ceil', P.Ceil)
 tensor_operator_registry.register('fillv2', P.FillV2)
-tensor_operator_registry.register('tile', P.Tile)
+tensor_operator_registry.register('tile', tile)
 tensor_operator_registry.register('logit', logit)
 tensor_operator_registry.register('sum', sum)
 tensor_operator_registry.register('reducesum', P.ReduceSum)
@@ -256,7 +258,7 @@ tensor_operator_registry.register('standard_normal', P.StandardNormal)
 tensor_operator_registry.register('sigmoid', P.Sigmoid)
 tensor_operator_registry.register('median', Median)
 tensor_operator_registry.register('tanh', tanh)
-tensor_operator_registry.register('exp', P.Exp)
+tensor_operator_registry.register('exp', exp)
 tensor_operator_registry.register('addbmm', addbmm)
 tensor_operator_registry.register('addmm', addmm)
 tensor_operator_registry.register('addmv', addmv)
@@ -276,6 +278,7 @@ tensor_operator_registry.register('ldexp', ldexp)
 tensor_operator_registry.register('clamp', clamp)
 tensor_operator_registry.register('fold', fold)
 tensor_operator_registry.register('unfold', unfold)
+tensor_operator_registry.register('diagonal', diagonal)
 tensor_operator_registry.register('diagonal_scatter', diagonal_scatter)
 tensor_operator_registry.register('index_add', index_add)
 tensor_operator_registry.register('greater', greater)

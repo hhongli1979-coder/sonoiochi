@@ -69,6 +69,9 @@ bool OrgqrCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &
   T *x = reinterpret_cast<T *>(inputs[kInputIndex0]->device_ptr());
   T *tau = reinterpret_cast<T *>(inputs[kInputIndex1]->device_ptr());
   T *y = reinterpret_cast<T *>(outputs[kOutputIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(tau);
+  MS_EXCEPTION_IF_NULL(y);
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MartrixXd;
   typedef Eigen::Matrix<T, Eigen::Dynamic, 1> VectorXd;
   for (int64_t i = 0; i < martrix_num_; i++) {
@@ -93,6 +96,9 @@ bool OrgqrCpuKernelMod::LaunchComplexKernel(const std::vector<kernel::KernelTens
   T *x = reinterpret_cast<T *>(inputs[kInputIndex0]->device_ptr());
   T *tau = reinterpret_cast<T *>(inputs[kInputIndex1]->device_ptr());
   T *y = reinterpret_cast<T *>(outputs[kOutputIndex0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(tau);
+  MS_EXCEPTION_IF_NULL(y);
   typedef Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic, Eigen::RowMajor> MartrixXd;
   typedef Eigen::Matrix<T, Eigen::Dynamic, 1> VectorXd;
   for (int64_t i = 0; i < martrix_num_; i++) {

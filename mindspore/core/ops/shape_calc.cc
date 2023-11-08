@@ -54,7 +54,6 @@ bool TryGetValueArg(const AbstractBasePtr &abs, ShapeArray *args, std::vector<st
     args->push_back(ShapeVector{});
     return false;
   }
-
   if (value_ptr->isa<Int64Imm>()) {
     auto scalar_optional = ops::GetScalarValue<int64_t>(value_ptr);
     if (scalar_optional.has_value()) {
@@ -120,28 +119,32 @@ ShapeCalcBaseFunctorPtr ShapeCalc::get_functor() const {
   return attr->cast<ShapeCalcBaseFunctorPtr>();
 }
 
-std::vector<int64_t> ShapeCalc::get_value_depend() const {
-  return GetValue<std::vector<int64_t>>(GetAttr(kAttrValueDepend));
-}
+std::vector<bool> ShapeCalc::get_value_depend() const { return GetValue<std::vector<bool>>(GetAttr(kAttrValueDepend)); }
+ShapeArray ShapeCalc::get_calc_result() const { return GetValue<ShapeArray>(GetAttr(kAttrCalcResult)); }
 
 class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
  public:
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_EXCEPTION_IF_NULL(primitive);
+    auto value_depend = GetValue<std::vector<bool>>(primitive->GetAttr(kAttrValueDepend));
     ShapeArray args;
     HashSet<size_t> unknown_inputs;
+    bool is_any_dynamic_shape = false;
     std::vector<std::vector<size_t>> pos_idx;
     pos_idx.reserve(input_args.size());
     (void)primitive->AddAttr(kInputRealTuple, MakeValue(true));
-
-    auto value_depend = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrValueDepend));
     for (size_t i = 0; i < input_args.size(); ++i) {
       const auto &abs = input_args[i];
       MS_EXCEPTION_IF_NULL(abs);
-      if (std::find(value_depend.begin(), value_depend.end(), SizeToLong(i)) == value_depend.end()) {
+      if (!value_depend[i]) {
         // If it is not value depend, use shape as arg.
+        size_t offset_base = args.size();
         if (!TryGetShapeArg(abs, &args, &pos_idx)) {
           (void)unknown_inputs.insert(i);
+        } else {
+          auto is_new_dynamic = std::any_of(args.begin() + offset_base, args.end(), IsDynamic);
+          is_any_dynamic_shape = is_any_dynamic_shape || is_new_dynamic;
         }
       } else {
         // Value depended, try to get value from input abstract.
@@ -151,15 +154,24 @@ class MIND_API ShapeCalcInfer : public abstract::OpInferBase {
       }
     }
 
-    // Cache shape arrays and position indices.
-    (void)primitive->AddAttr(kAttrInputShapesArray, MakeValue(args));
-    (void)primitive->AddAttr(kAttrInputPosIdx, MakeValue(pos_idx));
-
     auto functor_attr = primitive->GetAttr(kAttrFunctor);
     MS_EXCEPTION_IF_NULL(functor_attr);
     auto functor = functor_attr->cast<ShapeCalcBaseFunctorPtr>();
     MS_EXCEPTION_IF_NULL(functor);
-    auto [out, is_dynamic_sequence] = functor->Infer(args, unknown_inputs, pos_idx);
+
+    ShapeVector out;
+    bool is_dynamic_sequence = false;
+    if (!unknown_inputs.empty() || is_any_dynamic_shape) {
+      auto infer_res = functor->Infer(args, unknown_inputs, pos_idx);
+      out = infer_res.first;
+      is_dynamic_sequence = infer_res.second;
+    } else {
+      auto ans = functor->Calc(args, pos_idx);
+      primitive->set_attr(kAttrCalcResult, MakeValue(ans));
+      out.reserve(ans.size());
+      std::transform(ans.cbegin(), ans.cend(), std::back_inserter(out),
+                     [](const ShapeVector &shape) { return SizeToLong(shape.size()); });
+    }
     if (!is_dynamic_sequence && out.size() == 1) {
       // single output does not use AbstractTuple to avoid TupleGetItem
       return std::make_shared<abstract::AbstractTensor>(kInt64, out);

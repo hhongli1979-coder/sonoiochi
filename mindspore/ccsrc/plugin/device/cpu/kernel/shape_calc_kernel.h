@@ -32,26 +32,17 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
   ~ShapeCalcCpuKernelMod() override = default;
 
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
               const std::vector<KernelTensor *> &outputs) override;
 
   std::vector<KernelAttr> GetOpSupport() override;
-
-  bool IsNeedUpdateOutputShapeAndSize() override { return true; }
-  void UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &inputs,
-                                const std::vector<KernelTensor *> &outputs) override;
+  std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const override;
 
  private:
-  ShapeVector GetInt64ValueFromAddr(void *addr, size_t idx);
-  ShapeCalcBaseFunctorPtr functor_{nullptr};
-  std::vector<bool> value_depend_;
-  std::vector<int64_t> inputs_size_;
-  std::vector<TypeId> inputs_type_;
-  ShapeArray input_shapes_;
   ShapeArray outs_shape_;
-  std::vector<std::vector<size_t>> pos_idx_;
   bool is_dynamic_len_out_{false};
 };
 }  // namespace kernel

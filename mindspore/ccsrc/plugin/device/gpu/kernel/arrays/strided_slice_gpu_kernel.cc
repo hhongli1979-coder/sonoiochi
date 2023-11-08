@@ -30,6 +30,9 @@ template <typename T, typename S = int64_t>
 bool StridedSliceGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &,
                                             const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  if (IsEmptyInput(inputs[0]->size())) {
+    return true;
+  }
   T *input = GetDeviceAddress<T>(inputs, 0);
   T *output = GetDeviceAddress<T>(outputs, 0);
   auto status = StridedSlice(input_shape_, begin_, strides_, output_shape_, input, output,

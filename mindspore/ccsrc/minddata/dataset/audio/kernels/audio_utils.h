@@ -324,8 +324,8 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
     b_coeffs[i] /= a_coeffs[0];
   }
   // Sliding window
-  T *m_px = new T[m_num_order + 1];
-  T *m_py = new T[m_den_order + 1];
+  std::vector<T> m_px(m_num_order + 1, static_cast<T>(0));
+  std::vector<T> m_py(m_den_order + 1, static_cast<T>(0));
 
   // Tensor -> vector
   for (auto itr = input->begin<T>(); itr != input->end<T>();) {
@@ -378,8 +378,6 @@ Status LFilter(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *ou
   // unpack batch
   RETURN_IF_NOT_OK(Tensor::CreateFromVector(out_vect, input_shape, &out));
   *output = out;
-  delete[] m_px;
-  delete[] m_py;
   return Status::OK();
 }
 
@@ -716,7 +714,7 @@ Status PhaseVocoder(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor
 /// \param rnd: Number generator.
 /// \return Status code.
 Status RandomMaskAlongAxis(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t mask_param,
-                           float mask_value, int axis, std::mt19937 rnd);
+                           float mask_value, int axis, std::mt19937 *rnd);
 
 /// \brief Apply a mask along axis. All examples will have the same mask interval.
 /// \param input: Tensor of shape <..., freq, time>.
@@ -816,7 +814,7 @@ Status SGD(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output
 Status InverseMelScale(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_stft,
                        int32_t n_mels, int32_t sample_rate, float f_min, float f_max, int32_t max_iter,
                        float tolerance_loss, float tolerance_change, float sgd_lr, float sgd_momentum, NormType norm,
-                       MelType mel_type, std::mt19937 rnd);
+                       MelType mel_type, std::mt19937 *rnd);
 
 /// \brief Create InverseSpectrogram for a raw audio signal.
 /// \param[in] input Input tensor.
@@ -1703,13 +1701,13 @@ Status TensorRound(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor>
 
 template <typename T>
 Status ApplyProbabilityDistribution(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output,
-                                    DensityFunction density_function, std::mt19937 rnd) {
+                                    DensityFunction density_function, std::mt19937 *rnd) {
   int channel_size = input->shape()[0] - 1;
   int time_size = input->shape()[-1] - 1;
   std::uniform_int_distribution<> dis_channel(0, channel_size);
-  int random_channel = channel_size > 0 ? dis_channel(rnd) : 0;
+  int random_channel = channel_size > 0 ? dis_channel(*rnd) : 0;
   std::uniform_int_distribution<> dis_time(0, time_size);
-  int random_time = time_size > 0 ? dis_time(rnd) : 0;
+  int random_time = time_size > 0 ? dis_time(*rnd) : 0;
   int number_of_bits = 16;
   int up_scaling = static_cast<int>(pow(2, number_of_bits - 1) - 2);
   int down_scaling = static_cast<int>(pow(2, number_of_bits - 1));
@@ -1731,8 +1729,8 @@ Status ApplyProbabilityDistribution(const std::shared_ptr<Tensor> &input, std::s
     iter_in += (time_size + 1) * random_channel + random_time;
     auto gaussian = *(iter_in);
     for (int i = 0; i < num_rand_variables; i++) {
-      int rand_channel = channel_size > 0 ? dis_channel(rnd) : 0;
-      int rand_time = time_size > 0 ? dis_time(rnd) : 0;
+      int rand_channel = channel_size > 0 ? dis_channel(*rnd) : 0;
+      int rand_time = time_size > 0 ? dis_time(*rnd) : 0;
 
       auto iter_in_rand = input->begin<T>();
       iter_in_rand += (time_size + 1) * rand_channel + rand_time;
@@ -1796,7 +1794,7 @@ Status AddNoiseShaping(const std::shared_ptr<Tensor> &input, std::shared_ptr<Ten
 /// \return Status code.
 template <typename T>
 Status Dither(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, DensityFunction density_function,
-              bool noise_shaping, std::mt19937 rnd) {
+              bool noise_shaping, std::mt19937 *rnd) {
   TensorShape shape = input->shape();
   TensorShape new_shape({input->Size() / shape[-1], shape[-1]});
   RETURN_IF_NOT_OK(input->Reshape(new_shape));
@@ -1827,7 +1825,7 @@ Status Dither(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *out
 /// \return Status code.
 Status GriffinLim(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output, int32_t n_fft, int32_t n_iter,
                   int32_t win_length, int32_t hop_length, WindowType window_type, float power, float momentum,
-                  int32_t length, bool rand_init, std::mt19937 rnd);
+                  int32_t length, bool rand_init, std::mt19937 *rnd);
 
 /// \brief Calculate measure for VAD.
 template <typename T>

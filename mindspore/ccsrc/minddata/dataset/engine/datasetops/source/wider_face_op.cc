@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,10 +14,6 @@
  * limitations under the License.
 */
 #include "minddata/dataset/engine/datasetops/source/wider_face_op.h"
-
-#include <algorithm>
-#include <iomanip>
-#include <regex>
 
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/engine/data_schema.h"
@@ -279,6 +275,8 @@ Status WIDERFaceOp::WalkFolders(const std::string &wf_path) {
   for (std::set<std::string>::iterator it = folder_names_.begin(); it != folder_names_.end(); ++it) {
     Path folder_dir(img_folder / (*it));
     auto folder_it = Path::DirIterator::OpenDirectory(&folder_dir);
+    CHECK_FAIL_RETURN_UNEXPECTED(folder_it != nullptr, "Invalid path, failed to open dir: " + folder_dir.ToString() +
+                                                         ", not exists or permission denied.");
     while (folder_it->HasNext()) {
       Path file = folder_it->Next();
       if (file.Extension() == kExtension) {

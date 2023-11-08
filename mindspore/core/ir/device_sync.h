@@ -67,7 +67,7 @@ class DeviceSync {
   virtual ~DeviceSync() {}
 
   void set_is_view(bool is_view) { is_view_ = is_view; }
-  bool is_view() { return is_view_; }
+  bool is_view() const { return is_view_; }
   virtual const UserDataPtr &user_data() const { MS_LOG(EXCEPTION) << "Not implement exception"; }
   virtual void set_user_data(const UserDataPtr &user_data) { MS_LOG(EXCEPTION) << "Not implement exception"; }
 
@@ -76,6 +76,8 @@ class DeviceSync {
   // It will be decreased in the running, and reset by original_ref_count_ when it is zero.
   mutable size_t ref_count_{1};
   bool is_view_{false};
+  // User data is the extra data required by the kernel launch in addition to device ptr.
+  UserDataPtr user_data_{nullptr};
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;
 }  // namespace mindspore

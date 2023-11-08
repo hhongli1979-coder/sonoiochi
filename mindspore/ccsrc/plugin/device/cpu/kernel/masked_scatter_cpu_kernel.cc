@@ -77,6 +77,10 @@ bool MaskedScatterCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTen
   auto mask = static_cast<bool *>(inputs[1]->device_ptr());
   auto updates = static_cast<T *>(inputs[2]->device_ptr());
   auto y = static_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(x);
+  MS_EXCEPTION_IF_NULL(mask);
+  MS_EXCEPTION_IF_NULL(updates);
+  MS_EXCEPTION_IF_NULL(y);
   uint64_t j = 0;
   if (!need_broadcast_) {
     for (uint64_t i = 0; i < x_numElements_; i++) {

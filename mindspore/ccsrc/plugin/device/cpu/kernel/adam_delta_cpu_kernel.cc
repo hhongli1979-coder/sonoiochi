@@ -79,6 +79,10 @@ int AdamDeltaCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
+  if (inputs.empty()) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the inputs's size is 0!";
+  }
+  MS_EXCEPTION_IF_NULL(inputs[0]);
   auto delta_shape = outputs[0]->GetDeviceShapeVector();
   if (delta_shape.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the 'delta' must be at least 1-D, but got empty shape!";

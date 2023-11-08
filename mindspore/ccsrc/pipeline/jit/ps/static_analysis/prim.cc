@@ -269,7 +269,7 @@ EvalResultPtr UnpackGraphEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   MS_EXCEPTION_IF_NULL(engine);
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
-  if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
+  if (!out_conf->node()->isa<CNode>()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
   }
   MS_EXCEPTION_IF_NULL(prim_);
@@ -478,7 +478,7 @@ EvalResultPtr SwitchEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList
   AbstractBasePtrList args_abs_list;
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
-  if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
+  if (!out_conf->node()->isa<CNode>()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
   }
   auto out_node = out_conf->node()->cast<CNodePtr>();
@@ -548,7 +548,7 @@ EvalResultPtr SwitchLayerEvaluator::Run(AnalysisEnginePtr engine, const ConfigPt
   AbstractBasePtrList args_abs_list;
   MS_EXCEPTION_IF_NULL(out_conf);
   MS_EXCEPTION_IF_NULL(out_conf->node());
-  if (out_conf->node() == nullptr || !out_conf->node()->isa<CNode>()) {
+  if (!out_conf->node()->isa<CNode>()) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node of out_conf should be CNode";
   }
   auto out_node = out_conf->node()->cast<CNodePtr>();
@@ -2543,11 +2543,13 @@ EvalResultPtr PrimitiveArgsToInputsEvaluator::EvalPrim(const AnalysisEnginePtr &
     new_inputs = ConvertArgsToInputs(prim_, getattr_inputs, fg);
   } else {
     constexpr int recursive_level = 2;
-    MS_LOG(INTERNAL_EXCEPTION) << "Expect a cnode with primitive `" << prim_->name() << "`, but got "
-                               << cnode->DebugString(recursive_level);
+    new_inputs = ConvertArgsToInputs(prim_, cnode->inputs(), fg);
+    MS_LOG(DEBUG) << "Expect a cnode with primitive `" << prim_->name() << "`, but got "
+                  << cnode->DebugString(recursive_level);
   }
 
   auto new_cnode = fg->NewCNodeInOrder(new_inputs);
+  new_cnode->set_debug_info(cnode->debug_info());
   auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   MS_LOG(INFO) << "Convert primitive args to inputs: " << prim_->ToString() << ". node: " << cnode->DebugString()
                << ", new cnode: " << new_cnode->DebugString();
@@ -2830,15 +2832,22 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     ValuePtr value_track = args_abs_list[0]->GetValueTrack();
     MS_EXCEPTION_IF_NULL(value_track);
 
-    auto script_obj = dyn_cast_ptr<parse::Script>(value_track);
-    if (script_obj == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Cast value failed, not PyObjectWrapper: " << value_track->ToString() << ".";
-    }
-
     // Make global and local parameters.
     non_const_err_ = false;
-    const std::string &script = script_obj->script();
-    py::tuple params = MakeParameters(args_abs_list, script);
+    std::string script;
+    auto new_args_abs_list = args_abs_list;
+    auto script_obj = dyn_cast_ptr<parse::Script>(value_track);
+    if (script_obj != nullptr) {
+      script = script_obj->script();
+    } else {
+      // Process the PyInterpret operator defined by the frontend.
+      // Its global information is empty, and its script input is string.
+      script = value_track->ToString();
+      parse::PyObjectWrapperPtr empty_global_dict = std::make_shared<parse::InterpretedObject>(py::dict());
+      new_args_abs_list[1] =
+        std::make_shared<abstract::AbstractScalar>(empty_global_dict, std::make_shared<External>());
+    }
+    py::tuple params = MakeParameters(new_args_abs_list, script);
     // Would convert PyInterpret to PyExecute then.
     if (non_const_err_ || fallback::GetJitAnnotationSideEffectFromComment(node)) {
       // Make abstract by type and shape.
@@ -2879,8 +2888,14 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     }
 
     ValuePtr converted_val = nullptr;
+    bool converted = false;
     // converted_val could be a InterpretedObject.
-    bool converted = parse::ConvertData(obj, &converted_val, true);
+    if (node->has_user_data("__keep_metafg_obj_flag__")) {
+      converted_val = std::make_shared<parse::InterpretedObject>(obj);
+      converted = true;
+    } else {
+      converted = parse::ConvertData(obj, &converted_val, true);
+    }
     if (!converted) {
       MS_LOG(INTERNAL_EXCEPTION) << "Convert the python object failed";
     }
@@ -3409,7 +3424,6 @@ class PartialEvaluator : public Evaluator {
     if (args_conf_list.size() == 0) {
       MS_LOG(INTERNAL_EXCEPTION) << "Args size should be greater than 0";
     }
-
     MS_EXCEPTION_IF_NULL(out_conf);
     MS_EXCEPTION_IF_NULL(out_conf->node());
     MS_EXCEPTION_IF_NULL(args_conf_list[0]);
@@ -3418,6 +3432,9 @@ class PartialEvaluator : public Evaluator {
     auto arg0_value = arg0_eval_result->abstract();
     MS_EXCEPTION_IF_NULL(arg0_value);
     AbstractBasePtrList args_abs_list{arg0_value};
+    auto cnode = out_conf->node()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+
     // Func in hypermap(partial(Func, arg0), arg1, arg2) may become Poly Node.
     if (arg0_value->isa<AbstractProblem>()) {
       MS_EXCEPTION_IF_NULL(arg0_value->GetValueTrack());
@@ -3450,8 +3467,6 @@ class PartialEvaluator : public Evaluator {
                          });
     AbstractBasePtrList args(args_abs_list.begin() + 1, args_abs_list.end());
 
-    auto cnode = out_conf->node()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
     if (cnode->size() != (args_conf_list.size() + 1)) {
       MS_LOG(INTERNAL_EXCEPTION) << "Out_conf node: " << cnode->DebugString()
                                  << ", args_conf_list: " << mindspore::ToString(args_conf_list);

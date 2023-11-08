@@ -46,7 +46,9 @@ abstract::ShapePtr MaskedSelectFrontendInferShape(const PrimitivePtr &primitive,
 TypePtr MaskedSelectFrontendInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32, kInt64,   kUInt8, kUInt16,    kUInt32,
                                          kUInt64, kFloat16, kFloat, kFloat64, kBool,  kComplex64, kComplex128};
+  MS_EXCEPTION_IF_NULL(prim);
   auto op_name = prim->name();
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kMaskedSelectInputNum, op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeValid("mask", input_args[1]->GetType(), {kBool}, op_name);
   std::map<std::string, TypePtr> types;
   (void)types.emplace("input", input_args[kInputIndex0]->GetType());

@@ -57,6 +57,8 @@ bool EpsCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &in
                                    const std::vector<kernel::KernelTensor *> &outputs) {
   auto input = reinterpret_cast<T *>(inputs[0]->device_ptr());
   auto output = reinterpret_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(output);
   size_t output_size = outputs[0]->size() / sizeof(T);
   T min_val = getEpsilon<T>();
   auto task = [this, output, input, min_val](size_t start, size_t end) {

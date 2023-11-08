@@ -340,15 +340,18 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
 
   // Handle global namespace info.
   auto syntax_support = info[flag_index].cast<int32_t>();
+  py::object py_obj = info[value_index];
   if (syntax_support != SYNTAX_SUPPORTED && syntax_support != SYNTAX_HYBRID_TYPE) {
     resolved_node->set_interpret(true);
     if (syntax_support == SYNTAX_UNSUPPORTED_INTERNAL_TYPE) {
       resolved_node->set_interpret_internal_type(true);
+      if (ast->CallParserObjMethod(PYTHON_PARSE_IS_CLASS_TENSOR_TYPE, py_obj)) {
+        resolved_node->set_user_data<bool>(kClassTensorType, std::make_shared<bool>(true));
+      }
     }
   }
 
   auto symbol_name = info[symbol_index].cast<std::string>();
-  py::object py_obj = info[value_index];
   AddGlobalPyParam(symbol_name, py_obj);
   MS_LOG(INFO) << "[" << func_graph()->ToString() << "] Added global python symbol: {" << symbol_name << " : "
                << py::str(py_obj) << "}";
@@ -495,7 +498,7 @@ AnfNodePtr FunctionBlock::MakeInterpret(const std::string &script_text, const An
                                         const AnfNodePtr &local_dict_node, const AnfNodePtr &orig_node) {
   MS_LOG(DEBUG) << "MakeInterpret for " << script_text;
   MS_EXCEPTION_IF_NULL(orig_node);
-  auto script = std::make_shared<Script>(script_text);
+  auto script = std::make_shared<parse::Script>(script_text);
   auto script_node = NewValueNode(script);
   auto node = func_graph_->NewCNodeInOrder(
     {NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
@@ -862,7 +865,7 @@ CNodePtr FunctionBlock::GetJumpNode(FunctionBlock *target_block) {
   return it->second;
 }
 
-void FunctionBlock::SetReturnStatementInside() { is_return_statement_inside_ = true; }
-void FunctionBlock::SetBreakContinueStatementInside() { is_break_continue_statement_inside_ = true; }
+void FunctionBlock::set_is_return_statement_inside() { is_return_statement_inside_ = true; }
+void FunctionBlock::set_break_continue_statement_inside() { is_break_continue_statement_inside_ = true; }
 }  // namespace parse
 }  // namespace mindspore

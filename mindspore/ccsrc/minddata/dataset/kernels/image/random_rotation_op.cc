@@ -25,13 +25,6 @@
 
 namespace mindspore {
 namespace dataset {
-const std::vector<float> RandomRotationOp::kDefCenter = {};
-const InterpolationMode RandomRotationOp::kDefInterpolation = InterpolationMode::kNearestNeighbour;
-const bool RandomRotationOp::kDefExpand = false;
-const uint8_t RandomRotationOp::kDefFillR = 0;
-const uint8_t RandomRotationOp::kDefFillG = 0;
-const uint8_t RandomRotationOp::kDefFillB = 0;
-
 // constructor
 RandomRotationOp::RandomRotationOp(float start_degree, float end_degree, InterpolationMode resample, bool expand,
                                    std::vector<float> center, uint8_t fill_r, uint8_t fill_g, uint8_t fill_b)
@@ -42,15 +35,12 @@ RandomRotationOp::RandomRotationOp(float start_degree, float end_degree, Interpo
       expand_(expand),
       fill_r_(fill_r),
       fill_g_(fill_g),
-      fill_b_(fill_b) {
-  rnd_.seed(GetSeed());
-  is_deterministic_ = false;
-}
+      fill_b_(fill_b) {}
 
 // main function call for random rotation : Generate the random degrees
 Status RandomRotationOp::Compute(const std::shared_ptr<Tensor> &input, std::shared_ptr<Tensor> *output) {
   IO_CHECK(input, output);
-  float random_double = distribution_(rnd_);
+  float random_double = distribution_(random_generator_);
   // get the degree rotation range, mod by 360 because full rotation doesn't affect
   // the way this op works (uniform distribution)
   // assumption here is that mDegreesEnd > mDegreeStart so we always get positive number
@@ -65,10 +55,13 @@ Status RandomRotationOp::Compute(const std::shared_ptr<Tensor> &input, std::shar
 Status RandomRotationOp::OutputShape(const std::vector<TensorShape> &inputs, std::vector<TensorShape> &outputs) {
   RETURN_IF_NOT_OK(TensorOp::OutputShape(inputs, outputs));
   outputs.clear();
-  int32_t outputH = -1, outputW = -1;
+  int32_t outputH = -1;
+  int32_t outputW = -1;
+  constexpr int32_t kDimensionTwo = 2;
+  constexpr int32_t kDimensionThree = 3;
   // if expand_, then we cannot know the shape. We need the input image to find the output shape --> set it to
   // <-1,-1[,3]>
-  CHECK_FAIL_RETURN_UNEXPECTED(!inputs.empty() && inputs[0].Size() >= 2,
+  CHECK_FAIL_RETURN_UNEXPECTED(!inputs.empty() && inputs[0].Size() >= kDimensionTwo,
                                "RandomRotationOp: invalid input shape, expected 2D or 3D input, but got input"
                                " dimension is: " +
                                  std::to_string(inputs[0].Rank()));
@@ -77,10 +70,10 @@ Status RandomRotationOp::OutputShape(const std::vector<TensorShape> &inputs, std
     outputW = static_cast<int32_t>(inputs[0][1]);
   }
   TensorShape out = TensorShape{outputH, outputW};
-  if (inputs[0].Rank() == 2) {
+  if (inputs[0].Rank() == kDimensionTwo) {
     (void)outputs.emplace_back(out);
   }
-  if (inputs[0].Rank() == 3) {
+  if (inputs[0].Rank() == kDimensionThree) {
     (void)outputs.emplace_back(out.AppendDim(inputs[0][2]));
   }
   CHECK_FAIL_RETURN_UNEXPECTED(

@@ -46,6 +46,7 @@ bool LayerNormGradCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
   kernel_func_ = func_list_[index].second;
+  eps_ = GetValue<float>(primitive()->GetAttr(ops::kEpsilon));
   return true;
 }
 

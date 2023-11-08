@@ -165,6 +165,9 @@ bool QrGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inp
   T *input = GetDeviceAddress<T>(inputs, kIndex0);
   T *output_q = GetDeviceAddress<T>(outputs, kIndex0);
   T *output_r = GetDeviceAddress<T>(outputs, kIndex1);
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(output_q);
+  MS_EXCEPTION_IF_NULL(output_r);
 
   int *dev_info = GetDeviceAddress<int>(workspace, kIndex0);
   T *d_input = GetDeviceAddress<T>(workspace, kIndex1);
@@ -173,6 +176,13 @@ bool QrGpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inp
   T *d_tau = GetDeviceAddress<T>(workspace, kIndex4);
   T *d_A = GetDeviceAddress<T>(workspace, kIndex5);
   T *d_output_r_t = GetDeviceAddress<T>(workspace, kIndex6);
+  MS_EXCEPTION_IF_NULL(dev_info);
+  MS_EXCEPTION_IF_NULL(d_input);
+  MS_EXCEPTION_IF_NULL(d_output_q);
+  MS_EXCEPTION_IF_NULL(d_output_r);
+  MS_EXCEPTION_IF_NULL(d_tau);
+  MS_EXCEPTION_IF_NULL(d_A);
+  MS_EXCEPTION_IF_NULL(d_output_r_t);
 
   TransposeInfo x_info;
   TransposeInfo y_info;

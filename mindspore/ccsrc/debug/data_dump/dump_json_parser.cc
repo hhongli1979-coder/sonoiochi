@@ -122,6 +122,9 @@ void DumpJsonParser::CheckGEBackend() {
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   if (backend == "ge") {
+    if (e2e_dump_enabled()) {
+      MS_LOG(EXCEPTION) << "E2e dump is not supported on 1980B. Please use async dump.";
+    }
     if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
       MS_LOG(EXCEPTION) << "Cell dump is not supported on 1980B. Please set dump_mode to 0 or 1.";
     }
@@ -351,7 +354,9 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
     if (fd.bad()) {
       fd.close();
-      MS_LOG(EXCEPTION) << "Write mem to file " << file_path_str << " failed.";
+      MS_LOG(EXCEPTION)
+        << "Write mem to file " << file_path_str
+        << " failed. This error may be caused by insufficient disk space. Please check the available disk space.";
     }
     fd.close();
     ChangeFileMode(file_path_str, S_IRUSR);
@@ -630,6 +635,7 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
       if (backend == "ge") {
         MS_LOG(WARNING) << "It is not supported to specify operator types on 1980B backend. " << kernel_str
                         << " maybe not take effect.";
+        dump_layer_ += kernel_str + " ";
       }
       ret = kernel_types_.try_emplace({kernel_str, 0}).second;
     } else {

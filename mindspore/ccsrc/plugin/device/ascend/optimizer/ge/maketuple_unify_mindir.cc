@@ -106,7 +106,11 @@ const AnfNodePtr MakeTupleUnifyMindIR::Process(const FuncGraphPtr &func_graph, c
                                   make_tuple_cnode->cast<CNodePtr>()->fullname_with_scope() + "_concat_make_tuple");
   auto primitive = GetCNodePrimitive(concat_node);
   MS_EXCEPTION_IF_NULL(primitive);
-  int64_t num_of_inputs = new_make_tuple_cnode->inputs().size() - kSizeOne;
+  int64_t num_of_inputs = static_cast<int64_t>(new_make_tuple_cnode->inputs().size() - kSizeOne);
+  std::vector<int64_t> dyn_input_size_empty{num_of_inputs};
+  common::AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(num_of_inputs), concat_node);
+  common::AnfAlgo::SetNodeAttr(kAttrDynInputSizes, MakeValue(dyn_input_size_empty), concat_node);
+
   auto concat_abstract =
     abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector({num_of_inputs})), TypeIdToType(type_id));
   concat_node->set_abstract(concat_abstract);
@@ -154,11 +158,10 @@ CNodePtr MakeTupleUnifyMindIR::CreateScalarToTensor(const FuncGraphPtr &func_gra
 CNodePtr MakeTupleUnifyMindIR::CreateConcat(const FuncGraphPtr &func_graph, const AnfNodePtr &maketuple_node,
                                             const std::string &cnode_name, int64_t axis) const {
   MS_EXCEPTION_IF_NULL(func_graph);
-
-  std::vector<AnfNodePtr> concat_inputs = {NewValueNode(std::make_shared<Primitive>(kConcatOpName)), maketuple_node,
-                                           NewValueNode(MakeValue<int64_t>(axis))};
+  std::vector<AnfNodePtr> concat_inputs = {NewValueNode(std::make_shared<Primitive>(kConcatOpName)), maketuple_node};
   auto concat = NewCNode(concat_inputs, func_graph);
   MS_EXCEPTION_IF_NULL(concat);
+  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue<int64_t>(axis), concat);
   concat->set_fullname_with_scope(cnode_name);
   return concat;
 }

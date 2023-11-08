@@ -1690,7 +1690,7 @@ bool AnfAlgo::IsNodeInputDynamicShape(const CNodePtr &anf_node_ptr) {
 std::string AnfAlgo::GetGraphSplitGroup(const AnfNodePtr &node) {
   return HasNodeAttr(kAttrGraphSplitGroup, node->cast<CNodePtr>())
            ? GetNodeAttr<std::string>(node->cast<CNodePtr>(), kAttrGraphSplitGroup)
-           : kDefaultGroup;
+           : "DefaultGroup";
 }
 
 void AnfAlgo::GetAllVisitedCNode(const CNodePtr &node, std::vector<AnfNodePtr> *used_kernels,
@@ -2372,6 +2372,15 @@ std::string AnfAlgo::GetInputName(const CNodePtr &origin_op, size_t input_index)
     return "";
   }
   return input_names_vec[input_index];
+}
+
+bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> no_output_prims = {
+    prim::kPrimSend, prim::kPrimNPUClearFloatStatusV2};
+  if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace common
 }  // namespace mindspore

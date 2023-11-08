@@ -240,6 +240,23 @@ Status GraphSinkSession::RunGraph(uint32_t graph_id, const std::vector<tensor::T
   MS_EXCEPTION_IF_NULL(outputs);
   graph_executor_->SetBefore(before);
   graph_executor_->SetAfter(after);
+  auto input_infos = GetInputs(graph_id);
+  if (inputs.size() != input_infos.size()) {
+    MS_LOG(ERROR) << "Input size not match, graph input size " << input_infos.size() << ", given input size "
+                  << inputs.size();
+    return kCoreFailed;
+  }
+  for (size_t i = 0; i < inputs.size(); i++) {
+    if (input_infos[i] == nullptr) {
+      MS_LOG(ERROR) << "Input " << i << " info is nullptr";
+      return kCoreFailed;
+    }
+    if (inputs[i].data_type() != static_cast<TypeId>(input_infos[i]->DataType())) {
+      MS_LOG(ERROR) << "Input " << i << " data type not match, graph input type " << input_infos[i]->DataType()
+                    << ", given input type " << inputs[i].data_type();
+      return kCoreFailed;
+    }
+  }
   bool ret = graph_executor_->RunGraph(graph_id, inputs, outputs, options_);
   if (!ret) {
     MS_LOG(ERROR) << "GraphSinkSession::RunGraph run graph failed";
@@ -362,8 +379,13 @@ MutableTensorImplPtr GraphSinkSession::GetInputByTensorName(uint32_t graph_id, c
 }
 static std::shared_ptr<InferSession> DelegateSessionCreator(const std::shared_ptr<Context> &ctx,
                                                             const ConfigInfos &config_infos) {
+  if (ctx == nullptr) {
+    MS_LOG(ERROR) << "context is nullptr!";
+    return nullptr;
+  }
   auto &device_contexts = ctx->MutableDeviceInfo();
   if (device_contexts.empty()) {
+    MS_LOG(ERROR) << "device context is empty!";
     return nullptr;
   }
   auto device_type = device_contexts.at(0)->GetDeviceType();
@@ -372,6 +394,7 @@ static std::shared_ptr<InferSession> DelegateSessionCreator(const std::shared_pt
   auto delegate = DelegateRegistry<std::shared_ptr<GraphExecutor>>::GetInstance().GetDelegate(device_type, provider,
                                                                                               ctx, config_infos);
   if (delegate == nullptr) {
+    MS_LOG(ERROR) << "delegate is nullptr!";
     return nullptr;
   }
   auto session = std::make_shared<GraphSinkSession>(delegate);

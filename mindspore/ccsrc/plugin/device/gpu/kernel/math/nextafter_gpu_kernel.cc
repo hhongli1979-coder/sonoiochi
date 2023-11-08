@@ -89,6 +89,9 @@ bool NextAfterGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
   T *input1 = GetDeviceAddress<T>(inputs, 0);
   T *input2 = GetDeviceAddress<T>(inputs, 1);
   T *output = GetDeviceAddress<T>(outputs, 0);
+  MS_EXCEPTION_IF_NULL(input1);
+  MS_EXCEPTION_IF_NULL(input2);
+  MS_EXCEPTION_IF_NULL(output);
   auto status =
     NextAfter(input_elements_, input1, input2, output, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
   CHECK_CUDA_STATUS(status, kernel_name_);

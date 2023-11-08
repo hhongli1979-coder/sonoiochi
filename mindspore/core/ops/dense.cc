@@ -29,7 +29,6 @@
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/base/shared_ptr.h"
-#include "mindapi/base/type_id.h"
 #include "mindapi/ir/value.h"
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/nn_ops.h"
@@ -141,7 +140,8 @@ class DenseInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
 
     bool has_bias = false;
-    if (input_args.size() == 3) {
+    const size_t kThree = 3;
+    if (input_args.size() == kThree) {
       has_bias = CheckAndConvertUtils::IsTensor(input_args[kDenseIndex2]);
       if (has_bias) {
         (void)types.emplace("b", input_args[kDenseIndex2]->GetType());

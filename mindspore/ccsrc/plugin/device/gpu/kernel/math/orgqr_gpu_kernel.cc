@@ -185,10 +185,16 @@ bool OrgqrGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
   T *input_x = GetDeviceAddress<T>(inputs, kIndex0);
   T *input_tau = GetDeviceAddress<T>(inputs, kIndex1);
   T *output_y = GetDeviceAddress<T>(outputs, kIndex0);
+  MS_EXCEPTION_IF_NULL(input_x);
+  MS_EXCEPTION_IF_NULL(input_tau);
+  MS_EXCEPTION_IF_NULL(output_y);
 
   int *dev_info = GetDeviceAddress<int>(workspace, kIndex0);
   T *d_input_x = GetDeviceAddress<T>(workspace, kIndex1);
   T *d_output_y = GetDeviceAddress<T>(workspace, kIndex2);
+  MS_EXCEPTION_IF_NULL(dev_info);
+  MS_EXCEPTION_IF_NULL(d_input_x);
+  MS_EXCEPTION_IF_NULL(d_output_y);
 
   TransposeInfo x_info;
   TransposeInfo y_info;

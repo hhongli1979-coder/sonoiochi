@@ -80,9 +80,11 @@ bool ParallelConcatCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTe
   std::vector<T *> input_addr_list;
   for (size_t j = 0; j < input_num_; ++j) {
     auto *tmp_addr = static_cast<T *>(inputs[j]->device_ptr());
+    MS_EXCEPTION_IF_NULL(tmp_addr);
     (void)input_addr_list.emplace_back(tmp_addr);
   }
   auto *output_addr = static_cast<T *>(outputs[0]->device_ptr());
+  MS_EXCEPTION_IF_NULL(output_addr);
 
   size_t output_dim_1 = 0;
   for (size_t j = 0; j < input_num_; ++j) {

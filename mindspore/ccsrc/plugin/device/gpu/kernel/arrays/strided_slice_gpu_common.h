@@ -35,6 +35,7 @@ class StridedSliceGpuCommon {
   StridedSliceGpuCommon() : null_output_(false) {}
   ~StridedSliceGpuCommon() = default;
 
+  inline bool IsEmptyInput(int input_size) { return input_size == 0; }
   void CollectInfo(const std::string &kernel_name, const PrimitivePtr &op_prim) {
     auto shape_tmp = Convert2Long(input_shape_);
     FillEmptyDims(kernel_name, &begin_, &end_, &strides_, &shape_tmp, true);

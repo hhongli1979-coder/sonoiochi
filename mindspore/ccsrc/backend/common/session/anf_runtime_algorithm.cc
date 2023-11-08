@@ -990,6 +990,8 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
 
   auto [shape, type, value] = GetAbstractInfo(node, output_idx);
   auto kernel_tensor = std::make_shared<KernelTensor>(shape, type, value);
+  // Handle the format diff between host and device, need set format before Resize KernelMod.
+  kernel_tensor->SetStringFormat(GetOutputFormat(node, output_idx));
   kernel_info->SetOutputKernelTensor(kernel_tensor, output_idx);
 
   return kernel_info->GetOutputKernelTensor(output_idx);
@@ -1821,6 +1823,10 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
     skip_mode = common::AnfAlgo::GetNodeAttr<bool>(cnode, kAttrSkipMode);
   }
 
+  if (!skip_mode) {
+    return false;
+  }
+
   const size_t axes_index = 1;
   if (cnode->inputs().size() <= axes_index + 1) {
     return false;
@@ -1834,7 +1840,7 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(axes_abs);
   auto axes_shape = AnfAlgo::GetInputDeviceShape(cnode, axes_index);
   if (axes_abs->isa<abstract::AbstractTensor>()) {
-    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; }) && skip_mode) {
+    if (std::any_of(axes_shape.begin(), axes_shape.end(), [](int64_t shape) { return shape == 0; })) {
       return true;
     }
   }

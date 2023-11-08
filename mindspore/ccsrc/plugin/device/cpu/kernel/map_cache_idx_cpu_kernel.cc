@@ -66,6 +66,7 @@ bool MapCacheIdxCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   is_need_retrieve_output_shape_ = true;
   outputs_size_ = outputs.size();
   for (size_t i = 0; i < outputs_size_; i++) {
+    MS_EXCEPTION_IF_NULL(outputs[i]);
     dtypes_.push_back(outputs[i]->dtype_id());
   }
 
@@ -86,18 +87,15 @@ int MapCacheIdxCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', resize failed, ret: " << ret;
     return ret;
   }
-
   auto hashmap_shape = inputs[kIndex0]->GetShapeVector();
   auto emb_idx_shape = inputs[kIndex1]->GetShapeVector();
   batch_size_ = SizeOf(emb_idx_shape);
-
   hashmap_length_ = LongToSize(hashmap_shape[0]);
   if (hashmap_length_ == 0) {
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', the first dimension of 'HashMap' must be greater than 0, but got "
                   << hashmap_length_;
     return KRET_RESIZE_FAILED;
   }
-
   return KRET_OK;
 }
 
@@ -114,6 +112,9 @@ bool MapCacheIdxCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTenso
   auto output_old_emb_idx = reinterpret_cast<T *>(outputs[1]->device_ptr());
   auto output_miss_emb_idx = reinterpret_cast<T *>(outputs[2]->device_ptr());
   auto output_swap_cache_idx = reinterpret_cast<T *>(outputs[3]->device_ptr());
+  MS_EXCEPTION_IF_NULL(hashmap);
+  MS_EXCEPTION_IF_NULL(input_indices);
+  MS_EXCEPTION_IF_NULL(step_);
   std::vector<T> miss_idx;
   miss_count_ = 0;
   float total_count = 0;
@@ -194,7 +195,6 @@ bool MapCacheIdxCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTenso
   for (size_t i = 0; i < miss_count_; ++i) {
     output_cache_idx[miss_idx[i]] = output_swap_cache_idx[i];
   }
-
   return true;
 }
 
