@@ -56,6 +56,7 @@ class FlashAttentionPrimitiveInfo : public OperatorInfo {
 
   bool alibi_mask_valid_ = false;
   bool dropout_mask_valid_ = false;
+  bool attn_mask_valid_ = false;
   constexpr static int DROPOUT_MASK_INPUT_INDEX = 4;
 };
 }  // namespace parallel
