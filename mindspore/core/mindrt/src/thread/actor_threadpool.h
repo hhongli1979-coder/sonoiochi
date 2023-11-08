@@ -81,8 +81,8 @@ class MS_CORE_API ActorThreadPool : public ThreadPool {
   static void set_actor_queue_size(size_t actor_queue_size) { actor_queue_size_ = actor_queue_size; }
 
   virtual int ActorQueueInit();
-  virtual void PushActorToQueue(ActorBase *actor);
-  virtual ActorBase *PopActorFromQueue();
+  virtual void PushActorToQueue(ActorTask *actor);
+  virtual ActorTask *PopActorFromQueue();
 
  protected:
   ActorThreadPool() = default;
@@ -90,9 +90,9 @@ class MS_CORE_API ActorThreadPool : public ThreadPool {
   std::mutex actor_mutex_;
   std::condition_variable actor_cond_;
 #ifdef USE_HQUEUE
-  HQueue<ActorBase> actor_queue_;
+  HQueue<ActorTask> actor_queue_;
 #else
-  std::queue<ActorBase *> actor_queue_;
+  std::queue<ActorTask *> actor_queue_;
 #endif
 
  private:

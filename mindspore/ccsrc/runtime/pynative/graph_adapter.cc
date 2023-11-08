@@ -321,6 +321,7 @@ void GraphAdapter::ReplaceGraphParameterProperties(const KernelGraphPtr &graph,
 
       auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
       MS_EXCEPTION_IF_NULL(kernel_build_info_builder);
+      MS_LOG(WARNING) << "format - set address->format : " << address->format() << ".";
       kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{address->format()});
       kernel_build_info_builder->SetOutputsDeviceType(std::vector<TypeId>{address->type_id()});
       kernel_build_info_builder->SetOutputsReshapeType({address->padding_type()});

@@ -20,6 +20,7 @@
 #endif
 #include "thread/actor_threadpool.h"
 #include "thread/core_affinity.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 size_t ActorThreadPool::actor_queue_size_ = kMaxHqueueSize;
@@ -40,6 +41,7 @@ void ActorWorker::RunWithSpin() {
   _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
 #endif
   while (alive_) {
+    // runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPool, runtime::ProfilerEvent::kPoolCycle, "pool");
     // only run either local KernelTask or PoolQueue ActorTask
     if (RunLocalKernelTask() || RunQueueActorTask()) {
       spin_count_ = 0;
@@ -54,15 +56,23 @@ void ActorWorker::RunWithSpin() {
 }
 
 bool ActorWorker::RunQueueActorTask() {
+  // runtime::ProfilerRecorder cycle(runtime::ProfilerModule::kPool, runtime::ProfilerEvent::kActorCycle, "pool");
   if (pool_ == nullptr) {
     return false;
   }
-  auto actor = reinterpret_cast<ActorThreadPool *>(pool_)->PopActorFromQueue();
-  if (actor == nullptr) {
+  ActorTask *actor_task = nullptr;
+  {
+    // runtime::ProfilerRecorder pull(runtime::ProfilerModule::kPool, runtime::ProfilerEvent::kActorPull, "pool");
+    actor_task = reinterpret_cast<ActorThreadPool *>(pool_)->PopActorFromQueue();
+  }
+  if (actor_task == nullptr) {
     return false;
   }
-
-  actor->Run();
+  {
+    // runtime::ProfilerRecorder run(runtime::ProfilerModule::kPool, runtime::ProfilerEvent::kActorRun, "pool");
+    actor_task->apply();
+    delete actor_task;
+  }
   return true;
 }
 
@@ -109,7 +119,7 @@ ActorThreadPool::~ActorThreadPool() {
 #endif
 }
 
-ActorBase *ActorThreadPool::PopActorFromQueue() {
+ActorTask *ActorThreadPool::PopActorFromQueue() {
 #ifdef USE_HQUEUE
   return actor_queue_.Dequeue();
 #else
@@ -123,17 +133,17 @@ ActorBase *ActorThreadPool::PopActorFromQueue() {
 #endif
 }
 
-void ActorThreadPool::PushActorToQueue(ActorBase *actor) {
-  if (!actor) {
+void ActorThreadPool::PushActorToQueue(ActorTask *actor_task) {
+  if (!actor_task) {
     return;
   }
   {
 #ifdef USE_HQUEUE
-    while (!actor_queue_.Enqueue(actor)) {
+    while (!actor_queue_.Enqueue(actor_task)) {
     }
 #else
     std::lock_guard<std::mutex> _l(actor_mutex_);
-    actor_queue_.push(actor);
+    actor_queue_.push(actor_task);
 #endif
   }
   THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());

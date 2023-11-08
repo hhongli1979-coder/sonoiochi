@@ -103,20 +103,20 @@ class MS_CORE_API ParallelThreadPool : public ActorThreadPool {
 
   int ParallelLaunch(const Func &func, Content content, int task_num) override;
 
-  void PushActorToQueue(ActorBase *actor) override {
-    if (!actor) {
+  void PushActorToQueue(ActorTask *actor_task) override {
+    if (!actor_task) {
       return;
     }
     {
 #ifdef USE_HQUEUE
-      while (!actor_queue_.Enqueue(actor)) {
+      while (!actor_queue_.Enqueue(actor_task)) {
       }
 #else
       std::lock_guard<std::mutex> _l(actor_mutex_);
-      actor_queue_.push(actor);
+      actor_queue_.push(actor_task);
 #endif
     }
-    THREAD_DEBUG("actor[%s] enqueue success", actor->GetAID().Name().c_str());
+    THREAD_DEBUG("actor[%s] enqueue success", actor_task->actor_->GetAID().Name().c_str());
     size_t size = workers_.size() > tasks_size_ ? tasks_size_ : workers_.size();
     for (size_t i = 0; i < size; i++) {
       if (!enable_shared_) {

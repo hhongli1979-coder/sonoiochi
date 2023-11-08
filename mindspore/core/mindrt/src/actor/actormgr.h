@@ -70,6 +70,7 @@ class MS_CORE_API ActorMgr {
 
   inline void SetDelegate(const std::string &d) { delegate = d; }
   void SetActorReady(const ActorReference &actor) const;
+  void SetActorReady(const ActorReference &actor, std::unique_ptr<mindspore::MessageBase> msg);
 
  private:
   inline bool IsLocalAddres(const AID &id) {

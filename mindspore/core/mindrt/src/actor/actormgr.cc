@@ -13,6 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <iostream>
 #include <map>
 #include <list>
 #include <string>
@@ -93,7 +94,15 @@ void ActorMgr::SetActorReady(const ActorReference &actor) const {
                   << ", actor: " << actor->GetAID().Name();
     return;
   }
-  pool->PushActorToQueue(actor.get());
+  actor->Quit();
+  std::cout << "unsupported operation" << std::endl;
+}
+
+void ActorMgr::SetActorReady(const ActorReference &actor, std::unique_ptr<mindspore::MessageBase> msg) {
+  MINDRT_OOM_EXIT(actor);
+  ActorThreadPool *pool = actor->pool_ ? actor->pool_ : inner_pool_;
+  ActorTask *actor_task = new ActorTask(actor, std::move(msg));
+  pool->PushActorToQueue(actor_task);
 }
 
 const std::string ActorMgr::GetUrl(const std::string &protocol) {
@@ -194,7 +203,10 @@ ActorReference ActorMgr::GetActor(const AID &id) {
 }
 
 int ActorMgr::EnqueueMessage(const mindspore::ActorReference actor, std::unique_ptr<mindspore::MessageBase> msg) {
-  return actor->EnqueMessage(std::move(msg));
+  // Set actor ready with msg
+  // return actor->EnqueMessage(std::move(msg));
+  ActorMgr::GetActorMgrRef()->SetActorReady(actor, std::move(msg));
+  return 0;
 }
 
 int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteLink, bool isExactNotRemote) {

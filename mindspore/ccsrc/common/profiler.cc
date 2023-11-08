@@ -53,6 +53,7 @@ static const std::map<ProfilerStage, std::string> kProfilerStageString = {
   {ProfilerStage::kCompileGradGraph, "CompileGradGraph"},
   {ProfilerStage::kWaitPipeline, "WaitPipeline"},
   {ProfilerStage::kSyncStream, "SyncStream"},
+  {ProfilerStage::kPool, "Pool"},
 };
 
 static const std::map<ProfilerModule, std::string> kProfilerModuleString = {
@@ -62,6 +63,7 @@ static const std::map<ProfilerModule, std::string> kProfilerModuleString = {
   {ProfilerModule::kKernel, "Kernel"},
   {ProfilerModule::kPython, "Python"},
   {ProfilerModule::kOther, "Other"},
+  {ProfilerModule::kPool, "Pool"},
 };
 
 static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
@@ -69,13 +71,16 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kKernelInfer, "KernelInfer"},
   {ProfilerEvent::kKernelResize, "KernelResize"},
   {ProfilerEvent::kKernelLaunch, "KernelLaunch"},
+  {ProfilerEvent::kActorKernelLaunch, "ActorKernelLaunch"},
   {ProfilerEvent::kKernelUpdate, "KernelUpdate"},
   {ProfilerEvent::kGraphLaunch, "GraphLaunch"},
   {ProfilerEvent::kInputProcess, "InputProcess"},
   {ProfilerEvent::kOutputProcess, "OutputProcess"},
   {ProfilerEvent::kWaitTaskFinish, "WaitTaskFinish"},
+  {ProfilerEvent::kBeforeLaunch, "BeforeLaunch"},
   {ProfilerEvent::kPreLaunch, "PreLaunch"},
   {ProfilerEvent::kPostLaunch, "PostLaunch"},
+  {ProfilerEvent::kAferLaunch, "AfterLaunch"},
   {ProfilerEvent::kSendOutput, "SendOutput"},
   {ProfilerEvent::kMemoryAlloc, "MemoryAlloc"},
   {ProfilerEvent::kMemoryFree, "MemoryFree"},
@@ -96,7 +101,12 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kPyNativeGradExpander, "Expander"},
   {ProfilerEvent::kPyNativeGradUpdateSens, "UpdateSens"},
   {ProfilerEvent::kPyNativeGradClearTopCell, "ClearTopCell"},
-  {ProfilerEvent::kPyNativeGradClearAutoGradCell, "ClearAutoGradCell"}};
+  {ProfilerEvent::kPyNativeGradClearAutoGradCell, "ClearAutoGradCell"},
+  {ProfilerEvent::kPoolCycle, "PoolCycle"},
+  {ProfilerEvent::kActorCycle, "ActorCycle"},
+  {ProfilerEvent::kActorRun, "ActorRun"},
+  {ProfilerEvent::kActorPull, "ActorPull"}
+};
 
 namespace {
 std::string GetRealPathName(const std::string &name) {
