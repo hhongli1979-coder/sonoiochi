@@ -18,7 +18,6 @@
 #include <memory>
 #include <string>
 #include "mindapi/src/helper.h"
-#include "ops/list_equal.h"
 #include "ops/op_utils.h"
 #include "ops/tuple_equal.h"
 #include "utils/check_convert_utils.h"
@@ -62,8 +61,6 @@ class SequenceEqualInfer : public abstract::OpInferBase {
   }
 };
 MIND_API_OPERATOR_IMPL(tuple_equal, BaseOperator);
-MIND_API_OPERATOR_IMPL(list_equal, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(tuple_equal, prim::kPrimTupleEqual, SequenceEqualInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(list_equal, prim::kPrimListEqual, SequenceEqualInfer, false);
 }  // namespace ops
 }  // namespace mindspore

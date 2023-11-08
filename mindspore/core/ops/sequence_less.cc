@@ -17,8 +17,6 @@
 #include <memory>
 #include <string>
 #include "mindapi/src/helper.h"
-#include "ops/list_le.h"
-#include "ops/list_lt.h"
 #include "ops/op_utils.h"
 #include "ops/tuple_le.h"
 #include "ops/tuple_lt.h"
@@ -165,11 +163,7 @@ class SequenceLessEqualInfer : public abstract::OpInferBase {
 
 MIND_API_OPERATOR_IMPL(tuple_le, BaseOperator);
 MIND_API_OPERATOR_IMPL(tuple_lt, BaseOperator);
-MIND_API_OPERATOR_IMPL(list_le, BaseOperator);
-MIND_API_OPERATOR_IMPL(list_lt, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(tuple_le, prim::kPrimTupleLessEqual, SequenceLessEqualInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(list_le, prim::kPrimListLessEqual, SequenceLessEqualInfer, false);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(tuple_lt, prim::kPrimTupleLessThan, SequenceLessThanInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(list_lt, prim::kPrimListLessThan, SequenceLessThanInfer, false);
 }  // namespace ops
 }  // namespace mindspore

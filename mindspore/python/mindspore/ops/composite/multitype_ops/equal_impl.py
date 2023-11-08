@@ -18,6 +18,7 @@ from __future__ import absolute_import
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops.composite import base
 from mindspore.ops import functional as F
+from mindspore.ops.auto_generate.gen_ops_def import list_equal
 
 
 equal = base.MultitypeFuncGraph("equal", True)
@@ -189,7 +190,7 @@ def _euqal_list(x, y):
     Returns:
        bool, if x and y are equal by element return true, else return false.
    """
-    return F.list_equal(x, y)
+    return list_equal(x, y)
 
 
 @equal.register("Tuple", "None")

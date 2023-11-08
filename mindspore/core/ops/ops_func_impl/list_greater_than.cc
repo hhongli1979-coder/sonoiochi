@@ -14,23 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_LIST_EQUAL_H_
-#define MINDSPORE_CORE_OPS_LIST_EQUAL_H_
-#include "mindspore/core/ops/sequence_ops.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/list_greater_than.h"
+#include "utils/check_convert_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
-/// \brief bool_not op is used to calculate the input true or false.
-class MIND_API list_equal : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(list_equal);
-  /// \brief Constructor.
-  list_equal() : BaseOperator(kListEqualOpName) {}
-  /// \brief Init.
-  void Init() const {}
-};
+BaseShapePtr ListGreaterThanFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                                 const std::vector<AbstractBasePtr> &input_args) const {
+  return abstract::kNoShape;
+}
+
+TypePtr ListGreaterThanFuncImpl::InferType(const PrimitivePtr &primitive,
+                                           const std::vector<AbstractBasePtr> &input_args) const {
+  // Valid types: kBool.
+  return kBool;
+}
 }  // namespace ops
 }  // namespace mindspore
-
-#endif  // MINDSPORE_CORE_OPS_LIST_EQUAL_H_

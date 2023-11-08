@@ -40,11 +40,11 @@ constexpr auto kMakeListOpName = "MakeList";
 constexpr auto kMakeListNewOpName = "make_list";
 constexpr auto kListGetItemOpName = "list_getitem";
 constexpr auto kListSetItemOpName = "list_setitem";
-constexpr auto kListLtOpName = "list_lt";
-constexpr auto kListLeOpName = "list_le";
-constexpr auto kListGreaterThanOpName = "list_greater_than";
-constexpr auto kListGreaterEqualOpName = "list_greater_equal";
-constexpr auto kListEqualOpName = "list_equal";
+constexpr auto kListLessThanOpName = "ListLessThan";
+constexpr auto kListLessEqualOpName = "ListLessEqual";
+constexpr auto kListGreaterThanOpName = "ListGreaterThan";
+constexpr auto kListGreaterEqualOpName = "ListGreaterEqual";
+constexpr auto kListEqualOpName = "ListEqual";
 constexpr auto kListDiffOpName = "ListDiff";
 
 // Dict

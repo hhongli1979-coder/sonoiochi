@@ -108,6 +108,6 @@ const std::vector<std::pair<KernelAttr, SequenceGreaterEqualCpuKernelMod::Kernel
   return func_list;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, tuple_greater_equal, SequenceGreaterEqualCpuKernelMod);
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, list_greater_equal, SequenceGreaterEqualCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ListGreaterEqual, SequenceGreaterEqualCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

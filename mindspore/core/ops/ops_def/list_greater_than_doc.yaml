@@ -1,0 +1,20 @@
+list_greater_than:
+    description: |
+        Support list_greater_than operation 'greater_than(target)'.
+
+        .. note::
+            This it is only for internal used.
+            This primitive only have 'CPU' implementation, for other platform, it runs using heterogeneous.
+
+        Inputs:
+            - **input_0** ([List]) - The first list.
+            - **input_1** ([List]) - The second list.
+
+        Outputs:
+            A bool value to indicate whether list 'input_0' is greater than list 'input_1'.
+
+        Raises:
+            TypeError: The 'input_0' or 'input_1' is not list or list.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``

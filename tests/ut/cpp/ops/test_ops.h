@@ -106,5 +106,15 @@ struct BroadcastOpTypeParams {
   TypePtr out_type;
 };
 
+struct SeqComparsionOpParams {
+  bool is_input_list;
+  bool is_input_dyn_len;
+  bool is_input_tensor;
+  std::vector<ShapeVector> x1;
+  TypePtr x1_type;
+  std::vector<ShapeVector> x2;
+  TypePtr x2_type;
+  TypePtr out_type;
+};
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_TESTS_UT_CPP_OPS_TEST_OPS_H_
