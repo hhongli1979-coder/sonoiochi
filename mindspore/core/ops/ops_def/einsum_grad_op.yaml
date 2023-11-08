@@ -1,0 +1,13 @@
+#operator einsum_grad
+einsum_grad:
+  args:
+    operands:
+      dtype: tuple[tensor]
+    equation:
+      dtype: str
+      init: NO_VALUE
+    dout:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tuple[tensor]

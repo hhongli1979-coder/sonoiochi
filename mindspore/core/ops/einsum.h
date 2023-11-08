@@ -23,11 +23,10 @@
 
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
+#include "ops/gen_ops_name.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameEinsum = "Einsum";
-
 /// \brief .
 /// Refer to Python API @ref mindspore.ops.Einsum for more details.
 class MIND_API Einsum : public BaseOperator {

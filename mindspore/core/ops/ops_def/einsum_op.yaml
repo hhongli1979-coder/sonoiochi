@@ -1,0 +1,13 @@
+#operator einsum
+einsum:
+  args:
+    operands:
+      dtype: tuple[tensor]
+    equation:
+      dtype: str
+      init: NO_VALUE
+  returns:
+    output:
+      dtype: tensor
+  function:
+    name: einsum_
