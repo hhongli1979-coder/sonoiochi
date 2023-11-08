@@ -27,7 +27,9 @@
 #include "ir/anf.h"
 #include "ir/manager.h"
 #include "ir/tensor.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pybind_api/ir/base_ref_py.h"
+#endif
 
 namespace mindspore {
 namespace compile {
