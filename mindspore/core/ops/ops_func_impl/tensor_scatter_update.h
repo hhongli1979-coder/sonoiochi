@@ -17,25 +17,11 @@
 #ifndef MINDSPORE_CORE_OPS_TENSOR_SCATTER_UPDATE_H_
 #define MINDSPORE_CORE_OPS_TENSOR_SCATTER_UPDATE_H_
 
-#include <memory>
-#include <vector>
-#include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/tensor_scatter_arithmetic.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameTensorScatterUpdate = "TensorScatterUpdate";
-/// \brief By update the value at the position indicated by the index in input_x with the value in the update, the
-/// value at the index will eventually be equal to the largest one to create a new tensor.
-class MIND_API TensorScatterUpdate : public BaseOperator {
- public:
-  MIND_API_BASE_MEMBER(TensorScatterUpdate);
-  /// \brief Constructor.
-  TensorScatterUpdate() : BaseOperator(kNameTensorScatterUpdate) {
-    InitIOName({"input_x", "indices", "updates"}, {"y"});
-  }
-};
-using kPrimTensorScatterUpdatePtr = std::shared_ptr<TensorScatterUpdate>;
+class MIND_API TensorScatterUpdateFuncImpl : public TensorScatterArithMeticFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 

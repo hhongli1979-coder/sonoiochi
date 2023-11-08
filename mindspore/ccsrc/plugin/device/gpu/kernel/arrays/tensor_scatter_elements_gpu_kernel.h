@@ -26,7 +26,6 @@
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tensor_scatter_elements.cuh"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
-#include "mindspore/core/ops/tensor_scatter_elements.h"
 #include "mindspore/ccsrc/kernel/common_utils.h"
 
 namespace mindspore {

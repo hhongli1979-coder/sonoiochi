@@ -30,7 +30,6 @@
 #include "ops/tensor_scatter_min.h"
 #include "ops/tensor_scatter_mul.h"
 #include "ops/tensor_scatter_sub.h"
-#include "ops/tensor_scatter_update.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
@@ -135,7 +134,6 @@ MIND_API_OPERATOR_IMPL(TensorScatterMax, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterMin, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterDiv, BaseOperator);
 MIND_API_OPERATOR_IMPL(TensorScatterMul, BaseOperator);
-MIND_API_OPERATOR_IMPL(TensorScatterUpdate, BaseOperator);
 
 // AG means auto generated
 class MIND_API AGTensorScatterArithmeticInfer : public abstract::OpInferBase {
@@ -160,7 +158,5 @@ REGISTER_PRIMITIVE_OP_INFER_IMPL(TensorScatterMax, prim::kPrimTensorScatterMax, 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(TensorScatterMin, prim::kPrimTensorScatterMin, AGTensorScatterArithmeticInfer, false);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(TensorScatterDiv, prim::kPrimTensorScatterDiv, AGTensorScatterArithmeticInfer, false);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(TensorScatterMul, prim::kPrimTensorScatterMul, AGTensorScatterArithmeticInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(TensorScatterUpdate, prim::kPrimTensorScatterUpdate, AGTensorScatterArithmeticInfer,
-                                 false);
 }  // namespace ops
 }  // namespace mindspore
