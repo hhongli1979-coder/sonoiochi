@@ -1971,6 +1971,7 @@ FuncGraphPtr SplitMindIR(const std::string &file_name) {
     auto input = inputs[i]->abstract();
     (void)parallel::ExtendInputArgsAbstractShape(input, i);
   }
+
   parallel::StepAutoParallel(func_graph, NULL);
   parallel::StepParallel(func_graph, NULL);
   parallel::StepAllreduceFusion(func_graph, NULL);
@@ -2003,6 +2004,81 @@ FuncGraphPtr SplitMindIR(const std::string &file_name) {
 }
 
 FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num, size_t rank_id, bool sapp) {
+  MS_LOG(INFO) << "Start split dynamic mindir for transformer network";
+  FuncGraphPtr func_graph = nullptr;
+  MindIRLoader mindir_loader;
+  func_graph = mindir_loader.LoadMindIR(file_name);
+  if (func_graph == nullptr) {
+    MS_LOG(ERROR) << "Load MindIR file failed. Please check model file.";
+    return nullptr;
+  }
+#ifdef ENABLE_DUMP_IR
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CanDump(kIntroductory)) {
+    DumpIR("load.ir", func_graph);
+  }
+#endif
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto parallel_context = parallel::ParallelContext::GetInstance();
+  parallel_context->Reset();
+  parallel_context->set_parallel_mode(parallel::kAutoParallel);
+  parallel_context->set_strategy_search_mode(parallel::kRecursiveProgramming);
+  parallel_context->set_direct_split(true);
+  parallel_context->set_full_batch(true);
+  parallel_context->set_group_ckpt_save_file("group_info");
+
+  for (size_t rank_id_iter = 0; rank_id_iter < device_num; rank_id_iter++) {
+    auto tmp_func_graph = mindspore::BasicClone(func_graph);
+    FuncGraphManagerPtr func_graph_manager = tmp_func_graph->manager();
+
+    if (func_graph_manager == nullptr) {
+      MS_LOG(INFO) << "func_graph_manager is null";
+      std::vector<FuncGraphPtr> graphs{tmp_func_graph};
+      func_graph_manager = std::make_shared<FuncGraphManager>(graphs);
+      func_graph_manager->AddFuncGraph(tmp_func_graph);
+    }
+
+    // Get the parameters items and add the value to args_abs.
+
+    auto inputs = tmp_func_graph->get_inputs();
+    for (std::size_t i = 0; i < inputs.size(); i++) {
+      auto input = inputs[i]->abstract();
+      (void)parallel::ExtendInputArgsAbstractShape(input, i);
+    }
+
+    auto res = parallel::StepAssignedParallel(tmp_func_graph, func_graph_manager, device_num, rank_id_iter, sapp);
+    if (!res) {
+      MS_LOG(ERROR) << "StepAssignedParallel failed. Please check.";
+      return nullptr;
+    }
+    pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
+    resource->set_is_load(False);
+    resource->set_manager(func_graph_manager);
+    resource->set_func_graph(tmp_func_graph);
+    auto params = tmp_func_graph->parameters();
+    AbstractBasePtrList args_abs_list;
+    (void)std::transform(params.begin(), params.end(), std::back_inserter(args_abs_list),
+                         [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+    tmp_func_graph = pipeline::Renormalize(resource, tmp_func_graph, args_abs_list);
+    string renormalize_net_name = "Renomalize_" + std::to_string(rank_id_iter) + ".ir";
+    DumpIR(renormalize_net_name, tmp_func_graph);
+
+    parallel::HandleGroupInfo();
+    string net_save_name = "split_net" + std::to_string(rank_id_iter);
+    MindIRExporter mindir_exporter;
+    res = mindir_exporter.ExportProto(tmp_func_graph, net_save_name, nullptr);
+    if (!res) {
+      MS_LOG(ERROR) << "Export MindIR file failed failed. Please check.";
+      return nullptr;
+    }
+  }
+
+  return func_graph;
+}
+
+FuncGraphPtr SplitDynamicMindIROrin(const std::string &file_name, size_t device_num, size_t rank_id, bool sapp) {
   MS_LOG(INFO) << "Start split dynamic mindir for transformer network";
   FuncGraphPtr func_graph = nullptr;
   MindIRLoader mindir_loader;

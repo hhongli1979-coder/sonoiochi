@@ -490,11 +490,22 @@ Shapes GetNodeShape(const AnfNodePtr &node) {
                       << node->fullname_with_scope();
   }
   auto tuple_shape_ptr = dyn_cast<abstract::SequenceShape>(base_shape_ptr);
+    MS_LOG(INFO) << "GetNodeShape: " << node->ToString() << " full name is "
+                      << node->fullname_with_scope();
+  int bill_i = 0;
   if (tuple_shape_ptr != nullptr) {
+    MS_LOG(INFO) << "tuple shape infos: " << tuple_shape_ptr->ToString();
     auto tuple_shape = tuple_shape_ptr->shape();
+    MS_LOG(INFO) << "tuple shape size is " << tuple_shape.size();
     for (auto &shape : tuple_shape) {
       auto each_shape = dyn_cast<abstract::Shape>(shape);
+      //if (each_shape == nullptr) {
+      //  shapes.push_back(Shape(-1));
+      //  continue;
+      //}
       MS_EXCEPTION_IF_NULL(each_shape);
+      MS_LOG(INFO) << bill_i << " shape info" << each_shape->ToString();
+      bill_i += 1;
       shapes.push_back(each_shape->shape());
     }
   } else {
@@ -1065,7 +1076,6 @@ static Shapes GetRefKeyNodeShape(const AnfNodePtr &node, const FuncGraphPtr &fun
   if (parameters.size() != 1) {
     MS_LOG(EXCEPTION) << "Find parameter by ref key node failed";
   }
-
   Shapes input_shapes = GetNodeShape(parameters[0]);
   if (input_shapes.size() != 1) {
     MS_LOG(EXCEPTION) << "Get input shape failed";
@@ -1105,12 +1115,14 @@ std::vector<Shapes> ExtractShape(const CNodePtr &node) {
       if (IsSomePrimitiveList(node, CANDIDATE_DYNAMIC_VALUE_OPS) &&
           (IsPrimitiveCNode(input, prim::kPrimMakeTuple) || IsPrimitiveCNode(input, prim::kPrimShape))) {
         MS_LOG(INFO) << "may be dynamic shape, no need to get input's shape, the node is " << node->ToString();
+        MS_LOG(INFO) << "and it's taotal infos is " << node->DebugString(1) << "full name is " << node->fullname_with_scope();
         continue;
       }
 
       if (IsPrimitiveCNode(input, prim::kPrimShape)) {
         input_shapes = GetNodeShape(input->cast<CNodePtr>()->input(1));
-      } else {
+      }
+	else {
         input_shapes = GetNodeShape(input);
       }
     } else {
