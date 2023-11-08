@@ -25,14 +25,15 @@
 #include "ir/dtype/number.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/src/helper.h"
+#include "ops/nn_optimizer_ops.h"
+#include "ops/base_operator.h"
+#include "ops/ops_func_impl/add.h"
+#include "ops/ops_func_impl/mul.h"
+#include "ops/ops_func_impl/real_div.h"
+#include "ops/ops_func_impl/sqrt.h"
+#include "ops/ops_func_impl/sub.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
-#include "ops/ops_func_impl/mul.h"
-#include "ops/sub.h"
-#include "ops/ops_func_impl/real_div.h"
-#include "ops/ops_func_impl/add.h"
-#include "ops/ops_func_impl/sqrt.h"
-#include "ops/nn_optimizer_ops.h"
 
 namespace mindspore {
 namespace ops {
@@ -55,6 +56,12 @@ abstract::AbstractBasePtr AdamDecayMulInfer(const PrimitivePtr &primitive, const
   auto mul_infer_impl = std::make_shared<ops::MulFuncImpl>();
   return MakeAbstract(mul_infer_impl->InferShape(primitive, {x, y}), mul_infer_impl->InferType(primitive, {x, y}));
 }
+
+auto SubInfer = [](const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                   const AbstractBasePtrList &input_args) {
+  auto subOp = SubFuncImpl();
+  return abstract::MakeAbstract(subOp.InferShape(primitive, input_args), subOp.InferType(primitive, input_args));
+};
 
 std::vector<AbstractBasePtr> AdamDecayInferOutputs(const PrimitivePtr &primitive,
                                                    const std::vector<AbstractBasePtr> &input_args) {
@@ -89,7 +96,7 @@ std::vector<AbstractBasePtr> AdamDecayInferOutputs(const PrimitivePtr &primitive
   auto real_div0 = MakeAbstract(infer_shape, infer_type);
   auto add3 = ops::AdamDecayAddInfer(nullptr, primitive, {mul4, real_div0});
   auto mul5 = ops::AdamDecayMulInfer(primitive, input4, add3);
-  auto sub0 = ops::SubInfer(nullptr, primitive, {input3, mul5});
+  auto sub0 = SubInfer(nullptr, primitive, {input3, mul5});
   return {add1, add0, sub0};
 }
 }  // namespace
