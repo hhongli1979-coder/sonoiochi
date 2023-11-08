@@ -18,7 +18,6 @@
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "plugin/device/cpu/kernel/eigen/bessel_i1e_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "mindspore/core/ops/bessel_i1e.h"
 #include "abstract/utils.h"
 
 namespace mindspore {
@@ -26,6 +25,7 @@ namespace kernel {
 namespace {
 constexpr size_t kBesselI1eInputsNum = 1;
 constexpr size_t kBesselI1eOutputsNum = 1;
+constexpr size_t kInputIndex0 = 0;
 }  // namespace
 
 bool BesselI1eCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
@@ -36,7 +36,7 @@ bool BesselI1eCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
 
-  input_dtype_ = inputs[0]->dtype_id();
+  input_dtype_ = inputs[kInputIndex0]->dtype_id();
 
   switch (input_dtype_) {
     case kNumberTypeFloat64:
@@ -61,7 +61,7 @@ int BesselI1eCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if ((ret = NativeCpuKernelMod::Resize(inputs, outputs)) != 0) {
     return ret;
   }
-  input_shape_ = inputs[0]->GetShapeVector();
+  input_shape_ = inputs[kInputIndex0]->GetShapeVector();
   input_size_ = std::accumulate(input_shape_.begin(), input_shape_.end(), size_t(1), std::multiplies<size_t>());
 
   return 0;
@@ -71,9 +71,11 @@ template <typename T>
 bool BesselI1eCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                          const std::vector<kernel::KernelTensor *> &outputs) {
   int block_size = 1000;
-  size_t tensor_size = inputs[0]->size() / sizeof(T);
-  Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> input(static_cast<T *>(inputs[0]->device_ptr()), tensor_size);
-  Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> output(static_cast<T *>(outputs[0]->device_ptr()), tensor_size);
+  size_t tensor_size = inputs[kInputIndex0]->size() / sizeof(T);
+  Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> input(static_cast<T *>(inputs[kInputIndex0]->device_ptr()),
+                                                              tensor_size);
+  Eigen::TensorMap<Eigen::Tensor<T, 1>, Eigen::Aligned> output(static_cast<T *>(outputs[kInputIndex0]->device_ptr()),
+                                                               tensor_size);
 
   auto task = [this, &input, &output](size_t start, size_t end) {
     Eigen::array<Eigen::Index, 1> offsets = {static_cast<int64_t>(start)};
