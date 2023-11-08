@@ -61,6 +61,7 @@
 #include "frontend/optimizer/grouped_pairwise_exchange_alltoall.h"
 #include "frontend/optimizer/comm_op_attrs.h"
 #include "frontend/optimizer/process_send_recv_for_ge.h"
+#include "frontend/optimizer/opt_micro_mem.h"
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/optimizer/comm_op_reuse_tag.h"
 #include "frontend/optimizer/py_interpret_to_execute.h"
@@ -760,6 +761,12 @@ bool ProcessSendRecvForGE(const ResourcePtr &resource) {
   return true;
 }
 
+bool OptimizeMicroMem(const ResourcePtr &resource) {
+  MS_EXCEPTION_IF_NULL(resource);
+  opt::OptMicroMem(resource->func_graph());
+  return true;
+}
+
 bool AddCommOpReusePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   opt::AddCommOpReuseTag(resource->func_graph());
@@ -1057,6 +1064,7 @@ std::vector<PassItem> kVmPasses = {{"py_interpret_to_execute", PyInterpretToExec
                                    {"split_matmul_comm_elemetwise", SplitMatmulCommElementwiseOpFpPass},
                                    {"split_layernorm_comm", SplitLayerNormCommFpPass},
                                    {"process_send_recv_for_ge", ProcessSendRecvForGE},
+                                   {"opt_micro_mem", OptimizeMicroMem},
                                    // The pass cache hccl group, so the hccl group should be created before the pass
                                    {"handle_group_info", HandleGroupInfoPass}};
 
