@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -122,8 +122,10 @@ Status GatherInfo::GetManualSplitAttr() {
 }
 
 Status GatherInfo::GetAttrs() {
+  std::cout << "GatherInfo::GetAttrs()" << std::endl;
   if (attrs_.find(TARGET) != attrs_.end()) {
     target_ = GetStringAttr(TARGET);
+    std::cout << "GatherInfo::GetAttrs() has TARGET: " << target_ << std::endl;
   }
 
   if (name_.find(EMBEDDING_LOOKUP) != std::string::npos && target_ != CPU) {
@@ -131,8 +133,15 @@ Status GatherInfo::GetAttrs() {
     return FAILED;
   }
 
-  MS_EXCEPTION_IF_NULL(input_value_[2]);
-  auto value = GetValue<int64_t>(input_value_[2]);
+  //  MS_EXCEPTION_IF_NULL(input_value_[2]);
+  std::string op_name = GetPrimNameFromInfoName(this->name_);
+  std::optional<int64_t> axis_opt = GetScalarValueFromInputs<int64_t>(input_value_, op_name, AXIS);
+  if (!axis_opt.has_value()) {
+    MS_LOG(ERROR) << name_ << ": has no axis value.";
+    return FAILED;
+  }
+  int64_t value = axis_opt.value();
+  std::cout << "GatherInfo::GetAttrs(): value=" << value << std::endl;
 
   // get axis, the third input is the axis, is a ValueNode, embeddinglookup doesn't have axis, and its offset.
   if (target_ != CPU) {
@@ -160,16 +169,14 @@ Status GatherInfo::GetAttrs() {
     return FAILED;
   }
 
-  auto attr_iter = attrs_.find(BATCH_DIMS);
-  if (attr_iter != attrs_.end()) {
-    MS_EXCEPTION_IF_NULL(attr_iter->second);
-    if (!attr_iter->second->isa<Int64Imm>()) {
-      MS_LOG(EXCEPTION) << name_ << ": The value of batch dims is not int";
-    }
-
-    batch_dims_ = attr_iter->second->cast<Int64ImmPtr>()->value();
-    MS_LOG(INFO) << name_ << ": batch dims is " << batch_dims_;
+  std::optional<int64_t> batch_dims_opt = GetScalarValueFromInputs<int64_t>(input_value_, op_name, BATCH_DIMS);
+  if (!batch_dims_opt.has_value()) {
+    MS_LOG(EXCEPTION) << name_ << ": has no batch_dims value or it's not type of int64.";
   }
+
+  batch_dims_ = batch_dims_opt.value();
+  MS_LOG(INFO) << name_ << ": batch_dims is " << batch_dims_;
+  std::cout << "GatherInfo::GetAttrs(): batch_dims=" << batch_dims_ << std::endl;
 
   if (manual_split_ && (axis_ != 0)) {
     MS_LOG(ERROR) << name_ << ": The axis must be 0 if manual split, bug got " << axis_;
@@ -296,26 +303,26 @@ Status BatchImpl::InferTensorMap() {
     tmp_map.push_back(size - i - 1);  // tmp_map: [a, b, f, g, c, 1, e]
   }
 
-  TensorMap param_map = tmp_map;  // [a, b, f, g, c, 1, e]
+  TensorMap param_map = tmp_map;                                                                // [a, b, f, g, c, 1, e]
   (void)param_map.erase(param_map.cbegin() + LongToSize(batch_dims_),
-                        param_map.cbegin() + inputs_shape_[1].size());  // [a, b, c, 1, e]
+                        param_map.cbegin() + inputs_shape_[1].size());                          // [a, b, c, 1, e]
 
   TensorMap indices_map = tmp_map;                                                              // [a, b, f, g, c, 1, e]
   (void)indices_map.erase(indices_map.cbegin() + inputs_shape_[1].size(), indices_map.cend());  // [a, b, f, g]
 
-  TensorMap out_map = param_map;                              // [a, b, c, 1, e]
-  (void)out_map.erase(out_map.cbegin() + LongToSize(axis_));  // [a, b, c, e]
+  TensorMap out_map = param_map;                                                                // [a, b, c, 1, e]
+  (void)out_map.erase(out_map.cbegin() + LongToSize(axis_));                                    // [a, b, c, e]
 
-  TensorMap indices_rm_batch = indices_map;  // [a, b, f, g]
+  TensorMap indices_rm_batch = indices_map;                                                     // [a, b, f, g]
   (void)indices_rm_batch.erase(indices_rm_batch.cbegin(),
-                               indices_rm_batch.cbegin() + LongToSize(batch_dims_));  // [f, g]
+                               indices_rm_batch.cbegin() + LongToSize(batch_dims_));            // [f, g]
 
   (void)out_map.insert(out_map.cbegin() + LongToSize(axis_), indices_rm_batch.cbegin(),
                        indices_rm_batch.cend());  // [a, b, c, f, g, e]
 
-  inputs_tensor_map_.push_back(param_map);    // param
-  inputs_tensor_map_.push_back(indices_map);  // indices
-  outputs_tensor_map_.push_back(out_map);     // out
+  inputs_tensor_map_.push_back(param_map);        // param
+  inputs_tensor_map_.push_back(indices_map);      // indices
+  outputs_tensor_map_.push_back(out_map);         // out
   return SUCCESS;
 }
 
@@ -359,19 +366,19 @@ Status NormalImpl::InferTensorMap() {
     tmp_map.push_back(size - i - 1);  // tmp_map: [f, g, c, 1, e]
   }
 
-  TensorMap param_map = tmp_map;                                                            // [f, g, c, 1, e]
-  (void)param_map.erase(param_map.cbegin(), param_map.cbegin() + inputs_shape_[1].size());  // [c, 1, e]
+  TensorMap param_map = tmp_map;                                                                // [f, g, c, 1, e]
+  (void)param_map.erase(param_map.cbegin(), param_map.cbegin() + inputs_shape_[1].size());      // [c, 1, e]
 
   TensorMap indices_map = tmp_map;                                                              // [f, g, c, 1, e]
   (void)indices_map.erase(indices_map.cbegin() + inputs_shape_[1].size(), indices_map.cend());  // [f, g]
 
-  TensorMap out_map = param_map;                                                                         // [c, 1, e]
-  (void)out_map.erase(out_map.cbegin() + LongToSize(axis_));                                             // [c, e]
+  TensorMap out_map = param_map;                                                                // [c, 1, e]
+  (void)out_map.erase(out_map.cbegin() + LongToSize(axis_));                                    // [c, e]
   (void)out_map.insert(out_map.cbegin() + LongToSize(axis_), indices_map.cbegin(), indices_map.cend());  // [c, f, g, e]
 
-  inputs_tensor_map_.push_back(param_map);    // param
-  inputs_tensor_map_.push_back(indices_map);  // indices
-  outputs_tensor_map_.push_back(out_map);     // out
+  inputs_tensor_map_.push_back(param_map);                                                               // param
+  inputs_tensor_map_.push_back(indices_map);                                                             // indices
+  outputs_tensor_map_.push_back(out_map);                                                                // out
   return SUCCESS;
 }
 
