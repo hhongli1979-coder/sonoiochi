@@ -1,0 +1,10 @@
+#operator bitwise_or
+bitwise_or:
+    args:
+        x:
+            dtype: tensor
+        y:
+            dtype: tensor
+    returns:
+        output:
+            dtype: tensor

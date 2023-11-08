@@ -1,0 +1,10 @@
+#operator bitwise_xor
+bitwise_xor:
+    args:
+        x:
+            dtype: tensor
+        y:
+            dtype: tensor
+    returns:
+        output:
+            dtype: tensor
