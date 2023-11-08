@@ -18,7 +18,7 @@
 #define MINDSPORE_LITE_TOOLS_CONVERTER_ADAPTER_ACL_MAPPER_IM2COL_MAPPER_H_
 
 #include "tools/converter/adapter/acl/mapper/primitive_mapper.h"
-#include "ops/im2col.h"
+#include "ops/ops_func_impl/im2col.h"
 
 namespace mindspore {
 namespace lite {
