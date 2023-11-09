@@ -316,33 +316,7 @@ void EmplaceSliceInputs(const FrontendOpRunInfoPtr &op_run_info, const std::vect
   PyNativeAlgo::PyParser::PrepareOpGradInfo(op_run_info);
 }
 
-bool EnableView(const FrontendOpRunInfoPtr &op_run_info) {
-  if (op_run_info->base_op_run_info.device_target != kAscendDevice) {
-    return true;
-  }
-
-  if (op_run_info->op_grad_info->input_value.empty()) {
-    MS_LOG(EXCEPTION) << "View, op:" << op_run_info->base_op_run_info.op_name << " input_value is empty.";
-  }
-
-  auto view_value = op_run_info->op_grad_info->input_value[0];
-  MS_EXCEPTION_IF_NULL(view_value);
-  if (!view_value->isa<tensor::Tensor>()) {
-    MS_EXCEPTION(TypeError) << "input value is not Tensor";
-  }
-  auto tensor = view_value->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(tensor);
-  const auto &type_id = tensor->data_type();
-  if (type_id == kNumberTypeComplex128 || type_id == kNumberTypeFloat64) {
-    // AsStrided and ViewCopy is not support Complex128 and Float64, disable view
-    MS_LOG(DEBUG) << "Disable view, op:" << op_run_info->base_op_run_info.op_name
-                  << " device_target:" << op_run_info->base_op_run_info.device_target
-                  << " type:" << TypeIdToString(type_id);
-    return false;
-  }
-
-  return true;
-}
+bool EnableView(const FrontendOpRunInfoPtr &op_run_info) { return false; }
 }  // namespace
 
 void ForwardExecutor::ClearForwardTask() {
