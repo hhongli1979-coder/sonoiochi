@@ -1,0 +1,18 @@
+#operator range
+range:
+  args:
+    start:
+      dtype: float
+    end:
+      dtype: float
+    step:
+      dtype: float
+      init: 1
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Range
+  pyboost: True
+
+
