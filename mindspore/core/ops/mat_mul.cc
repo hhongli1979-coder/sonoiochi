@@ -83,12 +83,12 @@ class MatMulInfer : public abstract::OpInferBase {
     auto y_shp = y->shape()->shape();
 
     bool transpose_a = False;
-    if (primitive->HasAttr(kAxis)) {
-      transpose_a = GetValue<bool>(primitive->GetAttr("transpose_a"));
+    if (primitive->HasAttr(kTransposeA)) {
+      transpose_a = GetValue<bool>(primitive->GetAttr(kTransposeA));
     }
     bool transpose_b = False;
-    if (primitive->HasAttr(kAxis)) {
-      transpose_b = GetValue<bool>(primitive->GetAttr("transpose_b"));
+    if (primitive->HasAttr(kTransposeB)) {
+      transpose_b = GetValue<bool>(primitive->GetAttr(kTransposeB));
     }
 
     if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
