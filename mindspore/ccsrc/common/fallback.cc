@@ -17,6 +17,7 @@
 #include "include/common/fallback.h"
 
 #include <queue>
+#include <unordered_map>
 
 #include "include/common/utils/python_adapter.h"
 #include "utils/log_adapter.h"
@@ -25,7 +26,7 @@
 
 namespace mindspore {
 namespace fallback {
-static std::queue<py::object> py_execute_output_queue = std::queue<py::object>();
+/*static std::queue<py::object> py_execute_output_queue = std::queue<py::object>();
 
 bool HasPyExecuteOutput() { return !py_execute_output_queue.empty(); }
 
@@ -39,7 +40,23 @@ py::object PopPyExecuteOutput() {
 void PushPyExecuteOutput(const py::object &output) {
   MS_LOG(DEBUG) << "output: " << output;
   py_execute_output_queue.push(output);
+}*/
+
+static std::unordered_map<std::string, py::object> py_execute_output_map = std::unordered_map<std::string, py::object>();
+
+bool HasPyExecuteOutput(const std::string &key) {
+  return py_execute_output_map.find(key) != py_execute_output_map.end();
 }
+
+py::object PopPyExecuteOutput(const std::string &key) {
+  auto output = py_execute_output_map.find(key)->second;
+  return output;
+}
+
+void PushPyExecuteOutput(const std::string &key, const py::object &output) {
+  py_execute_output_map[key] = output;
+}
+
 
 int GetJitSyntaxLevel() {
   // Get jit_syntax_level from environment variable 'MS_DEV_JIT_SYNTAX_LEVEL'.

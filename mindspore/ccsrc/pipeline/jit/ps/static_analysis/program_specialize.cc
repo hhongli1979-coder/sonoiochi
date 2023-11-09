@@ -31,6 +31,7 @@
 #include "utils/log_adapter.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
+#include "pipeline/jit/ps/parse/resolve.h"
 #include "include/common/fallback.h"
 #include "include/common/utils/convert_utils_py.h"
 

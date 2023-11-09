@@ -27,6 +27,7 @@ import types
 from collections import namedtuple
 from typing import NamedTuple
 from textwrap import dedent
+from collections import Iterable
 import numpy
 
 import asttokens
@@ -809,6 +810,10 @@ def eval_script(exp_str, params):
     return res
 
 
+def get_lambda_object(lambda_str):
+    return eval(lambda_str, {}, {})
+
+
 def get_script_id_attrs(script):
     """Get the ids for the ast of script"""
     ast_tokens = asttokens.ASTTokens(script, parse=True)
@@ -978,6 +983,8 @@ def get_const_round(obj):
 
 def get_const_len(obj):
     """Get the length of const object."""
+    if isinstance(obj, Iterable):
+        return len(tuple(obj))
     return len(obj)
 
 

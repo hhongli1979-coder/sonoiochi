@@ -2344,17 +2344,23 @@ def itemset(data, *args):
 
 def ms_iter(xs):
     """Implementation of `iter`."""
-    return xs.__ms_iter__
+    if isinstance(xs, (list, tuple, dict, Tensor)):
+        return xs.__ms_iter__
+    return F._py_interpret("tuple(data)", {}, {"data": xs})
 
 
 def ms_next(it):
     """Implementation of `next`."""
-    return it.__ms_next__()
+    if isinstance(it, (list, tuple, dict, Tensor)):
+        return it.__ms_next__()
+    return F._py_interpret("__import__('mindspore').common._jit_fallback_utils.ms_next_func(data)", {}, {"data": it})
 
 
 def hasnext(it):
     """Implementation of `hasnext`."""
-    return it.__ms_hasnext__()
+    if isinstance(it, (list, tuple, dict, Tensor)):
+        return it.__ms_hasnext__()
+    return F._py_interpret("len(tuple(data)) > 0", {}, {"data": it})
 
 
 @constexpr
