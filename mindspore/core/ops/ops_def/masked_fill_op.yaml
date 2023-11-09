@@ -1,7 +1,7 @@
 #operator masked_fill
 masked_fill:
   args:
-    selfRef:
+    input:
       dtype: tensor
     mask:
       dtype: tensor
@@ -11,6 +11,7 @@ masked_fill:
   returns:
     output:
       dtype: tensor
+      inplace: input
   class:
     name: MaskedFill
   pyboost: True
