@@ -13,25 +13,22 @@
 # limitations under the License.
 # ============================================================================
 """ test fork. """
-import os
-import multiprocessing as mp
 import platform
 import pytest
 import mindspore as ms
 import mindspore.ops as ops
+import mindspore.multiprocessing as mp
 import numpy as np
 
 
-def subprocess(mode, subprocess_id):
-    print(f"id:{subprocess_id} enter")
+def subprocess(mode, i, q):
     ms.set_context(mode=mode)
-    x = ms.Tensor(2, dtype=ms.float32)
+    x = q.get()
     y = ops.log(x)
-    assert np.allclose(y.asnumpy(), np.log(2), 1e-3), "subprocess id:{subprocess_id}"
-    print(f"id:{subprocess_id} exit")
+    assert np.allclose(y.asnumpy(), np.log(2), 1e-3), "subprocess id:{i}"
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -46,7 +43,6 @@ def test_fork(mode):
     """
     if platform.system() != 'Linux':
         return
-    os.environ['MS_ENABLE_FORK_UTILS'] = '1'
     ms.set_context(mode=mode)
     x = ms.Tensor(2, dtype=ms.float32)
     y = ops.log(x)
@@ -55,16 +51,12 @@ def test_fork(mode):
     mp.set_start_method('fork', force=True)
     processes = []
     for i in range(4):
-        p = mp.Process(target=subprocess, args=(mode, i))
+        q = mp.Queue()
+        p = mp.Process(target=subprocess, args=(mode, i, q))
         p.start()
-        processes.append(p)
-    for p in processes:
-        p.join(5)  # timeout:10s
-        if p.is_alive() is not True:
-            # exitcode info:
-            # None: subprocess still running
-            # 0: exit successfully
-            # 1: exit with exception
-            # -N: exit with signal N
-            assert p.exitcode == 0
-    del os.environ['MS_ENABLE_FORK_UTILS']
+        processes.append((p, i, q))
+
+    for (p, i, q) in processes:
+        q.put(ms.Tensor(2, dtype=ms.float32))
+        p.join(5) # timeout:5s
+        assert p.exitcode == 0, f"child process idx:{i}, exitcode:{p.exitcode}"
