@@ -45,6 +45,14 @@
 #include "include/backend/distributed/ps/ps_context.h"
 #endif
 
+namespace {
+double GetTime(void) {
+  auto now = std::chrono::steady_clock::now();
+  std::chrono::duration<double> d = now.time_since_epoch();
+  return d.count();
+}
+}
+
 namespace mindspore {
 namespace compile {
 bool Backend::GetCond(const BaseRef &c, bool *value) {
@@ -538,10 +546,13 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
+  auto t1 = GetTime();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 0);
   PROF_START(compile_func_graph);
 
   auto root_graph = WrapPrimitives(func_graph);
+  auto t2 = GetTime();
+  MS_LOG(INFO) << "time analyse: wrap primitives" << (t2 - t1);
   MS_EXCEPTION_IF_NULL(root_graph);
   bool pynative_with_jit_call_graph = func_graph->has_flag(kFlagPyNativeWithJitCallGraph);
   if (!pynative_with_jit_call_graph) {
@@ -552,9 +563,13 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   if (root_graph_->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     output_node_ = root_graph_->output();
   }
+  auto t2_5 = GetTime();
+  MS_LOG(INFO) << "time analyse: unify mindir" << (t2_5 - t2);
 
   // Register a summary callback function, which is called in the final stages of summary.
   graph_compiler_->RegisterSummaryCallBackFunc(callbacks::SummarySaveCallback);
+  auto t3 = GetTime();
+  MS_LOG(INFO) << "time analyse: registr summary call back func" << (t3 - t2_5);
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -565,14 +580,20 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   graph_id_to_device_context_.clear();
   func_graph_to_kernel_graph_ids_.clear();
   control_nodes_.clear();
+  auto t4 = GetTime();
+  MS_LOG(INFO) << "time analyse: set attr" << (t4 - t3);
 
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
+  auto t5 = GetTime();
+  MS_LOG(INFO) << "time analyse: device initialize" << (t5 - t4);
 
   // Current only ascend do need do checkout in PartitionGraph
   bool all_support = device_context->PartitionGraph(func_graph);
+  auto t6 = GetTime();
+  MS_LOG(INFO) << "time analyse: partition graph" << (t6 - t5);
   if (all_support) {
     auto run_mode = device_context->GetRunMode(func_graph);
     if (run_mode == device::RunMode::kGraphMode && pynative::GraphAdapter::PyNativeEnableTaskSink(func_graph)) {
@@ -587,9 +608,13 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     }
     CompileSubGraph(func_graph);
   }
+  auto t7 = GetTime();
+  MS_LOG(INFO) << "time analyse: compile graph" << (t7 - t6);
 
   // Construct the graph compiler info.
   auto graph_compiler_info = ConstructGraphCompilerInfo(root_graph);
+  auto t8 = GetTime();
+  MS_LOG(INFO) << "time analyse: construct graph compiler info" << (t8 - t7);
   MS_EXCEPTION_IF_NULL(graph_compiler_info);
   if ((ms_execution_mode_ == kGraphMode ||
        (ms_execution_mode_ == kPynativeMode && pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_))) &&
@@ -598,7 +623,11 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
     // Transform graph to actor DAG, and schedule the actor DAG.
     ParseControlNodes(*graph_compiler_info);
     const auto &actor_set = runtime::GraphScheduler::GetInstance().Transform(*graph_compiler_info);
+    auto t9 = GetTime();
+    MS_LOG(INFO) << "time analyse: graph scheduler transform" << (t9 - t8);
     runtime::GraphScheduler::GetInstance().Schedule(actor_set);
+    auto t10 = GetTime();
+    MS_LOG(INFO) << "time analyse: graph scheduler schedule" << (t10 - t9);
   }
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));

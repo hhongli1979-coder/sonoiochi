@@ -687,6 +687,7 @@ Any Resource::GetAttrPtr(const TypeId &type, const std::string &name) {
 void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, const py::dict &weights,
                                        const std::string &queue_name, size_t compile_cache_id,
                                        bool *compile_cache_consistent) {
+  double t1 = GetTime();
   compile_cache_manager_ = std::make_shared<CompileCacheManager>(compile_cache_id);
   compile_cache_manager_->InitParallelGroupCkptSaveFile();
   MS_EXCEPTION_IF_NULL(compile_cache_consistent);
@@ -702,6 +703,8 @@ void Resource::GetCompileCacheResource(const py::list &compile_cache_dep_files, 
   }
   func_graph_ = compile_cache_manager_->GetCachedFuncGraph(manager_, weights, queue_name);
   layout_map_ = compile_cache_manager_->layout_map();
+  double t2 = GetTime();
+  MS_LOG(INFO) << "Load cached func graph time: " << (t2 - t1);
 }
 
 void Resource::CacheFuncGraph() const {
