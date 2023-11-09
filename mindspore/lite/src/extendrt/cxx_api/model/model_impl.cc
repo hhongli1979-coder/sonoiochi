@@ -499,7 +499,6 @@ Status ModelImpl::ConvertGraphOnline(const FuncGraphPtr &func_graph, const std::
       return kSuccess;
     }
   }
-
   auto convert = ConverterPlugin::GetConverterFunc();
   if (convert == nullptr) {
     MS_LOG(ERROR) << "get Converter func failed";
