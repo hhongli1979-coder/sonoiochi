@@ -1,0 +1,9 @@
+sum:
+  description: |
+    Compute square.
+    
+    Args:
+      data: Tensor.
+    
+    Return:
+      Tensor, has the same shape and type as data.
