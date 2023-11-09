@@ -1,0 +1,8 @@
+#operator bessel_j0
+bessel_j0:
+  args:
+    x:
+      dtype: tensor
+  returns:
+    y:
+      dtype: tensor

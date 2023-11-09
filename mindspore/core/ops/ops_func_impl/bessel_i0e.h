@@ -13,25 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_BESSEL_I1E_H_
-#define MINDSPORE_CORE_OPS_BESSEL_I1E_H_
-#include <map>
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_BESSEL_I0E_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_BESSEL_I0E_H_
+
 #include <memory>
-#include <string>
 #include <vector>
 #include "mindapi/base/types.h"
-#include "ops/base_operator.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameBesselI1e = "BesselI1e";
-
-class MIND_API BesselI1e : public BaseOperator {
+class MIND_API BesselI0eFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(BesselI1e);
-  BesselI1e() : BaseOperator(kNameBesselI1e) { InitIOName({"x"}, {"output"}); }
-  void Init() const {}
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_BESSEL_I1E_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_BESSEL_I0E_H_
