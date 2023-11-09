@@ -776,7 +776,6 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
   if (tensors.empty()) {
     return *this;
   }
-
   InitParamWithData(tensors);
   init_sout_ << "}" << endl;
   return *this;
@@ -1934,56 +1933,32 @@ void DfGraphConvertor::FillEmptyInputsWithNoInputOp(std::vector<Operator> *input
   }
 }
 
-DfGraphConvertor &DfGraphConvertor::GenFakeComputeGraph(const std::string &name) {
+void DfGraphConvertor::GenFakeGraph(const std::string &name) {
   MS_LOG(INFO) << "Gen fake compute graph " << name;
   df_graph_ = GenExampleGraph(name);
   MS_EXCEPTION_IF_NULL(df_graph_);
-  if (IsNormalGraph() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+  bool sink_mode = ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE;
+  if (IsNormalGraph() && sink_mode) {
     MS_EXCEPTION_IF_NULL(anf_graph_);
     anf_graph_->set_flag(kGraphFlagHasGetNext, true);
   }
-  if (!IsEnableRefMode()) {
-    return *this;
+  if (!ref_mode_) {
+    return;
   }
-  size_t index = 0;
-  auto params = anf_graph_->parameters();
-  std::vector<OperatorPtr> input_datas;
-  for (auto &it : params) {
-    auto name = std::static_pointer_cast<Parameter>(it)->name();
-    //  the parameters which has not been converted to var
-    if (vars_.find(name) == vars_.end()) {
-      auto abs = it->abstract();
-      MS_EXCEPTION_IF_NULL(abs);
-      if (HasAbstractMonad(it) || abs->isa<abstract::AbstractSequence>()) {
-        MS_LOG(INFO) << it->DebugString() << " is a monad or tuple/list parameter, skip.";
-        continue;
-      }
-      auto op = Convert(it);
-      MS_EXCEPTION_IF_NULL(op);
-      UpdateDataOpDesc(it, op);
-      input_datas.push_back(op);
-    } else if (vars_[name] != nullptr) {
-      MS_LOG(INFO) << "add var input " << it->ToString() << ", index " << index;
-      auto op = Convert(it);
-      MS_EXCEPTION_IF_NULL(op);
-      if (auto ref_data = std::dynamic_pointer_cast<RefData>(op); ref_data != nullptr) {
-        (void)ref_data->set_attr_index(index++);
-      } else {
-        MS_LOG(EXCEPTION) << "Op " << name << " is invalid type " << op->GetOpType() << " as graph input.";
-      }
-      UpdateConstOpDesc(it, vars_[name]);
-      input_datas.push_back(op);
-    }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // set up init sub graph
+  static bool is_inited = false;
+  init_graph_ = nullptr;
+  if (training_ && sink_mode && ms_context->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK) && !is_inited) {
+    init_graph_ = GenExampleGraph("init");
+    is_inited = true;
   }
-  auto input_data_list = std::make_shared<InputDataList>();
-  input_data_list->input_datas = input_datas;
-  anf_graph_->set_user_data(input_data_list);
-  return *this;
+  return;
 }
 
 DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
   MS_LOG(INFO) << "Start BuildGraph, graph: " << anf_graph_->ToString();
-
   if (error_ != SUCCESS) {
     return *this;
   }

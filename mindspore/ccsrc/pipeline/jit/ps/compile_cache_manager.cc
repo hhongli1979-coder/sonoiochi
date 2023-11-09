@@ -400,6 +400,7 @@ bool CompileCacheManager::CheckDepFilesHashConsistency() {
                     << ErrnoToString(errno);
     return false;
   }
+
   std::string checkpoint_hash;
   input >> checkpoint_hash;
   if (checkpoint_hash.empty()) {
