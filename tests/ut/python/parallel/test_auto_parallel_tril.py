@@ -19,7 +19,6 @@ from mindspore import context, Tensor, Parameter
 from mindspore.common.api import _cell_graph_executor
 from mindspore.nn import Cell, TrainOneStepCell, Momentum
 from mindspore.ops import operations as P
-context.set_context(save_graphs=2, save_graphs_path="./")
 
 class Net(Cell):
     def __init__(self, w, strategy1=None):
@@ -36,8 +35,8 @@ class Net(Cell):
         return out
 
 
-_x = Tensor(np.ones([16, 64, 32]), dtype=ms.float32)
-_w = Tensor(np.ones([64, 32]), dtype=ms.float32)
+_x = Tensor(np.ones([16, 32, 16]), dtype=ms.float32)
+_w = Tensor(np.ones([32, 16]), dtype=ms.float32)
 
 
 def compile_net(net):
@@ -54,9 +53,9 @@ def test_auto_parallel_tril():
     Description: auto parallel
     Expectation: compile success
     """
-    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming", device_num=16,
+    context.set_auto_parallel_context(parallel_mode="auto_parallel", search_mode="dynamic_programming", device_num=8,
                                       global_rank=2)
-    strategy1 = ((16, 1, 1),)
+    strategy1 = ((8, 1, 1),)
     net = Net(_w, strategy1)
     compile_net(net)
 
