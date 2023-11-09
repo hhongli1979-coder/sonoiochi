@@ -44,6 +44,7 @@
 #include "graph/utils/tensor_utils.h"
 #include "ops/hcom_ops.h"
 
+
 namespace mindspore {
 namespace transform {
 class BaseOpAdapter;
@@ -174,7 +175,7 @@ class DfGraphConvertor {
   }
 
   DfGraphConvertor &ConvertAllNode();
-  DfGraphConvertor &GenFakeComputeGraph(const std::string &name);
+  void GenFakeGraph(const std::string &name);
   DfGraphConvertor &BuildGraph(const std::string &name);
   DfGraphConvertor &InitParam(const TensorOrderMap &tensors);
   DfGraphConvertor &GenerateCheckpointGraph();
