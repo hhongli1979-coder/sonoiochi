@@ -1822,20 +1822,7 @@ TypeId GetStubAbsTypeId(const AbstractBasePtr &abs) {
   }
 }
 
-bool EnableView(bool is_pack_node, const TypeId &type_id, const py::bool_ &is_ascend) {
-  if (is_pack_node || pynative::PyNativeExecutor::GetInstance()->grad_executor()->is_high_order_top_cell()) {
-    // 1. pack node will slice failed with view.
-    // 2. SelectView and CopyWithSlice has no kernel, can not enable view in high order cell.
-    return false;
-  }
-
-  if (is_ascend && (type_id == kNumberTypeComplex128 || type_id == kNumberTypeFloat64)) {
-    // AsStrided and ViewCopy is not support Complex128 and Float64, disable view
-    return false;
-  }
-
-  return true;
-}
+bool EnableView(bool is_pack_node, const TypeId &type_id, const py::bool_ &is_ascend) { return false; }
 
 py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::object &py_index,
                                          const py::bool_ &is_ascend) {
