@@ -20,6 +20,7 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
+  MS_LOG(ERROR) << "==========";
   auto prim_name = primitive->name();
   auto x_shape_ptr = input_args[kIndex0]->GetShape();
   auto x_shape_vec = x_shape_ptr->GetShapeVector();
@@ -31,8 +32,11 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
   if (!shape_value_opt.has_value()) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
+   MS_LOG(ERROR) << "==========x_shape_vec: " << x_shape_vec;
+   MS_LOG(ERROR) << "==========shape: " << shape_value_opt.value().ToVector();
   // input shape is [-2], inferred shape is determined by target shape.
   if (x_shape_vec.size() == 1 && x_shape_vec.front() == -2) {
+    MS_LOG(ERROR) << "==========";
     ShapeVector output_shape;
     auto shape_array = shape_value_opt.value();
     for (size_t i = 0; i < shape_array.size(); i++) {
@@ -42,16 +46,20 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
         output_shape.push_back(shape_array[i]);
       }
     }
+    MS_LOG(ERROR) << "==========output_shape: " << output_shape;
     return std::make_shared<abstract::Shape>(output_shape);
   }
-
+  MS_LOG(ERROR) << "==========";
   auto shape_array = shape_value_opt.value();
   auto offset = shape_array.size() - x_shape_vec.size();
+  MS_LOG(ERROR) << "==========offset: " << offset;
   if (offset < 0) {
     MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: " << x_shape_vec
                              << ", target shape: " << shape_array.ToString() << ".";
   }
   // first part: cannot contain -1
+  MS_LOG(ERROR) << "==========x_shape_vec: " << x_shape_vec;
+  MS_LOG(ERROR) << "==========shape_array: " << shape_array.ToVector();
   for (size_t i = 0; i < offset; i++) {
     if (shape_array.IsValueUnknown(i)) {
       continue;
@@ -72,11 +80,11 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
     }
     if ((shape_array[i + offset] != x_shape_vec[i] && x_shape_vec[i] != 1 && x_shape_vec[i] != -1) ||
         (shape_array[i + offset] == 1 && x_shape_vec[i] != 1 && x_shape_vec[i] != -1)) {
-      MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: " << x_shape_vec
-                               << ", target shape: " << shape_array.ToString();
+      MS_EXCEPTION(ValueError) << "Not support shapes for broadcast, x_shape: " << ShapeVectorToString(x_shape_vec)
+                               << ", target shape: " << VectorToString(shape_array.ToVector());
     }
   }
-
+  MS_LOG(ERROR) << "==========";
   ShapeVector output_shape;
   for (size_t i = 0; i < shape_array.size(); i++) {
     if (i < offset) {
@@ -102,6 +110,7 @@ BaseShapePtr BroadcastToFuncImpl::InferShape(const PrimitivePtr &primitive,
       }
     }
   }
+  MS_LOG(ERROR) << "==========output_shape: " << output_shape;
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
