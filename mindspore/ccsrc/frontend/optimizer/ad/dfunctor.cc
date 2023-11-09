@@ -211,8 +211,9 @@ static AnfNodePtr SkipHookNodeInBackProp(const AnfNodePtr &node) {
     // Replace hook node with make tuple node.
     abstract::AbstractBasePtrList multi_output_abs;
     std::vector<AnfNodePtr> multi_output_nodes{NewValueNode(prim::kPrimMakeTuple)};
-    (void)std::for_each(output_cnode->inputs().cbegin() + 1, output_cnode->inputs().cend(),
-                        [&multi_output_nodes, &multi_output_abs](const AnfNodePtr &inp) {
+    (void)std::for_each(output_cnode->weak_inputs().cbegin() + 1, output_cnode->weak_inputs().cend(),
+                        [&multi_output_nodes, &multi_output_abs](const AnfNodeWeakPtr &weak_inp) {
+                          AnfNodePtr inp = weak_inp.lock();
                           MS_EXCEPTION_IF_NULL(inp);
                           (void)multi_output_nodes.emplace_back(inp);
                           (void)multi_output_abs.emplace_back(inp->abstract());
@@ -515,7 +516,11 @@ void DFunctor::MapMorphism() {
   auto output_node = primal_graph_->output();
   output_node = SkipHookNodeInBackProp(output_node);
   // Handle morphism from output.
-  (void)MapMorphism(output_node);
+  // Topo sort all nodes firstly in case of stack overflow fault.
+  auto nodes = TopoSort(output_node);
+  for (const auto &node : nodes) {
+    (void)MapMorphism(node);
+  }
 
   // Construct K for primal_graph_.
   auto output_adjoint = anfnode_to_adjoin_.find(output_node);

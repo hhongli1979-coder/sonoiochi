@@ -1195,7 +1195,8 @@ bool GraphKernelJsonGenerator::CollectFusedJsonWithSingleKernel(const CNodePtr &
   }
 
   node_list.push_back(out_cnode);
-  (void)input_list.insert(input_list.cbegin(), out_cnode->inputs().cbegin() + 1, out_cnode->inputs().cend());
+  auto out_cnode_inputs = out_cnode->inputs();
+  (void)input_list.insert(input_list.cbegin(), out_cnode_inputs.cbegin() + 1, out_cnode_inputs.cend());
   auto output_num = static_cast<int64_t>(AnfUtils::GetOutputTensorNum(out_cnode));
   if (output_num > 1) {
     for (int64_t idx = 0; idx < output_num; idx++) {

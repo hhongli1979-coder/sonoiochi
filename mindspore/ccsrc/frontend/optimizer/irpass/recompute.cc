@@ -173,7 +173,9 @@ bool IsRecomputeCell(const FuncGraphPtr &k_fg) {
 }
 
 bool HasRecomputedInput(const CNodePtr &k_fg_caller_cnode) {
-  for (auto &input : k_fg_caller_cnode->inputs()) {
+  for (auto &weak_input : k_fg_caller_cnode->weak_inputs()) {
+    auto input = weak_input.lock();
+    MS_EXCEPTION_IF_NULL(input);
     if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
       return HasRecomputedInput(input->cast<CNodePtr>());
     }
@@ -335,18 +337,20 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
   if (iter != origin_to_new_nodes->end()) {
     return iter->second;
   }
-  std::vector<AnfNodePtr> new_inputs;
+  AnfNodeWeakPtrList new_inputs;
   if (IsRecomputeKGraphCaller(node)) {
     if (!node->HasAttr(kAttrReplacedWithPrimal)) {
       return node;
     }
     if (!HasRecomputedInput(node)) {
-      (void)std::copy(node->inputs().begin(), node->inputs().end(), std::back_inserter(new_inputs));
-      auto depend = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[1], depend_nodes});
+      (void)std::copy(node->weak_inputs().cbegin(), node->weak_inputs().cend(), std::back_inserter(new_inputs));
+      auto depend = bprop_fg->NewCNodeWeak({NewValueNode(prim::kPrimDepend), new_inputs[1].lock(), depend_nodes});
       depend->AddAttr(kRecomputeInsert, MakeValue(true));
       new_inputs[1] = depend;
     } else {
-      for (auto &input : node->inputs()) {
+      for (auto &weak_input : node->weak_inputs()) {
+        auto input = weak_input.lock();
+        MS_EXCEPTION_IF_NULL(input);
         if (!input->isa<CNode>()) {
           (void)new_inputs.emplace_back(input);
           continue;
@@ -367,12 +371,12 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
         new_depend_nodes = bprop_fg->NewCNode(new_depend_nodes_inputs);
       }
       for (size_t i = 1; i < new_inputs.size(); ++i) {
-        auto depend = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[i], new_depend_nodes});
+        auto depend = bprop_fg->NewCNodeWeak({NewValueNode(prim::kPrimDepend), new_inputs[i].lock(), new_depend_nodes});
         depend->AddAttr(kRecomputeInsert, MakeValue(true));
         new_inputs[i] = depend;
       }
     }
-    auto new_k_fg_caller = bprop_fg->NewCNode(new_inputs);
+    auto new_k_fg_caller = bprop_fg->NewCNodeWeak(new_inputs);
     new_k_fg_caller->AddAttr(kAddedRecomputeDependAttr, MakeValue(true));
     new_k_fg_caller->AddAttr(kAttrReplacedWithPrimal, MakeValue(true));
     auto primal_fg_caller = node->user_data<CNode>(kPrimalFgCallerUserDataKey);
@@ -401,7 +405,9 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
       return node;
     }
   }
-  for (auto &input : node->inputs()) {
+  for (auto &weak_input : node->weak_inputs()) {
+    auto input = weak_input.lock();
+    MS_EXCEPTION_IF_NULL(input);
     if (!input->isa<CNode>()) {
       (void)new_inputs.emplace_back(input);
       continue;
@@ -409,7 +415,7 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
     (void)new_inputs.emplace_back(
       MoveKCallerToBprop(manager, bprop_fg, input->cast<CNodePtr>(), depend_nodes, origin_to_new_nodes));
   }
-  auto new_node = bprop_fg->NewCNode(new_inputs);
+  auto new_node = bprop_fg->NewCNodeWeak(new_inputs);
   (void)origin_to_new_nodes->emplace(node, new_node);
   return new_node;
 }

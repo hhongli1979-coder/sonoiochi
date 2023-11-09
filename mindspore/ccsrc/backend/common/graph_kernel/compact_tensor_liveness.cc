@@ -29,8 +29,12 @@ bool CompactTensorLiveness::Run(const FuncGraphPtr &func_graph) {
   mindspore::HashSet<AnfNodePtr> target_nodes;
   for (auto &node : todos) {
     if (auto cnode = node->cast<CNodePtr>(); cnode != nullptr) {
-      bool any_cnode_input = std::any_of(cnode->inputs().cbegin(), cnode->inputs().cend(),
-                                         [](const AnfNodePtr &n) { return n->isa<CNode>() || n->isa<Parameter>(); });
+      bool any_cnode_input =
+        std::any_of(cnode->weak_inputs().cbegin(), cnode->weak_inputs().cend(), [](const AnfNodeWeakPtr &weak_node) {
+          auto n = weak_node.lock();
+          MS_EXCEPTION_IF_NULL(n);
+          return n->isa<CNode>() || n->isa<Parameter>();
+        });
       if (any_cnode_input || !AnfUtils::IsRealKernel(cnode) || common::AnfAlgo::IsGraphKernel(cnode) ||
           mng->node_users()[cnode].size() != 1) {
         continue;
@@ -42,15 +46,20 @@ bool CompactTensorLiveness::Run(const FuncGraphPtr &func_graph) {
     auto cnode = node->cast<CNodePtr>();
     auto user = mng->node_users()[cnode].front().first;
     if (auto user_cnode = user->cast<CNodePtr>(); user_cnode != nullptr) {
-      const auto iter = std::find_if(
-        user_cnode->inputs().cbegin() + 1, user_cnode->inputs().cend(),
-        [&node, &target_nodes](const AnfNodePtr &n) { return n->isa<CNode>() && target_nodes.count(n) == 0; });
-      if (iter != user_cnode->inputs().end()) {
+      const auto iter = std::find_if(user_cnode->weak_inputs().cbegin() + 1, user_cnode->weak_inputs().cend(),
+                                     [&node, &target_nodes](const AnfNodeWeakPtr &weak_node) {
+                                       auto n = weak_node.lock();
+                                       MS_EXCEPTION_IF_NULL(n);
+                                       return n->isa<CNode>() && target_nodes.count(n) == 0;
+                                     });
+      if (iter != user_cnode->weak_inputs().end()) {
         // Insert update_state_node, need mount a monad node.
         auto u = NewValueNode(kUMonad);
         u->set_abstract(kUMonad->ToAbstract());
         AnfNodePtrList update_state_inputs = {NewValueNode(prim::kPrimUpdateState), u};
-        update_state_inputs.push_back(*iter);
+        auto target_node = (*iter).lock();
+        MS_EXCEPTION_IF_NULL(target_node);
+        update_state_inputs.push_back(target_node);
         auto update_state_cnode = func_graph->NewCNode(update_state_inputs);
         update_state_cnode->set_abstract(u->abstract());
         func_graph->AddNode(update_state_cnode);

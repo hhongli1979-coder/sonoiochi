@@ -728,6 +728,16 @@ bool SetMixedPrecisionAction(const ResourcePtr &resource) {
   return true;
 }
 
+bool PreSimplifyInlineAction(const ResourcePtr &resource) {
+  static const bool enable_pre_simplify = (common::GetEnv("MS_DEV_PRE_SIMPLIFY") == "1");
+  if (!enable_pre_simplify) {
+    return true;
+  }
+  MS_EXCEPTION_IF_NULL(resource);
+  MS_EXCEPTION_IF_NULL(resource->func_graph());
+  return PreSimplifyInlinePass(resource);
+}
+
 bool AutoMonadAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   if (resource->manager() == nullptr) {
@@ -1621,6 +1631,8 @@ static std::vector<ActionItem> CommonPipeline() {
   if (common::GetEnv("MS_DEV_DISABLE_TRACE") != "on") {
     (void)actions.emplace_back(std::make_pair(kPackExpand, PackExpandAction));
   }
+  // Pre switch simplify and inline.
+  (void)actions.emplace_back(std::make_pair(kPreSimplifyInline, PreSimplifyInlineAction));
   // Auto-monad for side-effects handling.
   (void)actions.emplace_back(std::make_pair(kAutoMonad, AutoMonadAction));
   // Do data structure simplifications and inline.
