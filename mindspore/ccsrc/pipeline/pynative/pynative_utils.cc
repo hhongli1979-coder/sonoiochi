@@ -142,7 +142,6 @@ const mindspore::HashSet<std::string> kNotRealOP{
   kMakeTupleOpName,
   kMakeListNewOpName,
   kTupleGetItemOpName,
-  kStopGradientOpName,
   kUpdateStateOpName,
   kLoadOpName,
   kDependOpName,
