@@ -64,8 +64,8 @@ abstract::TupleShapePtr FlashAttentionScoreInferShape(const PrimitivePtr &primit
   if (H % N != 0) {
     MS_LOG(EXCEPTION) << op_name << ": 'hidden_size` must be divisible by `head_num`, but got " << H << " and " << N;
   }
-  CheckInputShape(input_args[kFlashAttentionScoreInputKeyIndex], {B, S, H}, op_name, "key");
-  CheckInputShape(input_args[kFlashAttentionScoreInputValueIndex], {B, S, H}, op_name, "value");
+  //  CheckInputShape(input_args[kFlashAttentionScoreInputKeyIndex], {B, S, H}, op_name, "key");
+  //  CheckInputShape(input_args[kFlashAttentionScoreInputValueIndex], {B, S, H}, op_name, "value");
   CheckInputShape(input_args[kFlashAttentionScoreInputAttnMaskIndex], {B, 1, S, S}, op_name, "attn_mask");
   CheckInputShape(input_args[kFlashAttentionScoreInputDropMaskIndex], {B, N, S, S / 8}, op_name, "drop_mask", true);
 

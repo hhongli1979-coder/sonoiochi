@@ -102,7 +102,8 @@ class FlashAttention(Cell):
                  mp=1,
                  high_precision=False,
                  have_attention_mask_batch=True,
-                 alibi=False
+                 alibi=False,
+                 use_mha=False
                  ):
         super(FlashAttention, self).__init__()
 
@@ -133,10 +134,16 @@ class FlashAttention(Cell):
             self.zeros_like = ops.ZerosLike().shard(((dp, mp, 1, 1),))
             self.zeros = ops.Zeros()
             self.attn_expand_dims = ops.ExpandDims().shard(((dp, 1, 1),))
-            fa_strategies = ((dp, 1, mp),
-                             (dp, 1, mp),
-                             (dp, 1, mp),
-                             (dp, 1, 1, 1))
+            if use_mha:
+                fa_strategies = ((dp, 1, mp),
+                                 (dp, 1, 1),
+                                 (dp, 1, 1),
+                                 (dp, 1, 1, 1))
+            else:
+                fa_strategies = ((dp, 1, mp),
+                                 (dp, 1, mp),
+                                 (dp, 1, mp),
+                                 (dp, 1, 1, 1))
             if dropout_rate > 1e-5:
                 fa_strategies += ((dp, mp, 1, 1),)
             self.flash_attention = FlashAttentionScore(head_num=head_num, pre_tokens=prev_block_num,

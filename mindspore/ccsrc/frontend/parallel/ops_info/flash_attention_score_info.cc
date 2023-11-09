@@ -206,11 +206,15 @@ Status FlashAttentionScoreInfo::CheckStrategy(const StrategyPtr &strategy) {
   auto key_strategy = strategies[ops::kFlashAttentionScoreInputKeyIndex];
   auto value_strategy = strategies[ops::kFlashAttentionScoreInputValueIndex];
 
-  if (query_strategy != key_strategy || query_strategy != value_strategy) {
-    MS_LOG(ERROR) << name_ << ": The in_strategy among of 'query'(" << query_strategy << "), 'key'( " << key_strategy
-                  << ") and 'value'" << value_strategy << ") must be same.";
-    return FAILED;
+  if (query_strategy[kInputQueryHiddenDim] > 1 && key_strategy[kInputQueryHiddenDim] == 1) {
+    use_mha_ = true;
   }
+  //  if (query_strategy != key_strategy || query_strategy != value_strategy) {
+  //    MS_LOG(ERROR) << name_ << ": The in_strategy among of 'query'(" << query_strategy << "), 'key'( " <<
+  //    key_strategy
+  //                  << ") and 'value'" << value_strategy << ") must be same.";
+  //    return FAILED;
+  //  }
   if (query_strategy[kInputQuerySeqDim] != 1) {
     MS_LOG(ERROR) << name_
                   << ": The S-Dimention of input 'query' cannot be split, but got strategy: " << query_strategy;
@@ -241,9 +245,15 @@ Status FlashAttentionScoreInfo::InferDevMatrixShape() {
 }
 
 Status FlashAttentionScoreInfo::InferTensorMap() {
-  (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});       // query
-  (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});       // key
-  (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});       // value
+  (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // query
+  if (use_mha_) {
+    (void)inputs_tensor_map_.emplace_back(Shape{1, -1, -1});  // key
+    (void)inputs_tensor_map_.emplace_back(Shape{1, -1, -1});  // value
+  } else {
+    (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // key
+    (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // value
+  }
+
   (void)inputs_tensor_map_.emplace_back(Shape{1, -1, -1, -1});  // attn_mask
   // drop_mask
   if (has_drop_mask_input_) {
@@ -300,8 +310,13 @@ Status FlashAttentionScoreInfo::InferAsLossDivisor() {
 
 std::vector<StrategyPtr> FlashAttentionScoreInfo::GenerateOpStrategies(int64_t stage_id) {
   Shape splitable_query{1, 0, 2};
-  Shape splitable_key{1, 0, 2};
-  Shape splitable_value{1, 0, 2};
+  if (use_mha_) {
+    Shape splitable_key{1, 0, 0};
+    Shape splitable_value{1, 0, 0};
+  } else {
+    Shape splitable_key{1, 0, 2};
+    Shape splitable_value{1, 0, 2};
+  }
   Shape splitable_attn_mask{1, 0, 0, 0};
   Shape splitable_real_shift{};
   Shape splitable_padding_mask{};
