@@ -334,6 +334,27 @@ std::string SelectParamOriFormat(const FuncGraphManagerPtr &manager, const AnfNo
                       : kOpFormat_DEFAULT;
   return ori_format;
 }
+
+bool IsNestedTuple(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+
+  auto abs = node->abstract();
+  if (abs != nullptr && abs->isa<abstract::AbstractSequence>()) {
+    auto abs_seq = abs->cast_ptr<abstract::AbstractSequence>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
+    const auto &elements = abs_seq->elements();
+    bool is_nested = std::any_of(elements.begin(), elements.end(), [](const AbstractBasePtr &item) {
+      return item != nullptr && item->isa<abstract::AbstractSequence>();
+    });
+
+    MS_LOG(DEBUG) << "Node: " << node->fullname_with_scope() << " is nested tuple: " << is_nested
+                  << ", debug name: " << node->DebugString() << ".";
+
+    return is_nested;
+  }
+
+  return false;
+}
 }  // namespace
 
 DfGraphPtr GenExampleGraph(const std::string &name) {
