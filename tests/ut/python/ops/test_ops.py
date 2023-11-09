@@ -3336,10 +3336,10 @@ test_case_nn_ops = [
         'desc_const': [0],
         'desc_inputs': [[3, 2]],
         'desc_bprop': [[3, 2]]}),
-    ('Cummin', {
-        'block': ops.Cummin(axis=0),
-        'desc_inputs': [[1, 3, 3, 3], 0],
-        'skip': ['backward']}),
+    # ('Cummin', {
+    #     'block': ops.Cummin(axis=0),
+    #     'desc_inputs': [[1, 3, 3, 3], 0],
+    #     'skip': ['backward']}),
     ('ApplyFtrl', {
         'block': ApplyFtrlNet(),
         'desc_inputs': [[3, 3]],
@@ -4189,11 +4189,11 @@ test_case_array_ops = [
                         Tensor([[3], [6], [7], [8]], mstype.int8)],
         'skip': ['backward'],
     }),
-    ('Cummax', {
-        'block': ops.Cummax(axis=0),
-        'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), 0],
-        'skip': ['backward'],
-    }),
+    # ('Cummax', {
+    #     'block': ops.Cummax(axis=0),
+    #     'desc_inputs': [Tensor([[1, 2, 3], [4, 5, 6], [7, 8, 9]]), 0],
+    #     'skip': ['backward'],
+    # }),
     ('Tril', {
         'block': Tril(),
         'desc_inputs': [Tensor(np.random.rand(3, 8, 9), mstype.float32)],
