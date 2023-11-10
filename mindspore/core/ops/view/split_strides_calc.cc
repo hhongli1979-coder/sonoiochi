@@ -27,9 +27,10 @@ namespace mindspore::ops {
 void SplitInputsCheck(const int64_t &output_num, const int64_t &axis, const std::vector<int64_t> &tensor_shape) {
   if (output_num <= 0) {
     MS_EXCEPTION(ValueError) << "For Split, the output_num is invalid.";
+    return;
   }
 
-  if (tensor_shape[axis] % output_num != 0) {
+  if ((size_t)axis < tensor_shape.size() && tensor_shape[axis] % output_num != 0) {
     MS_EXCEPTION(ValueError) << "For Split, the tensor_shape is invalid.";
   }
 }
