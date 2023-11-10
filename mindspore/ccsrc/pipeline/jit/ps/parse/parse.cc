@@ -128,6 +128,7 @@ void Parser::BuildMethodMap() {
   expr_method_map_["GeneratorExp"] = &Parser::ParseListComp;  // We treat 'GeneratorExp' the same as 'ListComp'.
   expr_method_map_["JoinedStr"] = &Parser::ParseJoinedStr;
   expr_method_map_["FormattedValue"] = &Parser::ParseFormattedValue;
+  expr_method_map_["Starred"] = &Parser::ParseStarred;
   condition_method_map_["Attribute"] = &Parser::CheckAttributeConstantCond;
   condition_method_map_["Name"] = &Parser::CheckNameConstantCond;
   condition_method_map_["UnaryOp"] = &Parser::CheckUnaryOpConstantCond;
@@ -2333,6 +2334,15 @@ AnfNodePtr Parser::ParseTuple(const FunctionBlockPtr &block, const py::object &n
     node_ptr = HandleInterpret(block, node_ptr, elts[i]);
     (void)tuple_vec.emplace_back(node_ptr);
   }
+  // x = [1, 2, 3, 4]
+  // a = *x,
+  // a is (1, 2, 3, 4), not ((1, 2, 3, 4),)
+  if (elts.size() == 1) {
+    auto elt_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, elts[0])));
+    if (elt_type == AST_SUB_TYPE_STARRED) {
+      return tuple_vec[1];
+    }
+  }
   MS_EXCEPTION_IF_NULL(block->func_graph());
   CNodePtr tuple_app = block->func_graph()->NewCNodeInOrder(std::move(tuple_vec));
   return tuple_app;
@@ -3045,6 +3055,7 @@ CNodePtr GenerateInterpretGetItem(const FuncGraphPtr &fg, const AnfNodePtr &iter
   auto prim = NewValueNode(prim::kPrimPyInterpret);
   auto interpret_get_item = fg->NewCNodeInOrder({prim, script_node, empty_global_dict_node, local_dict_node});
   interpret_get_item->set_debug_info(iter_node->debug_info());
+  InterpretNodeRecorder::GetInstance().PushPyInterpretNode(interpret_get_item);
   return interpret_get_item;
 }
 
@@ -3733,6 +3744,34 @@ AnfNodePtr Parser::ParseFormattedValue(const FunctionBlockPtr &block, const py::
   return value_node;
 }
 
+AnfNodePtr Parser::ParseStarred(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast Starred.";
+  TraceGuard trace_guard(GetLocation(node));
+  MS_EXCEPTION_IF_NULL(block);
+  py::object value_object = python_adapter::GetPyObjAttr(node, "value");
+  AnfNodePtr value_node = ParseExprNode(block, value_object);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
+  auto func = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func);
+  CNodePtr iterated_node = func->NewCNodeInOrder({op_iter, value_node});
+  auto prim = std::make_shared<prim::StarredUnpack>(NAMED_METAGRAPH_STARRED_UNPACK);
+  CNodePtr unpack_node = func->NewCNodeInOrder({NewValueNode(prim), iterated_node});
+  return unpack_node;
+}
+
+void Parser::HandleAssignStarred(const FunctionBlockPtr &block, const py::object &target,
+                                 const AnfNodePtr &assigned_node) {
+  MS_EXCEPTION_IF_NULL(block);
+  MS_EXCEPTION_IF_NULL(assigned_node);
+  py::object value_object = python_adapter::GetPyObjAttr(target, "value");
+  py::str name = python_adapter::GetPyObjAttr(value_object, "id");
+  std::string name_id = name;
+  MS_EXCEPTION_IF_NULL(assigned_node->debug_info());
+  assigned_node->debug_info()->set_name(name_id);
+  MS_LOG(DEBUG) << "Assign name: `" << name_id << "` to node: " << assigned_node->DebugString();
+  block->WriteVariable(name_id, assigned_node);
+}
+
 void Parser::HandleAssignName(const FunctionBlockPtr &block, const py::object &target,
                               const AnfNodePtr &assigned_node) const {
   MS_EXCEPTION_IF_NULL(block);
@@ -3755,21 +3794,85 @@ void Parser::HandleAssignName(const FunctionBlockPtr &block, const py::object &t
   block->WriteVariable(name_id, assigned_node);
 }
 
+void Parser::HandleAssignTupleWithStarredExpression(const FunctionBlockPtr &block, const py::object &target,
+                                                    const AnfNodePtr &assigned_node,
+                                                    const std::vector<int64_t> &positions) {
+  // Process assigned_node
+  auto func = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
+  CNodePtr iterated_node = func->NewCNodeInOrder({op_iter, assigned_node});
+  auto starred_unpack_prim = std::make_shared<prim::StarredUnpack>(NAMED_METAGRAPH_STARRED_UNPACK);
+  CNodePtr unpack_node = func->NewCNodeInOrder({NewValueNode(starred_unpack_prim), iterated_node});
+
+  py::list items = python_adapter::GetPyObjAttr(target, "elts");
+  for (size_t i = 0; i < items.size(); i++) {
+    py::object elt = items[i];
+    auto elt_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, elt)));
+    if (elt_type != AST_SUB_TYPE_STARRED) {
+      std::string module_name = "mindspore.ops.composite.multitype_ops.getitem_impl";
+      ValuePtr op = prim::GetPythonOps("getitem", module_name);
+      std::vector<AnfNodePtr> tuple_get_item_inputs{NewValueNode(op), unpack_node, NewValueNode(positions[i])};
+      AnfNodePtr tuple_get_item = func->NewCNodeInOrder(tuple_get_item_inputs);
+      MS_LOG(DEBUG) << "Assign name: `" << py::str(elt) << "` to node: " << tuple_get_item->DebugString();
+      WriteAssignVars(block, elt, tuple_get_item);
+    } else {
+      auto starred_get_item_prim = std::make_shared<prim::StarredGetItem>(NAMED_METAGRAPH_STARRED_GET_ITEM);
+      std::vector<AnfNodePtr> starred_get_item_inputs{NewValueNode(starred_get_item_prim), unpack_node,
+                                                      NewValueNode(positions[i]),
+                                                      NewValueNode(SizeToLong(items.size()))};
+      AnfNodePtr starred_get_item = func->NewCNodeInOrder(starred_get_item_inputs);
+      MS_LOG(DEBUG) << "Assign name: `" << py::str(elt) << "` to node: " << starred_get_item->DebugString();
+      WriteAssignVars(block, elt, starred_get_item);
+    }
+  }
+}
+
 void Parser::HandleAssignTupleOrList(const FunctionBlockPtr &block, const py::object &target,
                                      const AnfNodePtr &assigned_node) {
   MS_EXCEPTION_IF_NULL(block);
   AnfNodePtr op_getitem = block->MakeResolveOperation(NAMED_PRIMITIVE_GETITEM);
   py::list items = python_adapter::GetPyObjAttr(target, "elts");
-  for (size_t i = 0; i < items.size(); i++) {
-    // Use the Primitive replace the operation resolve node (getitem),
-    // because the getitem will eventually be converted to Primitive node
-    MS_EXCEPTION_IF_NULL(block->func_graph());
-    CNodePtr item_apply =
-      block->func_graph()->NewCNodeInOrder({op_getitem, assigned_node, NewValueNode(static_cast<int64_t>(i))});
 
+  // Record the position with targets.
+  size_t target_starred_num = 0;
+  size_t starred_pos = items.size();
+  std::vector<int64_t> positions(items.size(), 0);
+  for (size_t i = 0; i < items.size(); i++) {
     py::object elt = items[i];
-    WriteAssignVars(block, elt, item_apply);
+    auto elt_type = AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, elt)));
+    if (elt_type == AST_SUB_TYPE_STARRED) {
+      target_starred_num++;
+      if (target_starred_num > 1) {
+        MS_LOG(EXCEPTION) << "SyntaxError: " << target_starred_num << " starred expressions in assignment.";
+      }
+      starred_pos = i;
+      positions[i] = i;
+    } else {
+      if (i > starred_pos) {
+        positions[i] = i - items.size();
+      } else {
+        positions[i] = i;
+      }
+    }
   }
+  auto func = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func);
+
+  if (target_starred_num == 0) {
+    for (size_t i = 0; i < items.size(); i++) {
+      // Use the Primitive replace the operation resolve node (getitem),
+      // because the getitem will eventually be converted to Primitive node
+      CNodePtr item_apply = func->NewCNodeInOrder({op_getitem, assigned_node, NewValueNode(static_cast<int64_t>(i))});
+      py::object elt = items[i];
+      WriteAssignVars(block, elt, item_apply);
+    }
+    return;
+  }
+
+  // Process AssignTuple with starred expression.
+  // a, *b, c = x    // targets(a, *b, c) = assign(x)
+  HandleAssignTupleWithStarredExpression(block, target, assigned_node, positions);
 }
 
 bool Parser::IsClassParameterMember(const py::object &target_obj, const AnfNodePtr &target_node) const {
@@ -3981,6 +4084,8 @@ void Parser::WriteAssignVars(const FunctionBlockPtr &block, const py::object &ta
     HandleAssignClassMember(block, target_object, value_node);
   } else if (ast_type == AST_SUB_TYPE_ATTRIBUTE) {
     HandleAssignClassMember(block, target_object, value_node);
+  } else if (ast_type == AST_SUB_TYPE_STARRED) {
+    HandleAssignStarred(block, target_object, value_node);
   } else {
     TraceGuard trace_guard(GetLocation(target_object));
     MS_EXCEPTION(TypeError) << "Only supported augassign to attribute of self, variable and index value, but got "
@@ -4196,10 +4301,11 @@ bool Parser::IsPopOperation(const AnfNodePtr &node) const {
 FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast assign";
   py::object value_object = python_adapter::GetPyObjAttr(node, "value");
+  py::object targets_object = python_adapter::GetPyObjAttr(node, "targets");
+
   AnfNodePtr value_node = ParseExprNode(block, value_object);
   value_node = HandleInterpret(block, value_node, value_object);
 
-  py::object targets_object = python_adapter::GetPyObjAttr(node, "targets");
   py::int_ pcount = python_adapter::CallPyObjMethod(targets_object, "__len__");
   size_t count = LongToSize(pcount);
   MS_LOG(DEBUG) << "The nodes count is " << count;

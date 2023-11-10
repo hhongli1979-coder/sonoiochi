@@ -170,6 +170,8 @@ const char NAMED_PRIMITIVE_MAKELIST[] = "make_list";
 const char NAMED_PRIMITIVE_MAKESLICE[] = "make_slice";
 const char NAMED_PRIMITIVE_MAKEDICT[] = "make_dict";
 const char NAMED_METAGRAPH_UNPACKCALL[] = "unpack_call";
+const char NAMED_METAGRAPH_STARRED_UNPACK[] = "starred_unpack";
+const char NAMED_METAGRAPH_STARRED_GET_ITEM[] = "starred_get_item";
 
 // Define NAMED_PRIMITIVE_GETATTR "getattr".
 // Define python inline attr.
