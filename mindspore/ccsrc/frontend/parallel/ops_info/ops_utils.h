@@ -589,6 +589,9 @@ constexpr char FLASH_ATTENTION_SCORE[] = "FlashAttentionScore";
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
 constexpr char MICRO[] = "micro";
+constexpr char CHUNK[] = "chunk";
+constexpr char ORDER[] = "order";
+constexpr char STAGE[] = "stage";
 constexpr auto MICRO_INTERLEAVED_TAG = "micro_interleaved_tag";
 constexpr char DEST_RANK[] = "dest_rank";
 constexpr char SRC_RANK[] = "src_rank";

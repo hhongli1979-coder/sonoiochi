@@ -20,6 +20,7 @@
 #include <memory>
 #include <queue>
 #include <set>
+#include "include/common/utils/comm_manager.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/node_info.h"
@@ -40,6 +41,36 @@ namespace parallel {
 namespace {
 bool IsSendRec(const AnfNodePtr &node) {
   return IsPrimitiveCNode(node, prim::kPrimSend) || IsPrimitiveCNode(node, prim::kPrimReceive);
+}
+
+static std::string GetWorldGroup() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string world_group;
+  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (backend == kAscendDevice) {
+    world_group = parallel::HCCL_WORLD_GROUP;
+  } else if (backend == kGPUDevice) {
+    world_group = parallel::NCCL_WORLD_GROUP;
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid backend: " << backend;
+  }
+  return world_group;
+}
+
+static int64_t GetRank() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto world_group = GetWorldGroup();
+  int64_t global_rank = parallel::ParallelContext::GetInstance()->global_rank();
+  uint32_t rank_id = 0;
+  if (!parallel::ParallelContext::GetInstance()->global_rank_is_set()) {
+    if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
+      MS_LOG(EXCEPTION) << "Get rank id failed.";
+    }
+    global_rank = UintToInt(rank_id);
+  }
+  return global_rank;
 }
 
 std::string TagForSendRecDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node) {
@@ -385,8 +416,7 @@ bool IsSourceUsedByMirror(const CNodePtr &node, const NodeUsersMap &node_user_ma
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
                             const AnfNodePtr &accu_parameter, const NodeUsersMap &node_user_map) {
   auto cnode = node_user.first->cast<CNodePtr>();
-  if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) ||
-      !cnode->in_forward_flag()) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || !cnode->in_forward_flag()) {
     return;
   }
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
@@ -429,6 +459,9 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   auto attrs_prim = new_prim->attrs();
   attrs_prim[GROUP] = args1;
   attrs_prim[kAttrFusion] = args2;
+  if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
+    attrs_prim[PIPELINE_PARAM] = MakeValue(true);
+  }
   (void)new_prim->SetAttrs(attrs_prim);
 
   std::vector<AnfNodePtr> virtual_node_input = {value_node, cnode->input(IntToSize(node_user.second)), accu_parameter};
@@ -873,6 +906,43 @@ void BroadCastNeedGrad(const AnfNodePtr &node, NodeUsersMap *node_user_map, cons
   }
 }
 
+int64_t InferStage() {
+  auto global_rank = GetRank();
+  auto world_group = GetWorldGroup();
+  uint32_t world_rank_size = 0;
+  int64_t device_num = 0;
+  auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+  if (!parallel::ParallelContext::GetInstance()->device_num_is_set()) {
+    if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
+      MS_LOG(EXCEPTION) << "Get rank size failed";
+    }
+    device_num = UintToInt(world_rank_size);
+    MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
+  } else {
+    device_num = parallel::ParallelContext::GetInstance()->device_num();
+  }
+
+  if (device_num < 1) {
+    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'device_num' must be positive, "
+                     "but got the value of device_num: "
+                  << device_num;
+  }
+  if (global_rank < 0) {
+    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'global_rank' must be nonnegative, "
+                     "but got the value of global_rank: "
+                  << global_rank;
+  }
+  if (stage_num == 0) {
+    MS_LOG(EXCEPTION) << "stage_num is zero";
+  }
+  if (device_num % stage_num != 0) {
+    MS_LOG(EXCEPTION) << "Device_num must be divisible by the stage_num, got device_num: " << device_num
+                      << "stage_num: " << stage_num;
+  }
+  auto per_stage_rank_num = device_num / stage_num;
+  return global_rank / per_stage_rank_num;
+}
+
 // Label node that need backpropagation
 void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root) {
   auto parameters = root->parameters();
@@ -887,37 +957,6 @@ void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root)
       continue;
     }
     BroadCastNeedGrad(parameter, &node_user_map, root);
-  }
-}
-
-void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager,
-                      const FuncGraphPtr &root) {
-  if (!IsLastStage()) {
-    return;
-  }
-  LabelNeedGrad(manager, root);
-  for (auto &node : all_nodes) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    auto cnode = node->cast<CNodePtr>();
-    if (!cnode->HasPrimalAttr(MICRO)) {
-      continue;
-    }
-    auto prim = GetCNodePrimitive(node);
-    if (prim && prim->HasAttr(PIPELINE_END)) {
-      for (size_t i = 0; i < cnode->inputs().size(); ++i) {
-        auto temp_node = GetRealKernelNode(cnode->input(i), -1, nullptr).first;
-        if (!temp_node->isa<CNode>()) {
-          continue;
-        }
-        auto temp_prim = GetCNodePrimitive(temp_node);
-        if (!temp_prim || temp_prim->HasAttr(PIPELINE_END)) {
-          continue;
-        }
-        InsertVirtualPipelineEndNode(cnode, manager, i);
-      }
-    }
   }
 }
 
