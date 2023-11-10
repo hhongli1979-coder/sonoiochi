@@ -89,8 +89,8 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
   if (H % N != 0) {
     MS_LOG(EXCEPTION) << op_name << ": 'hidden_size` must be divisible by `head_num`, but got " << H << " and " << N;
   }
-  CheckInputShape(input_args[kFlashAttentionScoreGradInputKeyIndex], {B, S, H}, op_name, "key");
-  CheckInputShape(input_args[kFlashAttentionScoreGradInputValueIndex], {B, S, H}, op_name, "value");
+  //  CheckInputShape(input_args[kFlashAttentionScoreGradInputKeyIndex], {B, S, H}, op_name, "key");
+  //  CheckInputShape(input_args[kFlashAttentionScoreGradInputValueIndex], {B, S, H}, op_name, "value");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputAttnMaskIndex], {B, 1, S, S}, op_name, "attn_mask");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputDropMaskIndex], {B, N, S, S / 8}, op_name, "drop_mask", true);
   CheckInputShape(input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex], {B, N, S, kSoftmaxLastDim}, op_name,
@@ -104,10 +104,12 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
   abstract::BaseShapePtrList output_shape_ptr_list(kFlashAttentionScoreGradOutputsNum);
   output_shape_ptr_list[kFlashAttentionScoreGradOutputDqIndex] =
     std::make_shared<abstract::Shape>(std::vector<ShapeValueDType>{B, S, H});
-  output_shape_ptr_list[kFlashAttentionScoreGradOutputDkIndex] =
-    std::make_shared<abstract::Shape>(std::vector<ShapeValueDType>{B, S, H});
-  output_shape_ptr_list[kFlashAttentionScoreGradOutputDvIndex] =
-    std::make_shared<abstract::Shape>(std::vector<ShapeValueDType>{B, S, H});
+  auto key_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
+    input_args[kFlashAttentionScoreGradInputKeyIndex]->BuildShape())[kShape];
+  output_shape_ptr_list[kFlashAttentionScoreGradOutputDkIndex] = std::make_shared<abstract::Shape>(key_shape);
+  auto value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
+    input_args[kFlashAttentionScoreGradInputValueIndex]->BuildShape())[kShape];
+  output_shape_ptr_list[kFlashAttentionScoreGradOutputDvIndex] = std::make_shared<abstract::Shape>(value_shape);
   return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
 }
 

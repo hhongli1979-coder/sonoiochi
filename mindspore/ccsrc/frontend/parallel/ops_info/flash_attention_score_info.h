@@ -59,6 +59,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   int64_t mp_ = 1;
   size_t expect_strategies_size_ = 0;
   bool has_drop_mask_input_ = false;
+  bool use_mha_ = false;
 };
 }  // namespace parallel
 }  // namespace mindspore
