@@ -39,12 +39,13 @@ TensorStorageInfoPtrList ImagCalc(const PrimitivePtr &prim, const std::vector<Va
   auto old_storage_offset = old_tensor_info->old_offset;
 
   if (tensor->data_type() == kNumberTypeComplex64 || tensor->data_type() == kNumberTypeComplex128) {
+    size_t num = 2;
     auto new_shape = old_shape;
     auto new_strides = old_strides;
-    auto new_storage_offset = old_storage_offset * 2 + 1;
+    auto new_storage_offset = old_storage_offset * num + 1;
 
     for (size_t i = 0; i < new_strides.size(); i++) {
-      new_strides[i] *= 2;
+      new_strides[i] *= num;
     }
 
     auto new_storage_info =

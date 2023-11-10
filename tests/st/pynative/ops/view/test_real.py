@@ -50,7 +50,7 @@ def test_real_single_op():
     output = net(input_x).asnumpy()
     grad = grad_op(net)(input_x)
     np.testing.assert_array_equal(output, expect_output)
-    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+    np.testing.assert_allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
 
 @pytest.mark.level1
@@ -85,4 +85,4 @@ def test_real_multiple_op():
     output = net(input_x).asnumpy()
     grad = grad_op(net)(input_x)
     np.testing.assert_array_equal(output, expect_output)
-    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+    np.testing.assert_allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
