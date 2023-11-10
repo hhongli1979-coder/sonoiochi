@@ -613,9 +613,6 @@ GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, c
   (void)std::for_each(exec_nodes.begin(), exec_nodes.end(), [](const CNodePtr &node) {
     common::AnfAlgo::SetNodeAttr(kAttrMutableKernel, MakeValue(true), node);
   });
-
-  MS_LOG(ERROR) << "Export kernel graph compile cache";
-
   MS_LOG(INFO) << "Status record: end compile kernel_graph. kernel_graph id: " << graph_id;
   return graph_id;
 }

@@ -893,6 +893,7 @@ bool IrExportBuilder::BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphP
     MS_LOG(ERROR) << "build nodes, node : " << node->ToString();
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
+      // value node is not persistent here.
       MS_LOG(ERROR) << "Node: '" << node->ToString() << "' is not cnode";
       continue;
     }
@@ -1208,7 +1209,9 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   std::vector<string> input_names;
   for (size_t i = 1; i < inputs_size; i++) {
     auto input = node->input(i);
+    MS_LOG(ERROR) << "input node : " << node->ToString() << ", debug string : " << node->DebugString();
     std::string node_name = BuildInputNode(input, graph_proto);
+    MS_LOG(ERROR) << "node name : " << node_name;
     input->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(node_name));
     if (node_name.empty()) {
       MS_LOG(ERROR) << "Build input node for " << input->DebugString() << " failed.";

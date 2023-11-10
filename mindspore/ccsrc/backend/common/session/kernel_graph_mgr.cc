@@ -319,7 +319,8 @@ std::string GetAnfUniqueCacheName(const AnfNodePtr &node, bool must_have_unique_
   MS_EXCEPTION_IF_NULL(node);
   const auto &name = node->user_data<std::string>(kUniqueCacheName);
   if (must_have_unique_name && name == nullptr) {
-    MS_LOG(EXCEPTION) << "The node " << node->DebugString()
+    MS_LOG(ERROR) << "Node : " << node->ToString() << " does not have a unique name";
+    MS_LOG(INTERNAL_EXCEPTION) << "The node " << node->DebugString() << ", " << node->ToString()
                       << " has not unique name, indicating that it is not exported to mindir.";
   }
   return name != nullptr ? *name : "";
@@ -668,18 +669,22 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
   if (!exec_order_json.empty()) {
     kg_json[kExecutionOrder] = exec_order_json;
   }
+  MS_LOG(ERROR) << "save inputs";
   const auto &inputs_json = SaveAnfVec(kg->inputs());
   if (!inputs_json.empty()) {
     kg_json[kInputs] = inputs_json;
   }
+  MS_LOG(ERROR) << "save parameters";
   const auto &parameters_json = SaveAnfVec(kg->parameters());
   if (!parameters_json.empty()) {
     kg_json[kParameters] = parameters_json;
   }
+  MS_LOG(ERROR) << "save child_graph_result";
   const auto &child_graph_result_json = SaveAnfVec(kg->child_graph_result());
   if (!child_graph_result_json.empty()) {
     kg_json[kChildGraphResult] = child_graph_result_json;
   }
+   MS_LOG(ERROR) << "save child_graph_order";
   const auto &child_graph_order_json = SaveGraphVec(kg->child_graph_order());
   if (!child_graph_order_json.empty()) {
     kg_json[kChildGraphOrder] = child_graph_order_json;
@@ -2364,23 +2369,20 @@ bool KernelGraphMgr::ParseKernelGraphNodesAndAttrs(const nlohmann::json &model_j
         if (!back_node) {
           MS_LOG(EXCEPTION) << "The backend node is nullptr, its unique name is " << back_node_name;
         } else {
-          MS_LOG(ERROR) << "found back node " << back_node->ToString();
+          // MS_LOG(ERROR) << "found back node " << back_node->ToString();
         }
         auto front_node = context.FindFrontNodeByFrontName(front_node_name);
         if (!front_node) {
-          auto topo_nodes = TopoSort(func_graph->get_return());
-          
-          for (auto topo_node : topo_nodes) {
-            if (topo_node != nullptr) {
-              MS_LOG(ERROR) << "topo_node : " << topo_node->ToString();
-            }
-          }
-
+          // auto topo_nodes = TopoSort(func_graph->get_return());
+          // for (auto topo_node : topo_nodes) {
+          //   if (topo_node != nullptr) {
+          //     MS_LOG(ERROR) << "topo_node : " << topo_node->ToString();
+          //   }
+          // }
           MS_LOG(EXCEPTION) << "The frontend node is nullptr, its unique name is " << front_node_name;
-          // TODO: 这里有问题
           continue;
         } else {
-          MS_LOG(ERROR) << "found front node " << front_node->ToString();
+          // MS_LOG(ERROR) << "found front node " << front_node->ToString();
         }
         // 如果图中没有前端节点->后端节点对，将该节点对加入到kernel_graph的缓存中
         // 如果缺少后端节点缓存，从图中将backend节点取出，加入到kernel_graph的缓存中
