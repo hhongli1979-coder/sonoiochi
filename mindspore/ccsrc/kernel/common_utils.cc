@@ -565,6 +565,34 @@ std::pair<bool, size_t> MatchMultiDynamicKernelAttr(const KernelAttr &kernel_att
   return std::make_pair(false, 0);
 }
 
+bool IsGroupAllSameInputMisMatch(const std::vector<mindspore::TypeId> &input_types, const KernelAttr &cur_kernel_attr,
+                                 const size_t &cur_all_same_input_num, const size_t &each_attr_input_num) {
+  for (size_t i = 0; i < each_attr_input_num; ++i) {
+    for (size_t j = 0; j < cur_all_same_input_num; ++j) {
+      auto dtype = cur_kernel_attr.GetInputAttr(j).dtype;
+      auto start = j + i * cur_all_same_input_num;
+      if (input_types[start] != dtype && input_types[start] != kTypeUnknown) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool IsAllSameInputMisMatch(const std::vector<mindspore::TypeId> &input_types, const KernelAttr &cur_kernel_attr,
+                            const size_t &cur_all_same_input_num, const size_t &each_attr_input_num) {
+  for (size_t i = 0; i < cur_all_same_input_num; ++i) {
+    for (size_t j = 0; j < each_attr_input_num; ++j) {
+      auto dtype = cur_kernel_attr.GetInputAttr(i).dtype;
+      auto start = j + i * each_attr_input_num;
+      if (input_types[start] != dtype && input_types[start] != kTypeUnknown) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool CheckAttrForAllSameInput(const size_t input_num, const std::vector<mindspore::TypeId> &input_types,
                               const KernelAttr &cur_kernel_attr) {
   auto cur_input_num = cur_kernel_attr.GetInputSize();
@@ -574,26 +602,10 @@ bool CheckAttrForAllSameInput(const size_t input_num, const std::vector<mindspor
   size_t each_attr_input_num =
     (input_num - cur_standalone_input_num) / (cur_all_same_input_num == 0 ? 1 : cur_all_same_input_num);
   // deal with allsame inputs
-  if (is_group_allsame) {
-    for (size_t i = 0; i < each_attr_input_num; ++i) {
-      for (size_t j = 0; j < cur_all_same_input_num; ++j) {
-        auto dtype = cur_kernel_attr.GetInputAttr(j).dtype;
-        auto start = j + i * cur_all_same_input_num;
-        if (input_types[start] != dtype && input_types[start] != kTypeUnknown) {
-          return true;
-        }
-      }
-    }
-  } else {
-    for (size_t i = 0; i < cur_all_same_input_num; ++i) {
-      for (size_t j = 0; j < each_attr_input_num; ++j) {
-        auto dtype = cur_kernel_attr.GetInputAttr(i).dtype;
-        auto start = j + i * each_attr_input_num;
-        if (input_types[start] != dtype && input_types[start] != kTypeUnknown) {
-          return true;
-        }
-      }
-    }
+  if (is_group_allsame
+        ? IsGroupAllSameInputMisMatch(input_types, cur_kernel_attr, cur_all_same_input_num, each_attr_input_num)
+        : IsAllSameInputMisMatch(input_types, cur_kernel_attr, cur_all_same_input_num, each_attr_input_num)) {
+    return true;
   }
 
   // deal with the rest except allsame inputs
