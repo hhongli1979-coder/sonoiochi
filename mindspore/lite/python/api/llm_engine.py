@@ -21,7 +21,7 @@ from enum import Enum
 from typing import Union, List, Tuple, Dict
 from mindspore_lite._checkparam import check_isinstance
 from mindspore_lite.tensor import Tensor
-from mindspore_lite.lib._c_lite_wrapper import LLMEngine_, LLMReq_, LLMRole_, StatusCode
+from mindspore_lite.lib._c_lite_wrapper import LLMEngine_, LLMReq_, LLMRole_, StatusCode, LLMClusterInfo_
 
 __all__ = ['LLMReq', 'LLMEngineStatus', 'LLMRole', 'LLMEngine']
 
@@ -143,6 +143,93 @@ class LLMWaitProcessTimeOut(RuntimeError):
     """
     Request waiting for processing timed out. Raised in LLMEngine.predict.
     """
+
+
+class LLMRequestAlreadyCompleted(RuntimeError):
+    """
+    Request waiting for processing timed out. Raised in LLMEngine.predict.
+    """
+
+
+class LLMRepeatRequest(RuntimeError):
+    """
+    Request waiting for processing timed out. Raised in LLMEngine.predict.
+    """
+
+
+class LLMEngineFinalized(RuntimeError):
+    """
+    Request waiting for processing timed out. Raised in LLMEngine.predict.
+    """
+
+
+class LLMClusterInfo:
+    def __init__(self, remote_cluster_id: int, remote_role_type: LLMRole):
+        check_isinstance("remote_cluster_id", remote_cluster_id, int)
+        check_isinstance("remote_role_type", remote_role_type, LLMRole)
+        self.llm_cluster_ = LLMClusterInfo_()
+        self.llm_cluster_.remote_cluster_id = remote_cluster_id
+        remote_role_type_int = 0 if remote_role_type == LLMRole.Prompt else 1  # 0: Prompt, 1: Decoder
+        self.llm_cluster_.remote_role_type = remote_role_type_int
+
+    @property
+    def remote_cluster_id(self):
+        return self.llm_cluster_.remote_cluster_id
+
+    @remote_cluster_id.setter
+    def remote_cluster_id(self, remote_cluster_id):
+        check_isinstance("remote_cluster_id", remote_cluster_id, int)
+        self.llm_cluster_.remote_cluster_id = remote_cluster_id
+
+    @property
+    def remote_role_type(self):
+        remote_role_type_int = self.llm_cluster_.remote_role_type
+        return LLMRole.Prompt if remote_role_type_int == 0 else LLMRole.Decoder  # 0: Prompt, 1: Decoder
+
+    @remote_role_type.setter
+    def remote_role_type(self, remote_role_type):
+        check_isinstance("remote_role_type", remote_role_type, LLMRole)
+        remote_role_type_int = 0 if remote_role_type == LLMRole.Prompt else 1  # 0: Prompt, 1: Decoder
+        self.llm_cluster_.remote_role_type = remote_role_type_int
+
+    def append_local_ip_info(self, address):
+        ip, port = LLMClusterInfo._trans_address(address)
+        self.llm_cluster_.append_local_ip_info(ip, port)
+
+    @property
+    def local_ip_infos(self):
+        return tuple((ip, port) for ip, port in self.llm_cluster_.get_local_ip_infos())
+
+    def append_remote_ip_info(self, address):
+        ip, port = LLMClusterInfo._trans_address(address)
+        self.llm_cluster_.append_remote_ip_info(ip, port)
+
+    @property
+    def remote_ip_infos(self):
+        return tuple((ip, port) for ip, port in self.llm_cluster_.get_remote_ip_infos())
+
+    @staticmethod
+    def _trans_address(address):
+        if not isinstance(address, tuple):
+            raise TypeError(f"address must be in format of ('xxx.xxx.xxx.xxx', xxx) or (xxx, xxx), but got {address}")
+        if len(address) != 2:
+            raise TypeError(f"address must be in format of ('xxx.xxx.xxx.xxx', xxx) or (xxx, xxx), but got {address}")
+        ip, port = address
+        if not (isinstance(ip, str) or isinstance(ip, int)) or not isinstance(port, int):
+            raise TypeError(f"address must be in format of ('xxx.xxx.xxx.xxx', xxx) or (xxx, xxx), but got {address}")
+        if isinstance(ip, int) and (ip < 0 or ip > pow(2, 32) - 1):
+            raise RuntimeError(f"address ip should in range [0,{pow(2, 32) - 1}], but got {ip}")
+        if port < 0 or port > 65535:
+            raise RuntimeError(f"address port should in range [0,65535], but got {port}")
+        if isinstance(ip, str):
+            try:
+                import socket
+                ip = socket.inet_aton(ip)
+                ip = int.from_bytes(ip, byteorder='big')
+            except OSError:
+                raise TypeError(
+                    f"address must be in format of ('xxx.xxx.xxx.xxx', xxx) or (xxx, xxx), but got {address}")
+        return ip, port
 
 
 class LLMEngine:
@@ -269,6 +356,7 @@ class LLMEngine:
             raise LLMWaitProcessTimeOut("Waiting for processing timeout")
         if status_code == StatusCode.kLiteLLMKVCacheNotExist:
             raise LLMKVCacheNotExist("KV Cache not exist")
+
         if not outputs:
             raise RuntimeError(f"predict failed!")
         predict_outputs = []
@@ -361,3 +449,31 @@ class LLMEngine:
             raise RuntimeError(f"Failed to call release_prompt_prefix, req id {llm_req.req_id}, prompt_cluster_id "
                                f"{llm_req.prompt_cluster_id}, decoder cluster id {llm_req.decoder_cluster_id}, "
                                f"prefix id {llm_req.prefix_id}")
+
+    def link_clusters(self, clusters: Union[list[LLMClusterInfo], tuple[LLMClusterInfo]], timeout=-1):
+        if not self.engine_:
+            raise RuntimeError(f"LLMEngine is not inited or init failed")
+        if not isinstance(clusters, (tuple, list)):
+            raise TypeError(f"clusters must be list/tuple of LLMClusterInfo, but got {type(clusters)}.")
+        for i, element in enumerate(clusters):
+            if not isinstance(element, LLMClusterInfo):
+                raise TypeError(f"clusters element must be LLMClusterInfo, but got {type(element)} at index {i}.")
+        clusters_inners = [item.llm_cluster_ for item in clusters]
+        ret, rets = self.engine_.link_clusters(clusters_inners, timeout)
+        if not rets:
+            raise RuntimeError(f"Failed to call link_clusters")
+        return ret, rets
+
+    def unlink_clusters(self, clusters: Union[list[LLMClusterInfo], tuple[LLMClusterInfo]], timeout=-1):
+        if not self.engine_:
+            raise RuntimeError(f"LLMEngine is not inited or init failed")
+        if not isinstance(clusters, (tuple, list)):
+            raise TypeError(f"clusters must be list/tuple of LLMClusterInfo, but got {type(clusters)}.")
+        for i, element in enumerate(clusters):
+            if not isinstance(element, LLMClusterInfo):
+                raise TypeError(f"clusters element must be LLMClusterInfo, but got {type(element)} at index {i}.")
+        clusters_inners = [item.llm_cluster_ for item in clusters]
+        ret, rets = self.engine_.unlink_clusters(clusters_inners, timeout)
+        if not rets:
+            raise RuntimeError(f"Failed to call unlink_clusters")
+        return ret, rets
