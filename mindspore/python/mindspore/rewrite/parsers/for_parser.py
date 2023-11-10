@@ -20,7 +20,7 @@ from .parser import Parser
 from .parser_register import ParserRegister, reg_parser
 from ..node import NodeManager, ControlFlow
 from ..ast_transformers.flatten_recursive_stmt import FlattenRecursiveStmt
-from .assign_parser import AssignParser
+from ..ast_helpers import AstConverter
 
 
 class ForParser(Parser):
@@ -36,7 +36,7 @@ class ForParser(Parser):
         ast_for = FlattenRecursiveStmt().transform_for(node, stree)
         # parse ast codes of for branch into ControlFlow Node
         try:
-            args = [AssignParser.create_scopedvalue(node.iter),]
+            args = [AstConverter.create_scopedvalue(node.iter),]
         except RuntimeError:
             args = []
         for_node = ControlFlow("for_node", ast_for, False, args, stree)
