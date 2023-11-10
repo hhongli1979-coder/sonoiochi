@@ -61,35 +61,43 @@ Status BatchNormInfo::GetAttrs() {
   if (!format_int_opt.has_value()) {
     return FAILED;
   }
+  // //
+  // auto format_int = format_int_opt.value();
+  // std::string format_string;
+  // if (format_int == 0) {
+  //   format_string = "NCHW";
+  // } else if (format_int == 1) {
+  //   format_string = "NHWC";
+  // } else {
+  //   MS_LOG(ERROR) << name_ << ": The data format must be 0 or 1, but got " << format_int;
+  //   return FAILED;
+  // }
+  // format_ = format_string;
+  // if (format_ != NCHW) {
+  //   MS_LOG(ERROR) << name_ << ": The data format must be 'NCHW', but got " << format_;
+  //   return FAILED;
+  // }
+  // //
+
   auto format_int = format_int_opt.value();
-  std::string format_string;
-  if (format_int == 0) {
-    format_string = "NCHW";
-  } else if (format_int == 1) {
-    format_string = "NHWC";
-  } else {
+  std::string format_string = (format_int == 0) ? "NCHW" : (format_int == 1) ? "NHWC" : "";
+  if (format_string.empty() || format_ != NCHW) {
     MS_LOG(ERROR) << name_ << ": The data format must be 0 or 1, but got " << format_int;
+    MS_LOG(ERROR) << name_ << ": The data format must be 'NCHW', but got " << format_string;
     return FAILED;
   }
   format_ = format_string;
-  if (format_ != NCHW) {
-    MS_LOG(ERROR) << name_ << ": The data format must be 'NCHW', but got " << format_;
-    return FAILED;
-  }
 
   if (inputs_shape_.empty()) {
     MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
     return FAILED;
   }
 
-  if (inputs_shape_[0].size() == 2) {
-    input_is_4d_ = false;
-  } else if (inputs_shape_[0].size() == 4) {
-    input_is_4d_ = true;
-  } else {
-    MS_LOG(ERROR) << name_ << ": The size of input[0]'shape must be 2 or 4, but got " << inputs_shape_[0].size();
+  if (inputs_shape_[0].size() != 2 && inputs_shape_[0].size() != 4) {
+    MS_LOG(ERROR) << name_ << ": The size of input[0]'s shape must be 2 or 4, but got " << inputs_shape_[0].size();
     return FAILED;
   }
+  input_is_4d_ = (inputs_shape_[0].size() == 4);
 
   MS_LOG(INFO) << name_ << ": The is_traing is " << is_training_ << ", epsilon is " << epsilon_ << ", momentum is "
                << momentum_ << ", data format is " << format_;
