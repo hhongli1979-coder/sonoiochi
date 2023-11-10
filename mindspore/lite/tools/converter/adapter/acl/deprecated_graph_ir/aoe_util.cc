@@ -21,9 +21,9 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #endif
 #include "include/common/debug/common.h"
-#include "deprecated_graph_ir/aoe_util.h"
 #include "utils/file_utils.h"
 #include "utils/ms_context.h"
+#include "deprecated_graph_ir/aoe_util.h"
 
 namespace mindspore {
 namespace transform {
