@@ -25,20 +25,20 @@ from mindspore import ops
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_expand_dims_single_op():
+def test_transpose_single_op():
     """
-    Feature: expand_dims
-    Description: Verify the result of expand_dims
+    Feature: transpose
+    Description: Verify the result of transpose
     Expectation: success
     """
     ms.set_context(mode=ms.GRAPH_MODE)
 
     class Net(nn.Cell):
         def construct(self, x, y):
-            return ops.expand_dims(x, y)
+            return ops.transpose(x, y)
 
     input_x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
-    input_perm = 0
+    input_perm = (0, 2, 1)
     net = Net()
     expect_output = net(input_x, input_perm).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
@@ -49,7 +49,7 @@ def test_expand_dims_single_op():
     output = net(input_x, input_perm).asnumpy()
     grad = grad_op(net)(input_x, input_perm)
     np.testing.assert_array_equal(output, expect_output)
-    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+    np.testing.assert_allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
 
 @pytest.mark.level1
@@ -57,22 +57,22 @@ def test_expand_dims_single_op():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_expand_dims_multiple_op():
+def test_transpose_multiple_op():
     """
-    Feature: expand_dims
-    Description: Verify the result of expand_dims
+    Feature: transpose
+    Description: Verify the result of transpose
     Expectation: success
     """
     ms.set_context(mode=ms.GRAPH_MODE)
 
     class Net(nn.Cell):
         def construct(self, x, y):
-            temp = ops.expand_dims(x, y)
+            temp = ops.transpose(x, y)
             temp = (temp + 1) * 2
-            return ops.expand_dims(temp, y)
+            return ops.transpose(temp, y)
 
     input_x = Tensor(np.array([[[1, 2, 3], [4, 5, 6]], [[7, 8, 9], [10, 11, 12]]]), ms.float32)
-    input_perm = 0
+    input_perm = (0, 2, 1)
     net = Net()
     expect_output = net(input_x, input_perm).asnumpy()
     grad_op = ops.GradOperation(get_all=True, get_by_list=False, sens_param=False)
@@ -83,4 +83,4 @@ def test_expand_dims_multiple_op():
     output = net(input_x, input_perm).asnumpy()
     grad = grad_op(net)(input_x, input_perm)
     np.testing.assert_array_equal(output, expect_output)
-    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+    np.testing.assert_allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)

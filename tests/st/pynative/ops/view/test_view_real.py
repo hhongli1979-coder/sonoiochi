@@ -25,17 +25,17 @@ from mindspore import ops
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_imag_single_op():
+def test_real_single_op():
     """
-    Feature: imag
-    Description: Verify the result of imag
+    Feature: real
+    Description: Verify the result of real
     Expectation: success
     """
     ms.set_context(mode=ms.GRAPH_MODE)
 
     class Net(nn.Cell):
         def construct(self, x):
-            return ops.imag(x)
+            return ops.real(x)
 
     a = np.random.randn(3, 4, 5)
     conj = a + 1j * np.random.randn(3, 4, 5)
@@ -50,7 +50,7 @@ def test_imag_single_op():
     output = net(input_x).asnumpy()
     grad = grad_op(net)(input_x)
     np.testing.assert_array_equal(output, expect_output)
-    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+    np.testing.assert_allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
 
 
 @pytest.mark.level1
@@ -58,19 +58,19 @@ def test_imag_single_op():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_imag_multiple_op():
+def test_real_multiple_op():
     """
-    Feature: imag
-    Description: Verify the result of imag
+    Feature: real
+    Description: Verify the result of real
     Expectation: success
     """
     ms.set_context(mode=ms.GRAPH_MODE)
 
     class Net(nn.Cell):
         def construct(self, x):
-            temp = ops.imag(x)
+            temp = ops.real(x)
             temp = (temp + 1) * 2
-            return ops.imag(temp)
+            return ops.real(temp)
 
     a = np.random.randn(3, 4, 5)
     conj = a + 1j * np.random.randn(3, 4, 5)
@@ -85,4 +85,4 @@ def test_imag_multiple_op():
     output = net(input_x).asnumpy()
     grad = grad_op(net)(input_x)
     np.testing.assert_array_equal(output, expect_output)
-    assert np.allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
+    np.testing.assert_allclose(grad[0].asnumpy(), expect_grad[0].asnumpy(), 0.00001, 0.00001)
