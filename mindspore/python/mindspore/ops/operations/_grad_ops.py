@@ -2113,7 +2113,7 @@ class SoftShrinkGrad(Primitive):
           Gradients for SoftShrink operation.
 
           Args:
-              lambd – The \lambdaλ (must be no less than zero) value for the Softshrink formulation. Default: 0.5.
+              lambd: The \lambdaλ (must be no less than zero) value for the Softshrink formulation. Default: 0.5.
 
           Inputs:
               - **input_grad** (Tensor) - The input gradient.

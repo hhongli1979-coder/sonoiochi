@@ -1750,11 +1750,11 @@ def choose(x, choices, mode='clip'):
         mode ('raise', 'wrap', 'clip', optional): Specifies how indices outside
             ``[0, n-1]`` will be treated:
 
-            'raise' – raise an error (default);
+            'raise': raise an error (default);
 
-            'wrap' – wrap around;
+            'wrap': wrap around;
 
-            'clip' – clip to the range. 'clip' mode means that all indices that are
+            'clip': clip to the range. 'clip' mode means that all indices that are
             too large are replaced by the index that addresses the last element
             along that axis. Note that this disables indexing with negative numbers.
 

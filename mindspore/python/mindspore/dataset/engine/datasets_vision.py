@@ -2311,7 +2311,7 @@ class KITTIDataset(MappableDataset, VisionBaseDataset):
     semantic segmentation. However, various researchers have manually annotated parts of the dataset to fit
     their necessities. Álvarez et al. generated ground truth for 323 images from the road detection challenge
     with three classes: road, vehicles and sky. Zhang et al. annotated 252 (140 for training and 112 for testing)
-    acquisitions – RGB and Velodyne scans – from the tracking challenge for ten object categories: building, sky,
+    acquisitions - RGB and Velodyne scans - from the tracking challenge for ten object categories: building, sky,
     road, vegetation, sidewalk, car, pedestrian, cyclist, sign/pole, and fence.
 
     You can unzip the original KITTI dataset files into this directory structure and read by MindSpore's API.
