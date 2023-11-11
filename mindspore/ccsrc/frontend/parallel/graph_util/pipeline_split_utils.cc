@@ -659,6 +659,7 @@ void InsertDepend(const AnfNodePtr &prior_node, const AnfNodePtr &post_node, con
   MS_EXCEPTION_IF_NULL(post_cnode);
   std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), post_cnode->input(1), prior_node};
   auto depend_node = root->NewCNode(depend_input);
+  depend_node->set_abstract(post_cnode->input(1)->abstract());
   if (!attr_tag.empty()) {
     depend_node->AddAttr(attr_tag, MakeValue<bool>(true));
   }
