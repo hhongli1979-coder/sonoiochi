@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -4844,8 +4844,8 @@ def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
         raise ValueError("init, dtype and shape must have values at the same time.")
 
     if input_data is not None:
-        if isinstance(input_data, np.ndarray) and input_data.ndim > 1 and input_data.size == 0:
-            raise ValueError("input_data can not contain zero dimension.")
+        if isinstance(input_data, np.ndarray) and input_data.size == 0:
+            raise ValueError("input_data cannot be an empty tensor.")
         if isinstance(input_data, (tuple, list)) and np.array(input_data).ndim > 1 \
                 and np.array(input_data).size == 0:
             raise ValueError("input_data can not contain zero dimension.")

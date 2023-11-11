@@ -36,7 +36,7 @@ def test_zero_dimension_list():
 def test_zero_dimension_np_array():
     with pytest.raises(ValueError) as ex:
         Tensor(np.ones((1, 0, 3)))
-    assert "input_data can not contain zero dimension." in str(ex.value)
+    assert "input_data cannot be an empty tensor." in str(ex.value)
 
 
 def test_zero_dimension_with_zero_shape():
