@@ -340,6 +340,24 @@ void SetMindIRLoadFlag(const ResourcePtr &resource) {
   }
 }
 
+void ProcessFuncGraph(const ResourcePtr &resource, const ValuePtr &converted_ret, const py::object &input) {
+  auto top_graph = converted_ret->cast<FuncGraphPtr>();
+  if (top_graph == nullptr) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
+  }
+  if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
+    (void)std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
+                        [](const AnfNodePtr &param) { param->cast<ParameterPtr>()->set_is_top_graph_param(true); });
+  }
+  parse::Parser::UpdateTopFuncGraph(top_graph);
+  resource->set_func_graph(top_graph);
+  FuncGraphManagerPtr manager = resource->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->AddFuncGraph(top_graph);
+
+  parse::Parser::EnableDeferResolve(true);
+}
+
 bool ParseAction(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   TraceManager::OpenParserDebugInfoFlag();
@@ -365,21 +383,16 @@ bool ParseAction(const ResourcePtr &resource) {
     MS_LOG(INTERNAL_EXCEPTION) << "Attribute convert error with type:" << std::string(py::str(input));
   }
 
-  auto top_graph = converted_ret->cast<FuncGraphPtr>();
-  if (top_graph == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Object to parse " << std::string(py::str(input)) << " is not function or cell.";
+  // Process CellList
+  if (converted_ret->isa<ValueTuple>()) {
+    auto vec = converted_ret->cast<ValueTuplePtr>()->value();
+    for (auto value : vec) {
+      ProcessFuncGraph(resource, value, input);
+    }
+    return true;
   }
-  if (py::hasattr(input, parse::PYTHON_PARSE_METHOD)) {
-    (void)std::for_each(top_graph->parameters().begin(), top_graph->parameters().end(),
-                        [](const AnfNodePtr &param) { param->cast<ParameterPtr>()->set_is_top_graph_param(true); });
-  }
-  parse::Parser::UpdateTopFuncGraph(top_graph);
-  resource->set_func_graph(top_graph);
-  FuncGraphManagerPtr manager = resource->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  manager->AddFuncGraph(top_graph);
 
-  parse::Parser::EnableDeferResolve(true);
+  ProcessFuncGraph(resource, converted_ret, input);
   return true;
 }
 
