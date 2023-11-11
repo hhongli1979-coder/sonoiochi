@@ -29,7 +29,8 @@ const char *DenseToCSRSparseMatrix = "DenseToCSRSparseMatrix";
 
 namespace aicpu {
 uint32_t DenseToCSRSparseMatrixCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "DenseToCSRSparseMatrix normal check failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "DenseToCSRSparseMatrix normal check failed.");
   DataType value_type = ctx.Input(0)->GetDataType();
   DataType indice_type = ctx.Input(1)->GetDataType();
   uint32_t status;
@@ -49,7 +50,8 @@ uint32_t DenseToCSRSparseMatrixCpuKernel::Compute(CpuKernelContext &ctx) {
           status = ComputeKernel<int32_t, std::complex<double>>(ctx);
           break;
         default:
-          KERNEL_LOG_ERROR("DenseToCSRSparseMatrix value type [%s] not support.", DTypeStr(value_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "DenseToCSRSparseMatrix value type [%s] not support.",
+                                DTypeStr(value_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
@@ -68,15 +70,17 @@ uint32_t DenseToCSRSparseMatrixCpuKernel::Compute(CpuKernelContext &ctx) {
           status = ComputeKernel<int64_t, std::complex<double>>(ctx);
           break;
         default:
-          KERNEL_LOG_ERROR("DenseToCSRSparseMatrix value type [%s] not support.", DTypeStr(value_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "DenseToCSRSparseMatrix value type [%s] not support.",
+                                DTypeStr(value_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
     default:
-      KERNEL_LOG_ERROR("DenseToCSRSparseMatrix indices type [%s] not support.", DTypeStr(indice_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "DenseToCSRSparseMatrix indices type [%s] not support.",
+                            DTypeStr(indice_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
-  KERNEL_HANDLE_ERROR(status, "DenseToCSRSparseMatrix kernel compute failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), status, "DenseToCSRSparseMatrix kernel compute failed.");
   return KERNEL_STATUS_OK;
 }
 

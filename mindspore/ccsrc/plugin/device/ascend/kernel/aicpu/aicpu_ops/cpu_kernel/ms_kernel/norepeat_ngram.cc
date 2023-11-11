@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <functional>
 #include <memory.h>
+#include <securec.h>
 #include "Eigen/Core"
 #include "unsupported/Eigen/CXX11/Tensor"
 
@@ -33,7 +34,8 @@ constexpr auto ngram_step_size = 2;
 }  // namespace
 namespace aicpu {
 uint32_t NoRepeatNGramCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputSize, kOutputSize), "NoRepeatNGramCpu check input and output failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputSize, kOutputSize),
+                           "NoRepeatNGramCpu check input and output failed.");
   Tensor *input = ctx.Input(1);
   auto data_type_in = input->GetDataType();
   AttrValue *ngram_size_ptr = ctx.GetAttr("ngram_size");
@@ -46,7 +48,8 @@ uint32_t NoRepeatNGramCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_DOUBLE:
       return ComputeKernel<double>(ctx, ngram_size);
     default:
-      KERNEL_LOG_ERROR("NoRepeatNGramCpu kernel data type [%s] not support.", DTypeStr(data_type_in).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "NoRepeatNGramCpu kernel data type [%s] not support.",
+                            DTypeStr(data_type_in).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

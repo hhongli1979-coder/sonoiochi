@@ -39,8 +39,8 @@ const uint32_t Num8 = 8;
 namespace aicpu {
 uint32_t ExpandCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, ExpandInputNum, ExpandOutputDescNum),
-                      "Expand check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, ExpandInputNum, ExpandOutputDescNum),
+                           "Expand check input and output number failed.");
   auto data_type = static_cast<DataType>(ctx.Input(kFirstInputIndex)->GetDataType());
   switch (data_type) {
     case DT_FLOAT16:
@@ -60,8 +60,8 @@ uint32_t ExpandCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_BOOL:
       return ExpandCompute<bool>(ctx);
     default:
-      KERNEL_LOG_ERROR("[%s] Data type of input is not support, input data type is [%s].", ctx.GetOpType().c_str(),
-                       DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] Data type of input is not support, input data type is [%s].",
+                            ctx.GetOpType().c_str(), DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }
@@ -97,7 +97,7 @@ uint32_t ExpandCpuKernel::ExpandCompute(CpuKernelContext &ctx) {
 
   Bcast bcast;
   if (bcast.GenerateBcastInfo(calc_info) != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("[%s] Generate broadcast info failed.", ctx.GetOpType().c_str());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] Generate broadcast info failed.", ctx.GetOpType().c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   (void)bcast.GetBcastVec(calc_info);
@@ -127,8 +127,8 @@ uint32_t ExpandCpuKernel::ExpandCompute(CpuKernelContext &ctx) {
     case Num8:
       return ExpandCalculateWithAlignedCheck<Num8, T>(ctx, calc_info);
     default:
-      KERNEL_LOG_ERROR("[%s] Rank of output should expand than 8 but get [%zu].", ctx.GetOpType().c_str(),
-                       calc_info.shape_out.size());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "[%s] Rank of output should expand than 8 but get [%zu].",
+                            ctx.GetOpType().c_str(), calc_info.shape_out.size());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }

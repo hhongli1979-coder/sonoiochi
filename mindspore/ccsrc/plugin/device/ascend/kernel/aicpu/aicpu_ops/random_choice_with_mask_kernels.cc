@@ -32,13 +32,12 @@ const uint32_t kStatesIndex = 2;
 const size_t kIndex0 = 0;
 const size_t kIndex3 = 3;
 const size_t kIndex4 = 4;
-}  // namespace
-static void ParseOutputCoordinate(std::vector<int64_t> dims_, int64_t output_length, int64_t input_dim_size,
-                                  int64_t input_total_count, const int *tmp_output, int *output) {
+void ParseOutputCoordinate(const WorkspaceInfo &workspace_info, std::vector<int64_t> dims_, int64_t output_length,
+                           int64_t input_dim_size, int64_t input_total_count, const int *tmp_output, int *output) {
   int it = 0;
   bool containZeroDim = std::any_of(dims_.begin(), dims_.end(), [](int64_t dim) { return dim == 0; });
   if (containZeroDim) {
-    KERNEL_LOG_ERROR("Input dim cannot contain 0.");
+    CUST_AICPU_LOGE(workspace_info, "Input dim cannot contain 0.");
   }
   int column = LongToInt(input_total_count / dims_[0]);
   for (int64_t i = 0; i < output_length; i++) {
@@ -55,9 +54,10 @@ static void ParseOutputCoordinate(std::vector<int64_t> dims_, int64_t output_len
     }
   }
 }
+}  // namespace
 
-static void GetOutputLength(bool *padding_flag, int64_t *output_length, int64_t *output_non_zero_length, int64_t count,
-                            int64_t non_zero_num) {
+static void GetOutputLength(const WorkspaceInfo &workspace_info, bool *padding_flag, int64_t *output_length,
+                            int64_t *output_non_zero_length, int64_t count, int64_t non_zero_num) {
   if (count == 0) {
     *padding_flag = false;
     *output_length = non_zero_num;
@@ -71,25 +71,25 @@ static void GetOutputLength(bool *padding_flag, int64_t *output_length, int64_t 
     *output_length = count;
     *output_non_zero_length = non_zero_num;
   } else {
-    AICPU_LOGI("input count must greater or equal to 0 but instead is %d", count);
+    CUST_AICPU_LOGI(workspace_info, "input count must greater or equal to 0 but instead is %d", count);
   }
 }
 
-static bool GetInputTotalCount(const std::vector<int64_t> &dims_, int64_t *input_total_count,
-                               const int64_t &input_dim_size) {
+static bool GetInputTotalCount(const WorkspaceInfo &workspace_info, const std::vector<int64_t> &dims_,
+                               int64_t *input_total_count, const int64_t &input_dim_size) {
   const int64_t max_inpu_dim = 5;
   if (input_dim_size < 1 || input_dim_size > max_inpu_dim) {
-    AICPU_LOGE(
-      "input dim size is %d, it must greater or equal to 1 channels "
-      "and less than or equal to 5 channels!",
-      input_dim_size);
+    CUST_AICPU_LOGE(workspace_info,
+                    "input dim size is %d, it must greater or equal to 1 channels "
+                    "and less than or equal to 5 channels!",
+                    input_dim_size);
     return false;
   }
   for (int64_t i = 0; i < input_dim_size; i++) {
     *input_total_count *= dims_[LongToSize(i)];
   }
   if (*input_total_count <= 0) {
-    AICPU_LOGE("input_total_count is %d, please check setting.", *input_total_count);
+    CUST_AICPU_LOGE(workspace_info, "input_total_count is %d, please check setting.", *input_total_count);
     return false;
   }
   return true;
@@ -115,39 +115,39 @@ void ReleaseMemoryResources(std::vector<int *> ptr_vector) {
   }
 }
 
-static bool GenerateRandomMask(std::mt19937 *rng, const int64_t &output_length, const int64_t &non_zero_num,
-                               const int64_t &output_non_zero_length, int **input_dim, int **tmp_output,
-                               int **mask_dim) {
+static bool GenerateRandomMask(const WorkspaceInfo &workspace_info, std::mt19937 *rng, const int64_t &output_length,
+                               const int64_t &non_zero_num, const int64_t &output_non_zero_length, int **input_dim,
+                               int **tmp_output, int **mask_dim) {
   std::vector<int *> ptr_vector;
   ptr_vector.push_back(*input_dim);
   *tmp_output = static_cast<int *>(malloc(LongToSize(output_length) * sizeof(int)));
   ptr_vector.push_back(*tmp_output);
   if (*tmp_output == nullptr) {
-    AICPU_LOGE("malloc memory failed!");
+    CUST_AICPU_LOGE(workspace_info, "malloc memory failed!");
     ReleaseMemoryResources(ptr_vector);
     return false;
   }
   aicpu::distinct_uniform_int_distribution<> dis(0, non_zero_num - 1);
   *mask_dim = static_cast<int *>(malloc(LongToSize(output_length) * sizeof(int)));
   if (*mask_dim == nullptr) {
-    AICPU_LOGE("malloc memory failed!");
+    CUST_AICPU_LOGE(workspace_info, "malloc memory failed!");
     ReleaseMemoryResources(ptr_vector);
     return false;
   }
   ptr_vector.push_back(*mask_dim);
   if (memset_s(*mask_dim, output_length, 0x00, output_length) != EOK) {
-    AICPU_LOGE("memset_s to mask_dim failed!");
+    CUST_AICPU_LOGE(workspace_info, "memset_s to mask_dim failed!");
     ReleaseMemoryResources(ptr_vector);
     return false;
   }
   if (memset_s(*tmp_output, output_length, 0x00, output_length) != EOK) {
-    AICPU_LOGE("memset_s to tmp_output failed!");
+    CUST_AICPU_LOGE(workspace_info, "memset_s to tmp_output failed!");
     ReleaseMemoryResources(ptr_vector);
     return false;
   }
 
   if (output_non_zero_length > output_length) {
-    AICPU_LOGE("output_non_zero_length size is too long!");
+    CUST_AICPU_LOGE(workspace_info, "output_non_zero_length size is too long!");
     ReleaseMemoryResources(ptr_vector);
     return false;
   }
@@ -176,9 +176,9 @@ uint32_t RandomChoiceWithMaskKernel::DoCompute() {
   }
   rng_.seed(rng_seed);
 
-  bool ret = GetInputTotalCount(dims_, &input_total_count, input_dim_size);
+  bool ret = GetInputTotalCount(workspace_info_, dims_, &input_total_count, input_dim_size);
   if (!ret) {
-    AICPU_LOGE("Get input total count failed!");
+    CUST_AICPU_LOGE(workspace_info_, "Get input total count failed!");
     return kAicpuKernelStateInternalError;
   }
 
@@ -186,7 +186,7 @@ uint32_t RandomChoiceWithMaskKernel::DoCompute() {
   int *input_dim = reinterpret_cast<int *>(malloc(input_total_count * sizeof(int)));
   ptr_vector.push_back(input_dim);
   if (input_dim == nullptr) {
-    AICPU_LOGE("Malloc memory failed!");
+    CUST_AICPU_LOGE(workspace_info_, "Malloc memory failed!");
     return kAicpuKernelStateInternalError;
   }
   for (int64_t i = 0; i < input_total_count; i++) {
@@ -198,16 +198,16 @@ uint32_t RandomChoiceWithMaskKernel::DoCompute() {
   bool padding_flag = false;
   int64_t output_length = 0;
   int64_t output_non_zero_length = 0;
-  GetOutputLength(&padding_flag, &output_length, &output_non_zero_length, count_, non_zero_num);
+  GetOutputLength(workspace_info_, &padding_flag, &output_length, &output_non_zero_length, count_, non_zero_num);
 
   int *tmp_output = nullptr;
   int *mask_dim = nullptr;
   ptr_vector.push_back(tmp_output);
   ptr_vector.push_back(mask_dim);
-  ret =
-    GenerateRandomMask(&rng_, output_length, non_zero_num, output_non_zero_length, &input_dim, &tmp_output, &mask_dim);
+  ret = GenerateRandomMask(workspace_info_, &rng_, output_length, non_zero_num, output_non_zero_length, &input_dim,
+                           &tmp_output, &mask_dim);
   if (!ret) {
-    AICPU_LOGE("Generate random mask failed!");
+    CUST_AICPU_LOGE(workspace_info_, "Generate random mask failed!");
     return kAicpuKernelStateInternalError;
   }
 
@@ -223,7 +223,7 @@ uint32_t RandomChoiceWithMaskKernel::DoCompute() {
 
   size_t copy_output_length = 0;
   if (output_length * input_dim_size >= INT_MAX || output_length * input_dim_size < 0) {
-    AICPU_LOGE("Output size exceed INT_MAX");
+    CUST_AICPU_LOGE(workspace_info_, "Output size exceed INT_MAX");
     ReleaseMemoryResources(ptr_vector);
     return kAicpuKernelStateInternalError;
   }
@@ -231,32 +231,32 @@ uint32_t RandomChoiceWithMaskKernel::DoCompute() {
   int *output = reinterpret_cast<int *>(malloc(copy_output_length * sizeof(int)));
   ptr_vector.push_back(output);
   if (output == nullptr) {
-    AICPU_LOGE("malloc memory failed!");
+    CUST_AICPU_LOGE(workspace_info_, "malloc memory failed!");
     ReleaseMemoryResources(ptr_vector);
     return kAicpuKernelStateInternalError;
   }
   if (memset_s(output, copy_output_length, 0x00, copy_output_length) != EOK) {
-    AICPU_LOGE("memset_s memory failed!");
+    CUST_AICPU_LOGE(workspace_info_, "memset_s memory failed!");
     ReleaseMemoryResources(ptr_vector);
     return kAicpuKernelStateInternalError;
   }
-  ParseOutputCoordinate(dims_, output_length, input_dim_size, input_total_count, tmp_output, output);
+  ParseOutputCoordinate(workspace_info_, dims_, output_length, input_dim_size, input_total_count, tmp_output, output);
 
   int32_t actual_output_length = LongToInt(count_ * input_dim_size);
   int32_t new_output_length = std::min(actual_output_length, SizeToInt(copy_output_length));
   if (INT_MAX / SizeToInt(sizeof(int32_t)) < new_output_length) {
-    AICPU_LOGE("The output length is out of range!");
+    CUST_AICPU_LOGE(workspace_info_, "The output length is out of range!");
     ReleaseMemoryResources(ptr_vector);
     return kAicpuKernelStateInternalError;
   }
   size_t copy_output_bytes = IntToSize(new_output_length) * sizeof(int32_t);
   if (memcpy_s(output_coordinate, copy_output_bytes, output, copy_output_bytes) != EOK) {
-    AICPU_LOGE("memcpy_s memory failed!");
+    CUST_AICPU_LOGE(workspace_info_, "memcpy_s memory failed!");
     ReleaseMemoryResources(ptr_vector);
     return kAicpuKernelStateInternalError;
   }
   UpdateOutput(dims_, non_zero_num, count_, output_length, mask_dim, output_coordinate, mask);
-  AICPU_LOGI("no zero num is %d, output_length is %d ", non_zero_num, output_length);
+  CUST_AICPU_LOGI(workspace_info_, "no zero num is %d, output_length is %d ", non_zero_num, output_length);
   UpdateOutputShapeValue(non_zero_num, output_length);
   ReleaseMemoryResources(ptr_vector);
   return kAicpuKernelStateSucess;
@@ -274,10 +274,10 @@ uint32_t RandomChoiceWithMaskKernel::ParseKernelParam() {
   count_ = attrs["count"].i();
   seed_ = static_cast<uint64_t>(attrs["seed"].i());
   seed2_ = static_cast<uint64_t>(attrs["seed2"].i());
-  AICPU_LOGI("This op attr count is %d", count_);
+  CUST_AICPU_LOGI(workspace_info_, "This op attr count is %d", count_);
 
   if ((count_ == 0) && (!unknow_shape_)) {
-    AICPU_LOGE("This op attr count is 0, but the shapetype is %d", unknow_shape_);
+    CUST_AICPU_LOGE(workspace_info_, "This op attr count is 0, but the shapetype is %d", unknow_shape_);
     return kAicpuKernelStateInvalid;
   }
 

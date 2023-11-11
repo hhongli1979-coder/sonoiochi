@@ -30,9 +30,9 @@ class SqrtGradCpuKernel : public CpuKernel {
   uint32_t SqrtGradParamCheck(const CpuKernelContext &ctx);
 
   template <typename T>
-  void SpecialCompute(int64_t start, int64_t end, T *input1, T *input2, T *output);
+  void SpecialCompute(const CpuKernelContext &ctx, int64_t start, int64_t end, T *input1, T *input2, T *output);
   template <typename T>
-  void SpecialComputeComplex(int64_t start, int64_t end, T *input1, T *input2, T *output);
+  void SpecialComputeComplex(const CpuKernelContext &ctx, int64_t start, int64_t end, T *input1, T *input2, T *output);
 
   template <typename T>
   uint32_t NoBcastCompute(const CpuKernelContext &ctx);

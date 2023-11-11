@@ -56,7 +56,8 @@ class RaggedTensorToSparseCpuKernel : public CpuKernel {
   uint32_t CheckAndInitParams(const CpuKernelContext &ctx);
 
   template <typename T1>
-  uint32_t ValidateInputs(std::vector<typename TTypes<T1>::Flat> rt_nested_splits, const Tensor *rt_dense_values_in);
+  uint32_t ValidateInputs(const CpuKernelContext &ctx, std::vector<typename TTypes<T1>::Flat> rt_nested_splits,
+                          const Tensor *rt_dense_values_in);
 
   std::vector<std::vector<int64_t>> MakeIndexSuffixes(const TensorShape &values_shape);
 

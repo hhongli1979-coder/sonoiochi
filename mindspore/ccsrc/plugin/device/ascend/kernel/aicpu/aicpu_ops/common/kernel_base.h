@@ -56,6 +56,8 @@ class KernelBase {
 
   uint32_t ParseExtOutputShape(FWKAdapter::ExtInfo *ext_info);
 
+  uint32_t ParseExtWorkSpaceInfo(FWKAdapter::ExtInfo *ext_info);
+
   void UpdateInputShape();
 
   void UpdateOutputShape();
@@ -78,6 +80,7 @@ class KernelBase {
   aicpuops::NodeDef node_def_;
   std::vector<FWKAdapter::ShapeAndType *> input_shape_and_type_;
   std::vector<FWKAdapter::ShapeAndType *> output_shape_and_type_;
+  WorkspaceInfo workspace_info_;
 };
 }  // namespace aicpu
 #endif  // AICPU_OPS_AICPU_COMMON_KERNEL_BASE_H_

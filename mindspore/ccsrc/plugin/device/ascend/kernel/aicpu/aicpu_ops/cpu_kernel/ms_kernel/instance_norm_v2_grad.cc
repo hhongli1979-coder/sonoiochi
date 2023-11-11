@@ -68,10 +68,10 @@ uint32_t InstanceNormV2GradCpuKernel::InstanceNormV2GradTypeCheck(const CpuKerne
   auto save_variance_type = ctx.Input(InstanceNormV2GradInSaveVarianceIndex)->GetDataType();
 
   if (dy_type != x_type) {
-    KERNEL_LOG_ERROR(
-      "For primitive[%s]'s input arguments dy and x should have the same "
-      "data type, but dy type is [%s], x type is [%s].",
-      kInstanceNormV2Grad, DTypeStr(dy_type).c_str(), DTypeStr(x_type).c_str());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "For primitive[%s]'s input arguments dy and x should have the same "
+                          "data type, but dy type is [%s], x type is [%s].",
+                          kInstanceNormV2Grad, DTypeStr(dy_type).c_str(), DTypeStr(x_type).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   const std::map<std::string, DataType> types = {{"gamma", gamma_type},
@@ -132,18 +132,18 @@ uint32_t InstanceNormV2GradCpuKernel::InstanceNormV2GradShapeCheck(const CpuKern
     batch_channels_2d_ = {dy_shape[kFormatNC1HWC0IndexN] * dy_shape[kFormatNC1HWC0IndexC1],
                           dy_shape[kFormatNC1HWC0IndexC0]};
   } else {
-    KERNEL_LOG_ERROR(
-      "For primitive[%s]'s input arguments dy and x only "
-      "support NHWC, NCHW and NC1HWC0, but get data format [%s]",
-      kInstanceNormV2Grad, FormatToSerialString(x_format).c_str());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "For primitive[%s]'s input arguments dy and x only "
+                          "support NHWC, NCHW and NC1HWC0, but get data format [%s]",
+                          kInstanceNormV2Grad, FormatToSerialString(x_format).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   constexpr int64_t image_min = 1;
   if (image_size <= image_min) {
-    KERNEL_LOG_ERROR(
-      "For primitive[%s], expected more than 1 value per instance, but get "
-      "[%ld] value per instance.",
-      kInstanceNormV2Grad, image_size);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "For primitive[%s], expected more than 1 value per instance, but get "
+                          "[%ld] value per instance.",
+                          kInstanceNormV2Grad, image_size);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   const std::map<std::string, TensorShapePtr> shapes = {{"gamma", gamma_shape_ptr},
@@ -164,10 +164,10 @@ uint32_t InstanceNormV2GradCpuKernel::InstanceNormV2GradAttrCheck(const CpuKerne
     epsilon_ = epsilon_ptr->GetFloat();
   }
   if (epsilon_ < epsilon_min || epsilon_ >= epsilon_max) {
-    KERNEL_LOG_ERROR(
-      "For primitive[%s], attr epsilon value should be in [0, 1), but get "
-      "[%f].",
-      kInstanceNormV2Grad, epsilon_);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "For primitive[%s], attr epsilon value should be in [0, 1), but get "
+                          "[%f].",
+                          kInstanceNormV2Grad, epsilon_);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   auto is_training_ptr = ctx.GetAttr("is_training");
@@ -178,9 +178,12 @@ uint32_t InstanceNormV2GradCpuKernel::InstanceNormV2GradAttrCheck(const CpuKerne
 }
 
 uint32_t InstanceNormV2GradCpuKernel::InstanceNormV2GradParamCheck(const CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(InstanceNormV2GradTypeCheck(ctx), "InstanceNormV2Grad check type failed.");
-  KERNEL_HANDLE_ERROR(InstanceNormV2GradShapeCheck(ctx), "InstanceNormV2Grad check shape failed.");
-  KERNEL_HANDLE_ERROR(InstanceNormV2GradAttrCheck(ctx), "InstanceNormV2Grad check attr failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), InstanceNormV2GradTypeCheck(ctx),
+                           "InstanceNormV2Grad check type failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), InstanceNormV2GradShapeCheck(ctx),
+                           "InstanceNormV2Grad check shape failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), InstanceNormV2GradAttrCheck(ctx),
+                           "InstanceNormV2Grad check attr failed.");
   return KERNEL_STATUS_OK;
 }
 
@@ -245,9 +248,10 @@ uint32_t InstanceNormV2GradCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 
 uint32_t InstanceNormV2GradCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum),
-                      "InstanceNormV2Grad check input and output number failed.");
-  KERNEL_HANDLE_ERROR(InstanceNormV2GradParamCheck(ctx), "InstanceNormV2Grad check params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "InstanceNormV2Grad check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), InstanceNormV2GradParamCheck(ctx),
+                           "InstanceNormV2Grad check params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   uint32_t result;
   switch (data_type) {
@@ -258,11 +262,12 @@ uint32_t InstanceNormV2GradCpuKernel::Compute(CpuKernelContext &ctx) {
       result = DoCompute<float>(ctx);
       break;
     default:
-      KERNEL_LOG_ERROR("InstanceNormV2Grad kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "InstanceNormV2Grad kernel data type [%s] not support.",
+                            DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   if (result != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("InstanceNormV2Grad kernel compute failed.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "InstanceNormV2Grad kernel compute failed.");
   }
   return result;
 }

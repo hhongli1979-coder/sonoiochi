@@ -177,14 +177,16 @@ uint32_t SliceGradKernel::SliceGradTask(CpuKernelContext &ctx) {
     block_num *= dy_shape_[i];
   }
   const int64_t per_unit_size = block_num / static_cast<int64_t>(std::thread::hardware_concurrency());
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, block_num, per_unit_size, block_task),
-                      "SliceGrad Compute failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(),
+                           CpuKernelUtils::ParallelFor(ctx, block_num, per_unit_size, block_task),
+                           "SliceGrad Compute failed.");
 
   return KERNEL_STATUS_OK;
 }
 
 uint32_t SliceGradKernel::ParseKernelParam(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "SliceGrad check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "SliceGrad check input and output number failed.");
   // dy
   auto dy_tensor = ctx.Input(0);
   dy_shape_ = dy_tensor->GetTensorShape()->GetDimSizes();

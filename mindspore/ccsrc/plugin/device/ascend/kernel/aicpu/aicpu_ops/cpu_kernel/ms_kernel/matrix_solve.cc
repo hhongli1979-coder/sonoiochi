@@ -36,8 +36,10 @@ const int64_t kParallelDataNumSameShapeMid = 128 * 1024;
 
 namespace aicpu {
 uint32_t MatrixSolveCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "MatrixSolve check input and output number failed.");
-  KERNEL_HANDLE_ERROR(MatrixSolveDataAndTypeCheck(ctx), "MatrixSolve check input and output params failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "MatrixSolve check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), MatrixSolveDataAndTypeCheck(ctx),
+                           "MatrixSolve check input and output params failed.");
   auto data_type = ctx.Input(0)->GetDataType();
   switch (data_type) {
     case DT_FLOAT:
@@ -49,7 +51,8 @@ uint32_t MatrixSolveCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_COMPLEX128:
       return MatrixSolveCompute<std::complex<double>>(ctx);
     default:
-      KERNEL_LOG_ERROR("MatrixSolve kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "MatrixSolve kernel data type [%s] not support.",
+                            DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -58,10 +61,10 @@ uint32_t MatrixSolveCpuKernel::Compute(CpuKernelContext &ctx) {
 uint32_t MatrixSolveCpuKernel::MatrixSolveDataAndTypeCheck(const CpuKernelContext &ctx) {
   DataType matrix_type = ctx.Input(0)->GetDataType();
   DataType rhs_type = ctx.Input(1)->GetDataType();
-  KERNEL_CHECK_FALSE((matrix_type == rhs_type), KERNEL_STATUS_PARAM_INVALID,
-                     "The data type of input0 [%s] need be same with "
-                     "input1 [%s].",
-                     DTypeStr(matrix_type).c_str(), DTypeStr(rhs_type).c_str())
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (matrix_type == rhs_type), KERNEL_STATUS_PARAM_INVALID,
+                          "The data type of input0 [%s] need be same with "
+                          "input1 [%s].",
+                          DTypeStr(matrix_type).c_str(), DTypeStr(rhs_type).c_str())
 
   return KERNEL_STATUS_OK;
 }
@@ -80,10 +83,12 @@ uint32_t MatrixSolveCpuKernel::MatrixSolveCompute(const CpuKernelContext &ctx) {
   int64_t m = input0_shape[input0_dims - 1];
   int64_t size_mm = m * m;
 
-  KERNEL_CHECK_FALSE((input0_shape[input0_dims - 1] == input0_shape[input0_dims - 2]), KERNEL_STATUS_PARAM_INVALID,
-                     "Input[matrix] must be a square matrix")
-  KERNEL_CHECK_FALSE((input1_dims >= 2), KERNEL_STATUS_PARAM_INVALID, "Input[rhs] must be a matrix")
-  KERNEL_CHECK_FALSE(
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input0_shape[input0_dims - 1] == input0_shape[input0_dims - 2]),
+                          KERNEL_STATUS_PARAM_INVALID, "Input[matrix] must be a square matrix")
+  CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (input1_dims >= 2), KERNEL_STATUS_PARAM_INVALID,
+                          "Input[rhs] must be a matrix")
+  CUST_KERNEL_CHECK_FALSE(
+    ctx.GetWorkspaceInfo(),
     (input0_tensor_shape->GetDimSize(input0_dims - 1) == input1_tensor_shape->GetDimSize(input1_dims - 2)),
     KERNEL_STATUS_PARAM_INVALID, "Input matrix and rhs are incompatible")
 
@@ -123,13 +128,16 @@ uint32_t MatrixSolveCpuKernel::MatrixSolveCompute(const CpuKernelContext &ctx) {
           }
           using RealScalar = typename Eigen::NumTraits<T>::Real;
           RealScalar pivot = lu_decomposition.matrixLU().diagonal().cwiseAbs().minCoeff();
-          KERNEL_CHECK_FALSE((pivot > RealScalar(0)), KERNEL_STATUS_PARAM_INVALID, "Input matrix is not invertible");
+          CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (pivot > RealScalar(0)), KERNEL_STATUS_PARAM_INVALID,
+                                  "Input matrix is not invertible");
           output.noalias() = lu_decomposition.solve(input1);
         }
         return KERNEL_STATUS_OK;
       };
-      KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, sharder_matrix_solve),
-                          "Matrix Solve Compute failed");
+      CUST_KERNEL_HANDLE_ERROR(
+        ctx.GetWorkspaceInfo(),
+        CpuKernelUtils::ParallelFor(ctx, matrix_num, matrix_num / max_core_num, sharder_matrix_solve),
+        "Matrix Solve Compute failed");
 
     } else {
       for (size_t i = 0; i < matrix_num; i++) {
@@ -147,7 +155,8 @@ uint32_t MatrixSolveCpuKernel::MatrixSolveCompute(const CpuKernelContext &ctx) {
         }
         using RealScalar = typename Eigen::NumTraits<T>::Real;
         RealScalar pivot = lu_decomposition.matrixLU().diagonal().cwiseAbs().minCoeff();
-        KERNEL_CHECK_FALSE((pivot > RealScalar(0)), KERNEL_STATUS_PARAM_INVALID, "Input matrix is not invertible");
+        CUST_KERNEL_CHECK_FALSE(ctx.GetWorkspaceInfo(), (pivot > RealScalar(0)), KERNEL_STATUS_PARAM_INVALID,
+                                "Input matrix is not invertible");
 
         output.noalias() = lu_decomposition.solve(input1);
       }

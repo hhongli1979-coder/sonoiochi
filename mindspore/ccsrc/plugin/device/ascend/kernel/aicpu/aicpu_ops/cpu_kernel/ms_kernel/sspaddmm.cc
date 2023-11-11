@@ -25,18 +25,18 @@ constexpr uint32_t kInputDims = 2;
 
 namespace aicpu {
 namespace {
-#define SPADDMM_COMPUTE_CASE(DTYPE, TYPE, CTX)             \
-  case (DTYPE): {                                          \
-    uint32_t result = SspaddmmCompute<TYPE>(CTX);          \
-    if (result != KERNEL_STATUS_OK) {                      \
-      KERNEL_LOG_ERROR("Sspaddmm kernel compute failed."); \
-      return result;                                       \
-    }                                                      \
-    break;                                                 \
+#define SPADDMM_COMPUTE_CASE(DTYPE, TYPE, CTX)                                          \
+  case (DTYPE): {                                                                       \
+    uint32_t result = SspaddmmCompute<TYPE>(CTX);                                       \
+    if (result != KERNEL_STATUS_OK) {                                                   \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "Sspaddmm kernel compute failed."); \
+      return result;                                                                    \
+    }                                                                                   \
+    break;                                                                              \
   }
 
 template <typename T>
-uint32_t GetScalarValue(Tensor *scalar, T *scalar_val) {
+uint32_t GetScalarValue(const CpuKernelContext &ctx, Tensor *scalar, T *scalar_val) {
   auto scalar_val_addr = scalar->GetData();
   switch (scalar->GetDataType()) {
     case DT_UINT8:
@@ -79,7 +79,8 @@ uint32_t GetScalarValue(Tensor *scalar, T *scalar_val) {
       *scalar_val = static_cast<T>(reinterpret_cast<std::complex<double> *>(scalar_val_addr)[0].real());
       break;
     default:
-      KERNEL_LOG_ERROR("For Sspaddm, scalar dtype %s not support", DTypeStr(scalar->GetDataType()).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "For Sspaddm, scalar dtype %s not support",
+                            DTypeStr(scalar->GetDataType()).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -106,15 +107,18 @@ uint32_t CheckInputDims(const CpuKernelContext &ctx) {
   // sparse_indices
   // GetDims() will return dims number, uint32_t
   if (input_indices_shape->GetDims() != kInputDims) {
-    KERNEL_LOG_ERROR("Input sparse_indices should be 2D, got dim size [%d].", input_indices_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input sparse_indices should be 2D, got dim size [%d].",
+                          input_indices_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (mat1_indices_shape->GetDims() != kInputDims) {
-    KERNEL_LOG_ERROR("Mat1 sparse_indices should be 2D, got dim size [%d].", mat1_indices_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Mat1 sparse_indices should be 2D, got dim size [%d].",
+                          mat1_indices_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (output_indices_shape->GetDims() != kInputDims) {
-    KERNEL_LOG_ERROR("Output sparse_indices should be 2D, got dim size [%d].", input_indices_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Output sparse_indices should be 2D, got dim size [%d].",
+                          input_indices_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -123,14 +127,16 @@ uint32_t CheckInputDims(const CpuKernelContext &ctx) {
   int32_t mat1_values_dims_size = mat1_values_shape->GetDims();
 
   if ((input_values_dims_size != 0) && (input_values_dims_size != 1)) {
-    KERNEL_LOG_ERROR("input values_shape should be a scalar or a vector, got dim size [%d].",
-                     input_values_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "input values_shape should be a scalar or a vector, got dim size [%d].",
+                          input_values_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
   if ((mat1_values_dims_size != 0) && (mat1_values_dims_size != 1)) {
-    KERNEL_LOG_ERROR("mat1 values_shape should be a scalar or a vector, got dim size [%d].",
-                     mat1_values_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "mat1 values_shape should be a scalar or a vector, got dim size [%d].",
+                          mat1_values_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -138,33 +144,39 @@ uint32_t CheckInputDims(const CpuKernelContext &ctx) {
   int64_t mat1_elems_num = mat1_indices_shape->GetDims() > 0 ? mat1_indices_shape->GetDimSize(1) : 1;
 
   if ((input_values_dims_size == 1) && (input_values_tensor->NumElements() != input_elems_num)) {
-    KERNEL_LOG_ERROR("input values_shape has incorrect number of elements [%lld], should be [%lld]",
-                     input_values_tensor->NumElements(), input_elems_num);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "input values_shape has incorrect number of elements [%lld], should be [%lld]",
+                          input_values_tensor->NumElements(), input_elems_num);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if ((mat1_values_dims_size == 1) && (mat1_values_tensor->NumElements() != mat1_elems_num)) {
-    KERNEL_LOG_ERROR("mat1 values_shape has incorrect number of elements [%lld], should be [%lld]",
-                     mat1_values_tensor->NumElements(), mat1_elems_num);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "mat1 values_shape has incorrect number of elements [%lld], should be [%lld]",
+                          mat1_values_tensor->NumElements(), mat1_elems_num);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (alpha_shape->GetDims() > 1) {
-    KERNEL_LOG_ERROR("alpha should be a scalar or vector but get dim num [%d]", alpha_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "alpha should be a scalar or vector but get dim num [%d]",
+                          alpha_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (beta_shape->GetDims() > 1) {
-    KERNEL_LOG_ERROR("beta should be a scalar or vector but get dim num [%d]", alpha_shape->GetDims());
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "beta should be a scalar or vector but get dim num [%d]",
+                          alpha_shape->GetDims());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 
-uint32_t CheckRowAndCol(int64_t row, int64_t cur_row, int64_t col, int64_t cur_col) {
+uint32_t CheckRowAndCol(const CpuKernelContext &ctx, int64_t row, int64_t cur_row, int64_t col, int64_t cur_col) {
   if (cur_row >= row || cur_row < 0) {
-    KERNEL_LOG_ERROR("For sspaddmm, sparse tensor indices row index [%d] out of range[0, %d]", cur_row, row);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "For sspaddmm, sparse tensor indices row index [%d] out of range[0, %d]", cur_row, row);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   if (cur_col >= col || cur_col < 0) {
-    KERNEL_LOG_ERROR("For sspaddmm, sparse tensor indices col index [%d] out of range[0, %d]", cur_col, col);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "For sspaddmm, sparse tensor indices col index [%d] out of range[0, %d]", cur_col, col);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -175,9 +187,9 @@ uint32_t CheckRowAndCol(int64_t row, int64_t cur_row, int64_t col, int64_t cur_c
 template <typename T>
 T *SspaddmmCpuKernel::ScalarSparseMul(const CpuKernelContext &ctx, Tensor *vals, Tensor *scalar) {
   T scalar_val;
-  auto ret = GetScalarValue<T>(scalar, &scalar_val);
+  auto ret = GetScalarValue<T>(ctx, scalar, &scalar_val);
   if (ret != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("For Sspaddm, get scalar value failed!")
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "For Sspaddm, get scalar value failed!");
     return nullptr;
   }
   T *val_addr = reinterpret_cast<T *>(vals->GetData());
@@ -279,7 +291,8 @@ uint32_t SspaddmmCpuKernel::BoundaryCheck(Tensor *tensor, Tensor *shape_tensor, 
     col = in_dim[1];
   }
   if (row <= 0 || col <= 0) {
-    KERNEL_LOG_ERROR("For sspaddmm, sparse tensor shape should be positive num but get [%d, %d]", row, col);
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "For sspaddmm, sparse tensor shape should be positive num but get [%d, %d]", row, col);
     return KERNEL_STATUS_PARAM_INVALID;
   }
   int64_t row_tmp;
@@ -299,7 +312,7 @@ uint32_t SspaddmmCpuKernel::BoundaryCheck(Tensor *tensor, Tensor *shape_tensor, 
       for (uint32_t i = start; i < end; i++) {
         row_tmp = static_cast<int64_t>(addr[i]);
         col_tmp = static_cast<int64_t>(addr[i + data_num]);
-        auto ret = CheckRowAndCol(row, row_tmp, col, col_tmp);
+        auto ret = CheckRowAndCol(ctx, row, row_tmp, col, col_tmp);
         if (ret != KERNEL_STATUS_OK) {
           return ret;
         }
@@ -313,7 +326,7 @@ uint32_t SspaddmmCpuKernel::BoundaryCheck(Tensor *tensor, Tensor *shape_tensor, 
     for (uint32_t i = 0; i < data_num; i++) {
       row_tmp = static_cast<int64_t>(addr[i]);
       col_tmp = static_cast<int64_t>(addr[i + data_num]);
-      auto ret = CheckRowAndCol(row, row_tmp, col, col_tmp);
+      auto ret = CheckRowAndCol(ctx, row, row_tmp, col, col_tmp);
       if (ret != KERNEL_STATUS_OK) {
         return ret;
       }
@@ -553,7 +566,8 @@ uint32_t SspaddmmCpuKernel::ValidParam(const CpuKernelContext &ctx) {
                         ((mat1_ShapeType == DT_INT32) || (mat1_ShapeType == DT_INT64)) &&
                         ((output_ShapeType == DT_INT32) || (output_ShapeType == DT_INT64));
   if (!validIndiceType || !validShapeType) {
-    KERNEL_LOG_ERROR("Valid indice and shape data type failed, indiceType and shapeType should be INT32 or INT64");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(),
+                          "Valid indice and shape data type failed, indiceType and shapeType should be INT32 or INT64");
     return KERNEL_STATUS_PARAM_INVALID;
   }
 
@@ -574,10 +588,10 @@ uint32_t SspaddmmCpuKernel::ValidParam(const CpuKernelContext &ctx) {
 }
 
 uint32_t SspaddmmCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, this->kInputNum, this->kOutputNum),
-                      "Sspaddmm check input and output number failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, this->kInputNum, this->kOutputNum),
+                           "Sspaddmm check input and output number failed.");
   if (ValidParam(ctx) != KERNEL_STATUS_OK) {
-    KERNEL_LOG_ERROR("Valid sparse to dense param error.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Valid sparse to dense param error.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   Tensor *input_shapes_tensor = ctx.Input(2);
@@ -605,7 +619,8 @@ uint32_t SspaddmmCpuKernel::Compute(CpuKernelContext &ctx) {
     SPADDMM_COMPUTE_CASE(DT_FLOAT, float_t, ctx)
     SPADDMM_COMPUTE_CASE(DT_DOUBLE, double_t, ctx)
     default:
-      KERNEL_LOG_ERROR("Sspaddmm kernel data type [%s] not support.", DTypeStr(output_dtype).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Sspaddmm kernel data type [%s] not support.",
+                            DTypeStr(output_dtype).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 

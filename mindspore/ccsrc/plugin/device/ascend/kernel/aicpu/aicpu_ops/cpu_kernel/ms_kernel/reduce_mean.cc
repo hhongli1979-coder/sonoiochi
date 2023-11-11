@@ -26,24 +26,24 @@ namespace {
 const char *kReduceMean = "ReduceMean";
 constexpr uint32_t kIndex0 = 0;
 
-#define REDUCEMEAN_COMPUTE_CASE(DTYPE, TYPE1, TYPE2, CTX)    \
-  case (DTYPE): {                                            \
-    uint32_t result = ReduceMeanCompute<TYPE1, TYPE2>(CTX);  \
-    if (result != KERNEL_STATUS_OK) {                        \
-      KERNEL_LOG_ERROR("ReduceMean kernel compute failed."); \
-      return result;                                         \
-    }                                                        \
-    break;                                                   \
+#define REDUCEMEAN_COMPUTE_CASE(DTYPE, TYPE1, TYPE2, CTX)                                 \
+  case (DTYPE): {                                                                         \
+    uint32_t result = ReduceMeanCompute<TYPE1, TYPE2>(CTX);                               \
+    if (result != KERNEL_STATUS_OK) {                                                     \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "ReduceMean kernel compute failed."); \
+      return result;                                                                      \
+    }                                                                                     \
+    break;                                                                                \
   }
 
-#define REDUCEMEAN_COMPUTE_CASE_CP(DTYPE, TYPE1, TYPE2, CTX)        \
-  case (DTYPE): {                                                   \
-    uint32_t result = ReduceMeanCompute_Complex<TYPE1, TYPE2>(CTX); \
-    if (result != KERNEL_STATUS_OK) {                               \
-      KERNEL_LOG_ERROR("ReduceMean kernel compute failed.");        \
-      return result;                                                \
-    }                                                               \
-    break;                                                          \
+#define REDUCEMEAN_COMPUTE_CASE_CP(DTYPE, TYPE1, TYPE2, CTX)                              \
+  case (DTYPE): {                                                                         \
+    uint32_t result = ReduceMeanCompute_Complex<TYPE1, TYPE2>(CTX);                       \
+    if (result != KERNEL_STATUS_OK) {                                                     \
+      CUST_KERNEL_LOG_ERROR(CTX.GetWorkspaceInfo(), "ReduceMean kernel compute failed."); \
+      return result;                                                                      \
+    }                                                                                     \
+    break;                                                                                \
   }
 
 #define REDUCEMEAN_COMPUTE_CASE_ALL(TYPE, CTX)                               \
@@ -78,15 +78,18 @@ uint32_t ReduceMeanCpuKernel::Compute(CpuKernelContext &ctx) {
   uint32_t input_num = ctx.GetInputsSize();
   uint32_t output_num = ctx.GetOutputsSize();
   if (input_num != 2 || output_num != 1) {
-    KERNEL_LOG_ERROR("The number of input or output parameters does not match.");
+    CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The number of input or output parameters does not match.");
     return KERNEL_STATUS_PARAM_INVALID;
   }
   Tensor *input_data = ctx.Input(0);
-  KERNEL_CHECK_NULLPTR(input_data->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input[0] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), input_data->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get input[0] failed.")
   Tensor *axes_data = ctx.Input(1);
-  KERNEL_CHECK_NULLPTR(axes_data->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input[1] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), axes_data->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get input[1] failed.")
   Tensor *output_data = ctx.Output(0);
-  KERNEL_CHECK_NULLPTR(output_data->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output[0] failed.");
+  CUST_KERNEL_CHECK_NULLPTR(ctx.GetWorkspaceInfo(), output_data->GetData(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get output[0] failed.");
   DataType data_type = ctx.Input(0)->GetDataType();
   DataType axes_type = ctx.Input(1)->GetDataType();
   switch (axes_type) {
@@ -94,7 +97,8 @@ uint32_t ReduceMeanCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (data_type) {
         REDUCEMEAN_COMPUTE_CASE_ALL(int32_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[0] data type[%s] not supported.",
+                                DTypeStr(data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
@@ -102,12 +106,14 @@ uint32_t ReduceMeanCpuKernel::Compute(CpuKernelContext &ctx) {
       switch (data_type) {
         REDUCEMEAN_COMPUTE_CASE_ALL(int64_t, ctx)
         default:
-          KERNEL_LOG_ERROR("Input[0] data type[%s] not supported.", DTypeStr(data_type).c_str());
+          CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[0] data type[%s] not supported.",
+                                DTypeStr(data_type).c_str());
           return KERNEL_STATUS_PARAM_INVALID;
       }
       break;
     default:
-      KERNEL_LOG_ERROR("Input[1] data type[%s] not supported.", DTypeStr(axes_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Input[1] data type[%s] not supported.",
+                            DTypeStr(axes_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -151,7 +157,7 @@ uint32_t ReduceMeanCpuKernel::ReduceMeanCompute(const CpuKernelContext &ctx) {
   // Check the effectiveness of the value of axes
   for (int64_t i = 0; i < axes_data_num; i++) {
     if ((*(axes_data_addr + i) >= input_data_dims) || (*(axes_data_addr + i) < -input_data_dims)) {
-      KERNEL_LOG_ERROR("The value of axes is incorrect.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The value of axes is incorrect.");
       return KERNEL_STATUS_PARAM_INVALID;
     } else if (*(axes_data_addr + i) < 0) {
       *(axes_data_addr + i) += input_data_dims;
@@ -264,7 +270,8 @@ uint32_t ReduceMeanCpuKernel::ReduceMeanCompute(const CpuKernelContext &ctx) {
           output_data_addr[i] = data_sum / offset_num;
         }
       };
-      KERNEL_HANDLE_ERROR(
+      CUST_KERNEL_HANDLE_ERROR(
+        ctx.GetWorkspaceInfo(),
         CpuKernelUtils::ParallelFor(ctx, output_data_num, output_data_num / max_core_num, shard_compute),
         "ReduceMean Compute failed.");
     } else {
@@ -330,7 +337,7 @@ uint32_t ReduceMeanCpuKernel::ReduceMeanCompute_Complex(const CpuKernelContext &
   // Check the effectiveness of the value of axes
   for (int64_t i = 0; i < axes_data_num; i++) {
     if ((*(axes_data_addr + i) >= input_data_dims) || (*(axes_data_addr + i) < -input_data_dims)) {
-      KERNEL_LOG_ERROR("The value of axes is incorrect.");
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "The value of axes is incorrect.");
       return KERNEL_STATUS_PARAM_INVALID;
     } else if (*(axes_data_addr + i) < 0) {
       *(axes_data_addr + i) += input_data_dims;
@@ -443,7 +450,8 @@ uint32_t ReduceMeanCpuKernel::ReduceMeanCompute_Complex(const CpuKernelContext &
           output_data_addr[i] = ComplexDiv<T1>(data_sum, offset_num);
         }
       };
-      KERNEL_HANDLE_ERROR(
+      CUST_KERNEL_HANDLE_ERROR(
+        ctx.GetWorkspaceInfo(),
         CpuKernelUtils::ParallelFor(ctx, output_data_num, output_data_num / max_core_num, shard_compute),
         "ReduceMean Compute failed.");
     } else {

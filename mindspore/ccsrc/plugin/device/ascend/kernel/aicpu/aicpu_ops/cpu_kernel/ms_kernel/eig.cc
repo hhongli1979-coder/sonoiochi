@@ -31,7 +31,8 @@ const char *Eig = "Eig";
 
 namespace aicpu {
 uint32_t EigCpuKernel::Compute(CpuKernelContext &ctx) {
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "Eig check input and output failed.");
+  CUST_KERNEL_HANDLE_ERROR(ctx.GetWorkspaceInfo(), NormalCheck(ctx, kInputNum, kOutputNum),
+                           "Eig check input and output failed.");
   Tensor *input = ctx.Input(0);
   auto input_dtype = static_cast<DataType>(input->GetDataType());
   switch (input_dtype) {
@@ -44,7 +45,8 @@ uint32_t EigCpuKernel::Compute(CpuKernelContext &ctx) {
     case DT_COMPLEX128:
       return ComputeKernel<std::complex<double>, std::complex<double>>(ctx);
     default:
-      KERNEL_LOG_ERROR("Eig kernel data type [%s] not support.", DTypeStr(input_dtype).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx.GetWorkspaceInfo(), "Eig kernel data type [%s] not support.",
+                            DTypeStr(input_dtype).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
 }
