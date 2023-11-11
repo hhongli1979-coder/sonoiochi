@@ -1,0 +1,11 @@
+#operator log
+log:
+  args:
+    input:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Log
+  pyboost: True

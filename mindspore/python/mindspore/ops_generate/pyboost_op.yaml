@@ -335,3 +335,12 @@ Range:
   Ascend:
     mode: normal
     cube: False
+
+Log:
+  CPU:
+    mode: normal
+  GPU:
+    mode: normal
+  Ascend:
+    mode: normal
+    cube: False
