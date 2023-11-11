@@ -852,8 +852,11 @@ std::string BuildOpErrorMsg(const ops::OpDefPtr &op_def, const py::list &op_inpu
 
   auto init_arg_str = init_arg_ss.str();
   auto input_arg_str = input_arg_ss.str();
-  init_arg_str = init_arg_str.empty() ? "" : init_arg_str.replace(init_arg_str.end() - 2, init_arg_str.end(), "");
-  input_arg_str = input_arg_str.empty() ? "" : input_arg_str.replace(input_arg_str.end() - 2, input_arg_str.end(), "");
+  const size_t truncate_offset = 2;
+  init_arg_str =
+    init_arg_str.empty() ? "" : init_arg_str.replace(init_arg_str.end() - truncate_offset, init_arg_str.end(), "");
+  input_arg_str =
+    input_arg_str.empty() ? "" : input_arg_str.replace(input_arg_str.end() - truncate_offset, input_arg_str.end(), "");
 
   std::stringstream real_init_arg_ss;
   std::stringstream real_input_arg_ss;
@@ -869,12 +872,13 @@ std::string BuildOpErrorMsg(const ops::OpDefPtr &op_def, const py::list &op_inpu
   }
   auto real_init_arg_str = real_init_arg_ss.str();
   auto real_input_arg_str = real_input_arg_ss.str();
-  real_init_arg_str = real_init_arg_str.empty()
-                        ? ""
-                        : real_init_arg_str.replace(real_init_arg_str.end() - 2, real_init_arg_str.end(), "");
-  real_input_arg_str = real_input_arg_str.empty()
-                         ? ""
-                         : real_input_arg_str.replace(real_input_arg_str.end() - 2, real_input_arg_str.end(), "");
+  real_init_arg_str = real_init_arg_str.empty() ? ""
+                                                : real_init_arg_str.replace(real_init_arg_str.end() - truncate_offset,
+                                                                            real_init_arg_str.end(), "");
+  real_input_arg_str =
+    real_input_arg_str.empty()
+      ? ""
+      : real_input_arg_str.replace(real_input_arg_str.end() - truncate_offset, real_input_arg_str.end(), "");
 
   std::stringstream ss;
   ss << "Failed calling " << op_def->name_ << " with \"" << op_def->name_ << "(" << real_init_arg_str << ")("
