@@ -568,7 +568,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
                                            const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(INFO) << "Status record: start compile graph.";
+  MS_LOG(ERROR) << "Status record: start compile graph.";
 
   auto nodes = segment->nodes_;
   auto device_target = device_context->GetDeviceType();
@@ -583,7 +583,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, c
   MS_EXCEPTION_IF_NULL(device_context);
   // Dynamic shape or dynamic graph structure flag.
   kernel_graph->set_flag(kAttrMutableKernel, true);
-  MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: Dynamic shape or dynamic graph structure flag";
+  MS_LOG(ERROR) << "Set kFlagEnableRunGraphBySingleOp: Dynamic shape or dynamic graph structure flag";
   kernel_graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
 
   auto kernel_executor = device_context->GetKernelExecutor(true);
@@ -859,14 +859,14 @@ KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
 
 void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Status record: start create device address. graph id: " << graph->graph_id();
+  MS_LOG(ERROR) << "Status record: start create device address. graph id: " << graph->graph_id();
   DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, false);
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
-  MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
+  MS_LOG(ERROR) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 
 void GraphCompiler::GetParamAndOutputIndex(

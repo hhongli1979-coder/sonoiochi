@@ -801,6 +801,7 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
 
     GraphId graph_id;
     if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
+      MS_LOG(ERROR) << "start compile dynamic graph";
       graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context);
     } else {
       // Get segment run mode.
@@ -814,10 +815,11 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
         }
       }
 
+      MS_LOG(ERROR) << "start to compile graph";
       graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, seg_run_mode,
                                                ms_execution_mode_ == kPynativeMode);
       if (graph_compiler_->Fetch(graph_id)->has_flag(kFlagEnableRunGraphBySingleOp)) {
-        MS_LOG(INFO)
+        MS_LOG(ERROR)
           << "Set kFlagEnableRunGraphBySingleOp: require the root_graph and subgraph to have the same markings ";
         root_graph_->set_flag(kFlagEnableRunGraphBySingleOp, true);
       }
@@ -952,6 +954,7 @@ bool IsGraphOutputValueNodeOrParameter(const AnfNodePtr &graph_output, const Vec
 
 void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef *outputs,
                                          const FuncGraphPtr &root_graph) {
+  MS_LOG(ERROR) << "ConstructOutputs";
   MS_EXCEPTION_IF_NULL(actor_set);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(root_graph);

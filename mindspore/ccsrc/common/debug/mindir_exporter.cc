@@ -332,10 +332,12 @@ bool IrExportBuilder::BuildModel(const std::vector<FuncGraphPtr> &child_graphs,
 
   // Because param may be called across graphs, build params of all graphs first.
   auto build_params_attrs = [this](const FuncGraphPtr &graph, mind_ir::GraphProto *const proto) {
+    // 构建parameters
     if (!BuildParameters(graph, proto)) {
       MS_LOG(ERROR) << "Build graph parameters failed.";
       return false;
     }
+    // 构建attrs
     if (!BuildFuncGraphAttrs(graph, proto)) {
       MS_LOG(ERROR) << "Build graph parameters attrs failed.";
       return false;

@@ -108,12 +108,14 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       for (const auto &out : outs) {
         MS_EXCEPTION_IF_NULL(out);
         if (!out->isa<Parameter>() || NodeDeviceAddressExist(real_device_context, out, 0)) {
+          MS_LOG(ERROR) << "node device address exist";
           continue;
         }
         nodes_list.push_back(out);
       }
     }
     if (!item->isa<Parameter>() || NodeDeviceAddressExist(real_device_context, item, 0)) {
+      MS_LOG(ERROR) << "node device address exist";
       continue;
     }
     nodes_list.push_back(item);
