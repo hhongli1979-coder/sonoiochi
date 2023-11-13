@@ -33,45 +33,32 @@ namespace parallel {
 Status AvgPoolInfo::GetAttrs() {
   // kernel_size
   auto kernel_size_value = GetArrayValueFromInputsWithCheck<int64_t>(input_value_, name_, KERNEL_SIZE);
-  if (!kernel_size_value.has_value()) {
-    return FAILED;
-  }
+  MS_CHECK_AND_RETURN_RET(kernel_size_value.has_value(), FAILED, ERROR, "kernel_size must be valid");
   kernel_size_ = kernel_size_value.value();
   // add two 1 in front of kernel size
-  if (kernel_size_.size() != kSizeTwo) {
-    MS_LOG(ERROR) << name_ << ": The size of kernel_size must be 2, but got " << kernel_size_.size();
-    return FAILED;
-  }
+  MS_CHECK_AND_RETURN_RET(
+    kernel_size_.size() == kSizeTwo, FAILED, ERROR,
+    CheckAndConvertUtils::FormatCommMsg(name_, ": The size of kernel_size must be 2, but got ", kernel_size_.size()));
   kernel_size_.insert(kernel_size_.begin(), kSizeTwo, 1);
 
   // pad_mode
   auto pad_opt_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, PAD_MODE);
-  if (!pad_opt_value.has_value()) {
-    return FAILED;
-  }
+  MS_CHECK_AND_RETURN_RET(pad_opt_value.has_value(), FAILED, ERROR, "pad_mode must be valid");
   pad_mode_ = pad_opt_value.value();
-  if (pad_mode_ != POOL_PAD_MODE_VALID && pad_mode_ != POOL_PAD_MODE_SAME) {
-    MS_LOG(ERROR) << name_ << ": The pad_mode value is invalid: " << pad_mode_;
-    return FAILED;
-  }
-
+  MS_CHECK_AND_RETURN_RET(pad_mode_ == POOL_PAD_MODE_VALID || pad_mode_ == POOL_PAD_MODE_SAME, FAILED, ERROR,
+                          CheckAndConvertUtils::FormatCommMsg(name_, ": The pad_mode value is invalid: ", pad_mode_));
   // stride
   auto stride_value = GetArrayValueFromInputsWithCheck<int64_t>(input_value_, name_, STRIDES);
-  if (!stride_value.has_value()) {
-    return FAILED;
-  }
+  MS_CHECK_AND_RETURN_RET(stride_value.has_value(), FAILED, ERROR, "stride must be valid");
   stride_ = stride_value.value();
-  if (stride_.size() != kSizeTwo) {
-    MS_LOG(ERROR) << name_ << ": The size of stride must be 2, but got " << stride_.size();
-    return FAILED;
-  }
+  MS_CHECK_AND_RETURN_RET(
+    stride_.size() == kSizeTwo, FAILED, ERROR,
+    CheckAndConvertUtils::FormatCommMsg(name_, ": The size of stride must be 2, but got ", stride_.size()));
   stride_.insert(stride_.begin(), kSizeTwo, 1);
 
   // format
   auto format_int_opt = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, DATA_FORMAT);
-  if (!format_int_opt.has_value()) {
-    return FAILED;
-  }
+  MS_CHECK_AND_RETURN_RET(format_int_opt.has_value(), FAILED, ERROR, "format must be valid");
   auto format_int = format_int_opt.value();
   std::string format_string;
   if (format_int == 0) {
@@ -83,10 +70,9 @@ Status AvgPoolInfo::GetAttrs() {
     return FAILED;
   }
   format_ = format_string;
-  if (format_ != NCHW) {
-    MS_LOG(ERROR) << name_ << ": The format only support 'NCHW', but got " << format_;
-    return FAILED;
-  }
+  MS_CHECK_AND_RETURN_RET(
+    format_ == NCHW, FAILED, ERROR,
+    CheckAndConvertUtils::FormatCommMsg(name_, ": The format only support 'NCHW', but got ", format_));
 
   MS_LOG(INFO) << name_ << ": The kernel size is " << kernel_size_ << ", pad mode is " << pad_mode_ << ", pad list is "
                << ", stride is " << stride_ << ", format is " << format_;
