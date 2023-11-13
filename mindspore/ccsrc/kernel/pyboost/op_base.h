@@ -42,11 +42,6 @@ class BACKEND_EXPORT Op : public std::enable_shared_from_this<Op> {
 
   void set_grad_func(GradFunc &&grad_func) { grad_func_ = std::move(grad_func); }
 
-  void DoGrad() {
-    MS_EXCEPTION_IF_NULL(grad_func_);
-    grad_func_();
-  }
-
   std::shared_ptr<Op> get_op() { return shared_from_this(); }
 
   void set_primitive(const PrimitivePtr &primitive) { primitive_ = primitive; }
@@ -54,16 +49,14 @@ class BACKEND_EXPORT Op : public std::enable_shared_from_this<Op> {
 
   const std::vector<tensor::TensorPtr> &outputs() const { return outputs_; }
 
-  const tensor::TensorPtr &output(const size_t &idx) {
-    if (idx >= outputs_.size()) {
-      MS_LOG(EXCEPTION) << "idx is out of bounds, idx:" << idx << ", outputs_.size():" << outputs_.size();
-    }
-    return outputs_[idx];
-  }
-
   const std::vector<AbstractBasePtr> &input_abs() const { return input_abs_; }
   const AbstractBasePtr &output_abs() const { return output_abs_; }
   void set_device_context(DeviceContext *device_context) { device_context_ = device_context; }
+  DeviceContext *device_context() const { return device_context_; }
+
+  void DoGrad();
+  const tensor::TensorPtr &output(const size_t &idx);
+
   template <typename T>
   AbstractBasePtr ConvertAbstract(const std::optional<T> &t) {
     if (!t.has_value()) {
@@ -71,27 +64,42 @@ class BACKEND_EXPORT Op : public std::enable_shared_from_this<Op> {
     }
     return t.value()->ToAbstract();
   }
+
   AbstractBasePtr ConvertAbstract(const ValuePtr &t) { return t->ToAbstract(); }
+
   template <typename... T>
-  inline void InferOutput(T &... args) {
+  inline void InferOutput(T &...args) {
     input_abs_.clear();
     (input_abs_.emplace_back(ConvertAbstract(args)), ...);
-    output_abs_ = PyBoostUtils::InferByOpDef(primitive_, input_abs_);
+    auto eval_impl = abstract::GetPrimitiveInferImpl(primitive_);
+    output_abs_ = eval_impl->InferShapeAndType(nullptr, primitive_, input_abs_);
     MS_EXCEPTION_IF_NULL(output_abs_);
     MS_LOG(DEBUG) << "PyBoost infer output " << output_abs_->ToString();
     outputs_.clear();
     PyBoostUtils::CreateOutputTensor(output_abs_, &outputs_, &device_sync_promises_);
   }
+
   tensor::TensorPtr Contiguous(const tensor::TensorPtr &input_tensor) { return ContiguousTensor(input_tensor); }
 
   template <typename... T>
-  void DeviceMalloc(T &... args) {
+  void DeviceMalloc(T &...args) {
     PrepareOpInputs(device_context_, args...);
     PrepareOpOutputs(device_context_, outputs_);
   }
 
-  DeviceContext *device_context() const { return device_context_; }
   const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises() const { return device_sync_promises_; }
+
+  template <typename... InputArgs>
+  std::vector<KernelTensorPtr> GetInputKernelTensors(const InputArgs &...input_args) {
+    std::vector<KernelTensorPtr> input_kernel_tensors;
+    input_kernel_tensors.reserve(sizeof...(input_args));
+    size_t index = 0;
+    auto increase_index_fn = [&index]() { return index++; };
+    ((void)input_kernel_tensors.emplace_back(GetKernelTensor(input_abs_[increase_index_fn()], input_args)), ...);
+    return input_kernel_tensors;
+  }
+
+  std::vector<KernelTensorPtr> GetOutputKernelTensors();
 
  protected:
   std::vector<tensor::TensorPtr> outputs_{};
