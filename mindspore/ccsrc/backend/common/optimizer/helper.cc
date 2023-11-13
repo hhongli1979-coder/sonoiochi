@@ -1182,6 +1182,36 @@ void GetPrimitiveChangeInfo(const PrimitivePtr &prim, std::string *me_name, bool
   }
 }
 
+void CheckInferStatus(const PrimitivePtr &prim, const PrimitivePtr &prim_clone,
+                      const AbstractBasePtrList &infer_spec_list, const AbstractBasePtr &orig_abs,
+                      AbstractBasePtr *out_abs, const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(prim);
+  MS_EXCEPTION_IF_NULL(prim_clone);
+  MS_EXCEPTION_IF_NULL(orig_abs);
+  MS_EXCEPTION_IF_NULL(out_abs);
+  MS_EXCEPTION_IF_NULL(cnode);
+  if (auto shape_optional = abstract::InferShapeByFuncImpl(prim_clone, infer_spec_list); shape_optional.has_value()) {
+    (*out_abs) = orig_abs->Clone();
+    (*out_abs)->set_shape(shape_optional.value());
+  } else if (auto found = abstract::GetBackendPrimitiveInferImpl(prim_clone); found.has_value()) {
+    auto infer = found.value();
+    MS_EXCEPTION_IF_CHECK_FAIL(infer.IsImplInferShapeAndType(), "There is no infer-shape implement for backend!");
+    if (common::AnfAlgo::IsDynamicSequence(cnode)) {
+      (*out_abs) = infer.InferShapeAndType(nullptr, prim_clone, infer_spec_list);
+    } else {
+      (*out_abs) = orig_abs->Clone();
+      auto shape = infer.InferShape(prim_clone, infer_spec_list);
+      if (shape == nullptr) {
+        MS_LOG(EXCEPTION) << "Infer shape with backend function failed";
+      }
+      (*out_abs)->set_shape(shape);
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Get infer functions failed, the operator is not support dynamic shape yet, primitive name:"
+                      << prim->name() << " primitive type:" << prim->type_name();
+  }
+}
+
 void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spec_list, const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(prim);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -1212,26 +1242,7 @@ void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spe
   }
 
   auto infer_spec_list = RectifyAbstract(prim_clone, args_spec_list);
-  if (auto shape_optional = abstract::InferShapeByFuncImpl(prim_clone, infer_spec_list); shape_optional.has_value()) {
-    out_abs = old_abs->Clone();
-    out_abs->set_shape(shape_optional.value());
-  } else if (auto found = abstract::GetBackendPrimitiveInferImpl(prim_clone); found.has_value()) {
-    auto infer = found.value();
-    MS_EXCEPTION_IF_CHECK_FAIL(infer.IsImplInferShapeAndType(), "There is no infer-shape implement for backend!");
-    if (common::AnfAlgo::IsDynamicSequence(cnode)) {
-      out_abs = infer.InferShapeAndType(nullptr, prim_clone, infer_spec_list);
-    } else {
-      out_abs = old_abs->Clone();
-      auto shape = infer.InferShape(prim_clone, infer_spec_list);
-      if (shape == nullptr) {
-        MS_LOG(EXCEPTION) << "Infer shape with backend function failed";
-      }
-      out_abs->set_shape(shape);
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "Get infer functions failed, the operator is not support dynamic shape yet, primitive name:"
-                      << prim->name() << " primitive type:" << prim->type_name();
-  }
+  CheckInferStatus(prim, prim_clone, infer_spec_list, old_abs, &out_abs, cnode);
 
   if (prim_clone != prim) {
     *prim = *prim_clone;
