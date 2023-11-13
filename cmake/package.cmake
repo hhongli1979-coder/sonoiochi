@@ -335,6 +335,15 @@ if(ENABLE_AKG AND CMAKE_SYSTEM_NAME MATCHES "Linux")
                 COMPONENT mindspore
         )
     endif()
+
+    set(AKG_CUSTOM_DIR ${CMAKE_BINARY_DIR}/ms_akg)
+    if(EXISTS ${AKG_CUSTOM_DIR})
+        install(
+            DIRECTORY ${AKG_CUSTOM_DIR}
+            DESTINATION ${INSTALL_PY_DIR}/
+            COMPONENT mindspore
+        )
+    endif()
 endif()
 
 if(EXISTS ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/dataset)
