@@ -473,6 +473,13 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   MS_LOG(ERROR) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
   MS_LOG(ERROR) << "segment id hash : " << segment->segment_id_;
+  
+  auto cached_kernel_graph = session_->ConstructKernelGraphWithCompliationCache(segment->nodes_[0]->func_graph(), segment);
+  if (cached_kernel_graph != nullptr) {
+    MS_LOG(ERROR) << "Load cached kernel graph success : " << cached_kernel_graph;
+    return cached_kernel_graph->graph_id();
+  }
+
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
@@ -480,6 +487,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
     session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   SetGraphDependency(kernel_graph, segment);
+  kernel_graph->func_graph_ref_ = segment->nodes_[0]->func_graph();
   return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
 }
 
@@ -811,6 +819,13 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
       profiler_manage_inst->SetNetDynamicShapeStatus();
     }
   }
+
+  // 导出后端graph
+  // After compilation, try to export compilation cache.
+  MS_LOG(ERROR) << "try to export compilation cache.";
+  std::vector<KernelGraphPtr> kernel_graphs{graph};
+  MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << graph->func_graph_ref_->ToString() << ", size : " << kernel_graphs.size();
+  session_->CacheKernelGraphs(graph->func_graph_ref_, kernel_graphs);
 
   if (export_compile_cache_) {
     session_->CacheKernelGraph(graph);
