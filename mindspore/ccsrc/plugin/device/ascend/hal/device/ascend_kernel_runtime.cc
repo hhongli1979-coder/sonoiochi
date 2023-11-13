@@ -68,6 +68,7 @@
 
 #include "kernel/framework_utils.h"
 #include "plugin/device/ascend/hal/common/platform_info_util.h"
+#include "transform/acl_ir/op_api_exec.h"
 using std::vector;
 constexpr uint32_t kProfilingMaxTaskIdInStream = 65531;
 constexpr uint32_t kDefaultHcclExecTimeout = 1800;
@@ -283,7 +284,7 @@ void AscendKernelRuntime::ReleaseDeviceRes() {
   if (runtime_core_ != nullptr) {
     runtime_core_->RegTaskFailCallback(true);
   }
-
+  transform::AclnnFinalize();
   (void)ResetDevice(device_id);
   current_graph_ = nullptr;
   initialized_ = false;
