@@ -218,6 +218,24 @@ uint32_t DiagonalCpuKernel::Compute(CpuKernelContext &ctx) {
       return DoComputeType<float>(ctx);
     case DT_DOUBLE:
       return DoComputeType<double>(ctx);
+    case DT_INT8:
+      return DoComputeType<std::int8_t>(ctx);
+    case DT_INT16:
+      return DoComputeType<std::int16_t>(ctx);
+    case DT_INT32:
+      return DoComputeType<std::int32_t>(ctx);
+    case DT_INT64:
+      return DoComputeType<std::int64_t>(ctx);
+    case DT_UINT8:
+      return DoComputeType<std::uint8_t>(ctx);
+    case DT_UINT16:
+      return DoComputeType<std::uint16_t>(ctx);
+    case DT_UINT32:
+      return DoComputeType<std::uint32_t>(ctx);
+    case DT_UINT64:
+      return DoComputeType<std::uint64_t>(ctx);
+    case DT_FLOAT16:
+      return DoComputeType<Eigen::half>(ctx);
     default:
       KERNEL_LOG_ERROR("[Diagonal]: Diagonal kernel data type [%s] not support.", DTypeStr(data_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
