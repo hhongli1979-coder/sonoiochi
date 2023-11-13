@@ -1023,6 +1023,18 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_value_type('max', max, (int, float,), 'Tensor.histc')
         return tensor_operator_registry.get('histc')(self, bins, float(min), float(max))
 
+    def histogram(self, bins, *, range=None, weight=None, density=False):
+        """
+        For details, please refer to :func:`mindspore.ops.histogram`.
+        """
+        return tensor_operator_registry.get('histogram')(self, bins, range=range, weight=weight, density=density)
+
+    def histogramdd(self, bins, *, range=None, weight=None, density=False):
+        """
+        For details, please refer to :func:`mindspore.ops.histogramdd`.
+        """
+        return tensor_operator_registry.get('histogramdd')(self, bins, range=range, weight=weight, density=density)
+
     def geqrf(self):
         """
         For details, please refer to :func:`mindspore.ops.geqrf`.

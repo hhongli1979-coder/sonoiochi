@@ -230,6 +230,20 @@ def histc(x, bins=100, min=0., max=0.):
     return F.histc(x, bins, min, max)
 
 
+def histogramdd(input, bins, *, range=None, weight=None, density=False):
+    """
+    For details, please refer to :func:`mindspore.ops.histogramdd`.
+    """
+    return F.histogramdd(input, bins, range=range, weight=weight, density=density)
+
+
+def histogram(input, bins, *, range=None, weight=None, density=False):
+    """
+    For details, please refer to :func:`mindspore.ops.histogram`.
+    """
+    return F.histogram(input, bins, range=range, weight=weight, density=density)
+
+
 def geqrf(x):
     """
     For details, please refer to :func:`mindspore.ops.geqrf`.
