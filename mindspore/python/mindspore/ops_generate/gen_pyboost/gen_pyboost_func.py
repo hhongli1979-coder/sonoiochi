@@ -384,6 +384,7 @@ def generate_inplace_process_cpp_code(op_proto):
     else:
         return ''
 
+
 class OpTemplateConverter:
     def __init__(self, op_proto):
         self.op_proto = op_proto
@@ -393,15 +394,16 @@ class OpTemplateConverter:
         self.call_args_types = self.parse_call_args_types(op_proto.op_args)
         self.call_args_with_types = self.parse_call_args_with_types(self.call_args, self.call_args_types)
         self.need_malloc_tensors = self.parse_need_malloc_tensors(op_proto.op_args, self.call_args)
-        self.call_args_after_convert, self.value_tuple_convert, self.const_number_convert = self.op_args_converter(op_proto.op_args, self.call_args)
-
+        self.call_args_after_convert, self.value_tuple_convert, self.const_number_convert = self.op_args_converter(
+            op_proto.op_args, self.call_args)
+        self.return_type = self.parse_return_type(op_proto)
 
     def parse_op_name(self, name):
         op_name = name
         if op_name.endswith('Ext'):
             op_name = op_name[:-3]
         return op_name
-    
+
     def parse_functional_name(self, name):
         functional_name = name
         if functional_name.endswith('ext'):
@@ -419,7 +421,6 @@ class OpTemplateConverter:
                 call_arg = op_arg.arg_name
             call_args.append(call_arg)
         return call_args
-    
 
     def parse_call_args_types(self, op_args):
         call_args_types = []
@@ -429,16 +430,16 @@ class OpTemplateConverter:
                 is_optional = True
             call_args_types.append(get_input_dtype(op_arg.arg_dtype, is_optional))
         return call_args_types
-    
+
     def parse_need_malloc_tensors(self, op_args, call_args):
         need_malloc_tensors = []
         for op_arg, call_arg in zip(op_args, call_args):
             if pyboost_utils.is_tensor(op_arg):
                 call_arg = op_arg.arg_name + "_tensor"
                 need_malloc_tensors.append(call_arg)
-            
+
             if tuple_input_to_cpp_type(op_arg.arg_dtype) and pyboost_utils.is_tensor_list(op_arg):
-                    need_malloc_tensors.append(call_arg + "_vector")
+                need_malloc_tensors.append(call_arg + "_vector")
         return need_malloc_tensors
 
     def parse_call_args_with_types(self, call_args, call_args_types):
@@ -446,7 +447,20 @@ class OpTemplateConverter:
         for type_name, arg_name in zip(call_args_types, call_args):
             call_args_with_types.append("const " + type_name + " &" + arg_name)
         return call_args_with_types
-    
+
+    def parse_return_type(self, op_proto):
+        """ parse return type of op.Call """
+        returns_type = []
+        for return_obj in op_proto.returns:
+            returns_type.append(get_return_type(return_obj.arg_dtype))
+        if len(returns_type) == 1:
+            cpp_func_return = returns_type[0]
+        elif len(returns_type) > 1:
+            cpp_func_return = "std::tuple<{}>".format(','.join(s for s in returns_type))
+        else:
+            raise Exception("No return found")
+        return cpp_func_return
+
     def op_args_converter(self, op_args, call_args):
         """Convert ValutePtr to cpp data type"""
         call_args_after_convert = []
@@ -493,7 +507,7 @@ def generate_pyboost_op_cpp_code(work_path, yaml_data, pyboost_yaml_data):
 
         call_args_with_types = converter.call_args_with_types
 
-        cpp_func_return = generate_pyboost_op_func_return_type(op_proto)
+        cpp_func_return = converter.return_type
         op_outputs, call_func_outputs = generate_pyboost_outputs(op_proto)
         inplace_process = generate_inplace_process_cpp_code(op_proto)
 
