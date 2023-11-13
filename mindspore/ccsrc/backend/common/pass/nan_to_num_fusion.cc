@@ -30,6 +30,38 @@ const BaseRef NanToNumFusion::DefinePattern() const {
   return VectorRef({prim::kPrimNanToNum, Xs});
 }
 
+void SetInfinityAttr(std::string attr_name, std::string input_name, const TypeId &dtype_id, const PrimitivePtr &prim,
+                     const CNodePtr &cnode) {
+  bool is_neginf = input_name == "neginf";
+  auto attr_ptr = prim->GetAttr(attr_name);
+  if (attr_ptr != nullptr && GetValue<bool>(attr_ptr)) {
+    size_t idx = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), input_name);
+    ValuePtr inf_value;
+    ValuePtr float_inf_value =
+      is_neginf ? MakeValue(std::numeric_limits<float>::lowest()) : MakeValue(std::numeric_limits<float>::max());
+    ValuePtr half_inf_value = is_neginf ? MakeValue(static_cast<float>(std::numeric_limits<float16>::lowest()))
+                                        : MakeValue(static_cast<float>(std::numeric_limits<float16>::max()));
+    if (dtype_id == kNumberTypeFloat32) {
+      common::AnfAlgo::SetNodeAttr(input_name, float_inf_value, cnode);
+      inf_value = float_inf_value;
+    } else if (dtype_id == kNumberTypeFloat16) {
+      common::AnfAlgo::SetNodeAttr(input_name, half_inf_value, cnode);
+      inf_value = half_inf_value;
+    } else {
+      MS_EXCEPTION(TypeError) << "For '" << prim->name()
+                              << "', the input dtype must be float32 or float16, but got: " << TypeIdToString(dtype_id)
+                              << ".";
+    }
+
+    if (idx != SIZE_MAX) {
+      auto neginf_node = common::AnfAlgo::GetInputNode(cnode, idx);
+      if (utils::isa<ValueNodePtr>(neginf_node)) {
+        neginf_node->cast<ValueNodePtr>()->set_value(inf_value);
+      }
+    }
+  }
+}
+
 const AnfNodePtr NanToNumFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node, const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
@@ -58,42 +90,44 @@ const AnfNodePtr NanToNumFusion::Process(const FuncGraphPtr &graph, const AnfNod
       }
     }
   }
-  auto posinf_none = prim->GetAttr("posinf_none");
-  if (posinf_none != nullptr && GetValue<bool>(posinf_none)) {
-    size_t idx = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), "posinf");
-    ValuePtr posinf = MakeValue(std::numeric_limits<float>::max());
-    if (dtype_id == kNumberTypeFloat32) {
-      common::AnfAlgo::SetNodeAttr("posinf", MakeValue(std::numeric_limits<float>::max()), cnode);
-    } else if (dtype_id == kNumberTypeFloat16) {
-      common::AnfAlgo::SetNodeAttr("posinf", MakeValue(static_cast<float>(std::numeric_limits<float16>::max())), cnode);
-      posinf = MakeValue(static_cast<float>(std::numeric_limits<float16>::max()));
-    }
-    if (idx != SIZE_MAX) {
-      auto posinf_node = common::AnfAlgo::GetInputNode(cnode, idx);
-      if (utils::isa<ValueNodePtr>(posinf_node)) {
-        posinf_node->cast<ValueNodePtr>()->set_value(posinf);
-      }
-    }
-  }
-  auto neginf_none = prim->GetAttr("neginf_none");
-  if (neginf_none != nullptr && GetValue<bool>(neginf_none)) {
-    size_t idx = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), "neginf");
-    ValuePtr neginf = MakeValue(std::numeric_limits<float>::lowest());
-    if (dtype_id == kNumberTypeFloat32) {
-      common::AnfAlgo::SetNodeAttr("neginf", MakeValue(std::numeric_limits<float>::lowest()), cnode);
-    } else if (dtype_id == kNumberTypeFloat16) {
-      common::AnfAlgo::SetNodeAttr("neginf", MakeValue(static_cast<float>(std::numeric_limits<float16>::lowest())),
-                                   cnode);
-      neginf = MakeValue(static_cast<float>(std::numeric_limits<float16>::lowest()));
-    }
-    if (idx != SIZE_MAX) {
-      auto neginf_node = common::AnfAlgo::GetInputNode(cnode, idx);
-      if (utils::isa<ValueNodePtr>(neginf_node)) {
-        neginf_node->cast<ValueNodePtr>()->set_value(neginf);
-      }
-    }
-  }
+  // auto posinf_none = prim->GetAttr("posinf_none");
+  // if (posinf_none != nullptr && GetValue<bool>(posinf_none)) {
+  //   size_t idx = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), "posinf");
+  //   ValuePtr posinf = MakeValue(std::numeric_limits<float>::max());
+  //   if (dtype_id == kNumberTypeFloat32) {
+  //     common::AnfAlgo::SetNodeAttr("posinf", MakeValue(std::numeric_limits<float>::max()), cnode);
+  //   } else if (dtype_id == kNumberTypeFloat16) {
+  //     common::AnfAlgo::SetNodeAttr("posinf", MakeValue(static_cast<float>(std::numeric_limits<float16>::max())),
+  //     cnode); posinf = MakeValue(static_cast<float>(std::numeric_limits<float16>::max()));
+  //   }
+  //   if (idx != SIZE_MAX) {
+  //     auto posinf_node = common::AnfAlgo::GetInputNode(cnode, idx);
+  //     if (utils::isa<ValueNodePtr>(posinf_node)) {
+  //       posinf_node->cast<ValueNodePtr>()->set_value(posinf);
+  //     }
+  //   }
+  // }
+  // auto neginf_none = prim->GetAttr("neginf_none");
+  // if (neginf_none != nullptr && GetValue<bool>(neginf_none)) {
+  //   size_t idx = ops::GetInputIndexByName(common::AnfAlgo::GetCNodeName(cnode), "neginf");
+  //   ValuePtr neginf = MakeValue(std::numeric_limits<float>::lowest());
+  //   if (dtype_id == kNumberTypeFloat32) {
+  //     common::AnfAlgo::SetNodeAttr("neginf", MakeValue(std::numeric_limits<float>::lowest()), cnode);
+  //   } else if (dtype_id == kNumberTypeFloat16) {
+  //     common::AnfAlgo::SetNodeAttr("neginf", MakeValue(static_cast<float>(std::numeric_limits<float16>::lowest())),
+  //                                  cnode);
+  //     neginf = MakeValue(static_cast<float>(std::numeric_limits<float16>::lowest()));
+  //   }
+  //   if (idx != SIZE_MAX) {
+  //     auto neginf_node = common::AnfAlgo::GetInputNode(cnode, idx);
+  //     if (utils::isa<ValueNodePtr>(neginf_node)) {
+  //       neginf_node->cast<ValueNodePtr>()->set_value(neginf);
+  //     }
+  //   }
+  // }
 
+  SetInfinityAttr("posinf_none", "posinf", dtype_id, prim, cnode);
+  SetInfinityAttr("neginf_none", "neginf", dtype_id, prim, cnode);
   return cnode;
 }
 }  // namespace opt
