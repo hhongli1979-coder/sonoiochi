@@ -26,15 +26,19 @@
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "ir/anf.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pybind_api/ir/primitive_py.h"
 #include "pipeline/jit/ps/parse/parse.h"
+#endif
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/tensor_future.h"
 
 namespace mindspore {
 namespace pynative {
+#ifndef MSLITE_DISABLE_PYBIND11
 namespace py = pybind11;
+#endif
 const size_t kDefaultContainerSize = 5000;
 
 struct BaseOpRunInfo {
@@ -137,7 +141,9 @@ struct FrontendOpRunInfo {
   // Hold tensorGradType
   std::vector<std::string> input_value_id{};
   stub::StubNodePtr stub_output{nullptr};
+#ifndef MSLITE_DISABLE_PYBIND11
   std::vector<Signature> signatures{};
+#endif
   AsyncStatus async_status;
   mindspore::HashSet<size_t> input_to_attr{};
   std::vector<DeviceAddressPromisePtr> device_sync_promises;
@@ -160,7 +166,9 @@ struct InputArgsInfo {
 
   bool has_custom_bprop{false};
   bool has_sens{false};
+#ifndef MSLITE_DISABLE_PYBIND11
   PrimitivePyPtr custom_bprop_prim{nullptr};
+#endif
   ValuePtr out_value{nullptr};
   std::string obj_id;
   std::string cell_id;

@@ -34,7 +34,9 @@
 #include "ops/op_def.h"
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#endif
 #include "include/common/profiler.h"
 #include "backend/common/graph_kernel/symbol_engine/symbol_engine.h"
 #include "backend/operator/ops_backend_infer_function.h"
@@ -259,6 +261,40 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
                     << node->fullname_with_scope();
 }
 
+#ifndef MSLITE_DISABLE_PYBIND11
+tensor::TensorPtr GetDependValueTensor(const std::vector<device::DeviceAddressPtr> &device_address_list,
+                                       const std::vector<tensor::TensorPtr> &input_tensors, size_t index) {
+  if (index >= input_tensors.size()) {
+    MS_LOG(EXCEPTION) << "Input index: " << index << "is large than the input tensor's size " << input_tensors.size();
+  }
+
+  if (input_tensors[index] != nullptr) {
+    return input_tensors[index];
+  }
+
+  if (index >= device_address_list.size()) {
+    MS_LOG(EXCEPTION) << "Input index: " << index << "is large than the input device addresses's size "
+                      << device_address_list.size();
+  }
+
+  auto output_addr = device_address_list[index];
+  if (output_addr != nullptr && output_addr->IsPtrValid()) {
+    auto type = output_addr->type_id();
+    auto shape = output_addr->host_shape();
+    auto tensor = std::make_shared<tensor::Tensor>(type, shape);
+    tensor->set_device_address(output_addr, false);
+    uint64_t start_time = 0;
+    PROFILER_START(start_time);
+    tensor->data_sync();
+    PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferDataSync,
+                 runtime::kDefaultOpName, true);
+    return tensor;
+  }
+
+  MS_LOG(EXCEPTION) << "There is no valid data for depend value";
+}
+#endif
+
 abstract::AbstractBasePtr MakeNewAbstractByScalar(const tensor::TensorPtr &depended_value) {
   abstract::AbstractBasePtr new_abs;
   MS_EXCEPTION_IF_NULL(depended_value);
@@ -371,6 +407,7 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
   } else {
     MS_LOG(EXCEPTION) << "Unsupported abstract type:" << abs->ToString();
   }
+#ifndef MSLITE_DISABLE_PYBIND11
   // Set user data for PyExecute infer.
   if (input->has_user_data<kernel::PyExecuteOutputUserData>()) {
     const auto &output_data = input->user_data<kernel::PyExecuteOutputUserData>();
@@ -386,6 +423,7 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
         user_data->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key));
     }
   }
+#endif
   return new_abs;
 }
 
@@ -538,7 +576,9 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
   auto input_size = common::AnfAlgo::GetInputTensorNum(cnode);
   bool skip_nop_node = !context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
   bool has_py_execute_data = false;
+#ifndef MSLITE_DISABLE_PYBIND11
   kernel::PyExecuteOutputUserDataPtr list_user_data = nullptr;
+#endif
   std::vector<size_t> list_start_index;
   for (size_t i = 0; i < input_size; i++) {
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i, false);
@@ -561,6 +601,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
       MS_EXCEPTION_IF_NULL(updated_abs);
       MS_EXCEPTION_IF_NULL(real_input);
       MS_EXCEPTION_IF_NULL(real_input->abstract());
+#ifndef MSLITE_DISABLE_PYBIND11
       if (updated_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
         has_py_execute_data = true;
         if (IsPrimitiveCNode(real_input, prim::kPrimPyExecute) &&
@@ -572,6 +613,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
           }
         }
       }
+#endif
       (void)args_spec_list.emplace_back(updated_abs);
     } else {
       auto abs = real_input->abstract();
@@ -725,6 +767,113 @@ void InferOp(const CNodePtr &cnode, void *args) {
   kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
   kernel::SetArgsToCNode(cnode, update);
 }
+
+#ifndef MSLITE_DISABLE_PYBIND11
+void InferShape(std::map<uint32_t, tensor::TensorPtr> *depend_tensor_map,
+                const pynative::ExecuteKernelInfo &execute_kernel,
+                const std::vector<tensor::TensorPtr> &input_tensors) {
+  MS_EXCEPTION_IF_NULL(execute_kernel.kernel_);
+  MS_EXCEPTION_IF_NULL(depend_tensor_map);
+  MS_LOG(DEBUG) << "InferShape start, node:" << execute_kernel.kernel_->fullname_with_scope();
+  std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(execute_kernel.kernel_);
+
+  depend_tensor_map->clear();
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  AbstractBasePtrList args_spec_list;
+  auto primitive = execute_kernel.primitive_;
+  auto input_size = execute_kernel.inputs_device_address_.size();
+  for (size_t i = 0; i < input_size; i++) {
+    auto input_address = execute_kernel.inputs_device_address_[i];
+    MS_EXCEPTION_IF_NULL(input_address);
+    if (depend_list.find(i) != depend_list.end()) {
+      auto depended_value = GetDependValueTensor(execute_kernel.inputs_device_address_, input_tensors, i);
+      MS_EXCEPTION_IF_NULL(depended_value);
+      auto ret2 = depend_tensor_map->try_emplace(i, depended_value);
+      if (!ret2.second) {
+        MS_LOG(EXCEPTION) << "Insert map failed.";
+      }
+      (void)args_spec_list.emplace_back(depended_value->ToAbstract());
+    } else {
+      auto abs =
+        std::make_shared<abstract::AbstractTensor>(TypeIdToType(input_address->type_id()), input_address->host_shape());
+      (void)args_spec_list.emplace_back(abs);
+    }
+  }
+
+  CppInferShape(primitive, args_spec_list, execute_kernel.kernel_);
+}
+#endif
+
+void UpdateOutputDeviceShape(const std::vector<device::DeviceAddressPtr> &output_device_address_list,
+                             const AbstractBasePtr &abstract) {
+  auto output_num = output_device_address_list.size();
+  MS_EXCEPTION_IF_NULL(abstract);
+  if (abstract->isa<abstract::AbstractTuple>()) {
+    auto abstract_tuple = abstract->cast<abstract::AbstractTuplePtr>();
+    MS_EXCEPTION_IF_NULL(abstract_tuple);
+    for (size_t i = 0; i < output_num; ++i) {
+      auto real_abs = abstract_tuple->elements()[i];
+      MS_EXCEPTION_IF_NULL(real_abs);
+      MS_EXCEPTION_IF_NULL(output_device_address_list[i]);
+      output_device_address_list[i]->set_host_shape(BaseShapeToShape(real_abs->BuildShape()));
+    }
+  } else {
+    MS_EXCEPTION_IF_NULL(output_device_address_list[0]);
+    output_device_address_list[0]->set_host_shape(BaseShapeToShape(abstract->BuildShape()));
+  }
+}
+
+#ifndef MSLITE_DISABLE_PYBIND11
+kernel::KernelArgs GetKernelArgsForNode(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
+                                        const kernel::KernelArgs &kernel_args) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  UpdateOutputDeviceShape(execute_kernel.outputs_device_address_, cnode->abstract());
+
+  auto kernel_mod_type = kernel_mod->GetKernelModType();
+  auto update = kernel::AbstractArgsFromDeviceAddress(kernel_mod, execute_kernel.inputs_device_address_,
+                                                      execute_kernel.outputs_device_address_, cnode->abstract());
+  update.depend_tensor_map = kernel_args.depend_tensor_map;
+  kernel::SetInputsByDependMap(update.depend_tensor_map, &update.inputs, IsCpuKernelMod(kernel_mod_type));
+  return update;
+}
+
+kernel::KernelArgs InferOp(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
+                           const std::vector<tensor::TensorPtr> &input_tensors) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+
+  kernel::KernelArgs kernel_args;
+  InferShape(&kernel_args.depend_tensor_map, execute_kernel, input_tensors);
+
+  return GetKernelArgsForNode(cnode, execute_kernel, kernel_args);
+}
+
+kernel::KernelArgs SetOpArgs(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
+                             const std::vector<tensor::TensorPtr> &input_tensors) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  kernel::KernelArgs kernel_args;
+  std::set<int64_t> depend_list = abstract::GetValueDependArgIndices(cnode);
+  auto input_size = execute_kernel.inputs_device_address_.size();
+  for (size_t i = 0; i < input_size; i++) {
+    if (depend_list.find(i) != depend_list.end()) {
+      auto depended_value = GetDependValueTensor(execute_kernel.inputs_device_address_, input_tensors, i);
+      auto ret2 = kernel_args.depend_tensor_map.try_emplace(i, depended_value);
+      if (!ret2.second) {
+        MS_LOG(EXCEPTION) << "Insert map failed.";
+      }
+    }
+  }
+
+  return GetKernelArgsForNode(cnode, execute_kernel, kernel_args);
+}
+#endif
 
 CustomActorNodeManager &CustomActorNodeManager::Instance() {
   static CustomActorNodeManager instance{};

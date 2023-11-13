@@ -3,7 +3,7 @@ if(MSLITE_ENABLE_CONVERTER)
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     set(USE_GLOG on)
-    if(MSLITE_ENABLE_MODEL_ENCRYPTION)
+    if(MSLITE_ENABLE_MODEL_ENCRYPTION AND MSLITE_EXTERNAL_LIBS)
         add_compile_definitions(ENABLE_OPENSSL)
     endif()
 
