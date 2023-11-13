@@ -47,6 +47,14 @@
     }                                    \
   } while (0)
 
+#define MS_CHECK_AND_RETURN_RET(cond, ret, level, msg) \
+  do {                                                 \
+    if (MS_UNLIKELY(!(cond))) {                        \
+      MS_LOG(level) << (msg);                          \
+      return ret;                                      \
+    }                                                  \
+  } while (0)
+
 namespace mindspore::ops {
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,   kUInt16,
                                               kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBFloat16};

@@ -54,31 +54,27 @@ abstract::TupleShapePtr ConcatOffsetV1InferShape(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckInteger("input axis shape rank", SizeToLong(axis_rank), kEqual, kAxisRank,
                                            prim_name);
   // check x shape and infer y shape
-  bool is_tuple_x = CheckAndConvertUtils::IsTuple(input_args[kInputIndex1]);
-  bool is_list_x = CheckAndConvertUtils::IsList(input_args[kInputIndex1]);
-  if ((!is_tuple_x) && (!is_list_x)) {
-    MS_EXCEPTION(TypeError) << "For [" << prim_name << "] should have ListTensor or TupleTensor input but get "
-                            << input_args[kInputIndex1]->GetType()->ToString();
-  }
   auto idx_shape_ptr = input_args[kInputIndex1]->GetShape();
   MS_EXCEPTION_IF_NULL(idx_shape_ptr);
   size_t idx_size;
   abstract::BaseShapePtrList idx_shapes{};
-  if (is_tuple_x) {
+  if (CheckAndConvertUtils::IsTuple(input_args[kInputIndex1])) {
     auto shape_tuple = idx_shape_ptr->cast<abstract::TupleShapePtr>();
     idx_shapes = shape_tuple->shape();
     idx_size = shape_tuple->size();
-  } else {
+  } else if (CheckAndConvertUtils::IsList(input_args[kInputIndex1])) {
     auto shape_list = idx_shape_ptr->cast<abstract::ListShapePtr>();
     idx_shapes = shape_list->shape();
     idx_size = shape_list->size();
+  } else {
+    MS_EXCEPTION(TypeError) << "For [" << prim_name << "] should have ListTensor or TupleTensor input but get "
+                            << input_args[kInputIndex1]->GetType()->ToString();
   }
 
   (void)CheckAndConvertUtils::CheckInteger("input x tensor num", SizeToLong(idx_size), kGreaterEqual, kXTensorNum,
                                            prim_name);
   auto tensor0_shape = idx_shapes[0]->GetShapeVector();
-  auto tensor0_rank = tensor0_shape.size();
-  (void)CheckAndConvertUtils::CheckInteger("input x tensor0 shape rank", SizeToLong(tensor0_rank), kEqual,
+  (void)CheckAndConvertUtils::CheckInteger("input x tensor0 shape rank", SizeToLong(tensor0_shape.size()), kEqual,
                                            kXTensorRankOrElemNum, prim_name);
   auto tensor0_numelement = tensor0_shape[0];
   (void)CheckAndConvertUtils::CheckInteger("element num in input x tensor0", SizeToLong(tensor0_numelement),
@@ -86,14 +82,12 @@ abstract::TupleShapePtr ConcatOffsetV1InferShape(const PrimitivePtr &primitive,
   for (size_t i = 1; i < idx_size; ++i) {
     std::string tensori = "tensor" + std::to_string(i);
     auto tensori_shape = idx_shapes[i]->GetShapeVector();
-    auto tensori_rank = tensori_shape.size();
-    (void)CheckAndConvertUtils::CheckInteger("input x " + tensori + " shape rank", SizeToLong(tensori_rank), kEqual,
-                                             kXTensorRankOrElemNum, prim_name);
-    auto tensori_numelement = tensori_shape[0];
-    if (tensori_numelement != tensor0_numelement) {
+    (void)CheckAndConvertUtils::CheckInteger("input x " + tensori + " shape rank", SizeToLong(tensori_shape.size()),
+                                             kEqual, kXTensorRankOrElemNum, prim_name);
+    if (tensori_shape[0] != tensor0_numelement) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name << "', tensor" << i << " element num in input x should be "
                                << tensor0_numelement << ", which is element num of tensor0"
-                               << ", but got " << tensori_numelement << ".";
+                               << ", but got " << tensori_shape[0] << ".";
     }
   }
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>(idx_size, idx_shapes[0]));
