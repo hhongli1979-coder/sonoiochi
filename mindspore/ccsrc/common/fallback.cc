@@ -25,21 +25,24 @@
 
 namespace mindspore {
 namespace fallback {
-static std::queue<py::object> py_execute_output_queue = std::queue<py::object>();
+static std::unordered_map<std::string, py::object> py_execute_output_map =
+  std::unordered_map<std::string, py::object>();
 
-bool HasPyExecuteOutput() { return !py_execute_output_queue.empty(); }
+bool HasPyExecuteOutput(const std::string &key) {
+  return py_execute_output_map.find(key) != py_execute_output_map.end();
+}
 
-py::object PopPyExecuteOutput() {
-  auto output = py_execute_output_queue.front();
-  MS_LOG(DEBUG) << "output: " << output;
-  py_execute_output_queue.pop();
+py::object GetPyExecuteOutput(const std::string &key) {
+  auto iter = py_execute_output_map.find(key);
+  if (iter == py_execute_output_map.end()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Do not find PyExecute output for key: " << key;
+  }
+  auto output = iter->second;
+  py_execute_output_map.erase(iter);
   return output;
 }
 
-void PushPyExecuteOutput(const py::object &output) {
-  MS_LOG(DEBUG) << "output: " << output;
-  py_execute_output_queue.push(output);
-}
+void AddPyExecuteOutput(const std::string &key, const py::object &output) { py_execute_output_map[key] = output; }
 
 int GetJitSyntaxLevel() {
   // Get jit_syntax_level from environment variable 'MS_DEV_JIT_SYNTAX_LEVEL'.

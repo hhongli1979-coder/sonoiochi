@@ -161,7 +161,9 @@ class PyExecuteInitializer {
         MS_EXCEPTION(TypeError) << "PyExecute node output can not contain stub tensor.";
       }
       MS_LOG(DEBUG) << "Python output type: " << py::str(output.get_type()) << ", output: " << output;
-      fallback::PushPyExecuteOutput(output);
+      auto fullname_with_scope = script_abs->user_data<std::string>("__fullname__");
+      MS_EXCEPTION_IF_NULL(fullname_with_scope);
+      fallback::AddPyExecuteOutput(*fullname_with_scope, output);
       if (py::isinstance<tensor::Tensor>(output) || IsStubTensor(output)) {
         const auto &tensor = IsStubTensor(output) ? ConvertStubTensor(output) : output.cast<tensor::TensorPtr>();
         const auto &infer_shape = std::make_shared<abstract::Shape>(tensor->shape());
@@ -193,6 +195,11 @@ class PyExecuteInitializer {
     std::function<void(void)> default_error_handler;
     HandleExceptionRethrow(
       [&res, &cnode, &primitive, &args_abs_list]() {
+        const auto &node_fullname_with_scope = cnode->fullname_with_scope();
+        constexpr size_t script_index = 0;
+        auto script_abs = args_abs_list[script_index];
+        MS_EXCEPTION_IF_NULL(script_abs);
+        script_abs->set_user_data("__fullname__", std::make_shared<std::string>(node_fullname_with_scope));
         res = opt::CppInferShapeAndType(primitive, args_abs_list);
         MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << cnode->abstract()
                       << " to " << res;

@@ -17,6 +17,8 @@
 #ifndef MINDSPORE_CCSRC_INCLUDE_COMMON_FALLBACK_H_
 #define MINDSPORE_CCSRC_INCLUDE_COMMON_FALLBACK_H_
 
+#include <string>
+
 #include "include/common/visible.h"
 #include "pybind11/pybind11.h"
 #include "ir/value.h"
@@ -25,9 +27,9 @@ namespace py = pybind11;
 
 namespace mindspore {
 namespace fallback {
-COMMON_EXPORT bool HasPyExecuteOutput();
-COMMON_EXPORT py::object PopPyExecuteOutput();
-COMMON_EXPORT void PushPyExecuteOutput(const py::object &output);
+COMMON_EXPORT bool HasPyExecuteOutput(const std::string &key);
+COMMON_EXPORT py::object GetPyExecuteOutput(const std::string &key);
+COMMON_EXPORT void AddPyExecuteOutput(const std::string &key, const py::object &output);
 COMMON_EXPORT int GetJitSyntaxLevel();
 COMMON_EXPORT abstract::AbstractSequencePtr GenerateAbstractSequence(const BaseShapePtr &base_shape,
                                                                      const TypePtr &type, bool is_dyn_shape);
