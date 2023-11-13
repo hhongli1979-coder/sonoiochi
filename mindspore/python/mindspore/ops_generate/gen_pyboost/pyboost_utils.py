@@ -60,6 +60,7 @@ def get_convert_type_str(dtype: str, optional):
         'list[bool]': 'ToBoolList<py::list>',
         'list[tensor]': 'ToTensorList<py::list>',
         'tensor': 'ToTensor',
+        'str': 'ToStr',
         'type': 'ToDtype',
     }
     optional_type_convert = {
