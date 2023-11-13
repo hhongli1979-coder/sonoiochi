@@ -11369,6 +11369,54 @@ class PromptFlashAttention(Primitive):
         self.init_prim_io_names(inputs=["query", "key", "value", "attn_mask", "padding_mask", "actual_seq_lengths"],
                                 outputs=["attention_out"])
 
+class IncreFlashAttention(Primitive):
+    r"""
+    The interface for fully inference.
+
+    B -- Batch size
+
+    S -- Sequence length
+
+    H -- Hidden size
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Inputs:
+        - **query** (Tensor) - The query tensor with data type of float16 or float32.
+          Input tensor of shape :math:`(B, 1, H)` / :math:`(B, N, 1, D)`.
+        - **key** (Tensor) - The key tensor with data type of float16 or float32.
+          Input tensor of shape :math:`(B, S, H)` / :math:`(B, N, S, D)`.
+        - **value** (Tensor) - The value tensor with data type of float16 or float32.
+          Input tensor of shape :math:`(B, S, H)` / :math:`(B, N, S, D)`.
+        - **padding_mask** (Tensor) - The padding mask tensor with data type of float16 or float32.
+        - **attn_mask** (Tensor) - The attention mask tensor with data type of float16 or float32.
+          For each element, 0 indicates retention and 1 indicates discard. Input tensor of shape :math:`(B, 1, 1, S)`.
+        - **actual_seq_lengths** (Tensor): Describe actual sequence length of each input with data type of int.
+        - **num_heads**  (int): The number of heads.
+        - **scale_value** (float): The scale value indicating the scale coefficient, which is used as the scalar of
+          Muls in the calculation. Default: 1.0.
+        - **input_layout** (str): the data layout of the input qkv, support `(BSH)` and `(BNSD)`. Default `BSH`.
+        - **num_key_value_heads** (int): head numbers of key/value which are used in GQA algorithm.
+          The value o indicates if the key and value have the same head nums, use numHeads.  Default: 0.
+
+    Outputs:
+        - **attention_out** (Tensor) - Input tensor of shape :math:`(B, 1, H)` / :math:`(B, N, 1, D)`.
+
+    """
+
+    @prim_attr_register
+    def __init__(self, num_heads, scale_value=1.0, input_layout="BSH", num_key_value_heads=0):
+        """Initialize IncreFlashAttention."""
+        super().__init__("IncreFlashAttention")
+        validator.check_value_type('num_heads', num_heads, [int], self.name)
+        validator.check_value_type('scale_value', scale_value, [float], self.name)
+        validator.check_value_type('input_layout', input_layout, [str], self.name)
+        validator.check_value_type('num_key_value_heads', num_key_value_heads, [int], self.name)
+        self.init_prim_io_names(inputs=["query", "key", "value", "padding_mask", "attn_mask", "actual_seq_lengths",
+                                        "dequant_scale1", "quant_scale1", "dequant_scale2", "quant_scale2",
+                                        "quant_offset2"],
+                                outputs=["attention_out"])
 
 class FlashAttentionScore(Primitive):
     r"""
