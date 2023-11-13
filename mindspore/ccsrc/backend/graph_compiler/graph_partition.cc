@@ -522,11 +522,14 @@ bool IsSubGraph(const AnfNodePtr &node) {
   return false;
 }
 
+int kSegmentId = 0;
+
 void AddSegment(const std::vector<AnfNodePtr> &nodes, std::vector<GraphSegmentPtr> *segments,
                 std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
   MS_EXCEPTION_IF_NULL(segments);
   MS_EXCEPTION_IF_NULL(node_to_segment);
   auto segment = std::make_shared<GraphSegment>(nodes, false);
+  segment->segment_id_ = ++kSegmentId;
   segments->emplace_back(segment);
   for (auto &node : nodes) {
     (*node_to_segment)[node] = segment;
@@ -834,6 +837,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
       segment_nodes.clear();
       segment_nodes.emplace_back(node);
       auto segment = std::make_shared<GraphSegment>(segment_nodes, true);
+      segment->segment_id_ = ++kSegmentId;
       segments.push_back(segment);
       segment_nodes.clear();
     } else if (node->isa<CNode>()) {

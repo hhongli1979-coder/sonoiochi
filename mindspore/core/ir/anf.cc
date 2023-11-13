@@ -1203,6 +1203,4 @@ void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new
     }
   }
 }
-
-int kSegmentId = 0;
 }  // namespace mindspore
