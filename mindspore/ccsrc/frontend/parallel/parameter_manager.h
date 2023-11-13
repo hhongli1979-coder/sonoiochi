@@ -33,21 +33,6 @@ namespace py = pybind11;
 
 namespace mindspore {
 namespace parallel {
-constexpr size_t kFirstCameReduceMean = 1;
-constexpr size_t kSecondCameReduceMean = 2;
-constexpr size_t kThirdCameReduceMean = 3;
-constexpr size_t kForthCameReduceMean = 4;
-constexpr size_t kFifthCameReduceMean = 5;
-constexpr size_t kSixthCameReduceMean = 6;
-constexpr size_t kSeventhCameReduceMean = 7;
-constexpr size_t kParameterDimTwo = 2;
-
-constexpr char EXP_AVG[] = "exp_avg";
-constexpr char EXP_AVG_SQ_ROW[] = "exp_avg_sq_row_";
-constexpr char EXP_AVG_SQ_COL[] = "exp_avg_sq_col_";
-constexpr char EXP_AVG_INSTA_ROW[] = "exp_avg_insta_row_";
-constexpr char EXP_AVG_INSTA_COL[] = "exp_avg_insta_col_";
-constexpr char EXP_AVG_SQ[] = "exp_avg_sq_";
 constexpr char OBJ[] = "obj";
 constexpr char CLONED_OBJ[] = "cloned_obj";
 constexpr char SLICE_PARAMETER_FN_PATH[] = "mindspore.parallel._utils";
