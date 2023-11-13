@@ -472,6 +472,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(ERROR) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
+  MS_LOG(ERROR) << "segment id hash : " << segment->segment_id_;
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);

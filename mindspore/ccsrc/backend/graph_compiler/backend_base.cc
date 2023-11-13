@@ -661,7 +661,7 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
 void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
   // Test: try to load cache.
   MS_LOG(ERROR) << "try to compile func_graph : " << func_graph->ToString();
-  if (CompileGraphWithCompileCache(func_graph)) {
+  if (false && CompileGraphWithCompileCache(func_graph)) {
     MS_LOG(ERROR) << "load compilation cache, for func_graph : " << func_graph->ToString() << " success.";
     // compile impl
     // graph_compiler_->CompileGraphImpl();
@@ -686,6 +686,10 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
       MS_LOG(ERROR) << "Compile sub graph " << sub_graph->ToString();
       CompileGraph(sub_graph, run_mode);
     }
+  }
+
+  if (true) {
+    return;
   }
 
   // After compilation, try to export compilation cache.

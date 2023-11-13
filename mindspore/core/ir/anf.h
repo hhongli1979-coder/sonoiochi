@@ -1060,13 +1060,16 @@ using TaggedGraph = std::pair<FuncGraphPtr, TaggedNodeMap>;
 MS_CORE_API std::string GetCNodeTarget(const AnfNodePtr &node);
 std::string GetOriginNodeTarget(const AnfNodePtr &node);
 MS_CORE_API bool ContainMultiTarget(const std::vector<AnfNodePtr> &nodes);
+
+extern int kSegmentId;
 struct GraphSegment {
-  GraphSegment(const std::vector<AnfNodePtr> &nodes, bool is_cut) : nodes_(nodes), is_cut_(is_cut) {}
+  GraphSegment(const std::vector<AnfNodePtr> &nodes, bool is_cut) : nodes_(nodes), is_cut_(is_cut) { segment_id_ = ++kSegmentId; }
   void AddPreSegment(const std::shared_ptr<GraphSegment> &segment) { (void)pre_segments_.insert(segment); }
   std::vector<AnfNodePtr> nodes_;
   std::set<std::shared_ptr<GraphSegment>> pre_segments_;
   bool is_cut_{false};
   uint32_t graph_id_{0};
+  int segment_id_{0};
 };
 using GraphSegmentPtr = std::shared_ptr<GraphSegment>;
 
