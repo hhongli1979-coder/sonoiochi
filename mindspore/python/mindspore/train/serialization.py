@@ -1797,17 +1797,33 @@ def _split_save(net_dict, model, file_name, is_encrypt, **kwargs):
     current_path = os.path.abspath(file_name)
     dirname = os.path.dirname(current_path)
     data_path = os.path.join(dirname, file_prefix + "_variables")
+    data_sp_path = os.path.join(data_path, "split")
     if os.path.exists(data_path):
         shutil.rmtree(data_path)
     os.makedirs(data_path, exist_ok=True)
+    os.makedirs(data_sp_path, exist_ok=True)
     os.chmod(data_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
+    os.chmod(data_sp_path, stat.S_IRUSR | stat.S_IWUSR | stat.S_IXUSR)
     index = 0
     external_local = os.path.join(file_prefix + "_variables", "data_" + str(index))
     data_file_name = os.path.join(dirname, external_local)
     f, parameter_size, offset = _get_data_file(is_encrypt, kwargs, data_file_name)
     try:
+        round = 0
+        names = []
         for param_proto in model.graph.parameter:
             name = param_proto.name[param_proto.name.find(":") + 1:]
+            names.append(name)
+        names.sort()
+        for name in names:
+            param_proto = None
+            for param_proto2 in model.graph.parameter:
+                if name != param_proto2.name[param_proto2.name.find(":") + 1:]:
+                    continue
+                assert not param_proto
+                param_proto = param_proto2
+            assert param_proto
+
             param = net_dict[name]
             raw_data = param.data.get_bytes()
             data_length = len(raw_data)
@@ -1827,6 +1843,10 @@ def _split_save(net_dict, model, file_name, is_encrypt, **kwargs):
             offset += (data_length + append_size)
             write_data = _encrypt_data(is_encrypt, write_data, kwargs)
             f.write(write_data)
+            round += 1
+            print(f"writing {round}th split data, name:{name}")
+            #with open(os.path.join(data_sp_path, f"{round}-{name}.data"), 'wb') as ff:
+            #    ff.write(write_data)
 
         graph_file_name = os.path.join(dirname, file_prefix + "_graph.mindir")
         if os.path.exists(graph_file_name):
