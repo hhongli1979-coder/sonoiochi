@@ -86,11 +86,11 @@ int LogitGradGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
       return KRET_UNKNOWN_SHAPE;
     }
   }
-  attr_ptr_->eps = inputs[2]->GetValueWithCheck<float>();
+  attr_ptr_->eps = inputs[kIndex2]->GetValueWithCheck<float>();
   std::vector<std::vector<int64_t>> input_shapes;
   std::vector<std::vector<int64_t>> output_shapes;
-  std::vector<int64_t> input_shape = inputs[0]->GetShapeVector();
-  std::vector<int64_t> output_shape = outputs[0]->GetShapeVector();
+  std::vector<int64_t> input_shape = inputs[kIndex0]->GetShapeVector();
+  std::vector<int64_t> output_shape = outputs[kIndex0]->GetShapeVector();
   input_shapes.emplace_back(input_shape);
   output_shapes.emplace_back(output_shape);
   if (helper_ptr_->CalMemSize(input_shapes, output_shapes) == -1) {

@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_BCE_WITH_LOGITS_LOSS_FISSION_FISSION_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_ASCEND_IR_BCE_WITH_LOGITS_LOSS_FISSION_FISSION_H_
 
+#include <vector>
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/helper.h"
 
@@ -31,6 +32,9 @@ class BCEWithLogitsLossFission : public PatternProcessPass {
 
  private:
   AnfNodePtr AddReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
+  AnfNodePtr SetReduceNode(const std::vector<AnfNodePtr> &reduce_inputs, const FuncGraphPtr &func_graph,
+                           const CNodePtr &cnode, const TypeId &types,
+                           const std::vector<abstract::BaseShapePtr> &shape) const;
 };
 }  // namespace opt
 }  // namespace mindspore

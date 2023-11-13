@@ -27,16 +27,16 @@ BaseShapePtr ReduceStdFuncImpl::InferShape(const PrimitivePtr &primitive,
   // For Reduce base infer function, the inputs order: x, axis, keep_dims
   MS_CHECK_VALUE(input_args.size() == 4, CheckAndConvertUtils::FormatCheckIntegerMsg(
                                            "input_args number", SizeToLong(input_args.size()), kEqual, 4, primitive));
-  auto tmp_input_args = std::vector<AbstractBasePtr>{input_args[0], input_args[1], input_args[3]};
+  auto tmp_input_args = std::vector<AbstractBasePtr>{input_args[kIndex0], input_args[kIndex1], input_args[kIndex3]};
   auto shape = ReduceInferShape(primitive, tmp_input_args);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>(2, shape));
 }
 
 TypePtr ReduceStdFuncImpl::InferType(const PrimitivePtr &primitive,
                                      const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(input_args[0]);
-  MS_EXCEPTION_IF_NULL(input_args[0]->GetType());
-  return std::make_shared<Tuple>(std::vector<TypePtr>(2, input_args[0]->GetType()->Clone()));
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]);
+  MS_EXCEPTION_IF_NULL(input_args[kIndex0]->GetType());
+  return std::make_shared<Tuple>(std::vector<TypePtr>(2, input_args[kIndex0]->GetType()->Clone()));
 }
 }  // namespace ops
 }  // namespace mindspore

@@ -46,6 +46,7 @@ constexpr auto kCountIncludePadIdx = 6;
 constexpr auto kDivisorOverrideIdx = 7;
 constexpr auto kFormatAvg3DIdx = 8;
 constexpr auto kFormatMax3DIdx = 6;
+constexpr auto kPoolOpNCSIZE = 2;
 size_t kKernelSize = 2;
 size_t kStrideSize = 2;
 size_t kNC_SIZE = 0;
@@ -264,7 +265,7 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     } else {
       pad_mode_ = static_cast<mindspore::PadMode>(
         ops::PadModeStringToInt(GetValue<std::string>(primitive_->GetAttr("pad_mode"))));
-      kNC_SIZE += 2;
+      kNC_SIZE += kPoolOpNCSIZE;
     }
     std::vector<int> window;
     std::vector<int64_t> window_me;
@@ -300,7 +301,20 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
     int strideA[2] = {stride_[kNC_SIZE], stride_[1 + kNC_SIZE]};
     int stride_h = stride_[kNC_SIZE];
     int stride_w = stride_[1 + kNC_SIZE];
-    if (pad_mode_ == mindspore::PadMode::SAME) {
+    SetPadAttr(paddingA, pad_mode_, window_height, window_width, stride_h, stride_w);
+    if (kernel_name_ != kAvgPoolOpName) {
+      kNC_SIZE -= 2;
+    }
+    const size_t k2dDim = 2;
+    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
+      cudnnSetPoolingNdDescriptor(pooling_descriptor_, pooling_mode_, CUDNN_NOT_PROPAGATE_NAN, k2dDim, windowDimA,
+                                  paddingA, strideA),
+      "cudnnSetPoolingNdDescriptor failed");
+  }
+
+  void SetPadAttr(int *paddingA, mindspore::PadMode pad_mode, int window_height, int window_width, int stride_h,
+                  int stride_w) {
+    if (pad_mode == mindspore::PadMode::SAME) {
       pad_height_ = GetPad(old_height_, window_height, stride_h);
       pad_width_ = GetPad(old_width_, window_width, stride_w);
       pad_top_ = pad_height_ / 2;
@@ -311,14 +325,6 @@ class PoolingFwdGpuKernelMod : public NativeGpuKernelMod {
       pad_height_ = 0;
       pad_width_ = 0;
     }
-    if (kernel_name_ != kAvgPoolOpName) {
-      kNC_SIZE -= 2;
-    }
-    const size_t k2dDim = 2;
-    CHECK_CUDNN_RET_WITH_EXCEPT_NOTRACE(
-      cudnnSetPoolingNdDescriptor(pooling_descriptor_, pooling_mode_, CUDNN_NOT_PROPAGATE_NAN, k2dDim, windowDimA,
-                                  paddingA, strideA),
-      "cudnnSetPoolingNdDescriptor failed");
   }
 
   void SetPad3D(const std::vector<KernelTensor *> &inputs) {

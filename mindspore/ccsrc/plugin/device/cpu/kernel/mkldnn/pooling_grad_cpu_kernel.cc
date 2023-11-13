@@ -35,6 +35,8 @@ constexpr size_t kKernelSizeIdx = 3;
 constexpr size_t kStridesIdx = 4;
 constexpr size_t kPadModeIdx = 5;
 constexpr size_t kDataFormatIdx = 6;
+constexpr size_t kPoolNCNum = 2;
+constexpr size_t kSupplementaryNC = 1;
 
 // avgpool3dgrad input indexes
 constexpr size_t kAvg3DGradIndex = 1;
@@ -118,8 +120,8 @@ int PoolingGradCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     MS_LOG(EXCEPTION) << kernel_name_ << " only supports 5D input with NCDHW format, but got format" << format_;
   }
   if (kernel_name_ == kAvgPoolGradOpName) {
-    kernel_include_nc_.insert(kernel_include_nc_.begin(), 2, 1);
-    strides_include_nc_.insert(strides_include_nc_.begin(), 2, 1);
+    kernel_include_nc_.insert(kernel_include_nc_.begin(), kPoolNCNum, kSupplementaryNC);
+    strides_include_nc_.insert(strides_include_nc_.begin(), kPoolNCNum, kSupplementaryNC);
   }
   if (kernel_include_nc_.size() != src_dim) {
     MS_LOG(EXCEPTION) << kernel_name_ << " requires kernel_size must be " << src_dim << "D, but got "

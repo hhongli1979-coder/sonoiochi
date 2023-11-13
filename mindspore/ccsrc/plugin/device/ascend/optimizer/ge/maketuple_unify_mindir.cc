@@ -102,6 +102,17 @@ const AnfNodePtr MakeTupleUnifyMindIR::Process(const FuncGraphPtr &func_graph, c
   new_make_tuple_cnode->set_abstract(tmp_abstract);
 
   // Insert concat after MakeTuple
+  auto concat_node = InsertConcatAfterMakeTuple(func_graph, new_make_tuple_cnode, make_tuple_cnode, type_id);
+
+  auto manager = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  manager->SetEdge(reshape_cnode, kIndex2, concat_node);
+  return reshape_cnode;
+}
+
+CNodePtr MakeTupleUnifyMindIR::InsertConcatAfterMakeTuple(const FuncGraphPtr &func_graph,
+                                                          const CNodePtr &new_make_tuple_cnode,
+                                                          const CNodePtr &make_tuple_cnode, TypeId type_id) const {
   auto concat_node = CreateConcat(func_graph, new_make_tuple_cnode,
                                   make_tuple_cnode->cast<CNodePtr>()->fullname_with_scope() + "_concat_make_tuple");
   auto primitive = GetCNodePrimitive(concat_node);
@@ -114,11 +125,7 @@ const AnfNodePtr MakeTupleUnifyMindIR::Process(const FuncGraphPtr &func_graph, c
   auto concat_abstract =
     abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector({num_of_inputs})), TypeIdToType(type_id));
   concat_node->set_abstract(concat_abstract);
-
-  auto manager = func_graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
-  manager->SetEdge(reshape_cnode, kIndex2, concat_node);
-  return reshape_cnode;
+  return concat_node;
 }
 
 ValueNodePtr MakeTupleUnifyMindIR::CreateScalarValueTensor(const FuncGraphPtr &func_graph,

@@ -58,13 +58,9 @@ const AnfNodePtr InputsUnifyMindIR::Process(const FuncGraphPtr &func_graph, cons
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
 
-  if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
+  if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node) || GetCNodePrimitive(node) == nullptr) {
     return nullptr;
   }
-  if (GetCNodePrimitive(node) == nullptr) {
-    return nullptr;
-  }
-
   auto manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
   auto cnode = node->cast<CNodePtr>();
@@ -82,19 +78,10 @@ const AnfNodePtr InputsUnifyMindIR::Process(const FuncGraphPtr &func_graph, cons
     }
     auto input = cnode->input(it.first);
     MS_EXCEPTION_IF_NULL(input);
-    auto abstract = input->abstract();
-
-    AnfNodePtr tensor_node = input;
     if (!can_sink && input->isa<ValueNode>()) {
       continue;
     }
-    if (input->isa<ValueNode>()) {
-      tensor_node = CreateValueTensor(func_graph, input);
-    } else if (abstract->isa<abstract::AbstractScalar>()) {
-      tensor_node = CreateScalarToTensor(func_graph, input);
-    } else if (abstract->isa<abstract::AbstractTuple>()) {
-      tensor_node = CreateTupleToTensor(func_graph, input);
-    }
+    AnfNodePtr tensor_node = CreateTensor(func_graph, input);
     auto src_type = common::AnfAlgo::GetOutputInferDataType(tensor_node, 0);
     auto src_type_it = std::find(it.second.supported_dtypes.begin(), it.second.supported_dtypes.end(),
                                  transform::TransformUtil::ConvertDataType(src_type));
@@ -116,6 +103,19 @@ const AnfNodePtr InputsUnifyMindIR::Process(const FuncGraphPtr &func_graph, cons
     manager->SetEdge(cnode, it.first, tensor_node);
   }
   return node;
+}
+
+AnfNodePtr InputsUnifyMindIR::CreateTensor(const FuncGraphPtr &func_graph, const AnfNodePtr input) const {
+  auto abstract = input->abstract();
+  AnfNodePtr tensor_node = input;
+  if (input->isa<ValueNode>()) {
+    tensor_node = CreateValueTensor(func_graph, input);
+  } else if (abstract->isa<abstract::AbstractScalar>()) {
+    tensor_node = CreateScalarToTensor(func_graph, input);
+  } else if (abstract->isa<abstract::AbstractTuple>()) {
+    tensor_node = CreateTupleToTensor(func_graph, input);
+  }
+  return tensor_node;
 }
 
 ValueNodePtr InputsUnifyMindIR::CreateValueTensor(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {

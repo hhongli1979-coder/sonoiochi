@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/bce_with_logits_loss_fission.h"
-#include <vector>
 #include <memory>
 #include <string>
 #include <algorithm>
@@ -62,20 +61,9 @@ AnfNodePtr BCEWithLogitsLossFission::AddReduceNode(const FuncGraphPtr &func_grap
     MS_LOG(INFO) << "Reduction attr is not mean or sum, can not do fission.";
     return nullptr;
   }
-  auto reduce_node = NewCNode(reduce_inputs, func_graph);
-  MS_EXCEPTION_IF_NULL(reduce_node);
   auto shape = {AnfAlgo::GetOutputDetailShape(node, 0)};
   auto type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-  if (type == kNumberTypeFloat16) {
-    common::AnfAlgo::SetOutputTypeAndDetailShape({kNumberTypeFloat32}, shape, reduce_node.get());
-  } else {
-    common::AnfAlgo::SetOutputTypeAndDetailShape({type}, shape, reduce_node.get());
-  }
-
-  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{}), reduce_node);
-  common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_node);
-  common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_node);
-  reduce_node->set_scope(cnode->scope());
+  auto reduce_node = SetReduceNode(reduce_inputs, func_graph, cnode, type, shape);
 
   // Add the IOName:
   auto prim = common::AnfAlgo::GetCNodePrimitive(reduce_node);
@@ -93,6 +81,25 @@ AnfNodePtr BCEWithLogitsLossFission::AddReduceNode(const FuncGraphPtr &func_grap
     cast_node->set_scope(reduce_node->scope());
     return cast_node;
   }
+  return reduce_node;
+}
+
+AnfNodePtr BCEWithLogitsLossFission::SetReduceNode(const std::vector<AnfNodePtr> &reduce_inputs,
+                                                   const FuncGraphPtr &func_graph, const CNodePtr &cnode,
+                                                   const TypeId &type,
+                                                   const std::vector<abstract::BaseShapePtr> &shape) const {
+  auto reduce_node = NewCNode(reduce_inputs, func_graph);
+  MS_EXCEPTION_IF_NULL(reduce_node);
+  if (type == kNumberTypeFloat16) {
+    common::AnfAlgo::SetOutputTypeAndDetailShape({kNumberTypeFloat32}, shape, reduce_node.get());
+  } else {
+    common::AnfAlgo::SetOutputTypeAndDetailShape({type}, shape, reduce_node.get());
+  }
+
+  common::AnfAlgo::SetNodeAttr(kAttrAxis, MakeValue(std::vector<int64_t>{}), reduce_node);
+  common::AnfAlgo::SetNodeAttr("keep_dims", MakeValue(false), reduce_node);
+  common::AnfAlgo::SetNodeAttr("is_backend_insert", MakeValue(true), reduce_node);
+  reduce_node->set_scope(cnode->scope());
   return reduce_node;
 }
 
