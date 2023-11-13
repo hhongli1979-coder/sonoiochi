@@ -1982,5 +1982,81 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto g_padding_mask = ib->ZerosLike(padding_mask);
   return {g_query, g_key, g_value, g_attn_mask, g_drop_mask, g_pse_shift, g_padding_mask};
 }));
+
+REG_BPROP_BUILDER("GLU").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("GluGrad", {dout, x}, {{"axis", ib->GetAttr("axis")}});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("MaxPoolWithArgmaxV2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("MaxPoolGradWithArgmaxV2", {x, ib->TupleGetItem(dout, i0), ib->TupleGetItem(out, i1)},
+                     {{"kernel_size", ib->GetAttr("kernel_size")},
+                      {"strides", ib->GetAttr("strides")},
+                      {"pads", ib->GetAttr("pads")},
+                      {"dilation", ib->GetAttr("dilation")},
+                      {"ceil_mode", ib->GetAttr("ceil_mode")},
+                      {"argmax_type", ib->GetAttr("argmax_type")}});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("GRUV2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto hx = ib->GetInput(kIndex1);
+  auto w = ib->GetInput(kIndex2);
+  auto seq_length = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+  auto y = ib->TupleGetItem(out, i0);
+  auto hy = ib->TupleGetItem(out, i1);
+  auto reverse = ib->TupleGetItem(out, i2);
+  auto dy = ib->TupleGetItem(dout, i0);
+  auto dhy = ib->TupleGetItem(dout, i1);
+  auto tmp = ib->Emit("GRUV2Grad", {x, hx, w, seq_length, y, hy, dy, dhy, reverse},
+                      {{"input_size", ib->GetAttr("input_size")},
+                       {"hidden_size", ib->GetAttr("hidden_size")},
+                       {"num_layers", ib->GetAttr("num_layers")},
+                       {"has_bias", ib->GetAttr("has_bias")},
+                       {"bidirectional", ib->GetAttr("bidirectional")},
+                       {"dropout", ib->GetAttr("dropout")}});
+  auto dx = ib->TupleGetItem(tmp, 0);
+  auto dhx = ib->TupleGetItem(tmp, 1);
+  auto dw = ib->TupleGetItem(tmp, 2);
+  return {dx, dhx, dw, ib->OutZeros(seq_length)};
+});
+
+REG_BPROP_BUILDER("CudnnGRU").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto hx = ib->GetInput(kIndex1);
+  auto w = ib->GetInput(kIndex2);
+  auto out = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex4);
+  auto y = ib->TupleGetItem(out, 0);
+  auto reserve = ib->TupleGetItem(out, 2);
+  auto state = ib->TupleGetItem(out, 3);
+  auto dy = ib->TupleGetItem(dout, 0);
+  auto dhy = ib->TupleGetItem(dout, 1);
+  auto tmp = ib->Emit("GruGradData", {y, dy, dhy, w, hx, reserve, state},
+                      {{"input_size", ib->GetAttr("input_size")},
+                       {"hidden_size", ib->GetAttr("hidden_size")},
+                       {"num_layers", ib->GetAttr("num_layers")},
+                       {"has_bias", ib->GetAttr("has_bias")},
+                       {"bidirectional", ib->GetAttr("bidirectional")},
+                       {"dropout", ib->GetAttr("dropout")}});
+  auto dx = ib->TupleGetItem(tmp, 0);
+  auto dhx = ib->TupleGetItem(tmp, 1);
+  auto dw = ib->Emit("GruGradWeight", {ib->Depend(x, dx), hx, y, reserve, state},
+                     {{"input_size", ib->GetAttr("input_size")},
+                      {"hidden_size", ib->GetAttr("hidden_size")},
+                      {"num_layers", ib->GetAttr("num_layers")},
+                      {"has_bias", ib->GetAttr("has_bias")},
+                      {"bidirectional", ib->GetAttr("bidirectional")},
+                      {"dropout", ib->GetAttr("dropout")}});
+  return {dx, dhx, dw};
+});
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop
