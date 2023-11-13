@@ -1059,6 +1059,7 @@ bool IrExportBuilder::BuildOutput(const CNodePtr &node, mind_ir::GraphProto *con
 std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
   // May be ValueNode/CNode/Parameter
   std::string type_name = "";
+  MS_LOG(ERROR) << "GetOpTypeName node : " << node->DebugString();
   if (IsValueNode<Primitive>(node)) {
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
     MS_EXCEPTION_IF_NULL(prim);
@@ -1066,9 +1067,13 @@ std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
     if (do_sign_prim != nullptr && do_sign_prim->function() != nullptr &&
         do_sign_prim->function()->isa<MetaFuncGraph>()) {
       type_name = "REF::MetaFuncGraph::" + do_sign_prim->function()->cast_ptr<MetaFuncGraph>()->name();
+      MS_LOG(ERROR) << "Get op type name failure : " << type_name;
+      const auto &unique_name = GetPrimitiveUniqueName(prim);
+      node->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(unique_name));
     } else {
       const auto &unique_name = GetPrimitiveUniqueName(prim);
       type_name = "REF::" + unique_name;
+      MS_LOG(ERROR) << "Get op type name : " << type_name;
       // for valuenode export
       node->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(unique_name));
     }
@@ -1215,6 +1220,7 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
     std::string node_name = BuildInputNode(input, graph_proto);
     MS_LOG(ERROR) << "node name : " << node_name;
     input->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(node_name));
+    MS_LOG(ERROR) << "input node " << input->DebugString() << " set user name : " << node_name;
     if (node_name.empty()) {
       MS_LOG(ERROR) << "Build input node for " << input->DebugString() << " failed.";
       return false;
@@ -1225,6 +1231,7 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   // Build cnode
   std::string output_name = GetUniqueNodeName(node);
   node->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(output_name));
+  MS_LOG(ERROR) << "set user data for node : " << node->DebugString() << ", unique name : " << output_name;
   if (nodeName_.count(output_name) > 0) {
     MS_LOG(ERROR) << "There is a duplicate name: " << output_name;
     return true;
@@ -1282,7 +1289,7 @@ std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::Gra
       MS_LOG(ERROR) << "Export ValueNode Failed";
       return "";
     }
-    MS_LOG(DEBUG) << "Export ValueNode " << node->DebugString() << " success";
+    MS_LOG(ERROR) << "Export ValueNode " << node->DebugString() << " success";
   }
   return node_name;
 }

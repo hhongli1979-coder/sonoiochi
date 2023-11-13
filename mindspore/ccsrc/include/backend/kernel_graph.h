@@ -520,6 +520,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
 
   FuncGraphPtr func_graph_ref_;
+  int segment_id_;
  private:
   // remove value node form graph
   bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);

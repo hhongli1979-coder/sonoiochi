@@ -474,10 +474,37 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   auto nodes = segment->nodes_;
   MS_LOG(ERROR) << "segment id hash : " << segment->segment_id_;
   
-  auto cached_kernel_graph = session_->ConstructKernelGraphWithCompliationCache(segment->nodes_[0]->func_graph(), segment);
-  if (cached_kernel_graph != nullptr) {
-    MS_LOG(ERROR) << "Load cached kernel graph success : " << cached_kernel_graph;
-    return cached_kernel_graph->graph_id();
+  if (common::GetEnv(kGraphOpRun) == "1") {
+    auto cached_kernel_graph = session_->ConstructKernelGraphWithCompliationCache(segment->nodes_[0]->func_graph(), segment);
+    if (cached_kernel_graph != nullptr) {
+      export_backend_compile_cache_ = false;
+      use_cache_to_compile_graph_ = true;
+      GraphId graph_id;
+      if (run_in_pynative) {
+        MS_EXCEPTION_IF_NULL(session_);
+        // kernel_graph kernel does not support pynative mode now, print a warning here.
+        graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
+        graph_id = cached_kernel_graph->graph_id();
+      } else {
+        graph_id = CompileGraphImpl(cached_kernel_graph, device_context, run_in_pynative);
+      }
+
+      cached_kernel_graph->set_front_outputs(io_nodes.second);
+      cached_kernel_graph->set_root_graph_id(graph_id);
+      session_->DumpGraphs({cached_kernel_graph});
+
+      // The kernel_graph is not compiled yet in PyNative Mode.
+      // Need to cache output latter when the kernel_graph is compiled.
+      if (!run_in_pynative) {
+        // Cache the backend kernel_graph output nodes to front nodes with output index.
+        auto backend_node = cached_kernel_graph->output();
+        MS_EXCEPTION_IF_NULL(backend_node);
+        cached_kernel_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, io_nodes.second);
+      }
+      AnfAlgo::UpdateGraphValidRefPair(cached_kernel_graph);
+      MS_LOG(ERROR) << "Load cached kernel graph success : " << cached_kernel_graph->ToString();
+      return graph_id;
+    }
   }
 
   auto device_target = device_context->GetDeviceType();
@@ -488,6 +515,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   SetGraphDependency(kernel_graph, segment);
   kernel_graph->func_graph_ref_ = segment->nodes_[0]->func_graph();
+  kernel_graph->segment_id_ = segment->segment_id_;
   return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
 }
 
@@ -822,10 +850,12 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
 
   // 导出后端graph
   // After compilation, try to export compilation cache.
-  MS_LOG(ERROR) << "try to export compilation cache.";
-  std::vector<KernelGraphPtr> kernel_graphs{graph};
-  MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << graph->func_graph_ref_->ToString() << ", size : " << kernel_graphs.size();
-  session_->CacheKernelGraphs(graph->func_graph_ref_, kernel_graphs);
+  if ((common::GetEnv(kGraphOpRun) == "1") && export_backend_compile_cache_) {
+    MS_LOG(ERROR) << "try to export compilation cache.";
+    // std::vector<KernelGraphPtr> kernel_graphs{graph};
+    MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << graph->func_graph_ref_->ToString() << ", size : " << kernel_graphs.size();
+    session_->CacheKernelGraphs(graph->func_graph_ref_, graph->segment_id_, graph);
+  }
 
   if (export_compile_cache_) {
     session_->CacheKernelGraph(graph);

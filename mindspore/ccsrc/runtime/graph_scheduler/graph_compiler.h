@@ -217,6 +217,7 @@ class GraphCompiler {
   session::SessionPtr session_;
   bool use_cache_to_compile_graph_ = false;
   bool export_compile_cache_ = false;
+  bool export_backend_compile_cache_ = true;
 };
 
 }  // namespace runtime

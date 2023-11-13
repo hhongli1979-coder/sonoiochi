@@ -117,7 +117,7 @@ class BACKEND_EXPORT MindRTBackendBase : public Backend {
   void CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode);
 
   // Compile the kernel graph by the segment which is from the function graph partition.
-  void CompileGraphFromSegment(const FuncGraphPtr &func_graph, const GraphSegmentPtr &segment, device::RunMode run_mode);
+  void CompileGraphFromSegment(const GraphSegmentPtr &segment, device::RunMode run_mode);
 
   // Compile the kernel graph which generated directly from front end(PyNative), and no need do graph partition.
   void CompileKernelGraph(const KernelGraphPtr &kernel_graph, const std::pair<AnfNodePtrList, AnfNodePtrList> &io_nodes,

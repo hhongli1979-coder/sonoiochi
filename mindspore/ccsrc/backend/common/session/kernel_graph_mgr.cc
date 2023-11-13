@@ -319,7 +319,7 @@ std::string GetAnfUniqueCacheName(const AnfNodePtr &node, bool must_have_unique_
   MS_EXCEPTION_IF_NULL(node);
   const auto &name = node->user_data<std::string>(kUniqueCacheName);
   if (must_have_unique_name && name == nullptr) {
-    MS_LOG(ERROR) << "Node : " << node->ToString() << " does not have a unique name";
+    MS_LOG(ERROR) << "Node : " << node->DebugString() << " does not have a unique name";
     MS_LOG(INTERNAL_EXCEPTION) << "The node " << node->DebugString() << ", " << node->ToString()
                                << " has not unique name, indicating that it is not exported to mindir.";
   }
@@ -395,6 +395,7 @@ template <typename T>
 nlohmann::json SaveAnfVec(const std::vector<T> &save_anfs) {
   nlohmann::json ret_json;
   for (const auto &i : save_anfs) {
+    MS_LOG(ERROR) << "save anf vec : " << i->DebugString();
     const auto &name = GetAnfUniqueCacheName(i);
     (void)(ret_json.emplace_back(name));
   }
@@ -1395,35 +1396,35 @@ void KernelGraphMgr::CacheKernelGraph(const KernelGraphPtr &kg) {
   MS_LOG(INFO) << "Cache kernel graph " << kg->ToString() << " success.";
 }
 
-void KernelGraphMgr::CacheKernelGraphs(const FuncGraphPtr &func_graph,
-                                       const std::vector<KernelGraphPtr> &kernel_graphs) {
+void KernelGraphMgr::CacheKernelGraph(const FuncGraphPtr &func_graph, int segment_id, const KernelGraphPtr &kernel_graph) {
   auto &cache_context = CompileCacheContext::GetInstance();
   cache_context.SetFrontGraph(func_graph);
   std::map<KernelGraphPtr, std::vector<AnfNodePtr>> isolated_nodes_map;
-  auto cache_path = cache_context.GetBackendCompileCachePathWithoutExtension(func_graph->ToString());
+  auto cache_path = cache_context.GetBackendCompileCachePathWithoutExtension(std::to_string(segment_id));
   const std::string &mindir_path = cache_path + kMindIrSuffix;
+  MS_LOG(ERROR) << "cache kernel graph mindir_path : " << mindir_path;
 
   DumpIR("compile_cache_func_graph_" + func_graph->ToString() + ".ir", func_graph);
-  for (auto &kernel_graph : kernel_graphs) {
-    DumpIR("compile_cache_" + kernel_graph->ToString() + ".ir", kernel_graph);
-    // 这一步将映射关系添加到cache context中
-    cache_context.AddBackendGraphToFrontendGraph(kernel_graph, func_graph.get());
+  //for (auto &kernel_graph : kernel_graphs) {
+  DumpIR("compile_cache_" + kernel_graph->ToString() + ".ir", kernel_graph);
+  // 这一步将映射关系添加到cache context中
+  cache_context.AddBackendGraphToFrontendGraph(kernel_graph, func_graph.get());
 
-    MS_LOG(ERROR) << "dump backend_front_anf_map";
-    for (const auto &[key, value] : kernel_graph->backend_front_anf_map()) {
-      MS_LOG(ERROR) << "key : " << key->ToString() << ", value : " << value->ToString();
-    }
+  MS_LOG(ERROR) << "dump backend_front_anf_map";
+  for (const auto &[key, value] : kernel_graph->backend_front_anf_map()) {
+    MS_LOG(ERROR) << "key : " << key->ToString() << ", value : " << value->ToString();
   }
+  // }
 
   MS_LOG(ERROR) << "cache_path : " << cache_path << ", mind ir path : " << mindir_path;
-  for (const auto &kernel_graph : kernel_graphs) {
-    std::vector<AnfNodePtr> temp_nodes;
-    // 将kernel graph中能够在func graph中找到的结点记录下来，记录到backend_param_gen_from_frontend_param_数组中
-    HandleParamExistCorrespondFrontendParam(kernel_graph);
-    // temp_nodes记录kernel graph中不在拓扑序中的执行序结点
-    GetIsolatedNodes(kernel_graph, &temp_nodes);
-    isolated_nodes_map[kernel_graph] = temp_nodes;
-  }
+  // for (const auto &kernel_graph : kernel_graphs) {
+  std::vector<AnfNodePtr> temp_nodes;
+  // 将kernel graph中能够在func graph中找到的结点记录下来，记录到backend_param_gen_from_frontend_param_数组中
+  HandleParamExistCorrespondFrontendParam(kernel_graph);
+  // temp_nodes记录kernel graph中不在拓扑序中的执行序结点
+  GetIsolatedNodes(kernel_graph, &temp_nodes);
+  isolated_nodes_map[kernel_graph] = temp_nodes;
+  // }
   MS_LOG(ERROR) << "isolated_nodes_map : " << isolated_nodes_map.size();
 
   std::vector<AnfNodePtr> isolated_nodes;
@@ -1433,7 +1434,7 @@ void KernelGraphMgr::CacheKernelGraphs(const FuncGraphPtr &func_graph,
   }
   MS_LOG(ERROR) << "isolated_nodes : " << isolated_nodes;
 
-  std::vector<FuncGraphPtr> child_graphs_for_dump(kernel_graphs.begin(), kernel_graphs.end());
+  std::vector<FuncGraphPtr> child_graphs_for_dump{kernel_graph};
   // 导出func graph proto结构，isolated_nodes是kernel graph中的结点
   if (!DumpBinaryProto(child_graphs_for_dump, isolated_nodes, mindir_path)) {
     MS_LOG(ERROR) << "Failed to cache kernel graph to mindir: " << func_graph->ToString();
@@ -1444,7 +1445,6 @@ void KernelGraphMgr::CacheKernelGraphs(const FuncGraphPtr &func_graph,
   // (void)(std::for_each(front_backend_graph_map_.begin(), front_backend_graph_map_.end(),
   //                     [&cache_context](const auto &fb) { cache_context.AddBackendGraphToFrontendGraph(fb.second,
   //                     fb.first); }));
-
   const std::string &json_path = cache_path + kJsonSuffix;
   // 导出kernel的json结构
   if (!DumpKernelGraphJson(kernel_graphs, isolated_nodes_map, json_path)) {

@@ -100,7 +100,7 @@ class BACKEND_EXPORT KernelGraphMgr {
 
   mindspore::HashMap<FuncGraph *, KernelGraphPtr> GetFrontBackendGraphMap() const { return front_backend_graph_map_; }
   void CacheKernelGraph(const KernelGraphPtr &kg);
-  void CacheKernelGraphs(const FuncGraphPtr &func_graph, const std::vector<KernelGraphPtr> &kernel_graphs);
+  void CacheKernelGraph(const FuncGraphPtr &func_graph, int segment_id, const KernelGraphPtr &kernel_graph);
 
  private:
   void GetCNodeInfo(const CNodePtr &cnode, std::vector<AnfNodePtr> *cnode_inputs) const;

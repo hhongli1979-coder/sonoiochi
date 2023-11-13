@@ -716,8 +716,8 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
   }
 
   MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << func_graph->ToString() << ", size : " << kernel_graphs.size();
-  const auto &session = graph_compiler_->session_ptr();
-  session->CacheKernelGraphs(func_graph, kernel_graphs);
+  // const auto &session = graph_compiler_->session_ptr();
+  // session->CacheKernelGraphs(func_graph, kernel_graphs);
 }
 
 bool MindRTBackendBase::CompileGraphWithCompileCache(const FuncGraphPtr &func_graph) {
