@@ -119,16 +119,19 @@ int LogUniformCandidateSamplerCpuKernel::Resize(const BaseOperatorPtr &base_oper
 bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<AddressPtr> &inputs,
                                                  const std::vector<AddressPtr> &workspace,
                                                  const std::vector<AddressPtr> &outputs) {
+  MS_LOG(DEBUG) << "LogUCS launch starting";
+  MS_EXCEPTION_IF_NULL(inputs.at(0))
   int64_t *true_classes = static_cast<int64_t *>(inputs.at(0)->addr);
+  MS_EXCEPTION_IF_NULL(input_size_list_.at(0))
   auto true_classes_size = input_size_list_.at(0);
   int64_t *sampled_candidates = static_cast<int64_t *>(outputs.at(0)->addr);
   float *true_expected_count = static_cast<float *>(outputs.at(1)->addr);
   float *sampled_expected_count = static_cast<float *>(outputs.at(2)->addr);
-
+  MS_LOG(DEBUG) << "LogUCS args finished";
   auto gen = generator_.ReserveSamples32(reserveSamplesNr_);
 
   random::SinglePhiloxRandom single(&gen);
-
+  MS_LOG(DEBUG) << "LogUCS cal1 starting";
   int num_tries = 0;
   if (unique_) {
     std::unordered_set<int64_t> used(num_sampled_);
@@ -147,11 +150,11 @@ bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<AddressPtr> &
     }
     num_tries = num_sampled_;
   }
-
+  MS_LOG(DEBUG) << "LogUCS cal2 starting";
   for (int32_t i = 0; i < num_sampled_; i++) {
     sampled_expected_count[i] = CalcExpectedCount(Probability(sampled_candidates[i]), num_sampled_, num_tries);
   }
-
+  MS_LOG(DEBUG) << "LogUCS cal3 starting";
   for (size_t i = 0; i < true_classes_size; i++) {
     true_expected_count[i] = CalcExpectedCount(Probability(true_classes[i]), num_sampled_, num_tries);
   }
