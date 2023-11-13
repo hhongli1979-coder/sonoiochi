@@ -21,7 +21,7 @@ from mindspore.ops import split, interpolate
 from mindspore import ops
 from mindspore.ops.auto_generate.gen_pyboost_func import baddbmm, transpose, view, bmm, exp, erf, silu, sin, cos, \
     cast, add, sub, softmax, sqrt, stack, split_tensor, split_with_size, matmul, conv2d, gather, broadcast_to, \
-    maximum, minimum, greater_equal, less, unsqueeze, masked_fill, layer_norm, mean, cat, square, range
+    maximum, minimum, greater_equal, less, unsqueeze, masked_fill, layer_norm, mean, cat, square, range, log
 from mindspore.ops.auto_generate.gen_pyboost_func import pow as pyboost_pow
 from mindspore.ops.auto_generate.gen_pyboost_func import sum as pyboost_sum
 import mindspore
@@ -706,3 +706,19 @@ def test_range_ascend():
     step = Tensor(4, mindspore.int32)
     output = range(start, end, step)
     assert np.allclose(output.asnumpy(), [0, 4, 8])
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_log_ascend():
+    """
+    Feature: test cast operator
+    Description: test log run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    input_x1 = Tensor([4.7767, 4.3234, 1.2156, 0.2411, 4.5739])
+    output = log(input_x1)
+    assert np.allclose(output.asnumpy(), [1.5637499, 1.4640422, 0.19523779, -1.4225435, 1.5203663])
