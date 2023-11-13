@@ -247,6 +247,24 @@ const ShapeVector &KernelTensor::GetDeviceShapeVector() const {
   return shape_vector_;
 }
 
+#define HANDLE_SEQUENCE_TYPE(sequence_type)                              \
+  auto sequence_type##_type = type_->cast<sequence_type##Ptr>();         \
+  MS_EXCEPTION_IF_NULL(sequence_type##_type);                            \
+  TypePtr element_type = nullptr;                                        \
+  if (sequence_type##_type->dynamic_len()) {                             \
+    element_type = sequence_type##_type->dynamic_element_type();         \
+    if (element_type == nullptr) {                                       \
+      return;                                                            \
+    }                                                                    \
+  } else {                                                               \
+    const TypePtrList &element_types = sequence_type##_type->elements(); \
+    if (element_types.empty()) {                                         \
+      return;                                                            \
+    }                                                                    \
+    element_type = element_types[0];                                     \
+  }                                                                      \
+  SetSequenceDType(element_type);
+
 void KernelTensor::SetType(const TypePtr &type) {
   MS_EXCEPTION_IF_NULL(type);
   type_ = type;
@@ -264,42 +282,50 @@ void KernelTensor::SetType(const TypePtr &type) {
     } break;
 
     case kObjectTypeTuple: {
-      auto tuple_type = type_->cast<TuplePtr>();
-      MS_EXCEPTION_IF_NULL(tuple_type);
-      TypePtr element_type = nullptr;
-      if (tuple_type->dynamic_len()) {
-        element_type = tuple_type->dynamic_element_type();
-        if (element_type == nullptr) {
-          return;
-        }
-      } else {
-        const TypePtrList &element_types = tuple_type->elements();
-        if (element_types.empty()) {
-          return;
-        }
-        element_type = element_types[0];
-      }
-      SetSequenceDType(element_type);
+      HANDLE_SEQUENCE_TYPE(Tuple)
     } break;
 
     case kObjectTypeList: {
-      auto list_type = type_->cast<ListPtr>();
-      MS_EXCEPTION_IF_NULL(list_type);
-      TypePtr element_type = nullptr;
-      if (list_type->dynamic_len()) {
-        element_type = list_type->dynamic_element_type();
-        if (element_type == nullptr) {
-          return;
-        }
-      } else {
-        const TypePtrList &element_types = list_type->elements();
-        if (element_types.empty()) {
-          return;
-        }
-        element_type = element_types[0];
-      }
-      SetSequenceDType(element_type);
+      HANDLE_SEQUENCE_TYPE(List)
     } break;
+
+      // case kObjectTypeTuple: {
+      //   auto tuple_type = type_->cast<TuplePtr>();
+      //   MS_EXCEPTION_IF_NULL(tuple_type);
+      //   TypePtr element_type = nullptr;
+      //   if (tuple_type->dynamic_len()) {
+      //     element_type = tuple_type->dynamic_element_type();
+      //     if (element_type == nullptr) {
+      //       return;
+      //     }
+      //   } else {
+      //     const TypePtrList &element_types = tuple_type->elements();
+      //     if (element_types.empty()) {
+      //       return;
+      //     }
+      //     element_type = element_types[0];
+      //   }
+      //   SetSequenceDType(element_type);
+      // } break;
+
+      // case kObjectTypeList: {
+      //   auto list_type = type_->cast<ListPtr>();
+      //   MS_EXCEPTION_IF_NULL(list_type);
+      //   TypePtr element_type = nullptr;
+      //   if (list_type->dynamic_len()) {
+      //     element_type = list_type->dynamic_element_type();
+      //     if (element_type == nullptr) {
+      //       return;
+      //     }
+      //   } else {
+      //     const TypePtrList &element_types = list_type->elements();
+      //     if (element_types.empty()) {
+      //       return;
+      //     }
+      //     element_type = element_types[0];
+      //   }
+      //   SetSequenceDType(element_type);
+      // } break;
 
     case kObjectTypeNumber:
     case kObjectTypeString:
