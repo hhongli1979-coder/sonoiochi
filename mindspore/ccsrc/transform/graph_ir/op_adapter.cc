@@ -33,6 +33,26 @@ ge::graphStatus CustomTbeAicpuOpInferFunc(ge::Operator &op);
 
 enum class CustomOpType { kUnKnown, kAkg, kTbe, kAiCpu };
 
+void UnfoldNestedTuple(const TuplePtr &tuple_type, const abstract::TupleShapePtr &tuple_sha,
+                       std::vector<std::pair<TypePtr, abstract::BaseShapePtr>> *unfold_elements) {
+  MS_EXCEPTION_IF_NULL(tuple_type);
+  MS_EXCEPTION_IF_NULL(tuple_sha);
+  auto tuple_elems = tuple_type->elements();
+  auto tuple_shapes = tuple_sha->shape();
+  size_t size = tuple_type->size();
+  std::vector<std::pair<TypePtr, abstract::BaseShapePtr>> elements;
+  for (size_t i = 0; i < size; ++i) {
+    auto elem = tuple_elems[i];
+    auto shape = tuple_shapes[i];
+    if (dyn_cast<Tuple>(elem) != nullptr) {
+      UnfoldNestedTuple(dyn_cast<Tuple>(elem), shape, &elements);
+    } else {
+      unfold_elements->push_back({elem, shape});
+    }
+  }
+  unfold_elements->insert(unfold_elements->end(), elements.begin(), updateOutputDescelements.end());
+}
+
 CustomOpType GetCustomOpTypeDetail(const PrimitivePtr &prim) {
   if (prim == nullptr) {
     return CustomOpType::kUnKnown;
@@ -545,7 +565,8 @@ std::shared_ptr<GeTensorDesc> OpAdapterImpl::CreateOutputDesc(const abstract::Sh
 }
 
 Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp,
-                                            const TypePtr &type, const std::string &format) {
+                                            const TypePtr &type, const std::string &format,
+                                            const std::vecror<size_t> &unfold_output_sizes) {
   auto tuple_shp = dyn_cast<abstract::TupleShape>(shp);
   MS_EXCEPTION_IF_NULL(tuple_shp);
 
@@ -574,12 +595,30 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
   std::vector<std::vector<int64_t>> out_shapes;
   std::vector<int32_t> out_formats;
   std::vector<int32_t> out_types;
-  for (size_t i = 0; i < tuple_shp->shape().size(); ++i) {
-    auto tuple_type = dyn_cast<Tuple>(type);
-    MS_EXCEPTION_IF_NULL(tuple_type);
-    TypePtr type_elem = tuple_type->elements()[i];
+  auto tuple_type = dyn_cast<Tuple>(type);
+  MS_EXCEPTION_IF_NULL(tuple_type);
+  bool is_nested =
+    std::any_of(unfold_output_sizes.begin(), unfold_output_sizes.end(), [](size_t num) { return num > 1; });
+  std::vector<std::pair<TypePtr, abstract::BaseShapePtr>> unfold_elements;
+  if (is_nested) {
+    UnfoldNestedTuple(tuple_type, tuple_shp, &unfold_elements);
+  }
 
-    auto desc = CreateOutputDesc(dyn_cast<abstract::Shape>(tuple_shp->shape()[i]), type_elem, format);
+  for (size_t i = 0; i < tuple_shp->shape().size(); ++i) {
+    TypePtr type_elem = nullptr;
+    abstract::ShapePtr shape_elem = nullptr;
+    if (unfold_output_sizes[i] != 1) {
+      for (size_t j = 0; j < unfold_output_sizes[i]; ++j) {
+        type_elem = unfold_elements[j].first;
+        shape_elem = dyn_cast<abstract::Shape>(unfold_elements[j].second);
+        auto desc = CreateOutputDesc(shape_elem, type_elem, format);
+        dyn_output_map_.begin()->second.update_dyn_output_desc(op, static_cast<unsigned int>(j), *desc);
+      }
+      continue;
+    }
+    type_elem = tuple_type->elements()[i];
+    shape_elem = dyn_cast<abstract::Shape>(tuple_shp->shape()[i]) auto desc =
+      CreateOutputDesc(shape_elem type_elem, format);
     if (desc == nullptr) {
       MS_LOG(ERROR) << "Create output descriptor failed!";
       return FAILED;

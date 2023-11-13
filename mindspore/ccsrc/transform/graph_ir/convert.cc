@@ -2380,6 +2380,72 @@ void DfGraphConvertor::DrawOpInput(const AnfNodePtr &node, const AnfNodePtr &pre
   return;
 }
 
+std::vector<OutHandler> DfGraphConvertor::ProcessNestedMakeTuple(const AnfNodePtr &node, const AnfNodePtr &input,
+                                                                 const std::vector<OutHandler> &handles,
+                                                                 size_t tuplegetitem_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input);
+  std::vector<OutHandler> return_handles;
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    // TupleGetItem has tuple output, its input must be a nested tuple.
+    std::vector<AnfNodePtr> unfold_nodes;
+    CNodePtr input_cnode = input->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(input_cnode);
+    if (LongToSize(tuplegetitem_idx) >= input_cnode->inputs().size()) {
+      MS_LOG(EXCEPTION) << "TupleGetitem node: " << node->fullname_with_scope() << "'s index: " << tuplegetitem_idx
+                        << " is out of range, [0," << input_cnode->inputs().size() << ").";
+    }
+    auto real_maketuple_node = input_cnode->input(tuplegetitem_idx + kIndex1);
+    GetUnfoldInput(real_maketuple_node, &unfold_nodes);
+    for (const AnfNodePtr &unfold_node : unfold_nodes) {
+      OutHandler input_handle;
+      auto op = Convert(unfold_node);
+      input_handle.op = op;
+      input_handle.node = unfold_node;
+      return_handles.push_back(input_handle);
+    }
+    return return_handles;
+  } else if (IsNestedTuple(input)) {
+    // TupleGetItem has single output, but its input is nested tuple, its real index is changed.
+    AnfNodePtr real_node = common::AnfAlgo::VisitKernelWithReturnType(node, tuplegetitem_idx).first;
+    MS_EXCEPTION_IF_NULL(real_node);
+    auto op = Convert(real_node);
+    OutHandler input_handle;
+    input_handle.op = op;
+    input_handle.node = real_node;
+    return std::vector<OutHandler>{input_handle};
+  } else if (tuplegetitem_idx >= handles.size()) {
+    MS_LOG(EXCEPTION) << "Node output index " << tuplegetitem_idx << " is out of range [0," << handles.size()
+                      << "), node: " << node->fullname_with_scope() << ", input node: " << input->fullname_with_scope();
+  } else {
+    return_handles.emplace_back(handles[tuplegetitem_idx]);
+  }
+  return return_handles;
+}
+
+std::vector<OutHandler> DfGraphConvertor::ProcessNestedSwitch(const AnfNodePtr &node, const AnfNodePtr &input,
+                                                              const std::vector<OutHandler> &handles,
+                                                              size_t tuplegetitem_idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(input);
+  std::vector<OutHandler> return_handles;
+  auto input_adpt = FindAdapter(input, training_);
+  MS_EXCEPTION_IF_NULL(input_adpt);
+  auto unfold_output_sizes = input_adpt->GetUnfoldOutputSizes();
+  size_t begin_idx = std::accumulate(unfold_output_sizes.begin(), unfold_output_sizes.begin() + tuplegetitem_idx, 0);
+  if (unfold_output_sizes[tuplegetitem_idx] == 1) {
+    return_handles.push_back(handles[begin_idx]);
+  } else {
+    for (size_t j = 0; j < unfold_output_sizes[i]; ++j) {
+      return_handles.push_back(handles[begin_idx]);
+      ++begin_idx;
+    }
+  }
+  return return_handles;
+}
+
 std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(input);
@@ -2412,47 +2478,20 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
   }
 
   if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
-    std::vector<OutHandler> return_handles;
     CNodePtr cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     size_t tuplegetitem_idx = common::AnfAlgo::GetTupleGetItemOutIndex(cnode);
-    auto abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    if (abs->isa<abstract::AbstractSequence>()) {
-      // TupleGetItem has tuple output, its input must be a nested tuple.
-      std::vector<AnfNodePtr> unfold_nodes;
-      CNodePtr input_cnode = input->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(input_cnode);
-      if (LongToSize(tuplegetitem_idx) >= input_cnode->inputs().size()) {
-        MS_LOG(EXCEPTION) << "TupleGetitem node: " << node->fullname_with_scope() << "'s index: " << tuplegetitem_idx
-                          << " is out of range, [0," << input_cnode->inputs().size() << ").";
-      }
-      auto real_maketuple_node = input_cnode->input(tuplegetitem_idx + kIndex1);
-      GetUnfoldInput(real_maketuple_node, &unfold_nodes);
-      for (const AnfNodePtr &unfold_node : unfold_nodes) {
-        OutHandler input_handle;
-        auto op = Convert(unfold_node);
-        input_handle.op = op;
-        input_handle.node = unfold_node;
-        return_handles.push_back(input_handle);
-      }
-      return return_handles;
-    } else if (IsNestedTuple(input)) {
-      // TupleGetItem has single output, but its input is nested tuple, its real index is changed.
-      AnfNodePtr real_node = common::AnfAlgo::VisitKernelWithReturnType(node, tuplegetitem_idx).first;
-      MS_EXCEPTION_IF_NULL(real_node);
-      auto op = Convert(real_node);
-      OutHandler input_handle;
-      input_handle.op = op;
-      input_handle.node = real_node;
-      return std::vector<OutHandler>{input_handle};
+
+    if (IsPrimitiveCNode(input, prim::kPrimMakeTuple)) {
+      return ProcessNestedMakeTuple(node, input, handles, tuplegetitem_idx);
+    } else if (IsPrimitiveCNode(input, prim::kPrimSwitch)) {
+      return ProcessNestedSwitch(node, input, handles, tuplegetitem_idx);
     } else if (tuplegetitem_idx >= handles.size()) {
-      MS_LOG(EXCEPTION) << "Node output index " << tuplegetitem_idx << "is out of range [0," << handles.size()
+      MS_LOG(EXCEPTION) << "Node output index " << tuplegetitem_idx << " is out of range [0," << handles.size()
                         << "), node: " << node->fullname_with_scope()
                         << ", input node: " << input->fullname_with_scope();
     } else {
-      return_handles.emplace_back(handles[tuplegetitem_idx]);
-      return return_handles;
+      return {handles[tuplegetitem_idx]};
     }
   }
 

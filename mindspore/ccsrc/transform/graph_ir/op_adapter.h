@@ -97,13 +97,13 @@ class OpAdapterImpl {
   std::shared_ptr<GeTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
                                                  const std::string &format) const;
   Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                               const std::string &format);
+                               const std::string &format, const std::vector<size_t> &unfold_output_sizes = {});
   std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format) const;
   void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node, const std::string format);
   void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format) const;
   void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
   void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                        const AnfNodePtr &node);
+                        const AnfNodePtr &node, const std::vector<size_t> &unfold_output_sizes = {});
   int setAttr(const OperatorPtr &op, const std::string &attr_key, const ValuePtr &attr_value);
   int SetCustomOpAttr(const CusOperatorPtr &op, const PrimitivePtr &prim) const;
   int SetNormalOpAttr(const OperatorPtr &op, const PrimitivePtr &prim);
@@ -164,7 +164,7 @@ class OpAdapter : public BaseOpAdapter {
   // Convert ME UserCustom AnfNode to GE CustomOp. And set it's attrs.
   OperatorPtr GenerateCustomOp(const AnfNodePtr anf) { return impl_->GenerateCustomOp(anf); }
 
-  OperatorPtr GenerateNormalOp(const AnfNodePtr &anf) const {
+  OperatorPtr GenerateNormalOp(const AnfNodePtr &anf) {
     OperatorPtr op = nullptr;
     // There are duplicate names in ANF graph, do not assign ANF node name to GE
     // GE will generate unique name automatically
@@ -182,7 +182,11 @@ class OpAdapter : public BaseOpAdapter {
       if (type == nullptr) {
         MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
       }
-      auto num = GetOutputSize(type);
+      std::vector<size_t> unfold_output_sizes = {};
+      auto num = GetOutputSize(type, false, &unfold_output_sizes);
+      if (!unfold_output_sizes.empty()) {
+        unfold_output_sizes_ = std::move(unfold_output_sizes);
+      }
 
       auto judge_node = anf;
       if (common::AnfAlgo::CheckPrimitiveType(anf, prim::kPrimReturn)) {
@@ -360,8 +364,8 @@ class OpAdapter : public BaseOpAdapter {
   }
 
   Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                               const std::string &format) {
-    return impl_->UpdateMultiOutputDesc(op, shp, type, format);
+                               const std::string &format, const std::vecror<size_t> &unfold_output_sizes = {}) {
+    return impl_->UpdateMultiOutputDesc(op, shp, type, format, unfold_output_sizes);
   }
 
   std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format) {
@@ -380,7 +384,7 @@ class OpAdapter : public BaseOpAdapter {
 
   void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node) override {
-    impl_->updateOutputDesc(op, shp, type, node);
+    impl_->updateOutputDesc(op, shp, type, node, unfold_output_sizes_);
   }
 
   int setAttr(const OperatorPtr &op, const std::string &attrKey, const ValuePtr &attrValue) override {
@@ -413,6 +417,7 @@ class OpAdapter : public BaseOpAdapter {
   }
   mindspore::HashMap<std::string, ValuePtr> GetExtraAttr() override { return extra_attr_; }
   bool GetDynamicShapeSupport() override { return dynamic_shape_support_; }
+  std::vector<size_t> GetUnfoldOutputSizes() override { return unfold_output_sizes_; }
 
  private:
   template <typename S>
@@ -606,7 +611,7 @@ class OpAdapter : public BaseOpAdapter {
     return ConvertAnyUtil(value, anyTraitsValue);
   }
 
-  size_t GetOutputSize(const TypePtr &type) const {
+  size_t GetOutputSize(const TypePtr &type, bool isRecursive, std::vector<size_t> *unfold_output_sizes) {
     // NOTE: sparse tensor is subclass of tuple, the inheritance relationship is
     //  AbstractTuple
     //  +-- AbstractSparseTensor
@@ -631,7 +636,11 @@ class OpAdapter : public BaseOpAdapter {
       if (element->isa<MonadType>() || element->isa<TypeNone>() || element->isa<TypeNull>()) {
         continue;
       }
-      output_size = output_size + GetOutputSize(element);
+      size_t output_num = GetOutputSize(element, true, unfold_output_sizes);
+      if (!isRecursive) {
+        unfold_output_sizes->push_back(output_num);
+      }
+      output_size += output_num;
     }
     return output_size;
   }
@@ -662,6 +671,7 @@ class OpAdapter : public BaseOpAdapter {
   mindspore::HashMap<std::string, int> name_counts_;
   const std::shared_ptr<OpAdapterImpl> impl_;
   std::string op_type_;
+  std::vector<size_t> unfold_output_sizes_;
   // cache the Operator to avoid memory leak caused by 'std::make_shared<OpType>()'
   inline static OperatorPtr op_ = nullptr;
 };
