@@ -95,7 +95,10 @@ AbstractBasePtr GetAbstract(const AnfNodePtr &node) {
   return abs;
 }
 
-inline bool IsPackTensor(const py::object &arg) { return py::hasattr(arg, "__pack__"); }
+inline bool IsPackTensor(const py::object &arg) {
+  return py::hasattr(arg, "__pack__") ||
+         (IsStubTensor(arg) && py::isinstance<PackNode>(py::getattr(arg, stub::PY_ATTR_STUB)));
+}
 
 inline bool IsHasValue(const ValuePtr &value) { return (value != nullptr && !value->ContainsValueAny()); }
 
