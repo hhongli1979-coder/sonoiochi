@@ -791,6 +791,14 @@ void GetIsolatedNodes(const KernelGraphPtr &kg, std::vector<AnfNodePtr> *isolate
     possible_isolated.push_back(end);
   }
   auto topo_nodes = TopoSort(kg->get_return(), SuccIncoming, AlwaysInclude);
+  MS_LOG(ERROR) << "topo nodes : ";
+  for (const auto &node : topo_nodes) {
+    MS_LOG(ERROR) << "topo node : " << node->DebugString() << ", string : " << node->ToString();
+  }
+  MS_LOG(ERROR) << "execution nodes : ";
+  for (const auto &node : orders) {
+    MS_LOG(ERROR) << "execution node : " << node->DebugString() << ", string : " << node->ToString();
+  }
   // 计算差值，从possible_isolated中删除拓扑序，即不在拓扑序中的执行序结点
   // 拓扑序是func graph的结点，而执行序是kernel graph中的结点
   (void)(std::set_difference(possible_isolated.begin(), possible_isolated.end(), topo_nodes.begin(), topo_nodes.end(),
