@@ -12,3 +12,6 @@ pow:
     returns:
         y:
             dtype: tensor
+    pyboost: True
+
+

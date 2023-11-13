@@ -13,3 +13,6 @@ softmax:
     function:
         name: softmax_
         disable: False
+    pyboost: True
+
+

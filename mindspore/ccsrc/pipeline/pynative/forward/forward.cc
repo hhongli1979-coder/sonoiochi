@@ -42,6 +42,7 @@ using mindspore::profiler::ProfilerManager;
 
 namespace mindspore {
 namespace pynative {
+enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 namespace {
 const mindspore::HashMap<std::string, mindspore::HashMap<size_t, std::string>> kSliceOpInputToAttr = {
   {kBroadcastToOpName, {{0, ops::kShape}}}};
@@ -50,7 +51,6 @@ const std::set<std::string> kViewOpForComplexToOtherType = {"Real", "Imag"};
 constexpr char kBegin[] = "Begin";
 constexpr char kEnd[] = "End";
 constexpr auto kOpNameCustom = "Custom";
-enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 
 // Shallow Copy Value and change shape
 ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &value) {
@@ -385,6 +385,23 @@ GradExecutorPtr ForwardExecutor::grad() const {
   return grad_executor;
 }
 
+void ForwardExecutor::InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
+  Init();
+  // Used for async run
+  op_run_info->requires_grad = grad()->RequiresGrad();
+  if (op_run_info->requires_grad) {
+    op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->use_dynamic_shape_process();
+  } else {
+    op_run_info->base_op_run_info.use_dynamic_shape_process =
+      grad()->forward_use_dynamic_shape_process() || grad()->use_dynamic_shape_process();
+  }
+  auto new_prim = std::make_shared<Primitive>(*op_run_info->op_grad_info->op_prim);
+  new_prim->EnableSharedMutex();
+  op_run_info->op_grad_info->op_prim = new_prim;
+  op_run_info->base_op_run_info.device_target = GetCurrentDeviceTarget(op_run_info->op_grad_info->op_prim);
+  op_run_info->cell_obj_id = GetCurrentCellObjId();
+}
+
 void ForwardExecutor::ReInit() {
   device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   enable_async_ = !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
@@ -437,6 +454,11 @@ bool ForwardExecutor::EnablePipeline(const std::string &op_name) const {
 void ForwardExecutor::DispatchFrontendTask(const FrontendOpRunInfoPtr &op_run_info) {
   auto forward_task = std::make_shared<FrontendTask>(
     [this](const FrontendOpRunInfoPtr &op_run_info) { RunOpFrontend(op_run_info); }, op_run_info);
+  frontend_queue_->Push(forward_task);
+}
+
+void ForwardExecutor::DispatchAnyFrontendTask(std::function<void(void)> &&task) {
+  auto forward_task = std::make_shared<FrontendTask>([task](...) { task(); }, nullptr);
   frontend_queue_->Push(forward_task);
 }
 
