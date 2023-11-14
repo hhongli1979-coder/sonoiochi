@@ -1932,9 +1932,11 @@ REG_BPROP_BUILDER("CumulativeLogsumexp").SetBody(BODYFUNC(ib) {
   // this dsl has pression error
   auto x = ib->GetInput(kIndex0);
   auto axis = ib->GetInput(kIndex1);
-  auto out = ib->GetInput(kIndex2);
-  auto dout = ib->GetInput(kIndex3);
-  bool reverse = GetValue<bool>(ib->GetAttr("reverse"));
+  auto exclusive = ib->GetInput(kIndex2);
+  auto reverse = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+
   NodePtr dtype_min = nullptr;
   if ((ib->GetDtype(x))->type_id() == TypeId::kNumberTypeFloat16) {
     dtype_min = ib->Fill(-65500e+0, ib->Shape(dout), TypeId::kNumberTypeFloat16);
@@ -1949,14 +1951,14 @@ REG_BPROP_BUILDER("CumulativeLogsumexp").SetBody(BODYFUNC(ib) {
   auto log_grad_negative =
     ib->Select(ib->Less(dout, ib->Tensor(0, ib->GetDtype(dout))), ib->Log(ib->Neg(dout)), dtype_min);
   auto output_pos =
-    ib->Exp(ib->Add((ib->Emit("CumulativeLogsumexp", {ib->Sub(log_grad_positive, out), axis},
-                              {{"exclusive", ib->GetAttr("exclusive")}, {"reverse", MakeValue(!reverse)}})),
+    ib->Exp(ib->Add((ib->Emit("CumulativeLogsumexp", {ib->Sub(log_grad_positive, out), axis, exclusive,
+                                                      ib->Value(!GetValue<bool>(reverse->BuildValue()))})),
                     x));
   auto output_neg =
-    ib->Exp(ib->Add((ib->Emit("CumulativeLogsumexp", {ib->Sub(log_grad_negative, out), axis},
-                              {{"exclusive", ib->GetAttr("exclusive")}, {"reverse", MakeValue(!reverse)}})),
+    ib->Exp(ib->Add((ib->Emit("CumulativeLogsumexp", {ib->Sub(log_grad_negative, out), axis, exclusive,
+                                                      ib->Value(!GetValue<bool>(reverse->BuildValue()))})),
                     x));
-  return {ib->Sub(output_pos, output_neg), ib->OutZeros(x)};
+  return {ib->Sub(output_pos, output_neg), ib->OutZeros(x), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
 });
 
 REG_BPROP_BUILDER("NPUAllocFloatStatus").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) { return {}; });

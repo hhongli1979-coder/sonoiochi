@@ -88,32 +88,6 @@ def get_bprop_euclidean_norm(self):
     return bprop
 
 
-@bprop_getters.register(CumulativeLogsumexp)
-def get_brop_cumulative_logsumexp(self):
-    """Generate bprop for CumulativeLogsumexp"""
-    exp_op = P.Exp()
-    greater_op = P.Greater()
-    log_op = P.Log()
-    cumulative_op = CumulativeLogsumexp(self.exclusive, not self.reverse)
-    less_op = P.Less()
-    neg_op = P.Neg()
-    cast = P.Cast()
-
-    def bprop(x, axis, out, dout):
-        dtype_min = 0
-        if x.dtype == mstype.float16:
-            dtype_min = cast(np.finfo(np.float16).min, x.dtype)
-        else:
-            dtype_min = cast(np.finfo(np.float32).min, x.dtype)
-        log_grad_positive = mnp.where(greater_op(dout, 0), log_op(dout), dtype_min)
-        log_grad_negative = mnp.where(less_op(dout, 0), log_op(neg_op(dout)), dtype_min)
-        output_pos = exp_op(cumulative_op(log_grad_positive - out, axis) + x)
-        output_neg = exp_op(cumulative_op(log_grad_negative - out, axis) + x)
-        return (output_pos - output_neg, zeros_like(x))
-
-    return bprop
-
-
 @bprop_getters.register(MatrixTriangularSolve)
 def get_bprop_matrix_triangular_solve(self):
     """Grad definition for 'MatrixTriangularSolve' operation"""

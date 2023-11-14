@@ -15,24 +15,20 @@
  */
 
 #include "plugin/device/gpu/kernel/math/cumulative_logsumexp_gpu_kernel.h"
-#include "mindspore/core/ops/cumulative_logsumexp.h"
+// #include "mindspore/core/ops/cumulative_logsumexp.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kCumulativeLogsumexpStaticInputsNum = 1;
-constexpr size_t kCumulativeLogsumexpDynamicInputsNum = 2;
+constexpr size_t kCumulativeLogsumexpStaticInputsNum = 4;
 }  // namespace
 
 bool CumulativeLogsumexpGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
   auto input_num = inputs.size();
-  if (input_num == kCumulativeLogsumexpStaticInputsNum) {
-    is_dynamic_shape_ = false;
-  } else if (input_num == kCumulativeLogsumexpDynamicInputsNum) {
-    is_dynamic_shape_ = true;
-  } else {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be 2 or 3, but got " << input_num;
+  if (input_num != kCumulativeLogsumexpStaticInputsNum) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', the number of inputs must be "
+                  << kCumulativeLogsumexpStaticInputsNum << ", but got " << input_num;
     return false;
   }
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
@@ -58,12 +54,10 @@ int CumulativeLogsumexpGpuKernelMod::Resize(const std::vector<KernelTensor *> &i
     return true;
   }
 
-  exclusive_ = GetValue<bool>(primitive_->GetAttr("exclusive"));
-  reverse_ = GetValue<bool>(primitive_->GetAttr("reverse"));
-  if (!is_dynamic_shape_) {
-    axis_ = static_cast<int>(GetValue<int64_t>(primitive_->GetAttr("axis")));
-    Reshape();
-  }
+  axis_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+  exclusive_ = inputs[kIndex2]->GetValueWithCheck<bool>();
+  reverse_ = inputs[kIndex3]->GetValueWithCheck<bool>();
+  Reshape();
   return KRET_OK;
 }
 
@@ -146,31 +140,46 @@ bool CumulativeLogsumexpGpuKernelMod::LaunchKernel(const std::vector<KernelTenso
 
 std::vector<std::pair<KernelAttr, CumulativeLogsumexpGpuKernelMod::CumulativeLogsumexpLaunchFunc>>
   CumulativeLogsumexpGpuKernelMod::func_list_ = {
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat16),
      &CumulativeLogsumexpGpuKernelMod::LaunchKernel<half>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat32),
      &CumulativeLogsumexpGpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat64),
      &CumulativeLogsumexpGpuKernelMod::LaunchKernel<double>},
-    // Dynamic shape related.
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<half>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<half>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<double>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat16),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<half>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<float>},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat64),
-     &CumulativeLogsumexpGpuKernelMod::LaunchKernel<double>},
+    // // Dynamic shape related.
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat16),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<half>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<float>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat64),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<double>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<half>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<float>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<double>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat16),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<half>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<float>},
+    // {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat64),
+    //  &CumulativeLogsumexpGpuKernelMod::LaunchKernel<double>},
 };
 
 std::vector<KernelAttr> CumulativeLogsumexpGpuKernelMod::GetOpSupport() {
