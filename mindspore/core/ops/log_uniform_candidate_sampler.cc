@@ -74,6 +74,7 @@ class LogUniformCandidateSamplerInfer : public abstract::OpInferBase {
     (void)shape_tuple.emplace_back(sampled_candidate_shape_ptr);
     (void)shape_tuple.emplace_back(true_expected_shape_ptr);
     (void)shape_tuple.emplace_back(sampled_candidate_shape_ptr);
+    MS_LOG(DEBUG) << "LogUniformCandidateSampler infer";
     return std::make_shared<abstract::TupleShape>(shape_tuple);
   }
 
