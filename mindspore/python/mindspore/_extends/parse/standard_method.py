@@ -4509,3 +4509,9 @@ def outer(input, vec2):
     For details, please refer to :func:`mindspore.ops.vec2`.
     """
     return F.outer(input, vec2)
+
+def fix(input):
+    r"""
+    Alias for trunc
+    """
+    return F.fix(input)
