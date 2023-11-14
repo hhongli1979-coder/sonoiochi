@@ -44,15 +44,19 @@ def test_number_add_number():
     Description: test add operator.
     Expectation: No exception
     """
-    with pytest.raises(TypeError, match="For 'Add', the element of 'x' must be one of Tensor"):
-        input_x = 0.1
-        input_y = -3.2
-        result1 = input_x + input_y
-        add_net = Add()
-        result2 = add_net(input_x, input_y)
-        expect = -3.1
-        assert result1 == expect
-        assert result2 == expect
+    input_x = 0.1
+    input_y = -3.2
+    result1 = input_x + input_y
+    add_net = Add()
+    result2 = add_net(input_x, input_y)
+    expect = -3.1
+    diff1 = result1 - expect
+    diff2 = result2 - expect
+    error = 1.0e-6
+    assert diff1 < error
+    assert -diff1 < error
+    assert diff2 < error
+    assert -diff2 < error
 
 
 @pytest.mark.level1
@@ -331,7 +335,7 @@ def test_tuple_add_tuple_shape():
     Description: test add operator.
     Expectation: No exception
     """
-    with pytest.raises(ValueError, match="For 'Add', x.shape and y.shape need to broadcast."):
+    with pytest.raises(ValueError):
         input_x = (Tensor(np.ones(shape=[3])).astype(np.float32))
         input_y = (Tensor(np.ones(shape=[4])).astype(np.float32) * 2)
 
@@ -495,20 +499,19 @@ def test_number_mul_number():
     Description: test mul operator.
     Expectation: No exception
     """
-    with pytest.raises(TypeError, match="For 'Mul', the element of 'x' must be one of Tensor"):
-        input_x = 4.91
-        input_y = 0.16
-        result1 = input_x * input_y
-        mul_net = Mul()
-        result2 = mul_net(input_x, input_y)
-        expect = 0.7856
-        diff1 = result1 - expect
-        diff2 = result2 - expect
-        error = 1.0e-6
-        assert np.all(diff1 < error)
-        assert np.all(-diff1 < error)
-        assert np.all(diff2 < error)
-        assert np.all(-diff2 < error)
+    input_x = 4.91
+    input_y = 0.16
+    result1 = input_x * input_y
+    mul_net = Mul()
+    result2 = mul_net(input_x, input_y)
+    expect = 0.7856
+    diff1 = result1 - expect
+    diff2 = result2 - expect
+    error = 1.0e-6
+    assert diff1 < error
+    assert -diff1 < error
+    assert diff2 < error
+    assert -diff2 < error
 
 
 @pytest.mark.level1
@@ -595,16 +598,19 @@ def test_number_div_number():
     Description: test div operator.
     Expectation: No exception
     """
-    with pytest.raises(TypeError) as err:
-        input_x = 4
-        input_y = -1
-        result1 = input_x / input_y
-        div_net = Div()
-        result2 = div_net(input_x, input_y)
-        expect = -4
-        assert np.all(result1 == expect)
-        assert np.all(result2 == expect)
-    assert "The primitive[Div]'s input arguments[x] must be Tensor, but got Int64" in str(err)
+    input_x = 4
+    input_y = -1
+    result1 = input_x / input_y
+    div_net = Div()
+    result2 = div_net(input_x, input_y)
+    expect = -4
+    diff1 = result1 - expect
+    diff2 = result2 - expect
+    error = 1.0e-6
+    assert diff1 < error
+    assert -diff1 < error
+    assert diff2 < error
+    assert -diff2 < error
 
 
 @pytest.mark.level1
@@ -880,15 +886,19 @@ def test_number_floordiv_number():
     Description: test floordiv operator.
     Expectation: No exception
     """
-    with pytest.raises(TypeError, match="For FloorDiv, one of the inputs must be tensor type but got Int64 and Int64"):
-        input_x = 2
-        input_y = 5
-        result1 = input_x // input_y
-        floordiv_net = FloorDiv()
-        result2 = floordiv_net(input_x, input_y)
-        expect = 0
-        assert np.all(result1 == expect)
-        assert np.all(result2 == expect)
+    input_x = 2
+    input_y = 5
+    result1 = input_x // input_y
+    floordiv_net = FloorDiv()
+    result2 = floordiv_net(input_x, input_y)
+    expect = 0
+    diff1 = result1 - expect
+    diff2 = result2 - expect
+    error = 1.0e-6
+    assert diff1 < error
+    assert -diff1 < error
+    assert diff2 < error
+    assert -diff2 < error
 
 
 @pytest.mark.level1
@@ -975,15 +985,19 @@ def test_number_floormod_number():
     Description: test floormod operator.
     Expectation: No exception
     """
-    with pytest.raises(TypeError, match="must be all tensor and those type must be same."):
-        input_x = 2
-        input_y = 5
-        result1 = input_x % input_y
-        floormod_net = FloorMod()
-        result2 = floormod_net(input_x, input_y)
-        expect = 2
-        assert np.all(result1 == expect)
-        assert np.all(result2 == expect)
+    input_x = 2
+    input_y = 5
+    result1 = input_x % input_y
+    floormod_net = FloorMod()
+    result2 = floormod_net(input_x, input_y)
+    expect = 2
+    diff1 = result1 - expect
+    diff2 = result2 - expect
+    error = 1.0e-6
+    assert diff1 < error
+    assert -diff1 < error
+    assert diff2 < error
+    assert -diff2 < error
 
 
 @pytest.mark.level1
