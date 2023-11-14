@@ -68,7 +68,7 @@ static inline void CheckCopy(void *dest, size_t destMax, const void *src, size_t
 bool GetTupleIndexInfoCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &workspace,
                                                  const std::vector<KernelTensor *> &outputs) {
-  const auto *input1 = static_cast<int64_t *>(inputs[1]->device_ptr());
+  const auto *input1 = static_cast<int64_t *>(inputs[kIndex1]->device_ptr());
   ShapeVector broadcast_shape;
   ShapeVector final_shape;
   ShapeVector index_tensor_new_shape;
@@ -78,7 +78,7 @@ bool GetTupleIndexInfoCpuKernelMod::LaunchKernel(const std::vector<KernelTensor 
   ShapeVector data_shape = data_shapes_[kIndex0];
   for (size_t i = 0; i < tuple_index_types_.size(); i++) {
     if (tuple_index_types_[i] == kMetaTypeEllipsis) {
-      valid_tensor_nums = data_shape.size() + expand_dims_count_;
+      valid_tensor_nums = data_shape.size() + LongToSize(expand_dims_count_);
       break;
     } else if (tuple_index_types_[i] != kTypeUnknown) {
       valid_tensor_nums += 1;
@@ -101,15 +101,23 @@ bool GetTupleIndexInfoCpuKernelMod::LaunchKernel(const std::vector<KernelTensor 
   for (size_t i = 0; i < out_shapes_.size(); i++) {
     const size_t out_size = out_shapes_[i].size() * sizeof(int64_t);
     if (i == kIndex3) {
+<<<<<<< HEAD
       CheckCopy(static_cast<int64_t *>(outputs[i]->device_ptr()), sizeof(int64_t), &fancy_position, sizeof(int64_t),
+=======
+      CheckCopy(static_cast<int64_t *>(outputs[i]->addr), sizeof(int64_t), &fancy_position, sizeof(int64_t),
+>>>>>>> code review fix
                 kernel_name_);
     } else if (i == kIndex4) {
       if (memset_s(outputs[i]->device_ptr(), sizeof(int64_t), 0, sizeof(int64_t)) != EOK) {
         MS_LOG(EXCEPTION) << kernel_name_ << " memset error";
       }
     } else {
+<<<<<<< HEAD
       CheckCopy(static_cast<int64_t *>(outputs[i]->device_ptr()), out_size, out_shapes_[i].data(), out_size,
                 kernel_name_);
+=======
+      CheckCopy(static_cast<int64_t *>(outputs[i]->addr), out_size, out_shapes_[i].data(), out_size, kernel_name_);
+>>>>>>> code review fix
     }
   }
   return true;
