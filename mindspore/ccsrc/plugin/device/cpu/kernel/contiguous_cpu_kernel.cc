@@ -22,8 +22,6 @@
 
 namespace mindspore {
 namespace kernel {
-using complex64 = std::complex<float>;
-using complex128 = std::complex<double>;
 std::map<std::pair<TypeId, TypeId>, ContiguousCpuKernel::ContiguousFunc> ContiguousCpuKernel::func_list_ = {
   {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat16), &ContiguousCpuKernel::LaunchContiguousImpl<float16>},
   {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat32), &ContiguousCpuKernel::LaunchContiguousImpl<float>},
@@ -35,9 +33,8 @@ std::map<std::pair<TypeId, TypeId>, ContiguousCpuKernel::ContiguousFunc> Contigu
   {std::make_pair(kNumberTypeBool, kNumberTypeBool), &ContiguousCpuKernel::LaunchContiguousImpl<bool>},
   {std::make_pair(kNumberTypeComplex64, kNumberTypeFloat32), &ContiguousCpuKernel::LaunchContiguousImpl<float>},
   {std::make_pair(kNumberTypeComplex128, kNumberTypeFloat64), &ContiguousCpuKernel::LaunchContiguousImpl<double>},
-  {std::make_pair(kNumberTypeComplex64, kNumberTypeComplex64), &ContiguousCpuKernel::LaunchContiguousImpl<complex64>},
-  {std::make_pair(kNumberTypeComplex128, kNumberTypeComplex128),
-   &ContiguousCpuKernel::LaunchContiguousImpl<complex128>},
+  {std::make_pair(kNumberTypeComplex64, kNumberTypeComplex64), &ContiguousCpuKernel::LaunchContiguousImpl<float>},
+  {std::make_pair(kNumberTypeComplex128, kNumberTypeComplex128), &ContiguousCpuKernel::LaunchContiguousImpl<double>},
   {std::make_pair(kNumberTypeUInt8, kNumberTypeUInt8), &ContiguousCpuKernel::LaunchContiguousImpl<uint8_t>},
   {std::make_pair(kNumberTypeUInt16, kNumberTypeUInt16), &ContiguousCpuKernel::LaunchContiguousImpl<uint16_t>},
   {std::make_pair(kNumberTypeUInt32, kNumberTypeUInt32), &ContiguousCpuKernel::LaunchContiguousImpl<uint32_t>},

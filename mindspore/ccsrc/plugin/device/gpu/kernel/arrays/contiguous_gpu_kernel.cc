@@ -24,8 +24,6 @@
 
 namespace mindspore {
 namespace kernel {
-template <typename T>
-using Complex = mindspore::utils::Complex<T>;
 std::map<std::pair<TypeId, TypeId>, ContiguousGpuKernel::ContiguousFunc> ContiguousGpuKernel::func_list_ = {
   {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat16), &ContiguousGpuKernel::LaunchContiguousImpl<half>},
   {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat32), &ContiguousGpuKernel::LaunchContiguousImpl<float>},
@@ -37,10 +35,8 @@ std::map<std::pair<TypeId, TypeId>, ContiguousGpuKernel::ContiguousFunc> Contigu
   {std::make_pair(kNumberTypeBool, kNumberTypeBool), &ContiguousGpuKernel::LaunchContiguousImpl<bool>},
   {std::make_pair(kNumberTypeComplex64, kNumberTypeFloat32), &ContiguousGpuKernel::LaunchContiguousImpl<float>},
   {std::make_pair(kNumberTypeComplex128, kNumberTypeFloat64), &ContiguousGpuKernel::LaunchContiguousImpl<double>},
-  {std::make_pair(kNumberTypeComplex64, kNumberTypeComplex64),
-   &ContiguousGpuKernel::LaunchContiguousImpl<Complex<float>>},
-  {std::make_pair(kNumberTypeComplex128, kNumberTypeComplex128),
-   &ContiguousGpuKernel::LaunchContiguousImpl<Complex<double>>},
+  {std::make_pair(kNumberTypeComplex64, kNumberTypeComplex64), &ContiguousGpuKernel::LaunchContiguousImpl<float>},
+  {std::make_pair(kNumberTypeComplex128, kNumberTypeComplex128), &ContiguousGpuKernel::LaunchContiguousImpl<double>},
   {std::make_pair(kNumberTypeUInt8, kNumberTypeUInt8), &ContiguousGpuKernel::LaunchContiguousImpl<uint8_t>},
   {std::make_pair(kNumberTypeUInt16, kNumberTypeUInt16), &ContiguousGpuKernel::LaunchContiguousImpl<uint16_t>},
   {std::make_pair(kNumberTypeUInt32, kNumberTypeUInt32), &ContiguousGpuKernel::LaunchContiguousImpl<uint32_t>},
