@@ -488,13 +488,7 @@ void CameCommHandler::Process() {
 }
 
 void CameCommHandler::Process1d() {
-  auto reduce_mean_1 = FindReduceMean(1);
-  auto reduce_mean_2 = FindReduceMean(2);
-  auto reduce_mean_3 = FindReduceMean(3);
   auto reduce_mean_4 = FindReduceMean(4);
-  auto reduce_mean_5 = FindReduceMean(5);
-  auto reduce_mean_6 = FindReduceMean(6);
-  auto reduce_mean_7 = FindReduceMean(7);
   MS_LOG(INFO) << "found all reduce mean for came/adafactor";
 
   auto shape_size = tensor_layout->slice_shape().array().size();
