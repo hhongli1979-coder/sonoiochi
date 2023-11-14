@@ -19,7 +19,7 @@
 #include "mindspore/ccsrc/transform/graph_ir/transform_util.h"
 #include "mindspore/lite/src/extendrt/utils/tensor_utils.h"
 #include "mindspore/lite/src/common/common.h"
-#include "mindspore/lite/src/extendrt/cxx_api/llm_engine/llm_engine_mock.h"
+#include "external/llm_engine.h"
 #include "common/ge_common/ge_inner_error_codes.h"
 
 #define LLM_RUN_ASYNC
@@ -30,13 +30,20 @@ class LLMEnginePlugin : public LLMEnginePluginBase {
   LLMEnginePlugin();
   ~LLMEnginePlugin();
   Status Init(const std::vector<LLMEngineModelInfo> &model_infos, LLMRole role, uint64_t cluster_id,
-              const std::map<std::string, std::string> &options) override;
+              const std::map<std::string, std::string> &options, const std::string &batch_mode,
+              const LLMEngineModelInfo &postprocess_model) override;
   void Finalize() override;
   Status Predict(const LLMReq &req, const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) override;
+
+  Status Predict(const std::vector<LLMReq> &req, const std::vector<MSTensor> &inputs,
+                 std::vector<MSTensor> *outputs) override;
   Status CompleteRequest(const LLMReq &req) override;
   LLMEngineStatus FetchStatus() override;
   Status PreloadPromptPrefix(const LLMReq &req, const std::vector<MSTensor> &inputs) override;
   Status ReleasePromptPrefix(const LLMReq &req) override;
+
+  Status PullKV(const LLMReq &req) override;
+  Status MergeKV(const LLMReq &req, uint32_t batch_index) override;
 
  private:
   LLMRole role_ = kLLMRolePrompt;
@@ -120,7 +127,8 @@ Status LLMEnginePlugin::InitInputOptions(const std::vector<LLMEngineModelInfo> &
 }
 
 Status LLMEnginePlugin::Init(const std::vector<LLMEngineModelInfo> &model_infos, LLMRole role, uint64_t cluster_id,
-                             const std::map<std::string, std::string> &options) {
+                             const std::map<std::string, std::string> &options, const std::string &batch_mode,
+                             const LLMEngineModelInfo &postprocess_model) {
   if (model_infos.empty()) {
     MS_LOG(ERROR) << "Model infos cannot be empty";
     return kLiteError;
@@ -137,6 +145,7 @@ Status LLMEnginePlugin::Init(const std::vector<LLMEngineModelInfo> &model_infos,
     return kLiteError;
   }
   options_["llm.Role"] = role == LLMRole::kLLMRolePrompt ? "Prompt" : "Decoder";
+  options_["llm.batch_mode"] = batch_mode;
   auto option_it = options_.find("llm.OmCachePath");
   if (option_it == options_.end()) {
     std::string cache_path;
@@ -340,6 +349,34 @@ Status LLMEnginePlugin::Predict(const LLMReq &req, const std::vector<MSTensor> &
     outputs->push_back(ms_tensor);
   }
   return kSuccess;
+}
+
+Status LLMEnginePlugin::Predict(const std::vector<LLMReq> &req, const std::vector<MSTensor> &inputs,
+                                std::vector<MSTensor> *outputs) {
+  if (llm_engine_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine has not been inited or inited failed";
+    return kLiteError;
+  }
+  MS_LOG(ERROR) << "Not support feature";
+  return kLiteError;
+}
+
+Status LLMEnginePlugin::PullKV(const LLMReq &req) {
+  if (llm_engine_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine has not been inited or inited failed";
+    return kLiteError;
+  }
+  MS_LOG(ERROR) << "Not support feature";
+  return kLiteError;
+}
+
+Status LLMEnginePlugin::MergeKV(const LLMReq &req, uint32_t batch_index) {
+  if (llm_engine_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine has not been inited or inited failed";
+    return kLiteError;
+  }
+  MS_LOG(ERROR) << "Not support feature";
+  return kLiteError;
 }
 
 Status LLMEnginePlugin::CompleteRequest(const LLMReq &req) {
