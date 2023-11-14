@@ -280,6 +280,10 @@ void LoadAnfKernelInfoFromJson(const nlohmann::json &kernel_infos_json) {
   auto &context = CompileCacheContext::GetInstance();
   for (const auto &[name, kernel_info_value] : kernel_infos_json.items()) {
     auto node = context.FindBackNodeByBackName(name);
+    if (node == nullptr) {
+      node = context.FindFrontNodeByFrontName(name);
+      MS_LOG(ERROR) << "load front node with name " << name << ", node : " << node->DebugString();
+    }
     MS_EXCEPTION_IF_NULL(node);
     MS_LOG(ERROR) << "Load node " << node->DebugString() << " kernel info from json.";
     auto kernel_info = std::make_shared<device::KernelInfo>();
@@ -613,6 +617,15 @@ void SaveNodesKernelInfoAndParamsName(const KernelGraphPtr &kg, const std::vecto
       kernels_info_json[name] = kernel_info_json;
     }
   }
+  // 存储交叉引用的节点
+  auto &context = CompileCacheContext::GetInstance();
+  for (const auto &[name, node] : context.cross_ref_node_) {
+    const auto &kernel_info_json = SaveAnfKernelInfo(node);
+    MS_LOG(ERROR) << "save anf kernel info, name : " << name << ", node : " << node->DebugString();
+    MS_LOG(ERROR) << "kernel_info_json : " << kernel_info_json.dump();
+    kernels_info_json[name] = kernel_info_json;
+  }
+  context.cross_ref_node_.clear();
   // 存储 结点unique cache name -> name和结点kernel info的json数据
   (*kg_json)[kParameterUniqueNameToName] = param_unique_name_to_name;
   (*kg_json)[kNodesKernelInfo] = kernels_info_json;
@@ -638,8 +651,7 @@ std::vector<nlohmann::json> SaveSummaryNodes(const std::map<std::string, std::pa
 nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<AnfNodePtr> &isolated_nodes) {
   MS_LOG(ERROR) << "isolated_nodes size : " << isolated_nodes.size();
   nlohmann::json kg_json;
-  // /存储结点unique cache name -> name以及结点kernel info的json数据
-  SaveNodesKernelInfoAndParamsName(kg, isolated_nodes, &kg_json);
+
   kg_json[kGraphId] = kg->graph_id();
   kg_json[kRunMode] = kg->RunMode();
   kg_json[kIsLoopCountSink] = kg->is_loop_count_sink();
@@ -681,17 +693,21 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
   MS_LOG(ERROR) << "save inputs";
   // const auto &inputs_json = SaveAnfVec(kg->inputs());
   nlohmann::json inputs_json;
+  auto &context = CompileCacheContext::GetInstance();
   for (const auto &i : kg->inputs()) {
     MS_LOG(ERROR) << "save anf vec : " << i->DebugString();
     std::string name;
     if (kg->backend_front_anf_map().count(i) > 0) {
       MS_LOG(ERROR) << "replace input : " << i->DebugString() << " to : " << kg->backend_front_anf_map().at(i)->DebugString();
       name = GetAnfUniqueCacheName(kg->backend_front_anf_map().at(i));
+      context.cross_ref_node_[name] = kg->backend_front_anf_map().at(i);
     } else {
       name = GetAnfUniqueCacheName(i);
     }
     (void)(inputs_json.emplace_back(name));
   }
+  // 存储结点unique cache name -> name以及结点kernel info的json数据
+  SaveNodesKernelInfoAndParamsName(kg, isolated_nodes, &kg_json);
 
   if (!inputs_json.empty()) {
     kg_json[kInputs] = inputs_json;
@@ -741,7 +757,7 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
     kg_json[kSummaryNodes] = summary_nodes_json;
   }
 #endif
-  auto &context = CompileCacheContext::GetInstance();
+  // auto &context = CompileCacheContext::GetInstance();
   auto front_graph = context.GetFrontendGraphByBackendGraph(kg);
   if (front_graph) {
     kg_json[kCorrespondFrontendGraph] = front_graph->ToString();
@@ -2189,6 +2205,8 @@ void HandleGraphInputsOutputs(const nlohmann::json &graph_json, KernelGraph *gra
       // TODO: 存在交叉调用的情况
       if (node == nullptr) {
         node = context.FindFrontNodeByFrontName(name);
+        MS_LOG(ERROR) << "put " << name << ", node " << node->DebugString() << " into cross ref node";
+        context.cross_ref_node_[name] = node;
       }
       MS_EXCEPTION_IF_NULL(node);
       context.InsertBackNameToBackNode(name, node);

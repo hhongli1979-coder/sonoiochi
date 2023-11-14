@@ -101,6 +101,9 @@ class COMMON_EXPORT CompileCacheContext {
   void set_has_cached_queue_name(bool cached) { has_cached_queue_name_ = cached; }
   bool has_cached_queue_name() const { return has_cached_queue_name_; }
 
+  // 交叉引用的节点
+  HashMap<std::string, AnfNodePtr> cross_ref_node_;
+
  private:
   CompileCacheContext() = default;
   ~CompileCacheContext() = default;
