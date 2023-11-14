@@ -49,9 +49,19 @@ void CompileCacheContext::InsertFrontNameToFrontNode(const std::string &name, co
 }
 
 AnfNodePtr CompileCacheContext::FindBackNodeByBackName(const std::string &name) const {
+  MS_LOG(ERROR) << "Find back node by back name : " << name;
   auto iter = back_name_to_back_node_.find(name);
   if (iter != back_name_to_back_node_.end()) {
     return iter->second;
+  }
+  MS_LOG(ERROR) << "Find back node by back name faild";
+  for (const auto &[k, v] : back_name_to_back_node_) {
+    MS_LOG(ERROR) << "backend - k : " << k << ", v : " << v->DebugString();
+  }
+  MS_LOG(ERROR) << "DEBUG front end back name";
+  MS_LOG(ERROR) << "Find back node by back name faild";
+  for (const auto &[k, v] : front_name_to_front_node_) {
+    MS_LOG(ERROR) << "frontend - k : " << k << ", v : " << v->DebugString();
   }
   return nullptr;
 }

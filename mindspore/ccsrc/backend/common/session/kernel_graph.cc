@@ -776,6 +776,8 @@ void KernelGraph::SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) {
 }
 
 void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter) {
+  MS_LOG(ERROR) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
+                << ",new graph input:" << new_parameter->DebugString();
   // update graph inputs
   MS_EXCEPTION_IF_NULL(old_parameter);
   MS_EXCEPTION_IF_NULL(new_parameter);
@@ -784,8 +786,6 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
   }
   for (size_t i = 0; i < inputs_->size(); i++) {
     if ((*inputs_)[i] == old_parameter) {
-      MS_LOG(INFO) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
-                   << ",new graph input:" << new_parameter->DebugString();
       (*inputs_)[i] = new_parameter;
       FrontBackendlMapUpdate(old_parameter, new_parameter);
       break;
@@ -794,6 +794,7 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
 }
 
 void KernelGraph::ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node) {
+  MS_LOG(ERROR) << "Replace node of graph, old_anf_node : " << old_anf_node->DebugString() << ", new_anf_node : " << new_anf_node->DebugString();
   MS_EXCEPTION_IF_NULL(inputs_);
   auto it = node_output_edges_.find(old_anf_node);
   if (it == node_output_edges_.end()) {

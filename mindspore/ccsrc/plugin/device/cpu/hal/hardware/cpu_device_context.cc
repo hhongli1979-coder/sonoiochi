@@ -416,6 +416,7 @@ void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
 }
 
 void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
+  MS_LOG(ERROR) << "Entern cpu create kernel";
   SetKernelInfoBeforeCreateKernel(nodes);
 
   kernel::KernelMeta *bin_map = kernel::KernelMeta::GetInstance();

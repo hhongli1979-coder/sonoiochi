@@ -276,11 +276,12 @@ void LoadAnfSelectKernelBuildInfo(const nlohmann::json &kernel_info_value, const
 }
 
 void LoadAnfKernelInfoFromJson(const nlohmann::json &kernel_infos_json) {
+  MS_LOG(ERROR) << "load anf kernel info";
   auto &context = CompileCacheContext::GetInstance();
   for (const auto &[name, kernel_info_value] : kernel_infos_json.items()) {
     auto node = context.FindBackNodeByBackName(name);
     MS_EXCEPTION_IF_NULL(node);
-    MS_LOG(DEBUG) << "Load node " << node->DebugString() << " kernel info from json.";
+    MS_LOG(ERROR) << "Load node " << node->DebugString() << " kernel info from json.";
     auto kernel_info = std::make_shared<device::KernelInfo>();
     MS_EXCEPTION_IF_NULL(kernel_info);
     if (kernel_info_value.contains(kOutInRef)) {
@@ -459,6 +460,7 @@ void SaveKernelInfoRuntimeCache(KernelInfoDevice *kernel_info, nlohmann::json *c
 }
 
 nlohmann::json SaveAnfKernelInfo(const AnfNodePtr &node) {
+  MS_LOG(ERROR) << "save anf kernel info for node : " << node->DebugString();
   nlohmann::json single_json;
   if (AnfUtils::IsRealKernel(node)) {
     single_json[kOriginDataFormat] = AnfAlgo::GetOriginDataFormat(node);
@@ -677,7 +679,20 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
     kg_json[kExecutionOrder] = exec_order_json;
   }
   MS_LOG(ERROR) << "save inputs";
-  const auto &inputs_json = SaveAnfVec(kg->inputs());
+  // const auto &inputs_json = SaveAnfVec(kg->inputs());
+  nlohmann::json inputs_json;
+  for (const auto &i : kg->inputs()) {
+    MS_LOG(ERROR) << "save anf vec : " << i->DebugString();
+    std::string name;
+    if (kg->backend_front_anf_map().count(i) > 0) {
+      MS_LOG(ERROR) << "replace input : " << i->DebugString() << " to : " << kg->backend_front_anf_map().at(i)->DebugString();
+      name = GetAnfUniqueCacheName(kg->backend_front_anf_map().at(i));
+    } else {
+      name = GetAnfUniqueCacheName(i);
+    }
+    (void)(inputs_json.emplace_back(name));
+  }
+
   if (!inputs_json.empty()) {
     kg_json[kInputs] = inputs_json;
   }
@@ -746,13 +761,22 @@ bool DumpKernelGraphJson(const KernelGraphPtr &root_graph, const std::set<Kernel
   return Common::SaveStringToFile(path, kg_json.dump());
 }
 
-bool DumpKernelGraphJson(const KernelGraphPtr &root_graph,
+bool DumpKernelGraphJson(const KernelGraphPtr &kernel_graph,
                          const std::map<KernelGraphPtr, std::vector<AnfNodePtr>> &isolated_nodes_map,
                          const std::string &path) {
   nlohmann::json kg_json;
-  //for (const auto &graph : child_graphs) {
-  kg_json[root_graph->ToString()] = GenKernelGraphJson(root_graph, isolated_nodes_map.find(root_graph)->second);
-  //}
+  // kernel graph input
+  auto inputs = kernel_graph->inputs();
+  for (auto input : inputs) {
+    MS_LOG(ERROR) << "input : " << input->DebugString();
+    if (kernel_graph->backend_front_anf_map().count(input) > 0) {
+      MS_LOG(ERROR) << "Assosicate func node : " << kernel_graph->backend_front_anf_map().at(input)->DebugString();
+    }
+    for (const auto &[k, v] : kernel_graph->backend_front_anf_map()) {
+      MS_LOG(ERROR) << "k : " << k->DebugString() << ", v : " << v->DebugString();
+    }
+  }
+  kg_json[kernel_graph->ToString()] = GenKernelGraphJson(kernel_graph, isolated_nodes_map.find(kernel_graph)->second);
   return Common::SaveStringToFile(path, kg_json.dump());
 }
 
@@ -2160,7 +2184,12 @@ void HandleGraphInputsOutputs(const nlohmann::json &graph_json, KernelGraph *gra
     const auto &inputs_json = graph_json[kInputs];
     auto mutable_inputs = graph->MutableInputs();
     for (const auto &name : inputs_json) {
+      MS_LOG(ERROR) << "handle input : " << name;
       AnfNodePtr node = context.FindBackNodeByBackName(name);
+      // TODO: 存在交叉调用的情况
+      if (node == nullptr) {
+        node = context.FindFrontNodeByFrontName(name);
+      }
       MS_EXCEPTION_IF_NULL(node);
       context.InsertBackNameToBackNode(name, node);
       mutable_inputs->push_back(node);

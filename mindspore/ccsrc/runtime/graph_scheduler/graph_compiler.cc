@@ -335,6 +335,7 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
   compile_cache_context.SetFusionOpBuildInfoFlag(true);
+  MS_LOG(ERROR) << "start to create kernel, node size : " << graph->execution_order().size();
   device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
   compile_cache_context.SetFusionOpBuildInfoFlag(false);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
@@ -477,6 +478,7 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   if (common::GetEnv(kGraphOpRun) == "1") {
     auto cached_kernel_graph = session_->ConstructKernelGraphWithCompliationCache(segment->nodes_[0]->func_graph(), segment);
     if (cached_kernel_graph != nullptr) {
+      MS_LOG(ERROR) << "cache kernel graph constructed : " << cached_kernel_graph->ToString();
       export_backend_compile_cache_ = false;
       use_cache_to_compile_graph_ = true;
       GraphId graph_id;
@@ -784,6 +786,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   const auto &context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (use_cache_to_compile_graph_) {
+    MS_LOG(ERROR) << "Use cache to compile graph impl.";
     UseCacheToCompileGraphImpl(graph, device_context);
   } else {
 #ifdef ENABLE_DUMP_IR
@@ -800,6 +803,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
     // 'KernelMod' is real executive object of kernel.
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
+    MS_LOG(ERROR) << "start to create kernel, execution_order size : " << graph->execution_order().size();
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
 
@@ -848,12 +852,10 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     }
   }
 
-  // 导出后端graph
   // After compilation, try to export compilation cache.
   if ((common::GetEnv(kGraphOpRun) == "1") && export_backend_compile_cache_) {
-    MS_LOG(ERROR) << "try to export compilation cache.";
-    // std::vector<KernelGraphPtr> kernel_graphs{graph};
-    MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << graph->func_graph_ref_->ToString();
+    MS_LOG(ERROR) << "try to export compilation cache, kernel graph : " << graph->func_graph_ref_->ToString()
+                  << ", kernel graph : " << graph->ToString();
     session_->CacheKernelGraph(graph->func_graph_ref_, graph->segment_id_, graph);
   }
 
