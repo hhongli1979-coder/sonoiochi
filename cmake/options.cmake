@@ -31,6 +31,7 @@ option(USE_LLVM "Use llvm" OFF)
 option(USE_MS_THREADPOOL_FOR_DNNL "Use ms threadpool for onednn ops" ON)
 option(ONLY_BUILD_DEVICE_PLUGINS "Only build device plugins" OFF)
 option(ENABLE_AIO "Enable aio plugin on linux" OFF)
+option(ENABLE_FFMPEG "Enable ffmpeg" ON)
 
 if(ONLY_BUILD_DEVICE_PLUGINS)
     if(NOT CMAKE_SYSTEM_NAME MATCHES "Linux")
