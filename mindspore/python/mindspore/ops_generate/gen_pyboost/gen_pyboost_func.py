@@ -53,17 +53,22 @@ def generate_pyboost_base_op_header_code(work_path, op_name_str, operator_name, 
 
 def generate_pyboost_ascend_op_header_code(work_path, op_name_str, operator_name, call_args_with_type, cpp_func_return):
     """ generate_pyboost_ascend_op_header_code """
-    pyboost_ascend_op_str = template.PYBOOST_ASCEND_OP_HEADER_TEMPLATE.replace(op_name=op_name_str,
-                                                                               op_name_upper=op_name_str.upper(),
-                                                                               operator_name=operator_name,
-                                                                               call_args_with_type=call_args_with_type,
-                                                                               return_type=cpp_func_return)
-    ascend_op_header_dir_path = os.path.join(work_path,
-                                             "mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/auto_generate/")
-    pathlib.Path(ascend_op_header_dir_path).mkdir(parents=True, exist_ok=True)
-    ascend_op_file_path = os.path.join(ascend_op_header_dir_path, operator_name + ".h")
-    with open(ascend_op_file_path, "w") as f:
-        f.write(pyboost_ascend_op_str)
+    template_path = [template.PYBOOST_ASCEND_OP_HEADER_TEMPLATE, template.PYBOOST_GPU_OP_HEADER_TEMPLATE,
+                     template.PYBOOST_CPU_OP_HEADER_TEMPLATE]
+    code_generate_path = ["mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/auto_generate/",
+                          "mindspore/ccsrc/plugin/device/gpu/kernel/pyboost/auto_generate/",
+                          "mindspore/ccsrc/plugin/device/cpu/kernel/pyboost/auto_generate/"]
+    for tpl_path, gen_path in zip(template_path, code_generate_path):
+        pyboost_ascend_op_str = tpl_path.replace(op_name=op_name_str,
+                                                                                   op_name_upper=op_name_str.upper(),
+                                                                                   operator_name=operator_name,
+                                                                                   call_args_with_type=call_args_with_type,
+                                                                                   return_type=cpp_func_return)
+        ascend_op_header_dir_path = os.path.join(work_path, gen_path)
+        pathlib.Path(ascend_op_header_dir_path).mkdir(parents=True, exist_ok=True)
+        ascend_op_file_path = os.path.join(ascend_op_header_dir_path, operator_name + ".h")
+        with open(ascend_op_file_path, "w") as f:
+            f.write(pyboost_ascend_op_str)
 
 
 def generate_pyboost_ascend_op_source_code(work_path, pyboost_yaml_data, prim_name_str, operator_name,
@@ -82,75 +87,82 @@ def generate_pyboost_ascend_op_source_code(work_path, pyboost_yaml_data, prim_na
     for item in need_malloc_tensors:
         malloc_inputs += f'runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, {item}, "{item}");\n'
 
-    # launch mode: cube or not
-    # call_impl
-    call_impl = ''
-    customize_include = ''
-    op_desc = pyboost_yaml_data[prim_name_str]['Ascend']
-    op_name_str = prim_name_str
-    cube_math_type = ''
-    get_cube_math_type = ''
-    real_output = ', ' + op_outputs
-    if prim_name_str.endswith('Ext'):
-        op_name_str = prim_name_str[:-3]
-    if operator_name.endswith('ext'):
-        operator_name = operator_name[:-4]
-    if op_desc['mode'] == 'normal':
-        if op_desc['cube'] is True:
-            get_cube_math_type = "auto cube_math_type = GetCubeMathType();"
-            cube_math_type = ', cube_math_type'
-        if 'aclnn' in op_desc:
-            aclnn_name = op_desc['aclnn']
+    call_template_path = [template.PYBOOST_ASCEND_CALL_TEMPLATE, template.PYBOOST_GPU_CALL_TEMPLATE,
+                     template.PYBOOST_CPU_CALL_TEMPLATE]
+    source_template_path = [template.PYBOOST_ASCEND_OP_SOURCE_TEMPLATE, template.PYBOOST_GPU_OP_SOURCE_TEMPLATE,
+                          template.PYBOOST_CPU_OP_SOURCE_TEMPLATE]
+    code_generate_path = ["mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/auto_generate/",
+                          "mindspore/ccsrc/plugin/device/gpu/kernel/pyboost/auto_generate/",
+                          "mindspore/ccsrc/plugin/device/cpu/kernel/pyboost/auto_generate/"]
+    for cal_tpl, src_tpl, gen_path in zip(call_template_path, source_template_path, code_generate_path):
+        # launch mode: cube or not
+        # call_impl
+        call_impl = ''
+        customize_include = ''
+        op_desc = pyboost_yaml_data[prim_name_str]['Ascend']
+        op_name_str = prim_name_str
+        cube_math_type = ''
+        get_cube_math_type = ''
+        real_output = ', ' + op_outputs
+        if prim_name_str.endswith('Ext'):
+            op_name_str = prim_name_str[:-3]
+        if operator_name.endswith('ext'):
+            operator_name = operator_name[:-4]
+        if op_desc['mode'] == 'normal':
+            if op_desc['cube'] is True:
+                get_cube_math_type = "auto cube_math_type = GetCubeMathType();"
+                cube_math_type = ', cube_math_type'
+            if 'aclnn' in op_desc:
+                aclnn_name = op_desc['aclnn']
+            else:
+                aclnn_name = 'aclnn' + op_name_str
+            if inplace_process != '':
+                real_output = ''
+
+            call_impl = cal_tpl.replace(aclnn_name=aclnn_name,
+                                                                      call_args=call_args_str,
+                                                                      call_tensors=call_args_tensor,
+                                                                      value_tuple_convert=value_tuple_convert,
+                                                                      const_number_convert=const_number_convert,
+                                                                      malloc_inputs=malloc_inputs,
+                                                                      get_cube_math_type=get_cube_math_type,
+                                                                      cube_math_type=cube_math_type,
+                                                                      aclnn_call_args=call_args_after_convert,
+                                                                      return_values=call_outputs,
+                                                                      outputs=real_output,
+                                                                      inplace_process=inplace_process)
+        elif op_desc['mode'] == 'customize':
+            call_impl = template.PYBOOST_CUSTOMIZE_CALL_TEMPLATE.replace(op_name=op_name_str,
+                                                                         value_tuple_convert=value_tuple_convert,
+                                                                         const_number_convert=const_number_convert,
+                                                                         malloc_inputs=malloc_inputs,
+                                                                         call_args=call_args_str,
+                                                                         aclnn_call_args=call_args_after_convert,
+                                                                         call_tensors=call_args_tensor,
+                                                                         return_values=call_outputs,
+                                                                         )
+            customize_include = "#include \"plugin/device/ascend/kernel/pyboost/customize/{}.h\"".format(
+                operator_name.lower())
+        elif op_desc['mode'] == 'view':
+            call_impl = template.PYBOOST_VIEW_CALL_TEMPLATE.replace(op_name=prim_name_str,
+                                                                    call_args=call_args_str,
+                                                                    call_tensors=call_args_tensor,
+                                                                    input=call_args_str[0])
+            customize_include = "#include \"mindspore/core/ops/view/{}_strides_calc.h\"".format(proto_operator_name)
         else:
-            aclnn_name = 'aclnn' + op_name_str
-        if inplace_process != '':
-            real_output = ''
+            raise Exception("Not support mode " + op_desc['mode'])
 
-        call_impl = template.PYBOOST_ASCEND_CALL_TEMPLATE.replace(aclnn_name=aclnn_name,
-                                                                  call_args=call_args_str,
-                                                                  call_tensors=call_args_tensor,
-                                                                  value_tuple_convert=value_tuple_convert,
-                                                                  const_number_convert=const_number_convert,
-                                                                  malloc_inputs=malloc_inputs,
-                                                                  get_cube_math_type=get_cube_math_type,
-                                                                  cube_math_type=cube_math_type,
-                                                                  aclnn_call_args=call_args_after_convert,
-                                                                  return_values=call_outputs,
-                                                                  outputs=real_output,
-                                                                  inplace_process=inplace_process)
-    elif op_desc['mode'] == 'customize':
-        call_impl = template.PYBOOST_CUSTOMIZE_CALL_TEMPLATE.replace(op_name=op_name_str,
-                                                                     value_tuple_convert=value_tuple_convert,
-                                                                     const_number_convert=const_number_convert,
-                                                                     malloc_inputs=malloc_inputs,
-                                                                     call_args=call_args_str,
-                                                                     aclnn_call_args=call_args_after_convert,
-                                                                     call_tensors=call_args_tensor,
-                                                                     return_values=call_outputs,
-                                                                     )
-        customize_include = "#include \"plugin/device/ascend/kernel/pyboost/customize/{}.h\"".format(
-            operator_name.lower())
-    elif op_desc['mode'] == 'view':
-        call_impl = template.PYBOOST_VIEW_CALL_TEMPLATE.replace(op_name=prim_name_str,
-                                                                call_args=call_args_str,
-                                                                call_tensors=call_args_tensor,
-                                                                input=call_args_str[0])
-        customize_include = "#include \"mindspore/core/ops/view/{}_strides_calc.h\"".format(proto_operator_name)
-    else:
-        raise Exception("Not support mode " + op_desc['mode'])
-
-    pyboost_ascend_op_source_str = \
-        template.PYBOOST_ASCEND_OP_SOURCE_TEMPLATE.replace(op_name=op_name_str,
-                                                           operator_name=operator_name,
-                                                           call_args_with_type=call_args_with_type,
-                                                           return_type=cpp_func_return,
-                                                           customize_include=customize_include,
-                                                           call_impl=call_impl)
-    ascend_op_header_dir_path = os.path.join(work_path,
-                                             "mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/auto_generate/")
-    ascend_op_source_file_path = os.path.join(ascend_op_header_dir_path, operator_name.lower() + ".cc")
-    with open(ascend_op_source_file_path, "w") as f:
-        f.write(pyboost_ascend_op_source_str)
+        pyboost_ascend_op_source_str = \
+            src_tpl.replace(op_name=op_name_str,
+                                                               operator_name=operator_name,
+                                                               call_args_with_type=call_args_with_type,
+                                                               return_type=cpp_func_return,
+                                                               customize_include=customize_include,
+                                                               call_impl=call_impl)
+        ascend_op_header_dir_path = os.path.join(work_path, gen_path)
+        ascend_op_source_file_path = os.path.join(ascend_op_header_dir_path, operator_name.lower() + ".cc")
+        with open(ascend_op_source_file_path, "w") as f:
+            f.write(pyboost_ascend_op_source_str)
 
 
 def generate_pyboost_op_register_source_code(work_path, all_ops, all_operator_names):
