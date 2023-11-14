@@ -746,13 +746,13 @@ bool DumpKernelGraphJson(const KernelGraphPtr &root_graph, const std::set<Kernel
   return Common::SaveStringToFile(path, kg_json.dump());
 }
 
-bool DumpKernelGraphJson(const std::vector<KernelGraphPtr> &child_graphs,
+bool DumpKernelGraphJson(const KernelGraphPtr &root_graph,
                          const std::map<KernelGraphPtr, std::vector<AnfNodePtr>> &isolated_nodes_map,
                          const std::string &path) {
   nlohmann::json kg_json;
-  for (const auto &graph : child_graphs) {
-    kg_json[graph->ToString()] = GenKernelGraphJson(graph, isolated_nodes_map.find(graph)->second);
-  }
+  //for (const auto &graph : child_graphs) {
+  kg_json[root_graph->ToString()] = GenKernelGraphJson(root_graph, isolated_nodes_map.find(root_graph)->second);
+  //}
   return Common::SaveStringToFile(path, kg_json.dump());
 }
 
@@ -1434,9 +1434,9 @@ void KernelGraphMgr::CacheKernelGraph(const FuncGraphPtr &func_graph, int segmen
   }
   MS_LOG(ERROR) << "isolated_nodes : " << isolated_nodes;
 
-  std::vector<FuncGraphPtr> child_graphs_for_dump{kernel_graph};
+  // std::vector<FuncGraphPtr> child_graphs_for_dump{kernel_graph};
   // 导出func graph proto结构，isolated_nodes是kernel graph中的结点
-  if (!DumpBinaryProto(child_graphs_for_dump, isolated_nodes, mindir_path)) {
+  if (!DumpBinaryProto(kernel_graph, isolated_nodes, mindir_path)) {
     MS_LOG(ERROR) << "Failed to cache kernel graph to mindir: " << func_graph->ToString();
     return;
   }
@@ -1447,7 +1447,7 @@ void KernelGraphMgr::CacheKernelGraph(const FuncGraphPtr &func_graph, int segmen
   //                     fb.first); }));
   const std::string &json_path = cache_path + kJsonSuffix;
   // 导出kernel的json结构
-  if (!DumpKernelGraphJson(kernel_graphs, isolated_nodes_map, json_path)) {
+  if (!DumpKernelGraphJson(kernel_graph, isolated_nodes_map, json_path)) {
     MS_LOG(ERROR) << "Failed to cache kernel graph to json.";
     return;
   }

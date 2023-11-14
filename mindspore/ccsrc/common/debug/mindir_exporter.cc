@@ -228,11 +228,10 @@ ModelProtoPtr IrExporter::GetDumpProto(const FuncGraphPtr &root_graph, const std
   return builder_->Model();
 }
 
-ModelProtoPtr IrExporter::GetDumpProto(const std::vector<FuncGraphPtr> &child_graphs,
-                                       const std::vector<AnfNodePtr> &isolated_nodes) {
+ModelProtoPtr IrExporter::GetDumpProto(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &isolated_nodes) {
   builder_->BuildModelInfo();
   // Export model and return string
-  if (!builder_->BuildModel(child_graphs, isolated_nodes)) {
+  if (!builder_->BuildModel(func_graph, isolated_nodes)) {
     return nullptr;
   }
   return builder_->Model();
@@ -323,8 +322,8 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &root_graph, const std::vect
   return true;
 }
 
-bool IrExportBuilder::BuildModel(const std::vector<FuncGraphPtr> &child_graphs,
-                                 const std::vector<AnfNodePtr> &isolated_nodes) {
+bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &isolated_nodes) {
+  MS_EXCEPTION_IF_NULL(func_graph);
   is_kernel_graph_ = true;
   nodeName_.clear();
   node_name_map_.clear();
@@ -345,27 +344,21 @@ bool IrExportBuilder::BuildModel(const std::vector<FuncGraphPtr> &child_graphs,
     return true;
   };
 
-  // build child graph params
-  top_graph = false;
-  for (const auto &graph : child_graphs) {
-    auto func_proto = model_->add_functions();
-    func_proto->set_name(graph->ToString());
-    (void)nodeName_.insert(graph->ToString());
-    if (!(build_params_attrs(graph, func_proto))) {
-      return false;
-    }
-    graph_protos_[graph] = func_proto;
+  (void)nodeName_.insert(func_graph->ToString());
+  auto root_graph_proto = model_->mutable_graph();
+  // build root graph params
+  top_graph = true;
+  if (!(build_params_attrs(func_graph, root_graph_proto))) {
+    return false;
   }
-  // build nodes for child_graph.
-  std::map<std::string, FuncGraphPtr> sorted_graphs;
-  std::for_each(child_graphs.begin(), child_graphs.end(),
-                [&sorted_graphs](const auto &iter) { sorted_graphs[iter->ToString()] = iter; });
-  for (const auto &iter : sorted_graphs) {
-    const auto &graph = iter.second;
-    if (!BuildNodes(graph, graph_protos_[graph])) {
-      return false;
-    }
+  root_graph_proto->set_name(func_graph->ToString());
+  graph_protos_[func_graph] = root_graph_proto;
+  
+  // build nodes for root.
+  if (!BuildNodes(func_graph, root_graph_proto)) {
+    return false;
   }
+  
   if (!BuildIsolatedNodes(isolated_nodes)) {
     return false;
   }
@@ -1863,10 +1856,10 @@ bool DumpBinaryProto(const FuncGraphPtr &root_graph, const std::vector<FuncGraph
   return true;
 }
 
-bool DumpBinaryProto(const std::vector<FuncGraphPtr> &child_graphs, const std::vector<AnfNodePtr> &isolated_nodes,
+bool DumpBinaryProto(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &isolated_nodes,
                      const std::string &file_path) {
   auto exporter = std::make_shared<IrExporter>(std::make_shared<IrExportBuilder>());
-  auto proto = exporter->GetDumpProto(child_graphs, isolated_nodes);
+  auto proto = exporter->GetDumpProto(func_graph, isolated_nodes);
   if (proto == nullptr) {
     MS_LOG(ERROR) << "Get binary proto for graph failed.";
     return false;

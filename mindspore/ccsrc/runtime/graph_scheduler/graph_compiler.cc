@@ -853,8 +853,8 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   if ((common::GetEnv(kGraphOpRun) == "1") && export_backend_compile_cache_) {
     MS_LOG(ERROR) << "try to export compilation cache.";
     // std::vector<KernelGraphPtr> kernel_graphs{graph};
-    MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << graph->func_graph_ref_->ToString() << ", size : " << kernel_graphs.size();
-    session_->CacheKernelGraphs(graph->func_graph_ref_, graph->segment_id_, graph);
+    MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << graph->func_graph_ref_->ToString();
+    session_->CacheKernelGraph(graph->func_graph_ref_, graph->segment_id_, graph);
   }
 
   if (export_compile_cache_) {
