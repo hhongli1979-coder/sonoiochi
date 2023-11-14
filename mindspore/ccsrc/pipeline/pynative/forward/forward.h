@@ -105,6 +105,7 @@ class ForwardExecutor {
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const;
   void ReInit();
   void RunContiguousTaskForTensor(const tensor::TensorPtr &tensor);
+  void ChildAfterFork();
 
  private:
   GradExecutorPtr grad() const;
