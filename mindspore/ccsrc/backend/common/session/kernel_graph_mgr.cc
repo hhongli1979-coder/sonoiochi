@@ -706,7 +706,8 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
     }
     (void)(inputs_json.emplace_back(name));
   }
-  // 存储结点unique cache name -> name以及结点kernel info的json数据
+  // 序列化结点unique cache name -> name以及结点kernel info的json数据
+  // inputs中有在根图中的节点，这里调整一下序列化kernel info的位置
   SaveNodesKernelInfoAndParamsName(kg, isolated_nodes, &kg_json);
 
   if (!inputs_json.empty()) {
