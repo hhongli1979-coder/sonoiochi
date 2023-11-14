@@ -37,8 +37,11 @@ namespace mindspore {
 namespace opt {
 namespace {
 CNodePtr Transform(const CNodePtr &cnode, const FuncGraphManagerPtr &manager);
-AnfNodePtr NewValueNodeWithAbstract(const ValuePtr &value) {
+AnfNodePtr NewValueNodeWithAbstract(const ValuePtr &value, const AbstractBasePtr &abs=nullptr) {
   auto value_node = NewValueNode(value);
+  if (abs != nullptr) {
+    value_node->set_abstract(abs->Clone());
+  }
   value_node->set_abstract(value->ToAbstract());
   return value_node;
 }
@@ -107,9 +110,23 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> UnzipGlobalDict(cons
     MS_LOG(INTERNAL_EXCEPTION) << "The PyInterpret local dict or global dict should be a dictionary, but got "
                                << dict_value->ToString();
   }
-  for (auto item : dict_value->value()) {
-    (void)keys.emplace_back(NewValueNodeWithAbstract(item.first));
-    (void)values.emplace_back(NewValueNodeWithAbstract(item.second));
+  auto abs = dict_node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  auto dict_abs = abs->cast<abstract::AbstractDictionaryPtr>();
+  MS_EXCEPTION_IF_NULL(dict_abs);
+  const auto &elements_pair = dict_abs->elements();
+  abstract::AbstractBasePtrList keys_abs;
+  abstract::AbstractBasePtrList values_abs;
+  for (auto element_pair : elements_pair) {
+    (void)keys_abs.emplace_back(element_pair.first);
+    (void)values_abs.emplace_back(element_pair.second);
+  }
+  const auto dict_value_value = dict_value->value();
+  for (size_t i = 0; i < dict_value_value.size(); ++i){
+    auto item = dict_value_value[i];
+  //for (auto item : dict_value->value()) {
+    (void)keys.emplace_back(NewValueNodeWithAbstract(item.first, keys_abs[i]));
+    (void)values.emplace_back(NewValueNodeWithAbstract(item.second, values_abs[i]));
   }
   return std::make_pair(keys, values);
 }
@@ -122,11 +139,27 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> UnzipLocalDict(const
       MS_LOG(INTERNAL_EXCEPTION) << "The PyInterpret local dict should be a dictionary, but got "
                                  << dict_node->DebugString();
     }
+
+    auto abs = dict_node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    auto dict_abs = abs->cast<abstract::AbstractDictionaryPtr>();
+    MS_EXCEPTION_IF_NULL(dict_abs);
+    const auto &elements_pair = dict_abs->elements();
+    abstract::AbstractBasePtrList keys_abs;
+    abstract::AbstractBasePtrList values_abs;
+    for (auto element_pair : elements_pair) {
+      (void)keys_abs.emplace_back(element_pair.first);
+      (void)values_abs.emplace_back(element_pair.second);
+    }
+
     std::vector<AnfNodePtr> keys;
     std::vector<AnfNodePtr> values;
-    for (auto item : dict_value->value()) {
-      (void)keys.emplace_back(NewValueNodeWithAbstract(item.first));
-      (void)values.emplace_back(NewValueNodeWithAbstract(item.second));
+    const auto dict_value_value = dict_value->value();
+    for (size_t i = 0; i < dict_value_value.size(); ++i){
+      auto item = dict_value_value[i];
+      //for (auto item : dict_value->value()) {
+      (void)keys.emplace_back(NewValueNodeWithAbstract(item.first, keys_abs[i]));
+      (void)values.emplace_back(NewValueNodeWithAbstract(item.second, values_abs[i]));
     }
     return std::make_pair(keys, values);
   }
