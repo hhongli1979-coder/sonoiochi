@@ -64,6 +64,14 @@ if(ANDROID_NDK)
     set(TARGET_AOS_ARM ON)
 endif()
 
+option(MSLITE_EXTERNAL_LIBS "enable external libs" on)
+if(DEFINED ENV{MSLITE_EXTERNAL_LIBS})
+    set(MSLITE_EXTERNAL_LIBS ENV{MSLITE_EXTERNAL_LIBS})
+endif()
+if(MSLITE_EXTERNAL_LIBS)
+    add_compile_definitions(ENABLE_OPENSSL)
+endif()
+
 if(NOT ONLY_BUILD_DEVICE_PLUGINS)
     set(CORE_SRC_LIST ${CORE_SRC_LIST} ${CORE_OPS_LIST})
 endif()
@@ -125,7 +133,10 @@ if(ENABLE_NATIVE_PROTOBUF)
 elseif(NOT TARGET_AOS_ARM AND NOT ANDROID_NDK)
     target_link_libraries(mindspore_core PRIVATE mindspore::protobuf)
 endif()
-target_link_libraries(mindspore_core PRIVATE securec)
+
+if(MSLITE_EXTERNAL_LIBS)
+    target_link_libraries(mindspore_core PRIVATE securec)
+endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
     target_link_options(mindspore_core PRIVATE -Wl,-init,mindspore_log_init)
@@ -144,7 +155,8 @@ if(USE_GLOG)
     target_link_libraries(mindspore_core PRIVATE mindspore::glog)
 endif()
 
-if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE) AND (NOT TARGET_AOS_ARM) AND (NOT ANDROID_NDK))
+if((${CMAKE_SYSTEM_NAME} MATCHES "Linux" OR APPLE) AND (NOT TARGET_AOS_ARM) AND (NOT ANDROID_NDK) AND
+        MSLITE_EXTERNAL_LIBS)
     target_link_libraries(mindspore_core PRIVATE mindspore::crypto -pthread)
 endif()
 
