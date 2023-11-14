@@ -777,7 +777,7 @@ void KernelGraph::SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) {
 
 void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter) {
   MS_LOG(ERROR) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
-                << ",new graph input:" << new_parameter->DebugString();
+                << ", new graph input:" << new_parameter->DebugString();
   // update graph inputs
   MS_EXCEPTION_IF_NULL(old_parameter);
   MS_EXCEPTION_IF_NULL(new_parameter);

@@ -659,15 +659,6 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
 }
 
 void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
-  // Test: try to load cache.
-  MS_LOG(ERROR) << "try to compile func_graph : " << func_graph->ToString();
-  if (false && CompileGraphWithCompileCache(func_graph)) {
-    MS_LOG(ERROR) << "load compilation cache, for func_graph : " << func_graph->ToString() << " success.";
-    // compile impl
-    // graph_compiler_->CompileGraphImpl();
-    return;
-  }
-
   auto root_graph = func_graph;
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     root_graph = WrapPrimitives(func_graph);
@@ -687,64 +678,7 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
       CompileGraph(sub_graph, run_mode);
     }
   }
-
-  if (true) {
-    return;
-  }
-
-  // After compilation, try to export compilation cache.
-  MS_LOG(ERROR) << "try to export compilation cache.";
-  const auto &kernel_graph_groups = func_graph_to_kernel_graph_ids_[root_graph];
-  std::vector<KernelGraphPtr> kernel_graphs;
-  for (const auto &kernel_graph_group : kernel_graph_groups) {
-    for (auto graph_id : kernel_graph_group) {
-      MS_LOG(ERROR) << "push graph : " << graph_id;
-      kernel_graphs.push_back(graph_compiler_->Fetch(graph_id));
-    }
-  }
-  for (auto const &graph : cand_graph) {
-    MS_LOG(ERROR) << "process func graph : " << graph->ToString();
-    if (graph != func_graph && graph != nullptr && !graph->has_flag(kFlagJitCallGraph)) {
-      const auto &kernel_graph_group_ids = func_graph_to_kernel_graph_ids_[graph];
-      for (const auto &kernel_graph_group : kernel_graph_group_ids) {
-        for (auto graph_id : kernel_graph_group) {
-          MS_LOG(ERROR) << "push graph id : " << graph_id;
-          kernel_graphs.push_back(graph_compiler_->Fetch(graph_id));
-        }
-      }
-    }
-  }
-
-  MS_LOG(ERROR) << "Try to dump kernel graphs, func graph : " << func_graph->ToString() << ", size : " << kernel_graphs.size();
-  // const auto &session = graph_compiler_->session_ptr();
-  // session->CacheKernelGraphs(func_graph, kernel_graphs);
 }
-
-bool MindRTBackendBase::CompileGraphWithCompileCache(const FuncGraphPtr &func_graph) {
-  MS_LOG(ERROR) << "Enter compile graph with compile cache, func_graph : " << func_graph->ToString();
-  const auto &session = graph_compiler_->session_ptr();
-  std::vector<KernelGraphPtr> kernel_graphs;
-  bool ret = session->ConstructKernelGraphWithCompliationCache(func_graph, &kernel_graphs);
-  if (!ret) {
-    return ret;
-  }
-
-  auto ms_context = MsContext::GetInstance();
-  auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), device_id_});
-
-  // Create device address
-  
-  for (const auto &kernel_graph : kernel_graphs) {
-  // Create kernel mode
-    device_context->GetKernelExecutor(false)->CreateKernel(kernel_graph->execution_order());
-    graph_compiler_->CreateDeviceAddress(kernel_graph, device_context);
-
-    CacheFuncGraphWithKernelGraphId(func_graph, kernel_graph->graph_id(), device_context);
-  }
-  return ret;
-}
-
 void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (!func_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {

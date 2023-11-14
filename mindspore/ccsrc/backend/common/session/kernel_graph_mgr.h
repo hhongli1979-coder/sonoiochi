@@ -67,7 +67,6 @@ class BACKEND_EXPORT KernelGraphMgr {
 
   std::shared_ptr<KernelGraph> ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph);
   KernelGraphPtr ConstructKernelGraphWithCompliationCache(const FuncGraphPtr &func_graph, const GraphSegmentPtr &segment);
-  bool ConstructKernelGraphWithCompliationCache(const FuncGraphPtr &func_graph, std::vector<KernelGraphPtr> *all_out_graph);
   std::shared_ptr<KernelGraph> ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
                                                         std::vector<KernelGraphPtr> *all_out_graph,
                                                         DeviceType device_target);

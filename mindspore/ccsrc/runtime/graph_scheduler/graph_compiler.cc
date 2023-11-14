@@ -471,9 +471,9 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
                                     bool run_in_pynative) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(ERROR) << "Status record: start compile graph.";
+  MS_LOG(INFO) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
-  MS_LOG(ERROR) << "segment id hash : " << segment->segment_id_;
+  MS_LOG(ERROR) << "compile graph segment id hash : " << segment->segment_id_;
   
   if (common::GetEnv(kGraphOpRun) == "1") {
     auto cached_kernel_graph = session_->ConstructKernelGraphWithCompliationCache(segment->nodes_[0]->func_graph(), segment);
@@ -786,7 +786,6 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
   const auto &context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (use_cache_to_compile_graph_) {
-    MS_LOG(ERROR) << "Use cache to compile graph impl.";
     UseCacheToCompileGraphImpl(graph, device_context);
   } else {
 #ifdef ENABLE_DUMP_IR

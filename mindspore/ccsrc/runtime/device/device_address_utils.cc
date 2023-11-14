@@ -95,6 +95,7 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
 
   // Anf nodes which need create device address.
   std::vector<AnfNodePtr> nodes_list;
+  MS_LOG(ERROR) << "graph inputs size : " << graph_inputs.size();
   for (size_t i = 0; i < graph_inputs.size(); ++i) {
     AnfNodePtr item = graph_inputs[i];
     MS_LOG(ERROR) << "graph input : " << item->DebugString();
