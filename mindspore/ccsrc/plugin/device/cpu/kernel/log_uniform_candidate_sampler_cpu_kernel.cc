@@ -148,6 +148,7 @@ bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<KernelTensor 
   for (size_t i = 0; i < true_classes_size; i++) {
     true_expected_count[i] = CalcExpectedCount(Probability(true_classes[i]), num_sampled_, num_tries);
   }
+  MS_LOG(DEBUG) << kernel_name_ << " launch func exit";
   return true;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LogUniformCandidateSampler, LogUniformCandidateSamplerCpuKernel);
