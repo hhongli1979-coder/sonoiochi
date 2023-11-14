@@ -776,7 +776,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
   auto &op_executor = runtime::OpExecutor::GetInstance();
   op_executor.Register([this]() { BatchBuildCallback(); });
 
-  MS_LOG(INFO) << "Status record: begin run graph by single op";
+  MS_LOG(ERROR) << "Status record: begin run graph by single op";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   const auto &graphs = graph_compiler_info.graphs_;
   auto inputs = GetRunGraphInputs(graph_compiler_info, args);
@@ -807,7 +807,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
 
     GilReleaseWithCheck gil_release;
     for (const auto &kernel : graph->execution_order()) {
-      MS_LOG(DEBUG) << "Split and run op " << kernel->fullname_with_scope();
+      MS_LOG(ERROR) << "Split and run op " << kernel->fullname_with_scope();
       InputTensorInfo input_tensor_info;
       VectorRef op_outputs;
       if (common::AnfAlgo::IsBpropCutOpExecInBackend(kernel)) {
@@ -852,7 +852,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     WaitTaskFinish();
   }
   python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
-  MS_LOG(INFO) << "Status record: end run graph by single op";
+  MS_LOG(ERROR) << "Status record: end run graph by single op";
 }
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,

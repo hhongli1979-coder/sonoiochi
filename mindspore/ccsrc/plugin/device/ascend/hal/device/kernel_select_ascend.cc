@@ -1424,10 +1424,13 @@ void SetAscendKernelInfo(const CNodePtr &kernel_node, KernelType kernel_type) {
 // check whether the node has completed the operator selection. If not, the operator
 // selection needs to be performed to set kernel info.
 void SelectKernelInfoAfterKernelSelect(const std::vector<CNodePtr> &nodes) {
+  MS_LOG(ERROR) << "SelectKernelInfoAfterKernelSelect nodes size : " << nodes.size();
   profiler::CollectHostInfo("Ascend", "Operator Compilation", "SelectKernelInfo", 0, 0, 0);
   // Check whether the node has completed kernel selection.
   for (const auto &node : nodes) {
+    MS_LOG(ERROR) << "get kernel build info for node : " << node->DebugString();
     auto kernel_info = AnfAlgo::GetSelectKernelBuildInfo(node);
+    MS_LOG(ERROR) << "kernel info : " << kernel_info;
     if (kernel_info != nullptr && kernel_info->valid()) {
       continue;
     }

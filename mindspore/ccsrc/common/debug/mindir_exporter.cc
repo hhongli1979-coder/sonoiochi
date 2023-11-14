@@ -27,6 +27,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/structure_ops.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "mindspore/ccsrc/include/backend/kernel_graph.h"
 
 namespace {
 using mindspore::CNodePtr;
@@ -227,6 +228,15 @@ ModelProtoPtr IrExporter::GetDumpProto(const FuncGraphPtr &root_graph, const std
   return builder_->Model();
 }
 
+ModelProtoPtr IrExporter::GetDumpProto(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &isolated_nodes) {
+  builder_->BuildModelInfo();
+  // Export model and return string
+  if (!builder_->BuildModel(func_graph, isolated_nodes)) {
+    return nullptr;
+  }
+  return builder_->Model();
+}
+
 std::string IrExportBuilder::GetProtoString() const {
   MS_LOG(DEBUG) << "BuildModel complete!";
   return model_->SerializeAsString();
@@ -312,7 +322,60 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &root_graph, const std::vect
   return true;
 }
 
+bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &isolated_nodes) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  is_kernel_graph_ = true;
+  nodeName_.clear();
+  node_name_map_.clear();
+  primitive_name_map_.clear();
+
+  // Because param may be called across graphs, build params of all graphs first.
+  auto build_params_attrs = [this](const FuncGraphPtr &graph, mind_ir::GraphProto *const proto) {
+    // 构建parameters
+    if (!BuildParameters(graph, proto)) {
+      MS_LOG(ERROR) << "Build graph parameters failed.";
+      return false;
+    }
+    // 构建attrs
+    if (!BuildFuncGraphAttrs(graph, proto)) {
+      MS_LOG(ERROR) << "Build graph parameters attrs failed.";
+      return false;
+    }
+    return true;
+  };
+
+  (void)nodeName_.insert(func_graph->ToString());
+  auto root_graph_proto = model_->mutable_graph();
+  // build root graph params
+  top_graph = true;
+  if (!(build_params_attrs(func_graph, root_graph_proto))) {
+    return false;
+  }
+  root_graph_proto->set_name(func_graph->ToString());
+  graph_protos_[func_graph] = root_graph_proto;
+  
+  // build nodes for root.
+  if (!BuildNodes(func_graph, root_graph_proto)) {
+    return false;
+  }
+  
+  if (!BuildIsolatedNodes(isolated_nodes)) {
+    return false;
+  }
+  // build primitives
+  if (!BuildPrimitives()) {
+    return false;
+  }
+  // Release resource
+  nodeName_.clear();
+  node_name_map_.clear();
+  primitive_name_map_.clear();
+  graph_protos_.clear();
+  return true;
+}
+
 bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
+  MS_LOG(ERROR) << "BuildModel func_graph : " << func_graph->ToString();
   MS_EXCEPTION_IF_NULL(func_graph);
   mind_ir::GraphProto *graph_proto = model_->mutable_graph();
   graph_proto->set_name(func_graph->ToString());
@@ -371,6 +434,7 @@ bool IrExportBuilder::BuildModel(const FuncGraphPtr &func_graph) {
 }
 
 bool IrExportBuilder::BuildFuncGraph(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto) {
+  MS_LOG(ERROR) << "build func graph, func_graph : " << func_graph->ToString();
   graph_protos_[func_graph] = graph_proto;
   // Export funcGraph name.
   graph_proto->set_name(func_graph->ToString());
@@ -821,12 +885,15 @@ bool IrExportBuilder::ConvertAbstractMapTensorToAttrProto(const AbstractBasePtr 
 bool IrExportBuilder::BuildNodes(const FuncGraphPtr &func_graph, mind_ir::GraphProto *const graph_proto) {
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return(), SuccIncoming, AlwaysInclude);
   for (const AnfNodePtr &node : nodes) {
+    MS_LOG(ERROR) << "build nodes, node : " << node->ToString();
     MS_EXCEPTION_IF_NULL(node);
     if (!node->isa<CNode>()) {
-      MS_LOG(DEBUG) << "Node: '" << node->ToString() << "' is not cnode";
+      // value node is not persistent here.
+      MS_LOG(ERROR) << "Node: '" << node->ToString() << "' is not cnode";
       continue;
     }
     if (is_kernel_graph_ && (node_name_map_.find(node) != node_name_map_.end() || node->func_graph() != func_graph)) {
+      MS_LOG(ERROR) << "SKIP";
       continue;
     }
     auto cnode = node->cast<CNodePtr>();
@@ -985,6 +1052,7 @@ bool IrExportBuilder::BuildOutput(const CNodePtr &node, mind_ir::GraphProto *con
 std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
   // May be ValueNode/CNode/Parameter
   std::string type_name = "";
+  MS_LOG(ERROR) << "GetOpTypeName node : " << node->DebugString();
   if (IsValueNode<Primitive>(node)) {
     PrimitivePtr prim = GetValueNode<PrimitivePtr>(node);
     MS_EXCEPTION_IF_NULL(prim);
@@ -992,9 +1060,13 @@ std::string IrExportBuilder::GetOpTypeName(const AnfNodePtr &node) {
     if (do_sign_prim != nullptr && do_sign_prim->function() != nullptr &&
         do_sign_prim->function()->isa<MetaFuncGraph>()) {
       type_name = "REF::MetaFuncGraph::" + do_sign_prim->function()->cast_ptr<MetaFuncGraph>()->name();
+      MS_LOG(ERROR) << "Get op type name failure : " << type_name;
+      const auto &unique_name = GetPrimitiveUniqueName(prim);
+      node->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(unique_name));
     } else {
       const auto &unique_name = GetPrimitiveUniqueName(prim);
       type_name = "REF::" + unique_name;
+      MS_LOG(ERROR) << "Get op type name : " << type_name;
       // for valuenode export
       node->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(unique_name));
     }
@@ -1126,6 +1198,7 @@ bool IrExportBuilder::SetAbstractToNodeProto(const CNodePtr &node, mind_ir::Node
 }
 
 bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *const graph_proto) {
+  MS_LOG(ERROR) << "Build cnode : " << node->ToString();
   auto inputs_size = node->size();
   if (inputs_size < 1) {
     MS_LOG(ERROR) << "Inputs of node " << node->DebugString() << " is empty";
@@ -1136,8 +1209,11 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   std::vector<string> input_names;
   for (size_t i = 1; i < inputs_size; i++) {
     auto input = node->input(i);
+    MS_LOG(ERROR) << "input node : " << node->ToString() << ", debug string : " << node->DebugString();
     std::string node_name = BuildInputNode(input, graph_proto);
+    MS_LOG(ERROR) << "node name : " << node_name;
     input->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(node_name));
+    MS_LOG(ERROR) << "input node " << input->DebugString() << " set user name : " << node_name;
     if (node_name.empty()) {
       MS_LOG(ERROR) << "Build input node for " << input->DebugString() << " failed.";
       return false;
@@ -1148,8 +1224,9 @@ bool IrExportBuilder::BuildCNode(const CNodePtr &node, mind_ir::GraphProto *cons
   // Build cnode
   std::string output_name = GetUniqueNodeName(node);
   node->set_user_data<std::string>(kUniqueCacheName, std::make_shared<std::string>(output_name));
+  MS_LOG(ERROR) << "set user data for node : " << node->DebugString() << ", unique name : " << output_name;
   if (nodeName_.count(output_name) > 0) {
-    MS_LOG(INFO) << "There is a duplicate name: " << output_name;
+    MS_LOG(ERROR) << "There is a duplicate name: " << output_name;
     return true;
   }
 
@@ -1205,7 +1282,7 @@ std::string IrExportBuilder::BuildInputNode(const AnfNodePtr &node, mind_ir::Gra
       MS_LOG(ERROR) << "Export ValueNode Failed";
       return "";
     }
-    MS_LOG(DEBUG) << "Export ValueNode " << node->DebugString() << " success";
+    MS_LOG(ERROR) << "Export ValueNode " << node->DebugString() << " success";
   }
   return node_name;
 }
@@ -1756,6 +1833,35 @@ bool DumpBinaryProto(const FuncGraphPtr &root_graph, const std::vector<FuncGraph
   auto proto = exporter->GetDumpProto(root_graph, child_graphs, isolated_nodes);
   if (proto == nullptr) {
     MS_LOG(ERROR) << "Get binary proto for graph " << root_graph->ToString() << " failed.";
+    return false;
+  }
+  auto realpath = Common::CreatePrefixPath(file_path, true);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path of file " << file_path << " failed.";
+    return false;
+  }
+  ChangeFileMode(realpath.value(), S_IWUSR);
+  std::ofstream fout(realpath.value());
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open the file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    return false;
+  }
+  if (!proto->SerializeToOstream(&fout)) {
+    MS_LOG(ERROR) << "Failed to write the mindir proto to file " << realpath.value();
+    fout.close();
+    return false;
+  }
+  fout.close();
+  ChangeFileMode(realpath.value(), S_IRUSR);
+  return true;
+}
+
+bool DumpBinaryProto(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr> &isolated_nodes,
+                     const std::string &file_path) {
+  auto exporter = std::make_shared<IrExporter>(std::make_shared<IrExportBuilder>());
+  auto proto = exporter->GetDumpProto(func_graph, isolated_nodes);
+  if (proto == nullptr) {
+    MS_LOG(ERROR) << "Get binary proto for graph failed.";
     return false;
   }
   auto realpath = Common::CreatePrefixPath(file_path, true);

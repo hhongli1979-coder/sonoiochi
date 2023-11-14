@@ -509,6 +509,7 @@ AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, con
   MS_EXCEPTION_IF_NULL(abstract);
   MS_EXCEPTION_IF_NULL(value);
   if (!abstract->isa<abstract::AbstractSequence>()) {
+    MS_LOG(ERROR) << "add value node to graph";
     auto new_value_node = NewValueNode(abstract, value);
     AddValueNodeToGraph(new_value_node);
     return new_value_node;
@@ -526,6 +527,7 @@ AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, con
   for (size_t index = 0; index < tuple_abstract->size(); ++index) {
     make_tuple_inputs.push_back(TransValueNodeTuple((*tuple_abstract)[index], (*value_tuple)[index]));
   }
+  MS_LOG(ERROR) << "new cnode";
   auto make_tuple = NewCNode(std::move(make_tuple_inputs));
   MS_EXCEPTION_IF_NULL(make_tuple);
   make_tuple->set_abstract(tuple_abstract);
@@ -533,8 +535,10 @@ AnfNodePtr KernelGraph::TransValueNodeTuple(const AbstractBasePtr &abstract, con
 }
 
 AnfNodePtr KernelGraph::TransParameterTuple(const AbstractBasePtr &abstract) {
+  MS_LOG(ERROR) << "trans parameter tuple";
   MS_EXCEPTION_IF_NULL(abstract);
   if (!abstract->isa<abstract::AbstractSequence>()) {
+    MS_LOG(ERROR) << "new parameter";
     return NewParameter(abstract);
   }
   auto tuple_abstract = abstract->cast<abstract::AbstractSequencePtr>();
@@ -551,6 +555,7 @@ AnfNodePtr KernelGraph::TransParameterTuple(const AbstractBasePtr &abstract) {
     make_tuple_inputs.push_back(TransParameterTuple(abs));
   }
   auto make_tuple = NewCNode(std::move(make_tuple_inputs));
+  MS_LOG(ERROR) << "new cnode";
   make_tuple->set_abstract(tuple_abstract);
   return make_tuple;
 }
@@ -573,6 +578,7 @@ AnfNodePtr KernelGraph::CreatTupleGetItemNode(const AnfNodePtr &node, size_t out
 }
 
 AnfNodePtr KernelGraph::TransCNodeTuple(const CNodePtr &node) {
+  MS_LOG(ERROR) << "TransCNodeTuple cnode : " << node->DebugString();
   MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> make_tuple_inputs_list = {mindspore::NewValueNode(prim::kPrimMakeTuple)};
   size_t output_num = AnfAlgo::GetOutputElementNum(node);
@@ -602,6 +608,7 @@ AnfNodePtr KernelGraph::TransTupleToMakeTuple(const AnfNodePtr &node) {
     auto value_node = node->cast<ValueNodePtr>();
     MS_EXCEPTION_IF_NULL(value_node);
     auto make_tuple = TransValueNodeTuple(value_node->abstract(), value_node->value());
+    MS_LOG(ERROR) << "remove value node : " << value_node->DebugString();
     if (!RemoveValueNodeFromGraph(value_node)) {
       MS_LOG(WARNING) << "Failed to remove the value_node " << value_node->DebugString();
     }
@@ -619,6 +626,8 @@ const std::vector<AnfNodePtr> &KernelGraph::inputs() const {
 }
 
 void KernelGraph::FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
+  MS_LOG(ERROR) << "FrontBackendMapAdd - front_anf : " << front_anf->ToString()
+                << ", backend_anf : " << backend_anf->ToString();
   MS_EXCEPTION_IF_NULL(front_anf);
   MS_EXCEPTION_IF_NULL(backend_anf);
   if (front_backend_anf_map_.find(front_anf) != front_backend_anf_map_.end()) {
@@ -775,6 +784,8 @@ void KernelGraph::SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) {
 }
 
 void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter) {
+  MS_LOG(ERROR) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
+                << ", new graph input:" << new_parameter->DebugString();
   // update graph inputs
   MS_EXCEPTION_IF_NULL(old_parameter);
   MS_EXCEPTION_IF_NULL(new_parameter);
@@ -783,8 +794,6 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
   }
   for (size_t i = 0; i < inputs_->size(); i++) {
     if ((*inputs_)[i] == old_parameter) {
-      MS_LOG(INFO) << "Replace input of graph:" << graph_id_ << ", old graph input: " << old_parameter->DebugString()
-                   << ",new graph input:" << new_parameter->DebugString();
       (*inputs_)[i] = new_parameter;
       FrontBackendlMapUpdate(old_parameter, new_parameter);
       break;
@@ -793,6 +802,8 @@ void KernelGraph::ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNo
 }
 
 void KernelGraph::ReplaceNode(const AnfNodePtr &old_anf_node, const AnfNodePtr &new_anf_node) {
+  MS_LOG(ERROR) << "Replace node of graph, old_anf_node : " << old_anf_node->DebugString()
+                << ", new_anf_node : " << new_anf_node->DebugString();
   MS_EXCEPTION_IF_NULL(inputs_);
   auto it = node_output_edges_.find(old_anf_node);
   if (it == node_output_edges_.end()) {

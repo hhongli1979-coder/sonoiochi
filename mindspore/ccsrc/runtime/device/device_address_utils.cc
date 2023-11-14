@@ -88,14 +88,18 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
                                                       const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(ERROR) << "CreateParameterDeviceAddress start";
   std::vector<AnfNodePtr> graph_inputs = graph->inputs();
   const std::vector<bool> &graph_valid_input = graph->valid_inputs();
   (void)graph_inputs.insert(graph_inputs.end(), graph->child_graph_result().begin(), graph->child_graph_result().end());
 
   // Anf nodes which need create device address.
   std::vector<AnfNodePtr> nodes_list;
+  MS_LOG(ERROR) << "graph inputs size : " << graph_inputs.size();
   for (size_t i = 0; i < graph_inputs.size(); ++i) {
     AnfNodePtr item = graph_inputs[i];
+    MS_LOG(ERROR) << "graph input : " << item->DebugString();
+    MS_LOG(ERROR) << "item kernel info : " << item->kernel_info();
     MS_EXCEPTION_IF_NULL(item);
     if (i < graph_valid_input.size() && !graph_valid_input[i]) {
       continue;
@@ -108,12 +112,14 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       for (const auto &out : outs) {
         MS_EXCEPTION_IF_NULL(out);
         if (!out->isa<Parameter>() || NodeDeviceAddressExist(real_device_context, out, 0)) {
+          MS_LOG(ERROR) << "node device address exist";
           continue;
         }
         nodes_list.push_back(out);
       }
     }
     if (!item->isa<Parameter>() || NodeDeviceAddressExist(real_device_context, item, 0)) {
+      MS_LOG(ERROR) << "node device address exist";
       continue;
     }
     nodes_list.push_back(item);
@@ -159,7 +165,7 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       }
       device_address->SetNodeIndex(item, index);
       device_address->set_from_persistent_mem(item->isa<Parameter>());
-      MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(item)
+      MS_LOG(ERROR) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(item)
                     << " addr:" << device_address << " type:" << device_address->type_id();
       AnfAlgo::SetOutputAddr(device_address, index, item.get());
     }
@@ -264,6 +270,7 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
                                                       const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(ERROR) << "CreateValueNodeDeviceAddress start";
   // store node without init args, means need device addr
   auto value_nodes_without_init_args = FetchValueNodesNeedDevicePtr(graph);
   for (const ValueNodePtr &value_node : graph->graph_value_nodes()) {
@@ -332,7 +339,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
                                                          const KernelGraphPtr &graph, bool is_gradient_out) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
-
+  MS_LOG(ERROR) << "CreateKernelOutputDeviceAddress start";
   if (graph->memory_managed_by_ge()) {
     return;
   }
@@ -556,7 +563,7 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
                                                             const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
-
+  MS_LOG(ERROR) << "CreateKernelWorkspaceDeviceAddress start";
   if (graph->memory_managed_by_ge()) {
     return;
   }
@@ -589,7 +596,7 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
 
 void DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-
+  MS_LOG(ERROR) << "UpdateDeviceAddressForInplaceNode start";
   if (graph->memory_managed_by_ge()) {
     return;
   }
@@ -698,7 +705,7 @@ void DeviceAddressUtils::UpdateDeviceAddress(const session::AnfWithOutIndex &cur
 
 void DeviceAddressUtils::UpdateDeviceAddressForRefNode(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
-
+  MS_LOG(ERROR) << "UpdateDeviceAddressForRefNode start";
   if (graph->memory_managed_by_ge()) {
     return;
   }

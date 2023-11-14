@@ -335,6 +335,7 @@ void UseCacheToCompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
   compile_cache_context.SetFusionOpBuildInfoFlag(true);
+  MS_LOG(ERROR) << "start to create kernel, node size : " << graph->execution_order().size();
   device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
   compile_cache_context.SetFusionOpBuildInfoFlag(false);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
@@ -472,6 +473,42 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(INFO) << "Status record: start compile graph.";
   auto nodes = segment->nodes_;
+  MS_LOG(ERROR) << "compile graph segment id hash : " << segment->segment_id_;
+  
+  if (common::GetEnv(kGraphOpRun) == "1") {
+    auto cached_kernel_graph = session_->ConstructKernelGraphWithCompliationCache(segment->nodes_[0]->func_graph(), segment);
+    if (cached_kernel_graph != nullptr) {
+      MS_LOG(ERROR) << "cache kernel graph constructed : " << cached_kernel_graph->ToString();
+      export_backend_compile_cache_ = false;
+      use_cache_to_compile_graph_ = true;
+      GraphId graph_id;
+      if (run_in_pynative) {
+        MS_EXCEPTION_IF_NULL(session_);
+        // kernel_graph kernel does not support pynative mode now, print a warning here.
+        graphkernel::GraphKernelFlags::GetInstance().CheckSupport();
+        graph_id = cached_kernel_graph->graph_id();
+      } else {
+        graph_id = CompileGraphImpl(cached_kernel_graph, device_context, run_in_pynative);
+      }
+
+      cached_kernel_graph->set_front_outputs(io_nodes.second);
+      cached_kernel_graph->set_root_graph_id(graph_id);
+      session_->DumpGraphs({cached_kernel_graph});
+
+      // The kernel_graph is not compiled yet in PyNative Mode.
+      // Need to cache output latter when the kernel_graph is compiled.
+      if (!run_in_pynative) {
+        // Cache the backend kernel_graph output nodes to front nodes with output index.
+        auto backend_node = cached_kernel_graph->output();
+        MS_EXCEPTION_IF_NULL(backend_node);
+        cached_kernel_graph->CacheGraphOutputToFrontNodeWithIndex({backend_node}, io_nodes.second);
+      }
+      AnfAlgo::UpdateGraphValidRefPair(cached_kernel_graph);
+      MS_LOG(ERROR) << "Load cached kernel graph success : " << cached_kernel_graph->ToString();
+      return graph_id;
+    }
+  }
+
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
@@ -479,6 +516,8 @@ GraphId GraphCompiler::CompileGraph(const GraphSegmentPtr &segment,
     session_->ConstructKernelGraph(nodes, io_nodes.second, device_target, true, IsEnableZeroCopy(run_in_pynative));
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 1);
   SetGraphDependency(kernel_graph, segment);
+  kernel_graph->func_graph_ref_ = segment->nodes_[0]->func_graph();
+  kernel_graph->segment_id_ = segment->segment_id_;
   return CompileGraph(kernel_graph, io_nodes, device_context, run_mode, run_in_pynative);
 }
 
@@ -568,13 +607,13 @@ GraphId GraphCompiler::CompileDynamicGraph(const GraphSegmentPtr &segment, const
                                            const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(segment);
   MS_EXCEPTION_IF_NULL(device_context);
-  MS_LOG(INFO) << "Status record: start compile graph.";
+  MS_LOG(ERROR) << "Status record: start compile graph.";
 
   auto nodes = segment->nodes_;
   auto device_target = device_context->GetDeviceType();
   // Generate kernel graph.
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageConstructKernelGraph, 1, 0, 0);
-  const auto &kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
+  KernelGraphPtr kernel_graph = session_->ConstructKernelGraph(nodes, outputs, device_target, true, false);
   return CompileDynamicGraph(kernel_graph, device_context);
 }
 
@@ -583,7 +622,7 @@ GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, c
   MS_EXCEPTION_IF_NULL(device_context);
   // Dynamic shape or dynamic graph structure flag.
   kernel_graph->set_flag(kAttrMutableKernel, true);
-  MS_LOG(INFO) << "Set kFlagEnableRunGraphBySingleOp: Dynamic shape or dynamic graph structure flag";
+  MS_LOG(ERROR) << "Set kFlagEnableRunGraphBySingleOp: Dynamic shape or dynamic graph structure flag";
   kernel_graph->set_flag(kFlagEnableRunGraphBySingleOp, true);
 
   auto kernel_executor = device_context->GetKernelExecutor(true);
@@ -613,7 +652,6 @@ GraphId GraphCompiler::CompileDynamicGraph(const KernelGraphPtr &kernel_graph, c
   (void)std::for_each(exec_nodes.begin(), exec_nodes.end(), [](const CNodePtr &node) {
     common::AnfAlgo::SetNodeAttr(kAttrMutableKernel, MakeValue(true), node);
   });
-
   MS_LOG(INFO) << "Status record: end compile kernel_graph. kernel_graph id: " << graph_id;
   return graph_id;
 }
@@ -764,6 +802,7 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
     // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
     // 'KernelMod' is real executive object of kernel.
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 0);
+    MS_LOG(ERROR) << "start to create kernel, execution_order size : " << graph->execution_order().size();
     device_context->GetKernelExecutor(false)->CreateKernel(graph->execution_order());
     (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCreateKernel, 1, 0, 1);
 
@@ -810,6 +849,13 @@ GraphId GraphCompiler::CompileGraphImpl(const KernelGraphPtr &graph, const Devic
       MS_EXCEPTION_IF_NULL(profiler_manage_inst);
       profiler_manage_inst->SetNetDynamicShapeStatus();
     }
+  }
+
+  // After compilation, try to export compilation cache.
+  if ((common::GetEnv(kGraphOpRun) == "1") && export_backend_compile_cache_) {
+    MS_LOG(ERROR) << "try to export compilation cache, kernel graph : " << graph->func_graph_ref_->ToString()
+                  << ", kernel graph : " << graph->ToString();
+    session_->CacheKernelGraph(graph->func_graph_ref_, graph->segment_id_, graph);
   }
 
   if (export_compile_cache_) {
@@ -860,14 +906,14 @@ KernelGraphPtr GraphCompiler::Fetch(GraphId graph_id) const {
 
 void GraphCompiler::CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const {
   MS_EXCEPTION_IF_NULL(graph);
-  MS_LOG(INFO) << "Status record: start create device address. graph id: " << graph->graph_id();
+  MS_LOG(ERROR) << "Status record: start create device address. graph id: " << graph->graph_id();
   DeviceAddressUtils::CreateParameterDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateValueNodeDeviceAddress(device_context, graph);
   DeviceAddressUtils::CreateKernelOutputDeviceAddress(device_context, graph, false);
   DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(device_context, graph);
   DeviceAddressUtils::UpdateDeviceAddressForInplaceNode(graph);
   DeviceAddressUtils::UpdateDeviceAddressForRefNode(graph);
-  MS_LOG(INFO) << "Status record: end create device address. graph id: " << graph->graph_id();
+  MS_LOG(ERROR) << "Status record: end create device address. graph id: " << graph->graph_id();
 }
 
 void GraphCompiler::GetParamAndOutputIndex(

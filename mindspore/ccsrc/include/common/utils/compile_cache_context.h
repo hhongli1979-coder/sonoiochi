@@ -74,6 +74,7 @@ class COMMON_EXPORT CompileCacheContext {
   std::vector<FuncGraphPtr> GetChileGraphs() const { return child_graphs_; }
   void ClearChildGraphs() { child_graphs_.clear(); }
 
+  std::string GetBackendCompileCachePathWithoutExtension(const std::string &graph_string) const;
   // acquire backend graph cache path according to its correspond front_graph
   std::string GetBackendGraphCachePath(const FuncGraphPtr &front_graph) const;
   void InsertBackendGraphCachePath(const FuncGraphPtr &front_graph, const std::string &path);
@@ -99,6 +100,9 @@ class COMMON_EXPORT CompileCacheContext {
 
   void set_has_cached_queue_name(bool cached) { has_cached_queue_name_ = cached; }
   bool has_cached_queue_name() const { return has_cached_queue_name_; }
+
+  // 交叉引用的节点
+  HashMap<std::string, AnfNodePtr> cross_ref_node_;
 
  private:
   CompileCacheContext() = default;

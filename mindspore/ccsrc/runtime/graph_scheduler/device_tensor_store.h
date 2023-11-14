@@ -42,30 +42,31 @@ class DeviceTensorStore {
   }
 
   //  Support value modifiable.
-  void Insert(AnfNode *key, const DeviceTensorPtr &value) {
+  size_t Insert(AnfNode *key, const DeviceTensorPtr &value) {
     MS_EXCEPTION_IF_NULL(key);
     MS_EXCEPTION_IF_NULL(value);
     std::unique_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
     if (iter == device_tensors_.end()) {
       device_tensors_[key].emplace_back(value);
-      return;
+      return 1;
     }
 
     for (size_t i = 0; i < iter->second.size(); ++i) {
       MS_EXCEPTION_IF_NULL(iter->second[i]);
       if (iter->second[i]->GetDeviceType() == value->GetDeviceType()) {
         if (iter->second[i]->GetSize() != value->GetSize()) {
-          MS_LOG(INFO) << "The update size:" << value->GetSize()
+          MS_LOG(ERROR) << "The update size:" << value->GetSize()
                        << " is not equal of the old size:" << iter->second[i]->GetSize()
                        << " for node:" << key->fullname_with_scope()
                        << ". Please check whether it causes accuracy problem.";
         }
         iter->second[i] = value;
-        return;
+        return iter->second.size();
       }
     }
     iter->second.emplace_back(value);
+    return iter->second.size();
   }
 
   void Remove(AnfNode *key) {
