@@ -122,8 +122,9 @@ bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<AddressPtr> &
   MS_LOG(DEBUG) << "LogUCS launch starting";
   MS_EXCEPTION_IF_NULL(inputs.at(0))
   int64_t *true_classes = static_cast<int64_t *>(inputs.at(0)->addr);
-  MS_EXCEPTION_IF_NULL(input_size_list_.at(0))
-  auto true_classes_size = input_size_list_.at(0);
+  MS_LOG(DEBUG) << "LogUCS input_size_list_ start";
+  auto true_classes_size = inputs.at(0)->size();
+  MS_LOG(DEBUG) << "LogUCS input_size_list_ end";
   int64_t *sampled_candidates = static_cast<int64_t *>(outputs.at(0)->addr);
   float *true_expected_count = static_cast<float *>(outputs.at(1)->addr);
   float *sampled_expected_count = static_cast<float *>(outputs.at(2)->addr);
