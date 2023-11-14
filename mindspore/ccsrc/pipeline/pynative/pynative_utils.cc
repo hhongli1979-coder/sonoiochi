@@ -1097,6 +1097,13 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
   } else if (v->isa<ValueSequence>()) {
     ConvertTupleValueToTensor(op_run_info, v->cast<ValueSequencePtr>(), index, top_cell);
     return;
+  } else if (v->isa<ValueDictionary>()) {
+    const auto &dic_v = v->cast<ValueDictionaryPtr>()->value();
+    ValuePtrList dic_v_list;
+    (void)std::transform(dic_v.begin(), dic_v.end(), std::back_inserter(dic_v_list),
+                         [](const std::pair<ValuePtr, ValuePtr> &pair) { return pair.second; });
+    ConvertTupleValueToTensor(op_run_info, std::make_shared<ValueTuple>(dic_v_list), index, top_cell);
+    return;
   } else if (v->isa<tensor::CSRTensor>()) {
     ConvertCSRTensorToTensorList(op_run_info, v->cast<tensor::CSRTensorPtr>(), top_cell, index);
     return;
@@ -1105,7 +1112,7 @@ void DataConvert::ConvertValueToTensor(const FrontendOpRunInfoPtr &op_run_info, 
   } else if (v->isa<parse::InterpretedObject>()) {
     MS_EXCEPTION(TypeError) << "Not support for " << v->ToString();
   } else {
-    MS_LOG(EXCEPTION) << "Run op inputs type is invalid!";
+    MS_LOG(EXCEPTION) << "Run op inputs type: " << v->ToString() << " is invalid!";
   }
   MS_EXCEPTION_IF_NULL(tensor_ptr);
   (void)op_run_info->base_op_run_info.input_tensor.emplace_back(tensor_ptr);
