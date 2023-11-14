@@ -999,7 +999,7 @@ ValuePtr ConvertNumber(const py::object &obj) {
 
 ValuePtr ConvertTensor(const py::object &obj) {
   if (IsStubTensor(obj)) {
-    return PyStubNodeCast(obj);
+    return ConvertStubTensor(obj);
   }
 
   if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
@@ -1137,6 +1137,7 @@ template <typename TD, typename TDE, typename IMMTYPE, TypeId tid>
 ValuePtr ConvertTensorToSequence(const py::object &obj) {
   auto tensor_value = ConvertTensor(obj);
   if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
 
@@ -1166,6 +1167,7 @@ template <typename TD>
 ValuePtr ConvertTensorToSequenceInt(const py::object &obj) {
   auto tensor_value = ConvertTensor(obj);
   if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
 
@@ -1199,6 +1201,7 @@ template <typename TD>
 ValuePtr ConvertTensorToSequenceFloat(const py::object &obj) {
   auto tensor_value = ConvertTensor(obj);
   if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
 
@@ -1229,6 +1232,7 @@ template <typename TD>
 ValuePtr ConvertTensorToSequenceAny(const py::object &obj) {
   auto tensor_value = ConvertTensor(obj);
   if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
 
@@ -1266,10 +1270,12 @@ ValuePtr ConvertTensorToSequenceAny(const py::object &obj) {
 }
 
 ValuePtr ConvertTensorToInt(const py::object &obj) {
-  if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
+  auto tensor_value = ConvertTensor(obj);
+  if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
-  auto tensor = ObjCast<TensorPtr>(obj)->cast<TensorPtr>();
+  auto tensor = tensor_value->cast<TensorPtr>();
   if (tensor->DataSize() != 1) {
     MS_LOG(INFO) << "Can only convert tensor with one element to int, but got " << tensor->ToString();
     return nullptr;
@@ -1282,10 +1288,12 @@ ValuePtr ConvertTensorToInt(const py::object &obj) {
 }
 
 ValuePtr ConvertTensorToFloat(const py::object &obj) {
-  if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
+  auto tensor_value = ConvertTensor(obj);
+  if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
-  auto tensor = ObjCast<TensorPtr>(obj)->cast<TensorPtr>();
+  auto tensor = tensor_value->cast<TensorPtr>();
   if (tensor->DataSize() != 1) {
     MS_LOG(INFO) << "Can only convert tensor with one element to float, but got " << tensor->ToString();
     return nullptr;
@@ -1298,10 +1306,12 @@ ValuePtr ConvertTensorToFloat(const py::object &obj) {
 }
 
 ValuePtr ConvertTensorToBool(const py::object &obj) {
-  if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
+  auto tensor_value = ConvertTensor(obj);
+  if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
-  auto tensor = ObjCast<TensorPtr>(obj)->cast<TensorPtr>();
+  auto tensor = tensor_value->cast<TensorPtr>();
   if (tensor->DataSize() != 1) {
     MS_LOG(INFO) << "Can only convert tensor with one element to bool, but got " << tensor->ToString();
     return nullptr;
@@ -1314,12 +1324,12 @@ ValuePtr ConvertTensorToBool(const py::object &obj) {
 }
 
 ValuePtr ConvertTensorToNumber(const py::object &obj) {
-  if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
-    MS_LOG(INFO) << "Can't convert " << data_converter::PyDataToValue(obj)->ToString();
+  auto tensor_value = ConvertTensor(obj);
+  if (tensor_value == nullptr) {
+    MS_LOG(INFO) << "Can not convert " << tensor_value->ToString();
     return nullptr;
   }
-
-  auto tensor = ObjCast<TensorPtr>(obj)->cast<TensorPtr>();
+  auto tensor = tensor_value->cast<TensorPtr>();
   if (tensor->DataSize() != 1) {
     MS_LOG(INFO) << "Can only convert tensor with one element to number, but got " << tensor->ToString();
     return nullptr;
