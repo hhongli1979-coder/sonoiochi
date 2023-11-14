@@ -487,6 +487,30 @@ void CameCommHandler::Process() {
   }
 }
 
+void CameCommHandler::Process1d() {
+  auto reduce_mean_1 = FindReduceMean(1);
+  auto reduce_mean_2 = FindReduceMean(2);
+  auto reduce_mean_3 = FindReduceMean(3);
+  auto reduce_mean_4 = FindReduceMean(4);
+  auto reduce_mean_5 = FindReduceMean(5);
+  auto reduce_mean_6 = FindReduceMean(6);
+  auto reduce_mean_7 = FindReduceMean(7);
+  MS_LOG(INFO) << "found all reduce mean for came/adafactor";
+
+  auto shape_size = tensor_layout->slice_shape().array().size();
+  if (shape_size == 1) {
+    // for shape [A], mp and opt shard may overlay on dim A.
+    Status ret_status;
+    RankList comm_rank_list;
+    std::tie(ret_status, comm_rank_list) = GetDimRankList(cur_rank, 0);
+    if (ret_status != SUCCESS) {
+      MS_LOG(ERROR) << "[CAME] shape size = 1, getting rank list along 0 failed";
+    }
+    comm_rank_list = ExpandRankListWithOptShard(comm_rank_list);
+    InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_4, comm_rank_list);
+  }
+}
+
 std::string CameCommHandler::CreateCommGroupFromRankList(const RankList &rank_list) {
   Group comm_group;
   if (g_device_manager->CreateGroup(rank_list, &comm_group) != SUCCESS) {

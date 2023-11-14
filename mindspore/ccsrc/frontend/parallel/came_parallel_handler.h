@@ -52,6 +52,7 @@ class CameCommHandler {
   CameCommHandler(ParameterPtr origin, const std::vector<AnfNodePtr> &all_parameters,
                   const NodeUsersMap &node_user_map);
   void Process();
+  void Process1d();
 
  private:
   ParameterPtr origin;

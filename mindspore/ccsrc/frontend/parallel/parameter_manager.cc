@@ -1471,6 +1471,7 @@ void HandleCameAndAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNo
 
   for (const auto &origin_param_node : origin_params) {
     auto inserter = CameCommHandler(origin_param_node->cast<ParameterPtr>(), root->parameters(), manager->node_users());
+    inserter.Process1d();
   }
 }
 
