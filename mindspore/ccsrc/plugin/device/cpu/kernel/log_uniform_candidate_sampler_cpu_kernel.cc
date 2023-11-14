@@ -111,7 +111,7 @@ bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<KernelTensor 
                                                  const std::vector<KernelTensor *> &workspace,
                                                  const std::vector<KernelTensor *> &outputs) {
   MS_LOG(DEBUG) << kernel_name_ << " launch start";
-  MS_EXCEPTION_IF_NULL(inputs.at(0))
+  MS_EXCEPTION_IF_NULL(inputs.at(0));
   int64_t *true_classes = static_cast<int64_t *>(inputs.at(0)->device_ptr());
   auto true_classes_size = inputs.at(0)->size();
   int64_t *sampled_candidates = static_cast<int64_t *>(outputs.at(0)->device_ptr());
