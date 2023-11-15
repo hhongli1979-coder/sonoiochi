@@ -38,6 +38,7 @@ from mindspore.ops.operations.nn_ops import FractionalMaxPoolWithFixedKsize, Fra
 from mindspore.ops.operations.nn_ops import PadV3
 from mindspore.ops.operations.nn_ops import ChannelShuffle
 from mindspore.ops.operations.nn_ops import TripletMarginLoss
+from mindspore.ops.operations.nn_ops import PromptFlashAttention
 from mindspore.ops.operations._inner_ops import SiLU
 from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
 from mindspore.common.api import _function_forbid_reuse
@@ -2725,7 +2726,7 @@ def softmin(x, axis=-1, *, dtype=None):
     if dtype is not None:
         x = ops.cast(x, dtype)
     softmax_ = _get_cache_prim(P.Softmax)(axis=axis)
-    return softmax_(-1*x)
+    return softmax_(-1 * x)
 
 
 def softshrink(x, lambd=0.5):
@@ -2779,7 +2780,7 @@ def soft_shrink(input, lambd=0.5):
     return soft_shrink_op(input)
 
 
-def softplus(input, beta=1, threshold=20): # pylint:disable=redefined-outer-name
+def softplus(input, beta=1, threshold=20):  # pylint:disable=redefined-outer-name
     r"""
     Applies softplus function to `input` element-wise.
 
@@ -5296,7 +5297,7 @@ def conv1d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         raise TypeError(f"For 'conv1d', the 'bias' must be a Tensor, but got {type(bias)}.")
     if bias.shape[0] != out_channel:
         raise ValueError(f"For 'conv1d', given weight of size {weight_shape}, expected bias to be 1-dimensional with " \
-                        f"{out_channel} elements, but got bias of size {bias.shape[0]} instead.")
+                         f"{out_channel} elements, but got bias of size {bias.shape[0]} instead.")
     output = bias_add(squeezed_conv_res, bias)
     return output
 
@@ -5430,7 +5431,7 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
         raise TypeError(f"For 'conv2d', the 'bias' must be a Tensor, but got {type(bias)}.")
     if bias.shape[0] != out_channel:
         raise ValueError(f"For 'conv2d', Given weight of size {weight_shape}, expected bias to be 1-dimensional with " \
-                        f"{out_channel} elements, but got bias of size {bias.shape[0]} instead.")
+                         f"{out_channel} elements, but got bias of size {bias.shape[0]} instead.")
     conv_result = conv(input, weight)
     output = bias_add(conv_result, bias)
     return output
@@ -5652,6 +5653,7 @@ def adaptive_avg_pool1d(input, output_size):
         >>> print(output.shape)
         (1, 3, 2)
     """
+
     def _check(x, output_size):
         x_in_shape = x.shape
         x_dtype = _get_cache_prim(P.DType)()(x)
@@ -6031,7 +6033,7 @@ def conv3d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     in_channel = input_shape[1]
     if not (in_channel % groups == 0 and out_channel % groups == 0):
         raise ValueError("The argument 'groups' should be divisible by 'in_channel' " \
-                        "and 'out_channel'")
+                         "and 'out_channel'")
     if isinstance(padding, (list, tuple)):
         padding = _manipulate_padding(padding, dim=3)
     conv = _get_cache_prim(P.Conv3D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, groups, "NCDHW")
@@ -6943,6 +6945,16 @@ def triplet_margin_loss(anchor, positive, negative, margin=1.0, p=2, eps=1e-06, 
     return triplet_margin_loss_op(anchor, positive, negative, margin_tensor)
 
 
+def prompt_flash_attention(query, key, value, attn_mask=None, padding_mask=None, actual_seq_lengths=None, num_heads=0,
+                           scale_value=1.0, pre_tokens=2147483547, next_tokens=0, input_layout='BSH',
+                           num_key_value_heads=0):
+    prompt_flash_attention_op = _get_cache_prim(PromptFlashAttention)(num_heads=num_heads, scale_value=scale_value,
+                                                                      pre_tokens=pre_tokens, next_tokens=next_tokens,
+                                                                      input_layout=input_layout,
+                                                                      num_key_value_heads=num_key_value_heads)
+    return prompt_flash_attention_op(query, key, value, attn_mask, padding_mask, actual_seq_lengths)
+
+
 def linear(x, w, b):
     """inner linear"""
     out = ops.matmul(x, w.swapaxes(-1, -2))
@@ -7412,6 +7424,7 @@ __all__ = [
     'softmin',
     'pdist',
     'pad',
+    'prompt_flash_attention',
     'mirror_pad',
     'cross_entropy',
     'grid_sample',
