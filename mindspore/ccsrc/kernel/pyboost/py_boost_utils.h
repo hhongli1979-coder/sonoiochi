@@ -46,7 +46,7 @@ tensor::TensorPtr BACKEND_EXPORT ContiguousTensor(const tensor::TensorPtr &input
 
 template <typename... Args>
 void PrepareOpInputs(DeviceContext *device_context, Args... args) {
-  [&]() { (runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, args, "input"), ...); }();
+  [&]() { (runtime::DeviceAddressUtils::CreateInputAddress(device_context, args, "input"), ...); }();
 }
 
 std::vector<kernel::KernelTensor *> BACKEND_EXPORT GetWorkspaceKernelTensors(
@@ -69,9 +69,11 @@ std::vector<T> ConvertValueTupleToVector(const ValueTuplePtr &tuple) {
   return result;
 }
 
-void BACKEND_EXPORT PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs);
-void BACKEND_EXPORT PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
-                                     const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises);
+std::vector<device::DeviceAddressPtr> BACKEND_EXPORT PrepareOpOutputs(DeviceContext *device_context,
+                                                                      const std::vector<TensorPtr> &outputs);
+std::vector<device::DeviceAddressPtr> BACKEND_EXPORT
+PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
+                 const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises);
 void BACKEND_EXPORT DispatchRun(const std::shared_ptr<pynative::PyBoostDeviceTask> &task);
 }  // namespace pyboost
 }  // namespace kernel

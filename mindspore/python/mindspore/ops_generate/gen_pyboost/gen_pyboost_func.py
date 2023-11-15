@@ -75,17 +75,13 @@ def generate_pyboost_ascend_op_source_code(work_path, pyboost_yaml_data, prim_na
                                            proto_operator_name, call_args_type,
                                            call_args_str, op_outputs, call_outputs, call_args_with_type,
                                            cpp_func_return, call_args_after_convert, const_number_convert,
-                                           value_tuple_convert, need_malloc_tensors, inplace_process):
+                                           value_tuple_convert, need_malloc_tensors, parse_common_inputs, inplace_process):
     """ generate_pyboost_ascend_op_source_code """
     # PyBoost ascend op source generate
     call_args_tensor = []
     for type, arg_name in zip(call_args_type, call_args_str):
         if type == "TensorPtr" or type == "std::optional<TensorPtr>":
             call_args_tensor.append(arg_name)
-
-    malloc_inputs = ''
-    for item in need_malloc_tensors:
-        malloc_inputs += f'runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, {item}, "{item}");\n'
 
     call_template_path = [template.PYBOOST_ASCEND_CALL_TEMPLATE, template.PYBOOST_GPU_CALL_TEMPLATE,
                      template.PYBOOST_CPU_CALL_TEMPLATE]
@@ -94,22 +90,40 @@ def generate_pyboost_ascend_op_source_code(work_path, pyboost_yaml_data, prim_na
     code_generate_path = ["mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/auto_generate/",
                           "mindspore/ccsrc/plugin/device/gpu/kernel/pyboost/auto_generate/",
                           "mindspore/ccsrc/plugin/device/cpu/kernel/pyboost/auto_generate/"]
+
     for cal_tpl, src_tpl, gen_path in zip(call_template_path, source_template_path, code_generate_path):
         # launch mode: cube or not
         # call_impl
         call_impl = ''
         customize_include = ''
-        op_desc = pyboost_yaml_data[prim_name_str]['Ascend']
+        if 'ascend' in gen_path:
+            op_desc = pyboost_yaml_data[prim_name_str]['Ascend']
+        elif 'gpu' in gen_path:
+            op_desc = pyboost_yaml_data[prim_name_str]['GPU']
+        else:
+            op_desc = pyboost_yaml_data[prim_name_str]['CPU']
         op_name_str = prim_name_str
         cube_math_type = ''
         get_cube_math_type = ''
         real_output = ', ' + op_outputs
+
+        malloc_inputs = ''
+        malloc_inputs += f'std::vector<kernel::KernelTensor *> input_kernel_tensors;\n'
+        if 'ascend' in gen_path:
+            for item in need_malloc_tensors:
+                malloc_inputs += f'runtime::DeviceAddressUtils::CreateInputAddress(device_context, {item}, "{item}");\n'
+        else:
+            for item in parse_common_inputs:
+                malloc_inputs += f'const auto &address_{item} = ' \
+                                 f'runtime::DeviceAddressUtils::CreateInputAddress(device_context, {item}, "{item}");\n'
+                malloc_inputs += f'(void)input_kernel_tensors.emplace_back(address_{item}->kernel_tensor().get());\n'
+
         if prim_name_str.endswith('Ext'):
             op_name_str = prim_name_str[:-3]
         if operator_name.endswith('ext'):
             operator_name = operator_name[:-4]
         if op_desc['mode'] == 'normal':
-            if op_desc['cube'] is True and "ascend" in gen_path:
+            if "ascend" in gen_path and op_desc['cube'] is True:
                 get_cube_math_type = "auto cube_math_type = GetCubeMathType();"
                 cube_math_type = ', cube_math_type'
             if 'aclnn' in op_desc:
@@ -409,6 +423,7 @@ class OpTemplateConverter:
         self.call_args_with_types = self.parse_call_args_with_types(self.call_args, self.call_args_types)
         self.need_malloc_tensors = self.parse_need_malloc_tensors(op_proto.op_args, self.call_args)
         self.call_args_after_convert, self.value_tuple_convert, self.const_number_convert = self.op_args_converter(op_proto.op_args, self.call_args)
+        self.parse_common_inputs = self.parse_common_inputs(op_proto.op_args, self.call_args_after_convert)
 
 
     def parse_op_name(self, name):
@@ -444,6 +459,14 @@ class OpTemplateConverter:
                 is_optional = True
             call_args_types.append(get_input_dtype(op_arg.arg_dtype, is_optional))
         return call_args_types
+
+
+    def parse_common_inputs(self, op_args, call_args):
+        common_inputs = []
+        for call_arg in call_args:
+            common_inputs.append(call_arg)
+        return common_inputs
+
 
     def parse_need_malloc_tensors(self, op_args, call_args):
         need_malloc_tensors = []
@@ -485,6 +508,8 @@ def generate_pyboost_op_cpp_code(work_path, yaml_data, pyboost_yaml_data):
     """
     clean_auto_generate_dir(work_path, "mindspore/ccsrc/kernel/pyboost/auto_generate/")
     clean_auto_generate_dir(work_path, "mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/auto_generate/")
+    clean_auto_generate_dir(work_path, "mindspore/ccsrc/plugin/device/gpu/kernel/pyboost/auto_generate/")
+    clean_auto_generate_dir(work_path, "mindspore/ccsrc/plugin/device/cpu/kernel/pyboost/auto_generate/")
 
     all_op_names = []
     all_functional_names = []
@@ -504,6 +529,7 @@ def generate_pyboost_op_cpp_code(work_path, yaml_data, pyboost_yaml_data):
         value_tuple_convert = converter.value_tuple_convert
         const_number_convert = converter.const_number_convert
         need_malloc_tensors = converter.need_malloc_tensors
+        parse_common_inputs = converter.parse_common_inputs
 
         all_op_names.append(op_name_str)
         all_functional_names.append(functional_name)
@@ -522,7 +548,7 @@ def generate_pyboost_op_cpp_code(work_path, yaml_data, pyboost_yaml_data):
                                                functional_name, op_proto.operator_name, call_args_type, call_args_str,
                                                op_outputs, call_func_outputs, call_args_with_types, cpp_func_return,
                                                call_args_after_convert, const_number_convert, value_tuple_convert,
-                                               need_malloc_tensors, inplace_process)
+                                               need_malloc_tensors, parse_common_inputs, inplace_process)
     generate_pyboost_op_register_source_code(work_path, all_op_names, all_functional_names)
 
 

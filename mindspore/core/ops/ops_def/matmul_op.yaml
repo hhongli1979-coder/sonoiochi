@@ -10,6 +10,9 @@ matmul:
       dtype: tensor
   class:
     name: MatMul
+  labels:
+    transpose_a: False
+    transpose_b: False
   pyboost: True
 
 

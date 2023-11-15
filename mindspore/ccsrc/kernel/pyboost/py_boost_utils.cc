@@ -193,23 +193,30 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
   return nullptr;
 }
 
-void PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs) {
+std::vector<device::DeviceAddressPtr> PrepareOpOutputs(DeviceContext *device_context,
+                                                       const std::vector<TensorPtr> &outputs) {
+  std::vector<device::DeviceAddressPtr> output_device_address;
   for (const auto &output : outputs) {
-    runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, output, "output");
+    (void)output_device_address.emplace_back(
+      runtime::DeviceAddressUtils::CreateInputAddress(device_context, output, "output"));
   }
+  return output_device_address;
 }
 
-void PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
-                      const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises) {
+std::vector<device::DeviceAddressPtr> PrepareOpOutputs(
+  DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
+  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises) {
   auto output_size = outputs.size();
   if (output_size != device_sync_promises.size()) {
     MS_LOG(EXCEPTION) << "outputs size " << output_size << " but device_sync_promises size "
                       << device_sync_promises.size();
   }
+  std::vector<device::DeviceAddressPtr> output_device_address;
   for (size_t i = 0; i < output_size; ++i) {
-    runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, outputs[i], device_sync_promises[i],
-                                                           "output");
+    (void)output_device_address.emplace_back(runtime::DeviceAddressUtils::CreateOutputTensorAddress(
+      device_context, outputs[i], device_sync_promises[i], "output"));
   }
+  return output_device_address;
 }
 
 template <typename T>

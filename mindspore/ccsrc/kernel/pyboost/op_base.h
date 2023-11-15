@@ -89,18 +89,6 @@ class BACKEND_EXPORT Op : public std::enable_shared_from_this<Op> {
 
   const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises() const { return device_sync_promises_; }
 
-  template <typename... InputArgs>
-  std::vector<KernelTensorPtr> GetInputKernelTensors(const InputArgs &...input_args) {
-    std::vector<KernelTensorPtr> input_kernel_tensors;
-    input_kernel_tensors.reserve(sizeof...(input_args));
-    size_t index = 0;
-    auto increase_index_fn = [&index]() { return index++; };
-    ((void)input_kernel_tensors.emplace_back(GetKernelTensor(input_abs_[increase_index_fn()], input_args)), ...);
-    return input_kernel_tensors;
-  }
-
-  std::vector<KernelTensorPtr> GetOutputKernelTensors();
-
  protected:
   std::vector<tensor::TensorPtr> outputs_{};
   GradFunc grad_func_;

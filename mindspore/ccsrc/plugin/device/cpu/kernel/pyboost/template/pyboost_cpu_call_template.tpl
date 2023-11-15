@@ -22,35 +22,30 @@
         auto device_context = op->device_context();
         const auto &outputs = op->outputs();
 
-        // Malloc for input tensors
+        // Create device address for input tensors
         ${malloc_inputs}
         ${inplace_process}
-        // Get input and output kernel tensors
-        auto input_kernel_tensors = GetInputKernelTensors(input_tensor, other_tensor, alpha);
-        auto output_kernel_tensors = GetOutputKernelTensors();
-        std::vector<KernelTensor *> input_kernel_tensors_ptr;
-        std::vector<KernelTensor *> output_kernel_tensors_ptr;
-        std::transform(input_kernel_tensors.begin(),input_kernel_tensors.end(),
-                      std::back_inserter(input_kernel_tensors_ptr), [] (const auto &item) {return item.get();})
-        std::transform(output_kernel_tensors.begin(),output_kernel_tensors.end(),
-                      std::back_inserter(output_kernel_tensors_ptr), [] (const auto &item) {return item.get();})
-        auto ret = cpu_kernel->Init(primitive(), input_kernel_tensors_ptr, output_kernel_tensors_ptr);
+        // Create device address for output tensors
+        const auto &output_device_address = PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
+        std::vector<kernel::KernelTensor *> outputs_kernel_tensors;
+        std::transform(output_device_address.begin(),output_device_address.end(),
+          std::back_inserter(outputs_kernel_tensors), [] (const auto &item) {return item->kernel_tensor().get();});
+
+        auto ret = cpu_kernel->Init(primitive(), input_kernel_tensors, outputs_kernel_tensors);
         if (!ret) {
          MS_LOG(EXCEPTION) << "Init " << op_name() << " failed";
         }
-        if (cpu_kernel->Resize(input_kernel_tensors_ptr, output_kernel_tensors_ptr) == kernel::KRET_RESIZE_FAILED) {
+        if (cpu_kernel->Resize(input_kernel_tensors, outputs_kernel_tensors) == kernel::KRET_RESIZE_FAILED) {
             MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#CPU kernel op [" << op_name() << "] resize failed.";
         }
 
-        // Malloc for output tensors
-        PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
         // cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION
         ${get_cube_math_type}
         // Get workspace kernel tensors
         auto workspace_kernel_tensors = GetWorkspaceKernelTensors(cpu_kernel, device_context, op_name());
 
         // Do kernel launch
-        if (!cpu_kernel->Launch(input_kernel_tensors_ptr, workspace_kernel_tensors, output_kernel_tensors_ptr, nullptr)) {
+        if (!cpu_kernel->Launch(input_kernel_tensors, workspace_kernel_tensors, outputs_kernel_tensors, nullptr)) {
           MS_LOG(EXCEPTION) << "Launch kernel failed, name: " << op_name();
         }
         MS_LOG(DEBUG) << "Launch end";
