@@ -31,6 +31,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_dma_handle.h"
+#include "plugin/device/ascend/hal/hardware/ge_device_res_manager.h"
 #include "ir/dtype/type.h"
 #include "ir/tensor.h"
 #include "abstract/utils.h"
@@ -781,6 +782,16 @@ void AscendDeviceAddress::ClearDeviceMemory() {
       AscendMemoryPool::GetInstance().FreeTensorMem(GetDevicePtr());
     }
     SetDevicePtr(nullptr);
+  }
+  if (ptr_ != nullptr && semi_static()) {
+    auto device_context = GetDeviceContext();
+    MS_EXCEPTION_IF_NULL(device_context);
+    auto res_manager = dynamic_cast<GeDeviceResManager *>(device_context->device_res_manager_.get());
+    MS_EXCEPTION_IF_NULL(res_manager);
+    auto memory_manager = res_manager->mem_manager();
+    MS_EXCEPTION_IF_NULL(memory_manager);
+    memory_manager->FreeSemiStaticMem(ptr_);
+    ptr_ = nullptr;
   }
 }
 

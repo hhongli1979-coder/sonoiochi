@@ -23,7 +23,7 @@
 #include <memory>
 #include <vector>
 #include <limits>
-
+#include <map>
 #include "utils/ms_context.h"
 #include "ir/anf.h"
 
@@ -56,6 +56,9 @@ class AscendMemAdapter {
   [[nodiscard]] int64_t GetMsUsedHbmSize() const { return ms_used_hbm_size_; }
   std::string DevMemStatistics() const;
   std::string DevMemDetailInfo() const;
+
+  uint8_t *MallocSemiStaticDevMem(size_t size, const std::string &tag = "");
+  bool FreeSemiStaticDevMem(uint8_t *ptr);
 
  private:
   AscendMemAdapter() = default;
@@ -101,6 +104,12 @@ class AscendMemAdapter {
   int64_t actual_peak_memory_{0};
   std::vector<std::shared_ptr<MemoryBlock>> static_memory_block_list_;
   static size_t GetRoundDownAlignSize(size_t input_size);
+
+  // semi static memory info
+  // | dynamic | semi-static | idle | static |
+  int64_t semi_static_mem_base_{0};
+  int64_t semi_static_mem_offset_{0};
+  std::map<uint8_t *, std::shared_ptr<MemoryBlock>> semi_static_memory_block_list_;
 };
 }  // namespace ascend
 }  // namespace device

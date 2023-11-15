@@ -28,7 +28,7 @@ namespace runtime {
 namespace {
 bool InputDataNoNeedCopy(DeviceTensor *input_device_tensor, DeviceTensorPtr node_device_tensor) {
   if (TEST_FLAG(node_device_tensor->flag(), device::kDeviceAddressFlagNotUsed) || (input_device_tensor == nullptr) ||
-      (input_device_tensor->GetPtr() == node_device_tensor->GetPtr())) {
+      (input_device_tensor->GetPtr() == node_device_tensor->GetPtr()) || node_device_tensor->semi_static()) {
     return true;
   }
   return false;
@@ -411,7 +411,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
                  << " size:" << copy_device_tensor->GetSize() << ", type:" << copy_device_tensor->GetDeviceType()
                  << ", is ref node need copy back:" << is_parameters_need_copy_[i];
     if (!Copy(copy_device_tensor.get(), input_device_tensor)) {
-      MS_LOG(ERROR) << "Copy data failed.";
+      MS_LOG(ERROR) << "Copy data failed. The input data of node: " << input_nodes[i]->DebugString();
       continue;
     }
 

@@ -98,6 +98,7 @@ class GeDeviceResManager : public DeviceResManager {
   void *GetStream(size_t stream_id) const override;
   bool SyncStream(size_t stream_id = 0) const override;
   bool SyncAllStreams() const override;
+  std::shared_ptr<MemoryManager> mem_manager() { return mem_manager_; }
 
  private:
   friend class GeGraphExecutor;
