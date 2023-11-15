@@ -1789,11 +1789,13 @@ REG_BPROP_BUILDER("MaskedSelect").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(mask)};
 });
 
-REG_BPROP_BUILDER("SplitV").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
-  auto split_dim = GetValue<int64_t>(ib->GetAttr("split_dim"));
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("Concat", {dout, ib->Value(split_dim)});
-  return {dx};
+REG_BPROP_BUILDER("SplitV").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+  auto size_splits = ib->GetInput(kIndex1);
+  auto split_dim = ib->GetInput(kIndex2);
+  auto num_split = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = ib->Emit("Concat", {dout, split_dim}, {{}});
+  return {dx, ib->OutZeros(size_splits), ib->OutZeros(split_dim), ib->OutZeros(num_split)};
 });
 
 REG_BPROP_BUILDER("Col2Im").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {

@@ -1,0 +1,15 @@
+#operator split_v
+split_v:
+    args:
+        input_x:
+            dtype: tensor
+        size_splits:
+            dtype: tuple[int]
+            type_cast: list[int]
+        split_dim:
+            dtype: int
+        num_split:
+            dtype: int
+    returns:
+        output:
+            dtype: tuple[tensor]
