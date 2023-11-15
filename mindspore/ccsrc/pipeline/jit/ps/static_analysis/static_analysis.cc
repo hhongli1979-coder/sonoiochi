@@ -760,10 +760,11 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   MS_EXCEPTION_IF_NULL(cnode);
 
   // Handle the interpreted node call here.
-  const auto &interpreted_eval_result = InterpretedNodeCall(cnode, conf);
+  // Interpret node call should be handled in ConvertCallPyObjCallFunc.
+  /*const auto &interpreted_eval_result = InterpretedNodeCall(cnode, conf);
   if (interpreted_eval_result != nullptr) {
     return interpreted_eval_result;
-  }
+  }*/
 
   AbstractBasePtr possible_func = GetCNodeOperatorAbstract(cnode, conf->context(), conf->func_graph());
   MS_EXCEPTION_IF_NULL(possible_func->BuildType());

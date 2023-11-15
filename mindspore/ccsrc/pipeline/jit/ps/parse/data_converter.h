@@ -71,7 +71,7 @@ class DataConverter {
 
   virtual ~DataConverter() = default;
 
-  ValuePtr ConvertData(const py::object &obj);
+  ValuePtr ConvertData(const py::object &obj, bool is_top=false);
 
  private:
   ValuePtrList args_value_list_;

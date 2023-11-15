@@ -37,6 +37,7 @@
 #include "ir/signature.h"
 #include "pipeline/jit/ps/fallback.h"
 #include "pipeline/jit/ps/debug/trace.h"
+#include "pipeline/jit/ps/parse/parse_base.h"
 #include "utils/interpret_node_recorder.h"
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
@@ -1206,18 +1207,32 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
     MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell' type "
                       << "object, but got object with jit_class type" << obj_name << ".";
   }
-  AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
-  if (fn == nullptr) {
-    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
-                      << args_abs_list[0]->ToString();
+  FuncGraphPtr forward_graph = nullptr;
+  bool change_graph_input = false;
+  if (fn_abs->isa<AbstractScalar>()) {
+    auto val = fn_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(val);
+    if (val->isa<parse::PyObjectWrapper>()) {
+      const auto &obj = val->cast<parse::PyObjectWrapperPtr>()->obj();
+      forward_graph = parse::ParsePythonCode(obj);
+      change_graph_input = true;
+    } else {
+      MS_LOG(INTERNAL_EXCEPTION) << "Fail to get function graph 'for GradOperation', the abstract is: "
+                                 << args_abs_list[0]->ToString();
+    }
+  } else {
+    AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_abs);
+    if (fn == nullptr) {
+      MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
+                        << args_abs_list[0]->ToString();
+    }
+    auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
+    if (real_fn == nullptr) {
+      MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
+                        << fn->ToString();
+    }
+    forward_graph = real_fn->func_graph();
   }
-
-  auto real_fn = fn->cast_ptr<FuncGraphAbstractClosure>();
-  if (real_fn == nullptr) {
-    MS_LOG(EXCEPTION) << "For 'GradOperation', the first argument must be a 'Function' or 'Cell', but got "
-                      << fn->ToString();
-  }
-  FuncGraphPtr forward_graph = real_fn->func_graph();
   MS_EXCEPTION_IF_NULL(forward_graph);
 
   if (has_aux_) {
@@ -1274,7 +1289,11 @@ FuncGraphPtr GradOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
 
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(prim::kPrimJ));
-  inputs.push_back(param_graph);
+  if (change_graph_input) {
+    inputs.push_back(NewValueNode(forward_graph));
+  } else {
+    inputs.push_back(param_graph);
+  }
   auto j = grad_fg->NewCNodeInOrder(inputs);
   if (merge_forward_) {
     j->set_user_data<bool>("merge_forward", std::make_shared<bool>(true));
@@ -1417,20 +1436,29 @@ DebugInfoPtr CheckVmapFunc(const AbstractBasePtr &fn_arg, int *nparam, size_t *c
       }
     }
   } else {
-    AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_arg);
-    if (fn == nullptr) {
-      MS_LOG(EXCEPTION) << "'VmapOperation' arg0 must be a 'Function' or 'Cell', but got " << fn_arg->ToString() << ".";
+    FuncGraphPtr orig_graph = nullptr;
+    abstract::PartialAbstractClosurePtr partial_fn = nullptr;
+    MS_EXCEPTION_IF_NULL(fn_arg);
+    auto fn_val = fn_arg->BuildValue();
+    MS_EXCEPTION_IF_NULL(fn_val);
+    if (fn_val->isa<parse::PyObjectWrapper>()) {
+      const auto &func_obj = fn_val->cast<parse::PyObjectWrapperPtr>()->obj();
+      orig_graph = parse::ParsePythonCode(func_obj);
+    } else {
+      AbstractFunctionPtr fn = dyn_cast<AbstractFunction>(fn_arg);
+      if (fn == nullptr) {
+        MS_LOG(EXCEPTION) << "'VmapOperation' arg0 must be a 'Function' or 'Cell', but got " << fn_arg->ToString() << ".";
+      }
+      partial_fn = dyn_cast<PartialAbstractClosure>(fn);
+      if (partial_fn != nullptr) {
+        fn = partial_fn->fn();
+      }
+      auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
+      if (real_fn == nullptr) {
+        MS_LOG(EXCEPTION) << "'VmapOperation' arg0 " << fn->ToString() << " cast to 'FuncGraphAbstractClosure' failed.";
+      }
+      orig_graph = real_fn->func_graph();
     }
-    auto partial_fn = dyn_cast<PartialAbstractClosure>(fn);
-    if (partial_fn != nullptr) {
-      fn = partial_fn->fn();
-    }
-    auto real_fn = dyn_cast<FuncGraphAbstractClosure>(fn);
-    if (real_fn == nullptr) {
-      MS_LOG(EXCEPTION) << "'VmapOperation' arg0 " << fn->ToString() << " cast to 'FuncGraphAbstractClosure' failed.";
-    }
-
-    FuncGraphPtr orig_graph = real_fn->func_graph();
     MS_EXCEPTION_IF_NULL(orig_graph);
     orig_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
     *nparam = SizeToInt(orig_graph->parameters().size() - (partial_fn != nullptr ? partial_fn->args().size() : 0));
@@ -1484,7 +1512,16 @@ FuncGraphPtr VmapOperation::GenerateFuncGraph(const AbstractBasePtrList &args_ab
 
   std::vector<AnfNodePtr> inputs;
   inputs.push_back(NewValueNode(kprim_vmap));
-  inputs.push_back(param_graph);
+  // TODO: This part exist parse same object multiple times.
+  auto fn_val = fn_arg->BuildValue();
+  if (fn_val->isa<parse::PyObjectWrapper>()) {
+    const auto &func_obj = fn_val->cast<parse::PyObjectWrapperPtr>()->obj();
+    auto orig_graph = parse::ParsePythonCode(func_obj);
+    orig_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+    (void)inputs.push_back(NewValueNode(orig_graph));
+  } else {
+    inputs.push_back(param_graph);
+  }
   auto vmap = vmap_fg->NewCNodeInOrder(inputs);
 
   FuncGraphPtr vmap_child = nullptr;

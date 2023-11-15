@@ -27,6 +27,7 @@
 #include "abstract/utils.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "utils/ms_context.h"
+#include "pipeline/jit/ps/parse/parse_base.h"
 #include "pipeline/jit/ps/static_analysis/stack_frame.h"
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 #include "frontend/expander/bprop/bprop_meta_func_graph.h"
@@ -474,6 +475,41 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   }
   MS_LOG(DEBUG) << this << "(" << type_name() << "/" << ToString()
                 << "), enter, function call depth: " << FunctionCallDepth() << " - " << StackFrameDepth();
+
+  /*auto node = out_conf->node();
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &inputs = cnode->inputs();
+  std::vector<AnfNodePtr> new_inputs{inputs[0]};
+  if (inputs.size() != args_abs_list.size() + 1) {
+    MS_LOG(EXCEPTION) << "size not matched.";
+  }
+  bool need_convert = false;
+  for (size_t i = 0; i < args_abs_list.size(); ++i) {
+    auto cur_abs = args_abs_list[i];
+    MS_EXCEPTION_IF_NULL(cur_abs);
+    auto cur_val = cur_abs->BuildValue();
+    MS_EXCEPTION_IF_NULL(cur_val);
+    if (cur_val->isa<parse::PyObjectWrapper>()) {
+      const auto &func_obj = cur_val->cast<parse::PyObjectWrapperPtr>()->obj();
+      // TODO: need to check whether it is cell/ms_class object.
+      auto orig_graph = parse::ParsePythonCode(func_obj);
+      (void)new_inputs.emplace_back(NewValueNode(orig_graph));
+      need_convert = true;
+    } else {
+      (void)new_inputs.emplace_back(inputs[i + 1]);
+    }
+  }
+  if (need_convert) {
+    auto fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    auto new_cnode = fg->NewCNode(new_inputs);
+    AnalysisEnginePtr eng = out_conf->engine();
+    MS_EXCEPTION_IF_NULL(eng);
+    AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
+    return eng->ForwardConfig(out_conf, fn_conf);
+  }*/
 
   FuncGraphPtr fg = GetFuncGraph(engine, args_abs_list);
   MS_EXCEPTION_IF_NULL(fg);

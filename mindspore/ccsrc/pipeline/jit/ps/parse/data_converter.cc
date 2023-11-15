@@ -311,7 +311,7 @@ ValuePtr ConvertCellList(const py::object &obj, bool use_signature) {
   if (is_celllist) {
     for (size_t it = 0; it < list.size(); ++it) {
       ValuePtr out = nullptr;
-      bool success = ConvertData(list[it], &out, use_signature);
+      bool success = ConvertData(list[it], &out, use_signature, nullptr, true);
       if (!success) {
         return nullptr;
       }
@@ -332,8 +332,8 @@ ValuePtr ConvertDict(const py::object &obj, bool use_signature) {
   for (auto item : dict_values) {
     ValuePtr key = nullptr;
     ValuePtr value = nullptr;
-    bool success = ConvertData(py::cast<py::object>(item.first), &key, use_signature) &&
-                   ConvertData(py::cast<py::object>(item.second), &value, use_signature);
+    bool success = ConvertData(py::cast<py::object>(item.first), &key, use_signature, nullptr, true) &&
+                   ConvertData(py::cast<py::object>(item.second), &value, use_signature, nullptr, true);
     if (!success) {
       return nullptr;
     }
@@ -466,6 +466,10 @@ ValuePtr ConvertSlice(const py::object &obj) {
   ValuePtr stop = convert_func(kSliceStop);
   ValuePtr step = convert_func(kSliceStep);
   return std::make_shared<ValueSlice>(start, stop, step);
+}
+
+ValuePtr ConvertCellObjToInterpretedObject(const py::object &obj) {
+  return std::make_shared<InterpretedObject>(obj);
 }
 
 ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list) {
@@ -670,6 +674,15 @@ ValuePtr ObjCast(const py::object &obj) {
   return obj.cast<T>();
 }
 
+static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncsForTop() {
+  static const std::vector<DataConvertFuncPtr> data_convert_top_funcs{
+    // CellList is the subclass of cell.
+    std::make_shared<ByAttrDataConvertFunc>(PYTHON_CELL_AS_LIST, ConvertCellList),
+    std::make_shared<ByTypeDataConvertFunc<Cell>>(ConvertCellObjToFuncGraph),
+  };
+  return data_convert_top_funcs;
+}
+
 static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
   // Convert data by python object type.
   static const std::vector<DataConvertFuncPtr> data_convert_funcs{
@@ -705,7 +718,7 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     std::make_shared<ByAttrDataConvertFunc>(PYTHON_CELL_AS_DICT, ConvertDict),
     std::make_shared<ByTypeDataConvertFunc<py::slice>>(ConvertSlice),
     std::make_shared<ByAttrDataConvertFunc>(PYTHON_CELL_AS_LIST, ConvertCellList),
-    std::make_shared<ByTypeDataConvertFunc<Cell>>(ConvertCellObjToFuncGraph),
+    std::make_shared<ByTypeDataConvertFunc<Cell>>(ConvertCellObjToInterpretedObject),
     std::make_shared<ByAttrDataConvertFunc>(PYTHON_PRIMITIVE_FLAG, ConvertPrimitive),
     std::make_shared<ByAttrDataConvertFunc>(PYTHON_PRIMITIVE_FUNCTION_FLAG, ConvertPrimitiveFunction),
     std::make_shared<ByTypeDataConvertFunc<MetaFuncGraph>>(ConvertMetaFuncGraph),
@@ -726,7 +739,8 @@ static const std::vector<DataConvertFuncPtr> &GetStubDataConvertFuncs() {
 }
 }  // namespace
 
-bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype, bool forbid_reuse) {
+bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, const TypePtr &dtype, bool forbid_reuse,
+                 bool is_top) {
   // Check parameter valid
   if (data == nullptr) {
     MS_LOG(ERROR) << "The value pointer should not be null.";
@@ -734,12 +748,24 @@ bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature, cons
   }
   ValuePtr converted = nullptr;
   bool matched = false;
-  const auto &converters = GetDataConvertFuncs();
-  for (auto &converter : converters) {
-    if (converter->Matched(obj)) {
-      converted = converter->ConvertPyObject(obj, use_signature, dtype);
-      matched = true;
-      break;
+  if (is_top) {
+    const auto &convert_top_funcs = GetDataConvertFuncsForTop();
+    for (auto &convert_top_func : convert_top_funcs) {
+      if (convert_top_func->Matched(obj)) {
+        convert_top_func->ConvertPyObject(obj, use_signature, dtype);
+        matched = true;
+        break;
+      }
+    }
+  }
+  if (!matched) {
+    const auto &converters = GetDataConvertFuncs();
+    for (auto &converter : converters) {
+      if (converter->Matched(obj)) {
+        converted = converter->ConvertPyObject(obj, use_signature, dtype);
+        matched = true;
+        break;
+      }
     }
   }
   if (!matched) {
@@ -957,7 +983,15 @@ void ClearObjectCache() {
 }
 }  // namespace data_converter
 
-ValuePtr DataConverter::ConvertData(const py::object &obj) {
+ValuePtr DataConverter::ConvertData(const py::object &obj, bool is_top) {
+  if (is_top) {
+    const auto &convert_top_funcs = GetDataConvertFuncsForTop();
+    for (auto &convert_top_func : convert_top_funcs) {
+      if (convert_top_func->Matched(obj)) {
+        return convert_top_func->ConvertPyObject(obj, use_signature_, dtype_, args_value_list_);
+      }
+    }
+  }
   const auto &convert_funcs = GetDataConvertFuncs();
   for (auto &convert_func : convert_funcs) {
     if (convert_func->Matched(obj)) {
