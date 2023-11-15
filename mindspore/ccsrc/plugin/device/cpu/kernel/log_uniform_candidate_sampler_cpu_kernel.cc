@@ -53,6 +53,7 @@ bool LogUniformCandidateSamplerCpuKernel::Init(const std::vector<KernelTensor *>
 }
 
 static float CalcExpectedCount(float p, int num_sampled, int num_tries) {
+  MS_LOG(DEBUG) << "CalcExpectedCount P: " << p;
   if (num_tries == num_sampled) {
     return p * num_sampled;
   }
@@ -60,6 +61,7 @@ static float CalcExpectedCount(float p, int num_sampled, int num_tries) {
 }
 
 float LogUniformCandidateSamplerCpuKernel::Probability(int64_t value) const {
+  MS_LOG(DEBUG) << "Probability value: " << value;
   return (log((value + 2.0) / (value + 1.0))) / log_range_;
 }
 
@@ -145,10 +147,14 @@ bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<KernelTensor 
     sampled_expected_count[i] = CalcExpectedCount(Probability(sampled_candidates[i]), num_sampled_, num_tries);
   }
   MS_LOG(DEBUG) << kernel_name_ << " part3 start";
+  MS_LOG(DEBUG) << "true_classes_size: " << true_classes_size;
+  MS_LOG(DEBUG) << "num_sampled_: " << num_sampled_ << ", num_tries: " << num_tries;
+
   for (size_t i = 0; i < true_classes_size; i++) {
+    MS_LOG(DEBUG) << "part3 i: " << i;
     true_expected_count[i] = CalcExpectedCount(Probability(true_classes[i]), num_sampled_, num_tries);
   }
-  MS_LOG(DEBUG) << kernel_name_ << " launch func exit";
+  MS_LOG(DEBUG) << kernel_name_ << " launch func finished";
   return true;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LogUniformCandidateSampler, LogUniformCandidateSamplerCpuKernel);
