@@ -225,7 +225,7 @@ set(MSLITE_GE_LITERT_SRC
 
 #set(LITE_SRC ${LITE_SRC} ${MSLITE_GE_LITERT_SRC})
 
-if(NOT MSLITE_ENABLE_PRUNE)
+if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
     add_library(unified_runtime_lite_src_mid OBJECT ${LITE_SRC})
     add_dependencies(unified_runtime_lite_src_mid fbs_src fbs_inner_src)
     add_dependencies(unified_runtime_lite_src_mid lite_src_common_mid)
