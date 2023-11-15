@@ -398,6 +398,9 @@ CNodePtr CameCommHandler::FindReduceMean4() {
 }
 
 void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce_mean, const RankList &comm_rank_list) {
+  if (!reduce_mean) {
+    return;
+  }
   // construct all reduce cnode and insert to the first input
   FuncGraphPtr func_graph = reduce_mean->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
