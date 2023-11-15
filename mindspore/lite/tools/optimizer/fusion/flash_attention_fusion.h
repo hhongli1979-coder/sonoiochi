@@ -50,6 +50,8 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
   AnfNodePtr Process(const std::string &, const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
  private:
+  AnfNodePtr GetActualSeqLengthsInput(AnfNodePtr &input_v) const;
+
   CNodePtr CreatePromptFlashAttentionCnodeForBNSD(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                   const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
                                                   const AnfNodePtr &atten_mask, int64_t num_heads, int64_t next_token,
@@ -62,7 +64,8 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
 
   CNodePtr CreateIncreFlashAttentionCnodeForBNSD(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                  const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
-                                                 const AnfNodePtr &atten_mask, int64_t num_heads, float scale_value,
+                                                 const AnfNodePtr &atten_mask, const AnfNodePtr &actual_seq_lengths,
+                                                 int64_t num_heads, float scale_value,
                                                  int64_t num_key_value_heads) const;
 
   CNodePtr CreateFlashAttentionNodeForSD(const std::string &pattern_name, const FuncGraphPtr &func_graph,
