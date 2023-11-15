@@ -111,6 +111,18 @@ class GeGraphExecutor : public LiteGraphExecutor {
   std::map<uint32_t, std::vector<tensor::TensorPtr>> original_graph_outputs_;
   bool is_data_flow_graph_ = false;
 
+  bool dynamic_kv_cache_ = false;
+  bool batch_size_dyn = false;
+  bool seq_length_dyn = false;
+  int64_t max_batch_size = 32;
+  int64_t max_seq_len_size = 4096;
+  int64_t real_batch_size = 1;
+  int64_t real_seq_len_size = 1024;
+  int64_t dyn_ref_num = 0;
+  std::vector<std::vector<int64_t>> dynamic_kv_cache_dims_;
+
+  bool ge_graph_static_ = true;
+
   std::shared_ptr<AscendDeviceInfo> GetAscendDeviceInfo();
   uint32_t GetRankID() const;
   uint32_t GetDeviceID() const;
@@ -152,6 +164,8 @@ class GeGraphExecutor : public LiteGraphExecutor {
 
   bool UpdateInputShapeOption(const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
                               std::map<std::string, std::string> *ge_options_ptr);
+  bool UpdateGraphDynamicDims(const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
+                              std::map<std::string, std::string> *ge_options_ptr);
 
   static std::atomic_uint32_t global_graph_idx_;
   static uint32_t GetNextGraphIdx();
@@ -174,6 +188,11 @@ class GeGraphExecutor : public LiteGraphExecutor {
   bool Warmup(const FuncGraphPtr &func_graph, uint32_t graph_id);
   bool SetModelCacheDir(std::map<std::string, std::string> *session_options_ptr);
   bool GetConfigOption(const std::string &section_name, const std::string &option_name, std::string *option_val);
+  bool InitInputDeviceTensor(const FuncGraphPtr &anf_graph);
+  bool SetGeTensorShape(GeTensor *ge_tensor, ShapeVector shape);
+  void UpdateOutputShapeInfo();
+  void SetDynamicKVCache();
+  void InitRealShapeParam(const std::vector<tensor::Tensor> &inputs);
 };
 
 struct GeSessionContext {
