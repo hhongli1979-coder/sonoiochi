@@ -285,9 +285,11 @@ const bool SelectAscendPlugin = []() -> bool {
     common::SetEnv("MS_ENABLE_GE", "1");
   }
 
-  auto format_mode = common::GetEnv("MS_ENABLE_FORMAT_MODE");
-  if (format_mode.empty()) {
-    common::SetEnv("MS_ENABLE_FORMAT_MODE", "1");
+  if (iter->second == k910BAscendVersion) {
+    auto format_mode = common::GetEnv("MS_ENABLE_FORMAT_MODE");
+    if (format_mode.empty()) {
+      common::SetEnv("MS_ENABLE_FORMAT_MODE", "1");
+    }
   }
 
   auto force_acl = common::GetEnv("MS_DEV_FORCE_ACL");
