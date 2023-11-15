@@ -69,7 +69,7 @@ void AclKernelMod::PackageInput(const size_t idx, const std::string &format, Sha
 void AclKernelMod::PackageOutput(const size_t idx, const ShapeVector &shape) {
   auto &params = output_params_[idx];
   size_t type_size = params.type_size;
-  size_t tensor_size = 0;
+  size_t tensor_size = 0 ;
   params.ori_format = shape.size() == kDim4 ? kOpFormat_NCHW : kOpFormat_DEFAULT;
   ShapeVector dev_shape;
   if (!params.is_default) {
