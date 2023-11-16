@@ -65,8 +65,11 @@ BaseShapePtr CalculateShapeSize(const ValuePtr start_ptr, const ValuePtr limit_p
     MS_EXCEPTION(ValueError) << "For Range, infer shape error, shape_size [" << shape_size << "] is negative.";
   }
 
-  (void)out_shape.emplace_back(shape_size);
-  return std::make_shared<abstract::TensorShape>(out_shape);
+  if (shape_size > 0) {
+    (void)out_shape.emplace_back(shape_size);
+  }
+
+  return std::make_shared<abstract::TensorShape>(std::move(out_shape));
 }
 
 BaseShapePtr RangeFuncImpl::InferShape(const PrimitivePtr &primitive,
