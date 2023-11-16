@@ -126,6 +126,8 @@ class BACKEND_EXPORT PyBoostUtils {
   static kernel::KernelModPtr CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
                                               DeviceContext *device_context, const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs);
+  static device::DeviceAddressPtr ContiguousByDeviceAddress(const device::DeviceAddressPtr &old_device_address,
+                                                            const TensorStorageInfoPtr &old_storage_info);
 };
 
 template <typename T>

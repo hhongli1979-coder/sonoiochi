@@ -197,7 +197,7 @@ tensor::TensorPtr PyBoostUtils::ContiguousTensor(const tensor::TensorPtr &input_
   auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(old_device_address);
   auto old_storage_info = input_tensor->storage_info();
-  auto new_device_address = ContiguousByDeviceAddress(old_device_address, old_storage_info);
+  auto new_device_address = PyBoostUtils::ContiguousByDeviceAddress(old_device_address, old_storage_info);
 
   input_tensor->set_device_address(new_device_address);
   input_tensor->set_storage_info(nullptr);
