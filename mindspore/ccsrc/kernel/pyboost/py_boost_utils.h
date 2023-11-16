@@ -38,6 +38,8 @@ class BACKEND_EXPORT PyBoostUtils {
   static void CreateOutputTensor(const tensor::TensorPtr &input, const TensorStorageInfoPtr &storage_info,
                                  std::vector<tensor::TensorPtr> *outputs);
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
+  static device::DeviceAddressPtr ContiguousByDeviceAddress(const device::DeviceAddressPtr &old_device_address,
+                                                            const TensorStorageInfoPtr &old_storage_info);
 };
 
 DeviceContext *CreateOrGetDeviceContextAndInit(const std::string &target_device);

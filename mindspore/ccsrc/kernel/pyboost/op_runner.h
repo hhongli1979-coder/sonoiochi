@@ -72,6 +72,16 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
     grad_func_();
   }
 
+  void EmplaceOutput(const tensor::TensorPtr &output_tensor) { (void)outputs_.emplace_back(output_tensor); }
+
+  void SetOutputAbs(const AbstractBasePtr &output_abs) { output_abs_ = output_abs; }
+
+  void SetOutput(const std::vector<tensor::TensorPtr> &outputs) { outputs_ = outputs; }
+
+  void SetDeviceSyncPromises(const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises) {
+    device_sync_promises_ = device_sync_promises;
+  }
+
   template <typename T>
   static AbstractBasePtr ConvertAbstract(const std::optional<T> &t) {
     if (!t.has_value()) {
