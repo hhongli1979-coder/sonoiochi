@@ -1973,32 +1973,34 @@ FuncGraphPtr SplitMindIR(const std::string &file_name) {
   }
   parallel::StepAutoParallel(func_graph, NULL);
   parallel::StepParallel(func_graph, NULL);
+  MS_LOG(WARNING) << "came tag 1";
   parallel::StepAllreduceFusion(func_graph, NULL);
+  MS_LOG(WARNING) << "came tag 2";
   resource->set_func_graph(func_graph);
   resource->set_manager(func_graph->manager());
   opt::irpass::OptimizeIRPassLib irpass;
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig virtual_output = opt::OptPassConfig({irpass.virtual_output_eliminate_});
-
+  MS_LOG(WARNING) << "came tag 3";
   opt::OptPassGroupMap map_parallel_eliminate(
     {{"virtual_dataset", virtual_dataset}, {"virtual_output", virtual_output}});
-
+  MS_LOG(WARNING) << "came tag 4";
   auto split_pass_opts = opt::Optimizer::MakeOptimizer("map_parallel_eliminate", resource, map_parallel_eliminate);
   ProfileExecute(MsProfile::GetProfile()->Step("split_pass_opts"),
                  [&split_pass_opts, &func_graph]() { func_graph = split_pass_opts->step(func_graph, true); });
-
+  MS_LOG(WARNING) << "came tag 5";
   AbstractBasePtrList args_abs_list;
   (void)std::transform(params.begin(), params.end(), std::back_inserter(args_abs_list),
                        [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
   func_graph = pipeline::Renormalize(resource, func_graph, args_abs_list);
-
+  MS_LOG(WARNING) << "came tag 6";
   resource->set_args_abs(args_abs_list);
-
+  MS_LOG(WARNING) << "came tag 7";
   MindIRExporter mindir_exporter;
   mindir_exporter.ExportProto(func_graph, "split_net", nullptr);
-
+  MS_LOG(WARNING) << "came tag 8";
   parallel::HandleGroupInfo();
-
+  MS_LOG(WARNING) << "came tag 9";
   return func_graph;
 }
 

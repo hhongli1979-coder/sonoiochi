@@ -398,6 +398,9 @@ CNodePtr CameCommHandler::FindReduceMean4() {
 }
 
 void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce_mean, const RankList &comm_rank_list) {
+  if (!reduce_mean) {
+    return;
+  }
   // construct all reduce cnode and insert to the first input
   FuncGraphPtr func_graph = reduce_mean->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -406,9 +409,13 @@ void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce
 
   CheckGlobalDeviceManager();
 
-  MS_LOG(INFO) << "Insert All Reduce and RealDiv to node" << reduce_mean->DebugString();
+  MS_LOG(WARNING) << "Insert All Reduce and RealDiv to node" << reduce_mean->DebugString();
   // insert all reduce
-  std::vector<AnfNodePtr> all_reduce_input = {NewValueNode(prim::kPrimAllReduce), reduce_mean->input(1)};
+  OperatorName allreduce_operator_name = ALL_REDUCE;
+  OperatorAttrs all_reduce_operator_attrs;
+  ValuePtr allreduce_pyop_instance =
+    CreateOpInstance(all_reduce_operator_attrs, allreduce_operator_name, "reduce_mean_pre_allreduce");
+  std::vector<AnfNodePtr> all_reduce_input = {NewValueNode(allreduce_pyop_instance), reduce_mean->input(1)};
   auto all_reduce_node = func_graph->NewCNode(all_reduce_input);
   auto all_reduce_prim = GetCNodePrimitive(all_reduce_node);
   auto all_reduce_attrs = all_reduce_prim->attrs();
@@ -417,7 +424,8 @@ void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce
   std::string group_name = CreateCommGroupFromRankList(comm_rank_list);
   MS_LOG(INFO) << "[CAME] came allreduce opt shard group: " << group_name;
   all_reduce_attrs["group"] = MakeValue<std::string>(group_name);
-  all_reduce_attrs["fusion"] = 0;
+  int64_t fusion_id = 0;
+  all_reduce_attrs["fusion"] = MakeValue(fusion_id);
   all_reduce_prim->SetAttrs(all_reduce_attrs);
   // insert real div
   OperatorName operator_name = REAL_DIV;
@@ -435,6 +443,7 @@ void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce
                                             NewValueNode(scale_value)};
   auto real_div_node = func_graph->NewCNode(real_div_input);
   manager->SetEdge(reduce_mean, 1, real_div_node);
+  MS_LOG(WARNING) << "Insert finish" << reduce_mean->DebugString();
 }
 
 void CameCommHandler::Process() {
@@ -445,16 +454,15 @@ void CameCommHandler::Process() {
   auto reduce_mean_5 = FindReduceMean(5);
   auto reduce_mean_6 = FindReduceMean(6);
   auto reduce_mean_7 = FindReduceMean(7);
-  MS_LOG(INFO) << "found all reduce mean for came/adafactor";
-
+  MS_LOG(WARNING) << "found all reduce mean for came/adafactor";
   auto shape_size = tensor_layout->slice_shape().array().size();
   if (shape_size == 1) {
-    // for shape [A], mp and opt shard may overlay on dim A.
+    MS_LOG(WARNING) << "Process shape 1 branch";
     Status ret_status;
     RankList comm_rank_list;
     std::tie(ret_status, comm_rank_list) = GetDimRankList(cur_rank, 0);
     if (ret_status != SUCCESS) {
-      MS_LOG(ERROR) << "[CAME] shape size = 1, getting rank list along 0 failed";
+      MS_LOG(EXCEPTION) << "[CAME] shape size = 1, getting rank list along 0 failed";
     }
     comm_rank_list = ExpandRankListWithOptShard(comm_rank_list);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_4, comm_rank_list);
@@ -469,14 +477,17 @@ void CameCommHandler::Process() {
     if (ret_status != SUCCESS) {
       MS_LOG(ERROR) << "[CAME] shape = 2, getting rank list along negative dim -1 failed";
     }
+    MS_LOG(WARNING) << "Process shape 2 tag [1]";
     std::tie(ret_status, comm_rank_list_along_neg_2) = GetDimRankList(cur_rank, actual_dim_of_neg_2);
     if (ret_status != SUCCESS) {
       MS_LOG(ERROR) << "[CAME] shape = 2, getting rank list along negative dim -2 failed";
     }
+    MS_LOG(WARNING) << "Process shape 2 tag [2]";
     if (shape_size == kParameterDimTwo) {
       comm_rank_list_along_neg_2 = ExpandRankListWithOptShard(comm_rank_list_along_neg_2);
     }
     comm_rank_list_along_neg_12 = ExpandRankListWithDim(comm_rank_list_along_neg_2, actual_dim_of_neg_1);
+    MS_LOG(WARNING) << "Process shape 2 tag [3]";
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_1, comm_rank_list_along_neg_1);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_2, comm_rank_list_along_neg_2);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_3, comm_rank_list_along_neg_2);
@@ -485,6 +496,7 @@ void CameCommHandler::Process() {
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_6, comm_rank_list_along_neg_2);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_7, comm_rank_list_along_neg_2);
   }
+  MS_LOG(WARNING) << "Process finish";
 }
 
 std::string CameCommHandler::CreateCommGroupFromRankList(const RankList &rank_list) {
