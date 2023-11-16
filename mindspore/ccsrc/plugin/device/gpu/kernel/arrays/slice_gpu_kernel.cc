@@ -205,6 +205,7 @@ const std::vector<std::pair<KernelAttr, SlicePtrCreatorFunc>> kernel_attr = {
 
 bool SliceGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+                                MS_LOG(ERROR) << "==========";
   std::vector<void *> input_ptrs = ConvertPtrs(inputs);
   std::vector<void *> work_ptrs = ConvertPtrs(workspace);
   std::vector<void *> output_ptrs = ConvertPtrs(outputs);
@@ -214,10 +215,12 @@ bool SliceGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
   if (helper_ptr_->Process(input_ptrs, output_ptrs, work_ptrs, stream_ptr) != 0) {
     return false;
   }
+  MS_LOG(ERROR) << "==========";
   return true;
 }
 
 bool SliceGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========";
   auto tensor_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(tensor_attr, GetOpSupport());
   if (!is_match) {
@@ -230,10 +233,12 @@ bool SliceGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
     begin_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr("begin"));
     ProccessAttr(inputs);
   }
+  MS_LOG(ERROR) << "==========";
   return true;
 }
 
 int SliceGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========";
   if (is_dynamic_attr_) {
     begin_ = inputs[kBeginIndex_]->GetValueWithCheck<std::vector<int64_t>>();
     size_ = inputs[kSizeIndex_]->GetValueWithCheck<std::vector<int64_t>>();
@@ -252,6 +257,7 @@ int SliceGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   }
   output_size_list_ = helper_ptr_->GetOutputSizeList();
   workspace_size_list_ = helper_ptr_->GetWorkSizeList();
+  MS_LOG(ERROR) << "==========";
   return 0;
 }
 

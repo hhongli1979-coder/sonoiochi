@@ -35,6 +35,7 @@ class StridedSliceCpuKernelMod : public NativeCpuKernelMod {
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) override {
+                
     return kernel_func_(this, inputs, workspace, outputs);
   }
 

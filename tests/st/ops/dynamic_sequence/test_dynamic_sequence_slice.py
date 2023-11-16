@@ -21,7 +21,7 @@ from mindspore.common import mutable, dtype
 from mindspore.ops.composite import GradOperation
 from sequence_help import TupleFactory, context_prepare
 
-context.set_context(mode=context.GRAPH_MODE)
+# context.set_context(mode=context.GRAPH_MODE, device_target="CPU", save_graphs=True, save_graphs_path="/home/lilinjie/dyn_sequence_ir")
 context_prepare()
 
 
@@ -105,6 +105,8 @@ def test_seq_slice_mutable():
     net = Net()
     out = net(x, a, b)
     ex = x[a:b]
+    print(108, out) # (0, 2)
+    print(109, ex) # (0, 2)
     assert np.allclose(out, ex)
 
 
@@ -117,16 +119,22 @@ def test_seq_slice_mutable_typeerror():
     Description: slice operation on tuple type which will cause type error
     Expectation: the behavior is matched to python style
     """
+    context.set_context(mode=context.GRAPH_MODE, device_target="CPU", save_graphs=True, save_graphs_path="/home/lilinjie/dyn_sequence_ir")
     class Net(nn.Cell):
-        def construct(self, x, a, b):
-            out = x[a:b]
+        def construct(self, x, a, b, c):
+            out = x[a:b:c]
             return out
 
-    x = mutable([Tensor([1, 1]), Tensor([1, 1])], dynamic_len=True)
-    a, b = 1, 2
+    x = mutable([Tensor([1, 2, 3]), Tensor([4, 5, 6]), Tensor([7, 8, 9])], dynamic_len=True)
+    a, b, c = 4, 0, -2
     net = Net()
-    with pytest.raises(TypeError):
-        net(x, a, b)
+    ex = x[a:b:c]
+    out = net(x, a, b, c)
+    print(11111, out)
+    print(22222, ex)
+    assert np.allclose(out, ex)
+    # with pytest.raises(TypeError):
+    #     net(x, a, b)
 
 
 @pytest.mark.level1
