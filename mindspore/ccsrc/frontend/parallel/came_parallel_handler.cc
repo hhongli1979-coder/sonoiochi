@@ -411,7 +411,11 @@ void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce
 
   MS_LOG(WARNING) << "Insert All Reduce and RealDiv to node" << reduce_mean->DebugString();
   // insert all reduce
-  std::vector<AnfNodePtr> all_reduce_input = {NewValueNode(prim::kPrimAllReduce), reduce_mean->input(1)};
+  OperatorName allreduce_operator_name = ALL_REDUCE;
+  OperatorAttrs all_reduce_operator_attrs;
+  ValuePtr allreduce_pyop_instance =
+    CreateOpInstance(all_reduce_operator_attrs, allreduce_operator_name, "reduce_mean_pre_allreduce");
+  std::vector<AnfNodePtr> all_reduce_input = {NewValueNode(allreduce_pyop_instance), reduce_mean->input(1)};
   auto all_reduce_node = func_graph->NewCNode(all_reduce_input);
   auto all_reduce_prim = GetCNodePrimitive(all_reduce_node);
   auto all_reduce_attrs = all_reduce_prim->attrs();
