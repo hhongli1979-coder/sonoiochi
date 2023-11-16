@@ -3050,10 +3050,13 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   // set the shape for optimizer's clone tensor
   SetClonedTensorShapeForOptimizer(root);
   HandleCameAndAdaFactorOpt(root, all_nodes, manager);
+  MS_LOG(WARNING) << "step parallel 1";
   InsertUniformRealForTaggedNodes(manager, all_nodes);
+  MS_LOG(WARNING) << "step parallel 2";
   auto adasum_param_tensor_layout_map = AdaSumParamTensorLayout(root);
-  bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);
   MS_LOG(WARNING) << "step parallel 3";
+  bool is_apply_adasum = HandleAdaSum(root, all_nodes, &adasum_param_tensor_layout_map);
+  MS_LOG(WARNING) << "step parallel 4";
   // save strategy as checkpoint for multi-train
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     CheckpointStrategy(all_nodes, root);
@@ -3063,21 +3066,17 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   if (is_apply_adasum) {
     HandleMirrorInAdaSum(root, &adasum_param_tensor_layout_map);
   }
-  MS_LOG(WARNING) << "step parallel 4";
   MicroBatchPostProcess(root, all_nodes);
   auto comm_group = FindCommonMirrorGroup(root);
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
-  MS_LOG(WARNING) << "step parallel 6";
   HandleGlobalNormScale(root, manager);
   MoveMicroMirrorOutCallFunc(root);
   DumpGraph(root, std::string(STEP_PARALLEL_END));
-  MS_LOG(WARNING) << "step parallel 8";
   // step parallel only run once
   root->set_flag(SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY, true);
   res->SetResult(pipeline::kStepParallelGraph, root);
   // in auto parallel mode, no need to check if strategies set
   root->set_flag(CHECK_SET_STRATEGY_VALID_ONCE_ONLY, true);
-  MS_LOG(WARNING) << "step parallel 10";
   msTime.End();
   uint64_t time = msTime.GetRunTimeUS();
   MS_LOG(WARNING) << "Now leaving step parallel, used time: " << time << " us";
