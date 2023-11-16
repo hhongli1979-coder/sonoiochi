@@ -53,6 +53,7 @@ bool LogUniformCandidateSamplerCpuKernel::Init(const std::vector<KernelTensor *>
 }
 
 static float CalcExpectedCount(float p, int num_sampled, int num_tries) {
+  MS_LOG(DEBUG) << "CalcExpectedCount P: " << p;
   if (num_tries == num_sampled) {
     return p * num_sampled;
   }
@@ -60,6 +61,7 @@ static float CalcExpectedCount(float p, int num_sampled, int num_tries) {
 }
 
 float LogUniformCandidateSamplerCpuKernel::Probability(int64_t value) const {
+  MS_LOG(DEBUG) << "Probability value: " << value;
   return (log((value + 2.0) / (value + 1.0))) / log_range_;
 }
 
@@ -110,16 +112,18 @@ int LogUniformCandidateSamplerCpuKernel::Resize(const std::vector<KernelTensor *
 bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &workspace,
                                                  const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(DEBUG) << kernel_name_ << " launch start";
+  MS_EXCEPTION_IF_NULL(inputs.at(0));
   int64_t *true_classes = static_cast<int64_t *>(inputs.at(0)->device_ptr());
   auto true_classes_size = inputs.at(0)->size();
   int64_t *sampled_candidates = static_cast<int64_t *>(outputs.at(0)->device_ptr());
   float *true_expected_count = static_cast<float *>(outputs.at(1)->device_ptr());
   float *sampled_expected_count = static_cast<float *>(outputs.at(2)->device_ptr());
-
+  MS_LOG(DEBUG) << kernel_name_ << " args init finished";
   auto gen = generator_.ReserveSamples32(reserveSamplesNr_);
 
   random::SinglePhiloxRandom single(&gen);
-
+  MS_LOG(DEBUG) << kernel_name_ << " part1 start";
   int num_tries = 0;
   if (unique_) {
     std::unordered_set<int64_t> used(num_sampled_);
@@ -138,14 +142,19 @@ bool LogUniformCandidateSamplerCpuKernel::Launch(const std::vector<KernelTensor 
     }
     num_tries = num_sampled_;
   }
-
+  MS_LOG(DEBUG) << kernel_name_ << " part2 start";
   for (int32_t i = 0; i < num_sampled_; i++) {
     sampled_expected_count[i] = CalcExpectedCount(Probability(sampled_candidates[i]), num_sampled_, num_tries);
   }
+  MS_LOG(DEBUG) << kernel_name_ << " part3 start";
+  MS_LOG(DEBUG) << "true_classes_size: " << true_classes_size;
+  MS_LOG(DEBUG) << "num_sampled_: " << num_sampled_ << ", num_tries: " << num_tries;
 
   for (size_t i = 0; i < true_classes_size; i++) {
+    MS_LOG(DEBUG) << "part3 i: " << i;
     true_expected_count[i] = CalcExpectedCount(Probability(true_classes[i]), num_sampled_, num_tries);
   }
+  MS_LOG(DEBUG) << kernel_name_ << " launch func finished";
   return true;
 }
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, LogUniformCandidateSampler, LogUniformCandidateSamplerCpuKernel);

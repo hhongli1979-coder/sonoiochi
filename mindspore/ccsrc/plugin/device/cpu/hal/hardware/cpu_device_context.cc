@@ -597,7 +597,9 @@ bool CPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   MS_EXCEPTION_IF_NULL(kernel_mod);
   uint64_t start_time = 0;
   PROFILER_START(start_time);
+  MS_LOG(DEBUG) << kernel << " before launch";
   auto ret = kernel_mod->Launch(inputs, workspace, outputs, nullptr);
+  MS_LOG(DEBUG) << kernel << " after launch";
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
   return ret;
