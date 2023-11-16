@@ -452,7 +452,6 @@ void CameCommHandler::Process() {
   MS_LOG(WARNING) << "found all reduce mean for came/adafactor";
   auto shape_size = tensor_layout->slice_shape().array().size();
   if (shape_size == 1) {
-    // for shape [A], mp and opt shard may overlay on dim A.
     MS_LOG(WARNING) << "Process shape 1 branch";
     Status ret_status;
     RankList comm_rank_list;
@@ -463,7 +462,6 @@ void CameCommHandler::Process() {
     comm_rank_list = ExpandRankListWithOptShard(comm_rank_list);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_4, comm_rank_list);
   } else {
-    MS_LOG(WARNING) << "Process shape 2 branch";
     Status ret_status;
     RankList comm_rank_list_along_neg_1;
     RankList comm_rank_list_along_neg_2;
