@@ -223,6 +223,7 @@ class OperatorInfo {
   void set_assigned_parallel(bool is_assigned_parallel) { is_assigned_parallel_ = is_assigned_parallel; }
   bool repeated_num_in_dev_matrix_right() const { return repeated_num_in_dev_matrix_right_; }
   void set_repeated_num_in_dev_matrix_right(bool is_right) { repeated_num_in_dev_matrix_right_ = is_right; }
+  void set_offline_split(bool is_offline_split) {offline_split_ = is_offline_split;}
 
   // Key for user data.
   constexpr static char key[] = "OpInfo";
@@ -231,6 +232,7 @@ class OperatorInfo {
   // needed by rec_parser
   std::string type_;
   bool is_last_node_ = false;
+  bool offline_split_ = false;
   virtual Status CheckStrategy(const StrategyPtr &strategy) = 0;
   virtual Status InferTensorMap() = 0;
   virtual Status InferOutputTensorMap() { return SUCCESS; }

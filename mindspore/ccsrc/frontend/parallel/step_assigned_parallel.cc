@@ -853,6 +853,7 @@ static void ReplaceGatherOps(const std::vector<AnfNodePtr> &all_nodes, const siz
       }
       OperatorInfoPtr distribute_operator = GetDistributeOperator(cnode);
       MS_EXCEPTION_IF_NULL(distribute_operator);
+      distribute_operator->set_offline_split(true);
       auto replace_op = distribute_operator->replace_op();
       // StepReplaceGraph: after calling StepReplaceGraph, cnode can not be used anymore.
       auto replace_graph = distribute_operator->replace_graph(cnode);
