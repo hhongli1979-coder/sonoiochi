@@ -424,7 +424,8 @@ void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce
   std::string group_name = CreateCommGroupFromRankList(comm_rank_list);
   MS_LOG(INFO) << "[CAME] came allreduce opt shard group: " << group_name;
   all_reduce_attrs["group"] = MakeValue<std::string>(group_name);
-  all_reduce_attrs["fusion"] = 0;
+  int64_t fusion_id = 0;
+  all_reduce_attrs["fusion"] = MakeValue(fusion_id);
   all_reduce_prim->SetAttrs(all_reduce_attrs);
   // insert real div
   OperatorName operator_name = REAL_DIV;
