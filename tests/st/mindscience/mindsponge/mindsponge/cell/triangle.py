@@ -20,7 +20,7 @@ from mindspore import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops import operations as P
 from mindspore.common.initializer import initializer
-from tests.st.mindscience.mindsponge.common.utils import _memory_reduce
+from ..common.utils import _memory_reduce
 from .basic import Attention
 from .initializer import lecun_init
 from .mask import MaskedLayerNorm
