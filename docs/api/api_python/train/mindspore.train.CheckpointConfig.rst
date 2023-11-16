@@ -20,6 +20,7 @@ mindspore.train.CheckpointConfig
         - **enc_key** (Union[None, bytes]) - 用于加密的字节类型key。如果值为None，则不需要加密。默认值： ``None`` 。
         - **enc_mode** (str) - 仅当 `enc_key` 不设为None时，该参数有效。指定了加密模式，目前支持AES-GCM，AES-CBC和SM4-CBC。默认值： ``'AES-GCM'`` 。
         - **exception_save** (bool) - 当有异常发生时，是否保存当前checkpoint文件。默认值： ``False`` 。
+        - **choice_func** (function) - 设置对ckpt的保存策略的函数。该函数会在保存ckpt时传给save_checkpoint，并checkpoint进行指定的函数操作。默认值： ``None`` 。
         - **kwargs** (dict) - 配置选项字典。
 
     异常：
