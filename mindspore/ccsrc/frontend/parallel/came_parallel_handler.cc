@@ -409,7 +409,7 @@ void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce
 
   CheckGlobalDeviceManager();
 
-  MS_LOG(INFO) << "Insert All Reduce and RealDiv to node" << reduce_mean->DebugString();
+  MS_LOG(WARNING) << "Insert All Reduce and RealDiv to node" << reduce_mean->DebugString();
   // insert all reduce
   std::vector<AnfNodePtr> all_reduce_input = {NewValueNode(prim::kPrimAllReduce), reduce_mean->input(1)};
   auto all_reduce_node = func_graph->NewCNode(all_reduce_input);
@@ -438,6 +438,7 @@ void CameCommHandler::InsertAllReduceAndRealDivToReduceMeanInput(CNodePtr reduce
                                             NewValueNode(scale_value)};
   auto real_div_node = func_graph->NewCNode(real_div_input);
   manager->SetEdge(reduce_mean, 1, real_div_node);
+  MS_LOG(WARNING) << "Insert finish" << reduce_mean->DebugString();
 }
 
 void CameCommHandler::Process() {
@@ -453,15 +454,17 @@ void CameCommHandler::Process() {
   auto shape_size = tensor_layout->slice_shape().array().size();
   if (shape_size == 1) {
     // for shape [A], mp and opt shard may overlay on dim A.
+    MS_LOG(WARNING) << "Process shape 1 branch";
     Status ret_status;
     RankList comm_rank_list;
     std::tie(ret_status, comm_rank_list) = GetDimRankList(cur_rank, 0);
     if (ret_status != SUCCESS) {
-      MS_LOG(ERROR) << "[CAME] shape size = 1, getting rank list along 0 failed";
+      MS_LOG(EXCEPTION) << "[CAME] shape size = 1, getting rank list along 0 failed";
     }
     comm_rank_list = ExpandRankListWithOptShard(comm_rank_list);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_4, comm_rank_list);
   } else {
+    MS_LOG(WARNING) << "Process shape 2 branch";
     Status ret_status;
     RankList comm_rank_list_along_neg_1;
     RankList comm_rank_list_along_neg_2;
@@ -472,14 +475,17 @@ void CameCommHandler::Process() {
     if (ret_status != SUCCESS) {
       MS_LOG(ERROR) << "[CAME] shape = 2, getting rank list along negative dim -1 failed";
     }
+    MS_LOG(WARNING) << "Process shape 2 tag [1]";
     std::tie(ret_status, comm_rank_list_along_neg_2) = GetDimRankList(cur_rank, actual_dim_of_neg_2);
     if (ret_status != SUCCESS) {
       MS_LOG(ERROR) << "[CAME] shape = 2, getting rank list along negative dim -2 failed";
     }
+    MS_LOG(WARNING) << "Process shape 2 tag [2]";
     if (shape_size == kParameterDimTwo) {
       comm_rank_list_along_neg_2 = ExpandRankListWithOptShard(comm_rank_list_along_neg_2);
     }
     comm_rank_list_along_neg_12 = ExpandRankListWithDim(comm_rank_list_along_neg_2, actual_dim_of_neg_1);
+    MS_LOG(WARNING) << "Process shape 2 tag [3]";
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_1, comm_rank_list_along_neg_1);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_2, comm_rank_list_along_neg_2);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_3, comm_rank_list_along_neg_2);
@@ -487,7 +493,9 @@ void CameCommHandler::Process() {
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_5, comm_rank_list_along_neg_1);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_6, comm_rank_list_along_neg_2);
     InsertAllReduceAndRealDivToReduceMeanInput(reduce_mean_7, comm_rank_list_along_neg_2);
+    MS_LOG(WARNING) << "Process shape 2 tag [4]";
   }
+  MS_LOG(WARNING) << "Process finish";
 }
 
 std::string CameCommHandler::CreateCommGroupFromRankList(const RankList &rank_list) {
