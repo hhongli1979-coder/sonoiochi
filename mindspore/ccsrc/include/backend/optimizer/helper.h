@@ -54,14 +54,14 @@ constexpr size_t kAddNInputNum = 2;
 constexpr size_t kConvBn1OutputNum = 3;
 constexpr size_t kBn2ReluOutputNum = 4;
 
-constexpr size_t kBnInputTensorNum = 5;
+constexpr size_t kBnInputTensorNum = 9;
 constexpr size_t kBnOutputNum = 5;
 
 constexpr size_t kBN1OutputNum = 2;
 constexpr size_t kBN2OutputNum = 3;
 constexpr size_t kBN3OutputNum = 1;
 
-constexpr size_t kBNGradInputTensorNum = 5;
+constexpr size_t kBNGradInputTensorNum = 9;
 constexpr size_t kBNGradOutputNum = 3;
 
 constexpr size_t kBNGrad1OutputNum = 3;
@@ -273,6 +273,8 @@ BACKEND_EXPORT void InferOp(const CNodePtr &node, void *args = nullptr);
 
 using InfPyHandler = abstract::AbstractBasePtr (*)(const CNodePtr &, const PrimitivePtr &, const AbstractBasePtrList &);
 BACKEND_EXPORT void SetCppInferPyHanbdler(const InfPyHandler &infer_handler);
+
+BACKEND_EXPORT AbstractBasePtr InferAbstract(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &input_list);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_HELPER_H_

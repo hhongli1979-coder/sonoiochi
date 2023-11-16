@@ -112,7 +112,6 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
 
 // {node name | {{attr_name, dst_type}...}}
 const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransAttrDTypeMap = {
-  {kResizeNearestNeighborOpName, {{"size", kNumberTypeInt32}}},
   {kResizeBilinearOpName, {{"size", kNumberTypeInt32}}},
   {kSpaceToBatchNDOpName, {{"block_shape", kNumberTypeInt32}}},
   {kBatchToSpaceNDOpName, {{"block_shape", kNumberTypeInt32}}}};
@@ -363,15 +362,22 @@ void GetUnfoldInput(const AnfNodePtr &node, std::vector<AnfNodePtr> *unfold_node
 
 bool IsNestedTuple(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto inputs = cnode->inputs();
-  for (size_t idx = 1; idx < inputs.size(); ++idx) {
-    auto input = inputs[idx];
-    if (IsTupleInput(input)) {
-      return true;
-    }
+
+  auto abs = node->abstract();
+  if (abs != nullptr && abs->isa<abstract::AbstractSequence>()) {
+    auto abs_seq = abs->cast_ptr<abstract::AbstractSequence>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
+    const auto &elements = abs_seq->elements();
+    bool is_nested = std::any_of(elements.begin(), elements.end(), [](const AbstractBasePtr &item) {
+      return item != nullptr && item->isa<abstract::AbstractSequence>();
+    });
+
+    MS_LOG(DEBUG) << "Node: " << node->fullname_with_scope() << " is nested tuple: " << is_nested
+                  << ", debug name: " << node->DebugString() << ".";
+
+    return is_nested;
   }
+
   return false;
 }
 }  // namespace
@@ -2627,6 +2633,11 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
     int ms_input_idx = ge_input_to_ms_input.at(ge_input_idx) + kIndex1;
     // ge_tensor_idx: the ge input idx of unfold mindspore inputs
     int ge_tensor_idx = ge_tensor_orders[ge_input_idx] + kIndex1;
+    if (ge_tensor_idx >= static_cast<int>(inputs.size())) {
+      MS_LOG(INFO) << "ge tensor index is more than ms inputs size, ge_tensor_idx:" << ge_tensor_idx
+                   << ", input size: " << inputs.size();
+      continue;
+    }
     AnfNodePtr pred = inputs[ge_tensor_idx];
     if (!IsDataInput(node, pred, ge_input_idx)) {
       SetNodeControlInput(node, pred);

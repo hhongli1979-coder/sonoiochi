@@ -147,6 +147,8 @@ std::tuple<kernel::KernelModPtr, kernel::KernelArgs> SingleOpInferSession::Build
 
   auto make_kernel_tensor = [](TypeId type_id, const ShapeVector &shape) {
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>();
+    kernel_tensor->SetShape(std::make_shared<abstract::Shape>(shape));
+    kernel_tensor->SetType(TypeIdToType(kObjectTypeTensorType));
     auto base = std::make_shared<mindspore::abstract::AbstractTensor>(TypeIdToType(type_id),
                                                                       std::make_shared<abstract::Shape>(shape));
     kernel::TensorInfo tensor_info;
@@ -334,11 +336,11 @@ void SingleOpInferSession::SetBackOutputIfDynamic(std::vector<tensor::Tensor> *o
       kernel::AddressPtr host_addr = kernel_args_.outputs[i]->GetHostData();
       kernel::AddressPtr device_addr = kernel_args_.outputs[i]->GetData();
       if (device_addr != nullptr) {
-        TypeId out_type = kernel_args_.outputs[i]->GetDtype();
+        TypeId out_type = kernel_args_.outputs[i]->dtype_id();
         (*outputs)[i] = tensor::Tensor(out_type, shape, nullptr, device_addr->size);
         (*outputs)[i].set_device_address(std::make_shared<LiteDeviceAddress>(device_addr->addr, device_addr->size));
       } else if (host_addr != nullptr) {
-        TypeId out_type = kernel_args_.outputs[i]->GetDtype();
+        TypeId out_type = kernel_args_.outputs[i]->dtype_id();
         auto elem_num = kernel_args_.outputs[i]->GetSizeInBytes() / abstract::TypeIdSize(out_type);
         auto acl_mem_deleter = [](uint8_t *data_buf_ptr) {
           kernel::AscendAllocatorPlugin::GetInstance().FreeHost(static_cast<void *>(data_buf_ptr));
@@ -537,6 +539,19 @@ MutableTensorImplPtr SingleOpInferSession::GetInputByTensorName(uint32_t, const 
   }
   MS_LOG(ERROR) << "Can't found tensor name " << tensor_name;
   return nullptr;
+}
+
+void SingleOpInferSession::AscendFinalize() {
+  if (!kernel::AscendKernelPlugin::Register()) {
+    return;
+  }
+  auto kernel_name = lite::kNameCustomAscend;
+  std::shared_ptr<kernel::KernelMod> kernel_mod = kernel::Factory<kernel::KernelMod>::Instance().Create(kernel_name);
+  if (kernel_mod == nullptr) {
+    MS_LOG(WARNING) << "Create kernel mod failed: " << kernel_name;
+    return;
+  }
+  (void)kernel_mod->Finalize();
 }
 
 static std::shared_ptr<InferSession> SingleOpSessionCreator(const std::shared_ptr<Context> &ctx,

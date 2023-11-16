@@ -26,10 +26,8 @@
 #include "ir/tensor.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/device/ascend_device_address.h"
 
 namespace mindspore::transform {
-
 // Api data struct.
 typedef struct aclOpExecutor aclOpExecutor;
 typedef struct aclTensor aclTensor;
@@ -64,7 +62,7 @@ inline void *GetOpApiFuncFromLib(void *handler, const char *lib_name, const char
   MS_EXCEPTION_IF_NULL(handler);
   auto func = dlsym(handler, api_name);
   if (func == nullptr) {
-    MS_LOG(WARNING) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
+    MS_LOG(INFO) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
   }
   return func;
 }
@@ -72,13 +70,13 @@ inline void *GetOpApiFuncFromLib(void *handler, const char *lib_name, const char
 inline void *GetOpApiLibHandler(const std::string &lib_path) {
   auto handler = dlopen(lib_path.c_str(), RTLD_LAZY);
   if (handler == nullptr) {
-    MS_LOG(WARNING) << "Dlopen " << lib_path << " failed!" << dlerror();
+    MS_LOG(INFO) << "Dlopen " << lib_path << " failed!" << dlerror();
   }
   return handler;
 }
 
 inline void *GetOpApiFunc(const char *api_name) {
-  std::string cust_path = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
+  static auto cust_path = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
   if (!cust_path.empty()) {
     auto cust_lib_path = cust_path + GetCustOpApiLibName();
     static auto cust_handler = GetOpApiLibHandler(cust_lib_path);
@@ -90,8 +88,8 @@ inline void *GetOpApiFunc(const char *api_name) {
     }
   }
 
-  auto ascend_path = device::ascend::GetAscendPath();
-  std::vector<std::string> depend_libs = {"libdummy_tls.so", "libnnopbase.so"};
+  static auto ascend_path = device::ascend::GetAscendPath();
+  static const std::vector<std::string> depend_libs = {"libdummy_tls.so", "libnnopbase.so"};
   for (const auto &dep_lib : depend_libs) {
     (void)GetOpApiLibHandler(ascend_path + "lib64/" + dep_lib);
   }
@@ -192,14 +190,14 @@ class OpApiAttrConverter : public AttrHelper<OpApiAttrConverter> {
   inline aclDataType GetDataType(const ValuePtr &value) { return AclConverter::ConvertType(value->type()->type_id()); }
 };
 
-inline aclTensor *ConvertType(const device::ascend::AscendDeviceAddressPtr &tensor) {
+inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
   }
 
-  auto acl_data_type = AclConverter::ConvertType(tensor->type_id());
-  auto shape = tensor->host_shape();
+  auto acl_data_type = AclConverter::ConvertType(tensor->dtype_id());
+  auto shape = tensor->GetShapeVector();
   const auto shape_size = shape.size();
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
@@ -226,7 +224,7 @@ inline aclTensor *ConvertType(const device::ascend::AscendDeviceAddressPtr &tens
     strides[i] = strides[i] * strides[i + 1];
   }
   auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                    shape_size, tensor->GetMutablePtr());
+                                    shape_size, tensor->device_ptr());
   return acl_tensor;
 }
 

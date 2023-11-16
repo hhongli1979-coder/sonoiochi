@@ -19,6 +19,7 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./ge/*.cc"
         "./ge_backend_optimization.cc"
         "./ge_optimization.cc"
+        "./get_value_helper.cc"
         "./backend_common_unify_mindir.cc"
         "./format_type/insert_cast.cc"
         "./format_type/set_fracz_group_attr.cc"
@@ -53,7 +54,6 @@ list(REMOVE_ITEM MS_OPTIMIZER_910B
         "ge/convert_attr_to_input.cc"
         "ge/convert_resize_nearest_neighbor_x_dtype.cc"
         "ge/batchnorm_transform.cc"
-        "ge/avg_pool_grad_for_ge.cc"
         )
 
 set_property(SOURCE ${_PREACTIVATE_SRC_LIST} ${MS_OPTIMIZER_910B} PROPERTY COMPILE_DEFINITIONS
