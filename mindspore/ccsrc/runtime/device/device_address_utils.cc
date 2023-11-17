@@ -505,6 +505,21 @@ size_t GetTensorDeviceSize(const DeviceContext *device_context, const AnfNodePtr
   return tensor_size;
 }
 
+std::string GetFormatByTensorShape(const DeviceContext *device_context, const ShapeVector &tensor_shape) {
+  if (device_context->GetDeviceType() != device::DeviceType::kAscend) {
+    return kOpFormat_DEFAULT;
+  }
+
+  switch (tensor_shape.size()) {
+    case kShape4dDims:
+      return kOpFormat_NCHW;
+    case kShape5dDims:
+      return kOpFormat_NCDHW;
+    default:
+      return kOpFormat_ND;
+  }
+}
+
 vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateGraphOutputDeviceAddress(
   const OpCompilerInfoPtr &op_compiler_info, const abstract::AbstractBasePtr &out_abstract) {
   MS_LOG(DEBUG) << "CreateGraphOutputDeviceAddress";
@@ -752,5 +767,160 @@ device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const devic
   new_device_address->set_padding_type(old_device_address->padding_type());
   return new_device_address;
 }
+
+device::DeviceAddressPtr DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_context,
+                                                                      const tensor::TensorPtr &tensor,
+                                                                      const std::string &input_name,
+                                                                      bool need_ret_address) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  auto addr = tensor->device_address();
+  if (addr != nullptr) {
+    // If need_ret_address is false, no need to dynamic_pointer_cast
+    return need_ret_address ? std::dynamic_pointer_cast<device::DeviceAddress>(addr) : nullptr;
+  }
+
+  const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, format,
+                                                                                 tensor->data_type(), tensor->shape());
+
+  device_address->set_from_persistent_mem(tensor->is_parameter());
+  tensor->set_device_address(device_address);
+
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed, input_name:" << input_name;
+  }
+
+  // Default format no need to padding shape
+  if (!device_address->SyncHostToDevice(tensor->shape(), LongToSize(tensor->data().nbytes()), tensor->data_type(),
+                                        tensor->data_c(), format)) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+  }
+  MS_LOG(DEBUG) << "input_name:" << input_name << " ptr:" << device_address->GetPtr();
+  return need_ret_address ? device_address : nullptr;
+}
+
+device::DeviceAddressPtr DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_context,
+                                                                      const std::optional<tensor::TensorPtr> &val,
+                                                                      const std::string &input_name,
+                                                                      bool need_ret_address) {
+  if (!val.has_value()) {
+    return nullptr;
+  }
+  return CreateInputTensorAddress(device_context, val.value(), input_name);
+}
+
+std::vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateInputTensorAddress(
+  const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &tensors, const std::string &input_name,
+  bool need_ret_address) {
+  std::vector<device::DeviceAddressPtr> result;
+  result.reserve(tensors.size());
+  (void)std::transform(tensors.begin(), tensors.end(), std::back_inserter(result), [&](const TensorPtr &tensor) {
+    return CreateInputTensorAddress(device_context, tensor, input_name, need_ret_address);
+  });
+  return result;
+}
+
+void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
+                                                   const std::string &output_name, const std::string &format) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  auto addr = tensor->device_address();
+  if (addr != nullptr) {
+    return;
+  }
+
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+  const auto &device_format = format.empty() ? GetFormatByTensorShape(device_context, tensor->shape()) : format;
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, device_format,
+                                                                                 tensor->data_type(), tensor->shape());
+  tensor->set_device_address(device_address);
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+  MS_LOG(DEBUG) << "output_name:" << output_name << " ptr:" << device_address->GetPtr();
+}
+
+device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context,
+                                                                       const tensor::TensorPtr &tensor,
+                                                                       const pynative::DeviceAddressPromisePtr &promise,
+                                                                       const std::string &output_name,
+                                                                       const std::string &format) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(promise);
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  auto tensor_size = LongToSize(tensor->data().nbytes());
+
+  const auto &device_format = format.empty() ? GetFormatByTensorShape(device_context, tensor->shape()) : format;
+  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(nullptr, tensor_size, device_format,
+                                                                                 tensor->data_type(), tensor->shape());
+  promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
+
+  if (device_address->GetPtr() != nullptr) {
+    return device_address;
+  }
+
+  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed";
+  }
+  MS_LOG(DEBUG) << "output_name:" << output_name << " ptr:" << device_address->GetPtr();
+  return device_address;
+}
+
+device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddress(const DeviceContext *device_context,
+                                                                    const size_t &workspace_size) {
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  auto device_address =
+    device_context->device_res_manager_->CreateDeviceAddress(nullptr, workspace_size, "", kTypeUnknown, ShapeVector());
+  MS_EXCEPTION_IF_NULL(device_address);
+  if (device_address->GetPtr() == nullptr &&
+      !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+    MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
+  }
+
+  return device_address;
+}
+
+device::DeviceAddressPtr DeviceAddressUtils::CreateScalarAddress(const DeviceContext *device_context,
+                                                                 const ScalarPtr &scalar_value) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(scalar_value);
+  MS_EXCEPTION_IF_NULL(scalar_value->type());
+  TypeId type_id = scalar_value->type()->type_id();
+  auto size = GetTypeByte(TypeIdToType(type_id));
+
+  void *scalar_addr = nullptr;
+  if (scalar_value->isa<BoolImm>()) {
+    auto value = GetValue<bool>(scalar_value);
+    scalar_addr = &value;
+  } else if (scalar_value->isa<Int64Imm>()) {
+    auto value = GetValue<int64_t>(scalar_value);
+    scalar_addr = &value;
+  } else if (scalar_value->isa<Int32Imm>()) {
+    auto value = GetValue<int32_t>(scalar_value);
+    scalar_addr = &value;
+  } else if (scalar_value->isa<FP32Imm>()) {
+    auto value = GetValue<float>(scalar_value);
+    scalar_addr = &value;
+  } else if (scalar_value->isa<StringImm>()) {
+    auto value = GetValue<std::string>(scalar_value);
+    scalar_addr = &value;
+  } else {
+    MS_LOG(EXCEPTION) << "Currently not support value: " << scalar_value->ToString();
+  }
+
+  auto device_address =
+    device_context->device_res_manager_->CreateDeviceAddress(nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector());
+  if (!device_address->SyncHostToDevice({}, size, type_id, scalar_addr, kOpFormat_DEFAULT)) {
+    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+  }
+  return device_address;
+}
+
 }  // namespace runtime
 }  // namespace mindspore

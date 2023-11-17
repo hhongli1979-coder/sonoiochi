@@ -1,0 +1,17 @@
+#operator unsqueeze
+unsqueeze:
+  args:
+    input:
+      dtype: tensor
+    dim:
+      dtype: int
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Unsqueeze
+  view: True
+  dispatch:
+    enable: False
+
+
