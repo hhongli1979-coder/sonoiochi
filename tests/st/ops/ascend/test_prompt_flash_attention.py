@@ -22,13 +22,13 @@ import mindspore.nn as nn
 
 class PromptFlashAttention(nn.Cell):
     def __init__(self, num_heads, scale_value=1.0, pre_tokens=2147483547, next_tokens=0, input_layout='BSH',
-                 num_key_value_heads=0):
+                 num_key_value_heads=0, sparse_mode=0):
         super(PromptFlashAttention, self).__init__()
         self.fa_op = P.PromptFlashAttention(num_heads, scale_value, pre_tokens, next_tokens, input_layout,
-                                            num_key_value_heads)
+                                            num_key_value_heads, sparse_mode)
 
     def construct(self, query, key, value, attn_mask):
-        return self.fa_op(query, key, value, attn_mask, None, None)
+        return self.fa_op(query, key, value, None, attn_mask, None, None, None, None, None, None, None)
 
 
 @pytest.mark.level0
