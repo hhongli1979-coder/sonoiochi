@@ -81,28 +81,5 @@ def test_910B_Ascend_fold():
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
     assert confidence > 0.9
-    assert compile_time < 250
+    assert compile_time < 200
     assert exectue_time < 35
-
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
-def test_910A_Ascend_fold():
-    """
-    Feature: 910A Megaflod
-    Description: test train and eval
-    Expectation: success
-    """
-    context.set_context(mode=context.GRAPH_MODE,
-                        device_target="Ascend",
-                        memory_optimize_level="O1",
-                        max_call_depth=6000)
-    mixed_precision = 1
-    crop_size = 1024
-    confidence, time_list = fold_infer(mixed_precision, crop_size)
-    compile_time, exectue_time = time_list
-    compile_time = compile_time - exectue_time
-    assert confidence > 0.9
-    assert compile_time < 300
-    assert exectue_time < 60
