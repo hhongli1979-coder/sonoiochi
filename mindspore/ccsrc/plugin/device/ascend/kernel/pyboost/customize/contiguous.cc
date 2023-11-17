@@ -43,7 +43,7 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
   op->SetOutputAbs(op->output(0)->ToAbstract());
 
   // Async
-  DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, old_device_address, old_storage_info]() {
+  PyBoostUtils::DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, old_device_address, old_storage_info]() {
     auto new_device_address = PyBoostUtils::ContiguousByDeviceAddress(old_device_address, old_storage_info);
     if (op->device_sync_promises().empty()) {
       MS_LOG(EXCEPTION) << "device_sync_promises_ is empty";
