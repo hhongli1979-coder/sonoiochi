@@ -22,6 +22,8 @@
 namespace mindspore {
 namespace kernel {
 namespace {
+#define EXPAND_DIMS_CPU_REG(T, S) KernelAttr().AddInputAttr(T).AddInputAttr(kObjectTypeNumber, S).AddOutputAttr(T)
+
 constexpr size_t kMemcpyOutputsNum = 1;
 constexpr auto kReshape = "Reshape";
 constexpr auto kFlatten = "Flatten";
@@ -79,6 +81,33 @@ bool MemcpyCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &input
   }
   return true;
 }
+
+std::vector<KernelAttr> MemcpyCpuKernelMod::expand_dims_valid_types_ = {
+  // index int64
+  EXPAND_DIMS_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64), EXPAND_DIMS_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64),
+  EXPAND_DIMS_CPU_REG(kNumberTypeFloat16, kNumberTypeInt64),
+
+  EXPAND_DIMS_CPU_REG(kNumberTypeInt16, kNumberTypeInt64), EXPAND_DIMS_CPU_REG(kNumberTypeInt32, kNumberTypeInt64),
+  EXPAND_DIMS_CPU_REG(kNumberTypeInt64, kNumberTypeInt64), EXPAND_DIMS_CPU_REG(kNumberTypeInt8, kNumberTypeInt64),
+
+  EXPAND_DIMS_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64), EXPAND_DIMS_CPU_REG(kNumberTypeUInt16, kNumberTypeInt64),
+  EXPAND_DIMS_CPU_REG(kNumberTypeUInt32, kNumberTypeInt64), EXPAND_DIMS_CPU_REG(kNumberTypeUInt64, kNumberTypeInt64),
+
+  EXPAND_DIMS_CPU_REG(kNumberTypeBool, kNumberTypeInt64), EXPAND_DIMS_CPU_REG(kNumberTypeComplex64, kNumberTypeInt64),
+  EXPAND_DIMS_CPU_REG(kNumberTypeComplex128, kNumberTypeInt64),
+
+  // index int32
+  EXPAND_DIMS_CPU_REG(kNumberTypeFloat16, kNumberTypeInt32), EXPAND_DIMS_CPU_REG(kNumberTypeFloat32, kNumberTypeInt32),
+  EXPAND_DIMS_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32),
+
+  EXPAND_DIMS_CPU_REG(kNumberTypeInt8, kNumberTypeInt32), EXPAND_DIMS_CPU_REG(kNumberTypeInt16, kNumberTypeInt32),
+  EXPAND_DIMS_CPU_REG(kNumberTypeInt32, kNumberTypeInt32), EXPAND_DIMS_CPU_REG(kNumberTypeInt64, kNumberTypeInt32),
+
+  EXPAND_DIMS_CPU_REG(kNumberTypeUInt8, kNumberTypeInt32), EXPAND_DIMS_CPU_REG(kNumberTypeUInt16, kNumberTypeInt32),
+  EXPAND_DIMS_CPU_REG(kNumberTypeUInt32, kNumberTypeInt32), EXPAND_DIMS_CPU_REG(kNumberTypeUInt64, kNumberTypeInt32),
+
+  EXPAND_DIMS_CPU_REG(kNumberTypeBool, kNumberTypeInt32), EXPAND_DIMS_CPU_REG(kNumberTypeComplex64, kNumberTypeInt32),
+  EXPAND_DIMS_CPU_REG(kNumberTypeComplex128, kNumberTypeInt32)};
 
 std::vector<KernelAttr> MemcpyCpuKernelMod::common_valid_types_with_bool_complex_ = {
   KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
@@ -188,7 +217,7 @@ std::vector<KernelAttr> MemcpyCpuKernelMod::GetOpSupport() {
     {kReshape, reshape_valid_types_},
     {kFlatten, common_valid_types_with_bool_complex_},
     {kFlattenGrad, common_two_valid_types_with_bool_complex_},
-    {kExpandDims, common_two_valid_types_with_bool_complex_},
+    {kExpandDims, expand_dims_valid_types_},
     {kSqueeze, common_valid_types_with_bool_complex_},
   };
 
