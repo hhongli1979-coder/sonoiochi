@@ -10,7 +10,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/graphengine_variables.cmake)
 
 set(SERVER_FLATBUFFER_OUTPUT "${CMAKE_BINARY_DIR}/schema")
 
-## Function for setting NVCC flag
+## Function for setting NVCC flag.
 function(set_nvcc_flag CUDA_NVCC_FLAGS)
     # Detect gpu archs by cudaGetDeviceProperties.
     message("Detect gpu arch on this device.")

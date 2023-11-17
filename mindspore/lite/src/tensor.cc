@@ -122,7 +122,7 @@ bool Tensor::operator==(const Tensor &tensor) {
 int32_t Tensor::Batch() const {
   // Only 2D or 4D tensors have valid batch.
   if (this->tensor_c_.shape_size_ != C4NUM && this->tensor_c_.shape_size_ != C2NUM) {
-    MS_LOG(ERROR) << "Unsupported tensor shape: " << this->tensor_c_.shape_size_;
+    MS_LOG(ERROR) << "Unsupported tensor shape : " << this->tensor_c_.shape_size_;
     return RET_ERROR;
   }
   switch (this->tensor_c_.format_) {

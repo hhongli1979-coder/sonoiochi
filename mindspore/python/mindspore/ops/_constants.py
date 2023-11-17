@@ -17,7 +17,7 @@
 
 """ Define constants"""
 
-# Arithmetic
+# Arithmetic.
 kScalarPow = "ScalarPow"
 kScalarTrunc = "ScalarTrunc"
 kScalarFloor = "ScalarFloor"

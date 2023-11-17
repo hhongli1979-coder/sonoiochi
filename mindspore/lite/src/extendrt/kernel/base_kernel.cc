@@ -45,7 +45,7 @@ void BaseKernel::set_in_tensor(lite::Tensor *in_tensor, size_t index) {
 
 void BaseKernel::set_out_tensor(lite::Tensor *out_tensor, size_t index) {
   if (index >= out_tensors_.size()) {
-    MS_LOG(ERROR) << "index: " << index << " larger than out_tensors size: " << out_tensors_.size();
+    MS_LOG(ERROR) << "index: " << index << " larger than out_tensors size : " << out_tensors_.size();
     return;
   }
   this->out_tensors_[index] = out_tensor;

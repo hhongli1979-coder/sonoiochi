@@ -106,7 +106,7 @@ Status AscendNativeSession::AllocTensors() {
   for (auto &kernel : kernels_) {
     // malloc Graph inputs
     for (auto &tensor : kernel->in_tensors()) {
-      // TBD - when is allowed to free input ??
+      // TBD - when is allowed to free input ?
       if (tensor->category() == lite::GRAPH_INPUT) {
         size_t elem_num = tensor->ElementsNum();
         if (offset_map.find(tensor) == offset_map.end()) {

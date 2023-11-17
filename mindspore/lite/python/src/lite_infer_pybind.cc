@@ -38,7 +38,7 @@ void PyBindModelToModelGroupImpl(ModelImpl *model, int model_group_id) {
   }
   auto old_val = model->GetConfig(lite::kLiteInnerGroupSection, lite::kLiteInnerGroupId);
   if (!old_val.empty()) {
-    MS_LOG(WARNING) << "model has been in another group, group id: " << old_val;
+    MS_LOG(WARNING) << "model has been in another group,  group id: " << old_val;
     return;
   }
   model->UpdateConfig(lite::kLiteInnerGroupSection, {lite::kLiteInnerGroupId, std::to_string(model_group_id)});

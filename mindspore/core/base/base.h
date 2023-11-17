@@ -57,7 +57,7 @@ class MS_CORE_API Base : public std::enable_shared_from_this<Base> {
   /// \return The instance of Base.
   Base(const Base &other);
 
-  /// \brief The operator overloading for "==".
+  /// \brief The operators overloading for "==".
   ///
   /// \param[in] rhs Define the right operand of "==".
   ///

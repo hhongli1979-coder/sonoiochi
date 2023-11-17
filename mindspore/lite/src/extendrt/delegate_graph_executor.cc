@@ -19,7 +19,7 @@
 #include "src/extendrt/subgraph_kernel.h"
 #include "ops/fusion/partial_fusion.h"
 namespace mindspore {
-// Graph sink delegate, the whole FuncGraph as a node to execute.
+// Graph sink delegate, the whole FuncGraph as a node to be execute.
 void GraphSinkDelegate::ReplaceNodes(const std::shared_ptr<FuncGraph> &graph) {
   sink_graph_ = graph;
   return;

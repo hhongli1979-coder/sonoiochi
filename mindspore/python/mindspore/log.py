@@ -39,7 +39,7 @@ _setup_logger_lock = threading.Lock()
 # the logger already exists
 GLOBAL_LOGGER = None
 
-# The flag for enable console output
+# The flag for enable console output.
 STD_ON = '1'
 # The flag for disable console output
 STD_OFF = '0'

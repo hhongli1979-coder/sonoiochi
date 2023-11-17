@@ -460,7 +460,7 @@ target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
 target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
 # endif()
 
-# target_link_libraries(mindspore-lite mindspore-extendrt)
+# target_link_libraries(mindspore-lite  mindspore-extendrt)
 # target_link_libraries(mindspore-lite_static mindspore-extendrt)
 
 if(SUPPORT_TRAIN)

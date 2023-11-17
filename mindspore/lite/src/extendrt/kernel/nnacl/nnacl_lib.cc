@@ -50,7 +50,7 @@ TypeId GetFirstFp32Fp16OrInt8Type(const KernelAttr &attr) {
 bool NNACLLib::Support(const PrimitiveType &op_type, const KernelAttr &attr, const std::string &backend,
                        const Format &format) const {
   if (backend != kBackendCPU) {
-    MS_LOG(INFO) << "NNACL only support CPU backend, but got: " << backend << ".";
+    MS_LOG(INFO) << "NNACL only support CPU backend, but got : " << backend << ".";
     return false;
   }
   if (!MatchFormat(format, NHWC)) {
