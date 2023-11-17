@@ -20,6 +20,7 @@
 #include <string>
 #include <fstream>
 #include <iomanip>
+#include <vector>
 #include <memory>
 #include <unordered_map>
 #include "base/base.h"

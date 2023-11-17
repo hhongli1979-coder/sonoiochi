@@ -106,7 +106,7 @@ class MS_API BenchmarkUnifiedApi : public BenchmarkBase {
 #endif
 
   int PrintOutputData();
-  
+
   template <typename T>
   std::vector<int64_t> ConverterToInt64Vector(const std::vector<T> &srcDims) {
     std::vector<int64_t> dims;

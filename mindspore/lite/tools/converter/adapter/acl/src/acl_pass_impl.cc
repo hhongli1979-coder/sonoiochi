@@ -193,7 +193,7 @@ STATUS PreProcForOnnx(const FuncGraphPtr &func_graph, bool offline) {
   }
 
   // This modify should do in to format base pass, but many network not work now
-  if( ModifyCNodeFormat(func_graph, NCHW) != kSuccess) {
+  if (ModifyCNodeFormat(func_graph, NCHW) != kSuccess) {
     MS_LOG(ERROR) << "modify cnode format failed.";
     return lite::RET_ERROR;
   }
