@@ -587,6 +587,7 @@ bool GraphBuilder::DoCall(const Instr &instr) {
       return false;
   }
   ValueNode *call_node = seek(0);
+  call_node->SetVobj(AObject::MakeAObject(AObject::kTypeAnyValue));
   this->graph_->SetInstr(instr.bci(), call_node);
 
   // replace CALL_FUNCTION_EX node with new opcode, guard function and parameters (tuple size and dict size)
@@ -1300,15 +1301,10 @@ StopTraceReason GraphBuilder::BuildGraph(int depth) {
       break;
     }
     if (Utils::IsCallOp(instr.op())) {
-      CallNode *n = reinterpret_cast<CallNode *>(seek(0));
       ret = HandleCall(depth);
       if (StopTraceReason::kNonStopTrace != ret) {
         stop_trace_at = instr.bci();
         break;
-      }
-      if (n->GetSubGraph()) {
-        MS_EXCEPTION_IF_NULL(n->GetSubGraph()->GetRetVal());
-        seek(0) = n->GetSubGraph()->GetRetVal();
       }
     }
   }
@@ -1406,6 +1402,7 @@ bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::obj
     call_node->SetInlineReason(InlineReason::kInline);
     ValueNode *ret_node = call_node->GetSubGraph()->GetRetVal();
     MS_EXCEPTION_IF_CHECK_FAIL(ret_node, "infer special function failed");
+    seek(0) = ret_node;
     return true;
   }
 
@@ -1473,14 +1470,29 @@ static bool ApplyInlinePolicy(Graph *g) {
   return true;
 }
 
-/**
- * only support exactly type, sub-class not create
- * list, tuple, set, dict, will reduce generator
- */
-static const std::set<PyTypeObject *> support_create_instance_type = {
-  &PyComplex_Type, &PyMap_Type,  &PyBaseObject_Type, &PyRange_Type, &PyZip_Type,
-  &PySlice_Type,   &PyBool_Type, &PyFloat_Type,      &PyLong_Type,  &PyType_Type,
-};
+bool CheckSupportCreateInstance(CallNode *call_node) {
+  /**
+   * only support exactly type, sub-class not create
+   * list, tuple, set, dict, will reduce generator, not support create
+   */
+  static const std::set<PyTypeObject *> support_create_instance_type = {
+    &PyComplex_Type, &PyMap_Type,  &PyBaseObject_Type, &PyRange_Type, &PyZip_Type,
+    &PySlice_Type,   &PyBool_Type, &PyFloat_Type,      &PyLong_Type,  &PyType_Type,
+  };
+
+  AObject *cls_info = call_node->input(0)->GetVobj();
+  PyTypeObject *tp = reinterpret_cast<PyTypeObject *>(static_cast<AbstractType *>(cls_info)->GetPyObject().ptr());
+  if (tp == nullptr) {
+    return false;
+  }
+
+  const auto &params = call_node->getInputs();
+  bool support_create_instance = support_create_instance_type.end() != support_create_instance_type.find(tp);
+  if (tp == &PyUnicode_Type && params.size() == 1 && params[0]->GetVobj() != nullptr) {
+    support_create_instance = params[0]->GetVobj()->GetType() != AObject::kTypeAnyValue;
+  }
+  return support_create_instance;
+}
 
 bool GraphBuilder::HandleCallClass(CallNode *call_node) {
   AObject *vobj = call_node->input(0)->GetVobj();
@@ -1492,10 +1504,7 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
 
   AObject *instance = nullptr;
   AObject::Type type = t->GetTypeType();
-  bool support_create_instance =
-    support_create_instance_type.end() !=
-    support_create_instance_type.find(reinterpret_cast<PyTypeObject *>(t->GetPyObject().ptr()));
-
+  bool support_create_instance = CheckSupportCreateInstance(call_node);
   bool constant = type == AObject::kTypePrimitive || type == AObject::kTypeTensor || type == AObject::kTypeStubTensor;
   // create instance
   if (support_create_instance || constant) {
@@ -1511,9 +1520,7 @@ bool GraphBuilder::HandleCallClass(CallNode *call_node) {
   // make instance is global
   if (constant && instance != nullptr) {
     // guard parameters
-    bool guard_success = params.end() == std::find_if(params.begin(), params.end(), [this](ValueNode *n) {
-                           return !this->graph_->GuardValueNode(n);
-                         });
+    bool guard_success = GuardConstCallNodeParam(call_node, call_node->GetGraph(), 4);
     if (guard_success) {
       auto &nodes = current_block_->GetNodes();
       MS_EXCEPTION_IF_CHECK_FAIL(nodes.back() == call_node, "CallNode must be last when build sub graph");
@@ -2164,6 +2171,11 @@ StopTraceReason GraphBuilder::HandleCall(int depth) {
   // build sub-graph
   stop_reason = BuildSubGraph(call_node, depth, callable_info, &subgraph);
   CollectInlineInfo(call_node, depth);
+
+  if (call_node->GetSubGraph()) {
+    MS_EXCEPTION_IF_NULL(call_node->GetSubGraph()->GetRetVal());
+    seek(0) = call_node->GetSubGraph()->GetRetVal();
+  }
   return stop_reason;
 }
 

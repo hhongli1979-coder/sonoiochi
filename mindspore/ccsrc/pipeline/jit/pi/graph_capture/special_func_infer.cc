@@ -155,20 +155,40 @@ bool CallNodeReturnConst(CallNode *call_node, Graph *sub_graph, AObject *value, 
   return true;
 }
 
-bool GuardConstCallNodeParam(CallNode *call_node, Graph *sub_graph) {
-  std::vector<TracePtr> traces;
-  const auto &args = call_node->getInputs();
-  auto iter = std::find_if(args.begin(), args.end(), [&sub_graph, &traces](ValueNode *i) {
-    traces.push_back(sub_graph->TraceValueNode(i));
-    return traces.back() == nullptr;
-  });
-
-  if (iter == args.end()) {
-    const auto &guard = sub_graph->GetGuard()->GetGuard();
-    std::for_each(traces.begin(), traces.end(), [&guard](const TracePtr &i) { guard->GuardOn(i, GuardLevel::GEqual); });
-    return true;
+bool GuardConstCallNodeParam(CallNode *call_node, Graph *sub_graph, int max_guard_depth) {
+  std::vector<std::pair<TracePtr, GuardLevel>> traces;
+  for (auto i : call_node->getInputs()) {
+    if (i->GetOpcode() == LOAD_CONST) {
+      continue;
+    }
+    AObject::Type type = i->GetVobj() ? i->GetVobj()->GetType() : AObject::kTypeAnyValue;
+    if (type == AObject::kTypeAnyValue) {
+      return false;
+    }
+    TracePtr tr = sub_graph->TraceValueNode(i, max_guard_depth);
+    if (tr == nullptr) {
+      return false;
+    }
+    GuardLevel level = GuardLevel::GEqual;
+    if (type == AObject::kTypeTensor) {
+      if (i->GetOpcode() == LOAD_GLOBAL) {
+        level = GuardLevel::GId;  // only guard global tensor
+      } else {
+        return false;
+      }
+    }
+    traces.push_back({tr, level});
   }
-  return false;
+
+  const auto &guard = sub_graph->GetGuard()->GetGuard();
+  guard->Backup();
+  for (const auto &i : traces) {
+    if (!guard->GuardOn(i.first, i.second)) {
+      guard->Rollback();
+      return false;
+    }
+  }
+  return true;
 }
 
 static bool check_ConvertMap(const py::object &func) {
@@ -735,7 +755,7 @@ static bool infer_Cell(CallNode *call_node) {
   std::transform(call_node->getInputs().begin(), call_node->getInputs().end(), std::back_inserter(args),
                  [](ValueNode *n) { return n->GetVobj(); });
   AObject *res = InferFuncResult(func, args, call_node->GetOpcode(), conf, true);
-  if (res == nullptr) {
+  if (res == nullptr || res->GetType() == AObject::kTypeAnyValue) {
     res = AObject::MakeAObject(AObject::kTypeTensor);
   }
 
@@ -778,8 +798,7 @@ static bool infer_MSConstexpr(CallNode *call_node) {
   if (cnst.ptr() == nullptr) {
     return false;
   }
-  if (!GuardConstCallNodeParam(call_node, g)) {
-    MS_LOG(DEBUG) << __FUNCTION__ << " guard failed at " << call_node->to_str();
+  if (!GuardConstCallNodeParam(call_node, g, 2)) {
     return false;
   }
 

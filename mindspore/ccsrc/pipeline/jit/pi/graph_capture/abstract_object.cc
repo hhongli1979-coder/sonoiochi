@@ -196,7 +196,8 @@ AObject *AbstractObjectBase::MakeAObject(AObject::Type type, PyTypeObject *tp, P
       break;
     case kTypeAnyValue:
       if (tp == nullptr) {
-        return res = aobject_mem_pool_.New<AbstractObjectBase>(kTypeAnyValue);
+        res = aobject_mem_pool_.New<AbstractObjectBase>(kTypeAnyValue);
+        break;
       }
     /* fall-through */
     default:
