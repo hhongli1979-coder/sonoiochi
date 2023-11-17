@@ -234,6 +234,7 @@ class ShardAxisImpl : public GatherUtil {
   void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &a) { attrs_ = a; }
   void set_replace_op_name(const std::string &a) { replace_op_name_ = a; }
   void set_axis_split_forward_allreduce(bool a) { axis_split_forward_allreduce_ = a; }
+  void set_offline_split(bool is_offline_split) { offline_split_ = is_offline_split; }
 
   // ShardBatchAndAxisImpl and ShardAxisImpl
   Status InferForwardCommunication() override;
@@ -248,6 +249,7 @@ class ShardAxisImpl : public GatherUtil {
   std::string target_ = DEVICE;
   std::string replace_op_name_;
   bool dynamic_shape_indices_ = false;
+  bool offline_split_ = false;
   bool axis_split_forward_allreduce_ = false;  // when axis is split, use reducescatter as default in forward
   int64_t repeated_calculation_num_ = 1;
   Group group_;
@@ -304,6 +306,7 @@ class GatherInfo : public OperatorInfo {
   std::shared_ptr<Strategies> GenerateBatchStrategies() override;
   const std::vector<int64_t> &param_split_shapes() const { return param_split_shapes_; }
   const std::vector<int64_t> &index_offsets() const { return index_offsets_; }
+  //void set_offline_split(bool is_offline_split) {offline_split_ = is_offline_split;}
 
  protected:
   Status CheckStrategy(const StrategyPtr &strategy) override;
@@ -329,6 +332,7 @@ class GatherInfo : public OperatorInfo {
   std::string replace_op_name_ = GATHERV2;
   bool manual_split_ = false;
   bool dynamic_shape_indices_ = false;
+  //bool offline_split_ = false;
   std::vector<int64_t> param_split_shapes_;  // manual split
   std::vector<int64_t> index_offsets_;       // manual split
   GatherMode gather_mode_ = INVALID;
