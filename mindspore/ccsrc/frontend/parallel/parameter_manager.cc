@@ -1370,8 +1370,8 @@ void HandleMirrorInAdaSum(
   }
 }
 
-void HandleAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
-                        const FuncGraphManagerPtr &manager) {
+void HandleCameAndAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes,
+                               const FuncGraphManagerPtr &manager) {
   MS_LOG(INFO) << "Adafactor or Came optimizer process start";
   MS_EXCEPTION_IF_NULL(root);
   std::set<AnfNodePtr> origin_params;
@@ -1408,13 +1408,12 @@ void HandleAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNodePtr> 
       if (came_param_set.find(row_col_param_name) == came_param_set.end()) {
         continue;
       }
-
+      origin_params.insert(param_node);
       auto tensor_layout = param->user_data<TensorLayout>();
       MS_EXCEPTION_IF_NULL(tensor_layout);
       auto slice_shape = tensor_layout->slice_shape().array();
       Shape opt_shard_slice_shape = slice_shape;
       if (!tensor_layout->opt_shard_group().empty()) {
-        origin_params.insert(param_node);
         opt_shard_slice_shape = tensor_layout->opt_shard_slice_shape();
       }
 
@@ -1469,10 +1468,8 @@ void HandleAdaFactorOpt(const FuncGraphPtr &root, const std::vector<AnfNodePtr> 
     }
   }
 
-  // add all reduce
   for (const auto &origin_param_node : origin_params) {
-    auto inserter =
-      CameAllReduceInserter(origin_param_node->cast<ParameterPtr>(), root->parameters(), manager->node_users());
+    auto inserter = CameCommHandler(origin_param_node->cast<ParameterPtr>(), root->parameters(), manager->node_users());
     inserter.Process();
   }
 }
