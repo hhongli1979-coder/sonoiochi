@@ -242,4 +242,22 @@ Status LLMEngine::ReleasePromptPrefix(const LLMReq &req) {
   }
   return plugin_->ReleasePromptPrefix(req);
 }
+
+Status LLMEngine::LinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets,
+                               int32_t timeout) {
+  if (plugin_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine plugin has not been created";
+    return kLiteError;
+  }
+  return plugin_->LinkClusters(clusters, rets, timeout);
+}
+
+Status LLMEngine::UnlinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets,
+                                 int32_t timeout) {
+  if (plugin_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine plugin has not been created";
+    return kLiteError;
+  }
+  return plugin_->UnlinkClusters(clusters, rets, timeout);
+}
 }  // namespace mindspore
