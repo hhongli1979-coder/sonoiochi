@@ -42,6 +42,7 @@
 #include "tools/optimizer/fusion/kv_cache_mgr_load_fusion.h"
 #include "tools/optimizer/fusion/kv_cache_mgr_assign_fusion.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
+#include "tools/optimizer/fusion/matmul_allreduce_fusion.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 
@@ -74,6 +75,8 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   } else {
     MS_LOG(INFO) << "custom op fusion not used.";
   }
+  MS_LOG(INFO) << "using MatmulAllReduce";
+  fusions.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
 
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
