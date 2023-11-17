@@ -53,6 +53,7 @@ ByteCodeParser::ByteCodeParser(const PyFunctionObject &func)
       clousre_(var_init<py::tuple>(func.func_closure)),
       kwdefaults_(var_init<py::dict>(func.func_kwdefaults)),
       defaults_(var_init<py::tuple>(func.func_defaults)) {
+  func_->AddFileName(py::cast<std::string>((reinterpret_cast<PyCodeObject *>(func.func_code))->co_filename));
   BuildMethodMap();
   Register(&func_->GetNodes());
 }
