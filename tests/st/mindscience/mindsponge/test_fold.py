@@ -62,12 +62,14 @@ def fold_infer(mixed_precision, crop_size):
     confidence, _ = compute_confidence(predicted_lddt_logits, return_lddt=True)
     return confidence, time_list
 
+
 @pytest.mark.level0
-@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_910B_Ascend_fold():
+def test_910A_Ascend_fold():
     """
-    Feature: 910B Megaflod
+    Feature: 910A Megaflod
     Description: test train and eval
     Expectation: success
     """
@@ -81,5 +83,5 @@ def test_910B_Ascend_fold():
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
     assert confidence > 0.9
-    assert compile_time < 200
-    assert exectue_time < 35
+    assert compile_time < 250
+    assert exectue_time < 60
