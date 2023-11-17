@@ -158,7 +158,7 @@ Status LLMEnginePlugin::OnGeStatus(ge::Status ge_status, const std::string &func
     lite_status = kLiteLLMEngineFinalized;
   } else if (ge_status == ge::LLM_PARAM_INVALID) {
     MS_LOG(ERROR) << "Failed to call llm::LLMEngine::" << func_s << phase << " status: LLM_PARAM_INVALID";
-    lite_status = kLiteLLMParamInvalid;
+    lite_status = kLiteParamInvalid;
   } else {
     MS_LOG(ERROR) << "Failed to call llm::LLMEngine::" << func_s << phase << " status: " << ge_status;
     lite_status = kLiteError;
@@ -501,12 +501,8 @@ Status LLMEnginePlugin::CompleteRequest(const LLMReq &req) {
                << req.prompt_length << ", prompt_cluster_id: " << req.prompt_cluster_id;
   llm::LLMReq llm_req;
   TransLLMReq(req, &llm_req);
-  auto ret = llm_engine_->LLMReqComplete(llm_req);
-  if (ret != ge::GRAPH_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to call llm::LLMEngine::LLMReqComplete, status: " << ret;
-    return kLiteError;
-  }
-  return kSuccess;
+  auto ge_ret = llm_engine_->LLMReqComplete(llm_req);
+  return OnGeStatus(ge_ret, "LLMReqComplete", "return");
 }
 
 LLMEngineStatus LLMEnginePlugin::FetchStatus() {
@@ -545,11 +541,7 @@ Status LLMEnginePlugin::PreloadPromptPrefix(const LLMReq &req, const std::vector
   llm::LLMReq llm_req;
   TransLLMReq(req, &llm_req);
   auto ge_ret = llm_engine_->PreloadPromptPrefix(llm_req, ge_inputs);
-  if (ge_ret != ge::GRAPH_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to call llm::LLMEngine::PreloadPromptPrefix";
-    return kLiteError;
-  }
-  return kSuccess;
+  return OnGeStatus(ge_ret, "PreloadPromptPrefix", "return");
 }
 
 Status LLMEnginePlugin::ReleasePromptPrefix(const LLMReq &req) {
@@ -566,12 +558,8 @@ Status LLMEnginePlugin::ReleasePromptPrefix(const LLMReq &req) {
                << req.prefix_id;
   llm::LLMReq llm_req;
   TransLLMReq(req, &llm_req);
-  auto ret = llm_engine_->ReleasePromptPrefix(llm_req);
-  if (ret != ge::GRAPH_SUCCESS) {
-    MS_LOG(ERROR) << "Failed to call llm::LLMEngine::ReleasePromptPrefix";
-    return kLiteError;
-  }
-  return kSuccess;
+  auto ge_ret = llm_engine_->ReleasePromptPrefix(llm_req);
+  return OnGeStatus(ge_ret, "ReleasePromptPrefix", "return");
 }
 
 MSTensor LLMEnginePlugin::ConvertGeTensorNoCopy(::ge::Tensor *ge_tensor_ptr) {
