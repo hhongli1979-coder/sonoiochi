@@ -276,7 +276,7 @@ class SequenceSliceInfer : public abstract::OpInferBase {
       MS_EXCEPTION(TypeError) << "For '" << prim_name
                               << "', the first input should be tuple or list but got: " << first_abs->ToString();
     }
-    
+
     MS_EXCEPTION_IF_NULL(first_abs->GetShape());
     MS_EXCEPTION_IF_NULL(first_abs->GetType());
     abstract::BaseShapePtrList elements;
@@ -290,8 +290,7 @@ class SequenceSliceInfer : public abstract::OpInferBase {
     std::vector<BaseShapePtr> elements_shapes;
     for (size_t i = 0; i < indexes.size(); i++) {
       elements_shapes.push_back(elements[indexes[i]]);
-      MS_LOG(ERROR) << "==========elements[indexes[i]]: " << elements[indexes[i]]->GetShapeVector(); //{2}
-
+      // MS_LOG(ERROR) << "==========elements[indexes[i]]: " << elements[indexes[i]]->GetShapeVector(); //{2}
     }
     MS_LOG(ERROR) << "==========elements_shapes: " << elements_shapes;
     return std::make_shared<abstract::TupleShape>(elements_shapes);

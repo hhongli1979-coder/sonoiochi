@@ -929,6 +929,10 @@ void DeleteDynamicLen(AnfNode *node) {
 
 void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, const std::vector<ShapeVector> &shapes,
                                             const AnfNodePtr &node) {
+    MS_LOG(ERROR) << "==========types: " << types;
+    MS_LOG(ERROR) << "==========shapes: " << shapes;
+    MS_LOG(ERROR) << "==========node: " << node->fullname_with_scope();
+
   MS_EXCEPTION_IF_NULL(node);
   DeleteDynamicLen(node.get());
   std::vector<abstract::AbstractBasePtr> abstract_list;
@@ -945,6 +949,14 @@ void AnfAlgo::SetScalarTupleOutputInferType(const std::vector<TypeId> &types, co
         ((!sequence_abs->dynamic_len()) && sequence_abs->size() > 0 && sequence_abs->elements()[0] != nullptr &&
          sequence_abs->elements()[0]->isa<AbstractTensor>())) {
       if (shapes.empty()) {
+        if (types.empty()) {
+          ShapeVector shape = {};
+          auto abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(TypeId::kTypeUnknown), shape);
+          (void)abstract_list.emplace_back(abstract);
+          auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(abstract_list);
+          node->set_abstract(abstract_tuple);
+          return;
+        }
         MS_LOG(INTERNAL_EXCEPTION) << "Invalid shape for node:" << node->fullname_with_scope();
       }
       for (size_t i = 0; i < types.size(); ++i) {
