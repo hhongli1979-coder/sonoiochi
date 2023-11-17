@@ -25,10 +25,15 @@ namespace kernel {
 namespace pyboost {
 class BACKEND_EXPORT ${op_name} : public pyboost::Op {
  public:
-  ${op_name}() = default;
+  ${op_name}() : op_name_("${op_name}") {}
   ~${op_name}() override = default;
 
   virtual ${return_type} Call(${call_args}) = 0;
+
+ protected:
+  const std::string &op_name() {return op_name_;}
+
+  const std::string op_name_{};
 };
 }  // namespace pyboost
 }  // namespace kernel

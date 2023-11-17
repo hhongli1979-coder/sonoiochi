@@ -38,6 +38,7 @@ std::shared_ptr<T> OpFactory<T>::Create(const string &name, const string &device
 
 template class OpFactory<Cast>;
 ${op_factory_templates}
+template class OpFactory<Cast>;
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
