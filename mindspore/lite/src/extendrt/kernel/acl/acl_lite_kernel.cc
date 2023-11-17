@@ -88,26 +88,35 @@ int AclLiteKernel::InferShape() {
 }
 
 int AclLiteKernel::Run() {
-  auto inputs = CloudTensorUtils::LiteTensorToAddressPtrVec(in_tensors_);
-  auto outputs = CloudTensorUtils::LiteTensorToAddressPtrVec(out_tensors_);
+  // auto inputs = CloudTensorUtils::LiteTensorToAddressPtrVec(in_tensors_);
+  // auto outputs = CloudTensorUtils::LiteTensorToAddressPtrVec(out_tensors_);
 
-  // acl custom kernel last input is om data, do not pass to run
-  std::vector<AddressPtr> kernel_inputs;
-  kernel_inputs.assign(inputs.begin(), inputs.end() - 1);
+  // // acl custom kernel last input is om data, do not pass to run
+  // std::vector<AddressPtr> kernel_inputs;
+  // kernel_inputs.assign(inputs.begin(), inputs.end() - 1);
+
+  for (auto in_tensor : in_tensors_) {
+    // auto data = static_cast<float *>(in_tensor->data());
+    // for (int64_t i = 0; i < in_tensor->ElementsNum(); i++) {
+    MS_LOG(ERROR) << "ACL IN DATA: " << in_tensor->ToString();
+    // }
+  }
 
   AddressPtrList workspace;
-  auto workspace_size = kernel_mod_->GetWorkspaceSizeList();
-  for (size_t i = 0; i < workspace_size.size(); i++) {
-    auto buffer = context_->allocator->Malloc(workspace_size.at(i));
-    std::shared_ptr<Address> address = std::make_shared<Address>(buffer, workspace_size.at(i));
-    workspace.push_back(address);
-  }
+  // auto workspace_size = kernel_mod_->GetWorkspaceSizeList();
+  // for (size_t i = 0; i < workspace_size.size(); i++) {
+  //   auto buffer = context_->allocator->Malloc(workspace_size.at(i));
+  //   std::shared_ptr<Address> address = std::make_shared<Address>(buffer, workspace_size.at(i));
+  //   workspace.push_back(address);
+  // }
+
+  // auto start = std::chrono::high_resolution_clock::now();
 
   if (in_tensors_.size() != inputs_.size()) {
     MS_LOG(ERROR) << "Given inputs size " << in_tensors_.size() << " != graph inputs size " << inputs_.size();
     return kLiteError;
   }
-  for (size_t i = 0; i < in_tensors_.size(); i++) {
+  for (size_t i = 0; i < in_tensors_.size() - 1; i++) {
     auto &input = in_tensors_[i];
     auto &kernel_input = inputs_[i];
     if (input->Size() != kernel_input->GetSizeInBytes()) {
@@ -137,7 +146,7 @@ int AclLiteKernel::Run() {
     });
   }
   if (out_tensors_.size() != outputs_.size()) {
-    MS_LOG(ERROR) << "Given outputs size " << outputs.size() << " != graph inputs size " << outputs_.size();
+    MS_LOG(ERROR) << "Given outputs size " << out_tensors_.size() << " != graph inputs size " << outputs_.size();
     return kLiteError;
   }
   for (size_t i = 0; i < out_tensors_.size(); i++) {
@@ -160,11 +169,23 @@ int AclLiteKernel::Run() {
     }
   }
 
-  auto ret = kernel_mod_->Launch(kernel_inputs, workspace, outputs, nullptr);
+  auto ret = kernel_mod_->Launch(workspace, workspace, workspace, nullptr);
 
-  for (auto address : workspace) {
-    context_->allocator->Free(address->addr);
+  // auto end = std::chrono::high_resolution_clock::now();
+
+  // auto duration = std::chrono::duration_cast<std::chrono::microseconds>(end - start).count();
+  // MS_LOG(ERROR) << "acl kernel execut " << duration << " us";
+
+  for (auto out_tensor : out_tensors_) {
+    // auto data = static_cast<float *>(out_tensor->data());
+    // for (int64_t i = 0; i < out_tensor->ElementsNum(); i++) {
+    MS_LOG(ERROR) << "ACL OUT DATA: " << out_tensor->ToString();
+    // }
   }
+
+  // for (auto address : workspace) {
+  //   context_->allocator->Free(address->addr);
+  // }
   return ret ? RET_OK : RET_ERROR;
 }
 }  // namespace mindspore::kernel

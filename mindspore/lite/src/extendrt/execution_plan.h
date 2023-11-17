@@ -31,13 +31,10 @@ class ExecutionPlan : public abstract::ExecutionPlan {
   ExecutionPlan() = default;
   ~ExecutionPlan() override;
 
-  std::vector<std::shared_ptr<abstract::ExecutionFlow>> GetExecutionFLows() override { return {}; }
-  std::vector<abstract::Kernel *> GetKernels() { return kernels_; }
+  std::vector<abstract::Kernel *> GetKernels() override { return kernels_; }
 
-  void SetExecutionFlows(std::vector<std::shared_ptr<abstract::ExecutionFlow>> execution_flows) override {}
   void SetKernels(std::vector<abstract::Kernel *> kernels) { this->kernels_ = std::move(kernels); }
 
-  void AddExecutionFlow(std::shared_ptr<abstract::ExecutionFlow> execution_flow) override {}
   void AddKernel(abstract::Kernel *kernel) override { this->kernels_.emplace_back(kernel); }
 
   FuncGraphPtr GetFuncGraph() override { return func_graph_; }
