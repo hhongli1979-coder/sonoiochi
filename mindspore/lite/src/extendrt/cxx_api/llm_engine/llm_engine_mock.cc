@@ -43,4 +43,13 @@ ge::Status LLMEngine::RunDecoder(const LLMReq &, const std::vector<ge::Tensor> &
 ge::Status LLMEngine::LLMReqComplete(const LLMReq &) { return ge::GRAPH_SUCCESS; }
 ge::Status LLMEngine::PreloadPromptPrefix(const LLMReq &, const std::vector<ge::Tensor> &) { return ge::GRAPH_SUCCESS; }
 ge::Status LLMEngine::ReleasePromptPrefix(const LLMReq &) { return ge::GRAPH_SUCCESS; }
+
+ge::Status LLMEngine::LinkClusters(const std::vector<ClusterInfo> &, std::vector<ge::Status> &,
+                                   const int32_t timeout = -1) {
+  return ge::GRAPH_SUCCESS;
+}
+ge::Status LLMEngine::UnlinkClusters(const std::vector<ClusterInfo> &, std::vector<ge::Status> &,
+                                     const int32_t timeout = -1) {
+  return ge::GRAPH_SUCCESS;
+}
 }  // namespace llm
