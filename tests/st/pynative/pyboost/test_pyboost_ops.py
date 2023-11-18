@@ -16,6 +16,7 @@ import pytest
 import numpy as np
 from mindspore import Tensor, context
 from mindspore.ops.auto_generate.gen_pyboost_func import neg, sin
+from mindspore.ops.auto_generate.gen_pyboost_func import greater_equal, greater
 
 
 @pytest.mark.level1
@@ -49,3 +50,39 @@ def test_sin_ascend():
     output = sin(x)
     expect_output = np.sin(data)
     assert np.allclose(output.asnumpy(), expect_output)
+
+
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_greater_equal_ascend():
+    """
+    Feature: test cast operator
+    Description: test range run by pyboost
+    Expectation: success
+    """
+    x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+    y = Tensor(np.array([[1, 1], [4, 4]]).astype(np.float32))
+    output = greater_equal(x, y)
+    assert np.allclose(output.asnumpy(), [[True, True], [False, True]])
+
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_greater_ascend():
+    """
+    Feature: test cast operator
+    Description: test range run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    x = Tensor(np.array([[1, 2], [3, 4]]).astype(np.float32))
+    y = Tensor(np.array([[1, 1], [4, 4]]).astype(np.float32))
+    output = greater(x, y)
+    assert np.allclose(output.asnumpy(), [[False, True], [False, False]])
