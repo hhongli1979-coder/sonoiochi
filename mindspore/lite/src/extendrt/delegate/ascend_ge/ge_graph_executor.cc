@@ -272,6 +272,15 @@ void GeGraphExecutor::UpdateOutputShapeInfo() {
     auto &output_info = outputs_buffer_infos_[i];
     auto ge_tensor_desc = output_info.ge_tensor.GetTensorDesc();
     output_info.shape = transform::TransformUtil::ConvertGeShape(ge_tensor_desc.GetShape());
+    /* Update ge shape */
+    for (size_t i = 0; i < output_info.shape.size(); i++) {
+      if (output_info.shape[i] == dyn_kv_cache_info_.max_batch_size) {
+        output_info.shape[i] = dyn_kv_cache_info_.real_batch_size;
+      }
+      if (output_info.shape[i] == dyn_kv_cache_info_.max_seq_len_size) {
+        output_info.shape[i] = dyn_kv_cache_info_.real_seq_len_size;
+      }
+    }
     output_info.max_size = SizeOf(output_info.shape) * GetDataTypeSize(output_info.dtype);
     output_info.dtype = transform::TransformUtil::ConvertGeDataType(ge_tensor_desc.GetDataType());
     output_info.device_addr = output_info.ge_tensor.GetData();
