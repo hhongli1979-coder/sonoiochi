@@ -27,12 +27,13 @@
 
 namespace mindspore {
 /**
- * MindRTGraphExecutor: Executor using MindRT to make the actor async execute for parallelize speedup
-*/
+ * DefaultExecutor: Execute Kernel one by one, good for acl single kernel graph
+ */
 class DefaultExecutor : public mindspore::infer::abstract::Executor {
  public:
   DefaultExecutor();
-  explicit DefaultExecutor(const std::string &name, std::shared_ptr<abstract::ExecutionPlan> execution_plan);
+  explicit DefaultExecutor(const std::string &name = "DefaultExecutor",
+                           std::shared_ptr<abstract::ExecutionPlan> execution_plan);
   virtual ~DefaultExecutor() = default;
 
   const std::string &Name() override { return name_; }
@@ -50,6 +51,7 @@ class DefaultExecutor : public mindspore::infer::abstract::Executor {
   std::string name_;
   std::shared_ptr<mindspore::lite::Executor> executor_;
   std::shared_ptr<abstract::ExecutionPlan> execution_plan_;
+  bool inited_ = false;
 };
 }  // namespace mindspore
 

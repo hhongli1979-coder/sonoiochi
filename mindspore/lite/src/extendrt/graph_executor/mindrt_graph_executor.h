@@ -27,11 +27,12 @@
 namespace mindspore {
 /**
  * MindRTGraphExecutor: Executor using MindRT to make the actor async execute for parallelize speedup
-*/
+ */
 class MindRTGraphExecutor : public mindspore::infer::abstract::Executor {
  public:
   MindRTGraphExecutor();
-  explicit MindRTGraphExecutor(const std::string &name, std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan);
+  explicit MindRTGraphExecutor(const std::string &name = "MindRTGraphExecutor",
+                               std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan);
   virtual ~MindRTGraphExecutor() = default;
 
   const std::string &Name() override { return name_; }
@@ -50,6 +51,7 @@ class MindRTGraphExecutor : public mindspore::infer::abstract::Executor {
   std::string name_;
   std::shared_ptr<mindspore::lite::Executor> mindrt_executor_;
   std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan_;
+  bool inited_ = false;
 };
 }  // namespace mindspore
 
