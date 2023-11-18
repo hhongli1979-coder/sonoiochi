@@ -106,8 +106,8 @@ Status DefaultInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor>
     before_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
                            const std::vector<mindspore::lite::Tensor *> &before_outputs,
                            const MSCallBackParam &call_param) {
-      std::vector<MSTensor> inputs = lite::LiteTensorsToMSTensors(before_inputs, true);
-      std::vector<MSTensor> outputs = lite::LiteTensorsToMSTensors(before_outputs, true);
+      std::vector<MSTensor> inputs = lite::LiteTensorsToMSTensors(before_inputs);
+      std::vector<MSTensor> outputs = lite::LiteTensorsToMSTensors(before_outputs);
       return before(inputs, outputs, call_param);
     };
   }
@@ -116,8 +116,8 @@ Status DefaultInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor>
     after_call_back = [&](const std::vector<mindspore::lite::Tensor *> &before_inputs,
                           const std::vector<mindspore::lite::Tensor *> &before_outputs,
                           const MSCallBackParam &call_param) {
-      std::vector<MSTensor> inputs = lite::LiteTensorsToMSTensors(before_inputs, true);
-      std::vector<MSTensor> outputs = lite::LiteTensorsToMSTensors(before_outputs, true);
+      std::vector<MSTensor> inputs = lite::LiteTensorsToMSTensors(before_inputs);
+      std::vector<MSTensor> outputs = lite::LiteTensorsToMSTensors(before_outputs);
       return after(inputs, outputs, call_param);
     };
   }
