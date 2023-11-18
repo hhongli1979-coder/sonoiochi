@@ -51,6 +51,8 @@ bool MindRTGraphExecutor::Init() {
     return false;
   }
 
+  inited_ = true;
+
   return true;
 }
 
