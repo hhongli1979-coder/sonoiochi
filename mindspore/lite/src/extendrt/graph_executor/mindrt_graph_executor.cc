@@ -98,7 +98,7 @@ int MindRTGraphExecutor::Resize(const std::vector<infer::abstract::Tensor *> &in
     return kLiteError;
   }
   MS_ASSERT(executor_ != nullptr);
-  
+
   std::vector<std::vector<int>> dims32;
   std::transform(dims.begin(), dims.end(), std::back_inserter(dims32), [](std::vector<int64_t> shape) {
     std::vector<int> shape32;
