@@ -83,26 +83,13 @@ tensor::TensorPtr KVCacheMgrOneBranchFusion::ConstData(int32_t padding_length) c
 }
 
 CNodePtr KVCacheMgrOneBranchFusion::CreateConcatNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                     const EquivPtr &equiv) const {
-  MS_ASSERT(func_graph != nullptr && node != nullptr && equiv != nullptr);
+                                                     const AnfNodePtr &input_0_batch_valid_length_node,
+                                                     const int total_len, const int padding_len) const {
+  MS_ASSERT(func_graph != nullptr && node != nullptr && input_0_batch_valid_length_node != nullptr);
   auto make_tuple_prim = std::make_shared<ops::MakeTuple>();
   MS_CHECK_TRUE_RET(make_tuple_prim != nullptr, nullptr);
   auto make_tuple_prim_c = make_tuple_prim->GetPrim();
   MS_CHECK_TRUE_RET(make_tuple_prim_c != nullptr, nullptr);
-
-  auto input_0_batch_valid_length_node = utils::cast<AnfNodePtr>((*equiv)[input_0_batch_valid_length_]);
-  MS_ASSERT(input_0_batch_valid_length_node != nullptr);
-
-  auto batch_abstruct = input_0_batch_valid_length_node->abstract();
-  MS_CHECK_TRUE_RET(batch_abstruct != nullptr, nullptr);
-
-  auto batch_shape = batch_abstruct->BuildShape();
-  MS_EXCEPTION_IF_NULL(batch_shape);
-  auto batch_shape_ptr = dyn_cast<abstract::Shape>(batch_shape);
-  MS_EXCEPTION_IF_NULL(batch_shape_ptr);
-  ShapeVector batch_shape_vec = batch_shape_ptr->shape();
-  const int total_len = ((batch_shape_vec.size() + 7) / 8) * 8;
-  const int padding_len = total_len - batch_shape_vec.size();
 
   auto padding_tensor = ConstData(padding_len);
   auto padding_value_node = NewValueNode(padding_tensor);
@@ -156,10 +143,28 @@ const AnfNodePtr KVCacheMgrOneBranchFusion::Process(const FuncGraphPtr &func_gra
     return nullptr;
   }
 
-  auto cnode = CreateConcatNode(func_graph, node, equiv);
-  if (cnode == nullptr) {
-    MS_LOG(DEBUG) << "new concat node failed.";
-    return nullptr;
+  auto input_0_batch_valid_length_node = utils::cast<AnfNodePtr>((*equiv)[input_0_batch_valid_length_]);
+  MS_ASSERT(input_0_batch_valid_length_node != nullptr);
+
+  auto batch_abstruct = input_0_batch_valid_length_node->abstract();
+  MS_CHECK_TRUE_RET(batch_abstruct != nullptr, nullptr);
+
+  auto batch_shape = batch_abstruct->BuildShape();
+  MS_EXCEPTION_IF_NULL(batch_shape);
+  auto batch_shape_ptr = dyn_cast<abstract::Shape>(batch_shape);
+  MS_EXCEPTION_IF_NULL(batch_shape_ptr);
+  ShapeVector batch_shape_vec = batch_shape_ptr->shape();
+  const int total_len = ((batch_shape_vec.size() + 7) / 8) * 8;
+  const int padding_len = total_len - batch_shape_vec.size();
+
+  auto index_node = input_0_batch_valid_length_node;
+  if (padding_len != 0) {
+    auto cnode = CreateConcatNode(func_graph, node, input_0_batch_valid_length_node, total_len, padding_len);
+    if (cnode == nullptr) {
+      MS_LOG(DEBUG) << "new concat node failed.";
+      return nullptr;
+    }
+    index_node = cnode;
   }
 
   auto kv_cache_prim = std::make_shared<ops::KVCacheMgr>();
@@ -173,7 +178,7 @@ const AnfNodePtr KVCacheMgrOneBranchFusion::Process(const FuncGraphPtr &func_gra
   auto input_1_cur_node = utils::cast<AnfNodePtr>((*equiv)[input_1_key_]);
   MS_ASSERT(input_1_cur_node != nullptr);
 
-  auto kv_cache_cnode = func_graph->NewCNode(kv_cache_prim_c, {input_2_past_node, input_1_cur_node, cnode});
+  auto kv_cache_cnode = func_graph->NewCNode(kv_cache_prim_c, {input_2_past_node, input_1_cur_node, index_node});
   kv_cache_cnode->set_abstract(input_2_past_node->abstract()->Clone());
 
   return kv_cache_cnode;
