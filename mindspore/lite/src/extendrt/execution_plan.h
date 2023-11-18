@@ -26,6 +26,9 @@
 #include "src/executor/sub_graph_kernel.h"
 
 namespace mindspore::infer {
+/**
+ * ExecutionPlan: Execution plan for cloud infer
+ */
 class ExecutionPlan : public abstract::ExecutionPlan {
  public:
   ExecutionPlan() = default;
@@ -83,16 +86,24 @@ class ExecutionPlan : public abstract::ExecutionPlan {
   bool MallocTensorData(abstract::Kernel *kernel);
 
  private:
+  // compiled result kernels
   std::vector<abstract::Kernel *> kernels_;
+
+  // runtime kernel for execution
+  std::vector<abstract::Kernel *> kernel_list_;
+
   FuncGraphPtr func_graph_;
   std::vector<abstract::Tensor *> inputs_;
   std::vector<abstract::Tensor *> outputs_;
   std::shared_ptr<abstract::Context> context_;
+
+  // kernel callback pointers
   abstract::KernelCallBack before_;
   abstract::KernelCallBack after_;
+
+  // multi graph tensor mapping, used for sub graph parallelize execution
   std::unordered_map<abstract::Tensor *, abstract::Tensor *> *input_isolate_map_ = nullptr;
   std::unordered_map<abstract::Tensor *, abstract::Tensor *> *output_isolate_map_ = nullptr;
-  std::vector<abstract::Kernel *> kernel_list_;
 };
 }  // namespace mindspore::infer
 
