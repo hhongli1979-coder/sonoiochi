@@ -25,6 +25,9 @@
 #include "litert/executor.h"
 
 namespace mindspore {
+/**
+ * MindRTGraphExecutor: Executor using MindRT to make the actor async execute for parallelize speedup
+*/
 class MindRTGraphExecutor : public mindspore::infer::abstract::Executor {
  public:
   MindRTGraphExecutor();

@@ -21,7 +21,7 @@
 #include "extendrt/execution_plan.h"
 #include "litert/mindrt_executor.h"
 
-namespace mindspore::infer {
+namespace mindspore {
 DefaultExecutor::DefaultExecutor() {
   name_ = "DefaultExecutor";
   execution_plan_ = nullptr;
@@ -147,4 +147,4 @@ static std::shared_ptr<infer::abstract::Executor> DefaultGraphExecutorCreator(
   return graph_executor;
 }
 REG_GRAPH_EXECUTOR(kDefaultExecutor, DefaultGraphExecutorCreator);
-}  // namespace mindspore::infer
+}  // namespace mindspore

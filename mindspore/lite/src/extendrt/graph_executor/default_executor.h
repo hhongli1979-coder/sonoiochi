@@ -25,7 +25,10 @@
 #include "infer/execution_plan.h"
 #include "litert/executor.h"
 
-namespace mindspore::infer {
+namespace mindspore {
+/**
+ * MindRTGraphExecutor: Executor using MindRT to make the actor async execute for parallelize speedup
+*/
 class DefaultExecutor : public mindspore::infer::abstract::Executor {
  public:
   DefaultExecutor();
@@ -48,6 +51,6 @@ class DefaultExecutor : public mindspore::infer::abstract::Executor {
   std::shared_ptr<mindspore::lite::Executor> executor_;
   std::shared_ptr<abstract::ExecutionPlan> execution_plan_;
 };
-}  // namespace mindspore::infer
+}  // namespace mindspore
 
 #endif  //  MINDSPORE_LITE_SRC_EXTENDRT_DEFAULT_EXECUTOR_H_
