@@ -18,7 +18,7 @@
 #include "tools/optimizer/fusion/matmul_allreduce_fusion.h"
 #include <memory>
 #include <vector>
-#include "mindspore/core/ops/lite_ops.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/other_ops.h"
 #include "mindspore/core/ops/all_reduce.h"
 #include "ops/fusion/mat_mul_fusion.h"
@@ -28,25 +28,33 @@
 
 namespace mindspore::opt {
 const BaseRef MatMulAllReduceFusion::DefinePattern() const {
+  MS_LOG(ERROR) << "MatMulAllReduce DefinePattern";
+  auto matmul_input_1 = std::make_shared<Var>(); 
+  MS_CHECK_TRUE_RET(matmul_input_1 != nullptr, {});
+  auto matmul_input_2 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(matmul_input_2 != nullptr, {});
+  auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMul>);
+  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
+  VectorRef matmul_ref = VectorRef({is_matmul, matmul_input_1, matmul_input_2});
+
   auto is_allreduce = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAllReduce>);
   MS_CHECK_TRUE_RET(is_allreduce != nullptr, {});
-  auto is_matmul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMatMulFusion>);
-  MS_CHECK_TRUE_RET(is_matmul != nullptr, {});
-  VectorRef pattern_ref = VectorRef({is_allreduce, is_matmul});
+  VectorRef pattern_ref = VectorRef({is_allreduce, matmul_ref});
   return pattern_ref;
 }
 
 const AnfNodePtr MatMulAllReduceFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                           const EquivPtr &equiv) const {
+  MS_LOG(ERROR) << "MatMulAllReduce Process";
   if (func_graph == nullptr || node == nullptr) {
     return nullptr;
   }
   auto allreduce_cnode = node->cast<CNodePtr>();
-  if (allreduce_cnode == nullptr || allreduce_cnode->size() != kInputSizeThree) {
+  if (allreduce_cnode == nullptr || allreduce_cnode->size() != kInputSizeTwo) {
     return nullptr;
   }
 
-  auto matmul_node = allreduce_cnode->input(0);
+  auto matmul_node = allreduce_cnode->input(1);
   auto matmul_cnode = matmul_node->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(matmul_cnode != nullptr, nullptr);
   if (IsMarkedTrainOp(allreduce_cnode) || IsMarkedTrainOp(matmul_cnode)) {
@@ -69,16 +77,10 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const FuncGraphPtr &func_graph, 
 
   auto allreduce_primc = ops::GetOperator<ops::AllReduce>(allreduce_cnode->input(0));
   MS_CHECK_TRUE_RET(allreduce_primc != nullptr, nullptr);
-//   auto matmul_primc = ops::GetOperator<ops::MatMulFusion>(matmul_cnode->input(0));
-//   MS_CHECK_TRUE_RET(matmul_primc != nullptr, nullptr);
-//   if (allreduce_primc->GetAttr(ops::kActivationType) != nullptr &&
-//       allreduce_primc->get_activation_type() != ActivationType::NO_ACTIVATION) {
-//     matmul_primc->set_activation_type(allreduce_primc->get_activation_type());
-//   }
-  // delete allreduce node
   auto manager = func_graph->manager();
   MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
-  (void)manager->Replace(allreduce_cnode, allreduce_cnode->input(0));
-  return nullptr;
+  MS_LOG(ERROR) << "MatMulAllReduce replace";
+  (void)manager->Replace(allreduce_cnode, matmul_cnode);
+  return matmul_cnode;
 }
 }  // namespace mindspore::opt
