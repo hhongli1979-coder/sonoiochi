@@ -32,8 +32,7 @@ namespace mindspore {
 class DefaultExecutor : public mindspore::infer::abstract::Executor {
  public:
   DefaultExecutor();
-  explicit DefaultExecutor(const std::string &name = "DefaultExecutor",
-                           std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan);
+  explicit DefaultExecutor(const std::string &name, std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan);
   virtual ~DefaultExecutor() = default;
 
   const std::string &Name() override { return name_; }
@@ -42,7 +41,8 @@ class DefaultExecutor : public mindspore::infer::abstract::Executor {
 
   Status Execute() override;
 
-  int Resize(const std::vector<infer::abstract::Tensor *> &inputs, const std::vector<std::vector<int64_t>> &dims) override;
+  int Resize(const std::vector<infer::abstract::Tensor *> &inputs,
+             const std::vector<std::vector<int64_t>> &dims) override;
 
  private:
   bool Init();

@@ -31,8 +31,7 @@ namespace mindspore {
 class MindRTGraphExecutor : public mindspore::infer::abstract::Executor {
  public:
   MindRTGraphExecutor();
-  explicit MindRTGraphExecutor(const std::string &name = "MindRTGraphExecutor",
-                               std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan);
+  explicit MindRTGraphExecutor(const std::string &name, std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan);
   virtual ~MindRTGraphExecutor() = default;
 
   const std::string &Name() override { return name_; }
