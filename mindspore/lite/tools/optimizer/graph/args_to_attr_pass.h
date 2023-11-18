@@ -22,7 +22,6 @@
 #include <string>
 #include <vector>
 #include "include/backend/optimizer/pass.h"
-#include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore {
 namespace opt {
