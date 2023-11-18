@@ -215,13 +215,8 @@ std::vector<infer::abstract::Tensor *> DefaultGraphRuntime::GetOutputs() {
 
 std::shared_ptr<infer::abstract::Executor> DefaultGraphRuntime::SelectExecutor() {
   if (executor_ == nullptr) {
-    // if (execution_plan_->GetKernels().size() == 1) {
-    //   default_executor_ =
-    //     GraphExecutorRegistry::GetInstance().GetExecutor(kDefaultExecutor, "default-executor", execution_plan_);
-    // } else {
       executor_ =
         GraphExecutorRegistry::GetInstance().GetExecutor(kMindRTExecutor, "mindrt-executor", execution_plan_);
-    // }
   }
 
   return executor_;
