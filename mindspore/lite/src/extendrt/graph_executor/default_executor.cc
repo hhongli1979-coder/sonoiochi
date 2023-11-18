@@ -143,7 +143,7 @@ int DefaultExecutor::Resize(const std::vector<infer::abstract::Tensor *> &inputs
     return kLiteNullptr;
   }
 
-  ret = sub_graph_kernel->ReSize();
+  auto ret = sub_graph_kernel->ReSize();
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Sub graph kernel resize failed";
     return kLiteError;
