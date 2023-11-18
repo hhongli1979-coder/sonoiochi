@@ -32,7 +32,9 @@ class KVCacheMgrOneBranchFusion : public LitePatternProcessPass {
 
  private:
   bool InitVar() const;
-  CNodePtr CreateConcatNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &equiv) const;
+  CNodePtr CreateConcatNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                            const AnfNodePtr &input_0_batch_valid_length_node, const int total_len,
+                            const int padding_len) const;
   tensor::TensorPtr ConstData(int32_t padding_length) const;
 
  protected:
