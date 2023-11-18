@@ -3852,7 +3852,7 @@ void DfGraphConvertor::SaveParamFormat(const CNodePtr node) {
         } else if (attr.second->isa<StringImm>()) {
           format = attr.second->ToString();
         }
-        if (format != "NCHW" && format != "NHWC") {
+        if (format != "NCDHW" && format != "NHWC") {
           break;
         }
         for (size_t i = 1; i < node->size(); i++) {
