@@ -413,4 +413,11 @@ if(NOT WIN32)
     target_link_libraries(mindspore_converter dl)
 endif()
 
+add_compile_definitions(ENABLE_DUMP_IR)
+    set(_RDR_SRC_LIST
+            ${CCSRC_DIR}/common/debug/draw.cc
+    )
+add_library(_mindspore_debug_dump_ir_obj OBJECT ${_RDR_SRC_LIST})
+target_link_libraries(mindspore_converter _mindspore_debug_dump_ir_obj)
+
 add_subdirectory(converter_lite)

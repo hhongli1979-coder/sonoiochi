@@ -45,6 +45,7 @@
 #include "tools/optimizer/fusion/matmul_allreduce_fusion.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
+#include "include/common/debug/draw.h"
 
 namespace mindspore::lite {
 AnfTransformForGe::AnfTransformForGe() = default;
@@ -59,6 +60,9 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
 
   std::vector<opt::PassPtr> fusions{std::make_shared<opt::MakeListPass>(), std::make_shared<opt::ScalarOpPass>()};
   auto plugin_custom_ops = param->ascendGeOptionCfg.plugin_custom_ops;
+  MS_LOG(INFO) << "using MatmulAllReduce";
+  fusions.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
+
   MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops;
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttention") != plugin_custom_ops.end()) {
@@ -75,8 +79,6 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   } else {
     MS_LOG(INFO) << "custom op fusion not used.";
   }
-  MS_LOG(INFO) << "using MatmulAllReduce";
-  fusions.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
 
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
@@ -89,10 +91,17 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
     fusion_pm->AddPass(pass_ptr);
   }
   optimizer->AddPassManager(fusion_pm);
+  MS_LOG(ERROR) << "before optimize graph, draw graph.";
+  draw::Draw("graph_before_optimze", old_graph);
+  MS_LOG(ERROR) << "draw finish";
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
+
+  MS_LOG(ERROR) << "after optimize graph, draw graph.";
+  draw::Draw("graph_after_optimze", old_graph);
+  MS_LOG(ERROR) << "draw finish";
   return RET_OK;
 }
 
