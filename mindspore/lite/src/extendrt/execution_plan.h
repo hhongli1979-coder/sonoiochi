@@ -83,7 +83,7 @@ class ExecutionPlan : public abstract::ExecutionPlan {
   bool PrepareKernels();
 
  private:
-  bool MallocTensorData(abstract::Kernel *kernel);
+  bool CalcTensorRefCount(abstract::Kernel *kernel);
 
  private:
   // compiled result kernels
