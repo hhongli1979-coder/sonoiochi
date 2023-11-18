@@ -30,7 +30,6 @@ REG_ADPT_DESC(PadD, kPadDOpName, ADPT_DESC(Pad))
 
 // BroadcastTo
 INPUT_MAP(BroadcastTo) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(shape)}};
-ATTR_INPUT_MAP(BroadcastTo) = {{"shape", "shape"}};
 OUTPUT_MAP(BroadcastTo) = {{0, OUTPUT_DESC(y)}};
 ATTR_MAP(BroadcastTo) = EMPTY_ATTR_MAP;
 REG_ADPT_DESC(BroadcastToD, kNameBroadcastToD, ADPT_DESC(BroadcastTo))
