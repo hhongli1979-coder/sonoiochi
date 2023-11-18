@@ -27,7 +27,8 @@ DefaultExecutor::DefaultExecutor() {
   execution_plan_ = nullptr;
 }
 
-DefaultExecutor::DefaultExecutor(const std::string &name, std::shared_ptr<abstract::ExecutionPlan> execution_plan) {
+DefaultExecutor::DefaultExecutor(const std::string &name,
+                                 std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan) {
   name_ = name;
   execution_plan_ = execution_plan;
 }
@@ -124,7 +125,7 @@ Status DefaultExecutor::Execute() {
   return kSuccess;
 }
 
-int DefaultExecutor::Resize(const std::vector<abstract::Tensor *> &inputs,
+int DefaultExecutor::Resize(const std::vector<infer::abstract::Tensor *> &inputs,
                             const std::vector<std::vector<int64_t>> &dims) {
   if (!inited_) {
     MS_LOG(ERROR) << "Executor is not inited correctly";
