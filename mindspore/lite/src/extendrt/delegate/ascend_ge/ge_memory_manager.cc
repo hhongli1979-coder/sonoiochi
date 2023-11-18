@@ -38,7 +38,7 @@ uint8_t *GeMemoryManager::MallocDeviceMemory(const std::string &purpose, size_t 
   GeMemoryInfo info;
   info.malloc_size = ALIGN_UP(size);
   info.purpose = purpose;
-  auto ret = rtMalloc(&info.malloc_addr, size, RT_MEMORY_HBM, 0);
+  auto ret = rtMalloc(&info.malloc_addr, size, RT_MEMORY_HBM, 33);
   if (ret != ACL_RT_SUCCESS || info.malloc_addr == nullptr) {
     MS_LOG(ERROR) << "Malloc device memory failed, malloc size " << info.malloc_size << ", real size " << size
                   << ", memory purpose " << purpose;
