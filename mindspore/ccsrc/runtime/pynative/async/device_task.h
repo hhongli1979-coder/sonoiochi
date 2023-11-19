@@ -25,6 +25,7 @@
 #include "runtime/pynative/async/task.h"
 #include "backend/common/session/session_basic.h"
 #include "runtime/pynative/op_compiler.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace pynative {
@@ -94,7 +95,15 @@ class BACKEND_EXPORT PyBoostDeviceTask : public AsyncTask {
   explicit PyBoostDeviceTask(std::function<void()> run_func) : AsyncTask(kPyBoostOpTask), run_func_(run_func) {}
   ~PyBoostDeviceTask() = default;
 
-  void Run() override;
+  void Run() override {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
+                                       "pyboost", false);
+    if (run_func_) {
+      run_func_();
+    } else {
+      MS_LOG(EXCEPTION) << "No run function!";
+    }
+  }
 
  private:
   std::function<void()> run_func_;
