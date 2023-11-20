@@ -294,6 +294,10 @@ class DfGraphConvertor {
                                          const CNodePtr &from_node_input);
   void SetNodeControlInput(const AnfNodePtr &node, const AnfNodePtr &input);
   void SetGraphOutputs(bool is_main_graph = false);
+  std::vector<OutHandler> ProcessNestedMakeTuple(const AnfNodePtr &node, const AnfNodePtr &input,
+                                                 const std::vector<OutHandler> &handles, size_t tuplegetitem_idx);
+  std::vector<OutHandler> ProcessNestedSwitch(const AnfNodePtr &node, const AnfNodePtr &input,
+                                              const std::vector<OutHandler> &handles, size_t tuplegetitem_idx);
   std::vector<OutHandler> GetInputHandles(const AnfNodePtr &node, const AnfNodePtr &input);
   void FillEmptyInputsWithNoInputOp(std::vector<Operator> *);
   bool IsDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt, int *ge_input_size,
