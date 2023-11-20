@@ -25,12 +25,12 @@
 #include "ir/anf.h"
 #include "frontend/optimizer/opt.h"
 #include "ops/op_name.h"
-#include "mindspore/core/ops/structure_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/sequence_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
-#include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/arithmetic_ops.h"
+#include "ops/structure_ops.h"
+#include "ops/array_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/math_ops.h"
+#include "ops/arithmetic_ops.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -131,9 +131,12 @@ static ValueNodePtr MakeGatherNode() {
 }
 
 static ValueNodePtr MakeReshapeNode() {
-  auto reshape_with_check =
-    prim::GetPythonOps("reshape_with_check", "mindspore.ops.composite.multitype_ops._compile_utils");
-  return NewValueNode(reshape_with_check);
+  auto reshape_prim = std::make_shared<Primitive>(kPrimReshape->name());
+  const std::vector<std::string> &reshape_input_names = {"tensor", "shape"};
+  const std::vector<std::string> &reshape_output_names = {"output"};
+  reshape_prim->SetAttrs(
+    {{kAttrInputNames, MakeValue(reshape_input_names)}, {kAttrOutputNames, MakeValue(reshape_output_names)}});
+  return NewValueNode(reshape_prim);
 }
 
 static ValueNodePtr MakeExpandDimsNode() {
@@ -396,6 +399,12 @@ AnfNodePtr TensorIndex::EllipsisIndexToTensor(const AnfNodePtr &data_node,
   auto normalize_index_node = NewValueNode(prim);
   auto new_normalized_slice_node = res_graph_->NewCNode({normalize_index_node, data_node, none_index_node});
   return new_normalized_slice_node;
+}
+
+AnfNodePtr TensorIndex::ConvertTensorNodeToTupleNode(const AnfNodePtr &tensor_node) const noexcept {
+  auto prim = std::make_shared<Primitive>(kTensorToTupleOpName);
+  auto tuple_node = res_graph_->NewCNode({NewValueNode(prim), tensor_node});
+  return tuple_node;
 }
 
 std::vector<AnfNodePtr> TensorIndex::NormalizeTupleIndex(const AnfNodePtr &data_node, const AnfNodePtr &index_node,
@@ -684,7 +693,7 @@ void TensorIndexGetitem::GetStrideInfoFromTuple(const AnfNodePtr &data_node, con
     auto get_shape_prim = std::make_shared<Primitive>(kPrimGetSqueezeSliceShape->name());
     get_shape_prim->set_attr(kAttrTupleIndexTypes, MakeValue(tuple_index_types));
     auto get_shape_node = NewValueNode(get_shape_prim);
-    auto slice_shape_node = res_graph_->NewCNode({get_shape_node, slice_node});
+    auto slice_shape_node = ConvertTensorNodeToTupleNode(res_graph_->NewCNode({get_shape_node, slice_node}));
     slice_node = res_graph_->NewCNode({MakeReshapeNode(), slice_node, slice_shape_node});
   }
   res_graph_->set_output(slice_node);
@@ -789,7 +798,7 @@ void TensorIndexGetitem::GetItemByTuple(const AnfNodePtr &input_data_node, const
                   new_tensor_index, NewValueNode(all_empty_tensor_index->BuildValue())},
                  res_graph_);
     } else {
-      auto new_slice_shape_node = tuple_index_info_node[kIndex5 + slice_index_count];
+      auto new_slice_shape_node = ConvertTensorNodeToTupleNode(tuple_index_info_node[kIndex5 + slice_index_count]);
       new_tensor_index = NewCNode({MakeReshapeNode(), new_tensor_index, new_slice_shape_node}, res_graph_);
       new_tensor_index = NewCNode({broadcast_to_node, new_tensor_index, final_shape_node}, res_graph_);
       slice_index_count += 1;
@@ -1061,7 +1070,7 @@ void TensorIndexSetitem::SetItemByTuple(const AnfNodePtr &input_data_node, const
                   new_tensor_index, NewValueNode(all_empty_tensor_flag->BuildValue())},
                  res_graph_);
     } else {
-      auto new_slice_shape_node = tuple_index_info_node[kIndex5 + slice_index_count];
+      auto new_slice_shape_node = ConvertTensorNodeToTupleNode(tuple_index_info_node[kIndex5 + slice_index_count]);
       new_tensor_index = NewCNode({MakeReshapeNode(), new_tensor_index, new_slice_shape_node}, res_graph_);
       new_tensor_index = NewCNode({broadcast_to_node, new_tensor_index, final_shape_node}, res_graph_);
       slice_index_count += 1;

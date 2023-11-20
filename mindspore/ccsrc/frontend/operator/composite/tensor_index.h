@@ -77,6 +77,8 @@ class TensorIndex : public MetaFuncGraph {
   AnfNodePtr ExpandDimsByTupleIndex(const AnfNodePtr &input_data_node, const abstract::AbstractTuplePtr &tuple_abs_ptr,
                                     const std::vector<int64_t> &tuple_index_types, size_t expand_dims_cnt);
 
+  AnfNodePtr ConvertTensorNodeToTupleNode(const AnfNodePtr &tensor_node) const noexcept;
+
   FuncGraphPtr res_graph_;
   ShapeVector data_shape_;
 };

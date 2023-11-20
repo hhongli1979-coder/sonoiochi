@@ -239,13 +239,7 @@ std::vector<ShapeVector> GetTupleIndexInfo::ConstGetTupleIndexInfo(
   return new_slice_shapes;
 }
 
-static AbstractBasePtr VectorToAbstract(std::vector<int64_t> nums, bool to_tuple) {
-  if (to_tuple) {
-    abstract::AbstractBasePtrList elems;
-    std::transform(nums.begin(), nums.end(), std::back_inserter(elems),
-                   [](int64_t num) { return std::make_shared<abstract::AbstractScalar>(num); });
-    return std::make_shared<abstract::AbstractTuple>(elems);
-  }
+static AbstractBasePtr VectorToAbstract(std::vector<int64_t> nums) {
   if (nums.empty()) {
     int64_t stub_num = 0;
     auto tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt64, ShapeVector{}, &stub_num, sizeof(int64_t));
@@ -260,24 +254,29 @@ static AbstractBasePtr VectorToAbstract(std::vector<int64_t> nums, bool to_tuple
 MIND_API_OPERATOR_IMPL(GetTupleIndexInfo, BaseOperator);
 
 AbstractBasePtr GetTupleIndexInfoInferInner(const PrimitivePtr &primitive,
-                                            const std::vector<AbstractBasePtr> &input_args, bool to_tuple) {
+                                            const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  ShapeVector data_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex0]->GetShape())[kShape];
-  const AbstractBasePtr &fancy_position_abs = input_args[kIndex1];
+  auto data_shape = input_args[kIndex0]->GetShape()->GetShapeVector();
+  const auto &fancy_position_arg = input_args[kIndex1];
   auto tuple_index_types = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrTupleIndexTypes));
   string tuple_index_info_type;
   if (primitive->HasAttr(kAttrTupleIndexInfoType)) {
     tuple_index_info_type = GetValue<string>(primitive->GetAttr(kAttrTupleIndexInfoType));
   }
-  const size_t max_tensor_dims = 8;
+
   const size_t output_size = 13;
-  if (fancy_position_abs->GetType()->type_id() == kObjectTypeTensorType ||
-      std::any_of(input_args.begin() + kIndex0, input_args.end(),
+  if (fancy_position_arg->GetValue()->isa<ValueAny>() ||
+      std::any_of(input_args.begin(), input_args.end(),
                   [](const AbstractBasePtr &shape_abs) { return shape_abs->GetShape()->IsDynamic(); })) {
-    auto abs = std::make_shared<abstract::AbstractTensor>(kInt64, ShapeVector({abstract::Shape::kShapeRankAny}));
-    AbstractBasePtrList output_abs_list(output_size, abs);
-    return std::make_shared<abstract::AbstractTuple>(output_abs_list);
+    ShapeVector element_shape{abstract::Shape::kShapeRankAny};
+    AbstractBasePtrList output_abs_list{};
+    for (size_t i = 0; i < output_size; ++i) {
+      output_abs_list.push_back(std::make_shared<abstract::AbstractTensor>(kInt64, element_shape));
+    }
+    return std::make_shared<abstract::AbstractTuple>(std::move(output_abs_list));
   }
+
+  const size_t max_tensor_dims = 8;
   if (data_shape.size() < 1 || data_shape.size() > max_tensor_dims) {
     MS_EXCEPTION(ValueError) << "The input data's dim must in the range of [1, 8], but got " << data_shape.size();
   }
@@ -293,15 +292,17 @@ AbstractBasePtr GetTupleIndexInfoInferInner(const PrimitivePtr &primitive,
       valid_tensor_nums += 1;
     }
   }
+
   for (size_t i = 0; i < valid_tensor_nums; i++) {
-    auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[i + kIndex2]->GetShape())[kShape];
-    (void)tensor_indices_shapes.emplace_back(input_shape);
+    auto input_shape = input_args[i + kIndex2]->GetShape()->GetShapeVector();
+    (void)tensor_indices_shapes.emplace_back(std::move(input_shape));
   }
   MS_LOG(DEBUG) << "valid_tensor_nums:" << valid_tensor_nums;
+
   ShapeVector broadcast_shape;
   ShapeVector final_shape;
   ShapeVector index_tensor_new_shape;
-  auto fancy_position_opt = GetScalarValue<int64_t>(fancy_position_abs->GetValue());
+  auto fancy_position_opt = GetScalarValue<int64_t>(fancy_position_arg->GetValue());
   if (!fancy_position_opt.has_value()) {
     MS_EXCEPTION(ValueError) << "The value of fancy_position should not be none.";
   }
@@ -314,19 +315,21 @@ AbstractBasePtr GetTupleIndexInfoInferInner(const PrimitivePtr &primitive,
   if (std::any_of(final_shape.begin(), final_shape.end(), [](auto dim) { return dim == 0; })) {
     zero_dim_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt64, final_shape, &stub_num, 0);
   }
+
   AbstractBasePtrList abs_list{
-    VectorToAbstract(broadcast_shape, to_tuple), VectorToAbstract(index_tensor_new_shape, to_tuple),
-    VectorToAbstract(final_shape, to_tuple), std::make_shared<abstract::AbstractScalar>(fancy_position),
+    VectorToAbstract(broadcast_shape), VectorToAbstract(index_tensor_new_shape), VectorToAbstract(final_shape),
+    std::make_shared<abstract::AbstractTensor>(std::make_shared<abstract::AbstractScalar>(fancy_position)),
     zero_dim_tensor->ToAbstract()};
   for (auto new_slice_shape : new_slice_shapes) {
-    (void)abs_list.emplace_back(VectorToAbstract(new_slice_shape, to_tuple));
+    (void)abs_list.emplace_back(VectorToAbstract(new_slice_shape));
   }
   const size_t indices_size = final_shape.size();
+  ShapeVector shape(indices_size, 1);
   for (size_t i = 0; i < max_tensor_dims - new_slice_shapes.size(); i++) {
-    ShapeVector shape(indices_size, 1);
-    (void)abs_list.emplace_back(VectorToAbstract(shape, to_tuple));
+    (void)abs_list.emplace_back(VectorToAbstract(shape));
   }
-  auto output_abs = std::make_shared<abstract::AbstractTuple>(abs_list);
+  auto output_abs = std::make_shared<abstract::AbstractTuple>(std::move(abs_list));
+
   return output_abs;
 }
 
@@ -334,16 +337,16 @@ class MIND_API GetTupleIndexInfoInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
-    return GetTupleIndexInfoInferInner(primitive, input_args, false)->GetShape();
+    return GetTupleIndexInfoInferInner(primitive, input_args)->GetShape();
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    return GetTupleIndexInfoInferInner(prim, input_args, true)->GetType();
+    return GetTupleIndexInfoInferInner(prim, input_args)->GetType();
   }
 
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
-    return GetTupleIndexInfoInferInner(primitive, input_args, true);
+    return GetTupleIndexInfoInferInner(primitive, input_args);
   }
 };
 

@@ -34,8 +34,7 @@ MIND_API_OPERATOR_IMPL(GetSqueezeSliceShape, BaseOperator);
 AbstractBasePtr GetSqueezeSliceShapeInferInner(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) {
   const AbstractBasePtr &data_abs = input_args[kIndex0];
-  auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(data_abs->GetShape());
-  auto data_shape = shape_map[kShape];
+  auto data_shape = data_abs->GetShape()->GetShapeVector();
   auto tuple_index_types = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrTupleIndexTypes));
   AbstractBasePtr abs_any_tensor = std::make_shared<abstract::AbstractTensor>(
     kInt64, std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeDimAny})));
