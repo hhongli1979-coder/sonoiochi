@@ -11,7 +11,7 @@
  * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
- * limitations under the License.
+ * endations under the License.
  */
 
 #include <memory>
@@ -24,37 +24,87 @@
 namespace mindspore::ops {
 namespace {
 template <typename T>
-BaseShapePtr CalculateRangeShapeSize(const ValuePtr start_ptr, const ValuePtr limit_ptr, const ValuePtr delta_ptr) {
-  ShapeVector out_shape = {};
-  auto start_opt = GetScalarValue<T>(start_ptr);
-  auto limit_opt = GetScalarValue<T>(limit_ptr);
-  auto delta_opt = GetScalarValue<T>(delta_ptr);
 
-  if (MS_UNLIKELY(!start_opt.has_value()) || MS_UNLIKELY(!limit_opt.has_value()) ||
-      MS_UNLIKELY(!delta_opt.has_value())) {
+// float CheckAndGetValue(ValuePtr value_ptr, bool *has_value) {
+//   float value;
+//   if (value_ptr->isa<FP32Imm>()) {
+//     auto value_opt = GetScalarValue<float>(value_ptr);
+//     *has_value = *has_value && value_opt.has_value();
+//     if (value_opt.has_value()) {
+//       value = value_opt.value();
+//     }
+
+//   } else {
+//     auto value_opt = GetScalarValue<int64_t>(value_ptr);
+//     *has_value = *has_value && value_opt.has_value();
+//     if (value_opt.has_value()) {
+//       value = static_cast<float>(value_opt.value());
+//     }
+//   }
+//   return value;
+// }
+
+// float start = CheckAndGetValue(start_ptr, &has_value);
+// float end = CheckAndGetValue(end_ptr, &has_value);
+// float step = CheckAndGetValue(step_ptr, &has_value);
+
+BaseShapePtr CalculateRangeShapeSize(const ValuePtr start_ptr, const ValuePtr end_ptr, const ValuePtr step_ptr) {
+  ShapeVector out_shape = {};
+  bool has_value = true;
+  float start;
+  float end;
+  float step;
+
+  if (start_ptr->isa<FP32Imm>()) {
+    auto start_opt = GetScalarValue<float>(start_ptr);
+    has_value = has_value && start_opt.has_value();
+    start = start_opt.value();
+  } else {
+    auto start_opt = GetScalarValue<int64_t>(start_ptr);
+    has_value = has_value && start_opt.has_value();
+    start = static_cast<float>(start_opt.value());
+  }
+
+  if (end_ptr->isa<FP32Imm>()) {
+    auto end_opt = GetScalarValue<float>(end_ptr);
+    has_value = has_value && end_opt.has_value();
+    end = end_opt.value();
+  } else {
+    auto end_opt = GetScalarValue<int64_t>(end_ptr);
+    has_value = has_value && end_opt.has_value();
+    end = static_cast<float>(end_opt.value());
+  }
+
+  if (step_ptr->isa<FP32Imm>()) {
+    auto step_opt = GetScalarValue<float>(step_ptr);
+    has_value = has_value && step_opt.has_value();
+    step = step_opt.value();
+  } else {
+    auto step_opt = GetScalarValue<int64_t>(step_ptr);
+    has_value = has_value && step_opt.has_value();
+    step = static_cast<float>(step_opt.value());
+  }
+
+  if (MS_UNLIKELY(!has_value)) {
     (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
     return std::make_shared<abstract::Shape>(out_shape);
   }
 
-  auto start = start_opt.value();
-  auto limit = limit_opt.value();
-  auto delta = delta_opt.value();
-
-  if (delta == T(0)) {
-    MS_EXCEPTION(ValueError) << "For RangeExt, delta cannot be equal to zero.";
+  if (step == T(0)) {
+    MS_EXCEPTION(ValueError) << "For RangeExt, step cannot be equal to zero.";
   }
-  if (delta > 0 && start > limit) {
-    MS_EXCEPTION(ValueError) << "For RangeExt, delta cannot be positive when limit < start.";
+  if (step > 0 && start > end) {
+    MS_EXCEPTION(ValueError) << "For RangeExt, step cannot be positive when end < start.";
   }
-  if (delta < 0 && start < limit) {
-    MS_EXCEPTION(ValueError) << "For RangeExt, delta cannot be negative when limit > start.";
+  if (step < 0 && start < end) {
+    MS_EXCEPTION(ValueError) << "For RangeExt, step cannot be negative when end > start.";
   }
 
   int64_t shape_size = 0;
   if (std::is_integral<T>::value) {
-    shape_size = static_cast<int64_t>((std::abs(limit - start) + std::abs(delta) - 1) / std::abs(delta));
+    shape_size = static_cast<int64_t>((std::abs(end - start) + std::abs(step) - 1) / std::abs(step));
   } else {
-    shape_size = static_cast<int64_t>(std::ceil(std::abs((limit - start) / delta)));
+    shape_size = static_cast<int64_t>(std::ceil(std::abs((end - start) / step)));
   }
 
   if (shape_size < 0) {
@@ -80,7 +130,16 @@ BaseShapePtr RangeExtFuncImpl::InferShape(const PrimitivePtr &primitive,
 TypePtr RangeExtFuncImpl::InferType(const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const {
   auto start_type = input_args[kInputIndex0]->GetType();
-  MS_EXCEPTION_IF_NULL(start_type);
+  auto end_type = input_args[kInputIndex1]->GetType();
+  auto step_type = input_args[kInputIndex2]->GetType();
+
+  auto start_type_id = start_type->type_id();
+  auto end_type_id = end_type->type_id();
+  auto step_type_id = step_type->type_id();
+
+  if (start_type_id == kNumberTypeFloat32 || end_type_id == kNumberTypeFloat32 || step_type_id == kNumberTypeFloat32) {
+    return kFloat32;
+  }
   return start_type->Clone();
 }
 }  // namespace mindspore::ops
