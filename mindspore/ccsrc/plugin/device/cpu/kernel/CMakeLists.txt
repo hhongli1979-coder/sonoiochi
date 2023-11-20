@@ -21,6 +21,9 @@ if(ENABLE_CPU)
         "utils/*.cc"
         "map_tensor/*.cc"
         "sequence/*.cc"
+        "pyboost/*.cc"
+        "pyboost/auto_generate/*.cc"
+        "pyboost/ops/*.cc"
     )
 
     if(NOT ENABLE_MPI)
