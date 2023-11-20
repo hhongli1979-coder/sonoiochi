@@ -1489,7 +1489,7 @@ def _get_merged_param_data(net, parameter_layout_dict, param_name, param_data, i
     return param_data
 
 
-def export(net, *inputs, file_name, file_format, **kwargs):
+def export(net, *inputs, file_name, file_format, custom_func, **kwargs):
     """
     Export the MindSpore network into an offline model in the specified format.
 
