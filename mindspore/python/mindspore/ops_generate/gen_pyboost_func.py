@@ -645,8 +645,9 @@ def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
             init_value = arg_info.get('init')
 
             if init_value is None:
-                default_value = str(arg_info.get('default'))
-                default_value = '=' + default_value if default_value else ''
+                default_key = 'default'
+                default_value = arg_info.get(default_key)
+                default_value = '=' + str(default_value) if default_key in arg_info else ''
                 func_args.append(arg_name + default_value)
                 input_args.append(arg_name)
             else:

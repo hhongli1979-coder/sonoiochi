@@ -1,0 +1,33 @@
+#operator conv2d_ext
+conv2d_ext:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+    stride:
+      dtype: tuple[int]
+      type_cast: int
+      default: 1
+    padding:
+      dtype: tuple[int]
+      type_cast: int
+      default: 0
+    dilation:
+      dtype: tuple[int]
+      type_cast: int
+      default: 1
+    groups:
+      dtype: int
+      default: 1
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Conv2DExt
+  dispatch:
+    enable: True
+    Ascend: Conv2DAscend
