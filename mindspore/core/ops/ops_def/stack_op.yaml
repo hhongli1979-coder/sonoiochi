@@ -1,0 +1,17 @@
+#operator stack
+stack:
+  args:
+    tensors:
+      dtype: tuple[tensor]
+    dim:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Stack
+  dispatch:
+    enable: True
+
+

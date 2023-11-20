@@ -656,55 +656,7 @@ class Cell(Cell_):
         self._init_flag = True
 
     def __call__(self, *args, **kwargs):
-        if self.__class__.construct is Cell.construct:
-            raise AttributeError("For 'Cell', the method 'construct' is not defined.")
-
-        if kwargs:
-            bound_arguments = inspect.signature(self.construct).bind(*args, **kwargs)
-            bound_arguments.apply_defaults()
-            args = bound_arguments.args
-            kwargs = bound_arguments.kwargs
-
-        if hasattr(self, '_is_check_and_refresh') and not self._is_check_and_refresh:
-            self.check_names_and_refresh_name()
-            self._is_check_and_refresh = True
-
-        # Run in Graph mode.
-        if os.getenv("MS_JIT") != '0' and context._get_mode() == context.GRAPH_MODE:
-            self._check_construct_args(*args)
-            if self._hook_fn_registered():
-                logger.warning(f"For 'Cell', it's not support hook function in graph mode. If you want to use hook "
-                               f"function, please use context.set_context to set pynative mode.")
-            out = self.compile_and_run(*args, **kwargs)
-            return out
-
-        # Run in PyNative mode.
-        if _pynative_executor.is_first_cell():
-            _pynative_executor._optimizer = getattr(self, "optimizer", None)
-            _pynative_executor._top_cell = self
-            # There many Casts in parameter_broadcast. Enable build faster.
-            self._do_parameter_broadcast()
-
-        self._init_check()
-        self._check_cell_flags_in_pynative()
-
-        if self.requires_grad and _pynative_executor.enable_grad():
-            _pynative_executor.set_grad_flag(True)
-
-        if self._dynamic_shape_inputs is not None:
-            self._check_compile_dynamic_shape(self._dynamic_shape_inputs, args)
-
-        try:
-            _pynative_executor.new_graph(self, *args, **kwargs)
-            output = self._run_construct(args, kwargs)
-            _pynative_executor.end_graph(self, output, *args, **kwargs)
-        except Exception as err:
-            _pynative_executor.clear_res()
-            raise err
-
-        if isinstance(output, Parameter):
-            output = output.data
-        return output
+        return self._run_construct(args, kwargs)
 
     def _check_cell_flags_in_pynative(self):
         """Check the flags added to cell in pynative mode"""

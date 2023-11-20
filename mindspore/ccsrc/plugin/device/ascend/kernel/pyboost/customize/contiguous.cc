@@ -43,3 +43,4 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
+

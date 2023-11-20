@@ -5,11 +5,12 @@ transpose:
       dtype: tensor
     perm:
       dtype: tuple[int]
+      type_cast: list[int]
   returns:
     output:
       dtype: tensor
   view: True
   dispatch:
-    enable: False
+    enable: True
 
 

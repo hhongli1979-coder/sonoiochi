@@ -96,14 +96,18 @@ void GatherInfo(const mindspore::tensor::TensorPtr &tensor) {
 
   auto storage_info = tensor->storage_info();
   if (storage_info != nullptr) {
-    // strides
-    MemcpyToBuf(storage_info->strides.data(), static_cast<int64_t>(storage_info->strides.size() * sizeof(int64_t)));
-
+    if (!storage_info->strides.empty()) {
+      // strides
+      MemcpyToBuf(storage_info->strides.data(), static_cast<int64_t>(storage_info->strides.size() * sizeof(int64_t)));
+    }
     // offset
     MemcpyToBuf(&storage_info->storage_offset, sizeof(int64_t));
 
-    // origin shape
-    MemcpyToBuf(storage_info->ori_shape.data(), static_cast<int64_t>(storage_info->ori_shape.size()) * sizeof(int64_t));
+    if (!storage_info->ori_shape.empty()) {
+      // origin shape
+      MemcpyToBuf(storage_info->ori_shape.data(),
+                  static_cast<int64_t>(storage_info->ori_shape.size()) * sizeof(int64_t));
+    }
   }
 
   // storage shape(current hasn't special format)
@@ -163,7 +167,11 @@ void GatherInfo(const std::optional<TypePtr> &type) {
   }
 }
 
-void GatherInfo(const string &s) { MemcpyToBuf(s.c_str(), static_cast<int64_t>(s.size())); }
+void GatherInfo(const string &s) {
+  if (!s.empty()) {
+    MemcpyToBuf(s.c_str(), static_cast<int64_t>(s.size()));
+  }
+}
 
 void GatherInfo(const std::optional<string> &s) {
   if (s.has_value()) {

@@ -14,26 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_PYBOOST_OPS_CAST_GPU_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_PYBOOST_OPS_CAST_GPU_H_
+#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_GROUP_NORM_H_
+#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_GROUP_NORM_H_
 
-#include "kernel/pyboost/ops/cast.h"
+#include <vector>
+#include <memory>
 #include "ir/tensor.h"
-#include "ir/scalar.h"
+#include "ir/value.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "kernel/pyboost/op_runner.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-class CastGPU : public pyboost::Cast {
- public:
-  CastGPU() = default;
-  ~CastGPU() = default;
-
-  tensor::TensorPtr Call(const TensorPtr &input_tensor, const TypePtr &type) override;
-};
-
-MS_REG_PYBOOST_OP(GPU, Cast);
+void GroupNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                              const Int64ImmPtr &num_groups, const std::optional<TensorPtr> &weight_opt_tensor,
+                              const std::optional<TensorPtr> &bias_opt_tensor, const FP32ImmPtr &eps);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_GPU_KERNEL_PYBOOST_OPS_CAST_GPU_H_
+#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_GROUP_NORM_H_

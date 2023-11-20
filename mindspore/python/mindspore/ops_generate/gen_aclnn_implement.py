@@ -98,8 +98,8 @@ namespace kernel {{
             input_templete += "  auto {} = transform::ConvertKernelTensor<{}>(inputs[kIndex{}]);\n".format(
                 n, dtype, idx)
             input_name = n + ", "
-        if dtype == 'tuple[tensor]' and auto_gen == "_auto_gen":
-            raise NotImplementedError(tuple_tensor_not_supported)
+        #if dtype == 'tuple[tensor]' and auto_gen == "_auto_gen":
+        #    raise NotImplementedError(tuple_tensor_not_supported)
         inputs += input_name
 
     for idx, n in enumerate(output_dtypes):
@@ -109,8 +109,8 @@ namespace kernel {{
             input_templete += "  auto {} = transform::ConvertKernelTensor<{}>(outputs[kIndex{}]);\n".format(
                 n, dtype, idx)
             output_name = n + ", "
-        if dtype == 'tuple[tensor]' and auto_gen == "_auto_gen":
-            raise NotImplementedError(tuple_tensor_not_supported)
+        #if dtype == 'tuple[tensor]' and auto_gen == "_auto_gen":
+        #    raise NotImplementedError(tuple_tensor_not_supported)
         inputs += output_name
     inputs = inputs[:-2]
     workspace_info = f"""

@@ -17,5 +17,5 @@ add:
   # to call the Add operator in C++ functions.
   # Delete this when AddExt is ready.
   dispatch:
-    enable: False
+    enable: True
     Ascend: AddAscend

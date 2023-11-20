@@ -40,6 +40,11 @@ np_types = (np.int8, np.int16, np.int32, np.int64,
             np.float32, np.float64, np.bool_, np.complex64, np.complex128)
 
 
+transpose_op = None
+reshape_op = None
+to_op = None
+float_op = None
+
 def _check_input_data_type(input_data):
     """Check the type of input_data for Tensor"""
     validator.check_value_type('input_data', input_data,
@@ -1780,8 +1785,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         r"""
         For details, please refer to :func:`mindspore.ops.transpose`.
         """
-        perm = validator.check_transpose_axis(axes, self.ndim)
-        return tensor_operator_registry.get('transpose')(self, perm)
+        global transpose_op
+        if transpose_op is None:
+            transpose_op = tensor_operator_registry.get('transpose')
+        return transpose_op(self, *axes)
 
     def col2im(self, output_size, kernel_size, dilation, padding_value, stride):
         """
@@ -1820,8 +1827,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
              [ 3.6  0.4]
              [ 0.5 -3.2]]
         """
-        new_shape = validator.check_reshape_shp(shape)
-        return tensor_operator_registry.get('reshape')(self, new_shape)
+        global reshape_op
+        if reshape_op is None:
+            reshape_op = tensor_operator_registry.get('reshape')
+        return reshape_op(self, shape)
 
     def reshape_as(self, other):
         """
@@ -3758,7 +3767,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             Int32
         """
-        return tensor_operator_registry.get('to')(self, dtype)
+        global to_op
+        if to_op is None:
+            to_op = tensor_operator_registry.get('to')
+        return to_op(self, dtype)
 
     def type(self, dtype=None):
         r"""
@@ -3853,7 +3865,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(output.dtype)
             Float32
         """
-        return tensor_operator_registry.get('float')(self, mstype.float32)
+        global float_op
+        if float_op is None:
+            float_op = tensor_operator_registry.get('float')
+        return float_op(self, mstype.float32)
 
     def half(self):
         r"""

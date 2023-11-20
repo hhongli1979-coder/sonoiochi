@@ -12,3 +12,4 @@ contiguous:
     Ascend: ContiguousAscend
     GPU: ContiguousGPU
     CPU: ContiguousCPU
+

@@ -26,6 +26,7 @@ from mindspore.common.api import jit
 from mindspore.ops.primitive import _primexpr
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore import _checkparam as Validator
+from mindspore.ops.auto_generate import gen_pyboost_func as AG
 
 __all__ = [
     'clip_by_value',
@@ -36,13 +37,13 @@ __all__ = [
 ]
 
 apply_global_norm = C.MultitypeFuncGraph("apply_global_norm")
-cast_op = P.Cast()
+cast_op = AG.cast
 expand_dims = P.ExpandDims().add_prim_attr("grad_scale", True)
 get_square_sum = C.MultitypeFuncGraph("get_square_sum")
 greater_equal_ = P.GreaterEqual()
 hyper_map = C.HyperMap()
-max_op = P.Maximum()
-min_op = P.Minimum()
+max_op = AG.maximum
+min_op = AG.minimum
 partial_op = P.Partial()
 scalar2tensor_op = P.ScalarToTensor()
 

@@ -37,9 +37,11 @@ from mindspore import _checkparam as validator
 from mindspore.common._stub_tensor import _convert_stub
 from mindspore._c_expression import Tensor as Tensor_
 
+from mindspore.ops.auto_generate import gen_pyboost_func as AG
+
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
-stack = P.Stack(axis=-1)
+#stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
 toptypeof = TopTypeof()
 is_parameter = IsParameter()
@@ -227,7 +229,7 @@ def _tensor_add(self, other):
         other = sequence_to_tensor(other, F.dtype(self))
     if isinstance(other, COOTensor):
         return other + self
-    return F.add(self, other)
+    return AG.add(self, other)
 
 
 def _tensor_sub(self, other):
@@ -237,7 +239,7 @@ def _tensor_sub(self, other):
         other = sequence_to_tensor(other, F.dtype(self))
     if isinstance(other, COOTensor):
         return F.tensor_scatter_sub(self, other.indices, other.values)
-    return F.sub(self, other)
+    return AG.sub(self, other)
 
 
 def _tensor_mul(self, other):
@@ -245,11 +247,11 @@ def _tensor_mul(self, other):
         other = sequence_to_tensor(other, F.dtype(self))
     elif isinstance(other, (CSRTensor, COOTensor)):
         return other * self
-    return F.mul(self, other)
+    return AG.mul(self, other)
 
 
 def _tensor_matmul(self, other):
-    return F.matmul(self, other)
+    return AG.matmul(self, other)
 
 
 def _tensor_div(self, other):
@@ -257,7 +259,7 @@ def _tensor_div(self, other):
         self = sequence_to_tensor(self, F.dtype(other))
     if isinstance(other, (tuple, list)):
         other = sequence_to_tensor(other, F.dtype(self))
-    return F.div(self, other)
+    return AG.div_(self, other)
 
 
 def _tensor_mod(self, other):
@@ -271,7 +273,7 @@ def _tensor_mod(self, other):
 def _tensor_pow(self, other):
     if isinstance(other, (tuple, list)):
         other = sequence_to_tensor(other, F.dtype(self))
-    return F.tensor_pow(self, other)
+    return AG.pow(self, other)
 
 
 def _tensor_rpow(self, other):
@@ -455,7 +457,8 @@ def handle_multi_dim_index_tensor(new_index, arg):
         new_broadcast_tensors = ()
         for tensor in broadcast_tensors:
             new_broadcast_tensors += (F.cast(tensor, mstype.int64),)
-        new_index = stack(new_broadcast_tensors)
+        #new_index = stack(new_broadcast_tensors)
+        new_index = stack(new_broadcast_tensors, -1)
         return new_index
     broadcast_shape, final_shape, index_tensor_new_shape, slice_shapes, tensor_positions, fancy_position = arg
     for i, index in enumerate(new_index):
@@ -470,7 +473,8 @@ def handle_multi_dim_index_tensor(new_index, arg):
             slice_index_tensor = _broadcast(final_shape, array)
             new_indies_tensor.append(F.cast(slice_index_tensor, mstype.int64))
             slice_cnt += 1
-    new_index = stack(new_indies_tensor)
+    #new_index = stack(new_indies_tensor)
+    new_index = F.stack(tuple(new_indies_tensor), -1)
     return new_index
 
 

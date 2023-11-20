@@ -375,11 +375,14 @@ TypePtr ReduceExtInferType(const PrimitivePtr &prim, const std::vector<AbstractB
   auto dtype_ptr = input_args[3]->BuildValue();
   (void)CheckAndConvertUtils::CheckTypeValid("input", input_args[0]->BuildType(),
                                              common_valid_types_with_complex_and_bool, prim->name());
-  auto dtype_type_ptr = dtype_ptr->cast<TypePtr>();
-  if (dtype_type_ptr->type_id() == kMetaTypeNone) {
+  MS_EXCEPTION_IF_NULL(dtype_ptr);
+  auto dtype_type_ptr = dtype_ptr->cast<Int64ImmPtr>();
+  MS_EXCEPTION_IF_NULL(dtype_type_ptr);
+  auto dtype_imm = GetValue<int64_t>(dtype_type_ptr);
+  if (dtype_imm == kMetaTypeNone) {
     return input_args[0]->BuildType();
   } else {
-    return dtype_ptr->cast<TypePtr>();
+    return std::make_shared<TensorType>(TypeIdToType(static_cast<TypeId>(dtype_imm)));
   }
 }
 
