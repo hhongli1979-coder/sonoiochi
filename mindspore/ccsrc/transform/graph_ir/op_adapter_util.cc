@@ -467,6 +467,20 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
       return ops::GetValueWithCheck<std::string>(format);
     }
   }
+
+  const size_t VecSizeOne = 1;
+  const int64_t shapeSizeFour = 4;
+  auto &inputs = node->inputs();
+  if (std::any_of(inputs.begin(), inputs.end(), [](auto &node_input) {
+        if (node_input != nullptr && dyn_cast<abstract::Shape>(node_input->Shape()) != nullptr) {
+          auto &shape = dyn_cast<abstract::Shape>(node_input->Shape())->shape();
+          return shape.size() == VecSizeOne && shape[0] > shapeSizeFour;
+        }
+        return false;
+      })) {
+    return kOpFormat_DEFAULT;
+  }
+
   return iter->second;
 }
 }  // namespace transform
