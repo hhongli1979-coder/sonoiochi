@@ -69,7 +69,7 @@ def test_range_forward(mode):
     context.set_context(mode=mode)
     start = 0
     limit = 10
-    delta = 2
+    delta = 1.5
     output = range_forward_func(start, limit, delta)
     print("output:", output)
     expect_output = np.array([0, 2, 4, 6, 8]).astype(np.int64)
@@ -92,6 +92,6 @@ def test_range_backward(mode):
     context.set_context(mode=mode)
     start = 0
     limit = 10
-    delta = 2
+    delta = 1.5
     output = range_backward_func(start, limit, delta)
     print("output:", output)
