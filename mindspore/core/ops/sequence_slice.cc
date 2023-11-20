@@ -40,6 +40,7 @@ namespace mindspore {
 namespace ops {
 namespace {
 int64_t SequenceSliceGetValue(const std::string &prim_name, const std::string &attr_name, const AbstractBasePtr &abs) {
+  MS_LOG(ERROR) << "==========";
   auto build_type = abs->GetType();
   auto build_value = abs->GetValue();
   if (build_type == kInt32) {
@@ -50,9 +51,11 @@ int64_t SequenceSliceGetValue(const std::string &prim_name, const std::string &a
     MS_EXCEPTION(TypeError) << "For '" << prim_name << "', the type of '" << attr_name
                             << "' should be int32, int64 but got: " << abs->GetType()->ToString();
   }
+  MS_LOG(ERROR) << "==========";
 }
 
 int64_t SliceGetScalarValue(const std::string &attr_name, const AbstractBasePtr &abs) {
+  MS_LOG(ERROR) << "==========";
   auto build_type = abs->GetType()->type_id();
   auto build_value = abs->GetValue();
   if (build_type == kNumberTypeInt32) {
@@ -63,9 +66,11 @@ int64_t SliceGetScalarValue(const std::string &attr_name, const AbstractBasePtr 
     MS_EXCEPTION(TypeError) << "For 'SequenceSlice', the type of '" << attr_name
                             << "' should be int32, int64 but got: " << abs->GetType()->ToString();
   }
+  MS_LOG(ERROR) << "==========";
 }
 
 int64_t SliceGetStartPoint(int64_t start, int64_t len, int64_t step) {
+  MS_LOG(ERROR) << "==========start" << start;
   if (step > 0) {
     if (start <= -len) {
       start = 0;
@@ -79,10 +84,12 @@ int64_t SliceGetStartPoint(int64_t start, int64_t len, int64_t step) {
       start -= len;
     }
   }
+  MS_LOG(ERROR) << "==========start" << start;
   return start;
 }
 
 int64_t SliceGetEndPoint(int64_t end, int64_t len, int64_t step) {
+  MS_LOG(ERROR) << "==========end" << end;
   if (step > 0) {
     if (end > len) {
       end = len;
@@ -96,11 +103,13 @@ int64_t SliceGetEndPoint(int64_t end, int64_t len, int64_t step) {
       end -= len;
     }
   }
+  MS_LOG(ERROR) << "==========end" << end;
   return end;
 }
 
 AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, int64_t start_v, int64_t end,
                                 int64_t step) {
+  MS_LOG(ERROR) << "==========";
   auto elems = seq_abs->elements();
   int64_t len = static_cast<int64_t>(elems.size());
   int64_t start = start_v;
@@ -108,8 +117,11 @@ AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, in
   if (step == 0) {
     MS_EXCEPTION(ValueError) << "For 'SequenceSlice', step cannot be 0.";
   }
+  MS_LOG(ERROR) << "==========";
   start = SliceGetStartPoint(start, len, step);
+  MS_LOG(ERROR) << "==========start" << start;
   end = SliceGetEndPoint(end, len, step);
+  MS_LOG(ERROR) << "==========end" << end;
   if (step > 0) {
     if (start >= end) {
       return std::make_shared<abstract::AbstractTuple>(abs);
@@ -133,6 +145,7 @@ AbstractBasePtr SliceInferValue(const abstract::AbstractSequencePtr &seq_abs, in
 }
 
 std::vector<int64_t> SliceGetOutputIndexs(const std::vector<AbstractBasePtr> &input_args, int64_t len) {
+  MS_LOG(ERROR) << "==========";
   auto start_abs = input_args[kInputIndex1];
   MS_EXCEPTION_IF_NULL(start_abs);
   auto end_abs = input_args[kInputIndex2];
@@ -149,6 +162,7 @@ std::vector<int64_t> SliceGetOutputIndexs(const std::vector<AbstractBasePtr> &in
   if (step == 0) {
     MS_EXCEPTION(ValueError) << "For 'SequenceSlice', step cannot be 0.";
   }
+  MS_LOG(ERROR) << "==========";
   std::vector<int64_t> indexes;
   start = SliceGetStartPoint(start, len, step);
   end = SliceGetEndPoint(end, len, step);
@@ -168,10 +182,12 @@ std::vector<int64_t> SliceGetOutputIndexs(const std::vector<AbstractBasePtr> &in
       indexes.push_back(i + len);
     }
   }
+  MS_LOG(ERROR) << "==========";
   return indexes;
 }
 
 AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(ERROR) << "==========";
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   constexpr size_t input_num = 4;
@@ -179,6 +195,7 @@ AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector
   constexpr size_t start_index = 1;
   constexpr size_t end_index = 2;
   constexpr size_t step_index = 3;
+  MS_LOG(ERROR) << "==========";
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, input_num, prim_name);
   auto first_abs = input_args[seq_index];
   MS_EXCEPTION_IF_NULL(first_abs);
@@ -186,23 +203,29 @@ AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector
     MS_EXCEPTION(TypeError) << "For '" << prim_name
                             << "', the first input should be tuple or list but got: " << first_abs->ToString();
   }
+  MS_LOG(ERROR) << "==========";
   auto seq_abs = first_abs->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(seq_abs);
   if (seq_abs->dynamic_len()) {
     // If the length of input sequence is dynamic length, the length of sliced sequence should also be dynamic length.
+    MS_LOG(ERROR) << "==========";
     return seq_abs->Clone();
+    MS_LOG(ERROR) << "==========";
   }
+  MS_LOG(ERROR) << "==========";
   if (seq_abs->size() != 0 && CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(input_args)) {
     // Sequence ops with nested or irregular sequence input should be convert to PyExecute node.
+    MS_LOG(ERROR) << "==========";
     return std::make_shared<abstract::AbstractAny>();
   }
+  MS_LOG(ERROR) << "==========";
   auto start_abs = input_args[start_index];
   MS_EXCEPTION_IF_NULL(start_abs);
   auto end_abs = input_args[end_index];
   MS_EXCEPTION_IF_NULL(end_abs);
   auto step_abs = input_args[step_index];
   MS_EXCEPTION_IF_NULL(step_abs);
-
+MS_LOG(ERROR) << "==========";
   // whether element is tensor with a scalar or a scalar
   for (auto elem : seq_abs->elements()) {
     if (!(elem->isa<abstract::AbstractScalar>() ||
@@ -214,6 +237,7 @@ AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector
       return std::make_shared<abstract::AbstractAny>();
     }
   }
+  MS_LOG(ERROR) << "==========";
 
   // all value is known
   if (start_abs->GetValue() != kValueAny && end_abs->GetValue() != kValueAny && step_abs->GetValue() != kValueAny) {
@@ -230,6 +254,7 @@ AbstractBasePtr SliceInferInner(const PrimitivePtr &primitive, const std::vector
   }
   auto ret = seq_abs->Clone()->cast<abstract::AbstractSequencePtr>();
   ret->CheckAndConvertToDynamicLenSequence();
+  MS_LOG(ERROR) << "==========";
   return ret;
 }
 }  // namespace
@@ -239,6 +264,7 @@ class SequenceSliceInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,
                           const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_LOG(ERROR) << "==========";
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
     constexpr size_t input_num = 4;
@@ -250,6 +276,7 @@ class SequenceSliceInfer : public abstract::OpInferBase {
       MS_EXCEPTION(TypeError) << "For '" << prim_name
                               << "', the first input should be tuple or list but got: " << first_abs->ToString();
     }
+
     MS_EXCEPTION_IF_NULL(first_abs->GetShape());
     MS_EXCEPTION_IF_NULL(first_abs->GetType());
     abstract::BaseShapePtrList elements;
@@ -263,11 +290,14 @@ class SequenceSliceInfer : public abstract::OpInferBase {
     std::vector<BaseShapePtr> elements_shapes;
     for (size_t i = 0; i < indexes.size(); i++) {
       elements_shapes.push_back(elements[indexes[i]]);
+      // MS_LOG(ERROR) << "==========elements[indexes[i]]: " << elements[indexes[i]]->GetShapeVector(); //{2}
     }
+    MS_LOG(ERROR) << "==========elements_shapes: " << elements_shapes;
     return std::make_shared<abstract::TupleShape>(elements_shapes);
   }
 
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    MS_LOG(ERROR) << "==========";
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
     constexpr size_t input_num = 4;
@@ -292,6 +322,7 @@ class SequenceSliceInfer : public abstract::OpInferBase {
     for (size_t i = 0; i < indexes.size(); i++) {
       elements_types.push_back(elements[indexes[i]]);
     }
+    MS_LOG(ERROR) << "==========";
     return std::make_shared<Tuple>(elements_types);
   }
 

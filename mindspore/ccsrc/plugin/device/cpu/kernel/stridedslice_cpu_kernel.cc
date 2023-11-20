@@ -37,6 +37,7 @@ using complex128 = std::complex<double>;
 
 bool StridedSliceCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
+                                      MS_LOG(ERROR) << "==========";
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -44,11 +45,13 @@ bool StridedSliceCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
   kernel_func_ = func_list_[index].second;
+  MS_LOG(ERROR) << "==========";
   return true;
 }
 
 int StridedSliceCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
+                                      MS_LOG(ERROR) << "==========";
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
     return ret;
@@ -83,7 +86,7 @@ int StridedSliceCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                       << begin_shape_.size() << ", the dimension of 'end': " << end_shape_.size()
                       << ", and the dimension of 'strides': " << stride_shape_.size();
   }
-
+  MS_LOG(ERROR) << "==========";
   return ret;
 }
 

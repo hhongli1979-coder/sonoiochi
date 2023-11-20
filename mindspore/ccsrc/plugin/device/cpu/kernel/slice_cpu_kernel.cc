@@ -41,6 +41,7 @@ int NormalizeBeginPos(int begin_pos, int dim_len) {
 }
 
 bool SliceCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========";
   static const std::unordered_map<TypeId, int> type_size_map = {{kNumberTypeBool, sizeof(bool)},
                                                                 {kNumberTypeInt8, sizeof(int8_t)},
                                                                 {kNumberTypeInt16, sizeof(int16_t)},
@@ -71,12 +72,14 @@ bool SliceCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
   MS_EXCEPTION_IF_CHECK_FAIL(inputs.at(1)->dtype_id() == inputs[kSliceInputIndex2]->dtype_id(),
                              "Begin and size dtype should be same.");
   param_dtype_ = inputs.at(1)->dtype_id();
+  MS_LOG(ERROR) << "==========";
 
   return true;
 }
 
 void SliceCpuKernelMod::InitSliceParam(const ShapeVector &input_shape, const std::vector<int64_t> &begin,
                                        const std::vector<int64_t> &size) {
+                                        MS_LOG(ERROR) << "==========";
   origin_dim_size_ = input_shape.size();
   for (size_t i = 0; i < DIMENSION_8D; i++) {
     if (i < input_shape.size()) {
@@ -105,9 +108,11 @@ void SliceCpuKernelMod::InitSliceParam(const ShapeVector &input_shape, const std
     }
   }
   slice_param_.param_length_ = DIMENSION_8D;
+  MS_LOG(ERROR) << "==========";
 }
 
 int SliceCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "==========";
   is_got_value_ = false;
   int ret = KernelMod::Resize(inputs, outputs);
   if (ret != KRET_OK) {
@@ -151,6 +156,7 @@ int SliceCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     is_got_value_ = false;
   }
   return KRET_OK;
+  MS_LOG(ERROR) << "==========";
 }
 
 void SliceSimpleDim2(const int8_t *input, int8_t *output, const SliceStruct *param, int data_size, size_t row_size) {
@@ -168,6 +174,7 @@ void SliceSimpleDim2(const int8_t *input, int8_t *output, const SliceStruct *par
 bool SliceCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
                                const std::vector<kernel::KernelTensor *> &,
                                const std::vector<kernel::KernelTensor *> &outputs) {
+                                MS_LOG(ERROR) << "==========";
   if (inputs.size() != kSliceInputsNum) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the number of inputs must be " << kSliceInputsNum
                       << ", but got " << inputs.size() << " input(s).";
