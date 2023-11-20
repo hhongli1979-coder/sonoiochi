@@ -177,6 +177,8 @@ class LLMEngine:
     Args:
         role (LLMRole): Role of this LLMEngine object.
         cluster_id (int): Cluster id of this LLMEngine object.
+        batch_mode (str): Controls whether the request batching is "auto" formed by the framework or "manual"ly
+            by the user. Option is "auto" or "manual", default "auto".
 
     Raises:
         TypeError: `role` is not a LLMRole.
@@ -197,12 +199,18 @@ class LLMEngine:
         >>> llm_req.complete()
     """
 
-    def __init__(self, role: LLMRole, cluster_id: int):
+    def __init__(self, role: LLMRole, cluster_id: int, batch_mode="auto"):
         check_isinstance("role", role, LLMRole)
         check_isinstance("cluster_id", cluster_id, int)
+        check_isinstance("batch_mode", batch_mode, str)
+        if batch_mode != "auto" and batch_mode != "manual":
+            raise RuntimeError(f"batch_mode should be str \"auto\" or \"manual\", but got {batch_mode}")
+        if role != LLMRole.Decoder and batch_mode != "auto":
+            raise RuntimeError(f"batch_mode should be \"auto\" when role is not Decoder, but got {batch_mode}")
         self.role_ = role
         self.cluster_id_ = cluster_id
         self.engine_ = None
+        self.batch_mode_ = batch_mode
 
     @property
     def cluster_id(self):
@@ -214,13 +222,19 @@ class LLMEngine:
         """Get LLM role set to this LLMEngine object"""
         return self.role_
 
-    def init(self, model_paths: Union[Tuple[str], List[str]], options: Dict[str, str]):
+    @property
+    def batch_mode(self):
+        return self.batch_mode_
+
+    def init(self, model_paths: Union[Tuple[str], List[str]], options: Dict[str, str],
+             postprocess_model_path=None):
         """
         Init LLMEngine.
 
         Args:
             model_paths (Union[Tuple[str], List[str]]): List or tuple of model path.
             options (Dict[str, str]): Other init options of this LLMEngine object.
+            postprocess_model_path (Union[str, None]): Postprocess model path, default None.
 
         Raises:
             TypeError: `model_paths` is not a list and tuple.
@@ -236,9 +250,17 @@ class LLMEngine:
             if not os.path.exists(model_path):
                 raise RuntimeError(f"Failed to init LLMEngine, model path {model_path} at index {i} does not exist!")
         check_isinstance("options", options, dict)
+        if postprocess_model_path is not None:
+            if not isinstance(postprocess_model_path, str):
+                raise TypeError(
+                    f"postprocess_model_path must be None or str, but got item {type(postprocess_model_path)}.")
+        else:
+            postprocess_model_path = ""
+
         self.engine_ = LLMEngine_()
         role_inner = LLMRole_.Prompt if self.role == LLMRole.Prompt else LLMRole_.Decoder
-        ret = self.engine_.init(model_paths, role_inner, self.cluster_id, options)
+        ret = self.engine_.init(model_paths, role_inner, self.cluster_id, options, self.batch_mode,
+                                postprocess_model_path)
         status_code = ret.StatusCode()
         if status_code == StatusCode.kLiteParamInvalid:
             raise LLMParamInvalid("Parameters invalid")
@@ -256,12 +278,12 @@ class LLMEngine:
             return
         self.engine_.finalize()
 
-    def predict(self, llm_req: LLMReq, inputs: Union[Tuple[Tensor], List[Tensor]]):
+    def predict(self, llm_req: Union[LLMReq, List[LLMReq], Tuple[LLMReq]], inputs: Union[Tuple[Tensor], List[Tensor]]):
         """
         Schedule and execute inference request.
 
         Args:
-            llm_req (LLMReq): Request of LLMEngine.
+            llm_req (Union[LLMReq, list[LLMReq], Tuple[LLMReq]]): Request of LLMEngine.
             inputs (Union[Tuple[Tensor], List[Tensor]]): A list that includes all input Tensors in order.
 
         Returns:
@@ -286,7 +308,20 @@ class LLMEngine:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         if not isinstance(inputs, (tuple, list)):
             raise TypeError(f"inputs must be list/tuple of Tensor, but got {type(inputs)}.")
-        check_isinstance("llm_req", llm_req, LLMReq)
+        if not isinstance(llm_req, (list, tuple, LLMReq)):
+            raise TypeError(f"llm_req must be instance of LLMReq or list/tuple of LLMReq, but got {type(llm_req)}.")
+        if self.batch_mode == "manual":
+            if not isinstance(llm_req, (list, tuple)):
+                raise TypeError(f"llm_req must be list/tuple of LLMReq when batch_mode is \"manual\","
+                                f" but got {type(llm_req)}.")
+            for i, item in enumerate(llm_req):
+                if not isinstance(item, LLMReq):
+                    raise TypeError(f"llm_req element must be LLMReq when batch_mode is \"manual\","
+                                    f" but got {type(item)} at index {i}.")
+        else:
+            if not isinstance(llm_req, LLMReq):
+                raise TypeError(f"llm_req must be LLMReq when batch_mode is \"auto\", but got {type(llm_req)}.")
+
         _inputs = []
         for i, element in enumerate(inputs):
             if not isinstance(element, Tensor):
@@ -294,7 +329,11 @@ class LLMEngine:
             # pylint: disable=protected-access
             _inputs.append(element._tensor)
         # pylint: disable=protected-access
-        outputs, status = self.engine_.predict(llm_req.llm_request_, _inputs)
+        if self.batch_mode == "manual":
+            llm_req_list = [item.llm_request_ for item in llm_req]
+            outputs, status = self.engine_.predict_batch(llm_req_list, _inputs)
+        else:
+            outputs, status = self.engine_.predict(llm_req.llm_request_, _inputs)
         status_code = status.StatusCode()
         if status_code == StatusCode.kLiteLLMWaitProcessTimeOut:
             raise LLMWaitProcessTimeOut("Waiting for processing timeout")
@@ -331,6 +370,39 @@ class LLMEngine:
         check_isinstance("llm_req", llm_req, LLMReq)
         # pylint: disable=protected-access
         self.engine_.complete_request(llm_req.llm_request_)
+
+    def pull_kv(self, llm_req: LLMReq):
+        if not self.engine_:
+            raise RuntimeError(f"LLMEngine is not inited or init failed")
+        if self.batch_mode != "manual":
+            raise RuntimeError(f"LLMEngine.pull_kv is only support when batch_mode is \"manual\"")
+        check_isinstance("llm_req", llm_req, LLMReq)
+        # pylint: disable=protected-access
+        status = self.engine_.pull_kv(llm_req.llm_request_)
+        status_code = status.StatusCode()
+        if status_code == StatusCode.kLiteLLMKVCacheNotExist:
+            raise LLMKVCacheNotExist("KV Cache not exist")
+        if status_code == StatusCode.kLiteParamInvalid:
+            raise LLMParamInvalid("Parameters invalid")
+        if status_code != StatusCode.kSuccess:
+            raise RuntimeError(f"pull_kv failed!")
+
+    def merge_kv(self, llm_req: LLMReq, batch_index: int):
+        if not self.engine_:
+            raise RuntimeError(f"LLMEngine is not inited or init failed")
+        if self.batch_mode != "manual":
+            raise RuntimeError(f"LLMEngine.pull_kv is only support when batch_mode is \"manual\"")
+        check_isinstance("llm_req", llm_req, LLMReq)
+        check_isinstance("batch_index", batch_index, int)
+        # pylint: disable=protected-access
+        status = self.engine_.merge_kv(llm_req.llm_request_, batch_index)
+        status_code = status.StatusCode()
+        if status_code == StatusCode.kLiteLLMKVCacheNotExist:
+            raise LLMKVCacheNotExist("KV Cache not exist")
+        if status_code == StatusCode.kLiteParamInvalid:
+            raise LLMParamInvalid("Parameters invalid")
+        if status_code != StatusCode.kSuccess:
+            raise RuntimeError(f"merge_kv failed!")
 
     def fetch_status(self):
         """
