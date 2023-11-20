@@ -28,6 +28,7 @@
 namespace mindspore {
 namespace ops {
 constexpr auto kNameACos = "ACos";
+constexpr auto kNameACos = "Acos";
 /// \brief Computes arccosine of input tensors element-wise.
 /// Refer to Python API @ref mindspore.ops.ACos for more details.
 class MIND_API ACos : public BaseOperator {
