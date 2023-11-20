@@ -1,0 +1,21 @@
+#operator range_ext
+range_ext:
+  args:
+    start:
+      dtype: number
+    end:
+      dtype: number
+    step:
+      dtype: number
+      default: 1.0
+    dtype:
+      dtype: type
+      default: None
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: RangeExt
+  dispatch:
+    enable: True
+    Ascend: RangeAscend
