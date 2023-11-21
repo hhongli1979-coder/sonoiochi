@@ -48,13 +48,13 @@ IndexHandleLevel TensorIndex::PreHandleIndex(const AbstractBasePtr &data, const 
   auto input_shape = shape_map[kShape];
   data_shape_ = input_shape;
   if (!IsDynamic(data_shape_) && !IsAnyValue(tuple_abs)) {
-    MS_LOG(DEBUG) << "The tuple index is constant.";
+    MS_LOG(ERROR) << "The tuple index is constant.";
     return IndexHandleLevel::kHandleByConstFold;
   }
   if (tuple_abs->size() >= kMaxDimNums) {
     MS_EXCEPTION(IndexError) << "The size of tuple index must in the range of [0, 8] if tensor shape is dynamic.";
   }
-  MS_LOG(DEBUG) << "The tuple index is dynamic.";
+  MS_LOG(ERROR) << "The tuple index is dynamic.";
   return IndexHandleLevel::kHandleByFunc;
 }
 
@@ -759,7 +759,7 @@ void TensorIndexGetitem::GetItemByTuple(const AnfNodePtr &input_data_node, const
                            not_ellipsis_position_cnt, ellipsis_position);
     return;
   }
-  MS_LOG(DEBUG) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
+  MS_LOG(ERROR) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
   auto normalized_tensors =
     NormalizeTupleIndex(data_node, index_node, tuple_index_types, index_handle_level, has_ellipsis, tuple_abs_ptr);
 
@@ -1099,7 +1099,7 @@ void TensorIndexSetitem::SetItemByTuple(const AnfNodePtr &input_data_node, const
     AnfNodePtr indices_node = res_graph_->NewCNode({NewValueNode(concat_prim), remake_tuple, axis_node});
     res_graph_->set_output(indices_node);
   }
-  MS_LOG(DEBUG) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
+  MS_LOG(ERROR) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
 }
 
 FuncGraphPtr TensorIndexSetitem::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
@@ -1181,7 +1181,7 @@ void HandleEmptySlice::HandleEmptySliceByTupleIndex(const AnfNodePtr &input_data
     MS_EXCEPTION(ValueError) << "The input data's dim must in the range of [1, 8], but got '" << data_shape_.size()
                              << "'.";
   }
-  MS_LOG(DEBUG) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
+  MS_LOG(ERROR) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
   auto normalized_tensors =
     NormalizeTupleIndex(data_node, index_node, tuple_index_types, index_handle_level, has_ellipsis, tuple_abs_ptr);
 
@@ -1238,7 +1238,7 @@ FuncGraphPtr HandleScalarTensorIndex::GenerateFuncGraph(const AbstractBasePtrLis
   // Expand dims if there are bool/None index
   auto data_node = ExpandDimsByTupleIndex(data, tuple_abs_ptr, tuple_index_types, expand_dims_cnt);
 
-  MS_LOG(DEBUG) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
+  MS_LOG(ERROR) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
   auto normalized_tensors =
     NormalizeTupleIndex(data_node, index_node, tuple_index_types, index_handle_level, has_ellipsis, tuple_abs_ptr);
 
@@ -1337,7 +1337,7 @@ FuncGraphPtr PreSetitemByTuple::GenerateFuncGraph(const AbstractBasePtrList &arg
                                              &not_ellipsis_position_cnt, &expand_dims_mask);
 
   // Get ellipse_occupy_dims_cnt
-  MS_LOG(DEBUG) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
+  MS_LOG(ERROR) << "Tuple index types in TensorIndexing is: " << tuple_index_types;
   RemoveExpandedDims(data_node, index_node, value_node, tuple_index_types, index_handle_level, has_ellipsis,
                      tuple_abs_ptr, expand_dims_mask.to_ulong());
   return res_graph_;
