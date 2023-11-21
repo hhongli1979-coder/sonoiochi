@@ -1276,7 +1276,7 @@ static inline py::object SetitemCopyView(std::vector<pynative::SliceOpInfoPtr> *
   (void)slice_op_infos->emplace_back(broadcastto_op_info);
 
   auto copy_op_info = std::make_shared<pynative::SliceOpInfo>();
-  copy_op_info->slice_op_name = kCopyWithScileOpName;
+  copy_op_info->slice_op_name = kCopyWithSliceOpName;
   copy_op_info->data_indexs = {0, 1};
   (void)slice_op_infos->emplace_back(copy_op_info);
   ValuePtr rdata_value;
@@ -1535,8 +1535,27 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
   size_t dim = 0;
   std::vector<pynative::SliceOpInfoPtr> slice_op_infos;
   size_t ellipsis_count = 0;
+  bool first_occurrence = true;
   for (auto const &obj : new_tuple_index) {
-    if (py::isinstance<py::int_>(obj) && !py::isinstance<py::bool_>(obj)) {
+    if (py::isinstance<py::bool_>(obj) && first_occurrence) {
+      if (!obj) {
+        data_transfer_types->clear();
+        data_transfer_args->clear();
+        return false;
+      }
+      first_occurrence = false;
+      auto copy_op_info = std::make_shared<pynative::SliceOpInfo>();
+      copy_op_info->slice_op_name = kCopyWithSliceOpName;
+      copy_op_info->data_indexs = {0, 0};
+      (void)slice_op_infos.emplace_back(copy_op_info);
+      auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
+      slice_op_info->slice_op_name = prim::kPrimExpandDims->name();
+      (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(dim));
+      (void)slice_op_info->data_indexs.emplace_back(0);
+      (void)slice_op_infos.emplace_back(slice_op_info);
+      new_data_shape.insert(new_data_shape.begin() + dim, 1);
+      dim++;
+    } else if (py::isinstance<py::int_>(obj)) {
       auto index = py::cast<int64_t>(obj);
       if (index >= new_data_shape[dim] || index < -new_data_shape[dim]) {
         // Raise exception in python, because python iterator need raise IndexError to stop for loop.
