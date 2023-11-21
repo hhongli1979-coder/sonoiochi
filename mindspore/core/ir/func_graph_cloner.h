@@ -92,7 +92,7 @@ class MS_CORE_API Cloner {
   void set_preset_abstract(bool preset_abstract) { preset_abstract_ = preset_abstract; }
 
   GraphFilterFunc lifting_func_graph_filter() const { return lifting_func_graph_filter_; }
-  void set_lifting_func_graph_filter(GraphFilterFunc filter) { lifting_func_graph_filter_ = filter; }
+  void set_lifting_func_graph_filter(const GraphFilterFunc &filter) { lifting_func_graph_filter_ = filter; }
 
  private:
   void CloneNodes();
