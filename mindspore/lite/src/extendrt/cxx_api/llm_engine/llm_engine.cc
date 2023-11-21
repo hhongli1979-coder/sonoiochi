@@ -159,7 +159,8 @@ std::shared_ptr<LLMEnginePluginBase> LLEnginePluginLoader::CreatePlugin() {
 LLMEngine::LLMEngine() { plugin_ = LLEnginePluginLoader::Instance().CreatePlugin(); }
 
 Status LLMEngine::Init(const std::vector<std::string> &model_paths, LLMRole role, uint64_t cluster_id,
-                       const std::map<std::string, std::string> &options) {
+                       const std::map<std::string, std::string> &options, const std::string &batch_mode,
+                       const std::string &postprocess_model_path) {
   if (plugin_ == nullptr) {
     MS_LOG(ERROR) << "LLMEngine plugin has not been created";
     return kLiteError;
@@ -192,7 +193,19 @@ Status LLMEngine::Init(const std::vector<std::string> &model_paths, LLMRole role
       infos[i].name += "_U" + std::to_string(i);  // make unique name
     }
   }
-  return plugin_->Init(infos, role, cluster_id, options);
+  LLMEngineModelInfo postprocess_model_info;
+  if (!postprocess_model_path.empty()) {
+    auto func_graph = LoadMindIR(postprocess_model_path);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Failed to load postprocess mindir " << postprocess_model_path;
+      return kLiteError;
+    }
+    if (GetModelInfo(func_graph, &postprocess_model_info) != kSuccess) {
+      MS_LOG(ERROR) << "Failed to ge graph info, postprocess mindir " << postprocess_model_path;
+      return kLiteError;
+    }
+  }
+  return plugin_->Init(infos, role, cluster_id, options, batch_mode, postprocess_model_info);
 }
 
 void LLMEngine::Finalize() {
@@ -204,6 +217,15 @@ void LLMEngine::Finalize() {
 }
 
 Status LLMEngine::Predict(const LLMReq &req, const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) {
+  if (plugin_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine plugin has not been created";
+    return kLiteError;
+  }
+  return plugin_->Predict(req, inputs, outputs);
+}
+
+Status LLMEngine::Predict(const std::vector<LLMReq> &req, const std::vector<MSTensor> &inputs,
+                          std::vector<MSTensor> *outputs) {
   if (plugin_ == nullptr) {
     MS_LOG(ERROR) << "LLMEngine plugin has not been created";
     return kLiteError;
@@ -241,5 +263,21 @@ Status LLMEngine::ReleasePromptPrefix(const LLMReq &req) {
     return kLiteError;
   }
   return plugin_->ReleasePromptPrefix(req);
+}
+
+Status LLMEngine::PullKV(const LLMReq &req) {
+  if (plugin_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine plugin has not been created";
+    return kLiteError;
+  }
+  return plugin_->PullKV(req);
+}
+
+Status LLMEngine::MergeKV(const LLMReq &req, uint32_t batch_index) {
+  if (plugin_ == nullptr) {
+    MS_LOG(ERROR) << "LLMEngine plugin has not been created";
+    return kLiteError;
+  }
+  return plugin_->MergeKV(req, batch_index);
 }
 }  // namespace mindspore
