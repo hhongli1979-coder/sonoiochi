@@ -1830,6 +1830,7 @@ void InitHccl() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+  MS_LOG(INFO) << "xxx set env MS_CTX_ENABLE_HCCL: " << true;
 #ifdef WITH_BACKEND
   auto backend = ms_context->backend_policy();
   if (backend == "ge") {

@@ -785,6 +785,7 @@ bool AscendKernelRuntime::DestroyHccl() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   context_ptr->set_param<bool>(MS_CTX_ENABLE_HCCL, false);
+  MS_LOG(INFO) << "xxx set env MS_CTX_ENABLE_HCCL: " << false;
   return true;
 }
 

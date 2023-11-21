@@ -58,6 +58,7 @@ bool AscendCollectiveCommLib::InitializeHccl() {
   }
   auto ms_context = MsContext::GetInstance();
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+  MS_LOG(INFO) << "xxx set env MS_CTX_ENABLE_HCCL: " << true;
   MS_LOG(INFO) << "Create hccl_world_group with rank table.";
   auto config_path_str = std::getenv("MINDSPORE_HCCL_CONFIG_PATH");
   if (config_path_str == nullptr) {
@@ -130,6 +131,7 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
                       << e.what();
   }
   ms_context->set_param<bool>(MS_CTX_ENABLE_HCCL, true);
+  MS_LOG(INFO) << "xxx set env MS_CTX_ENABLE_HCCL: " << true;
   global_rank_id_ = global_rank;
   global_rank_size_ = global_rank_size;
   local_rank_id_ = local_rank_id;

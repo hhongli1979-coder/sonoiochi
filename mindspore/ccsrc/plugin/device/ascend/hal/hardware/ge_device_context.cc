@@ -447,6 +447,10 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
                                      std::map<std::string, std::string> *ge_options) {
   MS_EXCEPTION_IF_NULL(inst_context);
   MS_EXCEPTION_IF_NULL(ge_options);
+
+  MS_LOG(INFO) << "xxx env MINDSPORE_HCCL_CONFIG_PATH: " << common::GetEnv("MINDSPORE_HCCL_CONFIG_PATH");
+  MS_LOG(INFO) << "xxx env RANK_TABLE_FILE: " << common::GetEnv("RANK_TABLE_FILE");
+  MS_LOG(INFO) << "xxx env RANK_ID: " << common::GetEnv("RANK_ID");
   auto env_table_file = common::GetEnv("MINDSPORE_HCCL_CONFIG_PATH");
   if (env_table_file.empty()) {
     env_table_file = common::GetEnv("RANK_TABLE_FILE");
@@ -455,6 +459,11 @@ void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_cont
   auto env_device_id = std::to_string(inst_context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   auto env_cluster_info = common::GetEnv("HELP_CLUSTER");
   auto enable_hccl = inst_context->get_param<bool>(MS_CTX_ENABLE_HCCL);
+  MS_LOG(INFO) << "xxx enable_hccl: " << enable_hccl;
+  MS_LOG(INFO) << "xxx env_table_file: " << env_table_file;
+  MS_LOG(INFO) << "xxx env_rank_id: " << env_rank_id;
+  MS_LOG(INFO) << "xxx env_cluster_info: " << env_cluster_info;
+  MS_LOG(INFO) << "xxx hccl::HcclAdapter::GetInstance().UseHcclCM(): " << hccl::HcclAdapter::GetInstance().UseHcclCM();
   if (enable_hccl &&
       (!(env_table_file.empty() || env_rank_id.empty()) || !(env_cluster_info.empty() || env_rank_id.empty()) ||
        hccl::HcclAdapter::GetInstance().UseHcclCM())) {
