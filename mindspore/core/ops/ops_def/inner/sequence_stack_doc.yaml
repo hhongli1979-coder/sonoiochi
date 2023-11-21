@@ -1,0 +1,20 @@
+sequence_stack:
+    description: |
+        Support sequence stack operation.
+
+            .. note::
+                This it is only for internal used.
+
+            Args:
+                input_x (Union[tuple, list]): A Tuple or list of Tensor objects with the same shape and type.
+                axis (Int):  Dimension to stack. Default: ``0`` .
+                    Negative values wrap around. The range is [-(R+1), R+1).
+
+            Returns:
+                Tensor. A stacked Tensor with the same type as `input_x`.
+
+            Raises:
+                TypeError: The 'sequence' is not list or tuple.
+
+            Supported Platforms:
+                ``Ascend`` ``GPU`` ``CPU``

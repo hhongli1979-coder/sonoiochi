@@ -532,23 +532,10 @@ NodePtrList ConcatBpropStatic(BpropIRBuilder *ib, const NodePtr &dout, const Sha
 }
 
 NodePtrList StackBpropFunc(BpropIRBuilder *ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto dout = ib->GetInput(kIndex2);
-  auto num = ib->GetAttr("num");
-  auto ret = ib->Emit("Unstack", {dout}, {{"num", num}, {"axis", ib->GetAttr("axis")}});
-
-  auto x_abs = x->get()->abstract();
-  MS_EXCEPTION_IF_NULL(x_abs);
-  bool is_list = x_abs->isa<abstract::AbstractList>();
-  if (is_list) {
-    NodePtrList res;
-    auto num_v = LongToSize(GetValue<int64_t>(num));
-    for (size_t i = 0; i < num_v; ++i) {
-      res.push_back(ib->TupleGetItem(ret, i));
-    }
-    return {ib->MakeList(res)};
-  }
-  return {ret};
+  auto axis = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto ret = ib->Emit("Unstack", {dout, axis});
+  return {ret, ib->OutZeros(axis)};
 }
 
 NodePtrList BinopGatherDGradCommon(BpropIRBuilder *ib, const std::string &op_name) {
@@ -761,8 +748,8 @@ REG_BPROP_BUILDER("Identity").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("Range").SetUnusedInputs({i0, i1, i2, i3, i4}).SetBody(ReturnZeros);
 
-REG_BPROP_BUILDER("Pack").SetUnusedInputs({i0, i1}).SetBody(StackBpropFunc);
-REG_BPROP_BUILDER("Stack").SetUnusedInputs({i0, i1}).SetBody(StackBpropFunc);
+REG_BPROP_BUILDER("Pack").SetUnusedInputs({i0, i2}).SetBody(StackBpropFunc);
+REG_BPROP_BUILDER("Stack").SetUnusedInputs({i0, i2}).SetBody(StackBpropFunc);
 
 REG_BPROP_BUILDER("ReverseV2").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto axis = ib->GetInput(kIndex1);
@@ -771,10 +758,11 @@ REG_BPROP_BUILDER("ReverseV2").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   return {dx, ib->OutZeros(axis)};
 });
 
-REG_BPROP_BUILDER("Unstack").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
-  auto dout = ib->GetInput(kIndex2);
-  auto out = ib->Stack(dout, ib->GetAttr("axis"));
-  return {out};
+REG_BPROP_BUILDER("Unstack").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  auto axis = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto dx = ib->Stack(dout, axis);
+  return {dx, ib->OutZeros(axis)};
 });
 
 REG_BPROP_BUILDER("StridedSlice").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {

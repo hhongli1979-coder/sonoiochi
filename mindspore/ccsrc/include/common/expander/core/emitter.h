@@ -151,8 +151,8 @@ class COMMON_EXPORT Emitter {
   NodePtr ScatterNd(const NodePtr &indices, const NodePtr &update, const NodePtr &shape) {
     return Emit("ScatterNd", {indices, update, shape});
   }
-  NodePtr Stack(const NodePtr &x, const ValuePtr &axis) { return Emit("Stack", {x}, {{"axis", axis}}); }
-  NodePtr Stack(const NodePtrList &x, int64_t axis) { return Stack(MakeTuple(x), MakeValue(axis)); }
+  NodePtr Stack(const NodePtr &x, const NodePtr &axis) { return Emit("Stack", {x, axis}); }
+  NodePtr Stack(const NodePtrList &x, int64_t axis) { return Stack(MakeTuple(x), Value(axis)); }
   NodePtr TensorScatterUpdate(const NodePtr &input_x, const NodePtr &indices, const NodePtr &updates) {
     return Emit("TensorScatterUpdate", {input_x, indices, updates});
   }

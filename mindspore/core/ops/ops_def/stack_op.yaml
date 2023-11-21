@@ -1,0 +1,12 @@
+#operator stack
+stack:
+    args:
+        tensors:
+            dtype: tuple[tensor]
+            type_cast: list[tensor]
+        axis:
+            dtype: int
+            init: 0
+    returns:
+        output:
+            dtype: tensor

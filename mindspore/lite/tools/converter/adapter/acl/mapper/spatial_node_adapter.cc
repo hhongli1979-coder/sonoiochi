@@ -29,7 +29,6 @@
 #include "ops/fusion/layer_norm_fusion.h"
 #include "ops/instance_norm.h"
 #include "ops/nn_op_name.h"
-#include "ops/stack.h"
 #include "ops/tuple_get_item.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/adapter/acl/common/utils.h"

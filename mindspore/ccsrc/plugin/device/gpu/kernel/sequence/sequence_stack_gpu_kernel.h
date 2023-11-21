@@ -23,9 +23,7 @@
 #include <string>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/pack.cuh"
-#include "mindspore/core/ops/stack.h"
 
 namespace mindspore {
 namespace kernel {
@@ -50,25 +48,16 @@ class SequenceStackGpuKernelMod : public NativeGpuKernelMod, public MatchKernelH
   using FuncList = std::vector<std::pair<KernelAttr, KernelRunFunc>>;
   const FuncList &GetFuncList() const override;
 
-  void ResetResource() noexcept {
-    axis_ = 0;
-    input_num_ = 1;
-    output_size_ = 0;
-    dims_behind_axis_ = 1;
-    output_size_list_.clear();
-    workspace_size_list_.clear();
-  }
-
  private:
   std::vector<KernelAttr> GetOpSupport() override { return OpSupport(); }
 
   template <typename T>
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                     const std::vector<KernelTensor *> &outputs);
-  int axis_;
+  int axis_{0};
   int input_num_{1};
-  size_t output_size_;
-  size_t dims_behind_axis_;
+  size_t output_size_{0};
+  size_t dims_behind_axis_{1};
   std::vector<int64_t> tuple_shape_;
   std::vector<ShapeVector> inputs_shape_;
   std::vector<void *> inputs_host_;

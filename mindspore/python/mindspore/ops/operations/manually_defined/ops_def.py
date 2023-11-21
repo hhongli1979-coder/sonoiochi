@@ -1051,3 +1051,11 @@ def infer_value_for_Range(start_value, limit_value, delta_value, maxlen):
     if start_value is not None and limit_value is not None and delta_value is not None:
         return Tensor(np.arange(start_value, limit_value, delta_value))
     return None
+
+
+def infer_value_for_Stack(input_x, axis):
+    """Infer the output value for Stack."""
+    if input_x is None or None in input_x or axis is None:
+        return None
+    input_np_array = [item.asnumpy() for item in input_x]
+    return Tensor(np.stack(input_np_array, axis=axis))
