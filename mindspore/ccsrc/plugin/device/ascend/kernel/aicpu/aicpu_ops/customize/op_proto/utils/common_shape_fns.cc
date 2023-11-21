@@ -63,7 +63,7 @@ graphStatus WithRankAtLeast(const TensorDesc &tensor, int64_t rank, Shape &out, 
   std::vector<int64_t> dims = s.GetDims();
   // dim.size() convert to be type int64_t can't overflow
   int64_t size = static_cast<int64_t>(dims.size());
-  if (!((size >= rank) || (dims == UNKNOWN_SHAPE))) {
+  if (!((size >= rank) || (dims == UNKNOWN_RANK))) {
     VECTOR_INFER_SHAPE_INNER_ERR_REPORT(op, ConcatString("rank[", size, "] must be at least [", rank, "]"));
     return GRAPH_FAILED;
   }
