@@ -969,7 +969,7 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
     // Ref mode need build all node(cnode && parameter).
     for (auto &p : anf_graph_->parameters()) {
       if (std::find(nodes.begin(), nodes.end(), p) == nodes.end()) {
-        MS_LOG(WARNING) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
+        MS_LOG(INFO) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
         nodes.push_back(p);
       }
     }
@@ -1825,10 +1825,24 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs, std::vector
     if (vars_.find(name) == vars_.end()) {
       auto abs = it->abstract();
       MS_EXCEPTION_IF_NULL(abs);
-      if (HasAbstractMonad(it) || abs->isa<abstract::AbstractSequence>()) {
-        MS_LOG(INFO) << it->DebugString() << " is a monad or tuple/list parameter, skip.";
+      if (HasAbstractMonad(it)) {
+        MS_LOG(INFO) << it->DebugString() << " is a monad parameter, skip.";
         continue;
       }
+      auto manager = anf_graph_->manager();
+      if (manager == nullptr) {
+        auto new_manager = MakeManager({anf_graph_});
+        MS_EXCEPTION_IF_NULL(new_manager);
+        new_manager->AddFuncGraph(anf_graph_);
+        anf_graph_->set_manager(new_manager);
+        manager = new_manager;
+      }
+      auto user_nodes = manager->node_users()[it];
+      if (user_nodes.size() == 0) {
+        MS_LOG(INFO) << "The parameter [" << it->DebugString() << "] is not used, skip.";
+        continue;
+      }
+
       auto op = Convert(it);
       MS_EXCEPTION_IF_NULL(op);
       if (op == nullptr) {
