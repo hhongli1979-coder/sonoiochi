@@ -85,7 +85,7 @@ from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.auto_generate import add
-
+from mindspore.ops.auto_generate.gen_pyboost_func import neg as neg_tensor
 
 @constexpr
 def _make_tensor(val, dtype):
@@ -106,7 +106,6 @@ def get_x_shape(x_shape):
 absolute_ = P.Abs()
 tensor_ceil = P.Ceil()
 tensor_add = P.Add()
-neg_tensor = P.Neg()
 tensor_sub = P.Sub()
 tensor_mul = P.Mul()
 tensor_div = P.RealDiv()
@@ -651,7 +650,7 @@ def negative(input):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
-    return neg_tensor(input)
+    return neg(input)
 
 
 def positive(input):
