@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "frontend/parallel/ops_info/pack_info.h"
+#include "frontend/parallel/ops_info/stack_info.h"
 
 #include <algorithm>
 #include <memory>
@@ -30,20 +30,11 @@
 namespace mindspore {
 namespace parallel {
 Status StackInfo::GetAttrs() {
-  int64_t axis = 0;
-  auto axis_iter = attrs_.find(AXIS);
-  if (axis_iter != attrs_.end()) {
-    MS_EXCEPTION_IF_NULL(axis_iter->second);
-    if (axis_iter->second->isa<Int64Imm>()) {
-      axis = axis_iter->second->cast<Int64ImmPtr>()->value();
-    } else {
-      MS_LOG(ERROR) << name_ << ": The value of axis is not int";
-      return FAILED;
-    }
-  } else {
-    MS_LOG(ERROR) << name_ << ": Can not find the axis attr";
+  if (input_value_.size() < kSizeTwo || input_value_[input_value_.size() - 1] == nullptr) {
+    MS_LOG(ERROR) << name_ << ": Can not get the axis value.";
     return FAILED;
   }
+  auto axis = GetValue<int64_t>(input_value_[input_value_.size() - 1]);
 
   if (inputs_shape_.empty()) {
     MS_LOG(ERROR) << name_ << ": The inputs shape is empty";
@@ -117,6 +108,21 @@ Status StackInfo::InferTensorMap() {
 
   (void)out_tensor_map.insert(out_tensor_map.cbegin() + SizeToLong(axis_), MAP_NONE);
   outputs_tensor_map_.push_back(out_tensor_map);
+  return SUCCESS;
+}
+
+Status StackInfo::InferMirrorOps() {
+  if (OperatorInfo::InferMirrorOps() != SUCCESS) {
+    return FAILED;
+  }
+
+  // No need to insert mirror ops
+  if (mirror_ops_.empty()) {
+    return SUCCESS;
+  }
+
+  OperatorVector op_for_axis;
+  (void)mirror_ops_.emplace_back(std::move(op_for_axis));
   return SUCCESS;
 }
 

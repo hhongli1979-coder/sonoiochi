@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -61,7 +61,6 @@
 #include "ops/reduce_sum_square.h"
 #include "ops/resize.h"
 #include "ops/resize_bilinear.h"
-#include "ops/stack.h"
 #include "ops/tanh.h"
 #include "ops/softplus.h"
 #include "ops/sparse_softmax_cross_entropy_with_logits.h"

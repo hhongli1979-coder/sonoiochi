@@ -1044,3 +1044,11 @@ def infer_value_for_Reshape(x, shape):
                              f" shape of 'input_x': {arr_prod}, product of 'input_shape': {dim_prod}.")
         out = Tensor(x.asnumpy().reshape(shape))
     return out
+
+
+def infer_value_for_Stack(input_x, axis):
+    """Infer the output value for Stack."""
+    if input_x is None or None in input_x or axis is None:
+        return None
+    input_np_array = [item.asnumpy() for item in input_x]
+    return Tensor(np.stack(input_np_array, axis=axis))

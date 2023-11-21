@@ -21,7 +21,7 @@ import mindspore.ops as ops
 from mindspore.ops import operations as P
 from mindspore import Tensor, context
 from mindspore.common import dtype as mstype
-from mindspore.ops.operations._sequence_ops import SequenceUnstack
+from mindspore.ops.auto_generate.gen_inner_ops_def import SequenceUnstack
 from sequence_help import context_prepare, GradOfFirstInput
 
 Res = collections.namedtuple('Res', ['out', 'y', 'out_n', 'y_n'])

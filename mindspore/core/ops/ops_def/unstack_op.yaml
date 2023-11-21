@@ -1,0 +1,11 @@
+#operator unstack
+unstack:
+    args:
+        input_x:
+            dtype: tensor
+        axis:
+            dtype: int
+            init: 0
+    returns:
+        output:
+            dtype: tuple[tensor]

@@ -406,7 +406,7 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     },
     false, true);
 
-  opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_, irpass.stack_unstack_eliminate_});
+  opt::OptPassConfig a_after_grad = opt::OptPassConfig({irpass.inline_without_move_});
 
   opt::OptPassConfig a_3 = opt::OptPassConfig(
     {
@@ -445,36 +445,37 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
     c_1.set_disabled(true);
   }
   // Before adjusting map_a, check GetA1A2() and GetOptPynativeGradEpiloguePhases().
-  OptPassGroupMap map_a({{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
-                         {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
-                         {"a_1", a_1},
-                         {"recompute_prepare", recompute_prepare},
-                         {"updatestate_depend_eliminate", updatestate_depend_eliminate},
-                         {"updatestate_assign_eliminate", updatestate_assign_eliminate},
-                         {"updatestate_loads_eliminate", updatestate_loads_eliminate},
-                         {"c_1", c_1},
-                         {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
-                         {"a_2", a_2},
-                         {"accelerated_algorithm", accelerated_algorithm},
-                         {"pynative_shard", opt::OptPassConfig(parallel::PynativeShard)},
-                         {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
-                         {"parallel", opt::OptPassConfig(parallel::StepParallel)},
-                         {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
-                         {"virtual_dataset", virtual_dataset},
-                         {"get_grad_eliminate_", get_grad},
-                         {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
-                         {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
-                         {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::AddRecomputeNodes)},
-                         {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
-                         {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
-                         {"after_resolve", after_resolve_pass},
-                         {"a_after_grad", a_after_grad},
-                         {"renormalize", opt::OptPassConfig::Renormalize()},
-                         {"real_op_eliminate", opt::OptPassConfig({irpass.real_op_eliminate_})},
-                         {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
-                         {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
-                         {"cse", opt::OptPassConfig(opt::CSEPass(false))},
-                         {"a_3", a_3}});
+  OptPassGroupMap map_a(
+    {{"expand_dump_flag", opt::OptPassConfig(opt::irpass::ExpandDumpFlag())},
+     {"switch_simplify", opt::OptPassConfig({irpass.switch_simplify_})},
+     {"a_1", a_1},
+     {"recompute_prepare", recompute_prepare},
+     {"updatestate_depend_eliminate", updatestate_depend_eliminate},
+     {"updatestate_assign_eliminate", updatestate_assign_eliminate},
+     {"updatestate_loads_eliminate", updatestate_loads_eliminate},
+     {"c_1", c_1},
+     {"parameter_eliminate", opt::OptPassConfig(opt::irpass::ParameterEliminator())},
+     {"a_2", a_2},
+     {"accelerated_algorithm", accelerated_algorithm},
+     {"pynative_shard", opt::OptPassConfig(parallel::PynativeShard)},
+     {"auto_parallel", opt::OptPassConfig(parallel::StepAutoParallel)},
+     {"parallel", opt::OptPassConfig(parallel::StepParallel)},
+     {"allreduce_fusion", opt::OptPassConfig(parallel::StepAllreduceFusion)},
+     {"virtual_dataset", virtual_dataset},
+     {"get_grad_eliminate_", get_grad},
+     {"virtual_output", opt::OptPassConfig({irpass.virtual_output_eliminate_})},
+     {"merge_forward", opt::OptPassConfig(ad::MergeForward)},
+     {"cell_reuse_recompute_pass", opt::OptPassConfig(opt::irpass::AddRecomputeNodes)},
+     {"cell_reuse_handle_not_recompute_node_pass", cell_reuse_handle_not_recompute_node_pass},
+     {"meta_fg_expand", opt::OptPassConfig(opt::irpass::ExpandMetaFg())},
+     {"after_resolve", after_resolve_pass},
+     {"a_after_grad", a_after_grad},
+     {"renormalize", opt::OptPassConfig::Renormalize()},
+     {"real_op_eliminate", opt::OptPassConfig({irpass.stack_unstack_eliminate_, irpass.real_op_eliminate_})},
+     {"auto_monad_grad", opt::OptPassConfig(ReAutoMonadWrapper)},
+     {"auto_monad_eliminator", opt::OptPassConfig(opt::AutoMonadEliminator())},
+     {"cse", opt::OptPassConfig(opt::CSEPass(false))},
+     {"a_3", a_3}});
   AddParallelRenormalize(&map_a);
   return map_a;
 }

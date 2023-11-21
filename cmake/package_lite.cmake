@@ -106,7 +106,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/sparse_to_dense.h
             ${TOP_DIR}/mindspore/core/ops/squeeze.h
             ${TOP_DIR}/mindspore/core/ops/squared_difference.h
-            ${TOP_DIR}/mindspore/core/ops/stack.h
             ${TOP_DIR}/mindspore/core/ops/strided_slice.h
             ${TOP_DIR}/mindspore/core/ops/switch.h
             ${TOP_DIR}/mindspore/core/ops/tensor_list_from_tensor.h
@@ -117,7 +116,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/unique.h
             ${TOP_DIR}/mindspore/core/ops/unsorted_segment_sum.h
             ${TOP_DIR}/mindspore/core/ops/unsqueeze.h
-            ${TOP_DIR}/mindspore/core/ops/unstack.h
             ${TOP_DIR}/mindspore/core/ops/where.h
             ${TOP_DIR}/mindspore/core/ops/select.h
             ${TOP_DIR}/mindspore/core/ops/scatter_nd_update.h
