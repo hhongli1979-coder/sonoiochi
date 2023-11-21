@@ -457,6 +457,25 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
   return fused_node;
 }
 
+void UpdateDependNode(const CNodeIndexPair &node, const FuncGraphManagerPtr &manager) {
+  auto cnode = node.first->cast<CNodePtr>();
+  if (cnode->HasAttr("comp_comm_scheduling_depend")) {
+    MS_LOG(INFO) << "Start EdgeRemove: AllReduce to comp_comm_scheduling_depend";
+    if (cnode->size() <= 1 || !common::AnfAlgo::IsCommunicationOp(cnode->input(1))) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Input 1 of Cnode doesn't exist or is not a communication node!";
+    }
+    std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), cnode->input(1)->cast<CNodePtr>()};
+    auto depend_node = cnode->func_graph()->NewCNode(depend_inputs);
+    depend_node->set_abstract(cnode->input(1)->cast<CNodePtr>()->abstract()->Clone());
+    depend_node->AddAttr("comp_comm_scheduling_depend", MakeValue(true));
+    MS_EXCEPTION_IF_NULL(depend_node);
+    if (!manager->Replace(cnode, depend_node)) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Manager replace node failed";
+    }
+    MS_LOG(INFO) << "End EdgeRemove: AllReduce to comp_comm_scheduling_depend";
+  }
+}
+
 bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const CommunicationOpInfo &communication_op_info,
                                      const std::vector<size_t> &segment_index) const {
   MS_EXCEPTION_IF_NULL(func_graph);
@@ -501,22 +520,7 @@ bool CommunicationOpFusion::DoFusion(const FuncGraphPtr &func_graph, const Commu
       if (common::GetEnv("MS_ENABLE_FRONTEND_SCHEDULING_OPTIMIZATION") == "1") {
         auto &users = manager->node_users()[communication_op_node_item];
         for (auto &node : users) {
-          auto cnode = node.first->cast<CNodePtr>();
-          if (cnode->HasAttr("comp_comm_scheduling_depend")) {
-            MS_LOG(INFO) << "Start EdgeRemove: AllReduce to comp_comm_scheduling_depend";
-            if (cnode->size() <= 1 || !common::AnfAlgo::IsCommunicationOp(cnode->input(1))) {
-              MS_LOG(INTERNAL_EXCEPTION) << "Input 1 of Cnode doesn't exist or is not a communication node!";
-            }
-            std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), cnode->input(1)->cast<CNodePtr>()};
-            auto depend_node = cnode->func_graph()->NewCNode(depend_inputs);
-            depend_node->set_abstract(cnode->input(1)->cast<CNodePtr>()->abstract()->Clone());
-            depend_node->AddAttr("comp_comm_scheduling_depend", MakeValue(true));
-            MS_EXCEPTION_IF_NULL(depend_node);
-            if (!manager->Replace(cnode, depend_node)) {
-              MS_LOG(INTERNAL_EXCEPTION) << "Manager replace node failed";
-            }
-            MS_LOG(INFO) << "End EdgeRemove: AllReduce to comp_comm_scheduling_depend";
-          }
+          UpdateDependNode(node, manager);
         }
       }
       if (!manager->Replace(communication_op_node_item, tuple_getitem)) {

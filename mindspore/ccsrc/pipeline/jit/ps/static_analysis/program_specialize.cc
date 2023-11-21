@@ -1517,6 +1517,44 @@ void FuncGraphSpecializer::ProcessCNodeEnd(const CNodePtr &cnode, const AnfNodeP
   specializer_->AddSeen(cnode);
 }
 
+bool FuncGraphSpecializer::RebuildPartialCNode(const AnfNodePtr &specialized_func_node, const size_t i,
+                                               const AnfNodePtr &switch_input_node, AnfNodePtrList *new_switch_inputs) {
+  // Fill new Partial CNode's inputs list.
+  auto switch_input_cnode = dyn_cast<CNode>(switch_input_node);
+  AnfNodePtr partial_value_node = NewValueNode(prim::kPrimPartial);
+  partial_value_node->set_abstract(FromValueInside(prim::kPrimPartial));
+  partial_value_node->set_debug_info(switch_input_node->debug_info());
+  AnfNodePtrList partial_node_list = {partial_value_node, specialized_func_node};
+  constexpr auto recursive_level = 2;
+  // Specialize Partial CNode func graph inputs.
+  constexpr auto partial_arg_start_index = 2;
+  (void)std::copy(switch_input_cnode->inputs().cbegin() + partial_arg_start_index, switch_input_cnode->inputs().cend(),
+                  std::back_inserter(partial_node_list));
+  for (size_t j = partial_arg_start_index; j < partial_node_list.size(); ++j) {
+    auto &old_node = partial_node_list[j];
+    if (CanSpecializeValueNode(old_node)) {
+      auto new_partial_input_node =
+        BuildSpecializedNode(switch_input_cnode, old_node, old_node->abstract(), std::vector<AbstractBasePtr>{});
+      if (new_partial_input_node == nullptr) {
+        return false;
+      }
+
+      MS_LOG(DEBUG) << "Specalize Partial CNode arg[" << j << "]: " << old_node->DebugString(recursive_level)
+                    << ", new_partial_input_node: " << new_partial_input_node->DebugString(recursive_level);
+      partial_node_list[j] = new_partial_input_node;
+    }
+  }
+
+  // Finish the Partial CNode specialize.
+  MS_EXCEPTION_IF_NULL(switch_input_cnode);
+  ProcessCNodeEnd(switch_input_cnode, partial_node_list);
+  auto &new_inputs = *new_switch_inputs;
+  new_inputs[i] = switch_input_cnode;
+  MS_LOG(DEBUG) << "switch_input_cnode: " << switch_input_cnode->DebugString(recursive_level)
+                << ", abstract: " << switch_input_cnode->abstract()->ToString();
+  return true;
+}
+
 // Process Switch App CNode in advance.
 // Including: Switch App CNode, Switch CNode, and Switch inputs CNodes(Partial CNode).
 bool FuncGraphSpecializer::ProcessSwitchAppCNode(const CNodePtr &cnode) {
@@ -1590,37 +1628,10 @@ bool FuncGraphSpecializer::ProcessSwitchAppCNode(const CNodePtr &cnode) {
     }
     // Rebuild a Partial CNode.
     if (!IsDeadNode(specialized_func_node) && IsPrimitiveCNode(switch_input_node, prim::kPrimPartial)) {
-      // Fill new Partial CNode's inputs list.
-      AnfNodePtr partial_value_node = NewValueNode(prim::kPrimPartial);
-      partial_value_node->set_abstract(FromValueInside(prim::kPrimPartial));
-      partial_value_node->set_debug_info(switch_input_node->debug_info());
-      AnfNodePtrList partial_node_list = {partial_value_node, specialized_func_node};
-      (void)std::copy(switch_input_cnode->inputs().cbegin() + 2, switch_input_cnode->inputs().cend(),
-                      std::back_inserter(partial_node_list));
-
-      // Specialize Partial CNode func graph inputs.
-      constexpr auto partial_arg_start_index = 2;
-      for (size_t j = partial_arg_start_index; j < partial_node_list.size(); ++j) {
-        auto &old_node = partial_node_list[j];
-        if (CanSpecializeValueNode(old_node)) {
-          auto new_partial_input_node =
-            BuildSpecializedNode(switch_input_cnode, old_node, old_node->abstract(), std::vector<AbstractBasePtr>{});
-          if (new_partial_input_node == nullptr) {
-            return false;
-          }
-
-          MS_LOG(DEBUG) << "Specalize Partial CNode arg[" << j << "]: " << old_node->DebugString(recursive_level)
-                        << ", new_partial_input_node: " << new_partial_input_node->DebugString(recursive_level);
-          partial_node_list[j] = new_partial_input_node;
-        }
+      bool res = RebuildPartialCNode(specialized_func_node, i, switch_input_node, &new_switch_inputs);
+      if (!res) {
+        return false;
       }
-
-      // Finish the Partial CNode specialize.
-      MS_EXCEPTION_IF_NULL(switch_input_cnode);
-      ProcessCNodeEnd(switch_input_cnode, partial_node_list);
-      new_switch_inputs[i] = switch_input_cnode;
-      MS_LOG(DEBUG) << "switch_input_cnode: " << switch_input_cnode->DebugString(recursive_level)
-                    << ", abstract: " << switch_input_cnode->abstract()->ToString();
     } else {
       new_switch_inputs[i] = specialized_func_node;
     }
