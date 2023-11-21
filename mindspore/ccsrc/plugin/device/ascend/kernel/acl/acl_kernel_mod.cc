@@ -41,6 +41,87 @@ std::string MsTensorDescString(const TensorParams &param) {
   ss << ", Device Shape = " << VectorToString(param.dev_shape);
   return ss.str();
 }
+
+const std::map<TypeId, TypeId> kValueDependCastMap = {{kNumberTypeInt32, kNumberTypeInt64},
+                                                      {kNumberTypeInt64, kNumberTypeInt32},
+                                                      {kNumberTypeFloat32, kNumberTypeFloat64},
+                                                      {kNumberTypeFloat64, kNumberTypeFloat32}};
+
+// Get src_type value from ValuePtr and cast to type T
+template <typename T>
+std::vector<T> GetCastArrayValue(const ValuePtr &value_ptr, const TypeId src_type) {
+  MS_EXCEPTION_IF_NULL(value_ptr);
+  std::vector<T> vec;
+  switch (src_type) {
+    case kNumberTypeInt32: {
+      auto value = ops::GetArrayValue<int32_t>(value_ptr);
+      auto ori_vec = value.value().ToVector();
+      (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                           [](const auto &v) { return static_cast<T>(v); });
+      break;
+    }
+    case kNumberTypeInt64: {
+      auto value = ops::GetArrayValue<int64_t>(value_ptr);
+      auto ori_vec = value.value().ToVector();
+      (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                           [](const auto &v) { return static_cast<T>(v); });
+      break;
+    }
+    case kNumberTypeFloat32: {
+      auto value = ops::GetArrayValue<float>(value_ptr);
+      auto ori_vec = value.value().ToVector();
+      (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                           [](const auto &v) { return static_cast<T>(v); });
+      break;
+    }
+    case kNumberTypeFloat64: {
+      auto value = ops::GetArrayValue<double>(value_ptr);
+      auto ori_vec = value.value().ToVector();
+      (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                           [](const auto &v) { return static_cast<T>(v); });
+      break;
+    }
+    default: {
+      MS_LOG(EXCEPTION) << "Unsupported type: " << src_type;
+    }
+  }
+  return vec;
+}
+
+tensor::TensorPtr GetNewTransformTensor(const ValuePtr &value_ptr, const TypeId src_type, const ShapeVector &shape,
+                                        const TypeId dst_type) {
+  auto tensor = std::make_shared<tensor::Tensor>(dst_type, shape);
+  error_t ret;
+  switch (dst_type) {
+    case kNumberTypeInt32: {
+      auto vec = GetCastArrayValue<int32_t>(value_ptr, src_type);
+      ret = memcpy_s(tensor->data_c(), tensor->Size(), vec.data(), vec.size() * sizeof(int32_t));
+      break;
+    }
+    case kNumberTypeInt64: {
+      auto vec = GetCastArrayValue<int64_t>(value_ptr, src_type);
+      ret = memcpy_s(tensor->data_c(), tensor->Size(), vec.data(), vec.size() * sizeof(int64_t));
+      break;
+    }
+    case kNumberTypeFloat32: {
+      auto vec = GetCastArrayValue<float>(value_ptr, src_type);
+      ret = memcpy_s(tensor->data_c(), tensor->Size(), vec.data(), vec.size() * sizeof(float));
+      break;
+    }
+    case kNumberTypeFloat64: {
+      auto vec = GetCastArrayValue<double>(value_ptr, src_type);
+      ret = memcpy_s(tensor->data_c(), tensor->Size(), vec.data(), vec.size() * sizeof(double));
+      break;
+    }
+    default: {
+      MS_LOG(EXCEPTION) << "Unsupported type: " << dst_type;
+    }
+  }
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
+  }
+  return tensor;
+}
 }  // namespace
 
 bool AclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
@@ -205,23 +286,23 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
     const auto &param = input_params_[input_idx];
     KernelTensorValuePtr value_ptr = input->GetValue()->cast<KernelTensorValuePtr>();
     MS_EXCEPTION_IF_NULL(value_ptr);
-    errno_t ret;
     tensor::TensorPtr tensor = nullptr;
-    if (param.data_type == kNumberTypeInt64 &&
-        !transform::AclHelper::IsInputDtypeSupport(kernel_name_, param.data_type, input_idx)) {
-      auto value = ops::GetArrayValue<int64_t>(value_ptr);
-      auto ori_vec = value.value().ToVector();
-      std::vector<int32_t> vec;
-      (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
-                           [](const auto &v) { return static_cast<int32_t>(v); });
-      tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, param.ori_shape);
-      ret = memcpy_s(tensor->data_c(), tensor->Size(), vec.data(), vec.size() * sizeof(int32_t));
+    if (!transform::AclHelper::IsInputDtypeSupport(kernel_name_, param.data_type, input_idx)) {
+      auto iter = kValueDependCastMap.find(param.data_type);
+      if (iter == kValueDependCastMap.end()) {
+        MS_LOG(INTERNAL_EXCEPTION) << kernel_name_ << " input(" << input_idx
+                                   << ") data type not support and can not add Cast.";
+      }
+      if (!transform::AclHelper::IsInputDtypeSupport(kernel_name_, iter->second, input_idx)) {
+        MS_LOG(INTERNAL_EXCEPTION) << kernel_name_ << " input(" << input_idx << ") data type not support.";
+      }
+      tensor = GetNewTransformTensor(value_ptr, param.data_type, param.ori_shape, iter->second);
     } else {
       tensor = std::make_shared<tensor::Tensor>(param.data_type, param.ori_shape);
-      ret = memcpy_s(tensor->data_c(), tensor->Size(), value_ptr->GetDataPtr(), value_ptr->GetDataSize());
-    }
-    if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
+      auto ret = memcpy_s(tensor->data_c(), tensor->Size(), value_ptr->GetDataPtr(), value_ptr->GetDataSize());
+      if (ret != EOK) {
+        MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
+      }
     }
     input_to_host_array_.emplace(input_idx, tensor);
   }
