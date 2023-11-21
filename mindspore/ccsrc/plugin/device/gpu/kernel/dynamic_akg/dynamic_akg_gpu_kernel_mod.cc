@@ -26,28 +26,6 @@
 
 namespace mindspore {
 namespace kernel {
-using std::fstream;
-using std::string;
-using std::vector;
-
-constexpr auto kMappingUpdated = "updated";
-constexpr auto kBlockIdxX = "blockIdx.x";
-constexpr auto kBlockIdxY = "blockIdx.y";
-constexpr auto kBlockIdxZ = "blockIdx.z";
-constexpr auto kThreadIdxX = "threadIdx.x";
-constexpr auto kThreadIdxY = "threadIdx.y";
-constexpr auto kThreadIdxZ = "threadIdx.z";
-const int MAX_REGISTER_PER_THREAD_BLOCK = 65536;
-const int REGISTER_UNIT_IN_WARP = 256;
-const int WARP_SIZE = 32;
-const int WARP_ALLOC_GRAN = 4;
-const int AKG_KERNEL_MOD_BX_IDX = 0;
-const int AKG_KERNEL_MOD_BY_IDX = 1;
-const int AKG_KERNEL_MOD_BZ_IDX = 2;
-const int AKG_KERNEL_MOD_TX_IDX = 3;
-const int AKG_KERNEL_MOD_TY_IDX = 4;
-const int AKG_KERNEL_MOD_TZ_IDX = 5;
-
 void PrintCuError(CUresult result, const string error_msg, const string kernel_name) {
   if (result != CUDA_SUCCESS) {
     const char *msg = nullptr;
@@ -162,19 +140,18 @@ DynamicAkgGpuKernelMod::DynamicAkgGpuKernelMod(const KernelPackPtr &kernel_pack)
   InitMappingInfo();
 }
 
-int DynamicAkgGpuKernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-                                   const std::vector<KernelTensorPtr> &outputs,
-                                   const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
+int DynamicAkgGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
+                                   const std::vector<KernelTensor *> &outputs) {
   MS_LOG(DEBUG) << "Start resize for DynamicAkgGpuKernelMod.";
-  int ret = KernelMod::Resize(base_operator, inputs, outputs, inputsOnHost);
+  int ret = KernelMod::Resize(inputs, outputs);
   UpdateShapeList(inputs, outputs);
   UpdateMappingInfo();
   MS_LOG(DEBUG) << "Done resize for DynamicAkgGpuKernelMod.";
   return ret;
 }
 
-void DynamicAkgGpuKernelMod::UpdateShapeList(const std::vector<KernelTensorPtr> &inputs,
-                                             const std::vector<KernelTensorPtr> &outputs) {
+void DynamicAkgGpuKernelMod::UpdateShapeList(const std::vector<KernelTensor *> &inputs,
+                                             const std::vector<KernelTensor *> &outputs) {
   ndims_.clear();
   shape_list_.clear();
   for (size_t i = 0; i < inputs.size(); i++) {

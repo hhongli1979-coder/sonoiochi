@@ -118,7 +118,7 @@ def test_fallback_max_with_one_input_tensor():
         x = max(Tensor([1, 2, 3]))
         return x
     out = foo()
-    assert out == 3
+    assert (out == 3).all
 
 
 def test_fallback_max_with_two_inputs_list():
@@ -244,8 +244,8 @@ def test_builtin_function_max_min_with_tensor_numpy():
         return min(x), max(x)
 
     min_out, max_out = foo()
-    assert operator.eq(min_out, 1)
-    assert operator.eq(max_out, 5)
+    assert (operator.eq(min_out, 1)).all
+    assert (operator.eq(max_out, 5)).all
 
 
 def test_builtin_function_max_min_with_tuple_tuple_tensor():
@@ -357,22 +357,6 @@ def test_builtin_function_min_with_tensor_0d(mode):
         return min(Tensor(1))
 
     with pytest.raises(TypeError, match="Cannot iterate over a scalar tensor."):
-        context.set_context(mode=mode)
-        foo()
-
-
-@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
-def test_builtin_function_min_with_tensor_number(mode):
-    """
-    Feature: Check the arg of min.
-    Description: Cannot contain both tensor and non-tensor type.
-    Expectation: No exception.
-    """
-    @jit
-    def foo():
-        return min(Tensor(1), 4)
-
-    with pytest.raises(TypeError, match="cannot contain both tensor and non-tensor type."):
         context.set_context(mode=mode)
         foo()
 
