@@ -59,6 +59,117 @@ void GatherInfo(mindspore::kernel::KernelTensor *tensor) {
   add_tensor_addr_to_cached_list_func(tensor->device_ptr());
 }
 
+void GatherInfo(const mindspore::tensor::TensorPtr &tensor) {
+  if (tensor == nullptr) {
+    return;
+  }
+
+  // "t" for tensor
+  MemcpyToBuf("t", 1);
+
+  // Normal tensor
+  static const auto add_tensor_addr_to_cached_list = transform::GetOpApiFunc("AddTensorAddrToCachedList");
+  if (add_tensor_addr_to_cached_list == nullptr) {
+    MS_LOG(EXCEPTION) << "AddTensorAddrToCachedList not in " << transform::GetOpApiLibName() << ", please check!";
+  }
+  AddTensorAddrToCachedList add_tensor_addr_to_cached_list_func =
+    reinterpret_cast<AddTensorAddrToCachedList>(add_tensor_addr_to_cached_list);
+  MS_EXCEPTION_IF_NULL(add_tensor_addr_to_cached_list_func);
+
+  const auto &shape = tensor->shape();
+  const auto shape_size = shape.size();
+  // view shape
+  if (!shape.empty()) {
+    MemcpyToBuf(shape.data(), static_cast<int64_t>(shape_size * sizeof(int64_t)));
+  }
+  // data type
+  auto dtype = tensor->data_type();
+  MemcpyToBuf(&dtype, sizeof(int));
+  // separator
+  MemcpyToBuf(",", 1);
+  // strides(current hasn't uncontinus tensor)
+  MemcpyToBuf(",", 1);
+  // offset(current hasn't uncontinus tensor)
+  MemcpyToBuf(",", 1);
+  // storage shape(current hasn't special format)
+  if (!shape.empty()) {
+    MemcpyToBuf(shape.data(), static_cast<int64_t>(shape_size * sizeof(int64_t)));
+  }
+
+  add_tensor_addr_to_cached_list_func(tensor->device_address()->GetMutablePtr());
+}
+
+void GatherInfo(const std::optional<TensorPtr> &tensor) {
+  // "ot" for optional tensor
+  MemcpyToBuf("ot", 1);
+  if (tensor.has_value()) {
+    GatherInfo(tensor.value());
+  }
+}
+
+void GatherInfo(const std::vector<TensorPtr> &tensors) {
+  for (const auto &tensor : tensors) {
+    GatherInfo(tensor);
+  }
+}
+
+void GatherInfo(const std::vector<int64_t> &values) {
+  MemcpyToBuf(values.data(), values.size() * sizeof(int64_t));
+}
+
+void GatherInfo(const std::vector<float> &values) {
+  MemcpyToBuf(values.data(), values.size() * sizeof(int64_t));
+}
+
+void GatherInfo(const ScalarPtr &scalar) {
+  MS_EXCEPTION_IF_NULL(scalar);
+  // "s" for scalar
+  MemcpyToBuf("s", 1);
+  if (scalar->isa<BoolImm>()) {
+    auto value = GetValue<bool>(scalar);
+    MemcpyToBuf(&value, sizeof(bool));
+  } else if (scalar->isa<Int64Imm>()) {
+    auto value = GetValue<int64_t>(scalar);
+    MemcpyToBuf(&value, sizeof(int64_t));
+  } else if (scalar->isa<FP32Imm>()) {
+    auto value = GetValue<float>(scalar);
+    MemcpyToBuf(&value, sizeof(float));
+  } else if (scalar->isa<Int32Imm>()) {
+    auto value = GetValue<int32_t>(scalar);
+    MemcpyToBuf(&value, sizeof(int32_t));
+  } else {
+    MS_LOG(EXCEPTION) << "Currently not support value: " << scalar->ToString();
+  }
+}
+
+void GatherInfo(const TypePtr &type) {
+  // "dt" for data_type
+  MemcpyToBuf("dt", 2);
+  const auto type_id = type->type_id();
+  MemcpyToBuf(&type_id, sizeof(int));
+}
+
+void GatherInfo(bool value) {
+  // "v" for bool/int/float...
+  MemcpyToBuf("v", 1);
+  MemcpyToBuf(&value, sizeof(bool ));
+}
+
+void GatherInfo(int64_t value) {
+  MemcpyToBuf("v", 1);
+  MemcpyToBuf(&value, sizeof(int64_t));
+}
+
+void GatherInfo(float value) {
+  MemcpyToBuf("v", 1);
+  MemcpyToBuf(&value, sizeof(float));
+}
+
+void GatherInfo(int32_t value) {
+  MemcpyToBuf("v", 1);
+  MemcpyToBuf(&value, sizeof(int32_t));
+}
+
 void GatherInfo(const string &s) { MemcpyToBuf(s.c_str(), static_cast<int64_t>(s.size())); }
 
 void GatherInfo() {}
