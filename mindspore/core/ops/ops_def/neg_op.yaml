@@ -6,3 +6,8 @@ neg:
     returns:
         output:
             dtype: tensor
+    class:
+        name: Neg
+    pyboost: True
+    dispatch:
+        enable: True
