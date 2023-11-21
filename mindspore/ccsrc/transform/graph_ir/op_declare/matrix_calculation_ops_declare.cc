@@ -16,6 +16,7 @@
 
 #include "transform/graph_ir/op_declare/matrix_calculation_ops_declare.h"
 #include <string>
+#include <vector>
 #include "ops/array_op_name.h"
 #include "ops/ascend_op_name.h"
 #include "ops/math_op_name.h"
@@ -264,4 +265,10 @@ CUST_INPUT_MAP(TraceGrad) = {{1, INPUT_DESC(y_grad)}, {2, INPUT_DESC(x_shape)}};
 CUST_ATTR_MAP(TraceGrad) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(TraceGrad) = {{0, OUTPUT_DESC(x_grad)}};
 REG_ADPT_DESC(TraceGrad, prim::kPrimTraceGrad->name(), CUST_ADPT_DESC(TraceGrad));
+
+// SwinAttentionFFN
+INPUT_MAP(SwinAttentionFFN) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}, {4, INPUT_DESC(x3)}};
+ATTR_MAP(SwinAttentionFFN) = {{"shifts", ATTR_DESC(shifts, AnyTraits<std::vector<int64_t>>())}};
+OUTPUT_MAP(SwinAttentionFFN) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(SwinAttentionFFN, kNameSwinAttentionFFN, ADPT_DESC(SwinAttentionFFN));
 }  // namespace mindspore::transform

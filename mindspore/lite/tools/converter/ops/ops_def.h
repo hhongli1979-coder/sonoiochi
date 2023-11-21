@@ -57,6 +57,7 @@ ADD_CONVERTER_ONLY_OP(MVN);
 ADD_CONVERTER_ONLY_OP(RandomUniformLike);
 ADD_CONVERTER_ONLY_OP(Rot90);
 ADD_CONVERTER_ONLY_OP(BlendFaceBgPartOne);
+ADD_CONVERTER_ONLY_OP(SwinAttentionFFN)
 }  // namespace lite
 }  // namespace mindspore
 
