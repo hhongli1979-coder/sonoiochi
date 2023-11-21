@@ -12,7 +12,7 @@ layer_norm_ext:
       dtype: tensor
     eps:
       dtype: float
-      init: 1e-5
+      default: 1e-5
   returns:
     out:
       dtype: tensor

@@ -1,0 +1,17 @@
+#operator split_tensor
+split_with_size:
+  args:
+    input:
+      dtype: tensor
+    split_size:
+      dtype: tuple[int]
+    axis:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tuple[tensor]
+  class:
+    name: SplitWithSize
+  dispatch:
+    enable: True

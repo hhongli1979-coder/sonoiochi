@@ -211,9 +211,10 @@ def generate_py_op_func(yaml_data, doc_data):
             init_value = arg_info.get('init')
 
             if init_value is None:
-                default_value = str(arg_info.get('default'))
-                default_value = '=' + default_value if default_value else ''
-                func_args.append(arg_name + default_value)
+                default_key = 'default'
+                default_value = arg_info.get(default_key)
+                default_value_str = '=' + str(default_value) if default_key in arg_info else ''
+                func_args.append(arg_name + default_value_str)
                 input_args.append(arg_name)
             else:
                 if init_value == 'NO_VALUE':
@@ -247,12 +248,12 @@ def process_args(args):
     args_handlers = {}
     for arg_name, arg_info in args.items():
         dtype = arg_info.get('dtype')
-
         init_value = arg_info.get('init')
         if init_value is None:
             inputs_name.append(arg_name)
-            default_value = arg_info.get('default')
-            if default_value:
+            default_key = 'default'
+            default_value = arg_info.get(default_key)
+            if default_key in arg_info.keys():
                 inputs_default[arg_name] = default_value
 
             arg_handler = arg_info.get('arg_handler')
@@ -298,6 +299,7 @@ def generate_py_primitive(yaml_data):
     """
     gen_py = ''
     for operator_name, operator_data in yaml_data.items():
+        print("operator_name", operator_name)
         class_def = operator_data.get('class')
         class_disable = get_disable_flag(class_def)
         if class_disable:
@@ -615,20 +617,20 @@ def generate_ops_cc_files(work_path, yaml_str):
         op_prim_file.write(cc_license_str + op_prim_code)
     check_change_and_replace_file(op_prim_path, tmp_op_prim_path)
 
-    # lite_h_ops
-    lite_ops_h_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/gen_lite_ops.h')
-    tmp_lite_ops_h_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/tmp_gen_lite_ops.h')
-    lite_ops_h_code, lite_ops_cc_code = generate_lite_ops(yaml_str)
-    with open(tmp_lite_ops_h_path, 'w') as lite_ops_h_file:
-        lite_ops_h_file.write(cc_license_str + lite_ops_h_code)
-    check_change_and_replace_file(lite_ops_h_path, tmp_lite_ops_h_path)
-
-    # lite_cc_ops
-    lite_ops_cc_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/gen_lite_ops.cc')
-    tmp_lite_ops_cc_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/tmp_gen_lite_ops.cc')
-    with open(tmp_lite_ops_cc_path, 'w') as lite_ops_cc_file:
-        lite_ops_cc_file.write(cc_license_str + lite_ops_cc_code)
-    check_change_and_replace_file(lite_ops_cc_path, tmp_lite_ops_cc_path)
+    # # lite_h_ops
+    # lite_ops_h_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/gen_lite_ops.h')
+    # tmp_lite_ops_h_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/tmp_gen_lite_ops.h')
+    # lite_ops_h_code, lite_ops_cc_code = generate_lite_ops(yaml_str)
+    # with open(tmp_lite_ops_h_path, 'w') as lite_ops_h_file:
+    #     lite_ops_h_file.write(cc_license_str + lite_ops_h_code)
+    # check_change_and_replace_file(lite_ops_h_path, tmp_lite_ops_h_path)
+    #
+    # # lite_cc_ops
+    # lite_ops_cc_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/gen_lite_ops.cc')
+    # tmp_lite_ops_cc_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/tmp_gen_lite_ops.cc')
+    # with open(tmp_lite_ops_cc_path, 'w') as lite_ops_cc_file:
+    #     lite_ops_cc_file.write(cc_license_str + lite_ops_cc_code)
+    # check_change_and_replace_file(lite_ops_cc_path, tmp_lite_ops_cc_path)
 
     # ops_names
     op_name_path = os.path.join(work_path, 'mindspore/core/ops/auto_generate/gen_ops_name.h')
