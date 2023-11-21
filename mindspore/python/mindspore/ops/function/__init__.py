@@ -533,6 +533,7 @@ from .nn_func import (
     hardsigmoid,
 )
 from .linalg_func import (
+    linear_sum_assignment,
     cond,
     eig,
     eigvals,

@@ -62,7 +62,7 @@ abstract::TupleShapePtr LinearSumAssignmentInferShape(const PrimitivePtr &primit
 
 TuplePtr LinearSumAssignmentInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = primitive->name();
-  const std::set<TypePtr> valid_cost_matrix_types = {kFloat32, kFloat64};
+  const std::set<TypePtr> valid_cost_matrix_types = {kFloat16, kFloat32, kFloat64};
   const std::set<TypePtr> valid_dimention_limit_types = {kInt64};
   const std::set<TypePtr> valid_maximize_types = {kBool};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("cost_matrix", input_args[kInputIndex0]->GetType(),
