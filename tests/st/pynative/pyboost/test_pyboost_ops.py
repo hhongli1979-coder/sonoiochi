@@ -15,7 +15,7 @@
 import pytest
 import numpy as np
 from mindspore import Tensor, context
-from mindspore.ops.auto_generate.gen_pyboost_func import neg
+from mindspore.ops.auto_generate.gen_pyboost_func import neg, sin
 
 
 @pytest.mark.level1
@@ -35,3 +35,17 @@ def test_neg_ascend():
     assert np.allclose(neg_output.asnumpy(), expect_output)
     assert np.allclose(x.__neg__().asnumpy(), expect_output)
     assert np.allclose(x.neg().asnumpy(), expect_output)
+
+
+def test_sin_ascend():
+    """
+    Feature: test cast operator
+    Description: test sin run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    data = np.array([-0.5, 1.5, 3.0, 100]).astype(np.float32)
+    x = Tensor(data)
+    output = sin(x)
+    expect_output = np.sin(data)
+    assert np.allclose(output.asnumpy(), expect_output)
