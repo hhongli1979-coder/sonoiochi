@@ -1029,7 +1029,8 @@ REG_BPROP_BUILDER("AvgPool").SetBody(BODYFUNC(ib) {
   auto format = ib->GetInput(kIndex4);
   auto out = ib->GetInput(kIndex5);
   auto dout = ib->GetInput(kIndex6);
-  auto dx = ib->Emit("AvgPoolGrad", {x, out, dout, kernel_size, strides, pad_mode, format}, {});
+  auto x_shape = ib->Shape(x);
+  auto dx = ib->Emit("AvgPoolGrad", {x_shape, out, dout, kernel_size, strides, pad_mode, format}, {});
   return {dx, ib->OutZeros(kernel_size), ib->OutZeros(strides), ib->OutZeros(pad_mode), ib->OutZeros(format)};
 });
 
