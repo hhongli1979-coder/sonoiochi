@@ -43,9 +43,11 @@ BaseShapePtr ReshapeFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto shape_array = shape_array_opt.value();
   if (!shape_array.HasUnknownValue()) {
     std::vector<int64_t> shape_vec = shape_array.ToVector();
-    if (std::any_of(shape_vec.begin(), shape_vec.end(), [](const int &shape_i) { return shape_i < -1; })) {
+    if (std::any_of(shape_vec.begin(), shape_vec.end(),
+                    [](const int &shape_i) { return shape_i < -1 || shape_i == 0; })) {
       MS_EXCEPTION(ValueError) << "For primitive[" << primitive->name()
-                               << "], the component of shape can't be less than -1, but got " << shape_vec;
+                               << "], the component of shape can't be less than -1 or equal to 0, but got "
+                               << shape_vec;
     }
     auto self_computed_dim_count = std::count(shape_vec.begin(), shape_vec.end(), -1);
     if (self_computed_dim_count > 1) {
