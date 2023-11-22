@@ -48,6 +48,15 @@ AnfNodePtr ConvertTupleInputToMakeTuple(const FuncGraphPtr &graph, const AnfNode
     }
     return kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf);
   }
+  if (tuple_anf->isa<ValueNode>()) {
+    auto tuple_value_node = tuple_anf->cast<ValueNodePtr>();
+    if (tuple_value_node->value()->isa<ValueSequence>()) {
+      auto tuple_value_sequence = tuple_value_node->value()->cast<ValueSequencePtr>();
+      if (tuple_value_sequence->size() == 0) {
+        return tuple_anf;
+      }
+    }
+  }
   auto make_tuple = kernel_graph->TransTupleToMakeTuple(tuple_anf);
   MS_EXCEPTION_IF_NULL(make_tuple);
   kernel_graph->InsertTupleParameterToMakeTupleMap(tuple_anf, make_tuple);
