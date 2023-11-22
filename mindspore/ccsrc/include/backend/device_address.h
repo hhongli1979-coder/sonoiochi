@@ -367,8 +367,6 @@ class DeviceAddress : public mindspore::DeviceSync {
   void *GetDevicePtr() const { return kernel_tensor_->device_ptr(); }
   void SetDevicePtr(void *ptr) const { kernel_tensor_->set_device_ptr(ptr); }
 
-  void SetTypeId(TypeId type) const { return kernel_tensor_->set_dtype_id(type); }
-
   mutable bool from_mem_pool_{false};
   uint8_t *communication_ptr_{nullptr};
   ShapeVector device_shape_{};
