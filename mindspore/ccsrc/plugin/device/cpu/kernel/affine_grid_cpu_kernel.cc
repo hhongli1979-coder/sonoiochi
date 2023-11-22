@@ -85,7 +85,8 @@ void AffineGridCpuKernelMod::LaunchKernel_3D(const std::vector<kernel::KernelTen
   out_shape.push_back(H);
   out_shape.push_back(W);
   out_shape.push_back(kColNum2);
-  Eigen::VectorXd vecX, vecY;
+  Eigen::VectorXd vecX;
+  Eigen::VectorXd vecY;
   (void)vecX.setZero(static_cast<int64_t>(W), 1);
   (void)vecY.setZero(static_cast<int64_t>(H), 1);
   if (W != 1) {
@@ -156,7 +157,9 @@ void AffineGridCpuKernelMod::LaunchKernel_4D(const std::vector<kernel::KernelTen
   out_shape.push_back(H);
   out_shape.push_back(W);
   out_shape.push_back(kColNum3);
-  Eigen::VectorXd vecX, vecY, vecZ;
+  Eigen::VectorXd vecX;
+  Eigen::VectorXd vecY;
+  Eigen::VectorXd vecZ;
   (void)vecX.setZero(static_cast<int64_t>(W), 1);
   (void)vecY.setZero(static_cast<int64_t>(H), 1);
   (void)vecZ.setZero(static_cast<int64_t>(D), 1);
@@ -233,7 +236,7 @@ template <typename T>
 bool AffineGridCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                           const std::vector<kernel::KernelTensor *> &,
                                           const std::vector<kernel::KernelTensor *> &outputs) {
-  if (output_size_dims_[0] == 4) {
+  if (output_size_dims_[0] == kRowNum4) {
     LaunchKernel_3D<T>(inputs, outputs);
   } else if (output_size_dims_[0] == kColNum5) {
     LaunchKernel_4D<T>(inputs, outputs);

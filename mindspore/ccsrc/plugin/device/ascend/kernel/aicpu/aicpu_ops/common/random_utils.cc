@@ -24,6 +24,10 @@
 
 namespace aicpu {
 namespace random {
+const uint32_t kZeroNum = 0;
+const uint32_t kOneNum = 1;
+const uint32_t kTwoNum = 2;
+const uint32_t kThreeNum = 3;
 uint64_t GetRNG(int64_t *seed, int64_t *seed2) {
   AICPU_LOGD("Before compute, seed, seed2: [%lld], [%lld]", *seed, *seed2);
   std::random_device rd;
@@ -49,15 +53,15 @@ uint64_t GetSeed(const uint64_t &global_seed, const uint64_t &ops_seed) {
     // the user doesn't need to worry about which seed is more important.
     random::PhiloxRandom::Key outer_key;
     random::PhiloxRandom::ResultType outer_counter;
-    outer_key[0] = 0x3ec8f720;
-    outer_key[1] = 0x02461e29;
-    outer_counter[0] = static_cast<uint32_t>(global_seed);
-    outer_counter[1] = static_cast<uint32_t>(global_seed >> 32);
-    outer_counter[2] = static_cast<uint32_t>(ops_seed);
-    outer_counter[3] = static_cast<uint32_t>(ops_seed >> 32);
+    outer_key[kZeroNum] = 0x3ec8f720;
+    outer_key[kOneNum] = 0x02461e29;
+    outer_counter[kZeroNum] = static_cast<uint32_t>(global_seed);
+    outer_counter[kOneNum] = static_cast<uint32_t>(global_seed >> 32);
+    outer_counter[kTwoNum] = static_cast<uint32_t>(ops_seed);
+    outer_counter[kThreeNum] = static_cast<uint32_t>(ops_seed >> 32);
     const auto seed_mix = random::PhiloxRandom(outer_counter, outer_key)();
-    uint64_t seed_low = seed_mix[0];
-    uint64_t seed_high = seed_mix[1];
+    uint64_t seed_low = seed_mix[kZeroNum];
+    uint64_t seed_high = seed_mix[kOneNum];
     seed = (seed_high << 32) | seed_low;
   }
   return seed;

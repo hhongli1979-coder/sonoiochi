@@ -17,15 +17,6 @@
 #include "plugin/device/gpu/kernel/random/parameterized_truncated_normal_gpu_kernel.h"
 #include "mindspore/core/ops/parameterized_truncated_normal.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/parameterized_truncated_normal_impl.cuh"
-#include <utility>
-#include <memory>
-#include <random>
-#include <algorithm>
-#include <cmath>
-#include <string>
-#include <functional>
-#include <vector>
-#include <map>
 #include "abstract/utils.h"
 #include "kernel/common_utils.h"
 #include "include/curand_kernel.h"

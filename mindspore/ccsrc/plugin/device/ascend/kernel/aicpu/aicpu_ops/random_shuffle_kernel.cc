@@ -27,6 +27,7 @@ namespace aicpu {
 namespace {
 const uint32_t kCountsIndex = 1;
 const uint32_t kStatesIndex = 2;
+const size_t kThreeNum = 3;
 }  // namespace
 template <typename Scalar>
 void RandomShuffleKernel::IndexShuffle(const size_t &size, void *data) {
@@ -44,14 +45,14 @@ template <typename Scalar>
 uint32_t RandomShuffleKernel::ScalarShuffle() {
   // Copy input to output, then shuffle output.
   const size_t &input_size = block_num_ * block_size_ * sizeof(Scalar);
-  auto ret =
-    memcpy_s(reinterpret_cast<void *>(io_addrs_[3]), input_size, reinterpret_cast<void *>(io_addrs_[0]), input_size);
+  auto ret = memcpy_s(reinterpret_cast<void *>(io_addrs_[kThreeNum]), input_size,
+                      reinterpret_cast<void *>(io_addrs_[0]), input_size);
   if (ret != EOK) {
     AICPU_LOGE("memcpy_s() failed: %d.", ret);
     return kAicpuKernelStateInternalError;
   }
 
-  IndexShuffle<Scalar>(block_num_, reinterpret_cast<void *>(io_addrs_[3]));
+  IndexShuffle<Scalar>(block_num_, reinterpret_cast<void *>(io_addrs_[kThreeNum]));
   return kAicpuKernelStateSucess;
 }
 
@@ -83,7 +84,7 @@ uint32_t RandomShuffleKernel::ParseKernelParam() {
   seed2_ = static_cast<uint64_t>(attrs["seed2"].i());
 
   const size_t &num_input = node_def_.inputs_size();
-  if (num_input != 3) {
+  if (num_input != kThreeNum) {
     AICPU_LOGE("For RandomShuffle: input num should be 3.");
     return kAicpuKernelStateInvalid;
   }
