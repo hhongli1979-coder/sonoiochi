@@ -71,6 +71,12 @@ diag_ = P.Diag()
 dynamic_broadcast_to_ = DynamicBroadcastTo()
 expand_ = Expand()
 expand_dims_ = P.ExpandDims()
+
+from mindspore.ops.auto_generate import gen_ops_def as AG
+
+from mindspore.ops.extend import math_func as FE
+
+tuple_to_tensor_ = TupleToTensor()
 eye_ = P.Eye()
 fills_ = Fills()
 fillv2_ = P.FillV2()
@@ -2075,8 +2081,8 @@ def stack(tensors, axis=0):
         [[0. 1.]
          [2. 3.]]
     """
-    _stack = _get_cache_prim(P.Stack)(axis)
-    return _stack(tensors)
+
+    return AG.stack(tensors)
 
 
 def unstack(input_x, axis=0):
