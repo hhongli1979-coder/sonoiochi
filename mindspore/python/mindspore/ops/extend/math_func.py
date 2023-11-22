@@ -441,7 +441,7 @@ def layer_norm(input, normalized_shape, weight, bias, eps=1e-5):
     r"""
     None
     """
-    return P.layer_norm(input, normalized_shape, weight, bias, eps)
+    return P.layer_norm_ext(input, normalized_shape, weight, bias, eps)
 
 
 def less(input, other):
