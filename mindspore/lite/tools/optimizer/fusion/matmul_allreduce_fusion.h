@@ -28,6 +28,7 @@ class MatMulAllReduceFusion : public LitePatternProcessPass {
   ~MatMulAllReduceFusion() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
+  CNodePtr CreateMatMulAllReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
 };
 }  // namespace mindspore::opt
 #endif  // MINDSPORE_LITE_TOOLS_OPTIMIZER_FUSION_MATMUL_ALLREDUCE_FUSION_H_

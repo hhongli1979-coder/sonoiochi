@@ -1017,7 +1017,6 @@ int ConverterImpl::HandleGraphCommon(const std::shared_ptr<ConverterPara> &param
       MS_LOG(ERROR) << "Micronize msLite-model failed.";
       return ret;
     }
-    MS_LOG(ERROR) << "----fmk_type------";
     return ret;
   }
   auto graph = ConverterFuncGraph::Build(param);
