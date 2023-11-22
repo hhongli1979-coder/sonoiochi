@@ -21,7 +21,8 @@ from mindspore.ops import split, interpolate
 from mindspore import ops
 from mindspore.ops.auto_generate.gen_pyboost_func import baddbmm, transpose, view, bmm, exp, erf, silu, sin, cos, \
     cast, add, sub, softmax_, sqrt_, stack, split_tensor, split_with_size, matmul, conv2d, gather, broadcast_to, \
-    maximum, minimum, greater_equal, less, unsqueeze, masked_fill, layer_norm, mean, cat, square_
+    maximum, minimum, greater_equal, less, unsqueeze, masked_fill, layer_norm, mean, cat, square_, contiguous, \
+    reshape
 from mindspore.ops.auto_generate.gen_pyboost_func import pow as pyboost_pow
 from mindspore.ops.auto_generate.gen_pyboost_func import sum as pyboost_sum
 from mindspore.ops.auto_generate.gen_pyboost_func import range as pyboost_range
@@ -738,3 +739,72 @@ def test_sin_cpu():
     x = Tensor(np.array([0.62, 0.28, 0.43, 0.62]), mindspore.float32)
     output = sin(x)
     assert np.allclose(output.asnumpy(), [0.5810352, 0.27635565, 0.41687083, 0.5810352])
+
+
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_contiguous_with_transpose_ascend():
+    """
+    Feature: test cast operator
+    Description: test square run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    x = mindspore.Tensor([[1, 2, 3], [4, 5, 6]], dtype=mindspore.float32)
+    y = ops.transpose(x, (1, 0))
+    y.contiguous()
+    y[:, 1] = 1
+    expect_output = np.array([[1, 2, 3], [4, 5, 6]])
+    assert np.allclose(x.asnumpy(), expect_output)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_contiguous_origin_ascend():
+    """
+    Feature: test cast operator
+    Description: test square run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    x = Tensor([[1, 2, 3], [4, 5, 6]], dtype=mindspore.float32)
+    output = x.contiguous()
+
+    assert hash(output) == hash(x)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_reshape_contiguous_ascend():
+    """
+    Feature: test cast operator
+    Description: test square run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    x = Tensor([[1, 2, 3], [4, 5, 6]], dtype=mindspore.float32)
+
+    output = reshape(x, (3, 2))
+    assert np.allclose(output.asnumpy(),  [[1, 2], [3, 4], [5, 6]])
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_reshape_not_contiguous_ascend():
+    """
+    Feature: test cast operator
+    Description: test square run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    x = Tensor([[1, 2, 3], [4, 5, 6]], dtype=mindspore.float32)
+    y = ops.transpose(x, (1, 0))
+    output = reshape(y, (2, 3))
+    assert np.allclose(output.asnumpy(),  [[1, 4, 2], [5, 3, 6]])

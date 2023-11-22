@@ -1,0 +1,11 @@
+#operator contiguous
+contiguous:
+  args:
+    input:
+      dtype: tensor
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: False
+    Ascend: ContiguousAscend
