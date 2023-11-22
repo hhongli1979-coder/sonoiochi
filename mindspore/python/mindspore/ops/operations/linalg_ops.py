@@ -93,3 +93,50 @@ class Eigh(Primitive):
         self.lower = Validator.check_value_type("lower", lower, [bool], self.lower)
         self.add_prim_attr('lower', self.lower)
         self.add_prim_attr('compute_eigenvectors', self.compute_eigenvectors)
+
+
+class LinearSumAssignment(Primitive):
+    """
+    Solve the linear sum assignment problem.
+
+    Args:
+        cost_matrix: 2-D Input Tensor.
+            The cost matrix of the bipartite graph.
+        dimension_limit: 0-D Input Tensor.
+            A scalar used to limit the actual size of the 1st dimension. Optimized for
+            padding scenes. Default means no dimension limit.
+        maximize: 0-D Input bool Tensor.
+            Calculates a maximum weight matching if true.
+
+    Returns:
+        1-D Output Tensors with 'row_idx' and 'col_idx'. An array of row indices and
+        one of corresponding column indices giving the optimal assignment. If specified
+        dimension_limit, padding value at the end would be -1.
+
+    Supported Platforms:
+        ``CPU``
+
+     Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> lsap = ops.LinearSumAssignment
+        >>> cost_matrix = Tensor(np.array([[2, 3, 3], [3, 2, 3], [3, 3, 2]])).astype("float64")
+        >>> dimension_limit = Tensor(2)
+        >>> maximize = Tensor(False)
+        >>> a, b = lsap(cost_matrix, dimension_limit, maximize)
+        >>> print(a)
+        [[0 1 -1]]
+        >>> print(b)
+        [[0 1 -1]]
+        >>> a, b = lsap(cost_matrix, maximize)
+        >>> print(a)
+        [[0 1 2]]
+        >>> print(b)
+        [[0 1 2]]
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        super().__init__(name="LinearSumAssignment")
+        self.init_prim_io_names(inputs=['cost_matrix', 'dimension_limit', 'maximize'], outputs=['row_ind', 'col_ind'])

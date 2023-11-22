@@ -66,7 +66,7 @@ from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB, AdjustHue,
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
                         FusedAdaFactorWithGlobalNorm)
-from .linalg_ops import (Svd, Geqrf)
+from .linalg_ops import (Svd, Geqrf, LinearSumAssignment)
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
                        BitwiseAnd, BitwiseOr, Ger, BitwiseXor, Inv, Invert, ApproximateEqual,
                        InplaceAdd, InplaceSub, InplaceUpdateV2,
@@ -630,6 +630,7 @@ __all__ = [
     "Fills",
     "Gcd",
     "Geqrf",
+    "LinearSumAssignment",
     "GridSampler2D",
     "FractionalAvgPool",
     "FractionalMaxPool",

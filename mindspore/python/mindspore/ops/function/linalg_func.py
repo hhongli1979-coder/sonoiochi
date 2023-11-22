@@ -16,6 +16,7 @@
 """Operators for linalg function."""
 from __future__ import absolute_import
 
+import sys
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
 from mindspore.common.tensor import Tensor
@@ -29,7 +30,51 @@ from ..operations import linalg_ops
 from .._primitive_cache import _get_cache_prim
 
 
-__all__ = ['cond', 'eig', 'eigvals', 'geqrf', 'svd', 'pinv', 'qr']
+__all__ = ['linear_sum_assignment', 'cond', 'eig', 'eigvals', 'geqrf', 'svd', 'pinv', 'qr']
+
+
+def linear_sum_assignment(cost_matrix, maximize, dimension_limit=Tensor(sys.maxsize)):
+    """
+    Solve the linear sum assignment problem.
+
+    Args:
+        cost_matrix: 2-D Input Tensor.
+            The cost matrix of the bipartite graph.
+        maximize: 0-D Input bool Tensor.
+            Calculates a maximum weight matching if true.
+        dimension_limit: 0-D Input Tensor.
+            A scalar used to limit the actual size of the 1st dimension. Optimized for
+            padding scenes. Default means no dimension limit.
+
+    Returns:
+        1-D Output Tensors with 'row_idx' and 'col_idx'. An array of row indices and
+        one of corresponding column indices giving the optimal assignment. If specified
+        dimension_limit, padding value at the end would be -1.
+
+    Supported Platforms:
+        ``CPU``
+
+     Examples:
+        >>> import mindspore as ms
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> lsap = ops.linear_sum_assignment
+        >>> cost_matrix = Tensor(np.array([[2, 3, 3], [3, 2, 3], [3, 3, 2]])).astype("float64")
+        >>> dimension_limit = Tensor(2)
+        >>> maximize = Tensor(False)
+        >>> a, b = lsap(cost_matrix, maximize, dimension_limit)
+        >>> print(a)
+        [[0 1 -1]]
+        >>> print(b)
+        [[0 1 -1]]
+        >>> a, b = lsap(cost_matrix, maximize)
+        >>> print(a)
+        [[0 1 2]]
+        >>> print(b)
+        [[0 1 2]]
+    """
+    solve = _get_cache_prim(P.LinearSumAssignment)()
+    return solve(cost_matrix, dimension_limit, maximize)
 
 
 def cond(A, p=None):
