@@ -192,6 +192,7 @@ def get_aclnn_interface(class_name):
         'MatMul': 'aclnnMatmul',
         'MaskedFill': 'aclnnInplaceMaskedFillTensor',
         'GreaterEqual': 'aclnnGeTensor',
+        'Greater': 'aclnnGtTensor',
         'Less': 'aclnnLtTensor',
         'Sum': 'aclnnReduceSum',
     }
