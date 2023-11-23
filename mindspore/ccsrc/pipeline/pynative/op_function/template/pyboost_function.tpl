@@ -20,6 +20,7 @@ py::object ${func_name}(const py::args &args) {
           // Create op
           auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
           op->set_primitive(op_run_info->op_grad_info->op_prim);
+          op->SetStreamId();
 
           // Do mixed precision and implicit cast
           auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs(op_run_info, ${call_args});

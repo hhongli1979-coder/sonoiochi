@@ -1485,7 +1485,7 @@ void GradCommon::GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore
 }
 }  // namespace PyNativeAlgo
 
-void DispatchOp(const std::shared_ptr<FrontendTask> &task) {
+void DispatchOp(const std::shared_ptr<AsyncTask> &task) {
   auto forward_executor = PyNativeExecutor::GetInstance()->forward_executor();
   forward_executor->frontend_queue()->Push(task);
   if (!forward_executor->enable_async()) {
