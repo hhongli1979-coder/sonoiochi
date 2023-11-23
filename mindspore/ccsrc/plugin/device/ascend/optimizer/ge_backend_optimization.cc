@@ -58,6 +58,7 @@
 #include "plugin/device/ascend/optimizer/ir_fusion/adaptive_max_pool2d_fusion.h"
 #include "plugin/device/ascend/optimizer/ir_fission/ascend_convert_tuple_input_to_dynamic_input.h"
 #include "plugin/device/ascend/optimizer/backend_common_unify_mindir.h"
+#include "backend/common/pass/dynamic_sequence_ops_adaptation.h"
 
 namespace mindspore {
 namespace opt {
@@ -87,6 +88,7 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   opt_ge_pm->AddPass(std::make_shared<opt::DropoutGenMaskDepend>());
   opt_ge_pm->AddPass(std::make_shared<opt::ResizeBilinearAddAttr>());
   opt_ge_pm->AddPass(std::make_shared<opt::AscendConvertTupleInputToDynamicInput>(true, true));
+  opt_ge_pm->AddPass(std::make_shared<opt::DynamicSequenceOpsAdaptation>());
   opt_ge_pm->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
   opt_ge_pm->AddPass(std::make_shared<opt::UnfoldNestedTuple>());
   optimizer->AddPassManager(opt_ge_pm);

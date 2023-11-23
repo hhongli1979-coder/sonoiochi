@@ -394,6 +394,12 @@ ATTR_MAP(AddN) = {{kAttrDynInputSizes, ATTR_DESC(N, AnyTraits<std::vector<int64_
 OUTPUT_MAP(AddN) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AddN, kNameAddN, ADPT_DESC(AddN))
 
+// SequenceAddN
+CUST_INPUT_MAP(SequenceAddN) = {{1, INPUT_DESC(input_0)}};
+CUST_ATTR_MAP(SequenceAddN) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(SequenceAddN) = {{0, OUTPUT_DESC(output_data)}};
+REG_ADPT_DESC(SequenceAddN, "SequenceAddN", CUST_ADPT_DESC(SequenceAddN))
+
 // Mul
 INPUT_MAP(Mul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Mul) = EMPTY_ATTR_MAP;
