@@ -194,7 +194,7 @@ bool InsertDependForAllGatherParallel(const FuncGraphPtr &graph, const std::vect
     }
     if (!IsPrimitiveCNode(allgather_first_succ, prim::kPrimLoad)) {
       MS_LOG(DEBUG) << "AllGather successor node it not Load, but is: " << node->fullname_with_scope()
-                    << ", AllGather node:" << node->fullname_with_scope();
+                    << ", AllGather node1:" << node->fullname_with_scope();
       continue;
     }
     auto &pre_fusion_outputs = fusion_allgather_outputs[pre_fusion_id];
