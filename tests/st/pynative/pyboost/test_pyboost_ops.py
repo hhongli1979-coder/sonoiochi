@@ -14,8 +14,9 @@
 # ============================================================================
 import pytest
 import numpy as np
+import mindspore
 from mindspore import Tensor, context
-from mindspore.ops.auto_generate.gen_pyboost_func import neg
+from mindspore.ops.auto_generate.gen_pyboost_func import neg, erfinv
 
 
 @pytest.mark.level1
@@ -35,3 +36,19 @@ def test_neg_ascend():
     assert np.allclose(neg_output.asnumpy(), expect_output)
     assert np.allclose(x.__neg__().asnumpy(), expect_output)
     assert np.allclose(x.neg().asnumpy(), expect_output)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_erfinv_ascend():
+    """
+    Feature: test cast operator
+    Description: test erfinv run by pyboost
+    Expectation: success
+    """
+    context.set_context(device_target="Ascend")
+    x = Tensor([0, 0.5, -0.9], mindspore.float32)
+    output = erfinv(x)
+    assert np.allclose(output.asnumpy(), [0, 0.47693613, -1.1630869])
