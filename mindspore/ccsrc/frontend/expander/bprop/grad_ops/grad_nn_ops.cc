@@ -1094,7 +1094,7 @@ REG_BPROP_BUILDER("BiasAddGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) 
   NodePtr tile_mults = res[1];
 
   auto expanded_grad = ib->Reshape(dout, ib->TensorToTuple(expanded_shape));
-  auto tiled_grad = ib->Tile(expanded_grad, tile_mults);
+  auto tiled_grad = ib->Tile(expanded_grad, ib->TensorToTuple(tile_mults));
   return {tiled_grad, ib->OutZeros(format)};
 });
 

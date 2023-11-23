@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+# pylint: disable=C0111
 """Operators for nn."""
 from __future__ import absolute_import
 from __future__ import division
@@ -27,6 +28,8 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._tracefunc import PackFunc
 from mindspore.common._utils import is_shape_unknown
 from mindspore import _checkparam as validator
+from mindspore.common._stub_tensor import _convert_stub
+from mindspore._c_expression import pyboost_tile
 
 
 class ScalarDiv(Primitive):
@@ -802,7 +805,6 @@ class Tile(Primitive):
         """Initialize."""
 
     def check_elim(self, *args):
-        """Function for checking eliminate."""
         base_tensor, multiplier = args
         if not isinstance(base_tensor, Tensor):
             raise TypeError(f"For '{self.name}', the type of 'input_x' must be Tensor, "
@@ -819,6 +821,9 @@ class Tile(Primitive):
             return (True, ret)
         return (False, None)
 
+    def __call__(self, input_x, multiples):
+        return _convert_stub(pyboost_tile(self, [input_x, multiples]))
+
 
 def tile(input, multiples):
     r"""
@@ -827,9 +832,6 @@ def tile(input, multiples):
     Creates a new tensor by replicating `input` `multiples` times. The i'th dimension of
     output tensor has `input.shape[i] * multiples[i]` elements, and the values of `input`
     are replicated `multiples[i]` times along the i'th dimension.
-
-    Note:
-        The length of `multiples` must be greater or equal to the length of dimension in `input`.
 
     Args:
         input (Tensor): 1-D or higher dimensional Tensor. Set the shape of input tensor as
@@ -850,11 +852,13 @@ def tile(input, multiples):
           lengths are consistent. Such as set the shape of `input` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
           then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
           :math:`(1*y_1, ..., x_R*y_R, x_S*y_S)`.
+        - If `input.dim > d`, fill in multiple with 1 until their lengths are consistent. Such as set the
+          `multiple` as :math:`(1, ..., y_1, y_2, ..., y_S)`, then the shape of their corresponding positions
+          can be multiplied, and the shape of Outputs is :math:`(x_1*1, ..., x_R*y_R, x_S*y_S)`.
 
     Raises:
         TypeError: If `multiples` is not a tuple or its elements are not all int.
         ValueError: If the elements of `multiples` are not all greater than 0.
-        ValueError: If the length of `multiples` are smaller than the length of dimension in `input`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
