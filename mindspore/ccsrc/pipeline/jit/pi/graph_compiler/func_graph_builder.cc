@@ -22,25 +22,18 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "base/base.h"
 #include "frontend/operator/ops.h"
 #include "include/common/utils/python_adapter.h"
-#include "ir/anf.h"
-#include "ir/tensor.h"
-#include "ir/value.h"
 #include "ops/framework_ops.h"
 #include "ops/math_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/structure_ops.h"
 #include "pipeline/jit/pi/graph_compiler/func_wrapper.h"
-#include "pipeline/jit/pi/graph_compiler/pi_ir/ctrl_flow.h"
-#include "pipeline/jit/pi/graph_compiler/pi_ir/custom_nodes.h"
 #include "pipeline/jit/pi/graph_compiler/pi_ir/ir_mutator.h"
 #include "pipeline/jit/pi/graph_compiler/utils.h"
 #include "frontend/operator/composite/unpack_call.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/ps/parse/parse.h"
-#include "pipeline/jit/ps/parse/resolve.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
@@ -134,7 +127,7 @@ ir::NodePtr FuncGraphBuilder::Mutate_(const ir::ParameterPtr &node) {
     func_graph_->set_param_default_value(name, value_node);
   }
   assigned_vars_[name] = param;
-  if (!func_->IsMethod() || node->GetIndex() != 0) {
+  if (!param->abstract()->isa<abstract::AbstractFunction>()) {
     func_graph_->add_parameter(param);
   }
   return std::make_shared<MindNode>(param);
