@@ -21,6 +21,7 @@
 #include <utility>
 #include <unordered_map>
 #include <vector>
+#include <set>
 #include "pipeline/jit/pi/common.h"
 #include "pipeline/jit/pi/external.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
