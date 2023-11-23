@@ -41,7 +41,7 @@ std::make_shared<pynative::PyBoostDeviceTask>([this, op, ${call_args_with_tensor
   const auto &workspace_device_address = PyBoostUtils::CreateWorkSpaceDeviceAddress(kernel_mod, device_context, op_name());
   const auto &workspace_kernel_tensors = PyBoostUtils::GetKernelTensorFromAddress(workspace_device_address);
   // Do kernel launch
-  auto &stream = device::gpu::GPUDeviceManager::GetInstance().default_stream();
+  auto stream = device::gpu::GPUDeviceManager::GetInstance().GetStream(op->stream_id());
   MS_EXCEPTION_IF_NULL(stream);
   if (!kernel_mod->Launch(input_address_info.first, workspace_kernel_tensors, output_address_info.first, stream)) {
     MS_LOG(EXCEPTION) << "Launch kernel failed, name: " << op_name();
