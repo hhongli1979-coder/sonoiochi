@@ -1043,6 +1043,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return self
 
+    def vdot(self, other):
+        """
+        For details, please refer to :func:`mindspore.ops.vdot`.
+        """
+        return tensor_operator_registry.get('vdot')(self, other)
+
+
     def contiguous(self):
         """
         Converts a Tensor into a continuous-memory Tensor that contains the same data as the original Tensor.
@@ -1954,6 +1961,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.flatten`.
         """
         return tensor_operator_registry.get('flatten')(self, order, start_dim=start_dim, end_dim=end_dim)
+
+    def unflatten(self, axis, unflattened_size):
+        r"""
+        For details, please refer to :func:`mindspore.ops.unflatten`.
+        """
+        self._init_check()
+        return tensor_operator_registry.get('unflatten')(self, axis=axis, unflattened_size=unflattened_size)
 
     def float_power(self, other):
         r"""
@@ -3954,6 +3968,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         For details, please refer to :func:`mindspore.ops.conj`.
         """
         return tensor_operator_registry.get('conj')(self)
+
+    def conj_physical(self):
+        r"""
+        For details, please refer to :func:`mindspore.ops.conj_physical`.
+        """
+        return tensor_operator_registry.get('conj_physical')(self)
 
     def count_nonzero(self, axis=(), keep_dims=False, dtype=mstype.int32):
         r"""

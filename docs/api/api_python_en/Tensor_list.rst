@@ -87,6 +87,7 @@
     mindspore.Tensor.clip
     mindspore.Tensor.col2im
     mindspore.Tensor.conj
+    mindspore.Tensor.conj_physical
     mindspore.Tensor.contiguous
     mindspore.Tensor.copy
     mindspore.Tensor.copysign
@@ -332,6 +333,7 @@
     mindspore.Tensor.type
     mindspore.Tensor.type_as
     mindspore.Tensor.unbind
+    mindspore.Tensor.unflatten
     mindspore.Tensor.unfold
     mindspore.Tensor.unique_consecutive
     mindspore.Tensor.unique_with_pad
@@ -340,6 +342,7 @@
     mindspore.Tensor.unsorted_segment_prod
     mindspore.Tensor.unsqueeze
     mindspore.Tensor.var
+    mindspore.Tensor.vdot
     mindspore.Tensor.view
     mindspore.Tensor.view_as
     mindspore.Tensor.where

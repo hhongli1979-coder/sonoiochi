@@ -19,6 +19,7 @@
 from __future__ import absolute_import
 from mindspore import Tensor, CSRTensor, COOTensor
 from mindspore import dtype as mstype
+from mindspore import ops
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.common import mutable
 import mindspore.common._monad as monad
@@ -746,6 +747,11 @@ def flatten(x, order='C', *, start_dim=0, end_dim=-1):
         (24,)
     """
     return F.flatten(x, order, start_dim=start_dim, end_dim=end_dim)
+
+
+def unflatten(x, axis, unflattened_size):
+    """For details, please refer to :func:`mindspore.ops.unflatten`."""
+    return F.unflatten(x, axis=axis, unflattened_size=unflattened_size)
 
 
 def scatter(self, axis, index, src):
@@ -2880,6 +2886,13 @@ def view_as(input, other):
     return F.reshape(input, other.shape)
 
 
+def vdot(input, other):
+    """
+    For details, please refer to :func:`mindspore.ops.vdot`.
+    """
+    return ops.vdot(input, other)
+
+
 def bitwise_and(x, y):
     """Returns bitwise `and` of two tensors element-wise."""
     return F.bitwise_and(x, y)
@@ -4021,6 +4034,13 @@ def conj(input):
     Computes complex conjugate of the input element-wise.
     """
     return F.conj(input)
+
+
+def conj_physical(input):
+    r"""
+    Computes complex conjugate of the input element-wise.
+    """
+    return ops.conj_physical(input)
 
 
 def cross(input, other, dim=None):

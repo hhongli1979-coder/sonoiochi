@@ -5379,7 +5379,7 @@ def _check_var_std_input(input, ddof, keepdims, axis, cls_name):
     return axis
 
 
-def vander(x, N=None):
+def vander(x, N=None, increasing=False):
     """
     Generates a Vandermonde matrix. The columns of the output matrix are powers of the input vector.
     The i-th output column is the input vector raised element-wise to the power of :math:`N - i - 1`.
@@ -5388,6 +5388,8 @@ def vander(x, N=None):
         x (Tensor): 1-D input array.
         N (int, optional): Number of columns in the output. Default: ``None``,
             `N` will be assigned as :math:`len(x)`.
+        increasing (bool, optional): Order of the powers of the columns. If ``True`` , the powers increase
+            from left to right, if ``False`` the powers increase from right to left. Default: ``False``.
 
     Returns:
         Tensor, the columns are :math:`x^0, x^1, ..., x^{(N-1)}`.
@@ -5410,11 +5412,11 @@ def vander(x, N=None):
          [9.   3.   1.]
          [25.  5.   1.]]
         >>> a = Tensor([1., 2., 3., 5.])
-        >>> print(ops.vander(a))
+        >>> print(ops.vander(a, increasing=True))
         [[1.    1.   1.   1.]
-         [8.    4.   2.   1.]
-         [27.   9.   3.   1.]
-         [125.  25.  5.   1.]]
+         [1.    2.   4.   8.]
+         [1.    3.   9.   27.]
+         [1.    5.   25.  125.]]
     """
     if not isinstance(x, Tensor):
         raise TypeError(
@@ -5430,7 +5432,10 @@ def vander(x, N=None):
     if N <= 0:
         raise ValueError(
             f"For vander, N must be greater than 0, but got {N}.")
-    exponent = ops.range(Tensor(N - 1), Tensor(-1), Tensor(-1))
+    if increasing:
+        exponent = Tensor(list(range(int(N))))
+    else:
+        exponent = ops.range(Tensor(N - 1), Tensor(-1), Tensor(-1))
     x = F.expand_dims(x, 1)
     exponent = F.expand_dims(exponent, 0)
     return F.tensor_pow(x, exponent)
@@ -10391,7 +10396,7 @@ def trapezoid_tensor(y, x, dim):
     return dotrapezoid_tensor(y, dx, dim)
 
 
-def trapezoid(y, dx, dim):
+def _trapezoid(y, dx, dim):
     if y.shape[dim] == 0:
         return zeros_like_except(y, dim)
     return dotrapezoid(y, dx, dim)
@@ -10416,6 +10421,16 @@ def select_(feat, dim, index):
 
 def trapz(y, x=None, *, dx=1.0, dim=-1):
     r"""
+    Alias for :func:`mindspore.ops.trapezoid` .
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+    """
+    return trapezoid(y, x, dx=dx, dim=dim)
+
+
+def trapezoid(y, x=None, *, dx=None, dim=-1):
+    r"""
     Integrates `y(x)` along given dim using trapezoidal rule.
     By default x-dim distances between points will be 1.0,
     alternatively they can be provided with `x` array or with `dx` scalar.
@@ -10433,7 +10448,7 @@ def trapz(y, x=None, *, dx=1.0, dim=-1):
 
     Keyword Args:
         dx (float, optional): The spacing between sample points when `x` is None. If `x` is specified,
-            `dx` does not take effect. Default: ``1.0`` .
+            `dx` does not take effect. If it is ``None``, the value is considered as ``1.0``. Default: ``None`` .
         dim (int, optional): The dim along which to integrate. Default: ``-1`` .
 
     Returns:
@@ -10457,25 +10472,25 @@ def trapz(y, x=None, *, dx=1.0, dim=-1):
         >>> from mindspore import Tensor, ops
         >>> y = Tensor(np.array([[1., 1., 1.], [1., 1., 1.], [1., 1., 1.]]).astype(np.float32))
         >>> x = Tensor(np.array([[1, 2, 3], [1, 3, 5], [1, 4, 7]]).astype(np.float32))
-        >>> output = ops.trapz(y, x)
+        >>> output = ops.trapezoid(y, x)
         >>> print(output)
         [2. 4. 6.]
     """
-
+    dx = 1.0 if dx is None else dx
     if not isinstance(y, (Tensor, Tensor_)):
-        raise TypeError(f"For `trapz`, the input `y` must be Tensor, but get {type(y)}.")
+        raise TypeError(f"For `trapezoid`, the input `y` must be Tensor, but get {type(y)}.")
     if not isinstance(dx, float):
-        raise TypeError(f"For `trapz`, the input `dx` must be float, but get f{type(dx)}.")
+        raise TypeError(f"For `trapezoid`, the input `dx` must be float, but get f{type(dx)}.")
     if not isinstance(dim, int):
-        raise TypeError(f"For `trapz`, the input `dim` must be int, but get {type(dim)}.")
+        raise TypeError(f"For `trapezoid`, the input `dim` must be int, but get {type(dim)}.")
     if not _check_is_float(y.dtype):
         y = P.Cast()(y, mstype.float32)
     _check_dim_in_range(dim, y.ndim)
     dim = dim + y.ndim if dim < 0 else dim
     if x is None:
-        return trapezoid(y, dx, dim)
+        return _trapezoid(y, dx, dim)
     if not isinstance(x, (Tensor, Tensor_)):
-        raise TypeError(f"For `trapz`, the input `x` must be Tensor, but get {type(x)}.")
+        raise TypeError(f"For `trapezoid`, the input `x` must be Tensor, but get {type(x)}.")
     x = P.Cast()(x, mstype.float32)
     return trapezoid_tensor(y, x, dim)
 
@@ -10672,6 +10687,43 @@ def conj(input):
     """
     if not isinstance(input, (Tensor, Tensor_)):
         raise TypeError("For conj op, input must be Tensor.")
+    return conj_(input)
+
+
+def conj_physical(input):
+    """
+    Returns a tensor of complex numbers that are the complex conjugate of each element in input.
+    The complex numbers in input must be of the form a + bj, where a is the real part and b is the imaginary part.
+
+    The complex conjugate returned by this operation is of the form a - bj.
+
+    If `input` is not a complex number, it returns itself.
+
+    Args:
+        input (Tensor): The input tensor to compute to.
+
+    Returns:
+        Tensor, has the same dtype as the `input`.
+
+    Raises:
+        TypeError: If the `input` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
+        >>> output = ops.conj_physical(x)
+        >>> print(output)
+        (1.3-0.4j)
+    """
+    if not isinstance(input, Tensor):
+        raise TypeError(f"For conj_physical, input must be Tensor, but got {type(input)}.")
+    if input.dtype == mstype.bool_:
+        return input
     return conj_(input)
 
 
@@ -11243,6 +11295,58 @@ def polygamma(n, input):
         [ 0.37446456 15.49884838]
     """
     return poly_gamma_(n, input)
+
+
+def isin(elements, test_elements, *, assume_unique=False, invert=False):
+    r"""
+    Compute whether each element in `elements` is present in `test_elements` using broadcasting only on `elements`.
+
+    Args:
+        elements (Union[int, float, bool, list, tuple, Tensor]): Input array.
+        test_elements (Union[int, float, bool, list, tuple, Tensor]): The values against
+            which to test each value of `elements`.
+        assume_unique (bool, optional): Whether to assume that the elements in `test_elements` is unique.
+            If true, assumes `test_elements` contain unique elements, which can speed up the calculation.
+            Default: ``False``.
+        invert (boole, optional): If True, the values in the returned array are
+            inverted, as if calculating `elements` not in `test_elements`. Default: ``False`` .
+
+    Returns:
+        Returns a boolean Tensor of the same shape as `elements` that is True where an element of
+        `elements` is in `test_elements` and False otherwise.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore as ms
+        >>> import mindspore.ops as ops
+        >>> elements = ms.Tensor([[0, 2], [4, 6]])
+        >>> test_elements = [1, 2, 4, 8]
+        >>> mask = ops.isin(elements, test_elements)
+        >>> print(mask)
+        [[False  True]
+        [ True False]]
+        >>> mask = ops.isin(elements, test_elements, invert=True)
+        >>> print(mask)
+        [[ True False]
+        [False  True]]
+
+    """
+    if not isinstance(elements, Tensor):
+        elements = Tensor(elements)
+    if not isinstance(test_elements, Tensor):
+        test_elements = Tensor(test_elements)
+    ar1 = ops.expand_dims(elements.ravel(), -1)
+    ar2 = test_elements.ravel()
+    if not assume_unique:
+        ar2, _ = ops.unique(ar2)
+    included = ops.equal(ar1, ar2).astype(mstype.float32)
+    res = ops.reduce_sum(included, -1).astype(mstype.bool_)
+    if invert:
+        res = ops.logical_not(res)
+    res = res.reshape_as(elements)
+    return res
 
 
 def isinf(input):
@@ -12635,6 +12739,52 @@ def _calc_new_shape(shape, axes, position=0):
     return new_shape, transpose_perm, free_dims
 
 
+def tensordot(a, b, dims=2):
+    """
+    Dot multiply Tensor `a` and `b` on the specified `dims` .
+
+    Args:
+        a (Tensor): First input tensor.
+        b (Tensor): Second input tensor.
+        dims (Union[int, tuple(tuple(int)), list(list(int))], optional): Specify `a` and `b` calculation
+            axes. `dims` can be a single value or a tuple or list of length 2. When `dims` is a tuple or
+            list with a length of 2, the first member of `dims` is the dimensions selected for `a` , and the second
+            member is the dimensions selected for `b` . The dimensions selected in both inputs
+            must match each other. The number of dimensions specified by `a` and `b` must be the same,
+            and the values must be within the range of the dimensions of `a` and `b` .
+            When dims is the value of ``N``, the last ``N`` dimensions of `a` and
+            the first ``N`` dimensions of `b` are dotted. Default: ``2`` .
+
+            - :math:`dims=0` leads to outer product.
+            - :math:`dims=1` is the same as :math:`dims=((1,),(0,))` where both `a` and `b` are 2D.
+            - :math:`dims=2` is the same as :math:`dims=((1,2),(0,1))` where both `a` and `b` are 3D.
+
+    Returns:
+        Tensor, the shape of the output tensor is :math:`(N + M)`, where :math:`N` and :math:`M` are the free axes not
+        contracted in both inputs.
+
+    Raises:
+        TypeError: If `a` or `b` is not a Tensor.
+        TypeError: If `dims` is not one of the following: int, tuple, list.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import Tensor, ops
+        >>> import mindspore
+        >>> import numpy as np
+        >>> input_x1 = Tensor(np.ones(shape=[1, 2, 3]), mindspore.float32)
+        >>> input_x2 = Tensor(np.ones(shape=[3, 1, 2]), mindspore.float32)
+        >>> output = ops.tensordot(input_x1, input_x2, ((0,1),(1,2)))
+        >>> print(output)
+        [[2. 2. 2.]
+         [2. 2. 2.]
+         [2. 2. 2.]]
+    """
+    return tensor_dot(a, b, dims)
+
+
 def tensor_dot(x1, x2, axes):
     """
     Computation of Tensor contraction on arbitrary axes between tensors `a` and `b`.
@@ -12700,6 +12850,54 @@ def tensor_dot(x1, x2, axes):
     mul_result = matmul_op(x1_reshaped, x2_reshaped)
     final_result = reshape_(mul_result, output_shape)
     return final_result
+
+
+def vdot(input, other):
+    r"""
+    Compute the dot product of two 1D vectors along the dimension.
+
+    The formula of calculation is as follows.
+    :math:`\bar{x_{i}}` represents the conjugate for complex vectors, and it is the raw value for real vectors.
+
+    .. math::
+
+        \sum_{i=1}^{n} \bar{x_{i}}{y_{i}}
+
+    Args:
+        input (Tensor): The first input, must be 1D, if complex, uses its conjugate.
+        other (Tensor): The second input, must be 1D.
+
+    Returns:
+        Tensor, the result of vdot.
+
+    Raises:
+        TypeError: If `input` or `other` is not a Tensor.
+        RunTimeError: If `input` or `other` is not a 1D Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Note:
+        Currently, complex numbers are not supported on GPU.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> from mindspore import ops
+        >>> x1 = ms.Tensor([2., 3.])
+        >>> y1 = ms.Tensor([4., 5.])
+        >>> out = ops.vdot(x1, y1)
+        >>> print(out)
+        23.0
+        >>> x2 = ms.Tensor([1 - 2j, 3 + 4j])
+        >>> y2 = ms.Tensor([2 + 2j, 3 - 4j])
+        >>> out = ops.vdot(x2, y2)
+        >>> print(out)
+        (-9-18j)
+    """
+    if ops.rank(input) != 1 or ops.rank(other) != 1:
+        raise RuntimeError(f"For vdot, 'input' and 'other' must be 1D, but got 'input' {ops.rank(input)}D "
+                           f"and 'other' {ops.rank(other)}D.")
+    return vecdot(input, other)
 
 
 def vecdot(x, y, *, axis=-1):
@@ -13329,6 +13527,7 @@ __all__ = [
     'view_as_real',
     'vstack',
     'vander',
+    'vdot',
     'row_stack',
     'var',
     'var_mean',
@@ -13356,10 +13555,12 @@ __all__ = [
     'baddbmm',
     'bmm',
     'trapz',
+    'trapezoid',
     'cholesky',
     'cholesky_inverse',
     'cholesky_solve',
     'conj',
+    'conj_physical',
     'cosine_similarity',
     'cov',
     'cross',
@@ -13371,6 +13572,7 @@ __all__ = [
     'greater_equal',
     'igamma',
     'igammac',
+    'isin',
     'isinf',
     'logical_xor',
     'imag',
@@ -13402,6 +13604,7 @@ __all__ = [
     'ifftn',
     'count_nonzero',
     'tensor_dot',
+    'tensordot',
     'vecdot',
     'dot',
     'batch_dot',
