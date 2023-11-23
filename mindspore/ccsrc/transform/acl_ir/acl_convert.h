@@ -67,17 +67,16 @@ class AclConverter {
  public:
   void ConvertToAclOpType(const std::string &prim_name);
   void ResizeAclOpInputs(const PrimitivePtr &prim);
-  void ConvertToAclInput(const PrimitivePtr &prim, const AclInputToHost &host_inputs,
-                         const std::vector<KernelTensor *> &inputs, const std::vector<TensorParams> &input_params);
+  void ConvertToAclInput(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
+                         const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<KernelTensor *> &outputs,
                           const std::vector<TensorParams> &output_params);
 
   void ConvertValueDependToHostInput(const std::string &kernel_name, const std::vector<KernelTensor *> &inputs,
                                      const std::vector<TensorParams> &input_params,
-                                     const std::set<int64_t> &value_depend_args, AclInputToHost *inputs_on_host);
+                                     const std::set<int64_t> &value_depend_args);
 
-  void ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &kernel_name,
-                             AclInputToHost *inputs_on_host);
+  void ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &kernel_name);
   void ConvertInputToAclAttr(const std::vector<KernelTensor *> &inputs, const std::string &kernel_name);
   void ConvertInputToAclAttr(const AclInputToHost &inputs, const std::string &kernel_name);
   void ConvertToAclAttr(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &prim_name,
@@ -119,6 +118,7 @@ class AclConverter {
   void AclRunnerAddAttr(const std::string &attrName, T value);
 
   AclRunner runner_;
+  AclInputToHost input_on_host_;
 
   std::vector<AclDumpString> input_str_;
   std::vector<AclDumpString> output_str_;
