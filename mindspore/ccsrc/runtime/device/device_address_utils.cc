@@ -772,6 +772,9 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
                                                                 const tensor::TensorPtr &tensor,
                                                                 const std::string &input_name) {
   MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->device_address() != nullptr) {
+    return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  }
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &abs = tensor->ToAbstract();
   auto shape = abs->GetShape();

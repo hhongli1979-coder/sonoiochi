@@ -65,8 +65,6 @@ std::vector<T> ConvertValueTupleToVector(const ValueTuplePtr &tuple) {
   return result;
 }
 
-std::vector<device::DeviceAddressPtr> BACKEND_EXPORT PrepareOpOutputs(DeviceContext *device_context,
-                                                                      const std::vector<TensorPtr> &outputs);
 std::vector<device::DeviceAddressPtr> BACKEND_EXPORT
 PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
                  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises);
