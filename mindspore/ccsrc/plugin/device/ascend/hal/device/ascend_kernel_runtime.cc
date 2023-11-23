@@ -141,6 +141,7 @@ void AscendKernelRuntime::SetContext() {
   if (thread_local_rt_context == rt_context_) {
     return;
   }
+
   auto ret = aclrtSetCurrentContext(rt_context_);
   thread_local_rt_context = rt_context_;
   if (ret != ACL_ERROR_NONE) {
