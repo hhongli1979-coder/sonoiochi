@@ -13,14 +13,16 @@
 # limitations under the License.
 # ============================================================================
 """msprof PROF data export api file"""
+import csv
 import os
 import shutil
 from collections import defaultdict
 from subprocess import CalledProcessError, TimeoutExpired
 from subprocess import Popen, PIPE
-import csv
-from mindspore import log as logger
+
 from mindspore.profiler.common.util import get_file_path
+
+from mindspore import log as logger
 
 
 class AscendMsprofExporter:
@@ -67,6 +69,11 @@ class AscendMsprofExporter:
                 for iteration_id in value:
                     msprof_export_cmd = self._msprof_command_generator(self.prof_root_dir, model_id, iteration_id)
                     self._run_cmd(msprof_export_cmd)
+
+            msprof_analyze_cmd = [self._msprof_cmd, "--analyze=on", "--rule=communication,communication_matrix",
+                                  "--output={}".format(self.prof_root_dir)]
+            self._run_cmd(msprof_analyze_cmd)
+
             self._check_export_files(self.source_path, model_iteration_dict)
 
     def _run_cmd(self, cmd, raise_error=True):
