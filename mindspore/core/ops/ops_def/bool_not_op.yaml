@@ -6,3 +6,4 @@ bool_not:
   returns:
     output:
       dtype: number
+      infer_type_rule: bool

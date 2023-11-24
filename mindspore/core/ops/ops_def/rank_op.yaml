@@ -6,6 +6,7 @@ rank:
     returns:
         output:
             dtype: int
+            infer_type_rule: int64
     class:
         disable: true
     function:

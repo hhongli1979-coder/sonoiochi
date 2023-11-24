@@ -32,9 +32,12 @@ batch_norm_grad_grad:
     returns:
         dx:
             dtype: tensor
+            infer_type_rule: $0
         ddy:
             dtype: tensor
+            infer_type_rule: $1
         dscale:
             dtype: tensor
+            infer_type_rule: $2
     function:
         disable: True

@@ -10,7 +10,9 @@ eig:
   returns:
     eigen_values:
       dtype: tensor
+      infer_type_rule: custom
     eigen_vectors:
       dtype: tensor
+      infer_type_rule: custom
   function:
     name: eig_

@@ -6,3 +6,4 @@ non_zero:
     returns:
         y:
             dtype: tensor
+            infer_type_rule: int64

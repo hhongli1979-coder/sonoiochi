@@ -6,6 +6,7 @@ scalar_log:
     returns:
         output:
             dtype: number
+            infer_type_rule: float32
     class:
         disable: true
     function:

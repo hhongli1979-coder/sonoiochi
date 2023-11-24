@@ -12,3 +12,4 @@ logit_grad:
     returns:
         input_grad:
             dtype: tensor
+            infer_type_rule: $0

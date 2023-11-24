@@ -13,5 +13,6 @@ resize_linear_1d_grad:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $1
   class:
     name: ResizeLinear1DGrad

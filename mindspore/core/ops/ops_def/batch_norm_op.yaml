@@ -30,14 +30,19 @@ batch_norm:
     returns:
         output_x:
             dtype: tensor
+            infer_type_rule: $0
         batch_mean:
             dtype: tensor
+            infer_type_rule: $0
         batch_variance:
             dtype: tensor
+            infer_type_rule: $0
         reserve_space_1:
             dtype: tensor
+            infer_type_rule: $0
         reserve_space_2:
             dtype: tensor
+            infer_type_rule: $0
     class:
         disable: True
     function:

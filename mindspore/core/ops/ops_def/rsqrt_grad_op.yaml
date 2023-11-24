@@ -8,5 +8,6 @@ rsqrt_grad:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $1
   function:
     name: _rsqrt_grad

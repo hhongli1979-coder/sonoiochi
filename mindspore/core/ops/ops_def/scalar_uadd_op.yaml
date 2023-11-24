@@ -6,6 +6,7 @@ scalar_uadd:
     returns:
         output:
             dtype: number
+            infer_type_rule: custom
     class:
         disable: true
     function:

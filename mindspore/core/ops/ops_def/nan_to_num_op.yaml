@@ -18,5 +18,6 @@ nan_to_num:
     returns:
         output: 
             dtype: tensor
+            infer_type_rule: $0
     function:
         name: nan_to_num_

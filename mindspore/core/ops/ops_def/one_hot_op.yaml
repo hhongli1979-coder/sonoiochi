@@ -16,5 +16,6 @@ one_hot:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: $2
     function:
         name: one_hot_

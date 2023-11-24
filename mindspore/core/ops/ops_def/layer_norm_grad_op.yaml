@@ -22,7 +22,10 @@ layer_norm_grad:
   returns:
     pd_x:
       dtype: tensor
+      infer_type_rule: $0
     pd_gamma:
       dtype: tensor
+      infer_type_rule: $4
     pd_beta:
       dtype: tensor
+      infer_type_rule: $4

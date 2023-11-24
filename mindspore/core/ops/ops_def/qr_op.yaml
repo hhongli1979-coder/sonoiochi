@@ -10,7 +10,9 @@ qr:
     returns:
         q:
             dtype: tensor
+            infer_type_rule: $0
         r:
             dtype: tensor
+            infer_type_rule: $0
     function:
         name: qr_

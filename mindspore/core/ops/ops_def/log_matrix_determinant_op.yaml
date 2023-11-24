@@ -6,5 +6,7 @@ log_matrix_determinant:
     returns:
         sign:
             dtype: tensor
+            infer_type_rule: $0
         output:
             dtype: tensor
+            infer_type_rule: $0

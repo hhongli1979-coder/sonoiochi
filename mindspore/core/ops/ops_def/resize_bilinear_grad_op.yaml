@@ -16,3 +16,4 @@ resize_bilinear_grad:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $1

@@ -6,5 +6,6 @@ ones_like:
     returns:
         y:
             dtype: tensor
+            infer_type_rule: $0
     function:
         name: ones_like_

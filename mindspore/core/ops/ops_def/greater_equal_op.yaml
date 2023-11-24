@@ -13,5 +13,6 @@ greater_equal:
         output: 
             dtype: tensor
             type_cast: bool
+            infer_type_rule: bool
     dispatch:
         enable: False

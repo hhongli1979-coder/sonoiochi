@@ -23,6 +23,7 @@ nllloss_grad:
     returns:
         logits_grad:
             dtype: tensor
+            infer_type_rule: $0
     class:
         name: NLLLossGrad
 

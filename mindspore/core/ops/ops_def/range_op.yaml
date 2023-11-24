@@ -17,3 +17,4 @@ range:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: custom

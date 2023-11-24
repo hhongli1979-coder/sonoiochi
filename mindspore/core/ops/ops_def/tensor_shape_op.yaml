@@ -6,3 +6,4 @@ tensor_shape:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: int64

@@ -20,5 +20,7 @@ minimum_grad:
     returns:
         y1: 
             dtype: tensor
+            infer_type_rule: $0
         y2: 
             dtype: tensor
+            infer_type_rule: $0

@@ -8,3 +8,4 @@ sqrt_grad:
     returns:
         z: 
             dtype: tensor
+            infer_type_rule: $1

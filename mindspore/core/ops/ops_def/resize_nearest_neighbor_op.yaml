@@ -18,3 +18,4 @@ resize_nearest_neighbor:
     returns:
         image_out:
             dtype: tensor
+            infer_type_rule: $0

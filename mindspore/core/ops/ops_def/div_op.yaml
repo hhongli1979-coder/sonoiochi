@@ -12,6 +12,7 @@ div:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: custom[BinaryOpInferType]
     function:
         name: div_
     dispatch:

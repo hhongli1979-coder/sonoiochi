@@ -12,3 +12,4 @@ gather_d_grad_v2:
   returns:
     dx:
       dtype: tensor
+      infer_type_rule: $0

@@ -6,6 +6,7 @@ gelu:
     returns:
         output: 
             dtype: tensor
+            infer_type_rule: $0
     class:
         name: GeLU
     function:

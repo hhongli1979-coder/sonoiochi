@@ -10,5 +10,6 @@ lin_space:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $0
   function:
     name: lin_space_

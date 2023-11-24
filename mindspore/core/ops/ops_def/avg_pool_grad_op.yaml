@@ -30,5 +30,6 @@ avg_pool_grad:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: $0
     function:
         name: _avg_pool_grad

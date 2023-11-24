@@ -22,5 +22,6 @@ grid_sampler_2d:
     returns:
         output: 
             dtype: tensor
+            infer_type_rule: $0
     class:
         name: GridSampler2D

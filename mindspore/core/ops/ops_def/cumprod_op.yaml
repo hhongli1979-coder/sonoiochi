@@ -16,3 +16,4 @@ cum_prod:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $0
