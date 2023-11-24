@@ -24,17 +24,15 @@ import inspect
 
 from mindspore.nn import Cell
 from mindspore import log as logger
-from .node import Node, TreeNode, ControlFlow, CallFunction
-from .api.node_type import NodeType
-from .ast_helpers import AstModifier, AstReplacer, StrChecker, AstFinder, AstClassFinder, AstFunctionFinder
-from .api.scoped_value import ScopedValue, ValueType
 from .symbol_tree_dumper import SymbolTreeDumper
-from .node.node_topological_manager import TopoManager
-from .namer import TargetNamer, NodeNamer, ClassNamer
-from .common.observer import Observer
-from .common.observable import Observable
-from .common.event import Event
-from .node.node_manager import NodeManager
+from ..node import Node, TreeNode, ControlFlow, CallFunction, NodeManager
+from ..api.node_type import NodeType
+from ..api.scoped_value import ScopedValue, ValueType
+from ..ast_helpers import AstModifier, AstReplacer, StrChecker, AstFinder, AstClassFinder, AstFunctionFinder
+from ..common.namer import TargetNamer, NodeNamer, ClassNamer
+from ..common.observer import Observer
+from ..common.observable import Observable
+from ..common.event import Event
 
 if sys.version_info >= (3, 9):
     import ast as astunparse # pylint: disable=reimported, ungrouped-imports
@@ -227,7 +225,7 @@ class SymbolTree(Observer, Observable, NodeManager):
                 if class_str not in classes:
                     classes.add(node.name)
                     return node
-                return
+                return None
 
             def visit_Try(self, node: ast.Try) -> Any:
                 if isinstance(node.body[0], (ast.Import, ast.ImportFrom)):
@@ -235,14 +233,14 @@ class SymbolTree(Observer, Observable, NodeManager):
                     if import_str not in imports:
                         imports.add(import_str)
                         return node
-                return
+                return None
 
             def visit_Import(self, node: ast.Import) -> Any:
                 import_str = astunparse.unparse(node)
                 if import_str not in imports:
                     imports.add(import_str)
                     return node
-                return
+                return None
 
             def visit_ImportFrom(self, node: ast.ImportFrom) -> Any:
                 """
@@ -263,7 +261,7 @@ class SymbolTree(Observer, Observable, NodeManager):
                     # remove "__future__" module
                     if node.module == '__future__':
                         futures.add(node.module)
-                        return
+                        return None
                     # remove modules which have been defined in the code file
                     # it occurs when class A is a father class and other sub-classes import A
                     for alias in node.names[:]:
@@ -271,9 +269,9 @@ class SymbolTree(Observer, Observable, NodeManager):
                             node.names.remove(alias)
                     # if the alias(es) in node.names are all removed, this import statement should be removed
                     if not node.names:
-                        return
+                        return None
                     return node
-                return
+                return None
 
         get_node_handler = TransImportNode()
         get_node_handler.generic_visit(module_ast)
@@ -520,7 +518,13 @@ class SymbolTree(Observer, Observable, NodeManager):
             return []
         if real_node.get_node_type() == NodeType.Output:
             return []
-        return TopoManager.get_node_users(real_node)
+        node_users = []
+        for target_users in real_node.get_target_users().values():
+            if not target_users:
+                continue
+            if target_users not in node_users:
+                node_users.extend(target_users)
+        return node_users
 
     def before(self, node_or_name: Union[Node, str]) -> Position:
         """
@@ -719,7 +723,7 @@ class SymbolTree(Observer, Observable, NodeManager):
         # check param_name duplicated
         if node_manager is None:
             node_manager = self
-        for input_node in node_manager._inputs:
+        for input_node in node_manager.get_inputs():
             targets = input_node.get_targets()
             if len(targets) != 1:
                 raise RuntimeError("targets should have 1 elements")
@@ -1025,7 +1029,7 @@ class SymbolTree(Observer, Observable, NodeManager):
             logger.warning("print_node_tabulate relies on the library `tabulate`, "
                            "which could not be found on this machine. Run `pip "
                            "install tabulate` to install the library.")
-            return ""
+            return
         print(NodeManager.dump(self, self.get_manager_name()))
         if all_nodes:
             node_managers = [self]
@@ -1427,7 +1431,7 @@ class SymbolTree(Observer, Observable, NodeManager):
                 time.sleep(0.5)
                 i += 1
         if not tmp_module:
-            logger.error(f"load module {tmp_module_name} failed.")
+            raise ImportError(f"load module {tmp_module_name} failed.")
         # Save new module to sys.modules to support inspect.getsource().
         sys.modules[tmp_module_name] = tmp_module
         network_cls = getattr(tmp_module, self._opt_cls_name)
@@ -1457,6 +1461,7 @@ class SymbolTree(Observer, Observable, NodeManager):
         for c in cells:
             new_net.insert_child_to_cell(c, self._origin_network.name_cells()[c])
         # merge primitives
+        # pylint: disable=protected-access
         primitives = self._cal_difference_set(self._origin_network._primitives.keys(), new_net._primitives.keys())
         for p in primitives:
-            new_net._primitives[p] = self._origin_network._primitives[p]
+            new_net._primitives[p] = self._origin_network._primitives[p] # pylint: disable=protected-access
