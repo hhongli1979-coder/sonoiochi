@@ -15,7 +15,6 @@
  */
 
 #include "src/litert/delegate/coreml/op/convolution_coreml.h"
-#include <cmath>
 #include "src/litert/delegate/delegate_utils.h"
 namespace mindspore::lite {
 int ConvolutionCoreMLOp::IsSupport() {

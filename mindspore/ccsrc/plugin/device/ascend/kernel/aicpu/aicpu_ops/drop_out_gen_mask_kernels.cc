@@ -373,7 +373,7 @@ uint32_t DropOutGenMaskKernel::DoCompute() {
 #else  // compiled on x86 arch
 
 uint32_t DropOutGenMaskKernel::DoCompute() {
-  std::default_random_engine te(time(0));
+  std::default_random_engine te(time(nullptr));
   std::bernoulli_distribution b(keep_prob_);
   const uint8_t mask[8] = {0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01};
   uint64_t byteCount = count_ >> 3;

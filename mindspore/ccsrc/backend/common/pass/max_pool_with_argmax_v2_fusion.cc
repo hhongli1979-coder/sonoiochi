@@ -16,9 +16,6 @@
 
 #include "backend/common/pass/max_pool_with_argmax_v2_fusion.h"
 
-#include <memory>
-#include <string>
-
 #include "utils/ms_context.h"
 #include "mindspore/core/ops/conv_pool_ops.h"
 #include "include/common/utils/anfalgo.h"

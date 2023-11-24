@@ -15,12 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/selu_cpu_kernel.h"
-#include <vector>
-#include <algorithm>
-#include <utility>
-#include <memory>
-#include <map>
-#include <functional>
 
 namespace mindspore {
 namespace kernel {

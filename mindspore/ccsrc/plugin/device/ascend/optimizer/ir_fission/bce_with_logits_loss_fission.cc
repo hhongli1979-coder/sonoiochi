@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/bce_with_logits_loss_fission.h"
-#include <vector>
-#include <memory>
-#include <string>
-#include <algorithm>
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/lite_ops.h"

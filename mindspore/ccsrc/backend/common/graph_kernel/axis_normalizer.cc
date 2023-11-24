@@ -17,7 +17,6 @@
 
 #include <memory>
 #include <unordered_map>
-#include <vector>
 
 #include "backend/common/graph_kernel/adapter/callback_impl.h"
 #include "backend/common/graph_kernel/graph_kernel_helper.h"

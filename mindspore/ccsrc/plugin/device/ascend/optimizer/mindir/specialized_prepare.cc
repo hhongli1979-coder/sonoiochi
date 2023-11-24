@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/ascend/optimizer/mindir/specialized_prepare.h"
-#include <vector>
+#include <memory>
 #include "mindspore/core/ops/other_ops.h"
 
 namespace mindspore {

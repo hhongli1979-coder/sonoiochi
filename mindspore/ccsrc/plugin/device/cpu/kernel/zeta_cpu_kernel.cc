@@ -15,9 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/zeta_cpu_kernel.h"
-#include <functional>
-#include <vector>
-#include <algorithm>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "unsupported/Eigen/CXX11/Tensor"

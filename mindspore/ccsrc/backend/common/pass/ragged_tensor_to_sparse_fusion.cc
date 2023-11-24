@@ -16,9 +16,6 @@
 
 #include "backend/common/pass/ragged_tensor_to_sparse_fusion.h"
 
-#include <vector>
-#include <memory>
-
 #include "mindspore/core/ops/sparse_ops.h"
 #include "include/common/utils/anfalgo.h"
 

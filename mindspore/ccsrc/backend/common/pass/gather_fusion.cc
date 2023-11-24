@@ -16,8 +16,6 @@
 
 #include "backend/common/pass/gather_fusion.h"
 
-#include <memory>
-
 #include "mindspore/core/ops/array_ops.h"
 #include "include/common/utils/anfalgo.h"
 

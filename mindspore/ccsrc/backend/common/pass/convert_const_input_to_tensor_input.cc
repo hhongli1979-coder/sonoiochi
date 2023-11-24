@@ -16,7 +16,6 @@
 #include "backend/common/pass/convert_const_input_to_tensor_input.h"
 #include <memory>
 #include <set>
-#include <vector>
 
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/kernel_graph.h"

@@ -15,7 +15,8 @@
  */
 
 #include "plugin/device/gpu/kernel/sparse/dense_to_csr_sparse_matrix_gpu_kernel.h"
-#include <utility>
+#include <algorithm>
+#include <map>
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 
 namespace mindspore {

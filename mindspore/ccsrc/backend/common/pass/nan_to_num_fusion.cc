@@ -16,9 +16,6 @@
 
 #include "backend/common/pass/nan_to_num_fusion.h"
 
-#include <memory>
-#include <limits>
-
 #include "mindspore/core/ops/math_ops.h"
 #include "include/common/utils/anfalgo.h"
 
