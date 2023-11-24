@@ -29,8 +29,8 @@ class MIND_API KVCacheMgr : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(KVCacheMgr);
   /// \brief Constructor.
-  KVCacheMgr() : BaseOperator(kNameKVCacheMgr) { InitIOName({"past, cur, index"}, {"past"}); }
-
+  //KVCacheMgr() : BaseOperator(kNameKVCacheMgr) { InitIOName({"past, cur, index"}, {"past"}); }
+  KVCacheMgr() : BaseOperator(kNameKVCacheMgr) { InitIOName({"past, cur, index"}, {"out"}); }
   /// \brief Method to init the op's attributes.
   ///
   /// \param[in] shifts

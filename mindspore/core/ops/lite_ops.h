@@ -22,7 +22,7 @@
 #include "ir/primitive.h"
 #include "utils/hash_map.h"
 #include "ops/lite_op_name.h"
-
+#include "utils/flags.h"
 namespace mindspore {
 namespace prim {
 // Only used in lite
@@ -78,7 +78,10 @@ GVAR_DEF(PrimitivePtr, kPrimMatMulFusion, std::make_shared<Primitive>("MatMulFus
 GVAR_DEF(PrimitivePtr, kPrimDynamicQuant, std::make_shared<Primitive>("DynamicQuant"));
 GVAR_DEF(PrimitivePtr, kPrimPartialFusion, std::make_shared<Primitive>("PartialFusion"));
 GVAR_DEF(PrimitivePtr, kPrimFSEDecode, std::make_shared<Primitive>("FSEDecode"));
-GVAR_DEF(PrimitivePtr, kPrimKVCacheMgr, std::make_shared<Primitive>("KVCacheMgr"));
+//GVAR_DEF(PrimitivePtr, kPrimKVCacheMgr, std::make_shared<Primitive>("KVCacheMgr"));
+GVAR_DEF(PrimitivePtr, kPrimKVCacheMgr, std::make_shared<Primitive>("KVCacheMgr", mindspore::HashMap<std::string
+        , ValuePtr>({{std::string(GRAPH_FLAG_SIDE_EFFECT_MEM), MakeValue(true)}})));
+
 GVAR_DEF(PrimitivePtr, kPrimMakeTupleV2, std::make_shared<Primitive>("make_tuple"));
 GVAR_DEF(PrimitivePtr, kPrimPromptKVCache, std::make_shared<Primitive>("PromptKVCache"));
 GVAR_DEF(PrimitivePtr, kPrimDecoderKVCache, std::make_shared<Primitive>("DecoderKVCache"));
