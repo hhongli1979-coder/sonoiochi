@@ -36,8 +36,7 @@ class AscendDeviceResManager;
 
 class AscendDeviceContext : public DeviceInterface<AscendGraphExecutor, AscendKernelExecutor, AscendDeviceResManager> {
  public:
-  explicit AscendDeviceContext(const DeviceContextKey &device_context_key)
-      : DeviceInterface(device_context_key), initialized_(false) {}
+  explicit AscendDeviceContext(const DeviceContextKey &device_context_key) : DeviceInterface(device_context_key) {}
   ~AscendDeviceContext() override = default;
 
   // Initialize the device context.
@@ -53,7 +52,6 @@ class AscendDeviceContext : public DeviceInterface<AscendGraphExecutor, AscendKe
   DeprecatedInterface *GetDeprecatedInterface() override;
 
  private:
-  bool initialized_{false};
   AscendKernelRuntime *runtime_instance_{nullptr};
   std::unique_ptr<AscendDeprecatedInterface> deprecated_interface_;
 };

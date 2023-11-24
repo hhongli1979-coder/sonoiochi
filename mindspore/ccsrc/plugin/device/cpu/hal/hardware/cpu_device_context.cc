@@ -629,6 +629,14 @@ MSCONTEXT_REGISTER_INIT_FUNC(kCPUDevice, [](MsContext *ctx) -> void {
   }
 });
 #endif
+
+// Register functions to _c_expression for python hal module.
+void PybindCPUStatelessFunc(py::module *m) {
+  MS_EXCEPTION_IF_NULL(m);
+  (void)m->def("cpu_get_device_name", &CPUDeviceContext::GetDeviceName, "Get CPU device name.");
+  (void)m->def("cpu_get_device_properties", &CPUDeviceContext::GetDeviceProperties, "Get CPU device properties.");
+}
+REGISTER_DEV_STATELESS_FUNC_CB(kCPUDevice, PybindCPUStatelessFunc);
 }  // namespace cpu
 }  // namespace device
 }  // namespace mindspore
