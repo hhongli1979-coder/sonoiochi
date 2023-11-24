@@ -15,7 +15,6 @@
  */
 
 #include "src/litert/delegate/coreml/pass/coreml_pass_utils.h"
-#include <algorithm>
 #include "src/litert/delegate/coreml/op/transpose_coreml.h"
 
 namespace mindspore::lite {

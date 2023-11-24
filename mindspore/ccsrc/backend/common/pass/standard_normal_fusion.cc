@@ -16,8 +16,6 @@
 
 #include "backend/common/pass/standard_normal_fusion.h"
 
-#include <memory>
-
 #include "mindspore/core/ops/random_ops.h"
 #include "include/common/utils/anfalgo.h"
 

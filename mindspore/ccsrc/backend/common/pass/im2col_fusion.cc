@@ -16,10 +16,6 @@
 
 #include "backend/common/pass/im2col_fusion.h"
 
-#include <vector>
-#include <memory>
-#include <string>
-
 #include "utils/ms_context.h"
 #include "mindspore/core/ops/image_ops.h"
 #include "include/common/utils/anfalgo.h"

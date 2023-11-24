@@ -15,7 +15,6 @@
  */
 
 #include "src/litert/delegate/coreml/coreml_graph.h"
-#include <fstream>
 namespace mindspore::lite {
 CoreMLGraph::~CoreMLGraph() {
   for (auto *kernel : all_kernels_) {

@@ -16,9 +16,6 @@
 
 #include "backend/common/pass/split_fusion.h"
 
-#include <memory>
-#include <vector>
-
 #include "mindspore/core/ops/array_ops.h"
 #include "include/common/utils/anfalgo.h"
 

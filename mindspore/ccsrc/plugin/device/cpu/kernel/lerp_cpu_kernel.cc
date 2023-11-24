@@ -15,11 +15,6 @@
  */
 
 #include "plugin/device/cpu/kernel/lerp_cpu_kernel.h"
-#include <vector>
-#include <algorithm>
-#include <utility>
-#include <memory>
-#include <map>
 
 namespace mindspore {
 namespace kernel {

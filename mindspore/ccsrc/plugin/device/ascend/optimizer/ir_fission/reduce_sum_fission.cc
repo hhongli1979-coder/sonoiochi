@@ -15,9 +15,6 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/optimizer/ir_fission/reduce_sum_fission.h"
-#include <algorithm>
-#include <memory>
-#include <vector>
 #include "mindspore/core/ops/lite_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"

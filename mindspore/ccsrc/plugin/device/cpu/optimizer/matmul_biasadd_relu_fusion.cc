@@ -15,11 +15,9 @@
  */
 
 #include "plugin/device/cpu/optimizer/matmul_biasadd_relu_fusion.h"
-#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>
-#include <vector>
 #include "ops/ascend_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/kernel_graph.h"

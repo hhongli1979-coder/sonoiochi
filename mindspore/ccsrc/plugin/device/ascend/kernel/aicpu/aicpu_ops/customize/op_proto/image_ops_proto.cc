@@ -21,6 +21,8 @@
 #include "utils/op_const.h"
 #include "utils/util.h"
 namespace ge {
+const int64_t kTwoNum = 2;
+const int64_t kFourNum = 4;
 // ----------------AdjustHue Start-------------------
 IMPLEMT_INFERFUNC(AdjustHue, AdjustHueInfer) {
   auto op_desc = OpDescUtils::GetOpDescFromOperator(op);
@@ -560,13 +562,13 @@ graphStatus CropAndResizeInputRankCheck(const ge::Operator &op, const GeTensorDe
                                         const GeTensorDescPtr &boxes_desc, GeShape &boxes_shape,
                                         const GeTensorDescPtr &box_index_desc, GeShape &box_index_shape,
                                         const GeTensorDescPtr &crop_size_desc, GeShape &crop_size_shape) {
-  if (WithRank(x_desc, 4, x_shape, op) != GRAPH_SUCCESS) {
+  if (WithRank(x_desc, kFourNum, x_shape, op) != GRAPH_SUCCESS) {
     std::string err_msg = GetShapeErrMsg(0, DebugString(x_desc->GetShape().GetDims()), "4D");
     err_msg = string("failed to call WithRank, ") + err_msg;
     AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), err_msg);
     return GRAPH_FAILED;
   }
-  if (WithRank(boxes_desc, 2, boxes_shape, op) != GRAPH_SUCCESS) {
+  if (WithRank(boxes_desc, kTwoNum, boxes_shape, op) != GRAPH_SUCCESS) {
     std::string err_msg = GetShapeErrMsg(1, DebugString(boxes_desc->GetShape().GetDims()), "2D");
     err_msg = string("failed to call WithRank, ") + err_msg;
     AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), err_msg);
@@ -602,7 +604,7 @@ graphStatus CropAndResizeInputRankCheck(const ge::Operator &op, const GeTensorDe
   }
   CHECK(crop_size_dims.empty(), AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), string("empty crop_size dim.")),
         return GRAPH_FAILED);
-  if (crop_size_dims[0] != 2 && crop_size_dims[0] != UNKNOWN_DIM) {
+  if (crop_size_dims[0] != kTwoNum && crop_size_dims[0] != UNKNOWN_DIM) {
     std::string err_msg = ConcatString(
       "the 3rd input[crop_size] must be a 1-D tensor containing 2 elements,"
       " current shape is ",

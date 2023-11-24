@@ -16,7 +16,6 @@
 
 #include "plugin/device/cpu/kernel/eigen/matrix_solve_cpu_kernel.h"
 #include <Eigen/Dense>
-#include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "mindspore/core/ops/matrix_solve.h"
 #include "kernel/common_utils.h"
