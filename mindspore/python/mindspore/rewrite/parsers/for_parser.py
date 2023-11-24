@@ -15,12 +15,10 @@
 """ Parse ast.For node """
 import ast
 
-from ..symbol_tree import SymbolTree
-from .parser import Parser
-from .parser_register import ParserRegister, reg_parser
+from . import Parser, ParserRegister, reg_parser
 from ..node import NodeManager, ControlFlow
-from ..ast_transformers.flatten_recursive_stmt import FlattenRecursiveStmt
-from ..ast_helpers import AstConverter
+from ..symbol_tree import SymbolTree
+from ..ast_helpers import AstConverter, AstFlattener
 
 
 class ForParser(Parser):
@@ -33,7 +31,7 @@ class ForParser(Parser):
     def process(self, stree: SymbolTree, node: ast.For, node_manager: NodeManager):
         """ Process ast.For node """
         # expand codes in ast.for
-        ast_for = FlattenRecursiveStmt().transform_for(node, stree)
+        ast_for = AstFlattener().transform_for(node, stree)
         # parse ast codes of for branch into ControlFlow Node
         try:
             args = [AstConverter.create_scopedvalue(node.iter),]
