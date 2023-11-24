@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace infer::abstract {
 using Context = mindspore::lite::InnerContext;
-}
+}  // namespace infer::abstract
 using InferContext = infer::abstract::Context;
 using InferContextPtr = std::shared_ptr<InferContext>;
 }  // namespace mindspore

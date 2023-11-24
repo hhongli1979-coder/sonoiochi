@@ -22,6 +22,9 @@
 #include "infer/execution_flow.h"
 
 namespace mindspore::infer::abstract {
+/**
+ * GraphCompiler: compie graph into execution plan
+ */
 class GraphCompiler : public std::enable_shared_from_this<GraphCompiler> {
  public:
   virtual ~GraphCompiler() = default;

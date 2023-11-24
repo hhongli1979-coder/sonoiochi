@@ -27,7 +27,7 @@
 
 namespace mindspore::infer {
 /**
- * ExecutionPlan: Execution plan for cloud infer
+ * ExecutionPlan: Execution plan for extendrt
  */
 class ExecutionPlan : public abstract::ExecutionPlan {
  public:
@@ -64,6 +64,10 @@ class ExecutionPlan : public abstract::ExecutionPlan {
 
   void SetKernelAfterCallBack(const abstract::KernelCallBack &callback) override { after_ = callback; }
 
+  std::vector<abstract::Kernel *> ToKernelList() override;
+
+  bool PrepareKernels() override;
+
   void SetInputsMap(std::unordered_map<abstract::Tensor *, abstract::Tensor *> *input_isolate_map) {
     delete input_isolate_map_;
     input_isolate_map_ = input_isolate_map;
@@ -78,10 +82,6 @@ class ExecutionPlan : public abstract::ExecutionPlan {
 
   std::unordered_map<abstract::Tensor *, abstract::Tensor *> *GetOutputsMap() { return output_isolate_map_; }
 
-  std::vector<abstract::Kernel *> ToKernelList() override;
-
-  bool PrepareKernels();
-
  private:
   bool CalcTensorRefCount(abstract::Kernel *kernel);
 
@@ -89,7 +89,7 @@ class ExecutionPlan : public abstract::ExecutionPlan {
   // compiled result kernels
   std::vector<abstract::Kernel *> kernels_;
 
-  // runtime kernel for execution
+  // runtime kernels ready for execution
   std::vector<abstract::Kernel *> kernel_list_;
 
   FuncGraphPtr func_graph_;

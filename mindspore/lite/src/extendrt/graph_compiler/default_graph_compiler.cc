@@ -37,6 +37,7 @@
 #include "extendrt/delegate/factory.h"
 
 namespace mindspore::lite {
+// control flow nodes types
 static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn, prim::kPrimPartial, prim::kPrimSwitch,
                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
 static constexpr auto ms_infer_backend_name = "mindspore_lite_backend";
@@ -113,7 +114,7 @@ std::vector<GraphSegmentPtr> DefaultGraphCompiler::Partition(const FuncGraphPtr 
     return {};
   }
 
-  // multi_target set false
+  // multi_target
   bool is_multi_target;
   return partition->Partition(graph, &is_multi_target);
 }
@@ -184,6 +185,7 @@ std::tuple<AnfNodePtrList, AnfNodePtrList> DefaultGraphCompiler::GetSegmentInout
   FuncGraphPtr fg = nullptr;
   AnfNodePtrList inputs;
   AnfNodePtrList outputs;
+  // convert graph segment into FuncGraph struct to get correct node connections
   std::tie(fg, inputs, outputs) = FuncGraphUtils::TransformSegmentToAnfGraph(graph_segment.nodes_);
   // TransformSegmentToAnfGraph puts all input and weight into 'inputs'. In inference, we erase weight.
   for (auto iter = inputs.begin(); iter != inputs.end();) {
@@ -356,7 +358,7 @@ std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGComp
   execution_plan_ = std::make_shared<infer::ExecutionPlan>();
   execution_plan_->SetContext(inner_context_);
 
-  // set func graph manager
+  // set func graph manager to update graph
   auto func_manager = func_graph->manager();
   if (func_manager == nullptr) {
     func_manager = Manage(func_graph, true);
@@ -390,6 +392,7 @@ std::vector<InferTensor *> DefaultGraphCompiler::CreateTensors(const std::vector
   std::vector<InferTensor *> tensors;
   for (const auto &node : nodes) {
     if (node->isa<CNode>()) {
+      // CNode need create the output tensor according to abstract
       auto cnode = node->cast<CNodePtr>();
       auto tmp = TensorAdapter::Convert2Tensor(cnode);
       if (tmp.empty()) {
@@ -403,6 +406,7 @@ std::vector<InferTensor *> DefaultGraphCompiler::CreateTensors(const std::vector
       continue;
     }
     if (node->isa<Parameter>()) {
+      // Parameter create tensor itself
       auto param_node = node->cast<ParameterPtr>();
       auto tensor = TensorAdapter::Convert2Tensor(param_node);
       if (tensor == nullptr) {
@@ -413,6 +417,7 @@ std::vector<InferTensor *> DefaultGraphCompiler::CreateTensors(const std::vector
       continue;
     }
     if (node->isa<ValueNode>()) {
+      // ValueNode create tensor itself, need get the value 
       auto value_node = node->cast<ValueNodePtr>();
       auto tensor = TensorAdapter::Convert2Tensor(value_node);
       if (tensor == nullptr) {

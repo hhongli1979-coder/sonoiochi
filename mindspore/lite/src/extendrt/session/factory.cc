@@ -37,6 +37,7 @@ std::shared_ptr<InferSession> SessionRegistry::GetSession(const mindspore::Sessi
   if (it == session_map_.end()) {
     return nullptr;
   }
+  MS_ASSERT(it->second != nullptr);
   return it->second(ctx, config_info);
 }
 }  // namespace mindspore

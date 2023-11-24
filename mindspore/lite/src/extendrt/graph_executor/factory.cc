@@ -34,6 +34,7 @@ std::shared_ptr<infer::abstract::Executor> GraphExecutorRegistry::GetExecutor(
   if (it == graph_executor_map_.end()) {
     return nullptr;
   }
+  MS_ASSERT(it->second != nullptr);
   return it->second(name, execution_plan);
 }
 }  // namespace mindspore

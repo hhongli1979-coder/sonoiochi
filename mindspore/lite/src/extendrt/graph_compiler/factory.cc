@@ -36,6 +36,7 @@ std::shared_ptr<infer::abstract::GraphCompiler> GraphCompilerRegistry::GetCompil
   if (it == graph_compiler_map_.end()) {
     return nullptr;
   }
+  MS_ASSERT(it->second != nullptr);
   return it->second(context);
 }
 }  // namespace mindspore

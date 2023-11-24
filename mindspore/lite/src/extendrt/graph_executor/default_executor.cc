@@ -44,13 +44,6 @@ bool DefaultExecutor::Init() {
     return false;
   }
 
-  executor_ = std::make_shared<mindspore::lite::MindrtExecutor>(infer_execution_plan->GetInputsMap(),
-                                                                infer_execution_plan->GetOutputsMap());
-  if (executor_ == nullptr) {
-    MS_LOG(ERROR) << "Create executor failed";
-    return false;
-  }
-
   inited_ = true;
   return true;
 }
@@ -62,7 +55,6 @@ Status DefaultExecutor::Prepare() {
   }
 
   MS_ASSERT(inited_ == true);
-  MS_ASSERT(executor_ != nullptr);
   MS_ASSERT(execution_plan_ != nullptr);
 
   // only single sub graph will choose this executor
@@ -87,7 +79,6 @@ Status DefaultExecutor::Execute() {
     MS_LOG(ERROR) << "Executor is not inited correctly";
     return kLiteError;
   }
-  MS_ASSERT(executor_ != nullptr);
   MS_ASSERT(execution_plan_ != nullptr);
 
   // only single sub graph will choose this executor
@@ -131,7 +122,6 @@ int DefaultExecutor::Resize(const std::vector<infer::abstract::Tensor *> &inputs
     MS_LOG(ERROR) << "Executor is not inited correctly";
     return kLiteError;
   }
-  MS_ASSERT(executor_ != nullptr);
   MS_ASSERT(execution_plan_ != nullptr);
 
   // only single sub graph will choose this executor

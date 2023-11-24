@@ -25,6 +25,9 @@
 #include "infer/kernel_callback.h"
 
 namespace mindspore::infer::abstract {
+/**
+ * GraphRuntime: runtime to hold execution plan, include input, output inferface
+ */
 class GraphRuntime : public std::enable_shared_from_this<GraphRuntime> {
  public:
   virtual ~GraphRuntime() = default;
@@ -45,6 +48,8 @@ class GraphRuntime : public std::enable_shared_from_this<GraphRuntime> {
   ///
   /// \param[in] inputs, inputs tensors for compute
   /// \param[in] outputs, outputs tensors for compute
+  /// \param[in] before, callback before kernel execute
+  /// \param[in] after, callback after kernel execute
   ///
   /// \return Status.
   virtual Status Execute(const std::vector<Tensor *> &inputs, const std::vector<Tensor *> &outputs,
@@ -53,7 +58,7 @@ class GraphRuntime : public std::enable_shared_from_this<GraphRuntime> {
   /// \brief Resize According to New Inputs and dims.
   ///
   /// \param[in] inputs, inputs tensors to resize
-  /// \param[in] dims, targe dim shape to resize
+  /// \param[in] dims, target dim shape to resize
   ///
   /// \return Status.
   virtual Status Resize(const std::vector<Tensor *> &inputs, const std::vector<std::vector<int64_t>> &dims) = 0;

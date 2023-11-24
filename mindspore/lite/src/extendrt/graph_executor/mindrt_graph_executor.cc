@@ -63,7 +63,7 @@ Status MindRTGraphExecutor::Prepare() {
   }
 
   MS_ASSERT(inited_ == true);
-  MS_ASSERT(executor_ != nullptr);
+  MS_ASSERT(mindrt_executor_ != nullptr);
   MS_ASSERT(execution_plan_ != nullptr);
 
   auto ret = mindrt_executor_->Prepare(execution_plan_->ToKernelList(), execution_plan_->GetInputs(),
@@ -80,7 +80,7 @@ Status MindRTGraphExecutor::Execute() {
     MS_LOG(ERROR) << "Executor is not inited correctly";
     return kLiteError;
   }
-  MS_ASSERT(executor_ != nullptr);
+  MS_ASSERT(mindrt_executor_ != nullptr);
   MS_ASSERT(execution_plan_ != nullptr);
 
   auto ret =
@@ -99,7 +99,7 @@ int MindRTGraphExecutor::Resize(const std::vector<infer::abstract::Tensor *> &in
     MS_LOG(ERROR) << "Executor is not inited correctly";
     return kLiteError;
   }
-  MS_ASSERT(executor_ != nullptr);
+  MS_ASSERT(mindrt_executor_ != nullptr);
 
   std::vector<std::vector<int>> dims32;
   std::transform(dims.begin(), dims.end(), std::back_inserter(dims32), [](std::vector<int64_t> shape) {

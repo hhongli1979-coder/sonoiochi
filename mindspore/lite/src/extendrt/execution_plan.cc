@@ -47,11 +47,14 @@ bool ExecutionPlan::PrepareKernels() {
       return false;
     }
     auto subgraph_kernel = dynamic_cast<kernel::SubGraphKernel *>(kernel);
+    if (subgraph_kernel == nullptr) {
+      MS_LOG(ERROR) << "Kernel is not sub graph kernel";
+      return false;
+    }
     for (auto &node : subgraph_kernel->nodes()) {
       auto ret = node->Prepare();
       if (ret != RET_OK) {
-        MS_LOG(ERROR) << "Node: " << node->name()
-                      << " prepare failed, type: " << node->type();
+        MS_LOG(ERROR) << "Node: " << node->name() << " prepare failed, type: " << node->type();
         return false;
       }
     }
@@ -61,8 +64,7 @@ bool ExecutionPlan::PrepareKernels() {
       return false;
     }
     if (!CalcTensorRefCount(subgraph_kernel)) {
-      MS_LOG(ERROR) << "Malloc memory for kernel: " << subgraph_kernel->name()
-                    << " failed.";
+      MS_LOG(ERROR) << "Malloc memory for kernel: " << subgraph_kernel->name() << " failed.";
       return false;
     }
     kernel_list_.emplace_back(kernel);

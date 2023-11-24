@@ -29,7 +29,7 @@ namespace mindspore {
 /**
  * DefaultExecutor: Execute Kernel one by one, good for acl single kernel graph
  */
-class DefaultExecutor : public mindspore::infer::abstract::Executor {
+class DefaultExecutor : public infer::abstract::Executor {
  public:
   DefaultExecutor();
   explicit DefaultExecutor(const std::string &name, std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan);
@@ -49,7 +49,6 @@ class DefaultExecutor : public mindspore::infer::abstract::Executor {
 
  private:
   std::string name_;
-  std::shared_ptr<mindspore::lite::Executor> executor_;
   std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan_;
   bool inited_ = false;
 };

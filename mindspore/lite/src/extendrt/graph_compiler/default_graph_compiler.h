@@ -36,15 +36,21 @@ class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
   std::shared_ptr<infer::abstract::ExecutionPlan> Compile(FuncGraphPtr graph) override;
 
  protected:
+  // get the global compile options, eg. backend, graph format
   void InitCompileOption(const FuncGraphPtr &graph);
+
+  // Compie graphs which has no control flow nodes into execution plan
   std::shared_ptr<infer::abstract::ExecutionPlan> NonCFGCompile(const std::vector<GraphSegmentPtr> &graph_segments,
                                                                 const FuncGraphPtr &func_graph);
 
+  // partition the origin graph into sub graph segments which do not has control flow nodes
   virtual std::vector<GraphSegmentPtr> Partition(const FuncGraphPtr &graph);
 
+  // compile single sub graph segment into compile result for select kernel according to backend
   CompileResultPtr Compile(const GraphSegmentPtr &segment, const std::vector<AnfNodePtr> &inputs,
                            const std::vector<AnfNodePtr> &outputs);
 
+  // create kernels according to backend and compile result nodes
   std::vector<InferKernel *> Schedule(const CompileResultPtr &compile_result);
 
  private:
@@ -58,18 +64,29 @@ class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
   Status IsolateSubGraphs();
   static std::vector<InferTensor *> CreateTensors(const std::vector<AnfNodePtr> &nodes);
   std::vector<AnfNodePtr> SkipMakeTuple(const AnfNodePtr &origin_node);
+
+  // call delegate replace nodes to make delegate can update graph
   void ReplaceNodes(const std::shared_ptr<FuncGraph> &graph);
 
  private:
+  // comiple result execution plan
   std::shared_ptr<infer::ExecutionPlan> execution_plan_{nullptr};
+
+  // graph input tensor for some case when multi sub-graphs
   std::vector<InferTensor *> graph_input_tensors_;
+
+  // kernel scheduler to select kernels
+  SingleGraphSchedulerPtr scheduler_{nullptr};
+  // origin context from api
+  const std::shared_ptr<Context> &context_;
+  // lite inner context which can get data easier and efficient
+  InferContextPtr inner_context_{nullptr};
+  CompileOptionPtr option_{nullptr};
+
+  // maps used for isolated sub graph to support fp16 and fp32 sub graphs execute
   mindspore::HashMap<AnfNodePtr, InferTensor *> anf_tensor_map_;
   mindspore::HashMap<InferTensor *, AnfNodePtr> subgraph_input_map_;
   mindspore::HashMap<AnfNodePtr, InferTensor *> subgraph_output_map_;
-  SingleGraphSchedulerPtr scheduler_{nullptr};
-  const std::shared_ptr<Context> &context_;
-  InferContextPtr inner_context_{nullptr};
-  CompileOptionPtr option_{nullptr};
 };
 }  // namespace mindspore::lite
 

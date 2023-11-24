@@ -93,6 +93,7 @@ Status DefaultInferSession::RunGraph(uint32_t, const std::vector<tensor::Tensor>
   // Copy user input data to graph input tensor
   auto inner_inputs = runtime->GetInputs();
   auto inner_outputs = runtime->GetOutputs();
+  // do not pass tensor, only pass the data pointer to speedup infer
   auto status = CopyDataToInnerTensors(inputs, inner_inputs);
   if (status != kSuccess) {
     MS_LOG(ERROR) << "Copy data pointer to input tensors failed";
@@ -257,9 +258,11 @@ void DefaultInferSession::ResetTensorData(const std::vector<void *> &old_data,
 
 Status DefaultInferSession::CopyDataToInnerTensors(const std::vector<tensor::Tensor> &tensors,
                                                    std::vector<infer::abstract::Tensor *> inner_tensors) {
+  // for infer success case, the data memory will be managed by Tensor, so do not need reset, only error case need reset
+  // to the old data for memory managment, which may make some memory pointer cannot free correctly
   if (tensors.size() != inner_tensors.size()) {
     MS_LOG(ERROR) << "user input size " << tensors.size() << " is not equal to graphp input size "
-                      << inner_tensors.size();
+                  << inner_tensors.size();
     return kLiteError;
   }
   std::vector<void *> old_data;
@@ -268,8 +271,8 @@ Status DefaultInferSession::CopyDataToInnerTensors(const std::vector<tensor::Ten
     auto input = inner_tensors.at(i);
     if (user_input.data_type() != input->data_type()) {
       ResetTensorData(old_data, inner_tensors);
-      MS_LOG(ERROR) << "Tensor " << user_input.id() << " has a different data type from input"
-                        << input->tensor_name() << ".";
+      MS_LOG(ERROR) << "Tensor " << user_input.id() << " has a different data type from input" << input->tensor_name()
+                    << ".";
       return kLiteError;
     }
     if (user_input.data_c() == nullptr) {
@@ -292,15 +295,8 @@ Status DefaultInferSession::CopyDataToInnerTensors(const std::vector<tensor::Ten
       if (user_input.data_c() != input->data()) {
         if (input->Size() != user_input.Size()) {
           ResetTensorData(old_data, inner_tensors);
-#ifndef ENABLE_LITE_ACL
           MS_LOG(ERROR) << "Tensor " << user_input.id() << " has wrong data size.";
           return kLiteError;
-#else
-          MS_LOG(WARNING) << "Please check tensor " << user_input.id()
-                          << " has been modified data size by DVPP method.";
-          std::vector<int> truncate_shape = {static_cast<int>(user_input.DataSize())};
-          input->set_shape(truncate_shape);
-#endif
         }
         input->set_data(user_input.data_c(), false);
       }
@@ -325,7 +321,7 @@ std::vector<mindspore::tensor::Tensor> DefaultInferSession::LiteTensorToTensor(
 
   for (auto abstract_tensor : abstract_tensors) {
     if (abstract_tensor == nullptr) {
-      MS_LOG(ERROR) << "get nullptr tensor";
+      MS_LOG(ERROR) << "Get nullptr tensor";
       return std::vector<mindspore::tensor::Tensor>{};
     }
     auto type_id = abstract_tensor->data_type();
@@ -352,9 +348,8 @@ std::vector<mindspore::tensor::Tensor> DefaultInferSession::LiteTensorToTensor(
 
 std::vector<int32_t> DefaultInferSession::TruncateShape(const std::vector<int64_t> &shape, enum TypeId type,
                                                         size_t data_len, bool verify_size) {
-  std::vector<int32_t> empty;
   if (shape.empty()) {
-    return empty;
+    return std::vector<int32_t>{};
   }
   std::vector<int32_t> truncated_shape;
   truncated_shape.resize(shape.size());
@@ -363,7 +358,7 @@ std::vector<int32_t> DefaultInferSession::TruncateShape(const std::vector<int64_
     auto dim = shape[i];
     if (dim < 0 || dim > INT_MAX || (dim != 0 && element_size > INT_MAX / static_cast<size_t>(dim))) {
       MS_LOG(ERROR) << "Invalid shape!dim: " << dim << ", element_size: " << element_size;
-      return empty;
+      return std::vector<int32_t>{};
     } else {
       element_size *= static_cast<size_t>(dim);
       truncated_shape[i] = static_cast<int32_t>(dim);
@@ -372,7 +367,7 @@ std::vector<int32_t> DefaultInferSession::TruncateShape(const std::vector<int64_
   if (verify_size) {
     if (element_size != data_len) {
       MS_LOG(ERROR) << "Invalid data size!element_size: " << element_size << ", data_len: " << data_len;
-      return empty;
+      return std::vector<int32_t>{};
     }
   }
   return truncated_shape;
