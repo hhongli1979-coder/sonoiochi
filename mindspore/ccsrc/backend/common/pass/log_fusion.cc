@@ -16,8 +16,6 @@
 
 #include "backend/common/pass/log_fusion.h"
 
-#include <memory>
-
 #include "mindspore/core/ops/math_ops.h"
 #include "include/common/utils/anfalgo.h"
 

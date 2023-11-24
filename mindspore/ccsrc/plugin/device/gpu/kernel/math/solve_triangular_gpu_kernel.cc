@@ -15,9 +15,6 @@
  */
 
 #include "plugin/device/gpu/kernel/math/solve_triangular_gpu_kernel.h"
-#include <map>
-#include <utility>
-#include <memory>
 #include "mindspore/core/ops/solve_triangular.h"
 
 namespace mindspore {

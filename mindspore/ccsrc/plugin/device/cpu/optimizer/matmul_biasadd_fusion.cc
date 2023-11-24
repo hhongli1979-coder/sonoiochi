@@ -15,7 +15,6 @@
  */
 
 #include "plugin/device/cpu/optimizer/matmul_biasadd_fusion.h"
-#include <algorithm>
 #include <memory>
 #include <string>
 #include <utility>

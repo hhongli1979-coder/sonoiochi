@@ -16,9 +16,6 @@
 
 #include "backend/common/pass/resize_v2_fusion.h"
 
-#include <memory>
-#include <string>
-
 #include "mindspore/core/ops/image_ops.h"
 #include "include/common/utils/anfalgo.h"
 

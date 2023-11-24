@@ -16,8 +16,6 @@
 
 #include "backend/common/pass/sparse_cross_fusion.h"
 
-#include <memory>
-
 #include "mindspore/core/ops/sparse_ops.h"
 #include "include/common/utils/anfalgo.h"
 

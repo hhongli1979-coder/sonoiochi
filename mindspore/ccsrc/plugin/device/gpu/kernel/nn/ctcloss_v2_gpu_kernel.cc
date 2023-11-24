@@ -14,10 +14,6 @@
  * limitations under the License.
  */
 #include "plugin/device/gpu/kernel/nn/ctcloss_v2_gpu_kernel.h"
-#include <string>
-#include <limits>
-#include <memory>
-#include <algorithm>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/ctcloss_v2_impl.cuh"
 #include "mindspore/core/ops/ctc_loss_v2.h"
 #include "abstract/utils.h"

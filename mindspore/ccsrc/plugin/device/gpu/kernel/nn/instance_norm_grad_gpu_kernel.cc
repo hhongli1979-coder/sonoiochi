@@ -15,8 +15,6 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/instance_norm_grad_gpu_kernel.h"
-#include <map>
-#include <utility>
 #include "mindspore/core/ops/instance_norm_grad.h"
 
 namespace mindspore {
