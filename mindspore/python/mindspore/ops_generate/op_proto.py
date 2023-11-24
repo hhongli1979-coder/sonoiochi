@@ -87,7 +87,8 @@ class OpProto:
         ascend = default_type
         dispatch_key = 'dispatch'
         if dispatch_key in yaml.keys():
-            is_pyboost = True
+            data = yaml.get(dispatch_key)
+            is_pyboost = data.get('enable')
             if 'GPU' in yaml[dispatch_key].keys():
                 gpu = yaml[dispatch_key]['GPU']
             if 'CPU' in yaml[dispatch_key].keys():

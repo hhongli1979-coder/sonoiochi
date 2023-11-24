@@ -10,5 +10,5 @@ reshape:
     output:
       dtype: tensor
   dispatch:
-    enable: False
+    enable: True
     Ascend: ReshapeAscend

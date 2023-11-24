@@ -170,12 +170,16 @@ PYBOOST_CPU_CUSTOMIZE_CALL_TEMPLATE = CppTemplate.load_from_file(
 PYBOOST_PY_FUNC_HEADEAR = ("""
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.auto_generate.gen_ops_def import *
+from mindspore.ops_generate.pyboost_utils import fill_signature
+from mindspore.common._stub_tensor import _convert_stub
+from mindspore.ops import signature as sig
 """)
 
 PYBOOST_PY_FUNC_TEMPLATE = CppTemplate("""
+${func_name}_signatures = ${signature_code}
 def ${func_name}(${func_args}):
     r\"\"\"
     ${description}
     \"\"\"
-    ${operator_name}_op = _get_cache_prim(${class_name})(${init_args})
-    return ${operator_name}_op(${input_args})\n\n""")
+    global ${func_name}_signatures
+    return _convert_stub(${pybind_func_name}([${input_args}], ${func_name}_signatures))\n\n""")

@@ -1124,13 +1124,20 @@ bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_ru
 
 FrontendOpRunInfoPtr PyBoost::Init(const py::args &args) {
   if (args.size() != kIndex2) {
-    MS_LOG(EXCEPTION) << "Two args are needed by RunOp"
+    MS_LOG(EXCEPTION) << "One arg is needed by RunOp"
                       << ", but got " << args.size();
   }
   const auto &pynative_executor = PyNativeAlgo::Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
-  PyParser::SetPrim(op_run_info, args[kIndex0]);
+  if (py::isinstance<PrimitivePyAdapter>(args[0])) {
+    PyParser::SetPrim(op_run_info, args[kIndex0]);
+  } else {
+    auto signatures = args[1].cast<py::list>();
+    for (auto &&signature : signatures) {
+      (void)op_run_info->signatures.emplace_back(signature.cast<Signature>());
+    }
+  }
   pynative_executor->StoreAsyncStatus(op_run_info);
   forward_executor->InitOpRunInfo(op_run_info);
   return op_run_info;

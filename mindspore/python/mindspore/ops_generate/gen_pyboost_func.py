@@ -134,7 +134,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                 malloc_inputs += f'const auto &inputs_device_address = ' \
                                  f'PyBoostUtils::CreateInputDeviceAddress(device_context, op->input_abs(), {args_list});\n'
                 malloc_inputs += f'const auto &inputs_kernel_tensors = ' \
-                             f'PyBoostUtils::GetKernelTensorFromAddress(inputs_device_address);'
+                                 f'PyBoostUtils::GetKernelTensorFromAddress(inputs_device_address);'
 
             # launch mode: cube or not
         # call_impl
@@ -402,7 +402,8 @@ def generate_pyboost_functions(work_path, yaml_data):
                                                                        call_args=call_args_str,
                                                                        grad_args=grad_args_str,
                                                                        cast_args=cast_args_str,
-                                                                       op_args=op_args_str)
+                                                                       op_args=op_args_str,
+                                                                       class_name=op_proto.class_name)
         pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
         pyboost_func_pybind_def += template.REGISTER_DEFINE_TEMPLATE.replace(
             pyboost_op_name=get_pyboost_name(op_proto.operator_name),
@@ -456,7 +457,6 @@ class OpTemplateConverter:
         self.cpp_func_return = generate_pyboost_op_func_return_type(op_proto)
         self.op_outputs, self.call_func_outputs = generate_pyboost_outputs(op_proto)
         self.inplace_process = generate_inplace_process_cpp_code(op_proto)
-
 
     @staticmethod
     def parse_call_args_types(op_args):
@@ -608,72 +608,11 @@ def generate_pyboost_op_cpp_code(work_path, yaml_data):
     generate_pyboost_op_register_source_code(work_path, all_op_names, all_functional_names)
 
 
-def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
-    """ gen_pyboost_py_func """
-    gen_py = ''
-    gen_py += py_licence_str
-    op_desc_dict = {}
-    for operator_name, operator_desc in doc_data.items():
-        desc = operator_desc.get("description")
-        op_desc_dict[operator_name] = desc
-    gen_py += template.PYBOOST_PY_FUNC_HEADEAR
-    func_def = None
-    for operator_name, operator_data in op_yaml_data.items():
-        op_proto = OpProto.load_from_yaml(operator_name, operator_data)
-        if not op_proto.is_pyboost:
-            continue
-        func_def = operator_data.get('function')
-        func_name = operator_name
-        if func_def is not None:
-            func_disable = get_disable_flag(func_def)
-            if func_disable:
-                continue
-            item = func_def.get("name")
-            if item is not None:
-                func_name = item
-        if func_name.endswith("_ext"):
-            func_name = func_name[:-4]
 
-        description = op_desc_dict.get(operator_name)
-        args = operator_data.get('args')
-        class_name = get_op_name(operator_name, operator_data.get('class'))
-        func_args = []
-        init_args = []
-        input_args = []
-        for arg_name, arg_info in args.items():
-            init_value = arg_info.get('init')
-
-            if init_value is None:
-                default_key = 'default'
-                default_value = arg_info.get(default_key)
-                default_value = '=' + str(default_value) if default_key in arg_info else ''
-                func_args.append(arg_name + default_value)
-                input_args.append(arg_name)
-            else:
-                if init_value == 'NO_VALUE':
-                    func_args.append(f"""{arg_name}""")
-                    init_args.append(arg_name)
-                else:
-                    func_args.append(f"""{arg_name}={init_value}""")
-                    init_args.append(arg_name)
-        gen_py += template.PYBOOST_PY_FUNC_TEMPLATE.replace(func_name=func_name, description=description,
-                                                            func_args=func_args,
-                                                            init_args=init_args,
-                                                            operator_name=operator_name,
-                                                            class_name=class_name, input_args=input_args)
-    dir_path = os.path.join(work_path, "mindspore/python/mindspore/ops/auto_generate")
-    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
-    dst_file_path = os.path.join(dir_path, "gen_pyboost_func.py")
-    tmp_file_path = os.path.join(dir_path, "tmp_gen_pyboost_func.py")
-    with open(tmp_file_path, "w") as f:
-        f.write(gen_py)
-    check_change_and_replace_file(dst_file_path, tmp_file_path)
 
 
 def gen_pyboost_code(work_path, ops_yaml_data, doc_yaml_data):
     """ gen_pyboost_code """
-    # generate pyboost py func
-    gen_pyboost_py_func(work_path, ops_yaml_data, doc_yaml_data)
     # generate ops header file
     generate_ops_header_files(work_path, ops_yaml_data)
     # generate pyboost functions

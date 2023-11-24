@@ -22,9 +22,10 @@ import pathlib
 import gen_utils
 from gen_utils import py_licence_str, cc_license_str, check_change_and_replace_file, merge_files, safe_load_yaml
 from pyboost_utils import get_pyboost_name, is_pyboost_enable
+import template
 from template import CppTemplate
 from gen_pyboost_func import gen_pyboost_code
-
+from op_proto import OpProto
 
 def get_op_name(operator_name, class_def):
     """
@@ -116,8 +117,7 @@ def generate_py_op_signature(args_signature, args_name, args_default):
     if args_signature is None and not args_default:
         return ''
 
-    signature_code = f"""    __mindspore_signature__ = """
-
+    signature_code = ""
     # Init rw.
     write_list = []
     read_list = []
@@ -299,7 +299,6 @@ def generate_py_primitive(yaml_data):
     """
     gen_py = ''
     for operator_name, operator_data in yaml_data.items():
-        print("operator_name", operator_name)
         class_def = operator_data.get('class')
         class_disable = get_disable_flag(class_def)
         if class_disable:
@@ -309,8 +308,10 @@ def generate_py_primitive(yaml_data):
         pyboost_func_name = get_pyboost_name(operator_name)
         inputs_args, inputs_default, init_args, args_assign, init_args_with_default, args_handlers = process_args(args)
         init_code = '\n'.join(args_assign)
+        signature_header = f"""    __mindspore_signature__ = """
         signature_code = generate_py_op_signature(operator_data.get('args_signature'), inputs_args,
                                                   inputs_default)
+        signature_code = signature_header + signature_code if signature_code != '' else ''
         deprecated_code = generate_py_op_deprecated(operator_data.get('deprecated'))
 
         labels = operator_data.get('labels')
@@ -757,6 +758,60 @@ def generate_enum_files(work_path):
     check_change_and_replace_file(enum_def_cc_path, tmp_enum_def_cc_path)
 
 
+def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
+    """ gen_pyboost_py_func """
+    gen_py = ''
+    gen_py += py_licence_str
+    op_desc_dict = {}
+    for operator_name, operator_desc in doc_data.items():
+        desc = operator_desc.get("description")
+        op_desc_dict[operator_name] = desc
+    gen_py += template.PYBOOST_PY_FUNC_HEADEAR
+    func_def = None
+    for operator_name, operator_data in op_yaml_data.items():
+        op_proto = OpProto.load_from_yaml(operator_name, operator_data)
+        if not op_proto.is_pyboost:
+            continue
+        func_def = operator_data.get('function')
+        func_name = operator_name
+        if func_def is not None:
+            func_disable = get_disable_flag(func_def)
+            if func_disable:
+                continue
+            item = func_def.get("name")
+            if item is not None:
+                func_name = item
+        if func_name.endswith("_ext"):
+            func_name = func_name[:-4]
+
+        description = op_desc_dict.get(operator_name)
+        args = operator_data.get('args')
+        inputs_args, inputs_default, init_args, args_assign, init_args_with_default, args_handlers = process_args(args)
+        signature_code = generate_py_op_signature(operator_data.get('args_signature'), inputs_args,
+                                                  inputs_default)
+        signature_code = f"fill_signature({signature_code})" if signature_code != '' else ()
+        func_args = []
+        input_args = []
+        for arg_name, arg_info in args.items():
+            default_key = 'default'
+            default_value = arg_info.get(default_key)
+            default_value = '=' + str(default_value) if default_key in arg_info else ''
+            func_args.append(arg_name + default_value)
+            input_args.append(arg_name)
+        gen_py += template.PYBOOST_PY_FUNC_TEMPLATE.replace(func_name=func_name, description=description,
+                                                            func_args=func_args,
+                                                            pybind_func_name=get_pyboost_name(operator_name),
+                                                            input_args=input_args,
+                                                            signature_code=signature_code)
+    dir_path = os.path.join(work_path, "mindspore/python/mindspore/ops/auto_generate")
+    pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+    dst_file_path = os.path.join(dir_path, "gen_pyboost_func.py")
+    tmp_file_path = os.path.join(dir_path, "tmp_gen_pyboost_func.py")
+    with open(tmp_file_path, "w") as f:
+        f.write(gen_py)
+    check_change_and_replace_file(dst_file_path, tmp_file_path)
+
+
 def main():
     current_path = os.path.dirname(os.path.abspath(__file__))
     work_path = os.path.join(current_path, '../../../../')
@@ -794,6 +849,7 @@ def main():
     generate_ops_cc_files(work_path, all_ops_str)
     # generate ops label python files
     generate_labels_file(work_path, all_ops_str)
+    gen_pyboost_py_func(work_path, safe_load_yaml(ops_yaml_path), safe_load_yaml(doc_yaml_path))
     gen_pyboost_code(work_path, safe_load_yaml(ops_yaml_path), safe_load_yaml(doc_yaml_path))
 
 

@@ -13,6 +13,8 @@
 # limitations under the License.
 # ============================================================================
 """pyboost utils."""
+from mindspore.ops import signature as sig
+
 
 def is_tensor(op_arg):
     if op_arg.arg_dtype == 'tensor':
@@ -192,6 +194,7 @@ def get_aclnn_interface(class_name):
         return aclnn_map[class_name]
     return "aclnn" + class_name
 
+
 def get_return_type(dtype: str):
     """
     Convert type
@@ -264,3 +267,18 @@ def is_pyboost_enable(operator_data):
         if enable:
             return True
     return False
+
+
+def fill_signature(signatures):
+    """fills signature."""
+    signatures_new = []
+    for signature in signatures:
+        if isinstance(signature, sig.Signature):
+            signatures_new.append(signature)
+        elif isinstance(signature, sig.sig_dtype):
+            signatures_new.append(sig.make_sig(dtype=signature))
+        else:
+            if len(signature) < 3:
+                raise ValueError(f"[Internal Error]Signature for one parameter len must > 3, but {signature}")
+            signatures_new.append(sig.make_sig(*signature))
+    return tuple(signatures_new)
