@@ -545,7 +545,7 @@ const AnfNodePtr RealInputNode(const CNodePtr cnode, size_t index) {
     } else {
       input0 = input0->cast<CNodePtr>()->input(2);
     }
-    if (!input0->isa<CNode>()) {
+    if (!IsPrimitiveCNode(input0)) {
       return input0;
     }
     prim = GetCNodePrimitive(input0);
