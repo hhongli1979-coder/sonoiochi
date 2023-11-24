@@ -27,6 +27,30 @@ class Net(nn.Cell):
         return output
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_vander_dynamic_shape(mode):
+    """
+    Feature: vander
+    Description: Verify the result of vander
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    net = Net()
+    x = Tensor([1, 2, 3, 5])
+    x_dyn = Tensor(shape=[None,], dtype=ms.int64)
+    net.set_inputs(x_dyn)
+    output = net(x)
+    expect_output = np.array([[1, 1, 1], [4, 2, 1], [9, 3, 1], [25, 5, 1]])
+    assert np.allclose(output.asnumpy(), expect_output)
+
+
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu

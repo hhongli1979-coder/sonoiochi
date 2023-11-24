@@ -28,6 +28,28 @@ class Net(nn.Cell):
         return output
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+def test_cond_dynamic_shape(mode):
+    """
+    Feature: cond
+    Description: Verify the result of cond
+    Expectation: success
+    """
+    ms.set_context(mode=mode)
+    net = Net()
+    x = Tensor([[1.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 1.0]])
+    x_dyn = Tensor(shape=(None, None), dtype=ms.float32)
+    net.set_inputs(x_dyn)
+    output = net(x)
+    expect_output = np.array(1.4142)
+    assert np.allclose(output.asnumpy(), expect_output)
+
+
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
