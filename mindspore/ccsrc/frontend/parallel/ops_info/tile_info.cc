@@ -165,6 +165,7 @@ void TileInfo::UpdateMultiples() {
     }
 
     if (!IsValueNode<ValueTuple>(cnode->input(2))) {
+      continue;
       MS_LOG(EXCEPTION) << name_ << ": The input[2] of tile cnode is not ValueTuple.";
     }
 
