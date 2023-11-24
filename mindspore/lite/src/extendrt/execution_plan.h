@@ -40,9 +40,9 @@ class ExecutionPlan : public abstract::ExecutionPlan {
 
   void AddKernel(abstract::Kernel *kernel) override { this->kernels_.emplace_back(kernel); }
 
-  FuncGraphPtr GetFuncGraph() override { return func_graph_; }
+  FuncGraphPtr GetFuncGraph() { return func_graph_; }
 
-  void SetFuncGraph(FuncGraphPtr func_graph) override { func_graph_ = func_graph; }
+  void SetFuncGraph(FuncGraphPtr func_graph) { func_graph_ = func_graph; }
 
   std::vector<abstract::Tensor *> GetInputs() override { return inputs_; }
 

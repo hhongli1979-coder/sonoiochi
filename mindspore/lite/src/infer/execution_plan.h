@@ -19,7 +19,6 @@
 #include <vector>
 #include <memory>
 
-#include "ir/func_graph.h"
 #include "infer/kernel.h"
 #include "infer/kernel_callback.h"
 #include "infer/context.h"
@@ -31,18 +30,6 @@ namespace mindspore::infer::abstract {
 class ExecutionPlan : public std::enable_shared_from_this<ExecutionPlan> {
  public:
   virtual ~ExecutionPlan() = default;
-
-  /// \brief Get FuncGraph of Model need to run.
-  ///
-  /// \return FuncGraph pointer.
-  virtual FuncGraphPtr GetFuncGraph() = 0;
-
-  /// \brief Set FuncGraph for the execution plan.
-  ///
-  /// \param[in] func_graph, the graph need to run
-  ///
-  /// \return void.
-  virtual void SetFuncGraph(FuncGraphPtr func_graph) = 0;
 
   /// \brief Get list of inputs for the model.
   ///
