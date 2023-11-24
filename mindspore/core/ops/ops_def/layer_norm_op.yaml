@@ -22,7 +22,10 @@ layer_norm:
   returns:
     output_x:
       dtype: tensor
+      infer_type_rule: custom
     mean:
       dtype: tensor
+      infer_type_rule: custom
     variance:
       dtype: tensor
+      infer_type_rule: custom

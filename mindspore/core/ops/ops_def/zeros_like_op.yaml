@@ -6,5 +6,6 @@ zeros_like:
     returns:
         y:
             dtype: tensor
+            infer_type_rule: $0
     function:
         name: zeros_like_

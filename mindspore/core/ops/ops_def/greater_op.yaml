@@ -13,3 +13,4 @@ greater:
         output:
             dtype: tensor
             type_cast: bool
+            infer_type_rule: custom

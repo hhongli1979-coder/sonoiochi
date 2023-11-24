@@ -8,6 +8,7 @@ scalar_gt:
     returns:
         output:
             dtype: number
+            infer_type_rule: bool
     class:
         disable: true
     function:

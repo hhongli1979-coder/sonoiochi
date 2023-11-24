@@ -6,6 +6,7 @@ shape:
     returns:
         output:
             dtype: tuple[int]
+            infer_type_rule: int64
     class:
         disable: true
     function:

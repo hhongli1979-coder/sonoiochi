@@ -569,6 +569,7 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
         opdef_cc += f"""\n  /* .returns_ = */ {{"""
 
         # Process outputs.
+        infer_type_rules = []
         for return_name, return_info in returns.items():
             return_dtype = return_info.get('dtype')
             ref_name = return_info.get('inplace')
@@ -576,13 +577,47 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
             cc_return_type_str = 'DT_' + return_dtype.replace('[', '_').replace(']', '').upper()
             opdef_cc += f"""\n    {{/*.arg_name_=*/"{return_name}", /*.arg_dtype_=*/{cc_return_type_str},
             /*.inplace_input_index_=*/{ref_index_str}}}, """
+
+            infer_type_rule = return_info.get('infer_type_rule')
+            if infer_type_rule:
+                infer_type_rules.append(infer_type_rule)
+
         opdef_cc += f"""\n  }},"""
+
+        infer_type_relation_str = ""
+        infer_type_func_str = f"""\n  /*.infer_type_func_ = */OpCommInferType,"""
+        if len(infer_type_rules) != len(returns.items()):
+            raise ValueError(f"The infer_type_rule for {operator_name} is not fully defined.")
+        else:
+            fix_types = ['int32', 'int64', 'int8', 'float32', 'float16', 'bool']
+            for rule in infer_type_rules:
+                if rule.startswith('custom'):
+                    infer_type_func_str = f"""\n  /*.infer_type_func_ = */InferTypeRaiseError,"""
+                    # infer_type_func_str = f"""\n  /*.infer_type_func_ = */{class_name}CustomInferType,"""
+                    infer_type_relation_str = ""
+                    break
+                if rule.startswith('$'):
+                    infer_type_relation_str += f"""\n    {{IT_INHERIT, (size_t){rule[1:]}}},"""
+                elif rule.startswith('?'):
+                    infer_type_relation_str += f"""\n    {{IT_PARAMETERIZE, (size_t){rule[1]}}},"""
+                elif rule in fix_types:
+                    infer_type_relation_str += f"""\n    {{IT_FIXED, FIXED_{rule.upper()}}},"""
+                else:
+                    raise ValueError(f"Invalid infer_type_rule '{rule}' in op '{operator_name}'.")
 
         cc_index_str += f"""\n  }},"""
         opdef_cc += cc_index_str
 
         cc_func_impl_str = f"""\n  /*.func_impl_=*/g{class_name}FuncImpl,"""
         opdef_cc += cc_func_impl_str
+
+        opdef_cc += infer_type_func_str
+
+        if len(infer_type_relation_str) > 0:
+            opdef_cc += f"""\n  /*.infer_type_relation_ = */{{"""
+            opdef_cc += infer_type_relation_str
+            opdef_cc += f"""\n  }},"""
+
         opdef_cc += f"""\n}};\n"""
         gen_cc_code += opdef_cc
 

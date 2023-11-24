@@ -24,7 +24,9 @@ grid_sampler_3d_grad:
     returns:
         dx: 
             dtype: tensor
+            infer_type_rule: $1
         dgrid: 
             dtype: tensor
+            infer_type_rule: $2
     class:
         name: GridSampler3DGrad

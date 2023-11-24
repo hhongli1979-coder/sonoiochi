@@ -6,5 +6,6 @@ sin:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: $0
     dispatch:
         enable: False

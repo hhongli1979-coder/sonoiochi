@@ -22,7 +22,10 @@ maximum_grad_grad:
     returns:
         sopd_x:
             dtype: tensor
+            infer_type_rule: $0
         sopd_y:
             dtype: tensor
+            infer_type_rule: $1
         sopd_grad:
             dtype: tensor
+            infer_type_rule: $0

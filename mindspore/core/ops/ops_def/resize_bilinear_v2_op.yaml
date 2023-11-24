@@ -17,5 +17,6 @@ resize_bilinear_v2:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $0
   function:
     name: resize_bilinear

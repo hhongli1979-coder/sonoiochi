@@ -11,5 +11,6 @@ concat:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: custom
     function:
         name: concat_

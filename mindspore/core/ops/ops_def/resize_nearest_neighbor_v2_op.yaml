@@ -17,3 +17,4 @@ resize_nearest_neighbor_v2:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $0

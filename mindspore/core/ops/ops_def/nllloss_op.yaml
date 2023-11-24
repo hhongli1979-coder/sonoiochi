@@ -19,8 +19,10 @@ nllloss:
     returns:
         loss: 
             dtype: tensor
+            infer_type_rule: $0
         total_weight:
             dtype: tensor
+            infer_type_rule: $2
     function:
         name: nll_loss_
     class:

@@ -9,5 +9,7 @@ cummax:
   returns:
     values:
       dtype: tensor
+      infer_type_rule: $0
     indices:
       dtype: tensor
+      infer_type_rule: int64

@@ -20,5 +20,6 @@ randperm_v2:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: ?3
     function:
         name: randperm

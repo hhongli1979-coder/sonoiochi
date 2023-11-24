@@ -8,6 +8,7 @@ scalar_div:
     returns:
         output:
             dtype: number
+            infer_type_rule: float32
     class:
         disable: true
     function:

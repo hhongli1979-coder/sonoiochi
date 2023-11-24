@@ -22,6 +22,7 @@
 #include <unordered_map>
 #include "ir/dtype/type_id.h"
 #include "ops_func_impl/op_func_impl.h"
+#include "infer_type_func.h"
 namespace mindspore::ops {
 
 enum OP_DTYPE : int64_t {
@@ -71,6 +72,8 @@ struct OpDef {
   std::vector<OpOutputArg> returns_;
   std::unordered_map<std::string, size_t> indexes_;
   OpFuncImpl &func_impl_;
+  OpInferTypeFunc infer_type_func_{nullptr};
+  std::vector<InferTypeRelation> infer_type_relation_;
 };
 
 using OpDefPtr = OpDef *;

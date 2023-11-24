@@ -28,6 +28,7 @@ fft_with_size:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: custom
   class:
     name: FFTWithSize
   function:

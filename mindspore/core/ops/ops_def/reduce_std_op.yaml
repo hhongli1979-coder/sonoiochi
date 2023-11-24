@@ -19,5 +19,7 @@ reduce_std:
   returns:
     output_std:
       dtype: tensor
+      infer_type_rule: $0
     output_mean:
       dtype: tensor
+      infer_type_rule: $0

@@ -14,5 +14,6 @@ split:
   returns:
     output:
       dtype: tuple[tensor]
+      infer_type_rule: $0
   function:
     name: split_

@@ -8,6 +8,7 @@ relu6_grad:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: $1
   class:
     name: ReLU6Grad
   function:

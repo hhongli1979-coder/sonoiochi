@@ -12,3 +12,4 @@ not_equal:
     returns:
         output:
             dtype: tensor
+            infer_type_rule: bool

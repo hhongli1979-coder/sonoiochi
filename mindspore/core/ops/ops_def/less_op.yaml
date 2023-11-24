@@ -12,5 +12,6 @@ less:
   returns:
     output:
       dtype: tensor
+      infer_type_rule: bool
   dispatch:
     enable: False

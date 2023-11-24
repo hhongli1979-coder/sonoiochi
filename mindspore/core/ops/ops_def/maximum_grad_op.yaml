@@ -20,5 +20,7 @@ maximum_grad:
     returns:
         dx:
             dtype: tensor
+            infer_type_rule: $0
         dy:
             dtype: tensor
+            infer_type_rule: $1
