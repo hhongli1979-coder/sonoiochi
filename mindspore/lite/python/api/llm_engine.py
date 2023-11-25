@@ -203,7 +203,7 @@ class LLMEngine:
         check_isinstance("role", role, LLMRole)
         check_isinstance("cluster_id", cluster_id, int)
         check_isinstance("batch_mode", batch_mode, str)
-        if batch_mode != "auto" and batch_mode != "manual":
+        if batch_mode not in ("auto", "manual"):
             raise RuntimeError(f"batch_mode should be str \"auto\" or \"manual\", but got {batch_mode}")
         if role != LLMRole.Decoder and batch_mode != "auto":
             raise RuntimeError(f"batch_mode should be \"auto\" when role is not Decoder, but got {batch_mode}")
@@ -224,6 +224,7 @@ class LLMEngine:
 
     @property
     def batch_mode(self):
+        """Get batch mode of LLMEngine object"""
         return self.batch_mode_
 
     def init(self, model_paths: Union[Tuple[str], List[str]], options: Dict[str, str],
@@ -333,8 +334,6 @@ class LLMEngine:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         if not isinstance(inputs, (tuple, list)):
             raise TypeError(f"inputs must be list/tuple of Tensor, but got {type(inputs)}.")
-        if not isinstance(llm_req, (list, tuple, LLMReq)):
-            raise TypeError(f"llm_req must be instance of LLMReq or list/tuple of LLMReq, but got {type(llm_req)}.")
         if self.batch_mode == "manual":
             if not isinstance(llm_req, (list, tuple)):
                 raise TypeError(f"llm_req must be list/tuple of LLMReq when batch_mode is \"manual\","
@@ -343,29 +342,23 @@ class LLMEngine:
                 if not isinstance(item, LLMReq):
                     raise TypeError(f"llm_req element must be LLMReq when batch_mode is \"manual\","
                                     f" but got {type(item)} at index {i}.")
-        else:
-            if not isinstance(llm_req, LLMReq):
-                raise TypeError(f"llm_req must be LLMReq when batch_mode is \"auto\", but got {type(llm_req)}.")
+        elif not isinstance(llm_req, LLMReq):
+            raise TypeError(f"llm_req must be LLMReq when batch_mode is \"auto\", but got {type(llm_req)}.")
 
         _inputs = []
         for i, element in enumerate(inputs):
             if not isinstance(element, Tensor):
                 raise TypeError(f"inputs element must be Tensor, but got {type(element)} at index {i}.")
-            # pylint: disable=protected-access
             _inputs.append(element._tensor)
-        # pylint: disable=protected-access
         if self.batch_mode == "manual":
             llm_req_list = [item.llm_request_ for item in llm_req]
             outputs, status = self.engine_.predict_batch(llm_req_list, _inputs)
+            req_infos = [LLMEngine._llm_req_str(llm) for llm in llm_req]
         else:
             outputs, status = self.engine_.predict(llm_req.llm_request_, _inputs)
-
-        if isinstance(llm_req, LLMReq):
             req_infos = LLMEngine._llm_req_str(llm_req)
-        else:
-            req_infos = [LLMEngine._llm_req_str(llm) for llm in llm_req]
 
-        input_infos = [(item.shape, item.dtype) for item in inputs]
+        input_infos = [(item.shape, item.get_data_to_numpy().dtype) for item in inputs]
         info = f"llm_req {req_infos}, inputs {input_infos}"
         LLMEngine._handle_llm_status(status, "predict", info)
         if not outputs:
@@ -387,7 +380,6 @@ class LLMEngine:
         if not self.engine_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         check_isinstance("llm_req", llm_req, LLMReq)
-        # pylint: disable=protected-access
         self.engine_.complete_request(llm_req.llm_request_)
 
     def pull_kv(self, llm_req: LLMReq):
@@ -412,7 +404,6 @@ class LLMEngine:
         if self.batch_mode != "manual":
             raise RuntimeError(f"LLMEngine.pull_kv is only support when batch_mode is \"manual\"")
         check_isinstance("llm_req", llm_req, LLMReq)
-        # pylint: disable=protected-access
         status = self.engine_.pull_kv(llm_req.llm_request_)
         LLMEngine._handle_llm_status(status, "pull_kv", "llm_req " + LLMEngine._llm_req_str(llm_req))
 
@@ -434,7 +425,6 @@ class LLMEngine:
             raise RuntimeError(f"LLMEngine.pull_kv is only support when batch_mode is \"manual\"")
         check_isinstance("llm_req", llm_req, LLMReq)
         check_isinstance("batch_index", batch_index, int)
-        # pylint: disable=protected-access
         status = self.engine_.merge_kv(llm_req.llm_request_, batch_index)
         LLMEngine._handle_llm_status(status, "merge_kv", "llm_req " + LLMEngine._llm_req_str(llm_req))
 
@@ -478,9 +468,7 @@ class LLMEngine:
         for i, element in enumerate(inputs):
             if not isinstance(element, Tensor):
                 raise TypeError(f"inputs element must be Tensor, but got {type(element)} at index {i}.")
-            # pylint: disable=protected-access
             _inputs.append(element._tensor)
-        # pylint: disable=protected-access
         ret = self.engine_.preload_prompt_prefix(llm_req.llm_request_, _inputs)
         LLMEngine._handle_llm_status(ret, "preload_prompt_prefix", "llm_req " + LLMEngine._llm_req_str(llm_req))
 
@@ -499,6 +487,5 @@ class LLMEngine:
         if not self.engine_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         check_isinstance("llm_req", llm_req, LLMReq)
-        # pylint: disable=protected-access
         ret = self.engine_.release_prompt_prefix(llm_req.llm_request_)
         LLMEngine._handle_llm_status(ret, "release_prompt_prefix", "llm_req " + LLMEngine._llm_req_str(llm_req))
