@@ -34,6 +34,7 @@ class GPUMemoryManager : public MemoryManager {
   std::vector<void *> MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) override;
   bool MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t total_size,
                                       std::vector<size_t> size_list) override;
+  void DumpMemory() const override;
   size_t GetAvailableMemSize() override;
 
  protected:

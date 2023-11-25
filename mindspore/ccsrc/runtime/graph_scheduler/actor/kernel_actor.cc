@@ -181,6 +181,9 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
 
+  MS_LOG(ERROR) << "Kernel actor run, start to dump memory state info";
+  device_contexts_[0]->device_res_manager_->DumpMemory();
+
   FetchInputDeviceTensor(context);
 
   if (is_dynamic_shape_) {

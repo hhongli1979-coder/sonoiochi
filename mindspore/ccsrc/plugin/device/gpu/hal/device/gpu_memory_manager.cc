@@ -76,6 +76,11 @@ bool GPUMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList
   return true;
 }
 
+void GPUMemoryManager::DumpMemory() const {
+  GPUMemoryAllocator::GetInstance().DumpDynamicMemPoolStateInfo();
+  // GPUMemoryAllocator::GetInstance().DumpDynamicMemPoolDebugInfo();
+}
+
 void GPUMemoryManager::Initialize() {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);

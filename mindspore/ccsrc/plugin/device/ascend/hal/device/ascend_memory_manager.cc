@@ -139,6 +139,11 @@ bool AscendMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrL
   return true;
 }
 
+void AscendMemoryManager::DumpMemory() const {
+  AscendMemoryPool::GetInstance().DumpDynamicMemPoolStateInfo();
+  // AscendMemoryPool::GetInstance().DumpDynamicMemPoolDebugInfo();
+}
+
 size_t AscendMemoryManager::GetAvailableMemSize() {
   auto available_mem_size = AscendMemoryPool::GetInstance().free_mem_size() +
                             AscendMemoryPool::GetInstance().TotalMemStatistics() -

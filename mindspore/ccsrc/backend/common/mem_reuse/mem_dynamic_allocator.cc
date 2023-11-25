@@ -60,6 +60,7 @@ DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle) {
   size_t align_size = AlignMemorySize(size);
+  MS_LOG(DEBUG) << "AllocTensorMem size : " << align_size << ", from_persistent_mem : " << from_persistent_mem;
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
@@ -448,6 +449,7 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
 }
 
 void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  MS_LOG(DEBUG) << "FreeTensorMem device_addr : " << device_addr;
   MS_EXCEPTION_IF_NULL(device_addr);
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
