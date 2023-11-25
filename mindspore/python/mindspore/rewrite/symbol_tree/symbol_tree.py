@@ -323,6 +323,19 @@ class SymbolTree(Observer, Observable, NodeManager):
                                    "when inserting the ast.")
             AstModifier.insert_ast_to_ast(ast_node_manager, ast_assign, ast_base_node, before_node)
 
+    @staticmethod
+    def get_node_full_name(node: Node) -> str:
+        """Get full name of node"""
+        name = node.get_manager_name() if isinstance(node, NodeManager) else node.get_name()
+        # traverse node_manager with type of Node
+        node_manager = node.get_node_manager()
+        while isinstance(node_manager, Node):
+            name = f"{node.get_manager_name()}.{name}"
+            node_manager = node.get_node_manager()
+        # type of node_manager is SymbolTree now
+        name = f"{node_manager.get_manager_name()}.{name}"
+        return name
+
     def finish_build(self):
         """Add Event.TopologicalChangeEvent event when build is finished."""
         self.add_event(Event.TopologicalChangeEvent)
@@ -1015,13 +1028,16 @@ class SymbolTree(Observer, Observable, NodeManager):
                     node_managers.append(node)
         return None
 
-    def print_node_tabulate(self, all_nodes: bool = False):
+    def get_node_tabulate(self, all_nodes: bool = False) -> str:
         """
-        Print nodes information and nodes' topological relations.
+        Get nodes information and nodes' topological relations.
 
         Args:
             all_nodes (bool): Print nodes out of construct functions, such as nodes in CallFunction
                 nodes, CellContainer nodes and sub symbol trees.
+
+        Returns:
+            String of nodes' information and topological relations.
         """
         try:
             from tabulate import tabulate # pylint: disable=unused-import,reportMissingModuleSource
@@ -1029,19 +1045,20 @@ class SymbolTree(Observer, Observable, NodeManager):
             logger.warning("print_node_tabulate relies on the library `tabulate`, "
                            "which could not be found on this machine. Run `pip "
                            "install tabulate` to install the library.")
-            return
-        print(NodeManager.dump(self, self.get_manager_name()))
+            return ""
+        dump_str = NodeManager.dump(self, self.get_manager_name())
         if all_nodes:
             node_managers = [self]
             while node_managers:
                 node_manager = node_managers.pop()
                 for node in node_manager.nodes():
                     if isinstance(node, NodeManager):
-                        print(node.dump(node.get_manager_name()))
+                        dump_str += node.dump(SymbolTree.get_node_full_name(node))
                         node_managers.append(node)
             for tree_node in self.get_tree_nodes():
                 stree = tree_node.symbol_tree
-                stree.print_node_tabulate(all_nodes)
+                dump_str += stree.get_node_tabulate(all_nodes)
+        return dump_str
 
     def dump(self):
         """Dump graph."""
