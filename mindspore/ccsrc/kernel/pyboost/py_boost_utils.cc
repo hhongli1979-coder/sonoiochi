@@ -23,6 +23,8 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+static std::string kCreateTensorStr = "CreateTensor";
+
 using DeviceAddressPromisePtr = pynative::DeviceAddressPromisePtr;
 using DeviceAddressPromise = pynative::DeviceAddressPromise;
 using DeviceAddressFutureDataPtr = pynative::DeviceAddressFutureDataPtr;
@@ -30,6 +32,8 @@ using DeviceAddressFuture = pynative::DeviceAddressFuture;
 
 void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
                                       std::vector<pynative::DeviceAddressPromisePtr> *device_sync_promises) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault,
+                                     kCreateTensorStr, false);
   auto create_tensor = [&outputs, &device_sync_promises](const TypePtr &type, const ShapeVector &shape_vector) {
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
