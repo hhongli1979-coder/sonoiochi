@@ -2,10 +2,12 @@ py::object ${func_name}(const py::args &args) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
   auto op_run_info = PyNativeAlgo::PyBoost::Init(args);
   static Converter converter(&ops::${op_def_name});
-  py::list input_args = args[kIndex1];
+  auto input_index = py::isinstance<PrimitivePyAdapter>(args[0])? kIndex1: kIndex0;
+  py::list input_args = args[input_index];
   converter.Parse(input_args);
   ${parser_body}
-
+  op_run_info->base_op_run_info.op_name = "${class_name}";
+  op_run_info->op_grad_info->op_prim = std::make_shared<Primitive>(op_run_info->base_op_run_info.op_name);
   auto top_type = PredictOutType(op_run_info);
   auto node = stub::MakeTopNode(top_type);
   GilReleaseWithCheck release_gil;
