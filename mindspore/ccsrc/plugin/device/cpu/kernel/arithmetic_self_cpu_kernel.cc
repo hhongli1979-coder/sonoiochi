@@ -472,7 +472,7 @@ void Tanh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size
     }
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<T>(tanh(in[i]));
-      MS_LOG(DEBUG) << "tanh out " << i << " : "<< out[i];
+      MS_LOG(DEBUG) << "tanh out " << i << " : " << out[i];
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
