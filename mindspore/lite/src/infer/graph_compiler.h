@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <string>
+#include "ir/func_graph.h"
 #include "infer/execution_plan.h"
 #include "infer/execution_flow.h"
 
