@@ -13,13 +13,14 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_INFER_GRAPH_COMPILER_H_
-#define MINDSPORE_LITE_INFER_GRAPH_COMPILER_H_
+#ifndef MINDSPORE_LITE_INFER_GRAPH_H_
+#define MINDSPORE_LITE_INFER_GRAPH_H_
 
 /**
  * Graph: adapter to support FuncGraph and LiteGraph
  */
 #ifndef ENABLE_CLOUD_INFERENCE
+
 #include "include/model.h"
 
 namespace mindspore::infer::abstract {
@@ -27,7 +28,7 @@ using Graph = lite::LiteGraph;
 }  // namespace mindspore::infer::abstract
 using GraphPtr = std::shared_ptr<mindspore::infer::abstractGraph>;
 #else
-#include ""
+
 #include "ir/func_graph.h"
 
 namespace mindspore::infer::abstract {
@@ -36,4 +37,4 @@ using Graph = FuncGraph;
 using GraphPtr = std::shared_ptr<mindspore::infer::abstract::Graph>;
 #endif
 
-#endif  // MINDSPORE_LITE_INFER_GRAPH_COMPILER_H_
+#endif  // MINDSPORE_LITE_INFER_GRAPH_H_
