@@ -22,6 +22,7 @@
 #include <vector>
 #include <unordered_map>
 
+#include "ir/func_graph.h"
 #include "infer/execution_plan.h"
 #include "src/executor/sub_graph_kernel.h"
 
