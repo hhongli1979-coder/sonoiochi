@@ -22,7 +22,7 @@
 #include <vector>
 #include <unordered_map>
 
-#include "ir/func_graph.h"
+#include "infer/graph.h"
 #include "infer/execution_plan.h"
 #include "src/executor/sub_graph_kernel.h"
 
@@ -41,9 +41,9 @@ class ExecutionPlan : public abstract::ExecutionPlan {
 
   void AddKernel(abstract::Kernel *kernel) override { this->kernels_.emplace_back(kernel); }
 
-  FuncGraphPtr GetFuncGraph() { return func_graph_; }
+  GraphPtr GetFuncGraph() { return func_graph_; }
 
-  void SetFuncGraph(FuncGraphPtr func_graph) { func_graph_ = func_graph; }
+  void SetFuncGraph(GraphPtr func_graph) { func_graph_ = func_graph; }
 
   std::vector<abstract::Tensor *> GetInputs() override { return inputs_; }
 
@@ -93,7 +93,7 @@ class ExecutionPlan : public abstract::ExecutionPlan {
   // runtime kernels ready for execution
   std::vector<abstract::Kernel *> kernel_list_;
 
-  FuncGraphPtr func_graph_;
+  GraphPtr func_graph_;
   std::vector<abstract::Tensor *> inputs_;
   std::vector<abstract::Tensor *> outputs_;
   std::shared_ptr<abstract::Context> context_;
