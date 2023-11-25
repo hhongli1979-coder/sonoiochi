@@ -30,20 +30,23 @@ class UpdateWeight {
   bool IsMatchName(const std::string &cnode_name, const std::string &param_name);
   bool ParseUpdateWeightConfig(const std::string &config_path);
   std::vector<std::string> GetVariableParamsName(const FuncGraphPtr &anf_graph);
-  void SetInitDataNames(const std::vector<std::string> &init_data_names) { init_data_names_ = init_data_names; }
-
+  bool SetInitDataNames(const std::vector<std::string> &init_data_names);
+  bool CreateAddOpNodeForGraph(const FuncGraphPtr &anf_graph);
   bool UpdateConstantTensorData(const std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> &weights,
                                 std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> *new_weights);
 
-  std::shared_ptr<tensor::Tensor> CalculateNewTensor(const std::shared_ptr<tensor::Tensor> &ori_tensor,
-                                                     const std::shared_ptr<tensor::Tensor> &lora);
-
  private:
-  std::vector<std::string> constant_cnode_name_;
+  /* note:
+   * cnode_name == user_config_file_name
+   * add_weight_name == cnode_name + "_add_param"
+   *
+   * init_data_names_ : need update weight tensor name, set by ge graph executor
+   * constant_cnode_name_: user_config_file_name
+   * new_weight_param_name_: add parameter node name
+   */
+  std::vector<std::string> new_weight_param_name_;
+  std::vector<std::string> constant_cnode_name_;  // equal matmul node name, user config file name
   std::vector<std::string> init_data_names_;
-  // string: cnode name; tensor: ori tensor
-  std::map<std::string, std::shared_ptr<tensor::Tensor>> ori_constant_tensors_;
-  std::map<std::string, std::string> param_name_to_cnode_name_;
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_GE_UPDATE_WEIGHTS_H_

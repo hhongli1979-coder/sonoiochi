@@ -296,8 +296,8 @@ class Model(BaseModel):
             weights (list(list[Tensor])): A list that includes all update weight Tensors.
 
         Raises:
-            TypeError: `weights` is not a list.
-            TypeError: `weights` is a list, but the elements are not Tensor.
+            RuntimeError: `weights` is not a list(list).
+            RuntimeError: `weights` is a list, but the elements are not Tensor.
             RuntimeError: update weight failed.
         """
         for weight in weights:

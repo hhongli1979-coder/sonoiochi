@@ -54,8 +54,12 @@ Status PyModelUpdateWeights(Model *model, const std::vector<std::vector<MSTensor
     MS_LOG(ERROR) << "Model object cannot be nullptr";
     return {};
   }
-  std::vector<MSTensor> inputs = MSTensorPtrToMSTensor(weights);
-  if (!model->UpdateWeights(inputs).IsOk()) {
+  std::vector<std::vector<MSTensor>> new_weights;
+  for (auto &weight : weights) {
+    std::vector<MSTensor> new_weight = MSTensorPtrToMSTensor(weight);
+    new_weights.push_back(new_weight);
+  }
+  if (!model->UpdateWeights(new_weights).IsOk()) {
     return kLiteError;
   }
   return kSuccess;

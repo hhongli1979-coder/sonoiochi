@@ -855,7 +855,7 @@ bool GeGraphExecutor::UpdateWeights(const std::vector<std::vector<std::shared_pt
   for (size_t i = 0; i < new_weight_tensors.size(); i++) {
     std::vector<::ge::Tensor> ge_inputs;
     // cppcheck-suppress cppcheckError
-    for (size_t j = 0; i < new_weight_tensors[i].size(); i++) {
+    for (size_t j = 0; j < new_weight_tensors[i].size(); j++) {
       auto &input = new_weight_tensors[i][j];
       auto ge_tensor = transform::TransformUtil::ConvertTensor(input, kOpFormat_NCHW, false);
       if (ge_tensor == nullptr) {
@@ -878,16 +878,22 @@ bool GeGraphExecutor::UpdateWeights(const std::vector<std::vector<std::shared_pt
 
 transform::DfGraphPtr GeGraphExecutor::CreateGeGraphOnline(const FuncGraphPtr &anf_graph,
                                                            std::map<std::string, std::string> *ge_options_ptr) {
-  transform::TensorOrderMap params_vals;
-  GetParams(anf_graph, &params_vals);
   std::vector<std::string> extra_variables_names = {};
   if (enable_update_weight_ && update_weight_ptr_ != nullptr) {
+    auto ret = update_weight_ptr_->CreateAddOpNodeForGraph(anf_graph);
+    if (!ret) {
+      MS_LOG(ERROR) << "CreateAddOpNodeForGraph failed.";
+      return nullptr;
+    }
     extra_variables_names = update_weight_ptr_->GetVariableParamsName(anf_graph);
     if (extra_variables_names.empty()) {
       MS_LOG(WARNING) << "GetVariableParamsName failed.";
+      return nullptr;
     }
   }
-  MS_LOG(ERROR) << extra_variables_names.size();
+  transform::TensorOrderMap params_vals;
+  GetParams(anf_graph, &params_vals);
+  MS_LOG(INFO) << "extra_variables_names size: " << extra_variables_names.size();
   auto converter = std::make_shared<transform::DfGraphConvertor>(anf_graph, "", ref_mode_flag_, extra_variables_names);
   transform::BuildGraph(graph_name_, converter, params_vals);
   auto err_code = transform::ErrCode(converter);
@@ -906,7 +912,10 @@ transform::DfGraphPtr GeGraphExecutor::CreateGeGraphOnline(const FuncGraphPtr &a
     init_graph_id_list_.push_back(init_graph_id);
     auto init_data_names = converter->GetInitDataNames();
     if (enable_update_weight_ && update_weight_ptr_ != nullptr) {
-      update_weight_ptr_->SetInitDataNames(init_data_names);
+      if (!update_weight_ptr_->SetInitDataNames(init_data_names)) {
+        MS_LOG(ERROR) << "set init data name failed.";
+        return nullptr;
+      }
     }
     // copy init weight to device
     if (!RunGeInitGraph(init_graph_id, init_data_names, params_vals)) {

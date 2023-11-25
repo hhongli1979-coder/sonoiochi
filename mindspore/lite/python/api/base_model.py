@@ -64,7 +64,7 @@ class BaseModel:
             if not isinstance(weight, list):
                 raise TypeError("weight must be list, but got {}.".format(type(weight)))
             # pylint: disable=protected-access
-            for j, tensor in weight:
+            for j, tensor in enumerate(weight):
                 if not isinstance(tensor, Tensor):
                     raise TypeError(f"weights element must be Tensor, but got "
                                     f"{type(tensor)} at index {j}.")

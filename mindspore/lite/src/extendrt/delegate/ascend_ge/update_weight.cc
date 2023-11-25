@@ -16,12 +16,21 @@
 
 #include "extendrt/delegate/ascend_ge/update_weight.h"
 #include <string>
+#include "mindspore/core/ops/add.h"
+#include "mindspore/core/ops/math_ops.h"
 #include "tools/common/string_util.h"
+#include "tools/optimizer/common/gllo_utils.h"
 #include "mindspore/core/ir/manager.h"
 namespace mindspore {
 namespace {
 constexpr float kNumMicrosecondToMillisecond = 1000.0;
-}
+constexpr size_t kInputSize3 = 3;
+constexpr size_t kConstantWeightShapeSize = 2;
+constexpr size_t kInputIndex2 = 2;
+const std::string kUpdateWeightTensorNameSuffix = "_add_param";
+const std::string kUpdateWeightAddNodeNameSuffix = "_add_cnode";
+constexpr std::size_t kUpdateWeightTensorNameSuffixSize = 10;
+}  // namespace
 
 bool UpdateWeight::IsMatchName(const std::string &cnode_name, const std::string &param_name) {
   if (find(constant_cnode_name_.begin(), constant_cnode_name_.end(), cnode_name) != constant_cnode_name_.end()) {
@@ -42,85 +51,21 @@ bool UpdateWeight::ParseUpdateWeightConfig(const std::string &names_str) {
 }
 
 std::vector<std::string> UpdateWeight::GetVariableParamsName(const FuncGraphPtr &anf_graph) {
-  MS_CHECK_TRUE_RET(anf_graph != nullptr, {});
-  std::vector<std::string> variables_name = {};
-  auto manager = Manage(anf_graph);
-  if (manager == nullptr) {
-    MS_LOG(ERROR) << "manager is nullptr.";
-    return {};
-  }
-  for (auto &anf_node : anf_graph->parameters()) {
-    auto para = anf_node->cast<ParameterPtr>();
-    MS_CHECK_TRUE_RET(para != nullptr, {});
-    auto para_name = para->fullname_with_scope();
-    auto all_node_users = manager->node_users();
-    auto node_users = all_node_users[anf_node];
-    if (node_users.size() != 1) {
-      MS_LOG(INFO) << "param shared.";
-      continue;
-    }
-    for (auto &node_user : node_users) {
-      auto post_node = node_user.first;
-      auto cnode_name = post_node->fullname_with_scope();
-      if (!IsMatchName(cnode_name, para_name)) {
-        continue;
-      }
-      variables_name.push_back(para_name);
-      if (param_name_to_cnode_name_.find(para_name) != param_name_to_cnode_name_.end()) {
-        MS_LOG(WARNING) << "parameter node name can already be found";
-        return {};
-      }
-      param_name_to_cnode_name_[para_name] = cnode_name;
-      if (para->has_default()) {
-        auto value = para->default_param();
-        auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
-        if (ori_constant_tensors_.find(cnode_name) != ori_constant_tensors_.end()) {
-          MS_LOG(WARNING) << "cnode node name can already be found";
-          return {};
-        }
-        ori_constant_tensors_[cnode_name] = tensor;
-      }
-    }
-  }
-  MS_LOG(INFO) << "variable size: " << variables_name.size()
-               << ", original constant tensor size: " << ori_constant_tensors_.size();
-  return variables_name;
+  return new_weight_param_name_;
 }
 
-std::shared_ptr<tensor::Tensor> UpdateWeight::CalculateNewTensor(const std::shared_ptr<tensor::Tensor> &ori_tensor,
-                                                                 const std::shared_ptr<tensor::Tensor> &weight_tensor) {
-  MS_CHECK_TRUE_RET(ori_tensor != nullptr, nullptr);
-  MS_CHECK_TRUE_RET(weight_tensor != nullptr, nullptr);
-  if (ori_tensor->data_type() != kNumberTypeFloat32 || weight_tensor->data_type() != kNumberTypeFloat32) {
-    MS_LOG(ERROR) << "weight updates only support float32 data.";
-    return nullptr;
+bool UpdateWeight::SetInitDataNames(const std::vector<std::string> &init_data_names) {
+  if (init_data_names.empty()) {
+    MS_LOG(ERROR) << "init_data_names is empty.";
+    return false;
   }
-  if (ori_tensor->ElementsNum() != weight_tensor->ElementsNum()) {
-    MS_LOG(ERROR) << "The size of the original tensor and the weight that needs to be updated must be the same";
-    return nullptr;
-  }
-  float *ori_data_ptr = static_cast<float *>(ori_tensor->data_c());
-  MS_CHECK_TRUE_RET(ori_data_ptr != nullptr, nullptr);
-  float *weight_data_ptr = static_cast<float *>(weight_tensor->data_c());
-  MS_CHECK_TRUE_RET(weight_data_ptr != nullptr, nullptr);
-
-  for (auto i = 0; i < ori_tensor->ElementsNum(); i++) {
-    float weight_data = weight_data_ptr[i];
-    weight_data_ptr[i] = ori_data_ptr[i] + weight_data;
-  }
-  auto new_tensor =
-    std::make_shared<tensor::Tensor>(ori_tensor->data_type(), ori_tensor->shape(),
-                                     static_cast<float *>(weight_data_ptr), ori_tensor->DataSize() * sizeof(float));
-  if (new_tensor == nullptr) {
-    MS_LOG(ERROR) << "create tensor failed.";
-    return nullptr;
-  }
-  new_tensor->set_name(ori_tensor->name());
-  return new_tensor;
+  init_data_names_ = init_data_names;
+  return true;
 }
 
 bool UpdateWeight::UpdateConstantTensorData(const std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> &weights,
                                             std::vector<std::vector<std::shared_ptr<tensor::Tensor>>> *new_weights) {
+  // sort by init data name.
   if (new_weights == nullptr) {
     MS_LOG(ERROR) << "new_weight_tensors is nullptr.";
     return false;
@@ -128,37 +73,115 @@ bool UpdateWeight::UpdateConstantTensorData(const std::vector<std::vector<std::s
   auto time1 = lite::GetTimeUs();
   for (auto &weight : weights) {
     std::vector<std::shared_ptr<tensor::Tensor>> new_weight_tensors;
-    if (weight.size() != ori_constant_tensors_.size()) {
-      MS_LOG(ERROR) << "The number of weight tensors that need to be updated must be the same as the number of weights "
-                       "to be updated, weights size: "
-                    << weights.size() << ", eed to be updated size: " << ori_constant_tensors_.size();
-      return false;
-    }
     std::map<std::string, std::shared_ptr<tensor::Tensor>> weights_pairs;
     for (auto tensor : weight) {
-      MS_CHECK_TRUE_RET(weight != nullptr, false);
+      MS_CHECK_TRUE_RET(tensor != nullptr, false);
       weights_pairs[tensor->name()] = tensor;
     }
-    for (auto &name : init_data_names_) {
-      auto cnode_name = param_name_to_cnode_name_[name];
-      if (ori_constant_tensors_.find(cnode_name) == ori_constant_tensors_.end() ||
-          weights_pairs.find(cnode_name) == weights_pairs.end()) {
-        MS_LOG(ERROR) << "can not find tensor.";
+    for (auto &init_data_name : init_data_names_) {
+      auto size = init_data_name.size();
+      if (size < kUpdateWeightTensorNameSuffixSize) {
+        MS_LOG(ERROR) << "can not find init data name: " << init_data_name;
         return false;
       }
-      auto ori_tensor = ori_constant_tensors_[cnode_name];
-      auto weight_tensor = weights_pairs[cnode_name];
-      auto new_tensor = CalculateNewTensor(ori_tensor, weight_tensor);
-      if (new_tensor == nullptr) {
-        MS_LOG(ERROR) << "tensor is nullptr.";
+      auto name = init_data_name.substr(0, size - kUpdateWeightTensorNameSuffixSize);
+      if (weights_pairs.find(name) == weights_pairs.end()) {
+        MS_LOG(ERROR) << "can not find init data name in user update weight tensors.";
         return false;
       }
-      new_weight_tensors.push_back(new_tensor);
+      auto weight_tensor = weights_pairs[name];
+      weight_tensor->set_name(init_data_name);
+      new_weight_tensors.push_back(weight_tensor);
     }
     new_weights->push_back(new_weight_tensors);
   }
   auto time2 = lite::GetTimeUs();
   MS_LOG(INFO) << "Calculate update tensor time: " << (time2 - time1) / kNumMicrosecondToMillisecond << " ms";
+  return true;
+}
+
+bool UpdateWeight::CreateAddOpNodeForGraph(const FuncGraphPtr &anf_graph) {
+  MS_CHECK_TRUE_RET(anf_graph != nullptr, false);
+  if (constant_cnode_name_.empty()) {
+    MS_LOG(ERROR) << "constant_cnode_name_ is empty, user not set config file for update weight.";
+    return false;
+  }
+  auto node_list = TopoSort(anf_graph->get_return());
+  for (auto &node : node_list) {
+    MS_CHECK_TRUE_RET(node != nullptr, false);
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
+    auto cnode = utils::cast<CNodePtr>(node);
+    MS_CHECK_TRUE_RET(cnode != nullptr, false);
+    if (find(constant_cnode_name_.begin(), constant_cnode_name_.end(), cnode->fullname_with_scope()) ==
+        constant_cnode_name_.end()) {
+      continue;
+    }
+    if (cnode->inputs().size() < kInputSize3) {
+      MS_LOG(ERROR) << "cnode input size less " << kInputSize3;
+      return false;
+    }
+    auto weight = cnode->input(kInputIndex2);
+    MS_CHECK_TRUE_RET(weight != nullptr, false);
+
+    // create Add node
+    auto add_prim = std::make_shared<ops::Add>();
+    if (add_prim == nullptr) {
+      MS_LOG(ERROR) << "create add prim failed.";
+      return false;
+    }
+    auto add_prim_c = add_prim->GetPrim();
+    MS_CHECK_TRUE_RET(add_prim_c != nullptr, false);
+    if (!utils::isa<ParameterPtr>(weight)) {
+      MS_LOG(ERROR) << "matmul weight is not constant, can not update weight.";
+      return false;
+    }
+    auto weight_param = weight->cast<ParameterPtr>();
+    MS_CHECK_TRUE_RET(weight_param != nullptr, false);
+    auto value = weight_param->default_param();
+    MS_CHECK_TRUE_RET(value != nullptr, false);
+    auto weight_tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+    MS_CHECK_TRUE_RET(weight_tensor != nullptr, false);
+    auto weight_shape = weight_tensor->shape();
+    if (weight_shape.size() != kConstantWeightShapeSize) {
+      MS_LOG(ERROR) << "now only support 2 dims matmul constant weight.";
+      return false;
+    }
+    std::vector<std::vector<float>> add_param_data;
+    for (auto i = 0; i < weight_shape[0]; i++) {
+      std::vector<float> data;
+      for (auto j = 0; j < weight_shape[1]; j++) {
+        data.push_back(0);
+      }
+      add_param_data.push_back(data);
+    }
+    AnfNodePtr add_param_node = opt::BuildFloatVec2DParameterNode(
+      anf_graph, add_param_data, cnode->fullname_with_scope() + kUpdateWeightTensorNameSuffix);
+    if (add_param_node == nullptr) {
+      MS_LOG(ERROR) << "create param node failed.";
+      return false;
+    }
+    new_weight_param_name_.push_back(cnode->fullname_with_scope() + "_add_param");
+    auto inputs = {weight, add_param_node};
+    auto add_cnode = anf_graph->NewCNode(add_prim_c, inputs);
+    if (add_cnode == nullptr) {
+      MS_LOG(ERROR) << "new add node failed.";
+      return false;
+    }
+    add_cnode->set_fullname_with_scope(cnode->fullname_with_scope() + kUpdateWeightAddNodeNameSuffix);
+    if (node->abstract() != nullptr) {
+      add_cnode->set_abstract(node->abstract()->Clone());
+    }
+    auto manager = Manage(anf_graph);
+    (void)manager->Replace(weight, add_cnode);
+  }
+  if (new_weight_param_name_.size() != constant_cnode_name_.size()) {
+    MS_LOG(ERROR) << "init data name size is not equal user config file name size, new_weight_param_name_: "
+                  << new_weight_param_name_.size() << ", constant_cnode_name_ size: " << constant_cnode_name_.size();
+  }
+  MS_LOG(INFO) << "new_weight_param_name_ size: " << new_weight_param_name_.size()
+               << ", constant_cnode_name_ size: " << constant_cnode_name_.size();
   return true;
 }
 }  // namespace mindspore
