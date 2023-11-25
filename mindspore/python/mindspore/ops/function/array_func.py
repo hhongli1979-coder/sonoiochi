@@ -2029,80 +2029,6 @@ def concat(tensors, axis=0):
     return concat_(tensors, axis)
 
 
-def stack(tensors, axis=0):
-    r"""
-    Stacks a list of tensors in specified axis.
-
-    Stacks the list of input tensors with the same rank `R`, output is a tensor of rank `(R+1)`.
-
-    Given input tensors of shape :math:`(x_1, x_2, ..., x_R)`. Set the number of input tensors as `N`.
-    If :math:`axis \ge 0`, the shape of the output tensor is
-    :math:`(x_1, x_2, ..., x_{axis}, N, x_{axis+1}, ..., x_R)`.
-
-    Args:
-        tensors (Union[tuple, list]): A Tuple or list of Tensor objects with the same shape and type.
-        axis (int): Dimension to stack. The range is [-(R+1), R+1). Default: ``0`` .
-
-    Returns:
-        Tensor. A stacked Tensor with the same type as `tensors`.
-
-    Raises:
-        TypeError: If the data types of elements in `tensors` are not the same.
-        ValueError: If the length of `tensors` is not greater than zero;
-                    or if axis is out of the range [-(R+1), R+1);
-                    or if the shapes of elements in tensors are not the same.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x1 = Tensor(np.array([0, 1]).astype(np.float32))
-        >>> input_x2 = Tensor(np.array([2, 3]).astype(np.float32))
-        >>> output = ops.stack((input_x1, input_x2), 0)
-        >>> print(output)
-        [[0. 1.]
-         [2. 3.]]
-    """
-    _stack = _get_cache_prim(P.Stack)(axis)
-    return _stack(tensors)
-
-
-def unstack(input_x, axis=0):
-    r"""
-    Unstacks tensor in specified axis, this is the opposite of :func:`mindspore.ops.stack`.
-    Assuming input is a tensor of rank `R`, output tensors will have rank `(R-1)`.
-
-    Args:
-        input_x (Tensor): The shape is :math:`(x_1, x_2, ..., x_R)`.
-            A tensor to be unstacked and the rank of the tensor must be greater than 0.
-        axis (int): Dimension along which to unpack. Default: ``0`` .
-            Negative values wrap around. The range is [-R, R).
-
-    Returns:
-        A tuple of tensors, the shape of each objects is the same.
-        Given a tensor of shape :math:`(x_1, x_2, ..., x_R)`. If :math:`0 \le axis`,
-        the shape of tensor in output is :math:`(x_1, x_2, ..., x_{axis}, x_{axis+2}, ..., x_R)`.
-
-    Raises:
-        ValueError: If axis is out of the range [-len(input_x.shape), len(input_x.shape)).
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[1, 1, 1, 1], [2, 2, 2, 2]]))
-        >>> output = ops.unstack(input_x, 0)
-        >>> print(output)
-        (Tensor(shape=[4], dtype=Int64, value= [1, 1, 1, 1]), Tensor(shape=[4], dtype=Int64, value= [2, 2, 2, 2]))
-    """
-    _unstack = _get_cache_prim(P.Unstack)(axis)
-    return _unstack(input_x)
-
-
 def unbind(input, dim=0):
     r"""
     Removes a tensor dimension in specified axis.
@@ -7440,9 +7366,7 @@ __all__ = [
     'select_scatter',
     'cat',
     'concat',
-    'stack',
     'unbind',
-    'unstack',
     'is_tensor',
     'scalar_cast',
     'scalar_to_array',

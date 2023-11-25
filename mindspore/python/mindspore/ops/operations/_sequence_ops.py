@@ -14,9 +14,9 @@
 # ============================================================================
 """Operations for sequence"""
 from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, prim_attr_register
-import mindspore._checkparam as validator
 from mindspore.common import Tensor
 from mindspore._c_expression import Tensor as Tensor_
+
 
 class ListAppend(Primitive):
     r"""
@@ -835,75 +835,6 @@ class SequenceAddN(Primitive):
     def __init__(self):
         """Initialize SequenceAddN"""
         self.init_prim_io_names(inputs=["inputs"], outputs=["sum"])
-
-
-class SequenceStack(Primitive):
-    r"""
-    Support sequence stack operation.
-
-    .. note::
-        This it is only for internal used.
-
-    Args:
-        axis (Int):  Dimension to stack. Default: ``0`` .
-            Negative values wrap around. The range is [-(R+1), R+1).
-
-    Inputs:
-        - **input_x** (Union[tuple, list]) - A Tuple or list of Tensor objects with the same shape and type.
-
-    Outputs:
-        Tensor. A stacked Tensor with the same type as `input_x`.
-
-    Raises:
-        TypeError: The 'sequence' is not list or tuple.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, axis=0):
-        """Initialize Stack"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        validator.check_value_type("axis", axis, [int], self.name)
-        self.axis = axis
-
-
-class SequenceUnstack(Primitive):
-    r"""
-    Support sequence unstack operation.
-
-    .. note::
-        This it is only for internal used.
-
-    Args:
-        axis (Int): Dimension along which to unpack. Default: ``0`` .
-            Negative values wrap around. The range is [-R, R).
-        num (Union[None, int]): The number of output tensors.
-            Automatically inferred by input_x and axis if ``None`` . Default: ``None`` .
-
-    Inputs:
-        **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
-          A tensor to be unstacked and the rank of the tensor must be greater than 0.
-
-    Outputs:
-        A tuple of tensors, the shape of each objects is the same.
-
-    Raises:
-        TypeError: The 'sequence' is not list or tuple.
-
-    Supported Platforms:
-        ``CPU``
-    """
-
-    @prim_attr_register
-    def __init__(self, axis=0, num=None):
-        """Initialize SequenceUnstack"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        validator.check_value_type("axis", axis, [int], self.name)
-        self.axis = axis
-        if num is not None:
-            validator.check_value_type("num", num, [int], self.name)
 
 
 class tuple_greater_than(Primitive):

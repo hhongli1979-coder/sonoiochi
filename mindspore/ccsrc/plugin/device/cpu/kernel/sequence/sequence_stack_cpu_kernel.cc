@@ -26,7 +26,7 @@
 #include "plugin/device/cpu/kernel/nnacl/errorcode.h"
 #include "utils/ms_utils.h"
 #include "include/common/thread_pool.h"
-#include "mindspore/core/ops/sequence_stack.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
@@ -49,7 +49,8 @@ int SequenceStackFwdCpuKernelMod::Resize(const std::vector<KernelTensor *> &inpu
   if (ret != 0) {
     return ret;
   }
-  tuple_shape_ = inputs[0]->GetShapeVector();
+
+  tuple_shape_ = inputs[kIndex0]->GetShapeVector();
   if (tuple_shape_.empty()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input tuple size must greater 0";
   }
@@ -57,7 +58,7 @@ int SequenceStackFwdCpuKernelMod::Resize(const std::vector<KernelTensor *> &inpu
   std::copy(tuple_shape_.begin() + 1, tuple_shape_.end(), std::back_inserter(shape_vec_item));
 
   input_num_ = tuple_shape_[0];
-  axis_ = GetValue<int64_t>(primitive_->GetAttr(ops::kAxis));
+  axis_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
   if (axis_ < 0) {
     axis_ += (SizeToInt(shape_vec_item.size()) + 1);
   }
@@ -66,7 +67,7 @@ int SequenceStackFwdCpuKernelMod::Resize(const std::vector<KernelTensor *> &inpu
   for (size_t i = IntToSize(axis_); i < shape_vec_item.size(); i++) {
     dims_behind_axis_ *= static_cast<size_t>(shape_vec_item[i]);
   }
-  auto output_shape = outputs.at(kIndex0)->GetShapeVector();
+  auto output_shape = outputs[kIndex0]->GetShapeVector();
   output_size_ = 1;
   for (size_t i = 0; i < output_shape.size(); i++) {
     output_size_ *= static_cast<size_t>(output_shape[i]);
@@ -102,10 +103,13 @@ bool SequenceStackFwdCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *
   return true;
 }
 
-#define SEQUENCE_STACK_REG(ms_type, builtin_type)                                \
-  {                                                                              \
-    KernelAttr().AddInputAttr(kObjectTypeTuple, ms_type).AddOutputAttr(ms_type), \
-      &SequenceStackFwdCpuKernelMod::LaunchKernel<builtin_type>                  \
+#define SEQUENCE_STACK_REG(ms_type, builtin_type)               \
+  {                                                             \
+    KernelAttr()                                                \
+      .AddInputAttr(kObjectTypeTuple, ms_type)                  \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)        \
+      .AddOutputAttr(ms_type),                                  \
+      &SequenceStackFwdCpuKernelMod::LaunchKernel<builtin_type> \
   }
 
 const SequenceStackFwdCpuKernelMod::FuncList &SequenceStackFwdCpuKernelMod::GetFuncList() const {

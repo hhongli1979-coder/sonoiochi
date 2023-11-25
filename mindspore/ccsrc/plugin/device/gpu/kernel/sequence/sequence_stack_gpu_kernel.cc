@@ -24,15 +24,13 @@
 #include <utility>
 #include <complex>
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
-#include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/pack.cuh"
-#include "mindspore/core/ops/sequence_stack.h"
 #include "mindspore/ccsrc/kernel/format_utils.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr int kInputsNum = 1;
+constexpr int kInputsNum = 2;
 constexpr int kOutputsNum = 1;
 }  // namespace
 
@@ -50,6 +48,7 @@ int SequenceStackGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if (ret != 0) {
     return ret;
   }
+
   workspace_size_list_.clear();
   tuple_shape_ = inputs[0]->GetShapeVector();
   if (tuple_shape_.empty()) {
@@ -57,7 +56,7 @@ int SequenceStackGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   }
   std::vector<int64_t> shape_vec_item;
   std::copy(tuple_shape_.begin() + 1, tuple_shape_.end(), std::back_inserter(shape_vec_item));
-  axis_ = GetValue<int64_t>(primitive_->GetAttr(ops::kAxis));
+  axis_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
   if (axis_ < 0) {
     axis_ += (SizeToInt(shape_vec_item.size()) + 1);
   }
@@ -101,10 +100,14 @@ bool SequenceStackGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &
   return true;
 }
 
-#define SEQUENCE_STACK_KERNEL_REG(ms_type, builtin_type)                                              \
-  {                                                                                                   \
-    KernelAttr().AddAllSameAttr(true).AddInputAttr(kObjectTypeTuple, ms_type).AddOutputAttr(ms_type), \
-      &SequenceStackGpuKernelMod::LaunchKernel<builtin_type>                                          \
+#define SEQUENCE_STACK_KERNEL_REG(ms_type, builtin_type)     \
+  {                                                          \
+    KernelAttr()                                             \
+      .AddAllSameAttr(true)                                  \
+      .AddInputAttr(kObjectTypeTuple, ms_type)               \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)     \
+      .AddOutputAttr(ms_type),                               \
+      &SequenceStackGpuKernelMod::LaunchKernel<builtin_type> \
   }
 
 const SequenceStackGpuKernelMod::FuncList &SequenceStackGpuKernelMod::GetFuncList() const {

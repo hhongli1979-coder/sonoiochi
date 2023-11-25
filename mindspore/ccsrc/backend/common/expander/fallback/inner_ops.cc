@@ -17,6 +17,7 @@
 #include <vector>
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
 #include "include/common/utils/utils.h"
+#include "ir/value.h"
 
 namespace mindspore {
 namespace expander {
@@ -33,11 +34,9 @@ REG_FALLBACK_BUILDER("VmapStackAssign").SetBody(BODYFUNC(ib) {
   params_to_stack.reserve(params_size);
   (void)params_to_stack.emplace_back(ib->Depend(inputs[kIndex1], inputs.back()));
   (void)params_to_stack.insert(params_to_stack.end(), inputs.begin() + kIndex2, inputs.end() - kIndex1);
+  (void)params_to_stack.push_back(ib->Value<int64_t>(0LL));  // axis
   std::vector<int64_t> dyn_input_sizes = {SizeToLong(params_size)};
-  auto stacked_para = ib->Emit("Stack", params_to_stack,
-                               {{"axis", MakeValue<int64_t>(0LL)},
-                                {"N", MakeValue<int64_t>(SizeToLong(params_size))},
-                                {kAttrDynInputSizes, MakeValue(dyn_input_sizes)}});
+  auto stacked_para = ib->Emit("Stack", params_to_stack);
   auto assigned_param = ib->Emit("Assign", {inputs[0], stacked_para});
   // the VmapStackAssign's output shape is always [1], and dtype is kInt32.
   auto result = ib->Depend(ib->Tensor(std::vector<int>{0}, kInt32), assigned_param);
@@ -54,7 +53,7 @@ REG_FALLBACK_BUILDER("VmapUnstackAssign").SetBody(BODYFUNC(ib) {
   // The input format is: [stacked_parameter, param1, param2, ...(a batch of parameters), UMonad].
   auto params_size = inputs.size() - kIndex2;
   auto input_param = ib->Emit("Load", {inputs[kIndex0], inputs.back()});
-  auto unstacked_para = ib->Emit("Unstack", {input_param}, {{"axis", MakeValue<int64_t>(0LL)}});
+  auto unstacked_para = ib->Emit("Unstack", {input_param, ib->Value<int64_t>(0LL)});
 
   NodePtrList res;
   res.reserve(params_size);

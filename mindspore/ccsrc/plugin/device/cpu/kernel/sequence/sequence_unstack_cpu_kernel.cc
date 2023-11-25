@@ -18,14 +18,14 @@
 #include <map>
 #include <tuple>
 #include <utility>
-#include "ops/sequence_unstack.h"
 #include "utils/ms_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
+#include "plugin/factory/ms_factory.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kSequenceUnstackInputsNum = 1;
+constexpr size_t kSequenceUnstackInputsNum = 2;
 constexpr size_t kSequenceUnstackOutputsMinNum = 1;
 constexpr size_t kSequenceUnstackWorkspaceMinNum = 1;
 constexpr size_t kMaxDataSize = 2147483648;  // 2GB
@@ -33,18 +33,8 @@ constexpr size_t kMaxDataSize = 2147483648;  // 2GB
 
 bool SequenceUnstackCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &outputs) {
-  sequence_unstack_param_.axis_ = GetValue<int64_t>(primitive_->GetAttr(ops::kAxis));
-  origin_axis_ = sequence_unstack_param_.axis_;
-  sequence_unstack_param_.pre_dims_ = 1;
-  sequence_unstack_param_.axis_dim_ = 1;
-  sequence_unstack_param_.after_dims_ = 1;
-  input_size_ = 1;
-
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(
-    func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-    [](const std::pair<KernelAttr, SequenceUnstackFunc> &tuple_item) { return std::get<0>(tuple_item); });
+  auto support_list = GetOpSupport();
   auto [is_match, index] = MatchKernelAttr(kernel_attr, support_list);
   if (!is_match) {
     MS_LOG(ERROR) << "SequenceUnstack does not support this kernel data type: " << kernel_attr;
@@ -65,7 +55,7 @@ int SequenceUnstackCpuKernelMod::Resize(const std::vector<KernelTensor *> &input
   sequence_unstack_param_.pre_dims_ = 1;
   sequence_unstack_param_.axis_dim_ = 1;
   sequence_unstack_param_.after_dims_ = 1;
-  sequence_unstack_param_.axis_ = origin_axis_;
+  sequence_unstack_param_.axis_ = inputs[kIndex1]->GetValueWithCheck<int64_t>();
 
   input_shape_ = inputs[0]->GetShapeVector();
   int32_t shape_size = SizeToInt(input_shape_.size());
@@ -138,10 +128,13 @@ bool SequenceUnstackCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *>
   return true;
 }
 
-#define SEQUENCE_STACK_REG(ms_type, builtin_type)                                \
-  {                                                                              \
-    KernelAttr().AddInputAttr(ms_type).AddOutputAttr(kObjectTypeTuple, ms_type), \
-      &SequenceUnstackCpuKernelMod::LaunchKernel<builtin_type>                   \
+#define SEQUENCE_STACK_REG(ms_type, builtin_type)              \
+  {                                                            \
+    KernelAttr()                                               \
+      .AddInputAttr(ms_type)                                   \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)       \
+      .AddOutputAttr(kObjectTypeTuple, ms_type),               \
+      &SequenceUnstackCpuKernelMod::LaunchKernel<builtin_type> \
   }
 
 std::vector<std::pair<KernelAttr, SequenceUnstackCpuKernelMod::SequenceUnstackFunc>>
@@ -153,6 +146,16 @@ std::vector<std::pair<KernelAttr, SequenceUnstackCpuKernelMod::SequenceUnstackFu
     SEQUENCE_STACK_REG(kNumberTypeFloat16, float16),       SEQUENCE_STACK_REG(kNumberTypeFloat32, float),
     SEQUENCE_STACK_REG(kNumberTypeFloat64, double),        SEQUENCE_STACK_REG(kNumberTypeComplex64, complex64),
     SEQUENCE_STACK_REG(kNumberTypeComplex128, complex128), SEQUENCE_STACK_REG(kNumberTypeBool, bool)};
+
+std::vector<KernelAttr> SequenceUnstackCpuKernelMod::GetOpSupport() {
+  static std::vector<KernelAttr> support_list = {};
+  if (support_list.empty()) {
+    (void)std::transform(
+      func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+      [](const std::pair<KernelAttr, SequenceUnstackFunc> &tuple_item) { return std::get<0>(tuple_item); });
+  }
+  return support_list;
+}
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, SequenceUnstack, SequenceUnstackCpuKernelMod);
 }  // namespace kernel
