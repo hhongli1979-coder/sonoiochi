@@ -715,6 +715,9 @@ bool GeGraphExecutor::UpdateGraphInputs(const FuncGraphPtr &graph) {
       MS_LOG(ERROR) << "Cast input to Parameter failed";
       return false;
     }
+    MS_LOG(INFO) << "Func graph input_" << i << " " << para->name()
+                 << ", shape: " << FuncGraphUtils::GetTensorShape({node, 0});
+
     auto it = std::find_if(input_shapes.begin(), input_shapes.end(),
                            [&para](const auto &item) { return item.name == para->name(); });
     if (it == input_shapes.end()) {
@@ -743,6 +746,8 @@ bool GeGraphExecutor::InitRefDataList(const std::vector<std::pair<std::string, t
     ref_data_info.shape = tensor->shape_c();
     ref_data_info.dtype = tensor->data_type();
     ref_data_info.host_data = item.second;
+    MS_LOG(INFO) << "Init ref data info[" << ref_data_infos_.size() << "] :" << ref_data_info.name
+                 << ", dtype:" << ref_data_info.dtype << ", shape:" << ref_data_info.shape;
     ref_data_infos_.push_back(ref_data_info);
   }
   return true;
@@ -805,6 +810,7 @@ bool GeGraphExecutor::InitRefDataDeviceTensor() {
     item.host_data = nullptr;  // release host memory
     if (auto ref_it = session_ref_data_map.find(item.name); ref_it != session_ref_data_map.end()) {
       item.ge_tensor = ref_it->second.ge_tensor;
+      MS_LOG(INFO) << "Find ref data tensor : " << item.name;
       continue;
     }
     ShapeVector ref_data_shape = tensor->shape_c();
@@ -1491,10 +1497,7 @@ bool GeGraphExecutor::BuildGraphRefMode(const FuncGraphPtr &anf_graph, uint32_t 
   if (!InitMemoryContextManager()) {
     return false;
   }
-  if (!InitConstantFeatureDeviceMemory(graph_id)) {
-    MS_LOG(ERROR) << "Failed to init constant and feature device memory";
-    return false;
-  }
+
   if (!InitRefDataDeviceTensor()) {
     MS_LOG(ERROR) << "Failed to init ref data device data";
     return false;
@@ -1512,12 +1515,23 @@ bool GeGraphExecutor::BuildGraphRefMode(const FuncGraphPtr &anf_graph, uint32_t 
     MS_LOG(ERROR) << "Failed to get func graph outputs";
     return false;
   }
+  outputs_buffer_infos_.resize(outputs.size());
+
+  if (!ge_session_->GetCompiledGraphSummary(graph_id)->IsStatic()) {
+    MS_LOG(INFO) << "Init ge graph is dyn.";
+    return true;
+  }
+
+  if (!InitConstantFeatureDeviceMemory(graph_id)) {
+    MS_LOG(ERROR) << "Failed to init constant and feature device memory";
+    return false;
+  }
+
   if (outputs.size() != runtime_info_.output_shapes.size()) {
     MS_LOG(ERROR) << "Output count got from graph " << outputs.size() << " != that "
                   << runtime_info_.output_shapes.size() << " got from GE";
     return false;
   }
-  outputs_buffer_infos_.resize(outputs.size());
   for (size_t i = 0; i < outputs.size(); i++) {
     auto &output_info = outputs_buffer_infos_[i];
     auto shape = runtime_info_.output_shapes[i];
@@ -1602,7 +1616,11 @@ bool GeGraphExecutor::SyncDeviceOutputsToHost(std::vector<tensor::Tensor> *outpu
 bool GeGraphExecutor::RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<GeTensor> &inputs,
                                               std::vector<GeTensor> *outputs) {
   MS_EXCEPTION_IF_NULL(outputs);
-
+  for (auto ge_input : inputs) {
+    MS_LOG(INFO) << "GE_INPUT : "
+                 << tensor::ShapeToString(
+                      transform::TransformUtil::ConvertGeShape(ge_input.GetTensorDesc().GetShape()));
+  }
   MS_LOG(INFO) << "Run the graph in GE with " << inputs.size() << " inputs";
   struct timeval start_time;
   (void)gettimeofday(&start_time, nullptr);
@@ -1660,6 +1678,12 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<tensor::Tens
     MS_LOG(ERROR) << " Input param is nullptr.";
     return false;
   }
+  MS_LOG(INFO) << "Run ge graph with inputs : " << inputs.size();
+  for (size_t i = 0; i < inputs.size(); i++) {
+    auto &input = inputs[i];
+    MS_LOG(INFO) << "Input " << i << " shape " << input.shape_c() << ", datatype " << input.data_type();
+  }
+
   if (ref_mode_flag_ != transform::RefModeFlag::kRefModeNone) {
     return RunGraphRefMode(graph_id, inputs, outputs);
   }
@@ -1667,7 +1691,6 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<tensor::Tens
   std::vector<::ge::Tensor> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
     auto &input = inputs[i];
-    MS_LOG(INFO) << "Input " << i << " shape " << input.shape_c() << ", datatype " << input.data_type();
     auto ge_tensor =
       transform::TransformUtil::ConvertTensor(std::make_shared<tensor::Tensor>(input), kOpFormat_NCHW, false);
     if (ge_tensor == nullptr) {
