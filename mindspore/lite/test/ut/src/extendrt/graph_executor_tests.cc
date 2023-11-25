@@ -73,12 +73,16 @@ TEST_F(ExtendGraphExecutorTest, singleOpDefaultExecutorTest) {
   op->set_inputs(inputs);
   op->set_outputs(outputs);
   auto kernel = std::make_shared<infer::abstract::Kernel>(op);
-  execution_plan->AddKernel(kernel);
+  auto sub_graph =
+    std::make_shared<CpuSubGraph>({kernel}, {kernel}, {kernel}, std::make_shared<kernel::MSKernel>().get());
+  execution_plan->AddKernel(sub_graph);
+  execution_plan->SetInputs(inputs);
+  execution_plan->SetOutputs(outputs);
 
   auto executor = GraphExecutorRegistry::GetInstance().GetExecutor(kDefaultExecutor, "DefaultExecutor", execution_plan);
   ASSERT_TRUE(executor != nullptr);
 
-    auto ret = executor->Prepare();
+  auto ret = executor->Prepare();
   ASSERT_EQ(ret == kSuccess);
 
   auto ret = executor->Execute();
@@ -113,7 +117,8 @@ TEST_F(ExtendGraphExecutorTest, twoSubGraphKernelMindRTExecutorTest) {
   op1->set_inputs(inputs1);
   op1->set_outputs(output1);
   auto kernel1 = std::make_shared<infer::abstract::Kernel>(op1);
-  auto sub_graph1 = std::make_shared<CpuSubGraph>({kernel1}, {kernel1}, {kernel1}, std::make_shared<kernel::MSKernel>().get());
+  auto sub_graph1 =
+    std::make_shared<CpuSubGraph>({kernel1}, {kernel1}, {kernel1}, std::make_shared<kernel::MSKernel>().get());
   execution_plan->AddKernel(sub_graph1);
 
   // sub graph 2
@@ -129,15 +134,16 @@ TEST_F(ExtendGraphExecutorTest, twoSubGraphKernelMindRTExecutorTest) {
   op2->set_inputs(inputs2);
   op2->set_outputs(outputs2);
   auto kernel2 = std::make_shared<infer::abstract::Kernel>(op2);
-  kernel2->set_in_tensors(inputs2);
-  kernel2->set_out_tensors(outputs2);
-  auto sub_graph2 = std::make_shared<CpuSubGraph>({kernel2}, {kernel2}, {kernel2}, std::make_shared<kernel::MSKernel>().get());
+  auto sub_graph2 =
+    std::make_shared<CpuSubGraph>({kernel2}, {kernel2}, {kernel2}, std::make_shared<kernel::MSKernel>().get());
   execution_plan->AddKernel(sub_graph2);
+  execution_plan->SetInputs({input1, input2, input3});
+  execution_plan->SetOutputs({output1, output2});
 
   auto executor = GraphExecutorRegistry::GetInstance().GetExecutor(kMindRTExecutor, "MindRTExecutor", execution_plan);
   ASSERT_TRUE(executor != nullptr);
 
-    auto ret = executor->Prepare();
+  auto ret = executor->Prepare();
   ASSERT_EQ(ret == kSuccess);
 
   auto ret = executor->Execute();

@@ -65,7 +65,11 @@ TEST_F(ExtendGraphRuntimeTest, getInputsTest) {
   op->set_inputs(inputs);
   op->set_outputs(outputs);
   auto kernel = std::make_shared<infer::abstract::Kernel>(op);
+  auto sub_graph =
+    std::make_shared<CpuSubGraph>({kernel}, {kernel}, {kernel}, std::make_shared<kernel::MSKernel>().get());
   execution_plan->AddKernel(kernel);
+  execution_plan->SetInputs(inputs);
+  execution_plan->SetOutputs(outputs);
 
   auto ret = runtime->Prepare(execution_plan);
   ASSERT_EQ(ret == kSuccess);
@@ -101,7 +105,11 @@ TEST_F(ExtendGraphRuntimeTest, getOutputsTest) {
   op->set_inputs(inputs);
   op->set_outputs(outputs);
   auto kernel = std::make_shared<infer::abstract::Kernel>(op);
-  execution_plan->AddKernel(kernel);
+  auto sub_graph =
+    std::make_shared<CpuSubGraph>({kernel}, {kernel}, {kernel}, std::make_shared<kernel::MSKernel>().get());
+  execution_plan->AddKernel(sub_graph);
+  execution_plan->SetInputs(inputs);
+  execution_plan->SetOutputs(outputs);
 
   auto ret = runtime->Prepare(execution_plan);
   ASSERT_EQ(ret == kSuccess);
@@ -136,7 +144,11 @@ TEST_F(ExtendGraphRuntimeTest, singleOpRuntimeTest) {
   op->set_inputs(inputs);
   op->set_outputs(outputs);
   auto kernel = std::make_shared<infer::abstract::Kernel>(op);
+  auto sub_graph =
+    std::make_shared<CpuSubGraph>({kernel}, {kernel}, {kernel}, std::make_shared<kernel::MSKernel>().get());
   execution_plan->AddKernel(kernel);
+  execution_plan->SetInputs(inputs);
+  execution_plan->SetOutputs(outputs);
 
   auto ret = runtime->Prepare(execution_plan);
   ASSERT_EQ(ret == kSuccess);
@@ -175,7 +187,9 @@ TEST_F(ExtendGraphRuntimeTest, twoOpRuntimeTest) {
   op1->set_inputs(inputs1);
   op1->set_outputs(output1);
   auto kernel1 = std::make_shared<infer::abstract::Kernel>(op1);
-  execution_plan->AddKernel(kernel1);
+  auto sub_graph1 =
+    std::make_shared<CpuSubGraph>({kernel1}, {kernel1}, {kernel1}, std::make_shared<kernel::MSKernel>().get());
+  execution_plan->AddKernel(sub_graph1);
 
   // kernel 2
   auto input3 = new infer::abstract::Tensor(kNumberTypeUInt32, {TENSOR_SIZE});
@@ -190,9 +204,11 @@ TEST_F(ExtendGraphRuntimeTest, twoOpRuntimeTest) {
   op2->set_inputs(inputs2);
   op2->set_outputs(outputs2);
   auto kernel2 = std::make_shared<infer::abstract::Kernel>(op2);
-  kernel2->set_in_tensors(inputs2);
-  kernel2->set_out_tensors(outputs2);
-  execution_plan->AddKernel(kernel2);
+  auto sub_graph2 =
+    std::make_shared<CpuSubGraph>({kernel2}, {kernel2}, {kernel2}, std::make_shared<kernel::MSKernel>().get());
+  execution_plan->AddKernel(sub_graph2);
+  execution_plan->SetInputs({input1, input2, input3});
+  execution_plan->SetOutputs(outputs2);
 
   auto ret = runtime->Prepare(execution_plan);
   ASSERT_EQ(ret == kSuccess);
