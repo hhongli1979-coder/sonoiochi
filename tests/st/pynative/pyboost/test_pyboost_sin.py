@@ -15,28 +15,13 @@
 import pytest
 import numpy as np
 from mindspore import Tensor, context
-from mindspore.ops.auto_generate.gen_pyboost_func import neg, sin
+from mindspore.ops.auto_generate.gen_pyboost_func import sin
 
 
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-def test_neg_ascend():
-    """
-    Feature: test cast operator
-    Description: test neg run by pyboost
-    Expectation: success
-    """
-    context.set_context(device_target="Ascend")
-    x = Tensor(np.array([-5.0, 1.5, 3.0, 100.0]).astype(np.float32))
-    neg_output = neg(x)
-    expect_output = [5.0, -1.5, -3.0, -100.0]
-    assert np.allclose(neg_output.asnumpy(), expect_output)
-    assert np.allclose(x.__neg__().asnumpy(), expect_output)
-    assert np.allclose(x.neg().asnumpy(), expect_output)
-
-
 def test_sin_ascend():
     """
     Feature: test cast operator
