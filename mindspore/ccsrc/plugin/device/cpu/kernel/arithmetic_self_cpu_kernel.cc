@@ -461,6 +461,10 @@ void Cosh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size
 
 template <typename T>
 void Tanh(ArithmeticSelfCpuKernelFunc *content, const T *in, T *out, size_t size) {
+  float test_x = std::numeric_limits<float>::infinity();
+  float test_y = std::numeric_limits<float>::quiet_NaN();
+  MS_LOG(DEBUG) << "tanh test infinity: " << tanh(test_x);
+  MS_LOG(DEBUG) << "tanh test Nan: " << tanh(test_y);
   auto task = [&in, &out](size_t start, size_t end) {
     if constexpr (std::is_same<T, float>::value) {
       (void)::Tanh(in + start, SizeToInt(end - start), out + start);
