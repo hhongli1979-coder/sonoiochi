@@ -236,17 +236,13 @@ const std::map<std::string, std::string> kAscendSocVersions = {
   {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
   {"Ascend910B4", "ascend910b"}};
 
-// for unify 1980 and 1980b, when the function throw exception, it means the 910b soc version is not available.
+// for unify 1980 and 1980b, when the function throw exception, it means the soc version is not available.
 const bool SelectAscendPlugin = []() -> bool {
-  // for 1951, if is_heterogenous, return true
+  // cannot get the soc_version when is_heterogenous, just return true, report it later if there is an error.
   int32_t is_heterogenous = 0;
   (void)rtGetIsHeterogenous(&is_heterogenous);
   if (is_heterogenous == 1) {
-    if (std::string(EXPECT_ASCEND_VERSION) == k910BAscendVersion) {
-      exit(0);
-    } else {
-      return true;
-    }
+    return true;
   }
   std::string soc_version = GetSocVersion();
   // if soc_version belongs to 310 or 710, return true
