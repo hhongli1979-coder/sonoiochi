@@ -5,7 +5,7 @@ softmax:
             dtype: tensor
         axis:
             dtype: tuple[int]
-            default: -1
+            init: -1
             type_cast: int
     returns:
         output:
@@ -14,6 +14,6 @@ softmax:
         name: softmax_
         disable: False
     dispatch:
-        enable: True
+        enable: False
 
 

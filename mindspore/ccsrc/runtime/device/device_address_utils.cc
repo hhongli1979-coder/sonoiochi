@@ -779,7 +779,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   const auto &abs = tensor->ToAbstract();
   auto shape = abs->GetShape();
   auto type = abs->GetType();
-  auto value = abs->GetValueTrack();
+  auto value = kValueAny;
   auto size = LongToSize(tensor->data().nbytes());
   auto format = GetFormatByTensorShape(device_context, tensor->shape());
   auto dtype_id = common::AnfAlgo::GetOutputInferDataType(type, 0);
@@ -956,7 +956,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
   const auto &abs = tensor->ToAbstract();
   auto shape = abs->GetShape();
   auto type = abs->GetType();
-  auto value = abs->GetValueTrack();
+  auto value = kValueAny;
   auto size = LongToSize(tensor->data().nbytes());
   auto dtype_id = common::AnfAlgo::GetOutputInferDataType(type, 0);
 
