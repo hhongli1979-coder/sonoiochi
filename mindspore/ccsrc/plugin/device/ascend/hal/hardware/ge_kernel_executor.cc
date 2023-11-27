@@ -502,12 +502,27 @@ bool GeKernelExecutor::PySyncRuning() const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(res_manager_);
-  if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
-      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) &&
-      !res_manager_->SyncStream(kDefaultStreamIndex)) {
-    return false;
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) == false) {
+    return true;
   }
-  return true;
+
+  bool ret = true;
+  if (common::GetEnv("ms_sync_default_stream") != "1") {
+    MS_LOG(INFO) << "Sync default stream";
+    ret = res_manager_->SyncStream(kDefaultStreamIndex);
+  }
+
+  if (common::GetEnv("ms_sync_comm_stream") != "1") {
+    MS_LOG(INFO) << "Sync comm stream";
+    ret = res_manager_->SyncStream(kWorldGroupStreamIndex);
+  }
+
+  if (common::GetEnv("ms_sync_all_stream") != "1") {
+    MS_LOG(INFO) << "Sync all stream";
+    ret = res_manager_->SyncAllStreams();
+  }
+
+  return ret;
 }
 
 bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,

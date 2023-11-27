@@ -243,6 +243,7 @@ bool AscendStreamMng::SyncStream(size_t stream_id) const {
 
 bool AscendStreamMng::SyncStream(rtStream_t stream) const {
   MS_EXCEPTION_IF_NULL(stream);
+  MS_LOG(INFO) << "Sync stream :" << stream;
   auto RET = aclrtSynchronizeStreamWithTimeout(stream, -1);
   if (RET != ACL_ERROR_NONE && RET != ACL_ERROR_RT_AICORE_OVER_FLOW) {  // o for switch stream
     MS_LOG(ERROR) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
