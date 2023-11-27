@@ -966,6 +966,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
 
   device::DeviceAddressPtr device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(device_address);
+  tensor->set_device_address(device_address);
   // promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
   return device_address;
 }
