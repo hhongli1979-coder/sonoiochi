@@ -796,18 +796,25 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
 
   device_address->set_from_persistent_mem(tensor->is_parameter());
   tensor->set_device_address(device_address);
+  return device_address;
+}
 
+void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
+                                        const std::string &input_name) {
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  if (device_address->GetPtr() != nullptr) {
+    return;
+  }
   if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed, input_name:" << input_name;
   }
 
   // Default format no need to padding shape
-  if (!device_address->SyncHostToDevice(tensor->shape(), LongToSize(tensor->data().nbytes()), dtype_id,
-                                        tensor->data_c(), format)) {
+  if (!device_address->SyncHostToDevice(tensor->shape(), LongToSize(tensor->data().nbytes()), device_address->type_id(),
+                                        tensor->data_c(), device_address->format())) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
   }
-  MS_LOG(DEBUG) << "input_name:" << input_name << " ptr:" << device_address->GetPtr();
-  return device_address;
+  MS_LOG(DEBUG) << "Malloc for op input:" << input_name << " ptr:" << device_address->GetPtr();
 }
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceContext *device_context,
@@ -817,6 +824,14 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
     return nullptr;
   }
   return CreateInputAddress(device_context, val.value(), input_name);
+}
+
+void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
+                                        const std::optional<tensor::TensorPtr> &val, const std::string &input_name) {
+  if (!val.has_value()) {
+    return;
+  }
+  MallocForInput(device_context, val.value(), input_name);
 }
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceContext *device_context,
@@ -921,36 +936,11 @@ void DeviceAddressUtils::CopyConstantToDevice(const device::DeviceContext *devic
   }
 }
 
-void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
-                                                   const std::string &output_name, const std::string &format) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(device_context);
-
-  auto addr = tensor->device_address();
-  if (addr != nullptr) {
-    return;
-  }
-
-  auto tensor_size = LongToSize(tensor->data().nbytes());
-  const auto &device_format = format.empty() ? GetFormatByTensorShape(device_context, tensor->shape()) : format;
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    nullptr, tensor_size, format, tensor->data_type(), tensor->shape(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-  tensor->set_device_address(device_address);
-  if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-    MS_LOG(EXCEPTION) << "Allocate memory failed";
-  }
-  MS_LOG(DEBUG) << "output_name:" << output_name << " ptr:" << device_address->GetPtr();
-}
-
 device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_context,
                                                                        const tensor::TensorPtr &tensor,
-                                                                       const pynative::DeviceAddressPromisePtr &promise,
                                                                        const std::string &output_name,
                                                                        const std::string &format) {
   MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(promise);
   MS_EXCEPTION_IF_NULL(device_context);
 
   const auto &abs = tensor->ToAbstract();
@@ -969,13 +959,17 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
 
   device::DeviceAddressPtr device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(device_address);
-  promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
+  // promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address, nullptr));
+  return device_address;
+}
 
+void DeviceAddressUtils::MallocForOutput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
+                                         const std::string &output_name) {
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed, input_name:" << output_name;
   }
-  MS_LOG(DEBUG) << "input_name:" << output_name << " ptr:" << device_address->GetPtr();
-  return device_address;
+  MS_LOG(DEBUG) << "Malloc output:" << output_name << " ptr:" << device_address->GetPtr();
 }
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddress(const DeviceContext *device_context,

@@ -194,20 +194,18 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
   return nullptr;
 }
 
-std::vector<device::DeviceAddressPtr> PrepareOpOutputs(
-  DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
-  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises) {
+void PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs) {
   auto output_size = outputs.size();
-  if (output_size != device_sync_promises.size()) {
-    MS_LOG(EXCEPTION) << "outputs size " << output_size << " but device_sync_promises size "
-                      << device_sync_promises.size();
-  }
-  std::vector<device::DeviceAddressPtr> output_device_address;
   for (size_t i = 0; i < output_size; ++i) {
-    (void)output_device_address.emplace_back(runtime::DeviceAddressUtils::CreateOutputTensorAddress(
-      device_context, outputs[i], device_sync_promises[i], "output"));
+    runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, outputs[i], "output");
   }
-  return output_device_address;
+}
+
+void MallocOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs) {
+  auto output_size = outputs.size();
+  for (size_t i = 0; i < output_size; ++i) {
+    runtime::DeviceAddressUtils::MallocForOutput(device_context, outputs[i], "output");
+  }
 }
 
 template <typename T>
