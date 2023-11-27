@@ -51,6 +51,11 @@ void PrepareOpInputs(DeviceContext *device_context, Args... args) {
   [&]() { (runtime::DeviceAddressUtils::CreateInputAddress(device_context, args, "input"), ...); }();
 }
 
+template <typename... Args>
+void MallocForInputs(DeviceContext *device_context, Args... args) {
+  [&]() { (runtime::DeviceAddressUtils::MallocForInput(device_context, args, "input"), ...); }();
+}
+
 std::vector<kernel::KernelTensor *> BACKEND_EXPORT GetWorkspaceKernelTensors(
   const KernelModPtr &kernel_mod, const device::DeviceContext *device_context, const std::string &op_name);
 

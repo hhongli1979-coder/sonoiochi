@@ -973,6 +973,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
 void DeviceAddressUtils::MallocForOutput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
                                          const std::string &output_name) {
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+
   if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed, input_name:" << output_name;
   }
