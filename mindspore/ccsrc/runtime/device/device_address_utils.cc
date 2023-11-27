@@ -972,7 +972,10 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
 
 void DeviceAddressUtils::MallocForOutput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
                                          const std::string &output_name) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  MS_EXCEPTION_IF_NULL(tensor->device_address());
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetPtr() != nullptr) {
     return;
   }
