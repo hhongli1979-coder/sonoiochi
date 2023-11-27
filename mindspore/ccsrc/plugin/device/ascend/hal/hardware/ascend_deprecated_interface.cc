@@ -325,10 +325,10 @@ bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &ms_con
                       << "]. The details refer to 'Ascend Error Message'.";
   }
   ms_context_ptr->increase_param<uint32_t>(MS_CTX_TSD_REF);
-  auto thread_crt = [](const std::string &path, const acltdtChannelHandle *acl_handle) {
-    return std::thread(TensorPrint(path, acl_handle));
-  };
-  CreateTensorPrintThread(thread_crt);
+  // auto thread_crt = [](const std::string &path, const acltdtChannelHandle *acl_handle) {
+  //   return std::thread(TensorPrint(path, acl_handle));
+  // };
+  // CreateTensorPrintThread(thread_crt);
   // TensorSummaryUtils::GetInstance().CreateTDTSummaryThread();
   return true;
 }
@@ -344,7 +344,7 @@ bool AscendDeprecatedInterface::CloseTsd(const std::shared_ptr<MsContext> &ms_co
   if (force || ms_context_ptr->get_param<uint32_t>(MS_CTX_TSD_REF) == 0) {
     ms_context_ptr->set_param<uint32_t>(MS_CTX_TSD_REF, 0);
     pybind11::gil_scoped_release gil_release;
-    DestroyTensorPrintThread();
+    // DestroyTensorPrintThread();
     // TensorSummaryUtils::GetInstance().DestroyTDTSummaryThread();
     (void)ErrorManagerAdapter::Init();
     uint32_t device_id = ms_context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
