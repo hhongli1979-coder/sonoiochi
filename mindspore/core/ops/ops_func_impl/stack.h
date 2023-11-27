@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,23 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_STACK_COMM_H_
-#define MINDSPORE_CORE_OPS_STACK_COMM_H_
+#ifndef MINDSPORE_CORE_OPS_OP_FUNC_IMPL_STACK_H
+#define MINDSPORE_CORE_OPS_OP_FUNC_IMPL_STACK_H
 
+#include <set>
 #include <vector>
-#include "abstract/ops/op_infer.h"
+#include "ops/ops_func_impl/op_func_impl.h"
+#include "mindapi/base/macros.h"
 
-namespace mindspore {
-namespace ops {
-class MIND_API AGStackInfer : public abstract::OpInferBase {
+namespace mindspore::ops {
+class MIND_API StackFuncImpl : public OpFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  StackFuncImpl() = default;
+  ~StackFuncImpl() = default;
 
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override;
+  std::set<int64_t> GetValueDependArgIndices() const override { return {1}; }
 };
-}  // namespace ops
-}  // namespace mindspore
-#endif  // MINDSPORE_CORE_OPS_STACK_COMM_H_
+}  // namespace mindspore::ops
+#endif  // MINDSPORE_CORE_OPS_OP_FUNC_IMPL_STACK_H

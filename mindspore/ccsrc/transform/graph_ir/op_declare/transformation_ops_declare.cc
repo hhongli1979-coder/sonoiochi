@@ -20,6 +20,7 @@
 #include "ops/array_ops.h"
 #include "ops/nn_ops.h"
 #include "ops/image_ops.h"
+#include "transform/graph_ir/op_declare/op_declare_macro.h"
 
 namespace mindspore::transform {
 // Flatten
@@ -30,8 +31,10 @@ REG_ADPT_DESC(Flatten, prim::kPrimFlatten->name(), ADPT_DESC(Flatten))
 
 // Unpack
 INPUT_MAP(Unpack) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Unpack) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}, {"num", ATTR_DESC(num, AnyTraits<int64_t>())}};
+INPUT_ATTR_MAP(Unpack) = {{2, ATTR_DESC(axis, AnyTraits<int64_t>())}};
+ATTR_MAP(Unpack) = {{"num", ATTR_DESC(num, AnyTraits<int64_t>())}};
 DYN_OUTPUT_MAP(Unpack) = {{0, DYN_OUTPUT_DESC(y)}};
+DYNAMIC_SHAPE_SUPPORT(Unpack) = false;
 REG_ADPT_DESC(Unstack, mindspore::kUnstackOpName, ADPT_DESC(Unpack))
 REG_ADPT_DESC(Unpack, mindspore::kUnpackOpName, ADPT_DESC(Unpack))
 

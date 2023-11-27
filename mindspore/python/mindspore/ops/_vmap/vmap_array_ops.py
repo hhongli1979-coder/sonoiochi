@@ -173,7 +173,7 @@ def _get_prefix(indices_shape, axis_size, indices_dtype):
     return prefix
 
 
-@vmap_rules_getters.register(P.Transpose)
+@vmap_rules_getters.register("Transpose")
 def get_transpose_vmap_rule(prim, axis_size):
     """VmapRule for `Transpose` operation."""
     if isinstance(prim, str):
@@ -289,58 +289,65 @@ def get_concat_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.Stack)
+@vmap_rules_getters.register("Stack")
 def get_stack_vmap_rule(prim, axis_size):
     """VmapRule for `Stack` operation."""
-    if isinstance(prim, str):
-        prim = P.Stack(0)
-        new_axis = 0
-    else:
-        new_axis = prim.axis
-    if new_axis >= 0:
-        new_axis += 1
+    @_primexpr
+    def _get_stack_batch_axis(axis):
+        new_axis = axis
+        if new_axis >= 0:
+            new_axis += 1
+        return new_axis
 
-    def vmap_rule(*inputs_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, *inputs_bdim)
+    def vmap_rule(inputs_bdim, axis_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, inputs_bdim, axis_bdim)
         if is_all_none:
             return result
 
         if not isinstance(inputs_bdim, (tuple, list)):
-            _raise_value_error("The 'x' of P.Stack is neither tuple nor list.")
+            _raise_value_error("The 'x' of Stack is neither tuple nor list.")
 
-        args = inputs_bdim[0]
+        axis, axis_dim = axis_bdim
+        if axis_dim is not None:
+            _raise_value_error("The source axis of `axis` in Stack must be None, but got {}.".format(axis_dim))
+
         vals = ()
-        for each_arg in args:
+        for each_arg in inputs_bdim:
             x, bdim = each_arg
             x = _bdim_at_front(x, bdim, axis_size)
             vals = vals + (x,)
 
-        out = P.Stack(new_axis)(vals)
+        new_axis = _get_stack_batch_axis(axis)
+        out = prim(vals, new_axis)
         return out, 0
 
     return vmap_rule
 
 
-@vmap_rules_getters.register(P.Unstack)
+@vmap_rules_getters.register("Unstack")
 def get_unstack_vmap_rule(prim, axis_size):
     """VmapRule for `Unstack` operation."""
-    if isinstance(prim, str):
-        prim = P.Unstack(0)
-        new_axis = 0
-    else:
-        new_axis = prim.axis
-    if new_axis >= 0:
-        new_axis += 1
+    @_primexpr
+    def _get_stack_batch_axis(axis):
+        new_axis = axis
+        if new_axis >= 0:
+            new_axis += 1
+        return new_axis
 
-    def vmap_rule(inputs_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, inputs_bdim)
+    def vmap_rule(inputs_bdim, axis_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, inputs_bdim, axis_bdim)
         if is_all_none:
             return result
 
         x, bdim = inputs_bdim
         x = _bdim_at_front(x, bdim, axis_size)
 
-        outputs = P.Unstack(new_axis)(x)
+        axis, axis_bdim = axis_bdim
+        if axis_dim is not None:
+            _raise_value_error("The source axis of `axis` in Unstack must be None, but got {}.".format(axis_dim))
+        new_axis = _get_stack_batch_axis(axis)
+
+        outputs = prim(x, new_axis)
         outputs_tuple = ()
         for output in outputs:
             outputs_tuple = outputs_tuple + ((output, 0),)

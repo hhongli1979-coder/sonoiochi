@@ -41,7 +41,7 @@ std::pair<bool, PrimitivePtr> IsNeedCheckPrimitiveNode(const AnfNodePtr &prim_no
   }
   auto prim = GetValueNode<PrimitivePtr>(prim_node);
   MS_EXCEPTION_IF_NULL(prim);
-  if (prim->IsPythonPrim() || prim->HasAttr(kSkipCheckInputNum)) {
+  if (prim->IsPythonPrim()) {
     return {false, nullptr};
   }
   if (prim->GetAttr("primitive_function") == nullptr) {
