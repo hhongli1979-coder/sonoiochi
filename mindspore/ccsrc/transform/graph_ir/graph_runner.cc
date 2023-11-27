@@ -108,7 +108,10 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
     graph_manager_.AddSavedGraphs(std::to_string(it->id_));
     if (!it->is_added_to_ge_session_) {
       MS_LOG(INFO) << "Add the graph " << (*it).name_ << " to GE, it's id is: " << (*it).id_;
-      (void)sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+      auto ret = sess_->AddGraph(static_cast<uint32_t>(it->id_), *(it->graph_ptr_), it->options_);
+      if (ret != ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "Call GE AddGraph Failed, ret is: " << ret;
+      }
       it->is_added_to_ge_session_ = true;
     }
   }
@@ -381,26 +384,39 @@ Status GraphRunner::UnregisterExternalAllocator(const void *const stream) {
   return Status::SUCCESS;
 }
 
-Status GraphRunner::CompileGraph(const RunOptions &options, ::ge::CompiledGraphSummaryPtr *graph_summary) {
-  MS_EXCEPTION_IF_NULL(graph_summary);
+Status GraphRunner::CompileGraph(const RunOptions &options) {
   DfGraphWrapperPtr wrap_ptr = nullptr;
-  auto name = options.name;
-  auto ret = GetWrapper(name, &wrap_ptr);
+  auto ret = GetWrapper(options.name, &wrap_ptr);
   if (ret != Status::SUCCESS) {
     return ret;
   }
 
-  MS_LOG(INFO) << "Start compile graph " << name;
+  MS_LOG(INFO) << "Start compile graph " << options.name;
   ge::Status ge_ret = sess_->CompileGraph(static_cast<uint32_t>(wrap_ptr->id_));
   if (ge_ret != ge::GRAPH_SUCCESS) {
     MS_LOG(ERROR) << "Call GE CompileGraph Failed, ret is: " << ge_ret;
     return Status::FAILED;
   }
 
-  MS_LOG(INFO) << "Compile graph " << name << " success, start to get graph summary.";
+  MS_LOG(INFO) << "Compile graph " << options.name << " success";
+  return Status::SUCCESS;
+}
+
+Status GraphRunner::CompileGraph(const RunOptions &options, ::ge::CompiledGraphSummaryPtr *graph_summary) {
+  MS_EXCEPTION_IF_NULL(graph_summary);
+
+  Status status = CompileGraph(options);
+  if (status != Status::SUCCESS) {
+    return status;
+  }
+  DfGraphWrapperPtr wrap_ptr = nullptr;
+  auto ret = GetWrapper(options.name, &wrap_ptr);
+  if (ret != Status::SUCCESS) {
+    return ret;
+  }
   *graph_summary = sess_->GetCompiledGraphSummary(static_cast<uint32_t>(wrap_ptr->id_));
   MS_EXCEPTION_IF_NULL(*graph_summary);
-  MS_LOG(INFO) << "Get graph summary success for graph " << name;
+  MS_LOG(INFO) << "Get graph summary success for graph " << options.name;
   return Status::SUCCESS;
 }
 
