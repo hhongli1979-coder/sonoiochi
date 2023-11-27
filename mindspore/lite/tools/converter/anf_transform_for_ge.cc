@@ -42,10 +42,11 @@
 #include "tools/optimizer/fusion/kv_cache_mgr_load_fusion.h"
 #include "tools/optimizer/fusion/kv_cache_mgr_assign_fusion.h"
 #include "tools/optimizer/fusion/flash_attention_fusion.h"
+#include "tools/optimizer/fusion/matmul_allreduce_fusion.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/optimizer/graph/kvcache_quant_pass.h"
-
+#include "include/common/debug/draw.h"
 namespace mindspore::lite {
 AnfTransformForGe::AnfTransformForGe() = default;
 
@@ -78,6 +79,8 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   if (param->chip_name == "910b") {
     fusions.push_back(std::make_shared<opt::KVCacheQuantPass>());
   }
+  MS_LOG(INFO) << "using MatmulAllReduce";
+  fusions.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
 
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
@@ -90,10 +93,17 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
     fusion_pm->AddPass(pass_ptr);
   }
   optimizer->AddPassManager(fusion_pm);
+  MS_LOG(DEBUG) << "before optimize graph, draw graph.";
+  draw::Draw("graph_before_optimze", old_graph);
+  MS_LOG(DEBUG) << "draw finish";
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
+
+  MS_LOG(DEBUG) << "after optimize graph, draw graph.";
+  draw::Draw("graph_after_optimze", old_graph);
+  MS_LOG(DEBUG) << "draw finish";
   return RET_OK;
 }
 
