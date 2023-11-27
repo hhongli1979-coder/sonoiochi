@@ -58,8 +58,8 @@ AnfNodePtr LpNormFission::CreateLpNormReduceV2(const FuncGraphPtr &func_graph, c
 
   auto get_p = common::AnfAlgo::GetNodeAttr<int64_t>(anf_node, "p");
   common::AnfAlgo::SetNodeAttr("p", MakeValue(static_cast<float>(get_p)), lp_norm_reduce_v2);
-  common::AnfAlgo::CopyNodeAttr("axis", lp_cnode, lp_norm_reduce_v2);
-  common::AnfAlgo::CopyNodeAttr("keep_dims", lp_cnode, lp_norm_reduce_v2);
+  common::AnfAlgo::CopyNodeAttr("axis", "axes", lp_cnode, lp_norm_reduce_v2);
+  common::AnfAlgo::CopyNodeAttr("keep_dims", "keepdim", lp_cnode, lp_norm_reduce_v2);
   common::AnfAlgo::CopyNodeAttr("epsilon", lp_cnode, lp_norm_reduce_v2);
   return lp_norm_reduce_v2;
 }

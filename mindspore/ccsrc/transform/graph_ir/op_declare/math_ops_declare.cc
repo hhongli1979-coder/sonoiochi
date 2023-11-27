@@ -138,8 +138,8 @@ REG_ADPT_DESC(LpNorm, prim::kPrimLpNorm->name(), ADPT_DESC(LpNorm))
 // LpNormReduceV2
 INPUT_MAP(LpNormReduceV2) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(LpNormReduceV2) = {{"p", ATTR_DESC(p, AnyTraits<float>())},
-                            {"axis", ATTR_DESC(axes, AnyTraits<std::vector<int64_t>>())},
-                            {"keep_dims", ATTR_DESC(keepdim, AnyTraits<bool>())},
+                            {"axes", ATTR_DESC(axes, AnyTraits<std::vector<int64_t>>())},
+                            {"keepdim", ATTR_DESC(keepdim, AnyTraits<bool>())},
                             {"epsilon", ATTR_DESC(epsilon, AnyTraits<float>())}};
 OUTPUT_MAP(LpNormReduceV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(LpNormReduceV2, prim::kPrimLpNormReduceV2->name(), ADPT_DESC(LpNormReduceV2))

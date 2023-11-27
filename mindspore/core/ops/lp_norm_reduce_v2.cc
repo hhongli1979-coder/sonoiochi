@@ -46,8 +46,8 @@ namespace ops {
 namespace {
 
 void InferShapeWhenAxisBiggerThanOne(const PrimitivePtr &primitive, ShapeVector *output_shape) {
-  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axis"));
-  auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
+  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axes"));
+  auto keep_dims = GetValue<bool>(primitive->GetAttr("keepdim"));
   constexpr int64_t place_holder = INT64_MAX;
   auto prim_name = primitive->name();
 
@@ -89,8 +89,8 @@ abstract::ShapePtr LpNormReduceV2InferShape(const PrimitivePtr &primitive,
     return std::make_shared<abstract::Shape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
   }
   auto input_rank = SizeToLong(input_shape.size());
-  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axis"));
-  auto keep_dims = GetValue<bool>(primitive->GetAttr("keep_dims"));
+  auto axis = GetValue<std::vector<int64_t>>(primitive->GetAttr("axes"));
+  auto keep_dims = GetValue<bool>(primitive->GetAttr("keepdim"));
   if (input_rank == 0) {
     (void)CheckAndConvertUtils::CheckInteger("axis size", SizeToLong(axis.size()), kEqual, input_rank + 1, prim_name);
     return std::make_shared<abstract::Shape>(input_shape);
