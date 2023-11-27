@@ -138,9 +138,9 @@ std::vector<int> CheckRealOutput(const std::string &node_name, const size_t &out
  */
 #ifdef ENABLE_DEBUGGER
 void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
-                    const std::vector<mindspore::kernel::AddressPtr> &kernel_inputs,
-                    const std::vector<mindspore::kernel::AddressPtr> &kernel_workspaces,
-                    const std::vector<mindspore::kernel::AddressPtr> &kernel_outputs, int exec_order, void *stream_ptr,
+                    const std::vector<kernel::KernelTensor *> &kernel_inputs,
+                    const std::vector<kernel::KernelTensor *> &kernel_workspaces,
+                    const std::vector<kernel::KernelTensor *> &kernel_outputs, int exec_order, void *stream_ptr,
                     bool dump_enabled, bool last_kernel) {
   MS_EXCEPTION_IF_NULL(debugger);
   MS_EXCEPTION_IF_NULL(kernel);
@@ -170,7 +170,8 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       auto input_kernel = kernel->input(j + 1);
       MS_EXCEPTION_IF_NULL(input_kernel);
       std::string input_kernel_name = GetKernelNodeName(input_kernel);
-      auto addr = kernel_inputs[j];
+      auto addr = kernel_inputs[j]->device_ptr();
+      auto size = kernel_inputs[j]->size();
       auto type = common::AnfAlgo::GetOutputInferDataType(input_kernel, kParameterOutputIndex);
       // For example, this happens with the Depend op
       if (type == kMetaTypeNone) {
@@ -178,7 +179,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       }
       auto format = kOpFormat_DEFAULT;
       MS_EXCEPTION_IF_NULL(addr);
-      auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
+      auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr, size, format, type);
       string input_tensor_name = input_kernel_name + ':' + "0";
       ShapeVector int_shapes = trans::GetRuntimePaddingShape(input_kernel, kParameterOutputIndex);
       auto ret =
@@ -198,7 +199,8 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
     std::vector<int> real_outputs = CheckRealOutput(node_name, output_size);
 
     for (int j : real_outputs) {
-      auto addr = kernel_outputs[j];
+      auto addr = kernel_outputs[j]->device_ptr();
+      auto size = kernel_outputs[j]->size();
       auto type = common::AnfAlgo::GetOutputInferDataType(kernel, j);
       // For example, this happens with the Depend op
       if (type == kMetaTypeNone) {
@@ -206,7 +208,7 @@ void LoadKernelData(Debugger *debugger, const CNodePtr &kernel,
       }
       auto format = kOpFormat_DEFAULT;
       MS_EXCEPTION_IF_NULL(addr);
-      auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr->addr, addr->size, format, type);
+      auto gpu_addr = std::make_unique<GPUDeviceAddress>(addr, size, format, type);
       string tensor_name = kernel_name + ':' + std::to_string(j);
       ShapeVector int_shapes = trans::GetRuntimePaddingShape(kernel, j);
       auto ret = gpu_addr->LoadMemToHost(tensor_name, exec_order, format, int_shapes, type, j, false, 0, false, true);
@@ -774,14 +776,22 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
       opt::InferOp(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
       auto op = GetValueNode<PrimitivePtr>(kernel->inputs()[0]);
-      if (gpu_kernel->Resize(args->inputs, args->outputs, args->depend_tensor_map) == kernel::KRET_RESIZE_FAILED) {
+      std::vector<kernel::KernelTensor *> inputs;
+      for (const auto input : args->inputs) {
+        inputs.push_back(input.get());
+      }
+      std::vector<kernel::KernelTensor *> outputs;
+      for (const auto output : args->outputs) {
+        outputs.push_back(output.get());
+      }
+      if (gpu_kernel->Resize(inputs, outputs) == kernel::KRET_RESIZE_FAILED) {
         MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
       }
     }
 
-    AddressPtrList kernel_inputs;
-    AddressPtrList kernel_workspaces;
-    AddressPtrList kernel_outputs;
+    std::vector<kernel::KernelTensor *> kernel_inputs;
+    std::vector<kernel::KernelTensor *> kernel_workspaces;
+    std::vector<kernel::KernelTensor *> kernel_outputs;
     auto ret = AllocKernelDynamicRes(*kernel_mod, kernel, &kernel_inputs, &kernel_workspaces, &kernel_outputs, mock);
     if (!ret) {
 #ifdef ENABLE_DEBUGGER
@@ -844,8 +854,9 @@ void *GPUKernelRuntime::GetKernelStream(const AnfNodePtr &kernel) const {
 }
 
 void GPUKernelRuntime::LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
-                                               const AddressPtrList &inputs, const AddressPtrList &workspaces,
-                                               const AddressPtrList &outputs, bool profiling) {
+                                               const std::vector<kernel::KernelTensor *> &inputs,
+                                               const std::vector<kernel::KernelTensor *> &workspaces,
+                                               const std::vector<kernel::KernelTensor *> &outputs, bool profiling) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(kernel);
 #ifndef ENABLE_SECURITY
@@ -909,13 +920,11 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
       }
     }
     // alloc kernel res
-    AddressPtrList kernel_inputs;
-    AddressPtrList kernel_workspaces;
-    AddressPtrList kernel_outputs;
     KernelLaunchInfo kernel_launch_info;
     GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
     MS_EXCEPTION_IF_NULL(stream_);
-    auto ret = kernel_mod->Launch(kernel_launch_info, stream_);
+    auto ret = kernel_mod->Launch(kernel_launch_info.inputs_, kernel_launch_info.workspaces_,
+                                  kernel_launch_info.outputs_, stream_);
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed.";
       return false;
@@ -927,8 +936,10 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
   return true;
 }
 
-void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const AddressPtrList &inputs,
-                                                     const AddressPtrList &workspace, const AddressPtrList &outputs) {
+void GPUKernelRuntime::LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel,
+                                                     const std::vector<kernel::KernelTensor *> &inputs,
+                                                     const std::vector<kernel::KernelTensor *> &workspace,
+                                                     const std::vector<kernel::KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(mem_swap_manager_);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -1099,9 +1110,10 @@ bool GPUKernelRuntime::AttemptMallocMem(const DeviceAddressPtr &device_address, 
 }
 
 bool GPUKernelRuntime::AllocKernelDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
-                                             const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs,
-                                             AddressPtrList *kernel_workspaces, AddressPtrList *kernel_outputs,
-                                             bool mock) {
+                                             const mindspore::AnfNodePtr &kernel,
+                                             std::vector<kernel::KernelTensor *> *kernel_inputs,
+                                             std::vector<kernel::KernelTensor *> *kernel_workspaces,
+                                             std::vector<kernel::KernelTensor *> *kernel_outputs, bool mock) {
   if (!AllocKernelInputDynamicRes(kernel, kernel_inputs, mock)) {
     return false;
   }
@@ -1114,8 +1126,8 @@ bool GPUKernelRuntime::AllocKernelDynamicRes(const mindspore::kernel::KernelMod 
   return true;
 }
 
-bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs,
-                                                  bool mock) {
+bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &kernel,
+                                                  std::vector<kernel::KernelTensor *> *kernel_inputs, bool mock) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
   MS_EXCEPTION_IF_NULL(mem_reuse_util_);
@@ -1144,18 +1156,16 @@ bool GPUKernelRuntime::AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &k
     MS_EXCEPTION_IF_NULL(device_address);
     UpdateHostSwapInQueue(device_address, mock);
     MS_EXCEPTION_IF_NULL(device_address->GetDevicePtr());
-    kernel::AddressPtr input = std::make_shared<kernel::Address>();
+    const auto &input = device_address->kernel_tensor();
     MS_EXCEPTION_IF_NULL(input);
-    input->addr = device_address->GetDevicePtr();
-    input->size = device_address->GetSize();
-    (void)kernel_inputs->emplace_back(input);
+    (void)kernel_inputs->emplace_back(input.get());
   }
   return true;
 }
 
 bool GPUKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
-                                                   const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_outputs,
-                                                   bool mock) {
+                                                   const mindspore::AnfNodePtr &kernel,
+                                                   std::vector<kernel::KernelTensor *> *kernel_outputs, bool mock) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_outputs);
   UpdateHostSwapOutQueue(mock);
@@ -1169,18 +1179,16 @@ bool GPUKernelRuntime::AllocKernelOutputDynamicRes(const mindspore::kernel::Kern
     if (device_address->GetDevicePtr() == nullptr && !AttemptMallocMem(device_address, output_sizes[i], mock)) {
       return false;
     }
-    kernel::AddressPtr output = std::make_shared<kernel::Address>();
-    MS_EXCEPTION_IF_NULL(output);
-    output->addr = device_address->GetDevicePtr();
-    output->size = output_sizes[i];
-    (void)kernel_outputs->emplace_back(output);
+    const auto &output = device_address->kernel_tensor();
+    (void)kernel_outputs->emplace_back(output.get());
   }
   return true;
 }
 
 bool GPUKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
                                                       const mindspore::AnfNodePtr &kernel,
-                                                      AddressPtrList *kernel_workspaces, bool mock) {
+                                                      std::vector<kernel::KernelTensor *> *kernel_workspaces,
+                                                      bool mock) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(kernel_workspaces);
   auto workspace_sizes = kernel_mod.GetWorkspaceSizeList();
@@ -1194,11 +1202,9 @@ bool GPUKernelRuntime::AllocKernelWorkspaceDynamicRes(const mindspore::kernel::K
     if (device_address->GetDevicePtr() == nullptr && !AttemptMallocMem(device_address, workspace_sizes[i], mock)) {
       return false;
     }
-    kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+    const auto &workspace = device_address->kernel_tensor();
     MS_EXCEPTION_IF_NULL(workspace);
-    workspace->addr = device_address->GetDevicePtr();
-    workspace->size = workspace_sizes[i];
-    (void)kernel_workspaces->emplace_back(workspace);
+    (void)kernel_workspaces->emplace_back(workspace.get());
   }
   return true;
 }

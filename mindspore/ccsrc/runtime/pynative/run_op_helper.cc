@@ -557,7 +557,6 @@ void ResizeKernelMod(const CNodePtr &kernel, const std::vector<kernel::KernelTen
                                      kernel->fullname_with_scope(), false);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  kernel_mod->set_use_kernel_tensor(true);
 
   int ret = kernel_mod->Resize(inputs, outputs);
   if (ret != kernel::KRET_OK) {

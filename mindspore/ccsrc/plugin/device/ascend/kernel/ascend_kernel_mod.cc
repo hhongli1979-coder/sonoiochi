@@ -61,7 +61,7 @@ bool AscendKernelMod::IsOutputAllEmptyTensor() {
   return true;
 }
 
-bool AscendKernelMod::IsNeedRetrieveOutputShape() {
+bool AscendKernelMod::IsNeedUpdateOutputShapeAndSize() {
   auto node = anf_node_.lock();
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
@@ -69,9 +69,9 @@ bool AscendKernelMod::IsNeedRetrieveOutputShape() {
 
   auto op_name = common::AnfAlgo::GetCNodeName(cnode);
   if (IsOneOfComputeDepend(op_name)) {
-    is_need_retrieve_output_shape_ = true;
+    return true;
   }
-  return is_need_retrieve_output_shape_;
+  return false;
 }
 }  // namespace kernel
 }  // namespace mindspore

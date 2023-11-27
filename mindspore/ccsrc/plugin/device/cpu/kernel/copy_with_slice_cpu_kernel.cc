@@ -41,9 +41,9 @@ std::unordered_map<TypeId, CopyWithSliceCpuKernel::CopyWithSliceFunc> CopyWithSl
   {kNumberTypeUInt64, &CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl<uint64_t>}};
 
 bool CopyWithSliceCpuKernel::LaunchCopyWithSlice(TypeId type_id, const TensorStorageInfoPtr &src_storage_info,
-                                                 const kernel::AddressPtr &src_addr,
+                                                 const kernel::KernelTensorPtr &src_addr,
                                                  const TensorStorageInfoPtr &dst_storage_info,
-                                                 const kernel::AddressPtr &dst_addr) {
+                                                 const kernel::KernelTensorPtr &dst_addr) {
   const auto &iter = func_list_.find(type_id);
   if (iter == func_list_.end()) {
     MS_LOG(EXCEPTION) << "type_id:" << type_id << " is invalid";
@@ -65,12 +65,12 @@ int64_t OffsetCalc(size_t ndim, const ShapeVector &shape, int64_t tmp_index, con
 
 template <typename T>
 bool CopyWithSliceCpuKernel::LaunchCopyWithSliceImpl(const TensorStorageInfoPtr &src_storage_info,
-                                                     const kernel::AddressPtr &src_addr,
+                                                     const kernel::KernelTensorPtr &src_addr,
                                                      const TensorStorageInfoPtr &dst_storage_info,
-                                                     const kernel::AddressPtr &dst_addr) {
+                                                     const kernel::KernelTensorPtr &dst_addr) {
   MS_EXCEPTION_IF_NULL(dst_storage_info);
-  T *copy_src_addr = GetDeviceAddress<T>({src_addr}, 0);
-  T *self_addr = GetDeviceAddress<T>({dst_addr}, 0);
+  T *copy_src_addr = GetDeviceAddress<T>({src_addr.get()}, 0);
+  T *self_addr = GetDeviceAddress<T>({dst_addr.get()}, 0);
   MS_EXCEPTION_IF_NULL(copy_src_addr);
   MS_EXCEPTION_IF_NULL(self_addr);
   const auto &output_shape = dst_storage_info->shape;
