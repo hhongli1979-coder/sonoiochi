@@ -77,6 +77,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                                         const std::vector<tensor::TensorPtr> &tensors,
                                                                         const std::string &input_name,
                                                                         bool need_ret_address = false);
+  static void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
+                                                  const std::vector<tensor::TensorPtr> &tensors, const std::string &name);
 
   static device::DeviceAddressPtr CreateOutputTensorAddress(const DeviceContext *device_context,
                                                             const tensor::TensorPtr &tensor,

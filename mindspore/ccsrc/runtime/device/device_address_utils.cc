@@ -901,6 +901,13 @@ std::vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateInputTensorAddre
   return result;
 }
 
+void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
+                                         const std::vector<tensor::TensorPtr> &tensors, const std::string &name) {
+  for (const auto &tensor : tensors) {
+    MallocForInput(device_context, tensor, name);
+  }
+}
+
 void DeviceAddressUtils::CopyConstantToDevice(const device::DeviceContext *device_context,
                                               const device::DeviceAddressPtr &device_address,
                                               const std::string &op_name) {
