@@ -19,6 +19,7 @@
 #include "runtime/device/device_address_utils.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
+#include "runtime/pynative/op_executor.h"
 
 namespace mindspore {
 namespace kernel {
@@ -318,7 +319,13 @@ DeviceContext *CreateOrGetDeviceContextAndInit(const std::string &target_device)
   return device_context;
 }
 
-void DispatchRun(const std::shared_ptr<pynative::PyBoostDeviceTask> &task) { task->Run(); }
+void DispatchRun(const std::shared_ptr<pynative::PyBoostDeviceTask> &task) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
+    task->Run();
+  } else {
+    runtime::OpExecutor::GetInstance().PushOpRunTask(task);
+  }
+}
 
 std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const KernelModPtr &kernel_mod,
                                                               const device::DeviceContext *device_context,
