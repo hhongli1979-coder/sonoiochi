@@ -1,0 +1,76 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "plugin/device/cpu/kernel/pyboost/customize/upsample_nearest3d.h"
+#include "plugin/device/cpu/kernel/cpu_kernel.h"
+#include "kernel/pyboost/py_boost_utils.h"
+
+namespace mindspore {
+namespace kernel {
+namespace pyboost {
+void UpsampleNearest3DCPUCall(const std::shared_ptr<OpRunner> &op, const std::vector<KernelTensor *> &inputs,
+                              const std::vector<KernelTensor *> &outputs) {
+  auto op_name = op->primitive()->name();
+  auto cpu_kernel = PyBoostUtils::CreateKernelMod(op->primitive(), op_name, op->device_context(), inputs, outputs);
+  MS_EXCEPTION_IF_NULL(cpu_kernel);
+  if (cpu_kernel->Resize(inputs, outputs) == kernel::KRET_RESIZE_FAILED) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Build cpu operator[" << op_name << "] resize failed";
+  }
+
+  // Get workspace kernel tensors
+  const auto &workspace_device_address =
+    PyBoostUtils::CreateWorkSpaceDeviceAddress(cpu_kernel, op->device_context(), op_name);
+  auto workspace_kernel_tensors = PyBoostUtils::GetKernelTensorFromAddress(workspace_device_address);
+  if (!cpu_kernel->Launch(inputs, workspace_kernel_tensors, outputs, nullptr)) {
+    MS_LOG(EXCEPTION) << "Launch kernel " << op_name << " failed";
+  }
+  MS_LOG(DEBUG) << op_name << " Launch end";
+}
+
+tensor::TensorPtr UpsampleNearest3DCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor,
+                                                const std::optional<ValueTuplePtr> &output_size,
+                                                const std::optional<ValueTuplePtr> &scale_factors) {
+  auto op_name = op->primitive()->name();
+  MS_LOG(DEBUG) << op_name << " Call Start";
+  OpRunner::InferOpOutput(op, input_tensor, output_size, scale_factors);
+  // Create device address for input tensors
+  PyBoostUtils::PrepareOpInputs(op->device_context(), input_tensor);
+  // Create device address for output tensors
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->outputs());
+
+  PyBoostUtils::DispatchRun(
+    std::make_shared<pynative::PyBoostDeviceTask>([op, input_tensor, output_size, scale_factors]() {
+      auto device_context = op->device_context();
+      const auto &outputs = op->outputs();
+
+      // Malloc for input tensors
+      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+      // Malloc for output tensors
+      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+
+      // Get inputs kernel tensors, the not-tensor value will malloc here
+      const auto &input_address_info =
+        PyBoostUtils::GetAddressInfo(device_context, op->input_abs(), input_tensor, output_size, scale_factors);
+      // Get outputs kernel tensors
+      const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, {op->output_abs()}, outputs);
+      UpsampleNearest3DCPUCall(op, input_address_info.first, output_address_info.first);
+    }));
+  MS_LOG(DEBUG) << op_name << " Call end";
+  return op->output(0);
+}
+}  // namespace pyboost
+}  // namespace kernel
+}  // namespace mindspore

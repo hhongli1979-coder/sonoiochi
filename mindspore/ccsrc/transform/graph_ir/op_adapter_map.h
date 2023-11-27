@@ -505,6 +505,10 @@ constexpr const char kNameSwinAttentionFFN[] = "SwinAttentionFFN";
 constexpr const char kNameSwinTransformerLnQKV[] = "SwinTransformerLnQKV";
 constexpr const char kNameSwinAttentionScore[] = "SwinAttentionScore";
 constexpr const char kNameComputeAccidentalHits[] = "ComputeAccidentalHits";
+constexpr const char kNameUpsampleNearest3D[] = "UpsampleNearest3D";
+constexpr const char kNameUpsampleNearest3DGrad[] = "UpsampleNearest3DGrad";
+constexpr const char kNameUpsampleTrilinear3D[] = "UpsampleTrilinear3D";
+constexpr const char kNameUpsampleTrilinear3DGrad[] = "UpsampleTrilinear3DGrad";
 
 class OpAdapterDesc;
 

@@ -1,0 +1,23 @@
+#operator upsample_nearest3d
+upsample_nearest3d:
+    args:
+        x:
+            dtype: tensor
+        output_size:
+            dtype: tuple[int]
+            type_cast: list[int]
+            default: None
+        scales:
+            dtype: tuple[float]
+            type_cast: list[float]
+            default: None
+    returns:
+        y:
+            dtype: tensor
+    class:
+        name: UpsampleNearest3D
+    dispatch:
+        enable: True
+        CPU: UpsampleNearest3DCPU
+        GPU: UpsampleNearest3DGPU
+        Ascend: UpsampleNearest3DAscend
