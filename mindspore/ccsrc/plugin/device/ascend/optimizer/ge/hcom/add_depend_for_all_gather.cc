@@ -26,6 +26,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace opt {
@@ -119,7 +120,21 @@ bool InsertDependForAllGatherParallelNoFusion(const FuncGraphPtr &graph, const s
                     << ", second successor node: " << second_succ_cnode->fullname_with_scope();
       continue;
     }
+    
+    auto pre_second_succ_cnode = allgather_second_succ_nodes[i - 1]->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(pre_second_succ_cnode);
+    MS_EXCEPTION_IF_NULL(all_gather_node[i]->cast<CNodePtr>());
+    MS_EXCEPTION_IF_NULL(all_gather_node[i - 1]->cast<CNodePtr>());
+    if (common::AnfAlgo::GetCNodeName(pre_second_succ_cnode) != "MatMul") {
+      continue;
+    }
+    MS_LOG(ERROR)<<"depend1: succ_cnode: "<<succ_cnode->DebugString()<<"another input: "<<another_input->DebugString();
     AddDependCtrl(succ_cnode, another_input, graph);
+    auto all_gather_node_input_identity = all_gather_node[i]->cast<CNodePtr>()->input(1)->cast<CNodePtr>()->input(1);
+    MS_LOG(ERROR)<<"here identity node: "<<all_gather_node_input_identity->DebugString()<< "here allgather node: "<<all_gather_node[i]->DebugString();
+    //AddDependCtrl(pre_second_succ_cnode, all_gather_node_input_identity ,graph);
+    AddDependCtrl(another_input->cast<CNodePtr>(), all_gather_node_input_identity ,graph);
+    //AddDependCtrl(all_gather_node[i]->cast<CNodePtr>(), allgather_second_succ_nodes[i - 1], graph);
     changed = true;
   }
   return changed;
@@ -295,9 +310,11 @@ bool AddDependForAllGather::Run(const FuncGraphPtr &graph) {
   changed = AddDependCtrlForMemReuse(graph, node_list, fusion_allgather_nodes, all_gather_node,
                                      no_fusion_allgather_nodes, no_fusion_allgather_succ_nodes, node_index_map, false);
 
-  return InsertDependForAllGatherParallel(graph, node_list, fusion_allgather_nodes, no_fusion_allgather_nodes,
-                                          no_fusion_allgather_succ_nodes, node_index_map, false) ||
-         changed;
+  changed = InsertDependForAllGatherParallel(graph, node_list, fusion_allgather_nodes, no_fusion_allgather_nodes,
+                                          no_fusion_allgather_succ_nodes, node_index_map, false);// ||
+        // changed;
+  
+  return changed;
 }
 }  // namespace opt
 }  // namespace mindspore
