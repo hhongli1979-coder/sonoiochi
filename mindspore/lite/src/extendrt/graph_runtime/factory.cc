@@ -36,6 +36,7 @@ std::shared_ptr<infer::abstract::GraphRuntime> GraphRuntimeRegistry::GetRuntime(
   if (it == graph_runtime_map_.end()) {
     return nullptr;
   }
+  MS_ASSERT(it->second != nullptr);
   return it->second();
 }
 }  // namespace mindspore

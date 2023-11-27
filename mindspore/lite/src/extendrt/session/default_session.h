@@ -27,7 +27,9 @@
 #include "infer/graph_runtime.h"
 
 namespace mindspore {
-/// \brief Default Infer Session Implementation, using kernelmod, not implemented now.
+/**
+ * DefaultInferSession: model infer session, support multi-backend, delegate, and so on
+*/
 class DefaultInferSession : public InferSession {
  public:
   explicit DefaultInferSession(const std::shared_ptr<Context> &context) : context_(context) {}

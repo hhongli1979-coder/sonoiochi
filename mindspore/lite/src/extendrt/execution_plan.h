@@ -22,27 +22,28 @@
 #include <vector>
 #include <unordered_map>
 
+#include "infer/graph.h"
 #include "infer/execution_plan.h"
 #include "src/executor/sub_graph_kernel.h"
 
 namespace mindspore::infer {
+/**
+ * ExecutionPlan: Execution plan for extendrt
+ */
 class ExecutionPlan : public abstract::ExecutionPlan {
  public:
   ExecutionPlan() = default;
   ~ExecutionPlan() override;
 
-  std::vector<std::shared_ptr<abstract::ExecutionFlow>> GetExecutionFLows() override { return {}; }
-  std::vector<abstract::Kernel *> GetKernels() { return kernels_; }
+  std::vector<abstract::Kernel *> GetKernels() override { return kernels_; }
 
-  void SetExecutionFlows(std::vector<std::shared_ptr<abstract::ExecutionFlow>> execution_flows) override {}
   void SetKernels(std::vector<abstract::Kernel *> kernels) { this->kernels_ = std::move(kernels); }
 
-  void AddExecutionFlow(std::shared_ptr<abstract::ExecutionFlow> execution_flow) override {}
   void AddKernel(abstract::Kernel *kernel) override { this->kernels_.emplace_back(kernel); }
 
-  FuncGraphPtr GetFuncGraph() override { return func_graph_; }
+  GraphPtr GetFuncGraph() { return func_graph_; }
 
-  void SetFuncGraph(FuncGraphPtr func_graph) override { func_graph_ = func_graph; }
+  void SetFuncGraph(GraphPtr func_graph) { func_graph_ = func_graph; }
 
   std::vector<abstract::Tensor *> GetInputs() override { return inputs_; }
 
@@ -64,6 +65,10 @@ class ExecutionPlan : public abstract::ExecutionPlan {
 
   void SetKernelAfterCallBack(const abstract::KernelCallBack &callback) override { after_ = callback; }
 
+  std::vector<abstract::Kernel *> ToKernelList() override;
+
+  bool PrepareKernels() override;
+
   void SetInputsMap(std::unordered_map<abstract::Tensor *, abstract::Tensor *> *input_isolate_map) {
     delete input_isolate_map_;
     input_isolate_map_ = input_isolate_map;
@@ -78,24 +83,28 @@ class ExecutionPlan : public abstract::ExecutionPlan {
 
   std::unordered_map<abstract::Tensor *, abstract::Tensor *> *GetOutputsMap() { return output_isolate_map_; }
 
-  std::vector<abstract::Kernel *> ToKernelList() override;
-
-  bool PrepareKernels();
+ private:
+  bool CalcTensorRefCount(abstract::Kernel *kernel);
 
  private:
-  bool MallocTensorData(abstract::Kernel *kernel);
-
- private:
+  // compiled result kernels
   std::vector<abstract::Kernel *> kernels_;
-  FuncGraphPtr func_graph_;
+
+  // runtime kernels ready for execution
+  std::vector<abstract::Kernel *> kernel_list_;
+
+  GraphPtr func_graph_;
   std::vector<abstract::Tensor *> inputs_;
   std::vector<abstract::Tensor *> outputs_;
   std::shared_ptr<abstract::Context> context_;
+
+  // kernel callback pointers
   abstract::KernelCallBack before_;
   abstract::KernelCallBack after_;
+
+  // multi graph tensor mapping, used for sub graph parallelize execution
   std::unordered_map<abstract::Tensor *, abstract::Tensor *> *input_isolate_map_ = nullptr;
   std::unordered_map<abstract::Tensor *, abstract::Tensor *> *output_isolate_map_ = nullptr;
-  std::vector<abstract::Kernel *> kernel_list_;
 };
 }  // namespace mindspore::infer
 

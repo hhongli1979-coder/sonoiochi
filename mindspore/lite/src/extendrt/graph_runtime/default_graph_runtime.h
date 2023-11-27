@@ -23,6 +23,10 @@
 #include "src/common/draw/drawer.h"
 
 namespace mindspore {
+/**
+ * DefaultGraphRuntime: runtime used for extendrt for most case, support multi-executors, runtime will select suitable
+ * executor for different case
+ */
 class DefaultGraphRuntime : public mindspore::infer::abstract::GraphRuntime {
  public:
   DefaultGraphRuntime() { InitDotDrawer(); }
@@ -50,7 +54,7 @@ class DefaultGraphRuntime : public mindspore::infer::abstract::GraphRuntime {
 
  private:
   std::shared_ptr<infer::abstract::ExecutionPlan> execution_plan_ = nullptr;
-  std::shared_ptr<infer::abstract::Executor> default_executor_ = nullptr;
+  std::shared_ptr<infer::abstract::Executor> executor_ = nullptr;
 };
 }  // namespace mindspore
 

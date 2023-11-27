@@ -24,23 +24,24 @@
 #include "infer/tensor.h"
 
 namespace mindspore::infer::abstract {
+/**
+ * Executor: executor for graph/kernel
+ */
 class Executor : public std::enable_shared_from_this<Executor> {
  public:
   virtual ~Executor() = default;
 
-  /// \brief The Name of the Executor.
+  /// \brief The Name of the Executor, most for debug info
   ///
   /// \return String name of executor.
   virtual const std::string &Name() = 0;
 
-  /// \brief Prepare Execution According to ExecutionFlow.
-  ///
-  /// \param[in] execution_flow Abstract Execution Plan for execute.
+  /// \brief Prepare Execution According to ExecutionPlan.
   ///
   /// \return Status.
   virtual Status Prepare() = 0;
 
-  /// \brief Execute According to ExecutionFlow.
+  /// \brief Execute According to ExecutionPlan.
   ///
   /// \return Status.
   virtual Status Execute() = 0;
