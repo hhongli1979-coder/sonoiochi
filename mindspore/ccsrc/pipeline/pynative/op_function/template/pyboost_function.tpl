@@ -11,6 +11,8 @@ py::object ${func_name}(const py::args &args) {
   GilReleaseWithCheck release_gil;
   op_run_info->stub_output = node.second;
 
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault,
+                                     "${func_name}", false);
     DispatchOp(
       std::make_shared<FrontendTask>(
         [${op_args}](const FrontendOpRunInfoPtr &op_run_info) {
