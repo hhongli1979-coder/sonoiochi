@@ -90,6 +90,7 @@ void Parser::BuildMethodMap() {
   stmt_method_map_["Expr"] = &Parser::ParseExpr;
   stmt_method_map_["If"] = &Parser::ParseIf;
   stmt_method_map_["Assign"] = &Parser::ParseAssign;
+  stmt_method_map_["AnnAssign"] = &Parser::ParseAnnAssign;
   stmt_method_map_["While"] = &Parser::ParseWhile;
   stmt_method_map_["For"] = &Parser::ParseFor;
   stmt_method_map_["FunctionDef"] = &Parser::ParseFunctionDef;
@@ -388,6 +389,10 @@ bool CheckMiddleGraphOutputContainScalar(
   for (auto &call_graphs_pair : parallel_call_vec) {
     MS_EXCEPTION_IF_NULL(call_graphs_pair.second);
     auto middle_call_graph = call_graphs_pair.second->func_graph();
+    MS_EXCEPTION_IF_NULL(middle_call_graph);
+    if (middle_call_graph->get_return() == nullptr) {
+      continue;
+    }
     constexpr auto recur_2 = 2;
     const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
     const auto middle_graph_output_cnode = middle_graph_output_pair.first;
@@ -416,6 +421,10 @@ bool CheckMiddleGraphOutputPyInterpret(
   for (auto &call_graphs_pair : parallel_call_vec) {
     MS_EXCEPTION_IF_NULL(call_graphs_pair.second);
     auto middle_call_graph = call_graphs_pair.second->func_graph();
+    MS_EXCEPTION_IF_NULL(middle_call_graph);
+    if (middle_call_graph->get_return() == nullptr) {
+      continue;
+    }
     constexpr auto recur_2 = 2;
     const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
     const auto middle_graph_output_cnode = middle_graph_output_pair.first;
@@ -2316,6 +2325,18 @@ AnfNodePtr Parser::ParseList(const FunctionBlockPtr &block, const py::object &no
   return ParseTupleOrList(block, node, false);
 }
 
+py::object Parser::GetValuePythonObject(const py::object &value_node) {
+  auto value_name = py::cast<std::string>(value_node);
+  py::tuple attr_namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, value_name);
+  // Handle nested function def.
+  constexpr size_t value_index = 2;
+  auto py_obj_attr_value = attr_namespace_info[value_index];
+  if (!py::isinstance<py::none>(py_obj_attr_value)) {
+    return py_obj_attr_value;
+  }
+  return py::none();
+}
+
 // Process a subscript, such as x[y] , node expressed as value[slice]
 AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Subscript";
@@ -2326,7 +2347,24 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   AnfNodePtr value = ParseExprNode(block, value_node);
   AnfNodePtr slice = ParseExprNode(block, slice_node);
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  return block->func_graph()->NewCNodeInOrder({op_getitem, value, slice});
+  auto value_id = python_adapter::GetPyObjAttr(value_node, "id");
+  AnfNodePtr getitem_node;
+  py::object value_obj = py::none();
+  auto str_getitem = std::make_shared<StringImm>("__getitem__");
+  AnfNodePtr new_node;
+  if (!py::isinstance<py::none>(value_id)) {
+    value_obj = GetValuePythonObject(value_id);
+  }
+  if (!py::isinstance<py::none>(value_obj)) {
+    getitem_node =
+      block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimGetAttr), value, NewValueNode(str_getitem)});
+    new_node = block->func_graph()->NewCNodeInOrder({getitem_node, slice});
+    getitem_node->set_user_data<py::object>("__getitem__", std::make_shared<py::object>(value_obj));
+  } else {
+    new_node = block->func_graph()->NewCNodeInOrder({op_getitem, value, slice});
+  }
+
+  return new_node;
 }
 
 // Process a slice, get the slice value
@@ -3805,16 +3843,33 @@ void Parser::HandleAssignClassMember(const FunctionBlockPtr &block, const py::ob
   MakeSetAttrNode(block, target_node, value_node, target_id_str, attr_str);
 }
 
+CNodePtr Parser::MakeSetitemNode(const FunctionBlockPtr &block, const py::object &value_obj,
+                                 const py::object &slice_obj, const AnfNodePtr &assigned_node,
+                                 const AnfNodePtr &value_node) {
+  AnfNodePtr op_setitem = block->MakeResolveOperation(NAMED_PRIMITIVE_SETITEM);
+  auto value_id = python_adapter::GetPyObjAttr(value_obj, "id");
+  AnfNodePtr slice_node = ParseExprNode(block, slice_obj);
+  auto str_setitem = std::make_shared<StringImm>("__setitem__");
+  if (!py::isinstance<py::none>(value_id)) {
+    py::object value_obj = GetValuePythonObject(value_id);
+    if (!py::isinstance<py::none>(value_obj)) {
+      AnfNodePtr setitem_node =
+        block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimGetAttr), value_node, NewValueNode(str_setitem)});
+      setitem_node->set_user_data<py::object>("__setitem__", std::make_shared<py::object>(value_obj));
+      return block->func_graph()->NewCNodeInOrder({setitem_node, slice_node, assigned_node});
+    }
+  }
+  return block->func_graph()->NewCNodeInOrder({op_setitem, value_node, slice_node, assigned_node});
+}
+
 void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::object &target,
                                    const AnfNodePtr &assigned_node) {
   MS_EXCEPTION_IF_NULL(block);
-  AnfNodePtr op_setitem = block->MakeResolveOperation(NAMED_PRIMITIVE_SETITEM);
   py::object value_obj = python_adapter::GetPyObjAttr(target, "value");
   py::object slice_obj = python_adapter::GetPyObjAttr(target, "slice");
   AnfNodePtr value_node = ParseExprNode(block, value_obj);
-  AnfNodePtr slice_node = ParseExprNode(block, slice_obj);
   MS_EXCEPTION_IF_NULL(block->func_graph());
-  CNodePtr setitem_app = block->func_graph()->NewCNodeInOrder({op_setitem, value_node, slice_node, assigned_node});
+  auto setitem_app = MakeSetitemNode(block, value_obj, slice_obj, assigned_node, value_node);
   // Getitem apply should return the sequence data structure itself
   std::string var_name;
   if (ast_->IsClassMemberOfSelf(value_obj)) {
@@ -4054,6 +4109,20 @@ bool Parser::IsPopOperation(const AnfNodePtr &node) const {
   return false;
 }
 
+void Parser::ProcessPopOperation(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                 const py::object &target_object) {
+  auto func_graph = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto new_list =
+    func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(0))});
+  auto pop_node =
+    func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(1))});
+  if (!(ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMemberOfSelf(list_pop_target_obj_))) {
+    WriteAssignVars(block, list_pop_target_obj_, new_list);
+  }
+  WriteAssignVars(block, target_object, pop_node);
+}
+
 // Process a assign statement, such as a = b,  a, b = tuple(xx, xx)
 FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast assign";
@@ -4069,20 +4138,8 @@ FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::ob
   // b = list_x.pop(a)
   // -->  list_x, b = list_x.pop(a) need renew the list_x.
   if (IsPopOperation(value_node)) {
-    auto func_graph = block->func_graph();
-    MS_EXCEPTION_IF_NULL(func_graph);
-    auto new_list =
-      func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(0))});
-    auto pop_node =
-      func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(1))});
-    if (!(ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMemberOfSelf(list_pop_target_obj_))) {
-      WriteAssignVars(block, list_pop_target_obj_, new_list);
-    }
-    if (count != 1) {
-      MS_LOG(EXCEPTION) << "The pop operate has wrong input.";
-    }
     auto pop_obj = py::cast<py::list>(targets_object)[0];
-    WriteAssignVars(block, pop_obj, pop_node);
+    ProcessPopOperation(block, value_node, pop_obj);
     return block;
   }
   for (size_t i = 0; i < count; i++) {
@@ -4090,6 +4147,24 @@ FunctionBlockPtr Parser::ParseAssign(const FunctionBlockPtr &block, const py::ob
     WriteAssignVars(block, target_node, value_node);
   }
 
+  return block;
+}
+
+// Process a annassign statement, such as a:int = 1
+// target may be one of Name, Attribute, Subscript.
+FunctionBlockPtr Parser::ParseAnnAssign(const FunctionBlockPtr &block, const py::object &node) {
+  MS_LOG(DEBUG) << "Process ast annassign";
+  py::object value_object = python_adapter::GetPyObjAttr(node, "value");
+  py::object target_object = python_adapter::GetPyObjAttr(node, "target");
+  AnfNodePtr value_node = ParseExprNode(block, value_object);
+
+  // b: int = list_x.pop(a)
+  // -->  list_x, b = list_x.pop(a) need renew the list_x.
+  if (IsPopOperation(value_node)) {
+    ProcessPopOperation(block, value_node, target_object);
+    return block;
+  }
+  WriteAssignVars(block, target_object, value_node);
   return block;
 }
 
