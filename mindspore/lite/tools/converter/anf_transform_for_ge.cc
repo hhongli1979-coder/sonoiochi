@@ -48,6 +48,22 @@
 #include "tools/optimizer/graph/kvcache_quant_pass.h"
 #include "include/common/debug/draw.h"
 namespace mindspore::lite {
+void EnableKVCacheFusion(std::vector<opt::PassPtr> *fusions) {
+  MS_LOG(INFO) << "using KVCache";
+  fusions->push_back(std::make_shared<opt::KVCacheMgrOneBranchFusion>());
+  fusions->push_back(std::make_shared<opt::KVCacheMgrConcatFusion>());
+  fusions->push_back(std::make_shared<opt::KVCacheMgrLoadFusion>());
+  fusions->push_back(std::make_shared<opt::KVCacheMgrAssignFusion>());
+}
+
+void EnableMatMulAllReduceFusion(std::vector<opt::PassPtr> *fusions) {
+  fusions->push_back(std::make_shared<opt::FlashAttentionFusion>());
+}
+
+void EnableFlashAttentionFusion(std::vector<opt::PassPtr> *fusions) {
+  fusions->push_back(std::make_shared<opt::FlashAttentionFusion>());
+}
+
 AnfTransformForGe::AnfTransformForGe() = default;
 
 AnfTransformForGe::~AnfTransformForGe() = default;
@@ -57,30 +73,56 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   CHECK_NULL_RETURN(optimizer);
   auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
   CHECK_NULL_RETURN(fusion_pm);
-
   std::vector<opt::PassPtr> fusions{std::make_shared<opt::MakeListPass>(), std::make_shared<opt::ScalarOpPass>()};
+
+  std::map<std::string, std::function<void(std::vector<opt::PassPtr> *)>> fusion_mappings = {
+    {"MatMulAllReduce", std::function<void(std::vector<opt::PassPtr> *)>(EnableMatMulAllReduceFusion)},
+    {"KVCache", std::function<void(std::vector<opt::PassPtr> *)>(EnableKVCacheFusion)},
+    {"FlashAttention", std::function<void(std::vector<opt::PassPtr> *)>(EnableFlashAttentionFusion)}};
+  // std::map < std::string,
+  //   std::function<void(std::vector<opt::PassPtr> *)> fusion_mappings = {
+  //     {"MatMulAllReduceFusion" : std::bind(&EnableMatMulAllReduceFusion), &AnfTransformForGe, std::placeholders::_1},
+  //     {"KVCache" : std::bind(&EnableKVCacheFusion), &AnfTransformForGe, std::placeholders::_1},
+  //     {"FlashAttention" : std::bind(&EnableFlashAttentionFusion), &AnfTransformForGe, std::placeholders::_1},
+  //   };
   auto plugin_custom_ops = param->ascendGeOptionCfg.plugin_custom_ops;
   MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops;
-  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
-      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttention") != plugin_custom_ops.end()) {
-    MS_LOG(INFO) << "using FlashAttention";
-    fusions.push_back(std::make_shared<opt::FlashAttentionFusion>());
-  }
-  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
-      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "KVCache") != plugin_custom_ops.end()) {
-    MS_LOG(INFO) << "using KVCache";
-    fusions.push_back(std::make_shared<opt::KVCacheMgrOneBranchFusion>());
-    fusions.push_back(std::make_shared<opt::KVCacheMgrConcatFusion>());
-    fusions.push_back(std::make_shared<opt::KVCacheMgrLoadFusion>());
-    fusions.push_back(std::make_shared<opt::KVCacheMgrAssignFusion>());
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using all fusion";
+    EnableFlashAttentionFusion(&fusions);
+    EnableKVCacheFusion(&fusions);
+    EnableMatMulAllReduceFusion(&fusions);
   } else {
-    MS_LOG(INFO) << "custom op fusion not used.";
+    for (uint i = 0; i < plugin_custom_ops.size(); i++) {
+      auto plugin_name = plugin_custom_ops[i];
+      auto plugin_func = fusion_mappings[plugin_name];
+      if (plugin_func != nullptr) {
+        MS_LOG(INFO) << "using " << plugin_name;
+        plugin_func(&fusions);
+      }
+    }
   }
+
+  // if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+  //     find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttention") != plugin_custom_ops.end()) {
+  //   MS_LOG(INFO) << "using FlashAttention";
+  //   fusions.push_back(std::make_shared<opt::FlashAttentionFusion>());
+  // }
+  // if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+  //     find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "KVCache") != plugin_custom_ops.end()) {
+  //   MS_LOG(INFO) << "using KVCache";
+  //   fusions.push_back(std::make_shared<opt::KVCacheMgrOneBranchFusion>());
+  //   fusions.push_back(std::make_shared<opt::KVCacheMgrConcatFusion>());
+  //   fusions.push_back(std::make_shared<opt::KVCacheMgrLoadFusion>());
+  //   fusions.push_back(std::make_shared<opt::KVCacheMgrAssignFusion>());
+  // } else {
+  //   MS_LOG(INFO) << "custom op fusion not used.";
+  // }
   if (param->chip_name == "910b") {
     fusions.push_back(std::make_shared<opt::KVCacheQuantPass>());
   }
-  MS_LOG(INFO) << "using MatmulAllReduce";
-  fusions.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
+  // MS_LOG(INFO) << "using MatmulAllReduce";
+  // fusions.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
 
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
@@ -113,4 +155,5 @@ STATUS AnfTransformForGe::Transform(const FuncGraphPtr &main_graph, const std::s
   manager_ = Manage(main_graph, true);
   return RunGeFusionPass(main_graph, param);
 }
+
 }  // namespace mindspore::lite

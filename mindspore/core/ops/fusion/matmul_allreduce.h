@@ -30,26 +30,6 @@ class MIND_API MatMulAllReduce : public BaseOperator {
   MIND_API_BASE_MEMBER(MatMulAllReduce);
   MatMulAllReduce() : BaseOperator(kMatMulAllReduce) { InitIOName({"x", "y"}, {"output"}); }
   void Init() const {};
-  /// \brief Set transpose_a.
-  void set_attr_transpose_a(bool transpose_a);
-  /// \brief Set transpose_b.
-  void set_attr_transpose_b(bool transpose_b);
-  /// \brief Get transpose_a.
-  ///
-  /// \return transpose_a.
-  bool get_attr_transpose_a() const;
-  /// \brief Get transpose_b.
-  ///
-  /// \return transpose_b.
-  bool get_attr_transpose_b() const;
-
-  void set_attr_group(const std::string& group);
-  std::string get_attr_group() const;
-
-  void set_attr_reduce_op(const std::string& op);
-  std::string get_attr_reduce_op() const;
-  void set_attr_comm_reuse(int);
-  int get_attr_comm_reuse() const;
 };
 }  // namespace ops
 }  // namespace mindspore

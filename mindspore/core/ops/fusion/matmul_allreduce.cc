@@ -51,53 +51,6 @@
 namespace mindspore {
 namespace ops {
 
-void MatMulAllReduce::set_attr_transpose_a(bool transpose_a) {
-  (void)AddAttr(kTransposeA, api::MakeValue(transpose_a));
-}
-
-void MatMulAllReduce::set_attr_transpose_b(bool transpose_b) {
-  (void)AddAttr(kTransposeB, api::MakeValue(transpose_b));
-}
-
-bool MatMulAllReduce::get_attr_transpose_a() const {
-  auto value_ptr = GetAttr(kTransposeA);
-  return GetValue<bool>(value_ptr);
-}
-
-bool MatMulAllReduce::get_attr_transpose_b() const {
-  auto value_ptr = GetAttr(kTransposeB);
-  return GetValue<bool>(value_ptr);
-}
-
-void MatMulAllReduce::set_attr_group(const std::string& group) {
-  (void)AddAttr(kHcclGroup, api::MakeValue(group));
-}
-
-std::string MatMulAllReduce::get_attr_group() const {
-  auto value_ptr = GetAttr(kHcclGroup);
-  return GetValue<std::string>(value_ptr);
-}
-
-void MatMulAllReduce::set_attr_reduce_op(const std::string& op) {
-  auto value_ptr = GetAttr(kReduceOp);
-  (void)AddAttr(kReduceOp, api::MakeValue(op));
-}
-
-std::string MatMulAllReduce::get_attr_reduce_op() const {
-  auto value_ptr = GetAttr(kReduceOp);
-  return GetValue<std::string>(value_ptr);
-}
-
-void MatMulAllReduce::set_attr_comm_reuse(int comm_reuse) {
-  auto value_ptr = GetAttr("comm_reuse");
-  (void)AddAttr(kCommReuse, api::MakeValue(comm_reuse));
-}
-
-int MatMulAllReduce::get_attr_comm_reuse() const {
-  auto value_ptr = GetAttr(kCommReuse);
-  return GetValue<int>(value_ptr);
-}
-
 MIND_API_OPERATOR_IMPL(MatMulAllReduce, BaseOperator);
 class MatMulAllReduceInfer : public abstract::OpInferBase {
  public:
@@ -161,32 +114,42 @@ class MatMulAllReduceInfer : public abstract::OpInferBase {
   }
 
   TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(prim);
-    auto prim_name = prim->name();
-    const int64_t input_num = 1;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_num,
-                                             prim_name);
-    MS_EXCEPTION_IF_NULL(input_args[0]);
-    auto x_type = input_args[0]->BuildType();
-    MS_EXCEPTION_IF_NULL(x_type);
-    if (!x_type->isa<TensorType>()) {
-      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', input must be a Tensor, but got: " << x_type->ToString()
-                              << ".";
+    constexpr auto kMatMulInputNum = 2;
+    auto op_name = prim->name();
+    auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 0);
+    MS_EXCEPTION_IF_NULL(x);
+    MS_EXCEPTION_IF_NULL(x->element());
+    MS_EXCEPTION_IF_NULL(x->element()->GetTypeTrack());
+    auto y = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 1);
+    MS_EXCEPTION_IF_NULL(y);
+    MS_EXCEPTION_IF_NULL(y->element());
+    MS_EXCEPTION_IF_NULL(y->element()->GetTypeTrack());
+
+    TypePtr x_type = x->element()->GetTypeTrack();
+    TypePtr y_type = y->element()->GetTypeTrack();
+
+    if (x_type->type_id() != y_type->type_id()) {
+      MS_EXCEPTION(TypeError) << "For '" << op_name
+                              << "', the type of 'x2' should be same as 'x1', but got 'x1' with type Tensor["
+                              << x_type->ToString() << "] and 'x2' with type Tensor[" << y_type->ToString() << "].";
+    }
+    if (prim->HasAttr("cast_type")) {
+      auto out_type = prim->GetAttr("cast_type");
+      MS_EXCEPTION_IF_NULL(out_type);
+      if (!out_type->isa<Type>()) {
+        MS_EXCEPTION(ValueError) << "MatMul cast_type must be a `Type`";
+      }
+      x_type = out_type->cast<TypePtr>();
     }
 
-    // The data type check is only migrated from the previous corresponding python code,
-    // and need further confirmation is required
-    const std::set<TypePtr> default_target_dtypes = {kInt8, kInt32, kFloat16, kFloat32};
-    const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
-    auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-    if (!is_ascend) {
-      (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, target_dtypes, prim_name);
-    } else {
-      (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, default_target_dtypes, prim_name);
-    }
-
+    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    std::set<TypePtr> valid_types = {kFloat16, kBFloat16};
+    std::map<std::string, TypePtr> types;
+    (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
+    (void)types.emplace("y", input_args[kInputIndex1]->BuildType());
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
     return x_type;
   }
 };

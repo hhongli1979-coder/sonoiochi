@@ -30,7 +30,6 @@
 
 namespace mindspore::opt {
 const BaseRef MatMulAllReduceFusion::DefinePattern() const {
-  MS_LOG(ERROR) << "MatMulAllReduce DefinePattern";
   auto matmul_input_1 = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(matmul_input_1 != nullptr, {});
   auto matmul_input_2 = std::make_shared<Var>();
@@ -54,6 +53,7 @@ CNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &fu
   auto allreduce = node->cast<CNodePtr>();
   auto allreduce_prim = GetCNodePrimitive(allreduce);
   auto matmul = allreduce->input(1)->cast<CNodePtr>();
+  MS_ASSERT(matmul != nullptr);
   auto matmul_prim = GetCNodePrimitive(matmul);
   auto input_x_node = matmul->input(1)->cast<CNodePtr>();
   MS_ASSERT(input_x_node != nullptr);
@@ -61,24 +61,29 @@ CNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &fu
   MS_ASSERT(input_y_node != nullptr);
 
   constexpr auto KINSTANCE_NAME = "instance_name";
-  auto instance_name = allreduce_prim->GetAttr(KINSTANCE_NAME);
-  
+  constexpr auto KGROUP = "group";
+  constexpr auto KCOMM_RENUSE = "comm_renuse";
+  constexpr auto KFUSION = "fusion";
+  constexpr auto KOP = "op";
+  constexpr auto KTRANSPOSE_A = "transpose_a";
+  constexpr auto KTRANSPOSE_B = "transpose_b";
+
   // add attr
   auto matmul_allreduce_prim_c = matmul_allreduce_prim->GetPrim();
   MS_CHECK_TRUE_RET(matmul_allreduce_prim != nullptr, nullptr);
-  matmul_allreduce_prim_c->AddAttr(KINSTANCE_NAME, allreduce_prim->GetAttr("instance_name"));
-  matmul_allreduce_prim_c->AddAttr("comm_renuse", allreduce_prim->GetAttr("comm_renuse"));
-  matmul_allreduce_prim_c->AddAttr("group", allreduce_prim->GetAttr("group"));
-  matmul_allreduce_prim_c->AddAttr("fusion", allreduce_prim->GetAttr("fusion"));
-  matmul_allreduce_prim_c->AddAttr("op", allreduce_prim->GetAttr("op"));
-  matmul_allreduce_prim_c->AddAttr("rank_list", allreduce_prim->GetAttr("rank_list"));
-  matmul_allreduce_prim_c->AddAttr("group_ranks", allreduce_prim->GetAttr("group_ranks"));
-  matmul_allreduce_prim_c->AddAttr("index", allreduce_prim->GetAttr("index"));
-  matmul_allreduce_prim_c->AddAttr("group_rank_ids", allreduce_prim->GetAttr("group_rank_ids"));
-  matmul_allreduce_prim_c->AddAttr("is_load", allreduce_prim->GetAttr("is_load"));
-  matmul_allreduce_prim_c->AddAttr("no_eliminate", allreduce_prim->GetAttr("no_eliminate"));
-  matmul_allreduce_prim_c->AddAttr("transpose_a", matmul_prim->GetAttr("transpose_a"));
-  matmul_allreduce_prim_c->AddAttr("transpose_b", matmul_prim->GetAttr("transpose_b"));
+  matmul_allreduce_prim_c->AddAttr(KINSTANCE_NAME, allreduce_prim->GetAttr(KINSTANCE_NAME));
+  matmul_allreduce_prim_c->AddAttr(KCOMM_RENUSE, allreduce_prim->GetAttr(KCOMM_RENUSE));
+  matmul_allreduce_prim_c->AddAttr(KGROUP, allreduce_prim->GetAttr(KGROUP));
+  matmul_allreduce_prim_c->AddAttr(KFUSION, allreduce_prim->GetAttr(KFUSION));
+  matmul_allreduce_prim_c->AddAttr(KOP, allreduce_prim->GetAttr(KOP));
+  // matmul_allreduce_prim_c->AddAttr("rank_list", allreduce_prim->GetAttr("rank_list"));
+  // matmul_allreduce_prim_c->AddAttr("group_ranks", allreduce_prim->GetAttr("group_ranks"));
+  // matmul_allreduce_prim_c->AddAttr("index", allreduce_prim->GetAttr("index"));
+  // matmul_allreduce_prim_c->AddAttr("group_rank_ids", allreduce_prim->GetAttr("group_rank_ids"));
+  // matmul_allreduce_prim_c->AddAttr("is_load", allreduce_prim->GetAttr("is_load"));
+  // matmul_allreduce_prim_c->AddAttr("no_eliminate", allreduce_prim->GetAttr("no_eliminate"));
+  matmul_allreduce_prim_c->AddAttr(KTRANSPOSE_A, matmul_prim->GetAttr(KTRANSPOSE_A));
+  matmul_allreduce_prim_c->AddAttr(KTRANSPOSE_B, matmul_prim->GetAttr(KTRANSPOSE_B));
 
   auto matmul_allreduce_cnode = func_graph->NewCNode(matmul_allreduce_prim_c, {input_x_node, input_y_node});
   matmul_allreduce_cnode->set_abstract(allreduce->abstract()->Clone());
