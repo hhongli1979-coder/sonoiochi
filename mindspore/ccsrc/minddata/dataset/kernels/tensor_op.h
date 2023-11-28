@@ -91,6 +91,7 @@ constexpr char kDvppResizeOp[] = "DvppResizeOp";
 constexpr char kDvppHorizontalFlipOp[] = "DvppHorizontalFlipOp";
 constexpr char kDvppVerticalFlipOp[] = "DvppVerticalFlipOp";
 constexpr char kDvppPerspectiveOp[] = "DvppPerspectiveOp";
+constexpr char kDvppResizedCropOp[] = "DvppResizedCropOp";
 constexpr char kEqualizeOp[] = "EqualizeOp";
 constexpr char kEraseOp[] = "EraseOp";
 constexpr char kGaussianBlurOp[] = "GaussianBlurOp";

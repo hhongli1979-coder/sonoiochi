@@ -52,6 +52,7 @@
 #include "dvpp/acldvppop/acldvpp_horizontal_flip.h"
 #include "dvpp/acldvppop/acldvpp_vertical_flip.h"
 #include "dvpp/acldvppop/acldvpp_warp_perspective.h"
+#include "dvpp/acldvppop/acldvpp_crop_and_resize.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
@@ -59,6 +60,7 @@ namespace dataset {
 const auto kChannelIndexNHWC = 3;
 const auto kNHWCImageRank = 4;
 const auto kWidthIndexNHWC = 2;
+const auto kHeightIndexNHWC = 1;
 
 APP_ERROR DvppResize(const std::shared_ptr<DeviceTensorAscend910B> &input,
                      std::shared_ptr<DeviceTensorAscend910B> *output, int32_t output_height, int32_t output_width,
@@ -828,7 +830,7 @@ APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
   MS_LOG(DEBUG) << "Begin execute dvpp vertical flip.";
   if (input == nullptr || output == nullptr) {
     MS_LOG(ERROR) << "The input or output is nullptr.";
-    return APP_ERR_DVPP_JPEG_DECODE_FAIL;
+    return APP_ERR_DVPP_VERTICAL_FLIP_FAIL;
   }
 
   // the input should be 1HWC or 1CHW
@@ -1048,6 +1050,131 @@ APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
   if (ret != ACL_SUCCESS) {
     MS_LOG(ERROR) << "Call acldvppWarpPerspective failed, error code: " + std::to_string(ret) + ".";
     return APP_ERR_DVPP_PERSPECTIVE_FAIL;
+  }
+
+  *output = std::move(device_tensor);  // currently the data is still in device
+  return APP_ERR_OK;
+}
+
+APP_ERROR DvppResizedCrop(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                          std::shared_ptr<DeviceTensorAscend910B> *output, int32_t top, int32_t left, int32_t height,
+                          int32_t width, int32_t output_height, int32_t output_width, InterpolationMode mode) {
+  MS_LOG(DEBUG) << "Begin execute dvpp crop and resize.";
+  if (input == nullptr || output == nullptr) {
+    MS_LOG(ERROR) << "The input or output is nullptr.";
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+
+  // the input should be HWC
+  if (input->GetShape().Rank() != kNHWCImageRank) {
+    MS_LOG(ERROR) << "The input data's dims is not 4.";  // NHWC
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+  if (input->GetShape().AsVector()[kChannelIndexNHWC] != kDefaultImageChannel &&
+      input->GetShape().AsVector()[kChannelIndexNHWC] != 1) {
+    MS_LOG(ERROR) << "The input data's channel is not 3 or 1.";  // C == 3 or 1
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+
+  const uint32_t kResizeShapeLimits = 1000;
+  // resize image too large or too small, 1000 is arbitrarily chosen here to prevent open cv from segmentation fault
+  if ((std::numeric_limits<int>::max() / kResizeShapeLimits) <= input->GetShape().AsVector()[kHeightIndexNHWC]) {
+    MS_LOG(ERROR) << "DvppResizedCrop: in_image rows out of bounds.";
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+  if ((std::numeric_limits<int>::max() / kResizeShapeLimits) <= input->GetShape().AsVector()[kWidthIndexNHWC]) {
+    MS_LOG(ERROR) << "DvppResizedCrop: in_image cols out of bounds.";
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+  if (output_height > input->GetShape().AsVector()[1] * kResizeShapeLimits ||
+      output_width > input->GetShape().AsVector()[kWidthIndexNHWC] * kResizeShapeLimits) {
+    std::string err_msg =
+      "DvppResizedCrop: the resizing width or height is too big, it's 1000 times bigger than the original image, got "
+      "output "
+      "height: " +
+      std::to_string(output_height) + ", width: " + std::to_string(output_width) +
+      ", and original image size:" + std::to_string(input->GetShape().AsVector()[1]) + ", " +
+      std::to_string(input->GetShape().AsVector()[kWidthIndexNHWC]);
+    MS_LOG(ERROR) << err_msg;
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+  if (output_height == 0 || output_width == 0) {
+    std::string err_msg = "DvppResizedCrop: the input value of 'resize' is invalid, width or height is zero.";
+    MS_LOG(ERROR) << err_msg;
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+
+  // create the output shape and type, it's HWC
+  TensorShape shape{static_cast<int>(input->GetShape()[0]), output_height, output_width,
+                    static_cast<int>(input->GetShape()[kChannelIndexHWC + 1])};
+  DataType type = input->GetType();
+
+  // create output DeviceTensorAscend910B
+  std::shared_ptr<DeviceTensorAscend910B> device_tensor = nullptr;
+  if (DeviceTensorAscend910B::CreateDeviceTensor(shape, type, input->GetDeviceContext(), input->GetStreamID(),
+                                                 &device_tensor) != Status::OK()) {
+    MS_LOG(ERROR) << "Create output device tensor failed.";
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+
+  // convert InterpolationMode mode to DVPP mode
+  auto dvpp_interpolation_mode = GetDVPPInterpolationMode(mode);
+  if (dvpp_interpolation_mode == kInvalidInterpolationMode) {
+    std::string err_msg =
+      "The current InterpolationMode is not supported by DVPP. It is " + std::to_string(static_cast<int>(mode));
+    MS_LOG(ERROR) << err_msg;
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+
+  // call DVPP step1
+  std::vector<int64_t> size_data = {output_height, output_width};
+  aclIntArray *size = aclCreateIntArray(size_data.data(), size_data.size());
+  if (size == nullptr) {
+    MS_LOG(ERROR) << "Call aclCreateIntArray failed.";
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+  uint64_t workspace_size = 0;
+  aclOpExecutor *executor;
+  auto ret = acldvppCropAndResizeGetWorkspaceSize(
+    reinterpret_cast<aclTensor *>(input->GetDeviceTensor()), top, left, height, width, size, dvpp_interpolation_mode,
+    reinterpret_cast<aclTensor *>(device_tensor->GetDeviceTensor()), &workspace_size, &executor);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Call acldvppCropAndResizeGetWorkspaceSize failed, error code: " + std::to_string(ret) + ".";
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+  }
+
+  // call DVPP step2
+  void *workspace_addr = nullptr;
+  if (workspace_size > 0) {
+    // create new device address for data copy
+    workspace_addr = input->GetDeviceContext()->device_res_manager_->AllocateMemory(workspace_size);
+    if (workspace_addr == nullptr) {
+      MS_LOG(ERROR) << "Allocate dynamic workspace memory failed";
+      return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+    }
+
+    // call DVPP step3
+    ret = acldvppCropAndResize(
+      workspace_addr, workspace_size, executor,
+      static_cast<aclrtStream>(input->GetDeviceContext()->device_res_manager_->GetStream(input->GetStreamID())));
+
+    if (!input->GetDeviceContext()->device_res_manager_->SyncStream(input->GetStreamID())) {
+      MS_LOG(ERROR) << "SyncStream stream id: " << std::to_string(input->GetStreamID()) << " failed.";
+      return APP_ERR_DVPP_RESIZED_CROP_FAIL;
+    }
+
+    // release workspace_addr
+    (void)input->GetDeviceContext()->device_res_manager_->FreeMemory(workspace_addr);
+  } else {
+    // call DVPP step3
+    ret = acldvppCropAndResize(
+      nullptr, workspace_size, executor,
+      static_cast<aclrtStream>(input->GetDeviceContext()->device_res_manager_->GetStream(input->GetStreamID())));
+  }
+
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(ERROR) << "Call acldvppCropAndResize failed, error code: " + std::to_string(ret) + ".";
+    return APP_ERR_DVPP_RESIZED_CROP_FAIL;
   }
 
   *output = std::move(device_tensor);  // currently the data is still in device
