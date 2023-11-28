@@ -340,8 +340,8 @@ PYBIND_REGISTER(GetImageSize, 1, ([](py::module *m) {
 PYBIND_REGISTER(HorizontalFlipOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::HorizontalFlipOperation, TensorOperation,
                                    std::shared_ptr<vision::HorizontalFlipOperation>>(*m, "HorizontalFlipOperation")
-                    .def(py::init([]() {
-                      auto horizontal_flip = std::make_shared<vision::HorizontalFlipOperation>();
+                    .def(py::init([](std::string device_target) {
+                      auto horizontal_flip = std::make_shared<vision::HorizontalFlipOperation>(device_target);
                       THROW_IF_ERROR(horizontal_flip->ValidateParams());
                       return horizontal_flip;
                     }));
@@ -826,9 +826,9 @@ PYBIND_REGISTER(
     (void)py::class_<vision::ResizedCropOperation, TensorOperation, std::shared_ptr<vision::ResizedCropOperation>>(
       *m, "ResizedCropOperation")
       .def(py::init([](int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
-                       InterpolationMode interpolation) {
+                       InterpolationMode interpolation, std::string device_target) {
         auto resized_crop =
-          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation);
+          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation, device_target);
         THROW_IF_ERROR(resized_crop->ValidateParams());
         return resized_crop;
       }));
@@ -920,8 +920,8 @@ PYBIND_REGISTER(
   VerticalFlipOperation, 1, ([](const py::module *m) {
     (void)py::class_<vision::VerticalFlipOperation, TensorOperation, std::shared_ptr<vision::VerticalFlipOperation>>(
       *m, "VerticalFlipOperation")
-      .def(py::init([]() {
-        auto vertical_flip = std::make_shared<vision::VerticalFlipOperation>();
+      .def(py::init([](std::string device_target) {
+        auto vertical_flip = std::make_shared<vision::VerticalFlipOperation>(device_target);
         THROW_IF_ERROR(vertical_flip->ValidateParams());
         return vertical_flip;
       }));
