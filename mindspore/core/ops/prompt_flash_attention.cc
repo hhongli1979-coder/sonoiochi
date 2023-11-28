@@ -104,10 +104,6 @@ abstract::TupleShapePtr PromptFlashAttentionInferShape(const PrimitivePtr &primi
   CheckAndConvertUtils::CheckInteger("rank of key", key_shape.size(), kEqual, temp_rank, op_name);
   CheckAndConvertUtils::CheckInteger("rank of value", value_shape.size(), kEqual, temp_rank, op_name);
   auto atten_mask_shape_size = atten_mask_shape.size();
-  if (atten_mask_shape_size != kInputQueryBSHRank && atten_mask_shape_size != kInputQueryBNSDRank) {
-    MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], the rank of atten_mask should be 3 or 4, but got "
-                      << SizeToLong(atten_mask_shape_size);
-  }
   ShapeVector attention_out_shape(temp_rank, abstract::Shape::kShapeDimAny);
   if (input_layout == "BSH") {
     auto b_index = 0;
