@@ -298,10 +298,10 @@ std::string Common::AddId(const std::string &filename, const std::string &suffix
   const int spaces = 4;
   if (i >= filename.size()) {
     s << filename;
-    s << "_" << std::setfill('0') << std::setw(spaces) << (g_id_ - 1);
+    s << "_" << std::setfill('0') << std::setw(spaces) << (g_id_);
   } else {
     s << filename.substr(0, i);
-    s << "_" << std::setfill('0') << std::setw(spaces) << (g_id_ - 1);
+    s << "_" << std::setfill('0') << std::setw(spaces) << (g_id_);
     if (i + 1 < filename.size()) {
       s << filename.substr(i);
     }
@@ -403,7 +403,7 @@ uint64_t Common::GetTimeStamp() {
 
 bool Common::CheckInterval() {
   int interval = 1;
-  static std::string interval_str = common::GetEnv("MS_DEV_DUMPIR_INTERVAL");
+  static std::string interval_str = common::GetEnv("MS_DEV_DUMP_IR_INTERVAL");
   if (interval_str.size() >= 1) {
     try {
       interval = std::stoi(interval_str);

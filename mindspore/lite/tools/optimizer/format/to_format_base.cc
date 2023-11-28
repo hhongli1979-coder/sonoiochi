@@ -372,7 +372,7 @@ void SetCNodeFormat(const CNodePtr &cnode, mindspore::Format dst_format) {
   if (prim->GetAttr(ops::kFormat) == nullptr && format_value != nullptr) {
     auto format = GetValue<int64_t>(format_value);
     if (format == dst_format) {
-      prim->AddAttr(ops::kFormat, format_value);
+      (void)prim->AddAttr(ops::kFormat, format_value);
     }
   }
   return;
@@ -461,6 +461,7 @@ bool ToFormatBase::BasicProcess(const FuncGraphPtr &func_graph, bool main_graph)
       return false;
     }
   }
+
   if (main_graph && save_type_ != kMindIR) {
     status = HandleGraphInput(func_graph);
     if (status != lite::RET_OK && status != lite::RET_NO_CHANGE) {

@@ -301,44 +301,21 @@ std::string ToOrdinal(const size_t &i) {
   return std::to_string(i) + suffix;
 }
 
-AnfNodePtr GetRealOutput(const AnfNodePtr &node) {
-  constexpr size_t real_node_index = 1;
-  if (IsPrimitiveCNode(node, prim::kPrimDepend)) {
-    const auto cnode = dyn_cast<CNode>(node);
-    MS_EXCEPTION_IF_NULL(cnode);
-    return GetRealOutput(cnode->input(real_node_index));
-  }
-  return node;
-}
-
-kernel::PyExecuteOutputUserDataPtr GetUserDataFromNode(const AnfNodePtr &output) {
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-  if (allow_fallback_runtime) {
-    const auto &real_output = GetRealOutput(output);
-    MS_LOG(DEBUG) << "Real output: " << real_output << ", " << real_output->DebugString()
-                  << ", has \'PyExecuteOutputUserData\': "
-                  << real_output->has_user_data<kernel::PyExecuteOutputUserData>();
-    if (real_output->has_user_data<kernel::PyExecuteOutputUserData>()) {
-      py::gil_scoped_acquire gil_acquire;
-      const auto &output_data = real_output->user_data<kernel::PyExecuteOutputUserData>();
-      // Need support real none.
-      return output_data;
-    }
-  }
-  return nullptr;
-}
-
 kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res) {
+  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+  if (!allow_fallback_runtime) {
+    return nullptr;
+  }
+
   if (py::isinstance<tensor::Tensor>(res) || IsStubTensor(res)) {
     auto res_tensor = IsStubTensor(res) ? ConvertStubTensor(res) : res.cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(res_tensor);
     if (res_tensor->device_address() != nullptr) {
       auto tensor_address = std::dynamic_pointer_cast<DeviceTensor>(res_tensor->device_address());
       MS_LOG(DEBUG) << "res tensor_address:" << tensor_address;
-      AnfNodePtr real_node = AnfNodePtr(tensor_address->node_index().first.lock());
-      if (real_node != nullptr) {
-        MS_LOG(DEBUG) << "real_node:" << real_node->DebugString();
-        return GetUserDataFromNode(real_node);
+      MS_EXCEPTION_IF_NULL(tensor_address);
+      if (tensor_address->user_data() != nullptr) {
+        return tensor_address->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
       }
     }
   }
@@ -399,6 +376,8 @@ py::object BaseRefToPyDataWithUserData(const BaseRef &value, const AbstractBaseP
     const auto user_data = GetUserDataFromAddress(res);
     if (user_data != nullptr) {
       return user_data->obj;
+    } else {
+      MS_LOG(INFO) << "user data is empty";
     }
   } else if (utils::isa<VectorRef>(value)) {
     auto vec_ref = utils::cast<VectorRef>(value);
@@ -535,6 +514,27 @@ void ClearArgCache(const py::object &obj) {
 }
 
 void GraphExecutorPy::ClearCurConvertInput() { cur_convert_input_.clear(); }
+
+void GraphExecutorPy::ParentBeforeFork() {
+  MS_LOG(DEBUG) << "GraphExecutorPy prepare before fork.";
+  MS_LOG(DEBUG) << "Stop AnalysisSchedule tasks.";
+  abstract::AnalysisSchedule::GetInstance().Stop();
+  MS_LOG(DEBUG) << "GraphExecutorPy prepare before fork done.";
+}
+
+void GraphExecutorPy::ParentAfterFork() {
+  MS_LOG(DEBUG) << "GraphExecutorPy in parent process reinitialize after fork.";
+  MS_LOG(DEBUG) << "Restart AnalysisSchedule tasks.";
+  abstract::AnalysisSchedule::GetInstance().Start();
+  MS_LOG(DEBUG) << "GraphExecutorPy in parent process reinitialize after fork done.";
+}
+
+void GraphExecutorPy::ChildAfterFork() {
+  MS_LOG(DEBUG) << "GraphExecutorPy in child process reinitialize after fork.";
+  MS_LOG(DEBUG) << "Restart AnalysisSchedule tasks.";
+  abstract::AnalysisSchedule::GetInstance().Start();
+  MS_LOG(DEBUG) << "GraphExecutorPy in child process reinitialize after fork done.";
+}
 
 py::bool_ VerifyInputSignature(const py::list &input_signature, const py::tuple &inputs) {
   MS_LOG(DEBUG) << "Verify args size:" << inputs.size();
@@ -2028,50 +2028,58 @@ FuncGraphPtr SplitDynamicMindIR(const std::string &file_name, size_t device_num,
   parallel_context->set_full_batch(true);
   parallel_context->set_group_ckpt_save_file("group_info");
 
-  FuncGraphManagerPtr func_graph_manager = func_graph->manager();
+  for (size_t rank_id_iter = 0; rank_id_iter < device_num; rank_id_iter++) {
+    auto tmp_func_graph = mindspore::BasicClone(func_graph);
+    FuncGraphManagerPtr func_graph_manager = tmp_func_graph->manager();
 
-  MS_LOG(INFO) << "func_graph_manager is not null";
-  if (func_graph_manager == nullptr) {
-    std::vector<FuncGraphPtr> graphs{func_graph};
-    func_graph_manager = std::make_shared<FuncGraphManager>(graphs);
-    func_graph_manager->AddFuncGraph(func_graph);
+    if (func_graph_manager == nullptr) {
+      MS_LOG(INFO) << "func_graph_manager is null";
+      std::vector<FuncGraphPtr> graphs{tmp_func_graph};
+      func_graph_manager = std::make_shared<FuncGraphManager>(graphs);
+      func_graph_manager->AddFuncGraph(tmp_func_graph);
+    }
+
+    auto inputs = tmp_func_graph->get_inputs();
+    for (std::size_t i = 0; i < inputs.size(); i++) {
+      auto input = inputs[i]->abstract();
+      (void)parallel::ExtendInputArgsAbstractShape(input, i);
+    }
+
+    auto res = parallel::StepAssignedParallel(tmp_func_graph, func_graph_manager, device_num, rank_id_iter, sapp);
+    if (!res) {
+      MS_LOG(ERROR) << "StepAssignedParallel failed. Please check.";
+      return nullptr;
+    }
+    pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
+    resource->set_is_load(False);
+    resource->set_manager(func_graph_manager);
+    resource->set_func_graph(tmp_func_graph);
+    // Get the parameters items and add the value to args_abs.
+    auto params = tmp_func_graph->parameters();
+    AbstractBasePtrList args_abs_list;
+    (void)std::transform(params.begin(), params.end(), std::back_inserter(args_abs_list),
+                         [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
+    tmp_func_graph = pipeline::Renormalize(resource, tmp_func_graph, args_abs_list);
+
+#ifdef ENABLE_DUMP_IR
+    auto re_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(re_context);
+    if (re_context->CanDump(kIntroductory)) {
+      string renormalize_net_name = "Renomalize_" + std::to_string(rank_id_iter) + ".ir";
+      DumpIR(renormalize_net_name, tmp_func_graph);
+    }
+#endif
+
+    parallel::HandleGroupInfo();
+    string net_save_name = "split_net" + std::to_string(rank_id_iter);
+    MindIRExporter mindir_exporter;
+    res = mindir_exporter.ExportProto(tmp_func_graph, net_save_name, nullptr);
+    if (!res) {
+      MS_LOG(ERROR) << "Export MindIR file failed failed. Please check.";
+      return nullptr;
+    }
   }
-  pipeline::ResourcePtr resource = std::make_shared<pipeline::Resource>();
-  resource->set_manager(func_graph_manager);
-  resource->set_func_graph(func_graph);
 
-  // Get the parameters items and add the value to args_abs.
-
-  auto inputs = func_graph->get_inputs();
-  for (std::size_t i = 0; i < inputs.size(); i++) {
-    auto input = inputs[i]->abstract();
-    (void)parallel::ExtendInputArgsAbstractShape(input, i);
-  }
-
-  auto res = parallel::StepAssignedParallel(func_graph, func_graph_manager, device_num, rank_id, sapp);
-  if (!res) {
-    MS_LOG(ERROR) << "StepAssignedParallel failed. Please check.";
-    return nullptr;
-  }
-  resource->set_is_load(False);
-  resource->set_manager(func_graph_manager);
-  resource->set_func_graph(func_graph);
-  auto params = func_graph->parameters();
-  AbstractBasePtrList args_abs_list;
-  (void)std::transform(params.begin(), params.end(), std::back_inserter(args_abs_list),
-                       [](const AnfNodePtr &p) -> AbstractBasePtr { return p->abstract(); });
-  func_graph = pipeline::Renormalize(resource, func_graph, args_abs_list);
-
-  parallel::HandleGroupInfo();
-  DumpIR("Renormalize.ir", func_graph);
-  MindIRExporter mindir_exporter;
-  res = mindir_exporter.ExportProto(func_graph, "split_net", nullptr);
-  if (!res) {
-    MS_LOG(ERROR) << "Export MindIR file failed failed. Please check.";
-    return nullptr;
-  }
-
-  func_graph = mindir_loader.LoadMindIR("split_net_graph.mindir");
   return func_graph;
 }
 
