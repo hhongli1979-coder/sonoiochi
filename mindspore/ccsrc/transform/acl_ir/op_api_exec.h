@@ -27,6 +27,7 @@
 #include "transform/acl_ir/op_api_convert.h"
 #include "transform/acl_ir/op_api_cache.h"
 #include "transform/acl_ir/acl_allocator.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace transform {
@@ -146,7 +147,7 @@ class ReleaseCall {
       return std::make_tuple(workspace_size, executor, release_func);                                             \
     }                                                                                                             \
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                                        \
-                                       runtime::ProfilerEvent::kPyBoostAclnnCacheMiss, aclnn_api, false);         \
+                                       runtime::ProfilerEvent::kPyBoostAclnnCacheMiss, api_name, false);         \
     auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
     if (init_mem_func) {                                                                                          \
       init_mem_func(nullptr, false);                                                                              \
