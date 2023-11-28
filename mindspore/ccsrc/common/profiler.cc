@@ -49,6 +49,7 @@ static const std::map<ProfilerStage, std::string> kProfilerStageString = {
   {ProfilerStage::kRunGraph, "RunGraph"},
   {ProfilerStage::kRunGradGraph, "RunGradGraph"},
   {ProfilerStage::kRunOp, "RunOp"},
+  {ProfilerStage::kPyBoost, "PyBoost"},
   {ProfilerStage::kAsnumpy, "Asnumpy"},
   {ProfilerStage::kCompileGradGraph, "CompileGradGraph"},
   {ProfilerStage::kWaitPipeline, "WaitPipeline"},
@@ -97,7 +98,22 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kPyNativeGradExpander, "Expander"},
   {ProfilerEvent::kPyNativeGradUpdateSens, "UpdateSens"},
   {ProfilerEvent::kPyNativeGradClearTopCell, "ClearTopCell"},
-  {ProfilerEvent::kPyNativeGradClearAutoGradCell, "ClearAutoGradCell"}};
+  {ProfilerEvent::kPyNativeGradClearAutoGradCell, "ClearAutoGradCell"},
+  // PyBoost inner event
+  {ProfilerEvent::kPyBoostDispatch, "Dispatch"},
+  {ProfilerEvent::kPyBoostCreateOp, "CreateOp"},
+  {ProfilerEvent::kPyBoostCast, "Cast"},
+  {ProfilerEvent::kPyBoostInfer, "Infer"},
+  {ProfilerEvent::kPyBoostCreateTensor, "CreateTensor"},
+  {ProfilerEvent::kPyBoostCreateInputAddress, "InputAddress"},
+  {ProfilerEvent::kPyBoostCreateOutputAddress, "OutputAddress"},
+  {ProfilerEvent::kPyBoostMallocInput, "MallocInput"},
+  {ProfilerEvent::kPyBoostMallocOutput, "MallocOutput"},
+  {ProfilerEvent::kPyBoostAclnn, "Aclnn"},
+  {ProfilerEvent::kPyBoostAclnnGenCache, "GenCache"},
+  {ProfilerEvent::kPyBoostAclnnCacheMiss, "CacheMiss"},
+  {ProfilerEvent::kPyBoostAclnnRun, "AclnnRun"},
+};
 
 namespace {
 std::string GetRealPathName(const std::string &name) {

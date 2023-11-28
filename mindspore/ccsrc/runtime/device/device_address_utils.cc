@@ -772,8 +772,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const devic
 device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceContext *device_context,
                                                                 const tensor::TensorPtr &tensor,
                                                                 const std::string &input_name) {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "i_addr",
-                                     false);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyBoostCreateInputAddress, "", false);
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->device_address() != nullptr) {
     return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
@@ -804,7 +804,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
                                         const std::string &input_name) {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "i_malloc",
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput, "",
                                      false);
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   if (device_address->GetPtr() != nullptr) {
@@ -952,8 +952,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
                                                                        const tensor::TensorPtr &tensor,
                                                                        const std::string &output_name,
                                                                        const std::string &format) {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "o_addr",
-                                     false);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyBoostCreateOutputAddress, "", false);
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(device_context);
 
@@ -980,7 +980,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
 
 void DeviceAddressUtils::MallocForOutput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
                                          const std::string &output_name) {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "o_malloc",
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocOutput, "",
                                      false);
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(tensor->device_address());

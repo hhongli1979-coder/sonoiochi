@@ -79,8 +79,8 @@ uint64_t calc_hash_id();
 
 template <typename... Args>
 bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &...args) {
-  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, aclnn_api,
-                                     false);
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostAclnnGenCache,
+                                     aclnn_api, false);
   static const auto get_exec_cache = transform::GetOpApiFunc("PTAGetExecCache");
   static const auto init_cache_thread_local = transform::GetOpApiFunc("InitPTACacheThreadLocal");
   static const auto set_hash_key = transform::GetOpApiFunc("SetPTAHashKey");

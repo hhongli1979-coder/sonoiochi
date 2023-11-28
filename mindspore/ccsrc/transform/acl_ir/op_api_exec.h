@@ -145,6 +145,8 @@ class ReleaseCall {
     if (HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                        \
       return std::make_tuple(workspace_size, executor, release_func);                                             \
     }                                                                                                             \
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                                        \
+                                       runtime::ProfilerEvent::kPyBoostAclnnCacheMiss, aclnn_api, false);         \
     auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
     if (init_mem_func) {                                                                                          \
       init_mem_func(nullptr, false);                                                                              \
@@ -197,7 +199,7 @@ class ReleaseCall {
 // Async run op.
 #define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func)      \
   do {                                                                                                       \
-    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, \
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostAclnnRun, \
                                        aclnn_api, false);                                                    \
     static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                              \
     if (op_api_func == nullptr) {                                                                            \
