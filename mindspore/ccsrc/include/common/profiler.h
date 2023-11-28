@@ -76,6 +76,7 @@ enum class ProfilerEvent {
   kKernelInferDataSync,
 
   // PyNative Pipeline
+  kPyNativeAsyncWait,
   kPyNativeFrontendTask,
   kPyNativeBackendTask,
   kPyNativeDeviceTask,
