@@ -29,6 +29,7 @@
 #include "runtime/device/hash_table.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -771,6 +772,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const devic
 device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceContext *device_context,
                                                                 const tensor::TensorPtr &tensor,
                                                                 const std::string &input_name) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "i_addr",
+                                     false);
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->device_address() != nullptr) {
     return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
@@ -801,6 +804,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
                                         const std::string &input_name) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "i_malloc",
+                                     false);
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   if (device_address->GetPtr() != nullptr) {
     return;
@@ -902,7 +907,7 @@ std::vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateInputTensorAddre
 }
 
 void DeviceAddressUtils::MallocForInput(const DeviceContext *device_context,
-                                         const std::vector<tensor::TensorPtr> &tensors, const std::string &name) {
+                                        const std::vector<tensor::TensorPtr> &tensors, const std::string &name) {
   for (const auto &tensor : tensors) {
     MallocForInput(device_context, tensor, name);
   }
@@ -947,6 +952,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
                                                                        const tensor::TensorPtr &tensor,
                                                                        const std::string &output_name,
                                                                        const std::string &format) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "o_addr",
+                                     false);
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(device_context);
 
@@ -973,6 +980,8 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
 
 void DeviceAddressUtils::MallocForOutput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
                                          const std::string &output_name) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault, "o_malloc",
+                                     false);
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(tensor->device_address());
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
