@@ -7199,9 +7199,9 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
             raise ValueError("The bias_k and bias_v should be ``None``"
                              "at the same time.")
 
-    q = q.view((tgt_len, bsz * num_heads, head_dim)).swapaxes(0, 1)
+    q = q.reshape((tgt_len, bsz * num_heads, head_dim)).swapaxes(0, 1)
     if static_k is None:
-        k = k.view((k.shape[0], bsz * num_heads, head_dim)).swapaxes(0, 1)
+        k = k.reshape((k.shape[0], bsz * num_heads, head_dim)).swapaxes(0, 1)
     else:
         if static_k.shape[0] != bsz * num_heads:
             raise ValueError(f"The shape[0] of `static_k` should be {bsz * num_heads}, "
@@ -7211,7 +7211,7 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
                              f"but got {static_k.shape[2]}")
         k = static_k
     if static_v is None:
-        v = v.view((v.shape[0], bsz * num_heads, head_dim)).swapaxes(0, 1)
+        v = v.reshape((v.shape[0], bsz * num_heads, head_dim)).swapaxes(0, 1)
     else:
         if static_v.shape[0] != bsz * num_heads:
             raise ValueError(f"The shape[0] of `static_v` should be {bsz * num_heads}, "
@@ -7256,13 +7256,13 @@ def multi_head_attention_forward(query, key, value, embed_dim_to_check, num_head
         else:
             attn_mask = attn_mask.view((bsz, num_heads, -1, src_len))
 
-    q = q.view((bsz, num_heads, tgt_len, head_dim))
-    k = k.view((bsz, num_heads, src_len, head_dim))
-    v = v.view((bsz, num_heads, src_len, head_dim))
+    q = q.reshape((bsz, num_heads, tgt_len, head_dim))
+    k = k.reshape((bsz, num_heads, src_len, head_dim))
+    v = v.reshape((bsz, num_heads, src_len, head_dim))
 
     attn_output, attn_output_weights = _scaled_dot_product_attention(
         q, k, v, attn_mask, dropout_p, is_causal, training, dtype)
-    attn_output = attn_output.transpose(2, 0, 1, 3).view((bsz * tgt_len, embed_dim))
+    attn_output = attn_output.transpose(2, 0, 1, 3).reshape((bsz * tgt_len, embed_dim))
 
     attn_output = linear(attn_output, out_proj_weight, out_proj_bias)
     attn_output = attn_output.view((tgt_len, bsz, attn_output.shape[1]))
