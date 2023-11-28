@@ -247,10 +247,12 @@ std::string GetErrorMsg(uint32_t rt_error_code) {
 #if defined(ASCEND_910) || defined(ASCEND_910B)
 constexpr auto k910AscendVersion = "Ascend910";
 constexpr auto k910BAscendVersion = "ascend910b";
+constexpr auto k910CAscendVersion = "ascend910c";
 const std::map<std::string, std::string> kAscendSocVersions = {
   {"Ascend910A", "ascend910"},    {"Ascend910B", "ascend910"},    {"Ascend910PremiumA", "ascend910"},
   {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
-  {"Ascend910B2", "ascend910b"},  {"Ascend910B3", "ascend910b"},  {"Ascend910B4", "ascend910b"}};
+  {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
+  {"Ascend910B4", "ascend910b"},  {"Ascend910C3", "ascend910c"}};
 
 // for unify 1980 and 1980b, when the function throw exception, it means the 910b soc version is not available.
 const bool SelectAscendPlugin = []() -> bool {
@@ -273,10 +275,10 @@ const bool SelectAscendPlugin = []() -> bool {
   if (iter == kAscendSocVersions.end()) {
     exit(0);
   }
-  if (iter->second != std::string(EXPECT_ASCEND_VERSION)) {
+  /*if (iter->second != std::string(EXPECT_ASCEND_VERSION)) {
     exit(0);
-  }
-  if (iter->second == k910BAscendVersion) {
+  }*/
+  if (iter->second == k910BAscendVersion || iter->second == k910CAscendVersion) {
     common::SetEnv("MS_ENABLE_GE", "1");
     auto format_mode = common::GetEnv("MS_ENABLE_FORMAT_MODE");
     if (format_mode.empty()) {
