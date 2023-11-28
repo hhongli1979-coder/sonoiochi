@@ -16,15 +16,24 @@
 #ifndef MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_SPLIT_UMONAD_H_
 #define MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_SPLIT_UMONAD_H_
 
-#include "ir/func_graph.h"
-#include "include/backend/optimizer/pass.h"
+#include <memory>
+#include "include/backend/optimizer/optimizer.h"
+#include "backend/common/graph_kernel/core/graph_kernel_expander.h"
+#include "backend/common/graph_kernel/core/split_umonad.h"
 
 namespace mindspore::graphkernel {
-class SplitAssign : public opt::Pass {
+
+class SplitReshapeAndCache : public SplitNode {
  public:
-  SplitAssign() : Pass("split_assign") {}
-  ~SplitAssign() override = default;
-  bool Run(const FuncGraphPtr &func_graph) override;
+  /**
+   * @brief This pass will split umonad from ReshapeAndCache inputs and add Depend node.
+   */
+  explicit SplitReshapeAndCache(bool multigraph = true) : SplitNode("split_reshape_and_cache",multigraph) {}
+  ~SplitReshapeAndCache() override = default;
+   const BaseRef DefinePattern() const override;
+  const bool CanSplit(const AnfNodePtr &node) const override;
+
 };
+
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_LITE_TOOLS_GRAPH_KERNEL_CONVERTER_SPLIT_UMONAD_H_

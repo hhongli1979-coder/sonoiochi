@@ -281,6 +281,9 @@ class MatMul(OpInfer):
 
     def supported_format(self):
         input_num = len(self.input_desc)
+        if self.op_desc.get("enable_cce_lib") and input_num == 2:
+            # akg cce lib only support ND matmul with 2 inputs
+            return ["ND,ND,ND"]
         if input_num == 2:
             return ["FRACTAL_NZ,FRACTAL_NZ,FRACTAL_NZ"]
         if input_num == 3:
@@ -524,6 +527,29 @@ class Tile(OpInfer):
             out_shape.append(m * pad_shape[i])
         self.output_desc[0]["ori_shape"] = out_shape
 
+class PagedAttention(OpInfer):
+    """PagedAttention"""
+    def supported_format(self):
+        return ["ND,ND,ND,ND,ND,ND"]
+
+    def infer_shape(self):
+        """PagedAttention op keeps ND format, so the output shape will not be changed"""
+        self.output_desc[0]["shape"] = self.output_desc[0]["ori_shape"]
+
+    def infer_ori_shape(self):
+        self.output_desc[0]["ori_shape"] = self.input_desc[0]["ori_shape"]
+
+class ReshapeAndCache(OpInfer):
+    """ReshapeAndCache"""
+    def supported_format(self):
+        return ["ND,ND,ND,ND,ND,ND"]
+
+    def infer_shape(self):
+        """ReshapeAndCache op keeps ND format, so the output shape will not be changed"""
+        self.output_desc[0]["shape"] = self.output_desc[0]["ori_shape"]
+
+    def infer_ori_shape(self):
+        self.output_desc[0]["ori_shape"] = self.input_desc[0]["ori_shape"]   
 
 # Ge will convert dtype bool to int8, and ReLU will be expand to Greater op in expander,
 # and the dtype of Greater op is bool, which is incompatible with bool.
@@ -564,6 +590,8 @@ prims = {
     "Tanh": Elemwise,
     "ReduceMax": Reduce,
     "ReduceMin": Reduce,
+    "PagedAttention": PagedAttention,
+    "ReshapeAndCache": ReshapeAndCache,
 }
 
 
@@ -797,6 +825,7 @@ def search_supported_types_formats(info):
 def op_select_format(*args, **kwags):
     """Entrance for format/data type selection, will invoked by GE"""
     info_path = args[-1]
+    print("---------------------args==",args)
     desc = update_akg_info(args, info_path)
     supported_io_type, supported_io_format = search_supported_types_formats(desc)
     if not supported_io_type or not supported_io_format:

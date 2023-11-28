@@ -53,7 +53,7 @@ class FuseLayerNorm : public FusePattern {
 
 void SplitModelAscend::InitFusePatterns() {
   AddPattern(std::make_shared<FuseVirtualNode>(), true);
-  AddPattern(std::make_shared<ascend::FuseMatMul>(), true);
+  // AddPattern(std::make_shared<ascend::FuseMatMul>(), true);
   AddPattern(FuseElemwiseBroadcastFwd::CreateDepthMatcher(), true);
   AddPattern(FuseElemwiseBroadcastFwd::CreateWidthMatcher(), true);
   AddPattern(FuseReduceFwd::CreateDepthMatcher(kReduceFusionDepth), true);
@@ -64,7 +64,7 @@ void SplitModelAscend::InitFusePatterns() {
 }
 
 AreaMode SplitModelAscend::GetDefaultAreaMode(const PrimOpPtr &node) const {
-  if (node != nullptr && node->op() == "MatMul") {
+  if (node != nullptr && (node->op() == "MatMul" || node->op() == "PagedAttention" || node->op() == "ReshapeAndCache")) {
     return AreaMode::COMPOSITE;
   }
   return AreaMode::BASIC;
