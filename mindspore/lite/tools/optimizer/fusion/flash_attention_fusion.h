@@ -76,6 +76,8 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
                                                      const AnfNodePtr &node, const EquivPtr &equiv) const;
   CNodePtr CreateFlashAttentionNodeForBaiChuanPattern(const std::string &pattern_name, const FuncGraphPtr &func_graph,
                                                       const AnfNodePtr &node, const EquivPtr &equiv) const;
+  CNodePtr CreateFlashAttentionNodeForSDOnlinePattern(const std::string &pattern_name, const FuncGraphPtr &func_graph,
+                                                      const AnfNodePtr &node, const EquivPtr &equiv) const;
 
   CNodePtr CreatePadCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, int32_t pad_size) const;
   CNodePtr CreateSliceCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, int32_t slice_size) const;
@@ -90,6 +92,7 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
                                         const CNodePtr &qk_matmul, const CNodePtr &v_matmul,
                                         const CNodePtr &attention_mask_mul) const;
 
+  const VectorRef DefineFlashAttentionPatternForSDOnline() const;
   const VectorRef DefineFlashAttentionPatternForWanXin() const;
   const VectorRef DefineFlashAttentionPatternForSDBNSD() const;
   const VectorRef DefineFlashAttentionPatternForSDBSH() const;
