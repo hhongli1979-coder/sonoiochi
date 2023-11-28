@@ -28,6 +28,7 @@ namespace opt {
 
 const std::map<TypeId, TypeId> kReduceRaiseMap = {{kNumberTypeInt64, kNumberTypeInt32},
                                                   {kNumberTypeFloat64, kNumberTypeFloat32}};
+const std::vector<PrimitivePtr> ge_filtered_scalar_ops = {prim::KPrimScalarAdd, prim::KPrimScalarMul};
 
 template <typename T, typename D>
 std::vector<D> CastVector(std::vector<T> src) {
@@ -89,9 +90,11 @@ const AnfNodePtr InputsUnifyMindIR::Process(const FuncGraphPtr &func_graph, cons
     if (!can_sink && input->isa<ValueNode>()) {
       continue;
     }
+    bool isGeFilteredScalarOps = std::any_of(ge_filtered_scalar_ops.begin(), ge_filtered_scalar_ops.end(),
+		                      [&node](const PrimitivePtr &prim) {return IsPrimitiveCNode(node, prim);});
     if (input->isa<ValueNode>()) {
       tensor_node = CreateValueTensor(func_graph, input);
-    } else if (abstract->isa<abstract::AbstractScalar>()) {
+    } else if (abstract->isa<abstract::AbstractScalar>() && !isGeFilteredScalarOps) {
       tensor_node = CreateScalarToTensor(func_graph, input);
     } else if (abstract->isa<abstract::AbstractTuple>()) {
       tensor_node = CreateTupleToTensor(func_graph, input);
