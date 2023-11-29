@@ -773,8 +773,14 @@ bool GPUKernelRuntime::LaunchKernelDynamic(const session::KernelGraph *graph, bo
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
       opt::InferOp(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
+      std::vector<kernel::KernelTensor *> inputs;
+      std::transform((args->inputs).begin(), (args->inputs).end(), inputs.begin(),
+                     [](auto input) { return input.get(); });
+      std::vector<kernel::KernelTensor *> outputs;
+      std::transform((args->outputs).begin(), (args->outputs).end(), outputs.begin(),
+                     [](auto output) { return output.get(); });
       auto op = GetValueNode<PrimitivePtr>(kernel->inputs()[0]);
-      if (gpu_kernel->Resize(args->inputs, args->outputs, args->depend_tensor_map) == kernel::KRET_RESIZE_FAILED) {
+      if (gpu_kernel->Resize(inputs, outputs) == kernel::KRET_RESIZE_FAILED) {
         MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
       }
     }
@@ -904,7 +910,13 @@ bool GPUKernelRuntime::RunOpLaunchKernelDynamic(const session::KernelGraph *grap
     if (common::AnfAlgo::IsDynamicShape(kernel)) {
       opt::InferOp(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
-      if (gpu_kernel->Resize(args->inputs, args->outputs, args->depend_tensor_map) == kernel::KRET_RESIZE_FAILED) {
+      std::vector<kernel::KernelTensor *> inputs;
+      std::transform((args->inputs).begin(), (args->inputs).end(), inputs.begin(),
+                     [](auto input) { return input.get(); });
+      std::vector<kernel::KernelTensor *> outputs;
+      std::transform((args->outputs).begin(), (args->outputs).end(), outputs.begin(),
+                     [](auto output) { return output.get(); });
+      if (gpu_kernel->Resize(inputs, outputs) == kernel::KRET_RESIZE_FAILED) {
         MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed.";
       }
     }

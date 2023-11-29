@@ -1722,8 +1722,13 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
       MS_EXCEPTION_IF_NULL(kernel_mod);
       opt::InferOp(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
-      if (kernel_mod->Resize(args->inputs, args->outputs, args->depend_tensor_map) ==
-          static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+      std::vector<kernel::KernelTensor *> inputs;
+      std::transform((args->inputs).begin(), (args->inputs).end(), inputs.begin(),
+                     [](auto input) { return input.get(); });
+      std::vector<kernel::KernelTensor *> outputs;
+      std::transform((args->outputs).begin(), (args->outputs).end(), outputs.begin(),
+                     [](auto output) { return output.get(); });
+      if (kernel_mod->Resize(inputs, outputs) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
         MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize  failed.";
       }
       KernelLaunchInfo kernel_launch_info;

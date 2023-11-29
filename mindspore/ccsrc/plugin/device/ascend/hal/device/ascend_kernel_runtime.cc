@@ -577,7 +577,13 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
       opt::InferOp(kernel);
       auto args = kernel->user_data<kernel::KernelArgs>();
       MS_EXCEPTION_IF_NULL(args);
-      (void)kernel_mod->Resize(args->inputs, args->outputs, args->depend_tensor_map);
+      std::vector<kernel::KernelTensor *> inputs;
+      std::transform((args->inputs).begin(), (args->inputs).end(), inputs.begin(),
+                     [](auto input) { return input.get(); });
+      std::vector<kernel::KernelTensor *> outputs;
+      std::transform((args->outputs).begin(), (args->outputs).end(), outputs.begin(),
+                     [](auto output) { return output.get(); });
+      (void)kernel_mod->Resize(inputs, outputs);
     }
     KernelLaunchInfo kernel_launch_info;
     device::KernelRuntime::GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);

@@ -30,18 +30,20 @@ AclLiteKernel::AclLiteKernel(std::shared_ptr<mindspore::kernel::KernelMod> kerne
     : BaseKernel({base_operator, nullptr}, std::move(in_tensors), std::move(out_tensors), ctx),
       kernel_mod_(std::move(kernel_mod)),
       base_operator_(std::move(base_operator)) {
-  inputs_ = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
-  outputs_ = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
+  auto inputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
+  auto outputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
+  std::transform(inputs_ptr.begin(), inputs_ptr.end(), inputs_.begin(), [](auto input) { return input.get(); });
+  std::transform(outputs_ptr.begin(), outputs_ptr.end(), outputs_.begin(), [](auto output) { return output.get(); });
 }
 
 int AclLiteKernel::Prepare() {
-  bool ret = kernel_mod_->Init_(this->base_operator_, inputs_, outputs_);
+  bool ret = kernel_mod_->Init(inputs_, outputs_);
   return ret ? ReSize() : RET_ERROR;
 }
 
 int AclLiteKernel::ReSize() {
   // acl custom kernel last input is om data, do not pass to resize
-  std::vector<KernelTensorPtr> kernel_inputs;
+  std::vector<KernelTensor *> kernel_inputs;
   kernel_inputs.assign(inputs_.begin(), inputs_.end() - 1);
 
   return kernel_mod_->Resize(kernel_inputs, outputs_);

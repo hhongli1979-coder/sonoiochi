@@ -22,11 +22,13 @@
 
 namespace mindspore::kernel {
 int InnerKernel::Prepare() {
-  auto inputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->in_tensors_);
-  auto outputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->out_tensors_);
-
-  return this->kernel_mod_->Init_(this->base_operator_, inputs, outputs) ? mindspore::lite::RET_OK
-                                                                         : mindspore::lite::RET_ERROR;
+  auto inputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->in_tensors_);
+  auto outputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->out_tensors_);
+  std::vector<kernel::KernelTensor *> inputs;
+  std::transform(inputs_ptr.begin(), inputs_ptr.end(), inputs.begin(), [](auto input) { return input.get(); });
+  std::vector<kernel::KernelTensor *> outputs;
+  std::transform(outputs_ptr.begin(), outputs_ptr.end(), outputs.begin(), [](auto output) { return output.get(); });
+  return this->kernel_mod_->Init(inputs, outputs) ? mindspore::lite::RET_OK : mindspore::lite::RET_ERROR;
 }
 
 int InnerKernel::Execute() {
@@ -41,10 +43,12 @@ int InnerKernel::Execute() {
 
 int InnerKernel::ReSize() {
   // use InitOp instead
-  auto inputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->in_tensors_);
-  auto outputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->out_tensors_);
-
-  return this->kernel_mod_->Init_(this->base_operator_, inputs, outputs) ? mindspore::lite::RET_OK
-                                                                         : mindspore::lite::RET_ERROR;
+  auto inputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->in_tensors_);
+  auto outputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(this->out_tensors_);
+  std::vector<kernel::KernelTensor *> inputs;
+  std::transform(inputs_ptr.begin(), inputs_ptr.end(), inputs.begin(), [](auto input) { return input.get(); });
+  std::vector<kernel::KernelTensor *> outputs;
+  std::transform(outputs_ptr.begin(), outputs_ptr.end(), outputs.begin(), [](auto output) { return output.get(); });
+  return this->kernel_mod_->Init(inputs, outputs) ? mindspore::lite::RET_OK : mindspore::lite::RET_ERROR;
 }
 }  // namespace mindspore::kernel

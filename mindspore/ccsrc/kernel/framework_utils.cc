@@ -26,6 +26,7 @@
 #include "kernel/format_utils.h"
 #include "kernel/oplib/oplib.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
+#include "mindspore/ccsrc/include/backend/anf_runtime_algorithm.h"
 #include "ops/array_op_name.h"
 #include "ops/conv_pool_op_name.h"
 #include "ops/framework_ops.h"
@@ -182,64 +183,6 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
     auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, output_idx, format_str,
                                             is_real_tuple_output || common::AnfAlgo::IsDynamicSequence(cnode));
     output_tensors.push_back(output_tensor);
-  }
-  return std::make_pair(input_tensors, output_tensors);
-}
-
-inline InOutKernelTensors AbstractInOutFromDeviceAddress(
-  KernelMod *const kernel_mod, const std::vector<device::DeviceAddressPtr> &inputs_device_address,
-  const std::vector<device::DeviceAddressPtr> &outputs_device_address, const AbstractBasePtr &out_abstract) {
-  MS_EXCEPTION_IF_NULL(out_abstract);
-  // Makeup input KernelTensors, meta_types can be tensor, scalar, tuple, list.
-  auto &input_tensors = kernel_mod->GetInputs();
-  size_t input_num = inputs_device_address.size();
-  KernelTensorPtr input_tensor;
-  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    if (input_idx >= input_tensors.size()) {
-      input_tensor = std::make_shared<KernelTensor>();
-      (void)input_tensors.emplace_back(input_tensor);
-    } else {
-      input_tensor = input_tensors[input_idx];
-    }
-    const auto &input_device_address = inputs_device_address[input_idx];
-    if (input_device_address == nullptr) {
-      MS_LOG(WARNING) << "None input create None KernelTensor.";
-      continue;
-    }
-    auto shape = input_device_address->host_shape();
-    auto new_abstract =
-      std::make_shared<abstract::AbstractTensor>(TypeIdToType(input_device_address->type_id()), shape);
-    TensorInfo tensor_info{GetFormatFromStrToEnum(input_device_address->format()), new_abstract};
-    input_tensor->SetTensorInfo(tensor_info);
-    input_tensor->SetMetaType(kObjectTypeTensorType);
-  }
-
-  // Makeup output tensors.
-
-  auto &output_tensors = kernel_mod->GetOutputs();
-  size_t output_num = outputs_device_address.size();
-  KernelTensorPtr output_tensor;
-  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-    if (output_idx >= output_tensors.size()) {
-      output_tensor = std::make_shared<KernelTensor>();
-      (void)output_tensors.emplace_back(output_tensor);
-    } else {
-      output_tensor = output_tensors[output_idx];
-    }
-    AbstractBasePtr new_abstract;
-    const auto &output_device_address = outputs_device_address[output_idx];
-    auto shape = output_device_address->host_shape();
-    if (out_abstract->isa<abstract::AbstractTuple>()) {
-      auto abstract_tuple = out_abstract->cast<abstract::AbstractTuplePtr>();
-      new_abstract = abstract_tuple->elements()[output_idx];
-    } else {
-      new_abstract = out_abstract;
-    }
-    auto kernel_tensor_abstract = std::make_shared<abstract::AbstractTensor>(
-      TypeIdToType(output_device_address->type_id()), new_abstract->BuildShape());
-    TensorInfo tensor_info{GetFormatFromStrToEnum(output_device_address->format()), kernel_tensor_abstract};
-    output_tensor->SetTensorInfo(tensor_info);
-    output_tensor->SetMetaType(kObjectTypeTensorType);
   }
   return std::make_pair(input_tensors, output_tensors);
 }
@@ -1048,17 +991,6 @@ KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode) {
   return args;
 }
 
-KernelArgs AbstractArgsFromDeviceAddress(KernelMod *const kernel_mod,
-                                         const std::vector<device::DeviceAddressPtr> &inputs_device_address,
-                                         const std::vector<device::DeviceAddressPtr> &outputs_device_address,
-                                         const AbstractBasePtr &abstract) {
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto [input_tensors, output_tensors] =
-    AbstractInOutFromDeviceAddress(kernel_mod, inputs_device_address, outputs_device_address, abstract);
-  KernelArgs args = {input_tensors, output_tensors};
-  return args;
-}
-
 BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (prim == nullptr) {
@@ -1160,26 +1092,51 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  if (!kernel_mod->IsNeedRetrieveOutputShape()) {
+  if (!kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
     return;
   }
 
-  auto output_tensor = kernel_mod->RetrieveOutputShape();
-  if (output_tensor.empty()) {
+  std::vector<KernelTensor *> inputs;
+  std::vector<KernelTensor *> outputs;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto skip_nop_node = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_num; ++i) {
+    if (common::AnfAlgo::IsNoneInput(cnode, i)) {
+      continue;
+    }
+    auto real_input = session::AnfRuntimeAlgorithm::GetInputGraphIdxByKernelIdx(cnode, i);
+    auto device_address = session::AnfRuntimeAlgorithm::GetPrevNodeOutputAddr(cnode, real_input, skip_nop_node);
+    MS_EXCEPTION_IF_NULL(device_address);
+    const auto &input = device_address->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(input);
+    inputs.push_back(input.get());
+  }
+  for (size_t i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
+    auto device_address = session::AnfRuntimeAlgorithm::GetOutputAddr(cnode, i, skip_nop_node);
+    MS_EXCEPTION_IF_NULL(device_address);
+    const auto &output = device_address->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(output);
+    outputs.push_back(output.get());
+  }
+
+  kernel_mod->UpdateOutputShapeAndSize(inputs, outputs);
+  if (outputs.empty()) {
     return;
   }
   std::vector<TypeId> type_ids;
   std::vector<ShapeVector> shapes;
-  size_t output_num = output_tensor.size();
+  size_t output_num = outputs.size();
   for (size_t i = 0; i < output_num; ++i) {
-    MS_EXCEPTION_IF_NULL(output_tensor[i]);
-    auto out_shape = output_tensor[i]->GetShapeVector();
+    MS_EXCEPTION_IF_NULL(outputs[i]);
+    auto out_shape = outputs[i]->GetShapeVector();
     if (std::any_of(out_shape.begin(), out_shape.end(), [](int64_t dim) { return dim < 0; })) {
       MS_LOG(ERROR) << "Retrieve invalid output shape " << out_shape;
       return;
     }
     (void)shapes.emplace_back(std::move(out_shape));
-    (void)type_ids.emplace_back(output_tensor[i]->GetDtype());
+    (void)type_ids.emplace_back(outputs[i]->GetDtype());
   }
   common::AnfAlgo::SetOutputInferTypeAndShape(type_ids, shapes, cnode.get(), true);
 }

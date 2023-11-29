@@ -43,6 +43,7 @@ class ShapeCalcCpuKernelMod : public NativeCpuKernelMod {
 
  private:
   ShapeArray outs_shape_;
+  size_t inputs_size;
   bool is_dynamic_len_out_{false};
 };
 }  // namespace kernel
