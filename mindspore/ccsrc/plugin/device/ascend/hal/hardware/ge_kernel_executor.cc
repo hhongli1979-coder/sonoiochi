@@ -507,17 +507,17 @@ bool GeKernelExecutor::PySyncRuning() const {
   }
 
   bool ret = true;
-  if (common::GetEnv("ms_sync_default_stream") != "1") {
+  if (common::GetEnv("ms_sync_default_stream") == "1") {
     MS_LOG(INFO) << "Sync default stream";
     ret = res_manager_->SyncStream(kDefaultStreamIndex);
   }
 
-  if (common::GetEnv("ms_sync_comm_stream") != "1") {
+  if (common::GetEnv("ms_sync_comm_stream") == "1") {
     MS_LOG(INFO) << "Sync comm stream";
     ret = res_manager_->SyncStream(kWorldGroupStreamIndex);
   }
 
-  if (common::GetEnv("ms_sync_all_stream") != "1") {
+  if (common::GetEnv("ms_sync_all_stream") == "1") {
     MS_LOG(INFO) << "Sync all stream";
     ret = res_manager_->SyncAllStreams();
   }
