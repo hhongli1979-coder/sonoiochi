@@ -51,6 +51,7 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
     op->device_sync_promises()[0]->SetValue(
       std::make_shared<pynative::DeviceAddressFutureData>(new_device_address, nullptr));
   }));
+  MS_LOG(DEBUG) << "Call end";
   return op->output(0);
 }
 }  // namespace pyboost
