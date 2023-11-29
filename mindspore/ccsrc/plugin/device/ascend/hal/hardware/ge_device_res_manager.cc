@@ -110,6 +110,11 @@ void GeDeviceResManager::FreeMemory(void *ptr) const {
   mem_manager_->FreeMemFromMemPool(ptr);
 }
 
+void GeDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
+                                         const std::vector<size_t> &keep_addr_sizes) const {
+  AscendMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+}
+
 void GeDeviceResManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
   (void)mem_manager_->SwapIn(host_ptr, device_ptr, mem_size, stream);
 }
@@ -120,26 +125,6 @@ void GeDeviceResManager::SwapOut(const void *device_ptr, void *host_ptr, size_t 
 
 std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   return mem_manager_->MallocContinuousMemFromMemPool(size_list);
-}
-
-DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
-                                                         const string &format, TypeId type_id, const ShapeVector &shape,
-                                                         const UserDataPtr &user_data) const {
-  if (IsEnableRefMode()) {
-    auto device_address = std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                                device_context_->device_context_key_.device_name_,
-                                                                device_context_->device_context_key_.device_id_);
-    device_address->set_host_shape(shape);
-    device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
-    return device_address;
-  } else {
-    auto device_address = std::make_shared<cpu::CPUDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                                  device_context_->device_context_key_.device_name_,
-                                                                  device_context_->device_context_key_.device_id_);
-    device_address->set_host_shape(shape);
-    device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
-    return device_address;
-  }
 }
 
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
@@ -188,6 +173,11 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
       options["ge.featureBaseRefreshable"] = "1";
     }
     options["ge.constLifecycle"] = "graph";
+
+    options["ge.exec.formatMode"] = "0";
+    if (common::GetEnv("MS_ENABLE_FORMAT_MODE") == "1") {
+      options["ge.exec.formatMode"] = "1";
+    }
 
     sess = transform::NewSession(options);
     transform::SetGeSession(sess);

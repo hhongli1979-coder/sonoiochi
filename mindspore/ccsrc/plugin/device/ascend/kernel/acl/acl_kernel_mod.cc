@@ -22,11 +22,12 @@
 #include "ir/tensor.h"
 #include "runtime/stream.h"
 #include "runtime/device/kernel_runtime.h"
-#include "plugin/device/ascend/optimizer/ascend_helper.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/core/ops/op_utils.h"
+#include "mindspore/ccsrc/include/transform/graph_ir/utils.h"
+#include "runtime/device/ms_device_shape_transfer.h"
 
 namespace mindspore {
 namespace kernel {
@@ -53,6 +54,7 @@ void AclKernelMod::PackageInput(const size_t idx, const std::string &format, Sha
   auto &params = input_params_[idx];
   if (!format.empty()) {
     params.ori_format = format;
+    transform::AclHelper::PaddingOriShape(kernel_name_, idx, format, shape);
   } else {
     params.ori_format = transform::AclHelper::ConvertOriginShapeAndFormat(kernel_name_, idx, params.dev_format, shape);
   }
@@ -187,6 +189,18 @@ std::string AclKernelMod::DebugString() const {
   return ss.str();
 }
 
+void AclKernelMod::SetValueDependArgs(const std::set<int64_t> &indices) {
+  auto info = transform::GeAdapterManager::GetInstance().GetInfo(kernel_name_, true);
+  MS_EXCEPTION_IF_NULL(info);
+
+  value_depend_args_.clear();
+  for (auto item : indices) {
+    if (info->input_attr_map().count(item) == 0) {
+      value_depend_args_.emplace(item);
+    }
+  }
+}
+
 bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   if (stream_ptr == nullptr) {
@@ -199,33 +213,9 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   // type and shape inference stage). Inside the ACL internal, it may also need to sync there arguments to host for
   // operator validation (e.g. ReduceSum), so put it on host will be more efficiencient to reduce the count of sync from
   // device to host.
-  for (const auto input_idx : value_depend_args_) {
-    const auto &input = inputs[input_idx];
-    const auto &param = input_params_[input_idx];
-    KernelTensorValuePtr value_ptr = input->GetValue()->cast<KernelTensorValuePtr>();
-    MS_EXCEPTION_IF_NULL(value_ptr);
-    errno_t ret;
-    tensor::TensorPtr tensor = nullptr;
-    if (param.data_type == kNumberTypeInt64 &&
-        !transform::AclHelper::IsInputDtypeSupport(kernel_name_, param.data_type, input_idx)) {
-      auto value = ops::GetArrayValue<int64_t>(value_ptr);
-      auto ori_vec = value.value().ToVector();
-      std::vector<int32_t> vec;
-      (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
-                           [](const auto &v) { return static_cast<int32_t>(v); });
-      tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt32, param.ori_shape);
-      ret = memcpy_s(tensor->data_c(), tensor->Size(), vec.data(), vec.size() * sizeof(int32_t));
-    } else {
-      tensor = std::make_shared<tensor::Tensor>(param.data_type, param.ori_shape);
-      ret = memcpy_s(tensor->data_c(), tensor->Size(), value_ptr->GetDataPtr(), value_ptr->GetDataSize());
-    }
-    if (ret != EOK) {
-      MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
-    }
-    input_to_host_array_.emplace(input_idx, tensor);
-  }
-
   MS_EXCEPTION_IF_NULL(converter_);
+  converter_->ConvertValueDependToHostInput(kernel_name_, inputs, input_params_, value_depend_args_,
+                                            &input_to_host_array_);
   converter_->ConvertToAclInput(primitive_, input_to_host_array_, inputs, input_params_);
   converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);
   converter_->SetRunnerSpecialInfo();

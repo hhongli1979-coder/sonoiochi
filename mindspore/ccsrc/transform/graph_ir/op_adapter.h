@@ -580,6 +580,8 @@ class OpAdapter : public BaseOpAdapter {
         }
         return v;
       }
+    } else {
+      return ops::GetValueWithCheck<std::vector<int64_t>>(value);
     }
     MS_LOG(EXCEPTION) << "Value should be ValueTuple or Scalar, but got " << value->type_name();
   }
@@ -619,6 +621,11 @@ class OpAdapter : public BaseOpAdapter {
 
   static GeDataType ConvertAny(const ValuePtr &value, const AnyTraits<GEType> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static int64_t ConvertAny(const ValuePtr &value, const AnyTraits<GEType> anyTraitsGE,
+                            const AnyTraits<int64_t> anyTraitsInt) {
+    return static_cast<int64_t>(ConvertAnyUtil(value, anyTraitsGE));
   }
 
   static std::vector<GeDataType> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<GEType>> anyTraitsGE) {

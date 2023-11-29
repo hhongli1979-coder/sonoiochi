@@ -21,6 +21,9 @@ import shutil
 import pathlib
 import gen_utils
 from gen_utils import py_licence_str, cc_license_str, check_change_and_replace_file, merge_files, safe_load_yaml
+from pyboost_utils import get_pyboost_name, is_pyboost_enable, AclnnUtils
+from template import CppTemplate
+from gen_pyboost_func import gen_pyboost_code
 
 
 def get_op_name(operator_name, class_def):
@@ -148,7 +151,7 @@ def generate_py_op_signature(args_signature, args_name, args_default):
         if arg_name in same_dtype_groups:
             signature_code += f""", """ + signature_get_dtype_label(same_dtype_groups[arg_name])
         if arg_name in args_default:
-            signature_code += f""", default=""" + args_default[arg_name]
+            signature_code += f""", default=""" + str(args_default[arg_name])
         signature_code += f"""),\n"""
     signature_code += f"""    )\n\n"""
     return signature_code
@@ -174,6 +177,25 @@ def generate_py_op_deprecated(deprecated):
 
     deprecated = f"""    @deprecated("{version}", "{substitute}", {use_substitute})\n"""
     return deprecated
+
+
+def _process_description(description):
+    """
+    Process description.
+    """
+    if not description:
+        return description
+    lines = description.split("\n")
+    if len(lines) == 1:
+        return description
+    # Add line indentation to other lines after the first line
+    for i in range(1, len(lines)):
+        indent = "    " if lines[i] else ""
+        lines[i] = indent + lines[i]
+    # Remove trailing blank lines
+    lines = lines if lines[-1] != "" else lines[:-1]
+    description = "\n".join(lines)
+    return description
 
 
 def generate_py_op_func(yaml_data, doc_data):
@@ -205,21 +227,25 @@ def generate_py_op_func(yaml_data, doc_data):
         init_args = []
         input_args = []
         for arg_name, arg_info in args.items():
-            init_value = arg_info.get('init')
+            is_prim_init = arg_info.get('prim_init')
+            has_default = 'default' in arg_info.keys()
 
-            if init_value is None:
-                default_value = arg_info.get('default')
-                default_value = '=' + default_value if default_value else ''
-                func_args.append(arg_name + default_value)
-                input_args.append(arg_name)
+            # step1: Process function input args.
+            if not has_default:
+                func_args.append(f"""{arg_name}""")
             else:
-                if init_value == 'NO_VALUE':
-                    func_args.append(f"""{arg_name}""")
-                    init_args.append(arg_name)
-                else:
-                    func_args.append(f"""{arg_name}={init_value}""")
-                    init_args.append(arg_name)
+                default_value = arg_info.get('default')
+                func_args.append(f"""{arg_name}={default_value}""")
 
+            # step2: Process primitive object init args.
+            if is_prim_init:
+                init_args.append(arg_name)
+
+            # step3: Process primitive object call args.
+            else:
+                input_args.append(arg_name)
+
+        description = _process_description(description)
         function_code = f"""\n
 def {func_name}({', '.join(arg for arg in func_args)}):
     r\"\"\"
@@ -244,35 +270,55 @@ def process_args(args):
     args_handlers = {}
     for arg_name, arg_info in args.items():
         dtype = arg_info.get('dtype')
+        default_value = arg_info.get('default')
+        has_default = 'default' in arg_info.keys()
+        is_prim_init = arg_info.get('prim_init')
+        arg_handler = arg_info.get('arg_handler')
 
-        init_value = arg_info.get('init')
-        if init_value is None:
+        # step1: get args infos:
+        if is_prim_init:
+            # step1.1: get args name:
+            args_name.append(arg_name)
+            # step1.2: get args assign with default value:
+            if has_default:
+                init_args_with_default.append(f"""{arg_name}={default_value}""")
+            else:
+                init_args_with_default.append(f"""{arg_name}""")
+
+            # step1.3: get args set prim arg expression:
+            assign_str = gen_utils.get_assign_str_by_type_it(arg_info, arg_name, dtype)
+            if arg_handler:
+                assign_str = f'{arg_handler}({assign_str})'
+            assign_str = f"""        self._set_prim_arg("{arg_name}", {assign_str})"""
+            args_assign.append(assign_str)
+        # step2: get inputs infos:
+        else:
+            # step2.1: get inputs name:
             inputs_name.append(arg_name)
-            default_value = arg_info.get('default')
-            if default_value:
+
+            # step2.2: get default value of inputs:
+            if has_default:
                 inputs_default[arg_name] = default_value
 
-            arg_handler = arg_info.get('arg_handler')
+            # step2.3: get args_handler functions for inputs
             if arg_handler:
                 args_handlers[arg_name] = arg_handler
 
-            continue
-
-        if init_value == 'NO_VALUE':
-            init_args_with_default.append(f"""{arg_name}""")
-        else:
-            init_args_with_default.append(f"""{arg_name}={init_value}""")
-        args_name.append(arg_name)
-
-        assign_str = gen_utils.get_assign_str_by_type_it(arg_info, arg_name, dtype)
-
-        arg_handler = arg_info.get('arg_handler')
-        if arg_handler is not None:
-            assign_str = f'{arg_handler}({assign_str})'
-
-        assign_str = f"""        self._set_prim_arg("{arg_name}", {assign_str})"""
-        args_assign.append(assign_str)
     return inputs_name, inputs_default, args_name, args_assign, init_args_with_default, args_handlers
+
+
+def generate_pyboost_import_header(yaml_data):
+    """
+    Generate python primitive
+    """
+    pyboost_import_header = ''
+    import_pyboost = CppTemplate("from mindspore._c_expression import $var\n")
+    for operator_name, operator_data in yaml_data.items():
+        is_pyboost = is_pyboost_enable(operator_data)
+        if is_pyboost:
+            header = import_pyboost.replace(var=get_pyboost_name(operator_name))
+            pyboost_import_header += header
+    return pyboost_import_header
 
 
 def generate_py_primitive(yaml_data):
@@ -285,12 +331,13 @@ def generate_py_primitive(yaml_data):
         class_disable = get_disable_flag(class_def)
         if class_disable:
             continue
-
         args = operator_data.get('args')
         class_name = get_op_name(operator_name, class_def)
+        pyboost_func_name = get_pyboost_name(operator_name)
         inputs_args, inputs_default, init_args, args_assign, init_args_with_default, args_handlers = process_args(args)
         init_code = '\n'.join(args_assign)
-        signature_code = generate_py_op_signature(operator_data.get('args_signature'), inputs_args, inputs_default)
+        signature_code = generate_py_op_signature(operator_data.get('args_signature'), inputs_args,
+                                                  inputs_default)
         deprecated_code = generate_py_op_deprecated(operator_data.get('deprecated'))
 
         labels = operator_data.get('labels')
@@ -318,8 +365,14 @@ class {class_name}(Primitive):\n"""
         primitive_code += f"""):
 {init_code}
 
-    def __call__(self, {', '.join(call_args)}):
-        return super().__call__("""
+    def __call__(self, {', '.join(call_args)}):"""
+        is_pyboost = is_pyboost_enable(operator_data)
+        if is_pyboost:
+            primitive_code += f"""
+          return _convert_stub({pyboost_func_name}(self, ["""
+        else:
+            primitive_code += f"""
+          return super().__call__("""
         if inputs_args:
             args_with_handler = []
             for arg in inputs_args:
@@ -332,7 +385,10 @@ class {class_name}(Primitive):\n"""
         if init_args:
             primitive_code += ', '
             primitive_code += ', '.join([f'self.{arg}' for arg in init_args])
-        primitive_code += """)
+        if is_pyboost:
+            primitive_code += """]))"""
+        else:
+            primitive_code += """)
 """
 
         gen_py += primitive_code
@@ -442,8 +498,8 @@ namespace mindspore::ops {
   {op_name}() : BaseOperator(kName{op_name}) {{}}\n"""
         args = operator_data.get('args')
         for _, (arg_name, arg_info) in enumerate(args.items()):
-            init = arg_info.get('init')
-            if init is None:
+            is_prim_init = arg_info.get('prim_init')
+            if not is_prim_init:
                 continue
 
             dtype = arg_info.get('dtype')
@@ -477,7 +533,7 @@ namespace mindspore::ops {{"""
     gen_opdef_map = f"""
 std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
     gen_include = f"""\n
-#include \"ops/op_def.h\""""
+#include \"ops/auto_generate/gen_ops_def.h\""""
 
     for operator_name, operator_data in yaml_data.items():
         args = operator_data.get('args')
@@ -490,14 +546,14 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
         cc_index_str = f"""\n  /*.indexes_ =*/ {{"""
         gen_opdef_map += f"""\n  {{"{class_name}", &g{class_name}}},"""
 
-        # Process inputs.
+        args_dict = {}
         for i, (arg_name, arg_info) in enumerate(args.items()):
+            args_dict[arg_name] = i
             cc_index_str += f"""\n    {{"{arg_name}", {i}}},"""
             dtype = arg_info.get('dtype')
             cc_dtype_str = 'DT_' + dtype.replace('[', '_').replace(']', '').upper()
 
-            init = arg_info.get('init')
-            init_flag = 0 if init is None else 1
+            is_prim_init = 1 if arg_info.get('prim_init') else 0
             arg_handler = arg_info.get('arg_handler')
             arg_handler_str = "" if arg_handler is None else arg_handler
 
@@ -507,7 +563,7 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
                           (ct.strip() for ct in type_cast.split(",")))
 
             opdef_cc += f"""\n    {{/*.arg_name_=*/"{arg_name}", /*.arg_dtype_=*/{cc_dtype_str}, """ + \
-                        f"""/*.as_init_arg_=*/{init_flag}, /*.arg_handler_=*/"{arg_handler_str}", """ + \
+                        f"""/*.as_init_arg_=*/{is_prim_init}, /*.arg_handler_=*/"{arg_handler_str}", """ + \
                         f"""/*.cast_dtype_ =*/{{{type_cast_str}}}}},"""
         opdef_cc += f"""\n  }},"""
         opdef_cc += f"""\n  /* .returns_ = */ {{"""
@@ -515,8 +571,11 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
         # Process outputs.
         for return_name, return_info in returns.items():
             return_dtype = return_info.get('dtype')
+            ref_name = return_info.get('inplace')
+            ref_index_str = -1 if ref_name is None else args_dict.get(ref_name)
             cc_return_type_str = 'DT_' + return_dtype.replace('[', '_').replace(']', '').upper()
-            opdef_cc += f"""\n    {{/*.arg_name_=*/"{return_name}", /*.arg_dtype_=*/{cc_return_type_str}}},"""
+            opdef_cc += f"""\n    {{/*.arg_name_=*/"{return_name}", /*.arg_dtype_=*/{cc_return_type_str},
+            /*.inplace_input_index_=*/{ref_index_str}}}, """
         opdef_cc += f"""\n  }},"""
 
         cc_index_str += f"""\n  }},"""
@@ -545,6 +604,7 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops_generate.arg_dtype_cast import type_it
 from mindspore.ops.auto_generate.gen_arg_handler import *
 from mindspore.ops.auto_generate.gen_enum_def import OpDtype
+from mindspore.common._stub_tensor import _convert_stub
 """
 
 
@@ -554,12 +614,12 @@ def generate_ops_py_files(work_path, yaml_str, doc_str, file_pre):
     """
     py_path = os.path.join(work_path, f'mindspore/python/mindspore/ops/auto_generate/{file_pre}_ops_def.py')
     tmp_py_path = os.path.join(work_path, f'mindspore/python/mindspore/ops/auto_generate/tmp_{file_pre}_ops_def.py')
-
+    pyboost_import_header = generate_pyboost_import_header(yaml_str)
     py_prim = generate_py_primitive(yaml_str)
     py_func = generate_py_op_func(yaml_str, doc_str)
 
     with open(tmp_py_path, 'w') as py_file:
-        py_file.write(py_licence_str + ops_py_header + py_prim + py_func)
+        py_file.write(py_licence_str + ops_py_header + pyboost_import_header + py_prim + py_func)
     check_change_and_replace_file(py_path, tmp_py_path)
 
 
@@ -636,6 +696,48 @@ def generate_labels_file(work_path, yaml_str):
     with open(tmp_op_py_path, 'w') as py_file:
         py_file.write(py_licence_str + "\n" + py_labels + "\n")
     check_change_and_replace_file(op_py_path, tmp_op_py_path)
+
+
+def generate_aclnn_reg_code(yaml_data):
+    """generate aclnn register code"""
+    reg_code = f"""
+#include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
+
+namespace mindspore {{
+namespace kernel {{
+"""
+    for operator_name, operator_data in yaml_data.items():
+        dispatch = operator_data.get("dispatch")
+        if not dispatch or not dispatch.get("enable"):
+            continue
+        Ascend = dispatch.get("Ascend")
+        if Ascend is not None:  # KernelMod is provided by yaml, don't auto generate it.
+            continue
+        class_name = ''.join(word.capitalize() for word in operator_name.split('_'))
+        op_class = operator_data.get("class")
+        if op_class and op_class.get("name") is not None:
+            class_name = op_class.get("name")
+        inputs_outputs_num = len(operator_data.get("args")) + len(operator_data.get("returns"))
+        aclnn_name = AclnnUtils.get_aclnn_interface(class_name)
+        reg_code += f"""
+MS_ACLLNN_COMMON_KERNEL_FACTORY_REG({class_name}, {aclnn_name}, {inputs_outputs_num})"""
+    reg_code += f"""
+}}  // namespace kernel
+}}  // namespace mindspore
+"""
+    return reg_code
+
+
+def generate_aclnn_reg_file(work_path, yaml_str):
+    """
+    Generate nnacl kernelmod register
+    """
+    tmp_register_file = work_path + 'mindspore/ccsrc/plugin/device/ascend/kernel/opapi/tmp_aclnn_kernel_register.cc'
+    register_file = work_path + 'mindspore/ccsrc/plugin/device/ascend/kernel/opapi/aclnn_kernel_register.cc'
+    reg_code = generate_aclnn_reg_code(yaml_str)
+    with open(tmp_register_file, 'w') as reg_file:
+        reg_file.write(cc_license_str + reg_code)
+    check_change_and_replace_file(register_file, tmp_register_file)
 
 
 eum_py_header = f"""
@@ -730,6 +832,7 @@ def main():
     # merge ops yaml
     ops_yaml_path = os.path.join(work_path, 'mindspore/python/mindspore/ops_generate/ops.yaml')
     doc_yaml_path = os.path.join(work_path, 'mindspore/python/mindspore/ops_generate/ops_doc.yaml')
+
     yaml_dir_path = os.path.join(work_path, 'mindspore/core/ops/ops_def/')
     merge_files(yaml_dir_path, ops_yaml_path, '*op.yaml')
     merge_files(yaml_dir_path, doc_yaml_path, '*doc.yaml')
@@ -754,10 +857,15 @@ def main():
                           "gen_inner")
 
     all_ops_str = {**safe_load_yaml(ops_yaml_path), **safe_load_yaml(inner_ops_yaml_path)}
+
     # generate ops c++ files
     generate_ops_cc_files(work_path, all_ops_str)
     # generate ops label python files
     generate_labels_file(work_path, all_ops_str)
+    # generate pyboost code
+    gen_pyboost_code(work_path, safe_load_yaml(ops_yaml_path), safe_load_yaml(doc_yaml_path))
+    # generate aclnn kernelmod register
+    generate_aclnn_reg_file(work_path, all_ops_str)
 
 
 if __name__ == "__main__":

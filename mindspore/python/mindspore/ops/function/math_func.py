@@ -716,7 +716,7 @@ def permute(input, axis):
 
     Args:
         input (Tensor): Input Tensor.
-        axis (Union[tuple(int), int]): Permute will permute the tensor to the input `axis` order.
+        axis (tuple(int)): Permute will permute the tensor to the input `axis` order.
 
     Returns:
         Tensor, has the same dimension as input tensor, with `axis` suitably permuted.
@@ -2448,15 +2448,16 @@ def atan(input):
 
     Args:
         input (Tensor): The shape of tensor is
-            :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
-            The data type should be one of the following types: float16, float32.
+            :math:`(N,*)` where :math:`*` means, any number of additional dimensions. Supported dtypes:
 
+            - Ascend: float16, float32.
+            - GPU/CPU: float16, float32, float64, complex64 or complex128.
     Returns:
         A Tensor, has the same type as the input.
 
     Raises:
         TypeError: If `input` is not a Tensor.
-        TypeError: If dtype of `input` is not float16 or float32.
+        TypeError: If dtype of `input` is not float16, float32, float64, complex64 or complex128.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -13406,6 +13407,6 @@ __all__ = [
     'vecdot',
     'dot',
     'batch_dot',
-    'eps'
+    'eps',
 ]
 __all__.sort()

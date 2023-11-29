@@ -64,6 +64,8 @@ bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
 }  // namespace
 
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
   if (IsDynamicShapeFuncGraph(func_graph)) {
     opt::GEDynamicUnifyMindIR(func_graph);
     bool all_support = true;
@@ -105,10 +107,11 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
         }
       }
     }
+    if (!all_support) {
+      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+    }
     return all_support;
   }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
   return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
 }
 
@@ -322,11 +325,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ge_options);
 
   (*ge_options)["device_id"] = "0";
-
-  (*ge_options)["ge.exec.formatMode"] = "0";
-  if (common::GetEnv("MS_ENABLE_FORMAT_MODE") == "1") {
-    (*ge_options)["ge.exec.formatMode"] = "1";
-  }
 
   auto profiler_manager = profiler::ProfilerManager::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_manager);
@@ -551,9 +549,6 @@ DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
 
 constexpr auto kGeDevice = "GE";
 MS_REGISTER_DEVICE(kGeDevice, GeDeviceContext);
-#ifdef ASCEND_910B
-MS_REGISTER_DEVICE(kAscendDevice, GeDeviceContext);
-#endif
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

@@ -607,6 +607,13 @@ TensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_compiler_inf
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
 
+  const auto &user_data = address->user_data();
+  bool is_map_tensor_output = user_data && user_data->get<UserDataType>(kUserDataType) &&
+                              *(user_data->get<UserDataType>(kUserDataType)) == UserDataType::kUserTypeHashTable;
+  if (is_map_tensor_output) {
+    return AnfAlgo::CreateMapTensor(address);
+  }
+
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
   auto tensor = std::make_shared<tensor::Tensor>(address->type_id(), address->host_shape());
@@ -804,6 +811,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     }
 
     GilReleaseWithCheck gil_release;
+    auto is_dynamic = root_graph_->has_flag(kFlagPyNativeBpropGraphIsDynamic);
     for (const auto &kernel : graph->execution_order()) {
       MS_LOG(DEBUG) << "Split and run op " << kernel->fullname_with_scope();
       InputInfo input_info;
@@ -827,7 +835,6 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
         RunMsGradGraph(kernel, input_args, &op_outputs);
         WaitTaskFinish();
       } else {
-        auto is_dynamic = common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, kernel);
         session::BackendOpRunInfoPtr op_run_info;
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
                                                  &input_info);
@@ -1316,7 +1323,7 @@ device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device:
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, kOpFormat_DEFAULT, type_id, old_storage_info->shape,
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
+  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(type_id)));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
 
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);

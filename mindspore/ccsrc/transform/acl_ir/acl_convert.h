@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_ACL_CONVERT_H_
 
 #include <map>
+#include <set>
 #include <string>
 #include <vector>
 #include <utility>
@@ -62,6 +63,21 @@ struct AclDumpString {
   } tensor_type;
 };
 
+// record the relationship between input in prototype and corresponding real inputs
+struct MsInputInfo {
+  // input index in operator prototype
+  size_t proto_index;
+  // for dynamic input, it is offset of the first element of dynamic input in real inputs; for normal input, it is the
+  // offset of the input in real inputs
+  size_t real_offset;
+  // for dynamic input, it is the number of real inputs corresponding to `proto_index`; for normal input, it is const
+  // value 1
+  size_t folded_size;
+};
+
+using SetInputFunc =
+  std::function<void(const MsInputInfo &ms_input_info, size_t ge_offset, const Ms2GeParamInfo &ge_input_info)>;
+
 class AclConverter {
  public:
   void ConvertToAclOpType(const std::string &prim_name);
@@ -70,6 +86,10 @@ class AclConverter {
                          const std::vector<KernelTensor *> &inputs, const std::vector<TensorParams> &input_params);
   void ConvertToAclOutput(const std::string &kernel_name, const std::vector<KernelTensor *> &outputs,
                           const std::vector<TensorParams> &output_params);
+
+  void ConvertValueDependToHostInput(const std::string &kernel_name, const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<TensorParams> &input_params,
+                                     const std::set<int64_t> &value_depend_args, AclInputToHost *inputs_on_host);
 
   void ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs, const std::string &kernel_name,
                              AclInputToHost *inputs_on_host);
@@ -94,6 +114,11 @@ class AclConverter {
   static aclFormat ConvertFormat(const std::string &format);
   std::string GetFormatFromInputAttrMap(const std::vector<KernelTensor *> &inputs, const std::string &kernel_name);
 
+  static std::pair<aclTensorDesc *, aclDataBuffer *> CreateTensorDesc(const tensor::TensorPtr &tensor,
+                                                                      const ShapeVector &dev_shape,
+                                                                      const std::string &dev_format,
+                                                                      const std::string &desc_name);
+
  private:
   friend class AttrConverter;
   std::pair<aclTensorDesc *, aclDataBuffer *> ConvertTensorToAclDesc(const AddressPtr &address,
@@ -108,16 +133,29 @@ class AclConverter {
   template <typename T>
   void AclRunnerAddAttr(const std::string &attrName, T value);
 
+  // convert acl inputs for operator with at most one dynamic parameter, general case
+  void ConvertInputsNormal(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
+                           const GeAdapterInfoPtr &info, const SetInputFunc &convert_one_input);
+
+  // convert acl inputs for operator with more than one dynamic parameters, rare case
+  void ConvertInputsMutiDynParams(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
+                                  const GeAdapterInfoPtr &info, const SetInputFunc &convert_one_input);
+
   AclRunner runner_;
 
   std::vector<AclDumpString> input_str_;
   std::vector<AclDumpString> output_str_;
   std::vector<std::string> attr_map_str_;
-  // number of folded inputs of dynamic input
+  // number of folded inputs of dynamic input, only used for op with only one dynamic input
   size_t num_folded_inputs_ = 0;
   bool is_dynamic_ = false;
   AclPrecisionMode precision_mode_ = FORCE_FP32;
   bool is_need_retrieve_output_shape_ = false;
+  // Fields for op containing multiple dynamic inputs, since operators with more than one dynamic inputs are rare, for
+  // speed reason, we process this case separately.
+  // Map for recording [MindSpore op input proto index of dynamic input] to [its number of folded inputs]
+  // NOTE: here the map MUST be an ordered map to sort the input indices ascendly.
+  std::map<size_t, size_t> dyn_inputs_map_;
 };
 
 using AclConverterPtr = std::shared_ptr<AclConverter>;
@@ -132,6 +170,8 @@ class AttrHelper {
 
   void GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr *data_type, ShapeVector *shape,
                                         bool *is_ge_datatype);
+
+  void ConvertValueToDstType(const ValuePtr &value, const TypeId src_type);
 
   template <typename T>
   void ConvertValueSequenceToList(const ValuePtr &value, std::vector<T> *array_list) const {
@@ -210,6 +250,60 @@ class AttrConverter : public AttrHelper<AttrConverter> {
     MS_EXCEPTION_IF_NULL(acl_converter);
     acl_converter->AclRunnerAddAttr(attr_name_, array_list_int64);
   }
+};
+
+class ValueDependToInputConverter : public AttrHelper<ValueDependToInputConverter> {
+ public:
+  const tensor::TensorPtr &GetTensor() const { return tensor_; }
+  const std::map<TypeId, TypeId> &GetValueDependCastMap() {
+    static const std::map<TypeId, TypeId> kValueDependCastMap = {{kNumberTypeInt32, kNumberTypeInt64},
+                                                                 {kNumberTypeInt64, kNumberTypeInt32},
+                                                                 {kNumberTypeFloat32, kNumberTypeFloat64},
+                                                                 {kNumberTypeFloat64, kNumberTypeFloat32}};
+    return kValueDependCastMap;
+  }
+
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<int64_t> &) {
+    MS_EXCEPTION_IF_NULL(value);
+    std::vector<int32_t> vec;
+    auto ori_vec = ops::GetArrayValue<int64_t>(value).value().ToVector();
+    (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                         [](const auto &v) { return static_cast<int32_t>(v); });
+    tensor_ = std::make_shared<tensor::Tensor>(vec);
+    MS_EXCEPTION_IF_NULL(tensor_);
+  }
+
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<int32_t> &) {
+    MS_EXCEPTION_IF_NULL(value);
+    std::vector<int64_t> vec;
+    auto ori_vec = ops::GetArrayValue<int32_t>(value).value().ToVector();
+    (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                         [](const auto &v) { return static_cast<int64_t>(v); });
+    tensor_ = std::make_shared<tensor::Tensor>(vec);
+    MS_EXCEPTION_IF_NULL(tensor_);
+  }
+
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<float> &) {
+    MS_EXCEPTION_IF_NULL(value);
+    std::vector<double> vec;
+    auto ori_vec = ops::GetArrayValue<float>(value).value().ToVector();
+    (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                         [](const auto &v) { return static_cast<double>(v); });
+    tensor_ = std::make_shared<tensor::Tensor>(vec);
+    MS_EXCEPTION_IF_NULL(tensor_);
+  }
+
+  void ConvertValue(const ValuePtr &value, const AttrDeclType<double> &) {
+    MS_EXCEPTION_IF_NULL(value);
+    std::vector<float> vec;
+    auto ori_vec = ops::GetArrayValue<double>(value).value().ToVector();
+    (void)std::transform(ori_vec.begin(), ori_vec.end(), std::back_inserter(vec),
+                         [](const auto &v) { return static_cast<float>(v); });
+    tensor_ = std::make_shared<tensor::Tensor>(vec);
+    MS_EXCEPTION_IF_NULL(tensor_);
+  }
+
+  tensor::TensorPtr tensor_;
 };
 
 class AttrToInputConverter : public AttrHelper<AttrToInputConverter> {

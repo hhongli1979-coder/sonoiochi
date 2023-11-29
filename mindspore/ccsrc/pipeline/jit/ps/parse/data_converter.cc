@@ -249,8 +249,8 @@ ValuePtr ConvertNamedTuple(const py::object &obj, bool use_signature) {
     values.push_back(value);
   }
   auto obj_name = obj.attr("__class__").attr("__name__");
-  std::string type_name = py::str(obj_name).cast<std::string>();
-  return std::make_shared<ValueNamedTuple>(type_name, keys, values);
+  std::string sub_class_name = py::str(obj_name).cast<std::string>();
+  return std::make_shared<ValueNamedTuple>(sub_class_name, keys, values);
 }
 
 ValuePtr ConvertStubTuple(const py::object &obj, bool use_signature) {
@@ -308,8 +308,7 @@ ValuePtr ConvertCellList(const py::object &obj, bool use_signature) {
   // If obj is nn.CellList, convert it to sequence.
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   bool is_celllist = py::cast<bool>(python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_CELL_LIST, obj));
-  const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
-  if (is_celllist || !allow_fallback_runtime) {
+  if (is_celllist) {
     for (size_t it = 0; it < list.size(); ++it) {
       ValuePtr out = nullptr;
       bool success = ConvertData(list[it], &out, use_signature);
@@ -544,14 +543,17 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
       // Check JIT forbidden API
       CheckJITForbiddenAPI(obj);
       const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
-      if (allow_fallback_runtime) {
-        // Check if the function is from a third-party library.
-        py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
-        bool is_third_party_function =
-          python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_FROM_THIRD_PARTY_LIBRARY, obj).cast<bool>();
-        if (is_third_party_function) {
+      // Check if the function is from a third-party library.
+      py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+      bool is_third_party_function =
+        python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_FROM_THIRD_PARTY_LIBRARY, obj).cast<bool>();
+      if (is_third_party_function) {
+        if (allow_fallback_runtime) {
           MS_LOG(DEBUG) << "Converting the function from third-party library: " << py::str(obj);
           return std::make_shared<InterpretedObject>(obj);
+        } else {
+          MS_EXCEPTION(ValueError) << "Converting the function from third-party library:" << py::str(obj)
+                                   << " need set jit_syntax_level to LAX.";
         }
       }
     }
@@ -1022,6 +1024,8 @@ ValuePtr ConvertTensor(const py::object &obj) {
 }
 
 static TensorPtr ConvertTensorValue(const py::object &obj) {
+  // The difference between the new ConvertTensorValue function and the existing ConvertTensor is:
+  // If the obj a StubNode, it must be called the WaitValue to convert to a Tensor.
   if (IsStubTensor(obj)) {
     auto py_stub = py::getattr(obj, stub::PY_ATTR_STUB);
     auto stub = py_stub.cast<stub::StubNodePtr>();
@@ -1055,6 +1059,13 @@ ValuePtr ConvertStr(const py::object &obj) {
 }
 
 ValuePtr ConvertAny(const py::object &obj) { return parse::data_converter::PyDataToStubNode(obj); }
+
+ValuePtr ConvertDtype(const py::object &obj) {
+  if (!py::isinstance<mindspore::Type>(obj)) {
+    MS_LOG(EXCEPTION) << "Get arg is not mindspore type " << py::str(obj);
+  }
+  return obj.cast<TypePtr>();
+}
 
 template <typename TS, typename TD, OpDefConvertFunc func>
 ValuePtr ConvertSequence(const py::object &obj) {
@@ -1165,6 +1176,7 @@ template <typename TD, typename TDE, typename IMMTYPE, TypeId tid>
 ValuePtr ConvertTensorToSequence(const py::object &obj) {
   auto tensor = ConvertTensorValue(obj);
   if (tensor == nullptr) {
+    MS_LOG(INFO) << "Can not convert python object with type [" << obj.get_type() << "] to Tensor.";
     return nullptr;
   }
 
@@ -1193,6 +1205,7 @@ template <typename TD>
 ValuePtr ConvertTensorToSequenceInt(const py::object &obj) {
   auto tensor = ConvertTensorValue(obj);
   if (tensor == nullptr) {
+    MS_LOG(INFO) << "Can not convert python object with type [" << obj.get_type() << "] to Tensor.";
     return nullptr;
   }
 
@@ -1225,6 +1238,7 @@ template <typename TD>
 ValuePtr ConvertTensorToSequenceFloat(const py::object &obj) {
   auto float_tensor = ConvertTensorValue(obj);
   if (float_tensor == nullptr) {
+    MS_LOG(INFO) << "Can not convert python object with type [" << obj.get_type() << "] to Tensor.";
     return nullptr;
   }
 
@@ -1254,6 +1268,7 @@ template <typename TD>
 ValuePtr ConvertTensorToSequenceAny(const py::object &obj) {
   auto tensor = ConvertTensorValue(obj);
   if (tensor == nullptr) {
+    MS_LOG(INFO) << "Can not convert python object with type [" << obj.get_type() << "] to Tensor.";
     return nullptr;
   }
 
@@ -1369,6 +1384,7 @@ static const std::unordered_map<int32_t, OpDefConvertFunc> kConverters = {
   {(int32_t)mindspore::ops::DT_TENSOR, ConvertTensor},
   {(int32_t)mindspore::ops::DT_STR, ConvertStr},
   {(int32_t)mindspore::ops::DT_ANY, ConvertAny},
+  {(int32_t)mindspore::ops::DT_TYPE, ConvertDtype},
   {(int32_t)mindspore::ops::DT_TUPLE_BOOL, ConvertSequence<py::tuple, ValueTuple, ConvertBool>},
   {(int32_t)mindspore::ops::DT_TUPLE_INT, ConvertSequence<py::tuple, ValueTuple, ConvertInt>},
   {(int32_t)mindspore::ops::DT_TUPLE_FLOAT, ConvertSequence<py::tuple, ValueTuple, ConvertFloat>},

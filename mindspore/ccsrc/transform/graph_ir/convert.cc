@@ -104,6 +104,9 @@ mindspore::HashMap<std::string, size_t> call_subgraphs_repeat_times = {};
 // {node name | {{input_index, dst_type}...}}
 const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputDTypeMap = {
   {kResizeNearestNeighborGradOpName, {{2, kNumberTypeInt32}}},
+  {kResizeNearestNeighborOpName, {{2, kNumberTypeInt32}}},
+  {kResizeNearestNeighborV2OpName, {{2, kNumberTypeInt32}}},
+  {kResizeBicubicOpName, {{2, kNumberTypeInt32}}},
   {kConv2DBackpropFilterOpName, {{3, kNumberTypeInt32}}},
   {kConv2DBackpropInputOpName, {{3, kNumberTypeInt32}}},
   {kOneHotOpName, {{2, kNumberTypeInt32}}},
@@ -320,8 +323,8 @@ std::string SelectParamOriFormat(const FuncGraphManagerPtr &manager, const AnfNo
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> visited;
-  auto node_users_map = manager->node_users();
-  for (const auto &node_pair : node_users_map[node]) {
+  const auto &nodes = manager->node_users()[node];
+  for (const auto &node_pair : nodes) {
     if (AnfUtils::IsRealKernel(node_pair.first) && node_pair.first->isa<CNode>()) {
       visited.push_back(node_pair.first);
     }
@@ -334,51 +337,20 @@ std::string SelectParamOriFormat(const FuncGraphManagerPtr &manager, const AnfNo
   return ori_format;
 }
 
-bool IsTupleInput(const AnfNodePtr &input) {
-  MS_EXCEPTION_IF_NULL(input);
-  auto abs = input->abstract();
-  MS_EXCEPTION_IF_NULL(abs);
-  if (abs->isa<abstract::AbstractSequence>()) {
-    return true;
-  }
-  return false;
-}
-
-void GetUnfoldInput(const AnfNodePtr &node, std::vector<AnfNodePtr> *unfold_nodes) {
-  std::vector<AnfNodePtr> nodes;
-  CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto inputs = cnode->inputs();
-  for (size_t idx = 1; idx < inputs.size(); ++idx) {
-    auto input_node = inputs[idx];
-    if (IsTupleInput(input_node)) {
-      GetUnfoldInput(input_node, &nodes);
-    } else {
-      nodes.push_back(input_node);
+std::vector<int> GetGeTensorOrders(const mindspore::HashMap<int, int> &ge_input_to_ms_input,
+                                   const std::vector<int64_t> &dyn_input_sizes, const int &ge_input_size,
+                                   std::vector<int64_t> *new_dyn_input_sizes) {
+  std::vector<int> ge_tensor_orders(ge_input_size, -1);
+  for (int ge_idx = 0; ge_idx < ge_input_size; ++ge_idx) {
+    int ms_idx = ge_input_to_ms_input.at(ge_idx);
+    new_dyn_input_sizes->at(ge_idx) = dyn_input_sizes[ms_idx];
+    int begin_idx = 0;
+    for (int i = 0; i < ms_idx; ++i) {
+      begin_idx += dyn_input_sizes[i] == -1 ? 1 : dyn_input_sizes[i];
     }
+    ge_tensor_orders[ge_idx] = begin_idx;
   }
-  unfold_nodes->insert(unfold_nodes->end(), nodes.begin(), nodes.end());
-}
-
-bool IsNestedTuple(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-
-  auto abs = node->abstract();
-  if (abs != nullptr && abs->isa<abstract::AbstractSequence>()) {
-    auto abs_seq = abs->cast_ptr<abstract::AbstractSequence>();
-    MS_EXCEPTION_IF_NULL(abs_seq);
-    const auto &elements = abs_seq->elements();
-    bool is_nested = std::any_of(elements.begin(), elements.end(), [](const AbstractBasePtr &item) {
-      return item != nullptr && item->isa<abstract::AbstractSequence>();
-    });
-
-    MS_LOG(DEBUG) << "Node: " << node->fullname_with_scope() << " is nested tuple: " << is_nested
-                  << ", debug name: " << node->DebugString() << ".";
-
-    return is_nested;
-  }
-
-  return false;
+  return ge_tensor_orders;
 }
 }  // namespace
 
@@ -951,7 +923,7 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
     // Ref mode need build all node(cnode && parameter).
     for (auto &p : anf_graph_->parameters()) {
       if (std::find(nodes.begin(), nodes.end(), p) == nodes.end()) {
-        MS_LOG(WARNING) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
+        MS_LOG(INFO) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
         nodes.push_back(p);
       }
     }
@@ -2415,38 +2387,8 @@ std::vector<OutHandler> DfGraphConvertor::GetInputHandles(const AnfNodePtr &node
     CNodePtr cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     size_t tuplegetitem_idx = common::AnfAlgo::GetTupleGetItemOutIndex(cnode);
-    auto abs = node->abstract();
-    MS_EXCEPTION_IF_NULL(abs);
-    if (abs->isa<abstract::AbstractSequence>()) {
-      // TupleGetItem has tuple output, its input must be a nested tuple.
-      std::vector<AnfNodePtr> unfold_nodes;
-      CNodePtr input_cnode = input->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(input_cnode);
-      if (LongToSize(tuplegetitem_idx) >= input_cnode->inputs().size()) {
-        MS_LOG(EXCEPTION) << "TupleGetitem node: " << node->fullname_with_scope() << "'s index: " << tuplegetitem_idx
-                          << " is out of range, [0," << input_cnode->inputs().size() << ").";
-      }
-      auto real_maketuple_node = input_cnode->input(tuplegetitem_idx + kIndex1);
-      GetUnfoldInput(real_maketuple_node, &unfold_nodes);
-      for (const AnfNodePtr &unfold_node : unfold_nodes) {
-        OutHandler input_handle;
-        auto op = Convert(unfold_node);
-        input_handle.op = op;
-        input_handle.node = unfold_node;
-        return_handles.push_back(input_handle);
-      }
-      return return_handles;
-    } else if (IsNestedTuple(input)) {
-      // TupleGetItem has single output, but its input is nested tuple, its real index is changed.
-      AnfNodePtr real_node = common::AnfAlgo::VisitKernelWithReturnType(node, tuplegetitem_idx).first;
-      MS_EXCEPTION_IF_NULL(real_node);
-      auto op = Convert(real_node);
-      OutHandler input_handle;
-      input_handle.op = op;
-      input_handle.node = real_node;
-      return std::vector<OutHandler>{input_handle};
-    } else if (tuplegetitem_idx >= handles.size()) {
-      MS_LOG(EXCEPTION) << "Node output index " << tuplegetitem_idx << "is out of range [0," << handles.size()
+    if (tuplegetitem_idx >= handles.size()) {
+      MS_LOG(EXCEPTION) << "Node output index " << tuplegetitem_idx << " is out of range [0," << handles.size()
                         << "), node: " << node->fullname_with_scope()
                         << ", input node: " << input->fullname_with_scope();
     } else {
@@ -2606,20 +2548,13 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
     }
   }
   std::vector<int64_t> new_dyn_input_sizes(ge_input_size, -1);
-  std::vector<int> ge_tensor_orders(ge_input_size, -1);
-  for (int ge_idx = 0; ge_idx < ge_input_size; ++ge_idx) {
-    int ms_idx = ge_input_to_ms_input.at(ge_idx);
-    new_dyn_input_sizes[ge_idx] = dyn_input_sizes->at(ms_idx);
-    int begin_idx = 0;
-    for (int i = 0; i < ms_idx; ++i) {
-      begin_idx += dyn_input_sizes->at(i) == -1 ? 1 : dyn_input_sizes->at(i);
-    }
-    ge_tensor_orders[ge_idx] = begin_idx;
-  }
+  std::vector<int> ge_tensor_orders =
+    GetGeTensorOrders(ge_input_to_ms_input, *dyn_input_sizes, ge_input_size, &new_dyn_input_sizes);
 
+  std::vector<size_t> ms_control_inputs;
   for (size_t i = 1; i < inputs.size(); ++i) {
     if (HasAbstractMonad(inputs[i])) {
-      ge_tensor_orders.push_back(i - kIndex1);
+      ms_control_inputs.push_back(i);
     }
   }
 
@@ -2663,6 +2598,11 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
       ret = adpt->setInput(src, SizeToInt(ms_input_idx), std::make_shared<std::vector<OutHandler>>(handles), true,
                            dyn_input_begin_idx);
     } else {
+      if (handles.size() != 1 && pred->isa<ValueNode>()) {
+        handles.clear();
+        auto handle = GetNormalOpInput(node, pred);
+        handles.push_back(handle);
+      }
       if (handles.size() != 1) {
         MS_LOG(EXCEPTION) << "Input handles size " << handles.size() << " is not equal to 1, "
                           << node->fullname_with_scope() << ", input node: " << pred->fullname_with_scope()
@@ -2677,6 +2617,11 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
       DrawOpInput(node, pred, ge_input_idx);
       AddGraphConstInput(handles[0].op);
     }
+  }
+
+  for (size_t ms_control_input : ms_control_inputs) {
+    AnfNodePtr pred = inputs[ms_control_input];
+    SetNodeControlInput(node, pred);
   }
 
   // Set input from attr.
@@ -2753,6 +2698,11 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       ret = adpt->setInput(src, SizeToInt(real_input_idx), std::make_shared<std::vector<OutHandler>>(handles));
       input_idx += LongToSize(dyn_input_num);
     } else {
+      if (handles.size() != 1 && pred->isa<ValueNode>()) {
+        handles.clear();
+        auto handle = GetNormalOpInput(node, pred);
+        handles.push_back(handle);
+      }
       if (handles.size() != 1) {
         MS_LOG(EXCEPTION) << "Input handles size " << handles.size() << " is not equal to 1, "
                           << node->fullname_with_scope() << ", input node: " << pred->fullname_with_scope()
@@ -3894,23 +3844,30 @@ Status DfGraphConvertor::TryConvertValueNodeToMultiConst(const ValueNodePtr node
   std::shared_ptr<std::vector<OutHandler>> tuple_items = std::make_shared<std::vector<OutHandler>>();
   for (size_t i = 0; i < vec.size(); i++) {
     MS_EXCEPTION_IF_NULL(vec[i]);
+    GeTensorPtr ge_tensor = nullptr;
     if (vec[i]->isa<MeTensor>()) {
-      GeTensorPtr ge_tensor = transform::TransformUtil::ConvertTensor(vec[i]->cast<MeTensorPtr>(), kOpFormat_DEFAULT);
+      ge_tensor = transform::TransformUtil::ConvertTensor(vec[i]->cast<MeTensorPtr>(), kOpFormat_DEFAULT);
       MS_EXCEPTION_IF_NULL(ge_tensor);
-      auto const_op = std::make_shared<Constant>(node->fullname_with_scope() + "/const/inputs/" + std::to_string(i));
-      AddGraphConstInput(const_op);
-      (void)const_op->set_attr_value(*ge_tensor);
-      (void)const_op->update_output_desc_y(ge_tensor->GetTensorDesc());
-      (void)tuple_items->emplace_back(OutHandler(const_op, ""));
     } else {
-      return FAILED;
+      ge_tensor = transform::TransformUtil::ConvertScalar(vec[i]);
+      if (ge_tensor == nullptr) {
+        return FAILED;
+      }
     }
+    auto const_op = std::make_shared<Constant>(node->fullname_with_scope() + "/const/inputs/" + std::to_string(i));
+    AddGraphConstInput(const_op);
+    (void)const_op->set_attr_value(*ge_tensor);
+    (void)const_op->update_output_desc_y(ge_tensor->GetTensorDesc());
+    (void)tuple_items->emplace_back(OutHandler(const_op, ""));
   }
   if (tuple_items->empty()) {
     return FAILED;
   }
 
   tuple_out_handle_cache_[node.get()] = tuple_items;
+  if (!vec[0]->isa<MeTensor>()) {
+    return FAILED;
+  }
   return SUCCESS;
 }
 

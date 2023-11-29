@@ -60,8 +60,9 @@ bool ReservoirReplayBufferCreateCpuKernel::Init(const std::vector<KernelTensor *
   return true;
 }
 
-bool ReservoirReplayBufferCreateCpuKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                                  const std::vector<AddressPtr> &outputs) {
+bool ReservoirReplayBufferCreateCpuKernel::Launch(const std::vector<KernelTensor *> &,
+                                                  const std::vector<KernelTensor *> &,
+                                                  const std::vector<KernelTensor *> &outputs) {
   auto handle = GetDeviceAddress<int64_t>(outputs, 0);
   MS_EXCEPTION_IF_NULL(handle);
   *handle = handle_;
@@ -78,8 +79,9 @@ bool ReservoirReplayBufferPushCpuKernel::Init(const std::vector<KernelTensor *> 
   return true;
 }
 
-bool ReservoirReplayBufferPushCpuKernel::Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &,
-                                                const std::vector<AddressPtr> &outputs) {
+bool ReservoirReplayBufferPushCpuKernel::Launch(const std::vector<KernelTensor *> &inputs,
+                                                const std::vector<KernelTensor *> &,
+                                                const std::vector<KernelTensor *> &outputs) {
   (void)reservoir_replay_buffer_->Push(inputs);
 
   // Return a placeholder in case of dead code eliminate optimization.
@@ -107,8 +109,9 @@ bool ReservoirReplayBufferSampleCpuKernel::Init(const std::vector<KernelTensor *
   return true;
 }
 
-bool ReservoirReplayBufferSampleCpuKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                                  const std::vector<AddressPtr> &outputs) {
+bool ReservoirReplayBufferSampleCpuKernel::Launch(const std::vector<KernelTensor *> &,
+                                                  const std::vector<KernelTensor *> &,
+                                                  const std::vector<KernelTensor *> &outputs) {
   return reservoir_replay_buffer_->Sample(batch_size_, outputs);
 }
 
@@ -119,8 +122,9 @@ bool ReservoirReplayBufferDestroyCpuKernel::Init(const std::vector<KernelTensor 
   return true;
 }
 
-bool ReservoirReplayBufferDestroyCpuKernel::Launch(const std::vector<AddressPtr> &, const std::vector<AddressPtr> &,
-                                                   const std::vector<AddressPtr> &outputs) {
+bool ReservoirReplayBufferDestroyCpuKernel::Launch(const std::vector<KernelTensor *> &,
+                                                   const std::vector<KernelTensor *> &,
+                                                   const std::vector<KernelTensor *> &outputs) {
   auto &factory = ReservoirReplayBufferFactory::GetInstance();
   factory.Delete(handle_);
 

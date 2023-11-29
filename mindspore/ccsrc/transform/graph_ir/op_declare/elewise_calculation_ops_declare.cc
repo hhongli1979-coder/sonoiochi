@@ -414,8 +414,8 @@ REG_ADPT_DESC(RealDiv, kNameRealDiv, ADPT_DESC(RealDiv))
 
 // Cast
 INPUT_MAP(Cast) = {{1, INPUT_DESC(x)}};
-INPUT_ATTR_MAP(Cast) = {{2, ATTR_DESC(dst_type, AnyTraits<GEType>())}};
-ATTR_MAP(Cast) = {{"dst_type", ATTR_DESC(dst_type, AnyTraits<GEType>())}};
+INPUT_ATTR_MAP(Cast) = {{2, ATTR_DESC(dst_type, AnyTraits<GEType>(), AnyTraits<int64_t>())}};
+ATTR_MAP(Cast) = {{"dst_type", ATTR_DESC(dst_type, AnyTraits<GEType>(), AnyTraits<int64_t>())}};
 OUTPUT_MAP(Cast) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Cast, prim::kPrimCast->name(), ADPT_DESC(Cast))
 REG_ADPT_DESC(ScalarCast, prim::kPrimScalarCast->name(), ADPT_DESC(Cast))
@@ -741,4 +741,12 @@ INPUT_MAP(RightShift) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(y)}};
 ATTR_MAP(RightShift) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(RightShift) = {{0, OUTPUT_DESC(z)}};
 REG_ADPT_DESC(RightShift, kNameRightShift, ADPT_DESC(RightShift))
+
+// NanToNum
+INPUT_MAP(NanToNum) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(NanToNum) = {{"nan", ATTR_DESC(nan, AnyTraits<float>())},
+                      {"posinf", ATTR_DESC(posinf, AnyTraits<float>())},
+                      {"neginf", ATTR_DESC(neginf, AnyTraits<float>())}};
+OUTPUT_MAP(NanToNum) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(NanToNum, kNameNanToNum, ADPT_DESC(NanToNum))
 }  // namespace mindspore::transform

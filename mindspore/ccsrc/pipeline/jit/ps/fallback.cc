@@ -508,6 +508,20 @@ py::object GetObjFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
   MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
 }
 
+bool HasCreateInGraphInExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto create_in_graph_key = "create_in_graph_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    return abs_list->HasData(create_in_graph_key);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    return abs_dict->HasData(create_in_graph_key);
+  }
+  return false;
+}
+
 bool GetCreateInGraphFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   constexpr auto create_in_graph_key = "create_in_graph_key";
@@ -753,6 +767,35 @@ AnfNodePtr ConvertGetAttrNodeToPyInterpret(const FuncGraphPtr &fg, const CNodePt
   return ret;
 }
 
+py::object GetPyObjForFuncGraphAbstractClosure(const AbstractBasePtr &abs) {
+  if (!abs->isa<abstract::FuncGraphAbstractClosure>()) {
+    return py::none();
+  }
+  auto abs_func = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+  auto fg = abs_func->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto wrapper_obj = fg->python_obj();
+  if (wrapper_obj != nullptr && wrapper_obj->isa<parse::PyObjectWrapper>()) {
+    auto obj = wrapper_obj->cast_ptr<parse::PyObjectWrapper>()->obj();
+    return obj;
+  }
+  // Handle lambda expression scene. Graph generated from lambda function does not have attached python object.
+  auto fg_debug_info = fg->debug_info();
+  MS_EXCEPTION_IF_NULL(fg_debug_info);
+  const auto &fg_name = fg_debug_info->name();
+  const std::string lambda_suffix = "_lambda_";
+  bool end_with_lambda_suffix =
+    (fg_name.size() >= lambda_suffix.size() && fg_name.substr(fg_name.size() - lambda_suffix.size()) == lambda_suffix);
+  if (end_with_lambda_suffix) {
+    auto location = fg_debug_info->location();
+    MS_EXCEPTION_IF_NULL(location);
+    const auto &lambda_script = location->expr_src();
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    return python_adapter::CallPyModFn(mod, "generate_lambda_object", lambda_script);
+  }
+  return py::none();
+}
+
 AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_inputs,
                                                     const py::object &meta_obj, const TypePtrList &types,
                                                     const std::string &name) {
@@ -783,25 +826,11 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
   const auto script_str = script_buffer.str();
   const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
   const auto key_value_tuple = func_graph->NewCNode(key_value_list);
-  bool has_list_dict = false;
-  for (size_t i = 0; i < node_inputs.size(); ++i) {
-    if (!has_list_dict && (types[i]->isa<List>() || types[i]->isa<Dictionary>())) {
-      has_list_dict = true;
-    }
-  }
-
-  if (has_list_dict) {
-    // If the multitype-fg has list or dict input, they may include inplace operation.
-    // So, we directly convert it to PyExecute.
-    auto res = CreatePyExecuteCNodeInOrder(func_graph, NewValueNode(script_str), key_value_name_tuple, key_value_tuple,
-                                           key_value_name_tuple->debug_info());
-    MS_LOG(DEBUG) << "Generate PyExecute node: " << res->DebugString();
-    return res;
-  }
 
   // Generate PyInterpret node with
   auto local_dict = func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), key_value_name_tuple, key_value_tuple});
   auto res = CreatePyInterpretCNode(func_graph, script_str, py::dict(), local_dict, key_value_name_tuple->debug_info());
+  res->set_user_data(kCheckListDictInplace, std::make_shared<bool>(true));
   MS_LOG(DEBUG) << "Generate PyInterpret node: " << res->DebugString();
   return res;
 }

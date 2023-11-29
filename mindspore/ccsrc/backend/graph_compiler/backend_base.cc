@@ -25,9 +25,11 @@
 
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "backend/graph_compiler/transform.h"
+#include "backend/common/pass/erase_invalid_micro_depend.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/common/utils/callbacks.h"
 #include "include/common/utils/scoped_long_running.h"
+#include "include/common/debug/anf_ir_dump.h"
 #include "ir/anf.h"
 #include "ops/framework_ops.h"
 #include "ops/sequence_ops.h"
@@ -451,25 +453,29 @@ bool AddKernelGraphCompileInfo(const KernelGraphPtr &kernel_graph, const session
     }
   }
 
-  const auto &nodes = TopoSort(kernel_graph->get_return());
-  for (const auto &node : nodes) {
-    if (node->isa<CNode>()) {
-      const auto &cnode = node->cast<CNodePtr>();
-      if (auto prim = GetValueNode<PrimitivePtr>(cnode->input(kIndex0)); prim != nullptr) {
-        // Bprop cut use prim_py
-        if (!IsPrimitiveEquals(prim, prim::kPrimBpropCut)) {
+  // Run by single op will create kernel info in single op graph, so no need do this here;
+  // But, run by Actor need kernel info, so do this here
+  bool run_by_single_op = kernel_graph->has_flag(kFlagEnableRunGraphBySingleOp);
+  if (!run_by_single_op) {
+    const auto &nodes = TopoSort(kernel_graph->get_return());
+    for (const auto &node : nodes) {
+      if (node->isa<CNode>()) {
+        const auto &cnode = node->cast<CNodePtr>();
+        // Bprop cut use prim_py, no need change
+        if (auto prim = GetValueNode<PrimitivePtr>(cnode->input(kIndex0));
+            !IsPrimitiveEquals(prim, prim::kPrimBpropCut)) {
           auto new_prim = std::make_shared<Primitive>(*prim);
           cnode->set_input(kIndex0, NewValueNode(new_prim));
         }
-      }
-      kernel_graph->PostNewCNode(cnode);
-    } else {
-      if (node->isa<ValueNode>()) {
-        session_ptr->CreateNewValueNode(node, kernel_graph.get());
-      }
-      // Kernel graph new value node will create kernel info
-      if (node->kernel_info() == nullptr) {
-        kernel_graph->SetKernelInfoForNode(node);
+        kernel_graph->PostNewCNode(cnode);
+      } else {
+        if (node->isa<ValueNode>()) {
+          session_ptr->CreateNewValueNode(node, kernel_graph.get());
+        }
+        // Kernel graph new value node will create kernel info
+        if (node->kernel_info() == nullptr) {
+          kernel_graph->SetKernelInfoForNode(node);
+        }
       }
     }
   }
@@ -610,6 +616,30 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   return actor_info;
 }
 
+namespace {
+void DoUnifyMindIRPass(const FuncGraphPtr &graph) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_before_mindrt_unify_mindir_graph_" + graph->ToString() + ".ir";
+    DumpIR(file_name, graph, true, kWholeStack);
+  }
+#endif
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
+  unify_mindir_pm->AddPass(std::make_shared<opt::EraseInvalidMicroDepend>());
+  optimizer->AddPassManager(unify_mindir_pm);
+  (void)optimizer->Optimize(graph);
+#ifdef ENABLE_DUMP_IR
+  if (context_ptr->CanDump(kIntroductory)) {
+    std::string file_name = "hwopt_end_mindrt_unify_mindir_graph_" + graph->ToString() + ".ir";
+    DumpIR(file_name, graph, true, kWholeStack);
+  }
+#endif
+}
+}  // namespace
+
 void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
   MS_EXCEPTION_IF_NULL(root_graph);
   MS_EXCEPTION_IF_NULL(root_graph->manager());
@@ -656,6 +686,7 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       }
     }
   }
+  DoUnifyMindIRPass(root_graph);
 }
 
 void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
@@ -666,14 +697,18 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
   MS_EXCEPTION_IF_NULL(root_graph);
   auto manager = root_graph->manager();
   CompileGraph(root_graph, run_mode);
-
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(manager);
   const auto &sub_graphs = manager->func_graphs();
   std::vector<FuncGraphPtr> cand_graph(sub_graphs.begin(), sub_graphs.end());
   std::sort(cand_graph.begin(), cand_graph.end(),
             [](const FuncGraphPtr &a, const FuncGraphPtr &b) { return a->ToString() < b->ToString(); });
   for (const auto &sub_graph : cand_graph) {
-    if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph)) {
+    bool skip_inline_graph =
+      sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && context->CellReuseLevel() == CellReuseLevel::kLazyInline;
+    if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph) &&
+        !skip_inline_graph) {
       MS_LOG(INFO) << "Compile sub graph " << sub_graph->ToString();
       CompileGraph(sub_graph, run_mode);
     }
