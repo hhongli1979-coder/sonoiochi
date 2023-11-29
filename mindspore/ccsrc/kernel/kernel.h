@@ -93,12 +93,7 @@ using AddressPtrList = std::vector<AddressPtr>;
 using StreamType = void *;
 using abstract::AbstractBase;
 using device::DeviceSynchronizerPtr;
-// The memory info of kernel launch.
-struct KernelLaunchInfo {
-  AddressPtrList inputs_;
-  AddressPtrList outputs_;
-  AddressPtrList workspaces_;
-};
+
 struct TensorInfo {
   mindspore::Format format;
   abstract::AbstractTensorPtr base_;
@@ -596,15 +591,20 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 
+// The info of kernel launch.
+struct KernelLaunchInfo {
+  std::vector<KernelTensor *> inputs_;
+  std::vector<KernelTensor *> outputs_;
+  std::vector<KernelTensor *> workspaces_;
+};
+
 enum class KernelModType {
   Invalid = 0,
   KernelMod,
   GpuKernelMod,
   NativeGpuKernelMod,
-  DeprecatedNativeGpuKernelMod,
   CpuKernelMod,
   NativeCpuKernelMod,
-  DeprecatedNativeCpuKernelMod,
   HostKernelMod,
   DynamicAkgCpuKernelMod,
 };
@@ -613,7 +613,6 @@ enum KernelErrorCode : int { KRET_OK = 0, KRET_RESIZE_FAILED = 1, KRET_UNKNOWN_S
 
 class BACKEND_EXPORT KernelMod {
  public:
-  // ===========================New interface==========================================================
   KernelMod() = default;
   virtual ~KernelMod() = default;
 
@@ -659,48 +658,11 @@ class BACKEND_EXPORT KernelMod {
   virtual const std::vector<size_t> &GetOutputSizeList() const { return output_size_list_; }
   virtual const std::vector<size_t> &GetWorkspaceSizeList() const { return workspace_size_list_; }
 
-  const std::vector<AddressPtr> &GetInputsAddr() const { return inputs_addr_; }
-  const std::vector<AddressPtr> &GetWorkSpacesAddr() const { return workspaces_addr_; }
-  const std::vector<AddressPtr> &GetOutputsAddr() const { return outputs_addr_; }
-  void set_inputs_addr(const std::vector<AddressPtr> &addr) { inputs_addr_ = addr; }
-  void set_workspaces_addr(const std::vector<AddressPtr> &addr) { workspaces_addr_ = addr; }
-  void set_outputs_addr(const std::vector<AddressPtr> &addr) { outputs_addr_ = addr; }
-
   const PrimitivePtr &primitive() const { return primitive_; }
   const std::string &kernel_name() const { return kernel_name_; }
 
-  // =======================Old interface, will deleted after all kernel modified used new interface=================
-  explicit KernelMod(const BaseOperatorPtr &op) : op_(op) {}
-  // Initialization for the kernel mod.
-  inline bool Init_(const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs,
-                    const std::vector<KernelTensorPtr> &outputs) {
-    this->op_ = op;
-    inputs_ = inputs;
-    outputs_ = outputs;
-    return Init(op, inputs, outputs);
-  }
-  inline std::vector<KernelTensorPtr> &GetInputs() { return inputs_; }
-  inline std::vector<KernelTensorPtr> &GetOutputs() { return outputs_; }
-
-  virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                      const std::vector<AddressPtr> &outputs, void *stream_ptr) {
-    return true;
-  }
   virtual std::vector<size_t> GenParameters() { return {}; }
   virtual void GenAtomicInitInfo(AtomicInitInfo *info) {}
-  // Resize() is for validating input/output shape and calculating the workspace size, framework will invoke this
-  // routine after infer shape.
-  virtual int Resize(
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
-  virtual int Resize(
-    const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
-  // Some kernels, e.g., Unique, can only get its output shape after its computing finished.
-  virtual bool IsNeedRetrieveOutputShape() { return is_need_retrieve_output_shape_; }
-  std::vector<KernelTensorPtr> RetrieveOutputShape() {
-    SyncOutputShape();
-    return outputs_;
-  }
 
   virtual void set_unique_name(const std::string &unique_name) {
     MS_LOG(EXCEPTION) << "Call the method which doesn't implement";
@@ -711,89 +673,31 @@ class BACKEND_EXPORT KernelMod {
   }
 
   virtual void set_is_monad(bool is_monad) { MS_LOG(EXCEPTION) << "Call the method which doesn't implement"; }
-
+  
   // User data is the extra dat-a required when the kernel is launched, It will be set before launch by runtime.
   virtual void set_input_user_data(UserData *user_data, size_t input_index) {}
   virtual void set_output_user_data(UserData *user_data, size_t output_index) {}
   // If output of kernel has a user_data, it needs to return true, and the framework will create user_data for it.
   virtual bool need_user_data() const { return false; }
-
-  bool Launch(const KernelLaunchInfo &kernel_launch_address, void *stream_ptr) {
-    return Launch(kernel_launch_address.inputs_, kernel_launch_address.workspaces_, kernel_launch_address.outputs_,
-                  stream_ptr);
-  }
-  int32_t task_id() const { return task_id_; }
-  bool use_kernel_tensor() const { return use_kernel_tensor_; }
-  void set_use_kernel_tensor(bool use_kernel_tensor) { use_kernel_tensor_ = use_kernel_tensor; }
   virtual bool Finalize() { return true; }
 
  protected:
-  virtual bool Init(const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs,
-                    const std::vector<KernelTensorPtr> &outputs) {
-    return true;
-  }
-  virtual int Resize(
-    const BaseOperatorPtr &op, const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
   bool IsValidShape(const ShapeVector &shape) const {
     if (std::any_of(shape.begin(), shape.end(), [](int64_t dim) { return dim < 0; })) {
       return false;
     }
     return true;
   }
-  // some kernels' output shape can only get from its computing result, this routine is for getting output shape and
-  // setting into outputs_.
-  virtual void SyncOutputShape() {}
 
  protected:
-  // ===========================New member==========================================================
   std::string kernel_name_;
   PrimitivePtr primitive_;
   uint32_t device_id_ = 0;
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::vector<size_t> workspace_size_list_;
-  std::vector<AddressPtr> inputs_addr_;
-  std::vector<AddressPtr> workspaces_addr_;
-  std::vector<AddressPtr> outputs_addr_;
-
-  // =======================Old member, will deleted after all kernel modified used new interface=================
-  bool is_need_retrieve_output_shape_ = false;
-  int32_t task_id_ = -1;
-  BaseOperatorPtr op_;
-  std::vector<KernelTensorPtr> inputs_;
-  std::vector<KernelTensorPtr> outputs_;
-  bool use_kernel_tensor_{false};
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
-
-// Delete after KernelMod rectified.
-template <typename T>
-inline T *GetDeviceAddress(const std::vector<AddressPtr> &addr_list, size_t index) {
-  if (index >= addr_list.size()) {
-    MS_LOG(ERROR) << "Address index(" << index << ") out of range(" << addr_list.size() << ")";
-    return nullptr;
-  }
-
-  if (addr_list[index] == nullptr) {
-    MS_LOG(ERROR) << "The device address is nullptr, address index: " << index << ", and the length of 'addr_list' is "
-                  << addr_list.size();
-    return nullptr;
-  }
-
-  if (addr_list[index]->addr == nullptr) {
-    MS_LOG(WARNING) << "The memory of device address is nullptr, address index: " << index
-                    << ", and the length of 'addr_list' is " << addr_list.size();
-    return nullptr;
-  }
-
-  // When the input is an empty tuple, the input size will be 0.
-  if (addr_list[index]->size == 0) {
-    MS_LOG(INFO) << "The size of device address is zero, address index: " << index
-                 << ", and the length of 'addr_list' is " << addr_list.size();
-  }
-  return reinterpret_cast<T *>(addr_list[index]->addr);
-}
 
 template <typename T>
 inline T *GetDeviceAddress(const std::vector<KernelTensor *> &addr_list, size_t index) {

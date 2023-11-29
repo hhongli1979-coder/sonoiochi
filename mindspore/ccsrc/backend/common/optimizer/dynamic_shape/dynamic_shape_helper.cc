@@ -608,8 +608,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
 }
 
 inline bool IsCpuKernelMod(kernel::KernelModType kernel_mod_type) {
-  return kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
+  return kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod;
 }
 }  // namespace
 
@@ -703,8 +702,15 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
       args = std::make_shared<kernel::KernelArgs>();
     }
     MS_LOG(DEBUG) << "resize for cnode:" << cnode->fullname_with_scope();
-    if (kernel_mod->Resize(args->inputs, args->outputs, args->depend_tensor_map) ==
-        static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+    std::vector<kernel::KernelTensor *> inputs;
+    for (const auto input : args->inputs) {
+      inputs.push_back(input.get());
+    }
+    std::vector<kernel::KernelTensor *> outputs;
+    for (const auto output : args->outputs) {
+      outputs.push_back(output.get());
+    }
+    if (kernel_mod->Resize(inputs, outputs) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
       MS_LOG(EXCEPTION) << "Node " << cnode->fullname_with_scope() << " Resize failed.";
     }
   };

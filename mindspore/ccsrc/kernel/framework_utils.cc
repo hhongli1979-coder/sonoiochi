@@ -1160,11 +1160,11 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  if (!kernel_mod->IsNeedRetrieveOutputShape()) {
+  if (!kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
     return;
   }
 
-  auto output_tensor = kernel_mod->RetrieveOutputShape();
+  auto output_tensor = kernel_mod->UpdateOutputShapeAndSize();
   if (output_tensor.empty()) {
     return;
   }

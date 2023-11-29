@@ -23,12 +23,12 @@
 
 namespace mindspore {
 namespace {
-std::string MemInfo2String(const std::string &label, const kernel::AddressPtrList &info) {
+std::string MemInfo2String(const std::string &label, const std::vector<kernel::KernelTensor *> &info) {
   std::ostringstream ss;
   ss << label << " " << info.size() << std::endl;
   for (size_t i = 0; i < info.size(); i++) {
     if (info[i] != nullptr) {
-      ss << "&" << info[i]->addr << " #" << info[i]->size << std::endl;
+      ss << "&" << info[i]->device_ptr() << " #" << info[i]->size() << std::endl;
     }
   }
   return ss.str();

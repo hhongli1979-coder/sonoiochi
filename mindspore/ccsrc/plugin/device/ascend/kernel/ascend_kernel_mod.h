@@ -53,7 +53,7 @@ class BACKEND_EXPORT AscendKernelMod : public KernelMod {
     return false;
 #endif
   }
-  bool IsNeedRetrieveOutputShape() override;
+  bool IsNeedUpdateOutputShapeAndSize() override;
   void SetAtomicCleanNodes(const std::vector<CNodePtr> &atomic_clean_node);
   std::string GetAtomicCompileInfo() const { return atomic_compile_info_; }
   std::vector<KernelAttr> GetOpSupport() override { return {}; }

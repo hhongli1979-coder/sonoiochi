@@ -392,18 +392,14 @@ void CPUKernelRuntime::BindInputOutput(session::KernelGraph *kernel_graph, const
   BindOutputTensorAddressPtr(outputs);
 }
 
-void CPUKernelRuntime::AddRuntimeAddress(DeviceAddress *address, std::vector<kernel::AddressPtr> *input_list) {
+void CPUKernelRuntime::AddRuntimeKernelTensor(DeviceAddress *address, std::vector<kernel::KernelTensor *> *input_list) {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(input_list);
-  kernel::AddressPtr input = std::make_shared<kernel::Address>();
-  MS_EXCEPTION_IF_NULL(input);
   if (address->GetDevicePtr() == nullptr) {
     address->SetDevicePtr(static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(address->GetSize()));
   }
   MS_EXCEPTION_IF_NULL(address->GetDevicePtr());
-  input->addr = address->GetDevicePtr();
-  input->size = address->GetSize();
-  input_list->push_back(input);
+  input_list->push_back(address->kernel_tensor().get());
 }
 
 void CPUKernelRuntime::IncreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs) {
@@ -414,9 +410,10 @@ void CPUKernelRuntime::DecreaseSummaryRefCount(const session::NamedSummaryOutput
   static_cast<CPUMemoryManager *>(mem_manager_.get())->DecreaseSummaryRefCount(summary_outputs);
 }
 
-void CPUKernelRuntime::GetRuntimeAddressFromNode(const AnfNodePtr &node, std::vector<kernel::AddressPtr> *inputs,
-                                                 std::vector<kernel::AddressPtr> *outputs,
-                                                 std::vector<kernel::AddressPtr> *workspaces) {
+void CPUKernelRuntime::GetRuntimeKernelTensorFromNode(const AnfNodePtr &node,
+                                                      std::vector<kernel::KernelTensor *> *inputs,
+                                                      std::vector<kernel::KernelTensor *> *outputs,
+                                                      std::vector<kernel::KernelTensor *> *workspaces) {
   MS_EXCEPTION_IF_NULL(inputs);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(workspaces);
@@ -424,20 +421,20 @@ void CPUKernelRuntime::GetRuntimeAddressFromNode(const AnfNodePtr &node, std::ve
   for (size_t i = 0; i < input_num; ++i) {
     auto device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i).get();
     MS_EXCEPTION_IF_NULL(device_address);
-    AddRuntimeAddress(device_address, inputs);
+    AddRuntimeKernelTensor(device_address, inputs);
   }
   size_t output_num = AnfAlgo::GetOutputTensorNum(node);
   for (size_t i = 0; i < output_num; ++i) {
     auto device_address = AnfAlgo::GetMutableOutputAddr(node, i).get();
     MS_EXCEPTION_IF_NULL(device_address);
-    AddRuntimeAddress(device_address, outputs);
+    AddRuntimeKernelTensor(device_address, outputs);
   }
   auto kernel_mod = AnfAlgo::GetKernelMod(node);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
     auto device_address = AnfAlgo::GetWorkspaceAddr(node, i);
     MS_EXCEPTION_IF_NULL(device_address);
-    AddRuntimeAddress(device_address, workspaces);
+    AddRuntimeKernelTensor(device_address, workspaces);
   }
 }
 
@@ -471,15 +468,23 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
       AnfAlgo::InferShape(kernel);
       auto args = kernel::GetArgsFromCNode(kernel);
       MS_EXCEPTION_IF_NULL(args);
-      if (cpu_kernel != nullptr && cpu_kernel->Resize(args->inputs, args->outputs, args->depend_tensor_map) ==
-                                     static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+      std::vector<kernel::KernelTensor *> inputs;
+      for (const auto input : args->inputs) {
+        inputs.push_back(input.get());
+      }
+      std::vector<kernel::KernelTensor *> outputs;
+      for (const auto output : args->outputs) {
+        outputs.push_back(output.get());
+      }
+      if (cpu_kernel != nullptr &&
+          cpu_kernel->Resize(inputs, outputs) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
         MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed!";
       }
     }
-    std::vector<kernel::AddressPtr> kernel_inputs;
-    std::vector<kernel::AddressPtr> kernel_workspaces;
-    std::vector<kernel::AddressPtr> kernel_outputs;
-    GetRuntimeAddressFromNode(kernel, &kernel_inputs, &kernel_outputs, &kernel_workspaces);
+    std::vector<kernel::KernelTensor *> kernel_inputs;
+    std::vector<kernel::KernelTensor *> kernel_workspaces;
+    std::vector<kernel::KernelTensor *> kernel_outputs;
+    GetRuntimeKernelTensorFromNode(kernel, &kernel_inputs, &kernel_outputs, &kernel_workspaces);
     bool ret = true;
 #ifndef ENABLE_SECURITY
     auto profiler_inst = profiler::cpu::CPUProfiler::GetInstance();

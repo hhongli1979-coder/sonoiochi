@@ -83,18 +83,21 @@ class GPUKernelRuntime : public KernelRuntime {
   bool RefineMemSwapScheme(const session::KernelGraph *graph);
   bool LaunchKernelDynamic(const session::KernelGraph *graph, bool mock = false, bool profiling = false);
   bool RunOpLaunchKernelDynamic(const session::KernelGraph *graph);
-  void LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const AddressPtrList &inputs,
-                                     const AddressPtrList &workspace, const AddressPtrList &outputs);
+  void LaunchKernelWithTimeProfiling(const AnfNodePtr &kernel, const std::vector<kernel::KernelTensor *> &inputs,
+                                     const std::vector<kernel::KernelTensor *> &workspace,
+                                     const std::vector<kernel::KernelTensor *> &outputs);
   bool AttemptMallocMem(const DeviceAddressPtr &device_address, size_t size, bool mock);
   bool AllocKernelDynamicRes(const mindspore::kernel::KernelMod &kernel_mod, const mindspore::AnfNodePtr &kernel,
-                             AddressPtrList *kernel_inputs, AddressPtrList *kernel_workspaces,
-                             AddressPtrList *kernel_outputs, bool mock);
-  bool AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_inputs, bool mock);
+                             std::vector<kernel::KernelTensor *> *kernel_inputs,
+                             std::vector<kernel::KernelTensor *> *kernel_workspaces,
+                             std::vector<kernel::KernelTensor *> *kernel_outputs, bool mock);
+  bool AllocKernelInputDynamicRes(const mindspore::AnfNodePtr &kernel,
+                                  std::vector<kernel::KernelTensor *> *kernel_inputs, bool mock);
   bool AllocKernelOutputDynamicRes(const mindspore::kernel::KernelMod &kernel_mod, const mindspore::AnfNodePtr &kernel,
-                                   AddressPtrList *kernel_outputs, bool mock);
+                                   std::vector<kernel::KernelTensor *> *kernel_outputs, bool mock);
   bool AllocKernelWorkspaceDynamicRes(const mindspore::kernel::KernelMod &kernel_mod,
-                                      const mindspore::AnfNodePtr &kernel, AddressPtrList *kernel_workspaces,
-                                      bool mock);
+                                      const mindspore::AnfNodePtr &kernel,
+                                      std::vector<kernel::KernelTensor *> *kernel_workspaces, bool mock);
   void AllocCommunicationOpDynamicRes(const session::KernelGraph *graph);
   void AllocCommunicationOpInputDynamicRes(const mindspore::AnfNodePtr &kernel);
   void AllocCommunicationOpOutputDynamicRes(const mindspore::AnfNodePtr &kernel);
@@ -116,8 +119,9 @@ class GPUKernelRuntime : public KernelRuntime {
   session::KernelWithIndex GetPrevNodeOutput(const AnfNodePtr &node, size_t i);
 
   void LaunchKernelWithoutMock(const session::KernelGraph *graph, const AnfNodePtr &kernel,
-                               const AddressPtrList &inputs, const AddressPtrList &workspaces,
-                               const AddressPtrList &outputs, bool profiling);
+                               const std::vector<kernel::KernelTensor *> &inputs,
+                               const std::vector<kernel::KernelTensor *> &workspaces,
+                               const std::vector<kernel::KernelTensor *> &outputs, bool profiling);
 
   std::unordered_map<uint32_t, MemReuseUtilPtr> mem_reuse_util_map_;
   std::unordered_map<uint32_t, MemSwapManagerPtr> mem_swap_map_;

@@ -48,8 +48,8 @@ bool TbeKernelMod::Launch(const std::vector<mindspore::kernel::AddressPtr> &inpu
       MS_EXCEPTION_IF_NULL(kernel_mod);
       device::KernelRuntime::GenLaunchArgs(*kernel_mod, atomic_clean_node.lock(), &kernel_launch_info);
       auto atomic_inputs = kernel_launch_info.inputs_;
-      std::vector<AddressPtr> atomic_outputs;
-      std::vector<AddressPtr> atomic_workspace;
+      auto atomic_outputs = kernel_launch_info.outputs_;
+      auto atomic_workspace =kernel_launch_info.workspaces_;
       kernel_mod->Launch(atomic_inputs, atomic_workspace, atomic_outputs, stream_ptr);
     }
   }

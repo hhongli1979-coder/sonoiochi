@@ -36,7 +36,14 @@ class ConvertToDynamicCpuKernelMod : public NativeCpuKernelMod {
 
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) override;
-
+  bool IsNeedUpdateOutputShapeAndSize() override { return true; }
+  void UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &inputs,
+                                const std::vector<KernelTensor *> &outputs) override {
+    for (size_t i = 0; i < inputs.size(); ++i) {
+      outputs[i]->SetShapeVector(inputs[i]->GetShapeVector());
+      outputs[i]->set_size(inputs[i]->size());
+    }
+  }
   std::vector<KernelAttr> GetOpSupport() override;
 
  private:

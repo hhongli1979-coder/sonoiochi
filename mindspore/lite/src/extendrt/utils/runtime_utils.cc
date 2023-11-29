@@ -99,7 +99,7 @@ void RuntimeUtils::UpdateKernelNodeOutputInfo(const AnfNodePtr &kernel_node,
     // update output shape
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel_node);
     MS_EXCEPTION_IF_NULL(kernel_mod);
-    auto kernel_tensors = kernel_mod->RetrieveOutputShape();
+    auto kernel_tensors = kernel_mod->UpdateOutputShapeAndSize();
     if (kernel_tensors.empty()) {
       MS_LOG(ERROR) << "The output shape size of custom ascend is empty.";
       return;
