@@ -26,6 +26,7 @@ from mindspore.train.callback._checkpoint import CheckpointManager as _Checkpoin
 from mindspore.train.callback._checkpoint import ModelCheckpoint
 from mindspore.train.callback._loss_monitor import LossMonitor
 from mindspore.train.callback._time_monitor import TimeMonitor
+from mindspore.train.callback._dynamic_profiler import ProfilerMonitor
 from mindspore.train.callback._summary_collector import SummaryCollector
 from mindspore.train.callback._lr_scheduler_callback import LearningRateScheduler
 from mindspore.train.callback._landscape import SummaryLandscape
