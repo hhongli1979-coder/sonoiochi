@@ -61,10 +61,9 @@ inline std::pair<ShapeVector, int64_t> CheckShapesValid(const ShapeArray &shapes
                    CheckAndConvertUtils::FormatCommMsg(
                      "For primitive[", primitive->name(),
                      "], all elements should not be zero rank, but got zero rank in position ", i, "!"));
-    MS_CHECK_VALUE(
-      output_shape.size() == shape.size(),
-      CheckAndConvertUtils::FormatCommMsg("For primitive[", primitive->name(), "], element size must be same(",
-                                          output_shape, " vs ", shape, ")!"));
+    MS_CHECK_VALUE(output_shape.size() == shape.size(),
+                   CheckAndConvertUtils::FormatCommMsg("For primitive[", primitive->name(),
+                                                       "], element rank must be same(shapes are ", shapes, ")!"));
     for (size_t j = 0; j < output_shape.size(); ++j) {
       if (output_shape[j] == abstract::TensorShape::kShapeDimAny) {
         output_shape[j] = shape[j];
