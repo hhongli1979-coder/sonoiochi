@@ -84,6 +84,9 @@ const std::map<std::string, Format> format_relation_map = {
   {"NCL", Format::NCL}};
 
 Format GetFormatFromStrToEnum(const std::string &format_str) {
+  if (format_str.empty()) {
+    return Format::DEFAULT_FORMAT;
+  }
   auto iter = format_relation_map.find(format_str);
   if (iter != format_relation_map.end()) {
     return iter->second;
