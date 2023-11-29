@@ -774,6 +774,16 @@ AObject *AbstractTuple::Binary(AObject *o, int op) {
   }
   // tuple binary
   if (o == nullptr || this->GetType() != o->GetType()) {
+    if (this->GetType() == kTypeList && op == BINARY_MULTIPLY && o->GetType() == kTypeInt) {
+      AbstractTuple *ret = static_cast<AbstractTuple *>(MakeAObject(this->GetType()));
+      std::vector<AObject *> temp;
+      int res = PyLong_AsLong(o->GetPyObject().ptr());
+      for (int i = 0; i < res; i++) {
+        std::copy(items_.begin(), items_.end(), std::back_inserter(temp));
+      }
+      ret->Update(std::move(temp));
+      return ret;
+    }
     return MakeAObject(kTypeAnyValue);
   }
   AbstractTuple *r_list = static_cast<AbstractTuple *>(o);
@@ -992,17 +1002,14 @@ AObject *AbstractTuple::GetItem(AObject *k) {
   if (!IsElementValid()) {
     return AObject::MakeAObject(element_type_);
   }
-  AObject *resultTuple = AObject::MakeAObject(kTypeTuple);
   if (k->GetType() == AObject::kTypeSlice) {
     PyObject *slicePyObject = k->GetPyObject().ptr();
 
     Py_ssize_t start, stop, step;
-    if (PySlice_Unpack(slicePyObject, &start, &stop, &step) < 0) {
-      return nullptr;
+    if (PySlice_Unpack(slicePyObject, &start, &stop, &step) < 0 || start >= stop) {
+      return AObject::MakeAObject(kTypeAnyValue);
     }
-    if (start >= stop) {
-      return resultTuple;
-    }
+    AObject *resultTuple = AObject::MakeAObject(kTypeTuple);
     AbstractTuple *resultTuplePtr = static_cast<AbstractTuple *>(resultTuple);
     if (start == 0 && step == 1) {
       resultTuplePtr->Update(this->items());
@@ -1017,7 +1024,7 @@ AObject *AbstractTuple::GetItem(AObject *k) {
     }
     return resultTuplePtr;
   }
-  return resultTuple;
+  return AObject::MakeAObject(kTypeAnyValue);
 }
 
 #undef GET_INDEX
