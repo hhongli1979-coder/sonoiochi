@@ -1,0 +1,24 @@
+#operator group_norm
+group_norm:
+  args:
+    input:
+      dtype: tensor
+    num_groups:
+      dtype: int
+    weight_opt:
+      dtype: tensor
+      default: None
+    bias_opt:
+      dtype: tensor
+      default: None
+    eps:
+      dtype: float
+      default: 1e-5
+  returns:
+    output:
+      dtype: tuple[tensor]
+  class:
+    name: GroupNorm
+  dispatch:
+    enable: True
+    Ascend: GroupNormAscend
