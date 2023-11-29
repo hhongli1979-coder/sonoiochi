@@ -781,7 +781,6 @@ AObject *AbstractTuple::Binary(AObject *o, int op) {
       for (int i = 0; i < res; i++) {
         std::copy(items_.begin(), items_.end(), std::back_inserter(temp));
       }
-      ssss
       ret->Update(std::move(temp));
       return ret;
     }
