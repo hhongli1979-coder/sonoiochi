@@ -71,10 +71,6 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
   if (value) {
     SetValue(value);
   }
-
-  // Update size_ at constructing KernelTensor.
-  // Note: calculate memory size should be executed after 'SetType' and 'SetShape'.
-  CalculateMemSize();
 }
 
 KernelTensor::KernelTensor(void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
@@ -112,7 +108,6 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
   device_shape_vector_ = other.device_shape_vector_;
   host_shape_ = other.host_shape_;
   type_id_ = other.type_id_;
-  dtype_ = other.dtype_ != nullptr ? other.dtype_->Clone() : kTypeAny;
   dtype_id_ = other.dtype_id_;
   element_size_in_bytes_ = other.element_size_in_bytes_;
   kernel_tensor_value_ =
@@ -131,38 +126,58 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
 void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
   MS_EXCEPTION_IF_NULL(shape);
   shape_ = shape;
+
   // Note: for performance, the function `SetShape` uses type_id_, so need to SetType first.
-  if (type_id_ == kObjectTypeTensorType || type_id_ == kObjectTypeMapTensorType) {
-    // The shape type check will affect the performance. The following check will be deleted after the framework is
-    // stable.
-    if (!shape_->isa<abstract::TensorShape>()) {
-      MS_LOG(EXCEPTION) << "Expected TensorShape for SetShape, but got: " << shape_->type_name() << ", "
-                        << shape_->ToString();
+  switch (type_id_) {
+    case kObjectTypeMapTensorType:
+    case kObjectTypeTensorType: {
+      // The shape type check will affect the performance. The following check will be deleted after the framework is
+      // stable.
+      if (!shape_->isa<abstract::TensorShape>()) {
+        MS_LOG(EXCEPTION) << "Expected TensorShape for SetShape, but got: " << shape_->type_name() << ", "
+                          << shape_->ToString();
+      }
+      shape_vector_ = shape_->GetShapeVector();
+      break;
     }
-    shape_vector_ = shape_->GetShapeVector();
-  } else if (type_id_ == kObjectTypeTuple || type_id_ == kObjectTypeList) {
-    if (shape->isa<abstract::DynamicSequenceShape>()) {
-      shape_vector_ = {-1};
-      return;
+    case kObjectTypeList:
+    case kObjectTypeTuple: {
+      if (shape->isa<abstract::DynamicSequenceShape>()) {
+        shape_vector_ = {-1};
+        break;
+      }
+      const auto &seq_shape = shape_->cast<abstract::SequenceShapePtr>();
+      if (seq_shape == nullptr) {
+        MS_LOG(EXCEPTION) << "Expected SequenceShape for SetShape, but got: " << shape_->type_name() << ", "
+                          << shape_->ToString();
+      }
+      shape_vector_.clear();
+      shape_vector_.push_back(seq_shape->size());
+      const auto &shapes = seq_shape->shape();
+      if (shapes.empty()) {
+        break;
+      }
+      const auto &element_shape = shapes[0];
+      MS_EXCEPTION_IF_NULL(seq_shape);
+      if (element_shape->isa<abstract::TensorShape>()) {
+        const ShapeVector &element_shape_vector = element_shape->GetShapeVector();
+        shape_vector_.insert(shape_vector_.end(), element_shape_vector.begin(), element_shape_vector.end());
+      }
+      break;
     }
-    const auto &seq_shape = shape_->cast<abstract::SequenceShapePtr>();
-    if (seq_shape == nullptr) {
-      MS_LOG(EXCEPTION) << "Expected SequenceShape for SetShape, but got: " << shape_->type_name() << ", "
-                        << shape_->ToString();
+    case kTypeUnknown: {
+      MS_LOG(EXCEPTION) << "Can not set shape for unknown type, please set type for KernelTensor first.";
+      break;
     }
-    shape_vector_.clear();
-    shape_vector_.push_back(seq_shape->size());
-    const auto &shapes = seq_shape->shape();
-    if (shapes.empty()) {
-      return;
-    }
-    const auto &element_shape = shapes[0];
-    MS_EXCEPTION_IF_NULL(seq_shape);
-    if (element_shape->isa<abstract::TensorShape>()) {
-      const ShapeVector &element_shape_vector = element_shape->GetShapeVector();
-      shape_vector_.insert(shape_vector_.end(), element_shape_vector.begin(), element_shape_vector.end());
-    }
+
+    default:
+      MS_EXCEPTION_IF_NULL(type_);
+      MS_LOG(DEBUG) << "Need not set shape for: " << type_->ToString();
   }
+
+  // Update size_ after shape changed.
+  // Note: calculate memory size should be executed after 'SetType' and 'SetShape'.
+  CalculateMemSize();
 }
 
 void KernelTensor::CalculateMemSize() {
@@ -259,8 +274,7 @@ void KernelTensor::SetType(const TypePtr &type) {
       MS_EXCEPTION_IF_NULL(tensor_type_ptr);
       auto element_type = tensor_type_ptr->element();
       if (element_type) {
-        dtype_ = element_type;
-        dtype_id_ = dtype_->type_id();
+        dtype_id_ = element_type->type_id();
       }
     } break;
 
@@ -307,15 +321,14 @@ void KernelTensor::SetType(const TypePtr &type) {
     case kObjectTypeMapTensorType:
     case kObjectTypeUMonad:
     case kObjectTypeIOMonad: {
-      dtype_ = type;
-      dtype_id_ = dtype_->type_id();
+      dtype_id_ = type->type_id();
     } break;
 
     default:
       MS_LOG(DEBUG) << "Need not set dtype for: " << type->ToString();
   }
 
-  element_size_in_bytes_ = GetTypeByte(dtype_);
+  element_size_in_bytes_ = GetTypeByte(TypeIdToType(dtype_id_));
 }
 
 void KernelTensor::SetSequenceDType(const TypePtr &element_type) {
@@ -326,17 +339,14 @@ void KernelTensor::SetSequenceDType(const TypePtr &element_type) {
     MS_EXCEPTION_IF_NULL(tensor_type_ptr);
     auto tensor_element_type = tensor_type_ptr->element();
     if (tensor_element_type) {
-      dtype_ = tensor_element_type;
-      dtype_id_ = dtype_->type_id();
+      dtype_id_ = tensor_element_type->type_id();
     }
   } else if (element_type->object_type() == kObjectTypeNumber) {
     // Scalar type element.
-    dtype_ = element_type;
-    dtype_id_ = dtype_->type_id();
+    dtype_id_ = element_type->type_id();
   } else if (element_type->object_type() == kObjectTypeString) {
     // String type element.
-    dtype_ = element_type;
-    dtype_id_ = dtype_->type_id();
+    dtype_id_ = element_type->type_id();
   } else {
     MS_LOG(EXCEPTION) << "Unsupported element type[" << element_type->ToString()
                       << "] to set element data type for KernelTensor.";
@@ -377,233 +387,21 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   return true;
 }
 
-string KernelTensor::GetAbstractName() const {
-  const TensorInfo &info = std::get<TensorInfo>(meta_);
-  if (info.base_ == nullptr) {
-    return "null(no abstract base)";
-  }
-  return info.base_->ToString();
-}
-
 bool KernelTensor::IsDynamicShape() const {
   const auto &shape = this->GetShapeVector();
   return std::any_of(shape.cbegin(), shape.cend(), [](auto i) { return i < 0; });
 }
 
-size_t KernelTensor::GetSizeInBytes() const {
-  auto unit_size = GetTypeByte(TypeIdToType(GetDtype()));
-  auto shapes = this->GetShapeVector();
-  if (shapes.size() == 0) {
-    return unit_size;
-  }
-
-  auto cur_size = unit_size;
-  for (const auto val : shapes) {
-    if (val < 0) {
-      MS_LOG_EXCEPTION << "Invalid shape value " << val << " for calculating size. Abstract name: " << GetAbstractName()
-                       << ". Please contact MindSpore support.";
-    }
-    if (val == 0) {
-      MS_LOG_WARNING << "One dim of the shape is 0. Abstract name: " << GetAbstractName() << ".";
-    }
-    cur_size *= val;
-  }
-
-  return cur_size;
-}
-
-TypeId GetSeqElementsDtype(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  if (!abs->isa<abstract::AbstractSequence>()) {
-    return TypeId::kTypeUnknown;
-  }
-  TypePtr type_ptr;
-  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq_abs);
-  if (seq_abs->dynamic_len()) {
-    if (seq_abs->dynamic_len_element_abs() == nullptr) {
-      return TypeId::kTypeUnknown;
-    }
-    type_ptr = seq_abs->dynamic_len_element_abs()->BuildType();
-  } else {
-    if (seq_abs->elements().empty() || seq_abs->elements()[0] == nullptr) {
-      return TypeId::kTypeUnknown;
-    }
-    type_ptr = seq_abs->elements()[0]->BuildType();
-  }
-  MS_EXCEPTION_IF_NULL(type_ptr);
-  if (type_ptr->isa<TensorType>()) {
-    auto tensor_ptr = type_ptr->cast<TensorTypePtr>();
-    MS_EXCEPTION_IF_NULL(tensor_ptr);
-    auto elem = tensor_ptr->element();
-    if (elem == nullptr) {
-      return TypeId::kTypeUnknown;
-    }
-    return elem->type_id();
-  }
-  return type_ptr->type_id();
-}
-
-TypeId KernelTensor::GetDtype() const {
-  if (meta_type_ == kObjectTypeNumber) {
-    // Scalar
-    const ScalarInfo &info = std::get<ScalarInfo>(meta_);
-    return info.base_->BuildType()->type_id();
-  } else if (meta_type_ == kObjectTypeTuple) {
-    // Tuple
-    const TupleInfo &info = std::get<TupleInfo>(meta_);
-    return GetSeqElementsDtype(info.base_);
-  } else if (meta_type_ == kObjectTypeList) {
-    // List
-    const ListInfo &info = std::get<ListInfo>(meta_);
-    return GetSeqElementsDtype(info.base_);
-  } else if (meta_type_ == kMetaTypeNone) {
-    return TypeId::kMetaTypeNone;
-  } else {
-    // Tensor
-    const TensorInfo &info = std::get<TensorInfo>(meta_);
-    if (info.base_ == nullptr) {
-      return TypeId::kTypeUnknown;
-    }
-    auto type_ptr = info.base_->BuildType();
-    if (type_ptr == nullptr || !type_ptr->isa<TensorType>()) {
-      return TypeId::kTypeUnknown;
-    }
-    auto tensor_ptr = type_ptr->cast<TensorTypePtr>();
-    auto elem = tensor_ptr->element();
-    if (elem == nullptr) {
-      return TypeId::kTypeUnknown;
-    }
-    return elem->type_id();
-  }
-  return kTypeUnknown;
-}
-
-ShapeVector GetSequenceFlattenShape(const abstract::AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  if (!abs->isa<abstract::AbstractSequence>()) {
-    return {};
-  }
-  auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq_abs);
-  if (seq_abs->dynamic_len()) {
-    return {-1};
-  }
-  if (seq_abs->elements().empty() || seq_abs->elements()[0] == nullptr) {
-    MS_LOG(INFO) << "Empty sequence abstract:" << seq_abs->ToString();
-    return {0};
-  }
-  auto type_ptr = seq_abs->elements()[0]->BuildType();
-  MS_EXCEPTION_IF_NULL(type_ptr);
-  if (!type_ptr->isa<TensorType>()) {
-    return {static_cast<int64_t>(seq_abs->elements().size())};
-  }
-  // for tuple of tensor, the tensors shape must be same
-  ShapeVector flatten_shp;
-  (void)flatten_shp.emplace_back(seq_abs->elements().size());
-  if (seq_abs->elements().empty()) {
-    return flatten_shp;
-  }
-  auto tensor_shp_ptr = seq_abs->elements()[0]->BuildShape();
-  MS_EXCEPTION_IF_NULL(tensor_shp_ptr);
-  MS_LOG(DEBUG) << "tensor shape:" << tensor_shp_ptr->ToString() << " for abstract:" << abs->ToString();
-  MS_EXCEPTION_IF_NULL(tensor_shp_ptr->cast<abstract::ShapePtr>());
-  auto shape = tensor_shp_ptr->cast<abstract::ShapePtr>()->shape();
-  (void)flatten_shp.insert(flatten_shp.end(), shape.begin(), shape.end());
-  return flatten_shp;
-}
-
 ShapeVector KernelTensor::GetMaxShape() const {
-  if (meta_type_ != kObjectTypeTensorType) {
+  if (type_id_ != kObjectTypeTensorType) {
     return {};
   }
-  auto base_shape_ptr = GetBaseShape();
+  auto base_shape_ptr = GetShape();
   if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::Shape>()) {
     return {};
   }
 
   return base_shape_ptr->cast<abstract::ShapePtr>()->max_shape();
-}
-
-std::vector<TypeId> KernelTensor::GetListOrTupleDtype() const {
-  const TensorInfo &info = std::get<TensorInfo>(meta_);
-  if (info.base_ == nullptr) {
-    return {TypeId::kTypeUnknown};
-  }
-
-  auto type_ptr = info.base_->BuildType();
-  if (type_ptr == nullptr || !type_ptr->isa<List>() || !type_ptr->isa<Tuple>()) {
-    return {TypeId::kTypeUnknown};
-  }
-
-  std::vector<TypeId> types;
-  if (type_ptr->isa<List>()) {
-    auto tuple_ptr = type_ptr->cast<TuplePtr>();
-    auto elements = tuple_ptr->elements();
-    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
-                         [](const TypePtr &t) { return t->type_id(); });
-  } else if (type_ptr->isa<Tuple>()) {
-    auto tuple_ptr = type_ptr->cast<TuplePtr>();
-    auto elements = tuple_ptr->elements();
-    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
-                         [](const TypePtr &t) { return t->type_id(); });
-  } else if (type_ptr->isa<List>()) {
-    auto list_ptr = type_ptr->cast<ListPtr>();
-    auto elements = list_ptr->elements();
-    (void)std::transform(elements.begin(), elements.end(), std::back_inserter(types),
-                         [](const TypePtr &t) { return t->type_id(); });
-  } else {
-    types.push_back(TypeId::kTypeUnknown);
-  }
-
-  return types;
-}
-
-ShapeArray KernelTensor::GetListOrTupleShapeVector() const {
-  auto base_shape_ptr = GetBaseShape();
-  // ListShape or TupleShape is inherited from SequenceShape.
-  if (base_shape_ptr == nullptr || !base_shape_ptr->isa<abstract::SequenceShape>()) {
-    return {};
-  }
-  auto sequence_shape_ptr = base_shape_ptr->cast<abstract::SequenceShapePtr>();
-  auto base_shape_list = sequence_shape_ptr->shape();
-  std::vector<std::vector<int64_t>> shape_vector_list;
-  for (auto base_shape : base_shape_list) {
-    if (base_shape == nullptr || !base_shape->isa<abstract::Shape>()) {
-      return {};
-    }
-    auto tmp_shape = base_shape->cast<abstract::ShapePtr>()->shape();
-    shape_vector_list.push_back(tmp_shape);
-  }
-
-  return shape_vector_list;
-}
-
-void KernelTensor::SetDtype(const TypePtr &dtype) {
-  TensorInfo &info = std::get<TensorInfo>(meta_);
-  if (info.base_ == nullptr) {
-    return;
-  }
-  info.base_->set_type(dtype);
-}
-
-abstract::BaseShapePtr KernelTensor::GetBaseShape() const {
-  if (meta_type_ != kObjectTypeTensorType) {
-    return nullptr;
-  }
-  const TensorInfo &info = std::get<TensorInfo>(meta_);
-  if (info.base_ == nullptr) {
-    return nullptr;
-  }
-  return info.base_->BuildShape();
-}
-
-void KernelTensor::SetBaseShape(const abstract::BaseShapePtr &base_shape) {
-  TensorInfo &info = std::get<TensorInfo>(meta_);
-  if (info.base_ == nullptr) {
-    return;
-  }
-  info.base_->set_shape(base_shape);
 }
 
 int KernelMod::Resize(const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost) {
@@ -626,9 +424,9 @@ int KernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vect
     auto &output = outputs[idx];
     size_t tensor_size = 0;
     MS_EXCEPTION_IF_NULL(output);
-    size_t type_size = GetTypeByte(output->dtype());
+    size_t type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
     if (type_size == 0) {
-      MS_LOG(WARNING) << "The type size is 0, type: " << output->dtype()->ToString();
+      MS_LOG(WARNING) << "The type size is 0, type: " << TypeIdToType(output->dtype_id())->ToString();
     }
     const auto &shape = output->GetShapeVector();
     if (!IsValidShape(shape)) {
@@ -667,7 +465,7 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
     auto &input = inputs[idx];
     size_t tensor_size = 0;
     MS_EXCEPTION_IF_NULL(input);
-    size_t type_size = GetTypeByte(TypeIdToType(input->GetDtype()));
+    size_t type_size = GetTypeByte(TypeIdToType(input->dtype_id()));
     auto shape = input->GetShapeVector();
     if (!IsValidShape(shape)) {
       MS_LOG(DEBUG) << "input " << idx << " is not valid shape:" << shape << " for op:" << kernel_name_;
@@ -685,7 +483,7 @@ int KernelMod::Resize(const BaseOperatorPtr &base_operator, const std::vector<Ke
     auto &output = outputs[idx];
     size_t tensor_size = 0;
     MS_EXCEPTION_IF_NULL(output);
-    size_t type_size = GetTypeByte(TypeIdToType(output->GetDtype()));
+    size_t type_size = GetTypeByte(TypeIdToType(output->dtype_id()));
     auto shape = output->GetShapeVector();
     if (!IsValidShape(shape)) {
       // Note:

@@ -111,13 +111,6 @@ void CreateGPUKernel(const std::vector<CNodePtr> &kernels) {
 
       auto old_gpu_kernel_mod = std::dynamic_pointer_cast<kernel::DeprecatedNativeGpuKernelMod>(gpu_kernel_mod);
       if (old_gpu_kernel_mod) {
-        auto args = kernel::AbstractArgsFromCNode(kernel);
-        // inputs_tensor_map is ops's valueDepend input. if this input is const_value tensor,
-        // we will put this tensor in args.inputs.host_data_.
-        auto inputs_tensor_map = std::map<uint32_t, tensor::TensorPtr>();
-        kernel::SetInputsByConstInputs(kernel, &inputs_tensor_map);
-        kernel::SetInputsByDependMap(inputs_tensor_map, &args.inputs);
-        kernel::SetArgsToCNode(kernel, args);
         if (new_factory) {
           old_gpu_kernel_mod->SetGpuRefMapToKernelInfo(kernel);
         }

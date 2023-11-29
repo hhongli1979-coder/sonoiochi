@@ -743,19 +743,6 @@ KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node) {
   return GetKernelAttrFromBuildInfo(build_info);
 }
 
-// Delete after KernelMod rectified.
-KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
-                                    const std::vector<KernelTensorPtr> &outputs) {
-  KernelAttr kernel_attr;
-  for (auto tensor : inputs) {
-    (void)kernel_attr.AddInputAttr(tensor->GetDtype(), GetFormatFromEnumToStr(tensor->GetFormat()));
-  }
-  for (auto tensor : outputs) {
-    (void)kernel_attr.AddOutputAttr(tensor->GetDtype(), GetFormatFromEnumToStr(tensor->GetFormat()));
-  }
-  return kernel_attr;
-}
-
 KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
   KernelAttr kernel_attr;

@@ -158,52 +158,13 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   KernelTensor(const KernelTensor &other);
 
-  // Move constructor.
-  KernelTensor(KernelTensor &&other) {
-    shape_ = other.shape_;
-    shape_vector_ = std::move(other.shape_vector_);
-
-    type_ = other.type_;
-    type_id_ = other.type_id_;
-    dtype_ = other.dtype_;
-    dtype_id_ = other.dtype_id_;
-
-    value_ = other.value_;
-
-    format_ = other.format_;
-    device_ptr_ = other.device_ptr_;
-    size_ = other.size_;
-    device_name_ = std::move(other.device_name_);
-    device_id_ = other.device_id_;
-  }
-
-  // Move assignment operator.
-  KernelTensor &operator=(KernelTensor &&other) {
-    shape_ = other.shape_;
-    shape_vector_ = std::move(other.shape_vector_);
-
-    type_ = other.type_;
-    type_id_ = other.type_id_;
-    dtype_ = other.dtype_;
-    dtype_id_ = other.dtype_id_;
-
-    value_ = other.value_;
-
-    format_ = other.format_;
-    device_ptr_ = other.device_ptr_;
-    size_ = other.size_;
-    device_name_ = std::move(other.device_name_);
-    device_id_ = other.device_id_;
-
-    return *this;
-  }
-
   MS_DECLARE_PARENT(KernelTensor, AbstractBase);
 
   // Get the base shape for Tensor/Sequence/Scalar.
   abstract::BaseShapePtr GetShape() const override { return shape_; }
 
   // Set the base shape for Tensor/Sequence/Scalar.
+  // Note: for performance, the function `SetShape` uses type_id_, so need to SetType first.
   void SetShape(const abstract::BaseShapePtr &shape);
 
   // Get the shape vector for Tensor/Sequence/Scalar.
@@ -232,9 +193,6 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // Get the object enum type id of the KernelTensor.
   TypeId type_id() const { return type_id_; }
-
-  // Get the data type of the KernelTensor.
-  TypePtr dtype() const { return dtype_; }
 
   // Get the data enum type id of the KernelTensor.
   TypeId dtype_id() const { return dtype_id_; }
@@ -435,74 +393,19 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   std::shared_ptr<KernelTensor> CloneKernelTensor() { return std::make_shared<KernelTensor>(*this); }
 
-  // The following member methods are required by the old KernelTensor.
-  KernelTensor &operator=(const KernelTensor &copy_tensor) {
-    if (&copy_tensor == this) {
-      return *this;
-    }
-    meta_type_ = copy_tensor.meta_type_;
-    meta_ = copy_tensor.meta_;
-    data_ = copy_tensor.data_;
-    host_data_ = copy_tensor.host_data_;
-    device_id_ = copy_tensor.device_id_;
-    dyn_output_data_ = nullptr;
-    return *this;
-  }
-
   bool IsDynamicShape() const;
-  size_t GetSizeInBytes() const;
+
+  // The following member methods are required by the old KernelTensor.
   AddressPtr GetData() const { return data_; }
   AddressPtr GetHostData() const { return host_data_; }
-  TypeId GetDtype() const;
-  mindspore::Format GetFormat() const {
-    if (meta_type_ == kObjectTypeTensorType) {
-      const TensorInfo &info = std::get<TensorInfo>(meta_);
-      return info.format;
-    }
-    return Format::DEFAULT_FORMAT;
-  }
-  TypeId GetMetaType() const { return meta_type_; }
-  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> GetMeta() const { return meta_; }
-  // If real type is not a list or tuple tensor, it will return kTypeUnknown.
-  std::vector<TypeId> GetListOrTupleDtype() const;
 
-  // If real type is not a list or tuple shape vector, it will return empty.
-  std::vector<ShapeVector> GetListOrTupleShapeVector() const;
   void SetData(const AddressPtr &data) { data_ = data; }
   void SetHostData(const AddressPtr &data) { host_data_ = data; }
-  void SetDtype(const TypePtr &dtype);
-  void SetFormat(mindspore::Format format) {
-    TensorInfo &info = std::get<TensorInfo>(meta_);
-    info.format = format;
-  }
-  void SetMetaType(const TypeId meta_type) { meta_type_ = meta_type; }
 
-  // max shape is only used in compute-depended ops
-  ShapeVector GetMaxShape() const;
-
-  abstract::BaseShapePtr GetBaseShape() const;
-  // If the shape need to be List or Tuple, `SetBaseShape` should be called.
-  void SetBaseShape(const abstract::BaseShapePtr &base_shape);
-  void SetTensorInfo(const TensorInfo &info) {
-    meta_type_ = kObjectTypeTensorType;
-    meta_ = info;
-  }
-  void SetScalarInfo(const ScalarInfo &info) {
-    meta_type_ = kObjectTypeNumber;
-    meta_ = info;
-  }
-  void SetTupleInfo(const TupleInfo &info) {
-    meta_type_ = kObjectTypeTuple;
-    meta_ = info;
-  }
-  void SetListInfo(const ListInfo &info) {
-    meta_type_ = kObjectTypeList;
-    meta_ = info;
-  }
   void SetDynOutput(std::unique_ptr<uint8_t[]> &&new_buffer) { dyn_output_data_ = std::move(new_buffer); }
   uint8_t *GetDynOutput() const { return dyn_output_data_.get(); }
-  int32_t GetDeviceId() const { return device_id_; }
-  void SetDeviceId(int32_t device_id) { device_id_ = device_id; }
+
+  ShapeVector GetMaxShape() const;
 
  private:
   // Set the element data type to KernelTensor for Sequence type(Tuple or List).
@@ -586,13 +489,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   mutable std::mutex value_mutex_;
 
   // The following member variables are required by the old KernelTensor.
-  TypeId meta_type_{kObjectTypeTensorType};
-  // meta is a type-safe union of TensorInfo, ScalarInfo, TupleInfo, ListInfo.
-  std::variant<TensorInfo, ScalarInfo, TupleInfo, ListInfo> meta_{TensorInfo()};
   AddressPtr data_{nullptr};                             // Device data address.
   AddressPtr host_data_{nullptr};                        // Host data address.
   std::unique_ptr<uint8_t[]> dyn_output_data_{nullptr};  // Create new output memory buffer for dynamic output
-  string GetAbstractName() const;
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 
