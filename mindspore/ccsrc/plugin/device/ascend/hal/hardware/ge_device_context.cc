@@ -47,72 +47,55 @@ namespace ascend {
 namespace {
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
-
-bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
-  if (func_graph == nullptr) {
-    return false;
-  }
-  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
-  return std::any_of(nodes.begin(), nodes.end(), [](const AnfNodePtr &node) {
-    if (node == nullptr || common::AnfAlgo::IsCallNode(node)) {
-      return false;
-    }
-    return common::AnfAlgo::IsDynamicShape(node) || common::AnfAlgo::IsDynamicSequence(node) ||
-           common::AnfAlgo::IsNodeMutableScalar(node);
-  });
-}
 }  // namespace
 
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (IsDynamicShapeFuncGraph(func_graph)) {
-    opt::GEDynamicUnifyMindIR(func_graph);
-    bool all_support = true;
-    auto mng = func_graph->manager();
-    MS_EXCEPTION_IF_NULL(mng);
-    const auto &sub_graphs = mng->func_graphs();
-    for (const auto &sub_graph : sub_graphs) {
-      if (sub_graph == nullptr) {
+  opt::GEDynamicUnifyMindIR(func_graph);
+  bool all_support = true;
+  auto mng = func_graph->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  const auto &sub_graphs = mng->func_graphs();
+  for (const auto &sub_graph : sub_graphs) {
+    if (sub_graph == nullptr) {
+      continue;
+    }
+    auto nodes = TopoSort(sub_graph->get_return());
+    for (const auto &node : nodes) {
+      if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
         continue;
       }
-      auto nodes = TopoSort(sub_graph->get_return());
-      for (const auto &node : nodes) {
-        if (!node->isa<CNode>() || !AnfUtils::IsRealKernel(node)) {
-          continue;
-        }
-        if (GetCNodeTarget(node) != kAscendDevice) {
-          all_support = false;
-          continue;
-        }
-        if (GetCNodePrimitive(node) == nullptr) {
-          continue;
-        }
-        if (!transform::ConvertCheck(node)) {
-          all_support = false;
-          common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue<std::string>(kCPUDevice), node);
-          MS_LOG(DEBUG) << node->fullname_with_scope() << " can not find adpt, run on CPU";
-          continue;
-        }
-        if (!transform::DynamicShapeSupportCheck(node)) {
-          all_support = false;
-          common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
-          MS_LOG(DEBUG) << node->fullname_with_scope() << " not support dynamic shape, will run in KernelGraph";
-          continue;
-        }
-        if (!transform::SinkGraphCheck(node)) {
-          all_support = false;
-          common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
-          MS_LOG(DEBUG) << node->fullname_with_scope() << " have attrs is not ValueNode, will run in KernelGraph";
-        }
+      if (GetCNodeTarget(node) != kAscendDevice) {
+        all_support = false;
+        continue;
+      }
+      if (GetCNodePrimitive(node) == nullptr) {
+        continue;
+      }
+      if (!transform::ConvertCheck(node)) {
+        all_support = false;
+        common::AnfAlgo::SetNodeAttr(kAttrPrimitiveTarget, MakeValue<std::string>(kCPUDevice), node);
+        MS_LOG(DEBUG) << node->fullname_with_scope() << " can not find adpt, run on CPU";
+        continue;
+      }
+      if (!transform::DynamicShapeSupportCheck(node)) {
+        all_support = false;
+        common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
+        MS_LOG(DEBUG) << node->fullname_with_scope() << " not support dynamic shape, will run in KernelGraph";
+        continue;
+      }
+      if (!transform::SinkGraphCheck(node)) {
+        all_support = false;
+        common::AnfAlgo::SetNodeAttr(kAttrGraphSplitGroup, MakeValue<std::string>(kKernelGroup), node);
+        MS_LOG(DEBUG) << node->fullname_with_scope() << " have attrs is not ValueNode, will run in KernelGraph";
       }
     }
-    if (!all_support) {
-      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-    }
-    return all_support;
   }
-  return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
+  if (!all_support) {
+    context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+  }
+  return all_support;
 }
 
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
