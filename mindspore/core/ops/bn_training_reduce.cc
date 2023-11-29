@@ -62,7 +62,7 @@ abstract::TupleShapePtr BNTrainingReduceInferShape(const PrimitivePtr &primitive
 
   ShapeVector sum_shape{abstract::TensorShape::kShapeDimAny};
   ShapeVector square_sum_shape{abstract::TensorShape::kShapeDimAny};
-  if (!IsDynamicRank(shape)) {
+  if (MS_LIKELY(!IsDynamicRank(shape))) {
     // get format
     auto format_opt = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
     if (MS_UNLIKELY(!format_opt.has_value())) {
@@ -72,7 +72,7 @@ abstract::TupleShapePtr BNTrainingReduceInferShape(const PrimitivePtr &primitive
     BNTrainingReduceCheckFormat(primitive, format);
 
     auto c_axis = kInputIndex1;
-    if (format == Format::NHWC && !IsDynamicRank(shape)) {
+    if (format == Format::NHWC) {
       c_axis = shape.size() - kInputIndex1;
     }
     sum_shape[0] = shape[c_axis];
