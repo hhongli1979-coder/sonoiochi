@@ -16,15 +16,19 @@
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include <utility>
 #include <algorithm>
+#include <kernel/rts/rt_kernel_build.h> // need fix
 #include "include/common/utils/parallel_context.h"
 #include "acl/acl_rt.h"
 #include "acl/acl_op_compiler.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
+#include "plugin/device/ascend/hal/hardware/acl_somas.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
+#include "plugin/device/ascend/hal/hardware/acl_stream_assign.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_attr_and_input_convert_regist.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
@@ -233,7 +237,7 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
     output_formats = cand_format.at(kFirstItem).second;
     input_reshape_types.assign(input_num, "");
     output_reshape_types.assign(output_num, "");
-    for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); i++) {
+    for (size_t i = 0; i < input_num; i++) {
       auto input_format = AnfAlgo::GetPrevNodeOutputFormat(kernel, i);
       if ((!transform::AclHelper::CheckDefaultSupportFormat(input_format)) && (kernel_type != HCCL_KERNEL)) {
         MS_LOG(EXCEPTION) << "Aicpu kernel input not support this format: " << input_format
@@ -284,6 +288,21 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
                       << ", output_object_types size: " << output_object_types.size();
   }
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel.get());
+}
+
+void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto nodes = kernel_graph->execution_order();
+  for (auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!IsOneOfPrimitiveCNode(node, {prim::kPrimStreamSend, prim::kPrimStreamRecv})) {
+      continue;
+    }
+    GenerateKernelBuildInfo(node, RT_KERNEL);
+    auto kernel_mod_ptr = kernel::RtOpBuild(node);
+    MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
+    AnfAlgo::SetKernelMod(kernel_mod_ptr, node.get());
+  }
 }
 
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
@@ -348,6 +367,75 @@ void SetAclOpPrecisionMode() {
     MS_LOG(EXCEPTION) << "Acl set op precision mode failed! Error flag is " << ret;
   }
 }
+
+void SelectKernel(const KernelGraphPtr &kernel_graph) {
+  // select kernel
+  const auto &kernels = kernel_graph->execution_order();
+  for (const auto &kernel : kernels) {
+    auto [kernel_type, kernel_info_list] = QueryKernelType(kernel);
+    if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE && !IsPrimitiveCNode(kernel, prim::kPrimCallInline)) {
+      MS_EXCEPTION(TypeError) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
+                              << ", node info: " << kernel->DebugString();
+    }
+    // in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
+    GenerateKernelBuildInfo(kernel, kernel_type);
+    if (kernel_type != ACL_KERNEL && kernel_type != OPAPI_KERNEL && kernel_type != UNKNOWN_KERNEL_TYPE) {
+      auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
+      MS_EXCEPTION_IF_NULL(kernel_info);
+      auto build_info = kernel_info->select_kernel_build_info();
+      MS_EXCEPTION_IF_NULL(build_info);
+      bool find_valid = std::any_of(kernel_info_list.begin(), kernel_info_list.end(),
+                                    [&build_info](const kernel::KernelBuildInfoPtr &item) {
+                                      MS_EXCEPTION_IF_NULL(item);
+                                      return item->IsSimilarityKernelBuildInfo(*build_info);
+                                    });
+      if ((!find_valid) && (kernel_type != HCCL_KERNEL)) {
+        MS_EXCEPTION(TypeError) << "Invalid Kernel Build Info! Kernel type: " << kernel::KernelTypeLabel(kernel_type)
+                                << ", node: " << kernel->fullname_with_scope()
+                                << KernelSelectDebugString(build_info, kernel_info_list);
+      }
+    }
+  }
+  for (auto &child_graph : kernel_graph->child_graph_order()) {
+    SelectKernel(child_graph.lock());
+  }
+}
+
+void InlineSubGraph(const KernelGraphPtr &graph) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+#ifdef ENABLE_DUMP_IR
+  bool save_graphs = context_ptr->CanDump(kIntroductory);
+  if (save_graphs) {
+    std::string file_name = "hwopt_d_before_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph, true, kWholeStack);
+  }
+#endif
+  auto kernel_cnodes = graph->execution_order();
+  for (auto &kernel_cnode : kernel_cnodes) {
+    if (common::AnfAlgo::CheckPrimitiveType(kernel_cnode, prim::kPrimCallInline)) {
+      auto sub_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(kernel_cnode, kAttrKernelGraph);
+      MS_LOG(INFO) << "InlineSubGraph: " << kernel_cnode->fullname_with_scope()
+                   << ", sub graph: " << sub_graph->graph_id() << ", need inline: " << sub_graph->need_inline();
+      auto main_graph = kernel_cnode->func_graph();
+      auto mng = main_graph->manager();
+      auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_cnode->kernel_info());
+      MS_EXCEPTION_IF_NULL(kernel_info);
+      AnfNodePtrList inp(kernel_cnode->inputs().begin() + 1, kernel_cnode->inputs().end());
+      const auto &ref_map = sub_graph->GetRefMap();
+      auto out = AnfAlgo::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(), kernel_info->graph_id(),
+                                   ref_map, graph);
+      (void)mng->Replace(kernel_cnode, out);
+    }
+  }
+  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterInline(graph);
+#ifdef ENABLE_DUMP_IR
+  if (save_graphs) {
+    std::string file_name = "hwopt_d_after_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph, true, kWholeStack);
+  }
+#endif
+}
 }  // namespace
 
 void GeKernelExecutor::Initialize() {
@@ -391,35 +479,13 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     return;
   }
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 0);
+  GEGraphOptimization::GetInstance().ClearMemo();
   GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
-  // select kernel
-  const auto &kernels = kernel_graph->execution_order();
-  for (const auto &kernel : kernels) {
-    auto [kernel_type, kernel_info_list] = QueryKernelType(kernel);
-    if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
-      MS_EXCEPTION(TypeError) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
-                              << ", node info: " << kernel->DebugString();
-    }
-    // in this func, no select process, acl/aicpu/host kernel may not support pre node's format.
-    GenerateKernelBuildInfo(kernel, kernel_type);
-    if (kernel_type != ACL_KERNEL && kernel_type != OPAPI_KERNEL) {
-      auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel->kernel_info());
-      MS_EXCEPTION_IF_NULL(kernel_info);
-      auto build_info = kernel_info->select_kernel_build_info();
-      MS_EXCEPTION_IF_NULL(build_info);
-      bool find_valid = std::any_of(kernel_info_list.begin(), kernel_info_list.end(),
-                                    [&build_info](const kernel::KernelBuildInfoPtr &item) {
-                                      MS_EXCEPTION_IF_NULL(item);
-                                      return item->IsSimilarityKernelBuildInfo(*build_info);
-                                    });
-      if ((!find_valid) && (kernel_type != HCCL_KERNEL)) {
-        MS_EXCEPTION(TypeError) << "Invalid Kernel Build Info! Kernel type: " << kernel::KernelTypeLabel(kernel_type)
-                                << ", node: " << kernel->fullname_with_scope()
-                                << KernelSelectDebugString(build_info, kernel_info_list);
-      }
-    }
-  }
+  SelectKernel(kernel_graph);
+  GEGraphOptimization::GetInstance().ClearMemo();
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph);
+  InlineSubGraph(kernel_graph);
+  OptimizeExecutionOrder(NOT_NULL(graph));
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
 }
 
@@ -453,6 +519,62 @@ void GeKernelExecutor::LaunchDeviceLibrary() {
   }
   MS_LOG(DEBUG) << "Status record: end launch device library.";
 }
+
+void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) {
+  MS_LOG(DEBUG) << "Status record: start stream assign.";
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  // stream assign
+  auto nodes = kernel_graph->execution_order();
+  AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph));
+  CreateEventKernelMod(kernel_graph);
+  kernel_graph->PrintGraphExecuteOrder();
+  MS_LOG(DEBUG) << "Status record: end stream assign.";
+}
+
+void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  DoStreamAssign(kernel_graph);
+  // somas
+  MS_LOG(DEBUG) << "Status record: start do somas.";
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
+    auto somas = std::make_shared<AclSomas>();
+    bool ret = somas->Assign(kernel_graph);
+    if (ret) {
+      MS_LOG(INFO) << "Somas allocate success for graph " << kernel_graph->graph_id()
+                   << " somas size: " << kernel_graph->somas_whole_block_size();
+    } else if (somas->IsSupportSomas(*kernel_graph)) {
+      MS_LOG(WARNING) << "Somas allocate failed for graph " << kernel_graph->graph_id();
+    }
+  }
+  MS_LOG(DEBUG) << "Status record: end do somas.";
+}
+
+void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_graph = graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
+  auto execution_order = kernel_graph->execution_order();
+  kernel_graph->EnableRuntimeCache();
+  common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
+  kernel_graph->DisableRuntimeCache();
+  kernel_graph->set_execution_order(execution_order);
+  MS_LOG(DEBUG) << "Status record: end optimize execution order. graph id: " << kernel_graph->graph_id();
+}
+
+namespace {
+bool NeedSyncRun() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
+}
+}  // namespace
 
 void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
@@ -490,18 +612,19 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
       nop_op_to_memcpy_.insert(node);
     }
   }
+  if (!NeedSyncRun()) {
+    DoSomas(NOT_NULL(graph));
+  }
 
   // load aicpu so
   LaunchDeviceLibrary();
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 1);
 }
 
-bool GeKernelExecutor::PySyncRuning() const {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
+bool GeKernelExecutor::PySyncRuning(size_t stream_id) const {
   MS_EXCEPTION_IF_NULL(res_manager_);
-  if (ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) == false) {
-    return true;
+  if (NeedSyncRun() && !res_manager_->SyncStream(stream_id)) {
+    return false;
   }
 
   bool ret = true;
@@ -557,6 +680,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+    stream_id = kDefaultStreamIndex;
   }
   MS_EXCEPTION_IF_NULL(stream);
   bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(kernel);
@@ -586,8 +710,8 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       return false;
     }
   }
-  // for PyNative Sync Run mode
-  return PySyncRuning();
+  // for Sync Run mode
+  return PySyncRuning(stream_id);
 }
 
 bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_type,
