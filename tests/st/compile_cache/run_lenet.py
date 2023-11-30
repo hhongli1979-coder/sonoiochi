@@ -56,7 +56,7 @@ class LeNet(nn.Cell):
 
 
 def train(net, data, label):
-    learning_rate = 0.01
+    lyarning_rate = 0.01
     momentum = 0.9
 
     optimizer = Momentum(filter(lambda x: x.requires_grad, net.get_parameters()), learning_rate, momentum)
