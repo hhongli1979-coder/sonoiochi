@@ -28,6 +28,8 @@ OpFactory<T> &OpFactory<T>::Get() {
 
 template <typename T>
 std::shared_ptr<T> OpFactory<T>::Create(const string &name, const string &device) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostCreateOp,
+                                     name, false);
   auto iter = op_creator_.find(device);
   if (iter == op_creator_.end()) {
     MS_LOG(EXCEPTION) << "Not found op " << name << " on device " << device;

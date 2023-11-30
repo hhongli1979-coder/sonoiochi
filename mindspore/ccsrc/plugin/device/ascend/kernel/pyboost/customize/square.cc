@@ -40,14 +40,16 @@ void SquareAscendCall(const device::DeviceContext *device_context, const tensor:
 tensor::TensorPtr SquareAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor) {
   OpRunner::InferOpOutput(op, x_tensor);
   // No need to convert input
+  runtime::DeviceAddressUtils::CreateInputAddress(op->device_context(), x_tensor, "x_tensor");
+  PrepareOpOutputs(op->device_context(), op->outputs());
   // Async
   DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, x_tensor]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    runtime::DeviceAddressUtils::CreateInputAddress(device_context, x_tensor, "x_tensor");
+    runtime::DeviceAddressUtils::MallocForInput(device_context, x_tensor, "x_tensor");
     // Malloc for output tensors
-    PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
+    MallocOpOutputs(device_context, outputs);
     SquareAscendCall(device_context, x_tensor, outputs);
   }));
   return op->output(0);

@@ -43,6 +43,7 @@ enum class ProfilerStage {
   kRunGraph,
   kRunGradGraph,
   kRunOp,
+  kPyBoost,
   kAsnumpy,
   kCompileGradGraph,
   kWaitPipeline,
@@ -75,6 +76,7 @@ enum class ProfilerEvent {
   kKernelInferDataSync,
 
   // PyNative Pipeline
+  kPyNativeAsyncWait,
   kPyNativeFrontendTask,
   kPyNativeBackendTask,
   kPyNativeDeviceTask,
@@ -88,6 +90,20 @@ enum class ProfilerEvent {
   kPyNativeGradUpdateSens,
   kPyNativeGradClearTopCell,
   kPyNativeGradClearAutoGradCell,
+  // PyBoost inner event
+  kPyBoostDispatch,
+  kPyBoostCreateOp,
+  kPyBoostCast,
+  kPyBoostInfer,
+  kPyBoostCreateTensor,
+  kPyBoostCreateInputAddress,
+  kPyBoostCreateOutputAddress,
+  kPyBoostMallocInput,
+  kPyBoostMallocOutput,
+  kPyBoostAclnn,
+  kPyBoostAclnnGenCache,
+  kPyBoostAclnnCacheMiss,
+  kPyBoostAclnnRun,
 };
 
 #define PROFILER_START(start_time)                                          \

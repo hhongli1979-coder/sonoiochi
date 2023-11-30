@@ -138,6 +138,8 @@ struct PyBoost {
 
   template <typename... T>
   static auto SetPyBoostCastForInputs(const FrontendOpRunInfoPtr &op_run_info, T... t) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostCast,
+                                       op_run_info->base_op_run_info.op_name, false);
     MS_EXCEPTION_IF_NULL(op_run_info);
     // For auto grad use
     op_run_info->op_grad_info->input_value = {OptionalToValue(t)...};

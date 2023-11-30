@@ -41,14 +41,17 @@ tensor::TensorPtr UpsampleNearest1dAscendCustomize(const std::shared_ptr<OpRunne
 
   std::vector<int64_t> output_size_vector = ConvertValueTupleToVector<int64_t>(output_size);
 
+  runtime::DeviceAddressUtils::CreateInputAddress(op->device_context(), input_tensor, "input_tensor");
+  PrepareOpOutputs(op->device_context(), op->outputs());
+
   // Async
   DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, input_tensor, output_size_vector]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    runtime::DeviceAddressUtils::CreateInputAddress(device_context, input_tensor, "input_tensor");
+    runtime::DeviceAddressUtils::MallocForInput(device_context, input_tensor, "input_tensor");
     // Malloc for output tensors
-    PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
+    MallocOpOutputs(device_context, outputs);
     UpsampleNearest1dAscendCall(op->primitive(), device_context, input_tensor, output_size_vector, outputs);
   }));
   return op->output(0);

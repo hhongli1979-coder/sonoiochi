@@ -51,9 +51,13 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
   static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
                                                      const tensor::TensorPtr &tensor, const std::string &input_name);
+  static void MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
+                             const std::string &input_name);
   static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
                                                      const std::optional<tensor::TensorPtr> &val,
                                                      const std::string &input_name);
+  static void MallocForInput(const DeviceContext *device_context, const std::optional<tensor::TensorPtr> &val,
+                             const std::string &input_name);
   static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context, const ScalarPtr &scalar_value,
                                                      const std::string &input_name);
   static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
@@ -73,15 +77,16 @@ class BACKEND_EXPORT DeviceAddressUtils {
                                                                         const std::vector<tensor::TensorPtr> &tensors,
                                                                         const std::string &input_name,
                                                                         bool need_ret_address = false);
-
-  static void CreateOutputTensorAddress(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
-                                        const std::string &output_name, const std::string &format = "");
+  static void MallocForInput(const DeviceContext *device_context,
+                                                  const std::vector<tensor::TensorPtr> &tensors, const std::string &name);
 
   static device::DeviceAddressPtr CreateOutputTensorAddress(const DeviceContext *device_context,
                                                             const tensor::TensorPtr &tensor,
-                                                            const pynative::DeviceAddressPromisePtr &promise,
                                                             const std::string &output_name,
                                                             const std::string &format = "");
+
+  static void MallocForOutput(const DeviceContext *device_context, const tensor::TensorPtr &tensor,
+                              const std::string &output_name);
 
   static device::DeviceAddressPtr CreateWorkspaceAddress(const DeviceContext *device_context,
                                                          const size_t &workspace_size);

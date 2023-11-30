@@ -154,6 +154,8 @@ void AsyncQueue::Wait() {
   if (worker_ == nullptr) {
     return;
   }
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeAsyncWait,
+                                     name_, false);
   if (current_level_ == kThreadWaitLevel::kLevelUnknown) {
     // cppcheck-suppress unreadVariable
     std::unique_lock<std::mutex> lock(level_mutex_);

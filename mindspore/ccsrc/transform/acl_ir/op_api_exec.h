@@ -27,6 +27,7 @@
 #include "transform/acl_ir/op_api_convert.h"
 #include "transform/acl_ir/op_api_cache.h"
 #include "transform/acl_ir/acl_allocator.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace transform {
@@ -132,7 +133,7 @@ class ReleaseCall {
 
 // For normal generate executor.
 #define GEN_EXECUTOR(aclnn_api, ...)                                                                              \
-  [](const char *api_name, const std::string &workspace_api_name, const auto &... args) -> auto {                 \
+  [](const char *api_name, const std::string &workspace_api_name, const auto &...args) -> auto{                   \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
       MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
@@ -145,6 +146,8 @@ class ReleaseCall {
     if (HitCache(api_name, executor_addr, workspace_size_addr, args...)) {                                        \
       return std::make_tuple(workspace_size, executor, release_func);                                             \
     }                                                                                                             \
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,                                        \
+                                       runtime::ProfilerEvent::kPyBoostAclnnCacheMiss, api_name, false);         \
     auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
     if (init_mem_func) {                                                                                          \
       init_mem_func(nullptr, false);                                                                              \
@@ -164,7 +167,7 @@ class ReleaseCall {
 
 // For custom generate executor.
 #define GEN_EXECUTOR_CUST(aclnn_api, ...)                                                                         \
-  [](const std::string &workspace_api_name, auto &... args) -> auto {                                             \
+  [](const std::string &workspace_api_name, auto &...args) -> auto{                                               \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
       MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
@@ -195,20 +198,22 @@ class ReleaseCall {
   (aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
 // Async run op.
-#define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func)  \
-  do {                                                                                                   \
-    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                          \
-    if (op_api_func == nullptr) {                                                                        \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                    \
-    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
-    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
-    if (api_ret != 0) {                                                                                  \
-      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \
-    }                                                                                                    \
-    if (release_func != nullptr) {                                                                       \
-      release_func();                                                                                    \
-    }                                                                                                    \
+#define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func)      \
+  do {                                                                                                       \
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostAclnnRun, \
+                                       aclnn_api, false);                                                    \
+    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                              \
+    if (op_api_func == nullptr) {                                                                            \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!";     \
+    }                                                                                                        \
+    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                                \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                       \
+    if (api_ret != 0) {                                                                                      \
+      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();               \
+    }                                                                                                        \
+    if (release_func != nullptr) {                                                                           \
+      release_func();                                                                                        \
+    }                                                                                                        \
   } while (false)
 
 // Sync run op.
