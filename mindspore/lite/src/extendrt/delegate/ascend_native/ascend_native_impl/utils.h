@@ -30,7 +30,6 @@
 #define MAX_CROSS_ELEMS (ASCEND_UB_NUM_ELEM / (ASCEND_CROSS_NUM_ELEM))
 #define ACEND_LB_UB_BUFFER_SIZE = 25600;
 // 938 for FP16
-#define CeilDiv(x, y) ((x + y - 1) / y)
 
 namespace mindspore::ascend_native {
 void *CreateStream();
@@ -53,5 +52,9 @@ void printChecksumFp16(void *x, size_t elem_num, void *stream);
 void printChecksumFp32(void *x, size_t elem_num, void *stream);
 void printChecksumInt32(void *x, size_t elem_num, void *stream);
 void PrintInfo(void *stream);
+template <typename T>
+T CeilDiv(T x, T y) {
+  return (x + y - 1) / y;
+}
 }  // namespace mindspore::ascend_native
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_UTILS_H_

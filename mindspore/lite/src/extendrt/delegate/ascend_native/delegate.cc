@@ -172,11 +172,11 @@ void AscendNativeDelegate::CreateInputKernelTensors(const CNodePtr &cnode,
   input_tensors->clear();
   auto input_nodes = FuncGraphUtils::GetNodeInputs(cnode);
   for (auto &tensor_id : input_nodes) {
-    auto it = std::find_if(kernel_list_.begin(), kernel_list_.end(),
-                           [&tensor_id](const KernelWithIndexAndTensor &k) { return k.kernel_index == tensor_id; });
+    auto iter = std::find_if(kernel_list_.begin(), kernel_list_.end(),
+                             [&tensor_id](const KernelWithIndexAndTensor &ki) { return ki.kernel_index == tensor_id; });
     // tensor already created - use the same tensor
-    if (it != kernel_list_.end()) {
-      input_tensors->push_back(it->tensor_info);
+    if (iter != kernel_list_.end()) {
+      input_tensors->push_back(iter->tensor_info);
     } else {
       auto tensor_info = anfTensorToTensorInfo(tensor_id);
       if (tensor_info == nullptr) {
@@ -204,75 +204,6 @@ void AscendNativeDelegate::CreateOutputKernelTensors(const CNodePtr &cnode,
       auto tensor_info = anfTensorToTensorInfo(tensor_id);
       output_tensors->push_back(tensor_info);
       kernel_list_.push_back(KernelWithIndexAndTensor(tensor_id, tensor_info));
-    }
-  }
-}
-
-std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const std::shared_ptr<AnfNode> &node) {
-  // step I - Convert to cnode
-  if (!node->isa<CNode>()) {
-    MS_LOG(ERROR) << "AscendNativeDelegate::CreateKernel not a cnode";
-    return nullptr;
-  }
-  auto cnode = node->cast<CNodePtr>();
-  if (cnode == nullptr) {
-    MS_LOG(ERROR) << "AscendNativeDelegate::CreateKernel cnode is nullptr";
-    return nullptr;
-  }
-  auto stream = ascend_native::CreateStream();
-  auto allocator = std::make_shared<DelegateAllocator>(stream);
-  // step II - Prepare kernel attributes
-  std::vector<kernel::InferTensor *> input_tensors;
-  CreateInputKernelTensors(cnode, &input_tensors, allocator);
-  std::vector<kernel::InferTensor *> output_tensors;
-  CreateOutputKernelTensors(cnode, &output_tensors, allocator);
-  kernel::InferPrimitive primitive;
-  primitive.base_operator = CreateOperatorByCNode(cnode);
-  primitive.cnode = cnode;
-  auto kernel_name = cnode->fullname_with_scope();
-  auto node_type = primitive.base_operator->name();
-
-  if (node_type == ops::kNameAscendNativeComposite) {
-    auto kernel = std::make_shared<kernel::AscendNativeCompositeKernel>(input_tensors, output_tensors, primitive,
-                                                                        ascend_native_ctx_.get(), stream, kernel_name);
-    int idx = static_cast<int>(GetValue<int64_t>(primitive.base_operator->GetAttr("group")));
-    auto func_graph = helper_->GetSbg(idx)->func_graph();
-    kernel->set_func_graph(func_graph);
-    kernel->set_stream(stream);
-    return kernel;
-  } else {
-    // create base kernel for debug
-    auto orig_node_type = node_type;
-    // step III - Create Ascend native Kernel
-    auto &plugin_factory = kernel::AscendNativeRegistrationFactory::Get();
-    if (node_type != ops::kNameCopy) {
-      node_type = ops::kNameAscendNativeStub;
-    }
-    if (plugin_factory.HasKey(node_type)) {
-      kernel::AscendNativeBaseKernel *ascend_native_op = plugin_factory.GetCreator(node_type)(
-        input_tensors, output_tensors, primitive, ascend_native_ctx_.get(), stream, node_type);
-      if (ascend_native_op == nullptr) {
-        return nullptr;
-      }
-      auto ker = std::shared_ptr<kernel::AscendNativeBaseKernel>(ascend_native_op);
-      if (!ker->IsWeightInputHanledInner()) {
-        auto in_tensors = ker->in_tensors();
-        for (auto &t : in_tensors) {
-          if (t->IsConst() && t->device_data() != nullptr) {
-            t->set_device_data(ascend_native::MallocCopy(t->data(), t->Size(), const_cast<void *>(stream)));
-          }
-        }
-      }
-      if (node_type == "AscendNativeStub") {
-        ker->set_name(orig_node_type);
-      } else {
-        ker->set_name(kernel_name);
-      }
-      ker->set_stream(stream);
-      return ker;
-    } else {
-      MS_LOG(WARNING) << "Unsupported op type for ascend native. kernel name:" << kernel_name << " type:" << node_type;
-      return nullptr;
     }
   }
 }
@@ -340,6 +271,7 @@ std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const ker
       return nullptr;
     }
   }
+  return nullptr;
 }
 
 ExtendDelegate *AscendDelegateCreator(const std::shared_ptr<Context> &, const ConfigInfos &) {

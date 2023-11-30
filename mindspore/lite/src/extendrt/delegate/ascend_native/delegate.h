@@ -39,7 +39,6 @@ class AscendNativeDelegate : public ExtendDelegate {
 
   bool IsDelegateNode(const std::shared_ptr<AnfNode> &node) override;
 
-  std::shared_ptr<kernel::BaseKernel> CreateKernel(const std::shared_ptr<AnfNode> &node) override;
   std::shared_ptr<kernel::BaseKernel> CreateKernel(const kernel::KernelSpec &spec,
                                                    const std::vector<InferTensor *> &inputs,
                                                    const std::vector<InferTensor *> &outputs,

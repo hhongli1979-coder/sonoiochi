@@ -268,10 +268,18 @@ int EncoderTensorRT::AddInnerOp(TensorRTContext *ctx) {
 
   if (encoder_input_idx != -1 && encoder_op->get_use_past() == false) {
     eft = true;
-    AddVsl(encoder_input_idx, input_number, ctx, inputTensors, input_tensor->getName());
+    auto ret = AddVsl(encoder_input_idx, input_number, ctx, inputTensors, input_tensor->getName());
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << " AddVsl failed";
+      return RET_ERROR;
+    }
   }
   if (runtime_->IsTransformerOptimizeSigma()) {
-    AddVslByBatchValidLength(input_number - 1, ctx, inputTensors, input_tensor->getName());
+    auto ret = AddVslByBatchValidLength(input_number - 1, ctx, inputTensors, input_tensor->getName());
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << " AddVslByBatchValidLength failed";
+      return RET_ERROR;
+    }
   }
   auto compute_type = runtime_->GetRuntimePrecisionMode();
   auto plugin = std::make_shared<EncoderPlugin>(input_tensor->getName(), compute_type, encoder_op, cublas_handle, eft,

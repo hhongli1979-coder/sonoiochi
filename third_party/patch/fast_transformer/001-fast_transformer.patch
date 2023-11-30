@@ -612632,7 +612632,7 @@ index 0000000..6cd04bf
 +        from_tensor = input_after_emmbeding;
 +    }
 +    if (query_layer_) {
-+        T* emmbeding_table = reinterpret_cast<T*>(inputs[in_len - 4]);
++        T* emmbeding_table = reinterpret_cast<T*>(inputs[emmbeding_idx]);
 +        invokeVocabEmbedding(const_cast<const int*>(reinterpret_cast<int*>(inputs[5])),
 +                             const_cast<const T*>(emmbeding_table),
 +                             reinterpret_cast<T*>(compress_buffer),

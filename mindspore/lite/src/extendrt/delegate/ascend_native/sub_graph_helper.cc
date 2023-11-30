@@ -96,13 +96,12 @@ void AnSubGraph::FixGroup(SubGraphHelperPtr helper) {
       inputs.push_back(para);
       // replace all function node input to user func_graph inputs
       for (const auto &node : func_graph_->nodes()) {
-        if (node->isa<CNode>()) {
-          const auto &cnode = node->cast<CNodePtr>();
-          for (size_t j = 1; j < cnode->inputs().size(); j++) {
-            const auto &node_in = cnode->input(j);
-            if (node_in == input) {
-              cnode->set_input(j, para);
-            }
+        if (!node->isa<CNode>()) continue;
+        const auto &cnode = node->cast<CNodePtr>();
+        for (size_t j = 1; j < cnode->inputs().size(); j++) {
+          const auto &node_in = cnode->input(j);
+          if (node_in == input) {
+            cnode->set_input(j, para);
           }
         }
       }
@@ -403,39 +402,37 @@ void SubGraphHelper::FixAllNodes(const AnfNodePtrList &nodes) {
   // set up outputs
   SetOutputsAndAbstract(nodes);
   for (const auto &node : nodes) {
-    if (node->isa<CNode>()) {
-      int cnode_group = FindSubGraph(node);
-      auto cnode = node->cast<CNodePtr>();
-      for (size_t i = 1; i < cnode->inputs().size(); i++) {
-        auto const &input = cnode->input(i);
-        if (input->isa<CNode>()) {
-          auto cinput = input->cast<CNodePtr>();
-          int in_group = FindSubGraph(input);
-          ops::Copy::CopyFormatType oper = ops::Copy::CopyFormatType::NONE;
-          if (cnode_group < 0) {
-            oper = ops::Copy::CopyFormatType::DEVICE_HOST;
+    if (!node->isa<CNode>()) continue;
+    int cnode_group = FindSubGraph(node);
+    auto cnode = node->cast<CNodePtr>();
+    for (size_t i = 1; i < cnode->inputs().size(); i++) {
+      auto const &input = cnode->input(i);
+      if (!input->isa<CNode>()) continue;
+      auto cinput = input->cast<CNodePtr>();
+      int in_group = FindSubGraph(input);
+      ops::Copy::CopyFormatType oper = ops::Copy::CopyFormatType::NONE;
+      if (cnode_group < 0) {
+        oper = ops::Copy::CopyFormatType::DEVICE_HOST;
+      }
+      if ((in_group >= 0) && (in_group != cnode_group)) {
+        auto in_cnode = GetCNode(in_group);
+        if (GetOutputsCount(in_group) > 1) {
+          int id = GetOutputId(in_group, cinput);
+          if (id < 0) {
+            MS_LOG(ERROR) << "cannot find input " << input->fullname_with_scope() << " in group " << in_group
+                          << "output list";
+            return;
           }
-          if ((in_group >= 0) && (in_group != cnode_group)) {
-            auto in_cnode = GetCNode(in_group);
-            if (GetOutputsCount(in_group) > 1) {
-              int id = GetOutputId(in_group, cinput);
-              if (id < 0) {
-                MS_LOG(ERROR) << "cannot find input " << input->fullname_with_scope() << " in group " << in_group
-                              << "output list";
-                return;
-              }
-              auto connect_node = CreateGetItemAndCopyUnique(in_cnode, id, cinput, oper);
-              if (connect_node == nullptr) {
-                MS_LOG(ERROR) << "could not create nodes";
-                return;
-              }
-              UpdateInput(cnode, i, connect_node);
-            } else {
-              CNodePtr in;
-              auto connect_node = CreateGetItemAndCopyUnique(in_cnode, 0, in, oper);
-              UpdateInput(cnode, i, connect_node);
-            }
+          auto connect_node = CreateGetItemAndCopyUnique(in_cnode, id, cinput, oper);
+          if (connect_node == nullptr) {
+            MS_LOG(ERROR) << "could not create nodes";
+            return;
           }
+          UpdateInput(cnode, i, connect_node);
+        } else {
+          CNodePtr in;
+          auto connect_node = CreateGetItemAndCopyUnique(in_cnode, 0, in, oper);
+          UpdateInput(cnode, i, connect_node);
         }
       }
     }
