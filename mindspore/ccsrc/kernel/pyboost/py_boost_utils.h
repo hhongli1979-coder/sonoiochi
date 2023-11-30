@@ -177,6 +177,13 @@ class PyboostKernelExtraFuncRegistrar {
 #define REG_PYBOOST_KERNEL_EXTRA_FUN(op_name, func) \
   static PyboostKernelExtraFuncRegistrar g_##op_name##PyboostKernelExtraFunc(#op_name, std::make_shared<func>());
 
+template <typename T>
+ValueTuplePtr ConvertVectorToValueTuple(const std::vector<T> &values) {
+  std::vector<ValuePtr> result;
+  std::transform(values.begin(), values.end(), std::back_inserter(result), [](const T& t) { return MakeValue(t); });
+  MS_LOG(DEBUG) << "Convert ValueTuple to vector " << result;
+  return std::make_shared<ValueTuple>(result);
+}
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
