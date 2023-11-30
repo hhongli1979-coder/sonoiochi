@@ -113,10 +113,13 @@ class MatMulAllReduceInfer : public abstract::OpInferBase {
     return std::make_shared<abstract::Shape>(ret_shape);
   }
 
-  TypePtr InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const override {
-    constexpr auto kMatMulInputNum = 2;
-    auto op_name = prim->name();
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+    constexpr auto kMatMulAllReduceInputNum = 2;
+    auto op_name = primitive->name();
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual,
+                                             kMatMulAllReduceInputNum, op_name);
     auto x = CheckAndConvertUtils::CheckArgs<abstract::AbstractTensor>(op_name, input_args, 0);
+
     MS_EXCEPTION_IF_NULL(x);
     MS_EXCEPTION_IF_NULL(x->element());
     MS_EXCEPTION_IF_NULL(x->element()->GetTypeTrack());
@@ -133,23 +136,14 @@ class MatMulAllReduceInfer : public abstract::OpInferBase {
                               << "', the type of 'x2' should be same as 'x1', but got 'x1' with type Tensor["
                               << x_type->ToString() << "] and 'x2' with type Tensor[" << y_type->ToString() << "].";
     }
-    if (prim->HasAttr("cast_type")) {
-      auto out_type = prim->GetAttr("cast_type");
-      MS_EXCEPTION_IF_NULL(out_type);
-      if (!out_type->isa<Type>()) {
-        MS_EXCEPTION(ValueError) << "MatMul cast_type must be a `Type`";
-      }
-      x_type = out_type->cast<TypePtr>();
-    }
 
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
-    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
     std::set<TypePtr> valid_types = {kFloat16, kBFloat16};
     std::map<std::string, TypePtr> types;
     (void)types.emplace("x", input_args[kInputIndex0]->BuildType());
     (void)types.emplace("y", input_args[kInputIndex1]->BuildType());
-    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
+    (void)CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, primitive->name());
     return x_type;
   }
 };
