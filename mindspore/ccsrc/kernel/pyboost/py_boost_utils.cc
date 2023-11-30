@@ -20,6 +20,7 @@
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
 #include "runtime/pynative/op_executor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace kernel {
@@ -128,6 +129,8 @@ device::DeviceAddressPtr PyBoostUtils::ContiguousByDeviceAddress(const device::D
                                                                  const TensorStorageInfoPtr &old_storage_info) {
   MS_EXCEPTION_IF_NULL(old_device_address);
   MS_EXCEPTION_IF_NULL(old_storage_info);
+
+  GilReleaseWithCheck gil_release;
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {old_device_address->device_name(), old_device_address->device_id()});
