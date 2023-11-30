@@ -17,7 +17,9 @@
 #ifndef MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_EIGEN_UTIL_H_
 #define MINDSPORE_LITE_TOOLS_CONVERTER_QUANTIZER_EIGEN_UTIL_H_
 
+#ifndef MSLITE_DISABLE_EIGEN
 #include <Eigen/Dense>
+#endif
 #include <vector>
 #include "ir/tensor.h"
 #include "include/api/types.h"
@@ -26,6 +28,7 @@
 namespace mindspore::lite::quant {
 template <typename T>
 int CalculateHessianMatrix(void *x, void *y, int64_t m, int64_t n, bool transpose = false) {
+#ifndef MSLITE_DISABLE_EIGEN
   CHECK_NULL_RETURN(x);
   CHECK_NULL_RETURN(y);
   auto input_x = reinterpret_cast<T *>(x);
@@ -46,11 +49,13 @@ int CalculateHessianMatrix(void *x, void *y, int64_t m, int64_t n, bool transpos
       *(output_y + i * deep + j) = result(i, j);
     }
   }
+#endif
   return RET_OK;
 }
 
 template <typename T>
 int CalculateCholesky(const void *x, void *y, std::vector<int64_t> dims, bool upper = false) {
+#ifndef MSLITE_DISABLE_EIGEN
   CHECK_NULL_RETURN(x);
   CHECK_NULL_RETURN(y);
   auto input_x = reinterpret_cast<const T *>(x);
@@ -93,11 +98,13 @@ int CalculateCholesky(const void *x, void *y, std::vector<int64_t> dims, bool up
       }
     }
   }
+#endif
   return RET_OK;
 }
 
 template <typename T>
 int CalculateCholeskyInverse(void *x, void *y, int64_t n, bool upper = false) {
+#ifndef MSLITE_DISABLE_EIGEN
   CHECK_NULL_RETURN(x);
   CHECK_NULL_RETURN(y);
   auto input_x = reinterpret_cast<T *>(x);
@@ -115,6 +122,7 @@ int CalculateCholeskyInverse(void *x, void *y, int64_t n, bool upper = false) {
       *(output_y + i * n + j) = result(i, j);
     }
   }
+#endif
   return RET_OK;
 }
 }  // namespace mindspore::lite::quant

@@ -2,7 +2,16 @@ file(GLOB DECOMPOSER
         ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
         )
 set_property(SOURCE ${DECOMPOSER} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
-add_library(decomposer_mid OBJECT ${DECOMPOSER})
 
-add_dependencies(decomposer_mid fbs_src)
-add_dependencies(decomposer_mid fbs_inner_src)
+if(NOT MSLITE_TARGET_SITEAI)
+    set(MSLITE_SIMPLEST_CLOUD_INFERENCE off)
+else()
+    get_property(MSLITE_SIMPLEST_CLOUD_INFERENCE GLOBAL PROPERTY MSLITE_SIMPLEST_CLOUD_INFERENCE)
+endif()
+
+if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
+    add_library(decomposer_mid OBJECT ${DECOMPOSER})
+
+    add_dependencies(decomposer_mid fbs_src)
+    add_dependencies(decomposer_mid fbs_inner_src)
+endif()
