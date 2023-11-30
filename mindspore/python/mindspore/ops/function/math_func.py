@@ -86,6 +86,9 @@ import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.auto_generate import add
 from mindspore.ops.auto_generate.gen_pyboost_func import neg as neg_tensor
+from mindspore.ops.auto_generate.gen_pyboost_func import greater as tensor_gt
+from mindspore.ops.auto_generate.gen_pyboost_func import greater_equal as tensor_ge
+
 
 @constexpr
 def _make_tensor(val, dtype):
@@ -120,8 +123,6 @@ tensor_exp = P.Exp()
 tensor_expm1 = P.Expm1()
 tensor_lt = P.Less()
 tensor_le = P.LessEqual()
-tensor_gt = P.Greater()
-tensor_ge = P.GreaterEqual()
 transpose_ = P.Transpose()
 not_equal_ = P.NotEqual()
 cast_ = P.Cast()

@@ -6,7 +6,7 @@ greater_equal:
             #type_cast: number
         y:
             dtype: tensor
-            #type_cast: number
+            type_cast: number
     args_signature:
         dtype_group: (x, y)
     returns:
@@ -14,4 +14,4 @@ greater_equal:
             dtype: tensor
             type_cast: bool
     dispatch:
-        enable: False
+        enable: True
