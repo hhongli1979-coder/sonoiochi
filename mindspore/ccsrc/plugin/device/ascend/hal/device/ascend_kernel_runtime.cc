@@ -386,7 +386,7 @@ bool AscendKernelRuntime::Init() {
                       << "1. You can set OpExecuteTimeout via mindspore.set_context(op_timeout=int)."
                       << "2. You can set NotifyWaitTimeout via environment variable HCCL_EXEC_TIMEOUT. ";
     }
-    const uint32_t reserve_time = 180;
+    const uint32_t reserve_time = 1800;
     uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
     auto acl_ret = aclrtSetOpWaitTimeout(op_wait_timeout);
     if (acl_ret != ACL_SUCCESS) {
