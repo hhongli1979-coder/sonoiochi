@@ -57,7 +57,7 @@ void EnableKVCacheFusion(std::vector<opt::PassPtr> *fusions) {
 }
 
 void EnableMatMulAllReduceFusion(std::vector<opt::PassPtr> *fusions) {
-  fusions->push_back(std::make_shared<opt::FlashAttentionFusion>());
+  fusions->push_back(std::make_shared<opt::MatMulAllReduceFusion>());
 }
 
 void EnableFlashAttentionFusion(std::vector<opt::PassPtr> *fusions) {
@@ -79,12 +79,6 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
     {"MatMulAllReduce", std::function<void(std::vector<opt::PassPtr> *)>(EnableMatMulAllReduceFusion)},
     {"KVCache", std::function<void(std::vector<opt::PassPtr> *)>(EnableKVCacheFusion)},
     {"FlashAttention", std::function<void(std::vector<opt::PassPtr> *)>(EnableFlashAttentionFusion)}};
-  // std::map < std::string,
-  //   std::function<void(std::vector<opt::PassPtr> *)> fusion_mappings = {
-  //     {"MatMulAllReduceFusion" : std::bind(&EnableMatMulAllReduceFusion), &AnfTransformForGe, std::placeholders::_1},
-  //     {"KVCache" : std::bind(&EnableKVCacheFusion), &AnfTransformForGe, std::placeholders::_1},
-  //     {"FlashAttention" : std::bind(&EnableFlashAttentionFusion), &AnfTransformForGe, std::placeholders::_1},
-  //   };
   auto plugin_custom_ops = param->ascendGeOptionCfg.plugin_custom_ops;
   MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops;
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end()) {
@@ -121,9 +115,6 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
   if (param->chip_name == "910b") {
     fusions.push_back(std::make_shared<opt::KVCacheQuantPass>());
   }
-  // MS_LOG(INFO) << "using MatmulAllReduce";
-  // fusions.push_back(std::make_shared<opt::MatMulAllReduceFusion>());
-
   for (size_t index = 0; index < fusions.size(); index++) {
     auto pass_ptr = fusions.at(index);
     MS_CHECK_TRUE_RET(pass_ptr != nullptr, RET_ERROR);

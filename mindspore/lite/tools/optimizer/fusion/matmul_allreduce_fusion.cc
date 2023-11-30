@@ -46,7 +46,7 @@ const BaseRef MatMulAllReduceFusion::DefinePattern() const {
 
 CNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &func_graph,
                                                           const AnfNodePtr &node) const {
-  MS_LOG(INFO) << "start create MatMulAllReduce";
+  MS_LOG(DEBUG) << "start create MatMulAllReduce";
   MS_ASSERT(func_graph != nullptr && node != nullptr);
   auto matmul_allreduce_prim = std::make_shared<ops::MatMulAllReduce>();
   MS_CHECK_TRUE_RET(matmul_allreduce_prim != nullptr, nullptr);
@@ -87,13 +87,12 @@ CNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &fu
 
   auto matmul_allreduce_cnode = func_graph->NewCNode(matmul_allreduce_prim_c, {input_x_node, input_y_node});
   matmul_allreduce_cnode->set_abstract(allreduce->abstract()->Clone());
-  MS_LOG(INFO) << "create MatMulAllReduce success.";
+  MS_LOG(DEBUG) << "create MatMulAllReduce success.";
   return matmul_allreduce_cnode;
 }
 
 const AnfNodePtr MatMulAllReduceFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                 const EquivPtr &equiv) const {
-  MS_LOG(DEBUG) << "MatMulAllReduce Process";
   if (func_graph == nullptr || node == nullptr) {
     return nullptr;
   }
@@ -118,8 +117,8 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const FuncGraphPtr &func_graph, 
   auto manager = func_graph->manager();
   MS_CHECK_TRUE_RET(manager != nullptr, nullptr);
 
-  MS_LOG(DEBUG) << "MatMulAllReduce replace";
   (void)manager->Replace(allreduce_cnode, matmul_allreduce_cnode);
+  MS_LOG(DEBUG) << "MatMulAllReduce replace success";
   return matmul_cnode;
 }
 }  // namespace mindspore::opt

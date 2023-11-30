@@ -17,18 +17,18 @@
 #ifndef MINDSPORE_CORE_OPS_FUSION_MATMUL_ALLREDUCE_H_
 #define MINDSPORE_CORE_OPS_FUSION_MATMUL_ALLREDUCE_H_
 #include "ops/base_operator.h"
+#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kMatMulAllReduce = "MatMulAllReduce";
-constexpr auto kReduceOp = "op";
-constexpr auto kCommReuse = "comm_reuse";
-constexpr auto kHcclGroup = "group_hccl_world_group";
-
-class MIND_API MatMulAllReduce : public BaseOperator {
+/// \brief MatMul AllReduce fusion. Refer to Python API @ref mindspore.ops.MatMul for more details.
+class MIND_API MatMulAllReduce : public MatMul {
  public:
   MIND_API_BASE_MEMBER(MatMulAllReduce);
-  MatMulAllReduce() : BaseOperator(kMatMulAllReduce) { InitIOName({"x", "y"}, {"output"}); }
+  /// \brief Constructor.
+  MatMulAllReduce() : MatMul(kMatMulAllReduce) {}
+  /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.MatMulAllReduce for the inputs.
   void Init() const {};
 };
 }  // namespace ops
