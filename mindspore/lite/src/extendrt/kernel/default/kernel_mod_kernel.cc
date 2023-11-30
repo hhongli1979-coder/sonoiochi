@@ -26,16 +26,23 @@ int KernelModKernel::Prepare() {
   if (!InferShapeDone()) {
     return RET_OK;
   }
-  auto inputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
-  auto outputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
-
-  bool ret = kernel_mod_->Init_(this->base_operator_, inputs, outputs);
+  auto inputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
+  auto outputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
+  std::vector<kernel::KernelTensor *> inputs;
+  std::transform(inputs_ptr.begin(), inputs_ptr.end(), inputs.begin(), [](auto input) { return input.get(); });
+  std::vector<kernel::KernelTensor *> outputs;
+  std::transform(outputs_ptr.begin(), outputs_ptr.end(), outputs.begin(), [](auto output) { return output.get(); });
+  bool ret = kernel_mod_->Init(inputs, outputs);
   return ret ? ReSize() : RET_ERROR;
 }
 
 int KernelModKernel::ReSize() {
-  auto inputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
-  auto outputs = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
+  auto inputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(in_tensors_);
+  auto outputs_ptr = CloudTensorUtils::LiteTensorToKernelTensorPtrVec(out_tensors_);
+  std::vector<kernel::KernelTensor *> inputs;
+  std::transform(inputs_ptr.begin(), inputs_ptr.end(), inputs.begin(), [](auto input) { return input.get(); });
+  std::vector<kernel::KernelTensor *> outputs;
+  std::transform(outputs_ptr.begin(), outputs_ptr.end(), outputs.begin(), [](auto output) { return output.get(); });
   return kernel_mod_->Resize(inputs, outputs);
 }
 

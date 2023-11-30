@@ -40,6 +40,7 @@
 #include "tools/optimizer/common/gllo_utils.h"
 #include "extendrt/utils/tensor_utils.h"
 #include "mindspore/lite/src/common/common.h"
+#include "mindspore/core/utils/ms_context.h"
 
 namespace mindspore {
 const size_t tensor_max_size = 0x1000000;
@@ -195,7 +196,15 @@ std::tuple<kernel::KernelModPtr, kernel::KernelArgs> SingleOpInferSession::Build
     args.outputs.push_back(kernel_tensor);
   }
   SetCustomAscendOpAttrs(op);
-  auto ret = kernel_mod->Init_(op, args.inputs, args.outputs);
+
+  std::vector<kernel::KernelTensor *> inputs_kernel_tensor;
+  std::transform((args.inputs).begin(), (args.inputs).end(), inputs_kernel_tensor.begin(),
+                 [](auto input) { return input.get(); });
+  std::vector<kernel::KernelTensor *> outputs_kernel_tensor;
+  std::transform((args.outputs).begin(), (args.outputs).end(), outputs_kernel_tensor.begin(),
+                 [](auto output) { return output.get(); });
+
+  auto ret = kernel_mod->Init(inputs_kernel_tensor, outputs_kernel_tensor);
   MS_LOG(INFO) << "SingleOpInferSession::Kernels ret " << ret;
   if (!ret) {
     MS_LOG(ERROR) << "kernel init failed " << kernel_name;
@@ -206,9 +215,40 @@ std::tuple<kernel::KernelModPtr, kernel::KernelArgs> SingleOpInferSession::Build
     return std::make_tuple(nullptr, kernel::KernelArgs{});
   }
   // remove const input, OM graph data input
-  args.inputs = kernel_mod->GetInputs();
-  args.outputs = kernel_mod->GetOutputs();
+
+  std::vector<kernel::KernelTensorPtr> inputs_ptr;
+  std::vector<kernel::KernelTensorPtr> outputs_ptr;
+  GetInputAndOutputKernelTensor(cnode, kernel_mod, &inputs_ptr, &outputs_ptr);
+  args.inputs = inputs_ptr;
+  args.outputs = outputs_ptr;
   return std::make_tuple(kernel_mod, args);
+}
+
+void GetInputAndOutputKernelTensor(const CNodePtr &cnode, const kernel::KernelModPtr &kernel_mod,
+                                   std::vector<kernel::KernelTensorPtr> *inputs_ptr,
+                                   std::vector<kernel::KernelTensorPtr> *outputs_ptr) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto skip_nop_node = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode);
+  size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  for (size_t i = 0; i < input_num; ++i) {
+    if (common::AnfAlgo::IsNoneInput(cnode, i)) {
+      continue;
+    }
+    auto real_input = session::AnfRuntimeAlgorithm::GetInputGraphIdxByKernelIdx(cnode, i);
+    auto device_address = session::AnfRuntimeAlgorithm::GetPrevNodeOutputAddr(cnode, real_input, skip_nop_node);
+    MS_EXCEPTION_IF_NULL(device_address);
+    const auto &input = device_address->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(input);
+    inputs_ptr->push_back(input);
+  }
+  for (size_t i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
+    auto device_address = session::AnfRuntimeAlgorithm::GetOutputAddr(cnode, i, skip_nop_node);
+    MS_EXCEPTION_IF_NULL(device_address);
+    const auto &output = device_address->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(output);
+    outputs_ptr->push_back(output);
+  }
 }
 
 Status SingleOpInferSession::BuildCustomAscendKernel(const CNodePtr &cnode) {
@@ -481,7 +521,14 @@ Status SingleOpInferSession::OnNewInputShapes(const std::vector<ShapeVector> &ne
   }
   MS_LOG(INFO) << "SingleOpInferSession::Resize";
 
-  if (kernel_mod_->Resize(kernel_args_.inputs, kernel_args_.outputs) != kSuccess) {
+  std::vector<kernel::KernelTensor *> inputs;
+  std::transform((kernel_args_.inputs).begin(), (kernel_args_.inputs).end(), inputs.begin(),
+                 [](auto input) { return input.get(); });
+  std::vector<kernel::KernelTensor *> outputs;
+  std::transform((kernel_args_.outputs).begin(), (kernel_args_.outputs).end(), outputs.begin(),
+                 [](auto output) { return output.get(); });
+
+  if (kernel_mod_->Resize(inputs, outputs) != kSuccess) {
     MS_LOG(ERROR) << "Failed to resize custom ascend kernel";
     return kLiteError;
   }
