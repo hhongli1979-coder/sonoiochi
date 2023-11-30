@@ -2425,5 +2425,29 @@ ValuePtr AnfAlgo::ValueToScalar(const ValuePtr &value, TypeId type_id) {
   }
   return nullptr;
 }
+
+std::string AnfAlgo::ConvertGeTypeToString(::ge::DataType type) {
+  const HashMap<::ge::DataType, std::string> kGeTypeToString = {{::ge::DataType::DT_BOOL, "bool"},
+                                                                {::ge::DataType::DT_INT8, "int8"},
+                                                                {::ge::DataType::DT_INT16, "int16"},
+                                                                {::ge::DataType::DT_INT32, "int32"},
+                                                                {::ge::DataType::DT_INT64, "int64"},
+                                                                {::ge::DataType::DT_UINT8, "uint8"},
+                                                                {::ge::DataType::DT_UINT16, "uint16"},
+                                                                {::ge::DataType::DT_UINT32, "uint32"},
+                                                                {::ge::DataType::DT_UINT64, "uint64"},
+                                                                {::ge::DataType::DT_FLOAT16, "float16"},
+                                                                {::ge::DataType::DT_FLOAT, "float"},
+                                                                {::ge::DataType::DT_DOUBLE, "double"},
+                                                                {::ge::DataType::DT_STRING, "string"},
+                                                                {::ge::DataType::DT_COMPLEX64, "complex64"},
+                                                                {::ge::DataType::DT_COMPLEX128, "complex128"},
+                                                                {::ge::DataType::DT_BF16, "bf16"}};
+
+  if (kGeTypeToString.count(type) != 0) {
+    return kGeTypeToString.at(type);
+  }
+  return "";
+}
 }  // namespace common
 }  // namespace mindspore

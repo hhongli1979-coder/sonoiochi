@@ -74,6 +74,10 @@ void SuperKernelActor::Init() {
       if (device_address->is_ptr_persisted() || graph_->is_dynamic_shape()) {
         continue;
       }
+      auto ref_map = graph_->GetRefMap();
+      if (ref_map.find(output_with_index) != ref_map.end()) {
+        continue;
+      }
       // Free the ptr in device address of output node.
       if (device_address->GetPtr() != nullptr) {
         MS_LOG(ERROR) << "Output node:" << output_node->DebugString() << " has a default ptr, maybe a mem leak.";
@@ -175,6 +179,27 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
   }
 }
 
+void SuperKernelActor::ProcessRefMap() {
+  const auto &output_with_indexs = common::AnfAlgo::GetAllOutputWithIndex(graph_->output());
+  for (const auto &origin_output_with_index : output_with_indexs) {
+    const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(origin_output_with_index);
+    const auto &output_node = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(output_node);
+    if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
+      auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
+      MS_EXCEPTION_IF_NULL(device_address);
+      auto ref_map = graph_->GetRefMap();
+      if (ref_map.find(output_with_index) != ref_map.end()) {
+        auto input_with_index = ref_map[output_with_index];
+        auto input_address = AnfAlgo::GetMutableOutputAddr(input_with_index, false);
+        MS_EXCEPTION_IF_NULL(input_address);
+        device_address->set_ptr(input_address->GetMutablePtr());
+        continue;
+      }
+    }
+  }
+}
+
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
@@ -188,6 +213,7 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
                     << ", kernel graph: " << graph_->ToString();
   }
   FetchInputDeviceTensor(context);
+  ProcessRefMap();
   if (memory_alloc_list_.size() > 0) {
     if (common::IsNeedProfileMemory()) {
       for (auto &device_tensor : memory_alloc_list_) {

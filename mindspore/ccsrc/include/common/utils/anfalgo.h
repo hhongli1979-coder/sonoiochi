@@ -40,6 +40,7 @@
 #include "ops/other_op_name.h"
 #include "ops/sequence_ops.h"
 #include "utils/anf_utils.h"
+#include "graph/types.h"
 
 namespace mindspore {
 namespace common {
@@ -321,6 +322,7 @@ class COMMON_EXPORT AnfAlgo {
   static std::string GetInputName(const CNodePtr &origin_op, size_t input_index);
   static bool IsNoOuputNode(const AnfNodePtr &node);
   static ValuePtr ValueToScalar(const ValuePtr &value, TypeId type_id);
+  static std::string ConvertGeTypeToString(::ge::DataType type);
 };
 
 inline AnfNodePtr CreateShapeVectorNode(const ShapeVector &value) {

@@ -282,6 +282,10 @@ struct GraphSummary {
   size_t stream_num = 0;
   size_t event_num = 0;
   std::vector<ShapeVector> output_shapes = {};
+  std::vector<ge::DataType> output_dtypes = {};
+  // pair<input_index, output_index>
+  std::vector<std::pair<uint32_t, uint32_t>> io_indexes;
+  bool is_static = false;
 
   GraphSummary() = default;
   explicit GraphSummary(const ::ge::CompiledGraphSummaryPtr &graph_summary) {
@@ -295,13 +299,17 @@ struct GraphSummary {
     (void)graph_summary->GetOutputShapes(ge_shapes);
     (void)std::transform(ge_shapes.begin(), ge_shapes.end(), std::back_inserter(output_shapes),
                          [](const ::ge::Shape &ge_shape) -> ShapeVector { return ge_shape.GetDims(); });
+    (void)graph_summary->GetOutputDtypes(output_dtypes);
+    (void)graph_summary->GetIOIndexesWithSameAddr(io_indexes);
+    is_static = graph_summary->IsStatic();
   }
 
   std::string ToString() const {
     std::stringstream ss;
     ss << "const_memory_size[" << const_memory_size << "], feature_memory_size[" << feature_memory_size
        << "], is_feature_memory_refreshable[" << is_feature_memory_refreshable << "], stream_num[" << stream_num
-       << "], event_num[" << event_num << "], output size[" << output_shapes.size() << "]";
+       << "], event_num[" << event_num << "], output size[" << output_shapes.size() << "], is_static[" << is_static
+       << "]";
     if (!output_shapes.empty()) {
       for (size_t i = 0; i < output_shapes.size(); ++i) {
         std::string shape_str = "[";
@@ -317,6 +325,26 @@ struct GraphSummary {
         }
         ss << ", output[" << i << "] shape = " << shape_str;
       }
+    }
+    if (!io_indexes.empty()) {
+      std::string io_indexes_str = "[";
+      for (auto io_index : io_indexes) {
+        io_indexes_str += "[" + std::to_string(io_index.first) + "," + std::to_string(io_index.second) + "]";
+      }
+      io_indexes_str += "]";
+      ss << ", io_indexes: " << io_indexes_str;
+    }
+    if (!output_dtypes.empty()) {
+      std::string output_dtypes_str = "[";
+
+      for (size_t i = 0; i < output_dtypes.size(); ++i) {
+        output_dtypes_str += common::AnfAlgo::ConvertGeTypeToString(output_dtypes[i]);
+        if (i < output_dtypes.size() - 1) {
+          output_dtypes_str += ", ";
+        }
+      }
+      output_dtypes_str += "]";
+      ss << ", output_dtypes: " << output_dtypes_str;
     }
     return ss.str();
   }
@@ -726,11 +754,15 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(kernel_graph->output());
+  auto ref_map = kernel_graph->GetRefMap();
   size_t need_alloc_output_cnt = 0;
   for (const auto &output : outputs) {
     const auto &output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
     auto &output_node = output_with_index.first;
     if (output_node->isa<Parameter>()) {
+      continue;
+    }
+    if (ref_map.find(output_with_index) != ref_map.end()) {
       continue;
     }
     need_alloc_output_cnt++;
@@ -755,8 +787,15 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
     auto tensor_size =
       shapes.empty() ? type_size : std::accumulate(shapes.begin(), shapes.end(), type_size, std::multiplies<size_t>());
     bool need_not_alloc = kernel_graph->has_flag(kFlagEnableZeroCopyInGraph) && !output_node->isa<ValueNode>();
-    // When ValueNode is a graph output, runtime does not manage this memory
-    void *mem = need_not_alloc ? nullptr : ResManager()->AllocateMemory(tensor_size);
+    void *mem = nullptr;
+    if (ref_map.find(output_with_index) != ref_map.end()) {
+      // create kernel_tensor here, but ptr will be set later in super_kernel_actor
+      mem = nullptr;
+    } else {
+      // When ValueNode is a graph output, runtime does not manage this memory
+      mem = need_not_alloc ? nullptr : ResManager()->AllocateMemory(tensor_size);
+    }
+
     if (common::IsNeedProfileMemory() && !need_not_alloc) {
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: ValueNodeOutput, size:" << tensor_size
                       << ", graph: " << kernel_graph->ToString() << ", node: " << output_node->fullname_with_scope()
@@ -837,6 +876,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
     streams[run_options.name] = summary.stream_num;
     AllocConstMemory(run_options, graph, summary.const_memory_size);
     AllocFeatureMemory(run_options, summary.feature_memory_size);
+    AddRefCorrespondPairs(graph, summary.io_indexes);
   }
   AllocParameterMemory(graph);
   AllocOutputMemory(graph);
@@ -851,6 +891,44 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   }
   RevertOriginShape(graph, m_origin_shape);
   return true;
+}
+
+void GeGraphExecutor::AddRefCorrespondPairs(const KernelGraphPtr &graph,
+                                            const std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) const {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto ref_map = graph->GetRefMap();
+
+  std::map<session::AnfWithOutIndex, session::AnfWithOutIndex> ref_out_in_map = {};
+  auto graph_inputs = graph->inputs();
+  std::vector<common::KernelWithIndex> graph_outputs = {};
+  common::AnfAlgo::GetRealInputs(graph->get_return(), &graph_outputs);
+
+  for (auto in_out_index : io_indexes) {
+    if (in_out_index.first >= graph_inputs.size() || in_out_index.second >= graph_outputs.size()) {
+      MS_LOG(EXCEPTION) << "The io_indexes out of range, input index: " << in_out_index.first
+                        << ", output index: " << in_out_index.second << ", graph input size: " << graph_inputs.size()
+                        << ", graph output size: " << graph_outputs.size();
+    }
+    session::AnfWithOutIndex origin_node = std::make_pair(graph_inputs[in_out_index.first], 0);
+    session::AnfWithOutIndex final_node = graph_outputs[in_out_index.second];
+    if (origin_node.first == final_node.first) {
+      continue;
+    }
+    if (ref_out_in_map.count(final_node) != 0) {
+      MS_LOG(WARNING) << "The node is already in ref_out_in_map, node: " << final_node.first->fullname_with_scope()
+                      << ", index: " << final_node.second;
+      continue;
+    }
+
+    ref_out_in_map.emplace(final_node, origin_node);
+    MS_LOG(INFO) << "Convert io_indexes  input_index: " << in_out_index.first
+                 << ", output_index: " << in_out_index.second
+                 << " to ref_out_in_map, final_node: " << final_node.first->fullname_with_scope()
+                 << ", index:" << final_node.second << ", origin_node: " << origin_node.first->fullname_with_scope()
+                 << ", index: " << origin_node.second;
+  }
+
+  graph->set_ref_out_in_map(ref_out_in_map);
 }
 
 bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) {
