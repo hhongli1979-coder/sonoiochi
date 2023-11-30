@@ -175,6 +175,7 @@ class MIND_API AGPromptFlashAttentionInfer : public abstract::OpInferBase {
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     return PromptFlashAttentionInfer(engine, primitive, input_args);
   }
+  std::set<int64_t> GetValueDependArgIndices() const {return {5, 6}; }
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(PromptFlashAttention, prim::kPrimPromptFlashAttention, AGPromptFlashAttentionInfer,
