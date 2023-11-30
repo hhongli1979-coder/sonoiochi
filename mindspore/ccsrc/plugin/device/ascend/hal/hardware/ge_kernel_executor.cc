@@ -58,29 +58,6 @@ using mindspore::profiler::ascend::MemoryProfiling;
 
 namespace mindspore::device::ascend {
 namespace {
-static const HashMap<::ge::DataType, std::string> kGeTypeToString = {{::ge::DataType::DT_BOOL, "bool"},
-                                                                     {::ge::DataType::DT_INT8, "int8"},
-                                                                     {::ge::DataType::DT_INT16, "int16"},
-                                                                     {::ge::DataType::DT_INT32, "int32"},
-                                                                     {::ge::DataType::DT_INT64, "int64"},
-                                                                     {::ge::DataType::DT_UINT8, "uint8"},
-                                                                     {::ge::DataType::DT_UINT16, "uint16"},
-                                                                     {::ge::DataType::DT_UINT32, "uint32"},
-                                                                     {::ge::DataType::DT_UINT64, "uint64"},
-                                                                     {::ge::DataType::DT_FLOAT16, "float16"},
-                                                                     {::ge::DataType::DT_FLOAT, "float"},
-                                                                     {::ge::DataType::DT_DOUBLE, "double"},
-                                                                     {::ge::DataType::DT_STRING, "string"},
-                                                                     {::ge::DataType::DT_COMPLEX64, "complex64"},
-                                                                     {::ge::DataType::DT_COMPLEX128, "complex128"},
-                                                                     {::ge::DataType::DT_BF16, "bf16"}};
-std::string ConvertGeTypeToString(::ge::DataType type) {
-  if (kGeTypeToString.count(type) != 0) {
-    return kGeTypeToString.at(type);
-  }
-  return "";
-}
-
 void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType acl_err_type) {
   std::stringstream ss;
   ss << "The current [" << node->fullname_with_scope()
@@ -102,7 +79,7 @@ void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType 
       for (auto [index, dtypes] : input_supported_dtypes) {
         ss << "InputDesc [" << index << "] support {";
         for (auto dtype : dtypes) {
-          ss << ConvertGeTypeToString(dtype) << ",";
+          ss << common::AnfAlgo::ConvertGeTypeToString(dtype) << ",";
         }
         ss << "}" << std::endl;
       }
@@ -110,7 +87,7 @@ void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType 
       for (auto [index, dtypes] : output_supported_dtypes) {
         ss << "OutputDesc [" << index << "] support {";
         for (auto dtype : dtypes) {
-          ss << ConvertGeTypeToString(dtype) << ",";
+          ss << common::AnfAlgo::ConvertGeTypeToString(dtype) << ",";
         }
         ss << "}" << std::endl;
       }

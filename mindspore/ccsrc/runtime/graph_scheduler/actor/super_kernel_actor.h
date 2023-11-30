@@ -78,6 +78,7 @@ class SuperKernelActor : public DebugAwareActor {
   std::queue<std::vector<DeviceTensor *>> memory_free_lists_;
 
  private:
+  void ProcessRefMap();
   friend class GraphScheduler;
   KernelGraphPtr graph_;
 
