@@ -25,6 +25,11 @@
 #include <vector>
 
 #include "proto/example.pb.h"
+#include "absl/base/casts.h"
+#include "absl/container/inlined_vector.h"
+#include "absl/strings/string_view.h"
+#include "absl/types/optional.h"
+#include <google/protobuf/io/coded_stream.h>
 
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/global_context.h"
@@ -241,6 +246,7 @@ Status TFReaderOp::ParsingWorkerEntry(int32_t worker_id) {
 
   TensorRow next_row;
   RETURN_IF_NOT_OK(worker_in_queues_[worker_id]->PopFront(&next_row));
+  // MS_LOG(ERROR) << "Parsing worker get first data";
   while (!next_row.quit()) {
     if (!next_row.empty()) {
       TensorRow parsed_row;
@@ -256,22 +262,705 @@ Status TFReaderOp::ParsingWorkerEntry(int32_t worker_id) {
   return Status::OK();
 }
 
+template <typename T>
+using SmallVector = absl::InlinedVector<T, 4>;
+
+using StringPiece = absl::string_view;
+namespace protobuf = ::google::protobuf;
+constexpr bool kLittleEndian = __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__;
+
+template <typename T>
+void CopyOrMoveBlock(const T *b, const T *e, T *t) {
+  std::copy(b, e, t);
+}
+
+template <typename T>
+class TensorVector {
+ public:
+  using value_type = T;
+
+  //  const Tensor &tensor() {
+  //    if (!tensor_.has_value()) {
+  //      resize(0);
+  //    }
+  //    return *tensor_;
+  //  }
+
+  std::shared_ptr<Tensor> tensor() {
+    if (tensor_ == nullptr) {
+      resize(0);
+    }
+    return tensor_;
+  }
+
+  int64_t size() const { return tensor_ != nullptr ? tensor_->Size() : 0; }
+
+  void resize(int64_t new_size) {
+    if (tensor_ != nullptr) {
+      MS_LOG(ERROR) << "Tensor already initialized.";
+      return;
+    }
+    Status s = Tensor::CreateEmpty(TensorShape({new_size}), DataType::FromCType<T>(), &tensor_);
+    if (s.IsError()) {
+      MS_LOG(ERROR) << s.ToString();
+      return;
+    }
+    data_ = &*(tensor_->begin<T>());
+  }
+
+  T *data() { return data_; }
+
+  const T *data() const { return data_; }
+
+ private:
+  // Use absl::optional to avoid calling the default constructor of Tensor
+  // unnecessarily.
+  std::shared_ptr<Tensor> tensor_ = nullptr;
+
+  // Cached pointer to the raw data inside the tensor.
+  T *data_ = nullptr;
+};
+
+uint8_t PeekTag(protobuf::io::CodedInputStream *stream) {
+  if (stream == nullptr) {
+    MS_LOG(ERROR) << "CodedInputStream is nullptr";
+  }
+  const void *ptr;
+  int size;
+  if (!stream->GetDirectBufferPointer(&ptr, &size)) return 0;
+  return *static_cast<const uint8_t *>(ptr);
+}
+
+constexpr uint8_t kVarintTag(uint32_t tag) { return (tag << 3) | 0; }
+constexpr uint8_t kDelimitedTag(uint32_t tag) { return (tag << 3) | 2; }
+constexpr uint8_t kFixed32Tag(uint32_t tag) { return (tag << 3) | 5; }
+
+template <typename A>
+auto EnableAliasing(A *a) -> decltype(a->EnableAliasing(true), void()) {
+  a->EnableAliasing(true);
+}
+
+template <typename A>
+void EnableAliasing(A &&a) {}
+
+template <typename T>
+class LimitedArraySlice {
+ public:
+  using value_type = T;
+
+  LimitedArraySlice(T *begin, size_t num_elements) : current_(begin), begin_(begin), end_(begin + num_elements) {}
+
+  // May return negative if there were push_back calls after slice was filled.
+  int64_t EndDistance() const { return end_ - current_; }
+
+  // Attempts to push value to the back of this. If the slice has
+  // already been filled, this method has no effect on the underlying data, but
+  // it changes the number returned by EndDistance into negative values.
+  void push_back(T &&value) {
+    if (EndDistance() > 0) *current_ = std::move(value);
+    ++current_;
+  }
+
+  // "Constructs" an element at the back of this by resizing the slice, and
+  // returns a mutable reference to the new last element.
+  // REQUIRES: EndDistance() > 0.
+  T &construct_at_end() {
+    CHECK_FAIL_RETURN_UNEXPECTED(EndDistance() > 0, "LimitedArraySlice has no space left.");
+    return *(current_++);
+  }
+
+  // Returns a mutable reference to the last element in the slice.
+  // REQUIRES: size() > 0.
+  T &back() { return *(current_ - 1); }
+
+  // Returns the number of elements in the slice.
+  size_t size() const { return std::min(current_ - begin_, end_ - begin_); }
+
+  // Attempts to resize the vector to the given size. It does so by advancing
+  // the pointer to the current element, possibly beyond the end of the slice.
+  // As a consequence, calling `size()` after `resize(x)` was called might
+  // return a value less than `x`.
+  void resize(size_t size) { current_ = begin_ + size; }
+
+  // Returns the pointer to the underlying data buffer.
+  T *data() { return begin_; }
+
+ private:
+  T *current_;
+  T *begin_;
+  T *end_;
+};
+
+namespace parsed {
+class Feature {
+ public:
+  Feature() {}
+  explicit Feature(StringPiece serialized) : serialized_(serialized) {}
+
+  Status ParseDataType(DataType *dtype) {
+    RETURN_UNEXPECTED_IF_NULL(dtype);
+    if (serialized_.empty()) {
+      *dtype = DataType(DataType::DE_UNKNOWN);
+      return Status::OK();
+    }
+    uint8_t oneof_tag = static_cast<uint8_t>(*serialized_.data());
+    serialized_.remove_prefix(1);
+    switch (oneof_tag) {
+      case kDelimitedTag(1):
+        *dtype = DataType(DataType::DE_STRING);
+        break;
+      case kDelimitedTag(2):
+        *dtype = DataType(DataType::DE_FLOAT32);
+        break;
+      case kDelimitedTag(3):
+        *dtype = DataType(DataType::DE_INT64);
+        break;
+      default:
+        // Initialize variable to avoid compiler warning
+        *dtype = DataType(DataType::DE_UNKNOWN);
+        RETURN_STATUS_UNEXPECTED("Unsupported datatype.");
+    }
+    return Status::OK();
+  }
+
+  bool GetNumElementsInBytesList(int *num_elements) {
+    protobuf::io::CodedInputStream stream(reinterpret_cast<const uint8_t *>(serialized_.data()), serialized_.size());
+    EnableAliasing(&stream);
+    uint32_t length = 0;
+    if (!stream.ReadVarint32(&length)) return false;
+    auto limit = stream.PushLimit(length);
+    *num_elements = 0;
+    while (!stream.ExpectAtEnd()) {
+      if (!stream.ExpectTag(kDelimitedTag(1))) return false;
+      uint32_t bytes_length = 0;
+      if (!stream.ReadVarint32(&bytes_length)) return false;
+      if (!stream.Skip(bytes_length)) return false;
+      ++*num_elements;
+    }
+    stream.PopLimit(limit);
+    return true;
+  }
+
+  std::string *construct_at_end(std::vector<std::string> *bytes_list) { return &bytes_list->emplace_back(); }
+
+  template <typename Result>
+  bool ParseBytesList(Result *bytes_list) {
+    if (bytes_list == nullptr) return false;
+
+    protobuf::io::CodedInputStream stream(reinterpret_cast<const uint8_t *>(serialized_.data()), serialized_.size());
+
+    EnableAliasing(&stream);
+
+    uint32_t length;
+    if (!stream.ReadVarint32(&length)) return false;
+    auto limit = stream.PushLimit(length);
+
+    while (!stream.ExpectAtEnd()) {
+      if (!stream.ExpectTag(kDelimitedTag(1))) return false;
+      // parse string
+      uint32_t bytes_length;
+      if (!stream.ReadVarint32(&bytes_length)) return false;
+      std::string *bytes = construct_at_end(bytes_list);
+      if (bytes == nullptr) return false;
+      bytes->resize(bytes_length);
+      if (!stream.ReadRaw(bytes->data(), bytes_length)) return false;
+    }
+    stream.PopLimit(limit);
+    return true;
+  }
+
+  template <typename Result>
+  bool ParseFloatList(Result *float_list) {
+    if (float_list == nullptr) return false;
+    protobuf::io::CodedInputStream stream(reinterpret_cast<const uint8_t *>(serialized_.data()), serialized_.size());
+    EnableAliasing(&stream);
+    uint32_t length;
+    if (!stream.ReadVarint32(&length)) return false;
+    auto limit = stream.PushLimit(length);
+
+    if (!stream.ExpectAtEnd()) {
+      uint8_t peek_tag = PeekTag(&stream);
+      if (peek_tag != kDelimitedTag(1) && peek_tag != kFixed32Tag(1)) {
+        return false;
+      }
+
+      constexpr int32_t kNumFloatBytes = 4;
+      if (peek_tag == kDelimitedTag(1)) {                       // packed
+        if (!stream.ExpectTag(kDelimitedTag(1))) return false;  // packed tag
+        uint32_t packed_length;
+        if (!stream.ReadVarint32(&packed_length)) return false;
+        auto packed_limit = stream.PushLimit(packed_length);
+
+        // Store the initial size to know the offset we have to start writing
+        // data from before resizing the output "vector".
+        const size_t initial_size = float_list->size();
+        float_list->resize(initial_size + packed_length / kNumFloatBytes);
+
+        // If the result data type is float and we are on a little endian
+        // machine then we can simply memcpy the data from the proto into the
+        // result vector.
+        if (kLittleEndian && sizeof(typename Result::value_type) == kNumFloatBytes) {
+          // Calculate the length of the buffer available what can be less than
+          // what we requested in resize in case of a LimitedArraySlice.
+          const uint32_t bytes_to_copy =
+            std::min(static_cast<uint32_t>((float_list->size() - initial_size) * kNumFloatBytes), packed_length);
+          if (!stream.ReadRaw(float_list->data() + initial_size, bytes_to_copy)) return false;
+        } else {
+          int64_t index = initial_size;
+          while (!stream.ExpectAtEnd()) {
+            uint32_t buffer32;
+            if (!stream.ReadLittleEndian32(&buffer32)) return false;
+            if (index < float_list->size()) {
+              float_list->data()[index] = absl::bit_cast<float>(buffer32);
+              ++index;
+            }
+          }
+        }
+
+        stream.PopLimit(packed_limit);
+      } else {  // non-packed
+        const size_t initial_size = float_list->size();
+        // 1 byte for the tag (`1` encoded as Variant32) and kNumFloatBytes for
+        // the value.
+        const int64_t num_elements = stream.BytesUntilLimit() / (1 + kNumFloatBytes);
+        float_list->resize(initial_size + num_elements);
+        int64_t index = initial_size;
+        while (!stream.ExpectAtEnd()) {
+          if (!stream.ExpectTag(kFixed32Tag(1))) return false;
+          uint32_t buffer32;
+          if (!stream.ReadLittleEndian32(&buffer32)) return false;
+          float_list->data()[index] = absl::bit_cast<float>(buffer32);
+          ++index;
+        }
+      }
+    }
+
+    stream.PopLimit(limit);
+    return true;
+  }
+
+  template <typename Result>
+  bool ParseInt64List(Result *int64_list) {
+    if (int64_list == nullptr) return false;
+    protobuf::io::CodedInputStream stream(reinterpret_cast<const uint8_t *>(serialized_.data()), serialized_.size());
+    EnableAliasing(&stream);
+    uint32_t length;
+    if (!stream.ReadVarint32(&length)) return false;
+    auto limit = stream.PushLimit(length);
+
+    if (!stream.ExpectAtEnd()) {
+      uint8_t peek_tag = PeekTag(&stream);
+      if (peek_tag != kDelimitedTag(1) && peek_tag != kVarintTag(1)) {
+        return false;
+      }
+      if (peek_tag == kDelimitedTag(1)) {                       // packed
+        if (!stream.ExpectTag(kDelimitedTag(1))) return false;  // packed tag
+        uint32_t packed_length;
+        if (!stream.ReadVarint32(&packed_length)) return false;
+        auto packed_limit = stream.PushLimit(packed_length);
+
+        while (!stream.ExpectAtEnd()) {
+          uint64_t n;  // There is no API for int64
+          if (!stream.ReadVarint64(&n)) return false;
+          int64_list->push_back(static_cast<int64_t>(n));
+        }
+
+        stream.PopLimit(packed_limit);
+      } else {  // non-packed
+        while (!stream.ExpectAtEnd()) {
+          if (!stream.ExpectTag(kVarintTag(1))) return false;
+          uint64_t n;  // There is no API for int64
+          if (!stream.ReadVarint64(&n)) return false;
+          int64_list->push_back(static_cast<int64_t>(n));
+        }
+      }
+    }
+    stream.PopLimit(limit);
+    return true;
+  }
+
+ private:
+  // TODO(lew): Pair of uint8* would be more natural.
+  StringPiece serialized_;
+};
+
+using FeatureMapEntry = std::pair<StringPiece, Feature>;
+using Example = std::vector<FeatureMapEntry>;
+}  // namespace parsed
+
+inline bool SkipExtraneousTag(protobuf::io::CodedInputStream *stream) {
+  uint32_t data;
+  uint64_t dummy;
+  switch (stream->ReadTag() & 0x7) {
+    case 0:  // varint
+      if (!stream->ReadVarint32(&data)) return false;
+      return true;
+    case 1:  // fixed64
+      if (!stream->ReadLittleEndian64(&dummy)) return false;
+      return true;
+    case 2:  // length delimited
+      if (!stream->ReadVarint32(&data)) return false;
+      stream->Skip(data);
+      return true;
+    case 3:          // group begin
+      return false;  // groups not supported.
+    case 4:          // group end
+      return false;  // groups not supported.
+    case 5:          // fixed32
+      if (!stream->ReadLittleEndian32(&data)) return false;
+      return true;
+  }
+  return false;  // unrecognized tag type
+}
+
+bool ParseString(protobuf::io::CodedInputStream *stream, StringPiece *result) {
+  if (stream == nullptr) return false;
+  if (result == nullptr) return false;
+  uint32_t length;
+  if (!stream->ReadVarint32(&length)) return false;
+  if (length == 0) {
+    *result = StringPiece(nullptr, 0);
+    return true;
+  }
+  const void *stream_alias;
+  int stream_size;
+  if (!stream->GetDirectBufferPointer(&stream_alias, &stream_size)) {
+    return false;
+  }
+  if (static_cast<uint32_t>(stream_size) < length) return false;
+  *result = StringPiece(static_cast<const char *>(stream_alias), length);
+  //  MS_LOG(ERROR) << "ParseString result: " << std::string(*result);
+  stream->Skip(length);
+  return true;
+}
+
+bool ParseFeatureMapEntry(protobuf::io::CodedInputStream *stream, parsed::FeatureMapEntry *feature_map_entry) {
+  if (stream == nullptr) return false;
+  if (feature_map_entry == nullptr) return false;
+  uint32_t length;
+  if (!stream->ReadVarint32(&length)) return false;
+  auto limit = stream->PushLimit(length);
+
+  // Protobufs allow an arbitrary order for the key and value fields.
+  for (int n = 0; n < 2; ++n) {
+    const uint32_t tag = stream->ReadTag();
+    switch (tag) {
+      case kDelimitedTag(1):
+        if (!ParseString(stream, &feature_map_entry->first)) return false;
+        break;
+
+      case kDelimitedTag(2): {
+        StringPiece feature_string_piece;
+        if (!ParseString(stream, &feature_string_piece)) return false;
+        feature_map_entry->second = parsed::Feature(feature_string_piece);
+        break;
+      }
+
+      default:
+        return false;
+    }
+  }
+
+  if (!stream->ExpectAtEnd()) return false;
+  stream->PopLimit(limit);
+  return true;
+}
+
+bool ParseFeatures(protobuf::io::CodedInputStream *stream, parsed::Example *example) {
+  if (stream == nullptr) return false;
+  if (example == nullptr) return false;
+  uint32_t length;
+  if (!stream->ReadVarint32(&length)) return false;
+  auto limit = stream->PushLimit(length);
+  while (!stream->ExpectAtEnd()) {
+    parsed::FeatureMapEntry feature_map_entry;
+    if (!stream->ExpectTag(kDelimitedTag(1))) return false;
+    if (!ParseFeatureMapEntry(stream, &feature_map_entry)) return false;
+    example->push_back(std::move(feature_map_entry));
+  }
+  stream->PopLimit(limit);
+  return true;
+}
+
+bool ParseExample(protobuf::io::CodedInputStream *stream, parsed::Example *example) {
+  if (stream == nullptr) return false;
+  if (example == nullptr) return false;
+  // Loop over the input stream which may contain multiple serialized Example
+  // protos merged together as strings. This behavior is consistent with Proto's
+  // ParseFromString when string representations are concatenated.
+  while (!stream->ExpectAtEnd()) {
+    if (!stream->ExpectTag(kDelimitedTag(1))) {
+      if (!SkipExtraneousTag(stream)) return false;
+    } else {
+      if (!ParseFeatures(stream, example)) return false;
+    }
+  }
+  return true;
+}
+
+bool ParseStringToExample(StringPiece serialized, parsed::Example *example) {
+  if (example == nullptr) return false;
+  protobuf::io::CodedInputStream stream(reinterpret_cast<const uint8_t *>(serialized.data()), serialized.size());
+  EnableAliasing(&stream);
+  return ParseExample(&stream, example);
+}
+
+void LogDenseFeatureDataLoss(StringPiece feature_name) {
+  MS_LOG(WARNING) << "Data loss! Feature '" << feature_name
+                  << "' is present in multiple concatenated "
+                     "tf.Examples. Ignoring all but last one.";
+}
+
+// Use this in the "default" clause of switch statements when dispatching
+// on a dtype variable that was checked by CheckConfigDataType():
+inline void ReportUnexpectedDataType(DataType dtype) {
+  MS_LOG(ERROR) << "Encountered unexpected DataType " << dtype.ToString() << " in variable.";
+}
+
 Status TFReaderOp::ParseExample(const TensorRow &raw_bytes, TensorRow *parsed_row) {
+  // int64_t parse_example_start =
+  //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
   auto filename = raw_bytes.getPath()[0];
   auto itr = raw_bytes[0]->begin<std::string_view>();
-  dataengine::Example tf_record_example;
-  CHECK_FAIL_RETURN_UNEXPECTED(tf_record_example.ParseFromString(static_cast<std::string>(*itr)),
+
+  parsed::Example parsed_example;
+  std::string bytes_str = static_cast<std::string>(*itr);
+  CHECK_FAIL_RETURN_UNEXPECTED(ParseStringToExample(bytes_str, &parsed_example),
                                "TFReaderOp: failed to parse example in tfrecord file: " + filename +
                                  ". Perhaps the version of protobuf is not compatible. The example bytes is " +
                                  static_cast<std::string>(*itr));
+  parsed_row->reserve(data_schema_->NumColumns());
+  // int64_t parse_string_end =
+  //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
 
-  auto num_columns = data_schema_->NumColumns();
-  TensorRow parsed_example(num_columns, nullptr);
-  std::vector<std::string> file_path(num_columns, filename);
-  parsed_example.setPath(file_path);
-  RETURN_IF_NOT_OK(LoadExample(&tf_record_example, &parsed_example));
+  // Allocate dense output tensors.
+  // float make_shared_time = 0, create_empty_time = 0, emplace_time = 0, else_time = 0;
+  // int64_t if_times = 0, else_times = 0;
+  for (size_t d = 0; d < data_schema_->NumColumns(); ++d) {
+    const ColDescriptor &col_des = data_schema_->Column(d);
+    bool has_shape = col_des.HasShape();
+    bool is_string = col_des.Type().IsString();
+    if (has_shape && !is_string) {
+      // auto shape = col_des.Shape();
+      // auto type = col_des.Type();
+      // int64_t t_start =
+      //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+      std::shared_ptr<Tensor> t;
+      // auto size = t->SizeInBytes();
+      // int64_t create_empty_start =
+      //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+      RETURN_IF_NOT_OK(Tensor::CreateEmpty(col_des.Shape(), col_des.Type(), &t));
+      // RETURN_IF_NOT_OK(t->AllocateBuffer(size));
+      // t->AllocateBuffer(size);
+      // int64_t create_empty_end =
+      //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+      // MS_LOG(ERROR) << "AllocateBuffer cost: " << (create_empty_end - create_empty_start) << " us.";
+      parsed_row->emplace_back(t);
+      // int64_t emplace_back_end =
+      //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+      // make_shared_time += create_empty_start - t_start;
+      // create_empty_time += create_empty_end - create_empty_start;
+      // emplace_time += emplace_back_end - create_empty_end;
+      // if_times += 1;
+    } else {
+      // int64_t else_start =
+      //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+      parsed_row->emplace_back(nullptr);
+      // int64_t else_end =
+      //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+      // else_time += else_end - else_start;
+      // else_times += 1;
+    }
+  }
+  // int64_t alocate_tensor_end =
+  //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+  // MS_LOG(ERROR) << "Make shared tensor cost: " << make_shared_time << " us, evg: " << (make_shared_time / if_times)
+  // << " us. "
+  //               << "Allocate buffer cost: " << create_empty_time << " us, evg: " << (create_empty_time / if_times) <<
+  //               " us. "
+  //               << "EmplaceBack cost: " << emplace_time << " us, evg: " << (emplace_time / if_times) << " us. "
+  //               << "Else cost: " << else_time << " us, evg: " << (else_time / else_times);
 
-  *parsed_row = std::move(parsed_example);
+  if (column_name_id_map_.empty()) {
+    RETURN_IF_NOT_OK(data_schema_->GetColumnNameMap(&column_name_id_map_));
+    CHECK_FAIL_RETURN_UNEXPECTED(!column_name_id_map_.empty(), "Cannot get column name map, it is empty.");
+  }
+  std::vector<bool> feature_already_seen(data_schema_->NumColumns(), false);
+
+  const size_t parsed_example_size = parsed_example.size();
+  int not_parse = 0, parse = 0;
+  for (size_t i = 0; i < parsed_example_size; ++i) {
+    // This is a logic that standard protobuf parsing is implementing.
+    // I.e. last entry in the map overwrites all the previous ones.
+    parsed::FeatureMapEntry &name_and_feature = parsed_example[parsed_example_size - i - 1];
+
+    const StringPiece &feature_name = name_and_feature.first;
+    //    MS_LOG(ERROR) << "feature name: " << feature_name;
+    parsed::Feature &feature = name_and_feature.second;
+
+    if (column_name_id_map_.find(std::string(feature_name)) == column_name_id_map_.end()) {
+      //      MS_LOG(WARNING) << "Cannot find feature name: " << feature_name << ", skip it";
+      not_parse++;
+      continue;
+    }
+
+    auto d = column_name_id_map_[std::string(feature_name)];
+
+    //    auto parse_error = [feature_name] {
+    //      RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+    //    };
+
+    DataType example_dtype;
+    RETURN_IF_NOT_OK(feature.ParseDataType(&example_dtype));
+    if (example_dtype == DataType::DE_UNKNOWN) {
+      not_parse++;
+      continue;
+    } else {
+      parse++;
+    }
+
+    const ColDescriptor &col_des = data_schema_->Column(d);
+
+    if (col_des.HasShape()) {
+      // If feature was already visited, skip.
+      // Compare comment at the beginning of the loop.
+      if (feature_already_seen[d]) {
+        LogDenseFeatureDataLoss(feature_name);
+        continue;
+      }
+      feature_already_seen[d] = true;
+
+      if (example_dtype != col_des.Type()) {
+        RETURN_STATUS_UNEXPECTED("Data types don't match. Data type: " + example_dtype.ToString() +
+                                 " but expected type: " + col_des.Type().ToString());
+      }
+
+      std::shared_ptr<Tensor> &out = (*parsed_row)[d];
+      const std::size_t num_elements = col_des.Shape().NumOfElements();
+      switch (example_dtype.value()) {
+        case DataType::DE_INT64: {
+          auto out_p = reinterpret_cast<int64_t *>(out->GetMutableBuffer());
+          LimitedArraySlice<int64_t> slice(out_p, num_elements);
+          if (!feature.ParseInt64List(&slice)) {
+            RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+          }
+          if (slice.EndDistance() != 0) {
+            RETURN_STATUS_UNEXPECTED("slice.EndDistance() != 0");
+          }
+          break;
+        }
+        case DataType::DE_FLOAT32: {
+          auto out_p = reinterpret_cast<float *>(out->GetMutableBuffer());
+          LimitedArraySlice<float> slice(out_p, num_elements);
+          if (!feature.ParseFloatList(&slice)) {
+            RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+          }
+          if (slice.EndDistance() != 0) {
+            RETURN_STATUS_UNEXPECTED("slice.EndDistance() != 0");
+          }
+          break;
+        }
+        case DataType::DE_STRING: {
+          std::vector<std::string> bytes_list;
+          bytes_list.reserve(num_elements);
+          if (!feature.ParseBytesList(&bytes_list)) {
+            RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+          }
+          RETURN_IF_NOT_OK(Tensor::CreateFromVector(bytes_list, TensorShape{static_cast<dsize_t>(num_elements)}, &out));
+          break;
+        }
+        default:
+          ReportUnexpectedDataType(example_dtype);
+      }
+    } else {  // if variable length
+      std::vector<std::string> bytes_list;
+      TensorVector<float> float_list;
+      SmallVector<int64_t> int64_list;
+
+      const size_t num_elements_divisor = 1;
+      size_t num_elements;
+
+      if (feature_already_seen[d]) {
+        LogDenseFeatureDataLoss(feature_name);
+        continue;
+      }
+      feature_already_seen[d] = true;
+      if (example_dtype != col_des.Type()) {
+        MS_LOG(ERROR) << "COLUMN NAME: " << feature_name << ", d: " << d;
+        RETURN_STATUS_UNEXPECTED("Data types don't match. Data type: " + example_dtype.ToString() +
+                                 " but expected type: " + col_des.Type().ToString());
+      }
+
+      switch (example_dtype.value()) {
+        case DataType::DE_INT64: {
+          // TODO(mrry): Use the fact that the `int64_list` is packed to read
+          // out the length and pre-allocate the output tensor.
+          if (!feature.ParseInt64List(&int64_list)) {
+            RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+          }
+          num_elements = int64_list.size();
+          break;
+        }
+        case DataType::DE_FLOAT32: {
+          if (!feature.ParseFloatList(&float_list)) {
+            RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+          }
+          num_elements = float_list.size();
+          break;
+        }
+        case DataType::DE_STRING: {
+          int actual_num_elements = 0;
+          if (!feature.GetNumElementsInBytesList(&actual_num_elements)) {
+            RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+          }
+          bytes_list.reserve(actual_num_elements);
+          if (!feature.ParseBytesList(&bytes_list)) {
+            RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+          }
+          num_elements = bytes_list.size();
+          break;
+        }
+        default:
+          num_elements = 0;
+          ReportUnexpectedDataType(example_dtype);
+      }
+
+      if (num_elements % num_elements_divisor != 0) {
+        RETURN_STATUS_UNEXPECTED("Key: " + std::string(feature_name) + ".  Can't parse serialized Example.");
+      }
+
+      std::shared_ptr<Tensor> &out = (*parsed_row)[d];
+      TensorShape out_shape({static_cast<dsize_t>(num_elements)});
+
+      switch (example_dtype.value()) {
+        case DataType::DE_INT64: {
+          RETURN_IF_NOT_OK(Tensor::CreateEmpty(out_shape, example_dtype, &out));
+          CopyOrMoveBlock(int64_list.begin(), int64_list.end(), reinterpret_cast<int64_t *>(out->GetMutableBuffer()));
+          break;
+        }
+        case DataType::DE_FLOAT32: {
+          RETURN_IF_NOT_OK(Tensor::CreateFromTensor(std::shared_ptr<Tensor>(float_list.tensor()), &out));
+          break;
+        }
+        case DataType::DE_STRING: {
+          RETURN_IF_NOT_OK(Tensor::CreateFromVector(bytes_list, out_shape, &out));
+          break;
+        }
+        default:
+          ReportUnexpectedDataType(example_dtype);
+      }
+    }
+  }
+
+  // int64_t parse_example_end =
+  //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+
+  // MS_LOG(ERROR) << "Total feature: " << parsed_example_size << ", parsed: " << parse << ", not parsed: " << not_parse
+  // << ". "
+  //               << "Parse string to Example cost: " << (parse_string_end - parse_example_start) << " us. "
+  //               << "Allocate tensor total cost: " << (alocate_tensor_end - parse_string_end) << " us. "
+  //               << "Copy tensor total cost: " << (parse_example_end - alocate_tensor_end) << " us. "
+  //               << "Parse example total cost: " << (parse_example_end - parse_example_start) << " us.";
   return Status::OK();
 }
 
@@ -883,7 +1572,7 @@ Status TFReaderOp::CreateSchema(const std::string &tf_record_file, std::vector<s
     const dataengine::Feature::KindCase kind_case = feature.kind_case();
     switch (kind_case) {
       case dataengine::Feature::KindCase::kBytesList:
-        column_type = "uint8";
+        column_type = "string";
         break;
 
       case dataengine::Feature::KindCase::kFloatList:
@@ -1228,6 +1917,7 @@ Status TFReaderOp::ComputeColMap() {
 }
 
 Status TFReaderOp::FillIOBlockQueue(const std::vector<int64_t> &i_keys) {
+  // MS_LOG(ERROR) << "Fill block start";
   int32_t queue_index = 0;
   int32_t key_index = 0;
   int64_t pre_count = 0;
@@ -1270,6 +1960,7 @@ Status TFReaderOp::FillIOBlockQueue(const std::vector<int64_t> &i_keys) {
              !end_of_epoch);
   }
   RETURN_IF_NOT_OK(PostEndOfEpoch(queue_index));
+  // MS_LOG(ERROR) << "Fill block end";
   return Status::OK();
 }
 

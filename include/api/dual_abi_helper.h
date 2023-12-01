@@ -27,9 +27,19 @@
 #include <vector>
 
 namespace mindspore {
-inline std::vector<char> StringToChar(const std::string &s) { return std::vector<char>(s.begin(), s.end()); }
+inline std::vector<char> StringToChar(const std::string &s) {
+  if (s.empty()) {
+    return std::vector<char>();
+  }
+  return std::vector<char>(s.begin(), s.end());
+}
 
-inline std::string CharToString(const std::vector<char> &c) { return std::string(c.begin(), c.end()); }
+inline std::string CharToString(const std::vector<char> &c) {
+  if (c.empty()) {
+    return "";
+  }
+  return std::string(c.begin(), c.end());
+}
 
 inline std::pair<std::vector<char>, int32_t> PairStringToChar(const std::pair<std::string, int32_t> &s) {
   return std::pair<std::vector<char>, int32_t>(std::vector<char>(s.first.begin(), s.first.end()), s.second);

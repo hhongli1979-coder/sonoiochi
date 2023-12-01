@@ -37,9 +37,7 @@ class MS_API Allocator {
   /// \param[in] weight Defines the width of memory to request
   /// \param[in] height Defines the height of memory to request
   /// \param[in] type Defines the data type of memory to request
-  virtual void *Malloc(size_t weight, size_t height, DataType type) {
-    return nullptr;
-  }
+  virtual void *Malloc(size_t weight, size_t height, DataType type) { return nullptr; }
 
   /// \brief Method to free memory.
   ///

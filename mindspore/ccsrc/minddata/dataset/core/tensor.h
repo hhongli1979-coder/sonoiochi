@@ -71,7 +71,7 @@ class DATASET_API Tensor {
   /// \note The constructor does not allocate data
   /// \param shape TensorShape
   /// \param type DataType
-  Tensor(const TensorShape &shape, const DataType &type);
+  Tensor(TensorShape shape, DataType type);
 
   /// Move constructor
   /// \param other Tensor to be moved
@@ -787,12 +787,12 @@ class DATASET_API Tensor {
   /// \return unsigned char*
   unsigned char *GetMutableBuffer() { return data_; }
 
- protected:
   /// Allocate memory for the tensor using the data_allocator
   /// \param[in] length number of bytes to be allocated
   /// \return Error Status
   Status AllocateBuffer(const dsize_t &length);
 
+ protected:
   /// A function that prints Tensor recursively, first called by print
   /// \param[in] out
   /// \param[in] cur_dim
@@ -842,9 +842,15 @@ class DATASET_API Tensor {
   /// pointer to the start of the physical data
   unsigned char *data_;
   /// An allocator for data_
-  CharAllocPtr data_allocator_;
+  // CharAllocPtr data_allocator_;
   /// pointer to the end of the physical data
   unsigned char *data_end_ = nullptr;
+
+  static const std::unique_ptr<Allocator<unsigned char>> &GetAllocator() {
+    static const std::shared_ptr<MemoryPool> &global_pool = GlobalContext::Instance()->mem_pool();
+    static auto allocator = std::make_unique<Allocator<unsigned char>>(std::move(global_pool));
+    return allocator;
+  }
 
   /// shape for interpretation of YUV image
   std::vector<uint32_t> yuv_shape_;

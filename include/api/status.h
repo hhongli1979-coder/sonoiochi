@@ -117,6 +117,26 @@ class MS_API Status {
   Status();
   inline Status(enum StatusCode status_code, const std::string &status_msg = "");  // NOLINT(runtime/explicit)
   inline Status(const StatusCode code, int line_of_code, const char *file_name, const std::string &extra = "");
+  inline Status(const Status &other) : data_(other.data_ == nullptr ? nullptr : std::make_unique<Data>(*other.data_)) {}
+  Status &operator=(const Status &other) {
+    if (data_ != other.data_) {
+      if (other.data_.get() == nullptr) {
+        data_ = nullptr;
+      } else {
+        data_ = std::make_unique<Data>(*other.data_.get());
+      }
+    }
+    return *this;
+  }
+
+  inline Status(Status &&other) : data_(std::move(other.data_)) {}
+
+  inline Status &operator=(Status &&other) {
+    if (data_ != other.data_) {
+      data_ = std::move(other.data_);
+    }
+    return *this;
+  }
 
   ~Status() = default;
 
@@ -158,8 +178,21 @@ class MS_API Status {
   void SetStatusMsgChar(const std::vector<char> &status_msg);
   static std::vector<char> CodeAsCString(enum StatusCode c);
 
-  struct Data;
-  std::shared_ptr<Data> data_;
+  static const std::vector<char> &empty_msg();
+
+  struct Data {
+    Data() = default;
+    ~Data() = default;
+    Data(const Data &) = default;
+    Data &operator=(const Data &) = default;
+
+    enum StatusCode status_code = kSuccess;
+    std::string status_msg;
+    int line_of_code = -1;
+    std::string file_name;
+    std::string err_description;
+  };
+  std::unique_ptr<Data> data_;
 };
 
 Status::Status(enum StatusCode status_code, const std::string &status_msg)

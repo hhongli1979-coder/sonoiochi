@@ -62,24 +62,48 @@ void TensorShape::Print(std::ostream &out) const {
 }
 
 TensorShape::TensorShape(const std::initializer_list<dsize_t> &list)
-    : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()) {
+    // : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator())
+    // {
+    : raw_shape_(), strides_() {
   AddListToShape(list);
 }
 
 TensorShape::TensorShape(const std::vector<dsize_t> &list)
-    : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()) {
+    // : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator())
+    // {
+    : raw_shape_(), strides_() {
   AddListToShape(list);
 }
 
 TensorShape::TensorShape(const TensorShape &shape)
-    : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()) {
-  AddListToShape(shape.AsVector());
-  known_ = shape.known_;  // override with the input shape in case of unknown-rank tensor shape.
+    : raw_shape_(shape.raw_shape_), strides_(shape.strides_), known_(shape.known_) {}
+
+TensorShape::TensorShape(TensorShape &&shape)
+    : raw_shape_(std::move(shape.raw_shape_)), strides_(std::move(shape.strides_)), known_(std::move(shape.known_)) {}
+
+TensorShape &TensorShape::operator=(const TensorShape &shape) {
+  if (this != &shape) {
+    raw_shape_ = shape.raw_shape_;
+    strides_ = shape.strides_;
+    known_ = shape.known_;
+  }
+  return *this;
+}
+
+TensorShape &TensorShape::operator=(TensorShape &&shape) {
+  if (this != &shape) {
+    raw_shape_ = std::move(shape.raw_shape_);
+    strides_ = std::move(shape.strides_);
+    known_ = std::move(shape.known_);
+  }
+  return *this;
 }
 
 #ifdef ENABLE_PYTHON
 TensorShape::TensorShape(py::list l)
-    : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()) {
+    // : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator())
+    // {
+    : raw_shape_(), strides_() {
   std::vector<dsize_t> list_c;
   for (auto &i : l) {
     if (!i.is_none()) {
@@ -94,9 +118,8 @@ TensorShape::TensorShape(py::list l)
 
 #ifndef ENABLE_ANDROID
 TensorShape::TensorShape(cv::MatSize cv_size, uint32_t type)
-    : raw_shape_(*GlobalContext::Instance()->int_allocator()),
-      strides_(*GlobalContext::Instance()->int_allocator()),
-      known_(true) {
+    // : raw_shape_(*GlobalContext::Instance()->int_allocator()), strides_(*GlobalContext::Instance()->int_allocator()),
+    : raw_shape_(), strides_(), known_(true) {
   for (int i = 0; i < cv_size.dims(); i++) {
     raw_shape_.push_back(cv_size[i]);
   }

@@ -90,6 +90,7 @@ Status BatchOp::operator()() {
       (void)table->emplace_back(new_row);
       // if # of rows is enough to make 1 batch, send it to worker_queue
       if (table->size() == static_cast<size_t>(cur_batch_size)) {
+        // MS_LOG(ERROR) << "Batch main thread get a batch";
         RETURN_IF_NOT_OK(worker_in_queues_[NextWorkerID()]->EmplaceBack(
           std::make_pair(std::move(table), CBatchInfo(op_current_epochs_, batch_num++, cnt++))));
         table = std::make_unique<TensorQTable>();
@@ -147,6 +148,8 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *tensor_row_dequeu
                           bool concat_batch, bool contains_per_batch_map) {
   RETURN_UNEXPECTED_IF_NULL(tensor_row_dequeue);
   RETURN_UNEXPECTED_IF_NULL(batched_tensor_row);
+  // int64_t all_start =
+  //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
   auto batch_size = (*tensor_row_dequeue)->size();
   if (batch_size == 1) {
     *batched_tensor_row = std::move((*tensor_row_dequeue)->front());
@@ -162,12 +165,23 @@ Status BatchOp::BatchRows(const std::unique_ptr<TensorQTable> *tensor_row_dequeu
   }
 
   auto num_columns = (*tensor_row_dequeue)->front().size();
+  // float total_time = 0;
   for (size_t i = 0; i < num_columns; i++) {
+    // int64_t copy_start =
+    //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
     std::shared_ptr<Tensor> batched_tensor;
     RETURN_IF_NOT_OK(ConvertRowsToTensor(tensor_row_dequeue, &batched_tensor, batch_size, i, contains_per_batch_map));
     batched_tensor_row->emplace_back(batched_tensor);
+    // int64_t copy_end =
+    //   std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+    // int64_t t = copy_end - copy_start;
+    // MS_LOG(ERROR) << "Copy column: " << i << " of size: " << (*tensor_row_dequeue)->at(0).at(i)->SizeInBytes() *
+    // batch_size  << " cost: " << t; total_time += t;
   }
-
+  // int64_t all_end =
+  //  std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+  // MS_LOG(ERROR) << "BatchRows total cost: " << (all_end - all_start) << " us.\n"
+  //              << "Copy tensor cost: " << total_time << " us, evg: " << (total_time / num_columns) << " us.";
   return Status::OK();
 }
 
@@ -184,6 +198,68 @@ Status CopyTensorToBatch(const std::shared_ptr<Tensor> &element_tensor, std::sha
   return Status::OK();
 }
 
+Status BatchOp::CopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t copy_start, size_t copy_end,
+                           size_t column_index, const TensorShape &expect_shape, const DataType &expect_type) {
+  for (auto copy_index = copy_start; copy_index < copy_end; ++copy_index) {
+    std::shared_ptr<Tensor> old_tensor = table[copy_index].at(column_index);
+    // check the newly popped rows have the same dim and type as the first
+    if (old_tensor->shape() == expect_shape && old_tensor->type() == expect_type) {
+      if ((*out)->shape().NumOfElements() != 0) {
+        RETURN_IF_NOT_OK(CopyTensorToBatch(old_tensor, out, copy_index));
+        // RETURN_IF_NOT_OK((*out)->InsertTensor({static_cast<dsize_t>(copy_index)}, old_tensor));
+      }
+      // Don't do anything if the tensor has no data
+    } else if (old_tensor->shape() != expect_shape) {  // newly popped rows have different dim
+      std::stringstream shape1, shape2;
+      expect_shape.Print(shape1);
+      old_tensor->shape().Print(shape2);
+      RETURN_STATUS_UNEXPECTED(
+        "Inconsistent batch shapes, batch operation expects same shape for each data row, "
+        "but got inconsistent shape in column " +
+        std::to_string(column_index) + ", expected shape for this column is:" + shape1.str() +
+        ", got shape:" + shape2.str());
+    } else {  // newly popped rows have different type
+      std::string type1, type2;
+      type1 = expect_type.ToString();
+      type2 = old_tensor->type().ToString();
+      RETURN_STATUS_UNEXPECTED(
+        "Inconsistent batch type, batch operation expects same type for each data row, "
+        "but got inconsistent type in column " +
+        std::to_string(column_index) + ", expected type for this column is:" + type1 + ", got type:" + type2);
+    }
+  }
+  return Status::OK();
+}
+
+Status BatchOp::ParallelCopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t column_index,
+                                   const TensorShape &expect_shape, const DataType &expect_type) {
+  const size_t kMaxSamplesPerWorker = 32;
+  auto num_samples = table.size();
+  if (num_samples <= kMaxSamplesPerWorker) {
+    RETURN_IF_NOT_OK(CopyTensor(table, out, 0, num_samples, column_index, expect_shape, expect_type));
+  } else {
+    // make sure each worker processes no more than kMaxSamplesPerWorker samples
+    int32_t copy_workers = std::min(static_cast<int32_t>((num_samples - 1) / kMaxSamplesPerWorker + 1), 32);
+    // make sure the num samples to be processed by each worker is equal
+    size_t samples_per_worker = (num_samples - 1) / copy_workers + 1;
+    std::vector<std::future<Status>> tasks;
+    int worker_index = 0;
+    // the first `copy_workers - 1` workers will process samples_per_worker each
+    for (; worker_index < copy_workers - 1; ++worker_index) {
+      (void)tasks.emplace_back(std::async(std::launch::async, &CopyTensor, table, out,
+                                          worker_index * samples_per_worker, (worker_index + 1) * samples_per_worker,
+                                          column_index, expect_shape, expect_type));
+    }
+    // this thread will do the rest work while waiting for the async workers
+    RETURN_IF_NOT_OK(
+      CopyTensor(table, out, worker_index * samples_per_worker, num_samples, column_index, expect_shape, expect_type));
+    for (int i = 0; i < tasks.size(); ++i) {
+      RETURN_IF_NOT_OK(tasks[i].get());
+    }
+  }
+  return Status::OK();
+}
+
 Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *tensor_row_dequeue,
                                     std::shared_ptr<Tensor> *batched_tensor, dsize_t batch_size, size_t column_index,
                                     bool contains_per_batch_map) {
@@ -197,6 +273,7 @@ Status BatchOp::ConvertRowsToTensor(const std::unique_ptr<TensorQTable> *tensor_
   std::shared_ptr<Tensor> new_tensor;
   if (first_type.IsNumeric()) {  // numeric tensor
     RETURN_IF_NOT_OK(Tensor::CreateEmpty(new_shape, first_type, &new_tensor));
+    // RETURN_IF_NOT_OK(ParallelCopyTensor(**tensor_row_dequeue, &new_tensor, column_index, first_shape, first_type));
     for (auto row_index = 0; row_index < batch_size; ++row_index) {
       std::shared_ptr<Tensor> old_tensor = (**tensor_row_dequeue)[row_index][column_index];
       // check the newly popped rows have the same dim and type as the first
@@ -306,6 +383,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
 
   RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
   RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
+  // MS_LOG(ERROR) << "Batch worker get first data";
   RETURN_IF_NOT_OK(
     CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"TensorRowFlags", table_pair.second.FlagName()}}));
   RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerProcess"));
@@ -317,6 +395,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
       RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
                                         {{"TensorRowFlags", TensorRow(TensorRow::kFlagNone).FlagName()}}));
       RETURN_IF_NOT_OK(worker_out_queues_[workerId]->EmplaceBack(std::move(batched_tensor_row)));
+      // MS_LOG(ERROR) << "Batch worker finish a data";
     } else if (table_pair.second.ctrl_ == BatchCtrl::kEOE) {
       RETURN_IF_NOT_OK(CollectOpInfoEnd(this->NameWithID(), "WorkerProcess",
                                         {{"TensorRowFlags", TensorRow(TensorRow::kFlagEOE).FlagName()}}));
@@ -334,6 +413,7 @@ Status BatchOp::WorkerEntry(int32_t workerId) {
     }
     RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerGet"));
     RETURN_IF_NOT_OK(worker_in_queues_[workerId]->PopFront(&table_pair));
+    // MS_LOG(ERROR) << "Batch worker get a data";
     RETURN_IF_NOT_OK(
       CollectOpInfoEnd(this->NameWithID(), "WorkerGet", {{"TensorRowFlags", table_pair.second.FlagName()}}));
     RETURN_IF_NOT_OK(CollectOpInfoStart(this->NameWithID(), "WorkerProcess"));
