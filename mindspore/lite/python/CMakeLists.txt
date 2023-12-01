@@ -31,39 +31,41 @@ if(Python3_FOUND)
       file(GLOB_RECURSE LITE_INFER_SRC_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "lite_infer_pybind.cc")
       list(REMOVE_ITEM PY_SRC_LIST ${LITE_INFER_SRC_FILES})
     endif()
-    pybind11_add_module(_c_lite_wrapper NO_EXTRAS ${PY_SRC_LIST})
+    if(MSLITE_DEPS_PYBIND11)
+      pybind11_add_module(_c_lite_wrapper NO_EXTRAS ${PY_SRC_LIST})
 
-    if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
-      target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-extendrt
-              -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
-    endif()
-    if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_RUNTIME_GLOG)
-      target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--no-as-needed mindspore::glog
-              -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
-    endif()
-    if(MSLITE_ENABLE_RUNTIME_GLOG AND NOT MSLITE_ENABLE_CONVERTER)
-      target_link_options(_c_lite_wrapper PRIVATE -Wl,-init,mindspore_log_init)
-    endif()
-    if(MSLITE_ENABLE_CONVERTER)
-      target_link_libraries(_c_lite_wrapper PRIVATE
-              -Wl,-no-as-need
-              mindspore_core
-              mslite_converter_plugin
-              mindspore::opencv_core
-              mindspore::opencv_imgcodecs
-              mindspore::opencv_imgproc
-              mindspore_converter
-              )
-    else()
       if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
+        target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-extendrt
+                -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
+      endif()
+      if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_RUNTIME_GLOG)
+        target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--no-as-needed mindspore::glog
+                -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
+      endif()
+      if(MSLITE_ENABLE_RUNTIME_GLOG AND NOT MSLITE_ENABLE_CONVERTER)
+        target_link_options(_c_lite_wrapper PRIVATE -Wl,-init,mindspore_log_init)
+      endif()
+      if(MSLITE_ENABLE_CONVERTER)
         target_link_libraries(_c_lite_wrapper PRIVATE
                 -Wl,-no-as-need
-                mindspore_infer_shared_lib_obj
+                mindspore_core
+                mslite_converter_plugin
+                mindspore::opencv_core
+                mindspore::opencv_imgcodecs
+                mindspore::opencv_imgproc
+                mindspore_converter
                 )
-      endif()
-      if(NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
-        target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static
-                -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
+      else()
+        if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
+          target_link_libraries(_c_lite_wrapper PRIVATE
+                  -Wl,-no-as-need
+                  mindspore_infer_shared_lib_obj
+                  )
+        endif()
+        if(NOT (MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
+          target_link_libraries(_c_lite_wrapper PRIVATE -Wl,--whole-archive mindspore-lite_static
+                  -Wl,--no-whole-archive -Wl,-z,relro,-z,now,-z,noexecstack -fstack-protector-all -s)
+        endif()
       endif()
     endif()
   else()

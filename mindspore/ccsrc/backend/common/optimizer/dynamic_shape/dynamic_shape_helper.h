@@ -24,7 +24,9 @@
 #include "utils/ms_utils.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/helper.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "runtime/pynative/op_compiler.h"
+#endif
 #include "kernel/framework_utils.h"
 
 namespace mindspore::opt::dynamic_shape {
@@ -35,6 +37,12 @@ void UpdateKernelTensorShape(const BaseShapePtr &base_shape,
 
 bool IsRealCNode(const BaseRef &n);
 void InferOp(const CNodePtr &node, void *args = nullptr);
+#ifndef MSLITE_DISABLE_PYBIND11
+kernel::KernelArgs InferOp(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
+                           const std::vector<tensor::TensorPtr> &input_tensors);
+kernel::KernelArgs SetOpArgs(const CNodePtr &cnode, const pynative::ExecuteKernelInfo &execute_kernel,
+                             const std::vector<tensor::TensorPtr> &input_tensors);
+#endif
 AnfNodePtr GenInferNode(const AnfNodePtr &node);
 AnfNodePtr GenInitNode(const AnfNodePtr &node);
 
