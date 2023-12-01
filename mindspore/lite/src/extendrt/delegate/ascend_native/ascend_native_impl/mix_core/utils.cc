@@ -13,10 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_ADD_H_
-#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_ADD_H_
-namespace mindspore::ascend_native {
-void AddFp32(void *x1, void *x2, void *y, uint64_t elem_num, void *q);
-void AddFp16(void *x1, void *x2, void *y, uint64_t elem_num, void *q);
-}  // namespace mindspore::ascend_native
-#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_ADD_H_
+#define CORE_NUM 24
+#include "acl/acl.h"
+#include "extendrt/delegate/ascend_native/ascend_native_impl/utils.h"
+#include "extendrt/delegate/ascend_native/ascend_native_impl/mix_core/matmul.cpp"
