@@ -420,10 +420,12 @@ namespace {
 void SetContextSocVersion(MsContext *ctx) {
   constexpr auto k910AAscendVersion = "ascend910";
   constexpr auto k910BAscendVersion = "ascend910b";
+  constexpr auto k910CAscendVersion = "ascend910c";
   const std::map<std::string, std::string> kAscendSocVersions = {
     {"Ascend910A", "ascend910"},    {"Ascend910B", "ascend910"},    {"Ascend910PremiumA", "ascend910"},
     {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
-    {"Ascend910B2", "ascend910b"},  {"Ascend910B3", "ascend910b"},  {"Ascend910B4", "ascend910b"}};
+    {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
+    {"Ascend910B4", "ascend910b"},  {"Ascend910C3", "ascend910c"}};
   // Get default soc version.
   static std::string version;
   if (version.empty()) {
@@ -440,7 +442,7 @@ void SetContextSocVersion(MsContext *ctx) {
     MS_LOG(INFO) << "The soc version is not Ascend910 or ascend910b.";
     return;
   }
-  if (iter->second == k910BAscendVersion) {
+  if (iter->second == k910BAscendVersion || iter->second == k910CAscendVersion) {
     ctx->set_ascend_soc_version(k910BAscendVersion);
   } else if (iter->second == k910AAscendVersion) {
     ctx->set_ascend_soc_version(k910AAscendVersion);
