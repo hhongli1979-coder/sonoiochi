@@ -156,6 +156,7 @@ void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &m
   (*options)["ge.exec.atomicCleanPolicy"] = atomic_clean_policy;
   MS_LOG(INFO) << "Set GE atomic clean policy to " << atomic_clean_policy << ".";
   (*options)["ge.graphRunMode"] = "1";
+  (*options)["ge.customizeDtypes"] = common::GetEnv("MS_CUST_DTYPE_CFG_PATH");
 }
 
 void GeDeviceResManager::CreateSessionAndGraphRunner() {
