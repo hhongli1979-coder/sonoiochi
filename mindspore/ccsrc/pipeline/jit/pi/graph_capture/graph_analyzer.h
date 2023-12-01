@@ -54,8 +54,10 @@ class GraphAnalyzer {
   void CollectInputs();
   void CleanCapturedValue();
   std::vector<ValueNode *> GetAliveLocals(Graph *g);
-
-  Graph *graph_;
+  bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes);
+  void ClearCapturedInfo;
+ 
+  Graph *graph_{nullptr};
   CapturedInfo info_;
 };
 }  // namespace graph

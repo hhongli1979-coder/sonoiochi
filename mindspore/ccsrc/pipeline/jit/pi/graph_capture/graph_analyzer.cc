@@ -125,21 +125,7 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
   if ((op == LOAD_ATTR || op == BINARY_SUBSCR) && !CheckAttrItemSupport(v, repeat_op)) {
     return false;
   }
-
-  if (Utils::IsCallOp(v->GetOpcode())) {
-    AObject *f = v->input(0)->GetVobj();
-    if (f == nullptr) {
-      return false;
-    }
-    // don't pass unknown callable to graph
-    bool is_known_func = f->GetType() == AObject::kTypeCell || f->GetType() == AObject::kTypePrimitive;
-    bool is_ms_support_func = f->TestMsFlag(kMsFlagSet);
-    if (!is_known_func && !is_ms_support_func) {
-      return false;
-    }
-    GetCaptureInfo().has_grad_ |= f->TestMsFlag(AObject::kMsFlagGradFunc);
-  }
-
+  
   auto &locals = GetCaptureInfo().escaped_locals;          // interpret values
   auto &values = GetCaptureInfo().captured_locals.values;  // graph produced values
   for (auto i : v->getInputs()) {
@@ -177,7 +163,7 @@ bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
   if (IsNonLocalValue(v)) {
     return true;
   }
-  if (Utils::IsMsUnsupported(v->GetOpcode()) || !v->IsMindsporeSupportedOperation()) {
+  if (Utils::IsMsUnsupported(v->GetOpcode())) {
     // if mindspore unsupported, must be interpret
   } else if (AddToCaptured(v)) {
     return true;
@@ -353,6 +339,59 @@ std:vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
   return livelocals;
 }
 
+bool GraphAnalyzer::AnalyzeAlivelocals(std::vector<ValueNode *> aliveNodes) {
+  bool isAllNodeOutput = true;
+  std::sort(aliveNodes.begin(), aliveNodes.end(),
+            [=](ValueNode *a, ValueNode *b) -> bool { return a->bci() < b->bci(); });
+  for (auto node : aliveNodes) {
+    if (node->isMindsporeSuppoertedOperation()) {
+      continue;
+    }
+    auto captureLocals = info_.captured_locals.order;
+    if (std::find(capturedLocals.begin(), capturedLocals.end(), node) == capturedLocals.end()) {
+      continue;
+    }
+    isAllNodesOutput = false;
+    int new_break_point = node->bci();
+    // reset break graph point
+    if (new_break_point == -1) {
+      // search backward
+      bool found = false;
+      AbstractNode *curNode = node;
+      while (curNode->getNext()) {
+        auto next = curNode->GetNext();
+        if (next->GetType() == InstrNode::Call) {
+          found = true;
+          new_break_point = static_cast<CallNode *>(next)->bci();
+          break;
+        }
+        curNode = next;
+      }
+      MS_EXCEPTION_IF_CHECK_FAIL(found == ture, "temp variable cannot find corresponding CallNode");
+    }
+    graph_->StopTraceAt(new_break_point, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+    Graph *curGraph = node->GetGraph();
+    while (curGraph && curGraph->GetParent()) {
+      auto parentGraph = curGraph->GetParent();
+      for (auto instr ： parentGraph->GetInstrs()) {
+        if (instr->GetType() == InstrNode::Call && static_cast<CallNode *>(instr)->GetSubGraph() &&
+            static_cast<CallNode *>(instr)->GetSubGraph() == curGraph) {
+          parentGraph->StopTraceAt(instr->bci(), StopTraceReason::kStopTraceDataDependsOnGraphOut);
+          curGraph = parentGraph;
+          break;
+        }
+      }
+    }
+    // re-collect captured_locals
+    ClearCapturedInfo();
+    const FrameStates &enter_frame = graph_->GetFrame(0);
+    GetCaptureInfo().escaped_locals.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
+    (void)AnalyzeRecursive(graph_);
+    break;
+  }
+  return isAllNodesOutput;
+}
+
 bool GraphAnalyzer::HasTensorOperation() const {
   bool has_tensor_cal = false;
   for (auto i : info_.captured_locals.values) {
@@ -377,6 +416,14 @@ void GraphAnalyzer::CleanCapturedValue() {
       info_.ordered_escaped_locals.emplace_back(i);
     }
   }
+  info_.captured_locals.values.clear();
+  info_.captured_locals.order.clear();
+}
+
+void GraphAnalyzer::ClearCapturedInfo() {
+  info_.escaped_locals.clear();
+  info_.ordered_escaped_locals.clear();
+  info_.captured_locals.inputs.clear();
   info_.captured_locals.values.clear();
   info_.captured_locals.order.clear();
 }
