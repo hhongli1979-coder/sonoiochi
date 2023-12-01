@@ -832,6 +832,26 @@ def check_reshape_shp(shp):
     return shp
 
 
+def check_view_shape(shp):
+    """Check the shape argument for tensor.view"""
+    if not shp:
+        raise ValueError("The shape variable should not be empty")
+    if len(shp) == 1:
+        new_shape = shp[0]
+        # if only one argument provided, it must be int, tuple or list
+        if isinstance(new_shape, int):
+            return shp
+        if isinstance(new_shape, list):
+            new_shape = tuple(new_shape)
+        else:
+            if not isinstance(new_shape, tuple):
+                raise TypeError(
+                    f"For Tensor.view, the parameter 'shape' must be an integer, or tuple/list, " \
+                    f"or series of integer, but got {type(shp[0])}")
+        return new_shape
+    return shp
+
+
 def check_flatten_order(order):
     """Check flatten function input order"""
     if not isinstance(order, str):

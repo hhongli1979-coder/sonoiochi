@@ -185,7 +185,7 @@ class BiDense(Cell):
             input1 = input1.reshape((-1, input1_shape[-1]))
             input2 = input2.reshape((-1, input2_shape[-1]))
         batch_size = input1.shape[0]
-        output = self.matmul(input1, self.weight.transpose(1, 2, 0).view(self.in1_channels, -1))
+        output = self.matmul(input1, self.weight.transpose(1, 2, 0).reshape(self.in1_channels, -1))
         output = output.view(batch_size, self.in2_channels, self.out_channels)
         output = output.transpose(2, 0, 1) * input2
         output = output.sum(2).swapaxes(0, 1)

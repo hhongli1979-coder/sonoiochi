@@ -1253,13 +1253,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [3. 2.]
             [3. 4.]]
         """
-        if not shape:
-            raise ValueError("The shape variable should not be empty")
-        if isinstance(shape[0], tuple):
-            if len(shape) != 1:
-                raise ValueError(f"Only one tuple is needed, but got {shape}")
-            shape = shape[0]
-        return tensor_operator_registry.get('reshape')(self, shape)
+        shape = validator.check_view_shape(shape)
+        return tensor_operator_registry.get('view')()(self, shape)
 
     def view_as(self, other):
         r"""
