@@ -253,6 +253,7 @@ class CFG {
   Instr *NewInstrNode(const Instr &instr);
   LoadConstInstr *NewLoadInstrNode(int bci, int arg, int line, PyObject *cnst);
   std::unique_ptr<CFG> Clone(Allocator *new_alloc);
+  PyCodeObject *GetCodeObject() const {return pycode_; }
 
  private:
   void BuildInst();

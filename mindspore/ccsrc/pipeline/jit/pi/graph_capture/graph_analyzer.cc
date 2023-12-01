@@ -321,6 +321,38 @@ void GraphAnalyzer::Analyze() {
   CollectInputs();
 }
 
+std:vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
+  GRAPH_JIT_LOG_F("enter GetAliveLocals");
+  InstrNode *stop_trace = g->GetStopTraceAt();
+  std::vector<ValueNode *> livelocals;
+  Liveness liveness(g->GetCFG().get());
+  liveness.Init();
+  if (!stop_trace) {
+    livelocals.push_back(g->GetRetVal());
+    return livelocals;
+  }
+  int bci = stop_trace->bci();
+  GRAPH_JIT_LOG_F("enter GetAliveLocals bci %d", bci);
+  BitMap lives = liveness.CollectAlive(bci);
+  
+  FrameStates f = g->GetLastFrame();
+  f.print();
+  std::vector<ValueNode *> locals = f.GetLocals();
+  size_t len = lives.size();
+  for (size_t i = 0; i < locals.size(); i++) {
+    if (i < len && lives.Get(i) && locals[i] != &ValueNode::UnboundLocal) {
+      GRAPH_JIT_LOG_F("enter GetAliveLocals live variable %ld", i);
+      livelocals.push_back(locals[i]);
+    }
+   for (auto param : f.GetStacks()) {
+     if (param != &ValueNode::UnboundLocal) {
+       livelocals.push_back(param);
+     }
+   }
+  GRAPH_JIT_LOG_F("GetAliveLocals size: %ld", livelocals.size());
+  return livelocals;
+}
+
 bool GraphAnalyzer::HasTensorOperation() const {
   bool has_tensor_cal = false;
   for (auto i : info_.captured_locals.values) {

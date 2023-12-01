@@ -53,6 +53,7 @@ class GraphAnalyzer {
   bool ProduceInterpretValue(ValueNode *v);
   void CollectInputs();
   void CleanCapturedValue();
+  std::vector<ValueNode *> GetAliveLocals(Graph *g);
 
   Graph *graph_;
   CapturedInfo info_;
