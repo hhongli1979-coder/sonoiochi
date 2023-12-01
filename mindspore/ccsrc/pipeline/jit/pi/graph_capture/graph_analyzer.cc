@@ -339,15 +339,15 @@ std:vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
   return livelocals;
 }
 
-bool GraphAnalyzer::AnalyzeAlivelocals(std::vector<ValueNode *> aliveNodes) {
-  bool isAllNodeOutput = true;
+bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
+  bool isAllNodesOutput = true;
   std::sort(aliveNodes.begin(), aliveNodes.end(),
             [=](ValueNode *a, ValueNode *b) -> bool { return a->bci() < b->bci(); });
   for (auto node : aliveNodes) {
-    if (node->isMindsporeSuppoertedOperation()) {
+    if (node->IsMindsporeSupportedOperation()) {
       continue;
     }
-    auto captureLocals = info_.captured_locals.order;
+    auto capturedLocals = info_.captured_locals.order;
     if (std::find(capturedLocals.begin(), capturedLocals.end(), node) == capturedLocals.end()) {
       continue;
     }
@@ -358,7 +358,7 @@ bool GraphAnalyzer::AnalyzeAlivelocals(std::vector<ValueNode *> aliveNodes) {
       // search backward
       bool found = false;
       AbstractNode *curNode = node;
-      while (curNode->getNext()) {
+      while (curNode->GetNext()) {
         auto next = curNode->GetNext();
         if (next->GetType() == InstrNode::Call) {
           found = true;
@@ -367,13 +367,13 @@ bool GraphAnalyzer::AnalyzeAlivelocals(std::vector<ValueNode *> aliveNodes) {
         }
         curNode = next;
       }
-      MS_EXCEPTION_IF_CHECK_FAIL(found == ture, "temp variable cannot find corresponding CallNode");
+      MS_EXCEPTION_IF_CHECK_FAIL(found == true, "temp variable cannot find corresponding CallNode");
     }
     graph_->StopTraceAt(new_break_point, StopTraceReason::kStopTraceDataDependsOnGraphOut);
     Graph *curGraph = node->GetGraph();
     while (curGraph && curGraph->GetParent()) {
       auto parentGraph = curGraph->GetParent();
-      for (auto instr ： parentGraph->GetInstrs()) {
+      for (auto instr : parentGraph->GetInstrs()) {
         if (instr->GetType() == InstrNode::Call && static_cast<CallNode *>(instr)->GetSubGraph() &&
             static_cast<CallNode *>(instr)->GetSubGraph() == curGraph) {
           parentGraph->StopTraceAt(instr->bci(), StopTraceReason::kStopTraceDataDependsOnGraphOut);
