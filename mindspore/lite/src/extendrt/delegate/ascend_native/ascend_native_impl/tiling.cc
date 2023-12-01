@@ -12,12 +12,11 @@
 #include <iostream>
 #include "tiling_api.h"
 #include "extendrt/delegate/ascend_native/ascend_native_impl/utils.h"
-using  matmul_tiling::TPosition;
-using  matmul_tiling::CubeFormat;
-using  matmul_tiling::DataType;
-using  matmul_tiling::MatmulApiTiling;
-using  matmul_tiling::MultiCoreMatmulTiling;
-
+using matmul_tiling::CubeFormat;
+using matmul_tiling::DataType;
+using matmul_tiling::MatmulApiTiling;
+using matmul_tiling::MultiCoreMatmulTiling;
+using matmul_tiling::TPosition;
 
 namespace mindspore::ascend_native {
 int buildTiling(int blockDim, int M, int N, int K, bool transposeA, bool transposeB, bool isBias, void *tilingPtr) {

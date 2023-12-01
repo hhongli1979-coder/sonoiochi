@@ -10,18 +10,18 @@
 #include "lib/matmul_intf.h"
 using AscendC::AIC;
 using AscendC::AIV;
+using AscendC::BLOCK_CUBE;
 using AscendC::Ceil;
-using AscendC::TPipe;
-using AscendC::TPosition;
-using AscendC::LocalTensor;
 using AscendC::GetBlockIdx;
 using AscendC::GetBlockNum;
 using AscendC::GetSubBlockIdx;
-using AscendC::SetSysWorkspace;
-using AscendC::BLOCK_CUBE;
+using AscendC::LocalTensor;
 using AscendC::ONE_BLK_SIZE;
-using AscendC::TOTAL_L1_SIZE;
+using AscendC::SetSysWorkspace;
 using AscendC::TOTAL_L0C_SIZE;
+using AscendC::TOTAL_L1_SIZE;
+using AscendC::TPipe;
+using AscendC::TPosition;
 using mindspore::ascend_native::MMExtra;
 template <typename T, int pipeSize>
 class KernelFuseNone {
@@ -205,8 +205,8 @@ class KernelFuseMatMul {
     }
   }
 
-  __aicore__ inline void CalcGMOffset(int blockIdx, int usedCoreNum, TCubeTiling* param, uint32_t* offsetA,
-                                      uint32_t* offsetB, uint32_t* offsetC, uint32_t* offsetBias) {
+  __aicore__ inline void CalcGMOffset(int blockIdx, int usedCoreNum, TCubeTiling *param, uint32_t *offsetA,
+                                      uint32_t *offsetB, uint32_t *offsetC, uint32_t *offsetBias) {
     if (bmm_num_ > 1) {
       blockIdx = 0;
       usedCoreNum = 1;

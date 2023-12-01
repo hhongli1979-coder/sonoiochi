@@ -16,4 +16,4 @@
 #define CORE_NUM 24
 #include "acl/acl.h"
 #include "extendrt/delegate/ascend_native/ascend_native_impl/utils.h"
-#include "extendrt/delegate/ascend_native/ascend_native_impl/ai_core/matmul.cpp"
+#include "matmul.cpp"

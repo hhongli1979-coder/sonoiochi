@@ -58,4 +58,4 @@ graph_base
 register
 -Wl,--as-needed
 )
-endif() 
+endif()

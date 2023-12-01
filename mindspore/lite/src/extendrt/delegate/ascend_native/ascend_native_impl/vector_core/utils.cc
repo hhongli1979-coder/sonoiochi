@@ -18,4 +18,4 @@
 #include <string>
 #include "kernel_operator.h"
 #include "kernel_utils.h"
-#include "extendrt/delegate/ascend_native/ascend_native_impl/vector_core/copy_cast.cpp"
+#include "copy_cast.cpp"

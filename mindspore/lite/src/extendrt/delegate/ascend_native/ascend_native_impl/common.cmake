@@ -63,7 +63,9 @@ if(DEFINED ASCEND_PRODUCT_TYPE)
             set(_CMAKE_COMPILE_AS_CCE_FLAG "--cce-aicore-arch=dav-m200-vec")
         endif()
         set(_CMAKE_CCE_COMPILE_OPTIONS
-            "-mllvm -cce-aicore-function-stack-size=16000 -mllvm -cce-aicore-fp-ceiling=2 -mllvm -cce-aicore-record-overflow=false")
+            "-mllvm -cce-aicore-function-stack-size=16000
+        -mllvm -cce-aicore-fp-ceiling=2
+        -mllvm -cce-aicore-record-overflow=false")
     elseif(ASCEND_PRODUCT_TYPE STREQUAL "ascend910B1")
         if(ASCEND_CORE_TYPE STREQUAL "AiCore")
             set(_CMAKE_COMPILE_AS_CCE_FLAG "--cce-aicore-arch=dav-c220-cube")
@@ -73,7 +75,9 @@ if(DEFINED ASCEND_PRODUCT_TYPE)
             set(_CMAKE_COMPILE_AS_CCE_FLAG "--cce-aicore-arch=dav-c220")
         endif()
         set(_CMAKE_CCE_COMPILE_OPTIONS
-            "-g -mllvm -cce-aicore-function-stack-size=16000 -mllvm -cce-aicore-record-overflow=false -mllvm -cce-aicore-addr-transform"
+            "-g -mllvm -cce-aicore-function-stack-size=16000
+        -mllvm -cce-aicore-record-overflow=false
+        -mllvm -cce-aicore-addr-transform"
         )
     endif()
 endif()
