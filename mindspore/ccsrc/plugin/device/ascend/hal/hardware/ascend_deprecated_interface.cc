@@ -172,7 +172,7 @@ void AscendDeprecatedInterface::DoExecNonInputGraph(const std::string &phase) {
       MS_LOG(INFO) << "Exec graph:" << run_options.name << "not found, skip.";
       return;
     } else if (ret != Status::SUCCESS) {
-      MS_LOG(WARNING) << "Exec graph:" << run_options.name << " failed";
+      MS_LOG(INFO) << "Exec graph:" << run_options.name << " failed";
       return;
     }
   }
