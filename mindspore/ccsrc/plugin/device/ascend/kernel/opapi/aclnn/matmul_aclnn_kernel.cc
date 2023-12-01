@@ -14,11 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/opapi/aclnn/matmul_aclnn_kernel.h"
-#include <algorithm>
 #include <vector>
-#include <map>
-#include <memory>
-#include <functional>
 #include "ir/tensor.h"
 #include "runtime/stream.h"
 #include "transform/acl_ir/acl_helper.h"
@@ -28,16 +24,23 @@ namespace mindspore {
 namespace kernel {
 void MMAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  auto return_value =
-    GEN_EXECUTOR(op_type_, inputs[kIndex0], inputs[kIndex1], outputs[kIndex0], OpApiUtil::GetCubeMathType());
+  const auto &attr_list = primitive()->attrs();
+  bool trans_a = false;
+  bool trans_b = false;
+  if (attr_list.at("transpose_a") && attr_list.at("transpose_b")) {
+    trans_a = GetValue<bool>(attr_list.at("transpose_a"));
+    trans_b = GetValue<bool>(attr_list.at("transpose_b"));
+  }
+  input_a_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a);
+  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_b);
+  auto return_value = GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType());
   UpdateWorkspace(return_value);
 }
 
 bool MMAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  ParseGenExecutor(
-    GEN_EXECUTOR(op_type_, inputs[kIndex0], inputs[kIndex1], outputs[kIndex0], OpApiUtil::GetCubeMathType()));
+  ParseGenExecutor(GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType()));
   RunOp(stream_ptr, workspace);
   return true;
 }
