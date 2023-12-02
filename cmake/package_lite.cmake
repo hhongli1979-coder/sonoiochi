@@ -421,7 +421,7 @@ else()
 endif()
 
 if(PLATFORM_ARM64)
-    if(SUPPORT_NPU)
+        if(SUPPORT_NPU)
         install(FILES ${DDK_LIB_PATH}/libhiai.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${DDK_LIB_PATH}/libhiai_ir.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
@@ -471,6 +471,36 @@ if(PLATFORM_ARM64)
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             __install_ascend_tbe_and_aicpu()
             __install_ascend_ascendc()
+            if(MSLITE_ASCEND_TARGET)
+                install(TARGETS ascend_native_plugin
+                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                if(TARGET ascend_native_kernels_impl)
+                        install(TARGETS ascend_native_kernels_impl
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_native_mix)
+                        install(TARGETS ascend_native_mix
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_native_vector)
+                        install(TARGETS ascend_native_vector
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_native_ai)
+                        install(TARGETS ascend_native_ai
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_c_ai)
+                        install(TARGETS ascend_c_ai
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET tilingx)
+                        install(TARGETS tilingx
+                        DESTINATION ${RUNTIME_DESTINATION} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                install(TARGETS hccl_plugin
+                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            endif()
         endif()
         if(MSLITE_GPU_BACKEND STREQUAL tensorrt)
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/tensorrt/libtensorrt_plugin.so
@@ -924,12 +954,32 @@ else()
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             __install_ascend_tbe_and_aicpu()
             __install_ascend_ascendc()
-            if(MSLITE_ASCEND_TARGET)
+                        if(MSLITE_ASCEND_TARGET)
                 install(TARGETS ascend_native_plugin
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
                 if(TARGET ascend_native_kernels_impl)
                         install(TARGETS ascend_native_kernels_impl
                         DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_native_mix)
+                        install(TARGETS ascend_native_mix
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_native_vector)
+                        install(TARGETS ascend_native_vector
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_native_ai)
+                        install(TARGETS ascend_native_ai
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET ascend_c_ai)
+                        install(TARGETS ascend_c_ai
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                endif()
+                if(TARGET tilingx)
+                        install(TARGETS tilingx
+                        DESTINATION ${RUNTIME_DESTINATION} COMPONENT ${RUNTIME_COMPONENT_NAME})
                 endif()
                 install(TARGETS hccl_plugin
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})

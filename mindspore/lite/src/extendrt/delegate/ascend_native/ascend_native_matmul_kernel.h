@@ -16,20 +16,20 @@
 
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_NATIVE_MATMUL_KERNEL_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_NATIVE_MATMUL_KERNEL_H_
-
+// #define ACL_BLAS
 #include <string>
 #include <vector>
 #include <memory>
 #include "extendrt/delegate/ascend_native/ascend_native_base_kernel.h"
-
 namespace mindspore::kernel {
 class AscendNativeMatmulKernel : public AscendNativeBaseKernel {
  public:
   //  AscendNativeMatmulKernel() = delete;
 
   AscendNativeMatmulKernel(const std::vector<InferTensor *> &inputs, const std::vector<InferTensor *> &outputs,
-                           InferPrimitive prim, const InferContext *ctx, const void *stream, std::string name)
-      : AscendNativeBaseKernel(inputs, outputs, prim, ctx, stream, name) {}
+                           InferPrimitive prim, const InferContext *ctx, const void *stream, std::string name,
+                           const void *acl_ctx_)
+      : AscendNativeBaseKernel(inputs, outputs, prim, ctx, stream, name, acl_ctx_) {}
 
   int InferShape() override;
 
@@ -38,6 +38,22 @@ class AscendNativeMatmulKernel : public AscendNativeBaseKernel {
   int Run() override;
 
   int ReSize() override;
+
+ private:
+  void *tile_data_h_ = nullptr;
+  void *tile_data_d_ = nullptr;
+  ascend_native::MMExtra extra_h_;
+  void *extra_d_ = nullptr;
+  bool transpose_a_{false};
+  bool transpose_b_{false};
+  int m_{0};
+  int n_{0};
+  int k_{0};
+#ifdef ACL_BLAS
+  int PrepareBlas();
+  void *alpha_;
+  void *beta_;
+#endif
 };
 }  // namespace mindspore::kernel
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_KERNEL_ASCEND_NATIVE_MATMUL_KERNEL_H_

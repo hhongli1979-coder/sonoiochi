@@ -13,12 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_ENCODER_UTILS_H_
-#define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_ENCODER_UTILS_H_
+
+#include "extendrt/kernel/ascend_native/hccl_wrapper.h"
+#include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 namespace mindspore::ascend_native {
-void AttentionSoftmaxFp16(void *output, void *input, int num_of_tiles, int tile_size, int *batches, int *batch_offsets,
-                          int heads, bool incr, void *q);
-template <typename T>
-void QueryGather(void *input, void *output, int32_t *batches, size_t B, size_t D, int num_of_elements, void *q);
+
+int HcclAllReduceSumFP32(void *send_buf, void *recv_buf, uint64_t count, void *stream) {
+  auto hccl_datatype = HcclDataType::HCCL_DATA_TYPE_FP32;
+  auto hccl_op = HcclReduceOp::HCCL_REDUCE_SUM;
+  auto comm = mindspore::hccl::HcclAdapter::GetInstance().get_hccl_comm();
+  return mindspore::hccl::HcclAdapter::GetInstance().HcclAllReduce(send_buf, recv_buf, count, hccl_datatype, hccl_op,
+                                                                   stream, comm);
+}
 }  // namespace mindspore::ascend_native
-#endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_ENCODER_UTILS_H_
