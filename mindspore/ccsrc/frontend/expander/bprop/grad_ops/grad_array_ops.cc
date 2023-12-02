@@ -922,6 +922,20 @@ REG_BPROP_BUILDER("Flatten").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {ib->Reshape(dout, x_shape)};
 });
 
+REG_BPROP_BUILDER("View").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto shp = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  auto shape_x = ib->GetShape(x);
+  NodePtr dx;
+  if (!IsDynamic(shape_x)) {
+    dx = ib->Reshape(dout, shape_x);
+  } else {
+    dx = ib->Reshape(dout, ib->Shape(x));
+  }
+  return {dx, ib->OutZeros(shp)};
+});
+
 REG_BPROP_BUILDER("Reshape").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto shp = ib->GetInput(kIndex1);

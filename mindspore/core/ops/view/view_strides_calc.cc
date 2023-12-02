@@ -17,6 +17,8 @@
 #include "ops/view/view_strides_calc.h"
 #include <vector>
 #include <memory>
+#include "ops/op_utils.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
 constexpr size_t kViewInputsNum = 2;
@@ -71,18 +73,24 @@ TensorStorageInfoPtrList ViewCalcImpl(const PrimitivePtr &prim, const tensor::Te
 
 TensorStorageInfoPtrList ViewCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (inputs.size() != kViewInputsNum) {
-    return {};
+    MS_LOG(EXCEPTION) << "inputs num is invalid, num:" << inputs.size();
   }
   auto input_tensor = inputs[0]->cast<tensor::TensorPtr>();
   MS_EXCEPTION_IF_NULL(input_tensor);
+  auto input_type = input_tensor->Dtype();
+  (void)CheckAndConvertUtils::CheckTypeValid("input", input_type, common_valid_types_with_complex_and_bool,
+                                             prim->name());
   auto ori_storage_info = input_tensor->storage_info();
   if (ori_storage_info != nullptr && !ori_storage_info->is_contiguous) {
-    MS_LOG(EXCEPTION) << "input tensor:" << input_tensor->ToString()
-                      << " is not contiguous, storage info:" << ori_storage_info->ToString();
+    MS_LOG(EXCEPTION)
+      << "view size is not compatible with input tensor's size and stride (at least one dimension spans "
+         "across two contiguous subspaces). Use .reshape(...) instead.";
   }
 
   auto shape = GetValue<std::vector<int64_t>>(inputs[1]);
 
   return ViewCalcImpl(prim, input_tensor, shape);
 }
+
+REG_VIEW_STRIDES_CALC_FUN(View, ViewCalc);
 }  // namespace mindspore::ops

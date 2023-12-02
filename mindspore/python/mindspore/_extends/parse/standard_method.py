@@ -28,7 +28,7 @@ from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _r
 
 from ... import _checkparam as validator
 from ..._checkparam import check_is_number, check_reshape_shp, check_axis_in_range, \
-    check_axis_valid, check_and_canonicalize_axes
+    check_axis_valid, check_and_canonicalize_axes, check_view_shape
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops import composite
@@ -3209,18 +3209,6 @@ def const_tensor_to_bool(x):
         return bool(x[0])
     raise ValueError(
         f"Only tensor which shape is () or (1,) can be converted to bool, but got tensor shape is {x.shape}")
-
-
-@_primexpr
-def check_view_shape(x):
-    """Check view function input shape"""
-    if not x:
-        raise ValueError("The shape variable should not be empty")
-    if isinstance(x[0], tuple):
-        if len(x) != 1:
-            raise ValueError(f"Only one tuple is needed, but got {x}")
-        x = x[0]
-    return x
 
 
 check_astype_dtype_const = constexpr(validator.check_astype_dtype)
