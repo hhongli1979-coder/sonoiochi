@@ -2,7 +2,7 @@
 
 
 set(SRC
-    ${CMAKE_CURRENT_SOURCE_DIR}/utils.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/utils.cpp
 )
 
 set(ASCEND_CORE_TYPE "AiCore")
