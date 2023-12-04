@@ -6,11 +6,17 @@
 
 ### Bug fixes
 
-- [I7Q9RX] The Ascend platform supports adaptive identification of different hardware types.
-- [I7SDA0] Fixed an issue where the accuracy of the CRNN network deteriorates on the NES platform.
-- [I6QYCD] Fixed an issue where the precision of the maskrcnn network deteriorates on the OptiX OSN 8800 platform.
-- [I7T4QK] Fixed an issue where the inference precision of the WGAN network deteriorates on the OptiX OSN 8800 platform.
-- [I7TJ8Z] Fixed an issue where the inference precision of the LGTM network deteriorates on the OptiX OSN 8800 platform.
+- [#I7R3R5] Fixed the problem that the network precision of the ResNet50 on the OptiX OSN 8800 platform deteriorates.
+- [#I8A9RH] Fixed an issue where the dbnet-renset50 network precision deteriorates.
+- [#I8B8IW] Fixed the segment error caused by out-of-bounds multi-dimensional tensor assignment.
+- [#I8J0F4] Fixed an issue where the multidimensional Tensor extension dimension fails to be executed in the dynamic graph.
+- [#I87P3P] Fixed an issue where the compilation cache fails to be loaded during secondary training on the Ascend platform.
+- [#I86GP9] Fixed an issue where the unet3d network inference precision deteriorates on the Ascend platform.
+- [#I89B4K] Fixed an issue where the dynamic rank execution of dynamic graphs on the Windows platform is suspended.
+- [#I88UVD] The MsAdapter fork process causes program suspension.
+- [#I8CX0C] Fixed an issue where dynamic images occasionally fail in mixed precision mode.
+- [#I8BGCF] Fixed an issue where a segment error occurs when the command is executed in dynamic diagram mode of the airnet network.
+- [#I8L5DS] Fixed an issue where the Resnet50 image segmentation network dynamic image is executed slowly.
 
 ### Contributors
 
