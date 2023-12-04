@@ -3474,7 +3474,6 @@ void DfGraphConvertor::ConvertParallelGroupIdToHcom(const CNodePtr &node) {
   if (adpt == nullptr) {
     return;
   }
-
   // get operator
   OperatorPtr op = nullptr;
   auto it_op = op_cache_.find(node.get());
