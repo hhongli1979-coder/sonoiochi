@@ -792,18 +792,6 @@ class Transformer(Cell):
     def construct(self, src: Tensor, tgt: Tensor, src_mask: Optional[Tensor] = None, tgt_mask: Optional[Tensor] = None,
                   memory_mask: Optional[Tensor] = None, src_key_padding_mask: Optional[Tensor] = None,
                   tgt_key_padding_mask: Optional[Tensor] = None, memory_key_padding_mask: Optional[Tensor] = None):
-        is_batched = src.ndim == 3
-        if self.batch_first:
-            src_batch_size = src.shape[0]
-            tgt_batch_size = src.shape[0]
-        else:
-            src_batch_size = src.shape[1]
-            tgt_batch_size = src.shape[1]
-        if src_batch_size != tgt_batch_size and is_batched:
-            raise ValueError("The number of batch size for 'src' and 'tgt' must be equal.")
-
-        if src.shape[-1] != self.d_model or tgt.shape[-1] != self.d_model:
-            raise ValueError("The number of features for 'src' and 'tgt' must be equal to `d_model`.")
 
         memory = self.encoder(src, src_mask=src_mask, src_key_padding_mask=src_key_padding_mask)
         output = self.decoder(tgt, memory, tgt_mask=tgt_mask, memory_mask=memory_mask,

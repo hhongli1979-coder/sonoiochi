@@ -3930,7 +3930,7 @@ def _get_slice_scatter_const(x_shape, axis, start, end, step):
     end = end if end is not None else x_shape[axis]
     end = end if end >= 0 else end + x_rank
     end = end if end < x_shape[axis] else x_shape[axis]
-    index = list(builtins.range(start, end, step))
+    index = ops.arange(start, end, step)
     return x_rank, index, axis
 
 
@@ -3982,19 +3982,16 @@ def slice_scatter(input, src, axis=0, start=None, end=None, step=1):
 
     src_shape = src.shape
     index_shape = input_shape[:axis] + (len(index),) + input_shape[axis + 1:]
-    index_tensor = ms.Tensor(index)
     for _ in builtins.range(axis):
-        index_tensor = index_tensor.expand_dims(0)
+        index = index.expand_dims(0)
 
     if index_shape != src_shape:
         raise ValueError(f"For slice_scatter, src shape should be equal to the slice size,"
                          f"but got src shape {src_shape} and slice shape {index_shape}")
     for _ in builtins.range(input_rank - axis - 1):
-        index_tensor = index_tensor.expand_dims(-1)
-    index_tensor = index_tensor.broadcast_to(src.shape)
-    if index_tensor.dtype not in mstype.int_type:
-        index_tensor = index_tensor.astype(mstype.int64)
-    return tensor_scatter_elements(input, axis=axis, indices=index_tensor, updates=src)
+        index = index.expand_dims(-1)
+    index = index.broadcast_to(src.shape)
+    return tensor_scatter_elements(input, axis=axis, indices=index, updates=src)
 
 
 def select_scatter(input, src, axis, index):
@@ -6245,9 +6242,6 @@ def narrow(input, axis, start, length):
          [ 8 9]]
     """
     validator.check_value_type("input", input, Tensor, "narrow")
-    validator.check_axis_in_range(axis, input.ndim)
-    validator.check_int_range(start, 0, input.shape[axis], validator.INC_LEFT)
-    validator.check_int_range(length, 1, input.shape[axis] - start, validator.INC_BOTH)
 
     begins = [0] * input.ndim
     begins[axis] = start
@@ -7396,10 +7390,8 @@ def sequence_mask(lengths, maxlen=None):
     expand_op = P.ExpandDims()
     cast_op = P.Cast()
     to_tensor_op = P.ScalarToTensor()
-    shape_op = P.Shape()
 
     const_utils.check_type_valid(ops.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
-    _check_sequence_mask_input_len(shape_op(lengths), "sequence_mask")
 
     if maxlen is None:
         flatten_data = reshape_op(lengths, (-1,))
