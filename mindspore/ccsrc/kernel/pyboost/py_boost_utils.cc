@@ -193,16 +193,6 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
   return nullptr;
 }
 
-std::vector<device::DeviceAddressPtr> PrepareOpOutputs(DeviceContext *device_context,
-                                                       const std::vector<TensorPtr> &outputs) {
-  std::vector<device::DeviceAddressPtr> output_device_address;
-  for (const auto &output : outputs) {
-    (void)output_device_address.emplace_back(
-      runtime::DeviceAddressUtils::CreateInputAddress(device_context, output, "output"));
-  }
-  return output_device_address;
-}
-
 std::vector<device::DeviceAddressPtr> PrepareOpOutputs(
   DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
   const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises) {

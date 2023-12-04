@@ -7,5 +7,5 @@ contiguous:
     output:
       dtype: tensor
   dispatch:
-    enable: False
+    enable: True
     Ascend: ContiguousAscend

@@ -50,6 +50,8 @@ from mindspore.numpy.utils import _expand, _broadcast_to, _broadcast_to_shape, _
     _to_tensor, _to_tensor_origin_dtype, _isnan
 from mindspore.ops.composite.multitype_ops._compile_utils import reduce_
 
+from mindspore.ops.auto_generate import gen_ops_def as AG
+
 
 ZERO_TENSOR = asarray_const(0)
 

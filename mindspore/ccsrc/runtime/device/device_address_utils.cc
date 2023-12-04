@@ -772,11 +772,14 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
                                                                 const tensor::TensorPtr &tensor,
                                                                 const std::string &input_name) {
   MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->device_address() != nullptr) {
+    return std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  }
   MS_EXCEPTION_IF_NULL(device_context);
   const auto &abs = tensor->ToAbstract();
   auto shape = abs->GetShape();
   auto type = abs->GetType();
-  auto value = abs->GetValueTrack();
+  auto value = kValueAny;
   auto size = LongToSize(tensor->data().nbytes());
   auto format = GetFormatByTensorShape(device_context, tensor->shape());
   auto dtype_id = common::AnfAlgo::GetOutputInferDataType(type, 0);
@@ -953,7 +956,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputTensorAddress(const Dev
   const auto &abs = tensor->ToAbstract();
   auto shape = abs->GetShape();
   auto type = abs->GetType();
-  auto value = abs->GetValueTrack();
+  auto value = kValueAny;
   auto size = LongToSize(tensor->data().nbytes());
   auto dtype_id = common::AnfAlgo::GetOutputInferDataType(type, 0);
 

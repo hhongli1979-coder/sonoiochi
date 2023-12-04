@@ -44,6 +44,17 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
 }
 
 void GatherInfo(mindspore::kernel::KernelTensor *);
+void GatherInfo(const mindspore::tensor::TensorPtr &);
+void GatherInfo(const std::optional<TensorPtr> &);
+void GatherInfo(const std::vector<TensorPtr> &);
+void GatherInfo(const std::vector<int64_t> &);
+void GatherInfo(const std::vector<float> &);
+void GatherInfo(const ScalarPtr &);
+void GatherInfo(const TypePtr &);
+void GatherInfo(bool value);
+void GatherInfo(int64_t value);
+void GatherInfo(float value);
+void GatherInfo(int32_t value);
 void GatherInfo(const string &);
 void GatherInfo();
 
@@ -58,7 +69,7 @@ void GatherInfo(const T &value) {
 }
 
 template <typename T, typename... Args>
-void GatherInfo(const T &arg, const Args &... args) {
+void GatherInfo(const T &arg, const Args &...args) {
   GatherInfo(arg);
   GatherInfo(args...);
 }
@@ -66,7 +77,7 @@ void GatherInfo(const T &arg, const Args &... args) {
 uint64_t calc_hash_id();
 
 template <typename... Args>
-bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &... args) {
+bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &...args) {
   static const auto get_exec_cache = transform::GetOpApiFunc("PTAGetExecCache");
   static const auto init_cache_thread_local = transform::GetOpApiFunc("InitPTACacheThreadLocal");
   static const auto set_hash_key = transform::GetOpApiFunc("SetPTAHashKey");
