@@ -1,0 +1,19 @@
+#operator cond_raise
+cond_raise:
+  args:
+    cond:
+      dtype: bool
+      type_cast: tensor
+    exception_type:
+      dtype: str
+    exception_info:
+      dtype: tuple[any]
+  labels:
+    side_effect_io: True
+  returns:
+    output:
+      dtype: tensor
+  class:
+      disable: True
+  function:
+      disable: True
