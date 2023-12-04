@@ -64,12 +64,12 @@ BaseShapePtr MatMulFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   const size_t SHAPE_SIZE = 2;
   if (x_shp.size() == SHAPE_SIZE && y_shp.size() == SHAPE_SIZE) {
+    auto x_col = x_shp[(transpose_a ? 0 : 1)];
+    auto y_row = y_shp[(transpose_b ? 1 : 0)];
     if (x_col != y_row && x_col >= 0 && y_row >= 0) {
       MS_EXCEPTION(ValueError) << "For 'MatMul' the input dimensions must be equal, but got 'x1_col': " << x_col
                                << " and 'x2_row': " << y_row << ".";
     }
-    auto x_col = x_shp[(transpose_a ? 0 : 1)];
-    auto y_row = y_shp[(transpose_b ? 1 : 0)];
     ShapeVector ret_shape;
     auto make_shape = [&transpose_a, &transpose_b](ShapeVector &output, const ShapeVector xshp,
                                                    const ShapeVector yshp) -> void {
@@ -83,7 +83,7 @@ BaseShapePtr MatMulFuncImpl::InferShape(const PrimitivePtr &primitive,
     return std::make_shared<abstract::Shape>(ret_shape);
   }
 
-  if (x_shp.size() != y_shp.size() && x_shps.size() == 3) {
+  if (x_shp.size() != y_shp.size() && x_shp.size() == 3) {
     ShapeVector ret_shape{x_shp[0], x_shp[1], y_shp[y_shp.size() - 1]};
     return std::make_shared<abstract::Shape>(ret_shape);
   }
