@@ -592,10 +592,11 @@ ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>()) {
     const auto &v_t = value->cast<tensor::TensorPtr>();
-    auto t = std::make_shared<tensor::Tensor>(*v_t);
+    auto t = std::make_shared<tensor::Tensor>(v_t->data_type(), v_t->shape());
     if (v_t->is_parameter()) {
       t->set_param_info(v_t->param_info());
     }
+    t->set_auto_grad_meta_data(v_t->auto_grad_meta_data());
     t->set_device_address(nullptr);
     t->set_storage_info(nullptr);
     return t;

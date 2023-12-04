@@ -215,6 +215,14 @@ bool IsZerosLikeNode(const AnfNodePtr &node) {
   }
 }
 
+bool IsRealZerosLikeNode(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (IsPrimitiveCNode(node, prim::kPrimZerosLike)) {
+    return true;
+  }
+  return false;
+}
+
 bool IsConstant(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>()) {
@@ -441,7 +449,8 @@ void SetGradInfoForInputs(const ValuePtr &value, const VariableAdjointPtr &varia
   }
 }
 
-void SetGradMetaData(const ValuePtr &value, const VariableAdjointPtr &variable, const ParameterPtr &param = nullptr) {
+void SetGradMetaData(const ValuePtr &value, const VariableAdjointPtr &variable, size_t &seq_index,
+                     const ParameterPtr &param = nullptr) {
   if (value->isa<tensor::Tensor>()) {
     auto tensor = value->cast<tensor::TensorPtr>();
     auto auto_grad_meta_data = tensor->auto_grad_meta_data();
@@ -451,14 +460,16 @@ void SetGradMetaData(const ValuePtr &value, const VariableAdjointPtr &variable, 
       tensor->set_auto_grad_meta_data(auto_grad_meta_data);
     }
     auto_grad_meta_data->set_variable(variable);
+    auto_grad_meta_data->set_output_index(seq_index);
     if (param != nullptr) {
       auto_grad_meta_data->set_parameter(param);
       auto_grad_meta_data->set_grad_type(TensorGradType::kParameter);
     }
+    seq_index++;
   } else if (value->isa<ValueSequence>()) {
     auto value_sequence = value->cast<ValueSequencePtr>();
     for (const auto &val : value_sequence->value()) {
-      SetGradMetaData(val, variable);
+      SetGradMetaData(val, variable, seq_index);
     }
   }
 }
@@ -475,6 +486,44 @@ void ClearGradMetaData(const ValuePtr &value) {
   }
 }
 }  // namespace
+
+AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node, size_t &seq_index,
+                                  size_t output_index) {
+  MS_EXCEPTION_IF_NULL(left_node);
+  MS_EXCEPTION_IF_NULL(right_node);
+
+  if (IsRealZerosLikeNode(left_node)) {
+    if (seq_index++ == output_index) {
+      return right_node;
+    }
+    return left_node;
+  }
+  if (IsRealZerosLikeNode(right_node)) {
+    seq_index++;
+    return left_node;
+  }
+  if (!IsPrimitiveCNode(left_node, prim::kPrimMakeTuple)) {
+    AnfNodePtr add_result = left_node;
+    if (seq_index++ == output_index) {
+      add_result = tape_->FuncGraph::NewCNode({NewValueNode(prim::kPrimAdd), left_node, right_node});
+      add_result->set_abstract(right_node->abstract());
+    }
+    return add_result;
+  } else {
+    auto left_cnode = left_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(left_cnode);
+    AnfNodePtrList inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AbstractBasePtrList abs;
+    for (size_t i = 1; i < left_cnode->size(); ++i) {
+      auto add_result = HyperAdd(left_cnode->input(i), right_node, seq_index, output_index);
+      (void)abs.emplace_back(add_result->abstract());
+      (void)inputs.emplace_back(add_result);
+    }
+    auto add_tuple = tape_->FuncGraph::NewCNode(inputs);
+    add_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
+    return add_tuple;
+  }
+}
 
 AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node) {
   MS_EXCEPTION_IF_NULL(left_node);
@@ -509,54 +558,100 @@ AnfNodePtr FunctionNode::HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr 
   }
 }
 
-void FunctionNode::AddNextEdge(const VariableAdjointPtr &next_variable, const AnfNodePtr &din) {
+void FunctionNode::AddNextEdge(const VariableAdjointPtr &next_variable, const GradientWithIndex &gradient) {
   MS_EXCEPTION_IF_NULL(next_variable);
-  MS_EXCEPTION_IF_NULL(din);
+  MS_EXCEPTION_IF_NULL(gradient.din);
   // next_node and its corresponding din
-  (void)next_edges_.emplace_back(next_variable, din);
-  if (din == fake_dout_) {
+  (void)next_edges_.emplace_back(next_variable, gradient);
+  if (gradient.din == fake_dout_) {
     (void)need_replace_edges_.emplace_back(next_edges_.size() - 1);
   }
 }
 
-void FunctionNode::UpdateAccumulativeDout(const AnfNodePtr &new_dout) {
-  MS_EXCEPTION_IF_NULL(new_dout);
-  accumulate_dout_ = HyperAdd(accumulate_dout_, new_dout);
+void FunctionNode::UpdateAccumulativeDout(const GradientWithIndex &gradient, bool is_align) {
+  MS_EXCEPTION_IF_NULL(gradient.din);
+  if (accumulate_dout_ == nullptr) {
+    SetAccumulateDoutAlign(gradient, is_align);
+    return;
+  }
+  if (MS_LIKELY(!is_align)) {
+    size_t seq_index = 0;
+    accumulate_dout_ = HyperAdd(accumulate_dout_, gradient.din, seq_index, gradient.output_index);
+  } else {
+    accumulate_dout_ = HyperAdd(accumulate_dout_, gradient.din);
+  }
+}
+
+void FunctionNode::SetAccumulateDoutAlign(const GradientWithIndex &gradient, bool is_align) {
+  if (is_align) {
+    accumulate_dout_ = gradient.din;
+  } else {
+    size_t seq_idx = 0;
+    accumulate_dout_ = AlignShape(out_value(), gradient, seq_idx);
+  }
+}
+
+AnfNodePtr FunctionNode::AlignShape(const ValuePtr &out_value, const GradientWithIndex &gradient, size_t &seq_idx) {
+  // The node corresponding output tensor is the same as the currently used tensor
+  if (out_value->isa<tensor::Tensor>()) {
+    // out_value is be used, may be it is one of multiple output
+    auto out_tensor = out_value->cast<tensor::TensorPtr>();
+    if (seq_idx++ == gradient.output_index) {
+      return gradient.din;
+    }
+    return BuildSpecialNode(tape_, out_value, out_value->ToAbstract(), SpecialType::kZerosLikeType);
+  } else if (out_value->isa<ValueSequence>()) {
+    // The corresponding output of node is ValueSequence, but used one of it
+    auto value_seq = out_value->cast<ValueSequencePtr>();
+    AnfNodePtrList inputs;
+    inputs.reserve(value_seq->size() + 1);
+    (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+    for (size_t i = 0; i < value_seq->size(); ++i) {
+      // Find the value's din, if value equal to sub_value, means value be used, is it will get din; Otherwise value's
+      // din is zero , which set by second branch condition above
+      auto new_din = AlignShape(value_seq->value()[i], gradient, seq_idx);
+      (void)inputs.emplace_back(new_din);
+    }
+    auto new_din = tape_->FuncGraph::NewCNode(inputs);
+    new_din->set_abstract(out_value->ToAbstract());
+    return new_din;
+  }
+  seq_idx++;
+  MS_LOG(DEBUG) << "Get non tensor input " << out_value->ToString();
+  return BuildSpecialNode(tape_, out_value, out_value->ToAbstract(), SpecialType::kZerosLikeType);
 }
 
 void FunctionNode::ReplaceEdges() {
   MS_EXCEPTION_IF_NULL(accumulate_dout_);
   for (const auto index : need_replace_edges_) {
-    next_edges_[index].second = accumulate_dout_;
+    next_edges_[index].second = GradientWithIndex(next_edges_[index].second.output_index, accumulate_dout_);
   }
 }
 
 AnfNodePtr VariableAdjoint::RealDout() {
-  MS_EXCEPTION_IF_NULL(out_value_);
-  if (static_cast<bool>(MS_UNLIKELY(IsZerosLikeNode(fn()->accumulate_dout())))) {
-    fn()->set_accumulate_dout(
-      BuildSpecialNode(fn()->tape(), out_value_, fn()->accumulate_dout()->abstract(), SpecialType::kZerosLikeType));
+  if (static_cast<bool>(MS_UNLIKELY(fn()->accumulate_dout() == nullptr))) {
+    fn()->set_accumulate_dout(BuildSpecialNode(fn()->tape(), fn()->out_value(), nullptr, SpecialType::kZerosLikeType));
   }
   const auto &accumulate_dout = fn()->accumulate_dout();
   const auto &dout_abs = accumulate_dout->abstract();
   MS_EXCEPTION_IF_NULL(dout_abs);
   // For input, if it is a sparsetensor, we need return a sparsetensor.
-  if (out_value_->isa<tensor::Tensor>() || dout_abs->isa<abstract::AbstractSparseTensor>()) {
+  if (fn()->out_value()->isa<tensor::Tensor>() || dout_abs->isa<abstract::AbstractSparseTensor>()) {
     return accumulate_dout;
-  } else if (out_value_->isa<tensor::MetaSparseTensor>()) {
-    return BuildSparseTensorNode(fn()->tape(), out_value_, accumulate_dout);
+  } else if (fn()->out_value()->isa<tensor::MetaSparseTensor>()) {
+    return BuildSparseTensorNode(fn()->tape(), fn()->out_value(), accumulate_dout);
   }
   return accumulate_dout;
 }
 
 std::string VariableAdjoint::ToString() const {
   std::ostringstream buf;
-  buf << "Variable id: " << PyNativeAlgo::Common::GetIdByValue(out_value_) << " is_need_grad: " << is_need_grad_
+  buf << "Variable id: " << PyNativeAlgo::Common::GetIdByValue(fn()->out_value()) << " is_need_grad: " << is_need_grad_
       << ", is_need_propagate: " << is_need_propagate_ << " is_leaf: " << is_leaf_;
   for (size_t i = 0; i < fn()->next_edges().size(); ++i) {
-    auto last_variable = fn()->next_edges()[i].first;
-    auto din = fn()->next_edges()[i].second;
-    buf << ", next edge variable id: " << PyNativeAlgo::Common::GetIdByValue(last_variable->out_value_)
+    const auto &last_variable = fn()->next_edges()[i].first;
+    const auto &din = fn()->next_edges()[i].second.din;
+    buf << ", next edge variable id: " << PyNativeAlgo::Common::GetIdByValue(last_variable->fn()->out_value())
         << " din: " << din->DebugString();
   }
   return buf.str();
@@ -583,8 +678,8 @@ AutoGradCellImpl::AutoGradCellImpl(const std::vector<ValuePtr> &input_param_valu
 
     auto zeros_like_dout =
       BuildSpecialNode(ad_param()->tape_, GetFakeZeroTensor(), abs_list[i], SpecialType::kZerosLikeType);
-    auto func_node = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_dout);
-    auto input_adjoint = std::make_shared<VariableAdjoint>(func_node, input_param_values[i], true);
+    auto func_node = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_dout, input_param_values[i]);
+    auto input_adjoint = std::make_shared<VariableAdjoint>(func_node, true);
 
     if (!input_param_values[i]->isa<ValueSequence>()) {
       SetGradInfoForInputs(input_param_values[i], input_adjoint, input_parameter);
@@ -620,8 +715,8 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   // construct zeroslike placeholder, if need use in bprop, we replace it in backprogate.
   AnfNodePtr dout = BuildSpecialNode(ad_param()->tape_, GetFakeZeroTensor(), grad_param->op_grad_info->out_abs,
                                      SpecialType::kZerosLikeType);
-  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn, cloned_value);
+  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout, cloned_value);
+  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn);
   // Custom forward cnode no need record in bprop graph, because it is a flag cnode for run python. So just create
   // bprop_cut grad op is ok
   bool is_custom_prim =
@@ -654,7 +749,8 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
     variable_adjoint->set_fake_prim_name(prim->name());
   }
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
-  SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint);
+  size_t seq_index = 0;
+  SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint, seq_index);
 
   if (enable_async_) {
     UpdateNextEdgesAsync(variable_adjoint, outputs, grad_param);
@@ -693,8 +789,8 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
                                     &args_node_list);
     bprop_cnode = GetBpropGraphCNode(grad_param, args_node_list, &dout);
   }
-  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn, grad_param->op_grad_info->out_value);
+  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout, grad_param->op_grad_info->out_value);
+  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn);
   variable_adjoint->set_k_node(k_node);
   std::vector<CNodePtr> outputs;
   for (size_t i = 0; i < grad_param->input_size; ++i) {
@@ -707,7 +803,8 @@ bool AutoGradCellImpl::KPynativeWithFProp(const GradParamPtr &grad_param) {
                   grad_param->op_grad_info->input_abs);
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
   (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(grad_param->cnode, variable_adjoint));
-  SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint);
+  size_t seq_index = 0;
+  SetGradMetaData(grad_param->op_grad_info->out_value, variable_adjoint, seq_index);
   return true;
 }
 
@@ -857,7 +954,7 @@ FuncGraphPtr AutoGradCellImpl::GradFuncGraph(const GradParamPtr &grad_param) {
     ad_param()->last_variable_ = ad_param()->anfnode_to_variable_adjoint_[ad_param()->last_node_];
     auto ad_graph_dout = ad_param()->tape_->add_parameter();
     ad_graph_dout->set_abstract(ad_param()->last_node_->abstract());
-    ad_param()->last_variable_->fn()->UpdateAccumulativeDout(ad_graph_dout);
+    ad_param()->last_variable_->fn()->UpdateAccumulativeDout(GradientWithIndex(0, ad_graph_dout), true);
     (void)BackPropagate();
   } else {
     // Just have a return node
@@ -978,8 +1075,8 @@ void AutoGradCellImpl::GradCNode(const PrimitivePtr &prim, const CNodePtr &cnode
     }
   }
 
-  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn, out);
+  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout, out);
+  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn);
   variable_adjoint->set_k_node(k_node);
   // Get bprop by fake bprop
   if (outputs.empty()) {
@@ -994,7 +1091,8 @@ void AutoGradCellImpl::GradCNode(const PrimitivePtr &prim, const CNodePtr &cnode
     (void)input_abs.emplace_back(cnode->input(i)->abstract());
   }
   UpdateNextEdges(variable_adjoint, outputs, inputs_value, input_abs);
-  SetGradMetaData(out, variable_adjoint);
+  size_t seq_index = 0;
+  SetGradMetaData(out, variable_adjoint, seq_index);
   (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(cnode, variable_adjoint));
   (void)ad_param()->variable_adjoint_set_.insert(variable_adjoint);
 }
@@ -1078,15 +1176,16 @@ void AutoGradCellImpl::CreateParameterAdjoint(const GradParamPtr &grad_param) co
     MS_LOG(DEBUG) << "Get param " << graph_parameters[i]->DebugString();
     ParameterPtr param = ad_param()->tape_->add_parameter();
     param->set_abstract(graph_parameters[i]->abstract());
-    auto zeros_like_dout = BuildSpecialNode(ad_param()->tape_, GetFakeZeroTensor(), graph_parameters[i]->abstract(),
-                                            SpecialType::kZerosLikeType);
-    auto func_node = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_dout);
     // Copy to avoid corrupt real input grad info.
     auto op_arg = PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(grad_param->op_grad_info->input_value[i]);
     ClearGradMetaData(op_arg);
-    auto adjoint = std::make_shared<VariableAdjoint>(func_node, op_arg, true);
+    auto zeros_like_dout = BuildSpecialNode(ad_param()->tape_, GetFakeZeroTensor(), graph_parameters[i]->abstract(),
+                                            SpecialType::kZerosLikeType);
+    auto func_node = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_dout, op_arg);
+    auto adjoint = std::make_shared<VariableAdjoint>(func_node, true);
     adjoint->set_k_node(param);
-    SetGradMetaData(op_arg, adjoint, graph_parameters[i]->cast<ParameterPtr>());
+    size_t seq_index = 0;
+    SetGradMetaData(op_arg, adjoint, seq_index, graph_parameters[i]->cast<ParameterPtr>());
     (void)ad_param()->variable_adjoint_set_.insert(adjoint);
     (void)ad_param()->anfnode_to_variable_adjoint_.insert(std::make_pair(graph_parameters[i], adjoint));
   }
@@ -1102,7 +1201,7 @@ ValuePtrList AutoGradCellImpl::GetInputArgs(const CNodePtr &cnode, AnfNodePtrLis
     const auto it = ad_param()->anfnode_to_variable_adjoint_.find(input_node);
     if (it != ad_param()->anfnode_to_variable_adjoint_.end()) {
       (void)cnode_inputs->emplace_back(it->second->k_node());
-      (void)input_value.emplace_back(it->second->out_value());
+      (void)input_value.emplace_back(it->second->fn()->out_value());
       continue;
     }
     if (input_node->isa<ValueNode>()) {
@@ -1349,7 +1448,7 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForMakeTuple(const AnfNodePtr &input_node
       if (input_adjoint_iter == ad_param()->anfnode_to_variable_adjoint_.end()) {
         MS_LOG(EXCEPTION) << "Cannot find input in adjoint map, inp: " << cnode->input(i)->DebugString();
       }
-      (void)input_value.emplace_back(input_adjoint_iter->second->out_value());
+      (void)input_value.emplace_back(input_adjoint_iter->second->fn()->out_value());
       (void)input_abs.emplace_back(cnode->input(i)->abstract());
     } else {
       auto value_node = cnode->input(i)->cast<ValueNodePtr>();
@@ -1360,8 +1459,8 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForMakeTuple(const AnfNodePtr &input_node
   }
   auto out_value = MakeValue(input_value);
   AnfNodePtr dout = BuildSpecialNode(ad_param()->tape_, out_value, input_node->abstract(), SpecialType::kZerosLikeType);
-  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn, out_value);
+  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout, out_value);
+  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn);
   auto k_node = ad_param()->tape_->FuncGraph::NewCNode(inputs);
   k_node->set_abstract(input_node->abstract());
   variable_adjoint->set_k_node(k_node);
@@ -1390,15 +1489,15 @@ AnfNodePtr AutoGradCellImpl::BuildKNodeForTupleGetItem(const AnfNodePtr &input_n
   if (input_adjoint_iter == ad_param()->anfnode_to_variable_adjoint_.end()) {
     MS_LOG(EXCEPTION) << "Cannot find input in adjoint map, inp: " << tuple_item_cnode->input(kIndex1)->DebugString();
   }
-  const auto &v_tuple = input_adjoint_iter->second->out_value()->cast<ValueSequencePtr>();
+  const auto &v_tuple = input_adjoint_iter->second->fn()->out_value()->cast<ValueSequencePtr>();
   MS_EXCEPTION_IF_NULL(v_tuple);
   auto index_value = GetValueNode<Int64ImmPtr>(tuple_item_cnode->input(kIndex2));
   auto index_value_int = LongToSize(index_value->value());
   auto out_value = (*v_tuple)[index_value_int];
   MS_EXCEPTION_IF_NULL(out_value);
   AnfNodePtr dout = BuildSpecialNode(ad_param()->tape_, out_value, input_node->abstract(), SpecialType::kZerosLikeType);
-  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout);
-  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn, out_value);
+  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, dout, out_value);
+  auto variable_adjoint = std::make_shared<VariableAdjoint>(fn);
 
   AnfNodePtrList inputs{NewValueNode(prim::kPrimTupleGetItem)};
   // Get make tuple knode
@@ -1483,9 +1582,7 @@ void AutoGradCellImpl::UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePt
       return;
     }
     auto real_din = HandleRealToComplex(input_tensor, abs, din, fn->tape());
-    auto new_din =
-      TraceShape(fn, variable->out_value(), variable->fn()->accumulate_dout()->abstract(), input_tensor, real_din);
-    fn->AddNextEdge(variable, new_din);
+    fn->AddNextEdge(variable, GradientWithIndex(auto_grad_meta_data->output_index(), real_din));
   } else if (input_arg->isa<ValueSequence>()) {
     auto value_seq = input_arg->cast<ValueSequencePtr>()->value();
     const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
@@ -1522,8 +1619,8 @@ AbstractBasePtr AutoGradCellImpl::BuildForwardLastNode() {
   MS_LOG(DEBUG) << "Process last node info " << PyNativeAlgo::Common::GetIdByValue(ad_param()->sens_value_);
   auto zeros_like_node =
     BuildSpecialNode(ad_param()->tape_, ad_param()->sens_value_, nullptr, SpecialType::kZerosLikeType);
-  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_node);
-  auto sens_variable = std::make_shared<VariableAdjoint>(fn, ad_param()->sens_value_);
+  auto fn = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_node, ad_param()->sens_value_);
+  auto sens_variable = std::make_shared<VariableAdjoint>(fn);
   if (ad_param()->sens_value_->isa<tensor::Tensor>()) {
     const auto &sens_tensor = ad_param()->sens_value_->cast<tensor::TensorPtr>();
     const auto &auto_grad_meta_data = sens_tensor->auto_grad_meta_data();
@@ -1532,10 +1629,10 @@ AbstractBasePtr AutoGradCellImpl::BuildForwardLastNode() {
       sens_variable->set_is_need_grad(false);
     }
   }
-  UpdateNextEdge(fn, zeros_like_node, ad_param()->sens_value_, fn->accumulate_dout()->abstract());
+  UpdateNextEdge(fn, zeros_like_node, ad_param()->sens_value_, zeros_like_node->abstract());
   (void)ad_param()->variable_adjoint_set_.insert(sens_variable);
   ad_param()->last_variable_ = sens_variable;
-  return fn->accumulate_dout()->abstract();
+  return zeros_like_node->abstract();
 }
 
 ParameterPtr AutoGradCellImpl::CreateTapeParameter(const tensor::TensorPtr &tensor,
@@ -1562,8 +1659,8 @@ ParameterPtr AutoGradCellImpl::AddParameterNode(const tensor::TensorPtr &tensor,
   auto param = CreateTapeParameter(tensor, abs);
   auto zeros_like_dout =
     BuildSpecialNode(ad_param()->tape_, GetFakeZeroTensor(), param->abstract(), SpecialType::kZerosLikeType);
-  auto func_node = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_dout);
-  auto input_adjoint = std::make_shared<VariableAdjoint>(func_node, tensor, true);
+  auto func_node = std::make_shared<FunctionNode>(ad_param()->tape_, zeros_like_dout, tensor);
+  auto input_adjoint = std::make_shared<VariableAdjoint>(func_node, true);
   (void)ad_param()->variable_adjoint_set_.insert(input_adjoint);
   auto auto_grad_meta_data = tensor->auto_grad_meta_data();
   MS_EXCEPTION_IF_NULL(auto_grad_meta_data);
@@ -1801,10 +1898,12 @@ void AutoGradCellImpl::SetSensAndWeights(const tensor::TensorPtrList &weights, b
   MS_EXCEPTION_IF_NULL(ad_param()->last_variable_);
   if (ad_param()->last_variable_->is_need_grad()) {
     if (has_sens_arg) {
-      ad_param()->last_variable_->fn()->UpdateAccumulativeDout(sens_param);
+      ad_param()->last_variable_->fn()->UpdateAccumulativeDout(GradientWithIndex(0, sens_param), true);
     } else {
       ad_param()->last_variable_->fn()->UpdateAccumulativeDout(
-        BuildSpecialNode(ad_param()->tape_, ad_param()->sens_value_, sens_abstract, SpecialType::kOnesLikeType));
+        GradientWithIndex(
+          0, BuildSpecialNode(ad_param()->tape_, ad_param()->sens_value_, sens_abstract, SpecialType::kOnesLikeType)),
+        true);
     }
   }
   // Add weights parameter
@@ -1849,9 +1948,9 @@ void AutoGradCellImpl::BackPropagate() {
 
     const auto &fn = variable->fn();
     // If zeroslike not used in funcgraph, we need replace the zeroslike placeholder with real zeroslike value.
-    if (static_cast<bool>(MS_UNLIKELY(IsZerosLikeNode(fn->accumulate_dout())))) {
-      fn->set_accumulate_dout(BuildSpecialNode(fn->tape(), variable->out_value(), fn->accumulate_dout()->abstract(),
-                                               SpecialType::kZerosLikeType));
+    if (static_cast<bool>(MS_UNLIKELY(fn->accumulate_dout() == nullptr))) {
+      fn->set_accumulate_dout(
+        BuildSpecialNode(fn->tape(), variable->fn()->out_value(), nullptr, SpecialType::kZerosLikeType));
     }
     // Replace real dout to fake dout, update replace result to eliminate tuplegetitem
     // when accumulate_dout is tuplegetitem
@@ -1862,9 +1961,9 @@ void AutoGradCellImpl::BackPropagate() {
     const auto &next_edges = fn->next_edges();
     for (const auto &next_edge : next_edges) {
       const auto &last_variable = next_edge.first;
-      const auto &din = next_edge.second;
-      pass_forward_->ConvertMakeTupleInputToDynamicInput(din, seen);
-      last_variable->fn()->UpdateAccumulativeDout(din);
+      const auto &gradient = next_edge.second;
+      pass_forward_->ConvertMakeTupleInputToDynamicInput(gradient.din, seen);
+      last_variable->fn()->UpdateAccumulativeDout(gradient, false);
       last_variable->set_is_need_propagate(true);
     }
   }
@@ -1992,7 +2091,7 @@ void AutoGradCellImpl::SetOutput(const tensor::TensorPtrList &weights, const std
     if (IsValidTensorInput(cell_inputs_[0].first->abstract())) {
       tape_output = cell_inputs_[0].second->RealDout();
     } else {
-      MS_LOG(DEBUG) << "Get first input node is not tensor " << cell_inputs_[0].second->out_value()->ToString();
+      MS_LOG(DEBUG) << "Get first input node is not tensor " << cell_inputs_[0].second->fn()->out_value()->ToString();
       tape_output = NewValueNode(kNull);
       tape_output->set_abstract(nullptr);
     }

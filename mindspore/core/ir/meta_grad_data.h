@@ -61,6 +61,8 @@ class AutoGradMetaData {
   void set_grad_type(const pynative::TensorGradType &grad_type) { grad_type_ = grad_type; }
   size_t op_index() const { return op_index_; }
   void set_op_index(size_t op_index) { op_index_ = op_index; }
+  size_t output_index() const { return output_index_; }
+  void set_output_index(size_t output_index) { output_index_ = output_index; }
 
  private:
   // Weakptr for variable, to avoid circular reference
@@ -73,6 +75,8 @@ class AutoGradMetaData {
   pynative::TensorGradType grad_type_;
   // Optional for op output, represent index of op in execute order.
   size_t op_index_{0};
+  // Index of outputs tensors.
+  size_t output_index_{0};
 };
 using AutoGradMetaDataPtr = std::shared_ptr<AutoGradMetaData>;
 }  // namespace mindspore
