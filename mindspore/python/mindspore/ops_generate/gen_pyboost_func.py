@@ -147,6 +147,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
             call_impl = view_tpl.replace(op_name=op_proto.class_name,
                                          call_args=call_args_str,
                                          call_tensors=call_args_tensor,
+                                         return_values=call_outputs,
                                          input=call_args_str[0])
             customize_include = "#include \"mindspore/core/ops/view/{}_strides_calc.h\"".format(proto_operator_name)
         elif is_ascend and op_proto.ascend != 'default':

@@ -10,4 +10,4 @@
   } else {
     MS_LOG_EXCEPTION << "View unsupported:" << primitive_->name() <<" or input ERROR";
   }
-  return output(0);
+  return ${return_values};
