@@ -288,25 +288,42 @@ void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrLis
 void AclConverter::ConvertValueDependToHostInput(const std::string &kernel_name,
                                                  const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<TensorParams> &input_params,
-                                                 const std::set<int64_t> &value_depend_args,
-                                                 AclInputToHost *inputs_on_host) {
+                                                 const std::set<int64_t> &value_depend_args) {
   MS_LOG(DEBUG) << "Start convert value_depend to acl host_input";
-  for (const auto input_idx : value_depend_args) {
-    const auto &input = inputs[input_idx];
-    const auto &param = input_params[input_idx];
+  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  MS_EXCEPTION_IF_NULL(info);
+  for (const auto ms_proto_idx : value_depend_args) {
+    auto input_attr_iter = info->input_attr_map().find(ms_proto_idx);
+    if (input_attr_iter != info->input_attr_map().end()) {
+      MS_LOG(DEBUG) << "Skip input " << ms_proto_idx << " converted to attribute " << input_attr_iter->second;
+      continue;
+    }
+
+    auto opt_ge_input_info = info->GetOptGeInputByMsInputIndex(ms_proto_idx);
+    // mindpore input mapped to GE attribute
+    if (!opt_ge_input_info.has_value()) {
+      MS_LOG(DEBUG) << "Not found matched GE input for mindspore input idx:" << ms_proto_idx << " of " << kernel_name;
+      continue;
+    }
+    auto &ge_input_info = opt_ge_input_info.value();
+    size_t count = (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? num_folded_inputs_ : 1);
+    size_t ms_real_idx = (ge_input_info.is_after_dynamic ? ms_proto_idx + count - 1 : ms_proto_idx);
+    MS_LOG(DEBUG) << "ms adapter index is " << ms_proto_idx << " real index is " << ms_real_idx;
+    const auto &input = inputs[ms_real_idx];
+    const auto &param = input_params[ms_real_idx];
     KernelTensorValuePtr value_ptr = input->GetValue()->cast<KernelTensorValuePtr>();
     MS_EXCEPTION_IF_NULL(value_ptr);
     tensor::TensorPtr tensor = nullptr;
-    if (!transform::AclHelper::IsInputDtypeSupport(kernel_name, param.data_type, input_idx)) {
+    if (!transform::AclHelper::IsInputDtypeSupport(kernel_name, param.data_type, ms_proto_idx)) {
       ValueDependToInputConverter value_convert;
       auto cast_map = value_convert.GetValueDependCastMap();
       auto iter = cast_map.find(param.data_type);
       if (iter == cast_map.end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << kernel_name << " input(" << input_idx
+        MS_LOG(INTERNAL_EXCEPTION) << kernel_name << " input(" << ms_proto_idx
                                    << ") data type not support and can not add Cast.";
       }
-      if (!transform::AclHelper::IsInputDtypeSupport(kernel_name, iter->second, input_idx)) {
-        MS_LOG(INTERNAL_EXCEPTION) << kernel_name << " input(" << input_idx << ") data type not support.";
+      if (!transform::AclHelper::IsInputDtypeSupport(kernel_name, iter->second, ms_proto_idx)) {
+        MS_LOG(INTERNAL_EXCEPTION) << kernel_name << " input(" << ms_proto_idx << ") data type not support.";
       }
       value_convert.ConvertValueToDstType(value_ptr, param.data_type);
       tensor = value_convert.GetTensor();
@@ -317,12 +334,11 @@ void AclConverter::ConvertValueDependToHostInput(const std::string &kernel_name,
         MS_LOG(EXCEPTION) << "The memcpy_s error, errorno(" << ret << ")";
       }
     }
-    inputs_on_host->emplace(input_idx, tensor);
+    input_on_host_.emplace(ms_proto_idx, tensor);
   }
 }
 
-void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToHost &host_inputs,
-                                     const std::vector<KernelTensor *> &inputs,
+void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
                                      const std::vector<TensorParams> &input_params) {
   auto info = GeAdapterManager::GetInstance().GetInfo(prim->name(), true);
   MS_EXCEPTION_IF_NULL(info);
@@ -339,9 +355,10 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
 
   // NOTE: Key of `input_params` is input index of mindspore operator prototype in MS->GE op adapter
   // this lambda function is used to process operator not containing dynamic input
-  auto get_input_param = [&inputs, &host_inputs, &prim](
+  auto &input_on_host = input_on_host_;
+  auto get_input_param = [&inputs, &input_on_host, &prim](
                            size_t ms_proto_idx, size_t ms_real_idx) -> std::pair<AddressPtr, tensor::TensorPtr> {
-    auto host_input_tensor = host_inputs.get(ms_proto_idx);
+    auto host_input_tensor = input_on_host.get(ms_proto_idx);
     if (host_input_tensor != nullptr) {
       return {nullptr, host_input_tensor};
     }
@@ -520,9 +537,8 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 }
 
 void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs,
-                                         const std::string &kernel_name, AclInputToHost *inputs_on_host) {
+                                         const std::string &kernel_name) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
-  MS_EXCEPTION_IF_NULL(inputs_on_host);
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   MS_EXCEPTION_IF_NULL(info);
   for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
@@ -551,7 +567,7 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
     TensorParams new_params;
     attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, &new_params);
     auto input_tensor = attr_coverter.GetTensor();
-    inputs_on_host->emplace(input_idx, input_tensor);
+    input_on_host_.emplace(input_idx, input_tensor);
     AclDumpString dump_str;
     AclDumpString *dump_str_pointer = transform::AclHelper::IsPrintDebugString() ? &dump_str : nullptr;
     auto [acl_desc, acl_data] = ConvertTensorToAclDesc(input_tensor, new_params, ge_input_info.name, dump_str_pointer);
@@ -941,6 +957,7 @@ void AclConverter::Reset() {
     output_str_.clear();
     attr_map_str_.clear();
   }
+  input_on_host_.clear();
   num_folded_inputs_ = 0;
   is_dynamic_ = false;
   precision_mode_ = FORCE_FP32;

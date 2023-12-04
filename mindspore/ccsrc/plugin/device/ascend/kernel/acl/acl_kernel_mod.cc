@@ -145,7 +145,7 @@ void AclKernelMod::CreateAclConverter() {
   converter_->Reset();
   converter_->ConvertToAclOpType(kernel_name_);
   converter_->ResizeAclOpInputs(primitive_);
-  converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_, &input_to_host_array_);
+  converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_);
   if (inputs_ != nullptr) {
     converter_->ConvertInputToAclAttr(*inputs_, kernel_name_);
   }
@@ -214,9 +214,8 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   // operator validation (e.g. ReduceSum), so put it on host will be more efficiencient to reduce the count of sync from
   // device to host.
   MS_EXCEPTION_IF_NULL(converter_);
-  converter_->ConvertValueDependToHostInput(kernel_name_, inputs, input_params_, value_depend_args_,
-                                            &input_to_host_array_);
-  converter_->ConvertToAclInput(primitive_, input_to_host_array_, inputs, input_params_);
+  converter_->ConvertValueDependToHostInput(kernel_name_, inputs, input_params_, value_depend_args_);
+  converter_->ConvertToAclInput(primitive_, inputs, input_params_);
   converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);
   converter_->SetRunnerSpecialInfo();
   // cppcheck-suppress unreadVariable
