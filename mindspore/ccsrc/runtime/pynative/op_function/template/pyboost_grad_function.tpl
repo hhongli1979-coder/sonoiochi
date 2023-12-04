@@ -1,5 +1,5 @@
 void ${func_name}(const PrimitivePtr &primitive, const std::string& device_target,
-                       const std::vector<ValuePtr> &inputs, VectorRef *op_outputs) {
+                       const std::vector<ValuePtr> &inputs, std::vector<tensor::TensorPtr> *op_outputs) {
   // Create op
   auto op = CREATE_PYBOOST_OP(${op_name}, device_target);
   op->set_primitive(primitive);

@@ -40,12 +40,13 @@ using ExpanderInferPtr = std::shared_ptr<ExpanderInfer>;
 /// \brief CppInfer calls the InferShapeAndType interface of frontend or backend map.
 class COMMON_EXPORT CppInfer : public ExpanderInfer {
  public:
-  void Infer(const NodePtr &node) override { return InferAnfnode(node->get()); }
+  void Infer(const NodePtr &node) override { return InferSNode(node->get()); }
   AbstractBasePtr GetAbstract(const NodePtr &node) override { return node->get()->abstract(); }
   BaseShapePtr GetShape(const NodePtr &node) override;
   TypePtr GetDtype(const NodePtr &node) override;
 
  protected:
+  void InferSNode(const AnfNodePtr &anfnode) const;
   void InferAnfnode(const AnfNodePtr &anfnode) const;
   static abstract::PrimitiveEvalImplMap &infer_impl_cache() {
     static abstract::PrimitiveEvalImplMap cache{};

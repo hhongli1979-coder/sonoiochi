@@ -30,7 +30,7 @@ bool PyBoostOpExecute::IsPyBoostOpRegistered(const std::string &op_name) {
 }
 
 void PyBoostOpExecute::RunPyBoostCall(const PrimitivePtr &prim, const std::string &device_target,
-                                      const vector<ValuePtr> &inputs, VectorRef *op_outputs) {
+                                      const vector<ValuePtr> &inputs, std::vector<tensor::TensorPtr> *op_outputs) {
   const auto &func = FuncCast<Func>(grad_op_func_map_.at(prim->name()));
   MS_EXCEPTION_IF_NULL(func);
   func(prim, device_target, inputs, op_outputs);

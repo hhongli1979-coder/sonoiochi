@@ -108,7 +108,7 @@ void SetReverseParameterReplaceInfo(autograd::AutoGradCellImpl *auto_grad_cell_p
     const auto &input = cnode->input(i);
     MS_EXCEPTION_IF_NULL(input);
     if (input->isa<Parameter>()) {
-      auto_grad_cell_ptr->AddReverseUser(input, cnode, i);
+      //auto_grad_cell_ptr->AddReverseUser(input, cnode, i);
     } else if (input->isa<CNode>()) {
       SetReverseParameterReplaceInfo(auto_grad_cell_ptr, input);
     }
@@ -153,9 +153,9 @@ CNodePtr CreateBNInferGrad(autograd::AutoGradCellImpl *auto_grad_cell_ptr, const
     SetReverseParameterReplaceInfo(auto_grad_cell_ptr, batchnorm_cnode->input(kIndex4));
     SetReverseParameterReplaceInfo(auto_grad_cell_ptr, batchnorm_cnode->input(kIndex6));
   }
-  auto_grad_cell_ptr->AddUser(batchnorm_cnode->input(kIdxGrads), new_node, kIndex1);
-  auto_grad_cell_ptr->AddUser(batchnorm_cnode->input(kIdxScale), new_node, kIndex2);
-  auto_grad_cell_ptr->AddUser(batchnorm_cnode->input(kIdxVariance), new_node, kIndex3);
+//  auto_grad_cell_ptr->AddUser(batchnorm_cnode->input(kIdxGrads), new_node, kIndex1);
+//  auto_grad_cell_ptr->AddUser(batchnorm_cnode->input(kIdxScale), new_node, kIndex2);
+//  auto_grad_cell_ptr->AddUser(batchnorm_cnode->input(kIdxVariance), new_node, kIndex3);
 
   auto is_training_opt = GetScalarAnfNodeValue<bool>(batchnorm_cnode->input(kIdxIsTraining));
   if (is_training_opt.has_value()) {
@@ -219,7 +219,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     reshape_node->set_scope(input_node->scope());
     constexpr auto kShapeFromTensor = "shape_from_tensor";
     common::AnfAlgo::SetNodeAttr(kShapeFromTensor, MakeValue(true), reshape_node);
-    auto_grad_cell_ptr_->AddUser(input_node, reshape_node, kIndex1);
+//    auto_grad_cell_ptr_->AddUser(input_node, reshape_node, kIndex1);
     return reshape_node;
   }
 
@@ -266,7 +266,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     ShapeVector one_hot_shape = {batch_size_, depth_};
     common::AnfAlgo::SetOutputInferTypeAndShape({kNumberTypeFloat32}, {one_hot_shape}, one_hot_node.get());
     one_hot_node->set_scope(sparse_softmax_node->scope());
-    auto_grad_cell_ptr_->AddUser(reshape_node, one_hot_node, kIndex1);
+//    auto_grad_cell_ptr_->AddUser(reshape_node, one_hot_node, kIndex1);
     return one_hot_node;
   }
 
@@ -333,7 +333,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
       MS_EXCEPTION_IF_NULL(dynamic_shape_abstract);
       shape_node->set_abstract(dynamic_shape_abstract);
       shape_node->set_scope(mul_node->scope());
-      auto_grad_cell_ptr_->AddUser(sparse_softmax_node->input(kIndex2), shape_node, kIndex1);
+//      auto_grad_cell_ptr_->AddUser(sparse_softmax_node->input(kIndex2), shape_node, kIndex1);
       tile_inputs = {NewValueNode(tile_primitive), mul_node->input(kIndex2), shape_node};
     } else {
       std::vector<int64_t> multiples_v = {batch_size_};
@@ -346,7 +346,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetPrevNodeOutputInferDataType(mul_node, 1UL)},
                                                 {tile_shape}, tile_node.get());
     tile_node->set_scope(mul_node->scope());
-    auto_grad_cell_ptr_->AddUser(mul_node->input(kIndex2), tile_node, kIndex1);
+//    auto_grad_cell_ptr_->AddUser(mul_node->input(kIndex2), tile_node, kIndex1);
     // feature map set
     std::vector<size_t> feature_map_input_indexs;
     (void)feature_map_input_indexs.emplace_back(0);
@@ -415,7 +415,7 @@ class SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR {
     CNodePtr real_div_node;
     if (tile_node == nullptr) {
       real_div_node = CreateRealDiv(sparse_softmax_cnode, mul_node->input(kIndex2));
-      auto_grad_cell_ptr_->AddUser(mul_node->input(kIndex2), real_div_node, kIndex1);
+//      auto_grad_cell_ptr_->AddUser(mul_node->input(kIndex2), real_div_node, kIndex1);
     } else {
       real_div_node = CreateRealDiv(sparse_softmax_cnode, tile_node);
     }
@@ -505,7 +505,7 @@ void PyNativePassForward::ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &
       MS_LOG(DEBUG) << "Change node to dynamic len " << cnode->DebugString();
       cnode->set_inputs(plant_inputs);
       for (size_t i = 1; i < plant_inputs.size(); ++i) {
-        auto_grad_cell_ptr_->AddUser(plant_inputs[i], cnode, i);
+//        auto_grad_cell_ptr_->AddUser(plant_inputs[i], cnode, i);
       }
     }
   }
@@ -698,7 +698,7 @@ void PyNativePassForward::ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrLi
         MS_LOG(EXCEPTION) << "Can not find " << t.second << " in anfnode_to_variable_adjoint";
       }
       AddCNodeInputs(cnode, cnode_inputs, t.first, it->second->k_node());
-      (void)inputs_value->insert(inputs_value->begin() + SizeToLong(t.first), it->second->out_value());
+      (void)inputs_value->insert(inputs_value->begin() + SizeToLong(t.first), it->second->fn()->out_value());
     } else {
       MS_LOG(EXCEPTION) << "No scenario for " << t.second->DebugString();
     }

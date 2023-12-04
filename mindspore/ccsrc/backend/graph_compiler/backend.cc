@@ -842,8 +842,12 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
           MS_LOG(DEBUG) << "Run " << primitive->name() << " by pyboost";
           graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index], true,
                                                    &input_info);
+          std::vector<tensor::TensorPtr> output_tensors;
           runtime::PyBoostOpExecute::GetInstance().RunPyBoostCall(primitive, device_target, input_info.input_values,
-                                                                  &op_outputs);
+                                                                  &output_tensors);
+          (void)std::transform(output_tensors.begin(), output_tensors.end(), std::back_inserter(op_outputs),
+                               [](const auto &item) { return item; });
+
         } else {
           session::BackendOpRunInfoPtr op_run_info;
           graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index], false,
