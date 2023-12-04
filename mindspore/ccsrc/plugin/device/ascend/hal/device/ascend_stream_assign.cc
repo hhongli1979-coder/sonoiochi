@@ -256,7 +256,7 @@ uint32_t AscendStreamAssign::GetHcomTaskNum(const CNodePtr &cnode) {
       stream << redundancy_str;
       stream >> redundancy;
     }
-    MS_LOG(ERROR) << "===debug===MS_DEV_HCOM_REDUNDANCY_TASK_NUM is " << redundancy;
+    MS_LOG(DEBUG) << "===debug===MS_DEV_HCOM_REDUNDANCY_TASK_NUM is " << redundancy;
     task_per_hcom_node = kTaskNumPerHcomNodeAllGather + redundancy;
     task_per_hcom_node = kTaskNumPerHcomNodeAllGather;
   }
@@ -1047,7 +1047,7 @@ void AscendStreamAssign::AssignAllNodesStream(const NotNull<KernelGraphPtr> &gra
     stream << reserved_stream_str;
     stream >> reserved_stream_num;
   }
-  MS_LOG(ERROR) << "===debug===MS_DEV_RESERVED_STREAM_NUM is " << reserved_stream_num;
+  MS_LOG(DEBUG) << "===debug===MS_DEV_RESERVED_STREAM_NUM is " << reserved_stream_num;
 
   while (total_stream_num > max_stream_count_ - reserved_stream_num) {
     if (iter == graph_stream_num_.end()) {

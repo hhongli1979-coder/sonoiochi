@@ -220,11 +220,11 @@ void RuntimeModel::DistributeTask() {
     size_t total_size;
     auto mem_rt_ret = rtMemGetInfoEx(RT_MEMORYINFO_DDR, &free_size, &total_size);
     if (mem_rt_ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "===debug===After load task " << task->task_name()
+      MS_LOG(DEBUG) << "===debug===After load task " << task->task_name()
                     << ", get ddr size failed, ret: " << mem_rt_ret;
     } else {
       float byte_per_mb = 1024 * 1024;
-      MS_LOG(ERROR) << "===debug===After load task " << task->task_name() << ", ddr free size is "
+      MS_LOG(DEBUG) << "===debug===After load task " << task->task_name() << ", ddr free size is "
                     << free_size / byte_per_mb << "MB.";
     }
 
