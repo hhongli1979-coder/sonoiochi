@@ -26,7 +26,7 @@ from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
-
+from .manually_defined import CondRaise
 
 SUMMARY_TENSOR_CACHE = []
 TENSORDUMP_ID = 0

@@ -29,6 +29,31 @@ from mindspore.common._utils import is_shape_unknown
 from mindspore import _checkparam as validator
 
 
+exception_types_map = {
+    "IndexError": IndexError,
+    "ValueError": ValueError,
+    "TypeError": TypeError,
+    "KeyError": KeyError,
+    "AttributeError": AttributeError,
+    "NameError": NameError,
+    "AssertionError": AssertionError,
+    "BaseException": BaseException,
+    "KeyboardInterrupt": KeyboardInterrupt,
+    "Exception": Exception,
+    "StopIteration": StopIteration,
+    "OverflowError": OverflowError,
+    "ZeroDivisionError": ZeroDivisionError,
+    "EnvironmentError": EnvironmentError,
+    "IOError": IOError,
+    "OSError": OSError,
+    "MemoryError": MemoryError,
+    "UnboundLocalError": UnboundLocalError,
+    "RuntimeError": RuntimeError,
+    "NotImplementedError": NotImplementedError,
+    "IndentationError": IndentationError,
+    "RuntimeWarning": RuntimeWarning}
+
+
 class ScalarDiv(Primitive):
     r"""
     Computes the quotient of dividing the first input scalar by the second input scalar element-wise.
@@ -901,6 +926,62 @@ def tile(input, multiples):
     """
     tile_op = _get_cache_prim(Tile)()
     return tile_op(input, multiples)
+
+
+class CondRaise(Primitive):
+    r"""
+    .. code-block::
+
+        prim = ops.CondRaise()
+        out = prim(cond, exception_type, exception_info)
+
+    is equivalent to
+
+    .. code-block::
+
+        ops.cond_raise(cond, exception_type, exception_info)
+
+    Refer to :func:`mindspore.ops.cond_raise` for more details.
+    """
+    @prim_arg_register
+    def __init__(self):
+        self.add_prim_attr("side_effect_io", True)
+
+    def __call__(self, cond, exception_type, exception_info):
+        if cond:
+            if exception_type not in exception_types_map:
+                raise ValueError(f"Exception type only support Python standard Exception types: "\
+                                 f"{[ele for ele in exception_types_map]}, but got: {exception_type}.")
+            raise exception_types_map[exception_type](''.join(str(arg) for arg in exception_info))
+
+
+def cond_raise(cond, exception_type, exception_info):
+    r"""
+    raise the exception.
+
+    Refer to :func:`mindspore.ops.cond_raise` for more detail.
+
+    Inputs:
+        - **cond** (bool) - The condition.
+        - **exception_type** (str) - The exception type need to raise.
+        - **exception_info** (Union[Tensor, bool, int, float, complex, str]) - The exception information need to raise.
+        Supports multiple inputs which are separated by ','.
+
+    Outputs:
+        Tensor([0]).
+
+    Supported Platforms:
+        ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, nn, ops
+        >>> x = Tensor(np.ones([1]).astype(np.int32))
+        >>> y = Tensor(np.ones([2]).astype(np.int32))
+        >>> result = ops.cond_raise(x < y, "ValueError", (x, "should be greater than ", y, ".")
+    """
+    cond_raise_op = _get_cache_prim(CondRaise)()
+    return cond_raise_op(cond, exception_type, exception_info)
 
 
 # Following is Python Infer Value.
