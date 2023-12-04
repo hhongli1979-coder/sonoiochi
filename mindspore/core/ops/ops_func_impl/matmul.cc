@@ -87,6 +87,7 @@ BaseShapePtr MatMulFuncImpl::InferShape(const PrimitivePtr &primitive,
     ShapeVector ret_shape{x_shp[0], x_shp[1], y_shp[y_shp.size() - 1]};
     return std::make_shared<abstract::Shape>(ret_shape);
   }
+  return nullptr;
 }
 
 TypePtr MatMulFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
