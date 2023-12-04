@@ -46,6 +46,7 @@ std::string MsTensorDescString(const TensorParams &param) {
 
 bool AclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   converter_ = std::make_shared<transform::AclConverter>();
+  MS_EXCEPTION_IF_NULL(converter_);
   return true;
 }
 
