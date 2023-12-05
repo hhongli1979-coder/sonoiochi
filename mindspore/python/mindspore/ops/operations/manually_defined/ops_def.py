@@ -28,6 +28,7 @@ from mindspore.ops._tracefunc import PackFunc
 from mindspore.common._utils import is_shape_unknown
 from mindspore import _checkparam as validator
 
+
 class ScalarDiv(Primitive):
     r"""
     Computes the quotient of dividing the first input scalar by the second input scalar element-wise.
@@ -505,8 +506,10 @@ class ScalarBool(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarBool"""
+
     def __call__(self, x):
         return bool(x)
+
 
 scalar_div = ScalarDiv()
 scalar_mod = ScalarMod()
@@ -799,6 +802,7 @@ class Tile(Primitive):
         """Initialize."""
 
     def check_elim(self, *args):
+        """Function for checking eliminate."""
         base_tensor, multiplier = args
         if not isinstance(base_tensor, Tensor):
             raise TypeError(f"For '{self.name}', the type of 'input_x' must be Tensor, "
@@ -841,11 +845,11 @@ def tile(input, multiples):
         the dimension of `input` is `input.dim`, and the shape of `input` is :math:`(x_1, x_2, ..., x_S)`.
 
         - If `input.dim = d`, then the shape of their corresponding positions can be multiplied, and
-        the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_S)`.
+          the shape of Outputs is :math:`(x_1*y_1, x_2*y_2, ..., x_S*y_S)`.
         - If `input.dim < d`, fill in multiple 1 in the length of the shape of `input` until their
-        lengths are consistent. Such as set the shape of `input` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
-        then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
-        :math:`(1*y_1, ..., x_R*y_R, x_S*y_S)`.
+          lengths are consistent. Such as set the shape of `input` as :math:`(1, ..., x_1, x_2, ..., x_S)`,
+          then the shape of their corresponding positions can be multiplied, and the shape of Outputs is
+          :math:`(1*y_1, ..., x_R*y_R, x_S*y_S)`.
 
     Raises:
         TypeError: If `multiples` is not a tuple or its elements are not all int.
@@ -927,42 +931,62 @@ def infer_value_for_ReduceSum(input_x, axis, keep_dims, skip_mode):
     return value
 
 
-def infer_value_for_ReduceMax(input_x, axis, keep_dims):
-    """Infer value for ReduceMax op."""
+def _infer_value_for_Reduce(input_x, axis, keep_dims, prim_name):
+    """Infer value for Common Reduce op."""
     value = None
     if input_x is not None and axis is not None:
-        value = input_x.asnumpy()
-        if isinstance(axis, int):
-            pass
-        elif axis:
-            axis = tuple(set(axis))
-        elif axis in ((), []):
-            return input_x
-        else:
-            axis = tuple(range(len(value.shape)))
-        value = np.sum(value, axis, keepdims=keep_dims)
-        value = np.array(value)
-        value = Tensor(value)
+        prim_map = {
+            'ReduceMax': np.max,
+            'ReduceMin': np.min,
+            'ReduceProd': np.prod,
+            'ReduceMean': np.mean,
+            'ReduceAll': np.all,
+            'ReduceAny': np.any,
+        }
+        np_reduce_func = prim_map.get(prim_name, None)
+
+        if np_reduce_func is not None:
+            value = input_x.asnumpy()
+            if isinstance(axis, int):
+                pass
+            elif axis:
+                axis = tuple(set(axis))
+            else:
+                axis = tuple(range(len(value.shape)))
+            value = np_reduce_func(value, axis, keepdims=keep_dims)
+            value = np.array(value)
+            value = Tensor(value)
     return value
+
+
+def infer_value_for_ReduceMax(input_x, axis, keep_dims):
+    """Infer value for ReduceMax op."""
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMax')
 
 
 def infer_value_for_ReduceMin(input_x, axis, keep_dims):
     """Infer value for ReduceMin op."""
-    value = None
-    if input_x is not None and axis is not None:
-        value = input_x.asnumpy()
-        if isinstance(axis, int):
-            pass
-        elif axis:
-            axis = tuple(set(axis))
-        elif axis in ((), []):
-            return input_x
-        else:
-            axis = tuple(range(len(value.shape)))
-        value = np.sum(value, axis, keepdims=keep_dims)
-        value = np.array(value)
-        value = Tensor(value)
-    return value
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMin')
+
+
+def infer_value_for_ReduceProd(input_x, axis, keep_dims):
+    """Infer value for ReduceProd op."""
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceProd')
+
+
+def infer_value_for_ReduceMean(input_x, axis, keep_dims):
+    """Infer value for ReduceMean op."""
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMean')
+
+
+def infer_value_for_ReduceAll(input_x, axis, keep_dims):
+    """Infer value for ReduceAll op."""
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceAll')
+
+
+def infer_value_for_ReduceAny(input_x, axis, keep_dims):
+    """Infer value for ReduceAny op."""
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceAny')
 
 
 def infer_value_for_Diag(input_x):
@@ -1020,10 +1044,3 @@ def infer_value_for_Reshape(x, shape):
                              f" shape of 'input_x': {arr_prod}, product of 'input_shape': {dim_prod}.")
         out = Tensor(x.asnumpy().reshape(shape))
     return out
-
-
-def infer_value_for_Range(start_value, limit_value, delta_value, maxlen):
-    """Infer the value of input for Range."""
-    if start_value is not None and limit_value is not None and delta_value is not None:
-        return Tensor(np.arange(start_value, limit_value, delta_value))
-    return None

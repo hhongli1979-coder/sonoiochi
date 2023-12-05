@@ -327,6 +327,7 @@ constexpr const char kNameSign[] = "Sign";
 constexpr const char kNameLARSUpdate[] = "LARSUpdate";
 constexpr const char kNameRound[] = "Round";
 constexpr const char kNamePrint[] = "Print";
+constexpr const char kNameTensorDump[] = "TensorDump";
 constexpr const char kNameStringFormat[] = "StringFormat";
 constexpr const char kNameApplyFtrl[] = "ApplyFtrl";
 constexpr const char kNameDiag[] = "Diag";
@@ -493,6 +494,10 @@ constexpr const char kNameEnvironCreate[] = "EnvironCreate";
 constexpr const char kNameEnvironDestroyAll[] = "EnvironDestroyAll";
 constexpr const char kNameEnvironGet[] = "EnvironGet";
 constexpr const char kNameEnvironSet[] = "EnvironSet";
+constexpr const char kNameNanToNum[] = "NanToNum";
+constexpr const char kNameSwinAttentionFFN[] = "SwinAttentionFFN";
+constexpr const char kNameSwinTransformerLnQKV[] = "SwinTransformerLnQKV";
+constexpr const char kNameSwinAttentionScore[] = "SwinAttentionScore";
 
 class OpAdapterDesc;
 

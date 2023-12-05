@@ -28,7 +28,8 @@ const double kValueZero = 0.;
 constexpr size_t kUpsampleTrilinear3DGradInputsNum = 3;
 constexpr size_t kUpsampleTrilinear3DGradOutputNum = 1;
 // GRAIN_SIZE for Parallel
-constexpr size_t kGrainSize = 32768;
+constexpr float kGrainSize = 32768;
+constexpr float kConstEight = 8;
 }  // namespace
 template <typename S>
 void UpsampleTrilinear3DGradCpuKernelMod::ComputeWeightsAndIndices(
@@ -90,9 +91,9 @@ int UpsampleTrilinear3DGradCpuKernelMod::Resize(const std::vector<KernelTensor *
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', only one of output_size or scales should be specified.";
   }
   if (none_list_[kIndex0] == static_cast<int64_t>(kIndex3)) {
-    scales_ = std::vector<double>(kIndex3, kValueZero);
+    scales_ = std::vector<float>(kIndex3, kValueZero);
   } else {
-    scales_ = inputs[kIndex2]->GetValueWithCheck<std::vector<double>>();
+    scales_ = inputs[kIndex2]->GetValueWithCheck<std::vector<float>>();
     if (scales_.empty()) {
       MS_LOG(EXCEPTION) << "For " << kernel_name_ << " can't get scales input! ";
     }
@@ -203,7 +204,7 @@ bool UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel:
     }
   };
 
-  ParallelLaunch(loop3d, static_cast<size_t>(channels), static_cast<float>(kGrainSize) / output_slice_size / 8);
+  ParallelLaunch(loop3d, static_cast<size_t>(channels), kGrainSize / output_slice_size / kConstEight);
   // memcopy and cast for fp16
   if (is_fp16) {
     T *real_input_ptr = GetDeviceAddress<T>(outputs, kIndex0);

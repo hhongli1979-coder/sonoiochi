@@ -131,8 +131,8 @@ bool TransformTopGraphPass(const ResourcePtr &resource) {
     MS_LOG(INTERNAL_EXCEPTION) << "Transform top graph error.";
   }
   FuncGraphPtr func_graph = resource->func_graph();
-  if (opt::FuncGraphHasTupleInput(func_graph)) {
-    opt::GraphTupleParamTransform graph_trans;
+  if (opt::FuncGraphHasSequenceInput(func_graph)) {
+    opt::GraphSequenceParamTransform graph_trans;
     func_graph = graph_trans(func_graph, resource->manager());
     resource->set_func_graph(func_graph);
     AbstractBasePtrList abs_spec_list;
@@ -523,7 +523,9 @@ OptPassGroupMap GetOptPassesTransformGraph(const opt::irpass::OptimizeIRPassLib 
     irpass.tuple_list_convert_item_index_to_positive_,
   });
 
-  OptPassGroupMap map_a({{"d_1", d_1}, {"renormalize", opt::OptPassConfig::Renormalize()}});
+  opt::OptPassConfig d_2 = opt::OptPassConfig({irpass.partial_unused_args_eliminate_});
+
+  OptPassGroupMap map_a({{"d_1", d_1}, {"d_2", d_2}, {"renormalize", opt::OptPassConfig::Renormalize()}});
 
   return map_a;
 }

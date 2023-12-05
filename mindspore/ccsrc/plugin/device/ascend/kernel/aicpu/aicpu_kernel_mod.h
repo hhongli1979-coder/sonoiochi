@@ -20,7 +20,6 @@
 #include <string>
 #include <map>
 #include "runtime/rt.h"
-#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_ext_info_handle.h"
 
@@ -49,7 +48,6 @@ class AicpuOpKernelMod : public KernelMod {
     MS_LOG(EXCEPTION) << "This interface is not supported in AicpuOpKernelMod.";
   }
 
-  void SetNodeDef(const std::string &node_def);
   void SetExtInfo(const std::string &ext_info, size_t input_num, size_t output_num);
   void SetNodeName(const std::string &node_name);
   void SetCustSo(const std::string &cust_so);

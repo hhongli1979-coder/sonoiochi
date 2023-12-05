@@ -85,22 +85,22 @@ NodePtrList IgammaBpropExpander(BpropIRBuilder *ib) {
 
 NodePtrList MinimumMaximumGrad(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &y, const NodePtr &dout,
                                bool is_minimum) {
-  auto zeros = ib->Emit("FillV2", {ib->Shape(dout), ib->Tensor(0, ib->GetDtype(dout))});
-  NodePtr x_mask;
-  if (is_minimum) {
-    x_mask = ib->LessEqual(x, y);
-  } else {
-    x_mask = ib->GreaterEqual(x, y);
-  }
-
-  auto grad_x = ib->Select(x_mask, dout, zeros);
-  auto grad_y = ib->Select(x_mask, zeros, dout);
-
   auto half_ratio = ib->Emit("FillV2", {ib->Shape(dout), ib->Tensor(2, ib->GetDtype(dout))});
   auto half_dout = ib->Div(dout, half_ratio);
   NodePtr equal_mask = ib->Equal(x, y);
-  grad_x = ib->Select(equal_mask, half_dout, grad_x);
-  grad_y = ib->Select(equal_mask, half_dout, grad_y);
+  auto grad_x = ib->Select(equal_mask, half_dout, dout);
+  auto grad_y = ib->Select(equal_mask, half_dout, dout);
+
+  auto zeros = ib->Emit("FillV2", {ib->Shape(dout), ib->Tensor(0, ib->GetDtype(dout))});
+  NodePtr is_less = ib->Less(x, y);
+  NodePtr is_greater = ib->Greater(x, y);
+  if (is_minimum) {
+    grad_x = ib->Select(is_greater, zeros, grad_x);
+    grad_y = ib->Select(is_less, zeros, grad_y);
+  } else {
+    grad_x = ib->Select(is_less, zeros, grad_x);
+    grad_y = ib->Select(is_greater, zeros, grad_y);
+  }
 
   return BinopGradCommon(ib, x, y, grad_x, grad_y);
 }
@@ -277,6 +277,70 @@ NodePtrList FminFmaxGrad(BpropIRBuilder *ib, bool if_fmin) {
   brrx2 = ib->Cast(brrx2, x2_dtype);
   return {brrx1, brrx2};
 }
+
+inline NodePtrList GradDiagonal(Emitter *ib, const NodePtr &dout, const NodePtr &dx_trans_shape,
+                                std::tuple<int64_t, int64_t, int64_t, size_t> int_tuple, const TypePtr &x_dtype) {
+  auto [offset, dim1, dim2, x_dim] = int_tuple;
+  auto value = ib->Tensor(0, x_dtype);
+  auto dx = ib->Emit("FillV2", {dx_trans_shape, value});
+  auto k = ib->Tensor(offset, kInt32);
+  constexpr int64_t max_length = 200000000;
+  dx = ib->Emit("MatrixSetDiagV3", {dx, dout, k},
+                {{"align", MakeValue("LEFT_RIGHT")}, {"max_length", MakeValue(max_length)}});
+  int64_t dim = 0;
+  ShapeVector perm(x_dim, 0);
+  for (size_t i = 0; i < x_dim; ++i) {
+    if (i == static_cast<size_t>(dim1)) {
+      perm[i] = static_cast<int64_t>(x_dim - i2);
+    } else if (i == static_cast<size_t>(dim2)) {
+      perm[i] = static_cast<int64_t>(x_dim - i1);
+    } else {
+      perm[i] = dim;
+      dim++;
+    }
+  }
+  dx = ib->Transpose(dx, perm);
+  return {dx};
+}
+
+class DiagonalShapeCalc : public ShapeCalcFunctor {
+ public:
+  // cppcheck-suppress unknownMacro
+  DECLARE_SHAPE_CALC("ShapeCalc_Diagonal", DiagonalShapeCalc)
+  explicit DiagonalShapeCalc(int64_t dim1, int64_t dim2)
+      : ShapeCalcFunctor("ShapeCalc_Diagonal"), dim1_(dim1), dim2_(dim2) {}
+  ValuePtr ToValue() const override {
+    auto values = {MakeValue(dim1_), MakeValue(dim2_)};
+    return std::make_shared<ValueTuple>(values);
+  }
+  void FromValue(const ValuePtr &value) override {
+    auto values = value->cast<ValueTuplePtr>();
+    MS_EXCEPTION_IF_NULL(values);
+    if (values->value().size() != i2) {
+      MS_LOG(EXCEPTION) << "DiagonalShapeCalc's value size should be 2, but got " << values->value().size();
+    }
+    dim1_ = GetValue<int64_t>(values->value()[0]);
+    dim2_ = GetValue<int64_t>(values->value()[1]);
+  }
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    auto x_shape = inputs.at(i0);
+    auto out_shape = inputs.at(i1);
+    ShapeVector dx_trans_shape(out_shape.begin(), out_shape.end() - i1);
+    dx_trans_shape.push_back(x_shape[static_cast<size_t>(dim1_)]);
+    dx_trans_shape.push_back(x_shape[static_cast<size_t>(dim2_)]);
+    return {dx_trans_shape};
+  }
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override {
+    auto out_shape = inputs.at(1);
+    auto rank = IsDynamicRank(out_shape) ? -1 : SizeToLong(out_shape.size() + 1);
+    return {rank};
+  }
+
+ protected:
+  int64_t dim1_;
+  int64_t dim2_;
+};
+REG_FUNCTOR("ShapeCalc_Diagonal", DiagonalShapeCalc);
 
 REG_BPROP_BUILDERS_BEGIN(GradMathOps)
 REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -1218,12 +1282,12 @@ REG_BPROP_BUILDER("ReduceProd").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   }
   auto res = ib->ShapeCalc(g_reduce_prod, {x, axis}, {1});
   auto keep_dims_value = GetValue<bool>(keep_dims->BuildValue());
-  auto grad = keep_dims_value ? dout : ib->Reshape(dout, res[0]);
+  auto grad = keep_dims_value ? dout : ib->Reshape(dout, ib->TensorToTuple(res[0]));
   grad = ib->BroadcastTo(grad, x);
 
   auto permuted = ib->Transpose(x, res[2]);
   auto permuted_shape = ib->Shape(permuted);
-  auto reshaped = ib->Reshape(permuted, res[1]);
+  auto reshaped = ib->Reshape(permuted, ib->TensorToTuple(res[1]));
   auto left = ib->CumProd(reshaped, ib->Value<int64_t>(0), true, false);
   auto right = ib->CumProd(reshaped, ib->Value<int64_t>(0), true, true);
   auto y = ib->Reshape(ib->Mul(left, right), permuted_shape);
@@ -1352,7 +1416,7 @@ REG_BPROP_BUILDER("LogMatrixDeterminant").SetUnusedInputs({i1}).SetBody(BODYFUNC
   auto dout = ib->GetInput(kIndex2);
   auto x_adj_inv = ib->Emit("MatrixInverse", {x}, {{"adjoint", MakeValue(true)}});
   auto res = ib->ShapeCalc(g_matrix_determinant, {ib->TupleGetItem(out, 1)})[0];
-  auto multipliers = ib->Reshape(ib->TupleGetItem(dout, 1), res);
+  auto multipliers = ib->Reshape(ib->TupleGetItem(dout, 1), ib->TensorToTuple(res));
   auto dx = ib->Mul(multipliers, x_adj_inv);
   return {dx};
 });
@@ -1363,7 +1427,7 @@ REG_BPROP_BUILDER("MatrixDeterminant").SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex2);
   auto x_adj_inv = ib->Emit("MatrixInverse", {x}, {{"adjoint", MakeValue(true)}});
   auto res = ib->ShapeCalc(g_matrix_determinant, {out})[0];
-  auto multipliers = ib->Reshape(ib->Mul(dout, out), res);
+  auto multipliers = ib->Reshape(ib->Mul(dout, out), ib->TensorToTuple(res));
   auto dx = ib->Mul(multipliers, x_adj_inv);
   return {dx};
 });
@@ -1894,6 +1958,7 @@ REG_BPROP_BUILDER("ReduceStd").SetBody(BODYFUNC(ib) {
   auto res = ib->ShapeCalc(g_reduce_std, {x, axis}, {1});
   res[1] = ib->SequenceToTensor(res[1]);
   res[2] = ib->SequenceToTensor(res[2]);
+  res[0] = ib->TensorToTuple(res[0]);
   auto true_branch = [&ib, &res, &std_d, &std, &mean_d, &mean](const Emitter *e) -> NodePtrList {
     auto std_d_r = ib->Reshape(std_d, res[0]);
     auto std_r = ib->Reshape(std, res[0]);
@@ -2150,6 +2215,64 @@ REG_BPROP_BUILDER("Zeta").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto dq =
     ib->Mul((ib->Mul((ib->Neg(x)), (ib->Emit("Zeta", {ib->Add(x, (ib->Tensor(1, ib->GetDtype(x)))), q})))), dout);
   return {ib->OutZeros(x), dq};
+});
+
+REG_BPROP_BUILDER("Baddbmm").SetUnusedInputs({}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto batch1 = ib->GetInput(kIndex1);
+  auto batch2 = ib->GetInput(kIndex2);
+  auto beta = ib->GetInput(kIndex3);
+  auto alpha = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  auto beta_tensor = ib->ScalarToTensor(beta);
+  auto alpha_tensor = ib->ScalarToTensor(alpha);
+  auto input_grad = ib->Mul(beta_tensor, dout);
+  auto batch1_grad = ib->Mul(alpha_tensor, ib->BatchMatMul(dout, batch2, false, true));
+  auto batch2_grad = ib->Mul(alpha_tensor, ib->BatchMatMul(batch1, dout, true, false));
+  auto dout_shape = ib->GetShape(dout);
+  auto input_shape = ib->GetShape(input);
+  if (input_shape != dout_shape) {
+    auto bc_axis = ib->BroadcastGradientArgs(input, dout);
+    input_grad = ib->Reshape(ib->ReduceSum(input_grad, bc_axis[0], false, true), input_shape);
+  }
+  return {input_grad, batch1_grad, batch2_grad, ib->OutZeros(beta), ib->OutZeros(alpha)};
+});
+
+REG_BPROP_BUILDER("Diagonal").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto offset = GetValue<int64_t>(ib->GetAttr("offset"));
+  auto dim1 = GetValue<int64_t>(ib->GetAttr("dim1"));
+  auto dim2 = GetValue<int64_t>(ib->GetAttr("dim2"));
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto x_shape = ib->GetShape(x);
+  if (IsDynamicRank(x_shape)) {
+    MS_LOG_EXCEPTION << "Diagonal doesn't support dynamic rank now, because it need rank of x to do transpose";
+  }
+  auto x_dtype = ib->GetDtype(x);
+  auto x_dim = ib->GetRank(x);
+  if (dim1 < 0) {
+    dim1 += x_dim;
+  }
+  if (dim2 < 0) {
+    dim2 += x_dim;
+  }
+  auto true_case = [offset, dim1, dim2, &x, &out, &dout, &x_shape, &x_dtype, x_dim](Emitter *ib) -> NodePtrList {
+    auto dx_trans_shape = ib->ShapeCalc(std::make_shared<DiagonalShapeCalc>(dim1, dim2), {x, out})[0];
+    return GradDiagonal(ib, dout, dx_trans_shape, {offset, dim1, dim2, x_dim}, x_dtype);
+  };
+  auto false_case = [&x](Emitter *ib) -> NodePtrList { return {ib->ZerosLike(x)}; };
+  if (IsDynamic(ib->GetShape(out))) {
+    auto out_size = ib->Emit("Size", {out});
+    auto cond = ib->Emit("scalar_eq", {out_size, ib->Value<int64_t>(0)});
+    auto dx = ib->Conditional(cond, false_case, true_case);
+    return {dx};
+  }
+  if (ib->GetSize(out) > 0) {
+    return true_case(ib);
+  } else {
+    return false_case(ib);
+  }
 });
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

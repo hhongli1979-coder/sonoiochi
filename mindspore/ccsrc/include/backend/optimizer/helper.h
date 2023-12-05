@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include <utility>
 #include <string>
 #include <set>
+#include "base/base.h"
 #include "utils/hash_set.h"
 #include "ir/func_graph.h"
 #include "include/backend/kernel_graph.h"
@@ -271,10 +272,12 @@ BACKEND_EXPORT AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr 
 
 BACKEND_EXPORT void InferOp(const CNodePtr &node, void *args = nullptr);
 
-using InfPyHandler = abstract::AbstractBasePtr (*)(const CNodePtr &, const PrimitivePtr &, const AbstractBasePtrList &);
+using InfPyHandler = abstract::AbstractBasePtr (*)(const PrimitivePtr &, const AbstractBasePtrList &);
 BACKEND_EXPORT void SetCppInferPyHanbdler(const InfPyHandler &infer_handler);
 
 BACKEND_EXPORT AbstractBasePtr InferAbstract(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &input_list);
+
+BACKEND_EXPORT AnfNodePtr CreateValueNodeWithKernelInfo(const FuncGraphPtr &graph, const ValuePtr &value);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_COMMON_HELPER_H_

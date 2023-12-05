@@ -22,13 +22,12 @@
 #include <string>
 #include <vector>
 #include "include/backend/optimizer/pass.h"
-#include "pybind_api/ir/primitive_py.h"
 
 namespace mindspore {
 namespace opt {
 class ArgsToAttrPass : public Pass {
  public:
-  explicit ArgsToAttrPass(const std::string &name = "InferShapePass") : Pass(name) {}
+  explicit ArgsToAttrPass(const std::string &name = "ArgsToAttrPass") : Pass(name) {}
   ~ArgsToAttrPass() override = default;
   bool Run(const FuncGraphPtr &func_graph) override;
 };

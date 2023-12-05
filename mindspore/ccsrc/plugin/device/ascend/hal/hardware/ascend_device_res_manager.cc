@@ -96,6 +96,12 @@ void AscendDeviceResManager::FreeMemory(void *ptr) const {
   mem_manager_->FreeMemFromMemPool(ptr);
 }
 
+void AscendDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs,
+                                             const std::vector<void *> &keep_addrs,
+                                             const std::vector<size_t> &keep_addr_sizes) const {
+  AscendMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+}
+
 bool AscendDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(runtime_instance_);
@@ -140,21 +146,6 @@ std::vector<void *> AscendDeviceResManager::AllocateContinuousMemory(const std::
     return swap_manager_->AllocDeviceContinuousMem(align_size_list);
   }
   return mem_manager_->MallocContinuousMemFromMemPool(align_size_list);
-}
-
-DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
-                                                             const string &format, TypeId type_id,
-                                                             const ShapeVector &shape,
-                                                             const UserDataPtr &user_data) const {
-  auto device_address = std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                              device_context_->device_context_key().device_name_,
-                                                              device_context_->device_context_key().device_id_);
-  if (shape.empty()) {
-    MS_LOG(DEBUG) << "shape size is empty.";
-  }
-  device_address->set_host_shape(shape);
-  device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
-  return device_address;
 }
 
 DeviceAddressPtr AscendDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {

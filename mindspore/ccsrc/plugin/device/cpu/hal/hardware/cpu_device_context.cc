@@ -152,6 +152,11 @@ void CPUDeviceResManager::FreeMemory(void *ptr) const {
   mem_manager_->FreeMemFromMemPool(ptr);
 }
 
+void CPUDeviceResManager::FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
+                                          const std::vector<size_t> &keep_addr_sizes) const {
+  CPUMemoryPool::GetInstance().FreePartTensorMems(free_addrs, keep_addrs, keep_addr_sizes);
+}
+
 std::vector<void *> CPUDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->MallocContinuousMemFromMemPool(size_list);
@@ -188,21 +193,6 @@ void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
   }
 }
 }  // namespace
-
-DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
-                                                          const string &format, TypeId type_id,
-                                                          const ShapeVector &shape,
-                                                          const UserDataPtr &user_data) const {
-  auto device_address = std::make_shared<CPUDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                           device_context_->device_context_key().device_name_,
-                                                           device_context_->device_context_key().device_id_);
-  device_address->set_host_shape(shape);
-  if (user_data != nullptr) {
-    FillUserData(user_data, device_address.get());
-  }
-  device_address->set_device_synchronizer(std::make_shared<CPUDeviceSynchronizer>());
-  return device_address;
-}
 
 DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
@@ -413,6 +403,10 @@ void CPUKernelExecutor::SetOperatorInfo(const KernelGraphPtr &graph) const {
     graph->SetExecOrderByDefault();
   }
   (void)profiler::CollectHostInfo(kModelNameCPU, kEventOptimizeGraph, kStageSetKernelInfo, 1, 0, 1);
+}
+
+kernel::KernelModPtr CPUKernelExecutor::CreateKernelMod(const std::string &op_name) const {
+  return kernel::Factory<kernel::NativeCpuKernelMod>::Instance().Create(op_name);
 }
 
 void CPUKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {

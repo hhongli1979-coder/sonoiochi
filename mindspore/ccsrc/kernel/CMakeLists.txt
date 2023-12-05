@@ -5,12 +5,23 @@ file(GLOB_RECURSE KERNEL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "kernel_get_value.cc"
     "ops_utils.cc"
     "common_utils.cc"
+    "format_utils.cc"
     "framework_utils.cc"
     "philox_random.cc"
     "kash/*.cc"
     "oplib/*.cc"
     "environ_manager.cc"
+    "kernel_mod_cache.cc"
 )
+
+if(NOT BUILD_LITE)
+    file(GLOB_RECURSE PYBOOST_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
+        "pyboost/*.cc"
+        "pyboost/auto_generate/*.cc"
+        "pyboost/ops/*.cc"
+    )
+    list(APPEND KERNEL_SRC_LIST "${PYBOOST_SRC_LIST}")
+endif()
 
 if(CMAKE_SYSTEM_NAME MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-non-abstract-non-virtual-dtor -Wno-overloaded-virtual")

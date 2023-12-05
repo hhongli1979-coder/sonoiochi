@@ -211,7 +211,10 @@ CNodePtr CreatePyInterpretCNode(const FuncGraphPtr &fg, const std::string &scrip
   parse::PyObjectWrapperPtr global_dict_wrapper = std::make_shared<parse::InterpretedObject>(global_dict_obj);
   auto global_dict_node = NewValueNode(global_dict_wrapper);
   auto node = fg->NewCNode({NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
-  node->set_debug_info(debug_info);
+  if (debug_info != nullptr) {
+    node->set_debug_info(debug_info);
+  }
+  InterpretNodeRecorder::GetInstance().PushPyInterpretNode(node);
   return node;
 }
 
@@ -224,7 +227,9 @@ CNodePtr CreatePyInterpretCNodeInOrder(const FuncGraphPtr &fg, const std::string
   auto global_dict_node = NewValueNode(global_dict_wrapper);
   auto node =
     fg->NewCNodeInOrder({NewValueNode(prim::kPrimPyInterpret), script_node, global_dict_node, local_dict_node});
-  node->set_debug_info(debug_info);
+  if (debug_info != nullptr) {
+    node->set_debug_info(debug_info);
+  }
   InterpretNodeRecorder::GetInstance().PushPyInterpretNode(node);
   return node;
 }
@@ -508,6 +513,20 @@ py::object GetObjFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
   MS_INTERNAL_EXCEPTION(TypeError) << "The abstract should be a ExtraInfoHolder but got : " << abs->ToString();
 }
 
+bool HasCreateInGraphInExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  constexpr auto create_in_graph_key = "create_in_graph_key";
+  if (abs->isa<abstract::AbstractList>()) {
+    auto abs_list = abs->cast<abstract::AbstractListPtr>();
+    return abs_list->HasData(create_in_graph_key);
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto abs_dict = abs->cast<abstract::AbstractDictionaryPtr>();
+    return abs_dict->HasData(create_in_graph_key);
+  }
+  return false;
+}
+
 bool GetCreateInGraphFromExtraInfoHolder(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   constexpr auto create_in_graph_key = "create_in_graph_key";
@@ -601,6 +620,20 @@ std::string GetPyObjectPtrStr(const py::object &obj) {
   std::stringstream ss;
   ss << obj.ptr();
   return ss.str();
+}
+
+bool CheckInterpretInput(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  if (IsPrimitiveCNode(node, prim::kPrimPyInterpret)) {
+    return true;
+  }
+  if (node->isa<CNode>()) {
+    auto cnode = node->cast<CNodePtr>();
+    const auto &inputs = cnode->inputs();
+    return std::any_of(inputs.begin(), inputs.end(),
+                       [](const AnfNodePtr &input) { return CheckInterpretInput(input); });
+  }
+  return false;
 }
 
 void SetPyObjectToNode(const AnfNodePtr &node, const py::object &obj) {
@@ -725,9 +758,7 @@ AnfNodePtr ConvertGetAttrNodeToPyInterpret(const FuncGraphPtr &fg, const CNodePt
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(fg);
   const std::unordered_map<std::string, std::string> internal_attr_map = {
-    {"__ms_iter__", "tuple"},
-    {"__ms_next__", "__import__('mindspore').common._utils._jit_fallback_next_func"},
-    {"__ms_hasnext__", "__import__('mindspore').common._utils._jit_fallback_has_next_func"}};
+    {"__ms_next__", "__import__('mindspore').common._utils._jit_fallback_next_func"}};
   auto iter = internal_attr_map.find(name);
   if (iter == internal_attr_map.end()) {
     return ConvertCNodeToPyInterpretForPrim(cnode, "getattr");
@@ -751,6 +782,35 @@ AnfNodePtr ConvertGetAttrNodeToPyInterpret(const FuncGraphPtr &fg, const CNodePt
   auto ret = CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node, cnode->debug_info());
   MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << ret->DebugString();
   return ret;
+}
+
+py::object GetPyObjForFuncGraphAbstractClosure(const AbstractBasePtr &abs) {
+  if (!abs->isa<abstract::FuncGraphAbstractClosure>()) {
+    return py::none();
+  }
+  auto abs_func = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+  auto fg = abs_func->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  auto wrapper_obj = fg->python_obj();
+  if (wrapper_obj != nullptr && wrapper_obj->isa<parse::PyObjectWrapper>()) {
+    auto obj = wrapper_obj->cast_ptr<parse::PyObjectWrapper>()->obj();
+    return obj;
+  }
+  // Handle lambda expression scene. Graph generated from lambda function does not have attached python object.
+  auto fg_debug_info = fg->debug_info();
+  MS_EXCEPTION_IF_NULL(fg_debug_info);
+  const auto &fg_name = fg_debug_info->name();
+  const std::string lambda_suffix = "_lambda_";
+  bool end_with_lambda_suffix =
+    (fg_name.size() >= lambda_suffix.size() && fg_name.substr(fg_name.size() - lambda_suffix.size()) == lambda_suffix);
+  if (end_with_lambda_suffix) {
+    auto location = fg_debug_info->location();
+    MS_EXCEPTION_IF_NULL(location);
+    const auto &lambda_script = location->expr_src();
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    return python_adapter::CallPyModFn(mod, "generate_lambda_object", lambda_script);
+  }
+  return py::none();
 }
 
 AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_inputs,
@@ -783,25 +843,11 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
   const auto script_str = script_buffer.str();
   const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
   const auto key_value_tuple = func_graph->NewCNode(key_value_list);
-  bool has_list_dict = false;
-  for (size_t i = 0; i < node_inputs.size(); ++i) {
-    if (!has_list_dict && (types[i]->isa<List>() || types[i]->isa<Dictionary>())) {
-      has_list_dict = true;
-    }
-  }
-
-  if (has_list_dict) {
-    // If the multitype-fg has list or dict input, they may include inplace operation.
-    // So, we directly convert it to PyExecute.
-    auto res = CreatePyExecuteCNodeInOrder(func_graph, NewValueNode(script_str), key_value_name_tuple, key_value_tuple,
-                                           key_value_name_tuple->debug_info());
-    MS_LOG(DEBUG) << "Generate PyExecute node: " << res->DebugString();
-    return res;
-  }
 
   // Generate PyInterpret node with
   auto local_dict = func_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), key_value_name_tuple, key_value_tuple});
   auto res = CreatePyInterpretCNode(func_graph, script_str, py::dict(), local_dict, key_value_name_tuple->debug_info());
+  res->set_user_data(kCheckListDictInplace, std::make_shared<bool>(true));
   MS_LOG(DEBUG) << "Generate PyInterpret node: " << res->DebugString();
   return res;
 }

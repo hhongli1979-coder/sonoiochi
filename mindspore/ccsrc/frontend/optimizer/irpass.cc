@@ -252,7 +252,11 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
 
   // tuple parameter graph transform
   call_graph_tuple_transform_ =
-    MakeSubstitution(std::make_shared<CallGraphTupleTransform>(), "graph_param_transform", IsNode);
+    MakeSubstitution(std::make_shared<CallGraphSequenceTransform>(), "graph_param_transform", IsNode);
+
+  // Eliminate the unused input of partial
+  partial_unused_args_eliminate_ =
+    MakeSubstitution(std::make_shared<PartialUnusedArgsEliminate>(), "partial_unused_args_eliminate", IsNode);
 
   // RowTensor Eliminate
   row_tensor_eliminate_ = MakeSubstitution(

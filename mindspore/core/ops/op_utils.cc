@@ -276,7 +276,7 @@ bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_ar
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex1]);
   auto input_value = input_args[kInputIndex1]->GetValue();
   if (input_value->isa<KernelTensorValue>()) {
-    auto value_opt = GetArrayValue<int64_t>(input_value);
+    auto value_opt = GetArrayValue<int64_t>(input_args[kInputIndex1]);
     auto value_array = value_opt.value();
     *axis_value = value_array.ToVector();
   }
@@ -301,6 +301,64 @@ bool IsDynamicShapeSkipExecute(const bool skip_mode, const ShapeVector &axes_sha
     return true;
   }
   return false;
+}
+int64_t MakeWrapDim(int64_t dim, int64_t dim_post_expr) {
+  // this will make range [-1, 0]
+  if (dim_post_expr <= 0) {
+    dim_post_expr = 1;
+  }
+
+  if (dim < 0) {
+    dim += dim_post_expr;
+  }
+
+  return dim;
+}
+
+std::bitset<kBitSize> MakeDimMask(std::vector<int64_t> dims, int64_t ndim) {
+  std::bitset<kBitSize> mask = std::bitset<kBitSize>();
+  if (dims.empty()) {
+    mask.flip();
+  } else {
+    for (int64_t dim : dims) {
+      mask.set(MakeWrapDim(dim, ndim));
+    }
+  }
+
+  return mask;
+}
+
+abstract::ShapePtr ReduceExtInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  auto input_shape_ptr = input_args[0]->BuildShape();
+  const auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_shape_ptr)[kShape];
+  int64_t ndim = input_shape.size();
+  auto dim = GetValue<std::vector<int64_t>>(input_args[1]->BuildValue());
+  auto keepdim = GetValue<bool>(input_args[2]->BuildValue());
+  std::bitset<kBitSize> mask = MakeDimMask(dim, ndim);
+  auto shape = input_shape;
+
+  for (int dim_temp = static_cast<int64_t>(shape.size()) - 1; dim_temp >= 0; dim_temp--) {
+    if (mask[dim_temp]) {
+      if (keepdim) {
+        shape[dim_temp] = 1;
+      } else {
+        shape.erase(shape.begin() + dim_temp);
+      }
+    }
+  }
+  return std::make_shared<abstract::Shape>(shape);
+}
+
+TypePtr ReduceExtInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+  auto dtype_ptr = input_args[3]->BuildValue();
+  (void)CheckAndConvertUtils::CheckTypeValid("input", input_args[0]->BuildType(),
+                                             common_valid_types_with_complex_and_bool, prim->name());
+  auto dtype_type_ptr = dtype_ptr->cast<TypePtr>();
+  if (dtype_type_ptr->type_id() == kMetaTypeNone) {
+    return input_args[0]->BuildType();
+  } else {
+    return dtype_ptr->cast<TypePtr>();
+  }
 }
 
 abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
@@ -726,14 +784,6 @@ TypePtr HighPriorityType(const TypePtr &x_type, const TypePtr &y_type, const std
   return y_type;
 }
 
-bool IsValueKnown(const ValuePtr &value) {
-  if (value->ContainsValueAny() || value->isa<None>()) {
-    return false;
-  }
-
-  return true;
-}
-
 std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim) {
   MS_EXCEPTION_IF_NULL(op_prim);
   std::set<int64_t> depend_list;
@@ -862,11 +912,14 @@ std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
   }
 
   std::vector<T> array_data;
-  std::set<size_t> unknown_value_indexes;
-
   if (value->isa<KernelTensorValue>()) {
     auto kernel_tensor_value = value->cast<KernelTensorValuePtr>();
     MS_EXCEPTION_IF_NULL(kernel_tensor_value);
+
+    if (kernel_tensor_value->GetDataSize() % sizeof(T) != 0) {
+      MS_LOG(EXCEPTION) << "The size is incompatible, kernel tensor value size: " << kernel_tensor_value->GetDataSize()
+                        << ", expected element size: " << sizeof(T);
+    }
 
     size_t element_size = kernel_tensor_value->GetDataSize() / sizeof(T);
     if (element_size != 0) {
@@ -886,9 +939,7 @@ std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
       const auto &element = element_values[i];
       MS_EXCEPTION_IF_NULL(element);
       if (element->isa<ValueAny>() || element->isa<None>()) {
-        array_data.push_back(static_cast<T>(0));
-        unknown_value_indexes.insert(i);
-        continue;
+        return std::nullopt;
       }
       if constexpr (std::is_same_v<T, float16>) {
         MS_LOG(EXCEPTION) << "For ValueSequence, float16 type is not support!";
@@ -906,22 +957,71 @@ std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value) {
   } else {
     MS_LOG(EXCEPTION) << "Failed to get array value, expect sequence or tensor type, but got: " << value->type_name();
   }
-
-  return std::optional<ArrayValue<T>>(std::in_place, std::move(array_data), std::move(unknown_value_indexes));
+  return std::optional<ArrayValue<T>>(std::in_place, std::move(array_data), std::set<size_t>());
 }
 
-template std::optional<ArrayValue<int64_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<int32_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<int16_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<int8_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<uint64_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<uint32_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<uint16_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<uint8_t>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<double>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<float>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<bool>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<std::string>> GetArrayValue(const ValuePtr &value);
-template std::optional<ArrayValue<float16>> GetArrayValue(const ValuePtr &value);
+template <typename T>
+std::optional<ArrayValue<T>> GetArrayValue(const AbstractBasePtr &abs_base) {
+  MS_EXCEPTION_IF_NULL(abs_base);
+  auto value = abs_base->GetValue();
+  // If value is constant or is value sequence with some constant elements.
+  if (!value->isa<ValueAny>()) {
+    return GetArrayValue<T>(value);
+  }
+
+  // If value is ValueAny, need check whether abstract is AbstractSequence, it is in frontend.
+  std::vector<T> array_data;
+  std::set<size_t> unknown_value_indexes;
+  if (abs_base->isa<abstract::AbstractSequence>()) {
+    auto abs_sequence = abs_base->cast<abstract::AbstractSequencePtr>();
+    if (abs_sequence->dynamic_len()) {
+      return std::nullopt;
+    }
+    for (size_t i = 0; i < abs_sequence->size(); ++i) {
+      auto elem_value = abs_sequence->elements()[i]->GetValue();
+      if (elem_value->isa<ValueAny>() || elem_value->isa<None>()) {
+        array_data.push_back(static_cast<T>(0));
+        (void)unknown_value_indexes.insert(i);
+        continue;
+      }
+      if constexpr (std::is_same_v<T, float16>) {
+        MS_LOG(EXCEPTION) << "For ValueSequence, float16 type is not support!";
+      } else {
+        array_data.push_back(GetValue<T>(elem_value));
+      }
+    }
+    return std::optional<ArrayValue<T>>(std::in_place, std::move(array_data), std::move(unknown_value_indexes));
+  }
+  // Only abstract sequence with ValueAny need to handle, other situation just return nullopt.
+  return std::nullopt;
+}
+
+template MS_CORE_API std::optional<ArrayValue<int64_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<int32_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<int16_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<int8_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<uint64_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<uint32_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<uint16_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<uint8_t>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<double>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<float>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<bool>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<std::string>> GetArrayValue(const ValuePtr &value);
+template MS_CORE_API std::optional<ArrayValue<float16>> GetArrayValue(const ValuePtr &value);
+
+template MS_CORE_API std::optional<ArrayValue<int64_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<int32_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<int16_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<int8_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<uint64_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<uint32_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<uint16_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<uint8_t>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<double>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<float>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<bool>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<std::string>> GetArrayValue(const AbstractBasePtr &abs_base);
+template MS_CORE_API std::optional<ArrayValue<float16>> GetArrayValue(const AbstractBasePtr &abs_base);
 }  // namespace ops
 }  // namespace mindspore

@@ -22,6 +22,7 @@ from scipy.linalg import solve_triangular, eig, eigvals
 
 from mindspore import Tensor, context, nn
 from mindspore.common import dtype as mstype
+from mindspore.common.api import _pynative_executor
 from mindspore.ops.operations.math_ops import Cholesky
 from mindspore.ops.operations.linalg_ops import Eigh
 from mindspore.scipy.ops import Eig, SolveTriangular
@@ -128,6 +129,27 @@ def test_eig(shape, data_type, rtol, atol):
     mw = mw.asnumpy()
     sw = eigvals(a)
     compare_eigen_decomposition((mw,), (sw,), False, rtol, atol)
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('shape', [(), (1)])
+@pytest.mark.parametrize('data_type', [np.float32, np.float64])
+def test_eig_illegal_input(shape, data_type):
+    """
+    Feature: ALL To ALL
+    Description: test cases for Eig operator when input are illegal
+    Expectation: Eig raise ValueError
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    a = create_random_rank_matrix(shape, data_type)
+    tensor_a = Tensor(a)
+
+    # Check Eig with illegal input
+    with pytest.raises(ValueError) as err:
+        _ = Eig(True)(tensor_a)
+    assert "ValueError" in str(err)
 
 
 @pytest.mark.level1
@@ -393,17 +415,20 @@ def test_solve_triangular_error_dims():
     b = create_random_rank_matrix((10,), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()
 
     # matrix a is not square matrix
     a = create_random_rank_matrix((4, 5), dtype=np.float32)
     b = create_random_rank_matrix((10,), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()
 
     a = create_random_rank_matrix((3, 5, 4, 5), dtype=np.float32)
     b = create_random_rank_matrix((3, 5, 10,), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()
 
 
 @pytest.mark.level1
@@ -421,25 +446,30 @@ def test_solve_triangular_error_dims_mismatched():
     b = create_random_rank_matrix((5, 10,), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()
 
     # last two dimensions not matched
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 4), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()
 
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 4, 1), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()
 
     # batch dimensions not matched
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 5), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()
 
     a = create_random_rank_matrix((3, 4, 5, 5), dtype=np.float32)
     b = create_random_rank_matrix((5, 10, 5, 1), dtype=np.float32)
     with pytest.raises(ValueError):
         SolveTriangular()(Tensor(a), Tensor(b))
+        _pynative_executor.sync()

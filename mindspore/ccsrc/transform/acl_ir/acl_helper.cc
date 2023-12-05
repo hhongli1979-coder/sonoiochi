@@ -16,9 +16,9 @@
 
 #include "transform/acl_ir/acl_helper.h"
 #include <set>
-#include <string>
 #include <map>
 #include <unordered_map>
+#include <string>
 #include "include/api/data_type.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
@@ -270,8 +270,7 @@ void GetOutputBuildInfo(const AnfNodePtr &node, const size_t output_num, const A
 }
 
 void SetOutputIdentityFlag(const AnfNodePtr &node, const std::vector<std::string> &output_formats) {
-  if (std::any_of(output_formats.begin(), output_formats.end(),
-                  [](const auto &format) { return !AclHelper::CheckDefaultSupportFormat(format); })) {
+  if (common::GetEnv("MS_DEV_FORCE_ACL") != "1" && AclHelper::NeedIdentityFlag(output_formats)) {
     common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
   }
 }
@@ -330,8 +329,14 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
   MS_EXCEPTION_IF_NULL(info);
   auto input_supported_dtypes = info->input_supported_dtypes();
   size_t num_real_inputs = common::AnfAlgo::GetInputTensorNum(cnode);
-  size_t ms_real_idx = 0;  // index of actual input argument
+  size_t ms_real_idx = 0;    // index of actual input argument
+  size_t dyn_input_idx = 0;  // index of dynamic input
   auto value_depend_indices = ops::GetInputDependValueList(common::AnfAlgo::GetCNodePrimitive(cnode));
+
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
+    dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
+  }
 
   for (size_t ms_proto_idx = 0; ms_proto_idx < info->GetNumInputsOfMsOpProto(); ++ms_proto_idx) {
     // skip attribute converted input
@@ -356,21 +361,10 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
     auto &ge_input_info = opt_ge_input_info.value();
     auto base_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, ms_real_idx);
     bool is_value_depend = value_depend_indices.find(static_cast<int64_t>(ms_real_idx)) != value_depend_indices.end();
-    if (base_type == kTypeUnknown) {
-      // if the input is a empty sequence, the base_type will be kTypeUnKnown
-      if (is_value_depend) {
-        auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, ms_real_idx);
-        auto abs = kernel_with_index.first->abstract();
-        auto abs_seq = abs->cast<abstract::AbstractSequencePtr>();
-        if (abs_seq == nullptr || abs_seq->size() != 0) {
-          MS_LOG(EXCEPTION) << "when base_type is kTypeUnknown, a empty sequence is expected, but got: "
-                            << abs->ToString() << ".";
-        }
-      }
-
-      // we do consider the empty sequence could only be int64_t when it's an value depended arg
-      base_type = kNumberTypeInt32;
-      MS_LOG(DEBUG) << "Empty sequence is detected and change the base_type from kTypeUnknown to kNumberTypeInt64.";
+    if (is_value_depend) {
+      // if the input is value_depend,  verification is performed in the launch and type conversion if necessary
+      MS_LOG(DEBUG) << "When input is value_depend, skip it." << cnode->fullname_with_scope();
+      continue;
     }
 
     if (!std::any_of(
@@ -383,25 +377,23 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
       if (GetMoreDataTypeSupported(base_type, info->op_type())) {
         continue;
       }
-      if (is_value_depend && base_type == kNumberTypeInt64) {
-        MS_LOG(DEBUG) << "When input is value_depend and dtype is int64, skip it." << cnode->fullname_with_scope();
-        continue;
-      }
       MS_LOG(DEBUG) << "Unsupported input dtype:" << TypeIdLabel(base_type)
                     << " in ACL, node:" << cnode->fullname_with_scope();
       return UNKNOWN_KERNEL_TYPE;
     }
 
     if (ge_input_info.type == Ms2GeParamInfo::DYNAMIC) {
-      std::vector<int64_t> dyn_input_sizes = {};
-      if (common::AnfAlgo::HasNodeAttr(kAttrDynInputSizes, cnode)) {
-        dyn_input_sizes = common::AnfAlgo::GetNodeAttr<std::vector<int64_t>>(cnode, kAttrDynInputSizes);
+      // process op which has only one dynamic input
+      if (info->GetInputMappingFlags() & GeTensorInfo::kDynamicParam) {
+        if (dyn_input_sizes.empty()) {
+          MS_LOG(EXCEPTION) << "Attribute of " << cnode->fullname_with_scope() << " is " << dyn_input_sizes
+                            << ", of which size is empty";
+        }
+        ms_real_idx += LongToSize(dyn_input_sizes[0]);
+      } else {  // process op which has more than one dynamic inputs
+        ms_real_idx += (dyn_input_idx < dyn_input_sizes.size() ? dyn_input_sizes[dyn_input_idx] : 1);
       }
-      if (dyn_input_sizes.empty()) {
-        MS_LOG(EXCEPTION) << "Attribute of " << cnode->fullname_with_scope() << " is " << dyn_input_sizes
-                          << ", of which size is empty";
-      }
-      ms_real_idx += LongToSize(dyn_input_sizes[0]);
+      dyn_input_idx += 1;
     } else {
       ms_real_idx += 1;
     }
@@ -462,6 +454,11 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node, ErrorAclType *
     return KernelType::UNKNOWN_KERNEL_TYPE;
   }
 
+  if (common::AnfAlgo::IsCommunicationOp(node)) {
+    *err_type = kNormalOp;
+    return HCCL_KERNEL;
+  }
+
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
     *err_type = kUnknownOp;
@@ -476,11 +473,6 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node, ErrorAclType *
   }
 
   *err_type = kNormalOp;
-  const auto &op_type = info->op_type();
-  if (kHcomOps.find(op_type) != kHcomOps.end()) {
-    return HCCL_KERNEL;
-  }
-
   return ACL_KERNEL;
 }
 
@@ -577,6 +569,28 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   GetOutputBuildInfo(node, output_num, acl_info, *input_formats, output_formats);
   SetOutputIdentityFlag(node, *output_formats);
   RefreshRefFormat(info->GetRefMappingInfo(), *input_formats, output_formats);
+}
+
+void AclHelper::PaddingOriShape(const std::string &name, size_t idx, const std::string &format, ShapeVector *shape) {
+  MS_EXCEPTION_IF_NULL(shape);
+  auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
+  auto op_type = info->op_type();
+  if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
+    return;
+  }
+  auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
+  auto info_list = acl_info.inputs();
+  if (info_list.empty() || idx >= info_list.size()) {
+    return;
+  }
+  auto ge_idx = info->GetGeInputByMsInputIndex(idx).index;
+  auto special_iter = info_list.find(ge_idx);
+  if (special_iter == info_list.end() || special_iter->second.ori_format.empty()) {
+    return;
+  }
+  if (!special_iter->second.ori_format.empty() && format == kOpFormat_NCHW && shape->size() < kDim4) {
+    *shape = trans::PaddingShape(*shape, kOpFormat_NCHW, special_iter->second.reshape_type);
+  }
 }
 
 std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size_t idx, const std::string &dev_format,
@@ -685,6 +699,11 @@ bool AclHelper::IsNopNode(const CNodePtr &node) {
                                                       prim::kPrimFlattenGrad->name()};
   auto op_name = common::AnfAlgo::GetCNodeName(node);
   return (nop_nodes.find(op_name) != nop_nodes.end());
+}
+
+bool AclHelper::NeedIdentityFlag(const std::vector<std::string> &formats) {
+  return std::any_of(formats.begin(), formats.end(),
+                     [](const auto &format) { return !AclHelper::CheckDefaultSupportFormat(format); });
 }
 }  // namespace transform
 }  // namespace mindspore

@@ -841,9 +841,27 @@ TypeId AnfAlgo::GetOutputInferDataType(const TypePtr &type, size_t output_idx) {
   return type_ptr->type_id();
 }
 
+namespace {
+bool IsTupleInTupleValueNode(const AnfNodePtr &node) {
+  if (node == nullptr || !node->isa<ValueNode>()) {
+    return false;
+  }
+  const auto &value_node = node->cast<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(value_node);
+  const auto &value = value_node->value();
+  if (value == nullptr || !value->isa<ValueSequence>()) {
+    return false;
+  }
+  const auto &value_sequence = value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(value_sequence);
+  return std::any_of(value_sequence->value().begin(), value_sequence->value().end(),
+                     [](const ValuePtr &sub_value) { return sub_value != nullptr && sub_value->isa<ValueSequence>(); });
+}
+}  // namespace
+
 TypeId AnfAlgo::GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (IsCallNode(node)) {
+  if (IsCallNode(node) || IsTupleInTupleValueNode(node)) {
     if (node->abstract() == nullptr) {
       MS_LOG(INTERNAL_EXCEPTION) << "Empty abstract of call node:" << node->DebugString();
     }
@@ -1147,9 +1165,9 @@ bool AnfAlgo::IsInplaceNode(const mindspore::AnfNodePtr &kernel, const string &t
 }
 
 bool AnfAlgo::IsCommunicationOp(const AnfNodePtr &node) {
-  static const std::set<std::string> kCommunicationOpNames = {kAllReduceOpName,     kAllGatherOpName,  kBroadcastOpName,
-                                                              kReduceScatterOpName, kSendOpName,       kReceiveOpName,
-                                                              kAllToAllvOpName,     kMuxReceiveOpName, kMuxSendOpName};
+  static const std::set<std::string> kCommunicationOpNames = {
+    kAllReduceOpName, kAllGatherOpName,  kBroadcastOpName, kReduceScatterOpName, kSendOpName,   kReceiveOpName,
+    kAllToAllvOpName, kMuxReceiveOpName, kMuxSendOpName,   kReduceOpName,        kBarrierOpName};
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
@@ -1605,6 +1623,8 @@ bool AnfAlgo::IsDynamicValue(const AnfNodePtr &node) {
       }
       if (!cnode->input(*i + 1)->isa<ValueNode>()) {
         cnode->AddAttr(mindspore::ops::kHasDynamicValue, MakeValue(true));
+        MS_LOG(DEBUG) << "The input index[" << *i << "]"
+                      << " of node: " << cnode->fullname_with_scope() << " is a dynamic value input";
         return true;
       }
     }
@@ -2381,6 +2401,47 @@ bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
     return true;
   }
   return false;
+}
+
+ValuePtr AnfAlgo::ValueToScalar(const ValuePtr &value, TypeId type_id) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (!value->isa<KernelTensorValue>()) {
+    return nullptr;
+  }
+  const auto &kernel_tensor_value = value->cast<KernelTensorValuePtr>();
+  MS_EXCEPTION_IF_NULL(kernel_tensor_value);
+  MS_EXCEPTION_IF_NULL(kernel_tensor_value->GetDataPtr());
+  switch (type_id) {
+    case kNumberTypeBool:
+      return MakeValue(*reinterpret_cast<const bool *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt16:
+      return MakeValue(*reinterpret_cast<const int16_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt16:
+      return MakeValue(*reinterpret_cast<const uint16_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt8:
+      return MakeValue(*reinterpret_cast<const int8_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt8:
+      return MakeValue(*reinterpret_cast<const uint8_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt32:
+      return MakeValue(*reinterpret_cast<const int32_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt32:
+      return MakeValue(*reinterpret_cast<const uint32_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt64:
+      return MakeValue(*reinterpret_cast<const int64_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt64:
+      return MakeValue(*reinterpret_cast<const uint64_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeFloat16:
+      return MakeValue(*reinterpret_cast<const uint16_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeFloat32:
+      return MakeValue(*reinterpret_cast<const float *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeFloat64:
+      return MakeValue(*reinterpret_cast<const double *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeBFloat16:
+      return MakeValue(*reinterpret_cast<const uint16_t *>(kernel_tensor_value->GetDataPtr()));
+    default:
+      MS_LOG(DEBUG) << "Not support scalar type:" << type_id;
+  }
+  return nullptr;
 }
 }  // namespace common
 }  // namespace mindspore
