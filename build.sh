@@ -48,6 +48,7 @@ update_submodule()
     GRAPHENGINE_SUBMODULE="910b/metadef"
   fi
   git submodule update --init ${GRAPHENGINE_SUBMODULE}
+  
   cd "${BASEPATH}"
   if [[ "X$ENABLE_AKG" = "Xon" ]]; then
     if [[ "X$ENABLE_D" == "Xon" ]]; then
@@ -56,6 +57,8 @@ update_submodule()
       GIT_LFS_SKIP_SMUDGE=1 git submodule update --init akg
     fi
   fi
+  cp "${BASEPATH}/tests/st/auto_parallel/fusion_ops.h" "${BASEPATH}/graphengine/910/third_party/fwkacllib/inc/ops/fusion_ops.h"
+  cp "${BASEPATH}/tests/st/auto_parallel/fusion_ops.h" "${BASEPATH}/graphengine/910b/third_party/fwkacllib/inc/ops/fusion_ops.h"
 }
 
 build_exit()

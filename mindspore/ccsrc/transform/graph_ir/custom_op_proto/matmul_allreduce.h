@@ -33,5 +33,4 @@ REG_OP(MatmulAllReduce)
   .ATTR(commTurn, Int, 0)
   .OP_END_FACTORY_REG(MatmulAllReduce)
 }
-//.OPTIONAL_INPUT(context, TensorType({DT_FLOAT16, DT_BF16}))
 #endif  // MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_MATMUL_ALLREDUCE_H_
