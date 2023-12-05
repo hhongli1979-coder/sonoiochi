@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_DYNAMIC_GRU_H_
-#define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_DYNAMIC_GRU_H_
+#ifndef MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_OP_WITH_OPTIONAL_INPUTS_H_
+#define MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_OP_WITH_OPTIONAL_INPUTS_H_
 
 #include <memory>
 #include <string>
@@ -25,17 +25,14 @@
 
 namespace mindspore {
 namespace opt {
-class InsertPlaceholderForDynamicGRUV2 : public PatternProcessPass {
+class InsertPlaceholderForOpWithOptionalInputs : public PatternProcessPass {
  public:
-  explicit InsertPlaceholderForDynamicGRUV2(bool multigraph = true)
-      : PatternProcessPass("add_placeholder_for_dynamic_gru", multigraph) {}
-  ~InsertPlaceholderForDynamicGRUV2() override = default;
+  explicit InsertPlaceholderForOpWithOptionalInputs(bool multigraph = true)
+      : PatternProcessPass("add_placeholder_for_op_with_optional_inputs", multigraph) {}
+  ~InsertPlaceholderForOpWithOptionalInputs() override = default;
   const BaseRef DefinePattern() const override;
   const AnfNodePtr Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const EquivPtr &) const override;
-
- private:
-  std::vector<std::string> MustExistPrimitiveName() const override;
 };
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_DYNAMIC_GRU_H_
+#endif  // MINDSPORE_CCSRC_PRE_ACTIVATE_ASCEND_ENHANCER_ADD_PLACEHOLDER_FOR_OP_WITH_OPTIONAL_INPUTS_H_

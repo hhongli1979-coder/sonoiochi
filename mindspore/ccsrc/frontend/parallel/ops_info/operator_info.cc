@@ -418,6 +418,7 @@ Status OperatorInfo::InferTensorInfo() {
       (void)inputs_tensor_info_.emplace_back(TensorInfo());
       ++real_input_index;
     }
+    ++real_input_index;
     TensorLayout input_layout;
     if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
       MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed, the index is " << i;
