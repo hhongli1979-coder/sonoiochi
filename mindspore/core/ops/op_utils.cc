@@ -579,6 +579,18 @@ ShapeVector ConvertToShapeVector(const abstract::AbstractTuplePtr &shape) {
   return shape_vec;
 }
 
+std::vector<int64_t> InferPlaceHolderIndex(const std::vector<AbstractBasePtr> &input_args) {
+  std::vector<int64_t> placeholder_index;
+  for (size_t i = 0; i < input_args.size(); ++i) {
+    auto input = input_args[i];
+    MS_EXCEPTION_IF_NULL(input);
+    if (input->BuildType()->type_id() == kMetaTypeNone) {
+      placeholder_index.push_back(SizeToLong(i));
+    }
+  }
+  return placeholder_index;
+}
+
 template <typename T>
 std::shared_ptr<T> InferSparseAttr(const PrimitivePtr &primitive, const AbstractBasePtrList &args_abs_list) {
   MS_EXCEPTION_IF_NULL(primitive);
