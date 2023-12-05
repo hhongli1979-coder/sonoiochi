@@ -33,12 +33,12 @@ class DefaultGraphCompiler : public infer::abstract::GraphCompiler {
   }
   ~DefaultGraphCompiler() override = default;
 
-  std::shared_ptr<infer::abstract::ExecutionPlan> Compile(FuncGraphPtr graph) override;
+  std::shared_ptr<infer::abstract::ExecutionPlan> Compile(GraphPtr graph) override;
 
  protected:
-  void InitCompileOption(const FuncGraphPtr &graph);
+  void InitCompileOption(const GraphPtr &graph);
   std::shared_ptr<infer::abstract::ExecutionPlan> NonCFGCompile(const std::vector<GraphSegmentPtr> &graph_segments,
-                                                                const FuncGraphPtr &func_graph);
+                                                                const GraphPtr &func_graph);
 
   virtual std::vector<GraphSegmentPtr> Partition(const FuncGraphPtr &graph);
 

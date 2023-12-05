@@ -18,8 +18,8 @@
 
 #include <memory>
 #include <string>
+#include "infer/graph.h"
 #include "infer/execution_plan.h"
-#include "infer/execution_flow.h"
 
 namespace mindspore::infer::abstract {
 class GraphCompiler : public std::enable_shared_from_this<GraphCompiler> {
@@ -31,7 +31,7 @@ class GraphCompiler : public std::enable_shared_from_this<GraphCompiler> {
   /// \param[in] graph FuncGraph need to compile.
   ///
   /// \return ExecutionPlan pointer.
-  virtual ExecutionPlanPtr Compile(FuncGraphPtr graph) = 0;
+  virtual ExecutionPlanPtr Compile(GraphPtr graph) = 0;
 };
 }  // namespace mindspore::infer::abstract
 
