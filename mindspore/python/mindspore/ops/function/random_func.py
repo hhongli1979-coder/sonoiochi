@@ -681,6 +681,11 @@ def normal(shape, mean, stddev, seed=None):
         mean = Tensor(mean)
     if not isinstance(stddev, Tensor):
         stddev = Tensor(stddev)
+    check_result = _get_cache_prim(P.Greater)()(stddev, 0.0)
+    check_result = _get_cache_prim(P.ReduceAll)(False)(check_result, ())
+    if not check_result:
+        raise ValueError("For 'normal', all value of 'stddev' must be greater than 0, "
+                         "but got: {}".format(stddev))
     seed1, seed2 = _get_seed(seed, "normal")
     stdnormal = P.StandardNormal(seed1, seed2)
     stdnormal = _set_prim_op_user_data(stdnormal, "random_cache", False)
