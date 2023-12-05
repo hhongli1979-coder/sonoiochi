@@ -184,8 +184,8 @@ Status ModelC::Predict(const MSTensorHandle *inputs, size_t input_num, MSTensorH
 
     if (real_input->data_type() == kObjectTypeString) {
       std::vector<int32_t> shape;
-      std::transform(user_input->Shape().begin(), user_input->Shape().end(), std::back_inserter(shape),
-                     [](int64_t value) { return static_cast<int32_t>(value); });
+      (void)std::transform(user_input->Shape().begin(), user_input->Shape().end(), std::back_inserter(shape),
+                           [](int64_t value) { return static_cast<int32_t>(value); });
       real_input->set_shape(shape);
       real_input->set_data(user_input->MutableData());
     } else {
@@ -467,6 +467,10 @@ MSTensorHandle MSModelGetInputByTensorName(const MSModelHandle model, const char
   auto impl = static_cast<mindspore::ModelC *>(model);
   size_t input_num;
   auto inputs = impl->GetInputs(&input_num);
+  if (inputs == nullptr) {
+    MS_LOG(ERROR) << "input tensor is nullptr.";
+    return nullptr;
+  }
   for (size_t i = 0; i < input_num; i++) {
     if (inputs[i]->Name() == tensor_name) {
       return static_cast<MSTensorHandle>(inputs[i]);
@@ -484,6 +488,10 @@ MSTensorHandle MSModelGetOutputByTensorName(const MSModelHandle model, const cha
   auto impl = static_cast<mindspore::ModelC *>(model);
   size_t output_num;
   auto outputs = impl->GetOutputs(&output_num);
+  if (outputs == nullptr) {
+    MS_LOG(ERROR) << "output tensor is nullptr.";
+    return nullptr;
+  }
   for (size_t i = 0; i < output_num; i++) {
     if (outputs[i]->Name() == tensor_name) {
       return static_cast<MSTensorHandle>(outputs[i]);
