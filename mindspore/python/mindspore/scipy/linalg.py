@@ -16,7 +16,7 @@
 from __future__ import absolute_import
 from .ops import LU
 from .ops import SolveTriangular
-from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check
+from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check, _float2complex
 from .utils_const import _raise_value_error
 from .. import numpy as mnp
 from .. import ops
@@ -26,7 +26,7 @@ from ..ops.operations.linalg_ops import Eigh
 from ..ops import functional as F
 from ..ops import operations as P
 
-__all__ = ['block_diag', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu']
+__all__ = ['block_diag', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu', 'schur']
 
 
 def block_diag(*arrs):
@@ -774,3 +774,58 @@ def det(a, overwrite_a=False, check_finite=True):
     pivot_sign = mnp.count_nonzero(pivot_not_equal, axis=-1)
     sign = -2. * (pivot_sign % 2) + 1.
     return sign * P.ReduceProd(keep_dims=False)(diag, -1)
+
+
+def schur(a, output='real'):
+    """
+    Compute Schur decomposition of a matrix.
+
+    The Schur decomposition is:
+
+        A = Z T Z^H
+
+    where Z is unitary and T is either upper-triangular, or for real Schur decomposition (output='real'), quasi-upper
+    triangular. In the quasi-triangular form, 2x2 blocks describing complex-valued eigenvalue pairs may extrude from
+    the diagonal.
+
+    Args:
+        a (Tensor): Square matrix to decompose.
+        output ({'real', 'complex'}, optional): Construct the real or complex Schur decomposition (for real matrices).
+
+    Returns:
+        - Tensor, schur form of A. It is real-valued for the real Schur decomposition.
+        - Tensor, an unitary Schur transformation matrix for A. It is real-valued for the real Schur decomposition.
+
+    Raises:
+        ValueError: If :math:`a` is not square.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as onp
+        >>> from mindspore import Tensor
+        >>> import mindspore.numpy as mnp
+        >>> from mindspore import dtype as msdtype
+        >>> from mindspore.scipy.linalg import schur
+        >>> a = Tensor(onp.array([[0, 2, 2], [0, 1, 2], [1, 0, 1]]),dtype=msdtype.float32)
+        >>> out = schur(a)
+        >>> print(out)
+        (Tensor(shape=[3, 3], dtype=Float32, value=
+        [[ 2.65896702e+00, -1.78452063e+00,  1.60210824e+00],
+        [ 0.00000000e+00, -2.51439303e-01,  1.30430305e+00],
+        [ 0.00000000e+00, -4.98123169e-01, -4.07527238e-01]]),
+        Tensor(shape=[3, 3], dtype=Float32, value=
+        [[-7.27115870e-01, -2.71848053e-01,  6.30397260e-01],
+        [-5.28394341e-01, -3.64637405e-01, -7.66706407e-01],
+        [-4.38294321e-01,  8.90583038e-01, -1.21490896e-01]]))
+    """
+    func_name = "schur"
+    _type_check(func_name, output, str, 'output')
+    _value_check(func_name, output, ('real', 'complex'), 'output', 'value')
+    if output == 'complex':
+        dtypes = _float2complex(a.dtype)
+        if dtypes is not None:
+            a = F.cast(a, dtypes)
+    schur_prim = ops.auto_generate.schur
+    return schur_prim(a)
