@@ -1307,15 +1307,8 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
         }
         auto key =
           std::make_pair(kernel, device::FetchRealDeviceContext(kernel, graph_compiler_info.device_contexts_[index]));
-        auto value = std::make_pair(false, false);
-        // if (common::AnfAlgo::GetInputTensorNum(kernel) > 1) {
-          value.first = true;
-        // }
-        // Occupy communicate kernel memory exclusivly.
-        value.second = true;
-        if (value.first || value.second) {
-          data_prepare_actor->continuous_memory_nodes_[key] = value;
-        }
+        auto value = std::make_pair(true, true);
+        data_prepare_actor->continuous_memory_nodes_[key] = value;
       }
     }
   }
@@ -2303,8 +2296,7 @@ void GraphScheduler::LinkControlArrowByExecutionOrder(const KernelGraphPtr &grap
 void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNodePtr> &communication_nodes,
                                                          const std::vector<KernelGraphPtr> &graphs,
                                                          const GraphCompilerInfo &graph_compiler_info) const {
-  // const size_t kCommunicationNodesMinNum = 2;
-  if (communication_nodes.empty()) { //.size() < kCommunicationNodesMinNum) {
+  if (communication_nodes.empty()) {
     return;
   }
 
