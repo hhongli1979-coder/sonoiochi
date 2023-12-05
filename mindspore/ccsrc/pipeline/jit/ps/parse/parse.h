@@ -195,7 +195,8 @@ class Parser {
   AnfNodePtr GetSetAttrFromMap(const std::string &obj_name, const std::string &attr_name);
   // make getattr node using interpret node as target
   AnfNodePtr MakeGetAttrWithInterpret(const std::string &obj_name, const std::string &attr_name,
-                                      const py::object &getattr_obj, const FuncGraphPtr &cur_fg);
+                                      const py::object &getattr_obj, const FuncGraphPtr &cur_fg,
+                                      const AnfNodePtr &value_body = nullptr);
   // Process class type define.
   AnfNodePtr ParseAttribute(const FunctionBlockPtr &block, const py::object &node);
   // Process ms Tensor.
