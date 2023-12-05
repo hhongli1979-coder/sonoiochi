@@ -153,6 +153,8 @@
     mindspore.Tensor.has_init
     mindspore.Tensor.heaviside
     mindspore.Tensor.histc
+    mindspore.Tensor.histogram
+    mindspore.Tensor.histogramdd
     mindspore.Tensor.hsplit
     mindspore.Tensor.hypot
     mindspore.Tensor.i0

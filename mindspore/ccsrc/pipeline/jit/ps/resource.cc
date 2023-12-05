@@ -441,6 +441,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"eigvals", std::string("eigvals")},                                // eigvals()
        {"geqrf", std::string("geqrf")},                                    // geqrf()
        {"histc", std::string("histc")},                                    // histc()
+       {"histogramdd", std::string("histogramdd")},                        // histogramdd()
+       {"histogram", std::string("histogram")},                            // histogram()
        {"type", std::string("ms_type")},                                   // astype()
        {"type_as", std::string("type_as")},                                // astype()
        {"dim", prim::kPrimRank},                                           // P.Rank()

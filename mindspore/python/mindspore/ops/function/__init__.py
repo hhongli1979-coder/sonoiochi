@@ -430,6 +430,8 @@ from .math_func import (
     trace,
     zeta,
     histc,
+    histogramdd,
+    histogram,
     fft,
     fft2,
     fftn,

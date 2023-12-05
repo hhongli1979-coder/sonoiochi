@@ -336,6 +336,8 @@ Reduction函数
     mindspore.ops.cumsum
     mindspore.ops.fmax
     mindspore.ops.histc
+    mindspore.ops.histogram
+    mindspore.ops.histogramdd
     mindspore.ops.logcumsumexp
     mindspore.ops.logsumexp
     mindspore.ops.max

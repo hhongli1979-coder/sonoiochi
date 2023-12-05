@@ -20,6 +20,9 @@ import collections
 from functools import cmp_to_key
 import math
 import numbers
+import itertools
+import operator
+import builtins
 import numpy as np
 
 from mindspore import log as logger
@@ -41,6 +44,8 @@ from mindspore.ops.auto_generate import (minimum, mul, sin, sinh, cummax)
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore import _checkparam as validator
+from mindspore.ops.composite.multitype_ops import _compile_utils as utils
+from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations.math_ops import (
     Bernoulli,
     BesselI0,
@@ -222,7 +227,12 @@ logical_xor_ = P.LogicalXor()
 zeta_ = P.Zeta()
 div_ = P.Div()
 matmul_ = P.MatMul()
-
+select_op_ = P.Select()
+gather_nd_ = P.GatherNd()
+reduce_sum_ = P.ReduceSum()
+reduce_min_ = P.ReduceMin()
+reduce_max_ = P.ReduceMax()
+make_slice_ = Primitive('make_slice')
 
 #####################################
 # Element-wise Operation Functions.
@@ -5220,6 +5230,282 @@ def histc(input, bins=100, min=0., max=0.):
 
     histogram_op = _get_cache_prim(P.Histogram)(bins, float(min), float(max))
     return histogram_op(input)
+
+
+def histogram(input, bins, *, range=None, weight=None, density=False):
+    """
+    Computes a histogram of the values in a tensor.
+
+    Args:
+        input (Tensor): the input Tensor.
+        bins (Union[int, Tensor]): If `bins` is an int, it defines the number of equal-width bins
+            in the given range. If `bins` is a sequence, it specifies the sequence of bin edges
+            including the rightmost edge.
+
+    Keyword Args:
+        range(Union(tuple, float), optional): The lower and upper range of the bins. If
+            not provided, `range` is simply ``(input.min(), input.max())``. Values outside
+            the range are ignored. The first element of the range must be less than
+            or equal to the second. Default: None.
+        weight (Tensor, optional): If provided, weight should have the same shape as `input`.
+            If density is True, the weight are normalized, so that the integral of
+            the density over the range remains 1. Default: None.
+        density (bool, optional):  If False, the result will contain the count in each bin.
+            If True, the result is the value of the probability density function over the bins.
+            Default: False.
+
+    Returns:
+        (Tensor, Tensor), the values of the histogram and the bin edges.
+
+    Raises:
+        TypeError: If `input` is not a Tensor.
+        TypeError: If `bins` is not a Tensor or an int.
+        ValueError: If `bins` is a Tensor, but the ndim of it is not 1.
+        TypeError: If `range` is not float or tuple.
+        TypeError: If `density` is not bool.
+        ValueError: If `input` and `weight` do not have the same size.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import ops, Tensor
+        >>> print(ops.histogram(Tensor([1, 2, 1]), bins=Tensor([0, 1, 2, 3])))
+        (Tensor(shape=[3], dtype=Float32, value= [ 0.00000000e+00,  2.00000000e+00,  1.00000000e+00]),
+        Tensor(shape=[4], dtype=Int64, value= [0, 1, 2, 3]))
+    """
+    _check_is_tensor("input", input, "histogram")
+    if not isinstance(bins, (Tensor, int)):
+        raise TypeError(f"For 'histogram', The type of 'bins' must be Tensor or int, but got {type(bins)}.")
+
+    if isinstance(bins, Tensor) and bins.ndim != 1:
+        raise ValueError(f"For 'histogram', if `bins` is a Tensor, the dimension of it must be 1, but got {bins.ndim}")
+
+    if range is not None and not isinstance(range, (float, tuple)):
+        raise TypeError(f"For 'histogram', The type of 'range' must be float or tuple, but got {type(range)}.")
+
+    if not isinstance(density, bool):
+        raise TypeError(f"For 'histogram', The type of 'density' must be bool, but got {type(density)}.")
+
+    if weight is not None:
+        _check_is_tensor("weight", weight, "histogram")
+        if shape_(input) != shape_(weight):
+            raise ValueError(f"For 'histogram', weight should have the same shape as input,"
+                             f"but got input shape: {shape_(input)} and weight shape: {shape_(weight)}")
+        weight = weight.ravel()
+
+    input = input.ravel()
+    bin_edges = _histogram_bin_edges(input, bins, range)
+    data_to_bins = _searchsorted(bin_edges, input, 'right')
+
+    bin_size = bin_edges.size
+    data_to_bins = F.where(input == bin_edges[-1], bin_size-1, data_to_bins)
+
+    length = maximum_(reduce_max_(data_to_bins.astype(mstype.float32)), bin_size - 1) + 1
+    idx = F.arange(length).expand_dims(-1)
+    idx_mapping = equal(data_to_bins, idx)
+    if weight is not None:
+        idx_mapping *= weight
+
+    idx_mapping = cast_(idx_mapping, mstype.float32)
+    count = reduce_sum_(idx_mapping, 1).ravel()[1:]
+    if count.size == 0:
+        return count, bin_edges
+    if density:
+        count = count/diff(bin_edges)/reduce_sum_(count)
+    return count, bin_edges
+
+
+def _histogram_bin_edges(input, bins, range=None):
+    """Function to calculate only the edges of the bins used by the histogram function."""
+    if isinstance(bins, Tensor):
+        return bins
+    input = input.ravel()
+    if range is None:
+        start = reduce_min_(input)
+        end = reduce_max_(input)
+    else:
+        if not isinstance(range, (list, tuple)) or len(range) != 2:
+            raise ValueError(f'For a 1-dimensional histogram range should have 2 elements, but got {len(range)}')
+        start, end = range
+        if start > end:
+            raise ValueError(f"In `range` parameter, max must be larger than min")
+        start = cast_(start, input.dtype)
+        end = cast_(end, input.dtype)
+
+    no_range = (end - start) == 0
+    start = select_op_(no_range, start - 0.5, start)
+    end = select_op_(no_range, end + 0.5, end)
+    return linspace_(start, end, bins + 1)
+
+
+@constexpr
+def _get_sort_range(size):
+    """Returns the range for number of searches (log2(size)) on a sorted array with the given size."""
+    return tuple(range(ceil(log2(Tensor(size + 1, mstype.float32))).astype(mstype.int32)))
+
+
+def _searchsorted(edges, value, side='left'):
+    """Finds indices where elements should be inserted to maintain order."""
+    value_shape = shape_(value)
+    expand_dims_op = _get_cache_prim(P.ExpandDims)()
+    less_op = tensor_le if side == 'left' else tensor_lt
+    i = F.fill(mstype.int32, value_shape, 0)
+    j = F.fill(mstype.int32, value_shape, edges.size)
+    two = F.fill(mstype.int32, value_shape, 2)
+
+    for _ in _get_sort_range(edges.size):
+        mid = floor_divide(i + j, two)
+        mask = less_op(value, gather_nd_(edges, expand_dims_op(mid, -1)))
+        i = select_op_(mask, i, mid)
+        j = select_op_(mask, mid, j)
+    return j
+
+
+def histogramdd(input, bins, *, range=None, weight=None, density=False):
+    """
+    Computes a multi-dimensional histogram of the values in a tensor.
+
+    Interprets the elements of an input tensor whose innermost dimension has size N as a collection of N-dimensional
+    points. Maps each of the points into a set of N-dimensional bins and returns the number of points (or total weight)
+    in each bin.
+
+    input must be a tensor with at least 2 dimensions. If input has shape (M, N), each of its M rows defines a point
+    in N-dimensional space. If input has three or more dimensions, all but the last dimension are flattened.
+
+    Each dimension is independently associated with its own strictly increasing sequence of bin edges.
+    Bin edges may be specified explicitly by passing a sequence of 1D tensors. Alternatively, bin edges may be
+    constructed automatically by passing a sequence of integers specifying the number of equal-width bins
+    in each dimension.
+
+    Args:
+        input (Union[Tensor]): The input Tensor.
+        bins (Union[int, tuple, list, Tensor]): The bin edges. `bins` can be a sequence of N 1D tensors, a sequence
+            of N ints, or a single int.
+            If bins is a sequence of N 1D tensors, it explicitly specifies the N sequences of bin edges.
+            Each 1D tensor should contain a strictly increasing sequence with at least one element.
+            A sequence of K bin edges defines K-1 bins, explicitly specifying the left and right edges of all bins.
+            Every bin is exclusive of its left edge.
+            If bins is a sequence of N ints, it specifies the number of equal-width bins in each dimension.
+            By default, the leftmost and rightmost bin edges in each dimension are determined by the minimum and
+            maximum elements of the input tensor in the corresponding dimension. The range argument can be
+            provided to manually specify the leftmost and rightmost bin edges in each dimension.
+            If bins is an int, it specifies the number of equal-width bins for all dimensions.
+
+    Keyword Args:
+        range(Union[list, tuple], optional): Defines the leftmost and rightmost bin edges in each dimension.
+            Default: None.
+        weight (Tensor, optional): By default, each value in the input has weight 1. If weight tensor is passed,
+            it should be an array with shape :math:`(N,)` of values `w_i` weighing each
+            sample ``(x_i, y_i, z_i, …)`` in input Tensor. Default: None.
+        density (bool, optional): If False, the default, returns the number of samples
+            in each bin. If True, returns the probability density function at the bin. Default: False.
+
+    Returns:
+        (Tensor, list of Tensor), the values of the histogram and the bin edges.
+
+    Raises:
+        TypeError: If `input` is not a Tensor
+        ValueError: If `input` is not a 2-dimentional Tensor.
+        TypeError: If `bins` is not a sequence of int/Tensor or not an int.
+        TypeError: If length of `range` is not match with the dimension of input Tensor.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import ops, Tensor
+        >>> print(ops.histogramdd(Tensor([[0., 1.], [1., 0.]]), bins=[3, 3]))
+        (Tensor(shape=[2, 2], dtype=Float32, value=[[ 1.00000000e+00,  0.00000000e+00],
+        [ 0.00000000e+00,  1.00000000e+00]]), [Tensor(shape=[3], dtype=Float32,
+        value= [ 0.00000000e+00,  1.50000000e+00,  3.00000000e+00]),
+        Tensor(shape=[3], dtype=Float32, value= [ 1.00000000e+00,  1.50000000e+00,  2.00000000e+00])])
+    """
+    rank_op = _get_cache_prim(P.Rank)()
+    _check_is_tensor("input", input, "histogramdd")
+
+    if rank_op(input) != 2:
+        raise ValueError(f"For 'histogramdd', `input` should be 2-dimensional, but got input rank: {rank_op(input)}")
+
+    if not isinstance(density, bool):
+        raise TypeError(f"For 'histogram', The type of 'density' must be bool, but got {type(density)}.")
+
+    ndim = shape_(input)[1]
+
+    if not isinstance(bins, (tuple, list)):
+        raise ValueError(f"For 'histogramdd', `bins` should be a sequence of N 1D tensors, a sequence of N ints, "
+                         f"or a single int, but got {type(bins)}")
+    if isinstance(bins, int):
+        bins = [bins for _ in ndim]
+
+    if range is None:
+        range = [None] * ndim
+    else:
+        if len(range) != 2 * ndim:
+            raise TypeError(f"For 'histogramdd', a {ndim}-dimensional histogram range should have {2 * ndim} elements, "
+                            f"but got {len(range)}.")
+        range = list(zip(range[::2], range[1::2]))
+
+    bin_edges = []
+    dedges = []
+    for i in builtins.range(ndim):
+        edges = _histogram_bin_edges(input[:, i], bins[i], range[i])
+        bin_edges.append(edges)
+        dedges.append(diff(edges))
+
+    count = _get_histogramdd_count(ndim, bin_edges, input, weight)
+
+    if density:
+        s = reduce_sum_(count)
+        for i in builtins.range(ndim):
+            expand_shape = _expanded_shape(ndim, dedges[i].size, i)
+            count = count / (dedges[i].reshape(expand_shape))
+        count /= s
+    return count, bin_edges
+
+
+def _expanded_shape(ndim, axis_size, axis):
+    """Returns a shape with size = 1 for all dimensions except at axis."""
+    return tuple([axis_size if i == axis else 1 for i in range(0, ndim)])
+
+
+def _factor_flattened_hist(nbin):
+    """Returns the factor that will be applied to the histogram to be flattened."""
+    factor = list((itertools.accumulate(nbin[1:][::-1], operator.mul)))[::-1]
+    factor.append(1)
+    return factor
+
+
+def _get_histogramdd_count(ndim, bin_edges, sample, weights):
+    """Returns count for histogramdd."""
+    data_indices = []
+    nbin = ()
+    flattened_bin_size = 1
+    for i in range(ndim):
+        data_to_bins = _searchsorted(bin_edges[i], sample[:, i], 'right')
+        bin_size = bin_edges[i].size
+        data_to_bins = F.where(sample[:, i] == bin_edges[i][-1], bin_size-1, data_to_bins)
+        data_indices.append(data_to_bins)
+        nbin += (bin_size + 1,)
+        flattened_bin_size *= (bin_size + 1)
+
+    factor = reshape_(Tensor(_factor_flattened_hist(nbin)), (ndim, 1))
+    stacked_indices = ops.stack(data_indices) * factor
+    flattened_hist = reduce_sum_(stacked_indices, 0)
+
+    length = maximum_(reduce_max_(flattened_hist), flattened_bin_size - 1) + 1
+    idx = F.arange(length).expand_dims(-1)
+    idx_mapping = equal(flattened_hist, idx)
+    if weights is not None:
+        idx_mapping *= weights
+
+    idx_mapping = cast_(idx_mapping, mstype.float32)
+    count = reduce_sum_(idx_mapping, 1).ravel()
+
+    count = reshape_(count, nbin)
+    slices = tuple([make_slice_(1, -1, 1) for _ in range(ndim)])
+    count = count[slices]
+    return count
 
 
 def logspace(start, end, steps, base=10, *, dtype=mstype.float32):
@@ -13731,6 +14017,8 @@ __all__ = [
     'quantile',
     'tril_indices',
     'histc',
+    'histogramdd',
+    'histogram',
     'nextafter',
     'triu_indices',
     'zeta',
