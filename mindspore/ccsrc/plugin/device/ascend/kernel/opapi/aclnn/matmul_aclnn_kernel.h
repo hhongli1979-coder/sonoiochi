@@ -38,6 +38,7 @@ class MMAclnnKernelMod : public AclnnKernelMod {
   std::pair<KernelTensor *, bool> input_a_;
   std::pair<KernelTensor *, bool> input_b_;
 };
+
 }  // namespace kernel
 }  // namespace mindspore
 
