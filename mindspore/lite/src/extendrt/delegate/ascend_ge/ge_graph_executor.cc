@@ -1826,7 +1826,24 @@ bool GeGraphExecutor::RunGraph(uint32_t graph_id, const std::vector<tensor::Tens
   std::vector<::ge::Tensor> ge_inputs;
   for (size_t i = 0; i < inputs.size(); i++) {
     auto &input = inputs[i];
-    MS_LOG(INFO) << "Input " << i << " shape " << input.shape_c() << ", datatype " << input.data_type();
+    MS_LOG(ERROR) << input.name() << " Input " << i << " shape " << input.shape_c() << ", datatype "
+                  << input.data_type();
+    //    kNumberTypeInt32,
+    //      kNumberTypeInt64,
+    //    MS_LOG(ERROR) << input.name();
+    if (input.data_type_c() == kNumberTypeInt32) {
+      for (int j = 0; j < 10; ++j) {
+        std::cout << (int *)input.data_c()[j] << " ";
+      }
+      std::cout << std::endl;
+    }
+    if (input.data_type_c() == kNumberTypeInt64) {
+      for (int j = 0; j < 10; ++j) {
+        std::cout << (long *)input.data_c()[j] << " ";
+      }
+      std::cout << std::endl;
+    }
+    std::cout << std::endl;
     auto ge_tensor =
       transform::TransformUtil::ConvertTensor(std::make_shared<tensor::Tensor>(input), kOpFormat_NCHW, false);
     if (ge_tensor == nullptr) {
