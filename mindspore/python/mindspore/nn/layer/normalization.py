@@ -129,14 +129,7 @@ class _BatchNorm(Cell):
         self.assign_sub_var = P.AssignSub().shard(data_parallel_strategy)
 
 
-    @staticmethod
-    @_primexpr
-    def _check_input_dim(shape, cls_name):
-        raise NotImplementedError
-
-
     def construct(self, x):
-        self._check_input_dim(self.shape(x), self.cls_name)
         if self.use_batch_statistics is None:
             if self.training:
                 return self.bn_train(x,
@@ -349,12 +342,6 @@ class BatchNorm2d(_BatchNorm):
           [[ 0.999995 0.999995 ]
            [ 0.999995 0.999995 ]]]]
     """
-
-    @staticmethod
-    @_primexpr
-    def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 4, cls_name)
 
 
 class BatchNorm3d(Cell):
@@ -806,7 +793,6 @@ class _InstanceNorm(Cell):
         self.instance_bn = P.InstanceNorm(epsilon=self.eps, momentum=self.momentum)
 
     def construct(self, x):
-        self._check_input_dim(self.shape(x), self.cls_name)
         return self.instance_bn(x,
                                 self.gamma,
                                 self.beta,
@@ -897,12 +883,6 @@ class InstanceNorm1d(_InstanceNorm):
         >>> print(output.shape)
         (2, 3, 5)
     """
-
-    @staticmethod
-    @_primexpr
-    def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 3, cls_name)
 
 
 
@@ -1162,12 +1142,6 @@ class GroupNorm(Cell):
 
     @staticmethod
     @_primexpr
-    def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        _check_dim(dim, 4, cls_name)
-
-    @staticmethod
-    @_primexpr
     def _channel_check(channel, num_channel, prim_name=None):
         def _check():
             msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
@@ -1185,7 +1159,6 @@ class GroupNorm(Cell):
         return 'num_groups={}, num_channels={}'.format(self.num_groups, self.num_channels)
 
     def construct(self, x):
-        self._check_input_dim(F.shape(x), self.cls_name)
         self._check_dtype(x.dtype, [mstype.float16, mstype.float32], self.cls_name)
         output = self._cal_output(x)
         return output
