@@ -102,6 +102,9 @@ class CheckpointConfig:
         enc_mode (str): This parameter is valid only when enc_key is not set to None. Specifies the encryption
                         mode, currently supports 'AES-GCM', 'AES-CBC' and 'SM4-CBC'. Default: ``'AES-GCM'`` .
         exception_save (bool): Whether to save the current checkpoint when an exception occurs. Default: ``False`` .
+        choice_func (function): Function to set the save policy for ckpt. This function will be passed to
+                                save_checkpoint when saving ckpt, and the checkpoint will perform the specified
+                                function operation. Default: ``None`` .
         kwargs (dict): Configuration options dictionary.
 
     Raises:
@@ -155,6 +158,7 @@ class CheckpointConfig:
                  enc_key=None,
                  enc_mode='AES-GCM',
                  exception_save=False,
+                 choice_func=None,
                  **kwargs):
 
         if save_checkpoint_steps is not None:
@@ -198,6 +202,7 @@ class CheckpointConfig:
         self._enc_key = Validator.check_isinstance('enc_key', enc_key, (type(None), bytes))
         self._enc_mode = Validator.check_isinstance('enc_mode', enc_mode, str)
         self._map_param_inc = kwargs.get('incremental', False)
+        self._choice_func = choice_func
 
     @property
     def save_checkpoint_steps(self):
@@ -307,6 +312,15 @@ class CheckpointConfig:
             Bool, whether to save map Parameter incrementally.
         """
         return self._map_param_inc
+
+    def choice_func(self):
+        """
+        Get the function for saving custom selected parameters.
+
+        Returns:
+            A function for saving custom selected parameters.
+        """
+        return self._choice_func
 
     def get_checkpoint_policy(self):
         """
@@ -551,8 +565,9 @@ class ModelCheckpoint(Callback):
             if "step_num" in self._append_dict:
                 self._append_dict["step_num"] = self._append_step_num + cb_params.cur_step_num
             network = self._config.saved_network if self._config.saved_network is not None else cb_params.train_network
+            # pylint: disable=protected-access
             save_checkpoint(network, cur_file, self._config.integrated_save, self._config.async_save,
-                            self._append_dict, self._config.enc_key, self._config.enc_mode,
+                            self._append_dict, self._config.enc_key, self._config.enc_mode, self._config._choice_func,
                             incremental=self._map_param_inc)
 
             self._latest_ckpt_file_name = cur_file
