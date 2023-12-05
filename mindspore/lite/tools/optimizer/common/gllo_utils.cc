@@ -22,6 +22,7 @@
 #include <string>
 #include <set>
 #include <fstream>
+#include <ops/other_ops.h>
 #include "mindspore/core/ops/structure_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/conv_pool_ops.h"

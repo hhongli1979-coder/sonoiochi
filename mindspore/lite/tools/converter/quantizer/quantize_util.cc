@@ -44,6 +44,9 @@
 #include "ir/anf.h"
 #include "tools/converter/export_model.h"
 #include "tools/converter/parser/parser_utils.h"
+#include "ops/other_ops.h"
+#include "utils/anf_utils.h"
+#include "mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/op_base.h"
 
 using std::string;
 using std::vector;
@@ -1127,4 +1130,168 @@ int CalBiasQuantParams(const std::vector<schema::QuantParamT> &active_params,
   }
   return RET_OK;
 }
+
+bool IsAntiQuantModeNodes(const AnfNodePtr &node) {
+  CHECK_NULL_RETURN(node);
+  if (!utils::isa<CNodePtr>(node) || !opt::CheckPrimitiveType(node, prim::kPrimMul)) {
+    MS_LOG(INFO) << "The node is not Mul node";
+    return false;
+  }
+  auto add_node = node->cast<CNodePtr>()->input(kIndexOne);
+  if (!utils::isa<CNodePtr>(add_node) || !opt::CheckPrimitiveType(add_node, prim::kPrimAdd)) {
+    MS_LOG(INFO) << "The node is not Add node";
+    return false;
+  }
+  auto ascend_antiquant_node = add_node->cast<CNodePtr>()->input(kIndexOne);
+  if (!utils::isa<CNodePtr>(ascend_antiquant_node) ||
+      !opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimNPUAntiQuant)) {
+    MS_LOG(INFO) << "The node is not AscendAntiquant node";
+    return false;
+  }
+  return true;
+}
+
+STATUS GetScaleZpFromAntiQuantModeNodes(const AnfNodePtr &node, ParameterPtr *scale_param_node,
+                                        ParameterPtr *zp_param_node) {
+  CHECK_NULL_RETURN(node);
+  CHECK_NULL_RETURN(scale_param_node);
+  CHECK_NULL_RETURN(zp_param_node);
+
+  if (!utils::isa<CNodePtr>(node) || !opt::CheckPrimitiveType(node, prim::kPrimMul)) {
+    return RET_ERROR;
+  }
+  auto add_node = node->cast<CNodePtr>()->input(kIndexOne);
+  auto scale_param = node->cast<CNodePtr>()->input(kIndexTwo);
+  *scale_param_node = scale_param->cast<ParameterPtr>();
+  CHECK_NULL_RETURN(*scale_param_node);
+  if (!utils::isa<CNodePtr>(add_node) || !opt::CheckPrimitiveType(add_node, prim::kPrimAdd)) {
+    return RET_ERROR;
+  }
+  auto zp_param = add_node->cast<CNodePtr>()->input(kIndexOne);
+  *zp_param_node = scale_param->cast<ParameterPtr>();
+  CHECK_NULL_RETURN(*zp_param_node);
+  return RET_OK;
+}
+
+// Concat two param_node, R: repeat_times. origin,
+// param_node_1 shape: [1/M, N]
+// param_node_2 shape: [1/M, N]
+// concat param_node shape: [2, max(R, N), N]
+ParameterPtr ConcatParameter(const FuncGraphPtr &func_graph, const ParameterPtr param_node_1,
+                             const ParameterPtr param_node_2, std::string name, int repeat_times) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  MS_EXCEPTION_IF_NULL(param_node_1);
+  MS_EXCEPTION_IF_NULL(param_node_2);
+  if (!(param_node_1)->has_default() || !(param_node_2)->has_default()) {
+    MS_LOG(ERROR) << "param_node: " << param_node_1->fullname_with_scope() << " or "
+                  << param_node_2->fullname_with_scope() << " dont have default param";
+  }
+  ShapeVector ori_shape;
+  if (opt::FetchShapeFromAbstract(param_node_1->abstract(), &ori_shape) != lite::RET_OK) {
+    MS_LOG(ERROR) << "fetch shape failed." << param_node_1->fullname_with_scope();
+    return nullptr;
+  }
+  if (repeat_times != 1 && ori_shape[0] != 1) {
+    MS_LOG(ERROR) << "Not support repeat_times and param shape0 both not is 1, repeat_times :" << repeat_times
+                  << " ori_shape[0]: " << ori_shape[0];
+    return nullptr;
+  }
+
+  auto tensor_1 = std::static_pointer_cast<tensor::Tensor>(param_node_1->default_param());
+  auto tensor_2 = std::static_pointer_cast<tensor::Tensor>(param_node_2->default_param());
+  if (tensor_1 == nullptr || tensor_2 == nullptr) {
+    MS_LOG(ERROR) << "default_param can not cast to tensor::Tensor";
+    return nullptr;
+  }
+  TypeId type_id;
+  if (opt::GetDataTypeFromAnfNode(param_node_1, &type_id) != RET_OK) {
+    MS_LOG(WARNING) << param_node_1->fullname_with_scope() << " Get data type failed.";
+    return nullptr;
+  }
+
+  MS_LOG(INFO) << "Before concat parameter, tensor_1 shape is" << tensor_1->Size();
+  MS_LOG(INFO) << "Before concat parameter, tensor_2 shape is" << tensor_2->Size();
+  ParameterPtr concat_parameter;
+  if (type_id == kNumberTypeFloat16) {
+    std::vector<float16> concat_data;
+    auto key_data = static_cast<float16 *>(tensor_1->data_c());
+    auto value_data = static_cast<float16 *>(tensor_2->data_c());
+    for (int t = 0; t < repeat_times; t++) {
+      for (size_t i = 0; i < tensor_1->DataSize(); i++) {
+        concat_data.push_back(key_data[i]);
+      }
+    }
+    for (int t = 0; t < repeat_times; t++) {
+      for (size_t i = 0; i < tensor_2->DataSize(); i++) {
+        concat_data.push_back(value_data[i]);
+      }
+    }
+    MS_LOG(INFO) << "concat_data size is" << concat_data.size();
+    concat_parameter = opt::BuildFloat16VecParameterNode(func_graph, concat_data, name);
+  } else {
+    std::vector<float> concat_data;
+    auto key_data = static_cast<float *>(tensor_1->data_c());
+    auto value_data = static_cast<float *>(tensor_2->data_c());
+    for (int t = 0; t < repeat_times; t++) {
+      for (size_t i = 0; i < tensor_1->DataSize(); i++) {
+        concat_data.push_back(key_data[i]);
+      }
+    }
+    for (int t = 0; t < repeat_times; t++) {
+      for (size_t i = 0; i < tensor_2->DataSize(); i++) {
+        concat_data.push_back(value_data[i]);
+      }
+    }
+    MS_LOG(INFO) << "concat_data size is" << concat_data.size();
+    concat_parameter = opt::BuildFloatVecParameterNode(func_graph, concat_data, name);
+  }
+
+  auto abstract = concat_parameter->abstract();
+  MS_EXCEPTION_IF_NULL(abstract);
+  ShapeVector shape_vector = {2};
+  shape_vector.push_back(MSMAX(repeat_times, ori_shape[0]));
+  // shape_vector.insert(shape_vector.end(), ori_shape.begin() + 1, ori_shape.end());
+  abstract->set_shape(std::make_shared<abstract::Shape>(shape_vector));
+  return concat_parameter;
+}
+
+STATUS RemoveAntiQuantModeNodes(const FuncGraphPtr &func_graph, const AnfNodePtr &node, int index) {
+  CHECK_NULL_RETURN(func_graph);
+  CHECK_NULL_RETURN(node);
+
+  auto manager = func_graph->manager();
+  if (manager == nullptr) {
+    manager = Manage(func_graph, true);
+  }
+  CHECK_NULL_RETURN(manager);
+
+  if (!utils::isa<CNodePtr>(node)) {
+    MS_LOG(ERROR) << "The node : " << node->fullname_with_scope() << ", it is not cnode";
+    return lite::RET_ERROR;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  CHECK_NULL_RETURN(cnode);
+
+  auto mul_node = cnode->input(index);
+
+  if (!utils::isa<CNodePtr>(mul_node) || !opt::CheckPrimitiveType(mul_node, prim::kPrimMul)) {
+    MS_LOG(WARNING) << "In AntiQuant mode, the node : " << cnode->fullname_with_scope() << " is not mul node";
+    return RET_OK;
+  }
+  auto add_node = mul_node->cast<CNodePtr>()->input(kIndexOne);
+  if (!opt::CheckPrimitiveType(add_node, prim::kPrimAdd)) {
+    MS_LOG(WARNING) << "In AntiQuant mode, the node : " << add_node->fullname_with_scope() << " is not add node";
+    return RET_OK;
+  }
+  auto ascend_antiquant_node = add_node->cast<CNodePtr>()->input(kIndexOne);
+  if (!opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimNPUAntiQuant)) {
+    MS_LOG(WARNING) << "In AntiQuant mode, the node : " << ascend_antiquant_node->fullname_with_scope()
+                    << " is not antiquant node";
+    return RET_OK;
+  }
+
+  manager->Replace(mul_node, ascend_antiquant_node->cast<CNodePtr>()->input(1));
+  return lite::RET_OK;
+}
+
 }  // namespace mindspore::lite::quant
