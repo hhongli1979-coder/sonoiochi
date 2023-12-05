@@ -35,8 +35,8 @@ class MMAclnnKernelMod : public AclnnKernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  private:
-  std::pair<KernelTensor *, bool> input_a_;
-  std::pair<KernelTensor *, bool> input_b_;
+  bool trans_a_ = false;
+  bool trans_b_ = false;
 };
 }  // namespace kernel
 }  // namespace mindspore

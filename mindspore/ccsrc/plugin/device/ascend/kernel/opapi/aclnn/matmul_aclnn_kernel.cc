@@ -25,31 +25,32 @@ namespace kernel {
 void MMAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
   const auto &attr_list = primitive()->attrs();
-  bool trans_a = false;
-  bool trans_b = false;
   if (attr_list.at("transpose_a") && attr_list.at("transpose_b")) {
-    trans_a = GetValue<bool>(attr_list.at("transpose_a"));
-    trans_b = GetValue<bool>(attr_list.at("transpose_b"));
+    trans_a_ = GetValue<bool>(attr_list.at("transpose_a"));
+    trans_b_ = GetValue<bool>(attr_list.at("transpose_b"));
   }
   auto shape_a = inputs[0]->GetShapeVector();
   auto shape_b = inputs[1]->GetShapeVector();
   if ((shape_a.size() == shape_b.size()) && (shape_a.size() == kIndex2)) {
     op_type_ = "aclnnMm";
   }
-  input_a_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a);
-  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b);
-  auto return_value = GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType());
+  auto input_a = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a_);
+  auto input_b = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b_);
+  auto return_value = GEN_EXECUTOR(op_type_, input_a, input_b, outputs[kIndex0], OpApiUtil::GetCubeMathType());
   UpdateWorkspace(return_value);
 }
 
 bool MMAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  ParseGenExecutor(GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType()));
+  // Do not reuse input_a/b , because the device_addr is none in get workspace stage.
+  auto input_a = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a_);
+  auto input_b = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b_);
+  ParseGenExecutor(GEN_EXECUTOR(op_type_, input_a, input_b, outputs[kIndex0], OpApiUtil::GetCubeMathType()));
   RunOp(stream_ptr, workspace);
   return true;
 }
-// MS_ACLLNN_KERNEL_FACTORY_REG(MatMul, MMAclnnKernelMod);
-// MS_ACLLNN_KERNEL_FACTORY_REG(BatchMatMul, MMAclnnKernelMod);
+MS_ACLLNN_KERNEL_FACTORY_REG(MatMul, MMAclnnKernelMod);
+MS_ACLLNN_KERNEL_FACTORY_REG(BatchMatMul, MMAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
