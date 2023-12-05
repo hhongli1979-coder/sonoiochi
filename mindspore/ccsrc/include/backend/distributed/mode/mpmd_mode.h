@@ -36,7 +36,7 @@ namespace distributed {
 
 class MPMDMode : public DistributedExecutionMode {
  public:
-  MPMDMode() = default;
+  explicit MPMDMode(const FuncGraphPtr &fg, uint32_t rank_id, const std::string &role);
   ~MPMDMode() override = default;
 };
 using MPMDModePtr = std::shared_ptr<MPMDMode>;

@@ -21,6 +21,7 @@
 #include <memory>
 #include <unordered_map>
 #include "ir/func_graph.h"
+#include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/constants.h"
 
 namespace mindspore {
@@ -30,24 +31,43 @@ namespace distributed {
 // partitioner splits DAG according to this label.
 class DistLabel {
  public:
-  DistLabel() : ms_role_(kEnvRoleOfWorker) {}
-  virtual ~DistLabel();
+  explicit DistLabel(const std::string &role) : ms_role_(role), str_("") {}
+  virtual ~DistLabel() = default;
 
-  virtual bool operator==(const DistLabel &label) = 0;
-  virtual std::string ToString() const = 0;
+  // Whether this label contains root rank(rank 0), which will be set to nodes or graphs that has no user-set labels.
+  virtual bool IsRootLabel() = 0;
+
+  // Returns how many processes this label is assigned to.
+  virtual uint32_t AssignedProcNum() = 0;
+
+  // Return wheather this label could be considered the same as the given label.
+  virtual bool WeakEqual(const std::shared_ptr<DistLabel> &l) = 0;
+
+  virtual std::string ToString() = 0;
+
+  const std::string &role() const;
 
  protected:
   std::string ms_role_;
+  // Store the serialized string.
+  std::string str_;
 };
+using DistLabelPtr = std::shared_ptr<DistLabel>;
 
 // We abstract RankLabel to denote distributed label constructed by one rank id. This means 'AnfNode' or 'FuncGraph' is
 // executed on process with this rank id.
 class RankLabel : public DistLabel {
  public:
-  explicit RankLabel(uint32_t rank_id, const std::string &role) : rank_id_(rank_id), ms_role_(role) {}
+  explicit RankLabel(uint32_t rank_id, const std::string &role = kEnvRoleOfWorker)
+      : DistLabel(role), rank_id_(rank_id) {}
   ~RankLabel() override = default;
 
-  std::string ToString() const override;
+  bool IsRootLabel() override;
+  uint32_t AssignedProcNum() override;
+  bool WeakEqual(const DistLabelPtr &l) override;
+  std::string ToString() override;
+
+  const uint32_t &rank_id() const;
 
  private:
   uint32_t rank_id_;
@@ -58,25 +78,55 @@ class RankLabel : public DistLabel {
 // processes.
 class RankListLabel : public DistLabel {
  public:
-  explicit RankListLabel(const RankList &rank_list, const std::string &role) : rank_list_(rank_list), ms_role_(role) {}
+  explicit RankListLabel(const RankList &rank_list, const std::string &role = kEnvRoleOfWorker)
+      : DistLabel(role), rank_list_(rank_list) {}
   ~RankListLabel() override = default;
 
-  std::string ToString() const override;
+  bool IsRootLabel() override;
+  uint32_t AssignedProcNum() override;
+  bool WeakEqual(const DistLabelPtr &l) override;
+  std::string ToString() override;
+
+  const RankList &rank_list() const;
 
  private:
   RankList rank_list_;
 };
 
-using DistLabelPtr = std::shared_ptr<DistLabel>;
 using RankLabelPtr = std::shared_ptr<RankLabel>;
 using RankListLabelPtr = std::shared_ptr<RankListLabel>;
 
 // Maps of node/graph to distributed label. After dyeing graph, 'GraphPartitionLabels' should be generated.
-using NodeLabels = std::unordered_map<AnfNodePtr, DistLabelPtr>;
 using GraphLabels = std::unordered_map<FuncGraphPtr, DistLabelPtr>;
+using NodeLabels = std::unordered_map<AnfNodePtr, DistLabelPtr>;
 struct GraphPartitionLabels {
-  NodeLabels n_labels_;
   GraphLabels g_labels_;
+  NodeLabels n_labels_;
+};
+
+// Distributed label factory that is responsible for creating labels according to node/graph's attributes, generating
+// this process's default label, etc.
+class LabelFactory {
+ public:
+  static std::shared_ptr<LabelFactory> instance();
+  ~LabelFactory() = default;
+
+  // Parse distributed labels for AnfNode/FuncGraph according to user setting.
+  // That is to say, if user does not call python API 'place', these two methods return nullptr.
+  DistLabelPtr ParseDistLabel(const AnfNodePtr &node, bool use_rank_label, bool use_rank_list_label);
+  DistLabelPtr ParseDistLabel(const FuncGraphPtr &fg, bool use_rank_label, bool use_rank_list_label);
+
+  // Generate default label for the nodes/graphs that is not labeled by python API 'place'.
+  DistLabelPtr GenerateDefaultLabel(const FuncGraphSet &fgs, bool use_rank_label, bool use_rank_list_label);
+
+  // Judge whether two labels represent same processes.
+  bool IsSameLabel(const DistLabelPtr &label1, const DistLabelPtr &label2);
+
+ private:
+  LabelFactory() = default;
+  DISABLE_COPY_AND_ASSIGN(LabelFactory)
+
+  inline static std::shared_ptr<LabelFactory> instance_{nullptr};
 };
 }  // namespace distributed
 }  // namespace mindspore

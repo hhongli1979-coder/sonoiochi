@@ -393,6 +393,8 @@ void CollectiveManager::set_global_rank_size(uint32_t global_rank_size) { global
 
 uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 
+uint32_t CollectiveManager::global_rank_id() const { return global_rank_id_; }
+
 bool CollectiveManager::InitHostCommlib() {
   device::DeviceContextKey host_key = {"CPU", 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);

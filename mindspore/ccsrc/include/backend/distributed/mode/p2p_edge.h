@@ -19,7 +19,7 @@
 
 #include <string>
 #include <vector>
-#include "include/backend/distributed/mode/inter_prcess_edge.h"
+#include "include/backend/distributed/mode/inter_process_edge.h"
 
 namespace mindspore {
 namespace distributed {
@@ -45,11 +45,26 @@ namespace distributed {
 // Process 2:    Relu1           Relu2          Relu3
 class P2PEdge : public InterProcessEdge {
  public:
-  P2PEdge();
-  ~P2PEdge() override;
+  explicit P2PEdge(const SrcNodeInfo &single_src_info, const DstNodeInfo &single_dst_info);
+  ~P2PEdge() override = default;
 
- protected:
+  void BuildCommInfo() override;
+  void SplitEdge(const DistLabelPtr &this_proc_label) override;
+
+  // For P2P edge, src and dst communication operators are send and recv node.
+  AnfNodePtrList SrcCommOps() override;
+  AnfNodePtrList DstCommOps() override;
+
   std::string ToString() const override;
+
+ private:
+  // Set send and recv node's attributes.
+  void SetSendNodeAttr();
+  void SetRecvNodeAttr();
+
+  // Send node sends src_node's output and Recv node receives this data and give it to dst_node as a new input.
+  CNodePtr send_node_;
+  CNodePtr recv_node_;
 };
 }  // namespace distributed
 }  // namespace mindspore

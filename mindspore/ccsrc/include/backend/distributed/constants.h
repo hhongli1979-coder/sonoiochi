@@ -37,7 +37,7 @@ constexpr char kDetailedFailureReason[] =
   "Maybe you are trying to call 'mindspore.communication.init()' without using 'mpirun', which will make MindSpore "
   "load several environment variables and check their validation. Please use 'mpirun' to launch this process to fix "
   "this issue, or refer to this link if you want to run distributed training without using 'mpirun': "
-  "https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/train_gpu.html";
+  "https://www.mindspore.cn/tutorials/experts/zh-CN/master/parallel/dynamic_cluster.html";
 
 constexpr char kEnvServerNum[] = "MS_SERVER_NUM";
 constexpr char kEnvWorkerNum[] = "MS_WORKER_NUM";
@@ -72,7 +72,7 @@ constexpr char kFinalizeMuxRecvActor[] = "FINALIZE_MUX_RECV_ACTOR";
 // kGeneralMode: Simply split a training graph into multiple devices without other extra features.
 
 // kParallelMode: MindSpore's existing auto-parallel feature along with distributed graph splitting feature are
-// combined. This is much more complicated than other mode. It is always applied in MoE scenarios.
+// combined. It is always applied in MoE scenarios. As known as MPMD mode.
 
 // kPSMode: Applied when running Parameter Server training.
 
@@ -82,6 +82,7 @@ enum class DistExecutionMode { kGeneralMode = 0, kParallelMode, kPSMode, kEmbedd
 
 // The operator's label in distributed execution.
 constexpr char kOpLabelRankId[] = "rank_id";
+constexpr char kLabelRankList[] = "rank_list";
 constexpr char kOpLabelRole[] = "ms_role";
 
 constexpr char kLocalHost[] = "127.0.0.1";
