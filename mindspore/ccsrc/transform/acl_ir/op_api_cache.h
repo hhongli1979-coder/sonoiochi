@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CACHE_H_
 
 #include <string>
+#include <utility>
 #include "transform/acl_ir/op_api_convert.h"
 
 namespace mindspore::transform {
@@ -43,6 +44,7 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   g_hash_offset += size_expression;
 }
 
+void GatherInfo(std::pair<mindspore::kernel::KernelTensor *, bool>);
 void GatherInfo(mindspore::kernel::KernelTensor *);
 void GatherInfo(const string &);
 void GatherInfo();
