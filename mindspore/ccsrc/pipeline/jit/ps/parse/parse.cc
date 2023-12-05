@@ -1192,7 +1192,7 @@ AnfNodePtr Parser::ParseBinOp(const FunctionBlockPtr &block, const py::object &n
   // Generate expression script for binary operation node.
   std::string left_str = GetExprStr(left_node, left);
   std::string right_str = GetExprStr(right_node, right);
-  auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_str);
+  auto new_expr_src = fallback::GeneratePyInterpretScriptForBinOrComp(left_str, right_str, op_str);
   fallback::SetNodeExprSrc(new_node, new_expr_src);
 
   return new_node;
@@ -1681,6 +1681,29 @@ py::object Parser::GetPyObjForAstAttr(const FunctionBlockPtr &block, const py::o
                                      py::str(attr_name));
 }
 
+std::string Parser::FormatScriptForGetAttr(const FunctionBlockPtr &block, const py::object &value_object,
+                                           const AnfNodePtr &node) const {
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  const auto &cnode_inputs = cnode->inputs();
+  constexpr size_t getattr_min_len = 3;
+  if (cnode_inputs.size() < getattr_min_len) {
+    MS_LOG(INTERNAL_EXCEPTION) << "The num of input to getattr should be at least " << getattr_min_len
+                               << " but got: " << cnode_inputs.size();
+  }
+  constexpr size_t value_index = 1;
+  constexpr size_t attr_index = 2;
+  auto value_node = cnode_inputs[value_index];
+  auto attr_node = cnode_inputs[attr_index];
+  const auto &value_script = fallback::ConvertRealStrToUnicodeStr(fallback::GetNodeExprSrc(value_node), value_index);
+  const auto &attr_script = fallback::ConvertRealStrToUnicodeStr(fallback::GetNodeExprSrc(attr_node), attr_index);
+  std::stringstream script_buffer;
+  script_buffer << "getattr(" << value_script << ", " << attr_script << ")";
+  std::string unicode_script = script_buffer.str();
+  MS_LOG(DEBUG) << "The generated unicode script for getattr is: " << unicode_script;
+  return unicode_script;
+}
+
 // Process function call, eg : f1(x, y) ...
 AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Call";
@@ -1730,7 +1753,7 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
           call_cnode = HandleInterpret(block, call_cnode, node);
         }
       }
-      auto new_expr_src = fallback::GeneratePyExecuteScriptForCallNode(call_cnode, name_id);
+      auto new_expr_src = fallback::GeneratePyInterpretScriptForCallNode(call_cnode, name_id);
       fallback::SetNodeExprSrc(call_cnode, new_expr_src);
       return call_cnode;
     } else if (syntax_support != SYNTAX_SUPPORTED) {
@@ -1942,6 +1965,7 @@ AnfNodePtr Parser::MakeGetAttrWithInterpret(const std::string &obj_name, const s
   if (setattr_node != nullptr) {
     const auto &interpreted_obj = std::make_shared<InterpretedObject>(getattr_obj);
     AnfNodePtr value_node = NewValueNode(interpreted_obj);
+    value_node->set_user_data<bool>(kObjectAttrChange, std::make_shared<bool>(true));
     auto prev_setattr_fg = setattr_node->func_graph();
     MS_EXCEPTION_IF_NULL(prev_setattr_fg);
     if (prev_setattr_fg != cur_fg) {
@@ -1967,6 +1991,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   // Process the node attr
   auto attr_str = python_adapter::GetPyObjAttr(node, "attr").cast<std::string>();
   AnfNodePtr attr_node = NewValueNode(attr_str);
+  fallback::SetNodeExprSrc(attr_node, attr_str);
 
   // Process the attr body
   py::object value_body = python_adapter::GetPyObjAttr(node, "value");
@@ -2011,6 +2036,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   }
   // Create the apply node
   AnfNodePtr attr_cnode = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
+  const auto &unicode_str = FormatScriptForGetAttr(block, node, attr_cnode);
 
   // Directly resolve the symbol.
   if (IsValueNode<parse::NameSpace>(value_node)) {
@@ -2064,6 +2090,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
       (void)getattr_nodes_map_[GetLocation(value_body)->expr_src()][attr_str].emplace_back(attr_cnode);
     }
   }
+  fallback::SetNodeExprSrc(attr_cnode, unicode_str);
   return attr_cnode;
 }
 
@@ -2147,7 +2174,7 @@ AnfNodePtr Parser::ParseSingleCompare(const FunctionBlockPtr &block, const py::o
   // Generate expression script for binary operation node.
   std::string left_str = GetExprStr(left_node, left);
   std::string right_str = GetExprStr(right_node, right);
-  auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_str);
+  auto new_expr_src = fallback::GeneratePyInterpretScriptForBinOrComp(left_str, right_str, op_str);
   fallback::SetNodeExprSrc(new_node, new_expr_src);
   return new_node;
 }
@@ -2360,7 +2387,7 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   auto slice_type = ast_->GetNodeType(slice_node);
   std::string slice_type_name = slice_type->node_name();
   bool is_slice = slice_type_name == "Slice";
-  auto new_expr_src = fallback::GeneratePyExecuteScriptForSubscript(value_str, slice_str, is_slice);
+  auto new_expr_src = fallback::GeneratePyInterpretScriptForSubscript(value_str, slice_str, is_slice);
   fallback::SetNodeExprSrc(new_node, new_expr_src);
   return new_node;
 }
@@ -2432,7 +2459,7 @@ AnfNodePtr Parser::ParseUnaryOp(const FunctionBlockPtr &block, const py::object 
 
   // Generate expression script for binary operation node.
   std::string operand_str = GetExprStr(operand_node, operand);
-  auto new_expr_src = fallback::GeneratePyExecuteScriptForUnary(operand_str, op_str);
+  auto new_expr_src = fallback::GeneratePyInterpretScriptForUnary(operand_str, op_str);
   fallback::SetNodeExprSrc(new_node, new_expr_src);
   return new_node;
 }
@@ -2529,7 +2556,7 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   // Generate expression script for binary operation node.
   std::string left_str = GetExprStr(target_node, target_object);
   std::string right_str = GetExprStr(value_node, value_object);
-  auto new_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp(left_str, right_str, op_str);
+  auto new_expr_src = fallback::GeneratePyInterpretScriptForBinOrComp(left_str, right_str, op_str);
   fallback::SetNodeExprSrc(augassign_app, new_expr_src);
   return block;
 }
@@ -3064,7 +3091,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   std::string less_module_name = "mindspore.ops.composite.multitype_ops.less_impl";
   ValuePtr less_op = prim::GetPythonOps("less", less_module_name);
   CNodePtr cond_node = header_block->func_graph()->NewCNodeInOrder({NewValueNode(less_op), loop_var, scalar_len});
-  auto less_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp("less_left_str", "less_right_str", "<");
+  auto less_expr_src = fallback::GeneratePyInterpretScriptForBinOrComp("less_left_str", "less_right_str", "<");
   CloneInnerNodeLocation(cond_node);
   fallback::SetNodeExprSrc(cond_node, less_expr_src);
 
@@ -3082,7 +3109,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   } else {
     CNodePtr iterated_node = body_func_graph->NewCNodeInOrder({op_iter, iter_node});
     target_var = body_func_graph->NewCNodeInOrder({op_getitem, iterated_node, loop_var});
-    auto new_expr_src = fallback::GeneratePyExecuteScriptForSubscript("for_in_value_str", "for_in_slice_str", false);
+    auto new_expr_src = fallback::GeneratePyInterpretScriptForSubscript("for_in_value_str", "for_in_slice_str", false);
     CloneInnerNodeLocation(target_var);
     fallback::SetNodeExprSrc(target_var, new_expr_src);
   }
@@ -3095,7 +3122,7 @@ FunctionBlockPtr Parser::ParseForUnroll(const FunctionBlockPtr &block, const py:
   ValuePtr add_op = prim::GetPythonOps("add", add_module_name);
   auto add_one = NewValueNode(static_cast<int64_t>(1));
   CNodePtr loop_var_inc = body_func_graph->NewCNodeInOrder({NewValueNode(add_op), loop_var, add_one});
-  auto add_expr_src = fallback::GeneratePyExecuteScriptForBinOrComp("less_left_str", "add_right_str", "+");
+  auto add_expr_src = fallback::GeneratePyInterpretScriptForBinOrComp("less_left_str", "add_right_str", "+");
   CloneInnerNodeLocation(loop_var_inc);
   fallback::SetNodeExprSrc(loop_var_inc, add_expr_src);
 
