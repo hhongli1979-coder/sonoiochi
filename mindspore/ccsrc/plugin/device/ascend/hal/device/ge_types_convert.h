@@ -24,6 +24,7 @@
 #include "include/common/utils/utils.h"
 #include "external/graph/types.h"
 #include "hccl/hccl_types.h"
+#include "graph/types.h"
 
 namespace mindspore {
 namespace device {
@@ -37,6 +38,7 @@ class GeTypesConvert {
   static ::ge::Format GetGeFormat(const std::string &format, size_t shape_size);
   static std::string GetGeTilingFormat(::ge::Format ge_format);
   static ::ge::DataType TransTypeIdToGeDataType(TypeId type_id);
+  static std::string ConvertGeTypeToString(::ge::DataType type);
 };
 }  // namespace ascend
 }  // namespace device
