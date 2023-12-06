@@ -43,16 +43,16 @@ BaseShapePtr SchurFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto input_rank = SizeToLong(input_shape.size());
   const constexpr int64_t kNumber1 = 1;
   const constexpr int64_t kNumber2 = 2;
-  MS_CHECK_VALUE(in_shape[LongToSize(input_rank - KNumber1)] == in_shape[LongToSize(input_rank - KNumber2)],
-                CheckAndConvertUtils::FormatCheckIntegerMsg("row size", in_shape[LongToSize(input_rank - KNumber1)], kEqual,
-                                                            in_shape[LongToSize(input_rank - KNumber2)], primitive)); 
+  MS_CHECK_VALUE(in_shape[LongToSize(input_rank - KNumber1)] == input_shape[LongToSize(input_rank - KNumber2)],
+                CheckAndConvertUtils::FormatCheckIntegerMsg("row size", input_shape[LongToSize(input_rank - KNumber1)], kEqual,
+                                                            input_shape[LongToSize(input_rank - KNumber2)], primitive)); 
   std::vector<int64_t> out_dims(input_shape.begin(), input_shape.end());
-  ShapeVector t_shape = std::make_shared<abstract::TensorShape>(out_dims);
-  ShapeVector u_shape = std::make_shared<abstract::TensorShape>(out_dims);
+  auto t_shape = std::make_shared<abstract::TensorShape>(out_dims);
+  auto u_shape = std::make_shared<abstract::TensorShape>(out_dims);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{t_shape, u_shape});
 }
 
-TypePtr QrFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr SchurFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   auto input_type = input_args[kInputIndex0]->GetType();
   MS_EXCEPTION_IF_NULL(input_type);
   return std::make_shared<Tuple>(std::vector<TypePtr>{input_type, input_type});
