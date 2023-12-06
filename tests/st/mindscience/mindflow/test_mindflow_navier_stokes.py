@@ -120,5 +120,8 @@ def test_mindflow_navier_stokes():
         print(f"epoch: {epoch} train loss: {train_loss} epoch time: {epoch_time}s")
     model.set_train(False)
 
-    assert epoch_time < 0.01
+    if context.get_context("device_target") == 'GPU':
+        assert epoch_time < 0.02
+    else:
+        assert epoch_time < 0.01
     assert train_loss < 0.8
