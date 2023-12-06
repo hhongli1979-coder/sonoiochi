@@ -280,7 +280,7 @@ jlong CheckAndConvertSharedPtrToPtr(JNIEnv *env, jobject thiz, jlong model_ptr) 
   jlong model_ptr_local = model_ptr;
   jclass clazz_model = env->GetObjectClass(thiz);
   jfieldID fieldID_isModelSharePtr = env->GetFieldID(clazz_model, "isModelSharePtr", "Z");
-  jboolean is_shared = env->GetIntField(thiz, fieldID_isModelSharePtr);
+  jboolean is_shared = env->GetBooleanField(thiz, fieldID_isModelSharePtr);
   if (is_shared) {
     std::shared_ptr<mindspore::Model> *model_shared_ptr =
       reinterpret_cast<std::shared_ptr<mindspore::Model> *>(model_ptr);
