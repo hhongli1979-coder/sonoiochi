@@ -16,8 +16,9 @@
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include <utility>
 #include <algorithm>
-#include <kernel/rts/rt_kernel_build.h> // need fix
+#include <kernel/rts/rt_kernel_build.h>  // need fix
 #include "include/common/utils/parallel_context.h"
+#include "include/common/profiler.h"
 #include "acl/acl_rt.h"
 #include "acl/acl_op_compiler.h"
 #include "mindspore/core/ops/nn_ops.h"
@@ -683,10 +684,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     stream_id = kDefaultStreamIndex;
   }
   MS_EXCEPTION_IF_NULL(stream);
-  bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(kernel);
-  if (is_dynamic_shape_skip_execute) {
-    nop_op_to_memcpy_.insert(kernel);
-  }
+
 #ifdef ENABLE_DEBUGGER
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
     auto register_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
@@ -694,8 +692,13 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     register_dumper->OpDebugRegisterForStream(kernel);
   }
 #endif
+
   // launch kernel
-  if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end() || is_dynamic_shape_skip_execute) {
+  // cppcheck-suppress unreadVariable
+  auto lock = device::KernelRuntime::LockRuntime(stream);
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+  if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, inputs, outputs)) {
       MS_LOG(ERROR) << "Memory copy failed for kernel " << kernel->fullname_with_scope();
       return false;
@@ -711,7 +714,11 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     }
   }
   // for Sync Run mode
-  return PySyncRuning(stream_id);
+  auto ret = PySyncRuning(stream_id);
+  PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
+               kernel->fullname_with_scope(), false);
+
+  return ret;
 }
 
 bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_type,
