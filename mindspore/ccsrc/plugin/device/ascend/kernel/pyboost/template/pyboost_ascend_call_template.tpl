@@ -19,7 +19,7 @@
           // Malloc for output tensors
           PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
           ${get_cube_math_type}
-          auto stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+          auto stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(op->stream_id());
           LAUNCH_ACLNN(${aclnn_name}, device_context, stream_ptr, ${aclnn_call_args}${outputs}${cube_math_type});
           MS_LOG(DEBUG) << "Launch end";
       }
