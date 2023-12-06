@@ -23,6 +23,7 @@
 #include "abstract/dshape.h"
 #include "ops/op_utils.h"
 #include "ops/ops_func_impl/schur.h"
+#include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
 BaseShapePtr SchurFuncImpl::InferShape(const PrimitivePtr &primitive,
@@ -36,20 +37,19 @@ BaseShapePtr SchurFuncImpl::InferShape(const PrimitivePtr &primitive,
     auto unknow_rank_r = std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny});
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{unknow_rank_q, unknow_rank_r});
   }
+  const int64_t kDimLeastDim = 2;
+  MS_CHECK_VALUE(input_shape.size() >= kDimLeastDim, "The input matrix must be at least two dimensions");
   // if input is not dynamicRank, check input if a squqre
-  auto input_rank = SizeToLong(input_shape.size())
+  auto input_rank = SizeToLong(input_shape.size());
+  const constexpr int64_t kNumber1 = 1;
+  const constexpr int64_t kNumber2 = 2;
   MS_CHECK_VALUE(in_shape[LongToSize(input_rank - KNumber1)] == in_shape[LongToSize(input_rank - KNumber2)],
                 CheckAndConvertUtils::FormatCheckIntegerMsg("row size", in_shape[LongToSize(input_rank - KNumber1)], kEqual,
                                                             in_shape[LongToSize(input_rank - KNumber2)], primitive)); 
-                                                            
-  MS_CHECK_VALUE(input_shape[] == input_shape[kInputIndex0], "The input matrix must be at least two dimensions");
-  ShapeVector t_shape = std::make_shared<abstract::TensorShape>(input_shape);
-  ShapeVector u_shape = std::make_shared<abstract::TensorShape>(input_shape);
+  std::vector<int64_t> out_dims(input_shape.begin(), input_shape.end());
+  ShapeVector t_shape = std::make_shared<abstract::TensorShape>(out_dims);
+  ShapeVector u_shape = std::make_shared<abstract::TensorShape>(out_dims);
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{t_shape, u_shape});
-
-  auto q_shape = std::make_shared<abstract::TensorShape>(out_q_dims);
-  auto r_shape = std::make_shared<abstract::TensorShape>(out_r_dims);
-  return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{q_shape, r_shape});
 }
 
 TypePtr QrFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
