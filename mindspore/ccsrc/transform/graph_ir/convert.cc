@@ -1939,6 +1939,38 @@ void DfGraphConvertor::FillEmptyInputsWithNoInputOp(std::vector<Operator> *input
   }
 }
 
+DfGraphConvertor &DfGraphConvertor::ConvertParametersForFakeGraph() {
+  if (anf_graph_ == nullptr || anf_graph_->output() == nullptr) {
+    MS_LOG(ERROR) << "Invalid AnfGraph";
+    error_ = FAILED;
+    return *this;
+  }
+  // Trans data_type for some specific nodes' inputs and attr.
+  TransDataType(anf_graph_);
+  // Convert all anf node to Operator
+  std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_, while_cond_node_);
+  if (ref_mode_) {
+    // Ref mode need build all node(cnode && parameter).
+    for (auto &p : anf_graph_->parameters()) {
+      if (std::find(nodes.begin(), nodes.end(), p) == nodes.end()) {
+        MS_LOG(WARNING) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
+        nodes.push_back(p);
+      }
+    }
+  }
+  for (auto &it : nodes) {
+    if (it->isa<Parameter>()) {
+      (void)(Convert(it));
+    } else if (it->isa<CNode>()) {
+      SaveParamFormat(it->cast<CNodePtr>());
+    }
+    if (this->error_ != SUCCESS) {
+      MS_LOG(ERROR) << "Failed to convert node: " << it->DebugString() << ".";
+    }
+  }
+  return *this;
+}
+
 DfGraphConvertor &DfGraphConvertor::GenFakeComputeGraph(const std::string &name) {
   MS_LOG(INFO) << "Gen fake compute graph " << name;
   df_graph_ = GenExampleGraph(name);
