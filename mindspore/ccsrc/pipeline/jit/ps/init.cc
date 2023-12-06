@@ -146,6 +146,9 @@ void RegModule(py::module *m) {
   mindspore::pynative::RegPyNativeExecutor(m);
   mindspore::pynative::RegisterPyBoostFunction(m);
   mindspore::prim::RegCompositeOpsGroup(m);
+  RegReduceSumPrim(m);
+  RegAvgPoolPrim(m);
+  RegPowPrim(m);
 #ifndef ENABLE_SECURITY
   mindspore::profiler::RegProfilerManager(m);
   mindspore::profiler::RegProfiler(m);

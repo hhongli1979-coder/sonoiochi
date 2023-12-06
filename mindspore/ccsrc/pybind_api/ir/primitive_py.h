@@ -209,5 +209,32 @@ class PrimitiveFunctionAdapter {
   std::weak_ptr<Primitive> attached_primitive_function_;
 };
 using PrimitiveFunctionAdapterPtr = std::shared_ptr<PrimitiveFunctionAdapter>;
+
+class ReduceSumPrimAdapter : public PrimitiveFunctionAdapter {
+ public:
+  ReduceSumPrimAdapter() : PrimitiveFunctionAdapter() {}
+  ~ReduceSumPrimAdapter() = default;
+
+  std::string name() override { return "ReduceSum"; }
+  py::object Call(const py::args &args) { return py::none(); }
+};
+
+class AvgPoolPrimAdapter : public PrimitiveFunctionAdapter {
+ public:
+  AvgPoolPrimAdapter() : PrimitiveFunctionAdapter() {}
+  ~AvgPoolPrimAdapter() = default;
+
+  std::string name() override { return "AvgPool"; }
+  py::object Call(const py::args &args) { return py::none(); }
+};
+
+class PowPrimAdapter : public PrimitiveFunctionAdapter {
+ public:
+  PowPrimAdapter() : PrimitiveFunctionAdapter() {}
+  ~PowPrimAdapter() = default;
+
+  std::string name() override { return "Pow"; }
+  py::object Call(const py::args &args) { return py::none(); }
+};
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_PRIMITIVE_PY_H_

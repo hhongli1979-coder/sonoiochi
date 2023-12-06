@@ -845,4 +845,24 @@ void RegPrimitiveFunction(const py::module *m) {
     .def("set_label", &PrimitiveFunctionAdapter::set_label, "Set function attr.")
     .def("get_label", &PrimitiveFunctionAdapter::get_label, "Get function attr.");
 }
+
+void RegReduceSumPrim(const py::module *m) {
+  (void)py::class_<ReduceSumPrimAdapter, PrimitiveFunctionAdapter, std::shared_ptr<ReduceSumPrimAdapter>>(
+    *m, "ReduceSumPrim_")
+    .def(py::init<>())
+    .def("__call__", &ReduceSumPrimAdapter::Call, "Call ReduceSum op.");
+}
+
+void RegAvgPoolPrim(const py::module *m) {
+  (void)py::class_<AvgPoolPrimAdapter, PrimitiveFunctionAdapter, std::shared_ptr<AvgPoolPrimAdapter>>(*m,
+                                                                                                      "AvgPoolPrim_")
+    .def(py::init<>())
+    .def("__call__", &AvgPoolPrimAdapter::Call, "Call AvgPool op.");
+}
+
+void RegPowPrim(const py::module *m) {
+  (void)py::class_<PowPrimAdapter, PrimitiveFunctionAdapter, std::shared_ptr<PowPrimAdapter>>(*m, "PowPrim_")
+    .def(py::init<>())
+    .def("__call__", &PowPrimAdapter::Call, "Call Pow op.");
+}
 }  // namespace mindspore
