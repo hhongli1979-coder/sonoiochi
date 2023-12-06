@@ -665,7 +665,10 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
   MS_EXCEPTION_IF_NULL(manager);
   auto &infer_need_update_parameter_names =
     Singleton<mindspore::device::ascend::InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
+  MS_LOG(WARNING) << "InitParamWithData step1.";
+  MS_LOG(WARNING) << "InitParamWithData tensors size: " << tensors.size();
   for (const auto &it : tensors) {
+    MS_LOG(WARNING) << "InitParamWithData step2.";
     std::string name = it.first;
     auto node_itor = params_.find(name);
     // if name not in params_, create a node in graph
@@ -692,6 +695,7 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       MS_LOG(WARNING) << "Create const " << name << " output descriptor failed!";
       continue;
     }
+    MS_LOG(WARNING) << "InitParamWithData step3.";
     bool as_ref_data = false;
     bool as_constant = false;
     auto node_will_update = NodeInputKeepUpdate(manager, node);
@@ -717,6 +721,7 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       MS_LOG(DEBUG) << "InitParam, op_name = " << name << ", var = " << variable->GetName() << ".";
       op_itor->second = variable;  // replace parameter with variable
       vars_[name] = variable;      // prevent the variable operator from being freed
+      MS_LOG(WARNING) << "For debug param as ref data.";
     } else if (as_constant) {
       auto adpt_const = FindAdapter(kNameConst, training_);
       if (adpt_const == nullptr) {
@@ -728,9 +733,11 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       const_op_to_value_[const_op] = it.second;
       vars_[name] = const_op;
       op_itor->second = const_op;
+      MS_LOG(WARNING) << "For debug param as ref constant.";
     } else {
       // we need three variable ops for each graph with same name
       // build init subgraph
+      MS_LOG(WARNING) << "InitParamWithData step=============.";
       auto adpt = FindAdapter(kNameParam, training_);
       if (adpt == nullptr) {
         continue;
@@ -757,6 +764,7 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       op_itor->second = variable;  // replace parameter with variable
       vars_[name] = variable;      // prevent the variable operator from being freed
       DrawParamInitSubGraph(name, node);
+      MS_LOG(WARNING) << "For debug param as data.";
     }
   }
   if (ref_mode_) {
@@ -769,19 +777,22 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
 
 // convert all parameter need initialize to variable
 DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
+  MS_LOG(WARNING) << "InitParam step1.";
   if (error_ != SUCCESS) {
     return *this;
   }
+  MS_LOG(WARNING) << "InitParam step2.";
   if (anf_graph_ == nullptr || anf_graph_->output() == nullptr) {
     error_ = INVALID_ARGUMENT;
     MS_LOG(ERROR) << "Invalid AnfGraph in InitParam.";
     return *this;
   }
+  MS_LOG(WARNING) << "InitParam step3.";
 
   if (tensors.empty()) {
     return *this;
   }
-
+  MS_LOG(WARNING) << "InitParam step4.";
   InitParamWithData(tensors);
   init_sout_ << "}" << endl;
   return *this;
@@ -1852,6 +1863,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs, std::vector
       input_datas->push_back(op);
     }
   }
+  MS_LOG(WARNING) << "For debug input_datas size: " << input_datas->size();
   MS_LOG(INFO) << "Input size " << inputs->size();
 }
 
@@ -1939,56 +1951,96 @@ void DfGraphConvertor::FillEmptyInputsWithNoInputOp(std::vector<Operator> *input
   }
 }
 
-DfGraphConvertor &DfGraphConvertor::GenFakeComputeGraph(const std::string &name) {
+std::shared_ptr<GeTensorDesc> DfGraphConvertor::GetGeTensorDesc(const ParameterPtr &para) {
+  std::vector<int64_t> shape;
+  TypeId type;
+  if (para->has_default()) {
+    auto value = para->default_param();
+    MS_EXCEPTION_IF_NULL(value);
+    auto tensor = value->cast<std::shared_ptr<tensor::Tensor>>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    shape = tensor->shape_c();
+    type = tensor->data_type();
+  } else {
+    if (auto normal_shape_ptr = dyn_cast<abstract::Shape>(para->Shape()); normal_shape_ptr != nullptr) {
+      shape = normal_shape_ptr->shape();
+    } else if (!dyn_cast<abstract::NoShape>(para->Shape())) {
+      MS_LOG(INFO) << "Invalid shape.";
+      return nullptr;
+    }
+    if (para->Type()) {
+      type = para->Type()->type_id();
+      if (type == kObjectTypeTensorType) {
+        type = dyn_cast<TensorType>(para->Type())->element()->type_id();
+      }
+    } else {
+      MS_LOG(INFO) << "Invalid shape.";
+      return nullptr;
+    }
+  }
+  auto manager = Manage(anf_graph_, true);
+  MS_EXCEPTION_IF_NULL(manager);
+  std::string format = SelectParamOriFormat(manager, para);
+  std::string param_debug_info = para->DebugString();
+  auto param_format = param_format_.find(param_debug_info);
+  if (param_format != param_format_.end()) {
+    format = param_format->second;
+    MS_LOG(DEBUG) << "Parameter debug info: " << param_debug_info << ", format is " << format;
+  }
+  std::ostringstream buf;
+  buf << "[" << shape << "]";
+  MS_LOG(INFO) << "input shape is " << buf.str() << ", type is " << type;
+  return TransformUtil::GetGeTensorDesc(shape, type, format);
+}
+
+void DfGraphConvertor::GenFakeGraph(const std::string &name) {
   MS_LOG(INFO) << "Gen fake compute graph " << name;
   df_graph_ = GenExampleGraph(name);
   MS_EXCEPTION_IF_NULL(df_graph_);
-  if (IsNormalGraph() && ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE) {
+  bool sink_mode = ConfigManager::GetInstance().dataset_mode() == DS_SINK_MODE;
+  if (IsNormalGraph() && sink_mode) {
     MS_EXCEPTION_IF_NULL(anf_graph_);
     anf_graph_->set_flag(kGraphFlagHasGetNext, true);
   }
-  if (!IsEnableRefMode()) {
-    return *this;
+  if (!ref_mode_) {
+    return;
   }
-  size_t index = 0;
-  auto params = anf_graph_->parameters();
-  std::vector<OperatorPtr> input_datas;
-  for (auto &it : params) {
-    auto name = std::static_pointer_cast<Parameter>(it)->name();
-    //  the parameters which has not been converted to var
-    if (vars_.find(name) == vars_.end()) {
-      auto abs = it->abstract();
-      MS_EXCEPTION_IF_NULL(abs);
-      if (HasAbstractMonad(it) || abs->isa<abstract::AbstractSequence>()) {
-        MS_LOG(INFO) << it->DebugString() << " is a monad or tuple/list parameter, skip.";
-        continue;
-      }
-      auto op = Convert(it);
-      MS_EXCEPTION_IF_NULL(op);
-      UpdateDataOpDesc(it, op);
-      input_datas.push_back(op);
-    } else if (vars_[name] != nullptr) {
-      MS_LOG(INFO) << "add var input " << it->ToString() << ", index " << index;
-      auto op = Convert(it);
-      MS_EXCEPTION_IF_NULL(op);
-      if (auto ref_data = std::dynamic_pointer_cast<RefData>(op); ref_data != nullptr) {
-        (void)ref_data->set_attr_index(index++);
-      } else {
-        MS_LOG(EXCEPTION) << "Op " << name << " is invalid type " << op->GetOpType() << " as graph input.";
-      }
-      UpdateConstOpDesc(it, vars_[name]);
-      input_datas.push_back(op);
+  const auto &nodes = GetOrderedCNodes(anf_graph_);
+  for (const auto &node : nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
     }
+    SaveParamFormat(node->cast<CNodePtr>());
   }
-  auto input_data_list = std::make_shared<InputDataList>();
-  input_data_list->input_datas = input_datas;
-  anf_graph_->set_user_data(input_data_list);
-  return *this;
+  for (auto &node : anf_graph_->parameters()) {
+    MS_EXCEPTION_IF_NULL(node);
+    auto abs = node->abstract();
+    MS_EXCEPTION_IF_NULL(abs);
+    if (HasAbstractMonad(node) || abs->isa<abstract::AbstractSequence>()) {
+      continue;
+    }
+    auto para = node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(para);
+    auto desc = GetGeTensorDesc(para);
+    if (desc == nullptr) {
+      continue;
+    }
+    StorageFormatConvertor::SetupStorageFormat(anf_graph_, node, desc);
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  // set up init sub graph
+  static bool is_inited = false;
+  init_graph_ = nullptr;
+  if (training_ && sink_mode && ms_context->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK) && !is_inited) {
+    init_graph_ = GenExampleGraph("init");
+    is_inited = true;
+  }
 }
 
 DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
   MS_LOG(INFO) << "Start BuildGraph, graph: " << anf_graph_->ToString();
-
   if (error_ != SUCCESS) {
     return *this;
   }

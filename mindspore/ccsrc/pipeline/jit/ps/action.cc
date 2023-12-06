@@ -188,6 +188,7 @@ void DisableMindRT(const ResourcePtr &resource) {
 }
 
 void TaskEmitActionForMindRT(const ResourcePtr &resource) {
+  auto t1 = GetTime();
   MS_EXCEPTION_IF_NULL(resource);
   // Get the mindRT backend.
   auto bc_ptr = resource->GetBackend();
@@ -200,9 +201,12 @@ void TaskEmitActionForMindRT(const ResourcePtr &resource) {
   auto actor_info = mindrt_bc_ptr->CompileGraphs(resource->func_graph());
   resource->SetResult(kOutput, actor_info);
   resource->SetResult(kActorInfo, actor_info);
+  auto t2 = GetTime();
+  MS_LOG(INFO) << "time analyse: TaskEmitActionForMindRT, time: " << (t2 - t1);
 }
 
 void ExecuteActionForMindRT(const ResourcePtr &resource) {
+  auto t1 = GetTime();
   MS_EXCEPTION_IF_NULL(resource);
   const auto actor_info = resource->GetResult(kOutput).cast<compile::ActorInfo>();
   // Get the mindRT backend.
@@ -224,6 +228,8 @@ void ExecuteActionForMindRT(const ResourcePtr &resource) {
       }
     });
   resource->SetResult(kOutput, run);
+  auto t2 = GetTime();
+  MS_LOG(INFO) << "time analyse: ExecuteActionForMindRT, time: " << (t2 - t1);
 }
 }  // namespace
 using CompileGraphs = compile::CompileGraphs;

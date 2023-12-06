@@ -400,6 +400,11 @@ bool CompileCacheManager::CheckDepFilesHashConsistency() {
                     << ErrnoToString(errno);
     return false;
   }
+
+  auto no_check_hash = common::GetEnv("MS_NO_CHECK_HASH");
+  if (!no_check_hash.empty()) {
+    return true;
+  }
   std::string checkpoint_hash;
   input >> checkpoint_hash;
   if (checkpoint_hash.empty()) {
