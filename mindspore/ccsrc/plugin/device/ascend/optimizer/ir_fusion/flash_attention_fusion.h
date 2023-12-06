@@ -36,6 +36,10 @@ class FlashAttentionFusion : public PatternProcessPass {
                                                   const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
                                                   const AnfNodePtr &atten_mask, int64_t num_heads, int64_t next_token,
                                                   float scale_value, int64_t num_key_value_heads) const;
+  CNodePtr CreateIncreFlashAttentionCnodeForBNSD(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                 const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
+                                                 const AnfNodePtr &atten_mask, int64_t num_heads, float scale_value,
+                                                 int64_t num_key_value_heads) const;
   CNodePtr CreateFlashAttentionNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                     const EquivPtr &equiv) const;
   const VectorRef DefineFlashAttentionPattern() const;

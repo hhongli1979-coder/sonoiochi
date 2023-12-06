@@ -188,7 +188,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(const Func
   // create op
   auto prompt_flash_attention_prim = std::make_shared<ops::PromptFlashAttention>();
   if (prompt_flash_attention_prim == nullptr) {
-    MS_LOG(ERROR) << "Prompt_flash_attention_prim should not be null, but it is null.";
+    MS_LOG(ERROR) << "prompt_flash_attention_prim should not be null, but it is null.";
     return nullptr;
   }
 
@@ -205,7 +205,7 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(const Func
 
   auto fa_prim_c = prompt_flash_attention_prim->GetPrim();
   if (fa_prim_c == nullptr) {
-    MS_LOG(ERROR) << "Fa_prim_c should not be null, but it is null.";
+    MS_LOG(ERROR) << "fa_prim_c should not be null, but it is null.";
     return nullptr;
   }
 
@@ -225,6 +225,51 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(const Func
   }
   MS_LOG(INFO) << "Create PromptFlashAttention cnode success.";
   return prompt_flash_attention_cnode;
+}
+
+CNodePtr FlashAttentionFusion::CreateIncreFlashAttentionCnodeForBNSD(
+  const FuncGraphPtr &func_graph, const AnfNodePtr &node, const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
+  const AnfNodePtr &atten_mask, int64_t num_heads, float scale_value, int64_t num_key_value_heads) const {
+  MS_LOG(INFO) << "CreateIncreFlashAttentionCnodeForBNSD";
+  // create op
+  auto incre_flash_attention_prim = std::make_shared<ops::IncreFlashAttention>();
+  if (incre_flash_attention_prim == nullptr) {
+    MS_LOG(ERROR) << "incre_flash_attention_prim should not be null, but it is null.";
+    return nullptr;
+  }
+
+  // add attr
+  incre_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
+  incre_flash_attention_prim->AddAttr("input_layout", api::MakeValue("BNSD"));
+  incre_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
+  incre_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
+  std::vector<int64_t> dyn_input_sizes = {-1, 1, 1, -1, -1, -1};
+  incre_flash_attention_prim->AddAttr("dyn_input_sizes", api::MakeValue(dyn_input_sizes));
+  MS_LOG(INFO) << "num heads: " << num_heads << ", input layout: BNSD, scale value: " << scale_value
+               << ", num_key_value_heads: " << num_key_value_heads << ", dyn_input_sizes:" << dyn_input_sizes;
+
+  auto fa_prim_c = incre_flash_attention_prim->GetPrim();
+  if (fa_prim_c == nullptr) {
+    MS_LOG(ERROR) << "fa_prim_c should not be null, but it is null.";
+    return nullptr;
+  }
+
+  CNodePtr incre_flash_attention_cnode = nullptr;
+  if (atten_mask != nullptr) {
+    incre_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v, atten_mask, atten_mask});
+  } else {
+    incre_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v});
+  }
+  if (incre_flash_attention_cnode == nullptr) {
+    MS_LOG(ERROR) << "New incre_flash_attention_cnode should not be null, but it is null.";
+    return nullptr;
+  }
+  incre_flash_attention_cnode->set_fullname_with_scope(node->fullname_with_scope() + "_incre_flash_attention_bnsd");
+  if (node->abstract() != nullptr) {
+    incre_flash_attention_cnode->set_abstract(node->abstract()->Clone());
+  }
+  MS_LOG(INFO) << "Create IncreFlashAttention cnode success.";
+  return incre_flash_attention_cnode;
 }
 
 int CheckInputTensorShape(const CNodePtr &matmul_1, const CNodePtr &matmul_2, const CNodePtr &atten_mask_sub,
@@ -302,11 +347,14 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNode(const FuncGraphPtr &func
   int64_t seq_len = input_tensor_q_shape[kNumIndex2];
   int64_t num_key_value_heads = input_tensor_k_shape[1];
   if (seq_len != 1) {
+    MS_LOG(INFO) << "seq_len does not equal to 1, prompt flash attention.";
     return CreatePromptFlashAttentionCnodeForBNSD(
       func_graph, node, q, k, v, atten_mask, input_tensor_q_shape[kNumIndex1], 0, scale_value, num_key_value_heads);
+  } else {
+    MS_LOG(INFO) << "seq_len equals to 1, incre flash attention.";
+    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
+                                                 input_tensor_q_shape[kNumIndex1], scale_value, num_key_value_heads);
   }
-  MS_LOG(INFO) << "Seq_len is not equal to 1, do not create PromptFlashAttention cnode.";
-  return nullptr;
 }
 
 const AnfNodePtr FlashAttentionFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,

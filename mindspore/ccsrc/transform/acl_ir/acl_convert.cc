@@ -704,6 +704,9 @@ void AclConverter::ResizeAclOpInputs(const PrimitivePtr &prim) {
       if (iter == dyn_inputs_map_.end()) {
         break;
       }
+      if (num_folded_inputs < 0) {
+        continue;
+      }
       iter->second = num_folded_inputs;
       ++iter;
     }
