@@ -235,7 +235,7 @@ enum SyntaxSupportType : int {
 
 // Convert python object to ValuePtr.
 bool ConvertData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr,
-                 bool forbid_reuse = false);
+                 bool forbid_reuse = false, bool is_top=false);
 
 bool ConvertStubData(const py::object &obj, ValuePtr *data, bool use_signature = false, const TypePtr &dtype = nullptr,
                      bool forbid_reuse = false);

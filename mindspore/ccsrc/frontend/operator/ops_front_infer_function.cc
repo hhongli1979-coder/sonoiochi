@@ -823,9 +823,11 @@ AbstractBasePtr InferImplJ(const AnalysisEnginePtr &, const PrimitivePtr &primit
                            const AbstractBasePtrList &args_abs_list) {
   // args: An object of AbstractFunction.
   CheckArgsSize(primitive->name(), args_abs_list, 1);
-  MS_LOG(DEBUG) << "evaluate J: " << args_abs_list[0]->ToString();
+  constexpr size_t graph_index = 0;
+  auto abs = args_abs_list[graph_index];
+  MS_LOG(DEBUG) << "evaluate J: " << abs->ToString();
 
-  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(args_abs_list[0]);
+  AbstractFunctionPtr x = dyn_cast<AbstractFunction>(abs);
   if (x == nullptr) {
     return std::make_shared<AbstractJTagged>(args_abs_list[0]);
   }
