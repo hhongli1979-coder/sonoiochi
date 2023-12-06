@@ -166,6 +166,11 @@ std::vector<KernelAttr> TopKCpuKernelMod::GetOpSupport() {
                                                        .AddOutputAttr(kNumberTypeFloat32)
                                                        .AddOutputAttr(kNumberTypeInt32),
                                                      KernelAttr()
+                                                       .AddInputAttr(kNumberTypeFloat32)
+                                                       .AddInputAttr(kNumberTypeInt64)
+                                                       .AddOutputAttr(kNumberTypeFloat32)
+                                                       .AddOutputAttr(kNumberTypeInt32),
+                                                     KernelAttr()
                                                        .AddInputAttr(kNumberTypeFloat64)
                                                        .AddInputAttr(kNumberTypeInt32)
                                                        .AddOutputAttr(kNumberTypeFloat64)

@@ -47,7 +47,7 @@ bool IndexFillCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   x_type_ = inputs[kInputIndex0]->dtype_id();
   dim_type_ = inputs[kInputIndex1]->dtype_id();
   indices_type_ = inputs[kInputIndex2]->dtype_id();
-  if (dim_type_ != kNumberTypeInt32) {
+  if (dim_type_ != kNumberTypeInt32 && dim_type_ != kNumberTypeInt64) {
     MS_EXCEPTION(TypeError) << "For '" << kernel_name_ << "', the dtype of 'dim' must be int32 or int64, but got "
                             << dim_type_;
   }
@@ -234,6 +234,12 @@ std::vector<KernelAttr> IndexFillCpuKernelMod::GetOpSupport() {
                                                  KernelAttr()
                                                    .AddInputAttr(kNumberTypeInt32)
                                                    .AddInputAttr(kNumberTypeInt32)
+                                                   .AddInputAttr(kNumberTypeInt32)
+                                                   .AddInputAttr(kNumberTypeInt32)
+                                                   .AddOutputAttr(kNumberTypeInt32),
+                                                 KernelAttr()
+                                                   .AddInputAttr(kNumberTypeInt32)
+                                                   .AddInputAttr(kNumberTypeInt64)
                                                    .AddInputAttr(kNumberTypeInt32)
                                                    .AddInputAttr(kNumberTypeInt32)
                                                    .AddOutputAttr(kNumberTypeInt32),

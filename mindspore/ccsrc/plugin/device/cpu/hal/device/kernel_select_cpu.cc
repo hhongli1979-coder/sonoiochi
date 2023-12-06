@@ -124,9 +124,6 @@ bool InputDtypeMatch(TypeId InputAttr, TypeId input_type, bool strict) {
   if (InputAttr == input_type || kTypeUnknown == input_type) {
     return true;
   }
-  if (!strict && InputAttr == kNumberTypeInt32 && (input_type == kNumberTypeInt16 || input_type == kNumberTypeInt64)) {
-    return true;
-  }
   if (!strict && InputAttr == kNumberTypeFloat32 &&
       (input_type == kNumberTypeFloat16 || input_type == kNumberTypeFloat64)) {
     return true;
