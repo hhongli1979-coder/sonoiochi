@@ -43,7 +43,7 @@ BaseShapePtr SchurFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto input_rank = SizeToLong(input_shape.size());
   const constexpr int64_t kNumber1 = 1;
   const constexpr int64_t kNumber2 = 2;
-  MS_CHECK_VALUE(in_shape[LongToSize(input_rank - kNumber1)] == input_shape[LongToSize(input_rank - kNumber2)],
+  MS_CHECK_VALUE(input_shape[LongToSize(input_rank - kNumber1)] == input_shape[LongToSize(input_rank - kNumber2)],
                 CheckAndConvertUtils::FormatCheckIntegerMsg("row size", input_shape[LongToSize(input_rank - kNumber1)], kEqual,
                                                             input_shape[LongToSize(input_rank - kNumber2)], primitive)); 
   std::vector<int64_t> out_dims(input_shape.begin(), input_shape.end());
