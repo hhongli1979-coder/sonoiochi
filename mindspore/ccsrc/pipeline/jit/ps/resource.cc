@@ -202,6 +202,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"broadcast_to", std::string("broadcast_to")},                      // P.BroadcastTo
        {"view", std::string("view")},                                      // C.view
        {"view_as", std::string("view_as")},                                // view_as()
+       {"vdot", std::string("vdot")},                                      // vdot()
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
        {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
        {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
@@ -211,6 +212,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"itemset", std::string("itemset")},                                // P.itemset,
        {"transpose", std::string("transpose")},                            // P.transpose
        {"flatten", std::string("flatten")},                                // P.reshape(,-1)
+       {"unflatten", std::string("unflatten")},                            // P.reshape()
        {"reshape", std::string("reshape")},                                // P.reshape()
        {"reshape_as", std::string("reshape_as")},                          // P.reshape()
        {"reverse", std::string("reverse")},                                // P.ReverseV2()
@@ -284,6 +286,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"round", std::string("round_")},                                   // P.Round()
        {"roll", std::string("roll")},                                      // P.Roll()
        {"rot90", std::string("rot90")},                                    // rot90()
+       {"fix", std::string("fix")},                                        // trunc()
        {"fill", std::string("fill")},                                      // P.fill()
        {"fills", std::string("fills")},                                    // P.fills
        {"fill_diagonal", std::string("fill_diagonal")},                    // P.FillDiagonal()
@@ -309,6 +312,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"invert", std::string("invert")},                                  // invert()
        {"searchsorted", std::string("searchsorted")},                      // P.Select()
        {"take", std::string("take")},                                      // P.GatherNd()
+       {"take_along_dim", std::string("take_along_dim")},                  // take_along_dim()
        {"gather", std::string("gather")},                                  // P.Gather()
        {"scatter", std::string("scatter")},                                // P.TensorScatterElements()
        {"scatter_add", std::string("tensor_scatter_add")},                 // P.TensorScatterAdd()

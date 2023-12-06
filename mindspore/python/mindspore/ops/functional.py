@@ -19,7 +19,8 @@
 from mindspore.common._register_for_tensor import tensor_operator_registry
 from mindspore.ops import _constants
 from mindspore.ops.function import *
-from mindspore.ops.function.array_func import narrow, flatten
+from mindspore.ops.auto_generate.gen_ops_def import *
+from mindspore.ops.function.array_func import narrow, flatten, unflatten
 from mindspore.ops.function.math_func import all
 from mindspore.ops import operations as P
 from mindspore.ops.operations import array_ops
@@ -164,6 +165,7 @@ tensor_operator_registry.register('reverse', P.ReverseV2)
 tensor_operator_registry.register('reverse_sequence', P.ReverseSequence)
 tensor_operator_registry.register('xlogy', P.Xlogy)
 tensor_operator_registry.register('flatten', flatten)
+tensor_operator_registry.register('unflatten', unflatten)
 tensor_operator_registry.register('transpose', P.Transpose)
 tensor_operator_registry.register('broadcast_to', P.BroadcastTo)
 tensor_operator_registry.register('matmul', matmul)
@@ -219,6 +221,7 @@ tensor_operator_registry.register('tensor_split', tensor_split)
 tensor_operator_registry.register('vsplit', vsplit)
 tensor_operator_registry.register('hsplit', hsplit)
 tensor_operator_registry.register('dsplit', dsplit)
+tensor_operator_registry.register('vdot', vdot)
 tensor_operator_registry.register('select', P.Select)
 tensor_operator_registry.register('zeros_like', P.ZerosLike)
 tensor_operator_registry.register('scalar_to_tensor', scalar_to_tensor)
@@ -270,6 +273,7 @@ tensor_operator_registry.register('atanh', atanh)
 tensor_operator_registry.register('arctanh', arctanh)
 tensor_operator_registry.register('bmm', bmm)
 tensor_operator_registry.register('conj', conj)
+tensor_operator_registry.register('conj_physical', conj_physical)
 tensor_operator_registry.register('cross', cross)
 tensor_operator_registry.register('erfinv', erfinv)
 tensor_operator_registry.register('less_equal', less_equal)
@@ -441,6 +445,9 @@ tensor_operator_registry.register('swapaxes', swapaxes)
 tensor_operator_registry.register('swapdims', swapdims)
 tensor_operator_registry.register('repeat_elements', repeat_elements)
 tensor_operator_registry.register('top_k', P.TopK)
+tensor_operator_registry.register('fix', fix)
+tensor_operator_registry.register('take', take)
+tensor_operator_registry.register('take_along_dim', take_along_dim)
 
 __all__ = [name for name in dir() if name[0] != "_"]
 __all__.remove('Primitive')

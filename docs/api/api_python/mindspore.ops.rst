@@ -48,6 +48,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.max_unpool1d
     mindspore.ops.max_unpool2d
     mindspore.ops.max_unpool3d
+    mindspore.ops.unflatten
     mindspore.ops.unfold
 
 
@@ -238,6 +239,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.exp
     mindspore.ops.exp2
     mindspore.ops.expm1
+    mindspore.ops.fix
     mindspore.ops.floor
     mindspore.ops.floor_div
     mindspore.ops.floor_divide
@@ -253,6 +255,7 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.i0
     mindspore.ops.inv
     mindspore.ops.invert
+    mindspore.ops.isin
     mindspore.ops.lcm
     mindspore.ops.ldexp
     mindspore.ops.lerp
@@ -296,9 +299,12 @@ MindSpore中 `mindspore.ops` 接口与上一版本相比，新增、删除和支
     mindspore.ops.sub
     mindspore.ops.subtract
     mindspore.ops.t
+    mindspore.ops.take
+    mindspore.ops.take_along_dim
     mindspore.ops.tan
     mindspore.ops.tanhshrink
     mindspore.ops.trapz
+    mindspore.ops.trapezoid
     mindspore.ops.tril_indices
     mindspore.ops.triu_indices
     mindspore.ops.true_divide
@@ -427,8 +433,10 @@ Reduction函数
     mindspore.ops.svd
     mindspore.ops.slogdet
     mindspore.ops.trace
+    mindspore.ops.tensordot
     mindspore.ops.tensor_dot
     mindspore.ops.vander
+    mindspore.ops.vdot
     mindspore.ops.vecdot
 
 谱函数
@@ -517,6 +525,7 @@ Array操作
     mindspore.ops.column_stack
     mindspore.ops.concat
     mindspore.ops.conj
+    mindspore.ops.conj_physical
     mindspore.ops.count_nonzero
     mindspore.ops.deepcopy
     mindspore.ops.diag
