@@ -82,6 +82,14 @@ class ReplaceApplicator : public AnfVisitor {
     if (fg->stage() != -1 && stage_num > 1) {
       return true;
     }
+    // Defer inlining in the case of MPMD.
+    if (fg->get_attr(kAttrRankList) != nullptr) {
+      auto rank_list = GetValue<std::vector<uint32_t>>(fg->get_attr(kAttrRankList));
+      if (!rank_list.empty()) {
+        MS_LOG(INFO) << "'rank_list' of graph " << fg->ToString() << " is " << rank_list;
+        return true;
+      }
+    }
     // Defer inlining for:
     // 1. The func_graph which is set recomputed.
     // 2. The k graph whose primal is set non-recomputed when enable graph reuse.
@@ -189,6 +197,14 @@ class InlinerBase : public AnfVisitor {
     auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
     if (fg->stage() != -1 && stage_num > 1) {
       return false;
+    }
+    // Defer inlining in the case of MPMD.
+    if (fg->get_attr(kAttrRankList) != nullptr) {
+      auto rank_list = GetValue<std::vector<uint32_t>>(fg->get_attr(kAttrRankList));
+      if (!rank_list.empty()) {
+        MS_LOG(INFO) << "'rank_list' of graph " << fg->ToString() << " is " << rank_list;
+        return false;
+      }
     }
     // Defer inlining for:
     // 1. The func_graph which is set recomputed.

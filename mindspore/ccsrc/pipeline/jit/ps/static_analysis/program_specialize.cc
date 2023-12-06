@@ -1947,6 +1947,10 @@ AnfNodePtr FuncGraphSpecializer::BuildPossibleValueNode(const AnfNodePtr &origin
     if (IsPrimitiveCNode(origin_node, prim::kPrimPyExecute)) {
       return nullptr;
     }
+    // Keep primitive 'PyExecute' not to be optimized
+    if (IsPrimitiveCNode(origin_node, prim::kPrimRpcRecv)) {
+      return nullptr;
+    }
     return BuildValueNode(val, origin_node, ival);
   }
 }

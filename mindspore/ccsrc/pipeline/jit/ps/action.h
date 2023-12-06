@@ -41,6 +41,7 @@ bool ExecuteAction(const ResourcePtr &resource);
 bool StartPSSchedulerAction(const ResourcePtr &resource);
 bool DistributedSplitAction(const ResourcePtr &resource);
 #endif
+bool DistributedGraphPartitionAction(const ResourcePtr &resource);
 
 std::vector<ActionItem> VmPipeline(const ResourcePtr &resource);
 std::vector<ActionItem> MindIRPipeline();

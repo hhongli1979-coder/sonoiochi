@@ -464,8 +464,16 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
   MS_EXCEPTION_IF_NULL(op);
   if (IsValueNode<FuncGraph>(op)) {
     FuncGraphPtr fg = GetValueNode<FuncGraphPtr>(op);
+    // Dump fullname because it's unique, which enforces the maintainability.
     if (fg != nullptr) {
-      gsub->buffer << "call @" << fg->ToString();
+      gsub->buffer << "call @" << fg->ToString() << " | " << cnode->fullname_with_scope();
+      if (fg->get_attr(kAttrRankList) != nullptr) {
+        if (CanUseDumpText(fg->get_attr(kAttrRankList))) {
+          gsub->buffer << fg->get_attr(kAttrRankList)->DumpText();
+        } else {
+          gsub->buffer << fg->get_attr(kAttrRankList)->ToString();
+        }
+      }
     }
   } else if (op->isa<CNode>()) {
     std::string func_str = GetNodeFuncStr(op);
@@ -486,7 +494,8 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
     auto value = GetValueNode(op);
     if (value != nullptr) {
       if (value->isa<Primitive>()) {
-        gsub->buffer << value->ToString();
+        // Dump fullname because it's unique, which enforces the maintainability.
+        gsub->buffer << value->ToString() << " | " << cnode->fullname_with_scope();
       } else {
         gsub->buffer << GetValueText(value, gsub);
       }

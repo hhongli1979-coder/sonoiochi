@@ -491,6 +491,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Corresponding python obj.
   ValuePtr python_obj_ = nullptr;
   std::string phase_;
+
+  // The rank list of the process this graph is assigned to.
+  std::vector<int64_t> rank_list_;
 };
 
 inline CNodePtr NewCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &fg) {

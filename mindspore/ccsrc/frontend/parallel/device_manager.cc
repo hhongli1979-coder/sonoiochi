@@ -55,10 +55,19 @@ bool CheckDeviceConfig(int64_t device_num, int64_t global_rank, const std::strin
                   << device_num;
     return false;
   }
-  if (global_rank >= device_num) {
-    MS_LOG(ERROR) << "The context configuration parameter 'global_rank' must be less than 'device_num', "
+  std::vector<int64_t> local_rank_list;
+  local_rank_list = {0, 1, 2, 3};
+  if (global_rank >= 4) {
+    local_rank_list = {4, 5, 6, 7};
+  }
+  int64_t valid_max_global_rank = device_num - 1;
+  if (!local_rank_list.empty()) {
+    valid_max_global_rank = local_rank_list[local_rank_list.size()-1];
+  }
+  if (global_rank > valid_max_global_rank) {
+    MS_LOG(ERROR) << "The context configuration parameter 'global_rank' must be less than 'max_global_rank', "
                      "but got the value of global_rank: "
-                  << global_rank << ", and the value of device_num: " << device_num;
+                  << global_rank << ", and the value of max_global_rank: " << valid_max_global_rank;
     return false;
   }
   if ((backend != HCCL_BACKEND) && (backend != NCCL_BACKEND) && (backend != UNDEFINED_BACKEND)) {
@@ -75,16 +84,21 @@ bool CheckDeviceConfig(int64_t device_num, int64_t global_rank, const std::strin
 }
 
 bool InitDevice(int64_t device_num, int64_t global_rank, const std::string &backend,
-                const std::vector<int64_t> &stage) {
+                const std::vector<int64_t> &stage, const std::vector<int64_t> &local_rank_list) {
   if (!CheckDeviceConfig(device_num, global_rank, backend, stage)) {
     return false;
   }
 
   RankList devices;
-  RankList stage_map;
-  for (int64_t i = 0; i < device_num; ++i) {
-    devices.push_back(i);
+  if (local_rank_list.empty()) {
+    for (int64_t i = 0; i < device_num; ++i) {
+      devices.push_back(i);
+    }
+  } else {
+    devices = local_rank_list;
   }
+
+  RankList stage_map;
 
   int64_t summed_value = 0;
   for (auto begin = stage.begin(); begin != stage.end(); ++begin) {
@@ -270,9 +284,11 @@ Status DeviceManager::Init(const RankList &devices, int64_t global_device_rank, 
 
   global_rank_ = global_device_rank;
   stage_num_ = static_cast<const int64_t>(stage_map.size());
-  stage_id_ = global_device_rank / static_cast<const int64_t>(devices.size() / stage_map.size());
+  auto local_device_rank = global_rank_ - devices[0];
+  stage_id_ = local_device_rank / static_cast<const int64_t>(devices.size() / stage_map.size());
   rank_index_in_stage_ = global_rank_ - stage_id_ * (static_cast<const int64_t>(devices.size()) / stage_num_);
   stage_device_num_ = static_cast<const int64_t>(devices.size()) / stage_num_;
+
 
   backend_ = backend;
 
@@ -283,7 +299,7 @@ Status DeviceManager::Init(const RankList &devices, int64_t global_device_rank, 
   } else {
     gm_.set_world_group(UNDEFINED_WORLD_GROUP);
   }
-  MS_LOG(INFO) << "The device num: " << devices.size() << ", rank id: " << global_device_rank
+  MS_LOG(INFO) << "The device num: " << devices.size() << ", rank id: " << global_rank_
                << ", the backend: " << backend << ", the stage num: " << stage_num_ << ", the stage id: " << stage_id_
                << ", the rank index in stage is: " << rank_index_in_stage_;
   return SUCCESS;
