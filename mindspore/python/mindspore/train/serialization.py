@@ -1552,7 +1552,8 @@ def export(net, *inputs, file_name, file_format, **kwargs):
             - incremental (bool): export MindIR incrementally.
 
             - custom_func (function): Functions for custom defined export policies. This function will be used to
-              customize the model during network export. Default: ``None`` .
+              customize the model during network export. Currently only support for files with mindir format. The
+              function only accepts one input representing the proto object of the mindir file. Default: ``None`` .
 
     Examples:
         >>> import mindspore as ms
