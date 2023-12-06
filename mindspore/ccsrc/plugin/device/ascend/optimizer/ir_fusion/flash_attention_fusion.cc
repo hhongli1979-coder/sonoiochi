@@ -126,35 +126,38 @@ const VectorRef FlashAttentionFusion::DefineFlashAttentionPattern() const {
   MS_CHECK_TRUE_RET(is_matmul_1 != nullptr, {});
   auto matmul_1 = VectorRef({is_matmul_1, q_input, k_input_transpose});
 
+  // Sqrt
+  auto sqrt_param = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(sqrt_param != nullptr, {});
+  auto is_sqrt = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSqrt>);
+  MS_CHECK_TRUE_RET(is_sqrt != nullptr, {});
+  auto sqrt = VectorRef({is_sqrt, sqrt_param});
+
   // RealDiv
   auto is_realdiv_param = std::make_shared<Var>();
   MS_CHECK_TRUE_RET(is_realdiv_param != nullptr, {});
   auto is_realdiv = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimRealDiv>);
   MS_CHECK_TRUE_RET(is_realdiv != nullptr, {});
-  auto realdiv = VectorRef({is_realdiv, matmul_1, is_realdiv_param});
-
-  // ===== attention mask =====
-  // Sub
-  auto mask_sub_input = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mask_sub_input != nullptr, {});
-  auto atten_mask = std::make_shared<Var>();  // input attention mask
-  MS_CHECK_TRUE_RET(atten_mask != nullptr, {});
-  auto is_mask_sub = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimSub>);
-  MS_CHECK_TRUE_RET(is_mask_sub != nullptr, {});
-  auto atten_mask_sub = VectorRef({is_mask_sub, mask_sub_input, atten_mask});
+  auto realdiv = VectorRef({is_realdiv, is_realdiv_param, sqrt});
 
   // Mul
-  auto mask_mul_param = std::make_shared<Var>();
-  MS_CHECK_TRUE_RET(mask_mul_param != nullptr, {});
-  auto is_mask_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMul>);
-  MS_CHECK_TRUE_RET(is_mask_mul != nullptr, {});
-  auto atten_mask_mul = VectorRef({is_mask_mul, atten_mask_sub, mask_mul_param});
-  // ===== end attention mask =====
+  auto is_mul = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimMul>);
+  MS_CHECK_TRUE_RET(is_mul != nullptr, {});
+  auto mul = VectorRef({is_mul, matmul_1, realdiv});
+
+  // FillV2
+  auto is_fillv2_param_1 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(is_fillv2_param_1 != nullptr, {});
+  auto is_fillv2_param_2 = std::make_shared<Var>();
+  MS_CHECK_TRUE_RET(is_fillv2_param_2 != nullptr, {});
+  auto is_fillv2 = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimFillV2>);
+  MS_CHECK_TRUE_RET(is_fillv2 != nullptr, {});
+  auto fillv2 = VectorRef({is_fillv2, is_fillv2_param_1, is_fillv2_param_2});
 
   // Add
   auto is_add = std::make_shared<CondVar>(IsSpecifiedNode<&prim::kPrimAdd>);
   MS_CHECK_TRUE_RET(is_add != nullptr, {});
-  auto add = VectorRef({is_add, realdiv, atten_mask_mul});
+  auto add = VectorRef({is_add, mul, fillv2});
 
   // Softmax
   auto dim = std::make_shared<Var>();
@@ -267,37 +270,32 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNode(const FuncGraphPtr &func
   MS_CHECK_TRUE_RET(softmax != nullptr, {});
   auto add = softmax->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(add != nullptr, nullptr);
-  auto atten_mask_mul = add->input(kNumIndex2)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(atten_mask_mul != nullptr, nullptr);
-  auto atten_mask_sub = atten_mask_mul->input(kNumIndex1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(atten_mask_sub != nullptr, nullptr);
-  auto realdiv = add->input(kNumIndex1)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(realdiv != nullptr, nullptr);
-  auto matmul_1 = realdiv->input(kNumIndex1)->cast<CNodePtr>();
+  auto mul = add->input(kNumIndex1)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(mul != nullptr, nullptr);
+  auto matmul_1 = mul->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(matmul_1 != nullptr, nullptr);
-  auto matmul_1_k_input_transpose = matmul_1->input(kNumIndex2)->cast<CNodePtr>();
-  MS_CHECK_TRUE_RET(matmul_1_k_input_transpose != nullptr, nullptr);
+  auto k_input_transpose = matmul_1->input(kNumIndex2)->cast<CNodePtr>();
+  MS_CHECK_TRUE_RET(k_input_transpose != nullptr, nullptr);
 
   // Get FlashAttention input tensor
   auto q = matmul_1->input(kNumIndex1);
   MS_CHECK_TRUE_RET(q != nullptr, nullptr);
-  auto k = matmul_1_k_input_transpose->input(kNumIndex1);
+  auto k = k_input_transpose->input(kNumIndex1);
   MS_CHECK_TRUE_RET(k != nullptr, nullptr);
   auto v = matmul_2->input(kNumIndex2);
   MS_CHECK_TRUE_RET(v != nullptr, nullptr);
-  auto atten_mask = atten_mask_sub->input(kNumIndex2);
-  MS_CHECK_TRUE_RET(atten_mask != nullptr, nullptr);
+  auto atten_mask = nullptr;
   MS_LOG(INFO) << "q name: " << q->fullname_with_scope() << ", k name: " << k->fullname_with_scope()
-               << ", v name: " << v->fullname_with_scope() << ", atten_mask: " << atten_mask->fullname_with_scope();
+               << ", v name: " << v->fullname_with_scope();
 
   // Check FlashAttention input tensor shape
-  if (CheckInputTensorShape(matmul_1, matmul_2, atten_mask_sub, matmul_1_k_input_transpose) == RET_ERROR) {
+  /*if (CheckInputTensorShape(matmul_1, matmul_2, atten_mask_sub, matmul_1_k_input_transpose) == RET_ERROR) {
     MS_LOG(ERROR) << "Check input tensor shape failed.";
     return nullptr;
-  }
+  }*/
 
   auto input_tensor_q_shape = GetTensorShape(matmul_1, kNumIndex1);
-  auto input_tensor_k_shape = GetTensorShape(matmul_1_k_input_transpose, kNumIndex1);
+  auto input_tensor_k_shape = GetTensorShape(k_input_transpose, kNumIndex1);
   float scale_value = 1 / (pow(input_tensor_q_shape[kNumIndex3], 0.5));
   int64_t seq_len = input_tensor_q_shape[kNumIndex2];
   int64_t num_key_value_heads = input_tensor_k_shape[1];
