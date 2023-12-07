@@ -37,6 +37,8 @@ using aclTensor = transform::aclTensor;
 using aclOpExecutor = transform::aclOpExecutor;
 using CallBackFunc = std::function<void()>;
 using OpApiUtil = transform::OpApiUtil;
+using aclScalar = transform::aclScalar;
+using aclIntArray = transform::aclIntArray;
 
 class EmptyKernelTensor {
  public:
