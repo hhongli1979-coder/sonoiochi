@@ -1107,7 +1107,8 @@ Status GatherInfo::CheckOutputStrategy(const StrategyPtr &out_strategy) {
   }
 
   MS_EXCEPTION_IF_NULL(gather_util_);
-  if (gather_util_->gather_mode() != SHARD_AXIS_0_STATIC && gather_util_->gather_mode() != SHARD_BATCH_AND_AXIS) {
+  if (gather_util_->gather_mode() != SHARD_AXIS_0_STATIC && gather_util_->gather_mode() != SHARD_BATCH_AND_AXIS &&
+      gather_util_->gather_mode() != SHARD_AXIS_0_DYNAMIC) {
     MS_LOG(ERROR) << name_
                   << ": Set output strategy only for shard axis 0, and have not dynamic shape, and is not manual split";
     return FAILED;
