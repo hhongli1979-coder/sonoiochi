@@ -26,7 +26,7 @@ from ..ops.operations.linalg_ops import Eigh
 from ..ops import functional as F
 from ..ops import operations as P
 
-__all__ = ['block_diag', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu']
+__all__ = ['block_diag', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu', 'schur']
 
 
 def block_diag(*arrs):
@@ -774,3 +774,52 @@ def det(a, overwrite_a=False, check_finite=True):
     pivot_sign = mnp.count_nonzero(pivot_not_equal, axis=-1)
     sign = -2. * (pivot_sign % 2) + 1.
     return sign * P.ReduceProd(keep_dims=False)(diag, -1)
+
+  def schur(a, output='real'):
+      """
+      Compute Schur decomposition of a matrix.
+
+      The Schur decomposition is:
+
+          A = Z T Z^H
+
+      where Z is unitary and T is either upper-triangular, or for real Schur decomposition (output=’real’), quasi-upper
+      triangular. In the quasi-triangular form, 2x2 blocks describing complex-valued eigenvalue pairs may extrude from
+      the diagonal.
+
+      Args:
+          a (Tensor): Square matrix to decompose.
+          output ({‘real’, ‘complex’}, optional): Construct the real or complex Schur decomposition (for real matrices).
+
+      Returns:
+          t (Tensor): Schur form of A. It is real-valued for the real Schur decomposition.
+          u (Tensor): An unitary Schur transformation matrix for A. It is real-valued for the real Schur decomposition.
+          sdim (int): If and only if sorting was requested, a third return value will contain the number of eigenvalues
+              satisfying the sort condition.
+
+      Raises:
+          RuntimeError: If matrix `a` is singular, an error occurred.
+          ValueError: If :math:`a` is not square.
+
+      Supported Platforms:
+          ``Ascend`` ``GPU`` ``CPU``
+
+      Examples:
+          >>> import numpy as onp
+          >>> from mindspore import Tensor
+          >>> import mindspore.numpy as mnp
+          >>> from mindspore.scipy.linalg import schur
+          >>> a = Tensor(onp.array([[0, 2, 2], [0, 1, 2], [1, 0, 1]]))
+          >>> print(schur(a))
+          ([[ 2.65896708,  1.42440458, -1.92933439],
+          [ 0.        , -0.32948354, -0.49063704],
+          [ 0.        ,  1.31178921, -0.32948354]]),
+
+          ([[0.72711591, -0.60156188, 0.33079564],
+          [0.52839428, 0.79801892, 0.28976765],
+          [0.43829436, 0.03590414, -0.89811411]])
+      """
+      if output == 'complex':
+          a = a.astype(dtypes.to_complex_dtype(a.dtype))
+      schur_prim = P.Schur()
+      return schur_prim(a)
