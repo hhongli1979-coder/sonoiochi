@@ -20,7 +20,6 @@
 #include <vector>
 #include <utility>
 #include "Eigen/Eigenvalues"
-#include "mindspore/core/ops/schur.h"
 
 namespace mindspore {
 namespace kernel {
