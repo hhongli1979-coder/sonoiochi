@@ -57,14 +57,17 @@ int UpsampleNearest3dGpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   input_shape_ = inputs[kIndex0]->GetShapeVector();
   output_shape_ = outputs[kIndex0]->GetShapeVector();
 
-  none_list_ = GetValue<std::vector<int64_t>>(primitive_->GetAttr(kAttrNoneList));
-  if (none_list_.size() != kIndex1) {
+  auto output_size_opt = inputs[kIndex1]->GetOptionalValueWithCheck<std::vector<int64_t>>();
+  auto scales_opt = inputs[kIndex2]->GetOptionalValueWithCheck<std::vector<float>>();
+  bool output_size_none = !output_size_opt.has_value();
+  bool scales_none = !scales_opt.has_value();
+  if (output_size_none == scales_none) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', only one of output_size or scales should be specified.";
   }
-  if (none_list_[kIndex0] == static_cast<int64_t>(kIndex2)) {
+  if (scales_none) {
     scales_ = std::vector<float>(kIndex3, kValueZero);
   } else {
-    scales_ = inputs[kIndex1]->GetValueWithCheck<std::vector<float>>();
+    scales_ = scales_opt.value();
   }
   return KRET_OK;
 }
@@ -89,24 +92,16 @@ bool UpsampleNearest3dGpuKernelMod::LaunchKernel(const std::vector<KernelTensor 
   return true;
 }
 
-#define UpsampleNearest3D_GPU_KERNEL_REG(M_S, M_T, S) \
-  KernelAttr().AddInputAttr(M_S).AddInputAttr(M_T).AddOutputAttr(M_S), &UpsampleNearest3dGpuKernelMod::LaunchKernel<S>
+#define UpsampleNearest3D_GPU_KERNEL_REG(X_T, O_T, S_T, S)                                               \
+  KernelAttr().AddInputAttr(X_T).AddOptionalInputAttr(O_T).AddOptionalInputAttr(S_T).AddOutputAttr(X_T), \
+    &UpsampleNearest3dGpuKernelMod::LaunchKernel<S>
 
 std::vector<std::pair<KernelAttr, UpsampleNearest3dGpuKernelMod::UpsampleNearest3dFunc>>
   UpsampleNearest3dGpuKernelMod::func_list_ = {
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat16, kNumberTypeInt32, half)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat32, kNumberTypeInt32, float)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat64, kNumberTypeInt32, double)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat16, kNumberTypeInt64, half)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat32, kNumberTypeInt64, float)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat64, kNumberTypeInt64, double)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeUInt8, kNumberTypeFloat32, uint8_t)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat16, kNumberTypeFloat32, half)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat32, kNumberTypeFloat32, float)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat64, kNumberTypeFloat32, double)},
-};
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeUInt8, kNumberTypeInt64, kNumberTypeFloat32, uint8_t)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat16, kNumberTypeInt64, kNumberTypeFloat32, half)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, float)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeFloat32, double)}};
 
 std::vector<KernelAttr> UpsampleNearest3dGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
