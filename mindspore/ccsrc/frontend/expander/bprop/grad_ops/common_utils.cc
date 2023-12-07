@@ -739,9 +739,9 @@ NodePtr MatrixTranspose(BpropIRBuilder *ib, const NodePtr &x) {
     auto perm = ib->Range(dim);
     auto stridedslice_helper = [&perm, &ib](const NodePtr &x) {
       return ib->Emit("StridedSlice",
-                      {perm, ib->TupleGetItem(x, ib->Value(static_cast<int64_t>(0))),
-                       ib->TupleGetItem(x, ib->Value(static_cast<int64_t>(1))),
-                       ib->TupleGetItem(x, ib->Value(static_cast<int64_t>(2)))},
+                      {perm, ib->MakeTuple({ib->TupleGetItem(x, ib->Value(static_cast<int64_t>(0)))}),
+                       ib->MakeTuple({ib->TupleGetItem(x, ib->Value(static_cast<int64_t>(1)))}),
+                       ib->MakeTuple({ib->TupleGetItem(x, ib->Value(static_cast<int64_t>(2)))})},
                       {{"begin_mask", MakeValue<int64_t>(0LL)},
                        {"end_mask", MakeValue<int64_t>(0LL)},
                        {"ellipsis_mask", MakeValue<int64_t>(0LL)},
