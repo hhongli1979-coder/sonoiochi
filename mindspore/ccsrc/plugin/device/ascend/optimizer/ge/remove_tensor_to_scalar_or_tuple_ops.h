@@ -24,7 +24,9 @@ namespace opt {
 class RemoveTensorToScalarOrTupleOps : public PatternProcessPass {
  public:
   explicit RemoveTensorToScalarOrTupleOps(bool multigraph = true)
-      : PatternProcessPass("remove_tensor_to_scalar_or_tuple_ops", multigraph) {}
+      : PatternProcessPass("remove_tensor_to_scalar_or_tuple_ops", multigraph) {
+    is_add_ = false;
+  }
   ~RemoveTensorToScalarOrTupleOps() override = default;
 
   const BaseRef DefinePattern() const override;
