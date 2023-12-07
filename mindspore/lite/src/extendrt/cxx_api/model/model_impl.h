@@ -132,6 +132,8 @@ class ModelImpl {
   /// \return Status.
   Status Predict();
 
+  Status UpdateWeights(const std::vector<std::vector<MSTensor>> &weights);
+
   /// \brief Inference model witsh pre-process.
   ///
   /// \param[in] inputs A vector where model inputs are arranged in sequence.
