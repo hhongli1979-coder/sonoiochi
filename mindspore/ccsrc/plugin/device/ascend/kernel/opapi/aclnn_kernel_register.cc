@@ -34,5 +34,6 @@ MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(LogicalOr, aclnnLogicalOr, 3)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(LogicalXor, aclnnLogicalXor, 3)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(Log, aclnnLog, 2)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(Exp, aclnnExp, 2)
+MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(IsFinite, aclnnIsFinite, 2)
 }  // namespace kernel
 }  // namespace mindspore

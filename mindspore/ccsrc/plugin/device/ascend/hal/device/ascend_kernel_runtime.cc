@@ -714,7 +714,7 @@ void AscendKernelRuntime::SetRtDevice(uint32_t device_id) {
 
 void AscendKernelRuntime::CreateDefaultStream() {
   size_t compute_stream_id;
-  AscendStreamMng::GetInstance().CreateStreamWithFlags(&compute_stream_id, RT_STREAM_HUGE);
+  AscendStreamMng::GetInstance().CreateStream(&compute_stream_id);
   MS_LOG(INFO) << "Create ascend default stream, stream id: " << compute_stream_id;
   stream_ = AscendStreamMng::GetInstance().GetStream(compute_stream_id);
   MS_EXCEPTION_IF_NULL(stream_);
