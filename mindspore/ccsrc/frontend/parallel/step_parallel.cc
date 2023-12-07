@@ -1638,9 +1638,11 @@ static void ExtractStrategyAndInit(const CNodePtr &cnode, const PrimitivePtr &pr
   if (!prim->HasAttr(STAND_ALONE)) {
     if (((!StrategyFound(attrs) && !load_strategy_from_ckpt) && !cnode->HasPrimalAttr(IN_STRATEGY)) ||
         prim->HasAttr(BATCH_PARALLEL)) {
-      MS_LOG(INFO) << "ExtractInformation: the strategy of node " << cnode->ToString() << " prim " << prim->name()
+      MS_LOG(INFO) << "ExtractInformation: the strategy of node: " << cnode->ToString() << ", debug string: "
+	           << cnode->DebugString() << ", fullname_with_scope: " << cnode->fullname_with_scope() << ", prim: " << prim->name()
                    << " is empty, using batch parallel";
       in_strategy = GenerateBatchParallelStrategy(op_info, prim);
+      cnode->AddAttr("debug_gen_strategy", cnode->GetPrimalAttr(GEN_STRATEGY));
     } else if (cnode->HasPrimalAttr(IN_STRATEGY)) {
       in_strategy = ExtractStrategy(cnode->GetPrimalAttr(IN_STRATEGY));
       out_strategy = ExtractStrategy(cnode->GetPrimalAttr(OUT_STRATEGY));

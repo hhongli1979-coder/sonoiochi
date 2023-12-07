@@ -342,10 +342,36 @@ bool AnalyzeFailExporter::ExportFuncGraph(const std::string &filename, const Tra
   for (const auto &node_config : node_config_stack) {
     MS_EXCEPTION_IF_NULL(node_config);
     auto fg = node_config->func_graph();
-    MS_LOG(INFO) << "Node: " << node_config->node()->DebugString()
+    auto node = node_config->node();
+    auto manager = node->func_graph()->manager();
+    std::string strategy;
+    auto gen_stra = node->GetPrimalAttr(GEN_STRATEGY);
+    if (gen_stra == nullptr) {
+      strategy = gen_stra->ToString();    
+    }
+    MS_LOG(INFO) << "Node: " << node_config->node()->DebugString() << ", fullname with scope: "
+	         << node_config->node()->fullname_with_scope() << ", to_string: "
+		 << node_config->node()->ToString()
+		 << ", strategy: " << strategy
                  << ", FV: " << (node_config->func_graph() != node_config->context()->func_graph())
                  << ", calling func graph: " << node_config->func_graph()->ToString()
                  << ", context func graph: " << node_config->context()->func_graph()->ToString();
+    
+    auto user_set = manager->node_users()[node];
+    for (auto ietr : user_set) {
+      auto user = iter.second;
+      auto user_gen_stra = user->GetPrimalAttr(GEN_STRATEGY);
+      if (user_gen_stra != nullptr) {
+        strategy = user_gen_stra->ToString();
+      }
+      auto op_info = user->user_data<OperatorInfo>();
+      MS_LOG(INFO) << "User: " << user->DebugString() << ", fullname with scope: "
+   	           << user->fullname_with_scope() << ", to_string: "
+		   << user->ToString()
+		   << ", strategy: " << strategy
+		   << ", func graph: " << user->func_graph()->ToString();
+
+    }
     if (fg == nullptr) {
       MS_LOG(ERROR) << "FuncGraph is null, context: " << node_config->ToString();
       continue;
