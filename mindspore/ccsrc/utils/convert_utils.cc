@@ -570,9 +570,7 @@ size_t CountValueNum(const ValueSequencePtr &value_sequence) {
   size_t cnt = 0;
   const auto &value_list = value_sequence->value();
   for (const auto &value : value_list) {
-    if (value->isa<None>()) {
-      continue;
-    } else if (value->isa<ValueSequence>()) {
+    if (value->isa<ValueSequence>()) {
       cnt += CountValueNum(value->cast<ValueSequencePtr>());
     } else {
       cnt++;

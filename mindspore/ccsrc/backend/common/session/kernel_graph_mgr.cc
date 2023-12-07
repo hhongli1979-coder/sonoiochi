@@ -1690,8 +1690,6 @@ void KernelGraphMgr::CreateCNodeInputs(const CNodePtr &cnode, KernelGraph *graph
       if (graph->GetBackendAnfByFrontAnf(anf) != nullptr) {
         (void)cnode_inputs->emplace_back(graph->GetBackendAnfByFrontAnf(anf));
         continue;
-      } else if (IsValueNode<None>(anf)) {
-        continue;
       } else if (anf->isa<Parameter>()) {
         auto new_parameter = CreateNewParameterFromParameter(anf, graph);
         MS_EXCEPTION_IF_NULL(new_parameter);
