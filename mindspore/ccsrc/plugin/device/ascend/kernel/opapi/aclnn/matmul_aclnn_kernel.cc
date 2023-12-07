@@ -45,11 +45,12 @@ void MMAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &input
 bool MMAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                               const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  input_a_.first = inputs[0];
+  input_b_.first = inputs[1];
   ParseGenExecutor(GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType()));
   RunOp(stream_ptr, workspace);
   return true;
 }
 MS_ACLLNN_KERNEL_FACTORY_REG(MatMul, MMAclnnKernelMod);
-MS_ACLLNN_KERNEL_FACTORY_REG(BatchMatMul, MMAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
