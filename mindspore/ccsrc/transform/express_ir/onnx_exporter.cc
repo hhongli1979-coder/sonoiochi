@@ -1278,6 +1278,8 @@ class OnnxExporter {
                            std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimNotEqual(const FuncGraphPtr &func_graph, const CNodePtr &node,
                           std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
+  void ExportPrimFillV2(const FuncGraphPtr &func_graph, const CNodePtr &node,
+                        std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimSqueeze(const FuncGraphPtr &func_graph, const CNodePtr &node,
                          std::map<AnfNodePtr, std::string> *node_map_ptr, onnx::GraphProto *graph_proto);
   void ExportPrimDynamicRNN(const FuncGraphPtr &func_graph, const CNodePtr &node,
@@ -3195,6 +3197,16 @@ void OnnxExporter::ExportPrimNotEqual(const FuncGraphPtr &, const CNodePtr &node
   AddOp("Not", {equal_name}, {node_name}, graph_proto);
 }
 
+void OnnxExporter::ExportPrimFillV2(const FuncGraphPtr &, const CNodePtr &node,
+                                    std::map<AnfNodePtr, std::string> *node_map_ptr,
+                                    onnx::GraphProto *const graph_proto) {
+  auto node_name = RegisterNodeWithUniqueName(node, node_map_ptr);
+  auto shape = GetNodeInputName(node->input(kOneNum), node_map_ptr, graph_proto);
+  auto value = GetNodeInputName(node->input(kTwoNum), node_map_ptr, graph_proto);
+
+  AddOp("Expand", {value, shape}, {node_name}, graph_proto);
+}
+
 void OnnxExporter::ExportPrimSqueeze(const FuncGraphPtr &, const CNodePtr &node,
                                      std::map<AnfNodePtr, std::string> *node_map_ptr,
                                      onnx::GraphProto *const graph_proto) {
@@ -3901,6 +3913,7 @@ void OnnxExporter::ExportCNode(const FuncGraphPtr &func_graph, const CNodePtr &n
     {prim::kPrimGreaterEqual, &OnnxExporter::ExportPrimGreaterEqual},
     {prim::kPrimLessEqual, &OnnxExporter::ExportPrimLessEqual},
     {prim::kPrimNotEqual, &OnnxExporter::ExportPrimNotEqual},
+    {prim::kPrimFillV2, &OnnxExporter::ExportPrimFillV2},
     {prim::kPrimSqueeze, &OnnxExporter::ExportPrimSqueeze},
     {prim::kPrimExpandDims, &OnnxExporter::ExportPrimExpandDims},
     {prim::kPrimGatherD, &OnnxExporter::ExportPrimGatherD},
