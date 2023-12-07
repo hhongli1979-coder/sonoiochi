@@ -61,19 +61,15 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<RenormSplit>());
   (*unify_mindir_pm)->AddPass(std::make_shared<EraseVisitAttr>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::ReduceAxisUpdate>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<HistogramFixedWidthFusion>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::ClipByNormFission>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::TensorArrayAddFlowCond1>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::TensorArrayAddFlowCond2>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::GeTensorArrayCastIndex>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::TensorArrayPrepare>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicGRUV2>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::SpaceToBatchNDAttrUpdate>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::BatchToSpaceNDAttrUpdate>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::CenteredRMSPropUnifyOutput>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AdamWeightDecayFission>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AvgPoolGradUnifyMindIR>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::RMSPropUnifyOutput>());
   (*unify_mindir_pm)->AddPass(std::make_shared<CdistFission>());
   (*unify_mindir_pm)->AddPass(std::make_shared<CdistGradFission>());
@@ -120,10 +116,6 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<BatchNorm2BNInfer>());
   (*unify_mindir_pm)->AddPass(std::make_shared<BatchNormGrad2BNInferGrad>());
   (*unify_mindir_pm)->AddPass(std::make_shared<BatchNormGradInferFission>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<TensorScatterAddFission>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<TensorScatterSubFission>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<TensorScatterMaxFission>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<TensorScatterMinFission>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::TensorShapeForGE>());
   // just rename primitive name
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AscendMindIROpAdapter>());
