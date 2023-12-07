@@ -949,3 +949,29 @@ def test_setattr_in_loop():
     obj = Inner()
     res = foo()
     assert res == 6
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_of_tensor_when_attr_does_not_exist():
+    """
+    Feature: Feature setattr. test setattr of tensor when attr does not exist
+    Description: Support creating attr of tensor.
+    Expectation: No exception.
+    """
+
+    class Net(ms.nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.x = Tensor(2)
+
+        def construct(self, input1):
+            input1.x = self.x
+            return input1.x
+
+    net = Net()
+    res = net(Tensor(1))
+    assert res == Tensor(2)

@@ -1899,23 +1899,36 @@ AnfNodePtr Parser::GetSetAttrFromMap(const std::string &obj_name, const std::str
 }
 
 AnfNodePtr Parser::MakeGetAttrWithInterpret(const std::string &obj_name, const std::string &attr_name,
-                                            const py::object &getattr_obj, const FuncGraphPtr &cur_fg) {
+                                            const py::object &getattr_obj, const FuncGraphPtr &cur_fg,
+                                            const AnfNodePtr &value_body) {
   AnfNodePtr setattr_node = GetSetAttrFromMap(obj_name, attr_name);
   AnfNodePtr op_node = NewValueNode(prim::kPrimGetAttr);
   AnfNodePtr attr_node = NewValueNode(attr_name);
   AnfNodePtr ret_node = nullptr;
   if (setattr_node != nullptr) {
-    const auto &interpreted_obj = std::make_shared<InterpretedObject>(getattr_obj);
-    AnfNodePtr value_node = NewValueNode(interpreted_obj);
     auto prev_setattr_fg = setattr_node->func_graph();
     MS_EXCEPTION_IF_NULL(prev_setattr_fg);
-    if (prev_setattr_fg != cur_fg) {
-      ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
+    if (value_body == nullptr) {
+      const auto &interpreted_obj = std::make_shared<InterpretedObject>(getattr_obj);
+      AnfNodePtr value_node = NewValueNode(interpreted_obj);
+      if (prev_setattr_fg != cur_fg) {
+        ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
+      } else {
+        // Only add to new setattr node input if two nodes is in the same graph.
+        ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node, setattr_node});
+      }
+      ret_node->set_user_data<bool>(fallback::kObjectAttrChange, std::make_shared<bool>(true));
     } else {
-      // Only add to new setattr node input if two nodes is in the same graph.
-      ret_node = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node, setattr_node});
+      if (prev_setattr_fg != cur_fg) {
+        ret_node = cur_fg->NewCNodeInOrder({op_node, value_body, attr_node});
+      } else {
+        // Only add to new setattr node input if two nodes is in the same graph.
+        ret_node = cur_fg->NewCNodeInOrder({op_node, value_body, attr_node, setattr_node});
+        ret_node->set_user_data<bool>(fallback::kObjectAttrChange, std::make_shared<bool>(true));
+      }
     }
-    ret_node->set_user_data<bool>(fallback::kObjectAttrChange, std::make_shared<bool>(true));
+  } else if (value_body != nullptr) {
+    ret_node = cur_fg->NewCNodeInOrder({op_node, value_body, attr_node});
   }
   return ret_node;
 }
@@ -1941,7 +1954,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
 
   // if getting class value 'self', eg: self.xx, use self object.
   std::string obj_name;
-  py::object getattr_obj;
+  py::object getattr_obj = py::none();
   const bool &is_self = ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast()->IsClassMemberOfSelf(node);
   if (is_self) {
     obj_name = "self";
@@ -1977,9 +1990,9 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     }
   }
   // Create the apply node
-  AnfNodePtr attr_cnode = cur_fg->NewCNodeInOrder({op_node, value_node, attr_node});
-
   auto value_id_str = GetLocation(value_body)->expr_src();
+  AnfNodePtr attr_cnode = MakeGetAttrWithInterpret(value_id_str, attr_str, getattr_obj, cur_fg, value_node);
+
   auto iter = setattr_nodes_map_.find(value_id_str);
   if (iter != setattr_nodes_map_.end() && iter->second.find(attr_str) != iter->second.end()) {
     attr_cnode->set_user_data<bool>(fallback::kObjectAttrChange, std::make_shared<bool>(true));
@@ -2009,7 +2022,7 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     }
   }
   // if getting other object, eg: obj.xx, find object from namespace by name
-  obj_name = GetLocation(value_body)->expr_src();
+  obj_name = value_id_str;
   try {
     py::tuple namespace_info = ast_->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, obj_name);
     constexpr size_t value_index = 2;
