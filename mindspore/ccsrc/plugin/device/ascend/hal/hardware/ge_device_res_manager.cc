@@ -70,7 +70,7 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
-  if (device_name_in_address != device_context_->device_context_key().device_name_) {
+  if (IsEnableRefMode() && device_name_in_address != device_context_->device_context_key().device_name_) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
                       << ", type name in context:" << device_context_->device_context_key().device_name_;
   }
@@ -125,26 +125,6 @@ void GeDeviceResManager::SwapOut(const void *device_ptr, void *host_ptr, size_t 
 
 std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
   return mem_manager_->MallocContinuousMemFromMemPool(size_list);
-}
-
-DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *const device_ptr, size_t device_size,
-                                                         const string &format, TypeId type_id, const ShapeVector &shape,
-                                                         const UserDataPtr &user_data) const {
-  if (IsEnableRefMode()) {
-    auto device_address = std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                                device_context_->device_context_key_.device_name_,
-                                                                device_context_->device_context_key_.device_id_);
-    device_address->set_host_shape(shape);
-    device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
-    return device_address;
-  } else {
-    auto device_address = std::make_shared<cpu::CPUDeviceAddress>(device_ptr, device_size, format, type_id,
-                                                                  device_context_->device_context_key_.device_name_,
-                                                                  device_context_->device_context_key_.device_id_);
-    device_address->set_host_shape(shape);
-    device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
-    return device_address;
-  }
 }
 
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {

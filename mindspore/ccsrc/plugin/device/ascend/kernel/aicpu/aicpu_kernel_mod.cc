@@ -27,7 +27,6 @@
 #include "ops/lite_op_name.h"
 #include "runtime/mem.h"
 #include "acl/acl_rt.h"
-#include "include/common/utils/convert_utils.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 #include "plugin/device/ascend/kernel/aicpu/aicpu_proto_util.h"
 #include "plugin/device/ascend/hal/device/ascend_data_queue.h"
@@ -39,8 +38,7 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "aicpu/common/aicpu_task_struct.h"
 #include "external/graph/types.h"
-using AicpuTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::AicpuTaskInfo>;
-using EventWaitTaskInfoPtr = std::shared_ptr<mindspore::ge::model_runner::EventWaitTaskInfo>;
+
 namespace mindspore {
 namespace kernel {
 namespace {
@@ -432,9 +430,9 @@ bool AicpuOpKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
 
 bool AicpuOpKernelMod::IsNeedUpdateOutputShapeAndSize() {
   if (IsOneOfComputeDepend(kernel_name_)) {
-    is_need_retrieve_output_shape_ = true;
+    return true;
   }
-  return is_need_retrieve_output_shape_;
+  return false;
 }
 
 void AicpuOpKernelMod::UpdateOutputShapeAndSize(const std::vector<KernelTensor *> &inputs,
@@ -468,6 +466,10 @@ void AicpuOpKernelMod::UpdateOutputShapeAndSize(const std::vector<KernelTensor *
                         << " contains negative value.";
     }
     outputs[i]->SetShapeVector(shape);
+    size_t dtype_byte = GetTypeByte(TypeIdToType(outputs[i]->dtype_id()));
+    size_t update_size =
+      LongToSize(std::accumulate(shape.begin(), shape.end(), dtype_byte, std::multiplies<int64_t>()));
+    outputs[i]->set_size(update_size);
   }
 }
 

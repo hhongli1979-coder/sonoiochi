@@ -1005,6 +1005,7 @@ void GraphScheduler::Optimize(const ActorSetPtr &actor_set) const {
   }
   optimizer->AddPass(std::make_shared<BatchDataArrowFusion>());
   optimizer->Optimize(actor_set);
+  any_type_graph_scheduler_.Optimize(actor_set, graph_output_to_actor_);
 }
 
 std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const GraphCompilerInfo &graph_compiler_info,
@@ -1490,7 +1491,9 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
     // The gather of linking data arrows of kernel by the different from kernel type.
     LinkDataArrow(to_actor, graph_compiler_info, graph, from_kernel_with_output_idx, to_kernel_with_input_idx);
   }
-
+  if (graph->is_any_type_input()) {
+    return;
+  }
   // Foreach the execution order to add the auto monad device tensor stores.
   auto &execution_order = graph->execution_order();
   (void)std::for_each(execution_order.begin(), execution_order.end(), [&](const CNodePtr &kernel) {
@@ -2289,8 +2292,8 @@ void GraphScheduler::LinkControlArrowByExecutionOrder(const KernelGraphPtr &grap
     if ((last_actor != nullptr) && (to_actor != nullptr)) {
       SchedulerHelper::AddControlArrow(last_actor, to_actor);
     } else {
-      MS_LOG(INFO) << "Skip add control arrow, from kernel: " << execution_order[i - 1]->fullname_with_scope()
-                   << ", to kernel: " << to_kernel->fullname_with_scope();
+      MS_LOG(WARNING) << "Skip add control arrow, from kernel: " << execution_order[i - 1]->fullname_with_scope()
+                      << ", to kernel: " << to_kernel->fullname_with_scope();
     }
     if (to_actor != nullptr) {
       last_actor = to_actor;
@@ -2301,8 +2304,7 @@ void GraphScheduler::LinkControlArrowByExecutionOrder(const KernelGraphPtr &grap
 void GraphScheduler::LinkControlArrowByCommunicationNode(const std::vector<CNodePtr> &communication_nodes,
                                                          const std::vector<KernelGraphPtr> &graphs,
                                                          const GraphCompilerInfo &graph_compiler_info) const {
-  const size_t kCommunicationNodesMinNum = 2;
-  if (communication_nodes.size() < kCommunicationNodesMinNum) {
+  if (communication_nodes.empty()) {
     return;
   }
 

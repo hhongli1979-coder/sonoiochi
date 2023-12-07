@@ -260,7 +260,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
     // Sync value data from device.
     if (!SyncDataFromDeviceToHost()) {
-      MS_LOG(EXCEPTION) << "Sync data form device to host side failed";
+      MS_LOG(EXCEPTION) << "Sync data from device to host side failed";
     }
     return kernel_tensor_value_->GetDataPtr();
   }
@@ -280,7 +280,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
     // Sync value data from device.
     if (!SyncDataFromDeviceToHost()) {
-      MS_LOG(EXCEPTION) << "Sync data form device to host side failed";
+      MS_LOG(EXCEPTION) << "Sync data from device to host side failed";
     }
     return kernel_tensor_value_;
   }
@@ -299,7 +299,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     } else {
       // Sync value data from device.
       if (!SyncDataFromDeviceToHost()) {
-        MS_LOG(ERROR) << "Sync data form device to host side failed";
+        MS_LOG(ERROR) << "Sync data from device to host side failed";
         return std::nullopt;
       }
     }
@@ -332,7 +332,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     } else {
       // Sync value data from device.
       if (!SyncDataFromDeviceToHost()) {
-        MS_LOG(ERROR) << "Sync data form device to host side failed";
+        MS_LOG(ERROR) << "Sync data from device to host side failed";
         return std::nullopt;
       }
     }
@@ -418,6 +418,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // Set device id.
   void set_device_id(uint32_t device_id) { device_id_ = device_id; }
+
+  // Get logical stream id.
+  size_t stream_id() { return stream_id_; }
 
   // Set logical stream id.
   void set_stream_id(size_t stream_id) { stream_id_ = stream_id; }
@@ -567,13 +570,13 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   // The memory size in byte of the KernelTensor.
   size_t size_{0};
 
-  // The device target name, such "GPU","Ascend".
+  // The device target name, such as "GPU","Ascend".
   std::string device_name_;
 
   // Represents the device card id associated with the KernelTensor.
   uint32_t device_id_;
 
-  // The stream index in all stream array managed by Framework, starting form 0.
+  // The stream index in all stream array managed by Framework, starting from 0.
   size_t stream_id_{0};
 
   // User data is the extra data required by the kernel or framework.
@@ -696,7 +699,6 @@ class BACKEND_EXPORT KernelMod {
     const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs,
     const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>());
   // Some kernels, e.g., Unique, can only get its output shape after its computing finished.
-  virtual bool IsNeedRetrieveOutputShape() { return is_need_retrieve_output_shape_; }
   std::vector<KernelTensorPtr> RetrieveOutputShape() {
     SyncOutputShape();
     return outputs_;
@@ -758,7 +760,6 @@ class BACKEND_EXPORT KernelMod {
   std::vector<AddressPtr> outputs_addr_;
 
   // =======================Old member, will deleted after all kernel modified used new interface=================
-  bool is_need_retrieve_output_shape_ = false;
   int32_t task_id_ = -1;
   BaseOperatorPtr op_;
   std::vector<KernelTensorPtr> inputs_;

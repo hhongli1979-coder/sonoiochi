@@ -1691,19 +1691,13 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   if (namespace_info.size() == global_info_size) {
     constexpr size_t flag_index = 3;
     auto syntax_support = namespace_info[flag_index].cast<int32_t>();
-    if (syntax_support == SYNTAX_HYBRID_TYPE) {
-      // For hybrid type function, such as print, the inputs to the function determine whether the call_cnode is
-      // a graph node or the interpret node. If the inputs contain interpret node (not Tensor), the call_cnode will
-      // be interpretive executived. Otherwise, call_cnode will be a graph node.
-      if (args_context.has_interpret_without_internal) {
-        call_cnode->set_interpret(true);
-        if (name_id == "print") {
-          // Ensure the order of print
-          call_cnode = fallback::ConvertCNodeToPyExecuteForPrim(call_cnode->cast<CNodePtr>(), name_id);
-        } else {
-          call_cnode = HandleInterpret(block, call_cnode, node);
-        }
-      }
+    // For print, the inputs to the function determine whether the call_cnode is
+    // a graph node or the interpret node. If the inputs contain interpret node (not Tensor), the call_cnode will
+    // be interpretive executived. Otherwise, call_cnode will be a graph node.
+    if (name_id == "print" && args_context.has_interpret_without_internal) {
+      call_cnode->set_interpret(true);
+      // Ensure the order of print
+      call_cnode = fallback::ConvertCNodeToPyExecuteForPrim(call_cnode->cast<CNodePtr>(), name_id);
       return call_cnode;
     } else if (syntax_support != SYNTAX_SUPPORTED) {
       call_cnode->set_interpret(true);
@@ -2501,6 +2495,14 @@ FunctionBlockPtr Parser::ParseAugAssign(const FunctionBlockPtr &block, const py:
   }
   MS_EXCEPTION_IF_NULL(block->func_graph());
   AnfNodePtr augassign_app = block->func_graph()->NewCNodeInOrder({op_node, target_node, value_node});
+
+  // b += list_x.pop(a)
+  // -->  list_x, b = list_x, b + list_x.pop(a) need renew the list_x.
+  if (IsPopOperation(value_node)) {
+    ProcessPopOperationInAugAssign(block, value_node, target_node, op_node, target_object);
+    return block;
+  }
+
   WriteAssignVars(block, target_object, augassign_app);
   return block;
 }
@@ -3204,7 +3206,11 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   top_block->AddPrevBlock(block);
   // Handle iter attribute.
   py::object iter_node = python_adapter::GetPyObjAttr(generator_node, "iter");
-  AnfNodePtr iter_anf_node = ParseExprNode(block, iter_node);
+  AnfNodePtr origin_iter_anf_node = ParseExprNode(block, iter_node);
+  MS_EXCEPTION_IF_NULL(origin_iter_anf_node);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
+  MS_EXCEPTION_IF_NULL(op_iter);
+  AnfNodePtr iter_anf_node = block->func_graph()->NewCNodeInOrder({op_iter, origin_iter_anf_node});
   MS_EXCEPTION_IF_NULL(iter_anf_node);
 
   // Create header graph.
@@ -3370,7 +3376,11 @@ FunctionBlockPtr Parser::ParseDictCompIter(const FunctionBlockPtr &block, const 
   top_block->AddPrevBlock(block);
   // Handle iter attribute.
   py::object iter_node = python_adapter::GetPyObjAttr(generator_node, "iter");
-  AnfNodePtr iter_anf_node = ParseExprNode(block, iter_node);
+  AnfNodePtr origin_iter_anf_node = ParseExprNode(block, iter_node);
+  MS_EXCEPTION_IF_NULL(origin_iter_anf_node);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
+  MS_EXCEPTION_IF_NULL(op_iter);
+  AnfNodePtr iter_anf_node = block->func_graph()->NewCNodeInOrder({op_iter, origin_iter_anf_node});
   MS_EXCEPTION_IF_NULL(iter_anf_node);
 
   // Create header graph.
@@ -3554,7 +3564,7 @@ AnfNodePtr Parser::ParseJoinedStr(const FunctionBlockPtr &block, const py::objec
     AnfNodePtr str_value = ParseExprNode(block, py_values[i]);
     // If exist interpret node in JoinedStr, all object in py_values will convert to interpret node.
     // Need to parse all elements in py_values in order to put them in local param dict.
-    if (!has_interpret_node && IsPrimitiveCNode(str_value, prim::kPrimPyInterpret)) {
+    if (!has_interpret_node && fallback::CheckInterpretInput(str_value)) {
       has_interpret_node = true;
     }
     (void)value_nodes.emplace_back(str_value);
@@ -4121,6 +4131,22 @@ void Parser::ProcessPopOperation(const FunctionBlockPtr &block, const AnfNodePtr
     WriteAssignVars(block, list_pop_target_obj_, new_list);
   }
   WriteAssignVars(block, target_object, pop_node);
+}
+
+void Parser::ProcessPopOperationInAugAssign(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                            const AnfNodePtr &target_node, const AnfNodePtr &op_node,
+                                            const py::object &target_object) {
+  auto func_graph = block->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto new_list =
+    func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(0))});
+  auto pop_node =
+    func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimTupleGetItem), value_node, NewValueNode(SizeToLong(1))});
+  if (!(ast_->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast_->IsClassMemberOfSelf(list_pop_target_obj_))) {
+    WriteAssignVars(block, list_pop_target_obj_, new_list);
+  }
+  AnfNodePtr augassign_app = block->func_graph()->NewCNodeInOrder({op_node, target_node, pop_node});
+  WriteAssignVars(block, target_object, augassign_app);
 }
 
 // Process a assign statement, such as a = b,  a, b = tuple(xx, xx)

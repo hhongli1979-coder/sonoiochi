@@ -117,7 +117,9 @@ const std::map<std::string, std::vector<std::pair<size_t, TypeId>>> kTransInputD
 const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransAttrDTypeMap = {
   {kResizeBilinearOpName, {{"size", kNumberTypeInt32}}},
   {kSpaceToBatchNDOpName, {{"block_shape", kNumberTypeInt32}}},
-  {kBatchToSpaceNDOpName, {{"block_shape", kNumberTypeInt32}}}};
+  {kBatchToSpaceNDOpName, {{"block_shape", kNumberTypeInt32}}},
+  {kSplitVOpName, {{"split_dim", kNumberTypeInt32}}},
+  {kSplitVDOpName, {{"split_dim", kNumberTypeInt32}}}};
 
 bool IsValidConversion(TypeId src_type, TypeId dst_type) {
   if (src_type == dst_type) {
@@ -742,10 +744,6 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
   if (anf_graph_ == nullptr || anf_graph_->output() == nullptr) {
     error_ = INVALID_ARGUMENT;
     MS_LOG(ERROR) << "Invalid AnfGraph in InitParam.";
-    return *this;
-  }
-
-  if (tensors.empty()) {
     return *this;
   }
 
@@ -2551,9 +2549,10 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
   std::vector<int> ge_tensor_orders =
     GetGeTensorOrders(ge_input_to_ms_input, *dyn_input_sizes, ge_input_size, &new_dyn_input_sizes);
 
+  std::vector<size_t> ms_control_inputs;
   for (size_t i = 1; i < inputs.size(); ++i) {
     if (HasAbstractMonad(inputs[i])) {
-      ge_tensor_orders.push_back(i - kIndex1);
+      ms_control_inputs.push_back(i);
     }
   }
 
@@ -2616,6 +2615,11 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
       DrawOpInput(node, pred, ge_input_idx);
       AddGraphConstInput(handles[0].op);
     }
+  }
+
+  for (size_t ms_control_input : ms_control_inputs) {
+    AnfNodePtr pred = inputs[ms_control_input];
+    SetNodeControlInput(node, pred);
   }
 
   // Set input from attr.
@@ -3836,6 +3840,11 @@ Status DfGraphConvertor::TryConvertValueNodeToMultiConst(const ValueNodePtr node
   }
 
   std::shared_ptr<std::vector<OutHandler>> tuple_items = std::make_shared<std::vector<OutHandler>>();
+  // if the the sequence has only one element which is a scalar, it should be convert to a 1-D Tensor rather than a
+  // 0-D Scalar.
+  if (vec.size() == 1 && !vec[0]->isa<MeTensor>()) {
+    return FAILED;
+  }
   for (size_t i = 0; i < vec.size(); i++) {
     MS_EXCEPTION_IF_NULL(vec[i]);
     GeTensorPtr ge_tensor = nullptr;

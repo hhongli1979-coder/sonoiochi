@@ -270,11 +270,8 @@ void GetOutputBuildInfo(const AnfNodePtr &node, const size_t output_num, const A
 }
 
 void SetOutputIdentityFlag(const AnfNodePtr &node, const std::vector<std::string> &output_formats) {
-  if (common::GetEnv("MS_DEV_FORCE_ACL") != "1") {
-    if (std::any_of(output_formats.begin(), output_formats.end(),
-                    [](const auto &format) { return !AclHelper::CheckDefaultSupportFormat(format); })) {
-      common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
-    }
+  if (common::GetEnv("MS_DEV_FORCE_ACL") != "1" && AclHelper::NeedIdentityFlag(output_formats)) {
+    common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
   }
 }
 
@@ -457,6 +454,11 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node, ErrorAclType *
     return KernelType::UNKNOWN_KERNEL_TYPE;
   }
 
+  if (common::AnfAlgo::IsCommunicationOp(node)) {
+    *err_type = kNormalOp;
+    return HCCL_KERNEL;
+  }
+
   auto info = GeAdapterManager::GetInstance().GetInfo(name, true);
   if (info == nullptr) {
     *err_type = kUnknownOp;
@@ -471,20 +473,12 @@ KernelType AclHelper::GetKernelInfoFromGe(const AnfNodePtr &node, ErrorAclType *
   }
 
   *err_type = kNormalOp;
-  const auto &op_type = info->op_type();
-  if (kHcomOps.find(op_type) != kHcomOps.end()) {
-    return HCCL_KERNEL;
-  }
-
   return ACL_KERNEL;
 }
 
 bool AclHelper::IsInputDtypeSupport(const std::string &kernel_name, TypeId base_type, size_t idx) {
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   MS_EXCEPTION_IF_NULL(info);
-  if (idx >= info->GetNumInputsOfMsOpProto()) {
-    return true;
-  }
   auto input_supported_dtypes = info->input_supported_dtypes();
   if (idx >= info->GetNumInputsOfMsOpProto()) {
     // this branch represent input_attr_map, didn't need check
@@ -705,6 +699,11 @@ bool AclHelper::IsNopNode(const CNodePtr &node) {
                                                       prim::kPrimFlattenGrad->name()};
   auto op_name = common::AnfAlgo::GetCNodeName(node);
   return (nop_nodes.find(op_name) != nop_nodes.end());
+}
+
+bool AclHelper::NeedIdentityFlag(const std::vector<std::string> &formats) {
+  return std::any_of(formats.begin(), formats.end(),
+                     [](const auto &format) { return !AclHelper::CheckDefaultSupportFormat(format); });
 }
 }  // namespace transform
 }  // namespace mindspore

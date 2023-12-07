@@ -27,7 +27,51 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::expander::bprop {
-const auto diag_max_length = 200000000;
+namespace {
+/**
+ * @brief Calculate the shape for gradient of tile to reducing. Cases:
+ *        1. multiples:    [2, 3], shapex:    [4, 5] ==>       [2, 4, 3, 5].
+ *        2. multiples:    [2, 3], shapex: [4, 5, 6] ==> [1, 4, 2, 5, 3, 6].
+ *        3. multiples: [2, 3, 4], shapex:       [5] ==> [2, 1, 3, 1, 4, 5].
+ *
+ * @param multiples Multiples argument for op Tile.
+ * @param shapex Multiples argument for op Tile.
+ * @return std::vector<int64_t> Return shape.
+ */
+std::vector<int64_t> TileShape(const std::vector<int64_t> &multiples, const std::vector<int64_t> &shapex) {
+  int64_t len_multi = static_cast<int64_t>(multiples.size());
+  int64_t len_shape = static_cast<int64_t>(shapex.size());
+  int64_t len_cmp = len_multi - len_shape;
+  auto max_len = std::max(len_multi, len_shape);
+  int64_t i = 0;
+  int64_t j = 0;
+  std::vector<int64_t> res;
+  auto res_sz = static_cast<size_t>(2 * max_len);
+  res.reserve(res_sz);
+  while (i < max_len && j < max_len) {
+    auto idx_i = LongToSize(i);
+    auto idx_j = LongToSize(j);
+    if (len_cmp == 0) {
+      res.push_back(multiples[idx_i]);
+      res.push_back(shapex[idx_j]);
+      i++;
+      j++;
+    } else if (len_cmp > 0) {
+      res.push_back(multiples[idx_i]);
+      res.push_back(1);
+      i++;
+      len_cmp--;
+    } else {
+      res.push_back(1);
+      res.push_back(shapex[idx_j]);
+      j++;
+      len_cmp++;
+    }
+  }
+
+  return res;
+}
+}  // namespace
 
 DEF_PURE_SHAPE_CALC(g_gather_drop_negative)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
@@ -141,7 +185,7 @@ NodePtrList TensorScatterPossibleReplacement(BpropIRBuilder *ib) {
   auto x_indicators = ib->Cast(ib->Equal(x, out), kInt32);
   auto possibly_updated = ib->GatherNd(out, indices);
   auto out_indicators = ib->Cast(ib->Equal(updates, possibly_updated), kInt32);
-  auto input_shape = ib->Shape(x, true);
+  auto input_shape = ib->Shape(x);
   auto scattered_out_indicators = ib->ScatterNd(indices, out_indicators, input_shape);
   auto indicators = ib->Add(x_indicators, scattered_out_indicators);
   auto dx = ib->RealDiv((ib->Mul(dout, (ib->Cast(x_indicators, ib->GetDtype(dout))))),

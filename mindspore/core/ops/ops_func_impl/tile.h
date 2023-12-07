@@ -17,13 +17,13 @@
 #ifndef MINDSPORE_CORE_OPS_OP_FUNC_IMPL_TILE_H
 #define MINDSPORE_CORE_OPS_OP_FUNC_IMPL_TILE_H
 
-#include <memory>
 #include <set>
+#include <utility>
 #include <vector>
 #include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore::ops {
-class TileFuncImpl : public OpFuncImpl {
+class MIND_API TileFuncImpl : public OpFuncImpl {
  public:
   TileFuncImpl() = default;
   ~TileFuncImpl() = default;
@@ -33,6 +33,15 @@ class TileFuncImpl : public OpFuncImpl {
   std::set<int64_t> GetValueDependArgIndices() const override { return {1}; }
 };
 
-using TileFuncImplPtr = std::shared_ptr<TileFuncImpl>;
+/**
+ * @brief Expanding one with heading 1 if it is less than the other. Cases:
+ *        1. shape:       [3], multiples: [2, 2, 2] ==> <[1, 1, 4], [2, 2, 2]>.
+ *        2. shape:    [3, 4], multiples:    [2, 2] ==> <   [3, 4],    [2, 2]>.
+ *        3. shape: [3, 4, 5], multiples:       [2] ==> <[3, 4, 5], [1, 1, 2]>.
+ *
+ * @param shape Pointer for input shape, must be static rank. Will be expanded if need.
+ * @param multiples Pointer for multiples. Will be expanded if need.
+ */
+MIND_API void AdaptShapeAndMultipies(ShapeVector *shape, ShapeVector *multiples);
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_FUNC_IMPL_TILE_H

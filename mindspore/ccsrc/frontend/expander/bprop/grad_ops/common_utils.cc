@@ -454,39 +454,6 @@ std::vector<int64_t> RegenerateOutputShape(const std::vector<int64_t> &x_shp, co
   return out_shp;
 }
 
-std::vector<int64_t> TileShape(const std::vector<int64_t> &multiples, const std::vector<int64_t> &shapex) {
-  int64_t len_multi = static_cast<int64_t>(multiples.size());
-  int64_t len_shape = static_cast<int64_t>(shapex.size());
-  int64_t len_cmp = len_multi - len_shape;
-  auto max_len = std::max(len_multi, len_shape);
-  int64_t i = 0;
-  int64_t j = 0;
-  std::vector<int64_t> res;
-  auto res_sz = static_cast<size_t>(2 * max_len);
-  res.reserve(res_sz);
-  while (i < max_len && j < max_len) {
-    auto idx_i = LongToSize(i);
-    auto idx_j = LongToSize(j);
-    if (len_cmp == 0) {
-      res.push_back(multiples[idx_i]);
-      res.push_back(shapex[idx_j]);
-      i++;
-      j++;
-    } else if (len_cmp > 0) {
-      res.push_back(multiples[idx_i]);
-      res.push_back(1);
-      i++;
-      len_cmp--;
-    } else {
-      res.push_back(1);
-      res.push_back(shapex[idx_j]);
-      j++;
-      len_cmp++;
-    }
-  }
-  return res;
-}
-
 std::vector<int64_t> InvertPermutation(const std::vector<int64_t> &perm) {
   std::vector<int64_t> check_perm(perm);
   std::vector<int64_t> res(perm);
@@ -523,16 +490,22 @@ DEF_PURE_SHAPE_CALC(reduce_shape_shapecalc)
     auto x_shape = inputs.at(0);
     auto axis_value = inputs.at(1);
     auto r_shape = ReduceShape(x_shape, axis_value);
-    return {r_shape};
+    auto scaling = TupleDiv(x_shape, r_shape);
+    return {r_shape, scaling};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
-    return {IsDynamicRank(inputs.at(0)) ? -1 : static_cast<int64_t>(inputs.at(0).size())};
+    int64_t x_rank = IsDynamicRank(inputs.at(0)) ? -1 : static_cast<int64_t>(inputs.at(0).size());
+    return {x_rank, x_rank};
   });
 NodePtr SumGrad(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const NodePtr &dout, const bool keep_dims) {
   auto grad = dout;
+  auto calc_res = ib->ShapeCalc(reduce_shape_shapecalc, {x, axis}, {1});
   if (!keep_dims) {
-    auto calc_res = ib->ShapeCalc(reduce_shape_shapecalc, {x, axis}, {1});
     grad = ib->Reshape(grad, ib->TensorToTuple(calc_res[0]));
+  }
+  auto tile_scaling = calc_res[1];
+  if (tile_scaling->isa<ValueNode>() || IsDynamic(x->shape())) {
+    return ib->Tile(grad, tile_scaling);
   }
   return ib->BroadcastTo(grad, x);
 }
