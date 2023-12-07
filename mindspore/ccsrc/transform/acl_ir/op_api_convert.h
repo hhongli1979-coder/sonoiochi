@@ -476,6 +476,12 @@ inline aclBoolArray *ConvertKernelTensor<aclBoolArray *>(mindspore::kernel::Kern
   return converter.CreateBoolArray(tensor->GetValueWithCheck<std::vector<uint8_t>>());
 }
 
+template <>
+inline aclDataType ConvertKernelTensor<aclDataType>(mindspore::kernel::KernelTensor *tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  return AclConverter::ConvertType(tensor->dtype_id());
+}
+
 inline void Release(aclTensor *p) {
   static const auto aclDestroyTensor = GET_OP_API_FUNC(aclDestroyTensor);
   if (aclDestroyTensor == nullptr) {
