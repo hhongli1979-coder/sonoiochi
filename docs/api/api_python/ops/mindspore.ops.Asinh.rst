@@ -3,12 +3,15 @@ mindspore.ops.Asinh
 
 .. py:class:: mindspore.ops.Asinh
 
-    逐元素计算输入Tensor的反双曲正弦值。
+    .. code-block::
+        
+        prim = ops.Asinh()
+        out = prim(x)
+        
+    等价于
 
-    更多细节请参考 :func:`mindspore.ops.asinh` 。
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - 输入Tensor，其秩应小于8。
-
-    输出：
-        Tensor，shape和数据类型与输入 `x` 相同。
+        ops.asinh(x)
+        
+    更多详情请查看： :func:`mindspore.ops.asinh` 。

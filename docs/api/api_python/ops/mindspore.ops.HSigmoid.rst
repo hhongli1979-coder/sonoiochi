@@ -1,14 +1,17 @@
 mindspore.ops.HSigmoid
-=======================
+======================
 
 .. py:class:: mindspore.ops.HSigmoid
 
-    分段性逼近激活函数。
+    .. code-block::
+        
+        prim = ops.HSigmoid()
+        out = prim(input_x)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.hardsigmoid`。
+    .. code-block::
 
-    输入：
-        - **input_x** (Tensor) - 输入Tensor。
-
-    输出：
-        Tensor，数据类型和shape与 `input_x` 相同。
+        ops.hsigmoid(input_x)
+        
+    更多详情请查看： :func:`mindspore.ops.hsigmoid` 。

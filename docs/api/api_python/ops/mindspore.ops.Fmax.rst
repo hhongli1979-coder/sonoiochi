@@ -8,4 +8,4 @@ mindspore.ops.Fmax
     .. warning::
         这是一个实验性API，后续可能修改或删除。
 
-    详情请查看 :func:`mindspore.ops.fmax` 。
+    更多详情请查看 :func:`mindspore.ops.fmax` 。

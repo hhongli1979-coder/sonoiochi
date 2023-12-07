@@ -1,18 +1,17 @@
-﻿mindspore.ops.Square
-=====================
+mindspore.ops.Square
+====================
 
 .. py:class:: mindspore.ops.Square
 
-    逐元素计算输入Tensor的平方。
+    .. code-block::
+        
+        prim = ops.Square()
+        out = prim(x)
+        
+    等价于
 
-    .. math::
-        out_{i} = (x_{i})^2
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - 输入Tensor。
-
-    输出：
-        Tensor，数据类型和shape与 `x` 相同。
-
-    异常：
-        - **TypeError** - 如果 `x` 不是Tensor。
+        ops.square_(x)
+        
+    更多详情请查看： :func:`mindspore.ops.square_` 。

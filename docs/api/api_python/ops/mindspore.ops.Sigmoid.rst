@@ -3,12 +3,15 @@ mindspore.ops.Sigmoid
 
 .. py:class:: mindspore.ops.Sigmoid
 
-    Sigmoid激活函数，逐元素计算Sigmoid激活函数。
+    .. code-block::
+        
+        prim = ops.Sigmoid()
+        out = prim(x)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.sigmoid`。
+    .. code-block::
 
-    输入：
-        - **input_x** (Tensor) - 任意维度的Tensor。
-
-    输出：
-        Tensor，数据类型和shape与 `input_x` 的相同。
+        ops.sigmoid(x)
+        
+    更多详情请查看： :func:`mindspore.ops.sigmoid` 。

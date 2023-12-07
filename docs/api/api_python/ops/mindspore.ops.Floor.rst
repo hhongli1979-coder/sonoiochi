@@ -1,17 +1,17 @@
 mindspore.ops.Floor
-====================
+===================
 
 .. py:class:: mindspore.ops.Floor
 
-    向下取整函数。
+    .. code-block::
+        
+        prim = ops.Floor()
+        out = prim(x)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.floor`。
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - 输入Tensor。支持数据类型：
-
-          - Ascend： float16、float32。
-          - GPU/CPU： float16、float32、float64。
-
-    输出：
-        Tensor，与输入 `x` 具有相同的shape。
+        ops.floor(x)
+        
+    更多详情请查看： :func:`mindspore.ops.floor` 。

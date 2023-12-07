@@ -1,14 +1,17 @@
 mindspore.ops.HSwish
-=====================
+====================
 
 .. py:class:: mindspore.ops.HSwish
 
-    Hard Swish激活函数。
+    .. code-block::
+        
+        prim = ops.HSwish()
+        out = prim(x)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.hardswish`。
+    .. code-block::
 
-    输入：
-        - **input_x** (Tensor) - 输入Tensor。
-
-    输出：
-        Tensor，数据类型和shape与 `input_x` 相同。
+        ops.hardswish_(x)
+        
+    更多详情请查看： :func:`mindspore.ops.hardswish_` 。

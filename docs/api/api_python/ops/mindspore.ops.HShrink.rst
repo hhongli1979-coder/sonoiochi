@@ -3,15 +3,15 @@ mindspore.ops.HShrink
 
 .. py:class:: mindspore.ops.HShrink(lambd=0.5)
 
-    Hard Shrink激活函数。
+    .. code-block::
+        
+        prim = ops.HShrink(lambd)
+        out = prim(x)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.hardshrink`。
+    .. code-block::
 
-    参数：
-        - **lambd** (float，可选) - Hard Shrink公式定义的阈值 :math:`\lambda` 。默认值： ``0.5`` 。
-
-    输入：
-        - **input_x** (Tensor) - Hard Shrink的输入，数据类型为float16或float32。
-
-    输出：
-        Tensor，shape和数据类型与输入 `input_x` 相同。
+        ops.hshrink(x, lambd)
+        
+    更多详情请查看： :func:`mindspore.ops.hshrink` 。

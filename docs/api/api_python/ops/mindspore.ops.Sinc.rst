@@ -1,11 +1,17 @@
 mindspore.ops.Sinc
-===================
+==================
 
 .. py:class:: mindspore.ops.Sinc
 
-    逐元素计算输入Tensor的数学正弦函数。
+    .. code-block::
+        
+        prim = ops.Sinc()
+        out = prim(input)
+        
+    等价于
 
-    .. warning::
-        这是一个实验性API，后续可能修改或删除。
+    .. code-block::
 
-    详情请查看 :func:`mindspore.ops.sinc` 。
+        ops.sinc(input)
+        
+    更多详情请查看： :func:`mindspore.ops.sinc` 。

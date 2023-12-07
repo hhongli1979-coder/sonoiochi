@@ -1,14 +1,17 @@
 mindspore.ops.Round
-====================
+===================
 
 .. py:class:: mindspore.ops.Round
 
-    逐元素返回Tensor最接近的整数值。
-    
-    更多参考详见 :func:`mindspore.ops.round`。
+    .. code-block::
+        
+        prim = ops.Round()
+        out = prim(x)
+        
+    等价于
 
-    输入：
-        - **x** (Tensor) - 输入Tensor。
+    .. code-block::
 
-    输出：
-        Tensor，shape和数据类型与输入 `x` 相同。
+        ops.round(x)
+        
+    更多详情请查看： :func:`mindspore.ops.round` 。
