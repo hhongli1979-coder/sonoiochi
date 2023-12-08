@@ -1,0 +1,102 @@
+# Copyright 2020 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+"""Dynamic Profiler Callback class."""
+
+import threading
+import socket
+import os
+import mindspore as ms
+
+from mindspore.train.callback._callback import Callback
+
+
+class ProfilerMonitor(Callback):
+    """
+    Monitor the profiler in train.
+    """
+
+    def __init__(self, **kwargs):
+        super(ProfilerMonitor, self).__init__()
+        self.output_path = './data_step'
+        rank_id = int(os.getenv('RANK_ID', '0'))
+        self.sock = [0] * 8
+        self.thread = [0] * 8
+        self.sock_path = [0] * 8
+        self.LISTEN = [True] * 8
+        self.sock_path[rank_id] = './ms' + str(rank_id) + '.sock'
+        self.sock[rank_id] = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock[rank_id].bind(self.sock_path[rank_id])
+        self.sock[rank_id].listen(1)
+        self.thread = threading.Thread(target=self.listen_thread, args=())
+        self.thread.start()
+
+        self.profiler = ms.Profiler(start_profile=False, output_path=os.path.join(self.output_path, 'current'))
+        self.begin_label = 0
+        self.analyze_label = 0
+        self.step = 2
+
+    def on_train_step_begin(self, run_context):
+        if self.begin_label >= 1:
+            self.begin = True
+            print("profiler start")
+        else:
+            print("profiler no start")
+            self.begin = False
+
+    def on_train_step_end(self, run_context):
+        cb_params = run_context.original_args()
+        epoch_num = cb_params.cur_epoch_num
+        step_num = cb_params.cur_step_num
+        sink_size = int(step_num/epoch_num)
+        if self.begin:
+            if self.analyzelabel:
+                self.begin_label -= sink_size
+
+    def listen_thread(self):
+        """
+        function for creating listening thread using socket.
+        """
+        rank_id = int(os.getenv('RANK_ID', '0'))
+        while self.LISTEN[rank_id]:
+            connection, _ = self.sock[rank_id].accept()
+            data = connection.recv(1024)
+            if data:
+                split_data = data.decode().split()
+                if split_data[-1] == 'stoplisten':
+                    connection.sendall(b'stoplisten command receive')
+                    connection.close()
+                    self.sock[rank_id].close()
+                    os.remove(self.sock_path[rank_id])
+                    self.LISTEN = False
+                    break
+                cmd, self.step, analyze = split_data[-3:]
+                if cmd == 'userstart':
+                    connection.sendall(b'userstart command receive')
+                    self.begin_label = int(self.step)
+                    step_path = os.path.join(self.output_path, str(self.begin_label))
+                    if not os.path.exists(step_path):
+                        os.mkdir(step_path)
+                elif cmd == 'userstop':
+                    connection.sendall(b'userstop command receive')
+                    self.begin_label = 0
+                elif cmd == 'check':
+                    connection.sendall(b'check command receive')
+                else:
+                    connection.sendall(b'Unknown command')
+                if analyze == 'analyze':
+                    self.analyzelabel = True
+                else:
+                    connection.sendall(b'Unknown command')
+            connection.close()
