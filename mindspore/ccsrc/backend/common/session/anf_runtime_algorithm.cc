@@ -235,7 +235,7 @@ size_t AnfRuntimeAlgorithm::GetOutputTensorNum(const AnfNodePtr &node) {
     }
     res = GetOutputTensorNumByKernelInfo(node);
   } else if (type->isa<TypeNone>()) {
-    res = 1;
+    res = 0;
   } else if (type->isa<CSRTensorType>()) {
     // Currently, CSRTensor only supports 2-D matrix (shape has 2 values). 5 outputs = 3 Tensors + 2 shape values.
     constexpr size_t kCSRTensorOutputNum = 5;
@@ -267,7 +267,7 @@ size_t AnfRuntimeAlgorithm::GetOutputNumWithoutKernelInfo(const AnfNodePtr &node
   } else if (type->isa<Tuple>() || type->isa<List>()) {
     res = 1;
   } else if (type->isa<TypeNone>()) {
-    res = 1;
+    res = 0;
   } else if (type->isa<CSRTensorType>()) {
     // Currently, CSRTensor only supports 2-D matrix (shape has 2 values). 5 outputs = 3 Tensors + 2 shape values.
     constexpr size_t kCSRTensorOutputNum = 5;
