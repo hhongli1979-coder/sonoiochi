@@ -828,11 +828,6 @@ void PipelineTransformer::ParameterColoring() {
       parameter_color_map_[parameter] = parameter_stage;
       continue;
     }
-    MS_EXCEPTION_IF_NULL(param_info);
-    auto requires_grad = param_info->requires_grad();
-    if (!parameter_stage.empty() && *parameter_stage.begin() == stage_ && !virtual_param_ && requires_grad) {
-      virtual_param_ = parameter;
-    }
     parameter_color_map_[parameter] = parameter_stage;
   }
 }
@@ -997,7 +992,8 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   if (node->isa<Parameter>()) {
     recv_input = {NewValueNode(recv_op), node};
   } else {
-    recv_input = {NewValueNode(recv_op), virtual_param_};
+    auto recv_tensor = TensorConstructUtils::CreateZerosTensor(kFloat16, {1});
+    recv_input = {NewValueNode(recv_op), NewValueNode(recv_tensor)};
   }
   auto recv = graph->NewCNode(recv_input);
   if (is_param) {
@@ -1363,25 +1359,9 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchSend(const AnfNodePtr &node, b
   std::vector<AnfNodePtr> depends;
   AnfNodePtr send_input;
   if (pipeline_param) {
-    auto param = node->user_data<AnfNode>(INPUT_PARAM);
-    MS_EXCEPTION_IF_NULL(param);
-    auto params = shared_cell_->parameters();
-    auto iter = std::find(params.begin(), params.end(), param);
-    if (iter != params.end()) {
-      auto input_pos = std::distance(params.begin(), iter) + 1;
-      auto &front = shared_cell_users_.front();
-      MS_EXCEPTION_IF_NULL(front);
-      const auto &user = front->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(user);
-      send_input = user->input(input_pos);
-    } else {
-      const auto &cnode = node->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(cnode);
-      send_input = cnode->input(INDEX_ONE);
-    }
-    MS_EXCEPTION_IF_NULL(send_input);
+    auto recv_tensor = TensorConstructUtils::CreateZerosTensor(kFloat16, {1});
     auto value = MakeValue(int64_t(0));
-    (void)(depends.emplace_back(GenNewSendFromOld(node, send_input, value)));
+    (void)(depends.emplace_back(GenNewSendFromOld(node, NewValueNode(recv_tensor), value)));
     return depends;
   }
   for (auto &user : shared_cell_users_) {
@@ -1514,7 +1494,8 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchRecv(const AnfNodePtr &node, b
     MS_EXCEPTION_IF_NULL(cuser);
     auto value = cuser->GetPrimalAttr(MICRO);
     MS_EXCEPTION_IF_NULL(value);
-    recv = GenNewRecvFromOld(node, virtual_param_, value);
+    auto recv_tensor = TensorConstructUtils::CreateZerosTensor(kFloat16, {1});
+    recv = GenNewRecvFromOld(node, NewValueNode(recv_tensor), value);
     (void)(recvs.emplace_back(recv));
   }
   return recvs;
@@ -1816,6 +1797,112 @@ void PipelineTransformer::ModifyParameterList() {
   auto del_num = parameters.size() - parameter_list.size();
   root_->set_fv_param_count(root_->fv_param_count() - del_num);
   manager_->SetParameters(root_, parameter_list);
+}
+
+static AnfNodePtr GetDout(const AnfNodePtr &node, const NodeUsersMap &node_users_map) {
+  auto node_usrs = node_users_map.at(node);
+  for (auto &node_user_pair : node_usrs) {
+    auto node_usr = node_user_pair.first->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(node_usr, prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    auto index = GetTupleGetItemIndex(node_usr);
+    if (index != 1) {
+      continue;
+    }
+    auto get_item_usrs = node_users_map.at(node_usr);
+    if (get_item_usrs.size() != 1) {
+      MS_LOG(WARNING) << "Get Multi grad usrs. Use first.";
+    }
+    return get_item_usrs.begin()->first;
+  }
+  return nullptr;
+}
+
+bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (parallel_mode != kAutoParallel && parallel_mode != kSemiAutoParallel) {
+    return false;
+  }
+  if (root->has_flag("HasAttached")) {
+    return false;
+  }
+  root->set_flag("HasAttached", true);
+  auto manager = root->manager();
+  auto ret_after = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret_after);
+  auto all_nodes = DeepScopedGraphSearch(ret_after);
+  const auto &node_users_map = manager->node_users();
+  std::vector<AnfNodePtr> make_tuple_input = {NewValueNode(prim::kPrimMakeTuple)};
+  FuncGraphPtr main_graph;
+  FuncGraphPtr grad_graph;
+  for (auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!IsValueNode<FuncGraph>(cnode->input(0))) {
+      continue;
+    }
+    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    auto sub_graph_output = graph->output();
+    if (!IsPrimitiveCNode(sub_graph_output, prim::kPrimMakeTuple)) {
+      continue;
+    }
+    auto csub_graph_output = sub_graph_output->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(csub_graph_output->input(1), prim::kPrimReceive)) {
+      continue;
+    }
+    auto call_node_input = cnode->input(1);
+    if (!IsValueNode<tensor::Tensor>(call_node_input)) {
+      continue;
+    }
+    auto call_node_users = node_users_map.at(node);
+    if (call_node_users.size() != 1) {
+      continue;
+    }
+    auto usr_node = call_node_users.begin()->first;
+    if (!IsPrimitiveCNode(usr_node, prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    auto get_item_usrs = node_users_map.at(usr_node);
+    std::vector<AnfNodePtr> addn_input = {NewValueNode(prim::kPrimAddN)};
+    main_graph = node->func_graph();
+    for (auto &get_item_usr_pair : get_item_usrs) {
+      auto get_item_usr = get_item_usr_pair.first;
+      auto grad_node = GetDout(get_item_usr, node_users_map);
+      if (grad_graph == nullptr) {
+        grad_graph = grad_node->func_graph();
+      } else {
+        if (grad_graph != grad_node->func_graph()) {
+          MS_LOG(EXCEPTION) << "Wrong Grad graph.";
+        }
+      }
+      std::vector<AnfNodePtr> new_get_item_input = {NewValueNode(prim::kPrimTupleGetItem), grad_node,
+                                                    NewValueNode(MakeValue(SizeToLong(get_item_usr_pair.second)))};
+      auto new_get_item = grad_graph->NewCNode(new_get_item_input);
+      addn_input.emplace_back(new_get_item);
+    }
+    AnfNodePtr temp;
+    if (addn_input.size() > 2) {
+      temp = grad_graph->NewCNode(addn_input);
+    } else {
+      temp = addn_input.at(1);
+    }
+    std::vector<AnfNodePtr> send_grad_fn_input = {NewValueNode(prim::kPrimTupleGetItem), node,
+                                                  NewValueNode(MakeValue(int64_t(1)))};
+    auto send_grad_fn = main_graph->NewCNode(send_grad_fn_input);
+    auto call_grad_node = grad_graph->NewCNode({send_grad_fn, temp});
+    make_tuple_input.emplace_back(call_grad_node);
+  }
+  if (make_tuple_input.size() <= 1) {
+    return false;
+  }
+  auto make_tuple = grad_graph->NewCNode(make_tuple_input);
+  std::vector<AnfNodePtr> attach_node_input = {NewValueNode(prim::kPrimDepend), grad_graph->output(), make_tuple};
+  auto attach_node = grad_graph->NewCNode(attach_node_input);
+  manager->Replace(grad_graph->output(), attach_node);
+  return true;
 }
 }  // namespace parallel
 }  // namespace mindspore
