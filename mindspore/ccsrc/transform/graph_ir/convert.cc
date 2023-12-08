@@ -115,7 +115,9 @@ const std::map<std::string, std::vector<std::pair<std::string, TypeId>>> kTransA
   {kResizeNearestNeighborOpName, {{"size", kNumberTypeInt32}}},
   {kResizeBilinearOpName, {{"size", kNumberTypeInt32}}},
   {kSpaceToBatchNDOpName, {{"block_shape", kNumberTypeInt32}}},
-  {kBatchToSpaceNDOpName, {{"block_shape", kNumberTypeInt32}}}};
+  {kBatchToSpaceNDOpName, {{"block_shape", kNumberTypeInt32}}},
+  {kSplitVOpName, {{"split_dim", kNumberTypeInt32}}},
+  {kSplitVDOpName, {{"split_dim", kNumberTypeInt32}}}};
 
 bool IsValidConversion(TypeId src_type, TypeId dst_type) {
   if (src_type == dst_type) {
@@ -251,9 +253,9 @@ int64_t GetDynInputNum(const OpAdapterPtr &adpt, bool is_call, std::vector<int64
       // which should not be members of input args, so the dyn_input_num need to minus 2 in default.
       if (IsPrimitiveCNode(input, prim::kPrimUpdateState)) {
         // For PartitionedCall, Monod should not be a member of input args, so here dyn_input_num need to minus 3.
-        dyn_input_num = input_size - 3;
+        dyn_input_num = static_cast<int64_t>(input_size) - 3;
       } else {
-        dyn_input_num = input_size - 2;
+        dyn_input_num = static_cast<int64_t>(input_size) - 2;
       }
       return dyn_input_num;
     }
@@ -363,16 +365,39 @@ void GetUnfoldInput(const AnfNodePtr &node, std::vector<AnfNodePtr> *unfold_node
 
 bool IsNestedTuple(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  CNodePtr cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto inputs = cnode->inputs();
-  for (size_t idx = 1; idx < inputs.size(); ++idx) {
-    auto input = inputs[idx];
-    if (IsTupleInput(input)) {
-      return true;
-    }
+
+  auto abs = node->abstract();
+  if (abs != nullptr && abs->isa<abstract::AbstractSequence>()) {
+    auto abs_seq = abs->cast_ptr<abstract::AbstractSequence>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
+    const auto &elements = abs_seq->elements();
+    bool is_nested = std::any_of(elements.begin(), elements.end(), [](const AbstractBasePtr &item) {
+      return item != nullptr && item->isa<abstract::AbstractSequence>();
+    });
+
+    MS_LOG(DEBUG) << "Node: " << node->fullname_with_scope() << " is nested tuple: " << is_nested
+                  << ", debug name: " << node->DebugString() << ".";
+
+    return is_nested;
   }
+
   return false;
+}
+
+std::vector<int> GetGeTensorOrders(const mindspore::HashMap<int, int> &ge_input_to_ms_input,
+                                   const std::vector<int64_t> &dyn_input_sizes, const int &ge_input_size,
+                                   std::vector<int64_t> *new_dyn_input_sizes) {
+  std::vector<int> ge_tensor_orders(ge_input_size, -1);
+  for (int ge_idx = 0; ge_idx < ge_input_size; ++ge_idx) {
+    int ms_idx = ge_input_to_ms_input.at(ge_idx);
+    new_dyn_input_sizes->at(ge_idx) = dyn_input_sizes[ms_idx];
+    int begin_idx = 0;
+    for (int i = 0; i < ms_idx; ++i) {
+      begin_idx += dyn_input_sizes[i] == -1 ? 1 : dyn_input_sizes[i];
+    }
+    ge_tensor_orders[ge_idx] = begin_idx;
+  }
+  return ge_tensor_orders;
 }
 }  // namespace
 
@@ -629,7 +654,8 @@ bool DfGraphConvertor::NodeInputKeepUpdate(const FuncGraphManagerPtr &manager, c
     return true;
   }
   const auto &node_users = manager->node_users();
-  std::vector<PrimitivePtr> vec{prim::kPrimAssign, prim::kPrimKVCacheMgr};
+  std::vector<PrimitivePtr> vec{prim::kPrimAssign, prim::kPrimKVCacheMgr, prim::kPrimScatterUpdate,
+                                prim::kPrimPromptKVCache, prim::kPrimDecoderKVCache};
   auto user_it = node_users.find(node);
   if (user_it != node_users.end()) {
     auto &users = user_it->second;
@@ -644,11 +670,23 @@ bool DfGraphConvertor::NodeInputKeepUpdate(const FuncGraphManagerPtr &manager, c
   return false;
 }
 
+void DfGraphConvertor::JudgeParamTransType(const bool &node_will_update, bool *as_ref_data, bool *as_constant) const {
+  if (ref_mode_) {
+    if ((ref_mode_type_ == RefModeFlag::kRefModeAll || node_will_update) && !export_air_) {
+      *as_ref_data = true;
+    } else {  // When only variable will be treated as RefData, constant Parameter will be treated as Constant
+      *as_constant = true;
+    }
+  } else if (!training_ && !node_will_update) {
+    // parameter will be updated, lite inference mode will treat as variables
+    *as_constant = true;
+  }
+}
+
 void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
   int index = 0;
   std::vector<Operator> init_input;
-  auto manager = Manage(anf_graph_, true);
-  MS_EXCEPTION_IF_NULL(manager);
+  MS_EXCEPTION_IF_NULL(graph_manager_);
   auto &infer_need_update_parameter_names =
     Singleton<mindspore::device::ascend::InferNeedUpdateParaNames>::Instance().GetInferParameterNames();
   for (const auto &it : tensors) {
@@ -672,25 +710,16 @@ void DfGraphConvertor::InitParamWithData(const TensorOrderMap &tensors) {
       MS_LOG(EXCEPTION) << "Can not find op for node " << node->ToString() << ".";
     }
 
-    auto desc =
-      TransformUtil::GetGeTensorDesc(it.second->shape_c(), it.second->data_type(), SelectParamOriFormat(manager, node));
+    auto desc = TransformUtil::GetGeTensorDesc(it.second->shape_c(), it.second->data_type(),
+                                               SelectParamOriFormat(graph_manager_, node));
     if (desc == nullptr) {
       MS_LOG(WARNING) << "Create const " << name << " output descriptor failed!";
       continue;
     }
+    auto node_will_update = NodeInputKeepUpdate(graph_manager_, node);
     bool as_ref_data = false;
     bool as_constant = false;
-    auto node_will_update = NodeInputKeepUpdate(manager, node);
-    if (ref_mode_) {
-      if ((ref_mode_type_ == RefModeFlag::kRefModeAll || node_will_update) && !export_air_) {
-        as_ref_data = true;
-      } else {  // When only variable will be treated as RefData, constant Parameter will be treated as Constant
-        as_constant = true;
-      }
-    } else if (!training_ && !node_will_update) {
-      // parameter will be updated, lite inference mode will treat as variables
-      as_constant = true;
-    }
+    JudgeParamTransType(node_will_update, &as_ref_data, &as_constant);
     if (as_ref_data) {
       StorageFormatConvertor::SetupStorageFormat(anf_graph_, node, desc);
       auto variable = std::make_shared<RefData>(name);
@@ -761,10 +790,6 @@ DfGraphConvertor &DfGraphConvertor::InitParam(const TensorOrderMap &tensors) {
   if (anf_graph_ == nullptr || anf_graph_->output() == nullptr) {
     error_ = INVALID_ARGUMENT;
     MS_LOG(ERROR) << "Invalid AnfGraph in InitParam.";
-    return *this;
-  }
-
-  if (tensors.empty()) {
     return *this;
   }
 
@@ -942,7 +967,7 @@ DfGraphConvertor &DfGraphConvertor::ConvertAllNode() {
     // Ref mode need build all node(cnode && parameter).
     for (auto &p : anf_graph_->parameters()) {
       if (std::find(nodes.begin(), nodes.end(), p) == nodes.end()) {
-        MS_LOG(WARNING) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
+        MS_LOG(INFO) << "Parameter " << p->DebugString() << " cannot found in toposort lists.";
         nodes.push_back(p);
       }
     }
@@ -2116,7 +2141,7 @@ void DfGraphConvertor::UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr
   }
   auto para = it->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(para);
-  std::string format = kOpFormat_DEFAULT;
+  std::string format = SelectParamOriFormat(graph_manager_, it);
   std::string param_debug_info = para->DebugString();
   auto param_format = param_format_.find(param_debug_info);
   if (param_format != param_format_.end()) {
@@ -2170,7 +2195,7 @@ void DfGraphConvertor::UpdateDataOpDesc(const AnfNodePtr &it, const OperatorPtr 
   std::ostringstream buf;
   buf << "[" << shape << "]";
   MS_LOG(INFO) << "input shape is " << buf.str() << ", type is " << me_type;
-  std::string format = kOpFormat_DEFAULT;
+  std::string format = SelectParamOriFormat(graph_manager_, it);
   if (it->isa<Parameter>()) {
     auto param = it->cast<ParameterPtr>();
     std::string param_name = param->DebugString();
@@ -2597,20 +2622,13 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
     }
   }
   std::vector<int64_t> new_dyn_input_sizes(ge_input_size, -1);
-  std::vector<int> ge_tensor_orders(ge_input_size, -1);
-  for (int ge_idx = 0; ge_idx < ge_input_size; ++ge_idx) {
-    int ms_idx = ge_input_to_ms_input.at(ge_idx);
-    new_dyn_input_sizes[ge_idx] = dyn_input_sizes->at(ms_idx);
-    int begin_idx = 0;
-    for (int i = 0; i < ms_idx; ++i) {
-      begin_idx += dyn_input_sizes->at(i) == -1 ? 1 : dyn_input_sizes->at(i);
-    }
-    ge_tensor_orders[ge_idx] = begin_idx;
-  }
+  std::vector<int> ge_tensor_orders =
+    GetGeTensorOrders(ge_input_to_ms_input, *dyn_input_sizes, ge_input_size, &new_dyn_input_sizes);
 
+  std::vector<size_t> ms_control_inputs;
   for (size_t i = 1; i < inputs.size(); ++i) {
     if (HasAbstractMonad(inputs[i])) {
-      ge_tensor_orders.push_back(i - kIndex1);
+      ms_control_inputs.push_back(i);
     }
   }
 
@@ -2649,7 +2667,7 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
       }
       size_t dyn_input_begin_idx = 0;
       for (size_t i = 0; i < IntToSize(ge_input_idx); ++i) {
-        dyn_input_begin_idx += new_dyn_input_sizes[i] == -1 ? 1 : new_dyn_input_sizes[i];
+        dyn_input_begin_idx += new_dyn_input_sizes[i] == -1 ? 1 : static_cast<size_t>(new_dyn_input_sizes[i]);
       }
       ret = adpt->setInput(src, SizeToInt(ms_input_idx), std::make_shared<std::vector<OutHandler>>(handles), true,
                            dyn_input_begin_idx);
@@ -2668,6 +2686,11 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
       DrawOpInput(node, pred, ge_input_idx);
       AddGraphConstInput(handles[0].op);
     }
+  }
+
+  for (size_t ms_control_input : ms_control_inputs) {
+    AnfNodePtr pred = inputs[ms_control_input];
+    SetNodeControlInput(node, pred);
   }
 
   // Set input from attr.
@@ -2742,7 +2765,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
         handles.insert(handles.end(), dyn_input_handle.begin(), dyn_input_handle.end());
       }
       ret = adpt->setInput(src, SizeToInt(real_input_idx), std::make_shared<std::vector<OutHandler>>(handles));
-      input_idx += dyn_input_num;
+      input_idx += static_cast<size_t>(dyn_input_num);
     } else {
       if (handles.size() != 1) {
         MS_LOG(EXCEPTION) << "Input handles size " << handles.size() << " is not equal to 1, "
@@ -3470,7 +3493,12 @@ void DfGraphConvertor::ConvertLoad(const CNodePtr &node) {
   auto nodes = node->inputs();
   bool need_constant = false;
   for (size_t i = 1; i < nodes.size(); ++i) {
-    if (IsPrimitiveCNode(nodes[i], prim::kPrimAllGather) || IsPrimitiveCNode(nodes[i], prim::kPrimDepend)) {
+    auto care_node = nodes[i];
+    while (IsPrimitiveCNode(care_node, prim::kPrimDepend)) {
+      care_node = care_node->cast<CNodePtr>()->input(kIndex1);
+    }
+    if (IsPrimitiveCNode(care_node, prim::kPrimAllGather) &&
+        common::AnfAlgo::IsFromParallelOptimizer(care_node->cast<CNodePtr>())) {
       need_constant = true;
     }
   }
@@ -3483,8 +3511,12 @@ void DfGraphConvertor::ConvertLoad(const CNodePtr &node) {
   }
   auto op = adpt->generate(node);
   MS_EXCEPTION_IF_NULL(op);
-  (void)op->SetAttr("no_need_constant_folding", need_constant);
-  (void)op->SetAttr("_cannot_be_deleted", need_constant);
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CellReuseLevel() == CellReuseLevel::kNoCellReuse) {
+    (void)op->SetAttr("no_need_constant_folding", need_constant);
+    (void)op->SetAttr("_cannot_be_deleted", need_constant);
+  }
   op_cache_[node.get()] = op;
 }
 
