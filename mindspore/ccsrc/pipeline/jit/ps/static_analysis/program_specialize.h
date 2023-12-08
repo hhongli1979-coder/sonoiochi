@@ -170,6 +170,8 @@ class FuncGraphSpecializer : public std::enable_shared_from_this<FuncGraphSpecia
   bool ProcessCNode(const CNodePtr &cnode);
   void ProcessCNodeEnd(const CNodePtr &cnode, const AnfNodePtrList &new_inputs);
   bool ProcessSwitchAppCNode(const CNodePtr &cnode);
+  bool RebuildPartialCNode(const AnfNodePtr &specialized_func_node, const size_t i, const AnfNodePtr &switch_input_node,
+                           AnfNodePtrList *new_switch_inputs);
   bool ParentNotSpecialized(const AnalysisContextPtr &context) const;
 
   void EliminateUnusedSequenceItem(const CNodePtr &cnode) const;

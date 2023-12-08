@@ -1268,67 +1268,48 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
   if (value == nullptr || attr_proto == nullptr) {
     MS_LOG(EXCEPTION) << "ValuePtr or AttributeProto is null!";
   }
+  mind_ir::TensorProto_DataType data_type;
   attr_proto->set_type(mind_ir::AttributeProto_AttributeType_TENSORS);
   mind_ir::TensorProto *tensor_proto = attr_proto->add_tensors();
   if (value->isa<Int>()) {
     tensor_proto->set_name("value0");
     auto int_value = value->cast<IntPtr>();
-    auto data_type = GetMindirDataBitsIntType(int_value->nbits());
-    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
-      return false;
-    }
+    data_type = GetMindirDataBitsIntType(int_value->nbits());
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<UInt>()) {
     tensor_proto->set_name("value0");
     auto float_value = value->cast<UIntPtr>();
-    auto data_type = GetMindirDataBitsUIntType(float_value->nbits());
-    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
-      return false;
-    }
+    data_type = GetMindirDataBitsUIntType(float_value->nbits());
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<Float>()) {
     tensor_proto->set_name("value0");
     auto float_value = value->cast<FloatPtr>();
-    auto data_type = GetMindirDataBitsFloatType(float_value->nbits());
-    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
-      return false;
-    }
+    data_type = GetMindirDataBitsFloatType(float_value->nbits());
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<BFloat>()) {
     tensor_proto->set_name("value0");
     auto bfloat_value = value->cast<BFloatPtr>();
-    auto data_type = GetMindirDataBitsBFloatType(bfloat_value->nbits());
-    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
-      return false;
-    }
+    data_type = GetMindirDataBitsBFloatType(bfloat_value->nbits());
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<Complex>()) {
     tensor_proto->set_name("value0");
     auto complex_value = value->cast<ComplexPtr>();
-    auto data_type = GetMindirDataBitsComplexType(complex_value->nbits());
-    if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
-      return false;
-    }
+    data_type = GetMindirDataBitsComplexType(complex_value->nbits());
     tensor_proto->set_data_type(data_type);
   } else if (value->isa<Bool>()) {
     tensor_proto->set_name("value0");
     tensor_proto->set_data_type(mind_ir::TensorProto_DataType_BOOL);
+    data_type = mind_ir::TensorProto_DataType_BOOL;
   } else if (value->isa<TensorType>()) {
     tensor_proto->set_name("tensor0");
     auto elem_type = value->cast<TensorTypePtr>()->element();
     if (elem_type->isa<Int>()) {
       auto int_value = elem_type->cast<IntPtr>();
-      auto data_type = GetMindirDataBitsIntType(int_value->nbits());
-      if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
-        return false;
-      }
+      data_type = GetMindirDataBitsIntType(int_value->nbits());
       tensor_proto->set_data_type(data_type);
     } else if (elem_type->isa<Float>()) {
       auto float_value = elem_type->cast<FloatPtr>();
-      auto data_type = GetMindirDataBitsFloatType(float_value->nbits());
-      if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
-        return false;
-      }
+      data_type = GetMindirDataBitsFloatType(float_value->nbits());
       tensor_proto->set_data_type(data_type);
     } else {
       MS_LOG(ERROR) << "Unsupported type " << elem_type->type_name();
@@ -1336,6 +1317,9 @@ bool IrExportBuilder::SetTypeToAttributeProto(const ValuePtr &value, mind_ir::At
     }
   } else {
     MS_LOG(EXCEPTION) << "Unsupported type: " << value->type_name();
+  }
+  if (data_type == mind_ir::TensorProto_DataType_UNDEFINED) {
+    return false;
   }
   return true;
 }

@@ -355,7 +355,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
     }
     return indirect_;
   }
-  void set_indirect(std::shared_ptr<bool> indirect) { indirect_ = indirect; }
+  void set_indirect(const std::shared_ptr<bool> &indirect) { indirect_ = indirect; }
 
   void SetMultiTarget() const;
   bool exist_multi_target() const { return exist_multi_target_; }
