@@ -16,6 +16,8 @@
 Model API.
 """
 from __future__ import absolute_import
+
+import functools
 import os
 import logging
 from enum import Enum
@@ -81,6 +83,7 @@ model_type_cxx_py_map = {
 def set_env(func):
     """set env for Ascend custom opp"""
 
+    @functools.wraps(func)
     def wrapper(*args, **kwargs):
         current_path = os.path.dirname(os.path.abspath(__file__))
         mslite_ascend_ascendc_custom_kernel_path = os.path.join(current_path,
@@ -91,21 +94,19 @@ def set_env(func):
                                                             "custom_kernels",
                                                             "ascend", "tbe_and_aicpu", "packages",
                                                             "vendors", "mslite_tbe_and_aicpu")
+        env_opp = 'ASCEND_CUSTOM_OPP_PATH'
         if os.path.exists(mslite_ascend_tbe_custom_kernel_path):
-            if os.getenv('ASCEND_CUSTOM_OPP_PATH'):
-                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_tbe_custom_kernel_path + ":" + \
-                                                       os.environ['ASCEND_CUSTOM_OPP_PATH']
+            if os.getenv(env_opp):
+                os.environ[env_opp] = mslite_ascend_tbe_custom_kernel_path + ":" + os.environ[env_opp]
             else:
-                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_tbe_custom_kernel_path
+                os.environ[env_opp] = mslite_ascend_tbe_custom_kernel_path
         else:
-            logging.warning(
-                "mslite tbe_and_aicpu custom kernel path not found")
+            logging.warning("mslite tbe_and_aicpu custom kernel path not found")
         if os.path.exists(mslite_ascend_ascendc_custom_kernel_path):
-            if os.getenv('ASCEND_CUSTOM_OPP_PATH'):
-                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_ascendc_custom_kernel_path + ":" + \
-                                                       os.environ['ASCEND_CUSTOM_OPP_PATH']
+            if os.getenv(env_opp):
+                os.environ[env_opp] = mslite_ascend_ascendc_custom_kernel_path + ":" + os.environ[env_opp]
             else:
-                os.environ['ASCEND_CUSTOM_OPP_PATH'] = mslite_ascend_ascendc_custom_kernel_path
+                os.environ[env_opp] = mslite_ascend_ascendc_custom_kernel_path
         else:
             logging.warning("mslite ascendc custom kernel path not found")
         return func(*args, **kwargs)
