@@ -144,6 +144,7 @@ std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> Que
   if (enable_aclnn && kernel::IsRegisteredAclnnOp(node)) {
     return {KernelType::OPAPI_KERNEL, {}};
   }
+  MS_LOG(WARNING) << "Not support aclnn: " << AnfUtils::GetCNodeName(node);
   auto kernel_type = transform::AclHelper::GetKernelInfoFromGe(node, &acl_err_type);
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE && kernel_type != KernelType::HCCL_KERNEL) {
     return {kernel_type, {}};
