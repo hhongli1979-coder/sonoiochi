@@ -583,6 +583,12 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
     for operator_name, operator_data in yaml_data.items():
         args = operator_data.get('args')
         returns = operator_data.get('returns')
+        dispatch = operator_data.get("dispatch")
+        # dispatch not defined in yaml or dispatch.enable==Flase and dispatch.Ascend==None
+        if not dispatch or (not dispatch.get("enable") and dispatch.get("Ascend") is None):
+            dispatch = "false"
+        else:
+            dispatch = "true"
         class_name = _get_op_name(operator_name, operator_data)
         gen_include += f"""\n#include "ops/ops_func_impl/{operator_name}.h\""""
         opdef_cc = f"""\n{class_name}FuncImpl g{class_name}FuncImpl;""" + \
@@ -628,6 +634,10 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
 
         cc_func_impl_str = f"""\n  /*.func_impl_=*/g{class_name}FuncImpl,"""
         opdef_cc += cc_func_impl_str
+
+        dispatch_str = f"""\n /*.enable_dispatch_ = */{dispatch},"""
+        opdef_cc += dispatch_str
+
         opdef_cc += f"""\n}};\n"""
         gen_cc_code += opdef_cc
 

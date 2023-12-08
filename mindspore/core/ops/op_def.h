@@ -71,6 +71,7 @@ struct OpDef {
   std::vector<OpOutputArg> returns_;
   std::unordered_map<std::string, size_t> indexes_;
   OpFuncImpl &func_impl_;
+  bool enable_dispatch_;
 };
 
 using OpDefPtr = OpDef *;
