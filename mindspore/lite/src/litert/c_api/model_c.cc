@@ -465,6 +465,10 @@ MSTensorHandle MSModelGetInputByTensorName(const MSModelHandle model, const char
   auto impl = static_cast<mindspore::ModelC *>(model);
   size_t input_num;
   auto inputs = impl->GetInputs(&input_num);
+  if (inputs == nullptr) {
+    MS_LOG(ERROR) << "input tensor is nullptr.";
+    return nullptr;
+  }
   for (size_t i = 0; i < input_num; i++) {
     if (inputs[i]->Name() == tensor_name) {
       return static_cast<MSTensorHandle>(inputs[i]);
@@ -482,6 +486,10 @@ MSTensorHandle MSModelGetOutputByTensorName(const MSModelHandle model, const cha
   auto impl = static_cast<mindspore::ModelC *>(model);
   size_t output_num;
   auto outputs = impl->GetOutputs(&output_num);
+  if (outputs == nullptr) {
+    MS_LOG(ERROR) << "output tensor is nullptr.";
+    return nullptr;
+  }
   for (size_t i = 0; i < output_num; i++) {
     if (outputs[i]->Name() == tensor_name) {
       return static_cast<MSTensorHandle>(outputs[i]);
