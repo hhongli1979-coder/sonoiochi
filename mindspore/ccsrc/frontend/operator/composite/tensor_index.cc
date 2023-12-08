@@ -31,6 +31,7 @@
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/arithmetic_ops.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -732,7 +733,9 @@ void TensorIndexGetitem::GetItemByTuple(const AnfNodePtr &input_data_node, const
   }
   IndexHandleLevel index_handle_level = PreHandleIndex(data, tuple_abs_ptr);
   // Get type of each index in tuple.
+  auto context = MsContext::GetInstance();
   bool has_ellipsis = false;
+  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   size_t ellipsis_position = 0;
   size_t not_ellipsis_position_cnt = 0;
   std::bitset<kMaxTensorIndexDimNums> expand_dims_mask;
@@ -749,10 +752,13 @@ void TensorIndexGetitem::GetItemByTuple(const AnfNodePtr &input_data_node, const
                              << "], but got '" << data_dim << "'.";
   }
   const auto &indices_abs = tuple_abs_ptr->elements();
-  if (std::all_of(indices_abs.begin(), indices_abs.end(), [](AbstractBasePtr index_abs) {
+  if (std::all_of(indices_abs.begin(), indices_abs.end(), [is_ascend, index_handle_level](AbstractBasePtr index_abs) {
         if (index_abs->BuildType()->type_id() == kObjectTypeTensorType) {
           auto index_shape = index_abs->BuildShape()->cast<abstract::ShapePtr>()->shape();
-          return index_shape.empty();
+          // On Ascend, GatherNd is much faster than Strided Slice. Therefore, we should return false to force
+          // the backend to use GatherNd under static shape.
+          // (Could be removed if we improve the behavior of Strided Slice on Ascend)
+          return !(is_ascend && index_handle_level == IndexHandleLevel::kHandleByConstFold) && index_shape.empty();
         }
         return CheckTypeIsInstance<TypeId>(index_abs->BuildType()->type_id(),
                                            {kNumberTypeInt64, kObjectTypeSlice, kMetaTypeEllipsis, kMetaTypeNone});
