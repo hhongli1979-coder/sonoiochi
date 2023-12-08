@@ -2092,7 +2092,8 @@ StrategyPtr GenerateBatchParallelStrategy(const OperatorInfoPtr operator_, const
   auto attrs = prim->attrs();
   attrs[GEN_STRATEGY] = strategy;
   (void)prim->SetAttrs(attrs);
-  MS_LOG(INFO) << "prim " << prim->name() << " batch parallel strategy is " << attrs[GEN_STRATEGY]->ToString();
+  MS_LOG(INFO) << "prim " << prim->name() << " batch parallel strategy attr: " << attrs[GEN_STRATEGY]->ToString()
+               << ", strategy to_string: " << strategyPtr->ToString();
   return strategyPtr;
 }
 

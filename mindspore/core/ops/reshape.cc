@@ -99,6 +99,7 @@ class ReshapeInfer : public abstract::OpInferBase {
                           const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
+    MS_LOG(WARNING) << "reshape prim name is " << prim_name;
     constexpr int64_t empty_tensor_num = 0;
     CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterThan, empty_tensor_num, prim_name);
     constexpr size_t max_size = 2;
