@@ -19,6 +19,7 @@
 
 #include <string>
 #include <utility>
+#include <vector>
 #include "transform/acl_ir/op_api_convert.h"
 
 namespace mindspore::transform {
@@ -44,11 +45,26 @@ inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
   g_hash_offset += size_expression;
 }
 
-void GatherInfo(std::pair<mindspore::kernel::KernelTensor *, bool>);
 void GatherInfo(mindspore::kernel::KernelTensor *);
-void GatherInfo(const string &);
-void GatherInfo();
+void GatherInfo(std::pair<mindspore::kernel::KernelTensor *, bool>);
 
+void GatherInfo(const mindspore::tensor::TensorPtr &);
+void GatherInfo(const std::vector<TensorPtr> &);
+void GatherInfo(const std::optional<TensorPtr> &);
+
+void GatherInfo(const string &);
+void GatherInfo(const std::optional<string> &);
+
+void GatherInfo(const ScalarPtr &);
+void GatherInfo(const std::optional<ScalarPtr> &);
+
+void GatherInfo(const TypePtr &);
+void GatherInfo(const std::optional<TypePtr> &);
+
+template <typename T>
+void GatherInfo(const std::vector<T> &values) {
+  MemcpyToBuf(values.data(), values.size() * sizeof(T));
+}
 template <std::size_t N>
 void GatherInfo(const std::array<bool, N> &value) {
   MemcpyToBuf(value.data(), static_cast<int64_t>(value.size() * sizeof(bool)));
@@ -58,6 +74,14 @@ template <typename T>
 void GatherInfo(const T &value) {
   MemcpyToBuf(&value, sizeof(T));
 }
+template <typename T>
+void GatherInfo(std::optional<T> value) {
+  if (value.has_value()) {
+    GatherInfo(value.value());
+  }
+}
+
+void GatherInfo();
 
 template <typename T, typename... Args>
 void GatherInfo(const T &arg, const Args &... args) {

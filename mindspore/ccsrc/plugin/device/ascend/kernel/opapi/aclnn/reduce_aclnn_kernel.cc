@@ -24,7 +24,7 @@ namespace mindspore {
 namespace kernel {
 void ReduceAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                             const std::vector<KernelTensor *> &outputs) {
-  dims_ = transform::ConvertKernelTensor<aclIntArray *>(inputs[kIndex1]);
+  dims_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex1]);
   keep_dim_ = transform::ConvertKernelTensor<bool>(inputs[kIndex2]);
   auto return_value = GEN_EXECUTOR(op_type_, inputs[kIndex0], dims_, keep_dim_, outputs[kIndex0]);
   UpdateWorkspace(return_value);
@@ -41,9 +41,9 @@ bool ReduceAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
 
 void ReduceMathAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                 const std::vector<KernelTensor *> &outputs) {
-  dims_ = transform::ConvertKernelTensor<aclIntArray *>(inputs[kIndex1]);
+  dims_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex1]);
   keep_dim_ = transform::ConvertKernelTensor<bool>(inputs[kIndex2]);
-  dtype_ = transform::ConvertKernelTensor<aclDataType>(inputs[kIndex0]);
+  dtype_ = transform::ConvertKernelTensor<TypeId>(inputs[kIndex0]);
   auto return_value = GEN_EXECUTOR(op_type_, inputs[kIndex0], dims_, keep_dim_, dtype_, outputs[kIndex0]);
   UpdateWorkspace(return_value);
 }
