@@ -1,23 +1,17 @@
 mindspore.ops.ReverseV2
-========================
+=======================
 
 .. py:class:: mindspore.ops.ReverseV2(axis)
 
-    对输入Tensor按指定维度反转。
+    .. code-block::
+        
+        prim = ops.ReverseV2(axis)
+        out = prim(input)
+        
+    等价于
 
-    .. warning::
-        `axis` 的取值范围为[-dims, dims - 1]，dims表示 `input_x` 的维度长度。
+    .. code-block::
 
-    参数：
-        - **axis** (Union[tuple(int), list(int)]) - 指定反转的轴。
-
-    输入：
-        - **input_x** (Tensor) - 输入需反转的任意维度的Tensor。shape为： :math:`(N, *)` ，其中 :math:`*` 表示任意数量的附加维度。
-
-    输出：
-        Tensor，shape和数据类型与输入 `input_x` 相同。
-
-    异常：
-        - **TypeError** - `axis` 既不是list也不是tuple。
-        - **TypeError** - `axis` 的元素不是int。
-        - **ValueError** - `axis` 存在多个元素指向同一个轴。
+        ops.reverse_v2(input, axis)
+        
+    更多详情请查看： :func:`mindspore.ops.reverse_v2` 。

@@ -1,14 +1,17 @@
-﻿mindspore.ops.Ceil
-===================
+mindspore.ops.Ceil
+==================
 
 .. py:class:: mindspore.ops.Ceil
 
-    向上取整函数。
+    .. code-block::
+        
+        prim = ops.Ceil()
+        out = prim(x)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.ceil`。
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - Ceil的输入。其数据类型为float16或float32。
-
-    输出：
-        Tensor，shape与 `x` 相同。
+        ops.ceil(x)
+        
+    更多详情请查看： :func:`mindspore.ops.ceil` 。

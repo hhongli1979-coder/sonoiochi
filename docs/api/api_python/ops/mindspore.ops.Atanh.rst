@@ -3,12 +3,15 @@ mindspore.ops.Atanh
 
 .. py:class:: mindspore.ops.Atanh
 
-    逐元素计算输入Tensor的反双曲正切值。
+    .. code-block::
+        
+        prim = ops.Atanh()
+        out = prim(x)
+        
+    等价于
 
-    更多细节请参考 :func:`mindspore.ops.atanh` 。
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - 输入Tensor。
-
-    输出：
-        Tensor，shape和数据类型与输入 `x` 相同。
+        ops.atanh(x)
+        
+    更多详情请查看： :func:`mindspore.ops.atanh` 。

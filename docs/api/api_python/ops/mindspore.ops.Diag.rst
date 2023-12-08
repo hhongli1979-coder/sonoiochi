@@ -3,15 +3,15 @@ mindspore.ops.Diag
 
 .. py:class:: mindspore.ops.Diag
 
-    用给定的对角线值构造对角线Tensor。
+    .. code-block::
+        
+        prim = ops.Diag()
+        out = prim(input_x)
+        
+    等价于
 
-    .. warning::
-        这是一个实验性API，后续可能修改或删除。
+    .. code-block::
 
-    更多参考详见 :func:`mindspore.ops.diag`。
-
-    输入：
-        - **input_x** (Tensor) - 输入Tensor。
-
-    输出：
-        Tensor，数据类型与 `input_x` 一致。
+        ops.diag(input_x)
+        
+    更多详情请查看： :func:`mindspore.ops.diag` 。

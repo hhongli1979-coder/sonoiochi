@@ -5,4 +5,4 @@
 
     返回输入Tensor的秩。
 
-    详情请查看 :func:`mindspore.ops.rank` 。
+    更多详情请查看 :func:`mindspore.ops.rank` 。

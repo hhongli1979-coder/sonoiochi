@@ -1,6 +1,17 @@
 mindspore.ops.Identity
-=======================
+======================
 
 .. py:class:: mindspore.ops.Identity
 
-    :class:`mindspore.ops.Identity` 接口将废弃，请使用 :func:`mindspore.ops.deepcopy` 替代。
+    .. code-block::
+        
+        prim = ops.Identity()
+        out = prim(x)
+        
+    等价于
+
+    .. code-block::
+
+        ops.deepcopy(x)
+        
+    更多详情请查看： :func:`mindspore.ops.deepcopy` 。

@@ -1,8 +1,17 @@
-﻿mindspore.ops.Sinh
-===================
+mindspore.ops.Sinh
+==================
 
 .. py:class:: mindspore.ops.Sinh
 
-    逐元素计算输入Tensor的双曲正弦。
+    .. code-block::
+        
+        prim = ops.Sinh()
+        out = prim(input)
+        
+    等价于
 
-    详情请查看 :func:`mindspore.ops.sinh` 。
+    .. code-block::
+
+        ops.sinh(input)
+        
+    更多详情请查看： :func:`mindspore.ops.sinh` 。

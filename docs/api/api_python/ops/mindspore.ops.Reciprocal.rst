@@ -1,18 +1,17 @@
-﻿mindspore.ops.Reciprocal
-=========================
+mindspore.ops.Reciprocal
+========================
 
 .. py:class:: mindspore.ops.Reciprocal
 
-    返回输入Tensor的倒数。
+    .. code-block::
+        
+        prim = ops.Reciprocal()
+        out = prim(x)
+        
+    等价于
 
-    .. math::
-        out_{i} =  \frac{1}{x_{i}}
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - 输入Tensor。
-
-    输出：
-        Tensor，shape与 `x` 相同。
-
-    异常：
-        - **TypeError** - 如果 `x` 不是Tensor。
+        ops.reciprocal_(x)
+        
+    更多详情请查看： :func:`mindspore.ops.reciprocal_` 。

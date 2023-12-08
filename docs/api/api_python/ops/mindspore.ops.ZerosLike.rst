@@ -3,13 +3,15 @@ mindspore.ops.ZerosLike
 
 .. py:class:: mindspore.ops.ZerosLike
 
-    返回值为0的Tensor，其shape和数据类型与输入Tensor相同。
+    .. code-block::
+        
+        prim = ops.ZerosLike()
+        out = prim(x)
+        
+    等价于
 
-    输入：
-        - **input_x** (Tensor) - 任意维度的输入Tensor。
+    .. code-block::
 
-    输出：
-        Tensor，具有与 `input_x` 相同的shape和数据类型，并填充了0。
-
-    异常：
-        - **TypeError** - `input_x` 不是Tensor。
+        ops.zeros_like_(x)
+        
+    更多详情请查看： :func:`mindspore.ops.zeros_like_` 。

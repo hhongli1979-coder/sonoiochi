@@ -3,13 +3,15 @@ mindspore.ops.Atan2
 
 .. py:class:: mindspore.ops.Atan2
 
-    逐元素计算x/y的反正切值。
+    .. code-block::
+        
+        prim = ops.Atan2()
+        out = prim(x, y)
+        
+    等价于
 
-    更多细节请参考 :func:`mindspore.ops.atan2` 。
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - 输入Tensor，shape为 :math:`(N,*)` 其中 :math:`*` 表示任意数量的附加维度。
-        - **y** (Tensor) - 第二个输入Tensor，shape与 `x` 相同，或能与 `x` 的shape广播。
-
-    输出：
-        Tensor，与广播后的输入shape相同，和 `x` 数据类型相同。
+        ops.atan2(x, y)
+        
+    更多详情请查看： :func:`mindspore.ops.atan2` 。

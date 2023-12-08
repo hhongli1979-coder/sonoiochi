@@ -1,14 +1,17 @@
 mindspore.ops.Expm1
-====================
+===================
 
 .. py:class:: mindspore.ops.Expm1
 
-    返回Tensor元素的指数，然后减去1。
+    .. code-block::
+        
+        prim = ops.Expm1()
+        out = prim(input)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.expm1` 。
+    .. code-block::
 
-    输入：
-        - **x** (Tensor) - 输入Tensor。
-
-    输出：
-        Tensor，与输入 `x` 具有相同的shape和数据类型。
+        ops.expm1(input)
+        
+    更多详情请查看： :func:`mindspore.ops.expm1` 。

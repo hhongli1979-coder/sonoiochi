@@ -3,12 +3,15 @@ mindspore.ops.ReLU
 
 .. py:class:: mindspore.ops.ReLU
 
-    线性修正单元激活函数（Rectified Linear Unit）。
+    .. code-block::
+        
+        prim = ops.ReLU()
+        out = prim(x)
+        
+    等价于
 
-    更多参考详见 :func:`mindspore.ops.relu`。
+    .. code-block::
 
-    输入：
-        - **input_x** (Tensor) - 输入Tensor，其数据类型为数值型。
-
-    输出：
-        Tensor，其shape和数据类型与输入一致。
+        ops.relu(x)
+        
+    更多详情请查看： :func:`mindspore.ops.relu` 。
