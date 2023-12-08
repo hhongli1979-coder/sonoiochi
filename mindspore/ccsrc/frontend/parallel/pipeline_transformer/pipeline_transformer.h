@@ -152,6 +152,7 @@ class NodeStageInfo {
  private:
   int64_t stage_;
 };
+bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer);
 }  // namespace parallel
 }  // namespace mindspore
 
