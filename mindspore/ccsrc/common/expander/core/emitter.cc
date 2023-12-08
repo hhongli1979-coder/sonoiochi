@@ -95,26 +95,8 @@ ShapeVector CalReshapeRealDstShape(const ShapeVector &x_shape, const ShapeVector
 }  // namespace
 
 NodePtr Emitter::Emit(const std::string &op_name, const NodePtrList &inputs, const DAttr &attrs) {
-  PrimitivePtr prim = nullptr;
-  if (mindspore::ops::IsPrimitiveFunction(op_name)) {
-    prim = std::make_shared<Primitive>(op_name);
-    if (!attrs.empty()) {
-      prim->SetAttrs(attrs);
-    }
-  } else {
-    auto &func = Emitter::primc_func_cache()[op_name];
-    if (func == nullptr) {
-      const auto &op_primc_fns = ops::OpPrimCRegister::GetInstance().GetPrimCMap();
-      const auto iter = op_primc_fns.find(op_name);
-      prim = iter == op_primc_fns.end() ? std::make_shared<ops::PrimitiveC>(op_name) : (func = iter->second)();
-    } else {
-      prim = func();
-    }
-  }
-  MS_EXCEPTION_IF_NULL(prim);
-  if (!attrs.empty()) {
-    (void)prim->SetAttrs(attrs);
-  }
+  PrimitivePtr prim = std::make_shared<Primitive>(op_name);
+  (void)prim->SetAttrs(attrs);
   return EmitOp(prim, inputs);
 }
 
