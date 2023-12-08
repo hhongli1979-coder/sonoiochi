@@ -36,7 +36,7 @@ class ReduceAclnnKernelMod : public AclnnKernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  protected:
-  aclIntArray *dims_{nullptr};
+  std::vector<int64_t> dims_{};
   bool keep_dim_{false};
 };
 
@@ -60,7 +60,7 @@ class ReduceMathAclnnKernelMod : public ReduceAclnnKernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  private:
-  aclDataType dtype_;
+  TypeId dtype_;
 };
 
 class ReduceSumAclnnKernelMod : public ReduceMathAclnnKernelMod {
