@@ -22,7 +22,12 @@ Status DeMalloc(std::size_t s, void **p, bool init_to_zero = false) {
   if (p == nullptr) {
     RETURN_STATUS_UNEXPECTED("p is null");
   }
+  // int64_t malloc_start =
+  //  std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
   void *q = ::malloc(s);
+  // int64_t malloc_end =
+  //  std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+  // MS_LOG(ERROR) << "AlignedMalloc size: " << s << ", cost: " << (malloc_end - malloc_start) << " ns.";
   if (q == nullptr) {
     RETURN_STATUS_OOM("Out of memory.");
   } else {

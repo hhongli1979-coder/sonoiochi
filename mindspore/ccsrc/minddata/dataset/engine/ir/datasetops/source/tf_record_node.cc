@@ -194,9 +194,10 @@ Status TFRecordNode::Build(std::vector<std::shared_ptr<DatasetOp>> *const node_o
     num_workers_, worker_connector_size_, num_samples_, sorted_dir_files, std::move(data_schema), connector_que_size_,
     columns_list_, shuffle_files, num_shards_, shard_id_, shard_equal_rows_, compression_type);
 
+  // MS_LOG(ERROR) << "TF RECORD INIT START";
   RETURN_IF_NOT_OK(tf_reader_op->Init());
+  // MS_LOG(ERROR) << "TF RECORD INIT END";
 
-  // If a global shuffle is used for TFRecord, it will inject a shuffle op over the TFRecord.
   // But, if there is a cache in the tree, we do not need the global shuffle and the shuffle op should not be built.
   // This is achieved in the cache transform pass where we call MakeSimpleProducer to reset TFRecord's shuffle
   // option to false.

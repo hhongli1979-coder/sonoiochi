@@ -129,6 +129,28 @@ class BatchOp : public ParallelOp<std::pair<std::unique_ptr<TensorQTable>, CBatc
   static Status BatchRows(const std::unique_ptr<TensorQTable> *tensor_row_dequeue, TensorRow *batched_tensor_row,
                           bool concat_batch = false, bool contains_per_batch_map = false);
 
+  /// Copy tensors from table to the output tensor.
+  /// \param[in] table Input tensor deque.
+  /// \param[out] out Output tensor.
+  /// \param[in] copy_start The start index to copy from the table.
+  /// \param[in] copy_end The end index (not inclusive) to copy from the table.
+  /// \param[in] column_index The index of column to copy in the tensor row.
+  /// \param[in] expect_shape The expect tensor shape of the samples.
+  /// \param[in] expect_type The expect tensor data type of the samples.
+  /// \return Status code.
+  static Status CopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t copy_start, size_t copy_end,
+                           size_t column_index, const TensorShape &expect_shape, const DataType &expect_type);
+
+  /// Parallel copy tensors from table to the output tensor if needed.
+  /// \param[in] table Input tensor deque.
+  /// \param[out] out Output tensor.
+  /// \param[in] column_index The index of column to copy in the tensor row.
+  /// \param[in] expect_shape The expect tensor shape of the samples.
+  /// \param[in] expect_type The expect tensor data type of the samples.
+  /// \return Status code.
+  static Status ParallelCopyTensor(const TensorQTable &table, std::shared_ptr<Tensor> *out, size_t column_index,
+                                   const TensorShape &expect_shape, const DataType &expect_type);
+
   // convert the rows to tensor
   // @param const std::unique_ptr<TensorQTable> *tensor_row_dequeue - table that has the rows for batching
   // @param std::shared_ptr<Tensor> *batched_tensor - dest_table to hold batched rows

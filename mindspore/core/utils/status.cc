@@ -28,14 +28,6 @@
 #include <sstream>
 
 namespace mindspore {
-struct Status::Data {
-  enum StatusCode status_code = kSuccess;
-  std::string status_msg;
-  int line_of_code = -1;
-  std::string file_name;
-  std::string err_description;
-};
-
 static std::map<enum StatusCode, std::string> status_info_map = {
   {kSuccess, "No error occurs."},
   // Core
@@ -89,23 +81,17 @@ static std::map<enum StatusCode, std::string> status_info_map = {
   {kLiteInferInvalid, "Invalid infer shape before runtime."},
   {kLiteInputParamInvalid, "Invalid input param by user."}};
 
-Status::Status() : data_(std::make_shared<Data>()) {}
+Status::Status() {}
 
-Status::Status(enum StatusCode status_code, const std::vector<char> &status_msg) : data_(std::make_shared<Data>()) {
-  if (data_ == nullptr) {
-    return;
-  }
-
-  data_->err_description = CharToString(status_msg);
-  data_->status_msg = CharToString(status_msg);
+Status::Status(enum StatusCode status_code, const std::vector<char> &status_msg) : data_(std::make_unique<Data>()) {
+  std::string s = CharToString(status_msg);
+  data_->err_description = s;
+  data_->status_msg = s;
   data_->status_code = status_code;
 }
 
 Status::Status(enum StatusCode code, int line_of_code, const char *file_name, const std::vector<char> &extra)
-    : data_(std::make_shared<Data>()) {
-  if (data_ == nullptr) {
-    return;
-  }
+    : data_(std::make_unique<Data>()) {
   data_->status_code = code;
   data_->line_of_code = line_of_code;
   if (file_name != nullptr) {
@@ -133,16 +119,16 @@ Status::Status(enum StatusCode code, int line_of_code, const char *file_name, co
   data_->status_msg = ss.str();
 }
 
-enum StatusCode Status::StatusCode() const {
-  if (data_ == nullptr) {
-    return kSuccess;
-  }
-  return data_->status_code;
+const std::vector<char> &Status::empty_msg() {
+  static std::vector<char> msg = std::vector<char>();
+  return msg;
 }
 
+enum StatusCode Status::StatusCode() const { return IsOk() ? kSuccess : data_->status_code; }
+
 std::vector<char> Status::ToCString() const {
-  if (data_ == nullptr) {
-    return std::vector<char>();
+  if (IsOk()) {
+    return empty_msg();
   }
   if (!data_->status_msg.empty()) {
     return StringToChar(data_->status_msg);
@@ -151,22 +137,22 @@ std::vector<char> Status::ToCString() const {
 }
 
 int Status::GetLineOfCode() const {
-  if (data_ == nullptr) {
+  if (IsOk()) {
     return -1;
   }
   return data_->line_of_code;
 }
 
 std::vector<char> Status::GetFileNameChar() const {
-  if (data_ == nullptr) {
-    return std::vector<char>();
+  if (IsOk()) {
+    return empty_msg();
   }
   return StringToChar(data_->file_name);
 }
 
 std::vector<char> Status::GetErrDescriptionChar() const {
-  if (data_ == nullptr) {
-    return std::vector<char>();
+  if (IsOk()) {
+    return empty_msg();
   }
   if (data_->err_description.empty()) {
     return ToCString();
@@ -186,8 +172,8 @@ std::ostream &operator<<(std::ostream &os, const Status &s) {
 }
 
 std::vector<char> Status::SetErrDescription(const std::vector<char> &err_description) {
-  if (data_ == nullptr) {
-    return std::vector<char>();
+  if (IsOk()) {
+    data_ = std::make_unique<Data>();
   }
   data_->err_description = CharToString(err_description);
   std::ostringstream ss;
@@ -212,21 +198,19 @@ std::vector<char> Status::SetErrDescription(const std::vector<char> &err_descrip
 }
 
 void Status::SetStatusMsgChar(const std::vector<char> &status_msg) {
-  if (data_ == nullptr) {
-    return;
+  if (IsOk()) {
+    data_ = std::make_unique<Data>();
   }
   data_->status_msg = CharToString(status_msg);
 }
 
 bool Status::operator==(const Status &other) const {
-  if (data_ == nullptr && other.data_ == nullptr) {
+  if (IsOk() && other.IsOk()) {
     return true;
   }
-
-  if (data_ == nullptr || other.data_ == nullptr) {
+  if (IsOk() != other.IsOk()) {
     return false;
   }
-
   return data_->status_code == other.data_->status_code;
 }
 
@@ -237,7 +221,10 @@ bool Status::operator!=(enum StatusCode other_code) const { return !operator==(o
 Status::operator bool() const { return (StatusCode() == kSuccess); }
 Status::operator int() const { return static_cast<int>(StatusCode()); }
 
-Status Status::OK() { return StatusCode::kSuccess; }
-bool Status::IsOk() const { return (StatusCode() == StatusCode::kSuccess); }
+static const Status kStatusOK = Status();
+
+Status Status::OK() { return kStatusOK; }
+
+bool Status::IsOk() const { return data_ == nullptr; }
 bool Status::IsError() const { return !IsOk(); }
 }  // namespace mindspore

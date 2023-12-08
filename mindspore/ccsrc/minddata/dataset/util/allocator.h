@@ -51,7 +51,7 @@ class Allocator {
   using propagate_on_container_move_assignment = std::true_type;
   using propagate_on_container_swap = std::true_type;
 
-  explicit Allocator(const std::shared_ptr<MemoryPool> &b) : pool_(b) {}
+  explicit Allocator(std::shared_ptr<MemoryPool> b) : pool_(std::move(b)) {}
 
   ~Allocator() = default;
 

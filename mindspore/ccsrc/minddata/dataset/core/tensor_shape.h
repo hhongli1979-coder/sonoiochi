@@ -71,6 +71,12 @@ class DATASET_API TensorShape {
   /// \param[in] shape
   TensorShape(const TensorShape &shape);
 
+  TensorShape(TensorShape &&shape);
+
+  TensorShape &operator=(const TensorShape &shape);
+
+  TensorShape &operator=(TensorShape &&shape);
+
 #ifdef ENABLE_PYTHON
   /// \brief construct a TensorShape via a python list
   /// \param[in] py::list l - a list object from python
@@ -185,9 +191,11 @@ class DATASET_API TensorShape {
   // True if known and valid shape, false otherwise
   bool known_;
   // Vector to keep the dims of the shape.
-  std::vector<dsize_t, IntAlloc> raw_shape_;
+  // std::vector<dsize_t, IntAlloc> raw_shape_;
+  std::vector<dsize_t> raw_shape_;
   // Vector to keep the strides of the shape. The size is rank+1
-  std::vector<dsize_t, IntAlloc> strides_;
+  // std::vector<dsize_t, IntAlloc> strides_;
+  std::vector<dsize_t> strides_;
 
   /// \brief Internal utility function to iterate over a list,
   ///     check if the dim is valid and then insert it into the shape.

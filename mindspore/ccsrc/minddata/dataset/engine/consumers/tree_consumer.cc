@@ -263,8 +263,9 @@ Status IteratorConsumer::GetNextAsOrderedPair(std::vector<std::pair<std::string,
   RETURN_IF_NOT_OK(CollectPipelineInfoStart("IteratorConsumer", "GetNextAsOrderedPair"));
 
   TensorRow curr_row;
-
+  // MS_LOG(ERROR) << "Consumer begin to get data";
   RETURN_IF_NOT_OK(tree_adapter_->GetNext(&curr_row));
+  // MS_LOG(ERROR) << "Consumer finish to get data";
 
   // Return empty pair if there's no data
   if (curr_row.empty()) {
