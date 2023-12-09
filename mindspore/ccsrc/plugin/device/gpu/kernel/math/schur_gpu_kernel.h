@@ -31,7 +31,6 @@
 #include <utility>
 #include <vector>
 #include "abstract/utils.h"
-#include "mindspore/core/ops/schur.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/transpose_impl.cuh"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/tril_triu_impl.cuh"
