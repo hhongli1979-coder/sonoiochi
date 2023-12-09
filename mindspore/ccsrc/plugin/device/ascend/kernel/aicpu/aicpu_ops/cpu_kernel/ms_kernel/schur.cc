@@ -114,7 +114,7 @@ uint32_t SchurCpuKernel::SchurCompute(CpuKernelContext &ctx) {
      if (max_core_num > martix_num) {
        max_core_num = martix_num;
      }
-     auto shard_qr = [&](size_t start, size_t end) {
+     auto shard_schur = [&](size_t start, size_t end) {
        for (size_t i = start; i < end; i++) {
          Eigen::Map<MatrixX> matrix_a(input_a + i * size_mm, m, m);
          if constexpr (std::is_same_v<T, std::complex<float>> || std::is_same_v<T, std::complex<double>>){
@@ -132,7 +132,7 @@ uint32_t SchurCpuKernel::SchurCompute(CpuKernelContext &ctx) {
          }
        }
      };
-     KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, martix_num, martix_num / max_core_num, shard_qr),
+     KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, martix_num, martix_num / max_core_num, shard_schur),
                          "Schur Compute failed.");
    }
  }
