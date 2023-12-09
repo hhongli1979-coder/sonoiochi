@@ -28,6 +28,8 @@ namespace kernel {
 namespace {
 constexpr size_t kBatchNormGradInputShapeMaxSize = 4;
 constexpr size_t kBatchNormGradInputShapeMinSize = 2;
+constexpr size_t kBatchNormGradAttrsPos = 6;
+constexpr size_t kOtherOpAttrsPos = 8;
 }  // namespace
 bool BatchNormGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs) {
@@ -66,7 +68,7 @@ bool BatchNormGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
   kernel_func_ = kernel_attr_map_.at(kernel_name_)[index].second;
-  attrs_pos0_ = kernel_name_ == kBatchNormGradOpName ? 6 : 8;
+  attrs_pos0_ = kernel_name_ == kBatchNormGradOpName ? kBatchNormGradAttrsPos : kOtherOpAttrsPos;
   return true;
 }
 

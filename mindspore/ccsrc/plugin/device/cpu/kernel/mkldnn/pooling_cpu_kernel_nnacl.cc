@@ -164,7 +164,8 @@ int PoolingCpuKernelNnaclMod::Resize(const std::vector<KernelTensor *> &inputs,
     }
     size_t NC_LEN = 0;
     if (kernel_name_ != kAvgPoolOpName) {
-      NC_LEN += 2;
+      const size_t kPoolNCLen = 2;
+      NC_LEN += kPoolNCLen;
     }
     constexpr auto kernel_size_len = 2;
     if (kernel_size.size() != kernel_size_len + NC_LEN) {
@@ -427,11 +428,11 @@ bool PoolingCpuKernelNnaclMod::Launch(const std::vector<kernel::KernelTensor *> 
                                       const std::vector<kernel::KernelTensor *> &workspaces,
                                       const std::vector<kernel::KernelTensor *> &outputs) {
   if (kernel_name_ == kAvgPoolOpName) {
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), 5, kernel_name_);
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kAvgPoolInputsNum, kernel_name_);
   } else {
-    CHECK_KERNEL_INPUTS_NUM(inputs.size(), 1, kernel_name_);
+    CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPoolingInputsNum, kernel_name_);
   }
-  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), 1, kernel_name_);
+  CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPoolingOutputsNum, kernel_name_);
 
   if (use_channel_last_) {
     float *input_addr = reinterpret_cast<float *>(inputs[kIndex0]->device_ptr());

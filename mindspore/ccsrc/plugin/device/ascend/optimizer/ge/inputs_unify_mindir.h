@@ -36,6 +36,7 @@ class InputsUnifyMindIR : public PatternProcessPass {
   CNodePtr CreateTupleToTensor(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
   CNodePtr CreateScalarToTensor(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const;
   AnfNodePtr CreateCastNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, const TypePtr &data_type) const;
+  AnfNodePtr CreateTensor(const FuncGraphPtr &func_graph, const AnfNodePtr input) const;
 };
 }  // namespace opt
 }  // namespace mindspore

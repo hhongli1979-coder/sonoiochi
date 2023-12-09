@@ -37,6 +37,8 @@ class MakeTupleUnifyMindIR : public PatternProcessPass {
   ValueNodePtr CreateScalarValueTensor(const FuncGraphPtr &func_graph, const AnfNodePtr &anf_node) const;
   CNodePtr CreateConcat(const FuncGraphPtr &func_graph, const AnfNodePtr &input_node_vec, const std::string &cnode_name,
                         int64_t axis = 0) const;
+  CNodePtr InsertConcatAfterMakeTuple(const FuncGraphPtr &func_graph, const CNodePtr &new_make_tuple_cnode,
+                                      const CNodePtr &make_tuple_cnode, TypeId type_id) const;
 };
 }  // namespace opt
 }  // namespace mindspore
