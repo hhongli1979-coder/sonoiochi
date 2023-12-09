@@ -52,6 +52,7 @@
 #include "plugin/device/ascend/optimizer/mindir/dropout_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/ascend_mindir_op_adapter.h"
 #include "plugin/device/ascend/optimizer/mindir/sparse_softmax_cross_entropy_with_logits_unify_mindir.h"
+#include "plugin/device/ascend/optimizer/ge/remove_tensor_to_scalar_or_tuple_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -86,6 +87,7 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR>());
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIRV2>());
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::SparseSoftmaxCrossEntropyWithLogitsUnifyMindIR>());
+    (*unify_mindir_pm)->AddPass(std::make_shared<opt::RemoveTensorToScalarOrTupleOps>());
   } else if (graph_mode) {
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::FtrlUnifyOutput>());
     (*unify_mindir_pm)->AddPass(std::make_shared<opt::MomentumUnifyOutput>());
