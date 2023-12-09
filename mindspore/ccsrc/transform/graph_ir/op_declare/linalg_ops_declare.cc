@@ -111,6 +111,6 @@ REG_ADPT_DESC(Qr, prim::kPrimQr->name(), ADPT_DESC(Qr));
 //Schur
 CUST_INPUT_MAP(Schur) = {{kIndex1, INPUT_DESC(a)}};
 CUST_ATTR_MAP(Schur) = EMPTY_ATTR_MAP;
-CUST_OUTPUT_MAP(Schur) = {{kIndex0, OUTPUT_DESC(q)}, {kIndex1, OUTPUT_DESC(r)}};
+CUST_OUTPUT_MAP(Schur) = {{kIndex0, OUTPUT_DESC(t)}, {kIndex1, OUTPUT_DESC(u)}};
 REG_ADPT_DESC(Schur, prim::kPrimSchur->name(), CUST_ADPT_DESC(Schur));
 }  // namespace mindspore::transform
