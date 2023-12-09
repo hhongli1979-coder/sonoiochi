@@ -157,8 +157,9 @@ def _solve_check(func_name, arg1, arg2, arg1_name='a', arg2_name='b', sparse=Fal
 
 
 def _cast2complex(type):
-    cast_dict = {
-        mstype.float32: mstype.complex64,
-        mstype.float64: mstype.complex64,
-    }
-    return cast_dict[type]
+    if type == mstype.float32:
+        return mstype.complex64
+    elif type == mstype.float64:
+        return mstype.complex128
+    else
+        return None

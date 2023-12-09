@@ -16,7 +16,7 @@
 from __future__ import absolute_import
 from .ops import LU
 from .ops import SolveTriangular
-from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check, _cast2complex
+from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check, _float2complex
 from .utils_const import _raise_value_error
 from .. import numpy as mnp
 from .. import ops
@@ -821,7 +821,8 @@ def schur(a, output='real'):
       _type_check(func_name, output, str, 'output')
       _value_check(func_name, output, ('real', 'complex'), 'output', 'value')
       if output == 'complex':
-          dtypes = _complex_cast(a.dtype)
-          a = F.cast(a, dtypes)
+          dtypes = _float2complex(a.dtype)
+          if dtypes != None:
+            a = F.cast(a, dtypes)
       schur_prim = ops.schur
       return schur_prim(a)
