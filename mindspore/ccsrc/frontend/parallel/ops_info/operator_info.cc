@@ -471,8 +471,10 @@ void OperatorInfo::SetRepeatedCalcDevMatrix() {
     return;
   }
   if (repeated_num_in_dev_matrix_right_) {
+    MS_LOG(ERROR) << "======debug======" << name_ << "setting repeated_dev_matrix right";
     dev_matrix_shape_.push_back(repeated_calc_num_);
   } else {
+    MS_LOG(ERROR) << "======debug======" << name_ << "setting repeated_dev_matrix left";
     (void)dev_matrix_shape_.insert(dev_matrix_shape_.cbegin(), repeated_calc_num_);
   }
 }
