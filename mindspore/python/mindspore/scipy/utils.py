@@ -154,3 +154,11 @@ def _solve_check(func_name, arg1, arg2, arg1_name='a', arg2_name='b', sparse=Fal
     _super_check((arg1_shape, arg2_shape), (func_name, arg1_name, arg2_name, sparse), 'solve', 'solve', None, True)
     _super_check((arg1_dtype, arg2_dtype), (func_name, arg1_name, arg2_name, 'data type'), '==', 'match', None, False)
     return arg1, arg2
+
+
+def _cast2complex(type):
+    cast_dict = {
+        mstype.float32: mstype.complex64,
+        mstype.float64: mstype.complex64,
+    }
+    return cast_dict[type]

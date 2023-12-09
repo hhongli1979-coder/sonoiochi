@@ -559,7 +559,7 @@ def get_svd_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
-@vmap_rules_getters.register(linalg_ops.Schur)
+@vmap_rules_getters.register("Schur")
 def get_schur_vmap_rule(prim, axis_size):
     """VmapRule for `*Schur` operation."""
     if isinstance(prim, str):

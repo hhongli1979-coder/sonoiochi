@@ -16,7 +16,7 @@
 from __future__ import absolute_import
 from .ops import LU
 from .ops import SolveTriangular
-from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check
+from .utils import _nd_transpose, _value_check, _type_check, _dtype_check, _mstype_check, _square_check, _solve_check, _cast2complex
 from .utils_const import _raise_value_error
 from .. import numpy as mnp
 from .. import ops
@@ -775,7 +775,7 @@ def det(a, overwrite_a=False, check_finite=True):
     sign = -2. * (pivot_sign % 2) + 1.
     return sign * P.ReduceProd(keep_dims=False)(diag, -1)
 
-  def schur(a, output='real'):
+def schur(a, output='real'):
       """
       Compute Schur decomposition of a matrix.
 
@@ -783,19 +783,17 @@ def det(a, overwrite_a=False, check_finite=True):
 
           A = Z T Z^H
 
-      where Z is unitary and T is either upper-triangular, or for real Schur decomposition (output=’real’), quasi-upper
+      where Z is unitary and T is either upper-triangular, or for real Schur decomposition (output='real'), quasi-upper
       triangular. In the quasi-triangular form, 2x2 blocks describing complex-valued eigenvalue pairs may extrude from
       the diagonal.
 
       Args:
           a (Tensor): Square matrix to decompose.
-          output ({‘real’, ‘complex’}, optional): Construct the real or complex Schur decomposition (for real matrices).
+          output ({'real', 'complex'}, optional): Construct the real or complex Schur decomposition (for real matrices).
 
       Returns:
           t (Tensor): Schur form of A. It is real-valued for the real Schur decomposition.
           u (Tensor): An unitary Schur transformation matrix for A. It is real-valued for the real Schur decomposition.
-          sdim (int): If and only if sorting was requested, a third return value will contain the number of eigenvalues
-              satisfying the sort condition.
 
       Raises:
           RuntimeError: If matrix `a` is singular, an error occurred.
@@ -819,7 +817,11 @@ def det(a, overwrite_a=False, check_finite=True):
           [0.52839428, 0.79801892, 0.28976765],
           [0.43829436, 0.03590414, -0.89811411]])
       """
+      func_name = "schur"
+      _type_check(func_name, output, str, 'output')
+      _value_check(func_name, output, ('real', 'complex'), 'output', 'value')
       if output == 'complex':
-          a = a.astype(dtypes.to_complex_dtype(a.dtype))
-      schur_prim = P.Schur()
+          dtypes = _complex_cast(a.dtype)
+          a = F.cast(a, dtypes)
+      schur_prim = ops.schur
       return schur_prim(a)
