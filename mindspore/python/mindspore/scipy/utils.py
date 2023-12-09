@@ -156,7 +156,7 @@ def _solve_check(func_name, arg1, arg2, arg1_name='a', arg2_name='b', sparse=Fal
     return arg1, arg2
 
 
-def _cast2complex(type):
+def _float2complex(type):
     if type == mstype.float32:
         return mstype.complex64
     elif type == mstype.float64:
