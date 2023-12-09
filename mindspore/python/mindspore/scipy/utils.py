@@ -161,5 +161,5 @@ def _cast2complex(type):
         return mstype.complex64
     elif type == mstype.float64:
         return mstype.complex128
-    else
+    else:
         return None
