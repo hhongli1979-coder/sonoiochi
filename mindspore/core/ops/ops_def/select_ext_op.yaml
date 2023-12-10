@@ -1,0 +1,15 @@
+#operator select_ext
+select_ext:
+  args:
+    x:
+      dtype: tensor
+    index:
+      dtype: int
+    dim:
+      dtype: int
+  returns:
+    output:
+      dtype: tensor
+  view: True
+  dispatch:
+    enable: True

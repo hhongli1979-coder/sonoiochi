@@ -33,8 +33,8 @@ using TensorStorageInfoPtrList = std::vector<TensorStorageInfoPtr>;
 // unsupported will return {}
 using StridesCalcFunc = std::function<TensorStorageInfoPtrList(const PrimitivePtr &, const std::vector<ValuePtr> &)>;
 using StridesVecotr = std::vector<int64_t>;
-std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape);
-bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides);
+MS_CORE_API std::vector<int64_t> GetOriStrides(const std::vector<int64_t> &shape);
+MS_CORE_API bool IsContiguous(const ShapeVector &shape, const std::vector<int64_t> &strides);
 int64_t DynamicDimWrap(int64_t dim, int64_t dim_post_expr);
 bool IsDynamic(const std::vector<int64_t> &shape);
 bool HasZero(const std::vector<int64_t> &value);

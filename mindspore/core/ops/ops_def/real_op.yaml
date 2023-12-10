@@ -6,3 +6,8 @@ real:
     returns:
         output:
             dtype: tensor
+    dispatch:
+        enable: True
+        Ascend: RealAscend
+        GPU: RealGPU
+        CPU: RealCPU
