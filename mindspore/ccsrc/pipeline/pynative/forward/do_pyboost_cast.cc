@@ -16,7 +16,7 @@
 
 #include "pipeline/pynative/forward/do_pyboost_cast.h"
 #include "pipeline/pynative/pynative_utils.h"
-#include "kernel/pyboost/ops/cast.h"
+#include "kernel/pyboost/auto_generate/cast.h"
 #include "include/common/utils/stub_tensor.h"
 
 namespace mindspore {
@@ -36,15 +36,16 @@ tensor::TensorPtr PyBoostCastOperation::DoAutoCast(const FrontendOpRunInfoPtr &o
     PyNativeAlgo::Common::GetPyNativeExecutor()->forward_executor()->GetCurrentDeviceTarget(cast_prim);
   auto cast_op = CREATE_PYBOOST_OP(Cast, cast_run_info->base_op_run_info.device_target);
   cast_op->set_primitive(cast_prim);
-  auto new_type = GetDstTypeValue(type_id);
-  (void)cast_op->Call(t, new_type->cast<TypePtr>());
+  // auto new_type = GetDstTypeValue(type_id);
+  auto TypeId64 = std::make_shared<Int64Imm>(static_cast<int64_t>(type_id));
+  (void)cast_op->Call(t, TypeId64);
   PyNativeAlgo::PyBoost::UpdateOpRunInfo(cast_op, cast_run_info->op_grad_info->input_value, cast_run_info);
   if (op_run_info->requires_grad) {
     constexpr auto input_size = 2;
     cast_run_info->input_size = input_size;
     cast_run_info->base_op_run_info.op_name = kCast;
     (void)cast_run_info->op_grad_info->input_value.emplace_back(t);
-    (void)cast_run_info->op_grad_info->input_value.emplace_back(new_type);
+    (void)cast_run_info->op_grad_info->input_value.emplace_back(TypeId64);
     cast_run_info->op_grad_info->op_prim = cast_prim;
     cast_run_info->requires_grad = true;
     cast_op->DoGrad();
