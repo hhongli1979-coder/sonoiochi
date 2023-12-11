@@ -23,10 +23,12 @@
 #include <utility>
 #include <vector>
 #include "abstract/utils.h"
+#include "kernel/kernel.h"
 #include "kernel/kernel_get_value.h"
 #include "kernel/ops_utils.h"
 #include "ops/upsample_nearest_3d.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/upsample_nearest_3d_impl.cuh"
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace kernel {
@@ -57,12 +59,14 @@ int UpsampleNearest3dGpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   input_shape_ = inputs[kIndex0]->GetShapeVector();
   output_shape_ = outputs[kIndex0]->GetShapeVector();
 
-  auto output_size_opt = inputs[kIndex1]->GetOptionalValueWithCheck<std::vector<int64_t>>();
+  auto type_idx1 = inputs[kIndex1]->GetType();
+  MS_EXCEPTION_IF_NULL(type_idx1);
+  auto output_size_none = type_idx1->isa<TypeNone>();
   auto scales_opt = inputs[kIndex2]->GetOptionalValueWithCheck<std::vector<float>>();
-  bool output_size_none = !output_size_opt.has_value();
-  bool scales_none = !scales_opt.has_value();
+  auto scales_none = !scales_opt.has_value();
   if (output_size_none == scales_none) {
-    MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', only one of output_size or scales should be specified.";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', only one of output_size or scales should be specified.";
+    return KRET_RESIZE_FAILED;
   }
   if (scales_none) {
     scales_ = std::vector<float>(kIndex3, kValueZero);
@@ -92,16 +96,28 @@ bool UpsampleNearest3dGpuKernelMod::LaunchKernel(const std::vector<KernelTensor 
   return true;
 }
 
-#define UpsampleNearest3D_GPU_KERNEL_REG(X_T, O_T, S_T, S)                                               \
-  KernelAttr().AddInputAttr(X_T).AddOptionalInputAttr(O_T).AddOptionalInputAttr(S_T).AddOutputAttr(X_T), \
+#define UpsampleNearest3D_GPU_KERNEL_REG(X_T, O_T, S) \
+  KernelAttr()                                        \
+    .AddInputAttr(X_T)                                \
+    .AddOptionalInputAttr(O_T)                        \
+    .AddOptionalInputAttr(kNumberTypeFloat32)         \
+    .AddOutputAttr(X_T),                              \
     &UpsampleNearest3dGpuKernelMod::LaunchKernel<S>
 
 std::vector<std::pair<KernelAttr, UpsampleNearest3dGpuKernelMod::UpsampleNearest3dFunc>>
   UpsampleNearest3dGpuKernelMod::func_list_ = {
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeUInt8, kNumberTypeInt64, kNumberTypeFloat32, uint8_t)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat16, kNumberTypeInt64, kNumberTypeFloat32, half)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat32, kNumberTypeInt64, kNumberTypeFloat32, float)},
-    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat64, kNumberTypeInt64, kNumberTypeFloat32, double)}};
+    // Get indent error when using a macro to generate 2 kernel_attr pair.
+    // So add 2(arg type of 'output_size' is int that means a int32 or int64) for each here...
+    // Int32 for arg 'output_size'.
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeUInt8, kNumberTypeInt32, uint8_t)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat16, kNumberTypeInt32, half)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat32, kNumberTypeInt32, float)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat64, kNumberTypeInt32, double)},
+    // Int64 for arg 'output_size'.
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat16, kNumberTypeInt64, half)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat32, kNumberTypeInt64, float)},
+    {UpsampleNearest3D_GPU_KERNEL_REG(kNumberTypeFloat64, kNumberTypeInt64, double)}};
 
 std::vector<KernelAttr> UpsampleNearest3dGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
