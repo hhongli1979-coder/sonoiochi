@@ -86,9 +86,10 @@ ValueTuplePtr ConvertList(const py::object &obj) {
   if (!py::isinstance<T>(obj)) {
     return nullptr;
   }
-  auto seq = obj.cast<T>();
-  std::vector<ValuePtr> convert;
-  for (size_t i = 0; i < seq.size(); ++i) {
+  auto seq = py::cast<T>(obj);
+  size_t size = seq.size();
+  std::vector<ValuePtr> convert(size);
+  for (size_t i = 0; i < size; ++i) {
     if (!py::isinstance<U>(seq[i])) {
       return {};
     }
@@ -96,9 +97,9 @@ ValueTuplePtr ConvertList(const py::object &obj) {
     if (out == nullptr) {
       return nullptr;
     }
-    (void)convert.emplace_back(out);
+    convert[i] = out;
   }
-  return std::make_shared<ValueTuple>(convert);
+  return std::make_shared<ValueTuple>(std::move(convert));
 }
 }  // namespace
 
@@ -199,6 +200,15 @@ ValueTuplePtr Converter::ToIntList(size_t i) {
   return nullptr;
 }
 
+template <typename T>
+std::optional<ValueTuplePtr> Converter::ToIntListOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToIntList<T>(i));
+}
+
 BoolImmPtr Converter::ToBool(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
@@ -214,6 +224,14 @@ BoolImmPtr Converter::ToBool(size_t i) {
   }
   ThrowException(i);
   return nullptr;
+}
+
+std::optional<BoolImmPtr> Converter::ToBoolOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToBool(i));
 }
 
 template <typename T>
@@ -232,6 +250,15 @@ ValueTuplePtr Converter::ToBoolList(size_t i) {
   }
   ThrowException(i);
   return nullptr;
+}
+
+template <typename T>
+std::optional<ValueTuplePtr> Converter::ToBoolListOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToBoolList<T>(i));
 }
 
 FP32ImmPtr Converter::ToFloat(size_t i) {
@@ -269,6 +296,15 @@ ValueTuplePtr Converter::ToFloatList(size_t i) {
   return nullptr;
 }
 
+template <typename T>
+std::optional<ValueTuplePtr> Converter::ToFloatListOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToFloatList<T>(i));
+}
+
 ScalarPtr Converter::ToScalar(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
@@ -284,6 +320,14 @@ ScalarPtr Converter::ToScalar(size_t i) {
   }
   ThrowException(i);
   return nullptr;
+}
+
+std::optional<ScalarPtr> Converter::ToScalarOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToScalar(i));
 }
 
 StringImmPtr Converter::ToString(size_t i) {
@@ -303,40 +347,45 @@ StringImmPtr Converter::ToString(size_t i) {
   return nullptr;
 }
 
+std::optional<StringImmPtr> Converter::ToStringOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToString(i));
+}
+
 TypePtr Converter::ToDtype(size_t i) {
   const py::object &obj = (*python_args_)[i];
   if (!py::isinstance<mindspore::Type>(obj)) {
-    MS_LOG(EXCEPTION) << "Get arg is not mindspore type " << py::str(obj);
+    MS_LOG(EXCEPTION) << "Get arg is not mindspore type: " << py::str(obj);
   }
   return obj.cast<TypePtr>();
 }
 
-py::object Converter::Wrap(const TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->NeedWait()) {
-    py::gil_scoped_release release;
-    tensor->Wait();
+std::optional<TypePtr> Converter::ToDtypeOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
   }
-  py::tuple v(1);
-  v[0] = tensor;
-  return v[0];
+  return std::make_optional(ToDtype(i));
 }
 
 void Converter::ThrowException(size_t i) {
-  MS_LOG(EXCEPTION) << "For op " << op_def_->name_ << ", the " << i << "th arg dtype is not right!"
-                    << "expect dtype: " << ops::EnumToString(op_def_->args_[i].arg_dtype_)
-                    << "but got dtype: " << type((*python_args_)[i]);
+  MS_EXCEPTION(TypeError) << "For op " << op_def_->name_ << ", the " << i + 1 << "th arg dtype is not right!"
+                          << " Expect dtype: " << ops::EnumToString(op_def_->args_[i].arg_dtype_)
+                          << ", but got dtype: " << py::str((*python_args_)[i]);
 }
 
 // Declare template to compile corresponding method.
 template ValueTuplePtr Converter::ToTensorList<py::tuple>(size_t i);
 template ValueTuplePtr Converter::ToTensorList<py::list>(size_t i);
-template ValueTuplePtr Converter::ToIntList<py::tuple>(size_t i);
-template ValueTuplePtr Converter::ToIntList<py::list>(size_t i);
-template ValueTuplePtr Converter::ToBoolList<py::tuple>(size_t i);
-template ValueTuplePtr Converter::ToBoolList<py::list>(size_t i);
-template ValueTuplePtr Converter::ToFloatList<py::tuple>(size_t i);
-template ValueTuplePtr Converter::ToFloatList<py::list>(size_t i);
+template std::optional<ValueTuplePtr> Converter::ToIntListOptional<py::tuple>(size_t i);
+template std::optional<ValueTuplePtr> Converter::ToIntListOptional<py::list>(size_t i);
+template std::optional<ValueTuplePtr> Converter::ToBoolListOptional<py::tuple>(size_t i);
+template std::optional<ValueTuplePtr> Converter::ToBoolListOptional<py::list>(size_t i);
+template std::optional<ValueTuplePtr> Converter::ToFloatListOptional<py::tuple>(size_t i);
+template std::optional<ValueTuplePtr> Converter::ToFloatListOptional<py::list>(size_t i);
 
 }  // namespace pynative
 }  // namespace mindspore

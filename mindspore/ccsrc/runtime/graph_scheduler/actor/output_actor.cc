@@ -76,11 +76,6 @@ void UpdateDynamicSequenceType(const AnfNodePtr &output_node, const kernel::Kern
     return;
   }
 
-  const auto &abs = output_node->abstract();
-  MS_EXCEPTION_IF_NULL(abs);
-  const auto &seq_abs = abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq_abs);
-
   // Update abstract.
   std::vector<ShapeVector> shapes = BaseShapeToShapeVector(output_kernel_tensor->GetShape());
   std::vector<TypeId> types = std::vector(shapes.size(), output_kernel_tensor->dtype_id());
@@ -255,7 +250,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
 
   // If output is an empty sequence return an empty tensor directly.
   if (output_node->abstract() != nullptr && output_node->abstract()->isa<abstract::AbstractSequence>() &&
-      !output_kernel_tensor->GetShapeVector().empty() && output_kernel_tensor->GetShapeVector().front() == 0) {
+      output_node->abstract()->cast<abstract::AbstractSequencePtr>()->size() == 0) {
     const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
     MS_EXCEPTION_IF_NULL(device_tensor);
     ShapeVector shape = {0};

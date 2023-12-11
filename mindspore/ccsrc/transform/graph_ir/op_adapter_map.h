@@ -327,6 +327,7 @@ constexpr const char kNameSign[] = "Sign";
 constexpr const char kNameLARSUpdate[] = "LARSUpdate";
 constexpr const char kNameRound[] = "Round";
 constexpr const char kNamePrint[] = "Print";
+constexpr const char kNameTensorDump[] = "TensorDump";
 constexpr const char kNameStringFormat[] = "StringFormat";
 constexpr const char kNameApplyFtrl[] = "ApplyFtrl";
 constexpr const char kNameDiag[] = "Diag";
@@ -480,6 +481,7 @@ constexpr const char kNameGridSampler3DGrad[] = "GridSampler3DGrad";
 constexpr const char kNameResizeArea[] = "ResizeArea";
 constexpr const char kNameResizeBicubic[] = "ResizeBicubic";
 constexpr const char kNameIm2col[] = "Im2col";
+constexpr const char kNameCol2Im[] = "Col2Im";
 constexpr const char kNameAffineGrid[] = "AffineGrid";
 constexpr const char kNameFFN[] = "FFN";
 constexpr const char kNameBlendFaceBgPartOne[] = "BlendFaceBgPartOne";
@@ -493,6 +495,10 @@ constexpr const char kNameEnvironCreate[] = "EnvironCreate";
 constexpr const char kNameEnvironDestroyAll[] = "EnvironDestroyAll";
 constexpr const char kNameEnvironGet[] = "EnvironGet";
 constexpr const char kNameEnvironSet[] = "EnvironSet";
+constexpr const char kNameNanToNum[] = "NanToNum";
+constexpr const char kNameSwinAttentionFFN[] = "SwinAttentionFFN";
+constexpr const char kNameSwinTransformerLnQKV[] = "SwinTransformerLnQKV";
+constexpr const char kNameSwinAttentionScore[] = "SwinAttentionScore";
 
 class OpAdapterDesc;
 

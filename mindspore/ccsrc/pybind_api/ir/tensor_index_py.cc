@@ -1242,8 +1242,8 @@ std::pair<ValuePtr, bool> GetStubTensorValue(const py::handle &obj) {
   return std::make_pair(stub, is_pack_node);
 }
 
-std::pair<ValuePtr, bool> SqueezeRDataValue(TensorPtr tensor, const py::handle &py_value, ValuePtr rdata_value,
-                                            bool is_pack_node) {
+std::pair<ValuePtr, bool> SqueezeRDataValue(const TensorPtr &tensor, const py::handle &py_value,
+                                            const ValuePtr &rdata_value, bool is_pack_node) {
   auto rdata_shape = tensor->shape();
   if (rdata_shape.size() >= 1 && (rdata_shape.at(0) > 1 || rdata_shape.size() > 1)) {
     MS_EXCEPTION(ValueError)
@@ -1252,7 +1252,10 @@ std::pair<ValuePtr, bool> SqueezeRDataValue(TensorPtr tensor, const py::handle &
   } else if (rdata_shape.size() == 1 && rdata_shape.at(0) == 1) {
     auto new_value = py::cast<py::list>(py_value);
     auto first_value = new_value[0];
-    return GetStubTensorValue(first_value);
+    std::pair<ValuePtr, bool> result = IsStubTensor(first_value)
+                                         ? GetStubTensorValue(first_value)
+                                         : std::make_pair(first_value.cast<tensor::TensorPtr>(), is_pack_node);
+    return result;
   }
   return std::make_pair(rdata_value, is_pack_node);
 }
@@ -1320,7 +1323,11 @@ py::object TensorIndex::SetitemBySliceWithTensor(const ShapeVector &data_shape, 
     std::vector<int64_t> end_info(data_shape);
     std::vector<int64_t> step_info(data_shape.size(), 1);
     std::vector<pynative::SliceOpInfoPtr> slice_op_infos;
-
+    if (start >= stop) {
+      (void)data_transfer_types.emplace_back(static_cast<int>(ValueTransferType::kJustReturn));
+      return py::make_tuple(py::str("view"), py::tuple(), py::tuple(), VectorToPyTuple(data_transfer_types),
+                            py::tuple());
+    }
     if (slice_info.start() != 0 || slice_info.step() != 1 || slice_info.stop() != end_info[0]) {
       begin_info[0] = slice_info.start();
       end_info[0] = slice_info.stop();
@@ -1594,7 +1601,7 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       return false;
     }
   }
-  CheckDataDim(data_shape);
+  CheckDataDim(new_data_shape);
   py::object slice_output;
   if (data_type != nullptr) {
     slice_output = SetitemCopyView(&slice_op_infos, data_value, new_data_shape, data_type, py_value_handle_);

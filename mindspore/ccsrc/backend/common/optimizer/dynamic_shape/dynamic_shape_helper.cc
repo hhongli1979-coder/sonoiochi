@@ -509,7 +509,7 @@ void InferShapeForPrimitive(const CNodePtr &cnode, const PrimitivePtr &primitive
       cnode->set_abstract(abs);
       return;
     }
-    const auto &abs = cpp_infer_py_handler_(cnode, primitive, args_spec_list);
+    const auto &abs = cpp_infer_py_handler_(primitive, args_spec_list);
     cnode->set_abstract(abs);
     const auto &kernel_info_device = cnode->kernel_info();
     if (kernel_info_device != nullptr) {
@@ -608,8 +608,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
 }
 
 inline bool IsCpuKernelMod(kernel::KernelModType kernel_mod_type) {
-  return kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
+  return kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod;
 }
 }  // namespace
 
@@ -698,13 +697,9 @@ AnfNodePtr GenInitNode(const AnfNodePtr &node) {
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   AnfUtils::CustomActorCallback actor_func = [kernel_mod, cnode](void *) {
-    auto args = cnode->user_data<kernel::KernelArgs>();
-    if (args == nullptr) {
-      args = std::make_shared<kernel::KernelArgs>();
-    }
-    MS_LOG(DEBUG) << "resize for cnode:" << cnode->fullname_with_scope();
-    if (kernel_mod->Resize(args->inputs, args->outputs, args->depend_tensor_map) ==
-        static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
+    auto inputs = AnfAlgo::GetOrCreateAllInputKernelTensors(cnode);
+    auto outputs = AnfAlgo::GetOrCreateAllOutputKernelTensors(cnode);
+    if (kernel_mod->Resize(inputs, outputs) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
       MS_LOG(EXCEPTION) << "Node " << cnode->fullname_with_scope() << " Resize failed.";
     }
   };

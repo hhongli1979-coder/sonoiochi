@@ -233,45 +233,6 @@ void BuildPossibleSpecs(const AbstractBasePtr &first_result,
   }
 }
 
-EvalResultPtr ConvertToPyExecuteCall(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
-  constexpr auto internal_callable_obj_str = "__internal_callable_obj__";
-  std::stringstream script_buffer;
-  script_buffer << internal_callable_obj_str << "(";
-
-  std::vector<ValuePtr> key_list;
-  const auto callable_obj_name_str = std::make_shared<StringImm>(internal_callable_obj_str);
-  (void)key_list.emplace_back(callable_obj_name_str);
-  constexpr auto internal_callable_input_str = "__internal_callable_obj_input__";
-  const auto &inputs = cnode->inputs();
-  for (size_t i = 1; i < inputs.size(); ++i) {
-    std::stringstream key_input_buffer;
-    key_input_buffer << internal_callable_input_str << i;
-    (void)key_list.emplace_back(std::make_shared<StringImm>(key_input_buffer.str()));
-    script_buffer << key_input_buffer.str();
-    if (i < inputs.size() - 1) {
-      script_buffer << ", ";
-    }
-  }
-  script_buffer << ")";
-  const auto key_tuple = std::make_shared<ValueTuple>(key_list);
-  const auto script_call_str = std::make_shared<StringImm>(script_buffer.str());
-
-  std::vector<AnfNodePtr> value_list{NewValueNode(prim::kPrimMakeTuple)};
-  (void)std::copy(inputs.begin(), inputs.end(), std::back_inserter(value_list));
-  auto fg = cnode->func_graph();
-  MS_EXCEPTION_IF_NULL(fg);
-  const auto value_tuple_node = fg->NewCNode(value_list);
-
-  const auto obj_call_node =
-    fallback::CreatePyExecuteCNode(cnode, NewValueNode(script_call_str), NewValueNode(key_tuple), value_tuple_node);
-  constexpr auto recursive_level = 2;
-  MS_LOG(DEBUG) << "Created obj_call_node: " << obj_call_node->DebugString(recursive_level);
-  AnalysisEnginePtr eng = conf->engine();
-  MS_EXCEPTION_IF_NULL(eng);
-  AnfNodeConfigPtr fn_conf = eng->MakeConfig(obj_call_node, conf->context(), conf->func_graph());
-  return eng->ForwardConfig(conf, fn_conf);
-}
-
 EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   auto fg = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
@@ -292,14 +253,33 @@ EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfi
   // Handle inputs.
   const std::string call_prefix = "__input_";
   for (size_t i = 1; i < cnode_inputs.size(); ++i) {
-    const std::string cur_str = call_prefix + std::to_string(i - 1) + "__";
     auto cur_node = cnode_inputs[i];
     if (IsPrimitiveCNode(cur_node, prim::kPrimMakeKeywordArg)) {
-      script_buffer << "**";
+      const std::string value_cur_str = call_prefix + "_value_" + std::to_string(i - 1) + "__";
+      constexpr size_t key_inputs_index = 1;
+      constexpr size_t value_inputs_index = 2;
+      constexpr size_t expect_inputs_size = 3;
+      if (cur_node->cast<CNodePtr>()->size() != expect_inputs_size) {
+        MS_LOG(INTERNAL_EXCEPTION) << "The make_keyword_arg node should have " << expect_inputs_size
+                                   << " inputs, but got " << cnode->size();
+      }
+      auto key_node = cur_node->cast<CNodePtr>()->input(key_inputs_index);
+      if (!IsValueNode<StringImm>(key_node)) {
+        MS_LOG(INTERNAL_EXCEPTION) << "The key in make_keyword args must be string, but got "
+                                   << key_node->DebugString();
+      }
+      auto key_string = GetValue<std::string>(GetValueNode(key_node));
+      std::string key_value_str = key_string + "=" + value_cur_str;
+      (void)local_key_inputs.emplace_back(NewValueNode(value_cur_str));
+      script_buffer << key_value_str << ",";
+      auto value_node = cur_node->cast<CNodePtr>()->input(value_inputs_index);
+      (void)local_value_inputs.emplace_back(value_node);
+    } else {
+      const std::string cur_str = call_prefix + std::to_string(i - 1) + "__";
+      script_buffer << cur_str << ",";
+      (void)local_key_inputs.emplace_back(NewValueNode(cur_str));
+      (void)local_value_inputs.emplace_back(cur_node);
     }
-    script_buffer << cur_str << ",";
-    (void)local_key_inputs.emplace_back(NewValueNode(cur_str));
-    (void)local_value_inputs.emplace_back(cur_node);
   }
   script_buffer << ")";
   const auto &script = script_buffer.str();
@@ -316,7 +296,11 @@ EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfi
 }
 
 EvalResultPtr ParsePyObjToFunc(const py::object &py_fn, const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
-  auto list_func_fg = parse::ParsePythonCode(py_fn);
+  FuncGraphPtr list_func_fg = nullptr;
+  {
+    MS_LOG_TRY_CATCH_SCOPE;
+    list_func_fg = parse::ParsePythonCode(py_fn);
+  }
   if (list_func_fg != nullptr) {
     auto fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
@@ -338,31 +322,6 @@ EvalResultPtr ParsePyObjToFunc(const py::object &py_fn, const CNodePtr &cnode, c
   } else {
     return ConvertToPyInterpretCall(cnode, conf);
   }
-}
-
-EvalResultPtr ConvertClassTypeToFunc(const CNodePtr &cnode, const AbstractBasePtr &abs, const AnfNodeConfigPtr &conf) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_EXCEPTION_IF_NULL(abs);
-  auto val = abs->BuildValue();
-  MS_EXCEPTION_IF_NULL(val);
-  auto class_val = dyn_cast_ptr<parse::ClassType>(val);
-  MS_EXCEPTION_IF_NULL(class_val);
-  const auto &class_name = class_val->name();
-  auto class_obj = class_val->obj();
-  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  auto py_fn =
-    python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name), class_obj);
-  if (py::isinstance<py::none>(py_fn)) {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
-    if (allow_fallback_runtime) {
-      return ConvertToPyExecuteCall(cnode, conf);
-    }
-    MS_LOG(ERROR) << "Can not cast to a AbstractFunction from " << abs->ToString() << ".";
-    MS_LOG(ERROR) << "It's called at: " << cnode->DebugString();
-    MS_EXCEPTION(ValueError) << "Can not call " << class_name << " to create python object in graph mode. "
-                             << "Try using 'jit_class' to decorate the class.";
-  }
-  return ParsePyObjToFunc(py_fn, cnode, conf);
 }
 
 std::string GetClassName(const py::object &cls_obj) {
@@ -755,6 +714,60 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
   return possible_func;
 }
 
+EvalResultPtr AnalysisEngine::ConvertClassTypeToFunc(const CNodePtr &cnode, const AbstractBasePtr &abs,
+                                                     const AnfNodeConfigPtr &conf) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto &inputs = cnode->inputs();
+  const auto inputs_size = inputs.size();
+  AbstractBasePtrList input_abs;
+  input_abs.reserve(inputs_size - 1);
+  for (std::size_t i = 1; i < inputs_size; ++i) {
+    const AnfNodePtr &node = inputs[i];
+    auto cur_config = MakeConfig(node, conf->context(), conf->func_graph());
+    const auto &cur_eval_result = cur_config->ObtainEvalResult();
+    MS_EXCEPTION_IF_NULL(cur_eval_result);
+    auto cur_abs = cur_eval_result->abstract();
+    MS_EXCEPTION_IF_NULL(cur_abs);
+    input_abs.push_back(cur_abs);
+  }
+  bool has_non_graph_input = std::any_of(input_abs.begin(), input_abs.end(), [](const AbstractBasePtr &abs) {
+    MS_EXCEPTION_IF_NULL(abs);
+    return abs->isa<abstract::AbstractAny>() || abs->BuildValue()->isa<parse::InterpretedObject>();
+  });
+  if (has_non_graph_input) {
+    return ConvertToPyInterpretCall(cnode, conf);
+  }
+  MS_EXCEPTION_IF_NULL(abs);
+  auto val = abs->BuildValue();
+  MS_EXCEPTION_IF_NULL(val);
+  auto class_val = dyn_cast_ptr<parse::ClassType>(val);
+  MS_EXCEPTION_IF_NULL(class_val);
+  const auto &class_name = class_val->name();
+  auto class_obj = class_val->obj();
+  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  auto py_fn =
+    python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name), class_obj);
+  if (py::isinstance<py::none>(py_fn)) {
+    return ConvertToPyInterpretCall(cnode, conf);
+  }
+  auto list_func_fg = parse::ParsePythonCode(py_fn);
+  MS_EXCEPTION_IF_NULL(list_func_fg);
+  auto fg = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(fg);
+  list_func_fg->set_manager(fg->manager());
+  std::vector<AnfNodePtr> new_cnode_inputs;
+  (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
+  for (std::size_t i = 1; i < inputs.size(); ++i) {
+    (void)new_cnode_inputs.emplace_back(inputs[i]);
+  }
+  auto new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
+  new_cnode->set_debug_info(cnode->debug_info());
+  AnalysisEnginePtr eng = conf->engine();
+  MS_EXCEPTION_IF_NULL(eng);
+  AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, conf->context(), conf->func_graph());
+  return eng->ForwardConfig(conf, fn_conf);
+}
+
 EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(conf);
   MS_EXCEPTION_IF_NULL(cnode);
@@ -788,10 +801,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   }
 
   if (possible_func->isa<AbstractAny>()) {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
-    if (allow_fallback_runtime) {
-      return ConvertToPyExecuteCall(cnode, conf);
-    }
+    return ConvertToPyInterpretCall(cnode, conf);
   }
 
   auto func = dyn_cast_ptr<AbstractFunction>(possible_func);
