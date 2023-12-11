@@ -76,7 +76,6 @@ bool InsertDepend(const FuncGraphPtr &graph, const std::vector<CNodePtr> &allgat
     manager->SetEdge(next_ag_node, 1, depend1);
     depend1->AddAttr("opt_shard_depend1", MakeValue(true));
     changed = true;
-    // allgather_output_another_input -> allgather
     if (allgather_output_another_input.count(current_ag_node) == 0) {
       continue;
     }
@@ -88,15 +87,16 @@ bool InsertDepend(const FuncGraphPtr &graph, const std::vector<CNodePtr> &allgat
         continue;
       }
       auto allgather_node_user_cnode = allgather_node_user.first->cast<CNodePtr>();
-      auto depend3 = CreateDepend(current_ag_node, allgather_output_another_input.at(current_ag_node), graph);
-      manager->SetEdge(allgather_node_user_cnode, allgather_node_user.second, depend3);
-      depend3->AddAttr("opt_shard_depend3", MakeValue(true));
-    }
+      // allgather_output_another_input -> current_ag_output
+      // auto depend3 = CreateDepend(current_ag_node, allgather_output_another_input.at(current_ag_node), graph);
+      // manager->SetEdge(allgather_node_user_cnode, allgather_node_user.second, depend3);
+      // depend3->AddAttr("opt_shard_depend3", MakeValue(true));
+      // current_ag_output -> next_ag_node
+      auto depend4 = CreateDepend(next_ag_node->input(1), allgather_node_user_cnode, graph);
+      manager->SetEdge(next_ag_node, 1, depend4);
+      depend4->AddAttr("opt_shard_depend4", MakeValue(true));
 
-    // allgather_output_another_input -> next_ag
-    auto depend4 = CreateDepend(next_ag_node->input(1), allgather_output_another_input.at(current_ag_node), graph);
-    depend4->AddAttr("opt_shard_depend4", MakeValue(true));
-    manager->SetEdge(next_ag_node, 1, depend4);
+    }
   }
   return changed;
 }
