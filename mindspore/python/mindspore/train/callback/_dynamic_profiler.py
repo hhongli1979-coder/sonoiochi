@@ -21,6 +21,25 @@ import shutil
 import mindspore as ms
 
 from mindspore.train.callback._callback import Callback
+from mindspore import log as logger
+
+
+def merge_folders(source_folder, target_folder):
+    """
+    Move current folder to target folder.
+    """
+    for item in os.listdir(source_folder):
+        source = os.path.join(source_folder, item)
+        target = os.path.join(target_folder, item)
+
+        if os.path.exists(target):
+            if os.path.isdir(source):
+                merge_folders(source, target)
+            else:
+                # TODO: 重写
+                logger.warning(f"The file {item} is exist in {target_folder}")
+        else:
+            shutil.move(source, target)
 
 
 class ProfilerMonitor(Callback):
@@ -28,9 +47,9 @@ class ProfilerMonitor(Callback):
     Monitor the profiler in train.
     """
 
-    def __init__(self, **kwargs):
+    def __init__(self, output_path, **kwargs):
         super(ProfilerMonitor, self).__init__()
-        self.output_path = './data_step'
+        self.output_path = output_path
         rank_id = int(os.getenv('RANK_ID', '0'))
         self.sock = [0] * 8
         self.thread = [0] * 8
@@ -47,6 +66,7 @@ class ProfilerMonitor(Callback):
         self.begin_label = 0
         self.analyze_label = 0
         self.step = 2
+        self.begin = False
 
     def on_train_step_begin(self, run_context):
         if self.begin_label >= 1:
@@ -59,7 +79,7 @@ class ProfilerMonitor(Callback):
         cb_params = run_context.original_args()
         epoch_num = cb_params.cur_epoch_num
         step_num = cb_params.cur_step_num
-        sink_size = int(step_num/epoch_num)
+        sink_size = int(step_num / epoch_num)
         if self.begin:
             if self.analyzelabel:
                 self.profiler.analyze()
@@ -69,7 +89,8 @@ class ProfilerMonitor(Callback):
             else:
                 self.begin_label -= 1
             step_path = os.path.join(self.output_path, str(step_num))
-            shutil.move(self._output_path, step_path)
+            # TODO: Don't use output path.
+            merge_folders(self.output_path, step_path)
 
     def listen_thread(self):
         """
