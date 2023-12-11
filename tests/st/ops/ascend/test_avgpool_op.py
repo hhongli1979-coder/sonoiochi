@@ -34,7 +34,7 @@ def test_avg_pool1d_forward_functional(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.env_onecard
 def test_avg_pool1d_forward_float32_functional():
     """
@@ -60,7 +60,7 @@ def test_avg_pool2d_forward_functional(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.env_onecard
 def test_avg_pool2d_forward_float32_functional():
     """
@@ -86,7 +86,7 @@ def test_avg_pool3d_forward_functional(nptype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.env_onecard
 def test_avg_pool3d_forward_float32_functional():
     """
