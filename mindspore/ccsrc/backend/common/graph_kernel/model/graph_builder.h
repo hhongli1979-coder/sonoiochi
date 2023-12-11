@@ -82,7 +82,7 @@ class GraphBuilder : public LiteGraph::GraphBuilderBase {
                {"func_compile_attrs", MakeValue(func_compile_attrs)}});
   }
   NodePtr Cast(const NodePtr &input, const TypeId &type_id) const {
-    return Emit("Cast", {input}, {{"dst_type", TypeIdToType(type_id)}});
+    return Emit("Cast", {input, Scalar(static_cast<int64_t>(type_id))});
   }
   NodePtr Shape(const NodePtr &input) const { return Emit("Shape", {input}); }
   NodePtr Reshape(const NodePtr &input, const ShapeVector &shape) const;

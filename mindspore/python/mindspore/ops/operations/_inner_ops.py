@@ -22,7 +22,7 @@ import numpy as np
 from mindspore.common import Tensor
 from mindspore.common._stub_tensor import StubTensor
 from mindspore.ops import composite as C
-from mindspore.ops.operations.array_ops import Cast
+from mindspore.ops.auto_generate.gen_ops_def import Cast
 from mindspore.ops.operations._scalar_ops import bit_or, bit_and
 from mindspore.ops.operations.comm_ops import ReduceOp
 from mindspore.ops import signature as sig

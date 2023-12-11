@@ -23,6 +23,7 @@ from mindspore.ops.primitive import Primitive, prim_attr_register, prim_arg_regi
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.auto_generate import gen_arg_handler as handler
 from mindspore.common import Tensor, CSRTensor, COOTensor
+from mindspore.common import dtype as mstype
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._tracefunc import PackFunc
 from mindspore.common._utils import is_shape_unknown
@@ -968,6 +969,31 @@ def _infer_value_for_Reduce(input_x, axis, keep_dims, prim_name):
             value = np_reduce_func(value, axis, keepdims=keep_dims)
             value = np.array(value)
             value = Tensor(value)
+    return value
+
+
+def infer_value_for_Cast(x, dst_type_enum):
+    """Infer value for Cast op."""
+    if x is None:
+        return None
+    dst_type = mstype.dtype_enum_to_dtype(dst_type_enum)
+    src_type = mstype.get_py_obj_dtype(x)
+    validator.check_subclass("input_x", src_type, [mstype.tensor_type, mstype.number], "Cast")
+    validator.check_subclass("type", dst_type, mstype.number, "Cast")
+
+    if isinstance(src_type, type(mstype.tensor_type)):
+        src_type = src_type.element_type()
+    if isinstance(dst_type, type(mstype.tensor_type)):
+        dst_type = dst_type.element_type()
+
+    value = None
+    np_dst_type = mstype.dtype_to_nptype(dst_type)
+    if isinstance(x, (int, float)):
+        value = Tensor(np.array(x).astype(np_dst_type), dtype=dst_type)
+    elif x.dtype == mstype.bfloat16:
+        value = Tensor_(x.float().asnumpy().astype(np_dst_type), dtype=dst_type)
+    else:
+        value = Tensor_(x.asnumpy().astype(np_dst_type), dtype=dst_type)
     return value
 
 

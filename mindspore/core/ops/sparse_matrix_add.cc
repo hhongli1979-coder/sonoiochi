@@ -65,7 +65,7 @@ constexpr size_t kBIndicesIdx = 8;
 constexpr size_t kBValuesIdx = 9;
 constexpr size_t kAlphaIndex = 10;
 constexpr size_t kBetaIndex = 11;
-constexpr int64_t kDefaultRank = 2;
+constexpr int64_t kDefaultRanks = 2;
 constexpr int64_t kBatchedRank = 3;
 
 abstract::TupleShapePtr SparseMatrixAddInferShape(const PrimitivePtr &primitive,
@@ -83,7 +83,7 @@ abstract::TupleShapePtr SparseMatrixAddInferShape(const PrimitivePtr &primitive,
   auto b_indices = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBIndicesIdx]->GetShape())[kShape];
   auto b_values = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kBValuesIdx]->GetShape())[kShape];
 
-  if (!IsDynamic(a_dense_shape) && a_dense_shape[0] != kBatchedRank && a_dense_shape[0] != kDefaultRank) {
+  if (!IsDynamic(a_dense_shape) && a_dense_shape[0] != kBatchedRank && a_dense_shape[0] != kDefaultRanks) {
     MS_EXCEPTION(ValueError) << "For " << op_name << ", the input dense_shape should have rank 2 or 3, "
                              << "but got " << a_dense_shape[0] << ".";
   }

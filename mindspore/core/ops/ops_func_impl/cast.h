@@ -14,26 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_OPS_CAST_CPU_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_OPS_CAST_CPU_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CAST_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CAST_H_
 
-#include "kernel/pyboost/ops/cast.h"
-#include "ir/tensor.h"
-#include "ir/scalar.h"
+#include <vector>
+#include <set>
+#include "ops/ops_func_impl/op_func_impl.h"
+#include "ops/op_name.h"
 
 namespace mindspore {
-namespace kernel {
-namespace pyboost {
-class CastCPU : public pyboost::Cast {
+namespace ops {
+class MIND_API CastFuncImpl : public OpFuncImpl {
  public:
-  CastCPU() = default;
-  ~CastCPU() = default;
-
-  tensor::TensorPtr Call(const TensorPtr &input_tensor, const TypePtr &type) override;
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-
-MS_REG_PYBOOST_OP(CPU, Cast);
-}  // namespace pyboost
-}  // namespace kernel
+}  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_CPU_KERNEL_PYBOOST_OPS_CAST_CPU_H_
+
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CAST_H_

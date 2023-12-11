@@ -58,13 +58,11 @@ AnfNodePtr CastSameTypeEliminater::operator()(const OptimizerPtr &, const AnfNod
   MS_EXCEPTION_IF_NULL(src_type);
 
   // tgt type check
-  auto tgt_type = GetValueNode<TypePtr>(tgt_);
-  MS_EXCEPTION_IF_NULL(tgt_type);
-  if (tgt_type->isa<TensorType>()) {
-    tgt_type = tgt_type->cast<TensorTypePtr>()->element();
-  }
+  auto tgt_type_id_value = GetValueNode<Int64ImmPtr>(tgt_);
+  MS_EXCEPTION_IF_NULL(tgt_type_id_value);
+  int64_t tgt_type_id = tgt_type_id_value->value();
 
-  if (src_type->type_id() == tgt_type->type_id()) {
+  if (src_type->type_id() == tgt_type_id) {
     // If 2nd input of cast is a depend, can't erase cast directly, but should replace cast with a new depend.
     if (IsPrimitiveCNode(node->cast<CNodePtr>()->input(2), prim::kPrimDepend)) {
       auto new_depend =

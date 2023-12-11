@@ -74,7 +74,7 @@ def vm_impl_cast(self):
             t = t.element_type()
         # update the src type
         x = x.asnumpy()
-        out = x.astype(mstype.dtype_to_nptype(t))
+        out = x.astype(mstype.dtype_to_nptype(mstype.dtype_enum_to_dtype(t)))
         return Tensor(out)
 
     return vm_impl

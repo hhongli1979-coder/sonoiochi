@@ -278,6 +278,39 @@ def dtype_to_nptype(type_):
     }[type_]
 
 
+def dtype_enum_to_dtype(type_enum):
+    r"""
+    Convert int to MindSpore dtype.
+
+    Args:
+        type_enum (int): type enum.
+
+    Returns:
+        MindSpore dtype.
+
+    Examples:
+        >>> import mindspore as ms
+        >>> ms.dtype_enum_to_dtype(ms.int8)
+    """
+    return {
+        30: bool_,
+        32: int8,
+        33: int16,
+        34: int32,
+        35: int64,
+        37: uint8,
+        38: uint16,
+        39: uint32,
+        40: uint64,
+        42: float16,
+        43: float32,
+        44: float64,
+        45: bfloat16,
+        48: complex64,
+        49: complex128
+    }[type_enum]
+
+
 def dtype_to_pytype(type_):
     r"""
     Convert MindSpore dtype to python data type.
