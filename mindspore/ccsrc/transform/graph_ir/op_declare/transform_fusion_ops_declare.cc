@@ -67,9 +67,9 @@ REG_ADPT_DESC(FFN, kNameFFN, ADPT_DESC(FFN))
 INPUT_MAP(MatmulAllReduce) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}};
 OUTPUT_MAP(MatmulAllReduce) = {{0, OUTPUT_DESC(y)}};
 ATTR_MAP(MatmulAllReduce) = {{"group", ATTR_DESC(group, AnyTraits<std::string>())},
-                             {"op", ATTR_DESC(reduceOp, AnyTraits<std::string>())},
-                             {"transpose_a", ATTR_DESC(transposeX1, AnyTraits<bool>())},
-                             {"transpose_b", ATTR_DESC(transposeX2, AnyTraits<bool>())},
-                             {"comm_reuse", ATTR_DESC(commTurn, AnyTraits<int>())}};
+                             {"op", ATTR_DESC(reduce_op, AnyTraits<std::string>())},
+                             {"transpose_a", ATTR_DESC(is_trans_a, AnyTraits<bool>())},
+                             {"transpose_b", ATTR_DESC(is_trans_b, AnyTraits<bool>())},
+                             {"comm_reuse", ATTR_DESC(comm_turn, AnyTraits<int>())}};
 REG_ADPT_DESC(MatMulAllReduce, KNameMatMulAllReduce, ADPT_DESC(MatmulAllReduce))
 }  // namespace mindspore::transform

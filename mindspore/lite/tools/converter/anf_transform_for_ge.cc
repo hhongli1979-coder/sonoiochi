@@ -126,17 +126,17 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
     fusion_pm->AddPass(pass_ptr);
   }
   optimizer->AddPassManager(fusion_pm);
-  MS_LOG(DEBUG) << "before optimize graph, draw graph.";
-  draw::Draw("graph_before_optimze", old_graph);
-  MS_LOG(DEBUG) << "draw finish";
+  // MS_LOG(DEBUG) << "before optimize graph, draw graph.";
+  // draw::Draw("graph_before_optimze", old_graph);
+  // MS_LOG(DEBUG) << "draw finish";
   if (optimizer->Optimize(old_graph) == nullptr) {
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
 
-  MS_LOG(DEBUG) << "after optimize graph, draw graph.";
-  draw::Draw("graph_after_optimze", old_graph);
-  MS_LOG(DEBUG) << "draw finish";
+  // MS_LOG(DEBUG) << "after optimize graph, draw graph.";
+  // draw::Draw("graph_after_optimze", old_graph);
+  // MS_LOG(DEBUG) << "draw finish";
   return RET_OK;
 }
 
