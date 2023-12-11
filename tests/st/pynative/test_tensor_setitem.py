@@ -323,7 +323,14 @@ def test_itemset_by_number_with_number():
     input_3d_np.itemset(index_np_1, value_np_2)
     assert np.all(output_3d_ms_2.asnumpy() == input_3d_np)
     input_3d_np.itemset(index_np_2, value_np_1)
+    #############
+    import mindspore
+    from mindspore import context
+    context.set_context(save_graphs=True, save_graphs_path="/home/lilinjie/setitem1_ir")
+    print("=====================output_3d_ms_3: ", output_3d_ms_3)
+    print("=====================input_3d_np: ", input_3d_np)
     assert np.all(output_3d_ms_3.asnumpy() == input_3d_np)
+    #############
     input_3d_np.itemset(index_np_2, value_np_2)
     assert np.all(output_3d_ms_4.asnumpy() == input_3d_np)
 
@@ -369,9 +376,16 @@ def test_itemset_by_tuple_with_number():
     input_1d_np.itemset(index_np_1, value_np_2)
     assert np.all(output_1d_ms_2.asnumpy() == input_1d_np)
 
+    ##########
+    import mindspore
+    from mindspore import context
+    context.set_context(save_graphs=True, save_graphs_path="/home/lilinjie/setitem0_ir")
     output_3d_ms_1 = net(input_3d_ms, index_np_3, value_np_1)
     input_3d_np.itemset(index_np_3, value_np_1)
+    print("=====================output_3d_ms_1: ", output_3d_ms_1)
+    print("=====================input_3d_np: ", input_3d_np)
     assert np.all(output_3d_ms_1.asnumpy() == input_3d_np)
+    ##########
 
     output_3d_ms_2 = net(input_3d_ms, index_np_3, value_np_2)
     input_3d_np.itemset(index_np_3, value_np_2)
