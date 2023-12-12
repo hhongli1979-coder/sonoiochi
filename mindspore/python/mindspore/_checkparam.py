@@ -1146,6 +1146,9 @@ def check_coo_tensor_dtype(indices_dtype):
 
 def check_dynamic_shape(dyn_elem, actual_input, i):
     """Check the consistency of dynamic shape tensors and actual input tensors."""
+    if -2 in dyn_elem.shape:
+        return
+
     if dyn_elem.dtype != actual_input.dtype:
         raise TypeError(f"The data type of '{i}'th args in actual input tensors should be '{dyn_elem.dtype}', " \
                         f"but got '{actual_input.dtype}'.")
