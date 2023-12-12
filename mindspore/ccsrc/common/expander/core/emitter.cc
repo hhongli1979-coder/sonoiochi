@@ -232,7 +232,8 @@ NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
 NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &multiples) {
   auto [success, multiples_list] = GetIntList(multiples);
   if (!success) {
-    return Emit(kTileOpName, {node, multiples});
+    auto tuple_multiples = TensorToTuple(multiples);
+    return Emit(kTileOpName, {node, tuple_multiples});
   }
   bool is_all_one = std::all_of(multiples_list.begin(), multiples_list.end(), [](int64_t shp) { return shp == 1; });
   if (is_all_one && node->shape().size() >= multiples_list.size()) {
@@ -301,6 +302,16 @@ NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type)
   size_t data_num = LongToSize(std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>()));
   std::vector<int64_t> data(data_num, value);
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);
+}
+
+NodePtr Emitter::ScalarToTensor(const NodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto value = node->BuildValue();
+  MS_EXCEPTION_IF_NULL(value);
+  auto scalar = value->cast<ScalarPtr>();
+  MS_EXCEPTION_IF_NULL(scalar);
+  auto tensor = mindspore::ScalarToTensor(scalar);
+  return EmitValue(tensor);
 }
 
 std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
@@ -400,19 +411,16 @@ NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, int64_t a
   return Gather(params, indices, Value(axis), batch_dims);
 }
 
-NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs,
-                               const std::vector<int64_t> &value_depend, const ShapeValidFunc &valid_func) {
-  std::vector<bool> is_value_depend(inputs.size(), false);
-  for (auto idx : value_depend) {
-    is_value_depend[LongToSize(idx)] = true;
-  }
-
-  // Try to get all const input shapes or values, and call the shape calc function when success.
+std::tuple<bool, ShapeArray, std::vector<std::vector<size_t>>> GetConstInputs(const NodePtrList &inputs,
+                                                                              const std::vector<bool> &is_value_depend,
+                                                                              const ShapeValidFunc &valid_func) {
   bool all_const = true;
   ShapeArray const_args;
   std::vector<std::vector<size_t>> pos_idx;
+
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
+
     if (is_value_depend[i]) {
       // input[i]'s value is used
       auto [success, vec] = GetIntList(inputs[i]);
@@ -426,9 +434,11 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
       // input[i]'s shape is used
       auto abs = inputs[i]->abstract();
       MS_EXCEPTION_IF_NULL(abs);
+
       if (auto sequence_abs = abs->cast<abstract::AbstractSequencePtr>(); sequence_abs != nullptr) {
         auto begin_idx = const_args.size();
         auto is_const = ops::TryGetShapeArg(sequence_abs, &const_args, &pos_idx);
+
         if (is_const) {
           for (size_t j = begin_idx; j < const_args.size(); ++j) {
             is_const = valid_func ? valid_func(j, const_args[j]) : !IsDynamic(const_args[j]);
@@ -455,6 +465,21 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
     }
   }
 
+  return std::make_tuple(all_const, const_args, pos_idx);
+}
+
+NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs,
+                               const std::vector<int64_t> &value_depend, const ShapeValidFunc &valid_func) {
+  std::vector<bool> is_value_depend(inputs.size(), false);
+  for (auto idx : value_depend) {
+    is_value_depend[LongToSize(idx)] = true;
+  }
+
+  bool all_const;
+  ShapeArray const_args;
+  std::vector<std::vector<size_t>> pos_idx;
+  // Try to get all const input shapes or values, and call the shape calc function when success.
+  std::tie(all_const, const_args, pos_idx) = GetConstInputs(inputs, is_value_depend, valid_func);
   NodePtrList res;
   // all inputs are static-shape tensors,
   if (all_const) {

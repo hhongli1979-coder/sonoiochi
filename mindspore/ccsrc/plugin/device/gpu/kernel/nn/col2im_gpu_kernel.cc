@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr int kCol2ImInputsNum = 2;
+constexpr int kCol2ImInputsNum = 6;
 constexpr int kPaddingDirection = 2;
 }  // namespace
 
@@ -82,7 +82,7 @@ int Col2ImFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     return ret;
   }
   if (inputs.size() != kCol2ImInputsNum) {
-    MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal 2.";
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "' input size must be equal 6.";
     return KRET_RESIZE_FAILED;
   }
   auto input_shape = inputs[kIndex0]->GetShapeVector();
@@ -91,10 +91,12 @@ int Col2ImFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   channels_ = static_cast<uint32_t>(input_shape[kIndex1]);
   out_height_ = static_cast<uint32_t>(output_shape[kIndex2]);
   out_width_ = static_cast<uint32_t>(output_shape[kIndex3]);
-  auto kernel_size = GetValue<std::vector<int64_t>>(primitive_->GetAttr("kernel_size"));
-  auto dilation = GetValue<std::vector<int64_t>>(primitive_->GetAttr("dilation"));
-  auto padding = GetValue<std::vector<int64_t>>(primitive_->GetAttr("padding"));
-  auto stride = GetValue<std::vector<int64_t>>(primitive_->GetAttr("stride"));
+
+  auto kernel_size = inputs[kIndex2]->GetValueWithCheck<std::vector<int64_t>>();
+  auto dilation = inputs[kIndex3]->GetValueWithCheck<std::vector<int64_t>>();
+  auto padding = inputs[kIndex4]->GetValueWithCheck<std::vector<int64_t>>();
+  auto stride = inputs[kIndex5]->GetValueWithCheck<std::vector<int64_t>>();
+
   pad_height_ = static_cast<uint32_t>(padding[kIndex0]);
   pad_width_ = static_cast<uint32_t>(padding[kIndex1]);
   kernel_height_ = static_cast<uint32_t>(kernel_size[kIndex0]);
@@ -111,18 +113,23 @@ int Col2ImFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   return KRET_OK;
 }
 
+#define Col2Im_GPU_REG(INPUT, T, S)                                      \
+  KernelAttr()                                                           \
+    .AddInputAttr(INPUT)                               /* x */           \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) /* output_size */ \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) /* kernel_size */ \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) /* dilation */    \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) /* padding */     \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) /* stride */      \
+    .AddOutputAttr(INPUT),                                               \
+    &Col2ImFwdGpuKernelMod::LaunchKernel<T, S>
+
 std::vector<std::pair<KernelAttr, Col2ImFwdGpuKernelMod::Col2ImFunc>> Col2ImFwdGpuKernelMod::func_list_ = {
-  {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-   &Col2ImFwdGpuKernelMod::LaunchKernel<float, float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-   &Col2ImFwdGpuKernelMod::LaunchKernel<half, float>},
-  {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-   &Col2ImFwdGpuKernelMod::LaunchKernel<double, double>},
-  {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex64),
-   &Col2ImFwdGpuKernelMod::LaunchKernel<utils::Complex<float>, utils::Complex<float>>},
-  {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeComplex128),
-   &Col2ImFwdGpuKernelMod::LaunchKernel<utils::Complex<double>, utils::Complex<double>>},
-};
+  {Col2Im_GPU_REG(kNumberTypeFloat16, half, float)},
+  {Col2Im_GPU_REG(kNumberTypeFloat32, float, float)},
+  {Col2Im_GPU_REG(kNumberTypeFloat64, double, double)},
+  {Col2Im_GPU_REG(kNumberTypeComplex64, utils::Complex<float>, utils::Complex<float>)},
+  {Col2Im_GPU_REG(kNumberTypeComplex128, utils::Complex<double>, utils::Complex<double>)}};
 
 std::vector<KernelAttr> Col2ImFwdGpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

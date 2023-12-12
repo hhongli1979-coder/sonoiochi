@@ -42,6 +42,7 @@ using mindspore::profiler::ProfilerManager;
 
 namespace mindspore {
 namespace pynative {
+enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 namespace {
 const mindspore::HashMap<std::string, mindspore::HashMap<size_t, std::string>> kSliceOpInputToAttr = {
   {kBroadcastToOpName, {{0, ops::kShape}}}};
@@ -50,7 +51,6 @@ const std::set<std::string> kViewOpForComplexToOtherType = {"Real", "Imag"};
 constexpr char kBegin[] = "Begin";
 constexpr char kEnd[] = "End";
 constexpr auto kOpNameCustom = "Custom";
-enum class RunOpArgsEnum : size_t { PY_PRIM = 0, PY_NAME, PY_INPUTS, PY_ARGS_NUM };
 
 // Shallow Copy Value and change shape
 ValuePtr ShallowCopyValue(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &value) {
@@ -220,7 +220,7 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
     MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
 
     DeviceAddressPromisePtr promise =
-      std::make_unique<DeviceAddressPromise>(std::promise<DeviceAddressFutureDataPtr>());
+      std::make_shared<DeviceAddressPromise>(std::promise<DeviceAddressFutureDataPtr>());
     auto future = promise->GetFuture();
     auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
     output_tensor->set_address_future(device_address_future);
@@ -262,11 +262,6 @@ void UpdateStubTensor(const FrontendOpRunInfoPtr &op_run_info) {
     }
     op_run_info->stub_output->SetValue(op_run_info->real_out);
   }
-}
-
-bool EnableBackendAsync(const FrontendOpRunInfoPtr &op_run_info) {
-  return !OpCompiler::GetInstance().IsInvalidInferResultOp(op_run_info->base_op_run_info.op_name) &&
-         !op_run_info->base_op_run_info.has_dynamic_output;
 }
 
 KernelTaskType GetViewOpTaskType(const std::string &op_name) {
@@ -350,20 +345,12 @@ void ForwardExecutor::ClearForwardTask() {
     GilReleaseWithCheck gil_release;
     frontend_queue_->Clear();
   }
-  if (backend_queue_ != nullptr) {
-    GilReleaseWithCheck gil_release;
-    backend_queue_->Clear();
-  }
 }
 
 void ForwardExecutor::WaitForwardTask() {
   if (frontend_queue_ != nullptr) {
     GilReleaseWithCheck gil_release;
     frontend_queue_->Wait();
-  }
-  if (backend_queue_ != nullptr) {
-    GilReleaseWithCheck gil_release;
-    backend_queue_->Wait();
   }
 }
 
@@ -385,6 +372,20 @@ GradExecutorPtr ForwardExecutor::grad() const {
   return grad_executor;
 }
 
+void ForwardExecutor::InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
+  Init();
+  // Used for async run
+  op_run_info->requires_grad = grad()->RequiresGrad();
+  if (op_run_info->requires_grad) {
+    op_run_info->base_op_run_info.use_dynamic_shape_process = grad()->use_dynamic_shape_process();
+  } else {
+    op_run_info->base_op_run_info.use_dynamic_shape_process =
+      grad()->forward_use_dynamic_shape_process() || grad()->use_dynamic_shape_process();
+  }
+  op_run_info->base_op_run_info.device_target = GetCurrentDeviceTarget(op_run_info->op_grad_info->op_prim);
+  op_run_info->cell_obj_id = GetCurrentCellObjId();
+}
+
 void ForwardExecutor::ReInit() {
   device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   enable_async_ = !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
@@ -403,17 +404,13 @@ void ForwardExecutor::Init() {
   MS_LOG(DEBUG) << "Init ForwardExecutor";
   compile::SetMindRTEnable();
   python_adapter::set_python_env_flag(true);
-  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() {
-    frontend_queue_->Wait();
-    backend_queue_->Wait();
-  });
+  runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() { frontend_queue_->Wait(); });
 }
 
 void ForwardExecutor::RefreshForwardCallback() {
 #if defined(_WIN32) || defined(_WIN64)
   runtime::OpExecutor::GetInstance().RegisterForwardCallback([this]() {
     frontend_queue_->Wait();
-    backend_queue_->Wait();
     grad()->WaitBpropTask();
   });
 #endif
@@ -464,29 +461,6 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
   cur_mind_rt_backend->RunViewKernelTask(op_run_info->base_op_run_info, task_type, enable_async);
 
   MS_LOG(DEBUG) << "End";
-}
-
-void ForwardExecutor::DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type) {
-  static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type) {
-    ForwardRunViewKernelTask(op_run_info, task_type, true);
-    ForwardOpGradImpl(op_run_info);
-  };
-
-  auto backend_task = std::make_shared<ViewKernelBackendTask>(run_backend_with_grad, op_run_info, task_type);
-  backend_queue_->Push(backend_task);
-}  // namespace pynative
-
-void ForwardExecutor::DispatchBackendTask(const FrontendOpRunInfoPtr &op_run_info,
-                                          const session::BackendOpRunInfoPtr &backend_op_run_info) {
-  static auto run_backend_with_grad = [this](const FrontendOpRunInfoPtr &op_run_info,
-                                             const session::BackendOpRunInfoPtr &backend_op_run_info) {
-    // Update tensor device address in backend.
-    RunOpBackendInner(op_run_info, backend_op_run_info);
-    ForwardOpGradImpl(op_run_info);
-  };
-
-  auto backend_task = std::make_shared<BackendTask>(run_backend_with_grad, op_run_info, backend_op_run_info);
-  backend_queue_->Push(backend_task);
 }
 
 void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr &op_run_info,
@@ -546,7 +520,7 @@ TypePtr InferTypeForViewComplex(const tensor::TensorPtr &tensor) {
   } else if (tensor->data_type() == kNumberTypeComplex128) {
     return TypeIdToType(kNumberTypeFloat64);
   } else {
-    MS_LOG(EXCEPTION) << "tensor->data_type() is " << TypeIdToString(tensor->data_type()) << " unsupported";
+    return tensor->Dtype();
   }
 }
 
@@ -649,19 +623,11 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
       PyNativeAlgo::DataConvert::MarkInputs(op_run_info, input_object, index, top_cell);
     }
   }
-  if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
-    if (task_type == KernelTaskType::kNORMAL_VIEW_TASK && !op_run_info->requires_grad) {
-      MS_LOG(DEBUG) << "End";
-      return true;
-    }
-    DispatchViewKernelTask(op_run_info, task_type);
-  } else {
-    // Gil might be release  by ACL, so release here to reduce conflict
-    GilReleaseWithCheck release_gil;
-    backend_queue_->Wait();
-    ForwardRunViewKernelTask(op_run_info, task_type, false);
-    ForwardOpGradImpl(op_run_info);
-  }
+
+  // Gil might be release  by ACL, so release here to reduce conflict
+  GilReleaseWithCheck release_gil;
+  ForwardRunViewKernelTask(op_run_info, task_type, false);
+  ForwardOpGradImpl(op_run_info);
   MS_LOG(DEBUG) << "End";
   return true;
 }
@@ -765,20 +731,11 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   }
 
   PrepareOpInputs(op_run_info);
-  if (EnableBackendAsync(op_run_info) && EnablePipeline(op_run_info->base_op_run_info.op_name)) {
-    PrepareOpOutputs(op_run_info);
-    const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
-    DispatchBackendTask(op_run_info, backend_op_run_info);
-  } else {
-    RunOpBackendSync(op_run_info);
-  }
+
+  RunOpBackendSync(op_run_info);
 }
 
 void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) {
-  {
-    GilReleaseWithCheck gil_release;
-    backend_queue_->Wait();
-  }
   const auto &backend_op_run_info = CreateBackendOpRunInfo(op_run_info);
   RunOpBackend(op_run_info, backend_op_run_info);
   if (!op_run_info->requires_grad) {
@@ -1096,7 +1053,6 @@ void ForwardExecutor::ProcessBeforeEndGraph(const py::object &obj, bool is_cell)
       runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kWaitPipeline);
       GilReleaseWithCheck gil_release;
       frontend_queue_->Wait();
-      backend_queue_->Wait();
     }
     // Finish lazy task
     ExecuteLazyTask();
@@ -1182,35 +1138,9 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input
   }
 
   MS_LOG(DEBUG) << "Input_tensor address is nullptr, need create address.";
-  if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
-    if (input_tensor->address_future() != nullptr) {
-      DispatchAllocateMemTask(op_run_info, input_tensor, input_idx, true);
-    } else {
-      DeviceAddressPromisePtr promise =
-        std::make_unique<DeviceAddressPromise>(std::promise<DeviceAddressFutureDataPtr>());
-      auto future = promise->GetFuture();
-      auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
-      input_tensor->set_address_future(device_address_future);
-      (void)op_run_info->device_sync_promises.emplace_back(std::move(promise));
-      DispatchAllocateMemTask(op_run_info, input_tensor, input_idx, false);
-    }
-  } else {
-    // Sync address_future is nullptr
-    CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, false);
-  }
-}
 
-void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info,
-                                              const tensor::TensorPtr &input_tensor, const size_t &input_idx,
-                                              bool need_wait) {
-  static auto alloc_mem_func = [this](const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
-                                      const size_t &input_idx, bool need_wait) {
-    CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, true, need_wait);
-  };
-
-  auto view_task =
-    std::make_shared<AllocViewMemBackendTask>(alloc_mem_func, op_run_info, input_tensor, input_idx, need_wait);
-  backend_queue_->Push(view_task);
+  // Sync address_future is nullptr
+  CreateDeviceAddressForViewInput(op_run_info, input_tensor, input_idx, false);
 }
 
 void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor) {
@@ -1221,15 +1151,8 @@ void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor) {
 
   // Gil might be release  by ACL, so release here to reduce conflict
   GilReleaseWithCheck release_gil;
-  if (!ScopedFallbackRunning::on() && enable_async()) {
-    static auto contiguous_func = [this](const tensor::TensorPtr &tensor) { RunContiguousTask(tensor, true); };
 
-    auto contiguous_task = std::make_shared<ContiguousBackendTask>(contiguous_func, tensor);
-    backend_queue_->Push(contiguous_task);
-  } else {
-    backend_queue_->Wait();
-    RunContiguousTask(tensor, false);
-  }
+  RunContiguousTask(tensor, false);
 }
 
 void ForwardExecutor::RunContiguousTaskForTensor(const tensor::TensorPtr &tensor) {
@@ -1286,8 +1209,8 @@ void ForwardExecutor::CreateViewOutputTensor(
   output_tensor->set_contiguous_callback([this](const tensor::TensorPtr &tensor, const DeviceSyncPtr &device_address,
                                                 const TensorStorageInfoPtr &storage_info) -> DeviceSyncPtr {
     if (tensor != nullptr) {
+      GilReleaseWithCheck gil_release;
       frontend_queue_->Wait();
-      backend_queue_->Wait();
 
       auto new_addr = TensorContiguousCallback(tensor->device_address(), tensor->storage_info());
       tensor->set_device_address(new_addr);
@@ -1343,7 +1266,6 @@ void ForwardExecutor::ClearRes() {
   {
     GilReleaseWithCheck gil_release;
     frontend_queue_->Clear();
-    backend_queue_->Clear();
   }
   for (const auto &item : mindrt_backends_) {
     MS_EXCEPTION_IF_NULL(item.second);
@@ -1358,6 +1280,15 @@ void ForwardExecutor::ClearRes() {
   std::stack<CellPtr>().swap(forward_cell_stack_);
   mindrt_backends_.clear();
   slice_prim_cache_.clear();
+}
+
+void ForwardExecutor::ChildAfterFork() {
+  MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork.";
+  if (frontend_queue_ != nullptr) {
+    MS_LOG(DEBUG) << "Reinitialize frontend_queue_.";
+    frontend_queue_->ChildAfterFork();
+  }
+  MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork done.";
 }
 }  // namespace pynative
 }  // namespace mindspore

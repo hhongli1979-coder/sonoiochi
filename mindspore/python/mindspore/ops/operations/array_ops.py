@@ -41,7 +41,7 @@ from mindspore._c_expression import COOTensor as COOTensor_
 from ..auto_generate import (ExpandDims, Reshape, TensorShape, Transpose, Gather, OnesLike, ZerosLike, Argmax,
                              ReverseV2, Diag, Eye, ScatterNd, ResizeNearestNeighborV2, GatherNd, GatherD,
                              Range, MaskedFill, RightShift, NonZero, ResizeNearestNeighbor, Identity, Split,
-                             CumSum, CumProd, Cummax, Cummin, Argmin, Concat)
+                             CumSum, CumProd, Cummax, Cummin, Argmin, Concat, Col2Im)
 from .manually_defined import Rank, Shape, Tile
 
 
@@ -452,99 +452,6 @@ class Im2Col(Primitive):
         self.add_prim_attr('dilations', self.dilations)
         self.add_prim_attr('pads', self.pads)
         self.add_prim_attr('padding_mode', "CALCULATED")
-
-
-class Col2Im(Primitive):
-    r"""
-    Combines an array of sliding local blocks into a large containing tensor. It is
-    usually used to reconstruct an image from a set of image patches(or sliding local blocks).
-
-    Consider a batched :attr:`input` tensor containing sliding local blocks,
-    e.g., patches of images, of shape :math:`(N, C, \prod(\text{kernel_size}), L)`,
-    where :math:`N` is batch dimension, :math:`C` is channel dimension,
-    :math:`\prod(\text{kernel_size})` is the block size, and
-    :math:`L` is the total number of blocks. This operation combines these
-    local blocks into the large :attr:`output` tensor of
-    shape :math:`(N, C, \text{output_size}[0], \text{output_size}[1], \dots)`
-    by summing the overlapping values.
-
-    .. math::
-        L = \prod_d \left\lfloor\frac{\text{output_size}[d] + 2 \times \text{padding}[d] %
-            - \text{dilation}[d] \times (\text{kernel_size}[d] - 1) - 1}{\text{stride}[d]} + 1\right\rfloor
-
-    where :math:`d` is over all spatial dimensions. The `padding`, `stride`
-    and `dilation` arguments specify how the sliding blocks are retrieved.
-
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Args:
-        kernel_size (Union[int, tuple[int], list[int]]): The size of the kernel, should be two positive int
-            for height and width. If type is int, it means that height equal with width. Must be specified.
-        dilation (Union[int, tuple[int], list[int]], optional): The size of the dilation, should be two positive int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
-        padding (Union[int, tuple[int], list[int]], optional): The size of the padding, should be two int
-            for height and width. If type is int, it means that height equal with width. Default: ``0`` .
-        stride (Union[int, tuple[int], list[int]], optional): The size of the stride, should be two positive int
-            for height and width. If type is int, it means that height equal with width. Default: ``1`` .
-
-    Inputs:
-        - **x** (Tensor) - 4D input Tensor.
-        - **output_size** (Tensor) - 1D tensor with 2 elements of data type int32 or int64.
-
-    Outputs:
-        Tensor, a 4-D Tensor with same type of input `x`.
-
-    Raises:
-        TypeError: If dtype of `kernel_size` , `dilation` , `padding` or `stride` is not in
-                   Union[int, tuple[int], list[int]].
-        ValueError: If values in `kernel_size` , `dilation` , `padding` or `stride` are not greater than zero or any
-                    one of them has more than 2 elements.
-        ValueError: If x.shape[2] != kernel_size[0] * kernel_size[1].
-        ValueError: If x.shape[3] does not match the calculated number of sliding blocks.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> from mindspore import dtype as mstype
-        >>> x = Tensor(input_data=np.random.rand(16, 16, 4, 25), dtype=mstype.float32)
-        >>> output_size = Tensor(input_data=[8, 8], dtype=mstype.int32)
-        >>> col2im = ops.Col2Im(kernel_size=[2, 2], dilation=[2, 2], padding=[2, 2], stride=[2, 2])
-        >>> y = col2im(x, output_size)
-        >>> print(y.shape)
-        (16, 16, 8, 8)
-    """
-
-    @prim_attr_register
-    def __init__(self, kernel_size, dilation=1, padding=0, stride=1):
-        """Initialize Col2Im."""
-        self.init_prim_io_names(inputs=['x', 'output_size'], outputs=['y'])
-        validator.check_value_type('kernel_size', kernel_size, [int, list, tuple], self.name)
-        validator.check_value_type('dilation', dilation, [int, list, tuple], self.name)
-        validator.check_value_type('padding', padding, [int, list, tuple], self.name)
-        validator.check_value_type('stride', stride, [int, list, tuple], self.name)
-
-        self.kernel_size = (kernel_size, kernel_size) if isinstance(kernel_size, int) else kernel_size
-        self.dilation = (dilation, dilation) if isinstance(dilation, int) else dilation
-        self.padding = (padding, padding) if isinstance(padding, int) else padding
-        self.stride = (stride, stride) if isinstance(stride, int) else stride
-
-        validator.check("kernel_size size", len(self.kernel_size), "", 2, validator.EQ, self.name)
-        validator.check_positive_int_sequence(self.kernel_size, "kernel_size", self.name)
-        validator.check("dilation size", len(self.dilation), "", 2, validator.EQ, self.name)
-        validator.check_positive_int_sequence(self.dilation, "dilation", self.name)
-        validator.check("padding size", len(self.padding), "", 2, validator.EQ, self.name)
-        validator.check_non_negative_int_sequence(self.padding, "padding", self.name)
-        validator.check("stride size", len(self.stride), "", 2, validator.EQ, self.name)
-        validator.check_positive_int_sequence(self.stride, "stride", self.name)
-
-        self.add_prim_attr('kernel_size', self.kernel_size)
-        self.add_prim_attr('dilation', self.dilation)
-        self.add_prim_attr('padding', self.padding)
-        self.add_prim_attr('stride', self.stride)
 
 
 class Unsqueeze(PrimitiveWithCheck):
@@ -1696,7 +1603,7 @@ class ArgMaxWithValue(Primitive):
 
     Inputs:
         - **x** (Tensor) - The input tensor, can be any dimension. Set the shape of input tensor as
-          :math:`(x_1, x_2, ..., x_N)`.
+          :math:`(x_1, x_2, ..., x_N)`. Supported dtypes: float16, float32 and float64.
 
     Outputs:
         tuple (Tensor), tuple of 2 tensors, containing the corresponding index and the maximum value of the input
@@ -1708,7 +1615,7 @@ class ArgMaxWithValue(Primitive):
         - **values** (Tensor) - The maximum value of input tensor, with the same shape as index, and same dtype as x.
 
     Raises:
-        TypeError: If `x` is not Tensor.
+        TypeError: If `x` is not Tensor with dtype float16, float32 or float64.
         TypeError: If `keep_dims` is not a bool.
         TypeError: If `axis` is not an int.
 
@@ -1815,7 +1722,7 @@ class UnsortedSegmentSum(Primitive):
           The shape is :math:`(x_1, x_2, ..., x_R)`.
         - **segment_ids** (Tensor) - The label indicates the segment to which each element belongs.
           Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        - **num_segments** (int) - Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
+        - **num_segments** (Union[int, Tensor]) - Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
 
     Outputs:
         Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
@@ -1858,10 +1765,10 @@ class UnsortedSegmentMin(PrimitiveWithCheck):
           The data type must be float16, float32 or int32.
         - **segment_ids** (Tensor) - The label indicates the segment to which each element belongs.
           Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
+        - **num_segments** (Union[int, Tensor]) - Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
 
     Outputs:
-        Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
+        Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1920,10 +1827,10 @@ class UnsortedSegmentMax(PrimitiveWithCheck):
           The data type must be float16, float32 or int32.
         - **segment_ids** (Tensor) - The label indicates the segment to which each element belongs.
           Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R.
-        - **num_segments** (int) - The value specifies the number of distinct `segment_ids`.
+        - **num_segments** (Union[int, Tensor]) - Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
 
     Outputs:
-        Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
+        Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -2039,13 +1946,12 @@ class UnsortedSegmentProd(Primitive):
     Inputs:
         - **input_x** (Tensor) - The shape is :math:`(x_1, x_2, ..., x_R)`.
           With float16, float32 or int32 data type.
-        - **segment_ids** (Tensor) - A `1-D` tensor whose shape is :math:`(x_1)`, the value must be non-negative tensor.
-          Data type must be int32.
-        - **num_segments** (int) - The value specifies the number of distinct `segment_ids`,
-          must be greater than 0.
+        - **segment_ids** (Tensor) - The label indicates the segment to which each element belongs.
+          Set the shape as :math:`(x_1, x_2, ..., x_N)`, where 0 < N <= R. Data type must be int32.
+        - **num_segments** (Union[int, Tensor]) - Set :math:`z` as num_segments, it can be an int or 0-D Tensor.
 
     Outputs:
-        Tensor, set the number of `num_segments` as `N`, the shape is :math:`(N, x_2, ..., x_R)`.
+        Tensor, the shape is :math:`(z, x_{N+1}, ..., x_R)`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6433,7 +6339,7 @@ class Tril(Primitive):
 
     Args:
         diagonal (int, optional): An optional attribute indicates the diagonal to consider, default: ``0`` ,
-            indicating the main didiagonal.
+            indicating the main diagonal.
 
     Inputs:
         - **x** (Tensor) - The input tensor with shape :math:`(M, N, *)`

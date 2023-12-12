@@ -18,7 +18,7 @@ import numpy as np
 
 import mindspore as ms
 from mindspore import nn
-from mindspore import Tensor, mutable, jit
+from mindspore import Tensor, mutable, jit, ops
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
 from . import utils
@@ -660,7 +660,7 @@ def test_fallback_meta_fg_not_support_type_greater_equal_1():
     net = InnerClass()
     with pytest.raises(TypeError) as err:
         net()
-    assert "'>=' not supported between instances of 'list' and 'tuple'." in str(err.value)
+    assert "'>=' not supported between instances of 'list' and 'tuple'" in str(err.value)
 
 
 @pytest.mark.level1
@@ -1186,3 +1186,76 @@ def test_multitype_with_cache():
 
     ret = foo(Tensor([1, 2, 3], dtype=ms.float32))
     assert np.allclose(ret.asnumpy(), np.array([4.0, 8.0, 12.0]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multitype_as_input_hyper_map():
+    """
+    Feature: user made multitypefuncgraph
+    Description: test user made multitypefuncgraph as input of hypermap
+    Expectation: throw RuntimeError
+    """
+
+    class ConcatNet(nn.Cell):
+        def __init__(self, mtfg):
+            super().__init__()
+            self.hyper_map = ops.HyperMap(mtfg)
+
+        def construct(self, x):
+            out = self.hyper_map([x, x], [x, x])
+            return out
+
+    x = Tensor([1, 2, 3])
+    net = ConcatNet(utils.c)
+    with pytest.raises((RuntimeError, TypeError)):
+        net(x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multitype_generated_by_inner_method_1():
+    """
+    Feature: multitype_generated_by_inner_method
+    Description: test multitype_generated_by_inner_method
+    Expectation: throw RuntimeError
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x):
+            out = x[::2]
+            return out
+
+    x = [0, 1, 0, 1]
+    net = Net()
+    res = net(x)
+    assert res == [0, 0]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_multitype_generated_by_inner_method_2():
+    """
+    Feature: multitype_generated_by_inner_method
+    Description: test multitype_generated_by_inner_method
+    Expectation: throw RuntimeError
+    """
+
+    class Net(nn.Cell):
+        def construct(self, x):
+            out = x[:, 0]
+            return out
+
+    x = Tensor([[0, 1], [1, 0], [2, 0], [2, 2]])
+    net = Net()
+    res = net(x)
+    assert np.allclose(res.asnumpy(), np.array([0, 1, 2, 2]))

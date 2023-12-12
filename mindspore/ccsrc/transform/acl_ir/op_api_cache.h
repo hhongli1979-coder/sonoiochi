@@ -17,8 +17,10 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CACHE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CACHE_H_
 
-#include "transform/acl_ir/op_api_convert.h"
 #include <string>
+#include <vector>
+#include <utility>
+#include "transform/acl_ir/op_api_convert.h"
 
 namespace mindspore::transform {
 typedef aclOpExecutor *(*GetExecCache)(uint64_t, uint64_t *);
@@ -31,30 +33,57 @@ constexpr int g_hash_buf_max_size = g_hash_buf_size + 1024;
 extern thread_local char g_hash_buf[g_hash_buf_size];
 extern thread_local int g_hash_offset;
 
-#define MEMCPY_TO_BUF(data_expression, size_expression)                                                       \
-  if (g_hash_offset + (size_expression) >= g_hash_buf_size) {                                                 \
-    g_hash_offset = g_hash_buf_max_size;                                                                      \
-    return;                                                                                                   \
-  }                                                                                                           \
-  memcpy_sp(g_hash_buf + g_hash_offset, g_hash_buf_size - g_hash_offset, data_expression, (size_expression)); \
-  g_hash_offset += (size_expression);
-
-void GatherInfo(const mindspore::kernel::KernelTensor *);
-void GatherInfo(const string &);
-void GatherInfo();
-
-template <std::size_t N>
-void GatherInfo(const std::array<bool, N> &value) {
-  MEMCPY_TO_BUF(value.data(), static_cast<int64_t>(value.size() * sizeof(bool)));
+inline void MemcpyToBuf(const void *data_expression, size_t size_expression) {
+  if (g_hash_offset + size_expression >= g_hash_buf_size) {
+    g_hash_offset = g_hash_buf_max_size;
+    return;
+  }
+  auto ret = memcpy_sp(g_hash_buf + g_hash_offset, g_hash_buf_size - g_hash_offset, data_expression, size_expression);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "Failed to memcpy!";
+  }
+  g_hash_offset += size_expression;
 }
+
+void GatherInfo(mindspore::kernel::KernelTensor *);
+void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
+
+void GatherInfo(const mindspore::tensor::TensorPtr &);
+void GatherInfo(const std::optional<TensorPtr> &);
+void GatherInfo(const std::vector<TensorPtr> &);
 
 template <typename T>
 void GatherInfo(const T &value) {
-  MEMCPY_TO_BUF(&value, sizeof(T));
+  MemcpyToBuf(&value, sizeof(T));
 }
 
+template <typename T>
+void GatherInfo(std::optional<T> value) {
+  if (value.has_value()) {
+    GatherInfo(value.value());
+  }
+}
+
+void GatherInfo(const string &);
+void GatherInfo(const std::optional<string> &);
+
+void GatherInfo(const ScalarPtr &);
+void GatherInfo(const std::optional<ScalarPtr> &);
+
+void GatherInfo(const TypePtr &);
+void GatherInfo(const std::optional<TypePtr> &);
+
+template <typename T>
+void GatherInfo(const std::vector<T> &values) {
+  MemcpyToBuf(values.data(), values.size() * sizeof(T));
+}
+
+inline void GatherInfo(TypeId type_id) { MemcpyToBuf(&type_id, sizeof(int)); }
+
+void GatherInfo();
+
 template <typename T, typename... Args>
-void GatherInfo(const T &arg, Args &... args) {
+void GatherInfo(const T &arg, const Args &... args) {
   GatherInfo(arg);
   GatherInfo(args...);
 }
@@ -62,7 +91,7 @@ void GatherInfo(const T &arg, Args &... args) {
 uint64_t calc_hash_id();
 
 template <typename... Args>
-bool HitCache(const char *aclnn_api, aclOpExecutor *executor, uint64_t *workspace_size, Args &&... args) {
+bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &... args) {
   static const auto get_exec_cache = transform::GetOpApiFunc("PTAGetExecCache");
   static const auto init_cache_thread_local = transform::GetOpApiFunc("InitPTACacheThreadLocal");
   static const auto set_hash_key = transform::GetOpApiFunc("SetPTAHashKey");
@@ -78,11 +107,11 @@ bool HitCache(const char *aclnn_api, aclOpExecutor *executor, uint64_t *workspac
   }
   init_cache_thread_local_func();
   g_hash_offset = 0;
-  GatherInfo(std::string_view(aclnn_api), args...);
+  GatherInfo(std::string(aclnn_api), args...);
   uint64_t hash_id = calc_hash_id();
   set_hash_key_func(hash_id);
-  executor = get_exec_cache_func(hash_id, workspace_size);
-  if (executor == nullptr) {
+  *executor = get_exec_cache_func(hash_id, workspace_size);
+  if (*executor == nullptr) {
     return false;
   }
   return true;

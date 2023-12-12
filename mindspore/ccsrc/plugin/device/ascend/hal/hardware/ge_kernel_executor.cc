@@ -16,34 +16,26 @@
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include <utility>
 #include <algorithm>
-#include "include/common/utils/parallel_context.h"
 #include "acl/acl_rt.h"
 #include "acl/acl_op_compiler.h"
-#include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "plugin/device/ascend/hal/hardware/ascend_graph_optimization.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_load.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_attr_and_input_convert_regist.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 
 #ifndef ENABLE_SECURITY
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "include/backend/optimizer/helper.h"
 #include "plugin/device/ascend/hal/device/ascend_kernel_task.h"
-#include "plugin/device/ascend/optimizer/ascend_helper.h"
-#include "plugin/device/ascend/optimizer/ascend_backend_optimization.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_build.h"
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_build.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
 #include "kernel/kernel_build_info.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "transform/acl_ir/op_api_util.h"
 #include "transform/acl_ir/ge_adapter_info.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
@@ -135,13 +127,13 @@ void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType 
   MS_LOG(ERROR) << ss.str();
 }
 
-std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> QueryKernelType(const AnfNodePtr &node) {
+std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> QueryKernelType(const AnfNodePtr &node,
+                                                                                             bool enable_aclnn) {
   transform::ErrorAclType acl_err_type = transform::ErrorAclType::kNormalOp;
-  auto kernel_type = transform::AclHelper::GetKernelInfoFromGe(node, &acl_err_type);
-  // Todo: add datatype and format filter
-  if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE && kernel::IsRegisteredAclnnOp(node)) {
+  if (enable_aclnn && kernel::IsRegisteredAclnnOp(node)) {
     return {KernelType::OPAPI_KERNEL, {}};
   }
+  auto kernel_type = transform::AclHelper::GetKernelInfoFromGe(node, &acl_err_type);
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE && kernel_type != KernelType::HCCL_KERNEL) {
     return {kernel_type, {}};
   }
@@ -152,11 +144,6 @@ std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> Que
   if (kernel_type == KernelType::HCCL_KERNEL) {
     kernel::HcclMetadataInfo(cnode, &kernel_info_list);
     return {KernelType::HCCL_KERNEL, kernel_info_list};
-  }
-  kernel::ConvertAttrAndInputBeforeAicpuKernelSelect(cnode);
-  kernel::AicpuMetadataInfo(cnode, &kernel_info_list);
-  if (!kernel_info_list.empty()) {
-    return {KernelType::AICPU_KERNEL, kernel_info_list};
   }
   kernel::HostMetadataInfo(cnode, &kernel_info_list);
   if (!kernel_info_list.empty()) {
@@ -225,6 +212,9 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
   auto output_num = AnfUtils::GetOutputTensorNum(kernel);
   if (kernel_type == ACL_KERNEL) {
     transform::AclHelper::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
+                                                  &output_reshape_types);
+  } else if (kernel_type == OPAPI_KERNEL) {
+    transform::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                   &output_reshape_types);
   } else {
     auto cand_format = GetValidFormat(input_num, output_num);
@@ -298,8 +288,6 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
-    } else if (AnfAlgo::GetKernelType(kernel) == KernelType::AICPU_KERNEL) {
-      kernel_mod_ptr = kernel::AicpuOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HOST_KERNEL) {
       kernel_mod_ptr = kernel::HostOpBuild(kernel);
     } else if (AnfAlgo::GetKernelType(kernel) == KernelType::HCCL_KERNEL) {
@@ -395,10 +383,11 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   }
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 0);
   GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
+  bool enable_aclnn = !kernel_graph->is_from_single_op();
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
-    auto [kernel_type, kernel_info_list] = QueryKernelType(kernel);
+    auto [kernel_type, kernel_info_list] = QueryKernelType(kernel, enable_aclnn);
     if (kernel_type == KernelType::UNKNOWN_KERNEL_TYPE) {
       MS_EXCEPTION(TypeError) << "Query kernel type failed, node name: " << kernel->fullname_with_scope()
                               << ", node info: " << kernel->DebugString();
@@ -448,15 +437,6 @@ void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
   MS_LOG(DEBUG) << "Status record: end create kernel.";
 }
 
-void GeKernelExecutor::LaunchDeviceLibrary() {
-  MS_LOG(DEBUG) << "Status record: start launch device library.";
-  auto ret = mindspore::kernel::AicpuOpKernelLoad::GetInstance().LaunchAicpuKernelSo();
-  if (!ret) {
-    MS_LOG(EXCEPTION) << "Cust aicpu kernel so load failed.";
-  }
-  MS_LOG(DEBUG) << "Status record: end launch device library.";
-}
-
 void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 0);
@@ -494,8 +474,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     }
   }
 
-  // load aicpu so
-  LaunchDeviceLibrary();
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 1);
 }
 
