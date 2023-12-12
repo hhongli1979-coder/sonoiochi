@@ -50,6 +50,7 @@
 #include "ops/array_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "plugin/device/ascend/hal/device/ge_types_convert.h"
 
 namespace mindspore {
 namespace device {

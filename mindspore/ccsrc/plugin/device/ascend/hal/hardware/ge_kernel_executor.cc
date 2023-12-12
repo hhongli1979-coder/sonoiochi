@@ -29,6 +29,7 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_attr_and_input_convert_regist.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
+#include "plugin/device/ascend/hal/device/ge_types_convert.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/optimizer/helper.h"
