@@ -955,7 +955,10 @@ void ClearObjectCache() {
 ValuePtr DataConverter::ConvertData(const py::object &obj) {
   const auto &convert_funcs = GetDataConvertFuncs();
   for (auto &convert_func : convert_funcs) {
-    if (convert_func->Matched(obj)) {
+    if (need_convert_to_func_) {
+      auto new_convert_func = std::make_shared<ByTypeDataConvertFunc<Cell>>(ConvertCellObjToFuncGraph);
+      return new_convert_func->ConvertPyObject(obj, use_signature_, dtype_, args_value_list_);
+    } else if (convert_func->Matched(obj)) {
       return convert_func->ConvertPyObject(obj, use_signature_, dtype_, args_value_list_);
     }
   }
