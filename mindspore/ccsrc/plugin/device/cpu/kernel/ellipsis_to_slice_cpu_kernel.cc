@@ -61,13 +61,15 @@ int EllipsisToSliceCpuKernelMod::Resize(const std::vector<KernelTensor *> &input
 bool EllipsisToSliceCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &workspace,
                                                const std::vector<KernelTensor *> &outputs) {
-  const auto input_addr1 = reinterpret_cast<int64_t *>(inputs[kIndex1]->device_ptr());
+  const auto begin_addr = reinterpret_cast<int64_t *>(inputs[kIndex1]->device_ptr());
+  const auto end_addr = reinterpret_cast<int64_t *>(inputs[kIndex2]->device_ptr());
+  const auto step_addr = reinterpret_cast<int64_t *>(inputs[kIndex3]->device_ptr());
   auto output_addr0 = reinterpret_cast<int64_t *>(outputs[kIndex0]->device_ptr());
   auto output_addr1 = reinterpret_cast<int64_t *>(outputs[kIndex1]->device_ptr());
   auto output_addr2 = reinterpret_cast<int64_t *>(outputs[kIndex2]->device_ptr());
   ShapeVector data_shape = data_shapes_[0];
   size_t dim_size = data_shape.size();
-  size_t slice_nums = data_shapes_[1][1];
+  size_t slice_nums = data_shapes_[kIndex1][kIndex0];
   const size_t max_indices_num = 8;
   std::vector<size_t> ini_index;
   size_t ellipse_position = 0;
@@ -82,18 +84,9 @@ bool EllipsisToSliceCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *>
       (void)ini_index.emplace_back(j);
     }
   }
-  std::vector<int64_t> begin_strides;
-  std::vector<int64_t> end_strides;
-  std::vector<int64_t> step_strides;
-
-  for (size_t i = 0; i < slice_nums; i++) {
-    size_t offset = i;
-    (void)begin_strides.emplace_back(input_addr1[offset]);
-    offset += slice_nums;
-    (void)end_strides.emplace_back(input_addr1[offset]);
-    offset += slice_nums;
-    (void)step_strides.emplace_back(input_addr1[offset]);
-  }
+  std::vector<int64_t> begin_strides(begin_addr, begin_addr + slice_nums);
+  std::vector<int64_t> end_strides(end_addr, end_addr + slice_nums);
+  std::vector<int64_t> step_strides(step_addr, step_addr + slice_nums);
 
   std::vector<int64_t> const_begin_strides;
   std::vector<int64_t> const_end_strides;
@@ -135,6 +128,8 @@ std::vector<KernelAttr> EllipsisToSliceCpuKernelMod::GetOpSupport() {
                        [](TypeId data_type_id) -> std::pair<KernelAttr, EllipsisToSliceFunc> {
                          return {KernelAttr()
                                    .AddInputAttr(data_type_id)
+                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+                                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
                                    .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
                                    .AddOutputAttr(kNumberTypeInt64)
                                    .AddOutputAttr(kNumberTypeInt64)

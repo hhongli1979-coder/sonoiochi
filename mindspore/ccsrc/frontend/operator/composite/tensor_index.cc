@@ -87,6 +87,7 @@ AnfNodePtrList TensorIndex::ParseSlice(const AnfNodePtr &index_node, const abstr
   constexpr size_t kStep = 2;
   *init_by_one = {0, 0, 0};
   if (abs_slice_ptr->start()->isa<abstract::AbstractNone>()) {
+    slice_nodes[kStart] = NewValueNode(kZeroAnfValue);
     (*init_by_one)[kStart] = 1;
   }
   if (abs_slice_ptr->stop()->isa<abstract::AbstractNone>()) {
@@ -94,16 +95,17 @@ AnfNodePtrList TensorIndex::ParseSlice(const AnfNodePtr &index_node, const abstr
   }
   if (abs_slice_ptr->step()->isa<abstract::AbstractNone>()) {
     (*init_by_one)[kStep] = 1;
+    slice_nodes[kStep] = NewValueNode(int64_t(1));
   }
   return AnfNodePtrList{slice_nodes[kStart], slice_nodes[kStop], slice_nodes[kStep]};
 }
 
-static ValueNodePtr MakeStridedSliceNode(int64_t shrink_axis) {
+static ValueNodePtr MakeStridedSliceNode(int64_t shrink_axis, int64_t end_mask) {
   auto prim = std::make_shared<Primitive>(kPrimStridedSlice->name());
   const std::vector<std::string> &input_names = {"x", "begin", "end", "strides"};
   const std::vector<std::string> &output_names = {"output"};
   prim->SetAttrs({{ops::kBeginMask, MakeValue(kZeroAnfValue)},
-                  {ops::kEndMask, MakeValue(kZeroAnfValue)},
+                  {ops::kEndMask, MakeValue(end_mask)},
                   {ops::kEllipsisMask, MakeValue(kZeroAnfValue)},
                   {ops::kNewAxisMask, MakeValue(kZeroAnfValue)},
                   {ops::kShrinkAxisMask, MakeValue(shrink_axis)},
@@ -161,26 +163,13 @@ static ValueNodePtr MakeRemoveExpandedDimsNode(bool has_true, bool has_sequence,
 
 void TensorIndexGetitem::GetItemBySlice(const AnfNodePtr &data_node, const AnfNodePtr &index_node,
                                         const AbstractBasePtr &data, const abstract::AbstractSlicePtr &abs_slice_ptr) {
-  auto normalize_slice_prim = std::make_shared<Primitive>(kPrimNormalizeSlice->name());
-  AnfNodePtrList normalize_slice_inputs{NewValueNode(normalize_slice_prim), data_node};
   std::vector<int64_t> init_by_none;
-  auto normalize_slice_info_nodes = ParseSlice(index_node, abs_slice_ptr, &init_by_none);
-  normalize_slice_prim->SetAttrs({{kAttrTupleIndexAxis, MakeValue(static_cast<int64_t>(0))},
-                                  {kAttrTupleIndexTypes, MakeValue({})},
-                                  {kAttrExpandDimsMask, MakeValue(static_cast<int64_t>(0))},
-                                  {kAttrInitByNone, MakeValue(init_by_none)}});
-  (void)normalize_slice_inputs.insert(normalize_slice_inputs.end(), normalize_slice_info_nodes.begin(),
-                                      normalize_slice_info_nodes.end());
-  auto normalize_slice_node = res_graph_->NewCNode(normalize_slice_inputs);
-
-  AnfNodePtrList slice_nodes;
-  // slice_info:{start, stop, step}
-  const size_t slice_info_size = 3;
-  for (size_t i = 0; i < slice_info_size; i++) {
-    (void)slice_nodes.emplace_back(
-      res_graph_->NewCNode({NewValueNode(prim::kPrimTupleGetItem), normalize_slice_node, NewValueNode(SizeToLong(i))}));
+  auto slice_nodes = ParseSlice(index_node, abs_slice_ptr, &init_by_none);
+  auto strided_slice_vnode = MakeStridedSliceNode(0, init_by_none[kIndex1]);
+  for (size_t i = 0; i < slice_nodes.size(); i++) {
+    auto make_tuple = NewValueNode(prim::kPrimMakeTuple);
+    slice_nodes[i] = res_graph_->NewCNode({make_tuple, slice_nodes[i]});
   }
-  auto strided_slice_vnode = MakeStridedSliceNode(0);
   (void)slice_nodes.insert(slice_nodes.begin(), {strided_slice_vnode, data_node});
   res_graph_->set_output(res_graph_->NewCNode(slice_nodes));
 }
@@ -468,31 +457,12 @@ std::vector<AnfNodePtr> TensorIndex::NormalizeTupleIndex(const AnfNodePtr &data_
   return normalized_tensors;
 }
 
-std::tuple<AnfNodePtr, AnfNodePtr, AnfNodePtr> TensorIndexGetitem::NormalizeStrideInfoFromTuple(
+std::tuple<AnfNodePtr, AnfNodePtr, AnfNodePtr, int64_t> TensorIndexGetitem::NormalizeStrideInfoFromTuple(
   const AnfNodePtr &data_node, const AnfNodePtr &index_node, const AbstractBasePtr &index_abs,
   const std::vector<int64_t> &tuple_index_types, size_t tuple_index) {
   std::vector<int64_t> init_by_none;
-  auto normalize_slice_info_nodes = ParseSlice(index_node, dyn_cast<abstract::AbstractSlice>(index_abs), &init_by_none);
-  auto normalize_slice_prim = std::make_shared<Primitive>(kPrimNormalizeSlice->name());
-  normalize_slice_prim->SetAttrs({{kAttrTupleIndexAxis, MakeValue(SizeToLong(tuple_index))},
-                                  {kAttrTupleIndexTypes, MakeValue(tuple_index_types)},
-                                  {kAttrExpandDimsMask, MakeValue(static_cast<int64_t>(0))},
-                                  {kAttrInitByNone, MakeValue(init_by_none)}});
-  AnfNodePtrList normalize_slice_inputs{NewValueNode(normalize_slice_prim), data_node};
-  (void)normalize_slice_inputs.insert(normalize_slice_inputs.end(), normalize_slice_info_nodes.begin(),
-                                      normalize_slice_info_nodes.end());
-  AnfNodePtrList slice_nodes;
-  // slice_info:{start, stop, step}
-  auto normalize_slice_node = res_graph_->NewCNode(normalize_slice_inputs);
-  auto begin_stride = res_graph_->NewCNode(
-    {NewValueNode(prim::kPrimTupleGetItem), normalize_slice_node, NewValueNode(SizeToLong(kIndex0))});
-
-  auto end_stride = res_graph_->NewCNode(
-    {NewValueNode(prim::kPrimTupleGetItem), normalize_slice_node, NewValueNode(SizeToLong(kIndex1))});
-
-  auto step_stride = res_graph_->NewCNode(
-    {NewValueNode(prim::kPrimTupleGetItem), normalize_slice_node, NewValueNode(SizeToLong(kIndex2))});
-  return {begin_stride, end_stride, step_stride};
+  auto slice_nodes = ParseSlice(index_node, dyn_cast<abstract::AbstractSlice>(index_abs), &init_by_none);
+  return {slice_nodes[kIndex0], slice_nodes[kIndex1], slice_nodes[kIndex2], init_by_none[kIndex1]};
 }
 
 void TensorIndexGetitem::ConstGetStrideInfoFromTuple(const AnfNodePtr &data_node, const AnfNodePtr &index_node,
@@ -505,6 +475,7 @@ void TensorIndexGetitem::ConstGetStrideInfoFromTuple(const AnfNodePtr &data_node
   int64_t shrink_axis = 0;
   size_t index_count = 0;
   size_t ellipsis_count = 0;
+  int64_t end_mask = 0;
   for (size_t i = 0; i < tuple_abs_ptr->size(); i++) {
     auto new_index_node =
       res_graph_->NewCNode({NewValueNode(kPrimTupleGetItem), index_node, NewValueNode(SizeToLong(i))});
@@ -538,11 +509,12 @@ void TensorIndexGetitem::ConstGetStrideInfoFromTuple(const AnfNodePtr &data_node
       shrink_axis += 1 << index_count;
       index_count += 1;
     } else if (index_type_id == kObjectTypeSlice) {
-      auto [begin_stride, end_stride, step_stride] =
+      auto [begin_stride, end_stride, step_stride, end_mask_bit] =
         NormalizeStrideInfoFromTuple(data_node, new_index_node, index_abs, tuple_index_types, i);
       (void)begin_strides.emplace_back(begin_stride);
       (void)end_strides.emplace_back(end_stride);
       (void)step_strides.emplace_back(step_stride);
+      end_mask |= (end_mask_bit << i);
       index_count += 1;
     } else if (index_type_id == kMetaTypeEllipsis) {
       if (ellipsis_count >= 1) {
@@ -565,7 +537,7 @@ void TensorIndexGetitem::ConstGetStrideInfoFromTuple(const AnfNodePtr &data_node
   AnfNodePtr begin_stride = res_graph_->NewCNode(begin_strides);
   AnfNodePtr end_stride = res_graph_->NewCNode(end_strides);
   AnfNodePtr step_stride = res_graph_->NewCNode(step_strides);
-  auto strided_slice_vnode = MakeStridedSliceNode(shrink_axis);
+  auto strided_slice_vnode = MakeStridedSliceNode(shrink_axis, end_mask);
 
   auto slice_node = res_graph_->NewCNode({strided_slice_vnode, data_node, begin_stride, end_stride, step_stride});
   res_graph_->set_output(slice_node);
@@ -578,8 +550,7 @@ AnfNodePtrList TensorIndexGetitem::EllipsisIndexToSlice(const std::vector<int64_
   prim->set_attr(kAttrTupleIndexTypes, MakeValue(tuple_index_types));
   auto ellipse_index_to_slice_node = NewValueNode(prim);
   AnfNodePtr normalized_ellipsis_node =
-    res_graph_->NewCNode({ellipse_index_to_slice_node, data_node,
-                          res_graph_->NewCNode({NewValueNode(kPrimMakeTuple), begin_stride, end_stride, step_stride})});
+    res_graph_->NewCNode({ellipse_index_to_slice_node, data_node, begin_stride, end_stride, step_stride});
   auto new_begin_stride = res_graph_->NewCNode(
     {NewValueNode(prim::kPrimTupleGetItem), normalized_ellipsis_node, NewValueNode(SizeToLong(kIndex0))});
   auto new_end_stride = res_graph_->NewCNode(
@@ -594,7 +565,6 @@ void TensorIndexGetitem::GetStrideInfoFromTuple(const AnfNodePtr &data_node, con
                                                 const IndexHandleLevel index_handle_level, bool has_ellipsis,
                                                 const abstract::AbstractTuplePtr &tuple_abs_ptr,
                                                 size_t not_ellipsis_position_cnt, size_t ellipsis_position) {
-  constexpr int64_t zero = 0;
   if (index_handle_level == IndexHandleLevel::kHandleByConstFold) {
     ConstGetStrideInfoFromTuple(data_node, index_node, tuple_index_types, has_ellipsis, tuple_abs_ptr,
                                 not_ellipsis_position_cnt, ellipsis_position);
@@ -603,58 +573,47 @@ void TensorIndexGetitem::GetStrideInfoFromTuple(const AnfNodePtr &data_node, con
   AnfNodePtrList begin_strides{NewValueNode(kPrimMakeTuple)};
   AnfNodePtrList end_strides{NewValueNode(kPrimMakeTuple)};
   AnfNodePtrList step_strides{NewValueNode(kPrimMakeTuple)};
-  auto one_tensor = std::make_shared<tensor::Tensor>(std::vector<int64_t>({1}));
-  auto one_tensor_node = NewValueNode(one_tensor->ToAbstract()->BuildValue());
   int64_t shrink_axis = 0;
   size_t index_count = 0;
   bool has_int = false;
   size_t ellipsis_count = 0;
+  int64_t end_mask = 0;
   for (size_t i = 0; i < tuple_abs_ptr->size(); i++) {
     auto new_index_node =
       res_graph_->NewCNode({NewValueNode(kPrimTupleGetItem), index_node, NewValueNode(SizeToLong(i))});
     const auto &index_abs = tuple_abs_ptr->elements()[i];
     const TypeId index_type_id = index_abs->BuildType()->type_id();
     if (index_type_id == kMetaTypeNone) {
-      auto zero_tensor = std::make_shared<tensor::Tensor>(std::vector<int64_t>({0}));
-      auto zero_tensor_node = NewValueNode(zero_tensor->ToAbstract()->BuildValue());
-      (void)begin_strides.emplace_back(zero_tensor_node);
-      (void)end_strides.emplace_back(one_tensor_node);
-      (void)step_strides.emplace_back(one_tensor_node);
+      (void)begin_strides.emplace_back(NewValueNode(MakeValue(static_cast<int64_t>(0))));
+      (void)end_strides.emplace_back(NewValueNode(MakeValue(static_cast<int64_t>(1))));
+      (void)step_strides.emplace_back(NewValueNode(MakeValue(static_cast<int64_t>(1))));
       index_count += 1;
     } else if (index_type_id == kObjectTypeTensorType) {
-      new_index_node = res_graph_->NewCNode({MakeExpandDimsNode(), new_index_node, NewValueNode(zero)});
-      ValueNodePtr cast_vnode = NewValueNode(prim::GetPythonOps("cast", "mindspore.ops.functional"));
-      new_index_node = res_graph_->NewCNode({cast_vnode, new_index_node, NewValueNode(kInt64)});
+      // in this case the Tensor must be a single value whose shape is (), which has the same behavior with Scalar
+      // the other caeses is handled in other function
+      new_index_node = res_graph_->NewCNode({NewValueNode(kPrimTensorToScalar), new_index_node});
       (void)begin_strides.emplace_back(new_index_node);
-      (void)end_strides.emplace_back(res_graph_->NewCNode({NewValueNode(kPrimAdd), new_index_node, one_tensor_node}));
-      (void)step_strides.emplace_back(one_tensor_node);
+      (void)end_strides.emplace_back(res_graph_->NewCNode(
+        {NewValueNode(kPrimScalarAdd), new_index_node, NewValueNode(MakeValue(static_cast<int64_t>(1)))}));
+      (void)step_strides.emplace_back(NewValueNode(MakeValue(static_cast<int64_t>(1))));
       shrink_axis += 1 << index_count;
       index_count += 1;
       has_int = true;
     } else if (index_type_id == kNumberTypeInt64) {
-      auto new_index_item = IntIndexToTensor(data_node, new_index_node, index_abs, tuple_index_types, i, 0);
-      new_index_item = res_graph_->NewCNode({MakeExpandDimsNode(), new_index_item, NewValueNode(zero)});
-      (void)begin_strides.emplace_back(new_index_item);
-      (void)end_strides.emplace_back(res_graph_->NewCNode({NewValueNode(kPrimAdd), new_index_item, one_tensor_node}));
-      (void)step_strides.emplace_back(one_tensor_node);
+      (void)begin_strides.emplace_back(new_index_node);
+      (void)end_strides.emplace_back(res_graph_->NewCNode(
+        {NewValueNode(kPrimScalarAdd), new_index_node, NewValueNode(MakeValue(static_cast<int64_t>(1)))}));
+      (void)step_strides.emplace_back(NewValueNode(MakeValue(static_cast<int64_t>(1))));
       shrink_axis += 1 << index_count;
       index_count += 1;
       has_int = true;
     } else if (index_type_id == kObjectTypeSlice) {
-      auto [begin_stride, end_stride, step_stride] =
+      auto [begin_stride, end_stride, step_stride, end_mask_bit] =
         NormalizeStrideInfoFromTuple(data_node, new_index_node, index_abs, tuple_index_types, i);
-      auto scalar_to_tensor = NewValueNode(kPrimScalarToTensor);
-      if (!IsDynamic(data_shape_) && !IsAnyValue(index_abs)) {
-        begin_stride = res_graph_->NewCNode({scalar_to_tensor, begin_stride, NewValueNode(MakeValue(kInt64))});
-        begin_stride = res_graph_->NewCNode({MakeExpandDimsNode(), begin_stride, NewValueNode(zero)});
-        end_stride = res_graph_->NewCNode({scalar_to_tensor, end_stride, NewValueNode(MakeValue(kInt64))});
-        end_stride = res_graph_->NewCNode({MakeExpandDimsNode(), end_stride, NewValueNode(zero)});
-        step_stride = res_graph_->NewCNode({scalar_to_tensor, step_stride, NewValueNode(MakeValue(kInt64))});
-        step_stride = res_graph_->NewCNode({MakeExpandDimsNode(), step_stride, NewValueNode(zero)});
-      }
       (void)begin_strides.emplace_back(begin_stride);
       (void)end_strides.emplace_back(end_stride);
       (void)step_strides.emplace_back(step_stride);
+      end_mask = (end_mask_bit << i);
       index_count += 1;
     } else if (index_type_id == kMetaTypeEllipsis) {
       if (ellipsis_count >= 1) {
@@ -664,15 +623,15 @@ void TensorIndexGetitem::GetStrideInfoFromTuple(const AnfNodePtr &data_node, con
       ellipsis_count += 1;
     }
   }
-  auto prim = std::make_shared<Primitive>(kPrimConcat->name());
-  auto axis_node = NewValueNode(MakeValue(static_cast<int64_t>(0)));
-  AnfNodePtr begin_stride = res_graph_->NewCNode({NewValueNode(prim), res_graph_->NewCNode(begin_strides), axis_node});
-  AnfNodePtr end_stride = res_graph_->NewCNode({NewValueNode(prim), res_graph_->NewCNode(end_strides), axis_node});
-  AnfNodePtr step_stride = res_graph_->NewCNode({NewValueNode(prim), res_graph_->NewCNode(step_strides), axis_node});
+
   if (IsDynamic(data_shape_) && has_int && has_ellipsis) {
     shrink_axis = kZeroAnfValue;
   }
-  auto strided_slice_vnode = MakeStridedSliceNode(shrink_axis);
+
+  AnfNodePtr begin_stride = res_graph_->NewCNode(begin_strides);
+  AnfNodePtr end_stride = res_graph_->NewCNode(end_strides);
+  AnfNodePtr step_stride = res_graph_->NewCNode(step_strides);
+  auto strided_slice_vnode = MakeStridedSliceNode(shrink_axis, end_mask);
   if (has_ellipsis) {
     auto new_slice_info = EllipsisIndexToSlice(tuple_index_types, data_node, begin_stride, end_stride, step_stride);
     begin_stride = new_slice_info[kIndex0];

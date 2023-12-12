@@ -34,14 +34,8 @@ abstract::TupleShapePtr EllipsisToSliceInferShape(const PrimitivePtr &primitive,
                                                   const std::vector<AbstractBasePtr> &input_args) {
   const auto &prim_name = primitive->name();
   AbstractBasePtrList elements = input_args;
-  const size_t kIntNums = 2;
-  (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(elements.size()), kEqual, kIntNums, prim_name);
-  auto input_type = input_args[1]->GetType()->type_id();
-  if (!(input_type == kObjectTypeTuple || input_type == kObjectTypeList)) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name
-                            << "', the input data type must be list or tuple of tensors.But got:"
-                            << input_args[0]->ToString();
-  }
+  const size_t kInputNums = 4;
+  (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(elements.size()), kEqual, kInputNums, prim_name);
   auto data_shape = input_args[0]->GetShape()->cast<abstract::ShapePtr>()->shape();
   const size_t kSliceInfoNums = 3;
   // If any shape is dynamic rank, return a dynamic rank.
