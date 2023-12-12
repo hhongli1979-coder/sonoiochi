@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
-using mindspore::kernel::KernelLaunchInfo;
+using mindspore::kernel::KernelLaunchInfoPtr;
 
 // The recorder actor is used to record kernel info.
 class RecorderActor : public ActorBase {
@@ -36,8 +36,8 @@ class RecorderActor : public ActorBase {
   ~RecorderActor() override = default;
 
   // The memory recorder of each node.
-  void RecordInfo(const std::string op_name, const KernelLaunchInfo *launch_info_, const DeviceContext *device_context,
-                  OpContext<DeviceTensor> *const op_context);
+  void RecordInfo(const std::string op_name, const KernelLaunchInfoPtr *launch_info_,
+                  const DeviceContext *device_context, OpContext<DeviceTensor> *const op_context);
 
   // Clear memory recorder at the step end.
   // Record fp_start and iter_end op name and timestamp at the step end. (GPU)

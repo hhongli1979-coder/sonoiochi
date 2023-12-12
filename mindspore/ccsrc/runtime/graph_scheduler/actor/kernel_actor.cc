@@ -98,7 +98,7 @@ void KernelActor::InitInputInfo() {
   input_kernel_tensors_for_infer_.resize(real_input_num_);
   for (auto &input_address : input_device_tensors_) {
     (void)memory_free_list_.emplace_back(input_address);
-    (void)launch_info_.inputs_.emplace_back(std::make_shared<Address>());
+    (void)launch_info_.inputs_.emplace_back(std::make_shared<KernelTensor>());
   }
 }
 
@@ -116,7 +116,7 @@ void KernelActor::InitOutputInfo() {
                   << " addr:" << output_address << " type:" << output_address->type_id()
                   << ", kernel tensor addr:" << output_address->kernel_tensor().get()
                   << ", kernel tensor: " << output_address->kernel_tensor()->ToString();
-    (void)launch_info_.outputs_.emplace_back(std::make_shared<Address>());
+    (void)launch_info_.outputs_.emplace_back(std::make_shared<KernelTensor>());
 
     // The output taken over by soma does not need to allocate memory.
     if (kernel_info_->IsTensorEnableSomas(somas_outputs, i)) {
@@ -160,7 +160,7 @@ void KernelActor::InitWorkspaceInfo() {
     MS_EXCEPTION_IF_NULL(workspace_address);
     (void)workspace_device_tensors_.emplace_back(workspace_address.get());
     (void)workspace_kernel_tensors_.emplace_back(workspace_address->kernel_tensor().get());
-    (void)launch_info_.workspaces_.emplace_back(std::make_shared<Address>());
+    (void)launch_info_.workspaces_.emplace_back(std::make_shared<KernelTensor>());
 
     // The workspace taken over by soma does not need to allocate memory.
     if (kernel_info_->IsTensorEnableSomas(somas_workspace, i)) {
@@ -268,7 +268,7 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
       AnfAlgo::SetWorkspaceAddr(device_address, i, kernel_.get());  // set to kernel_info
       MS_EXCEPTION_IF_NULL(device_address);
       (void)workspace_device_tensors_.emplace_back(device_address.get());
-      (void)launch_info_.workspaces_.emplace_back(std::make_shared<Address>());
+      (void)launch_info_.workspaces_.emplace_back(std::make_shared<KernelTensor>());
       (void)memory_alloc_list_.emplace_back(device_address.get());
       (void)memory_free_list_.emplace_back(device_address.get());
     }
@@ -721,8 +721,9 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
   for (size_t i = 0; i < input_device_tensors_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(input_device_tensors_[i]);
     MS_EXCEPTION_IF_NULL(launch_info_.inputs_[i]);
-    launch_info_.inputs_[i]->addr = input_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
-    launch_info_.inputs_[i]->size = input_device_tensors_[i]->GetSize();
+    auto addr = input_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
+    launch_info_.inputs_[i]->set_device_ptr(addr);
+    launch_info_.inputs_[i]->set_size(input_device_tensors_[i]->GetSize());
     if (input_device_tensors_[i]->user_data() != nullptr) {
       kernel_mod_->set_input_user_data(input_device_tensors_[i]->user_data().get(), i);
     }
@@ -731,8 +732,9 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
   for (size_t i = 0; i < output_device_tensors_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(output_device_tensors_[i]);
     MS_EXCEPTION_IF_NULL(launch_info_.outputs_[i]);
-    launch_info_.outputs_[i]->addr = output_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
-    launch_info_.outputs_[i]->size = output_device_tensors_[i]->GetSize();
+    auto addr = output_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
+    launch_info_.outputs_[i]->set_device_ptr(addr);
+    launch_info_.outputs_[i]->set_size(output_device_tensors_[i]->GetSize());
     if (output_device_tensors_[i]->user_data() != nullptr) {
       kernel_mod_->set_output_user_data(output_device_tensors_[i]->user_data().get(), i);
     }
@@ -741,8 +743,9 @@ void KernelActor::PreLaunchKernel(OpContext<DeviceTensor> *) {
   for (size_t i = 0; i < workspace_device_tensors_.size(); ++i) {
     MS_EXCEPTION_IF_NULL(workspace_device_tensors_[i]);
     MS_EXCEPTION_IF_NULL(launch_info_.workspaces_[i]);
-    launch_info_.workspaces_[i]->addr = workspace_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
-    launch_info_.workspaces_[i]->size = workspace_device_tensors_[i]->GetSize();
+    auto addr = workspace_device_tensors_[i]->GetValidPtr(kernel_info_->stream_id());
+    launch_info_.workspaces_[i]->set_device_ptr(addr);
+    launch_info_.workspaces_[i]->set_size(workspace_device_tensors_[i]->GetSize());
   }
 }
 
@@ -775,7 +778,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
     MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.outputs_.size() == 1), "The outputs size is wrong.");
     MS_EXCEPTION_IF_NULL(launch_info_.inputs_[0]);
     MS_EXCEPTION_IF_NULL(launch_info_.outputs_[0]);
-    if (launch_info_.inputs_[0]->addr == launch_info_.outputs_[0]->addr) {
+    if (launch_info_.inputs_[0]->device_ptr() == launch_info_.outputs_[0]->device_ptr()) {
       return true;
     } else {
       MS_LOG(ERROR) << "Input address and output address are not equal of skipped launch actor: " << GetAID().Name();
@@ -791,7 +794,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
     MS_EXCEPTION_IF_CHECK_FAIL((launch_info_.outputs_.size() > output_index), "The ref output index is out of range.");
     MS_EXCEPTION_IF_NULL(launch_info_.inputs_[input_index]);
     MS_EXCEPTION_IF_NULL(launch_info_.outputs_[output_index]);
-    if (launch_info_.inputs_[input_index]->addr != launch_info_.outputs_[output_index]->addr) {
+    if (launch_info_.inputs_[input_index]->device_ptr() != launch_info_.outputs_[output_index]->device_ptr()) {
       // Ref node may not use the output addr, so only print the warning info.
       MS_LOG(WARNING) << "Input address and output address are not equal of ref kernel actor: " << GetAID().Name()
                       << ", ref input index: " << input_index << ", ref output index: " << output_index

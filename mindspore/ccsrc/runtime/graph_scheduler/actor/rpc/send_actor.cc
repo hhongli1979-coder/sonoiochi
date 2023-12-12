@@ -107,9 +107,14 @@ bool SendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
     return false;
   }
   auto send_output = launch_info_.inputs_;
+  kernel::AddressPtrList send_output_addr;
+  for (const auto &output : send_output) {
+    auto output_addr = std::make_shared<Address>(output->device_ptr(), output->size());
+    send_output_addr.emplace_back(output_addr);
+  }
   for (const auto &peer : peer_actor_urls_) {
     std::string peer_server_url = peer.second;
-    auto message = BuildRpcMessage(send_output, peer_server_url);
+    auto message = BuildRpcMessage(send_output_addr, peer_server_url);
     MS_ERROR_IF_NULL_W_RET_VAL(message, false);
     MS_ERROR_IF_NULL_W_RET_VAL(client_, false);
     MS_LOG(INFO) << "Rpc actor send message for inter-process edge: " << peer.first;
@@ -141,7 +146,8 @@ std::unique_ptr<MessageBase> SendActor::BuildRpcMessage(const kernel::AddressPtr
     MS_LOG(EXCEPTION) << "RpcSendKernel's workspace should not be empty.";
   }
   // Only use one piece of workspace memory to avoid extra memory copying and serialize inputs data to one message.
-  auto workspace_addr = send_workspace[kIndex0];
+  auto workspace = send_workspace[kIndex0];
+  auto workspace_addr = std::make_shared<Address>(workspace->device_ptr(), workspace->size());
   if (is_dynamic_shape_) {
     MS_LOG(INFO) << "This send actor builds message with dynamic shape.";
     SerializeDynamicShapeMessage(message.get(), data_list, workspace_addr);

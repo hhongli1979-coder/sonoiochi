@@ -1137,7 +1137,7 @@ DeviceAddressPtr KernelRuntime::CreateDeviceAddressForStringValue(const ValuePtr
 }
 
 bool KernelRuntime::MemSchedulerPreCompute(const AnfNodePtr &kernel, const std::shared_ptr<MemScheduler> &mem_scheduler,
-                                           void *stream, bool mock, KernelLaunchInfo *kernel_launch_info) {
+                                           void *stream, bool mock, KernelLaunchInfoPtr *kernel_launch_info_ptr) {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(mem_scheduler);
   MS_EXCEPTION_IF_NULL(stream);
@@ -1151,7 +1151,7 @@ bool KernelRuntime::MemSchedulerPreCompute(const AnfNodePtr &kernel, const std::
   if (!ret) {
     return ret;
   }
-  AssignKernelAddress(mem_scheduler, kernel, kernel_launch_info);
+  AssignKernelAddress(mem_scheduler, kernel, kernel_launch_info_ptr);
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (mock && common::AnfAlgo::HasNodeAttr(kAttrOffload, cnode) &&
@@ -1241,14 +1241,14 @@ void KernelRuntime::AssignWorkSpaceMem(MemType type, const AnfNodePtr &node) {
 }
 
 void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod, const mindspore::AnfNodePtr &kernel,
-                                  KernelLaunchInfo *kernel_launch_info) {
+                                  KernelLaunchInfoPtr *kernel_launch_info_ptr) {
   MS_EXCEPTION_IF_NULL(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_launch_info);
+  MS_EXCEPTION_IF_NULL(kernel_launch_info_ptr);
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
   if (cnode_name == kMemSetOpName) {
-    return GenAddrCleanLaunchArgs(cnode, &(kernel_launch_info->inputs_));
+    return GenKernelTensorLaunchArgs(cnode, &(kernel_launch_info_ptr->inputs_));
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -1258,32 +1258,23 @@ void KernelRuntime::GenLaunchArgs(const mindspore::kernel::KernelMod &kernel_mod
     auto real_input = AnfAlgo::GetInputGraphIdxByKernelIdx(kernel, i);
     auto device_address = AnfAlgo::GetPrevNodeOutputAddr(kernel, real_input, skip_nop_node);
     MS_EXCEPTION_IF_NULL(device_address);
-    kernel::AddressPtr input = std::make_shared<kernel::Address>();
+    const auto &input = device_address->kernel_tensor();
     MS_EXCEPTION_IF_NULL(input);
-    input->addr = device_address->GetDevicePtr();
-    MS_EXCEPTION_IF_NULL(input->addr);
-    input->size = device_address->GetSize();
-    (void)kernel_launch_info->inputs_.emplace_back(input);
+    (void)kernel_launch_info_ptr->inputs_.emplace_back(input);
   }
 
   for (size_t i = 0; i < kernel_mod.GetOutputSizeList().size(); ++i) {
     auto device_address = AnfAlgo::GetOutputAddr(kernel, i, skip_nop_node);
-    kernel::AddressPtr output = std::make_shared<kernel::Address>();
+    const auto &output = device_address->kernel_tensor();
     MS_EXCEPTION_IF_NULL(output);
-    output->addr = device_address->GetDevicePtr();
-    MS_EXCEPTION_IF_NULL(output->addr);
-    output->size = device_address->GetSize();
-    (void)kernel_launch_info->outputs_.emplace_back(output);
+    (void)kernel_launch_info_ptr->outputs_.emplace_back(output);
   }
 
   for (size_t i = 0; i < kernel_mod.GetWorkspaceSizeList().size(); ++i) {
     auto device_address = AnfAlgo::GetWorkspaceAddr(kernel, i);
-    kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+    const auto &workspace = device_address->kernel_tensor();
     MS_EXCEPTION_IF_NULL(workspace);
-    workspace->addr = device_address->GetDevicePtr();
-    MS_EXCEPTION_IF_NULL(workspace->addr);
-    workspace->size = device_address->GetSize();
-    (void)kernel_launch_info->workspaces_.emplace_back(workspace);
+    (void)kernel_launch_info_ptr->workspaces_.emplace_back(workspace);
   }
 }
 
@@ -1353,8 +1344,8 @@ void KernelRuntime::GenKernelEvents(const session::KernelGraph &graph) {
   graph_kernel_events_map_[graph.graph_id()] = std::move(kernel_events);
 }
 
-void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList *kernel_inputs,
-                                           const std::shared_ptr<MemScheduler> &mem_scheduler) {
+void KernelRuntime::GenKernelTensorLaunchArgs(const CNodePtr &cnode, KernelTensorPtrList *kernel_inputs,
+                                              const std::shared_ptr<MemScheduler> &mem_scheduler) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(kernel_inputs);
   if (cnode->inputs().size() != kAtomicCleanInputSize) {
@@ -1371,19 +1362,15 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
 #endif
     for (auto index : clean_output_indexes) {
       auto device_address = AnfAlgo::GetOutputAddr(pre_node, index);
-      kernel::AddressPtr input = std::make_shared<kernel::Address>();
+      const auto &input = device_address->kernel_tensor();
       MS_EXCEPTION_IF_NULL(input);
       if (mem_scheduler != nullptr) {
         GetOrMallocAddress(mem_scheduler, device_address, input);
-      } else {
-        input->addr = device_address->GetDevicePtr();
-        MS_EXCEPTION_IF_NULL(input->addr);
       }
       auto real_output_size = AnfAlgo::GetOutputTensorMemSize(pre_node, index);
-      input->size = device_address->GetSize();
       if (device_address->GetSize() != real_output_size) {
         MS_LOG(DEBUG) << "The node:" << pre_node->fullname_with_scope() << " real output size is " << real_output_size;
-        input->size = real_output_size;
+        input->set_size(real_output_size);
       }
       (void)kernel_inputs->emplace_back(input);
     }
@@ -1400,15 +1387,11 @@ void KernelRuntime::GenAddrCleanLaunchArgs(const CNodePtr &cnode, AddressPtrList
 #endif
     for (const auto &index : clean_workspaces_indexes) {
       auto device_address = AnfAlgo::GetWorkspaceAddr(pre_node, index);
-      kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+      const auto &workspace = device_address->kernel_tensor();
       MS_EXCEPTION_IF_NULL(workspace);
       if (mem_scheduler != nullptr) {
         GetOrMallocAddress(mem_scheduler, device_address, workspace);
-      } else {
-        workspace->addr = device_address->GetDevicePtr();
-        MS_EXCEPTION_IF_NULL(workspace->addr);
       }
-      workspace->size = device_address->GetSize();
       (void)kernel_inputs->emplace_back(workspace);
     }
   }
@@ -1426,7 +1409,7 @@ void KernelRuntime::LaunchKernelEvent(const std::map<AnfNodePtr, std::vector<std
 }
 
 bool KernelRuntime::LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_mod, const std::string &op_name,
-                                                      const KernelLaunchInfo &kernel_launch_info, void *stream) {
+                                                      const KernelLaunchInfoPtr &kernel_launch_info_ptr, void *stream) {
   MS_EXCEPTION_IF_NULL(kernel_mod);
   MS_EXCEPTION_IF_NULL(stream);
   float cost_time = 0;
@@ -1437,7 +1420,10 @@ bool KernelRuntime::LaunchKernelWithPynativeProfiling(kernel::KernelMod *kernel_
   start->set_record_stream(stream);
   end->set_record_stream(stream);
   start->RecordEvent();
-  bool ret = kernel_mod->Launch(kernel_launch_info, stream);
+  KernelLaunchInfo kernel_launch_info;
+  ConvertLaunchInfoPtr(kernel_launch_info_ptr, &kernel_launch_info);
+  bool ret = kernel_mod->Launch(kernel_launch_info.inputs_, kernel_launch_info.workspaces_, kernel_launch_info.outputs_,
+                                nullptr);
   if (!ret) {
     MS_LOG(EXCEPTION) << "Launch kernel failed, kernel name is : " << op_name;
   }
@@ -1461,24 +1447,25 @@ void KernelRuntime::DebugStreamSync(const CNodePtr &kernel) {
 }
 
 void KernelRuntime::GetOrMallocAddress(const std::shared_ptr<MemScheduler> &mem_scheduler,
-                                       const DeviceAddress *device_address, const kernel::AddressPtr &kernel_addr) {
+                                       const DeviceAddress *device_address,
+                                       const kernel::KernelTensorPtr &kernel_tensor) {
   MS_EXCEPTION_IF_NULL(device_address);
   if (device_address->GetDevicePtr() != nullptr) {
-    kernel_addr->addr = device_address->GetDevicePtr();
+    kernel_tensor->set_device_ptr(device_address->GetDevicePtr());
   } else {
-    kernel_addr->addr = mem_scheduler->GetOrMalloc(device_address, device_address->GetSize());
+    kernel_tensor->set_device_ptr(mem_scheduler->GetOrMalloc(device_address, device_address->GetSize()));
   }
 }
 
 void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem_scheduler, const AnfNodePtr &kernel,
-                                        KernelLaunchInfo *kernel_launch_info) const {
+                                        KernelLaunchInfoPtr *kernel_launch_info_ptr) const {
   MS_EXCEPTION_IF_NULL(kernel);
-  MS_EXCEPTION_IF_NULL(kernel_launch_info);
+  MS_EXCEPTION_IF_NULL(kernel_launch_info_ptr);
   auto cnode = kernel->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto cnode_name = common::AnfAlgo::GetCNodeName(cnode);
   if (cnode_name == kMemSetOpName) {
-    return GenAddrCleanLaunchArgs(cnode, &(kernel_launch_info->inputs_), mem_scheduler);
+    return GenKernelTensorLaunchArgs(cnode, &(kernel_launch_info_ptr->inputs_), mem_scheduler);
   }
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -1491,10 +1478,9 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
     auto &input_node = kernel_with_index.first;
     auto device_address = AnfAlgo::GetOutputAddr(input_node, index, true);
     MS_EXCEPTION_IF_NULL(device_address);
-    kernel::AddressPtr input = std::make_shared<kernel::Address>();
+    const auto &input = device_address->kernel_tensor();
     GetOrMallocAddress(mem_scheduler, device_address, input);
-    input->size = device_address->GetSize();
-    (void)kernel_launch_info->inputs_.emplace_back(input);
+    (void)kernel_launch_info_ptr->inputs_.emplace_back(input);
     if (update_parameter && input_node->isa<Parameter>()) {
       auto param = input_node->cast<ParameterPtr>();
       auto abstract = param->abstract();
@@ -1507,18 +1493,16 @@ void KernelRuntime::AssignKernelAddress(const std::shared_ptr<MemScheduler> &mem
 
   for (size_t j = 0; j < kernel_mod->GetOutputSizeList().size(); ++j) {
     auto device_address = AnfAlgo::GetOutputAddr(kernel, j, true);
-    kernel::AddressPtr output = std::make_shared<kernel::Address>();
+    const auto &output = device_address->kernel_tensor();
     GetOrMallocAddress(mem_scheduler, device_address, output);
-    output->size = device_address->GetSize();
-    (void)kernel_launch_info->outputs_.emplace_back(output);
+    (void)kernel_launch_info_ptr->outputs_.emplace_back(output);
   }
 
   for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
     auto device_address = AnfAlgo::GetWorkspaceAddr(kernel, i);
-    kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
+    const auto &workspace = device_address->kernel_tensor();
     GetOrMallocAddress(mem_scheduler, device_address, workspace);
-    workspace->size = device_address->GetSize();
-    (void)kernel_launch_info->workspaces_.emplace_back(workspace);
+    (void)kernel_launch_info_ptr->workspaces_.emplace_back(workspace);
   }
 }
 
@@ -1657,27 +1641,27 @@ bool KernelRuntime::LaunchKernel(const session::KernelGraph &graph, const AnfNod
   MS_EXCEPTION_IF_NULL(kernel);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  KernelLaunchInfo kernel_launch_info;
+  KernelLaunchInfoPtr kernel_launch_info_ptr;
   auto stream = GetKernelStream(kernel);
   MS_EXCEPTION_IF_NULL(stream);
   bool ret = true;
   if (mem_scheduler != nullptr) {
-    ret = MemSchedulerPreCompute(kernel, mem_scheduler, stream, mock, &kernel_launch_info);
+    ret = MemSchedulerPreCompute(kernel, mem_scheduler, stream, mock, &kernel_launch_info_ptr);
     if (!ret) {
       return ret;
     }
-  } else if (!kernel_mod->GetInputsAddr().empty() || !kernel_mod->GetOutputsAddr().empty()) {
-    kernel_launch_info.inputs_ = kernel_mod->GetInputsAddr();
-    kernel_launch_info.outputs_ = kernel_mod->GetOutputsAddr();
-    kernel_launch_info.workspaces_ = kernel_mod->GetWorkSpacesAddr();
   } else {
-    GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
+    GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info_ptr);
   }
   if (!mock) {
     if (pynative_mode_profiling_flag_) {
-      ret = LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_launch_info, stream);
+      ret =
+        LaunchKernelWithPynativeProfiling(kernel_mod, kernel->fullname_with_scope(), kernel_launch_info_ptr, stream);
     } else {
-      ret = kernel_mod->Launch(kernel_launch_info, stream);
+      KernelLaunchInfo kernel_launch_info;
+      ConvertLaunchInfoPtr(kernel_launch_info_ptr, &kernel_launch_info);
+      ret = kernel_mod->Launch(kernel_launch_info.inputs_, kernel_launch_info.workspaces_, kernel_launch_info.outputs_,
+                               stream);
     }
     if (!ret) {
       return ret;
@@ -1723,19 +1707,23 @@ bool KernelRuntime::LaunchKernelMod(const session::KernelGraph &graph, bool mock
       if (kernel_mod->Resize(inputs, outputs) == static_cast<int>(kernel::KRET_RESIZE_FAILED)) {
         MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize  failed.";
       }
-      KernelLaunchInfo kernel_launch_info;
-      device::KernelRuntime::GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info);
-
+      KernelLaunchInfoPtr kernel_launch_info_ptr;
+      device::KernelRuntime::GenLaunchArgs(*kernel_mod, kernel, &kernel_launch_info_ptr);
       // allocate workspace size
-      std::vector<AddressPtr> workspace_addr;
+      std::vector<KernelTensorPtr> workspaces_ptr;
       if (AnfAlgo::GetKernelType(kernel) == KernelType::TBE_KERNEL) {
         MS_EXCEPTION_IF_NULL(tbe_call_);
-        tbe_call_(kernel, kernel_mod, &workspace_addr);
+        tbe_call_(kernel, kernel_mod, &workspaces_ptr);
       } else {
-        workspace_addr = kernel_launch_info.workspaces_;
+        workspaces_ptr = kernel_launch_info_ptr.workspaces_;
       }
+      std::vector<KernelTensor *> workspaces;
+      std::transform(workspaces_ptr.begin(), workspaces_ptr.end(), workspaces.begin(),
+                     [](auto workspace) { return workspace.get(); });
+      KernelLaunchInfo kernel_launch_info;
+      ConvertLaunchInfoPtr(kernel_launch_info_ptr, &kernel_launch_info);
 
-      auto ret = kernel_mod->Launch(kernel_launch_info.inputs_, workspace_addr, kernel_launch_info.outputs_, stream_);
+      auto ret = kernel_mod->Launch(kernel_launch_info.inputs_, workspaces, kernel_launch_info.outputs_, stream_);
       if (!ret) {
         MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
         return false;

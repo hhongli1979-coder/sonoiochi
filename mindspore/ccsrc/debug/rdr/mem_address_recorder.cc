@@ -23,19 +23,19 @@
 
 namespace mindspore {
 namespace {
-std::string MemInfo2String(const std::string &label, const kernel::AddressPtrList &info) {
+std::string MemInfo2String(const std::string &label, const kernel::KernelTensorPtrList &info) {
   std::ostringstream ss;
   ss << label << " " << info.size() << std::endl;
   for (size_t i = 0; i < info.size(); i++) {
     if (info[i] != nullptr) {
-      ss << "&" << info[i]->addr << " #" << info[i]->size << std::endl;
+      ss << "&" << info[i]->device_ptr() << " #" << info[i]->size() << std::endl;
     }
   }
   return ss.str();
 }
 }  // namespace
 
-void MemAddressRecorder::SaveMemInfo(const std::string &op_name, const kernel::KernelLaunchInfo &mem_info) {
+void MemAddressRecorder::SaveMemInfo(const std::string &op_name, const kernel::KernelLaunchInfoPtr &mem_info) {
   std::lock_guard<std::mutex> lock(mtx_);
   if (!printed_) {
     MS_LOG(INFO) << "RDR update mem info.";
@@ -93,7 +93,7 @@ bool RecordMemAddressInfo(const SubModuleId module, const std::string &name) {
 }
 
 bool UpdateMemAddress(const SubModuleId module, const std::string &name, const std::string &op_name,
-                      const kernel::KernelLaunchInfo &mem_info) {
+                      const kernel::KernelLaunchInfoPtr &mem_info) {
   if (!mindspore::RecorderManager::Instance().RdrEnable()) {
     return false;
   }
