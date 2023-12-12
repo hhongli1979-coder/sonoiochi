@@ -63,6 +63,7 @@ std::vector<PrimitivePtr> StaticShapeCluster::GetClusterOps() {
     {kAllTarget, OpLevel_0, prim::kPrimSub},
     {kAllTarget, OpLevel_0, prim::kPrimTanh},
     {kAllTarget, OpLevel_1, prim::kPrimTranspose},
+    {kAllTarget, OpLevel_0, prim::kPrimPagedAttention},
     // ascend
     {kAscendDevice, OpLevel_1, prim::kPrimMatMul},
     {kAscendDevice, OpLevel_1, prim::kPrimTransData},

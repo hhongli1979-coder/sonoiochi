@@ -46,6 +46,8 @@
 #include "tools/graph_kernel/converter/basic_op_infer_shape.h"
 #include "tools/graph_kernel/converter/rename_fullname_with_scope.h"
 #include "tools/graph_kernel/converter/update_kernel_info.h"
+#include "tools/graph_kernel/converter/cluster_cce_lib_ops.h"
+#include "tools/graph_kernel/converter/split_umonad.h"
 
 namespace mindspore {
 namespace graphkernel {
@@ -83,9 +85,15 @@ GkPassManagerPtr GraphKernelOptimizer::PreProcess() const {
 
 GkPassManagerPtr GraphKernelOptimizer::Cluster() const {
   auto pm = std::make_shared<GraphKernelPassManagerLite>(kStageCluster, "cluster");
+
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderLite>(), OptLevel_1);
 
+  if (graphkernel::GraphKernelFlags::GetInstance().enable_cce_lib) {
+    // akg cce lib ops
+    pm->Add(std::make_shared<SplitReshapeAndCache>(), OptLevel_0, is_ascend);
+    pm->Add(std::make_shared<ClusterCceLibOps>(), OptLevel_0, is_ascend);
+  }
   // Combine supported parallel ops that with common inputs
   pm->Add(std::make_shared<GraphKernelOpCombiner>(), OptLevel_3);
 

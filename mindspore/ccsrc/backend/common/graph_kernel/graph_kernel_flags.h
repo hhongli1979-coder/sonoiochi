@@ -284,6 +284,17 @@ class BACKEND_EXPORT GraphKernelFlags {
    * The format is "stage_id.pass_id" or "stage_name.pass_name", which corresponds to the ir filename.
    */
   std::vector<std::string> disable_pass;
+  bool enable_cce_lib{false};
+
+  std::vector<std::string> enable_cce_lib_ops;
+
+  std::vector<std::string> enable_cce_lib_ops_only;
+
+  /**
+   * Clustering operators to be disabled (case sensitive).
+   * The behavior is undefined when this list overlaps with "enable_cluster_ops".
+   */
+  std::vector<std::string> disable_cce_lib_ops;
 
  private:
   GraphKernelFlags(const std::string &graph_kernel_flags, bool enable_graph_kernel)
