@@ -783,8 +783,14 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
       auto input_with_index = ref_map[output_with_index];
       auto input_device_address = AnfAlgo::GetMutableOutputAddr(input_with_index.first, input_with_index.second, false);
       MS_EXCEPTION_IF_NULL(input_device_address);
-      AnfAlgo::SetOutputAddr(input_device_address, index, output_node.get());
-      continue;
+      auto input_kernel_tensor = input_device_address->kernel_tensor();
+      MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+      auto input_shape = input_kernel_tensor->host_shape();
+      auto output_shape = trans::GetRuntimePaddingShape(output_node, index);
+      if (input_shape == output_shape) {
+        AnfAlgo::SetOutputAddr(input_device_address, index, output_node.get());
+        continue;
+      }
     }
 
     auto real_index = output_node->isa<ValueNode>() ? 0 : index;
