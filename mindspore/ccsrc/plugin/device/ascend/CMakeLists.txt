@@ -26,7 +26,7 @@ ${ASCEND_RPATH}:/usr/local/Ascend/latest/opp/built-in/op_impl/ai_core/tbe/op_til
 endif()
 
 
-### cxx api need file ###
+### cxx api need file. ###
 if(ENABLE_ACL)
     include_directories(${GRAPHENGINE_PATH}/ge)
     include_directories(${CMAKE_BINARY_DIR}/proto/ge)
@@ -42,7 +42,7 @@ if(ENABLE_ACL)
     list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:mindspore_axx_api_d_obj>)
 endif()
 
-########### mindspore_ascend.so #####
+########### mindspore_ascend..so #####
 set(ASCEND_SUB_COMP
         hal/device
         hal/hardware

@@ -40,7 +40,7 @@ get_version() {
 
 get_cpack_dir() {
     # ${CPACK_PACKAGE_DIR}/${pkg_name} is the output of package_lite.cmake(make package)
-    # ${INSTALL_PREFIX}/${pkg_name} is the output of make install
+    # ${INSTALL_PREFIX}/${pkg_name} is the output of make a install
     # please use ${CPACK_PACKAGE_DIR}/${pkg_name} instead of ${INSTALL_PREFIX}/${pkg_name}
     local pack_dir="_CPack_Packages"
     local ms_pack="mindspore-lite-${VERSION_STR}"

@@ -135,7 +135,7 @@ package_data = {
 
 def update_permissions(path):
     """
-    Update permissions.
+    Update permissionss.
 
     Args:
         path (str): Target directory path.

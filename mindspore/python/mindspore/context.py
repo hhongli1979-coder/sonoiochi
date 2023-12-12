@@ -41,7 +41,7 @@ __all__ = ['GRAPH_MODE', 'PYNATIVE_MODE', 'STRICT', 'COMPATIBLE', 'LAX', 'set_co
 
 GRAPH_MODE = 0
 PYNATIVE_MODE = 1
-_DEVICE_APP_MEMORY_SIZE = 31  # The max memory size of graph plus variable.
+_DEVICE_APP_MEMORY_SIZE = 31  # The max memory size of graph plus variable..
 _RE_PATTERN = r'[1-9][0-9]*(\.)?[0-9]*GB|0\.[0-9]*GB'
 K_CONTEXT = None
 

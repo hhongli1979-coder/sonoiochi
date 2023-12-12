@@ -100,7 +100,7 @@ class Context:
         >>> context.target = ["cpu"]
         >>> context.parallel.workers_num = 4
         >>> context.parallel.config_info = {"model_file": {"mindir_path": "/home/user/model_graph.mindir"}}
-        >>> context.parallel.config_path = "/home/user/config.txt"
+        >>> context.parallel.config_path = "/home/user/xx/config.txt"
         >>> print(context.parallel)
         workers num: 4,
         config info: model_file: mindir_path /home/user/model_graph.mindir,

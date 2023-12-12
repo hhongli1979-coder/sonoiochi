@@ -92,7 +92,7 @@ void WaitLockedInputs(const std::shared_ptr<RunGraphTask> &task) {
     }
     MsException::Instance().CheckException();
   }
-  // need lock input parameters for optimizer
+  // need lock input parameters for optimizer.
   for (auto &need_lock_tensor : task->input_need_lock_tensors_) {
     need_lock_tensor->SetNeedWait(true);
   }
