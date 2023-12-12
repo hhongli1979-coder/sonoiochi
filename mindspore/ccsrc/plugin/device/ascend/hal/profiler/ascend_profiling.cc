@@ -179,14 +179,9 @@ void AscendProfiler::Stop() {
       << "Failed to stop profiling because of null aReportDatacl config.Please make sure call Profiler.Start function "
          "before call Profiler.Stop function.";
   }
-
   aclError aclRet = aclprofStop(acl_config_);
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStop function.";
-  }
-  aclRet = aclprofDestroyConfig(acl_config_);
-  if (aclRet != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
@@ -195,8 +190,13 @@ void AscendProfiler::Stop() {
 }
 
 void AscendProfiler::Finalize() {
+  aclError aclRet = aclprofDestroyConfig(acl_config_);
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestoryConfig function.";
+  }
+
   MS_LOG(INFO) << "Begin to finalize profiling";
-  aclError aclRet = aclprofFinalize();
+  aclRet = aclprofFinalize();
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
   }
