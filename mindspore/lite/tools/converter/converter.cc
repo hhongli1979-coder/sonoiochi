@@ -1024,12 +1024,18 @@ int ConverterImpl::HandleGraphCommon(const std::shared_ptr<ConverterPara> &param
     MS_LOG(ERROR) << "Build func graph failed";
     return RET_ERROR;
   }
+  MS_LOG(ERROR) << "before optimize graph, draw graph.";
+  draw::Draw("graph_before_optimze", graph);
+  MS_LOG(ERROR) << "draw finish";
 
   int ret = ConverterFuncGraph::Optimize(param, graph);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Optimize func graph failed: " << ret << " " << GetErrorInfo(ret);
     return ret;
   }
+  MS_LOG(ERROR) << "after optimize graph, draw graph.";
+  draw::Draw("graph_after_optimze", graph);
+  MS_LOG(ERROR) << "draw finish";
 
   ret = SaveGraph(graph, param, model_data, data_size, not_save, is_multi_model);
   if (ret != RET_OK) {
