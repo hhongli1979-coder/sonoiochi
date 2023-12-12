@@ -2307,28 +2307,45 @@ bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
   return false;
 }
 
-std::string AnfAlgo::ConvertGeTypeToString(::ge::DataType type) {
-  const HashMap<::ge::DataType, std::string> kGeTypeToString = {{::ge::DataType::DT_BOOL, "bool"},
-                                                                {::ge::DataType::DT_INT8, "int8"},
-                                                                {::ge::DataType::DT_INT16, "int16"},
-                                                                {::ge::DataType::DT_INT32, "int32"},
-                                                                {::ge::DataType::DT_INT64, "int64"},
-                                                                {::ge::DataType::DT_UINT8, "uint8"},
-                                                                {::ge::DataType::DT_UINT16, "uint16"},
-                                                                {::ge::DataType::DT_UINT32, "uint32"},
-                                                                {::ge::DataType::DT_UINT64, "uint64"},
-                                                                {::ge::DataType::DT_FLOAT16, "float16"},
-                                                                {::ge::DataType::DT_FLOAT, "float"},
-                                                                {::ge::DataType::DT_DOUBLE, "double"},
-                                                                {::ge::DataType::DT_STRING, "string"},
-                                                                {::ge::DataType::DT_COMPLEX64, "complex64"},
-                                                                {::ge::DataType::DT_COMPLEX128, "complex128"},
-                                                                {::ge::DataType::DT_BF16, "bf16"}};
-
-  if (kGeTypeToString.count(type) != 0) {
-    return kGeTypeToString.at(type);
+ValuePtr AnfAlgo::ValueToScalar(const ValuePtr &value, TypeId type_id) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (!value->isa<KernelTensorValue>()) {
+    return nullptr;
   }
-  return "";
+  const auto &kernel_tensor_value = value->cast<KernelTensorValuePtr>();
+  MS_EXCEPTION_IF_NULL(kernel_tensor_value);
+  MS_EXCEPTION_IF_NULL(kernel_tensor_value->GetDataPtr());
+  switch (type_id) {
+    case kNumberTypeBool:
+      return MakeValue(*reinterpret_cast<const bool *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt16:
+      return MakeValue(*reinterpret_cast<const int16_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt16:
+      return MakeValue(*reinterpret_cast<const uint16_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt8:
+      return MakeValue(*reinterpret_cast<const int8_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt8:
+      return MakeValue(*reinterpret_cast<const uint8_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt32:
+      return MakeValue(*reinterpret_cast<const int32_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt32:
+      return MakeValue(*reinterpret_cast<const uint32_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeInt64:
+      return MakeValue(*reinterpret_cast<const int64_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeUInt64:
+      return MakeValue(*reinterpret_cast<const uint64_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeFloat16:
+      return MakeValue(*reinterpret_cast<const uint16_t *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeFloat32:
+      return MakeValue(*reinterpret_cast<const float *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeFloat64:
+      return MakeValue(*reinterpret_cast<const double *>(kernel_tensor_value->GetDataPtr()));
+    case kNumberTypeBFloat16:
+      return MakeValue(*reinterpret_cast<const uint16_t *>(kernel_tensor_value->GetDataPtr()));
+    default:
+      MS_LOG(DEBUG) << "Not support scalar type:" << type_id;
+  }
+  return nullptr;
 }
 }  // namespace common
 }  // namespace mindspore

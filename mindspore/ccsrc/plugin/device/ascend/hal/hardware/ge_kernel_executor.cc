@@ -80,7 +80,7 @@ void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType 
       for (auto [index, dtypes] : input_supported_dtypes) {
         ss << "InputDesc [" << index << "] support {";
         for (auto dtype : dtypes) {
-          ss << common::AnfAlgo::ConvertGeTypeToString(dtype) << ",";
+          ss << GeTypesConvert::ConvertGeTypeToString(dtype) << ",";
         }
         ss << "}" << std::endl;
       }
@@ -88,7 +88,7 @@ void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType 
       for (auto [index, dtypes] : output_supported_dtypes) {
         ss << "OutputDesc [" << index << "] support {";
         for (auto dtype : dtypes) {
-          ss << common::AnfAlgo::ConvertGeTypeToString(dtype) << ",";
+          ss << GeTypesConvert::ConvertGeTypeToString(dtype) << ",";
         }
         ss << "}" << std::endl;
       }
