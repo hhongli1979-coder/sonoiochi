@@ -643,6 +643,8 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [[1 3]
             [2 4]]
         """
+        if self.ndim <= 1:
+            return self
         return self.transpose()
 
     @staticmethod
@@ -1087,8 +1089,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         The stride to jump from one element to the next in the input dim.
         When no parameters are passed in, a list of stride for all dimensions is returned.
+
         Args:
-            dim (Int): The dim of stride from one element to the next.
+            dim (int): The dim of stride from one element to the next.
+
         Returns:
             Int, the stride of tensor.
 
@@ -4596,9 +4600,9 @@ def _check_tensor_input(input_data=None, dtype=None, shape=None, init=None):
         raise ValueError("init, dtype and shape must have values at the same time.")
 
     if input_data is not None:
-        if isinstance(input_data, np.ndarray) and input_data.ndim > 1 and input_data.size == 0:
+        if isinstance(input_data, np.ndarray) and input_data.ndim >= 1 and input_data.size == 0:
             raise ValueError("input_data can not contain zero dimension.")
-        if isinstance(input_data, (tuple, list)) and np.array(input_data).ndim > 1 \
+        if isinstance(input_data, (tuple, list)) and np.array(input_data).ndim >= 1 \
                 and np.array(input_data).size == 0:
             raise ValueError("input_data can not contain zero dimension.")
 

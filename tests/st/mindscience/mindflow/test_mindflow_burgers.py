@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """burgers pinns"""
-
+import time
 import pytest
 
 import numpy as np
@@ -44,7 +44,7 @@ class Net(nn.Cell):
         return self.layers(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -118,10 +118,17 @@ def test_mindflow_burgers_pinns():
     epochs = 10
     for epoch in range(1, 1 + epochs):
         model.set_train(True)
+        time_beg = time.time()
         train_loss = train_step(pde_data, ic_data, bc_data)
-        print(f"epoch: {epoch} train loss: {train_loss}")
+        epoch_time = time.time() - time_beg
+        print(f"epoch: {epoch} train loss: {train_loss} epoch time: {epoch_time}s")
+
     model.set_train(False)
     eval_error = calculate_l2_error(model, inputs, label, 5)
-
-    assert 0.3 < train_loss < 0.8
-    assert 0.3 < eval_error < 0.8
+    print("eval_error:", eval_error)
+    if context.get_context("device_target") == 'GPU':
+        assert epoch_time < 0.015
+    else:
+        assert epoch_time < 0.01
+    assert train_loss < 0.6
+    assert eval_error < 0.8

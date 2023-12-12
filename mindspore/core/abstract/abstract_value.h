@@ -989,8 +989,53 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
 };
 using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 
+class MS_CORE_API ExtraInfoHolder {
+ public:
+  ~ExtraInfoHolder() = default;
+
+  /// \brief Set data to ExtraInfoHolder.
+  ///
+  /// \param[in] key The key for data in ExtraInfoHolder.
+  /// \param[in] data The data to store in ExtraInfoHolder.
+  template <typename T>
+  void SetData(const std::string &key, const std::shared_ptr<T> &data) {
+    extra_info_->set<T>(key, data);
+  }
+
+  /// \brief Get data from ExtraInfoHolder using key.
+  ///
+  /// \param[in] key The key for data in ExtraInfoHolder.
+  /// \return The corresponding data.
+  template <typename T>
+  std::shared_ptr<T> GetData(const std::string &key) const {
+    return extra_info_->get<T>(key);
+  }
+
+  /// \brief Check whether ExtraInfoHolder has specific data.
+  ///
+  /// \param[in] key The key for data in ExtraInfoHolder.
+  /// \return True if it exists, otherwise false.
+  bool HasData(const std::string &key) const { return extra_info_->has(key); }
+
+  /// \brief Get corresponding extra info user data.
+  ///
+  /// \return The corresponding extra info user data.
+  UserDataPtr extra_info() const { return extra_info_; }
+
+  /// \brief Set corresponding extra info user data.
+  ///
+  /// \param[in] extra_info The corresponding extra info user data.
+  void set_extra_info(const UserDataPtr &extra_info) { extra_info_ = extra_info; }
+
+  /// \brief Clear corresponding extra info user data.
+  void ClearExtraInfo() { extra_info_ = std::make_shared<UserData>(); }
+
+ protected:
+  UserDataPtr extra_info_ = std::make_shared<UserData>();
+};
+
 /// \brief Class AbstractTuple describes a tuple.
-class MS_CORE_API AbstractTuple : public AbstractSequence {
+class MS_CORE_API AbstractTuple : public AbstractSequence, public ExtraInfoHolder {
  public:
   /// \brief Constructor of AbstractTuple.
   ///
@@ -1049,51 +1094,6 @@ class MS_CORE_API AbstractTuple : public AbstractSequence {
 };
 using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
-class MS_CORE_API ExtraInfoHolder {
- public:
-  ~ExtraInfoHolder() = default;
-
-  /// \brief Set data to ExtraInfoHolder.
-  ///
-  /// \param[in] key The key for data in ExtraInfoHolder.
-  /// \param[in] data The data to store in ExtraInfoHolder.
-  template <typename T>
-  void SetData(const std::string &key, const std::shared_ptr<T> &data) {
-    extra_info_->set<T>(key, data);
-  }
-
-  /// \brief Get data from ExtraInfoHolder using key.
-  ///
-  /// \param[in] key The key for data in ExtraInfoHolder.
-  /// \return The corresponding data.
-  template <typename T>
-  std::shared_ptr<T> GetData(const std::string &key) const {
-    return extra_info_->get<T>(key);
-  }
-
-  /// \brief Check whether ExtraInfoHolder has specific data.
-  ///
-  /// \param[in] key The key for data in ExtraInfoHolder.
-  /// \return True if it exists, otherwise false.
-  bool HasData(const std::string &key) const { return extra_info_->has(key); }
-
-  /// \brief Get corresponding extra info user data.
-  ///
-  /// \return The corresponding extra info user data.
-  UserDataPtr extra_info() const { return extra_info_; }
-
-  /// \brief Set corresponding extra info user data.
-  ///
-  /// \param[in] extra_info The corresponding extra info user data.
-  void set_extra_info(const UserDataPtr &extra_info) { extra_info_ = extra_info; }
-
-  /// \brief Clear corresponding extra info user data.
-  void ClearExtraInfo() { extra_info_ = std::make_shared<UserData>(); }
-
- protected:
-  UserDataPtr extra_info_ = std::make_shared<UserData>();
-};
-
 /// \brief Class AbstractList describes a list.
 class MS_CORE_API AbstractList final : public AbstractSequence, public ExtraInfoHolder {
  public:
@@ -1150,8 +1150,9 @@ class MS_CORE_API AbstractNamedTuple final : public AbstractTuple {
   /// \param[in] name The name of a namedtuple.
   /// \param[in] values  A List of data in namedtuple.
   /// \param[in] keys A list of label in namedtuple.
-  AbstractNamedTuple(const std::string &type_name, const AbstractBasePtrList &keys, const AbstractBasePtrList &values)
-      : AbstractTuple(values), type_name_{type_name}, keys_(keys) {}
+  AbstractNamedTuple(const std::string &sub_class_name, const AbstractBasePtrList &keys,
+                     const AbstractBasePtrList &values)
+      : AbstractTuple(values), sub_class_name_{sub_class_name}, keys_(keys) {}
 
   /// \brief Destructor of  AbstractNamedTuple.
   ~AbstractNamedTuple() override = default;
@@ -1163,13 +1164,13 @@ class MS_CORE_API AbstractNamedTuple final : public AbstractTuple {
   /// \brief Get the name of namedtuple object.
   ///
   /// \return A string of namedtuple's type name.
-  const std::string &name() const { return type_name_; }
+  const std::string &sub_class_name() const { return sub_class_name_; }
 
  protected:
   ValuePtr RealBuildValue() const override;
 
  private:
-  std::string type_name_;
+  std::string sub_class_name_;
   AbstractBasePtrList keys_;
 };
 using AbstractNamedTuplePtr = std::shared_ptr<AbstractNamedTuple>;

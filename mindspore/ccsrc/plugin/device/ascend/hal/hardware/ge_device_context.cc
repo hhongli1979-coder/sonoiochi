@@ -31,15 +31,14 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
-#include "plugin/device/ascend/hal/hardware/ge_utils.h"
-#include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "runtime/config.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "toolchain/adx_datadump_server.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+#include "acl/acl_base.h"
+#include "runtime/config.h"
 
 namespace mindspore {
 namespace device {
@@ -64,6 +63,8 @@ bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
 }  // namespace
 
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
   if (IsDynamicShapeFuncGraph(func_graph)) {
     opt::GEDynamicUnifyMindIR(func_graph);
     bool all_support = true;
@@ -105,10 +106,11 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
         }
       }
     }
+    if (!all_support) {
+      context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
+    }
     return all_support;
   }
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
   return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
 }
 
@@ -217,6 +219,20 @@ void GeDeviceContext::InitGe(const std::shared_ptr<MsContext> &inst_context) {
       MS_LOG(EXCEPTION) << "Initialize GE failed!";
     }
   }
+
+  GeDeviceResManager::CreateSessionAndGraphRunner();
+  auto graph_runner = transform::GetGraphRunner();
+  MS_EXCEPTION_IF_NULL(graph_runner);
+  if (IsEnableRefMode()) {
+    transform::Status ret = transform::RegisterExternalAllocator(
+      graph_runner, dynamic_cast<GeDeviceResManager *>(device_res_manager_.get())->GetStream(),
+      dynamic_cast<GeDeviceResManager *>(device_res_manager_.get())->GetAllocator());
+    if (ret != transform::Status::SUCCESS) {
+      MS_LOG(EXCEPTION) << "RegisterExternalAllocator failed";
+    }
+    MS_LOG(INFO) << "Create session and graphrunner successful.";
+  }
+
   inst_context->increase_param<uint32_t>(MS_CTX_GE_REF);
   MS_LOG(INFO) << "Init ge successful, ge reference = " << inst_context->get_param<uint32_t>(MS_CTX_GE_REF) << ".";
   return;
@@ -544,10 +560,50 @@ DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
   return deprecated_interface_.get();
 }
 
-constexpr auto kGeDevice = "GE";
-MS_REGISTER_DEVICE(kGeDevice, GeDeviceContext);
-#ifdef ASCEND_910B
 MS_REGISTER_DEVICE(kAscendDevice, GeDeviceContext);
+#ifdef WITH_BACKEND
+namespace {
+void SetContextSocVersion(MsContext *ctx) {
+  const std::map<std::string, std::string> kAscendSocVersions = {
+    {"Ascend910A", "ascend910"},    {"Ascend910B", "ascend910"},    {"Ascend910PremiumA", "ascend910"},
+    {"Ascend910ProA", "ascend910"}, {"Ascend910ProB", "ascend910"}, {"Ascend910B1", "ascend910b"},
+    {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
+    {"Ascend910B4", "ascend910b"}};
+  const char *soc_name_c = aclrtGetSocName();
+  if (soc_name_c == nullptr) {
+    MS_LOG(ERROR) << "Get soc name failed.";
+    return;
+  }
+  std::string version(soc_name_c);
+  MS_LOG(INFO) << "The soc version :" << version;
+  auto iter = kAscendSocVersions.find(version);
+  if (iter == kAscendSocVersions.end()) {
+    ctx->set_ascend_soc_version(version);
+  } else {
+    ctx->set_ascend_soc_version(iter->second);
+  }
+}
+}  // namespace
+
+MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
+  MS_EXCEPTION_IF_NULL(ctx);
+  if (ctx->backend_policy() != "ge") {
+    (void)ctx->set_backend_policy("ge");
+  }
+  common::SetEnv("MS_ENABLE_GE", "1");
+  // if format not set, user default format
+  auto format_mode = common::GetEnv("MS_ENABLE_FORMAT_MODE");
+  if (format_mode.empty()) {
+    common::SetEnv("MS_ENABLE_FORMAT_MODE", "1");
+  }
+  // MS_DEV_FORCE_ACL 1: ACL with special format, 2: ACL with default format.
+  auto force_acl = common::GetEnv("MS_DEV_FORCE_ACL");
+  auto disable_ref = common::GetEnv("MS_DISABLE_REF_MODE");
+  if (force_acl.empty() && disable_ref != "1") {
+    common::SetEnv("MS_DEV_FORCE_ACL", "1");
+  }
+  SetContextSocVersion(ctx);
+});
 #endif
 }  // namespace ascend
 }  // namespace device
