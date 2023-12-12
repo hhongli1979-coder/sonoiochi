@@ -26,6 +26,7 @@
 #include "ops/fusion/pad_fusion.h"
 #include "ops/slice.h"
 #include "ops/sequence_ops.h"
+#include "ops/fusion/kv_cache_mgr.h"
 
 namespace mindspore::opt {
 namespace {
@@ -48,6 +49,34 @@ constexpr int kNumMultiple32 = 32;
 constexpr int kNumMultiple16 = 16;
 constexpr int64_t kNumDValue = 40;
 constexpr int64_t kNumPadSize = 8;
+
+bool IsGQAPattern(const CNodePtr qk_matmul, const CNodePtr v_matmul) {
+  auto k_reshape = qk_matmul->input(kNumIndex2)->cast<CNodePtr>();
+  if (CheckPrimitiveType(k_reshape, prim::kPrimReshape)) {
+    return false;
+  }
+  auto k_tile = k_reshape->input(kNumIndex1)->cast<CNodePtr>();
+  if (CheckPrimitiveType(k_tile, prim::kPrimTile)) {
+    return false;
+  }
+  auto k_expend_dim = k_tile->input(kNumIndex1)->cast<CNodePtr>();
+  if (CheckPrimitiveType(k_expend_dim, prim::kPrimExpandDims)) {
+    return false;
+  }
+  auto v_reshape = v_matmul->input(kNumIndex2)->cast<CNodePtr>();
+  if (CheckPrimitiveType(v_reshape, prim::kPrimReshape)) {
+    return false;
+  }
+  auto v_tile = v_reshape->input(kNumIndex1)->cast<CNodePtr>();
+  if (CheckPrimitiveType(v_tile, prim::kPrimTile)) {
+    return false;
+  }
+  auto v_expend_dim = v_tile->input(kNumIndex1)->cast<CNodePtr>();
+  if (CheckPrimitiveType(v_expend_dim, prim::kPrimExpandDims)) {
+    return false;
+  }
+  return true;
+}
 
 bool PFACheckShape(float scale_value, int64_t q_seq_len = 0, int64_t k_seq_len = 0, int64_t v_seq_len = 0,
                    int64_t d_value = 0) {
@@ -748,7 +777,8 @@ CNodePtr FlashAttentionFusion::CreateFAForBNSDWithAttenMask(const FuncGraphPtr &
       func_graph, node, q, k, v, atten_mask, input_tensor_q_shape[kNumIndex1], 0, scale_value, num_key_value_heads);
   } else {
     MS_LOG(INFO) << "seq len is 1, incre flash attention.";
-    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
+    auto actual_seq_lengths = GetActualSeqLengthsInput(v);
+    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask, actual_seq_lengths,
                                                  input_tensor_q_shape[kNumIndex1], scale_value, num_key_value_heads);
   }
   return nullptr;
@@ -817,15 +847,19 @@ CNodePtr FlashAttentionFusion::CreateGQACNodeForBNSD(const FuncGraphPtr &func_gr
     return CreatePromptFlashAttentionCnodeForBNSD(
       func_graph, node, q, k, v, atten_mask, input_tensor_q_shape[kNumIndex1], 0, scale_value, num_key_value_heads);
   } else {
-    MS_LOG(WARNING) << "seq len is 1, now not support incre flash attention.";
+    MS_LOG(INFO) << "seq len is 1, incre flash attention.";
+    auto actual_seq_lengths = GetActualSeqLengthsInput(v);
+    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask, actual_seq_lengths,
+                                                 input_tensor_q_shape[kNumIndex1], scale_value, num_key_value_heads);
   }
   return nullptr;
 }
 
 CNodePtr FlashAttentionFusion::CreateIncreFlashAttentionCnodeForBNSD(
   const FuncGraphPtr &func_graph, const AnfNodePtr &node, const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
-  const AnfNodePtr &atten_mask, int64_t num_heads, float scale_value, int64_t num_key_value_heads) const {
-  MS_LOG(INFO) << "CreateIncreFlashAttentionCnodeForBNSD";
+  const AnfNodePtr &atten_mask, const AnfNodePtr &actual_seq_lengths, int64_t num_heads, float scale_value,
+  int64_t num_key_value_heads) const {
+  MS_LOG(INFO) << "Create IncreFlashAttention Cnode For BNSD";
   // create op
   auto incre_flash_attention_prim = std::make_shared<ops::IncreFlashAttention>();
   if (incre_flash_attention_prim == nullptr) {
@@ -838,17 +872,19 @@ CNodePtr FlashAttentionFusion::CreateIncreFlashAttentionCnodeForBNSD(
   incre_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
   incre_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
 
-  std::vector<int64_t> dyn_input_sizes = {-1, 1, 1, -1, -1, -1};
+  std::vector<int64_t> dyn_input_sizes = {-1, 1, 1, -1, -1, -1, -1, -1, -1, -1, -1};
   incre_flash_attention_prim->AddAttr("dyn_input_sizes", api::MakeValue(dyn_input_sizes));
 
   MS_LOG(INFO) << "num heads: " << num_heads << ", input layout: BNSD, scale value: " << scale_value
                << ", num_key_value_heads: " << num_key_value_heads << ", dyn_input_sizes:" << dyn_input_sizes;
   auto fa_prim_c = incre_flash_attention_prim->GetPrim();
   CNodePtr incre_flash_attention_cnode = nullptr;
-  if (atten_mask != nullptr) {
-    incre_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v, atten_mask});
+  if (atten_mask != nullptr && actual_seq_lengths != nullptr) {
+    MS_LOG(ERROR) << "has atten_mask and actual_seq_lengths";
+    incre_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v, atten_mask, actual_seq_lengths});
   } else {
-    incre_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v});
+    MS_LOG(ERROR) << "not support atten mask is nullptr or actual seq lengths is nullptr.";
+    return nullptr;
   }
   if (incre_flash_attention_cnode == nullptr) {
     MS_LOG(ERROR) << "new cnode failed.";
@@ -1029,6 +1065,38 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSD(const std::string &
   return nullptr;
 }
 
+AnfNodePtr FlashAttentionFusion::GetActualSeqLengthsInput(AnfNodePtr &input_v) const {
+  MS_LOG(ERROR) << "GetActualSeqLengthsInput...";
+  AnfNodePtr actual_seq_lengths = nullptr;
+  MS_LOG(ERROR) << "input v name: " << input_v->fullname_with_scope();
+  if (CheckPrimitiveType(input_v, prim::kPrimKVCacheMgr)) {
+    // input is KVCacheMgr
+    MS_LOG(ERROR) << "use KVCacheMgr op.";
+    auto concat = input_v->cast<CNodePtr>()->input(3);
+    actual_seq_lengths = concat->cast<CNodePtr>()->input(1);
+  } else if (CheckPrimitiveType(input_v, prim::kPrimAdd)) {
+    // input is small op
+    MS_LOG(ERROR) << "use small op.";
+    auto mul = input_v->cast<CNodePtr>()->input(2);
+    auto expand_dims = mul->cast<CNodePtr>()->input(2);
+    auto cast = expand_dims->cast<CNodePtr>()->input(1);
+    auto equal = cast->cast<CNodePtr>()->input(1);
+    auto reshape = equal->cast<CNodePtr>()->input(2);
+    actual_seq_lengths = reshape->cast<CNodePtr>()->input(1);
+  } else if (CheckPrimitiveType(input_v, prim::kPrimStridedSlice)) {
+    MS_LOG(ERROR) << "use DecoderKvCache op.";
+    auto load = input_v->cast<CNodePtr>()->input(1);
+    auto update_state = load->cast<CNodePtr>()->input(2);
+    auto kvcache = update_state->cast<CNodePtr>()->input(2);
+    actual_seq_lengths = kvcache->cast<CNodePtr>()->input(3);
+  } else {
+    MS_LOG(ERROR) << "not pattern";
+    return nullptr;
+  }
+  MS_LOG(ERROR) << "actual seq lengths node name: " << actual_seq_lengths->fullname_with_scope();
+  return actual_seq_lengths;
+}
+
 CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForPg(const std::string &pattern_name,
                                                              const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                              const EquivPtr &equiv) const {
@@ -1092,7 +1160,8 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForPg(const std::string &
                                                   input_tensor_k_shape[kNumIndex1]);
   } else {
     MS_LOG(INFO) << "seq len is 1, incre flash attention.";
-    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask,
+    auto actual_seq_lengths = GetActualSeqLengthsInput(v);
+    return CreateIncreFlashAttentionCnodeForBNSD(func_graph, node, q, k, v, atten_mask, actual_seq_lengths,
                                                  input_tensor_q_shape[kNumIndex1], scale_value,
                                                  input_tensor_q_shape[kNumIndex1]);
   }
@@ -1127,8 +1196,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForLLAMAPatternV1(const s
   auto pfa_v_shape = GetTensorShape(matmul_2, kNumIndex2);
 
   // process for GQA
-  if (pfa_q_shape.size() > 1 && pfa_k_shape.size() > 1 && pfa_v_shape.size() > 1 && pfa_q_shape[1] > 0 &&
-      pfa_k_shape[1] && pfa_q_shape[1] != pfa_k_shape[1] && pfa_k_shape[1] == pfa_v_shape[1]) {
+  if (IsGQAPattern(matmul_1, matmul_2)) {
     MS_LOG(INFO) << "create GQA node for bnsd.";
     return CreateGQACNodeForBNSD(func_graph, node, matmul_1, matmul_2, attention_mask_mul);
   }
@@ -1159,8 +1227,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForLLAMAPatternV2(const s
   auto pfa_v_shape = GetTensorShape(matmul_2, kNumIndex2);
 
   // process for GQA
-  if (pfa_q_shape.size() > 1 && pfa_k_shape.size() > 1 && pfa_v_shape.size() > 1 && pfa_q_shape[1] > 0 &&
-      pfa_k_shape[1] && pfa_q_shape[1] != pfa_k_shape[1] && pfa_k_shape[1] == pfa_v_shape[1]) {
+  if (IsGQAPattern(matmul_1, matmul_2)) {
     MS_LOG(INFO) << "create GQA node for bnsd.";
     return CreateGQACNodeForBNSD(func_graph, node, matmul_1, matmul_2, attention_mask_mul);
   }
@@ -1190,8 +1257,7 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForBaiChuanPattern(const 
   auto pfa_q_shape = GetTensorShape(matmul_1, kNumIndex1);
   auto pfa_k_shape = GetTensorShape(matmul_1, kNumIndex2);
   auto pfa_v_shape = GetTensorShape(matmul_2, kNumIndex2);
-  if (pfa_q_shape.size() > 1 && pfa_k_shape.size() > 1 && pfa_v_shape.size() > 1 && pfa_q_shape[1] > 0 &&
-      pfa_k_shape[1] && pfa_q_shape[1] != pfa_k_shape[1] && pfa_k_shape[1] == pfa_v_shape[1]) {
+  if (IsGQAPattern(matmul_1, matmul_2)) {
     MS_LOG(INFO) << "create GQA node for BNSD.";
     return CreateGQACNodeForBNSD(func_graph, node, matmul_1, matmul_2, attention_mask_mul);
   }
