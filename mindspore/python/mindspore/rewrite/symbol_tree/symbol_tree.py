@@ -259,6 +259,13 @@ class SymbolTree(Observer, Observable, NodeManager):
         get_node_handler.generic_visit(module_ast)
 
     @staticmethod
+    def _remove_arg_annotations(module_ast):
+        """Remove annotations in ast.arg to avoid 'xxx is not defined'."""
+        ast_args: List[ast.arg] = AstFinder(module_ast).find_all(ast.arg)
+        for ast_arg in ast_args:
+            ast_arg.annotation = None
+
+    @staticmethod
     def insert_to_ast_while_insert_input(new_node: Node, node_manager: NodeManager):
         """update ast when inserting NodeType.Input node"""
         if not isinstance(node_manager, (SymbolTree, CallFunction)):
@@ -1327,6 +1334,7 @@ class SymbolTree(Observer, Observable, NodeManager):
             gencode_module = ast.Module(body=code_bodies)
         SymbolTree._remove_duplicated_import(gencode_module)
         SymbolTree._remove_unused_import(gencode_module)
+        SymbolTree._remove_arg_annotations(gencode_module)
         ast.fix_missing_locations(self._module_ast)
         code = astunparse.unparse(gencode_module)
         # Revert the class name to its original state
