@@ -52,12 +52,12 @@ CNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &fu
   MS_CHECK_TRUE_RET(matmul_allreduce_prim != nullptr, nullptr);
   auto allreduce = node->cast<CNodePtr>();
   auto allreduce_prim = GetCNodePrimitive(allreduce);
-  auto matmul = allreduce->input(1)->cast<CNodePtr>();
+  auto matmul = allreduce->input(kInputIndexOne)->cast<CNodePtr>();
   MS_ASSERT(matmul != nullptr);
   auto matmul_prim = GetCNodePrimitive(matmul);
-  auto input_x_node = matmul->input(1)->cast<CNodePtr>();
+  auto input_x_node = matmul->input(kInputIndexOne)->cast<CNodePtr>();
   MS_ASSERT(input_x_node != nullptr);
-  auto input_y_node = matmul->input(2)->cast<CNodePtr>();
+  auto input_y_node = matmul->input(kInputIndexTwo)->cast<CNodePtr>();
   MS_ASSERT(input_y_node != nullptr);
 
   constexpr auto KINSTANCE_NAME = "instance_name";
@@ -76,16 +76,15 @@ CNodePtr MatMulAllReduceFusion::CreateMatMulAllReduceNode(const FuncGraphPtr &fu
   matmul_allreduce_prim_c->AddAttr(KGROUP, allreduce_prim->GetAttr(KGROUP));
   matmul_allreduce_prim_c->AddAttr(KFUSION, allreduce_prim->GetAttr(KFUSION));
   matmul_allreduce_prim_c->AddAttr(KOP, allreduce_prim->GetAttr(KOP));
-  // matmul_allreduce_prim_c->AddAttr("rank_list", allreduce_prim->GetAttr("rank_list"));
-  // matmul_allreduce_prim_c->AddAttr("group_ranks", allreduce_prim->GetAttr("group_ranks"));
-  // matmul_allreduce_prim_c->AddAttr("index", allreduce_prim->GetAttr("index"));
-  // matmul_allreduce_prim_c->AddAttr("group_rank_ids", allreduce_prim->GetAttr("group_rank_ids"));
-  // matmul_allreduce_prim_c->AddAttr("is_load", allreduce_prim->GetAttr("is_load"));
-  // matmul_allreduce_prim_c->AddAttr("no_eliminate", allreduce_prim->GetAttr("no_eliminate"));
   matmul_allreduce_prim_c->AddAttr(KTRANSPOSE_A, matmul_prim->GetAttr(KTRANSPOSE_A));
   matmul_allreduce_prim_c->AddAttr(KTRANSPOSE_B, matmul_prim->GetAttr(KTRANSPOSE_B));
+  std::vector<AnfNodePtr> matmul_allreduce_inputs = {input_x_node, input_y_node};
+  if (matmul->size() == kInputSizeFour) {
+    auto input_bias_node = matmul->input(kInputIndexThree)->cast<CNodePtr>();
+    matmul_allreduce_inputs.push_back(input_bias_node);
+  }
 
-  auto matmul_allreduce_cnode = func_graph->NewCNode(matmul_allreduce_prim_c, {input_x_node, input_y_node});
+  auto matmul_allreduce_cnode = func_graph->NewCNode(matmul_allreduce_prim_c, matmul_allreduce_inputs);
   matmul_allreduce_cnode->set_abstract(allreduce->abstract()->Clone());
   MS_LOG(DEBUG) << "create MatMulAllReduce success.";
   return matmul_allreduce_cnode;
@@ -110,6 +109,28 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const FuncGraphPtr &func_graph, 
   if (IsMultiOutputTensors(func_graph, matmul_cnode)) {
     return nullptr;
   }
+  auto input_x_node = matmul_cnode->input(kInputIndexOne)->cast<CNodePtr>();
+  MS_ASSERT(input_x_node != nullptr);
+  auto input_y_node = matmul_cnode->input(kInputIndexTwo)->cast<CNodePtr>();
+  MS_ASSERT(input_y_node != nullptr);
+  if (matmul_cnode->size() == kInputSizeFour) {
+    auto input_bias_node = matmul_cnode->input(kInputIndexThree)->cast<CNodePtr>();
+    MS_ASSERT(input_bias_node != nullptr);
+  }
+
+  auto mutmul_input_x_tensor = GetTensorInfo(input_x_node);
+  MS_LOG(INFO) << "mutmul_input_x_tensor date type: " << mutmul_input_x_tensor->data_type();
+  // if (mutmul_input_x_tensor->data_type() != kNumberTypeFloat16 &&
+  //     mutmul_input_x_tensor->data_type() != kNumberTypeBFloat16) {
+  //   MS_LOG(ERROR) << "only support float16 and bf16 data type";
+  //   return nullptr;
+  // }
+  // auto mutmul_input_y_tensor = GetTensorInfo(input_y_node);
+  // if (mutmul_input_y_tensor->data_type() != kNumberTypeFloat16 &&
+  //     mutmul_input_y_tensor->data_type() != kNumberTypeBFloat16) {
+  //   MS_LOG(ERROR) << "only support float16 and bf16 data type";
+  //   return nullptr;
+  // }
 
   auto matmul_allreduce_cnode = CreateMatMulAllReduceNode(func_graph, node);
   auto allreduce_primc = ops::GetOperator<ops::AllReduce>(allreduce_cnode->input(0));
