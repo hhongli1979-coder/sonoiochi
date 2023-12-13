@@ -359,7 +359,10 @@ bool ParseAction(const ResourcePtr &resource) {
   ValuePtrList args_value_list;
   (void)std::transform(resource->args_abs().begin(), resource->args_abs().end(), std::back_inserter(args_value_list),
                        [](const AbstractBasePtr &abs) { return abs->BuildValue(); });
-  parse::DataConverter data_converter(args_value_list, true);
+  // CellList need convert to FuncGraph in Parse.
+  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+  bool is_celllist = py::cast<bool>(python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_IS_CELL_LIST, input));
+  parse::DataConverter data_converter(args_value_list, true, is_celllist);
   auto converted_ret = data_converter.ConvertData(input);
   if (converted_ret == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Attribute convert error with type:" << std::string(py::str(input));

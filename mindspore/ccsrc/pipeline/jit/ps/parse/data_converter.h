@@ -63,9 +63,10 @@ void ClearObjectCache();
 
 class DataConverter {
  public:
-  DataConverter(ValuePtrList args_value_list, bool use_signature)
+  DataConverter(ValuePtrList args_value_list, bool use_signature, bool need_convert_to_func = false)
       : args_value_list_(std::move(args_value_list)),
         use_signature_(use_signature),
+        need_convert_to_func_(need_convert_to_func),
         dtype_(nullptr),
         forbid_reuse_(false) {}
 
@@ -76,6 +77,7 @@ class DataConverter {
  private:
   ValuePtrList args_value_list_;
   bool use_signature_;
+  bool need_convert_to_func_;
   TypePtr dtype_;
   bool forbid_reuse_;
 };
