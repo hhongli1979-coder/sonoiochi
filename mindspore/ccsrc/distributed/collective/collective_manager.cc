@@ -25,11 +25,116 @@
 #include "utils/ms_context.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "distributed/persistent/storage/json_utils.h"
+#include "runtime/collective/communication_group.h"
 
 namespace mindspore {
 namespace distributed {
 namespace collective {
 using recovery::RecoveryContext;
+class DummyCommunicationGroup : public device::CommunicationGroup {
+ public:
+  DummyCommunicationGroup(const std::string &name, const std::vector<uint32_t> &group_ranks, uint32_t global_rank,
+                          uint32_t local_group_rank, uint32_t local_group_size)
+      : CommunicationGroup(name, group_ranks, global_rank, local_group_rank, local_group_size) {}
+
+  ~DummyCommunicationGroup() override = default;
+
+  bool Initialize(void *root_info) override {
+    if (root_info == nullptr) {
+      MS_LOG_WARNING << "Initialize group with empty root info.";
+    }
+    return true;
+  }
+  bool Finalize() override { return true; }
+};
+
+class DummyCollectiveCommunicationLib : public CollectiveCommunicationLib {
+ public:
+  DummyCollectiveCommunicationLib() {
+    auto context_ptr = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context_ptr);
+    if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+      global_group_name_ = kHCCLWorldGroup;
+    } else {
+      global_group_name_ = kNCCLWorldGroup;
+    }
+  }
+  ~DummyCollectiveCommunicationLib() override = default;
+
+  bool Initialize(uint32_t global_rank, uint32_t global_rank_size, uint32_t local_rank_id) override {
+    if (initialized_) {
+      return true;
+    }
+    global_rank_id_ = global_rank;
+    global_rank_size_ = global_rank_size;
+    local_rank_id_ = local_rank_id;
+    initialized_ = true;
+    finalized_ = false;
+    return true;
+  }
+
+  bool CreateCommunicationGroup(const std::string &group_name, const std::vector<uint32_t> &group_ranks,
+                                uint32_t local_group_rank, uint32_t local_group_size) override {
+    if (groups_.count(group_name) != 0) {
+      MS_LOG(WARNING) << "The group " << group_name << " has already existed.";
+      return true;
+    }
+
+    groups_[group_name] = std::make_shared<DummyCommunicationGroup>(group_name, group_ranks, global_rank_id_,
+                                                                    local_group_rank, local_group_size);
+    return true;
+  }
+
+  uint32_t GetRankId(const std::string &group_name) override {
+    if (groups_.count(group_name) != 0) {
+      return CollectiveCommunicationLib::GetRankId(group_name);
+    }
+    uint32_t rank_id = 0;
+    if (!common::GetEnv("RANK_ID").empty()) {
+      rank_id = atoi(common::GetEnv("RANK_ID").c_str());
+    }
+    return rank_id;
+  }
+
+  uint32_t GetGroupSize(const std::string &group_name) override {
+    if (groups_.count(group_name) != 0) {
+      return CollectiveCommunicationLib::GetGroupSize(group_name);
+    }
+    uint32_t rank_size = 1;
+    if (!common::GetEnv("RANK_SIZE").empty()) {
+      rank_size = atoi(common::GetEnv("RANK_SIZE").c_str());
+    }
+    return rank_size;
+  }
+
+  uint32_t GetLocalRankId(const std::string &group_name) override {
+    if (groups_.count(group_name) != 0) {
+      return CollectiveCommunicationLib::GetLocalRankId(group_name);
+    }
+    return GetRankId(group_name);
+  }
+
+  uint32_t GetLocalGroupSize(const std::string &group_name) {
+    if (groups_.count(group_name) != 0) {
+      return CollectiveCommunicationLib::GetLocalGroupSize(group_name);
+    }
+    return GetGroupSize(group_name);
+  }
+
+  uint32_t GetWorldRankFromGroupRank(const std::string &group_name, uint32_t local_rank) {
+    if (groups_.count(group_name) != 0) {
+      return CollectiveCommunicationLib::GetWorldRankFromGroupRank(group_name, local_rank);
+    }
+    return local_rank;
+  }
+
+  uint32_t GetGroupRankFromWorldRank(uint32_t world_rank, const std::string &group_name) {
+    if (groups_.count(group_name) != 0) {
+      return CollectiveCommunicationLib::GetGroupRankFromWorldRank(world_rank, group_name);
+    }
+    return world_rank;
+  }
+};
 
 CollectiveManager::CollectiveManager()
     : inited_(false),
@@ -146,6 +251,21 @@ bool CollectiveManager::Initialize() {
   if (inited_ && !need_reinit_) {
     return true;
   }
+
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    MS_LOG(INFO) << "Initializing dummy collective communication.";
+    dummy_comm_lib_instance_ = std::make_shared<DummyCollectiveCommunicationLib>();
+    device_comm_lib_instance_ = dummy_comm_lib_instance_.get();
+    comm_lib_instance_ = device_comm_lib_instance_;
+    MS_EXCEPTION_IF_NULL(device_comm_lib_instance_);
+    RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, local_rank_id_),
+                             "Failed to initialize communication library on device side.");
+    inited_ = true;
+    finalized_ = false;
+    need_reinit_ = false;
+    return true;
+  }
+
   need_host_collective_ = common::UseHostCollective();
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // need_host_collective_ means using rank_table to initialize collective communication, which is only supported by

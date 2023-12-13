@@ -276,6 +276,9 @@ bool HcclAdapter::FinalizeHccl() {
 
 int64_t HcclAdapter::CalcWorkspaceSize(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &outputs, HcclDataType datatype) const {
+  if (!common::GetEnv(kCompileLevel).empty()) {
+    return 0;
+  }
   MS_EXCEPTION_IF_NULL(prim);
   if (ops_kernel_builder_ == nullptr) {
     MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Hccl ops kernel builder is null, may not be inited. "
