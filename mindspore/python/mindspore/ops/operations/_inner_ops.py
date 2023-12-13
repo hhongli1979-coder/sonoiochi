@@ -2793,3 +2793,212 @@ class FFN(Primitive):
         cls_name = self.name
         validator.check_value_type("activation", activation, [str], cls_name)
         validator.check_value_type("inner_precise", inner_precise, [int], cls_name)
+
+
+class ApplyCamePart1(Primitive):
+    r"""
+    Compute Part 1 of the CAME Optimizer
+
+    Note:
+    Is only supported on Ascend910B
+    grad current on support 2D
+
+    .. math::
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Inputs:
+        - **grad** (Tensor) - The grad tensor with data type must be in [float16, float32, bfloat16].
+          Input tensor of shape >= 2D :math:`(..., n, m)`.
+        - **eps** (scalar) - data type must be float.
+
+    Outputs:
+        - **sum_grad_r** (Tensor) - (..., n)
+        - **sum_grad_c** (Tensor) - (..., m)
+        - **sum_grad_rc** (Tensor) - (...)
+
+    Raises:
+        TypeError: If `grad` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.arange(20 * 16 * 50 * 32).reshape((20, 16, 50, 32)), mindspore.float32)
+        >>> maxpool_arg_v2_op = ops.MaxPoolWithArgmaxV2(kernel_size=(3, 2), strides=(2, 1))
+        >>> output_tensor, argmax = maxpool_arg_v2_op(x)
+        >>> print(output_tensor.shape)
+        (20, 16, 24, 31)
+        >>> print(argmax.shape)
+        (20, 16, 24, 31)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FlashAttentionScore"""
+        self.init_prim_io_names(inputs=['grad', 'eps'], outputs=['sum_grad_r', 'sum_grad_c', 'sum_grad_rc'])
+
+
+class ApplyCamePart2(Primitive):
+    r"""
+    Compute Part 2 of the CAME Optimizer
+
+    Note:
+    Is only supported on Ascend910B
+    grad current on support 2D
+
+    .. math::
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Inputs:
+        - **grad** (Tensor) - The grad tensor with data type must be in [float16, float32, bfloat16].
+          Input tensor of shape >= 2D :math:`(..., n, m)`.
+        - **sum_grad_r** (scalar) -
+        - **sum_grad_c** (scalar) -
+        - **sum_grad_rc** (scalar) -
+        - **r** (scalar) -
+        - **c** (scalar) -
+        - **beta2** (scalar) -
+        - **sum_r** (scalar) -
+        - **global_shape** (scalar) -
+
+    Outputs:
+        - **r** (Tensor) - (..., n)
+        - **c** (Tensor) - (..., m)
+        - **u** (Tensor) - (...)
+        - **sum_square_u** (Tensor) - (...)
+
+    Raises:
+        TypeError: If `grad` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FlashAttentionScore"""
+        self.init_prim_io_names(inputs=['grad', 'sum_grad_r', 'sum_grad_c', 'sum_grad_rc', 'r', 'c', 'beta2', 'sum_r',
+                                        'global_shape'], outputs=['r', 'c', 'u', 'sum_square_u'])
+
+
+class ApplyCamePart3(Primitive):
+    r"""
+    Compute Part 3 of the CAME Optimizer
+
+    Note:
+    Is only supported on Ascend910B
+
+    .. math::
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Inputs:
+        - **u** (Tensor) - The u tensor with data type must be in [float16, float32, bfloat16].
+          Input tensor of shape >= 2D :math:`(..., n, m)`.
+        - **m** (Tensor) -
+        - **eps** (scalar) -
+        - **betal** (scalar) -
+        - **clip_threshold** (scalar) -
+        - **sum_square_u** (scalar) -
+        - **global_shape** (scalar) -
+        - **use_first_moment** (bool)
+
+    Outputs:
+        - **m** (Tensor) - (..., n)
+        - **sum_u_r** (Tensor) - (..., m)
+        - **sum_u_c** (Tensor) - (...)
+        - **sum_u_rc** (Tensor) - (...)
+
+    Raises:
+        TypeError: If `u` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.arange(20 * 16 * 50 * 32).reshape((20, 16, 50, 32)), mindspore.float32)
+        >>> maxpool_arg_v2_op = ops.MaxPoolWithArgmaxV2(kernel_size=(3, 2), strides=(2, 1))
+        >>> output_tensor, argmax = maxpool_arg_v2_op(x)
+        >>> print(output_tensor.shape)
+        (20, 16, 24, 31)
+        >>> print(argmax.shape)
+        (20, 16, 24, 31)
+    """
+
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FlashAttentionScore"""
+        self.init_prim_io_names(inputs=['u', 'm', 'eps', 'betal', 'clip_threshold', 'sum_square_u', 'global_shape',
+                                        'use_first_moment'], outputs=['m', 'sum_u_r', 'sum_u_c', 'sum_u_rc'])
+
+class ApplyCamePart4(Primitive):
+    r"""
+    Compute Part 4 of the CAME Optimizer
+
+    Note:
+    Is only supported on Ascend910B
+    grad current on support 2D
+
+    .. math::
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Inputs:
+        - **param** (Tensor) - The grad tensor with data type must be in [float16, float32, bfloat16].
+          Input tensor of shape >= 2D :math:`(..., n, m)`.
+        - **m** (Tensor) -
+        - **r** (Tensor) -
+        - **c** (Tensor) -
+        - **weight_decay** (Tensor) -
+        - **lr** (Tensor) -
+        - **beta3** (Tensor) -
+        - **sum_r** (Tensor) -
+        - **sum_u_r** (Tensor) -
+        - **sum_u_c** (Tensor) -
+        - **sum_u_rc** (Tensor) -
+        - **global_shape** (Tensor) -
+
+    Outputs:
+        - **param** (Tensor) - (..., n)
+        - **r** (Tensor) - (..., m)
+        - **c** (Tensor) - (...)
+
+    Raises:
+        TypeError: If `grad` is not a Tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.arange(20 * 16 * 50 * 32).reshape((20, 16, 50, 32)), mindspore.float32)
+        >>> maxpool_arg_v2_op = ops.MaxPoolWithArgmaxV2(kernel_size=(3, 2), strides=(2, 1))
+        >>> output_tensor, argmax = maxpool_arg_v2_op(x)
+        >>> print(output_tensor.shape)
+        (20, 16, 24, 31)
+        >>> print(argmax.shape)
+        (20, 16, 24, 31)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize FlashAttentionScore"""
+        self.init_prim_io_names(inputs=['param', 'm', 'r', 'c', 'weight_decay', 'lr', 'beta3', 'sum_r', 'sum_u_r',
+                                        'sum_u_c', 'sum_u_rc', 'global_shape'], outputs=['param', 'r', 'c'])
