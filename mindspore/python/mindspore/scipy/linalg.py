@@ -25,6 +25,8 @@ from ..ops.operations.math_ops import Cholesky
 from ..ops.operations.linalg_ops import Eigh
 from ..ops import functional as F
 from ..ops import operations as P
+from mindspore.ops.primitive import Primitive, prim_arg_register
+from mindspore.ops._primitive_cache import _get_cache_prim
 
 __all__ = ['block_diag', 'inv', 'cho_factor', 'cholesky', 'cho_solve', 'eigh', 'lu_factor', 'lu', 'schur']
 
@@ -775,6 +777,16 @@ def det(a, overwrite_a=False, check_finite=True):
     sign = -2. * (pivot_sign % 2) + 1.
     return sign * P.ReduceProd(keep_dims=False)(diag, -1)
 
+
+class Schur(Primitive):
+    @prim_arg_register
+    def __init__(self):
+        pass
+
+    def __call__(self, a):
+          return super().__call__(a)
+
+
 def schur(a, output='real'):
       """
       Compute Schur decomposition of a matrix.
@@ -824,5 +836,5 @@ def schur(a, output='real'):
           dtypes = _float2complex(a.dtype)
           if dtypes != None:
             a = F.cast(a, dtypes)
-      schur_prim = ops.schur
+      schur_prim = _get_cache_prim(Schur)()
       return schur_prim(a)
