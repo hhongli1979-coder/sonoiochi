@@ -27,14 +27,14 @@ const char *kSchur = "Schur";
 constexpr int64_t kParallelDataNums = 16 * 1024;
 constexpr int64_t kParallelDataNumsMid = 128 * 1024;
 
-#define SCHUR_COMPUTE_CASE(DTYPE, TYPE, CTX)            \
- case (DTYPE): {                                    \
+#define SCHUR_COMPUTE_CASE(DTYPE, TYPE, CTX)           \
+ case (DTYPE): {                                       \
    uint32_t result = SchurCompute<TYPE>(CTX);          \
-   if (result != KERNEL_STATUS_OK) {                \
+   if (result != KERNEL_STATUS_OK) {                   \
      KERNEL_LOG_ERROR("Schur kernel compute failed."); \
-     return result;                                 \
-   }                                                \
-   break;                                           \
+     return result;                                    \
+   }                                                   \
+   break;                                              \
  }
 }  // namespace
 
@@ -45,13 +45,13 @@ uint32_t SchurCpuKernel::Compute(CpuKernelContext &ctx) {
  KERNEL_HANDLE_ERROR(SchurCheck(ctx), "[%s] check params failed.", kSchur);
  auto data_type = ctx.Input(0)->GetDataType();
  switch (data_type) {
-   SCHUR_COMPUTE_CASE(DT_FLOAT, float, ctx)
-   SCHUR_COMPUTE_CASE(DT_DOUBLE, double, ctx)
-   SCHUR_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
-   SCHUR_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
-   default:
-     KERNEL_LOG_ERROR("Schur kernel data type [%s] not support.", DTypeStr(data_type).c_str());
-     return KERNEL_STATUS_PARAM_INVALID;
+  SCHUR_COMPUTE_CASE(DT_FLOAT, float, ctx)
+  SCHUR_COMPUTE_CASE(DT_DOUBLE, double, ctx)
+  SCHUR_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
+  SCHUR_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
+  default:
+			KERNEL_LOG_ERROR("Schur kernel data type [%s] not support.", DTypeStr(data_type).c_str());
+			return KERNEL_STATUS_PARAM_INVALID;
  }
  return KERNEL_STATUS_OK;
 }
@@ -60,8 +60,6 @@ uint32_t SchurCpuKernel::SchurCheck(CpuKernelContext &ctx) {
  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output 0 data failed")
  KERNEL_CHECK_NULLPTR(ctx.Output(1)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output 1 data failed")
- //   auto attr_full_matrices = ctx.GetAttr("full_matrices");
- //   KERNEL_CHECK_NULLPTR(attr_full_matrices, KERNEL_STATUS_PARAM_INVALID, "Get full_matrices attr failed.")
  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
  std::vector<int64_t> shape_x = ctx.Input(0)->GetTensorShape()->GetDimSizes();
  size_t shape_size = shape_x.size();
