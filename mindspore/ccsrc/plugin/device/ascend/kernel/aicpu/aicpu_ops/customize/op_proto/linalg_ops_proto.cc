@@ -492,4 +492,35 @@ IMPLEMT_INFERFUNC(CholeskyGrad, CholeskyGradInfer) {
 
 INFER_FUNC_REG(CholeskyGrad, CholeskyGradInfer);
 // -----------------------CholeskyGrad END---------------------------------
+
+// -----------------------Schur---------------------------------
+CUST_IMPLEMT_INFERFUNC(Schur, SchurInfer)  {
+  auto tensor = op.get_input_desc_x();
+  Shape input;
+  if (WithRankAtLeast(tensor, 2, input, op) != GRAPH_SUCCESS) {
+    return GRAPH_FAILED;
+  }
+
+  DataType type = op.GetInputDescByName("a").GetDataType();
+  TensorDesc t_desc = op.GetOutputDescByName("t");
+  t_desc.SetShape(op.GetInputDescByName("a").GetShape());
+  t_desc.SetDataType(type);
+  if (op.UpdateOutputDesc("t", t_desc) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Update t desc failed.");
+    return GRAPH_FAILED;
+  }
+
+  TensorDesc u_desc = op.GetOutputDescByName("u");
+  u_desc.SetShape(op.GetInputDescByName("a").GetShape());
+  u_desc.SetDataType(type);
+  if (op.UpdateOutputDesc("u", u_desc) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Update u desc failed.");
+    return GRAPH_FAILED;
+  }
+
+  return GRAPH_SUCCESS;
+}
+
+CUST_INFER_FUNC_REG(Schur, SchurInfer);
+// -----------------------Schur END---------------------------------
 }  // namespace ge
