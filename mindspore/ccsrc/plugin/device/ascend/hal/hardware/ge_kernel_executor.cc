@@ -513,6 +513,9 @@ bool GeKernelExecutor::MemoryCopyAsync(const CNodePtr &node, const vector<Kernel
 bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelTensor *> &inputs,
                                     const vector<KernelTensor *> &workspace, const vector<KernelTensor *> &outputs,
                                     size_t stream_id) const {
+  if (common::GetEnv(kCompileLevel) == kCompileLevelCompileKernel) {
+    return true;
+  }
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(res_manager_);
   (void)res_manager_->BindDeviceToCurrentThread(false);

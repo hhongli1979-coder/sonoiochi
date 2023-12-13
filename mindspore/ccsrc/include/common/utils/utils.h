@@ -401,6 +401,13 @@ constexpr auto kFakeTensorListPos = "fake_tensor_list_pos";
 constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
 constexpr auto kCompilerCacheEnable = "MS_COMPILER_CACHE_ENABLE";
 constexpr auto kCompilerCachePath = "MS_COMPILER_CACHE_PATH";
+constexpr auto kCompileLevel = "MS_COMPILE_LEVEL";
+constexpr auto kCompileLevelCompileGraph = "0";
+constexpr auto kCompileLevelCompileKernel = "1";
+
+// comm type
+constexpr auto kHCCLWorldGroup = "hccl_world_group";
+constexpr auto kNCCLWorldGroup = "nccl_world_group";
 
 // some size
 const size_t kShape4dDims = 4;
