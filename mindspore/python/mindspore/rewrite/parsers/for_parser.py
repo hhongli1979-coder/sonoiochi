@@ -38,23 +38,24 @@ class ForParser(Parser):
         except RuntimeError:
             args = []
         for_node = ControlFlow("for_node", ast_for, False, args, stree)
+        stree.append_origin_field(for_node, node_manager)
+        for_node.set_node_manager(node_manager)
         for body in ast_for.body:
             parser: Parser = ParserRegister.instance().get_parser(type(body))
             if parser is None:
                 stree.append_python_node(ast_for, body, node_manager=for_node)
             else:
                 parser.process(stree, body, node_manager=for_node)
-        stree.append_origin_field(for_node, node_manager)
         # parse ast codes of else branch into ControlFlow Node
         if ast_for.orelse:
             for_else_node = ControlFlow("for_else_node", ast_for, True, args, stree)
+            stree.append_origin_field(for_else_node, node_manager)
             for body in ast_for.orelse:
                 parser: Parser = ParserRegister.instance().get_parser(type(body))
                 if parser is None:
                     stree.append_python_node(ast_for, body, node_manager=for_else_node)
                 else:
                     parser.process(stree, body, node_manager=for_else_node)
-            stree.append_origin_field(for_else_node, node_manager)
             for_else_node.set_body_node(for_node)
             for_node.set_orelse_node(for_else_node)
 
