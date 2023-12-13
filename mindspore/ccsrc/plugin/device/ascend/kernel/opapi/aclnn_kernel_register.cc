@@ -39,8 +39,6 @@ MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(NotEqual, aclnnNeTensor, 3)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(RealDiv, aclnnDiv, 3)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(Reciprocal, aclnnReciprocal, 2)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(Rsqrt, aclnnRsqrt, 2)
-// Cannot exit normally.
-// MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(Select, aclnnSWhere, 4)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(Sigmoid, aclnnSigmoid, 2)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(SigmoidGrad, aclnnSigmoidBackward, 3)
 MS_ACLLNN_COMMON_KERNEL_FACTORY_REG(Sqrt, aclnnSqrt, 2)
