@@ -497,9 +497,9 @@ INFER_FUNC_REG(CholeskyGrad, CholeskyGradInfer);
 CUST_IMPLEMT_INFERFUNC(Schur, SchurInfer)  {
   auto tensor = op.get_input_desc_a();
   Shape input;
-
+  a_shape = op_info->MutableInputDesc("a")->MutableShape();
   // if a is dynamic rank, skip verify
-  if (!IsUnknownRankShape(x_shape)) {
+  if (!IsUnknownRankShape(a_shape)) {
     // if a is not dynamic rank, rank of a must grater than 2
     if (WithRankAtLeast(tensor, 2, input, op) != GRAPH_SUCCESS) {
       return GRAPH_FAILED;
