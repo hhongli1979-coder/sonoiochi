@@ -35,6 +35,7 @@
 #include "ir/dtype.h"
 #include "ir/tensor.h"
 #include "ir/kernel_tensor_value.h"
+#include "ir/tensor_storage_info.h"
 #include "mindspore/core/ops/base_operator.h"
 #include "nlohmann/json.hpp"
 #include "utils/log_adapter.h"
@@ -529,6 +530,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   int32_t GetDeviceId() const { return device_id_; }
   void SetDeviceId(int32_t device_id) { device_id_ = device_id; }
 
+  // TensorStoreageInfo for view node
+  const TensorStorageInfoPtr storage_info() const { return storage_info_; }
+  void set_storage_info(const TensorStorageInfoPtr &storage_info) { storage_info_ = storage_info; }
+
  private:
   // Set the element data type to KernelTensor for Sequence type(Tuple or List).
   void SetSequenceDType(const TypePtr &element_type);
@@ -618,6 +623,9 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   AddressPtr host_data_{nullptr};                        // Host data address.
   std::unique_ptr<uint8_t[]> dyn_output_data_{nullptr};  // Create new output memory buffer for dynamic output
   string GetAbstractName() const;
+
+  // KernelTensor storage info for view node
+  mutable TensorStorageInfoPtr storage_info_{nullptr};
 };
 using KernelTensorPtr = std::shared_ptr<KernelTensor>;
 
@@ -691,6 +699,11 @@ class BACKEND_EXPORT KernelMod {
 
   const PrimitivePtr &primitive() const { return primitive_; }
   const std::string &kernel_name() const { return kernel_name_; }
+
+  // Strides calc for view
+  virtual bool StridesCalc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+    MS_LOG(EXCEPTION) << "The KernelMod[" << kernel_name_ << "] doesn't implement virtual function 'StridesCalc'";
+  }
 
   // =======================Old interface, will deleted after all kernel modified used new interface=================
   virtual bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,

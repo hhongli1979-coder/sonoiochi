@@ -886,9 +886,15 @@ bool GPUKernelExecutor::DoLaunchKernel(const CNodePtr &kernel, const std::vector
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
 
+  bool enable_view = (common::GetEnv("ENABLE_VIEW") == "1") && (kernel->HasAttr("enable_view"));
+  bool ret = false;
   uint64_t start_time = 0;
   PROFILER_START(start_time);
-  auto ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+  if (enable_view) {
+    ret = kernel_mod->StridesCalc(inputs, outputs);
+  } else {
+    ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
+  }
   // Sync running.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);

@@ -22,6 +22,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/framework_utils.h"
+#include "ops/view/view_strides_calculator.h"
 
 namespace mindspore {
 namespace kernel {
@@ -59,7 +60,16 @@ KernelModPtr AclnnOpBuild(const AnfNodePtr &anf_node) {
 bool IsRegisteredAclnnOp(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
-  return Factory<AclnnKernelMod>::Instance().IsRegistered(opname);
+  auto ret = Factory<AclnnKernelMod>::Instance().IsRegistered(opname);
+  const bool enable_view = common::GetEnv("ENABLE_VIEW") == "1";
+  if (ret && !enable_view) {
+    // if a view kernel is registered in aclnn but not enabled, skip select aclnn.
+    auto strides_calc_info = ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(opname);
+    if (strides_calc_info.first.has_value()) {
+      ret = false;
+    }
+  }
+  return ret;
 }
 }  // namespace kernel
 }  // namespace mindspore

@@ -206,6 +206,22 @@ class OpApiTensorConverter : public AttrHelper<OpApiTensorConverter> {
   inline aclDataType GetDataType(const ValuePtr &value) { return AclConverter::ConvertType(value->type()->type_id()); }
 };
 
+inline void GetOrCreateStrides(mindspore::kernel::KernelTensor *tensor, std::vector<int64_t> *strides) {
+  auto tensor_store = tensor->storage_info();
+  if (tensor_store == nullptr) {
+    *strides = tensor_store->strides;
+    return;
+  }
+  *strides = tensor->GetShapeVector();
+  if (!strides->empty()) {
+    strides->erase(strides->begin());
+  }
+  strides->push_back(1);
+  for (int i = static_cast<int>(strides->size()) - 2; i >= 0; i--) {
+    strides->at(i) = strides->at(i) * strides->at(i + 1);
+  }
+}
+
 inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
@@ -230,15 +246,9 @@ inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
       format = ACL_FORMAT_ND;
   }
 
-  // Create strides.
-  auto strides = shape;
-  if (!strides.empty()) {
-    strides.erase(strides.begin());
-  }
-  strides.push_back(1);
-  for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-    strides[i] = strides[i] * strides[i + 1];
-  }
+  // Get or create strides.
+  std::vector<int64_t> strides;
+  GetOrCreateStrides(tensor, &strides);
   auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
                                     shape_size, tensor->device_ptr());
   return acl_tensor;
@@ -269,15 +279,10 @@ inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool>
       format = ACL_FORMAT_ND;
   }
 
-  // Create strides.
-  auto strides = shape;
-  if (!strides.empty()) {
-    strides.erase(strides.begin());
-  }
-  strides.push_back(1);
-  for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-    strides[i] = strides[i] * strides[i + 1];
-  }
+  // Get or create strides.
+  std::vector<int64_t> strides;
+  GetOrCreateStrides(tensor, &strides);
+
   // Check if shape need transpose.
   if (trans) {
     std::swap(shape[shape.size() - 1], shape[shape.size() - 2]);

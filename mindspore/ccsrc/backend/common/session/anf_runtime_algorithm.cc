@@ -26,6 +26,7 @@
 #include "ops/structure_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/framework_ops.h"
+#include "ops/view/view_strides_calculator.h"
 #include "ir/anf.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
@@ -1537,6 +1538,25 @@ bool SkipDataSync(const CNodePtr &node, const std::map<uint32_t, tensor::TensorP
   }
   return true;
 }
+
+void UpdateRefForView(const mindspore::CNodePtr &cnode, device::KernelInfo *kernel_info) {
+  const bool enable_view = (common::GetEnv("ENABLE_VIEW") == "1") && cnode->HasAttr("enable_view");
+  if (enable_view) {
+    return;
+  }
+  auto kernel_mod = kernel_info->kernel_mod();
+  MS_EXCEPTION_IF_NULL(kernel_mod);
+  auto name = AnfUtils::GetCNodeName(cnode);
+  auto strides_calc_info = ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(name);
+  if (!strides_calc_info.first.has_value()) {
+    return;
+  }
+  auto out_num = AnfAlgo::GetOutputTensorNum(cnode);
+  MS_LOG(DEBUG) << "Set ref for kernel " << name;
+  for (size_t i = 0; i < out_num; ++i) {
+    kernel_info->AddRefMap(i, 0);
+  }
+}
 }  // namespace
 
 void AnfRuntimeAlgorithm::InferShape(const CNodePtr &node, std::map<uint32_t, tensor::TensorPtr> *depend_tensors) {
@@ -1831,6 +1851,7 @@ void AnfRuntimeAlgorithm::AddOutInRefToGraph(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(cnode);
     auto kernel_info = dynamic_cast<device::KernelInfo *>(cnode->kernel_info());
     MS_EXCEPTION_IF_NULL(kernel_info);
+    UpdateRefForView(cnode, kernel_info);
     for (const auto &ref : kernel_info->out_in_ref_map()) {
       size_t output_index = ref.first;
       size_t input_index = ref.second;
