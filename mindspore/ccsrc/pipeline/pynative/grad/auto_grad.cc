@@ -570,6 +570,7 @@ AutoGradCellImpl::AutoGradCellImpl(const std::vector<ValuePtr> &input_param_valu
   MS_LOG(DEBUG) << "Start AutoGradCellImpl, input size: " << input_param_values.size();
   ad_param()->variable_adjoint_set_.reserve(op_num_in_bprop_graph);
   ad_param()->anfnode_to_variable_adjoint_.reserve(op_num_in_bprop_graph);
+  ad_param()->users_.dout_user_.reserve(op_num_in_bprop_graph);
   weights_used_in_graph_.reserve(op_num_in_bprop_graph);
 
   for (size_t i = 0; i < input_param_values.size(); ++i) {
@@ -1077,11 +1078,23 @@ ValuePtrList AutoGradCellImpl::GetInputArgs(const CNodePtr &cnode, AnfNodePtrLis
     }
     if (input_node->isa<ValueNode>()) {
       auto v_node = input_node->cast<ValueNodePtr>();
-      (void)PyNativeAlgo::Common::SetValueGradInfo(v_node->value(), nullptr, TensorGradType::kConstant);
+      auto v = v_node->value();
+      if (v != nullptr && v->isa<tensor::Tensor>()) {
+        const auto &t = v->cast<tensor::TensorPtr>();
+        const auto &grad_meta = t->auto_grad_meta_data();
+        // Jit forward graph has no parameters(input is tuple or constant), so input used in graph as valuenode, but it
+        // is used by tape_ as parameter also
+        if (grad_meta != nullptr && PyNativeAlgo::Common::IsParam(grad_meta->grad_type())) {
+          auto new_tensor = std::make_shared<tensor::Tensor>(t->data_type(), t->shape(), t->data_ptr());
+          new_tensor->set_device_address(t->device_address());
+          v = new_tensor;
+        }
+      }
+      (void)PyNativeAlgo::Common::SetValueGradInfo(v, nullptr, TensorGradType::kConstant);
       // In case of jit forward graph and pynative bprop graph used same valuenode
-      auto new_v_node = PyNativeAlgo::Common::CreateValueNodeByValue(v_node->value(), v_node->abstract());
+      auto new_v_node = PyNativeAlgo::Common::CreateValueNodeByValue(v, v_node->abstract());
       (void)cnode_inputs->emplace_back(new_v_node);
-      (void)input_value.emplace_back(v_node->value());
+      (void)input_value.emplace_back(v);
     } else {
       // Make Fake value
       auto v = MakeValue(0);
@@ -1635,6 +1648,7 @@ AnfNodePtr AutoGradCellImpl::TraceShape(const FunctionNodePtr &fn, const ValuePt
     (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
     auto value_seq = out_value->cast<ValueSequencePtr>();
     auto abs_seq = out_abs->cast<abstract::AbstractSequencePtr>();
+    MS_EXCEPTION_IF_NULL(abs_seq);
     int index = -1;
     for (size_t i = 0; i < value_seq->size(); ++i) {
       // Find the value's din, if value equal to sub_value, means value be used, is it will get din; Otherwise value's
@@ -1777,11 +1791,6 @@ void AutoGradCellImpl::SetSensAndWeights(const tensor::TensorPtrList &weights, b
       UpdateTapeParameter(tensor);
     }
   }
-
-  // For lazy add user data, we need emplace to user.
-  for (const auto &user_data : lazy_user_data_) {
-    AddUser(std::get<kInputNum1>(user_data), std::get<kInputNum2>(user_data), std::get<kInputNum3>(user_data));
-  }
 }
 
 OrderedSet<VariableAdjointPtr>::reverse_iterator AutoGradCellImpl::GetLastNodeReverseIter() {
@@ -1796,6 +1805,7 @@ OrderedSet<VariableAdjointPtr>::reverse_iterator AutoGradCellImpl::GetLastNodeRe
 }
 
 void AutoGradCellImpl::BackPropagate() {
+  UpdateLazyUser();
   const auto &last_node_reverse_iter = GetLastNodeReverseIter();
   SeenNum seen = NewSeenGeneration();
   for (auto iter = last_node_reverse_iter; iter != ad_param()->variable_adjoint_set_.rend(); ++iter) {
@@ -1964,22 +1974,23 @@ void AutoGradCellImpl::SetOutput(const tensor::TensorPtrList &weights, const std
 void AutoGradCellImpl::LazyAddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(user);
-  (void)lazy_user_data_.emplace_back(std::make_tuple(node, user, index));
+  (void)ad_param()->lazy_user_data_.emplace_back(std::make_tuple(node, user, index));
+}
+
+void AutoGradCellImpl::UpdateLazyUser() {
+  // For lazy add user data, we need emplace to user.
+  for (const auto &user_data : ad_param()->lazy_user_data_) {
+    AddUser(std::get<kInputNum1>(user_data), std::get<kInputNum2>(user_data), std::get<kInputNum3>(user_data));
+  }
 }
 
 void AutoGradCellImpl::AddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {
   MS_EXCEPTION_IF_NULL(ad_param_);
-  if (ad_param()->users_.dout_user_.find(node) == ad_param()->users_.dout_user_.end()) {
-    ad_param()->users_.dout_user_[node] = {};
-  }
   (void)ad_param()->users_.dout_user_[node].emplace_back(user, index);
 }
 
 void AutoGradCellImpl::AddTupleGetItemUser(const AnfNodePtr &node, const CNodePtr &user, size_t index) {
   MS_EXCEPTION_IF_NULL(ad_param_);
-  if (ad_param()->users_.tuple_getitem_user_.find(node) == ad_param()->users_.tuple_getitem_user_.end()) {
-    ad_param()->users_.tuple_getitem_user_[node] = {};
-  }
   (void)ad_param()->users_.tuple_getitem_user_[node].emplace_back(user, index);
 }
 

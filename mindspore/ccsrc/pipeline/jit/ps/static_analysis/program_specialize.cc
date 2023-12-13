@@ -201,7 +201,8 @@ void BroadenArgs(const AbstractBasePtrList &args_abs_list, AbstractBasePtrList *
 
 // These abstract sequence can't handled by DDE.
 bool IsInvalidAbstractSequence(const AbstractSequencePtr &abs) {
-  if (abs == nullptr || abs->sequence_nodes() == nullptr || abs->sequence_nodes()->empty()) {
+  if (abs == nullptr || abs->isa<AbstractSparseTensor>() || abs->sequence_nodes() == nullptr ||
+      abs->sequence_nodes()->empty()) {
     return true;
   }
   if (abs->dyn_len_arg() || abs->dynamic_len()) {
@@ -637,6 +638,24 @@ void FuncGraphSpecializer::SecondPass() {
 }
 
 namespace {
+void UpdateForEmptySequenceNode(const AnfNodePtr &new_node, const AnfNodePtr &old_node,
+                                const AbstractSequencePtr &old_sequence_abs) {
+  if (!IsValueNode<ValueTuple>(new_node) && !IsValueNode<ValueList>(new_node)) {
+    return;
+  }
+  MS_EXCEPTION_IF_NULL(old_sequence_abs);
+  auto sequence_nodes = std::make_shared<AnfNodeWeakPtrList>();
+  (void)sequence_nodes->emplace_back(AnfNodeWeakPtr(new_node));
+  old_sequence_abs->set_sequence_nodes(sequence_nodes);
+  auto flags = GetSequenceNodeElementsUseFlags(old_node);
+  if (flags != nullptr) {
+    SetSequenceNodeElementsUseFlags(new_node, flags);
+  } else {
+    SetSequenceNodeElementsUseFlags(new_node,
+                                    std::make_shared<std::vector<bool>>(old_sequence_abs->elements().size(), true));
+  }
+}
+
 // Update elements use flags for MakeTuple/tuple node,
 // and update the node's AbstractSequence 'sequence_nodes' info.
 void UpdateSequenceNode(const AnfNodePtr &new_node, const AnfNodePtr &old_node, const AbstractBasePtr &old_abs) {
@@ -644,10 +663,16 @@ void UpdateSequenceNode(const AnfNodePtr &new_node, const AnfNodePtr &old_node, 
     return;
   }
   MS_EXCEPTION_IF_NULL(old_node);
-  auto old_sequence_abs = dyn_cast_ptr<AbstractSequence>(old_abs);
-  if (old_sequence_abs == nullptr || old_sequence_abs->sequence_nodes() == nullptr ||
-      old_sequence_abs->sequence_nodes()->empty()) {
+  auto old_sequence_abs = dyn_cast<AbstractSequence>(old_abs);
+  if (old_sequence_abs == nullptr || old_sequence_abs->isa<AbstractSparseTensor>()) {
+    MS_LOG(DEBUG) << "The abstract is not AbstractTuple/AbstractList, " << old_node->DebugString() << " --> "
+                  << new_node->DebugString();
+    return;
+  }
+  if (old_sequence_abs->sequence_nodes() == nullptr || old_sequence_abs->sequence_nodes()->empty()) {
     MS_LOG(DEBUG) << "No sequence node in old abs, " << old_node->DebugString() << " --> " << new_node->DebugString();
+    // The abstract of old_node may have not sequence_nodes when it is a parameter or tuple output cnode.
+    UpdateForEmptySequenceNode(new_node, old_node, old_sequence_abs);
     return;
   }
 
@@ -848,8 +873,8 @@ void PurifyNamedTupleValueNode(const CNodePtr &cnode, size_t index, ProgramSpeci
     }
   }
 
-  auto name = sequence_value->name();
-  auto keys = sequence_value->key();
+  const auto &name = sequence_value->name();
+  const auto &keys = sequence_value->key();
   abstract::AbstractBasePtrList key_abs;
   (void)std::transform(keys.begin(), keys.end(), std::back_inserter(key_abs), [](const ValuePtr &key) {
     MS_EXCEPTION_IF_NULL(key);
@@ -1303,7 +1328,7 @@ AnfNodePtr FuncGraphSpecializer::BuildSpecializedParameterCNode(const CNodePtr &
   }
   auto attrs = std::make_shared<AttrValueMap>();
   for (size_t i = 0; i < partial_closure->args().size(); i++) {
-    auto old_node = partial_cnode->input(i + 2);
+    auto old_node = partial_cnode->input(i + extra_args_size);
     MS_EXCEPTION_IF_NULL(old_node);
     auto possibile_value_node = BuildPossibleValueNode(old_node, partial_closure->args()[i], attrs);
     if (possibile_value_node != nullptr) {
@@ -1486,9 +1511,9 @@ void FuncGraphSpecializer::ProcessCNodeEnd(const CNodePtr &cnode, const AnfNodeP
   if (enable_eliminate_unused_element && !enable_only_mark_unused_element) {
     EliminateUnusedSequenceItem(cnode);
   }
-
+  constexpr auto recursive_level = 2;
   // Only success processed node can be added to seen.
-  MS_LOG(DEBUG) << "New CNode: " << cnode->DebugString(2);
+  MS_LOG(DEBUG) << "New CNode: " << cnode->DebugString(recursive_level);
   specializer_->AddSeen(cnode);
 }
 
@@ -1570,11 +1595,10 @@ bool FuncGraphSpecializer::ProcessSwitchAppCNode(const CNodePtr &cnode) {
       partial_value_node->set_abstract(FromValueInside(prim::kPrimPartial));
       partial_value_node->set_debug_info(switch_input_node->debug_info());
       AnfNodePtrList partial_node_list = {partial_value_node, specialized_func_node};
-      (void)std::copy(switch_input_cnode->inputs().cbegin() + 2, switch_input_cnode->inputs().cend(),
-                      std::back_inserter(partial_node_list));
-
       // Specialize Partial CNode func graph inputs.
       constexpr auto partial_arg_start_index = 2;
+      (void)std::copy(switch_input_cnode->inputs().cbegin() + partial_arg_start_index,
+                      switch_input_cnode->inputs().cend(), std::back_inserter(partial_node_list));
       for (size_t j = partial_arg_start_index; j < partial_node_list.size(); ++j) {
         auto &old_node = partial_node_list[j];
         if (CanSpecializeValueNode(old_node)) {
@@ -1832,11 +1856,7 @@ static PrimitivePtr BuildPrimtiveValueWithAttributes(const PrimitivePtr &prim, c
   return prim;
 }
 
-AnfNodePtr FuncGraphSpecializer::BuildValueNodeForAbstractFunction(const AnfNodePtr &origin_node,
-                                                                   const AbstractBasePtr &ival,
-                                                                   const AttrValueMapPtr &attrs,
-                                                                   const AnfNodePtr &cnode,
-                                                                   const AbstractFunctionPtr &abs) {
+ValuePtr GetValueForAbstractFunction(const AbstractFunctionPtr &abs, const AttrValueMapPtr &attrs) {
   ValuePtr value = nullptr;
   if (abs->isa<PrimitiveAbstractClosure>()) {
     auto real_fn = dyn_cast_ptr<PrimitiveAbstractClosure>(abs);
@@ -1856,7 +1876,18 @@ AnfNodePtr FuncGraphSpecializer::BuildValueNodeForAbstractFunction(const AnfNode
   } else {
     return nullptr;
   }
-  MS_EXCEPTION_IF_NULL(value);
+  return value;
+}
+
+AnfNodePtr FuncGraphSpecializer::BuildValueNodeForAbstractFunction(const AnfNodePtr &origin_node,
+                                                                   const AbstractBasePtr &ival,
+                                                                   const AttrValueMapPtr &attrs,
+                                                                   const AnfNodePtr &cnode,
+                                                                   const AbstractFunctionPtr &abs) {
+  ValuePtr value = GetValueForAbstractFunction(abs, attrs);
+  if (value == nullptr) {
+    return nullptr;
+  }
   if (value->isa<FuncGraph>() && value->cast_ptr<FuncGraph>()->has_flag(FUNC_GRAPH_RECOMPUTE_GRAD_GRAPH)) {
     return nullptr;
   }

@@ -73,6 +73,9 @@ class DeviceContext {
 
   // Analysis the function graph to check whether all nodes are supported, if yes, return true, if no, return false and
   // mark the unsupported node as "NotSupport" through SetCNodeNotSupported()
+  // For further usage, each device can add a attribute kAttrGraphSplitGroup to the node, and give different
+  // group_name (the type must be a std::string, default is 'DefaultGroup') to the attribute, which means the
+  // continuous nodes with the same group_name will be splited into one subgraph.
   virtual bool PartitionGraph(const FuncGraphPtr &func_graph) const { return false; }
 
   // Analysis the function graph and select the appropriate run mode for the graph
@@ -137,6 +140,7 @@ class BACKEND_EXPORT DeviceResManager {
   // If force_bind is true, bind context to current thread every time;
   // Otherwise, only bind context to current thread for the first time.
   virtual bool BindDeviceToCurrentThread(bool force_bind) const { return true; }
+  virtual void ResetStreamAndCtx() {}
 
   // Relevant function to allocate and free device memory of raw ptr.
   virtual void *AllocateMemory(size_t size) const = 0;

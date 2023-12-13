@@ -160,7 +160,7 @@ void RunGEInitGraph(const FuncGraphPtr &anf_graph) {
   MS_EXCEPTION_IF_NULL(anf_graph);
 
   transform::RunOptions run_options;
-  run_options.name = "init_subgraph_" + anf_graph->ToString();
+  run_options.name = "init_subgraph." + anf_graph->ToString();
 
   auto graph_runner = transform::CheckAndGetGraphRunner(run_options);
   if (graph_runner == nullptr) {
@@ -839,7 +839,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
   MS_EXCEPTION_IF_NULL(graph);
   // cppcheck-suppress unreadVariable
   ContextReset reset_context(device_context_);
-  if (common::IsEnableRefMode()) {
+  if (IsEnableRefMode()) {
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     return CompileGraph(kg, compile_options);
   } else {
@@ -1037,7 +1037,7 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   MS_LOG(INFO) << "GE run graph " << graph_name << " start.";
-  if (common::IsEnableRefMode()) {
+  if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
       return false;
     }
@@ -1134,7 +1134,7 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
   }
 
   if (export_air) {
-    // export air can use session->AddGraph, it will cause atc error.
+    // export air can't use session->AddGraph, it will cause atc error.
     return anf_graph;
   }
 
@@ -1195,7 +1195,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
       size_t type_size = GetTypeByte(TypeIdToType(host_type));
       memory_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>{});
     }
-    (void)ge_inputs[kv.second].SetData(reinterpret_cast<uint8_t *>(output_addr->GetMutablePtr()), memory_size,
+    (void)ge_inputs[kv.second].SetData(static_cast<uint8_t *>(output_addr->GetMutablePtr()), memory_size,
                                        [](void *) {});
   }
   for (size_t i = 0; i < ge_inputs.size(); ++i) {
@@ -1253,7 +1253,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
 
 void GeGraphExecutor::RunInitGraph(const std::string &graph_name) const {
   transform::RunOptions run_options;
-  run_options.name = "init_subgraph_" + graph_name;
+  run_options.name = "init_subgraph." + graph_name;
   if (transform::GetGraphByName(run_options.name) == nullptr) {
     MS_LOG(WARNING) << "Can not find " << run_options.name
                     << " sub graph, don't need data init subgraph in INFER mode.";

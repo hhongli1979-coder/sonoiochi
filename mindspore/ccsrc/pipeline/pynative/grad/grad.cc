@@ -502,6 +502,7 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
     bprop_grad_stack_.push(std::make_pair(input_args_info->cell_id, false));
   } else if (input_args_info->grad_is_running && top_cell()->grad_order() != input_args_info->grad_order) {
     MS_LOG(DEBUG) << "Nested grad graph existed in custom bprop";
+    SaveInputTensorGradInfo(input_args_info);
     MakeNewTopGraph(input_args_info);
     bprop_grad_stack_.push(std::make_pair(input_args_info->cell_id, true));
   } else if (input_args_info->is_high_order_top_cell) {
@@ -1400,6 +1401,7 @@ void GradExecutor::ClearGradRes() {
 
 void GradExecutor::ClearRes() {
   MS_LOG(DEBUG) << "Clear grad res";
+  WaitBpropTask();
   grad_flag_ = false;
   grad_is_running_ = false;
   custom_bprop_cell_count_ = 0;
@@ -1409,6 +1411,7 @@ void GradExecutor::ClearRes() {
   bprop_cell_list_.clear();
   grad_operation_.clear();
   already_run_top_cell_.clear();
+  need_gc_top_cell_list_.clear();
   dynamic_shape()->Clear();
   std::stack<InputArgsInfoPtr>().swap(input_args_info_stack_);
   std::stack<std::pair<std::string, bool>>().swap(bprop_grad_stack_);

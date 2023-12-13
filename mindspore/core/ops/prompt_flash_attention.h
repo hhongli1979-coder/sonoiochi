@@ -23,10 +23,22 @@
 #include "mindapi/base/types.h"
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
-#include "mindspore/core/ops/op_name.h"
 namespace mindspore {
 namespace ops {
 constexpr auto kNamePromptFlashAttention = "PromptFlashAttention";
+enum PromptFlashAttentionInputIndex : size_t {
+  kPromptFlashAttentionInputQueryIndex = 0,
+  kPromptFlashAttentionInputKeyIndex,
+  kPromptFlashAttentionInputValueIndex,
+  kPromptFlashAttentionInputAttnMaskIndex,
+  kPromptFlashAttentionInputPaddingMaskIndex,
+  kPromptFlashAttentionInputActualSeqLengthsIndex,
+  kPromptFlashAttentionInputsNum,
+};
+enum PromptFlashAttentionOutputIndex : size_t {
+  kPromptFlashAttentionOutputAttentionOutIndex = 0,
+  kPromptFlashAttentionOutputsNum,
+};
 
 /// \brief PromptFlashAttention.
 /// Refer to Python API @ref mindspore.ops.PromptFlashAttention for more details.
@@ -35,9 +47,7 @@ class MIND_API PromptFlashAttention : public BaseOperator {
   MIND_API_BASE_MEMBER(PromptFlashAttention);
   /// \brief Constructor.
   PromptFlashAttention() : BaseOperator(kNamePromptFlashAttention) {
-    InitIOName({"query", "key", "value", "attn_mask", "padding_mask", "actual_seq_lengths", "num_heads", "scale_value",
-                "pre_tokens", "next_tokens", "input_layout", "num_key_value_heads"},
-               {"attention_out"});
+    InitIOName({"query", "key", "value", "attn_mask", "padding_mask", "actual_seq_lengths"}, {"attention_out"});
   }
 };
 AbstractBasePtr PromptFlashAttentionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,

@@ -590,7 +590,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
     const auto &fg = graphs[0];
     // fg->parameter_obj_nodes().empty() have been handled by combine like.
     if (!fg->parameter_obj_nodes().empty()) {
-      MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
+      MS_LOG(INFO) << "Finish handling the reusable graph: " << cell_key;
       continue;
     }
     if (cell_key.find("lazy_inline") == cell_key.npos) {
@@ -598,7 +598,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
     }
     auto reusing_graph = GenerateReusingGraph(fg);
     if (reusing_graph == nullptr) {
-      MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
+      MS_LOG(WARNING) << "Failed to generate reused graph for cell_key: " << cell_key;
       continue;
     }
     // Let the original cell graph call the reusable graph.
@@ -613,6 +613,7 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   const bool enable_ge = context->backend_policy() == "ge";
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   if (cell_reused) {
+    MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
     const auto cell_reuse_level = enable_ge ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     context->SetCellReuseLevel(cell_reuse_level);
   }
@@ -1045,7 +1046,7 @@ bool HasIncorporateCallNode(const CNodePtr &cnode) {
     auto input0 = cnode->input(0);
     if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
         IsValueNode<FuncGraph>(input0)) {
-      if (IsCellReuse(input0) && common::IsEnableRefMode()) {
+      if (IsCellReuse(input0) && IsEnableRefMode()) {
         MS_LOG(INFO) << "Use cell reuse when enable ge mode: " << cnode->DebugString();
         return true;
       }
@@ -1314,7 +1315,7 @@ void SetRunMode(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) && common::GetEnv("DISABLE_ASCEND_MINDRT") != "1") {
+  if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
     SetRunMode(resource->func_graph(), resource->GetBackend().get());
   } else {
     OriginSetRunMode(resource);
