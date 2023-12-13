@@ -498,15 +498,21 @@ CUST_IMPLEMT_INFERFUNC(Schur, SchurInfer)  {
   auto tensor = op.get_input_desc_a();
   Shape input;
 
-  // if a is dynamic rank, set output (-2)
-  if (IsUnknownRankShape(x_shape)) {
-    y_desc->SetShape(x_shape);
-    return GRAPH_SUCCESS;
-  }
+  // if a is dynamic rank, skip verify
+  if (!IsUnknownRankShape(x_shape)) {
+    // if a is not dynamic rank, rank of a must grater than 2
+    if (WithRankAtLeast(tensor, 2, input, op) != GRAPH_SUCCESS) {
+      return GRAPH_FAILED;
+    }
 
-  // if a is not dynamic rank, rank of a must grater than 2
-  if (WithRankAtLeast(tensor, 2, input, op) != GRAPH_SUCCESS) {
-    return GRAPH_FAILED;
+    // if a is not dynamic rank, a should be square matrix
+    int dim_num = static_cast<int>(input.GetDimNum());
+    int m = input.GetDim(dim_num - 2);
+    int n = input.GetDim(dim_num - 1);
+    if (m != n) {
+      OP_LOGE(TbeGetName(op).c_str(), "input should be square matrix.");
+      return GRAPH_FAILED;
+    }
   }
 
   DataType type = op.GetInputDescByName("a").GetDataType();
