@@ -159,6 +159,7 @@ cust_op_lists = [
     "scaleandtranslategrad",
     "scatternd",
     "scatterndupdate",
+    "schur",
     "segmentsum",
     "select",
     "sign",
