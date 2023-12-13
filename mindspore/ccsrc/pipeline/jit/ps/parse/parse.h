@@ -119,6 +119,8 @@ class Parser {
   FuncGraphPtr ParseFuncGraph();
   FuncGraphPtr func_graph() const { return func_graph_; }
   ParseStatusCode errcode() const { return errcode_; }
+  bool is_lambda() const { return is_lambda_; }
+  void set_is_lambda(bool is_lambda) { is_lambda_ = is_lambda; }
   std::shared_ptr<ParseFunctionAst> ast() const { return ast_; }
   // Get location info from the ast node.
   LocationPtr GetLocation(const py::object &node) const;
@@ -421,6 +423,7 @@ class Parser {
   FuncGraphPtr func_graph_;
   // Error code setwhen parsing ast tree.
   ParseStatusCode errcode_;
+  bool is_lambda_{false};
   py::object list_pop_target_obj_;
 
   // Hold all reference for FunctionBlock in this round of parsing,

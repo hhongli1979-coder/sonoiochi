@@ -68,6 +68,8 @@ FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mo
 
   auto parser = std::make_shared<Parser>(ast, args_value_list);
 
+  py::object out = python_adapter::CallPyFn(parse::PYTHON_MOD_PARSE_MODULE, parse::PYTHON_MOD_IS_LAMBDA_FUNCTION, obj);
+  parser->set_is_lambda(py::cast<bool>(out));
   FuncGraphPtr func_graph = parser->ParseFuncGraph();
   if (func_graph == nullptr) {
     MS_LOG(ERROR) << "Parse python code failed, errcode = " << parser->errcode();
@@ -526,7 +528,8 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     auto lambda_node = python_adapter::GetPyObjAttr(node, "value");
     if (py::isinstance<py::none>(lambda_node) || ast_->GetNodeType(lambda_node)->node_name() != lambda_name) {
       MS_INTERNAL_EXCEPTION(TypeError) << "Parse Lambda Function Fail. Node type must be Lambda, but got "
-                                       << ast_->GetNodeType(lambda_node)->node_name() << ".";
+                                       << ast_->GetNodeType(lambda_node)->node_name() << ". Please check lambda"
+                                       << " expression to make sure it is defined on a separate line.";
     }
     fn_block = ParseLambdaFunction(lambda_node);
   }
@@ -1292,6 +1295,10 @@ AnfNodePtr Parser::ParseSuper(const FunctionBlockPtr &block, const py::list &arg
     }
   } else {
     MS_EXCEPTION(ArgumentError) << "Arguments number of 'super()' should be 0 or 2, but got " << args.size() << ".";
+  }
+  if (is_lambda()) {
+    MS_INTERNAL_EXCEPTION(TypeError) << "Parse Lambda Function Fail. Node type must be Lambda, but got super."
+                                     << "Please check lambda expression to make sure it is defined on a separate line.";
   }
   py::object target_class_instance = ast_->CallParserObjMethod(PYTHON_PARSE_ANALYZE_SUPER, father_class, ast_->obj());
   py::object namespace_var = ast_->CallParseModFunction(PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, target_class_instance);
