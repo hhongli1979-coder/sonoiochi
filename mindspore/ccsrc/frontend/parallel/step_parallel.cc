@@ -662,6 +662,9 @@ static void StepSplitTensor(const AnfNodePtr &node, const FuncGraphManagerPtr &m
       continue;
     }
     if (IsParallelCareNode(use_cnode)) {
+      if (IsPrimitiveCNode(use_cnode, prim::kPrimReceive)) {
+        continue;
+      }
       if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
         SplitTensorList(node, use_cnode, node_pair.second);
       } else {
@@ -2660,6 +2663,7 @@ static void ReorderForPipelineSplit(const FuncGraphPtr &root, const FuncGraphMan
         MS_LOG(INFO) << "Begin Fold Pipeline Reorder. ";
         FoldPipelineReorder(root);
       } else {
+        DumpGraph(root, "debug");
         Reorder(root);
       }
     } else {
