@@ -495,7 +495,7 @@ INFER_FUNC_REG(CholeskyGrad, CholeskyGradInfer);
 
 // -----------------------Schur---------------------------------
 CUST_IMPLEMT_INFERFUNC(Schur, SchurInfer)  {
-  auto tensor = op.get_input_desc_x();
+  auto tensor = op.get_input_desc_a();
   Shape input;
   if (WithRankAtLeast(tensor, 2, input, op) != GRAPH_SUCCESS) {
     return GRAPH_FAILED;
