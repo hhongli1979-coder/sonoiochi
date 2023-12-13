@@ -497,6 +497,7 @@ INFER_FUNC_REG(CholeskyGrad, CholeskyGradInfer);
 CUST_IMPLEMT_INFERFUNC(Schur, SchurInfer)  {
   auto tensor = op.get_input_desc_a();
   Shape input;
+  auto op_info = OpDescUtils::GetOpDescFromOperator(op);
   a_shape = op_info->MutableInputDesc("a")->MutableShape();
   // if a is dynamic rank, skip verify
   if (!IsUnknownRankShape(a_shape)) {
