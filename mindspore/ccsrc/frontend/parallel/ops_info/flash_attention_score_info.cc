@@ -143,7 +143,7 @@ void SetGenMaskShape(const CNodePtr &cnode, const Shape &input_slice_shape) {
   }
   ValuePtr new_shape = MakeValue(input_slice_shape);
   AnfNodePtr val = NewValueNode(new_shape);
-  dropout_gen_mask_cnode->set_input(kIndex1, val);
+  manager->SetEdge(dropout_gen_mask_cnode, kIndex1, val);
 }
 }  // namespace
 
@@ -478,7 +478,7 @@ void FlashAttentionScoreInfo::ReplaceNodeInputOrAttrs() {
     Shape input_slice_shape = inputs_tensor_info_[ops::kFlashAttentionScoreInputDropMaskIndex].slice_shape();
     ValuePtr new_shape = MakeValue(input_slice_shape);
     AnfNodePtr val = NewValueNode(new_shape);
-    reshape_cnode->set_input(kIndex2, val);
+    manager->SetEdge(reshape_cnode, kIndex2, val);
 
     std::vector<Operator> replace_op = GetDropoutGenMaskReplaceOp(reshape_cnode);
     if (replace_op.empty()) {
