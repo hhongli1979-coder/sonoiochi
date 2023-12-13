@@ -94,6 +94,7 @@ void RegMsContext(const py::module *m) {
     .value("save_dump_path", MsCtxParam::MS_CTX_SAVE_DUMP_PATH)
     .value("deterministic", MsCtxParam::MS_CTX_DETERMINISTIC)
     .value("precision_mode", MsCtxParam::MS_CTX_PRECISION_MODE)
+    .value("op_compiler_cache_mode", MsCtxParam::MS_CTX_OP_COMPILER_CACHE_MODE)
     .value("jit_compile", MsCtxParam::MS_CTX_ENABLE_JIT_COMPILE)
     .value("atomic_clean_policy", MsCtxParam::MS_CTX_ATOMIC_CLEAN_POLICY)
     .value("matmul_allow_hf32", MsCtxParam::MS_CTX_MATMUL_ALLOW_HF32)
