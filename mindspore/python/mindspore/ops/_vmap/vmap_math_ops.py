@@ -559,6 +559,26 @@ def get_svd_vmap_rule(prim, axis_size):
     return vmap_rule
 
 
+@vmap_rules_getters.register("Schur")
+def get_schur_vmap_rule(prim, axis_size):
+    """VmapRule for `*Schur` operation."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(matrix_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, matrix_bdim)
+        if is_all_none:
+            return result
+
+        matrix, matrix_dim = matrix_bdim
+        matrix = _bdim_at_front(matrix, matrix_dim, axis_size)
+
+        t, u = prim(matrix)
+        return (t, 0), (u, 0)
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(math_ops.ReduceStd)
 def get_reduce_std_vmap_rule(prim, axis_size):
     """VmapRule for `ReduceStd`."""
