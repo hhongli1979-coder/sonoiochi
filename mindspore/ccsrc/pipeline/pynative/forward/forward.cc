@@ -552,7 +552,7 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
   cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, enable_async);
 }
 
-void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, bool enable_async) {
+void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, const size_t &stream_id, bool enable_async) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->storage_info() == nullptr) {
     return;
@@ -563,7 +563,7 @@ void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, bool en
   auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  cur_mind_rt_backend->RunContiguousTask(tensor, enable_async);
+  cur_mind_rt_backend->RunContiguousTask(tensor, stream_id, enable_async);
 }
 
 TypePtr InferTypeForViewComplex(const tensor::TensorPtr &tensor) {
@@ -1246,7 +1246,7 @@ void ForwardExecutor::DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run
   backend_queue_->Push(view_task);
 }
 
-void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor) {
+void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor, const size_t &stream_id) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->storage_info() == nullptr) {
     return;
@@ -1256,24 +1256,26 @@ void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor) {
   GilReleaseWithCheck release_gil;
 
   if (!ScopedFallbackRunning::on() && enable_async()) {
-    static auto contiguous_func = [this](const tensor::TensorPtr &tensor) { RunContiguousTask(tensor, true); };
+    static auto contiguous_func = [stream_id, this](const tensor::TensorPtr &tensor) {
+      RunContiguousTask(tensor, stream_id, true);
+    };
 
     auto contiguous_task = std::make_shared<ContiguousBackendTask>(contiguous_func, tensor);
     backend_queue_->Push(contiguous_task);
   } else {
     backend_queue_->Wait();
-    RunContiguousTask(tensor, false);
+    RunContiguousTask(tensor, stream_id, false);
   }
 }
 
-void ForwardExecutor::RunContiguousTaskForTensor(const tensor::TensorPtr &tensor) {
+void ForwardExecutor::RunContiguousTaskForTensor(const tensor::TensorPtr &tensor, const size_t &stream_id) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->storage_info() == nullptr) {
     return;
   }
 
   GilReleaseWithCheck release_gil;
-  RunContiguousTask(tensor, !ScopedFallbackRunning::on() && enable_async());
+  RunContiguousTask(tensor, stream_id, !ScopedFallbackRunning::on() && enable_async());
 }
 
 device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceSyncPtr &device_address,
@@ -1289,8 +1291,14 @@ device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceS
   GilReleaseWithCheck release_gil;
   const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device_addr->device_name(), device_addr->device_id()});
+  MS_EXCEPTION_IF_NULL(device_context);
+  auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+
   // as_numpy sync promise contiguous run_sync
-  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, storage_info, false);
+  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, storage_info, stream_id, false);
   runtime::OpExecutor::GetInstance().WaitAll();
   return ret;
 }
@@ -1303,7 +1311,7 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
     if (!value->isa<tensor::Tensor>()) {
       continue;
     }
-    RefreshTensorContiguous(value->cast<tensor::TensorPtr>());
+    RefreshTensorContiguous(value->cast<tensor::TensorPtr>(), op_run_info->base_op_run_info.stream_id);
   }
 }
 
