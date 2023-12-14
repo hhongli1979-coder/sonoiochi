@@ -149,8 +149,8 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value);
 
   // Constructor of KernelTensor by device info.
-  KernelTensor(void *device_ptr, size_t size, const std::string &format, TypeId dtype_id, const ShapeVector &host_shape,
-               const string &device_name, uint32_t device_id, const UserDataPtr &user_data = nullptr);
+  KernelTensor(void *device_ptr, size_t size, const std::string &format, TypeId dtype_id, ShapeVector host_shape,
+               string device_name, uint32_t device_id, UserDataPtr user_data = nullptr);
 
   // Constructor of KernelTensor by shape, type, value and device info.
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value, void *device_ptr,

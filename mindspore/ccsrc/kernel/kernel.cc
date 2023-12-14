@@ -20,6 +20,7 @@
 #include <functional>
 #include <iterator>
 #include <numeric>
+#include <utility>
 #include "kernel/format_utils.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
@@ -79,16 +80,16 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
 }
 
 KernelTensor::KernelTensor(void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
-                           const ShapeVector &host_shape, const string &device_name, uint32_t device_id,
-                           const UserDataPtr &user_data)
-    : host_shape_(host_shape),
+                           ShapeVector host_shape, string device_name, uint32_t device_id,
+                           UserDataPtr user_data)
+    : host_shape_(std::move(host_shape)),
       dtype_id_(dtype_id),
       format_(GetFormatFromStrToEnum(format)),
       device_ptr_(device_ptr),
       size_(size),
-      device_name_(device_name),
+      device_name_(std::move(device_name)),
       device_id_(device_id),
-      user_data_(user_data) {}
+      user_data_(std::move(user_data)) {}
 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
                            void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
