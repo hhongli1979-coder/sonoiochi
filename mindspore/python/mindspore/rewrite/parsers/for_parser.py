@@ -31,7 +31,7 @@ class ForParser(Parser):
     def process(self, stree: SymbolTree, node: ast.For, node_manager: NodeManager):
         """ Process ast.For node """
         # expand codes in ast.for
-        ast_for = AstFlattener().transform_for(node, stree)
+        ast_for = AstFlattener().transform_control_flow(node, stree)
         # parse ast codes of for branch into ControlFlow Node
         try:
             args = [AstConverter.create_scopedvalue(node.iter),]
