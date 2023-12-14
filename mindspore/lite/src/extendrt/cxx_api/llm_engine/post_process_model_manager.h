@@ -30,7 +30,7 @@ namespace llm {
 class PostProcessModelManager {
  public:
   PostProcessModelManager() {}
-  ~PostProcessModelManager();
+  ~PostProcessModelManager() {}
 
   PostProcessModelManager(const PostProcessModelManager &) = delete;
   PostProcessModelManager &operator=(const PostProcessModelManager &) = delete;

@@ -30,6 +30,7 @@ from mindspore_lite.lite_split import split_network, split_ir
 from mindspore_lite.llm_engine import LLMReq, LLMEngineStatus, LLMRole, LLMEngine
 from mindspore_lite.llm_engine import LLMKVCacheNotExist, LLMWaitProcessTimeOut, LLMRepeatRequest
 from mindspore_lite.llm_engine import LLMRequestAlreadyCompleted, LLMEngineFinalized, LLMParamInvalid
+from mindspore_lite.ms_llm_engine import LLMModelConfig, KVCacheConfig, MSLLMEngine
 from mindspore_lite import lite_infer
 
 

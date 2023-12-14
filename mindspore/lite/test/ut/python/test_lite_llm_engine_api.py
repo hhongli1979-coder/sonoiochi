@@ -44,3 +44,29 @@ def test_lite_llm_engine_llm_engine_parameter_type_check():
         llm_engine = mslite.LLMEngine(mslite.LLMRole.Prompt, 0)
         llm_engine.init("model.mindir", {})
     assert "model_paths must be tuple/list of str, but got" in str(raise_info.value)
+
+
+def test_lite_ms_llm_engine_inference():
+    if not env_ok:
+        return
+    llm_engine = mslite.MSLLMEngine()
+
+    ms_config = mslite.LLMModelConfig()
+    kv_cache_config = mslite.KVCacheConfig()
+    cluster_id = 0
+    options = []
+    np_inputs = []
+
+    llm_engine.init(ms_config, kv_cache_config, cluster_id, options)
+
+    prefill_inputs = [mslite.Tensor(np_input) for np_input in np_inputs]
+    llm_engine.prefill()
+    prefill_output = llm_engine.prefill(prefill_inputs)
+    print("prefill output: ")
+    print(prefill_output)
+
+    decoder_inputs = [mslite.Tensor(np_input) for np_input in np_inputs]
+    llm_engine.decoder()
+    decoder_output = llm_engine.decoder(decoder_inputs)
+    print("decoder output: ")
+    print(decoder_output)
