@@ -15,6 +15,7 @@
  */
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_build.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
@@ -22,6 +23,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/framework_utils.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace kernel {
@@ -60,6 +62,16 @@ bool IsRegisteredAclnnOp(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
   return Factory<AclnnKernelMod>::Instance().IsRegistered(opname);
+}
+
+bool IsRegInOpDef(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(opname);
+  if (op_def == nullptr) {
+    return false;
+  }
+  return true;
 }
 }  // namespace kernel
 }  // namespace mindspore
