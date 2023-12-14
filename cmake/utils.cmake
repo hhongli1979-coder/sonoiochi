@@ -265,6 +265,7 @@ function(mindspore_add_pkg pkg_name)
         set(${pkg_name}_CONFIG_TXT "${${pkg_name}_CONFIG_TXT}--${CMAKE_OSX_DEPLOYMENT_TARGET}")
     endif()
     string(REPLACE ";" "-" ${pkg_name}_CONFIG_TXT ${${pkg_name}_CONFIG_TXT})
+    message("${pkg_name} config text: ${${pkg_name}_CONFIG_TXT}")
     string(SHA256 ${pkg_name}_CONFIG_HASH ${${pkg_name}_CONFIG_TXT})
 
     message("${pkg_name} config hash: ${${pkg_name}_CONFIG_HASH}")
