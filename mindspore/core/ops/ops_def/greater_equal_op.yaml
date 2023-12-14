@@ -3,13 +3,15 @@ greater_equal:
     args:
         x:
             dtype: tensor
-            type_cast: number
+            #type_cast: number
         y:
             dtype: tensor
-            type_cast: number
+            #type_cast: number
     args_signature:
         dtype_group: (x, y)
     returns:
         output: 
             dtype: tensor
             type_cast: bool
+    dispatch:
+        enable: False

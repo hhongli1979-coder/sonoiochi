@@ -512,6 +512,11 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
   TraceGuard trace_guard(std::make_shared<TraceResolve>(node->debug_info()));
   auto obj = GetSymbolObject(name_space, symbol, node);
   AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, node);
+  if (IsValueNode<NameSpace>(resolved_node) && !py::isinstance<py::none>(name_space->module_obj())) {
+    auto name_value = GetValueNode(resolved_node);
+    auto nameptr = name_value->cast<NameSpacePtr>();
+    nameptr->set_module_obj(name_space->module_obj());
+  }
   fallback::SetPyObjectToNode(resolved_node, obj);
   return resolved_node;
 }
@@ -519,7 +524,7 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
 AnfNodePtr CreateResolveNode(const py::object &obj, const AnfNodePtr &attr, const AnfNodePtr &get_attr_node) {
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   py::object namespace_obj = python_adapter::CallPyModFn(mod, PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, obj);
-  auto new_namespace = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_obj);
+  auto new_namespace = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, namespace_obj, obj);
   auto attr_string = GetValuePtr<StringImm>(attr);
   MS_EXCEPTION_IF_NULL(attr_string);
   const std::string &attr_as_string = attr_string->value();
@@ -621,7 +626,9 @@ AnfNodePtr ResolveSymbolWithAttr(const FuncGraphManagerPtr &manager, const AnfNo
   const auto &module_name = name_space->module();
   auto symbol_obj = GetSymbolObject(name_space, symbol, get_attr_node);
   if (module_name == RESOLVE_NAMESPACE_NAME_CLASS_MEMBER || data_converter::IsCellInstance(symbol_obj)) {
-    return ResolveCellWithAttr(manager, symbol_obj, object_node, attr_node, get_attr_node);
+    auto res = ResolveCellWithAttr(manager, symbol_obj, object_node, attr_node, get_attr_node);
+    res->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(symbol_obj));
+    return res;
   }
   return nullptr;
 }

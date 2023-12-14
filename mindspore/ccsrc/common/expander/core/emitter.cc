@@ -165,7 +165,8 @@ NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) {
   MS_EXCEPTION_IF_NULL(node);
   auto [success, dst_shape] = GetIntList(shape);
   if (!success) {
-    return Emit(kReshapeOpName, {node, shape});
+    auto tuple_shape = TensorToTuple(shape);
+    return Emit(kReshapeOpName, {node, tuple_shape});
   }
 
   auto vnode = node->get<ValueNodePtr>();
@@ -231,7 +232,8 @@ NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
 NodePtr Emitter::Tile(const NodePtr &node, const NodePtr &multiples) {
   auto [success, multiples_list] = GetIntList(multiples);
   if (!success) {
-    return Emit(kTileOpName, {node, multiples});
+    auto tuple_multiples = TensorToTuple(multiples);
+    return Emit(kTileOpName, {node, tuple_multiples});
   }
   bool is_all_one = std::all_of(multiples_list.begin(), multiples_list.end(), [](int64_t shp) { return shp == 1; });
   if (is_all_one && node->shape().size() >= multiples_list.size()) {
@@ -302,6 +304,16 @@ NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type)
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);
 }
 
+NodePtr Emitter::ScalarToTensor(const NodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto value = node->BuildValue();
+  MS_EXCEPTION_IF_NULL(value);
+  auto scalar = value->cast<ScalarPtr>();
+  MS_EXCEPTION_IF_NULL(scalar);
+  auto tensor = mindspore::ScalarToTensor(scalar);
+  return EmitValue(tensor);
+}
+
 std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
                                                  bool keep_dim, bool skip_mode) const {
   if (IsDynamic(shape)) {
@@ -367,7 +379,8 @@ NodePtr Emitter::ReduceSum(const NodePtr &x, const NodePtr &axis, bool keep_dims
   if (!need_reduce.first) {
     return Reshape(x, need_reduce.second);
   }
-  return Emit(prim::kPrimReduceSum->name(), {x, axis, Value(keep_dims), Value(skip_mode)});
+  auto tuple_axis = TensorToTuple(axis);
+  return Emit(prim::kPrimReduceSum->name(), {x, tuple_axis, Value(keep_dims), Value(skip_mode)});
 }
 
 NodePtr Emitter::ReduceSum(const NodePtr &x, const ShapeVector &axis, bool keep_dims) {
@@ -395,22 +408,19 @@ NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, const Nod
   return Emit(kGatherOpName, {params, indices, axis, Value(batch_dims)});
 }
 NodePtr Emitter::Gather(const NodePtr &params, const NodePtr &indices, int64_t axis, int64_t batch_dims) {
-  return Gather(params, indices, Tensor(axis, kInt64), batch_dims);
+  return Gather(params, indices, Value(axis), batch_dims);
 }
 
-NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs,
-                               const std::vector<int64_t> &value_depend, const ShapeValidFunc &valid_func) {
-  std::vector<bool> is_value_depend(inputs.size(), false);
-  for (auto idx : value_depend) {
-    is_value_depend[LongToSize(idx)] = true;
-  }
-
-  // Try to get all const input shapes or values, and call the shape calc function when success.
+std::tuple<bool, ShapeArray, std::vector<std::vector<size_t>>> GetConstInputs(const NodePtrList &inputs,
+                                                                              const std::vector<bool> &is_value_depend,
+                                                                              const ShapeValidFunc &valid_func) {
   bool all_const = true;
   ShapeArray const_args;
   std::vector<std::vector<size_t>> pos_idx;
+
   for (size_t i = 0; i < inputs.size(); ++i) {
     MS_EXCEPTION_IF_NULL(inputs[i]);
+
     if (is_value_depend[i]) {
       // input[i]'s value is used
       auto [success, vec] = GetIntList(inputs[i]);
@@ -424,9 +434,11 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
       // input[i]'s shape is used
       auto abs = inputs[i]->abstract();
       MS_EXCEPTION_IF_NULL(abs);
+
       if (auto sequence_abs = abs->cast<abstract::AbstractSequencePtr>(); sequence_abs != nullptr) {
         auto begin_idx = const_args.size();
         auto is_const = ops::TryGetShapeArg(sequence_abs, &const_args, &pos_idx);
+
         if (is_const) {
           for (size_t j = begin_idx; j < const_args.size(); ++j) {
             is_const = valid_func ? valid_func(j, const_args[j]) : !IsDynamic(const_args[j]);
@@ -453,6 +465,21 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
     }
   }
 
+  return std::make_tuple(all_const, const_args, pos_idx);
+}
+
+NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const NodePtrList &inputs,
+                               const std::vector<int64_t> &value_depend, const ShapeValidFunc &valid_func) {
+  std::vector<bool> is_value_depend(inputs.size(), false);
+  for (auto idx : value_depend) {
+    is_value_depend[LongToSize(idx)] = true;
+  }
+
+  bool all_const;
+  ShapeArray const_args;
+  std::vector<std::vector<size_t>> pos_idx;
+  // Try to get all const input shapes or values, and call the shape calc function when success.
+  std::tie(all_const, const_args, pos_idx) = GetConstInputs(inputs, is_value_depend, valid_func);
   NodePtrList res;
   // all inputs are static-shape tensors,
   if (all_const) {
@@ -483,7 +510,19 @@ NodePtrList Emitter::ShapeCalc(const ShapeCalcBaseFunctorPtr &functor, const Nod
 
 NodePtr Emitter::TensorToTuple(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  return Emit(kTensorToTupleOpName, {node});
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractTensor>()) {
+    auto [success, value] = GetIntList(node);
+    if (success) {
+      return EmitValue(MakeValue(value));
+    }
+    return Emit(kTensorToTupleOpName, {node});
+  }
+  if (!abs->isa<abstract::AbstractTuple>()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "A Tensor or tuple is expected, but got " << abs->BuildType()->ToString() << ".";
+  }
+  return node;
 }
 
 std::tuple<NodePtr, NodePtr> Emitter::UnifyDtype2(const NodePtr &lhs, const NodePtr &rhs) {

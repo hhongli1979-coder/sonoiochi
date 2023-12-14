@@ -82,14 +82,11 @@ Status BatchNormInfo::GetAttrs() {
     return FAILED;
   }
 
-  if (inputs_shape_[0].size() == 2) {
-    input_is_4d_ = false;
-  } else if (inputs_shape_[0].size() == 4) {
-    input_is_4d_ = true;
-  } else {
-    MS_LOG(ERROR) << name_ << ": The size of input[0]'shape must be 2 or 4, but got " << inputs_shape_[0].size();
+  if (inputs_shape_[0].size() != 2 && inputs_shape_[0].size() != 4) {
+    MS_LOG(ERROR) << name_ << ": The size of input[0]'s shape must be 2 or 4, but got " << inputs_shape_[0].size();
     return FAILED;
   }
+  input_is_4d_ = (inputs_shape_[0].size() == 4);
 
   MS_LOG(INFO) << name_ << ": The is_traing is " << is_training_ << ", epsilon is " << epsilon_ << ", momentum is "
                << momentum_ << ", data format is " << format_;
@@ -157,7 +154,7 @@ Status BatchNormInfo::InferMirrorOps() {
   }
 
   // Add empty mirror ops
-  for (int i = 0; i < 4; i++) {
+  for (size_t i = 0; i < kIndex4; i++) {
     (void)mirror_ops_.emplace_back(OperatorVector());
   }
   return SUCCESS;
@@ -304,9 +301,9 @@ void BatchNormInfo::InferReplaceOps() {
     MS_LOG(INFO) << name_ << ": The backend is " << backend << ", it does not support SyncBatchNorm operator";
     return;
   }
-
+  const size_t InputNumUpperBound = 5;
   auto prim_name = GetPrimNameFromInfoName(name_);
-  if (ops::GetOpInputsNum(prim_name) > 5) {
+  if (ops::GetOpInputsNum(prim_name) > InputNumUpperBound) {
     MS_LOG(INFO) << name_ << ": The inputs num of " << prim_name << " is " << ops::GetOpInputsNum(prim_name)
                  << ", it does not support SyncBatchNorm operator";
     return;

@@ -262,13 +262,12 @@ def test_bool_tensor_index_set_item_x_2x3_index_bool2_int1_value_list_1(mode):
     assert np.allclose(x_ms.asnumpy(), x_np)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
+# reason="Scaternd not support bool in ascend acl"
 def test_bool_tensor_input_set_item_x_3_index_bool3_bool_value():
     """
     Feature: bool tensor indexing with index of bool tensor

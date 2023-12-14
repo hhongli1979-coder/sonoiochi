@@ -286,11 +286,12 @@ class OrderEnforcer {
       if (IsPrimitiveCNode(load_user, prim::kPrimMakeTuple) || IsPrimitiveCNode(load_user, prim::kPrimUpdateState)) {
         continue;
       }
-      if (!IsDependOn(load_user, update_state)) {
-        (void)processed_nodes_.insert(load_user);
-        if (!IsInUpdateState(load_user, update_state)) {
-          manager_->AddEdge(update_state, load_user);
-        }
+      if (IsDependOn(load_user, update_state)) {
+        continue;
+      }
+      (void)processed_nodes_.insert(load_user);
+      if (!IsInUpdateState(load_user, update_state)) {
+        manager_->AddEdge(update_state, load_user);
       }
     }
   }

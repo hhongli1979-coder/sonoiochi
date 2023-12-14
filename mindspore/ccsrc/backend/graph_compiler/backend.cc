@@ -373,8 +373,7 @@ namespace {
 ValuePtr GetInputofBpropCut(const std::shared_ptr<GraphCompiler> &graph_compiler, const CNodePtr &parent_node,
                             const AnfNodePtr &input_node, const std::map<KernelWithIndex, TensorPtr> &op_output,
                             const std::map<AnfNodePtr, size_t> &parameter_index,
-                            const std::vector<TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info,
-                            size_t input_index) {
+                            const std::vector<TensorPtr> &graph_inputs, InputInfo *input_info, size_t input_index) {
   if (!IsPrimitiveCNode(input_node, prim::kPrimMakeTuple)) {
     auto real_input = common::AnfAlgo::VisitKernel(input_node, 0).first;
     MS_EXCEPTION_IF_NULL(real_input);
@@ -384,7 +383,7 @@ ValuePtr GetInputofBpropCut(const std::shared_ptr<GraphCompiler> &graph_compiler
         value = TensorListToSparseTensor(real_input->abstract(), graph_inputs);
       } else {
         value = graph_compiler->GetSingleOpInputTensorByIndex(parent_node, op_output, parameter_index, graph_inputs,
-                                                              input_tensor_info, input_index);
+                                                              input_info, input_index);
       }
       MS_EXCEPTION_IF_NULL(value);
     } else {
@@ -401,8 +400,8 @@ ValuePtr GetInputofBpropCut(const std::shared_ptr<GraphCompiler> &graph_compiler
   std::vector<ValuePtr> args_tuple;
   for (size_t i = 1; i < cnode->inputs().size(); ++i) {
     auto input = cnode->inputs()[i];
-    auto value = GetInputofBpropCut(graph_compiler, cnode, input, op_output, parameter_index, graph_inputs,
-                                    input_tensor_info, i - 1);
+    auto value =
+      GetInputofBpropCut(graph_compiler, cnode, input, op_output, parameter_index, graph_inputs, input_info, i - 1);
     MS_EXCEPTION_IF_NULL(value);
     (void)args_tuple.emplace_back(value);
   }
@@ -430,8 +429,7 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler,
                        const CNodePtr &front_cnode, const CNodePtr &backend_cnode,
                        const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
                        const std::map<AnfNodePtr, size_t> &parameter_index,
-                       const std::vector<tensor::TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info,
-                       VectorRef *args) {
+                       const std::vector<tensor::TensorPtr> &graph_inputs, InputInfo *input_info, VectorRef *args) {
   MS_EXCEPTION_IF_NULL(front_cnode);
   MS_EXCEPTION_IF_NULL(backend_cnode);
   MS_EXCEPTION_IF_NULL(graph_compiler);
@@ -451,7 +449,7 @@ void GetControlOpInput(const std::shared_ptr<GraphCompiler> &graph_compiler,
       value = GetFrontArgByParameter(origin_paramters, front_args, front_input_node);
     } else {
       value = GetInputofBpropCut(graph_compiler, backend_cnode, input_node, op_output_map, parameter_index,
-                                 graph_inputs, input_tensor_info, index - 1);
+                                 graph_inputs, input_info, index - 1);
     }
     MS_EXCEPTION_IF_NULL(value);
     (void)args->emplace_back(value);
@@ -498,7 +496,7 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler,
                         const KernelGraphPtr &graph, const CNodePtr &kernel,
                         const std::map<KernelWithIndex, tensor::TensorPtr> &op_output_map,
                         const std::map<AnfNodePtr, size_t> &parameter_index,
-                        const std::vector<tensor::TensorPtr> &graph_inputs, InputTensorInfo *input_tensor_info,
+                        const std::vector<tensor::TensorPtr> &graph_inputs, InputInfo *input_info,
                         VectorRef *op_outputs) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(kernel);
@@ -529,7 +527,7 @@ void RunControlOperator(const std::shared_ptr<GraphCompiler> &graph_compiler,
   if (prim->name() == kBpropCutOpName) {
     VectorRef args;
     GetControlOpInput(graph_compiler, origin_paramters, front_args, cnode, kernel, op_output_map, parameter_index,
-                      graph_inputs, input_tensor_info, &args);
+                      graph_inputs, input_info, &args);
     py::gil_scoped_acquire acquire;
     BaseRef out = python_adapter::PyAdapterCallback::RunPrimitivePyHookFunction(prim, args);
     // Convert pyobject output to tensor.
@@ -608,6 +606,13 @@ TensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_compiler_inf
   MS_EXCEPTION_IF_NULL(output_node);
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
+
+  const auto &user_data = address->user_data();
+  bool is_map_tensor_output = user_data && user_data->get<UserDataType>(kUserDataType) &&
+                              *(user_data->get<UserDataType>(kUserDataType)) == UserDataType::kUserTypeHashTable;
+  if (is_map_tensor_output) {
+    return AnfAlgo::CreateMapTensor(address);
+  }
 
   // Create host tensor, the output tensor should use the infer type, it will be handed correctly by tensor data sync
   // when infer type is not equal to device type.
@@ -806,34 +811,34 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     }
 
     GilReleaseWithCheck gil_release;
+    auto is_dynamic = root_graph_->has_flag(kFlagPyNativeBpropGraphIsDynamic);
     for (const auto &kernel : graph->execution_order()) {
       MS_LOG(DEBUG) << "Split and run op " << kernel->fullname_with_scope();
-      InputTensorInfo input_tensor_info;
+      InputInfo input_info;
       VectorRef op_outputs;
       if (common::AnfAlgo::IsBpropCutOpExecInBackend(kernel)) {
         WaitTaskFinish();
         const auto &origin_parameters = graph_compiler_info.origin_parameters_order_;
         RunControlOperator(graph_compiler_, origin_parameters, args, graph, kernel, op_output_map, parameter_index,
-                           inputs[graph_index], &input_tensor_info, &op_outputs);
+                           inputs[graph_index], &input_info, &op_outputs);
         // Execute remaining lazy tasks before PyNative hook exit.
         WaitTaskFinish();
       } else if (common::AnfAlgo::HasNodeAttr(kAttrJitCallNode, kernel)) {
         WaitTaskFinish();
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
-                                                 &input_tensor_info);
+                                                 &input_info);
         VectorRef input_args;
-        (void)std::transform(input_tensor_info.input_tensors.begin(), input_tensor_info.input_tensors.end(),
+        (void)std::transform(input_info.input_values.begin(), input_info.input_values.end(),
                              std::back_inserter(input_args.elements_),
-                             [](tensor::TensorPtr &tensor) { return std::move(tensor); });
+                             [](ValuePtr &value) { return std::move(value); });
 
         RunMsGradGraph(kernel, input_args, &op_outputs);
         WaitTaskFinish();
       } else {
-        auto is_dynamic = common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, kernel);
         session::BackendOpRunInfoPtr op_run_info;
         graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index],
-                                                 &input_tensor_info);
-        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_tensor_info, is_dynamic, &op_run_info,
+                                                 &input_info);
+        graph_compiler_->GetSingleOpRunInfoAndGraphInfo(kernel, input_info, is_dynamic, &op_run_info,
                                                         &graph_output_info);
         if (is_dynamic) {
           op_run_info->op_prim = std::make_shared<Primitive>(*op_run_info->op_prim);
@@ -844,7 +849,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
         }
       }
 
-      graph_compiler_->UpdateRefCount(input_tensor_info.input_kernel, &cnode_ref_count, &op_output_map);
+      graph_compiler_->UpdateRefCount(input_info.input_kernel, &cnode_ref_count, &op_output_map);
 
       graph_output_info.graph_output_tensors.clear();
       graph_compiler_->RecoverGraphOutput(kernel, op_outputs, cnode_ref_count, &op_output_map, &graph_output_info);
@@ -1033,10 +1038,9 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
 
   auto &op_executor = runtime::OpExecutor::GetInstance();
   if (!single_op_cache_hit) {
-    op_executor.PushOpBuildTask(std::make_shared<pynative::DeviceOpBuildTask>(run_op_context, std::move(promise)));
-  } else {
-    promise.set_value(true);
+    CompileSingleOpGraph(graph, op_compiler_info->device_context_);
   }
+  promise.set_value(true);
   auto run_task = std::make_shared<pynative::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<pynative::OpTaskContext> &ctx) { OpRunCallback(ctx); },
     std::move(future));
@@ -1318,7 +1322,7 @@ device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device:
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, kOpFormat_DEFAULT, type_id, old_storage_info->shape,
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
+  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(type_id)));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
 
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);

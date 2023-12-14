@@ -23,6 +23,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
 #include "kernel/common_utils.h"
+#include "kernel/format_utils.h"
 #include "kernel/oplib/oplib.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "ops/array_op_name.h"
@@ -79,8 +80,7 @@ abstract::AbstractBasePtr GetChildAbstract(const abstract::AbstractBasePtr &cur_
 }
 
 KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract, const TypeId &real_type, size_t idx,
-                                   const ShapeVector &device_shape_adaptively, const std::string &format_str,
-                                   bool prev_node_has_getitem = false) {
+                                   const std::string &format_str, bool prev_node_has_getitem = false) {
   MS_EXCEPTION_IF_NULL(cur_abstract);
   abstract::AbstractBasePtr tag_abstract = nullptr;
   if (prev_node_has_getitem) {
@@ -114,7 +114,7 @@ KernelTensorPtr CreateKernelTensor(const abstract::AbstractBasePtr &cur_abstract
     // Tensor
     auto abstract_shape_ptr = GetValidShapeFromAbstract(tag_abstract);
     auto new_abstract = std::make_shared<abstract::AbstractTensor>(tag_type_ptr, abstract_shape_ptr);
-    TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract, device_shape_adaptively};
+    TensorInfo tensor_info{GetFormatFromStrToEnum(format_str), new_abstract};
     res_tensor->SetTensorInfo(tensor_info);
     res_tensor->SetMetaType(kObjectTypeTensorType);
   }
@@ -155,11 +155,9 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
       MS_LOG(DEBUG) << "need changed type node:" << cnode->DebugString()
                     << "Real input type :" << TypeIdToType(real_input_type)->ToString();
     }
-    auto device_shape_adaptively = AnfAlgo::GetInputDeviceShapeAdaptively(cnode, input_idx);
     auto format_str = AnfAlgo::GetInputFormat(cnode, input_idx);
-    auto input_tensor =
-      CreateKernelTensor(prev_abstract, real_input_type, output_idx, device_shape_adaptively, format_str,
-                         ((!prev_node_has_getitem) || common::AnfAlgo::IsDynamicSequence(prev_node)));
+    auto input_tensor = CreateKernelTensor(prev_abstract, real_input_type, output_idx, format_str,
+                                           ((!prev_node_has_getitem) || common::AnfAlgo::IsDynamicSequence(prev_node)));
     input_tensors.push_back(input_tensor);
   }
 
@@ -180,72 +178,10 @@ inline InOutKernelTensors AbstractInOutFromCNode(const CNodePtr &cnode) {
                     << "Real output type :" << TypeIdToType(real_output_type)->ToString()
                     << " is dynamic len:" << common::AnfAlgo::IsDynamicSequence(cnode);
     }
-    auto device_shape_adaptively = AnfAlgo::GetOutputDeviceShapeAdaptively(cnode, output_idx);
     auto format_str = AnfAlgo::GetOutputFormat(cnode, output_idx);
-    auto output_tensor =
-      CreateKernelTensor(cur_abstract, real_output_type, output_idx, device_shape_adaptively, format_str,
-                         is_real_tuple_output || common::AnfAlgo::IsDynamicSequence(cnode));
+    auto output_tensor = CreateKernelTensor(cur_abstract, real_output_type, output_idx, format_str,
+                                            is_real_tuple_output || common::AnfAlgo::IsDynamicSequence(cnode));
     output_tensors.push_back(output_tensor);
-  }
-  return std::make_pair(input_tensors, output_tensors);
-}
-
-inline InOutKernelTensors AbstractInOutFromDeviceAddress(
-  KernelMod *const kernel_mod, const std::vector<device::DeviceAddressPtr> &inputs_device_address,
-  const std::vector<device::DeviceAddressPtr> &outputs_device_address, const AbstractBasePtr &out_abstract) {
-  MS_EXCEPTION_IF_NULL(out_abstract);
-  // Makeup input KernelTensors, meta_types can be tensor, scalar, tuple, list.
-  auto &input_tensors = kernel_mod->GetInputs();
-  size_t input_num = inputs_device_address.size();
-  KernelTensorPtr input_tensor;
-  for (size_t input_idx = 0; input_idx < input_num; ++input_idx) {
-    if (input_idx >= input_tensors.size()) {
-      input_tensor = std::make_shared<KernelTensor>();
-      (void)input_tensors.emplace_back(input_tensor);
-    } else {
-      input_tensor = input_tensors[input_idx];
-    }
-    const auto &input_device_address = inputs_device_address[input_idx];
-    if (input_device_address == nullptr) {
-      MS_LOG(WARNING) << "None input create None KernelTensor.";
-      continue;
-    }
-    auto shape = input_device_address->host_shape();
-    auto new_abstract =
-      std::make_shared<abstract::AbstractTensor>(TypeIdToType(input_device_address->type_id()), shape);
-    TensorInfo tensor_info{GetFormatFromStrToEnum(input_device_address->format()), new_abstract,
-                           AnfAlgo::GetDeviceShapeAdaptively(shape)};
-    input_tensor->SetTensorInfo(tensor_info);
-    input_tensor->SetMetaType(kObjectTypeTensorType);
-  }
-
-  // Makeup output tensors.
-
-  auto &output_tensors = kernel_mod->GetOutputs();
-  size_t output_num = outputs_device_address.size();
-  KernelTensorPtr output_tensor;
-  for (size_t output_idx = 0; output_idx < output_num; ++output_idx) {
-    if (output_idx >= output_tensors.size()) {
-      output_tensor = std::make_shared<KernelTensor>();
-      (void)output_tensors.emplace_back(output_tensor);
-    } else {
-      output_tensor = output_tensors[output_idx];
-    }
-    AbstractBasePtr new_abstract;
-    const auto &output_device_address = outputs_device_address[output_idx];
-    auto shape = output_device_address->host_shape();
-    if (out_abstract->isa<abstract::AbstractTuple>()) {
-      auto abstract_tuple = out_abstract->cast<abstract::AbstractTuplePtr>();
-      new_abstract = abstract_tuple->elements()[output_idx];
-    } else {
-      new_abstract = out_abstract;
-    }
-    auto kernel_tensor_abstract = std::make_shared<abstract::AbstractTensor>(
-      TypeIdToType(output_device_address->type_id()), new_abstract->BuildShape());
-    TensorInfo tensor_info{GetFormatFromStrToEnum(output_device_address->format()), kernel_tensor_abstract,
-                           AnfAlgo::GetDeviceShapeAdaptively(shape)};
-    output_tensor->SetTensorInfo(tensor_info);
-    output_tensor->SetMetaType(kObjectTypeTensorType);
   }
   return std::make_pair(input_tensors, output_tensors);
 }
@@ -1054,17 +990,6 @@ KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode) {
   return args;
 }
 
-KernelArgs AbstractArgsFromDeviceAddress(KernelMod *const kernel_mod,
-                                         const std::vector<device::DeviceAddressPtr> &inputs_device_address,
-                                         const std::vector<device::DeviceAddressPtr> &outputs_device_address,
-                                         const AbstractBasePtr &abstract) {
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  auto [input_tensors, output_tensors] =
-    AbstractInOutFromDeviceAddress(kernel_mod, inputs_device_address, outputs_device_address, abstract);
-  KernelArgs args = {input_tensors, output_tensors};
-  return args;
-}
-
 BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
   if (prim == nullptr) {
@@ -1166,11 +1091,13 @@ void UpdateNodeShape(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto kernel_mod = AnfAlgo::GetKernelMod(cnode);
   MS_EXCEPTION_IF_NULL(kernel_mod);
-  if (!kernel_mod->IsNeedRetrieveOutputShape()) {
+  if (!kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
     return;
   }
 
-  auto output_tensor = kernel_mod->RetrieveOutputShape();
+  auto output_tensor = AnfAlgo::GetOrCreateAllOutputKernelTensors(cnode);
+  auto input_tensor = AnfAlgo::GetOrCreateAllInputKernelTensors(cnode);
+  kernel_mod->UpdateOutputShapeAndSize(input_tensor, output_tensor);
   if (output_tensor.empty()) {
     return;
   }

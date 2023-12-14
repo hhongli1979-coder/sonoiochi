@@ -43,6 +43,9 @@ AnfNodePtr ConvertTupleInputToMakeTuple(const FuncGraphPtr &graph, const AnfNode
   }
   MS_EXCEPTION_IF_NULL(kernel_graph);
   if (kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf)) {
+    if (tuple_anf->isa<ValueNode>()) {
+      kernel_graph->RemoveValueNodeFromGraph(tuple_anf->cast<ValueNodePtr>());
+    }
     return kernel_graph->FindTupleParameterToMakeTupleMap(tuple_anf);
   }
   auto make_tuple = kernel_graph->TransTupleToMakeTuple(tuple_anf);
@@ -95,7 +98,7 @@ const AnfNodePtr ConvertTupleOutputToMaketuple::Process(const FuncGraphPtr &func
   }
 
   bool cnode_input_changed = false;
-  for (size_t i = 0; i < cnode->inputs().size(); ++i) {
+  for (size_t i = kIndex1; i < cnode->inputs().size(); ++i) {
     const auto &input = cnode->inputs()[i];
     if (IsNeedConvert(func_graph, input)) {
       MS_LOG(INFO) << "Convert tuple input to make tuple for node:" << node->fullname_with_scope()

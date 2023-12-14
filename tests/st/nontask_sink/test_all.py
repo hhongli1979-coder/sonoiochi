@@ -17,8 +17,7 @@ import pytest
 from mindspore import context
 
 
-@pytest.mark.skip(reason="dyn-shape-dev-bug")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
@@ -34,6 +33,8 @@ def test_hccl_allreduce():
 
 
 @pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
 def test_hccl_reduce():
     """
@@ -46,6 +47,8 @@ def test_hccl_reduce():
 
 
 @pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
 def test_hccl_barrier():
     """

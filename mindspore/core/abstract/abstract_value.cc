@@ -541,19 +541,6 @@ AbstractTensor::AbstractTensor(const tensor::TensorPtr &tensor)
 AbstractTensor::AbstractTensor(const TypePtr &element_type, const BaseShapePtr &shape)
     : AbstractUndetermined(element_type, shape) {}
 
-void AbstractTensor::set_value_range(const ValuePtr &min_value, const ValuePtr &max_value) {
-  min_value_ = min_value;
-  max_value_ = max_value;
-}
-
-const ValuePtr &AbstractTensor::get_min_value() const { return min_value_; }
-
-const ValuePtr &AbstractTensor::get_max_value() const { return max_value_; }
-
-void AbstractTensor::set_shape_value(const ValuePtr &shape_value) { shape_value_ = shape_value; }
-
-const ValuePtr &AbstractTensor::get_shape_value() const { return shape_value_; }
-
 std::size_t AbstractTensor::hash() const {
   // We have to exclude value pointer from hash, because CSE (Common Subexpression Elimination)
   // will use this hash to find duplicate ValueNodes that Tensor values are equal.
@@ -767,6 +754,59 @@ AnfNodeWeakPtrList SynchronizeSequenceNodesElementsUseFlags(const AnfNodeWeakPtr
   SynchronizeSequenceNodesElementsUseFlagsInner(sequence_nodes);
   CheckSequenceNodesValid(sequence_nodes);
   return sequence_nodes;
+}
+
+bool AbstractCanJoin(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2) {
+  try {
+    MS_LOG_TRY_CATCH_SCOPE;
+    (void)abs1->Join(abs2);
+  } catch (std::exception &) {
+    return false;
+  }
+  return true;
+}
+
+bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const AbstractBasePtr &cur_element, const size_t i,
+                              bool raise_exception) {
+  MS_EXCEPTION_IF_NULL(first_element);
+  MS_EXCEPTION_IF_NULL(cur_element);
+  if (first_element->isa<abstract::AbstractAny>() || cur_element->isa<abstract::AbstractAny>()) {
+    return true;
+  }
+  auto first_element_type_id = first_element->BuildType()->generic_type_id();
+  auto cur_element_type_id = cur_element->BuildType()->generic_type_id();
+  if (first_element_type_id != cur_element_type_id) {
+    if (!raise_exception) {
+      return false;
+    }
+    MS_EXCEPTION(ValueError) << "In graph mode, the element type of dynamic length array must be the same."
+                             << "The element type do not match, can not convert to dynamic length sequence. "
+                             << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The " << i
+                             << "th element type is: " << TypeIdToString(cur_element_type_id);
+  }
+  auto first_element_shape = first_element->GetShape();
+  MS_EXCEPTION_IF_NULL(first_element_shape);
+  auto cur_element_shape = cur_element->GetShape();
+  MS_EXCEPTION_IF_NULL(cur_element_shape);
+  if (*first_element_shape != *cur_element_shape) {
+    if (!raise_exception) {
+      return false;
+    }
+    MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
+                             << "The element shape do not match, can not convert to dynamic length sequence. "
+                             << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
+                             << "th element shape is: " << cur_element_shape->ToString();
+  }
+  if (!AbstractCanJoin(first_element, cur_element)) {
+    if (!raise_exception) {
+      return false;
+    }
+    MS_EXCEPTION(TypeError) << "In graph mode, the element shape of dynamic length array must be the same."
+                            << "The element do not match, can not convert to dynamic length sequence. "
+                            << "The 0th element is: " << first_element->ToString() << ". The " << i
+                            << "th element shape is: " << cur_element->ToString();
+  }
+  return true;
 }
 }  // namespace
 
@@ -1045,16 +1085,6 @@ bool AbstractSequence::PurifyElements() {
   return true;
 }
 
-bool AbstractCanJoin(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2) {
-  try {
-    MS_LOG_TRY_CATCH_SCOPE;
-    (void)abs1->Join(abs2);
-  } catch (std::exception &) {
-    return false;
-  }
-  return true;
-}
-
 // Convert self from a fixed length sequence to dynamic length sequence.
 void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception) {
   // Can not use size() since it will raise error when sequence is already dynamic length.
@@ -1062,41 +1092,12 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception)
   if (input_len > 1) {
     auto first_element = elements()[0];
     MS_EXCEPTION_IF_NULL(first_element);
-    auto first_element_shape = first_element->GetShape();
-    MS_EXCEPTION_IF_NULL(first_element_shape);
-    auto first_element_type_id = first_element->BuildType()->generic_type_id();
     for (size_t i = 1; i < input_len; ++i) {
       auto cur_element = elements()[i];
       MS_EXCEPTION_IF_NULL(cur_element);
-      auto cur_element_type_id = cur_element->BuildType()->generic_type_id();
-      if (first_element_type_id != cur_element_type_id) {
-        if (!raise_exception) {
-          return;
-        }
-        MS_EXCEPTION(ValueError) << "In graph mode, the element type of dynamic length array must be the same."
-                                 << "The element type do not match, can not convert to dynamic length sequence. "
-                                 << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The "
-                                 << i << "th element type is: " << TypeIdToString(cur_element_type_id);
-      }
-      auto cur_element_shape = cur_element->GetShape();
-      MS_EXCEPTION_IF_NULL(cur_element_shape);
-      if (*first_element_shape != *cur_element_shape) {
-        if (!raise_exception) {
-          return;
-        }
-        MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
-                                 << "The element shape do not match, can not convert to dynamic length sequence. "
-                                 << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
-                                 << "th element shape is: " << cur_element_shape->ToString();
-      }
-      if (!AbstractCanJoin(first_element, cur_element)) {
-        if (!raise_exception) {
-          return;
-        }
-        MS_EXCEPTION(TypeError) << "In graph mode, the element shape of dynamic length array must be the same."
-                                << "The element do not match, can not convert to dynamic length sequence. "
-                                << "The 0th element is: " << first_element->ToString() << ". The " << i
-                                << "th element shape is: " << cur_element->ToString();
+      bool ret = CheckElementAbstractSame(first_element, cur_element, i, raise_exception);
+      if (!ret) {
+        return;
       }
     }
     set_dynamic_len_element_abs(first_element);
@@ -1198,6 +1199,10 @@ ValuePtr AbstractSequence::ElementsBuildValue() const {
       continue;
     }
     element_value = element->BuildValue();
+    MS_EXCEPTION_IF_NULL(element_value);
+    if (element_value->isa<ValueAny>()) {
+      return kValueAny;
+    }
     element_value_list.push_back(element_value);
   }
   return std::make_shared<T>(element_value_list);
@@ -1608,7 +1613,7 @@ ValuePtr AbstractNamedTuple::RealBuildValue() const {
     MS_EXCEPTION_IF_NULL(key_value);
     key_value_list.push_back(key_value);
   }
-  return std::make_shared<ValueNamedTuple>(type_name_, key_value_list, element_value_list);
+  return std::make_shared<ValueNamedTuple>(sub_class_name_, key_value_list, element_value_list);
 }
 
 TypePtr AbstractSlice::BuildType() const {
@@ -1800,15 +1805,7 @@ bool AbstractTensor::equal_to(const AbstractTensor &other) const {
     return false;
   }
   // Check shape.
-  if (!IsEqual(shape(), other.shape())) {
-    return false;
-  }
-  // Check shape value.
-  if (!IsEqual(get_shape_value(), other.get_shape_value())) {
-    return false;
-  }
-  // Check min and max values.
-  return IsEqual(get_min_value(), other.get_min_value()) && IsEqual(get_max_value(), other.get_max_value());
+  return IsEqual(shape(), other.shape());
 }
 
 bool AbstractTensor::operator==(const AbstractTensor &other) const { return equal_to(other); }
@@ -1829,8 +1826,6 @@ AbstractBasePtr AbstractTensor::Clone() const {
   ShapePtr shp = shape();
   clone->set_shape(shp->Clone());
   clone->set_value(GetValueTrack());
-  clone->set_value_range(get_min_value(), get_max_value());
-  clone->set_shape_value(get_shape_value());
   clone->set_is_adapter(is_adapter());
   return clone;
 }

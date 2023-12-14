@@ -45,6 +45,7 @@ class PrimitiveFunctionEvaluator final : public TrivialPrimEvaluator {
 
  private:
   AbstractBasePtr CheckAndInfer(const AbstractBasePtrList &args);
+  void CheckArgsSizeAndType(const AbstractBasePtrList &args);
   PrimitivePtr prim_func_;
   mindspore::ops::OpDefPtr op_def_{nullptr};
   mindspore::ops::OpFrontendFuncImplPtr frontend_func_impl_{nullptr};
@@ -156,6 +157,8 @@ class DoSignatureEvaluator final : public Evaluator {
 
  private:
   PrimitivePtr prim_;
+  CNodePtr GenerateNewNodeBySignatures(const ValuePtr &func, const AbstractBasePtrList &args_abs_list,
+                                       const AnalysisEnginePtr &engine, const AnfNodeConfigPtr &out_conf);
 };
 
 class UnpackGraphEvaluator final : public Evaluator {

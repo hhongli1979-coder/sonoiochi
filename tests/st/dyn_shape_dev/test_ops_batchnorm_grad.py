@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+# pylint: disable=unused-variable
 import pytest
 import numpy as np
 from mindspore import Tensor, context
@@ -38,6 +39,7 @@ def batch_norm_grad_backward_func(dout, x, scale, mean, variance, reserve):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("mode", [context.GRAPH_MODE, context.PYNATIVE_MODE])
 def test_bn_grad_forward(mode):
     """
@@ -45,9 +47,6 @@ def test_bn_grad_forward(mode):
     Description: test BatchNormGrad.
     Expectation: expect correct result.
     """
-    if mode == context.PYNATIVE_MODE:
-        # There are still some problems in ascend acl.
-        return
     context.set_context(mode=mode)
     dout = Tensor(np.random.rand(10, 36, 12, 12).astype(np.float32))
     x = Tensor(np.random.rand(10, 36, 12, 12).astype(np.float32))
@@ -57,7 +56,6 @@ def test_bn_grad_forward(mode):
     reserve = Tensor(np.random.rand(36).astype(np.float32))
     output = batch_norm_grad_forward_func(dout, x, scale, mean, variance,
                                           reserve)
-    print(f"output:\n{output}")
 
 
 @pytest.mark.level0
@@ -80,4 +78,3 @@ def test_bn_grad_backward(mode):
     reserve = Tensor(np.random.rand(36).astype(np.float32))
     grads = batch_norm_grad_backward_func(dout, x, scale, mean, variance,
                                           reserve)
-    print(f"grads:\n{grads}")

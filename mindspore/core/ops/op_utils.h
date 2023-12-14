@@ -48,6 +48,7 @@
   } while (0)
 
 namespace mindspore::ops {
+constexpr auto kBitSize = 64;
 const std::set<TypePtr> common_valid_types = {kInt8,   kInt16,  kInt32,   kInt64,   kUInt8,   kUInt16,
                                               kUInt32, kUInt64, kFloat16, kFloat32, kFloat64, kBFloat16};
 // ArrayValue functions as a std::vector that verifies unknown values. ArrayValue uses std::vector<T> to hold the
@@ -131,6 +132,10 @@ template <typename T>
 MS_CORE_API std::optional<T> GetScalarValue(const ValuePtr &value);
 
 // This interface is only used to convert values of type Sequence or Tensor to std::vector.
+// Input can be AbstractTensor/AbstractSequence from frontend or KernelTensor from backend.
+template <typename T>
+MS_CORE_API std::optional<ArrayValue<T>> GetArrayValue(const AbstractBasePtr &abs_base);
+
 template <typename T>
 MS_CORE_API std::optional<ArrayValue<T>> GetArrayValue(const ValuePtr &value);
 
@@ -199,6 +204,8 @@ abstract::ShapePtr ReduceBaseInferShape(const PrimitivePtr &primitive,
                                         const std::string &prim_name);
 TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract::AbstractBasePtr> &input_args,
                             const std::set<TypePtr> &check_list);
+abstract::ShapePtr ReduceExtInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
+TypePtr ReduceExtInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args);
 
 template <typename T>
 api::SharedPtr<T> GetOperator(const AnfNodePtr &node) {
@@ -227,14 +234,6 @@ inline ShapeVector GetShapeFromTensor(const AbstractBasePtr &abs) {
   auto base_shape = abs->GetShape();
   return ConvertBaseShapeToTensorShape(base_shape);
 }
-
-// Infer shape value of make-shape op that only transform shapes, e.g. Concat, Stack, StridedSlice
-// Do not support op with multiple outputs for now
-ValuePtr InferMakeShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrList &args);
-
-// Infer shape value of compute-shape op that could change the dim value, e.g. Mul, Add, Sub
-// Do not support op with multiple outputs for now
-ValuePtr InferComputeShapeTensorValue(const PrimitivePtr &prim, const AbstractBasePtrList &args);
 
 void CheckSparseShape(ShapeVector sparse_shp, ShapeVector dense_shp);
 
@@ -269,9 +268,18 @@ T GetScalarCastValue(const std::string &op_name, const ValuePtr &elem);
 
 TypePtr HighPriorityType(const TypePtr &x_type, const TypePtr &y_type, const std::string &op_name);
 
-bool IsValueKnown(const ValuePtr &value);
+inline bool IsValueKnown(const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  return !value->isa<ValueAny>() && !value->isa<None>();
+}
+
+inline bool IsValueKnown(const AbstractBasePtr &abs) {
+  MS_EXCEPTION_IF_NULL(abs);
+  return IsValueKnown(abs->GetValue());
+}
 
 MS_CORE_API size_t GetInputIndexByName(const std::string &op_name, const std::string &input_name);
+MS_CORE_API std::string GetInputNameByIndex(const std::string &op_name, size_t index);
 MS_CORE_API size_t GetOpInputsNum(const std::string &op_name);
 MS_CORE_API std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim);
 
@@ -298,10 +306,11 @@ inline int64_t PadModeStringToInt(const std::string &pad) {
     return static_cast<int64_t>(1);
   } else if (pad_mode == "PAD") {
     return static_cast<int64_t>(0);
+  } else if (pad_mode == "CALCULATED") {
+    return static_cast<int64_t>(0);
   } else {
     MS_LOG(EXCEPTION) << "Got an invalid pad_mode string: " << pad_mode << ".";
   }
-  return 2;
 }
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H

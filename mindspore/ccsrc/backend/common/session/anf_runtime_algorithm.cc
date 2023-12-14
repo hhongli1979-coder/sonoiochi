@@ -704,11 +704,6 @@ std::string AnfRuntimeAlgorithm::GetInputReshapeType(const AnfNodePtr &node, siz
 
 std::string AnfRuntimeAlgorithm::GetOutputReshapeType(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
-  if (output_idx > AnfAlgo::GetOutputElementNum(node)) {
-    MS_LOG(EXCEPTION) << "The index [" << output_idx << "] is out of range of the node's output size [ "
-                      << AnfAlgo::GetOutputElementNum(node) << "#node[ " << node->DebugString() << "]"
-                      << trace::DumpSourceLines(node);
-  }
   if (!AnfUtils::IsRealKernel(node)) {
     return GetPrevNodeOutputReshapeType(node, output_idx);
   }
@@ -1495,53 +1490,6 @@ bool AnfRuntimeAlgorithm::IsIndependentNode(const CNodePtr &node) {
   return true;
 }
 
-static inline void GetDefaultShape(ShapeVector *device_shape) {
-  auto ConvertNegOneToDefault = [](int64_t size) {
-    constexpr int64_t kDefaultValueForDynamicDim = 16;
-    return static_cast<int64_t>(size) < 0 ? kDefaultValueForDynamicDim : size;
-  };
-  auto tmp_shape = *device_shape;
-  (void)std::transform(tmp_shape.begin(), tmp_shape.end(), device_shape->begin(), ConvertNegOneToDefault);
-}
-
-// This function get input device shape adaptively in case of dynamic shape and static shape.
-// when shape is dynamic, it firstly get shape value from max_shape. If max_shape is empty, it
-// just return default shape value to avoid calculating error in init of kernels.
-// why do we do this? Because in dynamic shape case, the input shape is unknown when the `init`
-// function executes at the very first time, but we still need to  some helpful shape to make
-// sure the `init` executes correctly.
-ShapeVector AnfRuntimeAlgorithm::GetInputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index) {
-  auto device_shape = GetInputDeviceShape(anf_node, index);
-  // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
-  if (IsDynamic(device_shape)) {
-    GetDefaultShape(&device_shape);
-  }
-
-  return device_shape;
-}
-
-// The same to GetInputDeviceShapeAdaptively
-ShapeVector AnfRuntimeAlgorithm::GetOutputDeviceShapeAdaptively(const AnfNodePtr &anf_node, size_t index) {
-  MS_EXCEPTION_IF_NULL(anf_node);
-  auto device_shape = GetOutputDeviceShape(anf_node, index);
-  // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
-  if (IsDynamic(device_shape)) {
-    GetDefaultShape(&device_shape);
-  }
-
-  return device_shape;
-}
-
-ShapeVector AnfRuntimeAlgorithm::GetDeviceShapeAdaptively(const ShapeVector &shape) {
-  auto device_shape = shape;
-  // Initialize GPUKernel with max shape to fit 'InitDynamicOutputKernelRef()' for memory reuse.
-  if (IsDynamic(device_shape)) {
-    GetDefaultShape(&device_shape);
-  }
-
-  return device_shape;
-}
-
 KernelGraphPtr AnfRuntimeAlgorithm::FetchKernelGraph(const AnfNode *node) {
   MS_EXCEPTION_IF_NULL(node);
   const auto &func_graph = node->func_graph();
@@ -1859,7 +1807,7 @@ bool AnfRuntimeAlgorithm::IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &
   if (kernel_mod == nullptr) {
     return true;
   }
-  return kernel_mod->IsNeedRetrieveOutputShape();
+  return kernel_mod->IsNeedUpdateOutputShapeAndSize();
 }
 
 void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo const *kernel_info, const CNodePtr &kernel) {
@@ -2225,10 +2173,9 @@ bool AnfRuntimeAlgorithm::IsScalarConvertToTensor(const AnfNodePtr &input_node, 
   return true;
 }
 
-tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const AnfNodePtr &output_node, size_t output_index) {
-  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
-  MS_EXCEPTION_IF_NULL(device_tensor);
-  const auto &user_data = device_tensor->user_data();
+tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const DeviceAddressPtr &output_device_address) {
+  MS_EXCEPTION_IF_NULL(output_device_address);
+  const auto &user_data = output_device_address->user_data();
   MS_EXCEPTION_IF_NULL(user_data);
   const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
   MS_EXCEPTION_IF_NULL(user_data_type);
@@ -2242,11 +2189,16 @@ tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const AnfNodePtr &output_
     MS_EXCEPTION_IF_NULL(value_type);
     MS_EXCEPTION_IF_NULL(default_value);
     auto map_tensor = std::make_shared<tensor::MapTensor>(*key_type, *value_type, *shape_vector, default_value);
-    map_tensor->set_device_address(device_tensor);
+    map_tensor->set_device_address(output_device_address);
     return map_tensor;
   }
   MS_LOG(WARNING) << "Invalid user data type:" << *user_data_type;
   return nullptr;
+}
+
+tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const AnfNodePtr &output_node, size_t output_index) {
+  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
+  return CreateMapTensor(device_tensor);
 }
 
 bool AnfRuntimeAlgorithm::IsSequenceOutputOfScalar(const AnfNodePtr &node) {
