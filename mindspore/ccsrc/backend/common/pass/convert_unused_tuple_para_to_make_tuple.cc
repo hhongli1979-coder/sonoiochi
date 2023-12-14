@@ -26,6 +26,7 @@ bool ConvertUnusedTupleParaToMakeTuple::Run(const FuncGraphPtr &func_graph) {
   auto kernel_graph = dyn_cast<session::KernelGraph>(func_graph);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   for (auto &input : kernel_graph->inputs()) {
+    MS_LOG(ERROR) << "INPUT : " << input->DebugString();
     auto parameter = dyn_cast<Parameter>(input);
     // Only deal with the unused parameter with tuple outputs.
     if (parameter == nullptr || !common::AnfAlgo::IsTupleOutput(parameter)) {
@@ -42,6 +43,7 @@ bool ConvertUnusedTupleParaToMakeTuple::Run(const FuncGraphPtr &func_graph) {
     auto make_tuple = kernel_graph->TransTupleToMakeTuple(parameter);
     kernel_graph->InsertTupleParameterToMakeTupleMap(parameter, make_tuple);
     // Replace graph inputs.
+    MS_LOG(ERROR) << "start to replace input";
     kernel_graph->ReplaceGraphInput(parameter, make_tuple);
   }
   return false;

@@ -552,11 +552,14 @@ bool IsSubGraph(const AnfNodePtr &node) {
   return false;
 }
 
+int kSegmentId = 0;
+
 void AddSegment(const std::vector<AnfNodePtr> &nodes, std::vector<GraphSegmentPtr> *segments,
                 std::map<AnfNodePtr, GraphSegmentPtr> *node_to_segment) {
   MS_EXCEPTION_IF_NULL(segments);
   MS_EXCEPTION_IF_NULL(node_to_segment);
   auto segment = std::make_shared<GraphSegment>(nodes, false);
+  segment->segment_id_ = ++kSegmentId;
   segments->emplace_back(segment);
   for (auto &node : nodes) {
     (*node_to_segment)[node] = segment;
@@ -846,7 +849,7 @@ void ProcessNodeToSegments(const std::string &cur_flag, const std::string &flag,
 std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph, bool *multi_target) {
   MS_EXCEPTION_IF_NULL(graph);
   auto nodes = TopoSort(graph->get_return());
-  MS_LOG(DEBUG) << "Split all nodes size:" << nodes.size();
+  MS_LOG(ERROR) << "Split all nodes size:" << nodes.size();
   bool contain_multi_target = ContainMultiTarget(nodes);
   if (multi_target != nullptr) {
     *multi_target = contain_multi_target;
@@ -902,13 +905,14 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
         }
       }
       for (auto &succ : need_in_segement) {
-        MS_LOG(INFO) << "Find succ push to segment: " << succ->DebugString();
+        MS_LOG(ERROR) << "Find succ push to segment: " << succ->DebugString();
         segment_nodes.push_back(succ);
       }
       NodesToSegments(segment_nodes, &segments, &node_to_segment);
       segment_nodes.clear();
       segment_nodes.emplace_back(node);
       auto segment = std::make_shared<GraphSegment>(segment_nodes, true);
+      segment->segment_id_ = ++kSegmentId;
       segments.push_back(segment);
       segment_nodes.clear();
     } else if (node->isa<CNode>()) {
@@ -925,7 +929,7 @@ std::vector<GraphSegmentPtr> GraphPartition::Partition(const FuncGraphPtr &graph
       }
     }
   }
-  MS_LOG(DEBUG) << "Segment size:" << segments.size();
+  MS_LOG(ERROR) << "Segment size:" << segments.size();
   if (contain_multi_target) {
     AddSegmentDependency(graph, node_to_segment);
     RemoveUselessDependency(&segments);

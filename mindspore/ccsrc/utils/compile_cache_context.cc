@@ -15,6 +15,7 @@
  */
 
 #include "include/common/utils/compile_cache_context.h"
+#include "include/common/debug/common.h"
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
 
@@ -41,19 +42,32 @@ AnfNodePtr CompileCacheContext::FindFrontNodeByFrontName(const std::string &name
   return nullptr;
 }
 
+// 这个方法没有调用方
 void CompileCacheContext::InsertFrontNameToFrontNode(const std::string &name, const AnfNodePtr &node) {
+  // MS_LOG(ERROR) << "InsertFrontNameToFrontNode name : " << name << ", node : " << node->ToString();
   front_name_to_front_node_[name] = node;
 }
 
 AnfNodePtr CompileCacheContext::FindBackNodeByBackName(const std::string &name) const {
+  MS_LOG(ERROR) << "Find back node by back name : " << name;
   auto iter = back_name_to_back_node_.find(name);
   if (iter != back_name_to_back_node_.end()) {
     return iter->second;
   }
+  MS_LOG(ERROR) << "Find back node by back name faild";
+  // for (const auto &[k, v] : back_name_to_back_node_) {
+  //   MS_LOG(ERROR) << "backend - k : " << k << ", v : " << v->DebugString();
+  // }
+  // MS_LOG(ERROR) << "DEBUG front end back name";
+  // MS_LOG(ERROR) << "Find back node by back name faild";
+  // for (const auto &[k, v] : front_name_to_front_node_) {
+  //   MS_LOG(ERROR) << "frontend - k : " << k << ", v : " << v->DebugString();
+  // }
   return nullptr;
 }
 
 void CompileCacheContext::InsertBackNameToBackNode(const std::string &name, const AnfNodePtr &node) {
+  MS_LOG(ERROR) << "insert back name : " << name << " to back node : " << node->ToString();
   back_name_to_back_node_[name] = node;
 }
 
@@ -63,6 +77,18 @@ void CompileCacheContext::SetFusionOpBuildInfoFlag(bool fusion_op_build_info_fla
 
 void CompileCacheContext::SetChildGraphs(const std::vector<FuncGraphPtr> &child_graphs) {
   child_graphs_ = child_graphs;
+}
+std::string GetCompileCacheDir() {
+  static const std::string user_defined_path = Common::GetUserDefineCachePath();
+  static const uint32_t rank_id = IsStandAlone() ? 0 : GetRank();
+  static const std::string compile_cache_dir = user_defined_path + "rank_" + std::to_string(rank_id);
+  return compile_cache_dir;
+}
+
+std::string GetGraphCacheDir() { return GetCompileCacheDir() + "/" + kGraphCacheSubDir; }
+
+std::string CompileCacheContext::GetBackendCompileCachePathWithoutExtension(const std::string &graph_string) const {
+  return GetGraphCacheDir() + "/" + kBackendCompileCacheFileName + "_" + graph_string;
 }
 
 std::string CompileCacheContext::GetBackendGraphCachePath(const FuncGraphPtr &front_graph) const {
@@ -74,10 +100,12 @@ std::string CompileCacheContext::GetBackendGraphCachePath(const FuncGraphPtr &fr
 }
 
 void CompileCacheContext::InsertBackendGraphCachePath(const FuncGraphPtr &front_graph, const std::string &path) {
+  MS_LOG(ERROR) << "InsertBackendGraphCachePath front_graph : " << front_graph << ", path : " << path;
   front_graph_to_backend_graph_cache_path_[front_graph] = path;
 }
 
 void CompileCacheContext::AddBackendGraphToFrontendGraph(const FuncGraphPtr &backend_graph, FuncGraph *frontend_graph) {
+  MS_LOG(ERROR) << "AddBackendGraphToFrontendGraph backend_graph : " << backend_graph << ", frontend_graph : " << frontend_graph;
   backend_graph_to_frontend_graph_[backend_graph] = frontend_graph;
 }
 
@@ -90,6 +118,7 @@ FuncGraph *CompileCacheContext::GetFrontendGraphByBackendGraph(const FuncGraphPt
 }
 
 void CompileCacheContext::InsertBackendParamGenFromFrontendParam(const AnfNodePtr &node) {
+  MS_LOG(ERROR) << "InsertBackendParamGenFromFrontendParam node : " << node->ToString();
   (void)(backend_param_gen_from_frontend_param_.insert(node));
 }
 

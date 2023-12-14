@@ -1738,11 +1738,13 @@ bool MSANFModelParser::GetAttrValueForValueNode(const std::string &value_node_na
 }
 
 bool MSANFModelParser::BuildValueNodeForFuncGraph(const mind_ir::NodeProto &node_proto) {
+  MS_LOG(ERROR) << "build value node for func graph";
   if (node_proto.output_size() == 0) {
     MS_LOG(ERROR) << "The Proto output is empty.";
     return false;
   }
   const std::string &value_node_name = node_proto.output(0);
+  MS_LOG(ERROR) << "value_node_name : " << value_node_name;
   const mind_ir::AttributeProto &attr_proto = node_proto.attribute(0);
   if (attr_proto.has_ref_attr_name()) {
     return GetAttrValueForValueNode(value_node_name, attr_proto);
@@ -1765,7 +1767,7 @@ AnfNodePtr MSANFModelParser::BuildOperatorNode(const mind_ir::NodeProto &node_pr
   const std::string kOperatorTypeFlag = std::string("REF::");
   const size_t kOpTypeFlagSize = kOperatorTypeFlag.length();
   const std::string &node_type = node_proto.op_type();
-  MS_LOG(DEBUG) << "Process Operator:" << node_type;
+  MS_LOG(ERROR) << "Process Operator:" << node_type;
   // Operator maybe CNode,FuncGraph or Parameter.
 
   if (node_type.size() > kOpTypeFlagSize && node_type.substr(0, kOpTypeFlagSize) == kOperatorTypeFlag) {
@@ -1849,6 +1851,7 @@ void MSANFModelParser::SetCNodeAbstract(const mind_ir::AttributeProto &attr_prot
 
 CNodePtr MSANFModelParser::BuildCNodeForFuncGraph(const FuncGraphPtr &outputFuncGraph,
                                                   const mind_ir::NodeProto &node_proto) {
+  MS_LOG(ERROR) << "build cnode for func graph : " << outputFuncGraph->ToString();
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   if (!node_proto.has_op_type()) {
     MS_LOG(ERROR) << "Get CNode op_type failed!";
@@ -1960,6 +1963,7 @@ bool MSANFModelParser::ImportNodesForGraph(const FuncGraphPtr &outputFuncGraph,
                                            const mind_ir::GraphProto &importProto) {
   MS_EXCEPTION_IF_NULL(outputFuncGraph);
   CNodePtr cnode_ptr = nullptr;
+  MS_LOG(ERROR) << "import proto node size : " << importProto.node_size();
   for (int i = 0; i < importProto.node_size(); ++i) {
     const mind_ir::NodeProto &node_proto = importProto.node(i);
     if (is_kernel_graph_ && anfnode_build_map_.count(node_proto.output(0)) > 0) {
@@ -2106,12 +2110,14 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
     }
   }
   FuncGraphPtr dstGraph = std::make_shared<FuncGraph>();
+  MS_LOG(ERROR) << "func_graph : " << dstGraph->ToString();
   const mind_ir::GraphProto &graphBuild = model_proto.graph();
 
   // Forward declare FuncGraph name
   // Compatible with the previous proto.
   if (graphBuild.has_name()) {
     anfnode_build_map_[graphBuild.name()] = NewValueNodeWithAbstract(dstGraph);
+    MS_LOG(ERROR) << "anfnode_build_map_ put " << graphBuild.name() << ", " << anfnode_build_map_[graphBuild.name()]->ToString();
   }
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     FuncGraphPtr graph = std::make_shared<FuncGraph>();
@@ -2125,6 +2131,7 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
       return nullptr;
     }
     anfnode_build_map_[graph_proto.name()] = NewValueNodeWithAbstract(graph);
+    MS_LOG(ERROR) << "anfnode_build_map_ put " << graph_proto.name() << ", " << anfnode_build_map_[graph_proto.name()]->ToString();
   }
 
   // Parser the proto.
@@ -2132,6 +2139,7 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
     MS_LOG(ERROR) << "Build funcgraph failed!";
     return nullptr;
   }
+  MS_LOG(ERROR) << "after parse prote - func_graph : " << dstGraph->ToString();
 
   if (!weights.empty()) {
     if (!SetValueForTopGraphParameter(dstGraph, weights)) {
@@ -2160,6 +2168,7 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
   if (!abstract_valid_ && weights.empty()) {
     CorrectFuncGraph(dstGraph);
   }
+  MS_LOG(ERROR) << "correct func_graph : " << dstGraph->ToString();
   return dstGraph;
 }
 
@@ -2198,14 +2207,23 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
     }
   }
   const mind_ir::GraphProto &graph_build = model_proto.graph();
+  MS_LOG(ERROR) << "model proto graph build name : " << graph_build.name();
   const auto &root = FindGraphByName(graphs, graph_build.name());
-  MS_EXCEPTION_IF_NULL(root);
-  anfnode_build_map_[graph_build.name()] = NewValueNodeWithAbstract(root);
-  top_graph_ = root;
-  if (!build_params_attrs(root, graph_build)) {
-    MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
-    return false;
+  for (auto &e : graphs) {
+    MS_LOG(ERROR) << "graph : " << e->ToString();
   }
+  MS_EXCEPTION_IF_NULL(root);
+  if (root != nullptr) {
+    // 将root graph节点包装成Value Node
+    anfnode_build_map_[graph_build.name()] = NewValueNodeWithAbstract(root);
+    top_graph_ = root;
+    if (!build_params_attrs(root, graph_build)) {
+      MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
+      return false;
+    }
+  }
+
+  MS_LOG(ERROR) << "model_proto functions size : " << model_proto.functions_size();
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     const auto &graph_proto = model_proto.functions(i);
     if (!graph_proto.has_name()) {
@@ -2229,7 +2247,7 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
   }
 
   // Parser the proto.
-  if (!ImportNodesForGraph(root, graph_build)) {
+  if (root != nullptr && !ImportNodesForGraph(root, graph_build)) {
     MS_LOG(ERROR) << "Build funcgraph " << graph_build.name() << " value node and cnode failed.";
     return false;
   } else {
@@ -2738,6 +2756,7 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name,
   if (has_parallel_info_) {
     layout_map_ = model_parser.ParseLayout(origin_model);
   }
+  MS_LOG(ERROR) << "parsed value for func_graph : " << dstgraph_ptr->ToString();
   return dstgraph_ptr;
 }
 
@@ -2807,6 +2826,7 @@ bool MindIRLoader::LoadMindIR(const std::string &file_name, const std::vector<Fu
 #endif
   mind_ir::ModelProto model_proto;
   // Read graph
+  MS_LOG(ERROR) << "Read graph";
   if (!ParseModelProto(&model_proto, std::string(abs_path_buff), this)) {
     return false;
   }

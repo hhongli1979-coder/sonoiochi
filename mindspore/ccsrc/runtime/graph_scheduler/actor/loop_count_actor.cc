@@ -68,7 +68,7 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
     std::set<const DeviceContext *> sync_stream_device_contexts;
     for (auto &device_context : device_contexts_) {
       MS_EXCEPTION_IF_NULL(device_context);
-      if ((sync_stream_device_contexts.count(device_context) == 0) &&
+      if (false && (sync_stream_device_contexts.count(device_context) == 0) &&
           (!device::StreamSynchronizer::GetInstance()->SyncStream(device_context->device_context_key().device_name_))) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context),
                                           ("Sync stream failed:" + device_context->device_context_key().ToString()));

@@ -676,6 +676,7 @@ runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphComp
       auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
       pynative::GraphAdapter::ReplaceGraphParameterProperties(graph, input_tensors.at(i), device_contexts[i]);
     }
+    MS_LOG(ERROR) << "Start compile graph impl";
     (void)graph_compiler_->CompileGraphImpl(graph, device_contexts[i]);
     pynative::GraphAdapter::RemoveUnusedValueNodes(graph);
     // PyNative use kernel graph will result in front node and back node is the same; But in pynative task sink, backend
@@ -781,7 +782,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
   auto &op_executor = runtime::OpExecutor::GetInstance();
   op_executor.Register([this]() { BatchBuildCallback(); });
 
-  MS_LOG(INFO) << "Status record: begin run graph by single op";
+  MS_LOG(ERROR) << "Status record: begin run graph by single op";
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   const auto &graphs = graph_compiler_info.graphs_;
   auto inputs = GetRunGraphInputs(graph_compiler_info, args);
@@ -855,7 +856,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     WaitTaskFinish();
   }
   python_adapter::PyAdapterCallback::ProcessUnPairedCellHook(true);
-  MS_LOG(INFO) << "Status record: end run graph by single op";
+  MS_LOG(ERROR) << "Status record: end run graph by single op";
 }
 
 void MindRTBackend::RunGraphByCondition(const ActorInfo &actor_info, const GraphCompilerInfo &graph_compiler_info,
