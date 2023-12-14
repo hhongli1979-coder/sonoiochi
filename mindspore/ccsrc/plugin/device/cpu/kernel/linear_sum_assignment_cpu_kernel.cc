@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/cpu/kernel/linear_sum_assignment_cpu_kernel.h"
+#include <Eigen/Dense>
 #include <algorithm>
 #include <limits>
 #include <numeric>
@@ -92,17 +93,24 @@ const LSAP_FUNC_VECTOR &LinearSumAssignmentCpuKernelMod::GetFuncList() const {
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeInt64)
-       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
        .AddOutputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeInt64),
      &LinearSumAssignmentCpuKernelMod::LaunchKernel<float>},
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat64)
        .AddInputAttr(kNumberTypeInt64)
-       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
        .AddOutputAttr(kNumberTypeInt64)
        .AddOutputAttr(kNumberTypeInt64),
      &LinearSumAssignmentCpuKernelMod::LaunchKernel<double>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &LinearSumAssignmentCpuKernelMod::LaunchKernel<Eigen::half>},
   };
   return func_list;
 }
@@ -152,16 +160,16 @@ int64_t LinearSumAssignmentCpuKernelMod::AugmentingPath(int64_t nc, const T *cos
   std::fill(shortest_path_costs->begin(), shortest_path_costs->end(), std::numeric_limits<T>::infinity());
 
   int64_t sink = -1;
-  T min_val = 0;
+  T min_val(0);
   while (sink == -1) {
     size_t index = 0;
-    T lowest = std::numeric_limits<T>::infinity();
+    T lowest(std::numeric_limits<T>::infinity());
     SR->at(LongToSize(i)) = true;
 
     for (size_t it = 0; it < num_remaining; it++) {
       size_t j = LongToSize(remaining->at(it));
 
-      T r = min_val + cost[LongToSize(i * nc) + j] - u->at(LongToSize(i)) - v->at(j);
+      T r(min_val + cost[LongToSize(i * nc) + j] - u->at(LongToSize(i)) - v->at(j));
       if (r < shortest_path_costs->at(j)) {
         path->at(j) = i;
         shortest_path_costs->at(j) = r;
@@ -215,9 +223,9 @@ bool LinearSumAssignmentCpuKernelMod::Solve(int64_t nr, int64_t nc, int64_t raw_
   if (!check_value(cost, nr, nc)) {
     return false;
   }
-
-  std::vector<T> u(nr, 0);
-  std::vector<T> v(nc, 0);
+  T zero(0);
+  std::vector<T> u(nr, zero);
+  std::vector<T> v(nc, zero);
   std::vector<T> shortest_path_costs(nc);
   std::vector<int64_t> path(nc, -1);
   std::vector<int64_t> col4row(nr, -1);
