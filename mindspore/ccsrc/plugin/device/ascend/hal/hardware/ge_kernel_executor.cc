@@ -133,6 +133,10 @@ std::pair<KernelType, std::vector<std::shared_ptr<kernel::KernelBuildInfo>>> Que
   if (enable_aclnn && kernel::IsRegisteredAclnnOp(node)) {
     return {KernelType::OPAPI_KERNEL, {}};
   }
+  if (kernel::IsEnabledDispatch(node)) {
+    MS_LOG(EXCEPTION) << "Kernel " << AnfUtils::GetCNodeName(node)
+                      << " is enabled dispatch in yaml, but not registered an aclnn kernelmod.";
+  }
   auto kernel_type = transform::AclHelper::GetKernelInfoFromGe(node, &acl_err_type);
   if (kernel_type != KernelType::UNKNOWN_KERNEL_TYPE && kernel_type != KernelType::HCCL_KERNEL) {
     return {kernel_type, {}};

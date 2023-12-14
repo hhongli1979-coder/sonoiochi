@@ -33,7 +33,7 @@ def gen_h(op_name, aclnn_name, op_yaml, kernelmod_h_path, need_update_shape):
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_{op_name.upper()}_ACLNN{auto_gen.upper()}_KERNEL_MOD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_{op_name.upper()}_ACLNN{auto_gen.upper()}_KERNEL_MOD_H_
 #include <vector>
-#include "ops/base_operator.h"
+#include <utility>
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
 #include "transform/acl_ir/acl_convert.h"
 """
@@ -177,7 +177,7 @@ def gen_aclnn_kernel(op_name, need_update_shape=False, auto=False):
     if  op_yaml is None:
         raise ValueError("Input op {} is not find in ops.yaml.".format(op_name))
     dispatch = op_yaml.get("dispatch")
-    if not dispatch or not dispatch.get("enable"):
+    if not dispatch or (not dispatch.get("enable") and dispatch.get("Ascend") is None):
         raise ValueError("Op {} is not enabled dispatch, please check.".format(op_name))
     global auto_gen
     if auto:
