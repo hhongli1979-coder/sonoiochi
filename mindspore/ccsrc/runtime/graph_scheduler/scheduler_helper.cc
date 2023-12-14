@@ -289,6 +289,10 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   if (IsControlFlowActor(to_actor->type())) {
     device_tensor->SetNodeIndex(from_kernel, from_output_index);
   }
+
+  auto from_stream_id = AnfAlgo::GetStreamId(from_actor->kernel());
+  auto to_stream_id =  AnfAlgo::GetStreamId(to_actor->kernel());
+  // Add callback process
 }
 
 void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActor *const to_actor,
