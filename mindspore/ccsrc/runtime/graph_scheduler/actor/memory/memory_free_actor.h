@@ -43,7 +43,10 @@ class MemoryFreeActor : public MemoryAwareActor {
   SomasInfo *somas_info() const { return somas_info_; }
 
  protected:
-  void Run(OpContext<DeviceTensor> *const context) override { PostRun(context); }
+  void Run(OpContext<DeviceTensor> *const context) override {
+    device_contexts_[0]->device_res_manager_->SyncAllStreams();
+    PostRun(context);
+  }
 
  private:
   friend class SchedulerHelper;

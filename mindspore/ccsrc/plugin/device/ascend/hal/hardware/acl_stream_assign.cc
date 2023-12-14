@@ -18,6 +18,8 @@
 #include <unordered_set>
 #include <utility>
 
+#include "acl/acl.h"
+
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/common/utils/anfalgo.h"
@@ -26,11 +28,12 @@
 #include "ops/ascend_op_name.h"
 #include "ops/framework_op_name.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
 namespace ascend {
-void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) const {
+void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) {
   auto kernels = kernel_graph->execution_order();
   if (kernels.empty()) {
     return;
@@ -45,9 +48,11 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
     }
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+      RegisterCallbackThread(kWorldGroupStreamIndex);
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+      RegisterCallbackThread(kWorldGroupStreamIndex);
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
   }
@@ -61,9 +66,8 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
   InsertEventForNonTaskSink(kernel_graph);
 }
 
-void AclStreamAssign::GenKernelIoExecInfoMap(
-  const NotNull<KernelGraphPtr> &kernel_graph,
-  mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map) const {
+void AclStreamAssign::GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
+                                             mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map) {
   auto &exec_kernels = kernel_graph->execution_order();
   for (size_t i = 0; i < exec_kernels.size(); ++i) {
     auto &process_kernel = exec_kernels[i];
@@ -118,7 +122,7 @@ void AclStreamAssign::GenKernelIoExecInfoMap(
 void AclStreamAssign::UpdateEventsToExecutionOrder(
   const NotNull<KernelGraphPtr> &kernel_graph,
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
-  const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node) const {
+  const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node) {
   MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
   auto exec_kernels = kernel_graph->execution_order();
   std::vector<CNodePtr> new_exec_orders;
@@ -147,7 +151,7 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
 void AclStreamAssign::InsertEventsForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                                             const NodeIoExecInfoPtr &io_exec_info,
                                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                                            mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const {
+                                            mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) {
   MS_EXCEPTION_IF_NULL(io_exec_info);
   auto process_stream_id = AnfAlgo::GetStreamId(kernel);
   auto input_exec_info_list = io_exec_info->inputs;
@@ -179,7 +183,7 @@ void AclStreamAssign::InsertEventsForInputs(const NotNull<KernelGraphPtr> &kerne
 void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                                              const NodeIoExecInfoPtr &io_exec_info,
                                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const {
+                                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) {
   MS_EXCEPTION_IF_NULL(io_exec_info);
   auto process_stream_id = AnfAlgo::GetStreamId(kernel);
   auto output_exec_info_list = io_exec_info->outputs;
@@ -213,7 +217,7 @@ void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kern
 }
 
 CNodePtr AclStreamAssign::CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id,
-                                                uint32_t stream_id) const {
+                                                uint32_t stream_id) {
   auto send_op = std::make_shared<Primitive>(kStreamSendOpName);
   MS_EXCEPTION_IF_NULL(send_op);
   auto send_apply = std::make_shared<ValueNode>(send_op);
@@ -226,7 +230,7 @@ CNodePtr AclStreamAssign::CreateSendApplyKernel(const NotNull<KernelGraphPtr> &g
 }
 
 CNodePtr AclStreamAssign::CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id,
-                                                uint32_t stream_id) const {
+                                                uint32_t stream_id) {
   auto recv_op = std::make_shared<Primitive>(kStreamRecvOpName);
   MS_EXCEPTION_IF_NULL(recv_op);
   auto recv_apply = std::make_shared<ValueNode>(recv_op);
@@ -242,7 +246,7 @@ void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, 
                                    const AnfNodePtr &node_before_send,
                                    mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                                    mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
-                                   const AnfNodePtr &node_after_recv) const {
+                                   const AnfNodePtr &node_after_recv) {
   MS_EXCEPTION_IF_NULL(kernel_send);
   MS_EXCEPTION_IF_NULL(kernel_recv);
   AscendStreamMng &resource_manager = AscendStreamMng::GetInstance();
@@ -283,7 +287,7 @@ void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, 
 
 void AclStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
                                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const {
+                                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) {
   MS_LOG(DEBUG) << "Start GenEventsForParallelOp...";
   auto exec_kernels = kernel_graph->execution_order();
   mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> kernel_io_exec_info_map;
@@ -310,12 +314,30 @@ void AclStreamAssign::GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kern
   MS_LOG(DEBUG) << "Finish GenEventsForParallelOp.";
 }
 
-void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) const {
+void AclStreamAssign::InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) {
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_send;
   mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> kernel_recv;
   AnfAlgo::SetStreamId(kDefaultStreamIndex, kernel_graph->output().get());
   GenEventsForParallelOp(kernel_graph, &kernel_send, &kernel_recv);
   UpdateEventsToExecutionOrder(kernel_graph, kernel_send, kernel_recv);
+}
+
+void AclStreamAssign::RegisterCallbackThread(uint32_t stream_id) {
+  if (stream_call_backs_.count(stream_id) != 0) {
+    return;
+  }
+
+  const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  CallbackThreadPtr callback_thread = std::make_shared<CallbackThread>();
+  (void)callback_thread->create();
+  auto ret = aclrtSubscribeReport(callback_thread->thread_, (aclrtStream)stream);
+  if (!ret) {
+    MS_LOG(INFO) << "Add callback thread success, stream : " << stream << ".";
+    (void)stream_call_backs_.emplace(stream_id, callback_thread);
+    return;
+  } else {
+    MS_LOG(EXCEPTION) << "Register callback thread failed, stream : " << stream << ", ret : " << ret << ".";
+  }
 }
 }  // namespace ascend
 }  // namespace device

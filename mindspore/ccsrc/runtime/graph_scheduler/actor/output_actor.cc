@@ -347,6 +347,10 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
       device_context->device_context_key().device_id_);
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
+    auto stream_id = device_tensor->stream_id();
+    MS_LOG(INFO) << "Rewrite kernel tensor : " << kernel_tensor
+                 << " stream id with device tensor stream id : " << stream_id << ".";
+    kernel_tensor->set_stream_id(stream_id);
     auto tensor_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << " type:" << tensor_device_address->type_id()

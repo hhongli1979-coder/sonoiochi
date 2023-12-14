@@ -244,7 +244,7 @@ void GPUDeviceContext::Destroy() {
   device_res_manager_->Destroy();
 }
 
-void *GPUDeviceResManager::AllocateMemory(size_t size) const {
+void *GPUDeviceResManager::AllocateMemory(size_t size, const uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   if (!BindDeviceToCurrentThread(false)) {
     return nullptr;
@@ -252,7 +252,7 @@ void *GPUDeviceResManager::AllocateMemory(size_t size) const {
   if (swap_manager_ != nullptr) {
     return swap_manager_->AllocDeviceMemory(size);
   }
-  return mem_manager_->MallocMemFromMemPool(size, false);
+  return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }
 
 void GPUDeviceResManager::FreeMemory(void *ptr) const {
@@ -286,7 +286,8 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   if (swap_manager_ != nullptr) {
     device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize());
   } else {
-    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem());
+    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(), false,
+                                                    address->stream_id());
   }
   if (!device_ptr) {
     return false;
@@ -844,6 +845,28 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
   }
 
   return ret;
+}
+
+void(CUDART_CB *GPUStreamCallback)(cudaStream_t stream, cudaError_t status, void *userData) {
+  CallbackFunc *callback_func = reinterpret_cast<CallbackFunc *>(user_data);
+  (*callback_func)();
+  delete callback_func;
+}
+
+bool GPUKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id) const {
+  auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = GPUDeviceManager::GetInstance().default_stream();
+  }
+  auto callback_func_ptr = new CallbackFunc(callback_func);
+  auto ret = cudaStreamAddCallback((cudaStream_t)stream, GPUStreamCallback, callback_func_ptr, 0);
+  MS_LOG(DEBUG) << "Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
+  if (!ret) {
+    delete callback_func_ptr;
+    MS_LOG(WARNING) << "Launch callback for stream_id : " << stream_id << " failed, ret : " << ret << ".";
+    return false;
+  }
+  return true;
 }
 
 #ifndef ENABLE_SECURITY

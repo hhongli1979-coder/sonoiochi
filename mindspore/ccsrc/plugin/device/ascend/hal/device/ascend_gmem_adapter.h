@@ -26,6 +26,7 @@
 #include "utils/log_adapter.h"
 
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -40,9 +41,6 @@ namespace ascend {
 #define GMEM_FREE_EAGER gmemFreeEager
 // Definition for GMem lib function : GMEM_FREE_EAGER.
 DEFINE_LIB_METHOD(GMEM_FREE_EAGER, size_t, uint64_t, size_t, void *);
-
-struct CallbackThread;
-using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
 
 class AscendGmemAdapter {
  public:
