@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include <queue>
 #include "ops/sequence_ops.h"
@@ -1063,9 +1062,9 @@ std::vector<DataSourceActorPtr> GraphScheduler::BuildDataSourceActor(const Graph
           continue;
         }
         // In the scenario where multiple backend nodes correspond to the same front node, only the first backend node
-        // is saved in the host queue data source actor. Particularly, the same front parameter corresponds to multiple
-        // backend parameters in heterogeneous scenarios, and these heterogeneous parameters need to be placed in the
-        // data source actor.
+        // is saved in the host queue data source actor. Particularly, the same front parameter corresponds to
+        // multiple backend parameters in heterogeneous scenarios, and these heterogeneous parameters need to be
+        // placed in the data source actor.
         if (front_node_position_temp_map.count(front_node_with_index) > 0 &&
             (!IsNeedInsertCopyActor(
               device_context,
@@ -1308,16 +1307,11 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
         }
         auto key =
           std::make_pair(kernel, device::FetchRealDeviceContext(kernel, graph_compiler_info.device_contexts_[index]));
-        auto value = std::make_pair(false, false);
-        if (common::AnfAlgo::GetInputTensorNum(kernel) > 1) {
-          value.first = true;
-        }
-        if (AnfAlgo::GetOutputTensorNum(kernel) > 1) {
-          value.second = true;
-        }
-        if (value.first || value.second) {
-          data_prepare_actor->continuous_memory_nodes_[key] = value;
-        }
+        // TODO
+        // auto value = std::make_pair(common::AnfAlgo::GetInputTensorNum(kernel) > 1,
+        //                            AnfAlgo::GetOutputTensorNum(kernel) > 1);
+        auto value = std::make_pair(true, true);
+        data_prepare_actor->continuous_memory_nodes_[key] = value;
       }
     }
   }
@@ -2039,6 +2033,19 @@ void GraphScheduler::LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph
   }
 }
 
+void GraphScheduler::LinkControlArrowByCrossStreamNodes(const KernelGraphPtr &graph) const {
+  for (const auto &[cross_stream_node, before_callback_nodes_] :
+       graph->cross_stream_node_with_before_callback_nodes()) {
+    for (const auto &[before_node, index, callback_node] : before_callback_nodes_) {
+      auto device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(before_node, index, false);
+      MS_EXCEPTION_IF_NULL(device_tensor);
+      UpdateRefCount(device_tensor.get());
+      // Add callback process.
+      MS_LOG(ERROR) << "callback node : " << callback_node->DebugString();
+    }
+  }
+}
+
 void GraphScheduler::LinkGlobalControlArrow(ActorSet *const actor_set,
                                             const GroupNameToCommuNodes &communication_node_groups,
                                             const std::vector<AbstractActor *> &auto_monad_actors,
@@ -2341,7 +2348,8 @@ void GraphScheduler::LinkControlArrowForDataPrepareActor(DataPrepareActor *data_
     SchedulerHelper::AddControlArrow(data_prepare_actor, data_source_actor.get());
   }
 
-  // In control flow, control arrow of no input kernel actor needs to be connected to the corresponding entrance actor.
+  // In control flow, control arrow of no input kernel actor needs to be connected to the corresponding entrance
+  // actor.
   if (!parser->IsInited()) {
     // Data prepare actor --> no input kernel actor.
     for (auto &no_input_kernel_actor : actor_set->no_input_kernel_actors_) {

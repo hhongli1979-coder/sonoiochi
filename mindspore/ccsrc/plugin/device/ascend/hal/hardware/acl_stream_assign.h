@@ -25,6 +25,7 @@
 #include <queue>
 #include <vector>
 #include <memory>
+#include <pthread.h>
 #include <unordered_set>
 #include <utility>
 #include "include/backend/kernel_graph.h"
@@ -47,6 +48,29 @@ struct NodeIoExecInfo {
 };
 using NodeIoExecInfoPtr = std::shared_ptr<NodeIoExecInfo>;
 
+void *stream_callback_thread_func(void *data);
+
+struct CallbackThread {
+  ~CallbackThread() { cancel(); }
+
+  // pthread_cancel may cause bug now, so just set flag to false.
+  void cancel() {
+    if (flag_.load()) {
+      flag_.store(false);
+    }
+  }
+
+  int create() {
+    flag_.store(true);
+    return pthread_create(&thread_, nullptr, &stream_callback_thread_func, this);
+  }
+
+  pthread_t thread_;
+  std::atomic_bool flag_{true};
+  int32_t default_timeout_{100};
+};
+using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
+
 class AclStreamAssign {
  public:
   static AclStreamAssign &GetInstance() {
@@ -57,45 +81,53 @@ class AclStreamAssign {
   AclStreamAssign(const AclStreamAssign &) = delete;
   AclStreamAssign &operator=(const AclStreamAssign &) = delete;
 
-  void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) const;
+  void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph);
 
  private:
   AclStreamAssign() = default;
   ~AclStreamAssign() = default;
 
   void GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
-                              mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map) const;
+                              mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map);
 
   void UpdateEventsToExecutionOrder(
     const NotNull<KernelGraphPtr> &kernel_graph,
     const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
-    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node) const;
+    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node);
 
   void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const;
+                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv);
 
-  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) const;
+  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
 
   void InsertEventsForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                              const NodeIoExecInfoPtr &io_exec_info,
                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const;
+                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv);
 
   void InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                               const NodeIoExecInfoPtr &io_exec_info,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const;
+                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv);
 
   void InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &parallel_cnode,
                     const AnfNodePtr &node_before_send,
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
-                    const AnfNodePtr &node_after_recv) const;
+                    const AnfNodePtr &node_after_recv);
+  void InsertCrossStreamNodePair(const NotNull<KernelGraphPtr> &kernel_graph, const AnfNodePtr &from_node,
+                                 const NodeIoExecInfoPtr &io_exec_info, const AnfNodePtr &to_node);
 
-  CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
+  CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
 
-  CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
+  CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
+
+  CNodePtr CreateCallbackApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t stream_id);
+
+  void RegisterCallbackThread(uint32_t stream_id);
+
+  mindspore::HashMap<uint32_t, CallbackThreadPtr> stream_call_backs_;
 };
 }  // namespace ascend
 }  // namespace device

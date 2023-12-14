@@ -487,6 +487,8 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
         std::string error_info = "#umsg#Kernel error:#umsg#Launch kernel failed: " + kernel_->fullname_with_scope();
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
       }
+      // Execute kernel actor callbacks.
+      LaunchCallback(context);
     }
   } catch (const std::exception &e) {
     if (strategy_ == GraphExecutionStrategy::kPipeline) {
@@ -800,11 +802,34 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
   }
 
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  MS_LOG(DEBUG) << "Begin launch kernel of actor: " << GetAID().Name();
+  MS_LOG(INFO) << "Begin launch kernel of actor: " << GetAID().Name();
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_info_->stream_id());
   MS_LOG(DEBUG) << "End launch kernel of actor: " << GetAID().Name();
   return ret;
+}
+
+void KernelActorCallback(void *user_data) {
+  KernelActor *kernel_actor = reinterpret_cast<KernelActor *>(user_data);
+  if (kernel_actor != nullptr) {
+    kernel_actor->ExecuteCallback(nullptr);
+  }
+}
+
+void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const) {
+  if (!callbacks_.empty()) {
+    MS_EXCEPTION_IF_NULL(device_contexts_[0]);
+    MS_LOG(DEBUG) << "Begin launch callback of actor: " << GetAID().Name();
+    auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchCallback(KernelActorCallback, (void *)this,
+                                                                             kernel_info_->stream_id());
+    MS_LOG(INFO) << "End launch callback of actor: " << GetAID().Name() << ", ret : " << ret << ".";
+  }
+}
+
+void KernelActor::ExecuteCallback(OpContext<DeviceTensor> *const) {
+  for (const auto &callback : callbacks_) {
+    callback(device_contexts_[0]);
+  }
 }
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {

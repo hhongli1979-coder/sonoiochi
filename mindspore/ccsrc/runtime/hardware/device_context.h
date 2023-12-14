@@ -261,6 +261,8 @@ class GraphExecutor {
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 };
 
+using CallbackFunc = void (*)(void *user_data);
+
 class BACKEND_EXPORT KernelExecutor {
  public:
   virtual ~KernelExecutor() = default;
@@ -285,6 +287,10 @@ class BACKEND_EXPORT KernelExecutor {
                             size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+  // Launch callback.
+  virtual bool LaunchCallback(CallbackFunc callback_func, void *user_data, size_t stream_id) const {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  };
   // Unify the MindIR, the default behavior uses the common unified MindIR.
   virtual void UnifyMindIR(const KernelGraphPtr &graph) const;
   virtual void AddMindIRPass(const KernelGraphPtr &graph) const {};

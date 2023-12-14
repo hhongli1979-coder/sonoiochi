@@ -289,6 +289,34 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
   if (IsControlFlowActor(to_actor->type())) {
     device_tensor->SetNodeIndex(from_kernel, from_output_index);
   }
+
+  if (auto from_kernel_actor = dynamic_cast<KernelActor *>(from_actor)) {
+    if (auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor)) {
+      auto from_stream_id = AnfAlgo::GetStreamId(from_kernel_actor->kernel());
+      auto to_stream_id = AnfAlgo::GetStreamId(to_kernel_actor->kernel());
+      if (from_stream_id != to_stream_id) {
+        // Add callback process
+        UpdateRefCount(device_tensor.get());
+        MS_LOG(INFO) << "[multi stream] Add ref count for device_tensor : " << device_tensor.get()
+                     << ", ref count : " << device_tensor->ref_count();
+        auto release_ref_callback = [device_tensor_ptr = device_tensor.get()](const DeviceContext *device_context) {
+          MS_LOG(INFO) << "[multi stream] Callback is called, device_tensor : " << device_tensor_ptr;
+          device_tensor_ptr->DecreaseRefCount();
+          if (device_tensor_ptr->ref_count() == 0) {
+            MS_LOG(ERROR) << "[multi stream] Callback is called, device_tensor ref count is 0";
+            if (device_tensor_ptr->GetPtr() != nullptr) {
+              device_context->device_res_manager_->FreeMemory(device_tensor_ptr);
+            }
+            device_tensor_ptr->ClearUserData();
+            device_tensor_ptr->ResetRefCount();
+          }
+        };
+        MS_LOG(INFO) << "[multi stream] Add callback for kernel_actor : " << to_kernel_actor->GetAID().Name()
+                     << ", cnode : " << to_kernel_actor->kernel()->DebugString();
+        to_kernel_actor->AddCallback(release_ref_callback);
+      }
+    }
+  }
 }
 
 void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActor *const to_actor,
@@ -561,7 +589,8 @@ void SchedulerHelper::FuseDataArrowsToBatchDataArrow(AbstractActor *const actor)
 void SchedulerHelper::AddDependency(AbstractActor *const actor, const AbstractActor *dependent_actor) {
   MS_EXCEPTION_IF_NULL(actor);
   MS_EXCEPTION_IF_NULL(dependent_actor);
-  // For example, ActorA->dependent_actor->actor, the expanded dependent actors of actor are dependent_actor and ActorA.
+  // For example, ActorA->dependent_actor->actor, the expanded dependent actors of actor are dependent_actor and
+  // ActorA.
   (void)actor->dependent_actors_.insert(dependent_actor->GetAID().Name());
   actor->dependent_actors_.insert(dependent_actor->dependent_actors_.begin(), dependent_actor->dependent_actors_.end());
 }
@@ -702,8 +731,8 @@ KernelGraphPtr SchedulerHelper::FetchKernelGraphByActor(AbstractActor *const act
     MS_EXCEPTION_IF_NULL(from_kernel);
   }
 
-  // The device data source actor is from the GetNext cnode that is not a boundary of the graph and is equivalent to the
-  // kernel actor when inserted the memory actor.
+  // The device data source actor is from the GetNext cnode that is not a boundary of the graph and is equivalent to
+  // the kernel actor when inserted the memory actor.
   if (actor->type() == KernelTransformType::kDeviceDataSourceActor) {
     auto device_ds_actor = dynamic_cast<DeviceQueueDataSourceActor *>(actor);
     MS_EXCEPTION_IF_NULL(device_ds_actor);

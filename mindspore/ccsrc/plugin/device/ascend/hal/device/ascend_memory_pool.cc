@@ -98,7 +98,7 @@ size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_
   alloc_mem_size = alloc_mem_unit_size;
 
   auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
+  MS_EXCEPTION_IF_NULL(ms_context); 
   const bool is_graph_run_mode = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   if (is_graph_run_mode) {
     // Growing at adding alloc unit size
@@ -184,9 +184,11 @@ void AscendMemoryPool::ResetIdleMemBuf() const {
     if (mem_mng->mem_block_list_.empty()) {
       return;
     }
-    for (const auto &it : mem_mng->idle_mem_buf_map_) {
-      MS_EXCEPTION_IF_NULL(it.second);
-      (void)aclrtMemset(it.second->device_addr_, it.first, 0, it.first);
+    for (const auto &idle_mem_buf : mem_mng->idle_mem_bufs_) {
+      for (const auto &it : idle_mem_buf.second) {
+        MS_EXCEPTION_IF_NULL(it.second);
+        (void)aclrtMemset(it.second->device_addr_, it.first, 0, it.first);
+      }
     }
   };
   fn(persistent_mem());

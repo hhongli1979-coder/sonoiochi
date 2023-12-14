@@ -270,6 +270,18 @@ void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_c
   UpdateRefCount(device_tensor.get(), is_max_ref_count);
 }
 
+void DecreaseRefCountAndReleaseResource(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
+  device_tensor->DecreaseRefCount();
+  if (device_tensor->ref_count() == 0) {
+    // Free memory through the device context.
+    if (device_tensor->GetPtr() != nullptr) {
+      device_context->device_res_manager_->FreeMemory(device_tensor);
+    }
+    device_tensor->ClearUserData();
+    device_tensor->ResetRefCount();
+  }
+}
+
 void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_tensor);
   // The device context may be not accurate in the control flow scene, so need fetch by device name and device id.

@@ -451,6 +451,23 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   return ret;
 }
 
+bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, void *user_data, size_t stream_id) const {
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+    stream_id = kDefaultStreamIndex;
+  }
+  MS_EXCEPTION_IF_NULL(stream);
+  aclError ret = aclrtLaunchCallback(callback_func, user_data, aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK, stream);
+  MS_LOG(INFO) << "[multi stream] Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
+  if (ret) {
+    MS_LOG(ERROR) << "Launch callback for stream_id : " << stream_id << " failed, ret : " << ret << ".";
+    res_manager_->ResetStreamAndCtx();
+    return false;
+  }
+  return true;
+}
+
 bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_type,
                                          const device::DeviceAddressPtrList &input_addr_list,
                                          const TensorStorageInfoPtrList &input_storage_list,

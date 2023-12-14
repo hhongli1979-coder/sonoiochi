@@ -182,6 +182,8 @@ class BACKEND_EXPORT GraphScheduler {
                                      const KernelGraphPtr &graph) const;
   // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
   void LinkControlArrowBySendRecvNodes(const KernelGraphPtr &graph) const;
+  // Link the control arrows for cross stream nodes in the kernel graph.
+  void LinkControlArrowByCrossStreamNodes(const KernelGraphPtr &graph) const;
 
   // The gather of linking the global control arrows, it will call following functions:
   void LinkGlobalControlArrow(ActorSet *const actor_set, const GroupNameToCommuNodes &communication_node_groups,
