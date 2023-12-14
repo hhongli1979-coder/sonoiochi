@@ -886,6 +886,9 @@ update_submodule()
     cd "${BASEPATH}/graphengine"
     git submodule update --init 910/metadef
   fi
+  cp "${BASEPATH}/tests/st/auto_parallel/fusion_ops.h" "${BASEPATH}/graphengine/910/third_party/fwkacllib/inc/ops/fusion_ops.h"
+  cp "${BASEPATH}/tests/st/auto_parallel/fusion_ops.h" "${BASEPATH}/graphengine/910b/third_party/fwkacllib/inc/ops/fusion_ops.h"
+
   cd "${BASEPATH}"
   if [[ ("X$ENABLE_AKG" == "Xon" && (("${MSLITE_ENABLE_CLOUD_FUSION_INFERENCE}" == "on") || ("${MSLITE_ENABLE_CLOUD_INFERENCE}" == "on"))) ]]; then
     if [[ ("${MSLITE_ENABLE_ACL}" == "on") ]]; then
