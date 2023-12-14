@@ -80,6 +80,7 @@ class SuperKernelActor : public DebugAwareActor {
  private:
   bool CopyInputDataPersistedHandle(const DeviceContext *device_context, DeviceTensor *input_device_tensor,
                                     const DeviceTensorPtr &node_device_tensor, size_t i);
+  void ProcessRefMap();
   friend class GraphScheduler;
   KernelGraphPtr graph_;
 
