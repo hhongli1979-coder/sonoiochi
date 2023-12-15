@@ -1,0 +1,54 @@
+schur:
+    description: |
+        Compute Schur decomposition of a matrix.
+
+        The Schur decomposition is:
+
+            A = Z T Z^H
+
+        where Z is unitary and T is either upper-triangular, or for real Schur decomposition (output='real'), quasi-upper
+        triangular. In the quasi-triangular form, 2x2 blocks describing complex-valued eigenvalue pairs may extrude from
+        the diagonal.
+
+        Note:
+            - `schur` is currently only used in `mindscience` scientific computing scenarios and dose not currently support
+              other usage scenarios.
+            - `schur` is not supported on Windows platform yet.
+            - `schur` is not supported on inf/nan.
+            - Only `float32`, `float64`, `complex64`, `complex128` are supported Tensor dtypes. If Tensor with dtype
+              `int8`, `int16`, `int32`, `float8`, `float16` or `bfloat16`, is passed, it will be cast to
+              :class:`mstype.float32`, and `int64` will be cast to :class:`mstype.float64`. then, if 'output' is set to
+              complex, :class:`mstype.float32` will be cast to :class:`mstype.complex64`,
+              :class:`mstype.float64` will be cast to :class:`mstype.complex128`
+
+        Args:
+            a (Tensor): Square matrix to decompose.
+            output ({'real', 'complex'}, optional): Construct the real or complex Schur decomposition (for real matrices).
+
+        Returns:
+            - Tensor, schur form of A. It is real-valued for the real Schur decomposition.
+            - Tensor, an unitary Schur transformation matrix for A. It is real-valued for the real Schur decomposition.
+
+        Raises:
+            ValueError: If :math:`a` is not square.
+
+        Supported Platforms:
+            ``Ascend`` ``GPU`` ``CPU``
+
+        Examples:
+            >>> import numpy as onp
+            >>> from mindspore import Tensor
+            >>> import mindspore.numpy as mnp
+            >>> from mindspore import dtype as msdtype
+            >>> from mindspore.scipy.linalg import schur
+            >>> a = Tensor(onp.array([[0, 2, 2], [0, 1, 2], [1, 0, 1]]),dtype=msdtype.float32)
+            >>> out = schur(a)
+            >>> print(out)
+            (Tensor(shape=[3, 3], dtype=Float32, value=
+            [[ 2.65896702e+00, -1.78452063e+00,  1.60210824e+00],
+            [ 0.00000000e+00, -2.51439303e-01,  1.30430305e+00],
+            [ 0.00000000e+00, -4.98123169e-01, -4.07527238e-01]]), 
+            Tensor(shape=[3, 3], dtype=Float32, value=
+            [[-7.27115870e-01, -2.71848053e-01,  6.30397260e-01],
+            [-5.28394341e-01, -3.64637405e-01, -7.66706407e-01],
+            [-4.38294321e-01,  8.90583038e-01, -1.21490896e-01]]))
