@@ -74,6 +74,7 @@ class COMMON_EXPORT CompileCacheContext {
   std::vector<FuncGraphPtr> GetChileGraphs() const { return child_graphs_; }
   void ClearChildGraphs() { child_graphs_.clear(); }
 
+  std::string GetBackendCompileCachePathWithoutExtension(const std::string &graph_string) const;
   // acquire backend graph cache path according to its correspond front_graph
   std::string GetBackendGraphCachePath(const FuncGraphPtr &front_graph) const;
   void InsertBackendGraphCachePath(const FuncGraphPtr &front_graph, const std::string &path);
@@ -91,6 +92,7 @@ class COMMON_EXPORT CompileCacheContext {
   bool RestrictedScenarios() const { return restricted_scenarios_; }
   void SetRestrictedScenarios(bool restricted_scenarios) { restricted_scenarios_ = restricted_scenarios; }
   void Clear();
+  void ClearForSegments();
 
   void SetCompileCacheDepFilesHash(const std::string &compile_cache_dep_files_hash) {
     compile_cache_dep_files_hash_ = compile_cache_dep_files_hash;
@@ -100,12 +102,16 @@ class COMMON_EXPORT CompileCacheContext {
   void set_has_cached_queue_name(bool cached) { has_cached_queue_name_ = cached; }
   bool has_cached_queue_name() const { return has_cached_queue_name_; }
 
+  HashMap<std::string, FuncGraphPtr> &front_graph_map() { return front_graph_map_; }
+
  private:
   CompileCacheContext() = default;
   ~CompileCacheContext() = default;
   // name is unique for node here.
   HashMap<std::string, AnfNodePtr> front_name_to_front_node_;
   HashMap<std::string, AnfNodePtr> back_name_to_back_node_;
+  // front graph name to front graph map.
+  HashMap<std::string, FuncGraphPtr> front_graph_map_;
 
   // The number of front-end and back-end graphs is one-to-many per compile.
   FuncGraphPtr front_graph_;
