@@ -1,0 +1,10 @@
+#operator schur
+schur:
+    args:
+        a:
+            dtype: tensor
+    returns:
+        t:
+            dtype: tensor
+        u:
+            dtype: tensor
