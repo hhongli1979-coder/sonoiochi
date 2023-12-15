@@ -45,6 +45,7 @@ class ModuleParser(Parser):
         if not classes:
             raise RuntimeError(error_str("no class in module.", father_node=ast_node))
         if len(classes) > 1:
+            # TODO
             raise RuntimeError(error_str("multi-class in module is not supported now", father_node=ast_node))
         return classes[0]
 
