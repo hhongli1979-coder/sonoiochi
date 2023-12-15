@@ -106,18 +106,22 @@ void UpdateOutputAddressForRef(const OpCompilerInfoPtr &op_compiler_info,
   }
 }
 
-std::string GetFormatByTensorShape(const DeviceContext *device_context, const ShapeVector &tensor_shape) {
+const std::string &GetFormatByTensorShape(const DeviceContext *device_context, const ShapeVector &tensor_shape) {
+  static const std::string default_foramt = kOpFormat_DEFAULT;
+  static const std::string nchw_foramt = kOpFormat_NCHW;
+  static const std::string ncdhw_foramt = kOpFormat_NCDHW;
+  static const std::string nd_foramt = kOpFormat_ND;
   if (device_context->GetDeviceType() != device::DeviceType::kAscend) {
-    return kOpFormat_DEFAULT;
+    return default_foramt;
   }
 
   switch (tensor_shape.size()) {
     case kShape4dDims:
-      return kOpFormat_NCHW;
+      return nchw_foramt;
     case kShape5dDims:
-      return kOpFormat_NCDHW;
+      return ncdhw_foramt;
     default:
-      return kOpFormat_ND;
+      return nd_foramt;
   }
 }
 }  // namespace
@@ -992,10 +996,9 @@ void DeviceAddressUtils::CreateOutputTensorAddress(DeviceContext *device_context
     MS_EXCEPTION_IF_NULL(tensor);
     auto tensor_size = LongToSize(tensor->data().nbytes());
     const auto &device_format = GetFormatByTensorShape(device_context, tensor->shape());
-    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-      std::make_shared<abstract::TensorShape>(tensor->shape()), std::make_shared<TensorType>(tensor->Dtype()), nullptr,
-      nullptr, tensor_size, device_format, tensor->data_type(), tensor->shape(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    auto kernel_tensor = std::make_shared<kernel::KernelTensor>(nullptr, tensor_size, device_format, tensor->data_type(), tensor->shape(),
+                                           device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+
     device::DeviceAddressPtr device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     tensor->set_device_address(device_address);
     MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for " << i
