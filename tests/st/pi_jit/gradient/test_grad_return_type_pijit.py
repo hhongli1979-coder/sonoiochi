@@ -1698,4 +1698,4 @@ def test_construct_get_grad_by_parameter(mode):
     inner_net = ParamMultipleInputNet()
     grad_net = GradNet(inner_net)
     grad_out = grad_net(x, y)
-    assert np.allclose(grad_out.asnumpy(), expect_grad_input
+    assert np.allclose(grad_out.asnumpy(), expect_grad_input)
