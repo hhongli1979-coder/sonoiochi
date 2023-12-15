@@ -165,6 +165,9 @@ class Graph {
   void InstallToGlobal(const std::string &key, const py::object &value) {
     PyDict_SetItemString(f_globals_.ptr(), key.c_str(), value.ptr());
   }
+  
+  void SetParent(Graph *parent) { parent_ = parent; }
+  Graph *GetParent() const { return parent_; }
 
  private:
   std::unique_ptr<CFG> cfg_;
@@ -200,6 +203,8 @@ class Graph {
 
   std::shared_ptr<OptCode> guard_;
   int prune_branch_count_;
+  
+  Graph *parent_{nullptr};
 };
 }  // namespace graph
 }  // namespace jit

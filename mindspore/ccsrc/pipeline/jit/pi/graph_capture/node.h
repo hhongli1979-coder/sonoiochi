@@ -72,9 +72,9 @@ class AbstractNode {
 
  private:
   std::vector<AbstractNode *> pre_;  // pre nodes, in edge
-  AbstractNode *next_;               // next nodes, out edge
-  AbstractNode *jump_;               // branch target node, out edge
-  Graph *owner_;
+  AbstractNode *next_{nullptr};               // next nodes, out edge
+  AbstractNode *jump_{nullptr};               // branch target node, out edge
+  Graph *owner_{nullptr};
   Block *block_;
   const Type type_;
 };
@@ -187,7 +187,7 @@ class CallNode : public ValueNode {
   virtual ~CallNode() {}
 
   Graph *GetSubGraph() const { return sub_graph_; }
-  void SetSubGraph(Graph *n) { sub_graph_ = n; }
+  void SetSubGraph(Graph *n);
   InstrNode *GetExtraOper() const { return extra_oper_; }
   void SetExtraOper(InstrNode *root) { extra_oper_ = root; }
   std::string to_str() const override;

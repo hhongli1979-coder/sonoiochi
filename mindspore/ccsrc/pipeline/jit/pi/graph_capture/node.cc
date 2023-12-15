@@ -16,6 +16,7 @@
 #include "pipeline/jit/pi/graph_capture/node.h"
 #include <string>
 #include "pipeline/jit/pi/graph_capture/cfg.h"
+#include "pipeline/jit/pi/graph_capture/graph.h"
 
 namespace mindspore {
 namespace jit {
@@ -169,6 +170,13 @@ std::string CallNode::to_str() const {
   std::stringstream s;
   s << this->ValueNode::to_str() << "sub-graph " << sub_graph_;
   return s.str();
+}
+
+void CallNode::SetSubGraph(Graph *n) {
+  sub_graph_ = n;
+  if (n) {
+    n->SetParent(GetGraph());
+  }
 }
 
 std::string ValueNode::to_str() const {
