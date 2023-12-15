@@ -57,7 +57,7 @@ class BiasAddCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<
 
   std::vector<size_t> input_shape_;
   std::vector<size_t> bias_shape_;
-  int64_t data_format_ = Format::NCHW;
+  std::string data_format_{"NCHW"};
 };
 }  // namespace kernel
 }  // namespace mindspore

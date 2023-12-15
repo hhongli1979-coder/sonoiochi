@@ -40,8 +40,8 @@ int BiasAddGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
   auto num_dims = x_shape.size();
   is_null_input_ = CHECK_SHAPE_NULL(x_shape, kernel_name_, "input_x");
 
-  format_ = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-  if (format_ == Format::NHWC) {
+  format_ = inputs[kIndex2]->GetValueWithCheck<std::string>();
+  if (format_ == "NHWC") {
     input_shape_ = Convert2SizeTClipNeg(inputs[kIndex0]->GetShapeVector());
     bias_shape_ = Convert2SizeTClipNeg(inputs[kIndex1]->GetShapeVector());
     return KRET_OK;
@@ -49,7 +49,7 @@ int BiasAddGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
 
   // Expand to 4 dims for cudnnSetTensorNdDescriptorEx.
   constexpr size_t four_4D = 4;
-  size_t pos = format_ == Format::NHWC ? num_dims - 1 : 1;
+  size_t pos = format_ == "NHWC" ? num_dims - 1 : 1;
   size_t cudnn_dims = std::max(num_dims, four_4D);
   std::unique_ptr<int[]> x_dims = std::make_unique<int[]>(cudnn_dims);
   std::unique_ptr<int[]> b_dims = std::make_unique<int[]>(cudnn_dims);
@@ -88,7 +88,7 @@ bool BiasAddGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs
   if (is_null_input_) {
     return true;
   }
-  if (format_ == Format::NHWC) {
+  if (format_ == "NHWC") {
     T *src_addr = GetDeviceAddress<T>(inputs, 0);
     T *bias_addr = GetDeviceAddress<T>(inputs, 1);
     T *output_addr = GetDeviceAddress<T>(outputs, 0);
@@ -115,19 +115,19 @@ std::vector<std::pair<KernelAttr, BiasAddGpuKernelMod::BiasAddLaunchFunc>> BiasA
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat16)
      .AddInputAttr(kNumberTypeFloat16)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kObjectTypeString)
      .AddOutputAttr(kNumberTypeFloat16),
    &BiasAddGpuKernelMod::LaunchKernel<half>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeFloat32)
      .AddInputAttr(kNumberTypeFloat32)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kObjectTypeString)
      .AddOutputAttr(kNumberTypeFloat32),
    &BiasAddGpuKernelMod::LaunchKernel<float>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeInt8)
      .AddInputAttr(kNumberTypeInt8)
-     .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+     .AddInputAttr(kObjectTypeNumber, kObjectTypeString)
      .AddOutputAttr(kNumberTypeInt8),
    &BiasAddGpuKernelMod::LaunchKernel<int8_t>}};
 
