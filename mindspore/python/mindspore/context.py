@@ -282,6 +282,7 @@ class _Context:
             'atomic_clean_policy': [0, 1],
             'matmul_allow_hf32': [True, False],
             'conv_allow_hf32': [True, False],
+            'op_compiler_cache_mode': ["disable", "enable", "force"],
             'exception_dump': ["0", "1", "2"],
             'op_precision_mode': (str,),
             'parallel_speed_up_json_path': (str, None)
@@ -292,6 +293,7 @@ class _Context:
             'atomic_clean_policy': self._get_ascend_config_setter('atomic_clean_policy', str),
             'matmul_allow_hf32': self._get_ascend_config_setter('matmul_allow_hf32', lambda v: "1" if v else "0"),
             'conv_allow_hf32': self._get_ascend_config_setter('conv_allow_hf32', lambda v: "1" if v else "0"),
+            'op_compiler_cache_mode': self._get_ascend_config_setter('op_compiler_cache_mode'),
             'exception_dump': self._get_ascend_config_setter('exception_dump'),
             'op_precision_mode': self._set_op_precision_mode,
             'parallel_speed_up_json_path': self._set_speedup_config_path
@@ -1322,6 +1324,12 @@ def set_context(**kwargs):
               failing Ascend operators. The value can be ``"0"`` , ``"1"`` and ``"2"``. For ``"0"`` , exception dump is
               turned off; for ``"1"``, all inputs and outputs will be dumped for AICore and AICPU exception operators;
               for ``"2"``, inputs will be dumped for AICore exception operators. Default: ``"2"`` .
+            - op_compiler_cache_mode (str): Set the op compiler cache. Default: ``enable`` .
+              The value range is as follows:
+
+              - enable: Open the op compiler cache.
+              - disable: Close the op compiler cache.
+              - force: Open the op compiler cache and force refresh the cache.
             - op_precision_mode (str): Path to config file of op precision mode. For detailed information, please refer
               to `Ascend community <https://www.hiascend.com/>`_ .
             - parallel_speed_up_json_path(Union[str, None]): The path to the parallel speed up json file, configuration
@@ -1472,7 +1480,7 @@ def set_context(**kwargs):
                            "For details, please see the interface parameter API comments")
             continue
         if key in ('precision_mode', 'jit_compile', 'atomic_clean_policy', 'matmul_allow_hf32', 'conv_allow_hf32',
-                   'op_precision_mode'):
+                   'op_precision_mode', 'op_compiler_cache_mode'):
             raise ValueError(f"Please set '{key}' through parameter ascend_config")
         if key == 'save_graphs':
             if value is True:
