@@ -24,6 +24,7 @@ Linear algebra submodule.
     mindspore.scipy.linalg.inv
     mindspore.scipy.linalg.lu
     mindspore.scipy.linalg.lu_factor
+    mindspore.scipy.linalg.schur
 
 mindspore.scipy.optimize
 ------------------------
