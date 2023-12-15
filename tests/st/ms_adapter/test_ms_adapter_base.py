@@ -180,6 +180,24 @@ def test_tensor_create_instance():
     out = func()
     assert out == 1
 
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_tensor_create_instance_2():
+    """
+    Feature: MSAdapter
+    Description: Test isinstance syntax
+    Expectation: No exception
+    """
+    @ms.jit
+    def func(x):
+        return Tensor(x+1, dtype=ms.int32)
+
+    out = func(Tensor([1]))
+    assert out == 2
+
+
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard

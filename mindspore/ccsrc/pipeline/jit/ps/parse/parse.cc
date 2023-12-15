@@ -1667,20 +1667,35 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   ParseArgsInCall(block, args, &args_context);
   ParseKeywordsInCall(block, node, &args_context);
 
-  auto is_class_tensor = call_function_node->user_data<bool>(kClassTensorType);
-  if (is_class_tensor != nullptr && *is_class_tensor) {
-    // Convert Tensor(...) to functional tensor(...) to use annotation to get type.
+  // If the expression is to create Tensor(including adapter tensor) without jit annotation,
+  // using functional api to create corresponding tensor since the functional api has jit annotation.
+  auto class_tensor_object = call_function_node->user_data<py::object>(kClassTensorObject);
+  ClassInstanceType class_tensor_type = CLASS_INSTANCE_TYPE_INVALID;
+  if (class_tensor_object != nullptr) {
     auto call_debug_info = call_function_node->debug_info();
     MS_EXCEPTION_IF_NULL(call_debug_info);
     auto call_location = call_debug_info->location();
     MS_EXCEPTION_IF_NULL(call_location);
     const auto &comments = call_location->comments();
     if (comments.empty()) {
-      const std::string tensor_func_str = "__ms_tensor_func__";
-      auto new_call_function_node = block->MakeResolveSymbol(tensor_func_str);
-      MS_LOG(INFO) << "Convert Tensor call node " << call_function_node->DebugString()
-                   << " to functional tensor call node " << new_call_function_node->DebugString();
-      return GenerateAnfNodeForCall(block, new_call_function_node, args_context);
+      class_tensor_type = ClassInstanceType(
+        ast_->CallParserObjMethod(PYTHON_PARSE_GET_CLASS_TENSOR_TYPE, *class_tensor_object).cast<int32_t>());
+      AnfNodePtr new_call_function_node = nullptr;
+      if (class_tensor_type == CLASS_INSTANCE_TYPE_TENSOR) {
+        constexpr auto tensor_func_str = "__ms_tensor_func__";
+        new_call_function_node = block->MakeResolveSymbol(tensor_func_str);
+      } else if (class_tensor_type == CLASS_INSTANCE_TYPE_ADAPTER_TENSOR) {
+        constexpr auto adapter_convert_function = "get_adapter_convert_function";
+        py::object generate_func = ast_->CallParserObjMethod(adapter_convert_function, *class_tensor_object);
+        if (!py::isinstance<py::none>(generate_func)) {
+          new_call_function_node = NewValueNode(ParsePythonCode(generate_func));
+        }
+      }
+      if (new_call_function_node != nullptr) {
+        MS_LOG(INFO) << "Convert Tensor call node " << call_function_node->DebugString()
+                     << " to functional tensor call node " << new_call_function_node->DebugString();
+        return GenerateAnfNodeForCall(block, new_call_function_node, args_context);
+      }
     }
   }
 
@@ -1712,6 +1727,10 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
         call_cnode->set_interpret_internal_type(true);
       }
     }
+  }
+  if (class_tensor_type == CLASS_INSTANCE_TYPE_ADAPTER_TENSOR) {
+    MS_LOG(DEBUG) << "Current adapter tensor node: " << call_cnode->DebugString();
+    call_cnode->set_user_data<bool>(fallback::kAdapterTensor, std::make_shared<bool>(true));
   }
   return call_cnode;
 }
