@@ -1642,6 +1642,7 @@ py::object Parser::GetPyObjForAstAttr(const FunctionBlockPtr &block, const py::o
                                      py::str(attr_name));
 }
 
+
 // Process function call, eg : f1(x, y) ...
 AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Call";
@@ -1911,6 +1912,7 @@ AnfNodePtr Parser::MakeGetAttrWithInterpret(const std::string &obj_name, const s
   if (setattr_node != nullptr) {
     const auto &interpreted_obj = std::make_shared<InterpretedObject>(getattr_obj);
     AnfNodePtr value_node = NewValueNode(interpreted_obj);
+    value_node->set_user_data<bool>(kObjectAttrChange, std::make_shared<bool>(true));
     auto prev_setattr_fg = setattr_node->func_graph();
     MS_EXCEPTION_IF_NULL(prev_setattr_fg);
     if (prev_setattr_fg != cur_fg) {
