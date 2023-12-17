@@ -20,7 +20,6 @@
  */
 #include "transfer_shape_according_to_format.h"
 #include <memory>
-#include "framework/omg/omg_inner_types.h"
 
 namespace ge {
 ShapeTransferAccordingToFormat::ShapeTransferAccordingToFormat()

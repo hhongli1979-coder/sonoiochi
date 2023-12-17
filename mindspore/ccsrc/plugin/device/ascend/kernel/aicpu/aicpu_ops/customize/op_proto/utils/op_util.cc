@@ -40,31 +40,7 @@ std::string ToString(const ge::DataType &type) { return ge::TypeUtils::DataTypeT
  */
 std::string ToString(const ge::Format &format) { return ge::TypeUtils::FormatToSerialString(format); }
 
-std::vector<int64_t> ToVector(const gert::Shape &shape) {
-  size_t shape_size = shape.GetDimNum();
-  std::vector<int64_t> shape_vec(shape_size, 0);
-
-  for (size_t i = 0; i < shape_size; i++) {
-    shape_vec[i] = shape.GetDim(i);
-  }
-  return shape_vec;
-}
-
-std::string ToString(const gert::Shape &shape) { return ge::DebugString(ToVector(shape)); }
-
-std::string ToString(const gert::Shape *shape) { return ge::DebugString(ToVector(*shape)); }
-
 std::string ToString(const std::vector<int64_t> &shape) { return ge::DebugString(shape); }
-
-std::string ToString(const std::vector<gert::Shape> &shapes) {
-  std::string str = "[";
-  for (gert::Shape shape : shapes) {
-    str += ToString(shape);
-    str += ", ";
-  }
-  str += "]";
-  return str;
-}
 
 // round down
 int64_t GetFloorDiv(int64_t u_value, int64_t d_value) {

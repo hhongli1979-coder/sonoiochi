@@ -20,7 +20,6 @@
  */
 #include "axis_util.h"
 #include <memory>
-#include "framework/omg/omg_inner_types.h"
 #include "framework/common/types.h"
 
 namespace ge {
