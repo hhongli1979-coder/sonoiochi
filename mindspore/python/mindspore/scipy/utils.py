@@ -154,3 +154,21 @@ def _solve_check(func_name, arg1, arg2, arg1_name='a', arg2_name='b', sparse=Fal
     _super_check((arg1_shape, arg2_shape), (func_name, arg1_name, arg2_name, sparse), 'solve', 'solve', None, True)
     _super_check((arg1_dtype, arg2_dtype), (func_name, arg1_name, arg2_name, 'data type'), '==', 'match', None, False)
     return arg1, arg2
+
+
+def _type_to_complex(type):
+    complex_type = None
+    if type == mstype.float32:
+        complex_type = mstype.complex64
+    elif type == mstype.float64:
+        complex_type = mstype.complex128
+    return complex_type
+
+
+def _type_to_inexact(type):
+    inexact_type = None
+    if type in (mstype.float16, mstype.int8, mstype.int16, mstype.int32):
+        inexact_type = mstype.float32
+    elif type == mstype.int64:
+        inexact_type = mstype.float64
+    return inexact_type
