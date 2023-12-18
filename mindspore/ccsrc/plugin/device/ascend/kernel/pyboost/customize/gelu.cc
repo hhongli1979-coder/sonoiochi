@@ -61,15 +61,18 @@ void GeLuAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &x
   auto approximate_imm = GetValue<string>(approximate);
   if (approximate_imm == "tanh") {
     OpRunner::InferOpOutput(op, x_tensor, approximate);
+
+    PyBoostUtils::PrepareOpInputs(op->device_context(), x_tensor);
+    PyBoostUtils::PrepareOpOutputs(op->device_context(), op->outputs());
     // Async
     PyBoostUtils::DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, x_tensor]() {
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::PrepareOpInputs(device_context, x_tensor);
+      PyBoostUtils::MallocOpInputs(device_context, x_tensor);
 
       // Malloc for output tensors
-      PyBoostUtils::PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
+      PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
       auto stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
       LAUNCH_ACLNN(aclnnGelu, device_context, stream_ptr, x_tensor, outputs[0]);
