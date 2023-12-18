@@ -1018,6 +1018,7 @@ void Somas::SummaryInputProcess(const session::KernelGraph &graph) {
 #endif
 
 void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
+  bool need_reuse_graph_output = NeedReuseGraphOutput();
   size_t count = 0;
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
   for (auto &output : outputs) {
@@ -1045,8 +1046,12 @@ void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
       MS_EXCEPTION_IF_NULL(node);
       if (output_index <= node->output_tensors_.size()) {
         auto &tensor = node->output_tensors_[output_index];
-        tensor->aligned_size_ = 0;
-        tensor->type_ = kGraphOutput;
+        if (need_reuse_graph_output) {
+          tensor->lifelong_value_ = kLifeLongGraphEnd;
+        } else {
+          tensor->aligned_size_ = 0;
+          tensor->type_ = kGraphOutput;
+        }
         count++;
       } else {
         MS_LOG(INTERNAL_EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope()
