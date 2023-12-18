@@ -32,3 +32,4 @@ tensor::TensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, co
 }  // namespace kernel
 }  // namespace mindspore
 #endif  // MINDSPORE_MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_KERNEL_PYBOOST_CUSTOMIZE_RESHAPE_H_
+

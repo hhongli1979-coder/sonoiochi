@@ -19,7 +19,7 @@
 #include "kernel/pyboost/op_register.h"
 #include "kernel/pyboost/py_boost_utils.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
-#include "kernel/pyboost/auto_generate/contiguous.h"
+#include "kernel/pyboost/auto_generate/copy.h"
 #include "kernel/pyboost/auto_generate/view.h"
 
 namespace mindspore {
@@ -35,19 +35,19 @@ tensor::TensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
     // Tensor is contiguous, reshape by view
     auto output_tensor = view_op->Call(input_tensor, shape);
-    op->SetOutputAbs(output_tensor->ToAbstract());
-    op->EmplaceOutput(output_tensor);
+    op->set_output_abs(output_tensor->ToAbstract());
+    op->set_outputs({output_tensor});
     return output_tensor;
   }
 
-  // Tensor is not contiguous, need call contiguous first
-  auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, kAscendDevice);
-  const auto contiguous_tensor = contiguous_op->Call(input_tensor);
-  auto output_tensor = view_op->Call(contiguous_tensor, shape);
-  op->SetOutputAbs(output_tensor->ToAbstract());
-  op->EmplaceOutput(output_tensor);
+  // Tensor is not contiguous, need call copy first
+  auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
+  const auto copy_tensor = copy_op->Call(input_tensor);
+  auto output_tensor = view_op->Call(copy_tensor, shape);
+  op->set_outputs({output_tensor});
   return output_tensor;
 }
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
+

@@ -32,4 +32,4 @@ class MIND_API ViewFuncImpl : public OpFuncImpl {
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_VIEW__H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_VIEW_H_

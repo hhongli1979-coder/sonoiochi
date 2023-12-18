@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/kernel/pyboost/customize/contiguous.h"
 #include "kernel/pyboost/op_register.h"
 #include "kernel/pyboost/py_boost_utils.h"
+#include "kernel/pyboost/auto_generate/copy.h"
 
 namespace mindspore {
 namespace kernel {
@@ -28,32 +29,15 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
   auto old_storage_info = input_tensor->storage_info();
   if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
     // tensor is contiguous, no need contiguous
-    op->EmplaceOutput(input_tensor);
-    op->SetOutputAbs(input_tensor->ToAbstract());
+    op->set_outputs({input_tensor});
+    op->set_output_abs(input_tensor->ToAbstract());
     return input_tensor;
   }
 
-  auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
-  MS_EXCEPTION_IF_NULL(old_device_address);
-  std::vector<tensor::TensorPtr> outputs;
-  std::vector<pynative::DeviceAddressPromisePtr> device_sync_promises;
-  PyBoostUtils::CreateOutputTensor(input_tensor->ToAbstract(), &outputs, &device_sync_promises);
-  op->SetOutput(outputs);
-  op->SetDeviceSyncPromises(std::move(device_sync_promises));
-  op->SetOutputAbs(op->output(0)->ToAbstract());
-
-  // Async
-  DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, old_device_address, old_storage_info]() {
-    auto new_device_address = PyBoostUtils::ContiguousByDeviceAddress(old_device_address, old_storage_info);
-    if (op->device_sync_promises().empty()) {
-      MS_LOG(EXCEPTION) << "device_sync_promises_ is empty";
-    }
-    op->device_sync_promises()[0]->SetValue(
-      std::make_shared<pynative::DeviceAddressFutureData>(new_device_address, nullptr));
-  }));
-  MS_LOG(DEBUG) << "Call end";
-  return op->output(0);
+  auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
+  return copy_op->Call(input_tensor);
 }
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
+

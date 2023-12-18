@@ -15,8 +15,6 @@
  */
 
 #include "ops/ops_func_impl/view.h"
-#include "utils/check_convert_utils.h"
-#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
