@@ -139,8 +139,8 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
     MS_LOG(INFO) << "RunMode::kKernelMode";
     return RunMode::kKernelMode;
   } else {
-    MS_LOG(INFO) << "RunMode::kGraphMode";
-    return RunMode::kGraphMode;
+    MS_LOG(ERROR) << "change RunMode::kGraphMode to RunMode::kKernelMode";
+    return RunMode::kKernelMode;
   }
 }
 
