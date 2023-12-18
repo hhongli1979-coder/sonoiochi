@@ -13,6 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#include <algorithm>
+#include <iterator>
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "ops/other_op_name.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
@@ -21,6 +23,15 @@
 
 namespace mindspore::expander::bprop {
 REG_BPROP_BUILDERS_BEGIN(GradCommOps)
+REG_BPROP_BUILDER("ShapeCalc").SetBody(BODYFUNC(ib) {
+  auto inputs = ib->GetInputs();
+  NodePtrList grads;
+  std::transform(inputs.begin(), inputs.end(), std::back_inserter(grads),
+                 [&ib](const NodePtr &input) -> NodePtr { return ib->OutZeros(input); });
+
+  return grads;
+});
+
 REG_BPROP_BUILDER("AllReduce").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
