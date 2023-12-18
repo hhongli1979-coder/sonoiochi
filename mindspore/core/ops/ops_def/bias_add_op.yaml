@@ -6,10 +6,9 @@ bias_add:
         bias:
             dtype: tensor
         data_format:
-            dtype: int
+            dtype: str
             default: "'NCHW'"
             prim_init: True
-            arg_handler: py_format_to_enum
     returns:
         output:
             dtype: tensor

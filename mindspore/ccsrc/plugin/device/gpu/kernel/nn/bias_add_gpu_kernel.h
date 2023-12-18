@@ -87,7 +87,7 @@ class BiasAddGpuKernelMod : public NativeGpuKernelMod {
   cudnnOpTensorDescriptor_t op_desc_;
   void *cuda_stream_{nullptr};
   bool is_null_input_;
-  int64_t format_;
+  std::string format_;
   std::vector<size_t> input_shape_;
   std::vector<size_t> bias_shape_;
 };

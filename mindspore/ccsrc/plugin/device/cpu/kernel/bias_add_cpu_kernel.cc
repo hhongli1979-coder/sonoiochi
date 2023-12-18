@@ -46,8 +46,8 @@ int BiasAddCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
   input_shape_ = Convert2SizeTClipNeg(inputs[kIndex0]->GetShapeVector());
   bias_shape_ = Convert2SizeTClipNeg(inputs[kIndex1]->GetShapeVector());
 
-  data_format_ = inputs[kIndex2]->GetValueWithCheck<int64_t>();
-  if (data_format_ == Format::NCDHW && input_shape_.size() != kShape5dDims) {
+  data_format_ = inputs[kIndex2]->GetValueWithCheck<std::string>();
+  if (data_format_ == "NCDHW" && input_shape_.size() != kShape5dDims) {
     MS_EXCEPTION(ValueError) << "For '" << kernel_name_ << "', NCDHW format only supports 5-D input on CPU, but got a "
                              << input_shape_.size() << "-D input.";
   }
@@ -119,7 +119,7 @@ bool BiasAddCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs
       for (size_t i = 2; i < input_shape_.size(); ++i) {
         hw_size *= input_shape_[i];
       }
-      if (data_format_ == Format::NHWC) {
+      if (data_format_ == "NHWC") {
         ComputeNHWC<T>(src_addr, bias_addr, output_addr, num_value, num_bias);
       } else {
         size_t c_size = input_shape_[kIndex1];
@@ -150,7 +150,7 @@ bool BiasAddCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs
       ParallelLaunchAutoSearch(task, LongToSize(input_shape_[kIndex0]), this, &parallel_search_info_);
     }
   } else {
-    if (data_format_ == Format::NHWC) {
+    if (data_format_ == "NHWC") {
       ComputeNHWC<T>(src_addr, bias_addr, output_addr, num_value, num_bias);
     } else {
       ComputeNCHW<T>(src_addr, bias_addr, output_addr, num_value, num_bias);
@@ -164,7 +164,7 @@ std::pair<KernelAttr, BiasAddCpuKernelMod::KernelRunFunc> BiasAddCpuKernelMod::M
   return std::make_pair(KernelAttr()
                           .AddInputAttr(type_id)
                           .AddInputAttr(type_id)
-                          .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                          .AddInputAttr(kObjectTypeNumber, kObjectTypeString)
                           .AddOutputAttr(type_id),
                         &BiasAddCpuKernelMod::LaunchKernel<T>);
 }

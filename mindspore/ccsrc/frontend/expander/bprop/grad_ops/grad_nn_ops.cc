@@ -277,19 +277,20 @@ REG_BPROP_BUILDER("BiasAdd").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) 
   auto format = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto format_value = format->BuildValue();
-  auto format_int_opt = ops::GetScalarValue<int64_t>(format_value);
+  auto format_int_opt = ops::GetScalarValue<std::string>(format_value);
   if (format_int_opt.has_value()) {
-    if (format_int_opt.value() == Format::NCDHW) {
+    auto foramt_enum = (format_int_opt.value() == "NCHW" ? Format::NCHW : Format::NCDHW);
+    auto format_val = ib->EmitValue(MakeValue<int64_t>(foramt_enum));
+    if (format_int_opt.value() == "NCDHW") {
       auto format_new = ib->EmitValue(MakeValue<int64_t>(Format::NCHW));
       return {dout, ib->Emit(kBiasAddGradOpName, {dout, format_new}), ib->OutZeros(format)};
     }
-
-    return {dout, ib->Emit(kBiasAddGradOpName, {dout, format}), ib->OutZeros(format)};
+    return {dout, ib->Emit(kBiasAddGradOpName, {dout, format_val}), ib->OutZeros(format)};
   }
 
   auto true_branch = [](Emitter *e) -> NodePtrList { return {e->EmitValue(MakeValue<int64_t>(Format::NCHW))}; };
   auto false_branch = [&format](const Emitter *e) -> NodePtrList { return {format}; };
-  auto cond = ib->Equal(format, ib->Value<int64_t>(Format::NCDHW));
+  auto cond = ib->Equal(format, ib->Value<std::string>("NCDHW"));
   auto cond_block = ib->Conditional(cond, true_branch, false_branch);
   return {dout, ib->Emit(kBiasAddGradOpName, {dout, cond_block}), ib->OutZeros(format)};
 });
