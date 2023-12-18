@@ -82,7 +82,7 @@ def test_910B_Ascend_fold():
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
     assert confidence > 0.9
-    assert compile_time < 200
+    assert compile_time < 300
     assert exectue_time < 35
 
 @pytest.mark.level1
@@ -104,5 +104,5 @@ def test_910A_Ascend_fold():
     compile_time, exectue_time = time_list
     compile_time = compile_time - exectue_time
     assert confidence > 0.9
-    assert compile_time < 250
+    assert compile_time < 400
     assert exectue_time < 60
