@@ -44,6 +44,12 @@ class EmptyKernelTensor {
   ~EmptyKernelTensor() { delete tensor_; }
   void set_dtype_id(TypeId dtype_id) { tensor_->set_dtype_id(dtype_id); }
   KernelTensor *get() const { return tensor_; }
+  void set_zero_shape() {
+    tensor_->SetType(std::make_shared<TensorType>(kFloat16));
+    auto tensor_shape = std::make_shared<abstract::TensorShape>();
+    tensor_shape->SetShapeVector({0});
+    tensor_->SetShape(tensor_shape);
+  }
 
  private:
   KernelTensor *tensor_;

@@ -45,6 +45,7 @@ class FAScoreAclnnKernelMod : public AclnnKernelMod {
     auto inner_precise = GetFAAttr<int64_t>("inner_precise");
     EmptyKernelTensor empty_tensor;
     empty_tensor.set_dtype_id(outputs[0]->dtype_id());
+    empty_tensor.set_zero_shape();
     auto return_value =
       GEN_EXECUTOR(op_type_, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], nullptr, nullptr, nullptr,
                    inputs[kIndex3], nullptr, scale_value, keep_prob, pre_tokens, next_tokens, head_num, input_layout,
