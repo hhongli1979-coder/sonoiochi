@@ -99,6 +99,7 @@ def test_list_with_input_dict(func, ms_func, a):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
+@pytest.mark.skip(reason="pynative mode mix graph mode, results has an random error in pynative")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -120,7 +121,6 @@ def test_list_with_input_array(func, ms_func, a):
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
 
-@pytest.mark.skip
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard

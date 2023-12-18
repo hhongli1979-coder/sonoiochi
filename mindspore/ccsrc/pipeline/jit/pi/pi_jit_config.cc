@@ -54,6 +54,7 @@ static const std::unordered_map<std::string, bool (GraphJitConfig::*)(PyObject *
   {"strict_trace", &GraphJitConfig::SetBool<GraphJitConfig::kStrictTrace>},
   {"perf_statistics", &GraphJitConfig::SetBool<GraphJitConfig::kPerfStatistics>},
   {"LOG_GRAPH_BREAK", &GraphJitConfig::SetBool<GraphJitConfig::kLogGraphBreak>},
+  {"LOG_PERF", &GraphJitConfig::SetBool<GraphJitConfig::kLogPerf>},
   // kEnableOptimizeForAttrItem
   // kEnableEliminateUnusedOperation
   {"MAX_INLINE_DEPTH", &GraphJitConfig::SetInt<GraphJitConfig::kMaxInlineDepth>},
@@ -63,7 +64,7 @@ static const std::unordered_map<std::string, bool (GraphJitConfig::*)(PyObject *
   {"INFER_PRIMITIVE_MASK", &GraphJitConfig::SetInt<GraphJitConfig::kInferPrimitiveMask>},
   {"INFER_PRIMITIVE_MAX", &GraphJitConfig::SetInt<GraphJitConfig::kInferPrimitiveMax>},
   {"STATIC_GRAPH_BYTECODE_MIN", &GraphJitConfig::SetInt<GraphJitConfig::kStaticGraphBytecodeMin>},
-  {"PERF_STATISTICS_COUNT", &GraphJitConfig::SetInt<GraphJitConfig::kPerfStatisticsCount>},
+    {"PERF_STATISTICS_COUNT", &GraphJitConfig::SetInt<GraphJitConfig::kPerfStatisticsCount>},
   {"PERF_STATISTICS_SCALE_10000X", &GraphJitConfig::SetInt<GraphJitConfig::kPerfStatisticsScale10000x>},
   {"allowed_inline_modules", &GraphJitConfig::AddAllowedInlineModules},
   {"strict_mode_cells", &GraphJitConfig::AddPSJitStrictCells},
@@ -93,6 +94,7 @@ GraphJitConfig::GraphJitConfig() {
   bool_conf[kStrictTrace - kBoolConf] = true;
   bool_conf[kPerfStatistics - kBoolConf] = false;
   bool_conf[kLogGraphBreak - kBoolConf] = false;
+  bool_conf[kLogPerf - kBoolConf] = false;
 
   /*'EnableOptimizeForAttrItem' options must be ensure that multiple calls of the
    *__getattr__, __getitem__ function of the user-defined object do not affect the correctness.
@@ -112,6 +114,32 @@ GraphJitConfig::GraphJitConfig() {
 
   set_conf[kAllowedInlineModules - kStrListConf] = {"mindspore"};
   set_conf[kPSJitStrictCells - kStrListConf] = {};
+}
+
+static py::object GetObjectsMap() {
+  py::str mod_name("mindspore");
+  py::str key_name("<pijit.registry>");
+  // can't import module while the module is deallocated
+  py::object ms = py::reinterpret_steal<py::object>(PyImport_GetModule(mod_name.ptr()));
+  if (ms.ptr() == nullptr || !PyModule_Check(ms.ptr())) {
+    return py::object();
+  }
+  PyObject *registry = PyObject_GetAttr(ms.ptr(), key_name.ptr());
+  if (registry != nullptr) {
+    MS_EXCEPTION_IF_CHECK_FAIL(PyDict_CheckExact(registry), "got duplicate attribute for <pijit.registry>");
+    return py::reinterpret_steal<py::object>(registry);
+  }
+  PyErr_Clear();
+
+  // just set once, module reload will not rewrite attribute.
+  static bool init = false;
+  if (init) {
+    return py::object();
+  }
+  init = true;
+  registry = PyDict_New();
+  PyObject_SetAttr(ms.ptr(), key_name.ptr(), registry);
+  return py::reinterpret_steal<py::object>(registry);
 }
 
 bool GraphJitConfig::AddAllowedInlineModules(PyObject *list) {
@@ -222,6 +250,47 @@ bool GraphJitConfig::CheckJitForbidden(const py::object &code) {
   }
   const auto &s = set_conf[kJitForbidden - kStrListConf];
   return s.find(GetCodeKey(co)) != s.end();
+}
+
+bool GraphJitConfig::AddJitConstexpr(PyObject *list) {
+  py::set constexpr_callable;
+  for (const py::handle &i : py::iter(list)) {
+    if (!PyCallable_Check(i.ptr())) {
+      MS_LOG(WARNING) << "config pijit_constexpr, all values must be function";
+      return false;
+    }
+    constexpr_callable.add(i);
+  }
+  py::object map = GetObjectsMap();
+  if (map.ptr() == nullptr) {
+    return false;
+  }
+  PyDict_SetItemString(map.ptr(), "<constexpr>", constexpr_callable.ptr());
+  return true;
+}
+
+bool GraphJitConfig::CheckJitConstexpr(const py::object &code) {
+  if (code.ptr() == nullptr || !PyCallable_Check(code.ptr())) {
+    return false;
+  }
+  PyTypeObject *tp = Py_TYPE(code.ptr());
+  if (tp->tp_hash == nullptr || tp->tp_hash == PyObject_HashNotImplemented) {
+    return false;
+  }
+  py::object map = GetObjectsMap();
+  if (map.ptr() == nullptr) {
+    return false;
+  }
+  PyObject *set = PyDict_GetItemString(map.ptr(), "<constexpr>");
+  if (set == nullptr) {
+    return false;
+  }
+  int res = PySet_Contains(set, code.ptr());
+  if (res < 0) {
+    PyErr_Clear();
+    return false;
+  }
+  return res;
 }
 
 GraphJitConfig::GraphJitConfig(const py::object &c) {
