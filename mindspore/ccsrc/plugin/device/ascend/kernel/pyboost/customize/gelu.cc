@@ -32,7 +32,7 @@ namespace {
 
 OpPtr GeLuAscendCall(const device::DeviceContext *device_context, const TensorPtr &x_tensor) {
   const auto &add = CREATE_PYBOOST_OP(Add, device_context->device_context_key_.device_name_);
-  add->set_primitive(prim::kPrimAddExt);
+  add->set_primitive(prim::kPrimAdd);
   const auto &div = CREATE_PYBOOST_OP(Div, device_context->device_context_key_.device_name_);
   div->set_primitive(prim::kPrimDiv);
   const auto &erf = CREATE_PYBOOST_OP(Erf, device_context->device_context_key_.device_name_);
@@ -47,8 +47,7 @@ OpPtr GeLuAscendCall(const device::DeviceContext *device_context, const TensorPt
   const auto &sqrt2_tensor = sqrt->Call(std::make_shared<tensor::Tensor>(2, x_tensor->Dtype()));
   auto one_tensor = std::make_shared<tensor::Tensor>(1, x_tensor->Dtype());
   auto half_tensor = std::make_shared<tensor::Tensor>(0.5, x_tensor->Dtype());
-  auto one_scalar = std::make_shared<FP32Imm>(1);
-  const auto &temp = add->Call(erf->Call(div->Call(x_tensor, sqrt2_tensor)), one_tensor, one_scalar);
+  const auto &temp = add->Call(erf->Call(div->Call(x_tensor, sqrt2_tensor)), one_tensor);
   mul_b->Call(mul_a->Call(x_tensor, temp), half_tensor);
   return mul_b;
 }
