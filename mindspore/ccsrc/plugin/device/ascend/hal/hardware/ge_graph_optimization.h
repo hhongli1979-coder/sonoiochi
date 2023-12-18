@@ -33,14 +33,17 @@ class GEGraphOptimization {
   void OptimizeGEGraph(const KernelGraphPtr &graph);
   void OptimizeACLGraph(const KernelGraphPtr &graph);
   void OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr &graph);
+  void OptimizeACLGraphAfterInline(const KernelGraphPtr &graph);
   void UnifyMindIR(const KernelGraphPtr &graph);
   void GEMindIRPass(const KernelGraphPtr &graph) const;
+  void ClearMemo();
 
  private:
   GEGraphOptimization() {}
   ~GEGraphOptimization() = default;
   GEGraphOptimization(const GEGraphOptimization &) = delete;
   GEGraphOptimization &operator=(const GEGraphOptimization &) = delete;
+  std::set<KernelGraphPtr> memo_;
 };
 
 }  // namespace ascend
