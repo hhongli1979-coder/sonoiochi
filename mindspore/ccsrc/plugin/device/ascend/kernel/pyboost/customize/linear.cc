@@ -91,7 +91,7 @@ tensor::TensorPtr LinearAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   if (bias_tensor.has_value()) {
     auto add_op = CREATE_PYBOOST_OP(Add, device_name);
     add_op->set_primitive(prim::kPrimAdd);
-    output = add_op->Call(output, bias_tensor.value(), alpha);
+    output = add_op->Call(output, bias_tensor.value());
     op->set_output_abs(add_op->output_abs());
   } else {
     op->set_output_abs(matmul_op->output_abs());
