@@ -955,7 +955,7 @@ def main():
     # generate pyboost code
     gen_pyboost_code(work_path, safe_load_yaml(ops_yaml_path), safe_load_yaml(doc_yaml_path))
     # generate aclnn kernelmod register
-    generate_aclnn_reg_file(work_path, all_ops_str)
+    #generate_aclnn_reg_file(work_path, all_ops_str)
 
 
 if __name__ == "__main__":
