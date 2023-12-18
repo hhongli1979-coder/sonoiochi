@@ -46,21 +46,20 @@ void GroupNormAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorP
   const int64_t N = shape[0];
   const int64_t C = shape[1];
   const int64_t HxW = std::accumulate(shape.begin() + 2, shape.end(), 1, std::multiplies<int64_t>());
-  runtime::DeviceAddressUtils::CreateInputAddress(op->device_context(), X_tensor, "X_tensor");
-  runtime::DeviceAddressUtils::CreateInputAddress(op->device_context(), gamma_opt_tensor, "gamma_opt_tensor");
-  runtime::DeviceAddressUtils::CreateInputAddress(op->device_context(), beta_opt_tensor, "beta_opt_tensor");
-  PrepareOpOutputs(op->device_context(), op->outputs());
+
+  PyBoostUtils::PrepareOpInputs(op->device_context(), X_tensor, gamma_opt_tensor, beta_opt_tensor);
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->outputs());
   // Async
-  DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>(
     [op, X_tensor, gamma_opt_tensor, beta_opt_tensor, N, C, HxW, num_groups_imm, eps_imm]() {
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
+
       // Malloc for input tensors
-      runtime::DeviceAddressUtils::MallocForInput(device_context, X_tensor, "X_tensor");
-      runtime::DeviceAddressUtils::MallocForInput(device_context, gamma_opt_tensor, "gamma_opt_tensor");
-      runtime::DeviceAddressUtils::MallocForInput(device_context, beta_opt_tensor, "beta_opt_tensor");
+      PyBoostUtils::MallocOpInputs(device_context, X_tensor, gamma_opt_tensor, beta_opt_tensor);
       // Malloc for output tensors
-      MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+
       auto stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
       LAUNCH_ACLNN(aclnnGroupNorm, device_context, stream_ptr, X_tensor, gamma_opt_tensor, beta_opt_tensor, N, C, HxW,
                    num_groups_imm, eps_imm, outputs[0], outputs[1], outputs[2]);
