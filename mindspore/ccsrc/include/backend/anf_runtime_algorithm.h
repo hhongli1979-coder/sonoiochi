@@ -106,6 +106,12 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static TypeId GetOutputDeviceDataType(const AnfNodePtr &node, size_t output_idx);
   // get input select data type of anf node
   static TypeId GetInputDeviceDataType(const AnfNodePtr &node, size_t input_idx);
+  // do inline
+  static AnfNodePtr DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
+                             const AnfNodePtrList &func_graph_args, const ScopePtr &scope,
+                             const uint32_t &target_graph_id,
+                             const std::map<session::AnfWithOutIndex, session::AnfWithOutIndex> &ref_map,
+                             const KernelGraphPtr &graph);
   // get output select data type from prev node,input_index is the input index of current node related to prev node
   static TypeId GetPrevNodeOutputDeviceDataType(const AnfNodePtr &anf_node, size_t input_idx);
   // get output device addr of anf_node
