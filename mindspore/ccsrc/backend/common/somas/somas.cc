@@ -119,6 +119,18 @@ bool Somas::IsSupportSomas(const session::KernelGraph &graph) const {
 
   auto &execution_order = graph.execution_order();
   for (auto &kernel : execution_order) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(kernel) || common::AnfAlgo::IsDynamicSequence(kernel);
+    auto is_dynamic_value = common::AnfAlgo::IsDynamicValue(kernel);
+    if (is_dynamic_shape || is_dynamic_value) {
+      MS_LOG(WARNING) << "Somas can't allocate graph with dynamic shape or dynamic value now.";
+      return false;
+    }
+    auto is_back_off = AnfAlgo::IsKernelSelectBackoffOp(kernel);
+    if (is_back_off) {
+      MS_LOG(WARNING) << "Somas can't allocate graph with back off op now.";
+      return false;
+    }
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
     if ((kernel_name == kRpcSendOpName) || (kernel_name == kRpcRecvOpName)) {
       MS_LOG(WARNING) << "Somas can't allocate graph with rpc op now.";
@@ -802,14 +814,13 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
       if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
         continue;
       }
-      auto index = AnfAlgo::GetInputKernelIdxByGraphIdx(kernel, i);
       size_t input_size = 0;
-      if (index >= input_size_list.size()) {
-        MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << index
+      if (i >= input_size_list.size()) {
+        MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << i
                      << " greater than the size of input_size_list: " << input_size_list.size()
                      << ", so use 0 as parameter size.";
       } else {
-        input_size = input_size_list.at(index);
+        input_size = input_size_list.at(i);
       }
       auto parameter =
         GetSomasParameter(prenode_index.first, prenode_index.second, input_size, kernel->fullname_with_scope());
