@@ -50,12 +50,13 @@ void GEGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph) {
   MS_LOG(DEBUG) << "Status record: end optimize ge graph. graph id: " << graph->graph_id();
 }
 
-void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph) {
+void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (memo_.find(graph) != memo_.end()) {
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(graph) != memo->end()) {
     return;
   }
-  memo_.insert(graph);
+  memo->insert(graph);
   MS_LOG(DEBUG) << "Status record: start optimize acl graph. graph id: " << graph->graph_id();
   // empty graph dont entry to backend
   if (graph->execution_order().empty()) {
@@ -67,17 +68,19 @@ void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph) {
   opt::AscendUnfoldInputsForSpecialNodes(graph);
   opt::GEBackendOptimizeACL(graph);
   for (auto &child_graph : graph->child_graph_order()) {
-    OptimizeACLGraph(child_graph.lock());
+    OptimizeACLGraph(child_graph.lock(), memo);
   }
   MS_LOG(DEBUG) << "Status record: end optimize acl graph. graph id: " << graph->graph_id();
 }
 
-void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr &graph) {
+void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr &graph,
+                                                            std::set<KernelGraphPtr> *const memo) {
   MS_EXCEPTION_IF_NULL(graph);
-  if (memo_.find(graph) != memo_.end()) {
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(graph) != memo->end()) {
     return;
   }
-  memo_.insert(graph);
+  memo->insert(graph);
   MS_LOG(DEBUG) << "Status record: start optimize acl graph after kernel select. graph id: " << graph->graph_id();
   // empty graph dont entry to backend
   if (graph->execution_order().empty()) {
@@ -88,7 +91,7 @@ void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr
   }
   opt::GEBackendOptimizeACLAfterKernelSelect(graph);
   for (auto &child_graph : graph->child_graph_order()) {
-    OptimizeACLGraphAfterKernelSelect(child_graph.lock());
+    OptimizeACLGraphAfterKernelSelect(child_graph.lock(), memo);
   }
   MS_LOG(DEBUG) << "Status record: end optimize acl graph after kernel select. graph id: " << graph->graph_id();
 }
@@ -120,8 +123,6 @@ void GEGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
 }
 
 void GEGraphOptimization::GEMindIRPass(const KernelGraphPtr &graph) const { opt::GEUnifyMindIR(graph); }
-
-void GEGraphOptimization::ClearMemo() { memo_.clear(); }
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
