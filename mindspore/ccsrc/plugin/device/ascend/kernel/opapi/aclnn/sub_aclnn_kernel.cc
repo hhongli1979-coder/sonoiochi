@@ -35,7 +35,6 @@ bool SubAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vec
   RunOp(stream_ptr, workspace);
   return true;
 }
-
-// MS_ACLLNN_KERNEL_FACTORY_REG(Sub, SubAscend);
+MS_ACLLNN_KERNEL_FACTORY_REG(Sub, SubAscend);
 }  // namespace kernel
 }  // namespace mindspore

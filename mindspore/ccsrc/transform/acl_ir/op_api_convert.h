@@ -422,6 +422,16 @@ inline aclScalar *ConvertType(const ScalarPtr &value) {
     converter.ConvertValue(value, AttrDeclType<float>(), &acl_scalar);
   } else if (value->isa<Int32Imm>()) {
     converter.ConvertValue(value, AttrDeclType<int32_t>(), &acl_scalar);
+  } else if (value->isa<FP64Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<double>(), &acl_scalar);
+  } else if (value->isa<Int64Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<int64_t>(), &acl_scalar);
+  } else if (value->isa<Int16Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<int16_t>(), &acl_scalar);
+  } else if (value->isa<Int8Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<int8_t>(), &acl_scalar);
+  } else if (value->isa<UInt8Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<uint8_t>(), &acl_scalar);
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << value->ToString();
   }
@@ -555,6 +565,10 @@ void ReleaseConvertTypes(const Tuple &t) {
       out = std::make_shared<FP32Imm>(static_cast<float>(num));             \
       break;                                                                \
     }                                                                       \
+    case kNumberTypeBFloat16: {                                             \
+      out = std::make_shared<FP32Imm>(static_cast<float>(num));             \
+      break;                                                                \
+    }                                                                       \
     case kNumberTypeFloat16: {                                              \
       out = std::make_shared<FP32Imm>(static_cast<float>(num));             \
       break;                                                                \
@@ -571,12 +585,28 @@ void ReleaseConvertTypes(const Tuple &t) {
       out = std::make_shared<Int16Imm>(static_cast<int16_t>(num));          \
       break;                                                                \
     }                                                                       \
+    case kNumberTypeUInt16: {                                               \
+      out = std::make_shared<UInt16Imm>(static_cast<uint16_t>(num));        \
+      break;                                                                \
+    }                                                                       \
+    case kNumberTypeUInt8: {                                                \
+      out = std::make_shared<UInt8Imm>(static_cast<uint8_t>(num));          \
+      break;                                                                \
+    }                                                                       \
     case kNumberTypeInt32: {                                                \
       out = std::make_shared<Int32Imm>(static_cast<int>(num));              \
       break;                                                                \
     }                                                                       \
+    case kNumberTypeUInt32: {                                               \
+      out = std::make_shared<UInt32Imm>(static_cast<uint32_t>(num));        \
+      break;                                                                \
+    }                                                                       \
     case kNumberTypeInt64: {                                                \
       out = std::make_shared<Int64Imm>(static_cast<int64_t>(num));          \
+      break;                                                                \
+    }                                                                       \
+    case kNumberTypeUInt64: {                                               \
+      out = std::make_shared<UInt64Imm>(static_cast<uint64_t>(num));        \
       break;                                                                \
     }                                                                       \
     case kNumberTypeBool: {                                                 \
