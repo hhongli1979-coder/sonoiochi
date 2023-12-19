@@ -121,7 +121,7 @@ std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const 
   MS_EXCEPTION_IF_NULL(mem_buf);
   if (mem_buf->size_ < total_size) {
     DumpDynamicMemPoolDebugInfo();
-    MS_LOG(EXCEPTION) << "The size of membuf is less than total_size.";
+    MS_LOG(EXCEPTION) << "The size of membuf is less than total size.";
   }
   auto rest_size = mem_buf->size_ - total_size;
   (void)mem_block->block_all_mem_buf_map_.erase(iter);
