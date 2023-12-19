@@ -500,7 +500,7 @@ def convert_cell_list_to_sequence(obj):
     if not hasattr(obj, "__cell_as_list__"):
         raise TypeError(f"Obj should be nn.CellList, but got {obj}")
     if not hasattr(obj, "_cells"):
-        raise AttributeError(f"nn.CellList or nn.ModuleList is missing _cells property.")
+        raise AttributeError(f"nn.CellList is missing _cells property.")
     cells = getattr(obj, "_cells")
     return list(cells.values())
 

@@ -86,6 +86,7 @@ enum ExceptionType {
   NotImplementedError,
   IndentationError,
   RuntimeWarning,
+  ConfigurationError,
 };
 
 static const inline std::map<std::string, ExceptionType> exception_types_map = {
@@ -110,7 +111,8 @@ static const inline std::map<std::string, ExceptionType> exception_types_map = {
   {"RuntimeError", RuntimeError},
   {"NotImplementedError", NotImplementedError},
   {"IndentationError", IndentationError},
-  {"RuntimeWarning", RuntimeWarning}};
+  {"RuntimeWarning", RuntimeWarning},
+  {"ConfigurationError", ConfigurationError}};
 
 static inline std::string SupportedExceptionsToString() {
   std::ostringstream oss;
