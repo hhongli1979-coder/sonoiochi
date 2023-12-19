@@ -1,0 +1,10 @@
+diff a/tests/st/dyn_shape_dev/test_softmax.py b/tests/st/dyn_shape_dev/test_softmax.py	(rejected hunks)
+@@ -180,7 +180,7 @@ def test_softmax_dynamic_backward_shape(mode):
+ 
+ # 鍙嶅悜鍔ㄦ€乻hape鏈夊叕鍏遍棶棰橈紝寰呰В鍐冲悗鍐嶆斁寮€鐢ㄤ緥
+ @pytest.mark.skip
+-@pytest.mark.level0
++@pytest.mark.level1
+ @pytest.mark.env_onecard
+ @pytest.mark.platform_x86_cpu
+ @pytest.mark.platform_x86_gpu_training
