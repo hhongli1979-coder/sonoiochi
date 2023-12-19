@@ -119,8 +119,13 @@ void SetAclOpPrecisionMode() {
   }
 }
 
-void SelectKernel(const KernelGraphPtr &kernel_graph) {
+void SelectKernel(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *const memo) {
   // select kernel
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(kernel_graph) != memo->end()) {
+    return;
+  }
+  memo->insert(kernel_graph);
   bool enable_aclnn = !kernel_graph->is_from_single_op();
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
@@ -135,7 +140,7 @@ void SelectKernel(const KernelGraphPtr &kernel_graph) {
     kernel_graph->SetKernelObjectTypesForUnrealNodes();
   }
   for (auto &child_graph : kernel_graph->child_graph_order()) {
-    SelectKernel(child_graph.lock());
+    SelectKernel(child_graph.lock(), memo);
   }
 }
 
@@ -217,11 +222,13 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     return;
   }
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 0);
-  GEGraphOptimization::GetInstance().ClearMemo();
-  GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
-  SelectKernel(kernel_graph);
-  GEGraphOptimization::GetInstance().ClearMemo();
-  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph);
+  std::set<KernelGraphPtr> memo;
+  GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph, &memo);
+  memo.clear();
+  SelectKernel(kernel_graph, &memo);
+  memo.clear();
+  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph, &memo);
+  memo.clear();
   InlineSubGraph(kernel_graph);
   OptimizeExecutionOrder(NOT_NULL(graph));
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
