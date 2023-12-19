@@ -1,0 +1,10 @@
+diff a/tests/st/graph_syntax/test_tensor_slice.py b/tests/st/graph_syntax/test_tensor_slice.py	(rejected hunks)
+@@ -17,7 +17,7 @@ from mindspore import Tensor, context, nn
+ from mindspore.common import dtype as mstype
+ 
+ 
+-@pytest.mark.level1
++@pytest.mark.level2
+ @pytest.mark.platform_x86_gpu_training
+ @pytest.mark.platform_arm_ascend_training
+ @pytest.mark.platform_x86_ascend_training
