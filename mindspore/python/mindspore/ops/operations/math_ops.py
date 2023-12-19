@@ -38,7 +38,7 @@ from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, Reduc
                              Greater, GreaterEqual, Gcd, LogicalNot, LogicalAnd, LogicalOr,
                              LogicalXor, Cos, ACos, Sin, Asin, Abs, Round, Atan, Atanh, Atan2,
                              LinSpace, MatrixDeterminant, LogMatrixDeterminant, Erfinv, Conj,
-                             Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky,
+                             Real, Imag, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky,
                              FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, CumProd,
                              CumSum, Less, LessEqual, Diagonal)
 
@@ -3810,40 +3810,6 @@ class ComplexAbs(Primitive):
     def __init__(self):
         """Initialize ComplexAbs"""
         self.init_prim_io_names(inputs=['x'], outputs=['y'])
-
-
-class Imag(Primitive):
-    """
-    Returns a new tensor containing imaginary value of the input.
-    If input is real, it is returned zeros.
-
-    Inputs:
-        - **input** (Tensor) - The input tensor.
-
-    Outputs:
-        Tensor, the shape is the same as the input.
-
-    Raises:
-       TypeError: If the input is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.asarray(np.complex(1.3+0.4j)), mindspore.complex64)
-        >>> imag = ops.Imag()
-        >>> output = imag(x)
-        >>> print(output)
-        0.4
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize Imag"""
-        self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
 class Trunc(Primitive):
