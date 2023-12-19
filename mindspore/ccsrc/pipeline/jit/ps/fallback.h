@@ -20,6 +20,7 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <unordered_map>
 
 #include "ir/anf.h"
 #include "ir/dtype/type.h"
@@ -39,11 +40,13 @@ AnfNodePtr GeneratePyExecuteNodeWithScriptSrc(const FuncGraphPtr &func_graph, co
                                               const AnfNodePtrList &node_inputs, std::string script_str);
 void SetNodeExprSrc(const AnfNodePtr &node, const std::string &expr_src);
 std::string GetNodeExprSrc(const AnfNodePtr &node);
+std::string ConvertToRealStr(const std::string &target);
 std::string GeneratePyExecuteScriptForBinOrComp(const std::string &left, const std::string &right,
                                                 const std::string &op);
 std::string GeneratePyExecuteScriptForUnary(const std::string &operand, const std::string &op);
 std::string GeneratePyExecuteScriptForSubscript(const std::string &value, const std::string &slice, bool is_slice);
 std::string GeneratePyExecuteScriptForCallNode(const AnfNodePtr &call_node, const std::string &name_id);
+std::string GeneratePyExecuteScriptForFuncNode(const std::string &func_str);
 
 // Create a PyExecute CNode by old node or debug_info.
 CNodePtr CreatePyExecuteCNode(const FuncGraphPtr &fg, const AnfNodePtr &script, const AnfNodePtr &keys,
@@ -54,12 +57,26 @@ CNodePtr CreatePyExecuteCNodeInOrder(const FuncGraphPtr &fg, const AnfNodePtr &s
                                      const AnfNodePtr &values, const NodeDebugInfoPtr &debug_info);
 CNodePtr CreatePyExecuteCNodeInOrder(const AnfNodePtr &orig_node, const AnfNodePtr &script, const AnfNodePtr &keys,
                                      const AnfNodePtr &values);
+// Create a PyInterpret CNode by old node or debug_info.
+CNodePtr CreatePyInterpretCNode(const FuncGraphPtr &fg, const std::string &script_text,
+                                const py::object &global_dict_obj, const AnfNodePtr &local_dict_node,
+                                const NodeDebugInfoPtr &debug_info);
+CNodePtr CreatePyInterpretCNodeInOrder(const FuncGraphPtr &fg, const std::string &script_text,
+                                       const py::object &global_dict_obj, const AnfNodePtr &local_dict_node,
+                                       const NodeDebugInfoPtr &debug_info);
 void SetPyObjectToLocalVariable(const std::string &key, const py::object &value);
 AnfNodePtr ConvertPyObjectToPyExecute(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                       const AnfNodePtr &node, bool replace);
 AnfNodePtr ConvertPyObjectToPyInterpret(const FuncGraphPtr &fg, const std::string &key, const py::object value,
                                         const AnfNodePtr &node, bool replace);
 AnfNodePtr ConvertMsClassObjectToPyExecute(const FuncGraphPtr &fg, const ValuePtr &value, const AnfNodePtr &node);
+
+// Create primitive cnode to PyInterpret/PyExecute node with specific function name.
+AnfNodePtr ConvertCNodeToPyInterpretForPrim(const CNodePtr &cnode, const string &name);
+AnfNodePtr ConvertCNodeToPyExecuteForPrim(const CNodePtr &cnode, const string &name);
+
+// Convert GetAttr node to PyInterpret/PyExecute.
+AnfNodePtr ConvertGetAttrNodeToPyInterpret(const FuncGraphPtr &fg, const CNodePtr &cnode, const std::string &name);
 
 using FormatedVariableTypeFunc = std::function<TypePtr(const std::string &)>;
 
@@ -86,8 +103,6 @@ void AttachPyObjToAbs(const AbstractBasePtr &abs, const py::object &obj, bool cr
 void SetPyObjectToNode(const AnfNodePtr &node, const py::object &obj);
 bool HasPyObjectInNode(const AnfNodePtr &node);
 py::object GetPyObjectFromNode(const AnfNodePtr &node);
-
-AnfNodePtr ConvertCNodeToPyExecuteForPrim(const CNodePtr &cnode, const string &name);
 
 template <typename T>
 bool HasRealType(const std::shared_ptr<T> &owner) {
@@ -119,8 +134,9 @@ std::shared_ptr<U> GetRealShape(const std::shared_ptr<T> &owner) {
   return owner->template user_data<U>("__py_execute_real_shape__");
 }
 
-AnfNodePtr GenerateOnesOrZerosLikeNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input,
-                                       const std::string &type);
+AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_graph, const AnfNodePtrList &node_inputs,
+                                                    const py::object &meta_obj, const TypePtrList &types,
+                                                    const std::string &name);
 }  // namespace fallback
 
 namespace raiseutils {
