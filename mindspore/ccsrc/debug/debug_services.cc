@@ -464,10 +464,10 @@ bool DebugServices::CompareCurrentRootGraph(uint32_t id) const {
   MS_EXCEPTION_IF_NULL(debugger);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_target = ms_context->GetDeviceType();
   auto cur_root_graph_id = debugger->GetCurrentRootGraphId();
-  if ((device_target == kGPUDevice && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) ||
-      device_target == kAscendDevice) {
+  if ((device_target == device::DeviceType::kGPU && MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) ||
+      device_target == device::DeviceType::kAscend) {
     if (cur_root_graph_id != id) {
       return false;
     }

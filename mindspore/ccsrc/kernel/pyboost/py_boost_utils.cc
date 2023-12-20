@@ -34,7 +34,7 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 namespace {
-std::unordered_map<std::string, DeviceContext *> g_device_contexts;
+std::unordered_map<device::DeviceType, DeviceContext *> g_device_contexts;
 
 void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const AbstractBasePtr &abstract_tensor,
                   std::vector<tensor::TensorPtr> *outputs) {
@@ -77,7 +77,7 @@ void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vect
   }
 }
 
-DeviceContext *PyBoostUtils::GetDeviceContext(const std::string &device_type) {
+DeviceContext *PyBoostUtils::GetDeviceContext(const device::DeviceType &device_type) {
   auto iter = g_device_contexts.find(device_type);
   if (iter != g_device_contexts.end()) {
     return iter->second;
@@ -100,8 +100,8 @@ void PyBoostUtils::ChildAfterFork() {
   g_device_contexts.clear();
 }
 
-bool PyBoostUtils::IsKernelModRegistered(const std::string &device_name, const std::string &op_name) {
-  return PyboostKernelExtraFuncFactory::GetInstance().IsKernelModRegistered(device_name, op_name);
+bool PyBoostUtils::IsKernelModRegistered(const device::DeviceType &device_type, const std::string &op_name) {
+  return PyboostKernelExtraFuncFactory::GetInstance().IsKernelModRegistered(device_type, op_name);
 }
 
 kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
@@ -109,10 +109,10 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
                                                    const std::vector<KernelTensor *> &inputs,
                                                    const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(device_context);
-  const auto &device_name = device_context->device_context_key().device_name_;
+  const auto &device_type = device_context->device_context_key().device_type_;
 
   auto &cache_helper = kernel::KernelModCache::GetInstance();
-  const auto &key = cache_helper.GetKernelModKey(op_name, device_name, inputs);
+  const auto &key = cache_helper.GetKernelModKey(op_name, device_type, inputs);
   auto kernel_mod = cache_helper.GetKernelMod(key);
   if (kernel_mod == nullptr) {
     kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
@@ -123,7 +123,7 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
       MS_LOG(EXCEPTION) << "KernelMod Init Failed: " << op_name;
     }
     cache_helper.SetCache(key, kernel_mod);
-    PyboostKernelExtraFuncFactory::GetInstance().SetThreadPool(device_name, kernel_mod);
+    PyboostKernelExtraFuncFactory::GetInstance().SetThreadPool(device_type, kernel_mod);
   }
 
   return kernel_mod;
@@ -142,13 +142,13 @@ DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &devic
   GilReleaseWithCheck gil_release;
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {old_device_address->device_name(), old_device_address->device_id()});
+    {old_device_address->GetDeviceType(), old_device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(storage_info->shape);
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, Format::DEFAULT_FORMAT, old_device_address->type_id(), storage_info->shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(storage_info->shape));
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -187,7 +187,7 @@ void PyBoostUtils::CreateOutputTensor(DeviceContext *device_context, const tenso
   // Create view output address
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
-    output_tensor->shape(), device_context->device_context_key().device_name_,
+    output_tensor->shape(), device_context->device_context_key().device_type_,
     device_context->device_context_key().device_id_);
   kernel_tensor->set_tensor_storage_info(storage_info);
   kernel_tensor->set_size(input_device_address->GetSize());
@@ -295,7 +295,7 @@ device::DeviceAddressPtrList PyBoostUtils::CreateWorkSpaceDeviceAddress(const Ke
   for (const auto workspace_size : workspace_sizes) {
     auto kernel_tensor = std::make_shared<KernelTensor>(
       nullptr, workspace_size, Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_LOG(DEBUG) << "Create workspace for op: " << op_name << " addr: " << device_address;
     MS_EXCEPTION_IF_NULL(device_address);
@@ -467,7 +467,7 @@ std::pair<bool, KernelAttr> PyBoostUtils::SelectKernel(const std::vector<Abstrac
 }
 
 tensor::TensorPtr PyBoostUtils::CastTensor(const tensor::TensorPtr &tensor, const TypeId &type_id,
-                                           const std::string &device_target) {
+                                           const device::DeviceType &device_target) {
   if (tensor->Dtype()->type_id() == type_id) {
     return tensor;
   }
@@ -479,7 +479,7 @@ tensor::TensorPtr PyBoostUtils::CastTensor(const tensor::TensorPtr &tensor, cons
 
 std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor::TensorPtr> &tensors,
                                                         const std::vector<TypeId> &type_id_list,
-                                                        const std::string &device_target) {
+                                                        const device::DeviceType &device_target) {
   if (tensors.size() != type_id_list.size()) {
     MS_LOG(EXCEPTION) << "before cast tensor output size is not equal after cast";
   }
@@ -492,7 +492,7 @@ std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor
 }
 
 std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor::TensorPtr> &tensors, TypeId type_id,
-                                                        const std::string &device_target) {
+                                                        const device::DeviceType &device_target) {
   // tuple input
   std::vector<tensor::TensorPtr> output_tensors;
   for (size_t i = 0; i < tensors.size(); ++i) {

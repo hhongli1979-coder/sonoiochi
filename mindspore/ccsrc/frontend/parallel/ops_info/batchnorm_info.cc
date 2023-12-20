@@ -295,10 +295,11 @@ void BatchNormInfo::InferReplaceOps() {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto backend = ms_context->GetDeviceType();
 
-  if (backend != kAscendDevice && backend != kDavinciDevice) {
-    MS_LOG(INFO) << name_ << ": The backend is " << backend << ", it does not support SyncBatchNorm operator";
+  if (backend != device::DeviceType::kAscend) {
+    MS_LOG(INFO) << name_ << ": The backend is " << device::GetDeviceNameByType(backend)
+                 << ", it does not support SyncBatchNorm operator";
     return;
   }
   const size_t InputNumUpperBound = 5;

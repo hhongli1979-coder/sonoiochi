@@ -99,7 +99,7 @@ TuplePtr MaxPoolWithArgmaxV2InferType(const PrimitivePtr &prim, const std::vecto
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   TypePtr argmax_dtype;
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (context->GetDeviceType() == device::DeviceType::kAscend) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("input", input_args[0]->GetType(), {kFloat16}, prim->name());
     auto number_type = GetValue<int64_t>(prim->GetAttr(kArgmaxType));
     if (number_type != kAiCoreNumTypeInt64) {
@@ -173,7 +173,7 @@ abstract::TupleShapePtr MaxPoolWithArgmaxV2InferShape(const PrimitivePtr &prim,
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+  if (context->GetDeviceType() == device::DeviceType::kAscend &&
       std::any_of(dilation.begin(), dilation.end(), [](const int64_t &value) { return value != 1; })) {
     MS_EXCEPTION(ValueError) << "While running in Ascend, the attribute of `dilation` of '" << prim->name()
                              << "' is required to be all one, but got (" << dilation[kAttrH] << ", " << dilation[kAttrW]

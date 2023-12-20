@@ -380,7 +380,7 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   }
@@ -477,7 +477,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
       MS_EXCEPTION_IF_NULL(sub_abstract);
       const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
         sub_abstract->BuildShape(), sub_abstract->BuildType(), sub_abstract->BuildValue(), nullptr, size,
-        kOpFormat_DEFAULT, type_id, ShapeVector(), device_context->device_context_key().device_name_,
+        kOpFormat_DEFAULT, type_id, ShapeVector(), device_context->device_context_key().device_type_,
         device_context->device_context_key().device_id_);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
       address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -486,7 +486,7 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
     // Create device tensor.
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {node, front_node_with_index.second}, nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   }
@@ -1002,11 +1002,11 @@ void ControlNodeParser::Parse(const std::vector<AnfNodePtr> &control_nodes, cons
   // Fetch default device context.
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_name = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   DeviceContext *default_context = nullptr;
   if (device_contexts.empty()) {
-    default_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    default_context =
+      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({context_ptr->GetDeviceType(), device_id});
   } else {
     default_context = device_contexts[0];
   }

@@ -1823,7 +1823,7 @@ void GraphScheduler::LinkDataArrowForCopyActor(AbstractActor *const from_actor, 
       const auto &pre_kernel_tensor = pre_device_tensor->kernel_tensor();
       const auto new_kernel_tensor = pre_kernel_tensor->CloneKernelTensor();
       MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-      new_kernel_tensor->set_device_name(to_device_context->device_context_key().device_name_);
+      new_kernel_tensor->set_device_type(to_device_context->device_context_key().device_type_);
       new_kernel_tensor->set_device_id(to_device_context->device_context_key().device_id_);
       new_kernel_tensor->set_device_ptr(nullptr);
 
@@ -2555,8 +2555,7 @@ void GraphScheduler::LinkDeviceTensorStoreForAutoMonadActor(const std::vector<Ab
                                      : device_tensors[0];
       MS_EXCEPTION_IF_NULL(another_device_tensor);
       const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device::GetDeviceNameByType(another_device_tensor->GetDeviceType()),
-         input_device_context->device_context_key().device_id_});
+        {another_device_tensor->GetDeviceType(), input_device_context->device_context_key().device_id_});
       MS_EXCEPTION_IF_NULL(another_device_context);
       (void)copy_actor->device_contexts_.emplace_back(another_device_context);
 
@@ -2654,7 +2653,7 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      device_tensor->host_shape(), device_context->device_context_key().device_name_,
+      device_tensor->host_shape(), device_context->device_context_key().device_type_,
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -2703,7 +2702,7 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-      device_tensor->host_shape(), device_context->device_context_key().device_name_,
+      device_tensor->host_shape(), device_context->device_context_key().device_type_,
       device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(device_tensor->stream_id());
     auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -2763,7 +2762,7 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
 
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, index}, nullptr, sub_device_tensor->GetSize(), sub_device_tensor->format(),
-      sub_device_tensor->type_id(), sub_device_tensor->host_shape(), device_context->device_context_key().device_name_,
+      sub_device_tensor->type_id(), sub_device_tensor->host_shape(), device_context->device_context_key().device_type_,
       device_context->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));

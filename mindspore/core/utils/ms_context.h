@@ -26,6 +26,7 @@
 #include <vector>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
+#include "utils/device_type.h"
 
 namespace mindspore {
 enum MsBackendPolicy {
@@ -59,11 +60,8 @@ const char kDeviceUnDefined[] = "DeviceUnDefined";
 const char kCPUDevice[] = "CPU";
 const char kGPUDevice[] = "GPU";
 const char kAscendDevice[] = "Ascend";
-const char kAscendVM[] = "AscendVM";
-const char kDavinciInferenceDevice[] = "AscendInference";
 const char kDavinciMultiGraphInferenceDevice[] = "AscendMultiGraphInference";
 const char kGpuInferenceDevice[] = "GpuInference";
-const char kDavinciDevice[] = "Davinci";
 const char KNpuLog[] = "_npu_log";
 const char kTraining[] = "training";
 const unsigned int MAX_CALL_DEPTH_DEFAULT = 1000;
@@ -74,7 +72,7 @@ constexpr auto kAscendVersion910 = "ascend910";
 constexpr auto kAscendVersion910b = "ascend910b";
 constexpr auto kAscendVersion910c = "ascend910c";
 
-const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
+const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice};
 // The default max available device memory is 1024GB.
 const float kDefaultMaxDeviceMemory = 1024;
 // The default memory pool block size is 1.0G.
@@ -128,6 +126,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_MEMORY_OPTIMIZE_LEVEL,
   MS_CTX_SAVE_GRAPHS_FLAG,
   MS_CTX_JIT_SYNTAX_LEVEL,
+  MS_CTX_DEVICE_TARGET_ENUM,
   MS_CTX_TYPE_INT_END,
 
   // parameter of type uint32
@@ -266,6 +265,7 @@ class MS_CORE_API MsContext {
   enum CellReuseLevel CellReuseLevel() const { return cell_reuse_level_; }
 
   bool IsKByKExecutorMode() const;
+  device::DeviceType GetDeviceType() const;
 
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }
 
@@ -385,7 +385,7 @@ inline void MsContext::increase_param<uint32_t>(MsCtxParam param) {
   uint32_params_[param - MS_CTX_TYPE_UINT32_BEGIN]++;
 }
 
-// decreate method implementation for type uint32_t
+// decrease method implementation for type uint32_t
 template <>
 inline void MsContext::decrease_param<uint32_t>(MsCtxParam param) {
   uint32_params_[param - MS_CTX_TYPE_UINT32_BEGIN]--;

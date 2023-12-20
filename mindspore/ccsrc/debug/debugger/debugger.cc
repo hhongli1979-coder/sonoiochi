@@ -97,11 +97,11 @@ Debugger::Debugger()
   CheckDebuggerEnabledParam();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  MS_LOG(INFO) << "Debugger got device_target: " << device_target;
+  auto device_target = ms_context->GetDeviceType();
+  MS_LOG(INFO) << "Debugger got device_target: " << device::GetDeviceNameByType(device_target);
   if (!CheckDebuggerEnabled()) {
     return;
-  } else if (device_target == kCPUDevice) {
+  } else if (device_target == device::DeviceType::kCPU) {
     MS_LOG(WARNING) << "Not enabling debugger. Debugger does not support CPU.";
   } else {
     // configure partial memory reuse
@@ -478,7 +478,7 @@ void Debugger::SendMultiGraphsAndClear(const KernelGraphPtr &graph_ptr) {
 uint32_t Debugger::GetRankID() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_target = ms_context->GetDeviceType();
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   const auto &device_context =
     device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});

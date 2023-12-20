@@ -49,10 +49,9 @@ TypePtr InvertInferType(const PrimitivePtr &primitive, const std::vector<Abstrac
   auto input_type = input_args[0]->GetType();
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  auto device_type = context->GetDeviceType();
   std::set<TypePtr> valid_types{};
-  if (is_gpu || is_cpu) {
+  if (device_type == device::DeviceType::kGPU || device_type == device::DeviceType::kCPU) {
     valid_types = {kInt8, kInt16, kInt32, kInt64, kUInt8, kUInt16, kUInt32, kUInt64};
   } else {
     valid_types = {kInt16, kUInt16};

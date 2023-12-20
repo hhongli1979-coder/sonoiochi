@@ -72,8 +72,7 @@ class AllReduceInfer : public abstract::OpInferBase {
     const std::set<TypePtr> target_dtypes = common_valid_types_with_bool;
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
-    auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-    if (!is_ascend) {
+    if (context_ptr->GetDeviceType() != device::DeviceType::kAscend) {
       (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, target_dtypes, prim_name);
     } else {
       (void)CheckAndConvertUtils::CheckTensorTypeValid("x", x_type, default_target_dtypes, prim_name);

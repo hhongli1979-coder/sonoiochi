@@ -148,12 +148,10 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   // Create output kernel tensor for node using node's shape, type and value,
   // and set device information to kernel tensor.
-  static KernelTensorPtr CreateOutputKernelTensorWithDeviceInfo(const AnfWithOutIndex &node_with_index,
-                                                                void *const device_ptr, size_t size,
-                                                                const string &format, TypeId dtype_id,
-                                                                const ShapeVector &host_shape,
-                                                                const std::string &device_name, uint32_t device_id,
-                                                                const UserDataPtr &user_data = nullptr);
+  static KernelTensorPtr CreateOutputKernelTensorWithDeviceInfo(
+    const AnfWithOutIndex &node_with_index, void *const device_ptr, size_t size, const string &format, TypeId dtype_id,
+    const ShapeVector &host_shape, const device::DeviceType &device_type, uint32_t device_id,
+    const UserDataPtr &user_data = nullptr);
 
   // Get all input memory size list for node.
   static std::vector<size_t> GetNodeInputSizeList(const AnfNodePtr &node);

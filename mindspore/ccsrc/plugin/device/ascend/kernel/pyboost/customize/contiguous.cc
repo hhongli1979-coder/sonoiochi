@@ -32,7 +32,7 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
     return output_tensor;
   }
 
-  auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
+  auto copy_op = CREATE_PYBOOST_OP(Copy, device::DeviceType::kAscend);
   output_tensor = copy_op->Call(input_tensor);
   op->set_input_abs(copy_op->input_abs());
   op->set_outputs(copy_op->outputs());

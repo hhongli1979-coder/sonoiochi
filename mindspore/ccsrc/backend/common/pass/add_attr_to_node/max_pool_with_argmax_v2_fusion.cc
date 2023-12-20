@@ -28,7 +28,7 @@ const AnfNodePtr MaxPoolWithArgmaxV2FusionProcess(const FuncGraphPtr &graph, con
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (context_ptr->GetDeviceType() == device::DeviceType::kAscend) {
     constexpr int64_t kAiCoreNumTypeInt32 = 3;
     common::AnfAlgo::SetNodeAttr("argmax_type", MakeValue(kAiCoreNumTypeInt32), cnode);
   }

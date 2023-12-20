@@ -32,6 +32,7 @@
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/tensor_future.h"
 #include "ops/op_def.h"
+#include "utils/device_type.h"
 
 namespace mindspore {
 namespace pynative {
@@ -48,7 +49,7 @@ struct BaseOpRunInfo {
   size_t stream_id{kDefaultStreamIndex};
   std::string op_name;
   std::string next_op_name;
-  std::string device_target = "Unknown";
+  device::DeviceType device_target{device::DeviceType::kUnknown};
 #if defined(__APPLE__)
   int next_input_index = 0;
 #else

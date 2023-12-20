@@ -154,7 +154,7 @@ Status Task::Run() {
 Status Task::Join(WaitFlag blocking) {
 #ifdef WITH_BACKEND
   RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
-  std::string device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_target = MsContext::GetInstance()->GetDeviceType();
 #endif
   if (running_) {
     RETURN_UNEXPECTED_IF_NULL(MyTaskGroup());
@@ -182,7 +182,7 @@ Status Task::Join(WaitFlag blocking) {
           }
           interrupt_svc->InterruptAll();
 #ifdef WITH_BACKEND
-          if (device_target == kAscendDevice) {
+          if (device_target == device::DeviceType::kAscend) {
             // Because hostPush hung in DataQueueOp, wait 5 seconds and destroy the tdt
             if (wait_times > 5 && my_name_.find("DataQueueOp") != std::string::npos) {
               MS_LOG(WARNING) << "Wait " << wait_times << " seconds, "

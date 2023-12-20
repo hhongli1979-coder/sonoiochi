@@ -41,18 +41,19 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
     SetDevicePtrDeleter();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size) : LoadableDeviceAddress(ptr, size) { SetDevicePtrDeleter(); }
-  explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, device_name, device_id) {
+  explicit AscendDeviceAddress(void *ptr, size_t size, const device::DeviceType &device_type, uint32_t device_id)
+      : LoadableDeviceAddress(ptr, size, device_type, device_id) {
     SetDevicePtrDeleter();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                               const std::string &device_name, uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
+                               const device::DeviceType &device_type, uint32_t device_id)
+      : LoadableDeviceAddress(ptr, size, format, type_id, device_type, device_id) {
     SetDevicePtrDeleter();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                               const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {
+                               const KernelWithIndex &node_index, const device::DeviceType &device_type,
+                               uint32_t device_id)
+      : LoadableDeviceAddress(ptr, size, format, type_id, node_index, device_type, device_id) {
     SetDevicePtrDeleter();
   }
   explicit AscendDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id)

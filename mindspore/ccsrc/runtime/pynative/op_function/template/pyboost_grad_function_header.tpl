@@ -29,11 +29,11 @@ bool PyBoostOpExecute::IsPyBoostOpRegistered(const std::string &op_name) {
   return grad_op_func_map_.find(op_name) != grad_op_func_map_.end();
 }
 
-void PyBoostOpExecute::RunPyBoostCall(const PrimitivePtr &prim, const std::string &device_target,
+void PyBoostOpExecute::RunPyBoostCall(const PrimitivePtr &prim, const device::DeviceType &device_type,
                                       const vector<ValuePtr> &inputs, VectorRef *op_outputs) {
   const auto &func = FuncCast<Func>(grad_op_func_map_.at(prim->name()));
   MS_EXCEPTION_IF_NULL(func);
-  func(prim, device_target, inputs, op_outputs);
+  func(prim, device_type, inputs, op_outputs);
 }
 
 ${function_body}

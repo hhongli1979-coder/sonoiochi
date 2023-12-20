@@ -54,8 +54,8 @@ using session::KernelGraph;
 class TestDeviceAddress : public DeviceAddress {
  public:
   TestDeviceAddress(void *ptr, size_t size) : DeviceAddress(ptr, size) {}
-  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
-                    uint32_t device_id)
+  TestDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
+                    const device::DeviceType &device_name, uint32_t device_id)
       : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
   ~TestDeviceAddress() {}
   virtual bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const {
@@ -94,7 +94,7 @@ class TestDeviceResManager : public device::DeviceResManager {
   virtual DeviceAddressPtr CreateDeviceAddress(void *const device_ptr, size_t device_size, const string &format,
                                                TypeId type_id, const ShapeVector &shape,
                                                const UserDataPtr &user_data = nullptr) const {
-    return std::make_shared<TestDeviceAddress>(device_ptr, device_size, format, type_id, "CPU", 0);
+    return std::make_shared<TestDeviceAddress>(device_ptr, device_size, format, type_id, device::DeviceType::kCPU, 0);
   }
 };
 

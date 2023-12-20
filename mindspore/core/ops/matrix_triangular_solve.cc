@@ -97,9 +97,8 @@ abstract::ShapePtr MatrixTriangularSolveInferShape(const PrimitivePtr &primitive
     }
   }
 
-  const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   std::vector<int64_t> output_shape;
-  if (device_target == kGPUDevice) {
+  if (MsContext::GetInstance()->GetDeviceType() == device::DeviceType::kGPU) {
     if (matrix_shape.size() > kIndex2 && rhs_shape.size() > kIndex2) {
       std::vector<int64_t> matrix_batch_dims(matrix_shape.begin(), matrix_shape.end() - kIndex2);
       std::vector<int64_t> rhs_batch_dims(rhs_shape.begin(), rhs_shape.end() - kIndex2);

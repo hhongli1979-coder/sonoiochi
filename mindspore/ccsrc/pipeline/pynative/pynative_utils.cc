@@ -156,8 +156,8 @@ void RefreshGradContiguousTensor(const FrontendOpRunInfoPtr &op_run_info, size_t
 
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
     MS_EXCEPTION_IF_NULL(device_address);
-    const auto &device_target = device_address->device_name();
-    if (device_target != kAscendDevice) {
+    const auto &device_target = device_address->GetDeviceType();
+    if (device_target != device::DeviceType::kAscend) {
       // GPU/CPU contiguous tensor when convert stub node, contiguous before grad.
       return nullptr;
     }
@@ -214,7 +214,7 @@ const mindspore::HashSet<std::string> kNotRealOP{
   kPyExecuteOpName,
 };
 
-tensor::TensorPtr GetContiguousTensor(const tensor::TensorPtr &input_tensor, const std::string &device_target,
+tensor::TensorPtr GetContiguousTensor(const tensor::TensorPtr &input_tensor, const device::DeviceType device_target,
                                       bool requires_grad) {
   auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
   auto contiguous_tensor = contiguous_op->Call(input_tensor);
@@ -643,7 +643,7 @@ tensor::TensorPtr Common::ConvertToContiguousTensor(const tensor::TensorPtr &ten
   // Tensor with storage info, need covert to contiguous in no-view op.
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
-  const auto &device_target = device_address->device_name();
+  const auto device_target = device_address->GetDeviceType();
 
   return GetContiguousTensor(tensor, device_target, requires_grad);
 }
@@ -657,8 +657,8 @@ TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguou
 
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
-  const auto &device_target = device_address->device_name();
-  if (device_target == kAscendDevice) {
+  const auto device_target = device_address->GetDeviceType();
+  if (device_target == device::DeviceType::kAscend) {
     return tensor;
   }
 
@@ -688,7 +688,7 @@ ValueTuplePtr Common::ConvertStubNodeToValueTuple(const ValuePtr &v, bool need_c
 }
 
 void Common::GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string &op_name,
-                                 const std::string &device_target, bool is_dynamic_shape,
+                                 const device::DeviceType &device_target, bool is_dynamic_shape,
                                  mindspore::HashSet<size_t> *input_to_attr_index) {
   if (op_name == prim::kPrimCustom->name()) {
     // Custom op needs to set reg dynamically
@@ -699,12 +699,12 @@ void Common::GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string 
   }
 
   // Ascend const input to attr move to AscendVmOpAdapter
-  if (device_target == kAscendDevice) {
+  if (device_target == device::DeviceType::kAscend) {
     return;
   }
 
-  auto reg_info =
-    opt::OpAdaptationInfoRegister::GetInstance().GetOpAdaptationInfo(op_name, device_target, is_dynamic_shape);
+  auto reg_info = opt::OpAdaptationInfoRegister::GetInstance().GetOpAdaptationInfo(
+    op_name, device::GetDeviceNameByType(device_target), is_dynamic_shape);
   if (reg_info == nullptr) {
     return;
   } else {

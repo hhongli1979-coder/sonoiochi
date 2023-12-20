@@ -45,13 +45,13 @@ class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
                         const KernelWithIndex &node_index)
       : DeviceAddress(ptr, size, format, type_id, node_index) {}
   LoadableDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                        const std::string &device_name, uint32_t device_id)
-      : DeviceAddress(ptr, size, format, type_id, device_name, device_id) {}
-  LoadableDeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id)
-      : DeviceAddress(ptr, size, device_name, device_id) {}
+                        const device::DeviceType &device_type, uint32_t device_id)
+      : DeviceAddress(ptr, size, format, type_id, device_type, device_id) {}
+  LoadableDeviceAddress(void *ptr, size_t size, const device::DeviceType &device_type, uint32_t device_id)
+      : DeviceAddress(ptr, size, device_type, device_id) {}
   LoadableDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                        const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
-      : DeviceAddress(ptr, size, format, type_id, node_index, device_name, device_id) {}
+                        const KernelWithIndex &node_index, const device::DeviceType &device_type, uint32_t device_id)
+      : DeviceAddress(ptr, size, format, type_id, node_index, device_type, device_id) {}
 
   bool mem_offloaded() const final { return mem_offloaded_; }
 
@@ -98,7 +98,7 @@ class BACKEND_EXPORT LoadableDeviceAddress : public DeviceAddress {
  protected:
   DeviceContext *GetDeviceContext() const {
     DeviceContext *device_context = nullptr;
-    device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name(), device_id()});
+    device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext({GetDeviceType(), device_id()});
     return device_context;
   }
 

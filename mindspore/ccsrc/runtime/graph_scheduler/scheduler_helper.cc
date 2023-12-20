@@ -338,7 +338,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#The output position is out of range.";
   }
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device_tensor->GetDeviceType(), device_tensor->device_id()});
   to_actor->device_contexts_[output_position] = device_context;
 }
 

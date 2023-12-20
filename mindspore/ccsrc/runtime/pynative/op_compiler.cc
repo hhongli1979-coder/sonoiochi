@@ -52,8 +52,8 @@ inline std::string GetNumString(int n) {
 void UpdateRefInfoBeforeCreateKernel(const session::BackendOpRunInfoPtr &op_run_info, const KernelGraphPtr &graph) {
   // Building Graph and Create Kernel is async, under pynative mode.Ref info is bind with kernel.
   // So need to get ref info to generate output addr, before create kernel.
-  if (op_run_info->base_op_run_info.device_target != kCPUDevice &&
-      op_run_info->base_op_run_info.device_target != kGPUDevice) {
+  if (op_run_info->base_op_run_info.device_target != device::DeviceType::kCPU &&
+      op_run_info->base_op_run_info.device_target != device::DeviceType::kGPU) {
     // just ascend ref mode is diff with cpu and gpu
     return;
   }
@@ -145,7 +145,7 @@ KernelGraphPtr OpCompiler::GenerateKernelGraph(const session::BackendOpRunInfoPt
 }
 
 OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
-                                      const std::string &device_name, const uint32_t &device_id) {
+                                      const device::DeviceType &device_name, const uint32_t &device_id) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &graph_info = GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
   const auto &iter = op_compiler_infos_.find(graph_info);
@@ -263,7 +263,7 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
   auto op_name = op_prim->name();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice &&
+  if (ms_context->GetDeviceType() == device::DeviceType::kAscend &&
       transform::AclAdapterManager::GetInstance().CheckAclAdapter(op_name)) {
     auto acl_info = transform::AclAdapterManager::GetInstance().GetOpInfo(op_name);
     if (!acl_info.input_selector().empty() || acl_info.output_selector() != nullptr) {
@@ -340,7 +340,7 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
     MS_LOG(EXCEPTION) << "Input tensors size " << op_info.expanded_input_values.size()
                       << " should be equal to tensors mask size " << op_info.input_masks.size();
   }
-  std::string graph_info = op_info.device_target;
+  std::string graph_info = device::GetDeviceNameByType(op_info.device_target);
 
   if (op_info.use_dynamic_shape_process) {
     graph_info += "_1_";

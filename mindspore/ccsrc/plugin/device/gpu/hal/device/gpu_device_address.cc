@@ -103,7 +103,7 @@ bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const
   }
 
   // Bind device by device name and device id on the current thread.
-  if (!device_name().empty()) {
+  if (GetDeviceType() != device::DeviceType::kUnknown) {
     auto device_context = GetDeviceContext();
     auto gpu_device_context = dynamic_cast<GPUDeviceContext *>(device_context);
     MS_EXCEPTION_IF_NULL(gpu_device_context);

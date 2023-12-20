@@ -302,14 +302,14 @@ STATUS MSFuncGraphCompile(ResMgrHandle res_mgr, GraphHandle graph, OptPassID *op
     (void)mindspore::LiftingClone(func_graph);
     context_ptr->Refresh();
     std::string backend_name = context_ptr->backend_policy();
-    std::string target = context_ptr->get_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET);
+    auto target = context_ptr->GetDeviceType();
     uint32_t device_id = context_ptr->get_param<uint32_t>(mindspore::MS_CTX_DEVICE_ID);
     auto backend = res_mgr_ptr->GetBackendFromCache(target);
     if (backend == nullptr) {
       backend = std::make_shared<mindspore::compile::MindRTBackend>(backend_name, target, device_id);
       res_mgr_ptr->CacheBackend(target, backend);
     }
-    if (target == mindspore::kAscendDevice &&
+    if (target == mindspore::device::DeviceType::kAscend &&
         context_ptr->get_param<int>(mindspore::MS_CTX_EXECUTION_MODE) == mindspore::kPynativeMode) {
       backend->set_is_multi_graph_sink(false);
     }
@@ -355,8 +355,7 @@ STATUS MSFuncGraphRun(ResMgrHandle res_mgr, GraphHandle graph, Handle const inpu
   mindspore::VectorRef out_vec;
   try {
     auto context_ptr = mindspore::MsContext::GetInstance();
-    std::string target = context_ptr->get_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET);
-    auto mindrt_bc_ptr = res_mgr_ptr->GetBackendFromCache(target);
+    auto mindrt_bc_ptr = res_mgr_ptr->GetBackendFromCache(context_ptr->GetDeviceType());
     MS_EXCEPTION_IF_NULL(mindrt_bc_ptr);
     auto func_graph = GetSrcPtr<FuncGraphPtr>(res_mgr, graph);
     MS_EXCEPTION_IF_NULL(func_graph);

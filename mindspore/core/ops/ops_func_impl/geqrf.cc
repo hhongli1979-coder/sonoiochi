@@ -49,8 +49,7 @@ BaseShapePtr GeqrfFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   const size_t kTwo = 2;
-  auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  if (is_ascend) {
+  if (context_ptr->GetDeviceType() == device::DeviceType::kAscend) {
     MS_CHECK_VALUE(ndim == kTwo,
                    CheckAndConvertUtils::FormatCheckIntegerMsg("rank of a", SizeToLong(ndim), kEqual, kTwo, primitive));
   } else {

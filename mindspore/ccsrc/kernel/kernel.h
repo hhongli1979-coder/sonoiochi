@@ -257,7 +257,7 @@ class KernelAttr;
 // Used to encapsulate device-side related data structures in KernelTensor.
 struct KernelDeviceInfo {
   KernelDeviceInfo();
-  KernelDeviceInfo(void *device_ptr, size_t size, Format format, TypeId dtype_id, const string &device_name,
+  KernelDeviceInfo(void *device_ptr, size_t size, Format format, TypeId dtype_id, const device::DeviceType &device_type,
                    uint32_t device_id);
 
   KernelDeviceInfo(const KernelDeviceInfo &other);
@@ -274,8 +274,8 @@ struct KernelDeviceInfo {
   // The data enum type id of the KernelTensor.
   TypeId dtype_id_{kTypeUnknown};
 
-  // The device target name, such as "GPU","Ascend".
-  std::string device_name_;
+  // The device target name, lookup
+  device::DeviceType device_type_{device::DeviceType::kUnknown};
 
   // Represents the device card id associated with the KernelTensor.
   uint32_t device_id_{0};
@@ -351,12 +351,12 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
 
   // Constructor of KernelTensor by device info.
   KernelTensor(void *device_ptr, size_t size, Format format, TypeId dtype_id, const ShapeVector &host_shape,
-               const string &device_name, uint32_t device_id, const UserDataPtr &user_data = nullptr);
+               const device::DeviceType &device_type, uint32_t device_id, const UserDataPtr &user_data = nullptr);
 
   // Constructor of KernelTensor by shape, type, value and device info.
   KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value, void *device_ptr,
                size_t size, const std::string &format, TypeId dtype_id, const ShapeVector &host_shape,
-               const string &device_name, uint32_t device_id, const UserDataPtr &user_data = nullptr);
+               const device::DeviceType &device_type, uint32_t device_id, const UserDataPtr &user_data = nullptr);
 
   KernelTensor(const KernelTensor &other);
 
@@ -573,11 +573,11 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   // Set the memory size in byte of the KernelTensor.
   void set_size(size_t size) { device_info_->size_ = size; }
 
-  // Get device target name, such "GPU","Ascend".
-  const std::string &device_name() const { return device_info_->device_name_; }
+  // Get device type
+  const device::DeviceType &device_type() const { return device_info_->device_type_; }
 
-  // Set device target name, such "GPU","Ascend".
-  void set_device_name(const std::string &device_name) { device_info_->device_name_ = device_name; }
+  // Set device type
+  void set_device_type(const device::DeviceType &device_type) { device_info_->device_type_ = device_type; }
 
   // Get device id.
   uint32_t device_id() const { return device_info_->device_id_; }

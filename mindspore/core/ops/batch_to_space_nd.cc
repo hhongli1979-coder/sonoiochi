@@ -58,7 +58,7 @@ abstract::ShapePtr BatchToSpaceNDInferShape(const PrimitivePtr &primitive,
   constexpr int64_t len = 2;
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+  bool is_ascend = (context->GetDeviceType() == device::DeviceType::kAscend);
   (void)CheckAndConvertUtils::CheckInteger("input_x rank", SizeToLong(x_shape.size()),
                                            (is_ascend ? kEqual : kGreaterEqual), (is_ascend ? ascend_len : len),
                                            prim_name);

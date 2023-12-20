@@ -848,7 +848,7 @@ std::string ProfilingManager::GetRankID() const {
   std::string rank_id = common::GetEnv("RANK_ID");
 #ifdef WITH_BACKEND
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  if (MsContext::GetInstance()->GetDeviceType() == device::DeviceType::kGPU) {
     std::shared_ptr<ConfigManager> cfg = GlobalContext::config_manager();
     int32_t rank_id_int = cfg->rank_id();
     // If DEVICE_ID is not set, default value is 0

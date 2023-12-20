@@ -33,11 +33,11 @@ constexpr char NCCL_WORLD_GROUP[] = "nccl_world_group";
 size_t GetLocalRankSize() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto backend = ms_context->GetDeviceType();
   std::string world_group;
-  if (backend == kAscendDevice || backend == kDavinciDevice) {
+  if (backend == device::DeviceType::kAscend) {
     world_group = HCCL_WORLD_GROUP;
-  } else if (backend == kGPUDevice) {
+  } else if (backend == device::DeviceType::kGPU) {
     world_group = NCCL_WORLD_GROUP;
   } else {
     MS_LOG(ERROR) << "Invalid communication backend: " << backend << ", currently only support Ascend/GPU backend.";

@@ -349,7 +349,7 @@ void PrepareDataForValueNode(const AnfNodePtr &node, const DeviceContext *const 
       continue;
     }
     const auto &real_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {device_tensor->device_name(), device_tensor->device_id()});
+      {device_tensor->GetDeviceType(), device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(real_device_context);
     if (device_tensor->GetPtr() == nullptr) {
       if (!real_device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
@@ -600,7 +600,7 @@ void AnyTypeGraphScheduler::Optimize(const ActorSetPtr &actor_set,
           backend_node_with_index.first->cast<ValueNodePtr>()->value(), nullptr,
           device_addresses[0]->kernel_tensor()->size(), device_addresses[0]->kernel_tensor()->GetStringFormat(),
           device_addresses[0]->kernel_tensor()->dtype_id(), device_addresses[0]->kernel_tensor()->GetShapeVector(),
-          device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+          device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
         MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
         auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
         MS_LOG(DEBUG) << "Create device tensor:" << other_type_device_tensor

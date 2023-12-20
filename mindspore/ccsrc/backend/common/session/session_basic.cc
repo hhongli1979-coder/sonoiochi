@@ -166,7 +166,7 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
-        ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kGPUDevice) {
+        ms_context->GetDeviceType() != device::DeviceType::kGPU) {
       tensor->set_sync_status(kNeedSyncDeviceToHostImmediately);
     } else {
       tensor->set_sync_status(kNeedSyncDeviceToHost);
@@ -177,30 +177,28 @@ BaseRef CreateNodeOutputTensor(const session::KernelWithIndex &node_output_pair,
   return tensor;
 }
 
-std::string GetOpRunDeviceTarget(const PrimitivePtr &op_prim) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  const std::string &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-
+device::DeviceType GetOpRunDeviceTarget(const PrimitivePtr &op_prim) {
   MS_EXCEPTION_IF_NULL(op_prim);
   const auto &attr_map = op_prim->attrs();
   auto iter = attr_map.find(kAttrPrimitiveTarget);
   if (iter != attr_map.end()) {
-    return GetValue<std::string>(iter->second);
+    return device::GetDeviceTypeByName(GetValue<std::string>(iter->second));
   }
-  return device_target;
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  return ms_context->GetDeviceType();
 }
 
 // Need to discard input tensor properties in heterogeneous scenarios.
 // For example, the format of device_address in input_tensor is 5D format,
 // and it's invalid for CPU graph parameter.
-bool NeedDiscardTensorProperties(const std::string &op_device_target,
+bool NeedDiscardTensorProperties(const device::DeviceType &op_device_target,
                                  const device::DeviceAddressPtr &tensor_device_address) {
   if (tensor_device_address == nullptr) {
     return true;
   }
 
-  if (op_device_target == device::GetDeviceNameByType(tensor_device_address->GetDeviceType())) {
+  if (op_device_target == tensor_device_address->GetDeviceType()) {
     return false;
   }
   return true;
@@ -587,7 +585,7 @@ void SessionBasic::GetForwardOpOutputRefCount(const KernelGraph *graph, const st
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   // Cpu can not clear device address, because it's device address and host address is the same
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  if (context_ptr->GetDeviceType() == device::DeviceType::kCPU) {
     return;
   }
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
@@ -804,8 +802,7 @@ void SessionBasic::GetConstValueDepend(const CNodePtr &cnode, std::set<int64_t> 
   MS_EXCEPTION_IF_NULL(const_input_attr_index);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target != kAscendDevice) {
+  if (ms_context->GetDeviceType() != device::DeviceType::kAscend) {
     return;
   }
   *const_input_attr_index = abstract::GetValueDependArgIndices(cnode);
@@ -1525,8 +1522,8 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       DumpIRProto(graph, "vm_build_" + std::to_string(graph->graph_id()));
       DumpIR("trace_code_graph", graph, true, kWholeStack);
     }
-    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (device_target != kAscendDevice) {
+    auto device_target = context_ptr->GetDeviceType();
+    if (device_target != device::DeviceType::kAscend) {
       // Here dump data only with Ascend.
       continue;
     }
@@ -1596,10 +1593,10 @@ uint32_t GetRankId() {
   MS_EXCEPTION_IF_NULL(ms_context);
 
   std::string world_group;
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == kAscendDevice) {
+  auto backend = ms_context->GetDeviceType();
+  if (backend == device::DeviceType::kAscend) {
     world_group = kHcclWorldGroup;
-  } else if (backend == kGPUDevice) {
+  } else if (backend == device::DeviceType::kGPU) {
     world_group = kNcclWorldGroup;
   } else {
     MS_LOG(ERROR) << "Invalid backend: " << backend;

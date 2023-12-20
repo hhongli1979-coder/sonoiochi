@@ -191,7 +191,7 @@ void AscendDeviceAddress::BindDevice() const {
   }
 
   // Bind device by device name and device id on the current thread.
-  if (!device_name().empty()) {
+  if (GetDeviceType() != device::DeviceType::kUnknown) {
     auto ascend_device_context = GetDeviceContext();
     MS_EXCEPTION_IF_NULL(ascend_device_context);
     if (!ascend_device_context->device_res_manager_->BindDeviceToCurrentThread(false)) {

@@ -296,9 +296,9 @@ void EmplaceSliceInputs(const FrontendOpRunInfoPtr &op_run_info, const std::vect
 }
 
 #ifndef ENABLE_TEST
-size_t GetCurStreamId(const std::string &device_target) {
+size_t GetCurStreamId(const device::DeviceType &device_type) {
   const auto &device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device_type, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_ctx);
   return device_ctx->device_res_manager_->GetCurrentStreamId();
 }
@@ -343,7 +343,7 @@ void ForwardExecutor::InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
 }
 
 void ForwardExecutor::ReInit() {
-  device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device_target_ = MsContext::GetInstance()->GetDeviceType();
   enable_async_ = !MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);
 }
 
@@ -795,7 +795,7 @@ void ForwardExecutor::RunOpBackend(const FrontendOpRunInfoPtr &op_run_info,
   }
 }
 
-compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_device_target) {
+compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const device::DeviceType &cur_device_target) {
   const auto iter = mindrt_backends_.find(cur_device_target);
   if (iter != mindrt_backends_.end()) {
     return iter->second;
@@ -872,8 +872,8 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   return result_v;
 }
 
-void ForwardExecutor::CheckIfNeedSyncForHeterogeneous(const std::string &cur_target) {
-  if (last_target_ != "Unknown" && last_target_ != cur_target) {
+void ForwardExecutor::CheckIfNeedSyncForHeterogeneous(const device::DeviceType &cur_target) {
+  if (last_target_ != device::DeviceType::kUnknown && last_target_ != cur_target) {
     Sync();
   }
   last_target_ = cur_target;
@@ -970,13 +970,14 @@ void ForwardExecutor::ProcessAfterEndGraph(const py::object &obj, bool is_cell) 
   PrintPyObjInfo(obj, kEnd, is_cell);
 }
 
-std::string ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const {
+device::DeviceType ForwardExecutor::GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
   PrimitiveReadLock read_lock(op_prim->shared_mutex());
   const auto &attr_map = op_prim->attrs();
   auto iter = attr_map.find("primitive_target");
   if (iter != attr_map.end()) {
-    return GetValue<std::string>(iter->second);
+    const auto &prim_dev_name = GetValue<std::string>(iter->second);
+    return device::GetDeviceTypeByName(prim_dev_name);
   }
   return device_target_;
 }
@@ -1027,7 +1028,7 @@ void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input
   auto address_size = GetTypeByte(input_tensor->Dtype()) * input_tensor->ElementsNum();
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
 
@@ -1052,11 +1053,11 @@ device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceS
   }
 
   GilReleaseWithCheck release_gil;
-  const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
+  const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->GetDeviceType());
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_addr->device_name(), device_addr->device_id()});
+    {device_addr->GetDeviceType(), device_addr->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 
@@ -1098,12 +1099,12 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   // Create view output address
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
-    output_tensor->shape(), input_device_address->device_name(), input_device_address->device_id());
+    output_tensor->shape(), input_device_address->GetDeviceType(), input_device_address->device_id());
   kernel_tensor->set_tensor_storage_info(storage_info);
   kernel_tensor->set_size(input_device_address->GetSize());
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {input_device_address->device_name(), input_device_address->device_id()});
+    {input_device_address->GetDeviceType(), input_device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 

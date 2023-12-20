@@ -328,7 +328,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
   }
   if (device_context->GetDeviceType() != node_device_tensor->GetDeviceType()) {
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {node_device_tensor->device_name(), node_device_tensor->device_id()});
+      {node_device_tensor->GetDeviceType(), node_device_tensor->device_id()});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   }
@@ -337,7 +337,7 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
     MS_EXCEPTION_IF_NULL(node_device_tensor->kernel_tensor());
     const auto new_kernel_tensor = node_device_tensor->kernel_tensor()->CloneKernelTensor();
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
-    new_kernel_tensor->set_device_name(device_context->device_context_key().device_name_);
+    new_kernel_tensor->set_device_type(device_context->device_context_key().device_type_);
     new_kernel_tensor->set_device_id(device_context->device_context_key().device_id_);
     new_kernel_tensor->set_device_ptr(nullptr);
 

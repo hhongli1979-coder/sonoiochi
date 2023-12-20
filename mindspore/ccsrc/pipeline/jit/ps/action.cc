@@ -978,8 +978,7 @@ static bool IsCtrlSink() {
     return false;
   }
 
-  std::string device_target = ms_ctx->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target != kAscendDevice) {
+  if (ms_ctx->GetDeviceType() != device::DeviceType::kAscend) {
     return false;
   }
 
@@ -1206,7 +1205,7 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
   auto &node_users = manager->node_users();
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_target = context_ptr->GetDeviceType();
   for (const auto &node : all_nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
       continue;
@@ -1217,7 +1216,7 @@ bool ExistSwitchRef(const FuncGraphPtr &func_graph, const std::vector<AnfNodePtr
       for (auto &user : users) {
         auto &user_node = user.first;
         if (common::AnfAlgo::HasAbstractRef(user_node) || common::AnfAlgo::SequenceHasAbstractRef(user_node)) {
-          if (device_target == kAscendDevice) {
+          if (device_target == device::DeviceType::kAscend) {
             MS_LOG(WARNING) << "On the Ascend platform, if you read-only access to the parameter, "
                             << "you can take the value of the parameter, so that the system can do more optimization. "
                             << "For example, change 'return param' to 'return param.value()'\n"
@@ -1304,8 +1303,7 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr, s
   graphkernel::GraphKernelFlags::SaveJitConfig(PhaseManager::GetInstance().jit_config());
 
   const bool pynative_mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode;
-  const auto &device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (pynative_mode && device_target != kAscendDevice) {
+  if (pynative_mode && context_ptr->GetDeviceType() != device::DeviceType::kAscend) {
     return;
   }
   const auto &all_nodes = TopoSort(func_graph->return_node(), SuccDeeperSimple, AlwaysInclude);
@@ -1376,15 +1374,15 @@ void OriginSetRunMode(const ResourcePtr &resource) {
     context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
     context_ptr->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, false);
   } else if (context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
-    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto device_target = context_ptr->GetDeviceType();
     auto manager = func_graph->manager();
     auto graphs = manager->func_graphs();
-    if (graphs.size() > 1 && device_target == kAscendDevice) {
+    if (graphs.size() > 1 && device_target == device::DeviceType::kAscend) {
       MS_LOG(INFO) << "This func_graph has control flow nodes, owns " << graphs.size() << " subgraphs.";
     }
     bool exist_while =
       std::any_of(graphs.cbegin(), graphs.cend(), [](const FuncGraphPtr &fg) { return fg->recursive(); });
-    if (device_target == kAscendDevice && backend != kMsVm && !exist_while) {
+    if (device_target == device::DeviceType::kAscend && backend != kMsVm && !exist_while) {
       MS_LOG(INFO) << "Run graph mode with multigraph sink.";
       bc_ptr->set_is_multi_graph_sink(true);
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, true);

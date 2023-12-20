@@ -41,7 +41,6 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/runtime/device/kernel_info.cc
                 ${CCSRC_DIR}/runtime/graph_scheduler/actor/actor_common.cc
                 ${CCSRC_DIR}/runtime/device/ms_device_shape_transfer.cc
-                ${CCSRC_DIR}/runtime/hardware/device_type.cc
                 ${CCSRC_DIR}/runtime/device/kernel_runtime_manager.cc
                 ${CCSRC_DIR}/runtime/hardware/device_context_manager.cc
                 ${CCSRC_DIR}/runtime/device/convert_tensor_utils.cc

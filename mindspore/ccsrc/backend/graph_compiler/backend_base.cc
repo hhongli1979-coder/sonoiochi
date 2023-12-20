@@ -206,9 +206,9 @@ runtime::KernelMapPosition FetchOriginOutputOrder(const AnfNodePtr &node) {
   return outputs_order;
 }
 
-MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std::string &device_name,
+MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const device::DeviceType &device_type,
                                      uint32_t device_id)
-    : Backend(backend_name), device_name_(device_name), device_id_(device_id) {
+    : Backend(backend_name), device_type_(device_type), device_id_(device_id) {
   root_graph_ = nullptr;
   auto ms_context = MsContext::GetInstance();
   const bool pynative_mode = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode);
@@ -218,7 +218,7 @@ MindRTBackendBase::MindRTBackendBase(const std::string &backend_name, const std:
   graph_compiler_ = std::make_shared<GraphCompiler>();
 
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventDeviceInit, kStageDeviceInit, 1, 0, 0);
   device_context->Initialize();
@@ -481,7 +481,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   control_nodes_.clear();
 
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
@@ -651,7 +651,7 @@ void MindRTBackendBase::CompileGraph(const FuncGraphPtr &func_graph, device::Run
       auto context_ptr = MsContext::GetInstance();
       MS_EXCEPTION_IF_NULL(context_ptr);
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), device_id_});
+        {context_ptr->GetDeviceType(), device_id_});
       MS_EXCEPTION_IF_NULL(device_context);
       device_context->Initialize();
       CompileKernelGraph(kernel_graph, std::make_pair(kernel_graph->inputs(), kernel_graph->outputs()), device_context,
@@ -672,8 +672,8 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
 
     // Get the device context.
     const auto &cur_device_name = GetCNodeTarget(segment->nodes_[0]);
-    auto device_context =
-      device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({cur_device_name, device_id_});
+    auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+      {device::GetDeviceTypeByName(cur_device_name), device_id_});
     MS_EXCEPTION_IF_NULL(device_context);
     device_context->Initialize();
 
@@ -1003,7 +1003,7 @@ std::string MindRTBackendBase::GetRandomStatus(const ActorInfo &actor_info) {
   MS_EXCEPTION_IF_NULL(iter->second);
 
   auto device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   if (device_context->graph_executor_ == nullptr) {
     return "";
@@ -1116,7 +1116,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
   auto tensor_device_size = device_tensor->GetSize();
   MS_EXCEPTION_IF_NULL(tensor_device_ptr);
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_tensor->device_name(), device_tensor->device_id()});
+    {device_tensor->GetDeviceType(), device_tensor->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -1143,7 +1143,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       nullptr, split_tensor_size, kernel::GetFormatFromStrToEnum(device_tensor->format()), device_tensor->type_id(),
-      split_tensor_shape, device_context->device_context_key().device_name_,
+      split_tensor_shape, device_context->device_context_key().device_type_,
       device_context->device_context_key().device_id_);
     kernel_tensor->SetType(element_types[i]);
     kernel_tensor->SetShape((*tensor_shape)[i]);

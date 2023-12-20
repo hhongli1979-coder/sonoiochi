@@ -23,7 +23,8 @@
 #include "runtime/pynative/op_function/func_object.h"
 
 namespace mindspore::runtime {
-using Func = std::function<void(const PrimitivePtr &, const std::string &, const std::vector<ValuePtr> &, VectorRef *)>;
+using Func =
+  std::function<void(const PrimitivePtr &, const device::DeviceType &, const std::vector<ValuePtr> &, VectorRef *)>;
 
 class BACKEND_EXPORT PyBoostOpExecute {
  public:
@@ -36,7 +37,7 @@ class BACKEND_EXPORT PyBoostOpExecute {
   bool IsPyBoostOpRegistered(const std::string &op_name);
 
   // Api for outside call
-  void RunPyBoostCall(const PrimitivePtr &prim, const std::string &device_target, const vector<ValuePtr> &inputs,
+  void RunPyBoostCall(const PrimitivePtr &prim, const device::DeviceType &device_type, const vector<ValuePtr> &inputs,
                       VectorRef *op_outputs);
 
  private:

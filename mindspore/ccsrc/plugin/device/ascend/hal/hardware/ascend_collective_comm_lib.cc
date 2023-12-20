@@ -113,7 +113,7 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device::DeviceType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
   (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);

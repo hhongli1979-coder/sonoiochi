@@ -113,7 +113,7 @@ class CTCGreedyDecoderInfer : public abstract::OpInferBase {
     auto value_ptr = primitive->GetAttr(kMergeRepeated);
     MS_EXCEPTION_IF_NULL(value_ptr);
     bool merge_repeated = GetValue<bool>(value_ptr);
-    if (!merge_repeated && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    if (!merge_repeated && context->GetDeviceType() == device::DeviceType::kAscend) {
       MS_EXCEPTION(ValueError) << "For '" << prim_name
                                << ", 'merge_repeated' can't be set to false on ascend platform.";
     }

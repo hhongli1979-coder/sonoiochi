@@ -65,13 +65,13 @@ std::string GenDataFilePath(const CNodePtr &node, const std::string &kernel_name
 bool E2eDump::IsDeviceTargetGPU() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice;
+  return context->GetDeviceType() == device::DeviceType::kGPU;
 }
 
 bool E2eDump::IsDeviceTargetAscend() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice;
+  return context->GetDeviceType() == device::DeviceType::kAscend;
 }
 
 bool E2eDump::IsMindRTKernelByKernel() {
@@ -525,7 +525,7 @@ void E2eDump::UpdateIterMindRTDump() {
   auto graph = graph_list[0];
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && graph->IsDatasetGraph()) {
+  if (context->GetDeviceType() == device::DeviceType::kAscend && graph->IsDatasetGraph()) {
     MS_LOG(INFO) << "No need to update iteration for dataset graph.";
     return;
   }

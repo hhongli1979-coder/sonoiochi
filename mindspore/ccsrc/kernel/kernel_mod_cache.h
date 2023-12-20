@@ -31,7 +31,7 @@ class BACKEND_EXPORT KernelModCache {
  public:
   static KernelModCache &GetInstance();
 
-  std::string GetKernelModKey(const std::string &op_name, const std::string &device_name,
+  std::string GetKernelModKey(const std::string &op_name, const device::DeviceType &device_type,
                               const std::vector<KernelTensor *> &inputs);
   KernelModPtr GetKernelMod(const std::string &key);
   void SetCache(const std::string &key, const KernelModPtr &kernel_mod) { kernel_mod_cache_[key] = kernel_mod; }

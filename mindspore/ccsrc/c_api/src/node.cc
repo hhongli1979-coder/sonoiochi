@@ -1639,7 +1639,8 @@ STATUS DynamicOpInfer(size_t output_num, FrontendOpRunInfoPtr op_run_info, const
   return RET_OK;
 }
 
-MindRTBackendPtr DynamicOpGetMindRTBackend(ResMgrHandle res_mgr, const string &cur_device_target, uint32_t device_id) {
+MindRTBackendPtr DynamicOpGetMindRTBackend(ResMgrHandle res_mgr, const mindspore::device::DeviceType &cur_device_target,
+                                           uint32_t device_id) {
   auto res_mgr_ptr = reinterpret_cast<ResourceManager *>(res_mgr);
   auto cached_backend = res_mgr_ptr->GetBackendFromCache(cur_device_target);
   if (cached_backend != nullptr) {
@@ -1716,16 +1717,15 @@ STATUS MSRunOpWithInfo(ResMgrHandle res_mgr, const char *op_type, TensorHandle c
       op_run_info->base_op_run_info.op_name = op_type;
       op_run_info->requires_grad = false;
       auto ms_context = mindspore::MsContext::GetInstance();
-      auto cur_target = ms_context->get_param<std::string>(mindspore::MS_CTX_DEVICE_TARGET);
-      op_run_info->base_op_run_info.device_target = cur_target;
+      op_run_info->base_op_run_info.device_target = ms_context->GetDeviceType();
       // create prim
       auto prim = std::make_shared<PrimitiveImpl>(op_type);
       op_run_info->op_grad_info->op_prim = prim;
       // set inputs
       bool is_dynamic_shape =
         op_run_info->base_op_run_info.has_dynamic_output || op_run_info->base_op_run_info.use_dynamic_shape_process;
-      mindspore::pynative::PyNativeAlgo::Common::GetConstInputToAttr(prim, op_type, cur_target, is_dynamic_shape,
-                                                                     &op_run_info->input_to_attr);
+      mindspore::pynative::PyNativeAlgo::Common::GetConstInputToAttr(
+        prim, op_type, op_run_info->base_op_run_info.device_target, is_dynamic_shape, &op_run_info->input_to_attr);
       auto ret = OpRunInfoSetInputs(res_mgr, inputs, input_num, op_run_info);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << "Dynamic Op set inputs failed.";

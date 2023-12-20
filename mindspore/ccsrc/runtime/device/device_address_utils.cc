@@ -64,7 +64,7 @@ device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceConte
     size_t tensor_size = value.size() + 1;
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, tensor_size, kOpFormat_DEFAULT, kObjectTypeString, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   } else if (node_value->isa<Scalar>()) {
@@ -75,13 +75,13 @@ device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceConte
     TypeId type_id = data_type->type_id();
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, GetTypeByte(TypeIdToType(type_id)), kOpFormat_DEFAULT, type_id, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   } else if (node_value->isa<None>()) {
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {value_node, 0}, nullptr, 0, kOpFormat_DEFAULT, kTypeNone->type_id(), ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   }
@@ -90,7 +90,7 @@ device::DeviceAddressPtr CreateDeviceAddressForScalarAndString(const DeviceConte
 }
 
 Format GetFormatByTensorShape(const DeviceContext *device_context, const ShapeVector &tensor_shape) {
-  if (device_context->device_context_key().device_name_ != kAscendDevice) {
+  if (device_context->device_context_key().device_type_ != device::DeviceType::kAscend) {
     return Format::DEFAULT_FORMAT;
   }
 
@@ -169,7 +169,7 @@ void DeviceAddressUtils::CreateDeviceAddressByMapTensorNode(const DeviceContext 
   // Create device for map tensor node and the ptr size is 1 byte.
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {node, index}, nullptr, 1, kOpFormat_DEFAULT, TypeId::kObjectTypeMapTensorType, ShapeVector(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, user_data);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_, user_data);
   kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node));
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_LOG(DEBUG) << "Create device tensor:" << device_address << " type:" << device_address->type_id();
@@ -232,7 +232,7 @@ void DeviceAddressUtils::CreateParameterDeviceAddress(const DeviceContext *devic
       size_t tensor_size = AnfAlgo::GetOutputTensorMemSize(item, index);
       const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
         {item, index}, nullptr, tensor_size, AnfAlgo::GetOutputFormat(item, index), output_type_id,
-        trans::GetRuntimePaddingShape(item, index), real_device_context->device_context_key().device_name_,
+        trans::GetRuntimePaddingShape(item, index), real_device_context->device_context_key().device_type_,
         real_device_context->device_context_key().device_id_);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(item));
@@ -327,7 +327,7 @@ device::DeviceAddressPtrList DeviceAddressUtils::CreateDeviceAddressForTensorVal
 
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {value_node, output_idx}, nullptr, tensor_size, output_format, output_type_id, {},
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   kernel_tensor->set_host_shape(kernel_tensor->GetShapeVector());
   kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
   device::DeviceAddressPtr address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -388,7 +388,7 @@ device::DeviceAddressPtr CreateDeviceAddressForTypeValue(const DeviceContext *de
   MS_EXCEPTION_IF_NULL(value_node);
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {value_node, 0}, nullptr, 0, kOpFormat_DEFAULT, kMetaTypeTypeType, {},
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
   device::DeviceAddressPtr address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_LOG(DEBUG) << "Create addr for node:" << value_node->DebugString() << " addr:" << address;
@@ -515,7 +515,7 @@ void DeviceAddressUtils::CreateKernelOutputDeviceAddress(const DeviceContext *de
       }
       const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
         {kernel, i}, nullptr, address_size, output_format, output_type, trans::GetRuntimePaddingShape(kernel, i),
-        real_device_context->device_context_key().device_name_, real_device_context->device_context_key().device_id_,
+        real_device_context->device_context_key().device_type_, real_device_context->device_context_key().device_id_,
         user_data);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(kernel));
       MS_LOG(DEBUG) << "Kernel tensor created without set stream id, but set after device address created.";
@@ -566,7 +566,7 @@ void DeviceAddressUtils::CreateGraphOutputDeviceAddress(const DeviceContext *dev
       auto address_size = AnfAlgo::GetOutputTensorMemSize(output, i);
       const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
         {output, i}, nullptr, address_size, output_format, output_type, trans::GetRuntimePaddingShape(output, i),
-        real_device_context->device_context_key().device_name_, real_device_context->device_context_key().device_id_);
+        real_device_context->device_context_key().device_type_, real_device_context->device_context_key().device_id_);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(output));
       auto device_address = real_device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       MS_LOG(DEBUG) << "Create addr for node:" << output->DebugString() << " addr:" << device_address
@@ -638,7 +638,7 @@ vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateGraphOutputDeviceAddr
     auto address_size = GetTensorDeviceSize(device_context, output_node, shape, output_format, output_type, index);
     const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
       real_abstract->GetShape()->Clone(), real_abstract->GetType()->Clone(), real_abstract->GetValue(), nullptr,
-      address_size, output_format, output_type, shape, device_context->device_context_key().device_name_,
+      address_size, output_format, output_type, shape, device_context->device_context_key().device_type_,
       device_context->device_context_key().device_id_, cache_output_address->user_data());
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(output_node)
@@ -675,7 +675,7 @@ void DeviceAddressUtils::CreateKernelWorkspaceDeviceAddress(const DeviceContext 
       }
       auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
         nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
-        real_device_context->device_context_key().device_name_, real_device_context->device_context_key().device_id_);
+        real_device_context->device_context_key().device_type_, real_device_context->device_context_key().device_id_);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(kernel));
       auto device_address = real_device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
@@ -838,7 +838,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CloneEmptyDeviceAddress(const devic
   auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
   MS_EXCEPTION_IF_NULL(new_kernel_tensor);
 
-  new_kernel_tensor->set_device_name(device_context->device_context_key().device_name_);
+  new_kernel_tensor->set_device_type(device_context->device_context_key().device_type_);
   new_kernel_tensor->set_device_id(device_context->device_context_key().device_id_);
   new_kernel_tensor->set_device_ptr(nullptr);
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
@@ -875,7 +875,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   auto tensor_size = LongToSize(tensor->data().nbytes());
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, tensor_size, format, tensor->data_type(), tensor->shape(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
   device::DeviceAddressPtr device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(device_address);
@@ -949,7 +949,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, tensor_size, format, tensor->data_type(), tensor->shape(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
   device::DeviceAddressPtr device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(device_address);
@@ -981,7 +981,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   auto value = abs->GetValueTrack();
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     shape, type, value, nullptr, GetTypeByte(TypeIdToType(type->type_id())), kOpFormat_DEFAULT, type->type_id(),
-    ShapeVector(), device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    ShapeVector(), device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   device_address->set_from_persistent_mem(true);
@@ -1019,7 +1019,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   size_t size = tensor_value.size() + 1;
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     shape, type, value, nullptr, size, kOpFormat_DEFAULT, kObjectTypeString, ShapeVector(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   device_address->set_from_persistent_mem(true);
@@ -1044,7 +1044,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   const auto &value = abs->GetValue();
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     shape, type, value, nullptr, GetTypeByte(TypeIdToType(type_ptr->type_id())), kOpFormat_DEFAULT, type_ptr->type_id(),
-    ShapeVector(), device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    ShapeVector(), device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   device_address->set_from_persistent_mem(true);
@@ -1068,7 +1068,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(DeviceContext *device_context
     const auto &device_format = GetFormatByTensorShape(device_context, tensor->shape());
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       nullptr, tensor_size, device_format, tensor->data_type(), tensor->shape(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
     device::DeviceAddressPtr device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     tensor->set_device_address(device_address);
@@ -1097,7 +1097,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateWorkspaceAddress(const Device
 
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, workspace_size, Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   MS_LOG(INFO) << "Create kernel tensor without setting stream id.";
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(device_address);

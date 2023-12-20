@@ -102,7 +102,7 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uint
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       addr->addr, addr->size, kernel::GetFormatFromStrToEnum(device_format), device_type, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     auto device_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     string input_tensor_name = input_kernel_name + ':' + "0";
     ShapeVector int_shapes;
@@ -147,7 +147,7 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchAddr *launch_info, uin
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       addr->addr, addr->size, kernel::GetFormatFromStrToEnum(device_format), device_type, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     auto device_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     string tensor_name = kernel_name + ':' + std::to_string(j);
     ShapeVector int_shapes;
@@ -193,7 +193,7 @@ bool CheckReadData(const CNodePtr &cnode) {
 bool IsDeviceTargetGPU() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  return context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice;
+  return context->GetDeviceType() == device::DeviceType::kGPU;
 }
 
 bool GetTransFlag() {
@@ -285,7 +285,7 @@ std::string CheckDatasetSinkMode(const KernelGraphPtr &graph_ptr) {
 void LoadDataForDebugger(const KernelGraphPtr &graph_ptr) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+  if (context->GetDeviceType() != device::DeviceType::kAscend) {
     return;
   }
 #ifdef ENABLE_DEBUGGER

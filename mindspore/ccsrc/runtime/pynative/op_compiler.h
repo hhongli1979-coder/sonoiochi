@@ -76,7 +76,7 @@ class BACKEND_EXPORT OpCompiler {
 
   // Compile RunOpInfo into a KernelGraph.
   OpCompilerInfoPtr Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
-                            const std::string &device_name, const uint32_t &device_id);
+                            const device::DeviceType &device_name, const uint32_t &device_id);
 
   // Clear op cache in dynamic scenes.
   // Otherwise, the operator cache will keep growing, resulting in insufficient memory.

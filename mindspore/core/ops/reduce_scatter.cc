@@ -102,8 +102,7 @@ class ReduceScatterInfer : public abstract::OpInferBase {
                                                kUInt64, kFloat16, kFloat32, kFloat64};
     const std::string input_name = "input";
     auto context_ptr = MsContext::GetInstance();
-    auto is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-    if (is_gpu) {
+    if (context_ptr->GetDeviceType() == device::DeviceType::kGPU) {
       (void)CheckAndConvertUtils::CheckTensorTypeValid(input_name, dtype, gpu_valid_types, primitive->name());
     } else {
       (void)CheckAndConvertUtils::CheckTensorTypeValid(input_name, dtype, default_valid_types, primitive->name());

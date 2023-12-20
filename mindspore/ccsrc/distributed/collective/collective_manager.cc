@@ -153,14 +153,15 @@ bool CollectiveManager::Initialize() {
   }
 
   need_host_collective_ = common::UseHostCollective();
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_type = MsContext::GetInstance()->GetDeviceType();
   // need_host_collective_ means using rank_table to initialize collective communication, which is only supported by
   // Ascend. On other types of devices, exception should be thrown.
-  if (device_type != kAscendDevice && !need_host_collective_) {
+  if (device_type != device::DeviceType::kAscend && !need_host_collective_) {
     MS_LOG(EXCEPTION) << kDetailedFailureReason;
   }
 
-  MS_LOG(INFO) << "Start initializing collective communication for backend: " << device_type << "...";
+  MS_LOG(INFO) << "Start initializing collective communication for backend: "
+               << device::GetDeviceNameByType(device_type) << "...";
 
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(InitDeviceCommLib(), "Failed to initialize device communication library.");
@@ -185,7 +186,7 @@ bool CollectiveManager::Initialize() {
                              "Failed to create group " + group_name);
   }
 
-  MS_LOG(INFO) << "End initializing collective communication for backend: " << device_type;
+  MS_LOG(INFO) << "End initializing collective communication for backend: " << device::GetDeviceNameByType(device_type);
   inited_ = true;
   finalized_ = false;
   need_reinit_ = false;
@@ -419,7 +420,7 @@ uint32_t CollectiveManager::global_rank_id() const { return global_rank_id_; }
 uint32_t CollectiveManager::local_rank_id() const { return local_rank_id_; }
 
 bool CollectiveManager::InitHostCommlib() {
-  device::DeviceContextKey host_key = {"CPU", 0};
+  device::DeviceContextKey host_key = {device::DeviceType::kCPU, 0};
   host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
   MS_EXCEPTION_IF_NULL(host_ctx_);
   MS_EXCEPTION_IF_NULL(host_ctx_->device_res_manager_);
@@ -458,10 +459,10 @@ bool CollectiveManager::InitHostCommlib() {
 }
 
 bool CollectiveManager::InitDeviceCommLib() {
-  std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto device_type = MsContext::GetInstance()->GetDeviceType();
   // If library on device side is not supported, replace it with host library.
   if (!device_lib_supported_) {
-    device_type = kCPUDevice;
+    device_type = device::DeviceType::kCPU;
   }
   device::DeviceContextKey device_key = {device_type, local_rank_id_};
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);

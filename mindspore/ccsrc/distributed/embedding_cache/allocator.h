@@ -27,7 +27,7 @@ class Allocator {
   using value_type = T;
 
   Allocator() {
-    device::DeviceContextKey host_key = {"CPU", 0};
+    device::DeviceContextKey host_key = {device::DeviceType::kCPU, 0};
     cpu_device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
     MS_EXCEPTION_IF_NULL(cpu_device_context_);
     cpu_device_context_->Initialize();

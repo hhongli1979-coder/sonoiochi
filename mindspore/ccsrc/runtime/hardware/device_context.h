@@ -21,7 +21,7 @@
 #include <vector>
 #include <memory>
 #include <map>
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
 #include "runtime/collective/collective_communication_lib.h"
@@ -47,14 +47,21 @@ using mindspore::kernel::KernelTensor;
 const size_t kDeviceContextsNumOne = 1;
 const size_t kDeviceContextsNumTwo = 2;
 
+const size_t kDeviceTypePos = 24;
+
 struct DeviceContextKey {
   // device type name, such as 'GPU' 'Ascend' 'CPU'.
-  std::string device_name_;
+  device::DeviceType device_type_;
   uint32_t device_id_{0};
 
   // Use the result of ToString() as key to look up DeviceContext
   // in cache map which maintains created DeviceContext objects.
-  std::string ToString() const { return device_name_ + "_" + std::to_string(device_id_); }
+  std::string ToString() const { return device::GetDeviceNameByType(device_type_) + "_" + std::to_string(device_id_); }
+
+  uint32_t GenKey() const {
+    uint32_t device_type = static_cast<uint32_t>(device_type_);
+    return device_type << kDeviceTypePos | device_id_;
+  }
 };
 
 class DeviceResManager;
@@ -88,7 +95,7 @@ class DeviceContext {
   const DeviceContextKey &device_context_key() const { return device_context_key_; }
 
   // Get device address type according different device type, such GPU, Ascend.
-  DeviceType GetDeviceType() const { return GetDeviceTypeByName(device_context_key_.device_name_); }
+  DeviceType GetDeviceType() const { return device_context_key_.device_type_; }
 
   // Get kernel executor by is dynamic shape
   std::shared_ptr<KernelExecutor> GetKernelExecutor(bool is_dynamic_shape) const {

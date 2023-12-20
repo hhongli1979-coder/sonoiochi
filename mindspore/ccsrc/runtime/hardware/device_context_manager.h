@@ -56,12 +56,12 @@ class BACKEND_EXPORT DeviceContextManager {
  public:
   ~DeviceContextManager() = default;
   static DeviceContextManager &GetInstance();
-  void Register(const std::string &device_name, DeviceContextCreator &&device_context_creator);
-  DeviceContext *GetOrCreateDeviceContext(const DeviceContextKey &device_context_key);
+  void Register(const device::DeviceType &device_name, DeviceContextCreator &&device_context_creator);
   // Return the device context of the specified device target.
   // The difference between this method and 'GetOrCreateDeviceContext' is this method only query device context by
   // device target(without device id) since MindSpore only supports 'single process, single device'.
   DeviceContextPtr GetDeviceContext(const std::string &device_target);
+  DeviceContext *GetOrCreateDeviceContext(const DeviceContextKey &device_context_key);
   void UpdateDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key);
   void ClearDeviceContexts();
   void ChildAfterFork();
@@ -86,11 +86,11 @@ class BACKEND_EXPORT DeviceContextManager {
   std::string plugin_path_;
 
   // The string converted from DeviceContextKey -> DeviceContextPtr.
-  std::map<std::string, DeviceContextPtr> device_contexts_;
+  std::map<uint32_t, DeviceContextPtr> device_contexts_;
   // The name of device -> vector of DeviceContextPtr.
   std::map<std::string, DeviceContextPtr> backend_to_device_context_;
   // The name of device -> DeviceContextCreator.
-  std::map<std::string, DeviceContextCreator> device_context_creators_;
+  std::map<device::DeviceType, DeviceContextCreator> device_context_creators_;
   // record error message of dlopen, print when create device_context failed.
   std::stringstream dlopen_error_msg_;
 
@@ -101,7 +101,8 @@ class BACKEND_EXPORT DeviceContextManager {
 class BACKEND_EXPORT DeviceContextRegister {
  public:
   DeviceContextRegister(const std::string &device_name, DeviceContextCreator &&runtime_creator) {
-    DeviceContextManager::GetInstance().Register(device_name, std::move(runtime_creator));
+    auto device_type = device::GetDeviceTypeByName(device_name);
+    DeviceContextManager::GetInstance().Register(device_type, std::move(runtime_creator));
   }
   ~DeviceContextRegister() = default;
 };

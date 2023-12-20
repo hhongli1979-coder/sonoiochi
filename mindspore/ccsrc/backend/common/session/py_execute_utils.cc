@@ -40,7 +40,7 @@ void TensorToRawMemory(const tensor::TensorPtr &tensor, DeviceAddress *const dev
     MS_LOG(EXCEPTION) << "Invalid tensor size:" << tensor->Size() << " device tensor size:" << device_address->GetSize()
                       << " for device tensor:" << device_address;
   }
-  if (device_address->device_name() == "CPU") {
+  if (device_address->GetDeviceType() == device::DeviceType::kCPU) {
     MS_EXCEPTION_IF_NULL(device_address->GetMutablePtr());
     const auto &res = memcpy_s(reinterpret_cast<char *>(device_address->GetMutablePtr()), device_address->GetSize(),
                                tensor->data_c(), device_address->GetSize());
@@ -292,10 +292,11 @@ void UserDataToRawMemory(DeviceAddress *const device_address) {
   device_address->SetSize(GetSizeForAbstract(abstract));
 
   MS_LOG(DEBUG) << "Infer abstract:" << abstract->ToString() << " size:" << device_address->GetSize()
-                << " device name:" << device_address->device_name() << " device id:" << device_address->device_id();
+                << " device name:" << GetDeviceNameByType(device_address->GetDeviceType())
+                << " device id:" << device_address->device_id();
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {device_address->device_name(), device_address->device_id()});
+    {device_address->GetDeviceType(), device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   if (device_address->GetPtr() != nullptr) {

@@ -20,7 +20,7 @@
 #include <map>
 #include <string>
 #include <memory>
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "utils/log_adapter.h"
 #include "include/backend/visible.h"
 

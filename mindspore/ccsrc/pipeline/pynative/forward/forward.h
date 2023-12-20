@@ -38,7 +38,7 @@ class GradExecutor;
 using GradExecutorPtr = std::shared_ptr<GradExecutor>;
 using GradExecutorWeakPtr = std::weak_ptr<GradExecutor>;
 
-using MindrtBackendMap = std::map<std::string, std::shared_ptr<compile::MindRTBackend>>;
+using MindrtBackendMap = std::map<device::DeviceType, std::shared_ptr<compile::MindRTBackend>>;
 
 class ForwardExecutor {
  public:
@@ -75,7 +75,7 @@ class ForwardExecutor {
   void ClearRes();
   bool EnablePipeline(const std::string &op_name) const;
   bool enable_async() const;
-  inline const std::string &device_target() const { return device_target_; }
+  inline const device::DeviceType &device_target() const { return device_target_; }
   const MindrtBackendMap &mindrt_backend() const { return mindrt_backends_; }
   inline bool IsFirstCell() const { return forward_cell_stack_.empty(); }
   void PushForwardCell(const py::object &cell) { forward_cell_stack_.push(cell.cast<CellPtr>()); }
@@ -98,7 +98,7 @@ class ForwardExecutor {
   void WaitForwardTask();
   bool IsVmOp(const std::string &op_name) const;
   std::string GetCurrentCellObjId() const;
-  std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const;
+  device::DeviceType GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const;
   void ReInit();
   void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
   GradExecutorPtr grad() const;
@@ -112,7 +112,7 @@ class ForwardExecutor {
   void ChildAfterFork();
 
  private:
-  compile::MindRTBackendPtr GetMindRtBackend(const string &cur_device_target);
+  compile::MindRTBackendPtr GetMindRtBackend(const device::DeviceType &cur_device_target);
   inline CastOperationPtr cast_operation() const {
     MS_EXCEPTION_IF_NULL(cast_operation_);
     return cast_operation_;
@@ -129,7 +129,7 @@ class ForwardExecutor {
   // Infer output abstract
   void InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) const;
   // Check sync condition in heterogeneous
-  void CheckIfNeedSyncForHeterogeneous(const std::string &cur_target);
+  void CheckIfNeedSyncForHeterogeneous(const device::DeviceType &cur_target);
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
   void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const;
   void OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const;
@@ -159,8 +159,8 @@ class ForwardExecutor {
   bool init_{false};
   bool enable_async_{true};
   bool is_jit_compiling_{false};
-  std::string device_target_;
-  std::string last_target_{"Unknown"};
+  device::DeviceType device_target_;
+  device::DeviceType last_target_{device::DeviceType::kUnknown};
   std::stack<CellPtr> forward_cell_stack_;
   GradExecutorWeakPtr grad_executor_;
   CastOperationPtr cast_operation_;

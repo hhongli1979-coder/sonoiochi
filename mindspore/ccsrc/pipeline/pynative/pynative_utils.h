@@ -68,7 +68,7 @@ struct Common {
                                                                   bool need_contiguous, bool requires_grad);
   static ValueTuplePtr ConvertStubNodeToValueTuple(const ValuePtr &v, bool need_contiguous, bool requires_grad);
   static void GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string &op_name,
-                                  const std::string &device_target, bool is_dynamic_shape,
+                                  const device::DeviceType &device_target, bool is_dynamic_shape,
                                   mindspore::HashSet<size_t> *input_to_attr_index);
   static ValueNodePtr CreateValueNodeByValue(const ValuePtr &v, const abstract::AbstractBasePtr &abs = nullptr);
   static ValuePtr CreateFakeValueWithoutDeviceAddress(const ValuePtr &value);

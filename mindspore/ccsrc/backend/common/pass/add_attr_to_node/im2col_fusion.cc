@@ -33,7 +33,7 @@ const AnfNodePtr Im2ColFusionProcess(const FuncGraphPtr &graph, const AnfNodePtr
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   // padding pads to 4 for tbe
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (context_ptr->GetDeviceType() == device::DeviceType::kAscend) {
     std::vector<int64_t> padding_pads{pads.front(), pads.front(), pads.back(), pads.back()};
     common::AnfAlgo::SetNodeAttr(kPads, MakeValue(padding_pads), cnode);
   }

@@ -739,12 +739,12 @@ Processor GetProcessorFromContext() {
   kernel::Processor processor = kernel::Processor::UNKNOWN;
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  auto device_info = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_info == kGPUDevice) {
+  auto device_info = context_ptr->GetDeviceType();
+  if (device_info == device::DeviceType::kGPU) {
     processor = kernel::Processor::CUDA;
-  } else if (device_info == kAscendDevice) {
+  } else if (device_info == device::DeviceType::kAscend) {
     processor = kernel::Processor::AICORE;
-  } else if (device_info == kCPUDevice) {
+  } else if (device_info == device::DeviceType::kCPU) {
     processor = kernel::Processor::CPU;
   }
   return processor;

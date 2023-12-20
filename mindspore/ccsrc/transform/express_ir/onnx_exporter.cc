@@ -3400,8 +3400,8 @@ void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto target_device = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target_device != "CPU" && target_device != "GPU") {
+  auto target_device = ms_context->GetDeviceType();
+  if (target_device != device::DeviceType::kCPU && target_device != device::DeviceType::kGPU) {
     MS_LOG(EXCEPTION) << "Unsupported target device: " << target_device;
   }
 
@@ -3413,10 +3413,10 @@ void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const
   std::vector<int64_t> split_sizes = {input_size * gate_size, hidden_size * gate_size};
   std::vector<std::string> split_outputs = {input_weights_name, hidden_weights_name};
   if (has_bias) {
-    if (target_device == "GPU") {
+    if (target_device == device::DeviceType::kGPU) {
       (void)split_sizes.insert(split_sizes.end(), {gate_size, gate_size});
       (void)split_outputs.insert(split_outputs.end(), {input_bias_name, hidden_bias_name});
-    } else if (target_device == "CPU") {
+    } else if (target_device == device::DeviceType::kCPU) {
       split_sizes.push_back(gate_size);
       split_outputs.push_back(input_bias_name);
     } else {
@@ -3430,10 +3430,10 @@ void ExportLSTMWeights(const CNodePtr &node, const std::string &node_name, const
   if (has_bias) {
     auto onnx_input_bias_name = node_name + "_onnx_input_bias";
     auto onnx_hidden_bias_name = node_name + "_onnx_hidden_bias";
-    if (target_device == "GPU") {
+    if (target_device == device::DeviceType::kGPU) {
       MakeLSTMWeight(input_bias_name, onnx_input_bias_name, {num_dir, gate_size}, graph_proto);
       MakeLSTMWeight(hidden_bias_name, onnx_hidden_bias_name, {num_dir, gate_size}, graph_proto);
-    } else if (target_device == "CPU") {
+    } else if (target_device == device::DeviceType::kCPU) {
       MakeLSTMWeight(input_bias_name, onnx_input_bias_name, {num_dir, gate_size}, graph_proto);
       auto bias_shape_name = node_name + "_bias_shape";
       AddOp("Shape", {onnx_input_bias_name}, {bias_shape_name}, graph_proto);

@@ -1080,9 +1080,8 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
       continue;
     }
     MS_EXCEPTION_IF_NULL(another_device_tensor);
-    auto another_device_name = device::GetDeviceNameByType(another_device_tensor->GetDeviceType());
     const auto &another_device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {another_device_name, device_context->device_context_key().device_id_});
+      {another_device_tensor->GetDeviceType(), device_context->device_context_key().device_id_});
     MS_EXCEPTION_IF_NULL(another_device_context);
     auto type = backend_node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo(backend_node->fullname_with_scope(), type, 0);
@@ -1105,8 +1104,8 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
     }
 
     MS_LOG(INFO) << "Prepare device data for weight node:" << backend_node->fullname_with_scope()
-                 << ", device name:" << another_device_name << " from device address:" << host_tensor_address
-                 << " to:" << another_device_tensor;
+                 << ", device name:" << device::GetDeviceNameByType(another_device_tensor->GetDeviceType())
+                 << " from device address:" << host_tensor_address << " to:" << another_device_tensor;
     if (!Copy(another_device_tensor.get(), host_tensor_address.get())) {
       std::string error_info = "Sync data error.";
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
@@ -1137,7 +1136,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       if (device_tensor->GetDeviceType() != device_context->GetDeviceType()) {
         const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
           {backend_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
-          device_tensor->host_shape(), device_context->device_context_key().device_name_,
+          device_tensor->host_shape(), device_context->device_context_key().device_type_,
           device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(device_tensor->stream_id());
         host_tensor_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -1257,7 +1256,7 @@ void DataPrepareActor::PrepareDeviceTensorStoreForControlNode(const ControlNodeP
     if (host_tensor_address == nullptr) {
       tensor->set_device_address(device_tensors[0]);
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensors[0]->device_name(), device_tensors[0]->device_id()});
+        {device_tensors[0]->GetDeviceType(), device_tensors[0]->device_id()});
       SyncTensorData(tensor, device_tensors[0], node, device_context, context, GraphExecutionStrategy::kPipeline);
     } else {
       if (host_tensor_address->GetSize() != device_tensors[0]->GetSize()) {

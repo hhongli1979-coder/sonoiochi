@@ -104,7 +104,7 @@ TypePtr MaxPoolGradWithArgmaxV2InferType(const PrimitivePtr &prim,
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (context->GetDeviceType() == device::DeviceType::kAscend) {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("argmax", input_args[kInputIndex2]->GetType(), {kUInt16}, op_name);
   } else {
     (void)CheckAndConvertUtils::CheckTensorTypeValid("argmax", input_args[kInputIndex2]->GetType(), {kInt64, kInt32},

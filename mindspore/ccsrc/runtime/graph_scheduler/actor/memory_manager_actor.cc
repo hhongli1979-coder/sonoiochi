@@ -120,7 +120,7 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
 
         auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
           dev_ptr_list[index], old_size, kernel::GetFormatFromStrToEnum(old_dev_addr->format()),
-          old_dev_addr->type_id(), old_dev_addr->host_shape(), device_context->device_context_key().device_name_,
+          old_dev_addr->type_id(), old_dev_addr->host_shape(), device_context->device_context_key().device_type_,
           device_context->device_context_key().device_id_);
         kernel_tensor->set_stream_id(old_dev_addr->stream_id());
         auto new_dev_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);

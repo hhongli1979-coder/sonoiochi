@@ -643,8 +643,8 @@ AutoGradCellImpl::AutoGradCellImpl(const std::vector<ValuePtr> &input_param_valu
 
   assist_queue_ = assist_queue;
   grad_by_value_ = grad_by_value;
-  device_target_ = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  pass_forward_ = std::make_shared<bprop_pass::PyNativePassForward>(this, device_target_, grad_by_value_);
+  auto device_target = MsContext::GetInstance()->GetDeviceType();
+  pass_forward_ = std::make_shared<bprop_pass::PyNativePassForward>(this, device_target, grad_by_value_);
 }
 
 bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {

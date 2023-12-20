@@ -104,8 +104,8 @@ TEST_F(AnyTypeKernelActorTest, RunOpData) {
   ms_context->set_param<bool>(MS_CTX_ENABLE_MINDRT, true);
   ms_context->set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
   ms_context->set_param<std::string>(MS_CTX_DEVICE_TARGET, device_name);
-  MS_REGISTER_DEVICE(device_name, TestDeviceContext);
-  DeviceContextKey device_context_key{device_name, device_id};
+  MS_REGISTER_DEVICE(kCPUDevice, TestDeviceContext);
+  DeviceContextKey device_context_key{device::DeviceType::kCPU, device_id};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
 
   auto graph_pair = BuildAnyTypeGraph();
@@ -128,13 +128,13 @@ TEST_F(AnyTypeKernelActorTest, RunOpData) {
 
   auto kernel_tensor0 = std::make_shared<kernel::KernelTensor>(
     &input_0, sizeof(DataType), Format::DEFAULT_FORMAT, TypeId::kNumberTypeFloat32, shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   auto device_address0 = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor0);
   auto op_data0 = std::make_shared<OpData<DeviceTensor>>(any_type_kernel_actor->GetAID(), device_address0.get(), 0);
 
   auto kernel_tensor1 = std::make_shared<kernel::KernelTensor>(
     &input_1, sizeof(DataType), Format::DEFAULT_FORMAT, TypeId::kNumberTypeFloat32, shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   auto device_address1 = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor1);
   auto op_data1 = std::make_shared<OpData<DeviceTensor>>(any_type_kernel_actor->GetAID(), device_address1.get(), 1);
 

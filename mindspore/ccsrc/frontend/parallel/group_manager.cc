@@ -80,7 +80,7 @@ bool GroupManager::CreateGroupByExecutor(const std::string &device_name, const s
                                          const std::vector<uint32_t> ranks, uint32_t device_id) const {
   // The group operation thread must be same with nccl init thread in the GPU device.
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) ||
-      (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice)) {
+      (MsContext::GetInstance()->GetDeviceType() == device::DeviceType::kGPU)) {
     return CommManager::GetInstance().CreateGroupSync(group_name, ranks);
   } else {
     auto executor = session::ExecutorManager::Instance().GetExecutor(device_name, device_id);
@@ -93,7 +93,7 @@ bool GroupManager::DestroyGroupByExecutor(const std::string &device_name, const 
                                           uint32_t device_id) const {
   // The group operation thread must be same with nccl init thread in the GPU device.
   if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT) ||
-      (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice)) {
+      (MsContext::GetInstance()->GetDeviceType() == device::DeviceType::kGPU)) {
     return CommManager::GetInstance().DestroyGroup(group_name);
   } else {
     auto executor = session::ExecutorManager::Instance().GetExecutor(device_name, device_id);
@@ -114,7 +114,7 @@ Status CreateGroups(const std::vector<std::pair<std::string, std::vector<uint32_
     bool ret = true;
     // The group operation thread must be same with nccl init thread in the GPU device.
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT) ||
-        (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice)) {
+        (context_ptr->GetDeviceType() == device::DeviceType::kGPU)) {
       ret = CommManager::GetInstance().CreateGroupSync(group.first, group.second);
     } else {
       ret = executor->CreateCommGroup(group.first, group.second);

@@ -67,7 +67,7 @@ Status GPUGraphImpl::InitEnv() {
   ms_context->set_param<bool>(MS_CTX_ENABLE_INFER_OPT, true);
   ms_context->set_param<std::string>(MS_CTX_INFER_PRECISION_MODE, gpu_info->GetPrecisionMode());
 
-  backend_ = std::make_shared<compile::MindRTBackend>(kMsConvert, kGPUDevice, device_id_);
+  backend_ = std::make_shared<compile::MindRTBackend>(kMsConvert, device::DeviceType::kGPU, device_id_);
   if (backend_ == nullptr) {
     MS_LOG(ERROR) << "DeviceContext create failed!, please make sure target device:" << kGpuInferenceDevice
                   << " is available.";

@@ -214,7 +214,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
       const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
         sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
         device_address->format(), device_address->type_id(), device_address->host_shape(),
-        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+        device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
       kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
       auto new_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);

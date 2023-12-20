@@ -86,10 +86,9 @@ abstract::ShapePtr MatrixBandPartInferShape(const PrimitivePtr &primitive,
 
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  auto device_type = context->GetDeviceType();
   // Ascend will use the batch_rank to implement vmap feature.
-  if (!is_gpu && !is_cpu) {
+  if (device_type != device::DeviceType::kGPU && device_type != device::DeviceType::kCPU) {
     return std::make_shared<abstract::Shape>(x_shape);
   }
 

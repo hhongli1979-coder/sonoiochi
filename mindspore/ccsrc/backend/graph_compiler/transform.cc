@@ -576,16 +576,16 @@ BackendPtr CreateBackend() {
   context_ptr->Refresh();
 
   if (name == kMsConvert || name == kGeVm) {
-    std::string target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto target = context_ptr->GetDeviceType();
     uint32_t device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     BackendPtr backend = nullptr;
     // Create MindRTBackend or MsBackend according to whether mindrt is used.
     if (context_ptr->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
       backend = std::make_shared<MindRTBackend>(name, target, device_id);
     } else {
-      backend = std::make_shared<MsBackend>(name, target, device_id);
+      backend = std::make_shared<MsBackend>(name, device::GetDeviceNameByType(target), device_id);
     }
-    if (target == kAscendDevice && context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
+    if (target == device::DeviceType::kAscend && context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
       backend->set_is_multi_graph_sink(false);
     }
     return backend;

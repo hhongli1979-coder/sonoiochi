@@ -31,9 +31,9 @@ namespace kernel {
 constexpr auto kEnvValueTypeAttr = "value_type";
 
 struct EnvironValue {
-  EnvironValue() : addr_(nullptr), size_(0), value_type_(kObjectTypeTensorType), device_name_(""), device_id_(0) {}
-  EnvironValue(void *address_addr, size_t address_size, TypeId value_type, const std::string &device_name)
-      : addr_(address_addr), size_(address_size), value_type_(value_type), device_name_(device_name) {
+  EnvironValue() : addr_(nullptr), size_(0), value_type_(kObjectTypeTensorType), device_id_(0) {}
+  EnvironValue(void *address_addr, size_t address_size, TypeId value_type, const device::DeviceType &device_type)
+      : addr_(address_addr), size_(address_size), value_type_(value_type), device_type_(device_type) {
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     device_id_ = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
@@ -44,7 +44,7 @@ struct EnvironValue {
   TypeId value_type_;
 
   // The device name and id are used to find the hardware to free the addr.
-  std::string device_name_;
+  device::DeviceType device_type_{device::DeviceType::kUnknown};
   uint32_t device_id_;
 };
 using EnvironValuePtr = std::shared_ptr<EnvironValue>;
@@ -69,7 +69,7 @@ class Environ {
     for (const auto &value : values_) {
       MS_EXCEPTION_IF_NULL(value.second);
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {value.second->device_name_, value.second->device_id_});
+        {value.second->device_type_, value.second->device_id_});
       MS_EXCEPTION_IF_NULL(device_context);
       device_context->device_res_manager_->FreeMemory(value.second->addr_);
     }

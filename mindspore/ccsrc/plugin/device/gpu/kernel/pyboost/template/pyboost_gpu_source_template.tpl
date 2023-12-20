@@ -25,7 +25,7 @@ namespace pyboost {
 ${return_type} ${op_name}GPU::Call(${call_args_with_type}) {
   ${call_impl}
 }
-MS_REG_PYBOOST_OP(GPU, ${op_name});
+MS_REG_PYBOOST_OP(GPU, device::DeviceType::kGPU, ${op_name});
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
