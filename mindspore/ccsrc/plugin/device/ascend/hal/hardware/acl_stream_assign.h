@@ -25,6 +25,7 @@
 #include <queue>
 #include <vector>
 #include <memory>
+#include <pthread.h>
 #include <unordered_set>
 #include <utility>
 #include "include/backend/kernel_graph.h"
@@ -46,6 +47,29 @@ struct NodeIoExecInfo {
   std::vector<NodeExecInfoPtr> outputs;
 };
 using NodeIoExecInfoPtr = std::shared_ptr<NodeIoExecInfo>;
+
+void *stream_callback_thread_func(void *data);
+
+struct CallbackThread {
+  ~CallbackThread() { cancel(); }
+
+  // pthread_cancel may cause bug now, so just set flag to false.
+  void cancel() {
+    if (flag_.load()) {
+      flag_.store(false);
+    }
+  }
+
+  int create() {
+    flag_.store(true);
+    return pthread_create(&thread_, nullptr, &stream_callback_thread_func, this);
+  }
+
+  pthread_t thread_;
+  std::atomic_bool flag_{true};
+  int32_t default_timeout_{100};
+};
+using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
 
 class AclStreamAssign {
  public:
@@ -92,10 +116,18 @@ class AclStreamAssign {
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
                     const AnfNodePtr &node_after_recv) const;
+  void InsertCrossStreamNodePair(const NotNull<KernelGraphPtr> &kernel_graph, const AnfNodePtr &from_node,
+                                 const NodeIoExecInfoPtr &io_exec_info, const AnfNodePtr &to_node) const;
 
   CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
 
   CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
+
+  CNodePtr CreateCallbackApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t stream_id) const;
+
+  void RegisterCallbackThread(const uint32_t stream_id);
+
+  mindspore::HashMap<uint32_t, CallbackThreadPtr> stream_call_backs_;
 };
 }  // namespace ascend
 }  // namespace device
