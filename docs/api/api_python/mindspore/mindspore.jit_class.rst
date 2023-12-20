@@ -5,7 +5,7 @@ mindspore.jit_class
 
     用户自定义类的类装饰器。
 
-    MindSpore可以通过 `jit_class` 识别用户定义的类，从而获取这些类的属性和方法。
+    MindSpore可以通过 `jit_class` 识别用户定义的类，的属性和方法。
 
     参数：
         - **cls** (Class) - 用户自定义的类。

@@ -943,7 +943,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def asnumpy(self):
         """
         Convert tensor to numpy array. Returns self tensor as a NumPy ndarray. This tensor and the returned ndarray
-        share the same underlying storage. Changes to self tensor will be reflected in the ndarray.
+        share the same underlying storage.
 
         Returns:
             A numpy ndarray which shares the same underlying storage with the tensor.
@@ -1087,7 +1087,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> import mindspore as ms
             >>> import numpy as np
             >>> from mindspore import Tensor, ops
-            >>> x = Tensor([[1, 2, 3], [4, 5, 6]], dtype=ms.float32)
+            >>> x = Tensor([[4, 5, 6], [4, 5, 6]], dtype=ms.float32)
             >>> y = ops.transpose(x, (1, 0))
             >>> print(y.is_contiguous())
             False

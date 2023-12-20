@@ -62,7 +62,7 @@ class History(Callback):
 
         Args:
             run_context (RunContext): Context of the `mindspore.train.Model.{train | eval}`. For more details,
-                    please refer to :class:`mindspore.train.RunContext`.
+                please refer to :class:`mindspore.train.RunContext`.
         """
         self.epoch = {"epoch": []}
 
@@ -72,7 +72,7 @@ class History(Callback):
 
         Args:
             run_context (RunContext): Context of the `mindspore.train.Model.{train | eval}`.  For more details,
-                    please refer to :class:`mindspore.train.RunContext`.
+                please refer to :class:`mindspore.train.RunContext`.
         """
         cb_params = run_context.original_args()
         epoch = cb_params.get("cur_epoch_num", 1)
