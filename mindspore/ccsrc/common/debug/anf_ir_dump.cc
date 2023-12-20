@@ -465,6 +465,23 @@ void DumpParameterOperator(const AnfNodePtr &node, const std::shared_ptr<SubGrap
   }
 }
 
+void DumpOperatorCNode(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &gsub, const AnfNodePtr &op) {
+  std::string func_str = GetNodeFuncStr(op);
+  if (gsub->local_var_map.find(op) != gsub->local_var_map.end()) {
+    gsub->buffer << "%" << gsub->local_var_map[op];
+  } else {
+    auto input = op->cast<CNodePtr>();
+    auto fg = input->func_graph();
+    if (fg == nullptr) {
+      MS_LOG(EXCEPTION) << "Get func graph nullptr, node " << node->DebugString();
+    }
+    gsub->buffer << "$(@" << fg->ToString() << ":" << input->ToString() << ")";
+  }
+  if (!func_str.empty()) {
+    gsub->buffer << "[@" << func_str << "]";
+  }
+}
+
 void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   if (gsub == nullptr) {
     MS_LOG(INFO) << "Parameter \'gsub\' should not be null.";
@@ -482,20 +499,7 @@ void DumpOperator(const AnfNodePtr &node, const std::shared_ptr<SubGraphIRInfo> 
       gsub->buffer << "call @" << fg->ToString();
     }
   } else if (op->isa<CNode>()) {
-    std::string func_str = GetNodeFuncStr(op);
-    if (gsub->local_var_map.find(op) != gsub->local_var_map.end()) {
-      gsub->buffer << "%" << gsub->local_var_map[op];
-    } else {
-      auto input = op->cast<CNodePtr>();
-      auto fg = input->func_graph();
-      if (fg == nullptr) {
-        MS_LOG(EXCEPTION) << "Get func graph nullptr, node " << node->DebugString();
-      }
-      gsub->buffer << "$(@" << fg->ToString() << ":" << input->ToString() << ")";
-    }
-    if (!func_str.empty()) {
-      gsub->buffer << "[@" << func_str << "]";
-    }
+    DumpOperatorCNode(node, gsub, op);
   } else if (op->isa<ValueNode>()) {
     auto value = GetValueNode(op);
     if (value != nullptr) {

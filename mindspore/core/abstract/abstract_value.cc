@@ -337,6 +337,7 @@ AbstractBasePtr AbstractType::Clone() const {
     return nullptr;
   }
   auto this_type = this_value->cast_ptr<Type>();
+  MS_EXCEPTION_IF_NULL(this_type);
   return std::make_shared<AbstractType>(this_type->Clone());
 }
 
@@ -360,6 +361,7 @@ std::string AbstractType::ToString() const {
     return buffer.str();
   }
   auto this_type = this_value->cast_ptr<Type>();
+  MS_EXCEPTION_IF_NULL(this_type);
   buffer << type_name() << "("
          << "Value: " << this_type->ToString() << ")";
   return buffer.str();
