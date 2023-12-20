@@ -91,9 +91,10 @@ BaseShapePtr TileFuncImpl::InferShape(const PrimitivePtr &primitive,
       continue;
     }
 
-    if (multiples_array[i] < 0) {
-      MS_EXCEPTION(ValueError) << "For 'Tile', 'multiples' must be an positive integer, but got " << multiples_array[i]
-                               << ".";
+    // For now, output tensor does not support 0 in shape(cpu/gpu can run right, but fail in ascend...).
+    if (multiples_array[i] <= 0) {
+      MS_EXCEPTION(ValueError) << "For 'Tile', 'multiples' must be an positive integer, but got multiples[" << i
+                               << "]: " << multiples_array[i] << ".";
     }
 
     inferred_shape.push_back(multiples_array[i] * adapted_shape[i]);
