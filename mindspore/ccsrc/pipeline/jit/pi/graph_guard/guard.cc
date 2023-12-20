@@ -351,18 +351,14 @@ void OptGuard::UpdateConfig(const std::map<std::string, bool> &config) {
   }
 }
 
-void OptGuard::Backup() {
-  backupList_.clear();
-  backupList_.insert(backupList_.begin(), guardList_.begin(), guardList_.end());
-  backupMap_.clear();
-  backupMap_.insert(guardMap_.begin(), guardMap_.end());
+void OptGuard::Backup(std::pair<std::vector<GuardItemPtr>, std::map<std::string, GuardItemPtr>> *backup) {
+  backup->first.insert(backup->first.begin(), guardList_.begin(), guardList_.end());
+  backup->second.insert(guardMap_.begin(), guardMap_.end());
 }
 
-void OptGuard::Rollback() {
-  backupList_.swap(guardList_);
-  backupList_.clear();
-  backupMap_.swap(guardMap_);
-  backupMap_.clear();
+void OptGuard::Rollback(std::pair<std::vector<GuardItemPtr>, std::map<std::string, GuardItemPtr>> *backup) {
+  backup->first.swap(guardList_);
+  backup->second.swap(guardMap_);
 }
 }  // namespace graph
 }  // namespace jit
