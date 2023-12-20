@@ -65,16 +65,14 @@ class OptGuard {
   /// \brief return the description for the guard
   virtual std::string GetDescript();
   virtual void UpdateConfig(const std::map<std::string, bool> &config);
-  virtual void Backup();
-  virtual void Rollback();
+  virtual void Backup(std::pair<std::vector<GuardItemPtr>, std::map<std::string, GuardItemPtr>> *);
+  virtual void Rollback(std::pair<std::vector<GuardItemPtr>, std::map<std::string, GuardItemPtr>> *);
   virtual bool IsEmpty() { return guardList_.size() == 0; }
 
  protected:
   std::vector<GuardItemPtr> guardList_;
-  std::vector<GuardItemPtr> backupList_;
   std::map<std::string, bool> config_;
   std::map<std::string, GuardItemPtr> guardMap_;
-  std::map<std::string, GuardItemPtr> backupMap_;
 };
 using OptGuardPtr = std::shared_ptr<OptGuard>;
 
