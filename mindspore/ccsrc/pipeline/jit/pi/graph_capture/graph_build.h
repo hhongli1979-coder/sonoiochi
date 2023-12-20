@@ -16,9 +16,9 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_GRAPH_BUILD_H
 #define MINDSPORE_CCSRC_PIPELINE_GRAPH_JIT_GRAPH_CAPTURE_GRAPH_BUILD_H
 
+#include <utility>
 #include <vector>
 #include <unordered_map>
-#include <utility>
 #include "pipeline/jit/pi/graph_capture/graph.h"
 
 namespace mindspore {
@@ -49,7 +49,7 @@ class GraphBuilder {
 
   void CollectInlineInfo(CallNode *node, int depth);
   Graph *GetGraph() const { return graph_; }
-  void DumpDFG();
+  static void DumpDFG(Graph *graph);
 
   // NOTE: nn.Cell will return 'construct'
   static py::object FindPyFunc(AObject *vobj);

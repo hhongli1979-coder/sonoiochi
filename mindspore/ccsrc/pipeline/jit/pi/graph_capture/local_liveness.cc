@@ -1,0 +1,115 @@
+/**
+ * Copyright 2023 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "pipeline/jit/pi/graph_capture/local_liveness.h"
+#include "pipeline/jit/pi/graph_capture/cfg.h"
+#include "pipeline/jit/pi/common.h"
+
+namespace mindspore {
+namespace jit {
+namespace graph {
+
+BitMap Liveness::CollectAlive(int start_bci) {
+  PyCodeObject *co = cfg_->GetCodeObject();
+  Block *cur = nullptr;
+  auto tmp = std::find_if(cfg_->bb_pool().begin(), cfg_->bb_pool().end(),
+                          [start_bci](const auto &i) { return start_bci >= i->begin_ci() && start_bci < i->end_ci(); });
+  if (tmp != cfg_->bb_pool().end()) {
+    cur = tmp->get();
+  }
+  MS_EXCEPTION_IF_NULL(cur);
+  if (start_bci == cur->begin_ci()) {
+    return alive_[cur->id()];
+  }
+  BitMap read(co->co_nlocals);
+  BitMap write(co->co_nlocals);
+  const std::vector<InstrNode *> &instrs = graph_->GetInstrs();
+  for (int bci = start_bci; bci < cur->end_ci(); ++bci) {
+    if (instrs[bci] == nullptr) {
+      continue;
+    }
+    InstrNode *i = instrs[bci];
+    BuildRW(i, &read, &write);
+  }
+  for (const auto &i : cur->succ_bbs()) {
+    read.Or(alive_[i->id()]);
+  }
+  return read;
+}
+
+void Liveness::BuildRW(InstrNode *instr, BitMap *read, BitMap *write) {
+  if (instr->GetOpcode() == STORE_FAST || instr->GetOpcode() == DELETE_FAST) {
+    if (!read->Get(instr->GetOparg())) {
+      write->Set(instr->GetOparg());
+    }
+    return;
+  }
+  if (instr->GetOpcode() == LOAD_FAST) {
+    if (!write->Get(instr->GetOparg())) {
+      read->Set(instr->GetOparg());
+    }
+    return;
+  }
+}
+
+void Liveness::Init() {
+  PyCodeObject *co = cfg_->GetCodeObject();
+  const auto &bb = cfg_->bb_pool();
+  int block_count = bb.size();
+  read_.resize(block_count, BitMap(co->co_nlocals));
+  write_.resize(block_count, BitMap(co->co_nlocals));
+  alive_.resize(block_count, BitMap(co->co_nlocals));
+  alive_effect_.resize(block_count, BitMap(co->co_nlocals));
+  const std::vector<InstrNode *> &instrs = graph_->GetInstrs();
+
+  for (const auto &block : cfg_->bb_pool()) {
+    int id = block->id();
+    for (int bci = block->begin_ci(); bci != block->end_ci(); ++bci) {
+      if (instrs[bci] == nullptr) {
+        continue;
+      }
+      InstrNode *i = instrs[bci];
+      BuildRW(i, &read_[id], &write_[id]);
+    }
+  }
+
+  std::vector<Block *> list;
+  auto out = std::back_inserter(list);
+  std::transform(bb.begin(), bb.end(), out, [](const std::unique_ptr<Block> &i) { return i.get(); });
+  while (!list.empty()) {
+    Block *cur = list.back();
+    list.pop_back();
+    Propagate(cur, &list);
+  }
+}
+
+void Liveness::Propagate(Block *cur, std::vector<Block *> *list) {
+  int index = cur->id();
+  alive_[index].Or(alive_effect_[index]);
+  alive_[index].Diff(write_[index]);
+  alive_[index].Or(read_[index]);
+
+  for (auto i : cur->pred_bbs()) {
+    int next = i->id();
+    if (alive_effect_[next].OrWithChange(alive_[index])) {
+      list->push_back(i);
+    }
+  }
+}
+
+}  //  namespace graph
+}  //  namespace jit
+}  //  namespace mindspore

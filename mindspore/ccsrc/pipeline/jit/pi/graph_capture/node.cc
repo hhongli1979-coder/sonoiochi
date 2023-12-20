@@ -16,6 +16,7 @@
 #include "pipeline/jit/pi/graph_capture/node.h"
 #include <string>
 #include "pipeline/jit/pi/graph_capture/cfg.h"
+#include "pipeline/jit/pi/graph_capture/graph.h"
 
 namespace mindspore {
 namespace jit {
@@ -120,6 +121,8 @@ bool ValueNode::IsMindsporeSupportedOperation() {
   return false;
 }
 
+void ValueNode::SetParent(ValueNode *parent) { parent_ = std::make_optional<ValueNode *>(parent); }
+
 void MergeNode::AddInput(ValueNode *node) {
   MS_ASSERT(predecessor_index_.size() == getInputs().size());
   int i = node->GetOutputs().size();
@@ -171,6 +174,12 @@ std::string CallNode::to_str() const {
   return s.str();
 }
 
+void CallNode::SetSubGraph(Graph *n) {
+  sub_graph_ = n;
+  if (n) {
+    n->SetParent(GetGraph());
+  }
+}
 std::string ValueNode::to_str() const {
   std::stringstream s;
   s << this->InstrNode::to_str();

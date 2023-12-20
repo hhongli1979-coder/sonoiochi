@@ -72,9 +72,9 @@ class AbstractNode {
 
  private:
   std::vector<AbstractNode *> pre_;  // pre nodes, in edge
-  AbstractNode *next_;               // next nodes, out edge
-  AbstractNode *jump_;               // branch target node, out edge
-  Graph *owner_;
+  AbstractNode *next_{nullptr};      // next nodes, out edge
+  AbstractNode *jump_{nullptr};      // branch target node, out edge
+  Graph *owner_{nullptr};
   Block *block_;
   const Type type_;
 };
@@ -140,17 +140,20 @@ class ValueNode : public InstrNode {
   bool IsMindsporeSupportedOperation();
 
   std::string to_str() const override;
+  ValueNode *GetParent() { return parent_.value_or(nullptr); }
+  void SetParent(ValueNode *parent);
 
  protected:
   ValueNode(Type type, AObject *vobj, int opcode, int oparg, const std::vector<ValueNode *> &inputs = {})
       : InstrNode(type, opcode, oparg), vobj_(vobj), inputs_(inputs), attr_(false), subscr_(false) {}
 
  private:
-  AObject *vobj_;                     // NOTE: vobj_ is not compute
-  std::vector<ValueNode *> inputs_;   // which nodes are used, ordered parameter
-  std::vector<MergeNode *> outputs_;  // usage merge nodes
-  bool attr_;                         // track store attr not implement, marked as modified
-  bool subscr_;                       // track store subscr not implement, marked as modified
+  AObject *vobj_{nullptr};                      //  NOTE: vobj_ is not compute
+  std::vector<ValueNode *> inputs_{};           //  which nodes are used, ordered parameter
+  std::vector<MergeNode *> outputs_{};          //  usage merge nodes
+  bool attr_;                                   //  track store attr not implement, marked as modified
+  bool subscr_;                                 //  track store subscr not implement, marked as modified
+  std::optional<ValueNode *> parent_{nullptr};  //  recode relationship between local and CallNode
 };
 
 // simulate PyCellObject, oparg is index
@@ -187,14 +190,20 @@ class CallNode : public ValueNode {
   virtual ~CallNode() {}
 
   Graph *GetSubGraph() const { return sub_graph_; }
-  void SetSubGraph(Graph *n) { sub_graph_ = n; }
+  void SetSubGraph(Graph *n);
   InstrNode *GetExtraOper() const { return extra_oper_; }
   void SetExtraOper(InstrNode *root) { extra_oper_ = root; }
   std::string to_str() const override;
   void SetInlineReason(InlineReason r) { reason_ = r; }
   InlineReason GetInlineReason() { return reason_; }
 
-  void AddParam(ValueNode *p) { params_.push_back(p); }
+  void AddParam(ValueNode *p) {
+    params_.push_back(p);
+    if (p) {
+      p->SetParent(this);
+    }
+  }
+
   const auto &GetParams() const { return params_; }
 
  private:
