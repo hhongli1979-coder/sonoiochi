@@ -26,7 +26,7 @@ def sequence_mask(x, maxlen):
     return C.sequence_mask(Tensor(x.astype(np.int32)), maxlen)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sequence_mask_1d():
@@ -40,7 +40,7 @@ def test_sequence_mask_1d():
     np.testing.assert_array_equal(expected_out.asnumpy(), ms_out.asnumpy())
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sequence_mask_2d():
@@ -59,7 +59,7 @@ def test_sequence_mask_2d():
     np.testing.assert_array_equal(expected_out.asnumpy(), ms_out.asnumpy())
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sequence_mask_3d():
@@ -76,7 +76,7 @@ def test_sequence_mask_3d():
     np.testing.assert_array_equal(expected_out.asnumpy(), ms_out.asnumpy())
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sequence_mask_maxlen_1():
@@ -93,7 +93,7 @@ def test_sequence_mask_maxlen_1():
     np.testing.assert_array_equal(expected_out.asnumpy(), ms_out.asnumpy())
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sequence_mask_dynamic():
@@ -155,7 +155,7 @@ def sequence_mask_optional(x):
     return C.sequence_mask(Tensor(x.astype(np.int32)))
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sequence_mask_optional_maxlen():
