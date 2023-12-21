@@ -65,7 +65,7 @@ from .image_ops import (CropAndResize, NonMaxSuppressionV3, HSVToRGB, AdjustHue,
                         CombinedNonMaxSuppression, RGBToHSV, ScaleAndTranslate, ResizeLinear1D, ResizeBicubic)
 from .inner_ops import (ScalarCast, Randperm, NoRepeatNGram, LambApplyOptimizerAssign, LambApplyWeightAssign,
                         FusedWeightScaleApplyMomentum, FusedCastAdamWeightDecay, FusedAdaFactor,
-                        FusedAdaFactorWithGlobalNorm, ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4)
+                        FusedAdaFactorWithGlobalNorm)
 from .linalg_ops import (Svd, Geqrf)
 from .math_ops import (Abs, ACos, Asin, Asinh, AddN, AccumulateNV2, AssignAdd, AssignSub, Atan2, BatchMatMul,
                        BitwiseAnd, BitwiseOr, Ger, BitwiseXor, Inv, Invert, ApproximateEqual,
@@ -200,10 +200,6 @@ __all__ = [
     'AdamNoUpdateParam',
     'FusedAdaFactor',
     'FusedAdaFactorWithGlobalNorm',
-    'ApplyCamePart1',
-    'ApplyCamePart2',
-    'ApplyCamePart3',
-    'ApplyCamePart4',
     'Softplus',
     'Softmax',
     'Softsign',

@@ -32,10 +32,9 @@ from mindspore.experimental.optim.rmsprop import RMSprop
 from mindspore.experimental.optim.rprop import Rprop
 from mindspore.experimental.optim.radam import RAdam
 from mindspore.experimental.optim.nadam import NAdam
-from mindspore.experimental.optim.nadam import Came
 
 from mindspore.experimental.optim import lr_scheduler
 
 
 __all__ = ['Optimizer', 'AdamW', 'SGD', 'Adam', 'Adadelta', 'Adagrad',
-           'ASGD', 'Adamax', 'RMSprop', 'Rprop', 'RAdam', 'NAdam', 'Came']
+           'ASGD', 'Adamax', 'RMSprop', 'Rprop', 'RAdam', 'NAdam']
