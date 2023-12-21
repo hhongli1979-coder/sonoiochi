@@ -81,6 +81,8 @@ bool MemoryProfiling::MemoryToPB() {
       MS_LOG(ERROR) << "Add graph memory proto failed.";
       return false;
     }
+    MS_LOG(INFO) << "MemoryToPB graph_id: " << graph.second->GetGraphId()
+                 << "static mem: " << graph.second->GetStaticMemSize();
     graph_proto->set_graph_id(graph.second->GetGraphId());
     graph_proto->set_static_mem(graph.second->GetStaticMemSize());
     // node memory to PB

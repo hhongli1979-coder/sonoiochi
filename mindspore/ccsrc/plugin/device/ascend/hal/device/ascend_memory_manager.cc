@@ -71,7 +71,8 @@ uint8_t *AscendMemoryManager::MallocStaticMem(size_t size, bool communication_me
       node = MemoryProfiling::GetInstance().AddGraphMemoryNode(graph_id);
       MS_LOG(INFO) << "Add graph memory node for static memory profiling, graph id is " << graph_id;
     }
-
+    total_static_mem += SizeToUint(align_size);
+    MS_LOG(INFO) << "zjx: total_static_mem[" << total_static_mem << "]";
     node->AddStaticMemorySize(SizeToUint(align_size));
   }
 #endif
