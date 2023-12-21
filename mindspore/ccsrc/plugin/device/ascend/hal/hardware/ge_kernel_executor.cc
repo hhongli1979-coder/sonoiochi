@@ -223,6 +223,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph);
   InlineSubGraph(kernel_graph);
   OptimizeExecutionOrder(NOT_NULL(graph));
+  // must clear at the end.
+  GEGraphOptimization::GetInstance().ClearMemo();
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
 }
 
