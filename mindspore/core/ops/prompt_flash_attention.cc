@@ -84,20 +84,20 @@ bool CheckTenSorShape(const ShapeVector &tensor_shape, const std::vector<ShapeVe
   return false;
 }
 
-void CheckActuaSeqLength(AbstractBasePtr input_arg, int64_t input_s, int64_t dim_b, const std::string &op_name,
-                         const std::string &input_name) {
-  if (input_arg->BuildType()->type_id() != kMetaTypeNone && input_s > 0) {
-    auto actual_seq_length_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_arg->BuildShape())[kShape];
-    if (!IsDynamic(actual_seq_length_shape)) {
-      auto x = input_arg->BuildValue();
-      auto seq_length_vec = GetValue<std::vector<int64_t>>(x);
-      CheckAndConvertUtils::CheckInteger("size of " + input_name, seq_length_vec.size(), kEqual, dim_b, op_name);
-      for (size_t i = 0; i < seq_length_vec.size(); ++i) {
-        CheckAndConvertUtils::CheckInteger(input_name, seq_length_vec[i], kLessEqual, input_s, op_name);
-      }
-    }
-  }
-}
+// void CheckActuaSeqLength(AbstractBasePtr input_arg, int64_t input_s, int64_t dim_b, const std::string &op_name,
+//                          const std::string &input_name) {
+//   if (input_arg->BuildType()->type_id() != kMetaTypeNone && input_s > 0) {
+//     auto actual_seq_length_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_arg->BuildShape())[kShape];
+//     if (!IsDynamic(actual_seq_length_shape)) {
+//       auto x = input_arg->BuildValue();
+//       auto seq_length_vec = GetValue<std::vector<int64_t>>(x);
+//       CheckAndConvertUtils::CheckInteger("size of " + input_name, seq_length_vec.size(), kEqual, dim_b, op_name);
+//       for (size_t i = 0; i < seq_length_vec.size(); ++i) {
+//         CheckAndConvertUtils::CheckInteger(input_name, seq_length_vec[i], kLessEqual, input_s, op_name);
+//       }
+//     }
+//   }
+// }
 
 void CheckOptinalInputShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                             ShapeValueDType b, ShapeValueDType q_s, ShapeValueDType kv_s) {
