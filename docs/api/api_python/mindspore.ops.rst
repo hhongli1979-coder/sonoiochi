@@ -310,6 +310,17 @@ Reduction函数
     mindspore.ops.bartlett_window
     mindspore.ops.blackman_window
 
+谱函数
+----------------
+
+.. mscnplatformautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.bartlett_window
+    mindspore.ops.blackman_window
+
 Tensor操作函数
 ----------------
 
@@ -609,3 +620,30 @@ Parameter操作函数
     mindspore.ops.padding
     mindspore.ops.pixel_shuffle
     mindspore.ops.pixel_unshuffle
+    mindspore.ops.arange
+    mindspore.ops.range
+    mindspore.ops.bernoulli
+    mindspore.ops.normal
+    mindspore.ops.random_poisson
+    mindspore.ops.random_gamma
+    mindspore.ops.col2im
+    mindspore.ops.conj
+    mindspore.ops.diag
+    mindspore.ops.diagonal
+    mindspore.ops.index_fill
+    mindspore.ops.narrow
+    mindspore.ops.nonzero
+    mindspore.ops.repeat_elements
+    mindspore.ops.repeat_interleave
+    mindspore.ops.sequence_mask
+    mindspore.ops.shuffle
+    mindspore.ops.sparse_segment_mean
+    mindspore.ops.tensor_scatter_elements
+    mindspore.ops.unique_consecutive
+    mindspore.ops.cumprod
+    mindspore.ops.sparse_add
+    mindspore.ops.scatter_nd_min
+    mindspore.ops.crop_and_resize
+    mindspore.ops.grid_sample
+    mindspore.ops.pad
+    mindspore.ops.padding
