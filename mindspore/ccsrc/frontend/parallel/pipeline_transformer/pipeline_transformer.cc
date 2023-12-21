@@ -1697,6 +1697,7 @@ void PipelineTransformer::CutGraph() {
   (void)(recv_ops.insert(recv_ops.end(), send_recv_shared_param.second.begin(), send_recv_shared_param.second.end()));
   (void)(recv_ops.insert(recv_ops.end(), send_recv_cut_border.second.begin(), send_recv_cut_border.second.end()));
   HandleGraphInputs(recv_ops);
+  MS_LOG(WARNING) << "pipeline transform cut graph finish.";
 }
 
 void PipelineTransformer::ElimGraphStage() {

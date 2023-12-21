@@ -1076,6 +1076,7 @@ void CheckBorderNode(const PipelinePair &forward_start_pair, const PipelinePair 
 }
 
 void Reorder(const FuncGraphPtr &root) {
+  MS_LOG(WARNING) << "pipeline split reorder begin.";
   std::vector<AnfNodePtr> forward_start;
   std::vector<AnfNodePtr> forward_end;
   std::vector<AnfNodePtr> forward_params;
@@ -1094,11 +1095,14 @@ void Reorder(const FuncGraphPtr &root) {
   auto forward_end_pair = Deduplicate(forward_end, root, micro_max, 0, true);
   auto forward_params_pair = Deduplicate(forward_params, root, micro_max, 0, true);
   auto backward_params_pair = Deduplicate(backward_params, root, micro_max, 0, true);
+  MS_LOG(WARNING) << "pipeline split duplicate end.";
   CheckBorderNode(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair, seg_micro_max);
+  MS_LOG(WARNING) << "pipeline split check border node end.";
   auto forward_end_before_pair = GetForwardEndBeforePair(forward_end_pair);
   auto ret_after = root->get_return();
   MS_EXCEPTION_IF_NULL(ret_after);
   auto all_nodes = DeepScopedGraphSearch(ret_after);
+  MS_LOG(WARNING) << "pipeline split get all node end.";
   auto manager = root->manager();
   for (auto &node : all_nodes) {
     if (!node->isa<CNode>()) {
@@ -1110,10 +1114,14 @@ void Reorder(const FuncGraphPtr &root) {
       break;
     }
   }
+  MS_LOG(WARNING) << "pipeline split process clear float end.";
   ReorderForForward(forward_start_pair.first, forward_end_pair.second, root);
+  MS_LOG(WARNING) << "pipeline split reorder for forward end.";
   ReorderForBackward(forward_start_pair, forward_end_pair, backward_start_pair, backward_end_pair,
                      forward_end_before_pair, root);
+  MS_LOG(WARNING) << "pipeline split reorder for backward end.";
   ReorderForParams(backward_params_pair, forward_params_pair, backward_end_pair, forward_start_pair, root);
+  MS_LOG(WARNING) << "pipeline split reorder end.";
 }
 
 void ReorderForPredict(const FuncGraphPtr &root, const FuncGraphManagerPtr &manager) {
