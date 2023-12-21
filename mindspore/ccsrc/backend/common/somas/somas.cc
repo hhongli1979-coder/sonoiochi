@@ -126,6 +126,11 @@ bool Somas::IsSupportSomas(const session::KernelGraph &graph) const {
       MS_LOG(WARNING) << "Somas can't allocate graph with dynamic shape or dynamic value now.";
       return false;
     }
+    auto is_back_off = AnfAlgo::IsKernelSelectBackoffOp(kernel);
+    if (is_back_off) {
+      MS_LOG(WARNING) << "Somas can't allocate graph with back off op now.";
+      return false;
+    }
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
     if ((kernel_name == kRpcSendOpName) || (kernel_name == kRpcRecvOpName)) {
       MS_LOG(WARNING) << "Somas can't allocate graph with rpc op now.";
