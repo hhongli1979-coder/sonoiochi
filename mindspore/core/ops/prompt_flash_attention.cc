@@ -121,10 +121,10 @@ void CheckOptinalInputShape(const PrimitivePtr &primitive, const std::vector<Abs
                         << " dont match any of expect shape: " << expect_mask_shapes;
     }
   }
-  CheckActuaSeqLength(input_args[kPromptFlashAttentionInputActualSeqLengthsIndex], q_s, b, op_name,
-                      "actual_seq_lengths");
-  CheckActuaSeqLength(input_args[kPromptFlashAttentionInputActualSeqLengthsKvIndex], kv_s, b, op_name,
-                      "actual_seq_lengths_kv");
+  // CheckActuaSeqLength(input_args[kPromptFlashAttentionInputActualSeqLengthsIndex], q_s, b, op_name,
+  //                     "actual_seq_lengths");
+  // CheckActuaSeqLength(input_args[kPromptFlashAttentionInputActualSeqLengthsKvIndex], kv_s, b, op_name,
+  //                     "actual_seq_lengths_kv");
 }
 
 abstract::TupleShapePtr GetInputsShape(const std::vector<AbstractBasePtr> &input_args, const std::string &input_layout,
