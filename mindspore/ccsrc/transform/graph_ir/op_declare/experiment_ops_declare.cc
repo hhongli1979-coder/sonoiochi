@@ -83,13 +83,21 @@ OUTPUT_MAP(FlashAttentionScore) = {
 REG_ADPT_DESC(FlashAttentionScore, kNameFlashAttentionScore, ADPT_DESC(FlashAttentionScore))
 
 // FlashAttentionScoreGrad
-INPUT_MAP(FlashAttentionScoreGrad) = {{1, INPUT_DESC(query)},         {2, INPUT_DESC(key)},
-                                      {3, INPUT_DESC(value)},         {4, INPUT_DESC(atten_mask)},
-                                      {5, INPUT_DESC(attention_in)},  {6, INPUT_DESC(softmax_max)},
-                                      {7, INPUT_DESC(softmax_sum)},   {8, INPUT_DESC(dy)},
-                                      {9, INPUT_DESC(drop_mask)},     {10, INPUT_DESC(pse_shift)},
-                                      {11, INPUT_DESC(padding_mask)}, {12, INPUT_DESC(softmax_in)},
-                                      {13, INPUT_DESC(prefix)}};
+INPUT_MAP(FlashAttentionScoreGrad) = {{1, INPUT_DESC(query)},
+                                      {2, INPUT_DESC(key)},
+                                      {3, INPUT_DESC(value)},
+                                      {4, INPUT_DESC(atten_mask)},
+                                      {5, INPUT_DESC(attention_in)},
+                                      {6, INPUT_DESC(softmax_max)},
+                                      {7, INPUT_DESC(softmax_sum)},
+                                      {8, INPUT_DESC(dy)},
+                                      {9, INPUT_DESC(drop_mask)},
+                                      {10, INPUT_DESC(pse_shift)},
+                                      {11, INPUT_DESC(padding_mask)},
+                                      {12, INPUT_DESC(softmax_in)},
+                                      {13, INPUT_DESC(prefix)},
+                                      {14, INPUT_DESC(actual_seq_qlen)},
+                                      {15, INPUT_DESC(actual_seq_kvlen)}};
 ATTR_MAP(FlashAttentionScoreGrad) = {
   {"scale_value", ATTR_DESC(scale_value, AnyTraits<float>())},
   {"keep_prob", ATTR_DESC(keep_prob, AnyTraits<float>())},

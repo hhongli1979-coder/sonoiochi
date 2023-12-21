@@ -47,6 +47,7 @@ update_submodule()
   if [[ "X$ASCEND_VERSION" = "X910b" ]]; then
     GRAPHENGINE_SUBMODULE="910b/metadef"
   fi
+  cp "${BASEPATH}/tests/ut/python/fusion_ops.h" "${BASEPATH}/graphengine/910b/third_party/fwkacllib/inc/ops/fusion_ops.h"
   git submodule update --init ${GRAPHENGINE_SUBMODULE}
   cd "${BASEPATH}"
   if [[ "X$ENABLE_AKG" = "Xon" ]]; then
