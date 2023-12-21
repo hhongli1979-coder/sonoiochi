@@ -97,7 +97,7 @@ def create_np_inputs(cache, update, valid_seq_len):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_decoder_k_v_cache_net():
     """

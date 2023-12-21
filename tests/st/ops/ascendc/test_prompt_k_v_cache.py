@@ -103,7 +103,7 @@ def create_np_inputs(cache, update, batch_index):
 
 
 @pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_prompt_k_v_cache_net():
     """
