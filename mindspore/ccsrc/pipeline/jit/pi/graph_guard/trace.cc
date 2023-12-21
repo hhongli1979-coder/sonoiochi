@@ -641,6 +641,9 @@ static bool SupportCall(PyObject *func, const std::string &name) {
   if (check_MSConstexpr(handle)) {
     return true;
   }
+  if (func == reinterpret_cast<PyObject *>(&PyBool_Type)) {
+    return true;
+  }
   return support_infer_primitive(func) || support_create_primitive(func) || IsMsClass(func) ||
          (name.size() != 0 && PyDict_GetItemString(PyEval_GetBuiltins(), name.c_str()) == func);
 }

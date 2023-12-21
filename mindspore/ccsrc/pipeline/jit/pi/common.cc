@@ -425,9 +425,6 @@ static bool GraphCapture(JitCompileResults *jcr) {
   GraphBuilder g(jcr->origin_frame_);
   (void)g.TraceRun();
 
-  PY_PRINT_F("after trace");
-  g.GetGraph()->print(0);
-
   if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kFeatureBreakAtInlinedFunction)) {
     BytecodeInliner inliner(g.GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
     inliner.Run();
@@ -435,9 +432,6 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   GraphAnalyzer analyzer(g.GetGraph());
   analyzer.Analyze();
-
-  PY_PRINT_F("after analyzer");
-  g.GetGraph()->print(0);
 
   if (g.GetGraph()->IsBreakAtLoop() && !g.GetGraph()->RestoreLoopStatus()) {
     jcr->stat = JitCompileResults::NEVER_COMPILE;
@@ -454,8 +448,6 @@ static bool GraphCapture(JitCompileResults *jcr) {
   jcr->code->SetPythonCode(new_code);
   jcr->stat = JitCompileResults::GRAPH_CALLABLE;
 
-  Utils::DisFuncObject(new_code.ptr());
-
   if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
     Utils::DisFuncObject(new_code.ptr());
     GRAPH_JIT_LOG_F("\n\n");
@@ -465,16 +457,14 @@ static bool GraphCapture(JitCompileResults *jcr) {
   jcr->tbs->PushStopTraceRes(g.GetGraph()->GetCodeName(), g.GetGraph()->GetStopTraceReason());
   AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
 
-  if (new_code.ptr() != reinterpret_cast<PyObject *>(jcr->origin_frame_->f_code)) {
-    // break graph interpret
-    return true;
+  if (analyzer.NeedInterpret()) {
+    // break graph or need interpret
   } else if (conf.GetBoolConfig(GraphJitConfig::kInterpretCapturedCode)) {
     // config interpret
-    return false;
   } else {
     jcr->stat = JitCompileResults::GRAPH_CAPTURED;
-    return false;
   }
+  return new_code.ptr() != reinterpret_cast<PyObject *>(jcr->origin_frame_->f_code);
 }
 
 static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_graph_mode) {
@@ -709,17 +699,27 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   }
 
   // If no change to the bytecode in pynative mode, no need to guard parameters in pynative mode
-  if (c->code->GetNativeFunc() != nullptr || !c->code->GetGuard()->IsEmpty() || code_changed) {
+  if (c->code->GetNativeFunc() != nullptr) {
     GuardForFrame(reinterpret_cast<PyFrameObject *>(frame.ptr()), c->code, *c->conf);
   }
   CollectTraceBack(c, c->code->GetPythonCode(), c->code->GetNativeFunc() != nullptr);
 
-  MS_LOG(DEBUG) << "---compile " << origin_code_name << " successful---";
   if (c->conf->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
     GRAPH_JIT_LOG_F("%s\n", c->tbs->Dump().c_str());
+
+    std::stringstream s;
+    s << "code changed " << code_changed << "\n";
+    s << "generated guard at " << std::string(py::str(reinterpret_cast<PyObject *>(c->origin_frame_->f_code))) << "\n";
+    std::pair<std::vector<GuardItemPtr>, std::map<std::string, GuardItemPtr>> backup;
+    c->code->GetGuard()->Backup(&backup);
+    for (const auto &i : backup.second) {
+      s << "  guard [ " << i.first << " ] at [" << i.second.get() << "]\n";
+    }
+    GRAPH_JIT_LOG_F("%s\n", s.str().c_str());
   }
   if (c->stat != JitCompileResults::GRAPH_CALLABLE) {
     c->stat = JitCompileResults::NEVER_COMPILE;
+    return false;
   }
   return true;
 }

@@ -21,6 +21,7 @@
 #include <vector>
 #include <utility>
 #include <unordered_map>
+#include <map>
 #include "pipeline/jit/pi/common.h"
 #include "pipeline/jit/pi/graph_capture/loop_unrolling.h"
 #include "pipeline/jit/pi/graph_capture/special_func_infer.h"
@@ -363,6 +364,11 @@ bool GraphBuilder::DoUnpack(const Instr &instr) {
     case AObject::kTypeList:
     case AObject::kTypeNNCellList:
     case AObject::kTypeTensor: {
+      auto tr = this->graph_->TraceValueNode(iterable);
+      if (tr == nullptr) {
+        return false;
+      }
+      this->graph_->GetGuard()->GetGuard()->GuardOn(tr, GuardLevel::GDeduce, false);
       auto gen_item = [this, iterable](int i, int j) { this->GenIndexItemGeneral(iterable, i, j); };
       GenUnpackValue(gen_item, cnt, cnt_after, size);
       return true;
@@ -523,6 +529,9 @@ PyObject *SetLocalPyObject(ValueNode *node) {
 }
 
 std::pair<PyObject *, ValueNode *> GraphBuilder::SearchSelfPyObject(PyCodeObject *co) {
+  if (co->co_argcount < 1) {
+    return {nullptr, nullptr};
+  }
   std::pair<PyObject *, ValueNode *> obj_value;
   ValueNode *value = frame_.Local(0);
   // get self or son class, eg.super(Son, self)
@@ -533,10 +542,8 @@ std::pair<PyObject *, ValueNode *> GraphBuilder::SearchSelfPyObject(PyCodeObject
     n = PyTuple_GET_SIZE(co->co_cellvars);
     for (i = 0; i < n; i++) {
       if (co->co_cell2arg[i] == 0) {
-        value = frame_.Closure(i);
-        PyObject *cell = SetLocalPyObject(frame_.Closure(i));
-        assert(PyCell_Check(cell));
-        obj = PyCell_GET(cell);
+        value = frame_.Closure(i)->GetValue();
+        obj = SetLocalPyObject(frame_.Closure(i));
         break;
       }
     }
@@ -552,8 +559,8 @@ bool GraphBuilder::DoAttrAccess(const Instr &instr) {
     case LOAD_ATTR: {
       auto o = pop();
       AObject *super = o->GetVobj();
-      ValueNode *self_super = SearchSelfPyObject(graph_->GetCodeObj()).second;
       if (super->GetTypeObject() == &PySuper_Type) {
+        ValueNode *self_super = SearchSelfPyObject(graph_->GetCodeObj()).second;
         auto &nodes = this->graph_->GetTracedNodes();
         auto mtype_obj = reinterpret_cast<PyObject *>(&PyMethod_Type);
         py::object method = super->GetPyObject().attr(instr.name().c_str());
@@ -1043,10 +1050,11 @@ void GraphBuilder::HandleLoop() {
   }
   /**
    * TODO: before trace start, unrolling loop. avoid graph status is changed while trace loop
-   *       just unrolling a small loop. avoid break at loop which call nn.CellList.
+   *       just unrolling a small loop that call nn.CellList.
+   *
+   * LoopUnrolling loopUnrollingExe = LoopUnrolling(*graph_);
+   * (void)loopUnrollingExe.ExecuteLoopUnroll(loop_head);
    */
-  LoopUnrolling loopUnrollingExe = LoopUnrolling(*graph_);
-  // (void)loopUnrollingExe.ExecuteLoopUnroll(loop_head);
 }
 
 py::object GraphBuilder::FindPyFunc(AObject *vobj) {
@@ -1176,9 +1184,11 @@ static bool ApplyInlinePolicy(Graph *g) {
   PyCodeObject *co = g->GetCodeObj();
   int ncells = PyTuple_GET_SIZE(co->co_cellvars);
   int nfrees = PyTuple_GET_SIZE(co->co_freevars);
-  if (ncells + nfrees > 0) {
-    // not implement free variable merge
+  if (ncells > 0) {
     return false;
+  }
+  if (nfrees > 0) {
+    return nfrees == 1 && std::string("__class__") == PyUnicode_AsUTF8(PyTuple_GET_ITEM(co->co_freevars, 0));
   }
 
   for (auto &i : g->GetCFG()->bb_pool()) {
@@ -1400,7 +1410,8 @@ bool GuardInlinedFunc(CallNode *call_node) {
   }
   if (func_type == AObject::kTypeBoundMethod) {
     PyObject *func = PyMethod_GET_FUNCTION(call_node->input(0)->GetVobj()->GetPyObject().ptr());
-    tr = CreateOpTrace(func, LOAD_ATTR, 0, {tr}, "", "__func__");
+    bool strict = call_node->GetGraph()->Config().GetBoolConfig(GraphJitConfig::kStrictTrace);
+    tr = CreateOpTrace(func, LOAD_ATTR, 0, {tr}, "", "__func__", strict);
     call_node->GetGraph()->GetGuard()->GetGuard()->GuardOn(tr, GuardLevel::GId);
   } else if (func_type == AObject::kTypeCell || AObject::kTypeAnyValue) {
     call_node->GetGraph()->GetGuard()->GetGuard()->GuardOn(tr, GuardLevel::GDeduce, false);
@@ -1430,7 +1441,11 @@ bool GraphBuilder::ReplaceCall(CallNode *call_node, const py::object &old_func) 
   AObject::Type func_type = call_node->input(0)->GetVobj()->GetType();
   if (func_type == AObject::kTypeBoundMethod) {
     MS_EXCEPTION_IF_NULL(call_node->GetSubGraph());
-    self = call_node->GetSubGraph()->GetFrame(0).Local(0);
+    const auto &f = call_node->GetSubGraph()->GetFrame(0);
+    self = f.Local(0);
+    if (self == &ValueNode::UnboundLocal && f.GetClosures().size() > 0) {
+      self = f.Closure(0)->GetValue();
+    }
   } else if (func_type == AObject::kTypeCell || AObject::kTypeAnyValue) {
     self = call_node->input(0);
   } else if (func_type != AObject::kTypeFunction) {
@@ -1488,7 +1503,7 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   std::pair<std::vector<GuardItemPtr>, std::map<std::string, GuardItemPtr>> guard_backup;
   code->GetGuard()->Backup(&guard_backup);
 
-  StopTraceReason stop_reason = subgraph->TraceRun();
+  subgraph->TraceRun();
 
   call_node->SetSubGraph(subgraph->GetGraph());
   if (subgraph->GetGraph()->GetRetVal() != nullptr) {
@@ -1514,7 +1529,7 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   }
   // if stat == InlineReason::kInline, guard free variable
   call_node->SetInlineReason(stat);
-  return stop_reason;
+  return StopTraceReason::kNonStopTrace;
 }
 
 static bool UnpackDynamicLengthDictByBytecode() {
@@ -1554,7 +1569,7 @@ bool GraphBuilder::UnpackDynamicLengthTupleByBytecode(std::vector<ValueNode *> *
     // user-defined sequence, dynamic length sequence
     return false;
   }
-  // TODO: guard tuple length
+  // TODO(chaiyouheng): guard tuple length
   auto items = static_cast<AbstractTuple *>(args_info)->items();
   std::vector<ValueNode *> args;
   for (size_t i = 0; i < items.size(); i++) {
@@ -1810,7 +1825,10 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
       Py_ssize_t arg_index = c2a_arr[i];
       CellVarNode *cell_node = frame->Closure(i);
       ValueNode *arg_node = frame->Local(arg_index);
-      frame->SetLocal(arg_index, &ValueNode::UnboundLocal);
+      /**
+       * here not delete the local, continue with local same as closure
+       * frame->SetLocal(arg_index, &ValueNode::UnboundLocal);
+       */
 
       PyObject *cell = cell_node->GetVobj()->GetPyObject().ptr();
       PyObject *cell_contents = arg_node->GetVobj() ? arg_node->GetVobj()->GetPyObject().inc_ref().ptr() : nullptr;
@@ -2003,9 +2021,25 @@ bool GraphBuilder::TraceRunForIter(const Instr &instr) {
   return true;
 }
 
-bool IsSatisfyPruneLimit(int ret, Graph *graph_, ValueNode *cond) {
+bool IsSatisfyPruneLimit(int cond, Graph *graph_, ValueNode *cond_node) {
+  if (cond == -1) {
+    return false;
+  }
   int limit_prune = graph_->Config().getIntConfig(GraphJitConfig::kMaxPruneCase);
-  return (limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && ret != -1 && graph_->GuardValueNode(cond);
+  if (limit_prune >= 0 && limit_prune < graph_->GetPruneBranchCount()) {
+    return false;
+  }
+  auto tr = graph_->TraceValueNode(cond_node);
+  if (tr == nullptr) {
+    return false;
+  }
+  PyObject *bool_value = cond_node->GetVobj()->GetPyObject().ptr();
+  if (bool_value != Py_True && bool_value != Py_False) {
+    bool strict = graph_->Config().GetBoolConfig(GraphJitConfig::kStrictTrace);
+    auto bool_type = CreateOpTrace(reinterpret_cast<PyObject *>(&PyBool_Type), LOAD_CONST, -1, {}, "", "", strict);
+    tr = CreateOpTrace(cond ? Py_True : Py_False, CALL_FUNCTION, 1, {bool_type, tr}, "", "", strict);
+  }
+  return graph_->GetGuard()->GetGuard()->GuardOn(tr, GuardLevel::GId);
 }
 
 extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
@@ -2037,7 +2071,7 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
       if (!TraceRunForIter(instr)) {
         graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceLoop_Unsupported);
         return false;
-      };
+      }
       return true;
     case JUMP_IF_NOT_EXC_MATCH:
     case SETUP_WITH:

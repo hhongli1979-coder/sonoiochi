@@ -55,7 +55,6 @@ class GraphParameterBuilder {
 };
 
 static int FindBlock(int start_bci, const CFG *cfg);
-static bool ValidateGraphParameters(ValueNode *i);
 std::unique_ptr<Instr> LoadNonLocalValue(ValueNode *node, const py::dict &map);
 std::string PrintInstr(const std::vector<std::unique_ptr<Instr>> &list);
 std::string PrintNodeSet(const NodeSet &);
@@ -206,7 +205,6 @@ static void SetLoadConstIndex(const std::unique_ptr<Instr> &i, const py::dict &c
   MS_EXCEPTION_IF_CHECK_FAIL(cnst != nullptr, "LOAD_CONST instruction not set object");
 
   PyObject *key = _PyCode_ConstantKey(cnst);
-  py::object _key_handler = py::reinterpret_steal<py::object>(key);
   if (key != nullptr) {
     PyObject *index = PyDict_GetItem(co_consts, key);
     Py_ssize_t arg;
@@ -217,6 +215,7 @@ static void SetLoadConstIndex(const std::unique_ptr<Instr> &i, const py::dict &c
       PyDict_SetItem(co_consts, key, py::int_(arg).ptr());
     }
     i->set_arg(arg);
+    Py_DECREF(key);
     if (!PyErr_Occurred()) {
       return;
     }
@@ -285,7 +284,7 @@ static py::tuple FillVariableName(const std::vector<std::string> &varnames, int 
 }
 
 py::object CodeGenerator::Transform(const Code &ccode) {
-  static long id = 0;
+  static intptr_t id = 0;
 
   std::unordered_map<std::string, int> names;
   py::dict consts;
@@ -311,10 +310,6 @@ py::object CodeGenerator::Transform(const Code &ccode) {
   py::object co_cellvars = ConvertVector(ccode.co_cellvars);
   py::str co_name("[" + std::to_string(id) + "]" + ccode.co_name);
   id++;
-
-  PY_PRINT_F("var %S, free %S, cell %S", co_varnames.ptr(), co_freevars.ptr(), co_cellvars.ptr());
-  PY_PRINT_F("names %S, consts %S", co_names.ptr(), co_consts.ptr());
-  PY_PRINT_F("%s", PrintInstr(ccode.co_code).c_str());
 
   PyCodeObject *new_code = PyCode_New(ccode.co_argcount,        // co_argcount
                                       ccode.co_kwonlyargcount,  // co_kwonlyargcount
@@ -453,7 +448,7 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::RotStack(int stack) {
 
 std::string CodeGenerator::PrintAlive() const {
   std::stringstream s;
-  std::map<int, std::vector<ValueNode *>> sorted;
+  std::unordered_map<int, std::vector<ValueNode *>> sorted;
   for (const auto &i : nodes_alive_) {
     sorted[i.second].push_back(i.first);
   }
@@ -530,7 +525,7 @@ void CodeGenerator::BuildOper(ValueNode *node, int index) {
     STORE_DEREF,  DELETE_DEREF,  STORE_GLOBAL, DELETE_GLOBAL, STORE_ATTR, DELETE_ATTR,
     STORE_SUBSCR, DELETE_SUBSCR, IMPORT_STAR,  RAISE_VARARGS, RERAISE,
   };
-  static const std::map<int, int> const_arg_oper = {
+  static const std::unordered_map<int, int> const_arg_oper = {
     {LIST_APPEND, 1}, {LIST_EXTEND, 1}, {DICT_MERGE, 1}, {DICT_UPDATE, 1}, {SET_UPDATE, 1}, {SET_ADD, 1}, {MAP_ADD, 2},
   };
 
@@ -750,7 +745,7 @@ void CodeBreakGenerator::ReconstructStack(CodeGenerator *code_gen, int untracked
     return;
   }
 
-  // TODO: replace function call, mark function to compile ...
+  // TODO(chaiyouheng): replace function call, mark function to compile ...
   code_gen->AddInstrs(RestoreStack(code_gen->GetLocalsMap()));
   code_gen->NewInstr(instr->op(), instr->arg(), instr->line());
 }
@@ -860,23 +855,14 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) const {
   code_gen->NewInstr(RETURN_VALUE);
 }
 
-py::object CodeBreakGenerator::MakeCode() {
-  bool make_graph = false;
+py::object CodeBreakGenerator::MakeCode(bool make_graph) {
   auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
 
-  if (break_bci_ == -1 && interpret_.operations.empty()) {
-    // all operations is graph supported
-    auto iter = std::find_if(captured_.inputs.begin(), captured_.inputs.end(), [](ValueNode *i) {
-      bool support = i == &ValueNode::UnboundLocal || ValidateGraphParameters(i);
-      return !support;
-    });
-    if (iter == captured_.inputs.end()) {
-      // all parameters is graph supported
-      captured_.inputs.clear();
-      captured_.outputs.clear();
-      interpret_.operations = std::move(captured_.operations);
-      make_graph = true;
-    }
+  if (make_graph) {
+    // all parameters is graph supported
+    captured_.inputs.clear();
+    captured_.outputs.clear();
+    interpret_.operations = std::move(captured_.operations);
   }
 
   CodeGenerator code_gen(&interpret_);
@@ -941,7 +927,7 @@ void CodeBreakGenerator::MakeReturn(CodeGenerator *code_gen) const {
     return;
   }
   MS_EXCEPTION_IF_CHECK_FAIL(interpret_.outputs[0] == captured_.outputs[0] && extra_local_ != -1,
-                             "can't find return value from intepret locals and graph locals");
+                             "can't find return value from interpret locals and graph locals");
   code_gen->NewInstr(LOAD_FAST, extra_local_);
   code_gen->NewInstr(RETURN_VALUE);
 }
@@ -1133,21 +1119,6 @@ void CodeBreakGenerator::BuildGraphParameters(const std::unordered_map<ValueNode
   }
   captured_.inputs.insert(captured_.inputs.end(), builder->globals_.begin(), builder->globals_.end());
   MS_EXCEPTION_IF_CHECK_FAIL(inputs_count == captured_.inputs.size(), "error parameters");
-}
-
-/**
- * mindspore func_graph assume all scale and tuple, list, dict parameter is const,
- * is same as globals value. so if top func not guard these value, it should passed
- * to graph by global value and guard all inputs that passed by global.
- */
-static bool ValidateGraphParameters(ValueNode *node) {
-  static const std::set<AObject::Type> unsupported_parameter = {
-    AObject::kTypeAnyValue,  AObject::kTypeFunction,      AObject::kTypeBoundMethod,
-    AObject::kTypePrimitive, AObject::kTypeMetaFuncGraph, AObject::kTypeCell,
-  };
-  AObject *info = node->GetVobj();
-  MS_EXCEPTION_IF_CHECK_FAIL(info != nullptr, "got an unknown object from graph parameter " + node->ToString());
-  return unsupported_parameter.find(info->GetType()) == unsupported_parameter.end();
 }
 
 void GraphParameterBuilder::Init(const std::vector<ValueNode *> &graph_inputs, ValueNode *vargs, ValueNode *kwargs) {
@@ -1361,7 +1332,7 @@ py::object MakeCodeFromCodeGen(Graph *graph, const GraphAnalyzer &analyzer, PyOb
   CodeBreakGenerator cg(graph->GetCodeObj());
   cg.Init(graph, &analyzer.GetCaptureInfo());
   cg.SetGlobals(py::cast<py::dict>(globals));
-  py::object code = cg.MakeCode();
+  py::object code = cg.MakeCode(!analyzer.NeedInterpret());
   return code;
 }
 
