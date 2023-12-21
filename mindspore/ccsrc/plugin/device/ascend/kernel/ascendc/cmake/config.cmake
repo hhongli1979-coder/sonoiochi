@@ -13,6 +13,11 @@ else()
   set(ASCEND_CANN_PACKAGE_PATH /usr/local/Ascend/latest)
 endif()
 
+if(NOT DEFINED vendor_name)
+  set(vendor_name
+      custom_ascendc_ops
+      CACHE STRING "")
+endif()
 if(NOT DEFINED ASCEND_CANN_PACKAGE_PATH)
   set(ASCEND_CANN_PACKAGE_PATH
       /usr/local/Ascend/latest

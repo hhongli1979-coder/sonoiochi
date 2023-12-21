@@ -11,7 +11,10 @@ add_compile_options(
 
 macro(GEN_OPS_INFO_FILE op_type output_dir output_file_name_prefix)
 
-    SET(INI_PATH ${CMAKE_CURRENT_BINARY_DIR}/op_info_cfg/${op_type})
+    SET(INI_PATH ${CMAKE_CURRENT_SOURCE_DIR}/op_info_cfg/${op_type})
+    if(NOT EXISTS ${INI_PATH})
+        set(INI_PATH ${CMAKE_CURRENT_SOURCE_DIR}/op_info_cfg.${op_type})
+    endif()
     execute_process(COMMAND ls -1 ${INI_PATH}
             OUTPUT_VARIABLE SUB_DIRS)
     string(REPLACE "\n" ";" SUB_DIRS ${SUB_DIRS})
@@ -39,7 +42,6 @@ endmacro()
 set(OUTPUT_FILES "")
 
 if(UNIX)
-    execute_process(COMMAND cp -r ${OPS_DIR}/tbe/op_info_cfg/. ${CMAKE_CURRENT_BINARY_DIR}/op_info_cfg)
     GEN_OPS_INFO_FILE(ai_core ${AIC_OP_INFO_CFG_OUT_DIR} aic)
 endif()
 
@@ -50,4 +52,7 @@ if("x${OUTPUT_FILES}" STREQUAL "x")
     return(0)
 endif()
 
-add_custom_target(config_json ALL DEPENDS ${OUTPUT_FILES})
+add_custom_target(config_json ALL DEPENDS ${OUTPUT_FILES}
+        COMMAND mkdir -p ${TF_PLUGIN_TARGET_OUT_DIR}
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/../cmake/util/gen_ops_filter.sh
+                        ${INI_PATH} ${TF_PLUGIN_TARGET_OUT_DIR})
