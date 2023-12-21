@@ -119,6 +119,13 @@ bool Somas::IsSupportSomas(const session::KernelGraph &graph) const {
 
   auto &execution_order = graph.execution_order();
   for (auto &kernel : execution_order) {
+    MS_EXCEPTION_IF_NULL(kernel);
+    auto is_dynamic_shape = common::AnfAlgo::IsDynamicShape(kernel) || common::AnfAlgo::IsDynamicSequence(kernel);
+    auto is_dynamic_value = common::AnfAlgo::IsDynamicValue(kernel);
+    if (is_dynamic_shape || is_dynamic_value) {
+      MS_LOG(WARNING) << "Somas can't allocate graph with dynamic shape or dynamic value now.";
+      return false;
+    }
     auto kernel_name = common::AnfAlgo::GetCNodeName(kernel);
     if ((kernel_name == kRpcSendOpName) || (kernel_name == kRpcRecvOpName)) {
       MS_LOG(WARNING) << "Somas can't allocate graph with rpc op now.";
