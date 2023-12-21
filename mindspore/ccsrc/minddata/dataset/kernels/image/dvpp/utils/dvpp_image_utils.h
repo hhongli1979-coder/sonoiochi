@@ -126,6 +126,20 @@ APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &inpu
 APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
                            std::shared_ptr<DeviceTensorAscend910B> *output);
 
+/// \brief Returns Perspective image
+/// \param input: Tensor of shape <H,W,C> format.
+/// \param start_points List containing four lists of two integers corresponding to four
+///     corners [top-left, top-right, bottom-right, bottom-left] of the original image.
+/// \param[in] end_points List containing four lists of two integers corresponding to four
+///     corners [top-left, top-right, bottom-right, bottom-left] of the transformed image.
+/// \param[in] interpolation Method of interpolation.
+/// \param output: Perspective image Tensor of same input shape (type DE_FLOAT32 and DE_UINT8)
+APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                          std::shared_ptr<DeviceTensorAscend910B> *output,
+                          const std::vector<std::vector<int32_t>> &start_points,
+                          const std::vector<std::vector<int32_t>> &end_points,
+                          InterpolationMode interpolation = InterpolationMode::kLinear);
+
 APP_ERROR GetSocName(std::string *soc_name);
 
 APP_ERROR CreateAclTensor(const int64_t *view_dims, uint64_t view_dims_num, mindspore::TypeId data_type,

@@ -110,6 +110,10 @@ PLUGIN_METHOD(DvppHorizontalFlip, int, const std::shared_ptr<mindspore::dataset:
 PLUGIN_METHOD(DvppVerticalFlip, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
               std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
 
+PLUGIN_METHOD(DvppPerspective, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *, const std::vector<std::vector<int32_t>> &,
+              const std::vector<std::vector<int32_t>> &, mindspore::dataset::InterpolationMode);
+
 // acl
 PLUGIN_METHOD(GetSocName, int, std::string *);
 

@@ -387,6 +387,20 @@ APP_ERROR PluginDvppVerticalFlip(const std::shared_ptr<mindspore::dataset::Devic
   return DvppVerticalFlip(input, output);
 }
 
+APP_ERROR PluginDvppPerspective(const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &input,
+                                std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *output,
+                                const std::vector<std::vector<int32_t>> &start_points,
+                                const std::vector<std::vector<int32_t>> &end_points,
+                                mindspore::dataset::InterpolationMode interpolation) {
+  if (input == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  if (output == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return DvppPerspective(input, output, start_points, end_points, interpolation);
+}
+
 APP_ERROR PluginGetSocName(std::string *soc_name) { return mindspore::dataset::GetSocName(soc_name); }
 
 APP_ERROR PluginCreateAclTensor(const int64_t *view_dims, uint64_t view_dims_num, mindspore::TypeId data_type,
