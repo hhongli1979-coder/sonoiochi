@@ -441,6 +441,66 @@ class PolynomialLR(LRScheduler):
             (base_lr * (1.0 - self.min(self.total_iters, self.last_epoch) / self.total_iters) ** self.power)
             for base_lr in self.base_lrs]
 
+@jit_class
+class ChainedScheduler:
+    r"""
+    Save the learning rate scheduler chain list of multiple learning rate schedulers,
+    and call the step() function to execute the step() function of each learning rate scheduler.
+
+    .. warning::
+        This is an experimental lr scheduler module that is subject to change.
+        This module must be used with optimizers in `Experimental Optimizer
+        <https://www.mindspore.cn/docs/en/master/api_python/mindspore.experimental.html#experimental-optimizer>`_ .
+
+    Args:
+        schedulers (list[:class:`mindspore.experimental.optim.lr_scheduler.LRScheduler`]):
+            List of learning rate schedulers.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> from mindspore import nn
+        >>> from mindspore.experimental import optim
+        >>> class Net(nn.Cell):
+        ...     def __init__(self):
+        ...         super(Net, self).__init__()
+        ...         self.fc = nn.Dense(16 * 5 * 5, 120)
+        ...     def construct(self, x):
+        ...         return self.fc(x)
+        >>> net = Net()
+        >>> optimizer = optim.Adam(net.trainable_params(), 0.01)
+        >>> scheduler1 = optim.lr_scheduler.PolynomialLR(optimizer)
+        >>> scheduler2 = optim.lr_scheduler.ExponentialLR(optimizer, gamma=0.5)
+        >>> scheduler = optim.lr_scheduler.ChainedScheduler([scheduler1, scheduler2])
+        >>> for i in range(6):
+        ...     scheduler.step()
+        ...     current_lr = scheduler.get_last_lr()
+        ...     print(current_lr)
+        [Tensor(shape=[], dtype=Float32, value= 0.004)]
+        [Tensor(shape=[], dtype=Float32, value= 0.0015)]
+        [Tensor(shape=[], dtype=Float32, value= 0.0005)]
+        [Tensor(shape=[], dtype=Float32, value= 0.000125)]
+        [Tensor(shape=[], dtype=Float32, value= 0)]
+        [Tensor(shape=[], dtype=Float32, value= 0)]
+    """
+    def __init__(self, schedulers):
+        self._schedulers = list(schedulers)
+        self.optimizer = schedulers[0].optimizer
+        self._last_lr = [lr for lr in self._schedulers[-1]._last_lr]  # pylint: disable=W0212
+
+    def step(self):
+        """
+        Sequential execution of the saved learning rate scheduler's step() function.
+        """
+        for scheduler in self._schedulers:
+            scheduler.step()
+
+    def get_last_lr(self):
+        """
+        Return last computed learning rate by current scheduler.
+        """
+        return [lr.value() for lr in self._last_lr]
 
 @jit_class
 class LambdaLR(LRScheduler):
