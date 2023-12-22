@@ -56,6 +56,7 @@ static constexpr const char *kBuiltinNameOrd = "ord";                // convert 
 static constexpr const char *kBuiltinNameCallable = "callable";      // no side effects
 static constexpr const char *kBuiltinNameGetattr = "getattr";        // call __getattr__, or __getattribute__
 static constexpr const char *kBuiltinNameHasattr = "hasattr";        // call __getattr__, or __getattribute__
+static constexpr const char *kBuiltinNameDictGet = "dict.get";       // call dict.get
 // ------------------------------builtins functions--------------------------------
 
 // ------------------------------builtins method--------------------------------
@@ -807,6 +808,37 @@ static bool infer_MSConstexpr(CallNode *call_node) {
   return CallNodeReturnConst(call_node, g, call_node->GetVobj());
 }
 
+static bool check_builtin_dict_get_(const py::object &f) {
+  PyObject *func = f.ptr();
+  if (PyMethod_Check(func)) {
+    func = PyMethod_GET_FUNCTION(func);
+  }
+  if (!PyCFunction_Check(func)) {
+    return false;
+  }
+  // judge func whether is dict.get
+  PyCFunction oriFunc = PyCFunction_GET_FUNCTION(func);
+  static PyCFunction c_function_obj = nullptr;
+  if (!c_function_obj) {
+    PyObject *dict = PyDict_New();
+    PyObject *get_func = PyObject_GetAttrString(dict, "get");
+    if (get_func == NULL) {
+      PyErr_Print();
+      return false;
+    }
+    c_function_obj = PyCFunction_GET_FUNCTION(get_func);
+    Py_DECREF(dict);
+    Py_DECREF(get_func);
+  }
+  bool isConform = true;
+  if (oriFunc != c_function_obj) {
+    isConform = false;
+  }
+  return isConform;
+}
+
+static bool infer_builtin_dict_get_(CallNode *call_node) { return JustCallAndSetRes(call_node); }
+
 // special function list
 // special function that mindspore support and not inline,
 // the return values or type can be infer
@@ -834,6 +866,7 @@ static const std::unordered_map<std::string, SpecialAction> kFuncWhiteListMap = 
   {kBuiltinNameCallable, {check_builtin_cfunc, DECLARE_INFER_BUILTIN_ONE_ARG(kBuiltinNameCallable)}},
   {kBuiltinNameGetattr, {check_builtin_cfunc, infer_builtin_getattr}},
   {kBuiltinNameHasattr, {check_builtin_cfunc, SetCallResType<AObject::kTypeBool>}},
+  {kBuiltinNameDictGet, {check_builtin_dict_get_, infer_builtin_dict_get_}},
   // object convert map
   {kMindsporeNameConvertMap, {check_ConvertMap, infer_ConvertMap}},
   {kJitForbidden, {check_JitForbidden, SetCallResType<AObject::kTypeAnyValue>}},
@@ -848,6 +881,7 @@ static const std::vector<std::pair<CheckFunc, std::string>> kFuncWhiteListFuzzyM
   // guard these call by short traces
   {check_Cell, kMindsporeNameMsCell},
   {check_ConvertMap, kMindsporeNameConvertMap},
+  {check_builtin_dict_get_, kBuiltinNameDictGet},
   {check_JitForbidden, kJitForbidden},
 };
 
@@ -877,8 +911,8 @@ bool IsFuncInWhiteList(const py::object &f, std::string *special_func_key, bool 
   }
   *special_func_key = GetFuncName(f);
   auto iter = kFuncWhiteListMap.find(*special_func_key);
-  if (iter != kFuncWhiteListMap.end()) {
-    return iter->second.check(f);
+  if (iter != kFuncWhiteListMap.end() && iter->second.check(f)) {
+    return true;
   }
   auto tar = std::find_if(kFuncWhiteListFuzzyMatcher.begin(), kFuncWhiteListFuzzyMatcher.end(),
                           [&f](const std::pair<CheckFunc, std::string> &i) { return i.first(f); });
