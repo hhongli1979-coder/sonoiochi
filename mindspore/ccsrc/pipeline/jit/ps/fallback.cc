@@ -828,6 +828,9 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
     script_buffer << "__import__('mindspore').ops.composite.multitype_ops." << name << "(";
   }
   for (size_t i = 0; i < node_inputs_size; i++) {
+    if (types[i]->isa<UMonadType>()) {
+      continue;
+    }
     if (types[i]->isa<Slice>()) {
       (void)key_value_names_list.emplace_back(NewValueNode("__start__"));
       (void)key_value_names_list.emplace_back(NewValueNode("__stop__"));
