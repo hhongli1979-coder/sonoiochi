@@ -23,7 +23,7 @@ namespace parallel {
 // cache:           (batch_size, num_head, max_seq_len, hidden_size)
 // update:          (batch_size, num_head, update_seq_len, hidden_size)
 // valid_seq_len:   (batch)
-// batch_index:     (1)
+// batch_index:     (batch)
 // seq_len_axis:    (1)
 // new_max_seq_len: (1)
 // cur_max_seq_len: (1)
@@ -63,12 +63,6 @@ Status PromptKVCacheInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  if (strategy_batch_index.at(0) != 1) {
-    MS_LOG(ERROR) << name_ << ": Invalid strategy: The batch_index can't be shard, but got"
-                  << " batch_index's strategy: " << strategy_batch_index;
-    return FAILED;
-  }
-
   if (strategy_seq_len_axis.at(0) != 1) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy: The seq_len_axis can't be shard, but got"
                   << " seq_len_axis's strategy: " << strategy_seq_len_axis;
@@ -83,11 +77,13 @@ Status PromptKVCacheInfo::CheckStrategy(const StrategyPtr &strategy) {
   }
 
   // batch_size must be the same strategy.
-  if (strategy_cache.at(0) != strategy_update.at(0) || strategy_cache.at(0) != strategy_valid_seq_len.at(0)) {
+  if (strategy_cache.at(0) != strategy_update.at(0) || strategy_cache.at(0) != strategy_valid_seq_len.at(0) ||
+      strategy_cache.at(0) != strategy_batch_index.at(0)) {
     MS_LOG(ERROR) << name_ << " Invalid strategy: The batch_size must be shard at the same time, but got"
                   << " strategy_cache's strategy: " << strategy_cache
                   << ", strategy_update's strategy: " << strategy_update
-                  << ", strategy_valid_seq_len's strategy: " << strategy_valid_seq_len;
+                  << ", strategy_valid_seq_len's strategy: " << strategy_valid_seq_len
+                  << ", strategy_batch_index's strategy: " << strategy_batch_index;
     return FAILED;
   }
 
@@ -124,7 +120,7 @@ Status PromptKVCacheInfo::InferTensorMap() {
   Shape cache_tensor_map{3, 2, 1, 0};
   Shape update_tensor_map{3, 2, 4, 0};
   Shape valid_seq_len_tensor_map{3};
-  Shape batch_index_tensor_map{-1};
+  Shape batch_index_tensor_map{3};
   Shape seq_lqn_axis_tensor_map{-1};
   Shape new_max_seq_len_tensor_map{-1};
   Shape cur_max_seq_len_tensor_map{-1};
