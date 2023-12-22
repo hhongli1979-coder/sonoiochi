@@ -468,7 +468,16 @@ bool infer_primitive(CallNode *call_node) {
   bool infer_fail = false;
   for (size_t i = 1; !infer_fail && i < call_node->getInputs().size(); i++) {
     AObject *p = call_node->input(i)->GetVobj();
-    PyObject *o = p ? p->GetPyObject().ptr() : nullptr;
+    if (p == nullptr) {
+      infer_fail = true;
+      break;
+    }
+    PyObject *o;
+    if (p->GetType() == AObject::kTypeTensor) {
+      o = static_cast<AbstractTensor *>(p)->GetTensor(true).ptr();
+    } else {
+      o = p->GetPyObject().ptr();
+    }
     list.push_back(o);
     infer_fail = o == nullptr;
   }

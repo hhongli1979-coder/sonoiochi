@@ -77,8 +77,8 @@ class AbstractObjectBase {
 
   void SetMsFlag(MindsporeFlag flag) { ms_flag_ |= flag; }
   void ClearMsFlag(int flag) { ms_flag_ &= ~flag; }
-  bool HasMsFlag(MindsporeFlag flag) { return ms_flag_ &= flag; }
-  bool TestMsFlag(int flag) { return ms_flag_ &= flag; }
+  bool HasMsFlag(MindsporeFlag flag) { return ms_flag_ & flag; }
+  bool TestMsFlag(int flag) { return ms_flag_ & flag; }
 
   static Type GetPyType(PyObject *op);
   static Type GetPyType(PyTypeObject *tp);
@@ -293,7 +293,7 @@ class AbstractTensor : public AbstractObject {
 
   AObject *GetItem(AObject *key) override { return MakeAObject(kTypeTensor); }
   bool SetItem(AObject *key, AObject *value) override { return true; }
-  py::object GetPyObject() override;
+  py::object GetTensor(bool sync);
 
   bool IsMindSporeSupportedType() override { return true; }
   bool IsStubTensor() const { return is_stub_; }

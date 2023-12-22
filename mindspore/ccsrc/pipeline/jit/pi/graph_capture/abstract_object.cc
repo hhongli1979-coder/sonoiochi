@@ -1287,8 +1287,8 @@ py::object AbstractDict::GetPyObject() {
   return value_;
 }
 
-py::object AbstractTensor::GetPyObject() {
-  if (!is_stub_) {
+py::object AbstractTensor::GetTensor(bool sync) {
+  if (!is_stub_ || !sync) {
     return value_;
   }
   std::string attr_key = "tensor";
