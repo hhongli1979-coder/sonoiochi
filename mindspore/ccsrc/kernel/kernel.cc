@@ -740,5 +740,17 @@ std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensor *> &t
   }
   return shapes;
 }
+
+void ConvertLaunchInfoPtr(const KernelLaunchInfoPtr &launch_info_ptr, KernelLaunchInfo *launch_info) {
+  (launch_info->inputs_).clear();
+  (launch_info->outputs_).clear();
+  (launch_info->workspaces_).clear();
+  std::transform((launch_info_ptr.inputs_).begin(), (launch_info_ptr.inputs_).end(), (launch_info->inputs_).begin(),
+                 [](auto input) { return input.get(); });
+  std::transform((launch_info_ptr.workspaces_).begin(), (launch_info_ptr.workspaces_).end(),
+                 (launch_info->workspaces_).begin(), [](auto workspace) { return workspace.get(); });
+  std::transform((launch_info_ptr.outputs_).begin(), (launch_info_ptr.outputs_).end(), (launch_info->outputs_).begin(),
+                 [](auto output) { return output.get(); });
+}
 }  // namespace kernel
 }  // namespace mindspore

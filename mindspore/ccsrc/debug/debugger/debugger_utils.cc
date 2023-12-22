@@ -31,7 +31,7 @@
 constexpr int kFailure = 1;
 
 using mindspore::kernel::AddressPtr;
-using mindspore::kernel::KernelLaunchInfo;
+using mindspore::kernel::KernelLaunchInfoPtr;
 using AddressPtrList = std::vector<mindspore::kernel::AddressPtr>;
 using KernelGraph = mindspore::session::KernelGraph;
 using AnfAlgo = mindspore::session::AnfRuntimeAlgorithm;
@@ -65,8 +65,8 @@ std::vector<size_t> CheckRealOutput(const std::string &node_name, const size_t &
  * Runtime category: MindRT.
  * Description: Get kernel inputs from launch_info and load the inputs from device to host.
  */
-void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order, uint32_t root_graph_id,
-                const DeviceContext *device_context, const bool trans_flag) {
+void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfoPtr *launch_info, uint32_t exec_order,
+                uint32_t root_graph_id, const DeviceContext *device_context, const bool trans_flag) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(launch_info);
   MS_EXCEPTION_IF_NULL(device_context);
@@ -80,8 +80,8 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint
   auto kernel_inputs = launch_info->inputs_;
   auto input_size = common::AnfAlgo::GetInputTensorNum(cnode);
   for (size_t j = 0; j < input_size; ++j) {
-    auto addr = kernel_inputs[j];
-    MS_EXCEPTION_IF_NULL(addr);
+    auto kernel_input = kernel_inputs[j];
+    MS_EXCEPTION_IF_NULL(kernel_input);
     // Ignore the input address that is not used in the kernel launch.
     if (std::find(ignored_address.begin(), ignored_address.end(), j) != ignored_address.end()) {
       MS_LOG(INFO) << "Ignore dump input data for kernel:" << cnode->fullname_with_scope() << " with input index:" << j;
@@ -101,7 +101,7 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint
       E2eDump::IsDeviceTargetGPU() ? kOpFormat_DEFAULT : AnfAlgo::GetOutputFormat(input_kernel, kParameterOutputIndex);
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-      addr->addr, addr->size, device_format, device_type, ShapeVector(),
+      kernel_input->device_ptr(), kernel_input->size(), device_format, device_type, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     auto device_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     string input_tensor_name = input_kernel_name + ':' + "0";
@@ -123,7 +123,7 @@ void LoadInputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint
  * Runtime category: MindRT.
  * Description: Get kernel outputs from launch_info and load the inputs from device to host.
  */
-void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order,
+void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfoPtr *launch_info, uint32_t exec_order,
                  uint32_t root_graph_id, const DeviceContext *device_context, const bool trans_flag) {
   // get outputs
   auto kernel_outputs = launch_info->outputs_;
@@ -133,7 +133,8 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uin
   std::vector<size_t> real_outputs = CheckRealOutput(node_name, output_size);
 
   for (size_t j : real_outputs) {
-    auto addr = kernel_outputs[j];
+    auto kernel_output = kernel_outputs[j];
+    MS_EXCEPTION_IF_NULL(kernel_output);
     auto device_type = AnfAlgo::GetOutputDeviceDataType(cnode, j);
     auto host_type = common::AnfAlgo::GetOutputInferDataType(cnode, j);
     auto type = trans_flag ? host_type : device_type;
@@ -146,7 +147,7 @@ void LoadOutputs(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uin
     auto device_format = E2eDump::IsDeviceTargetGPU() ? kOpFormat_DEFAULT : AnfAlgo::GetOutputFormat(cnode, j);
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-      addr->addr, addr->size, device_format, device_type, ShapeVector(),
+      kernel_output->device_ptr(), kernel_output->size(), device_format, device_type, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     auto device_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     string tensor_name = kernel_name + ':' + std::to_string(j);
@@ -212,7 +213,7 @@ bool GetTransFlag() {
  * Description: Load inputs and outputs of the given node if needed and dump them if dump is enabled, then it performs
  * PostExecuteNode function on the given node for GPU.
  */
-void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfo *launch_info, uint32_t exec_order,
+void ReadDataAndDump(const CNodePtr &cnode, const KernelLaunchInfoPtr *launch_info, uint32_t exec_order,
                      const DeviceContext *device_context) {
   auto debugger = Debugger::GetInstance();
   if (!debugger) {

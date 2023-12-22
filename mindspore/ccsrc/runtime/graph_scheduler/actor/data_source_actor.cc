@@ -86,7 +86,7 @@ void DeviceQueueDataSourceActor::Init() {
   MS_EXCEPTION_IF_NULL(kernel_info_);
   const auto &output_addresses = kernel_info_->output_address_list();
   for (size_t i = 0; i < output_addresses.size(); ++i) {
-    (void)launch_info_.outputs_.emplace_back(std::make_shared<Address>());
+    (void)launch_info_.outputs_.emplace_back(std::make_shared<KernelTensor>());
     (void)output_kernel_tensors_.emplace_back(output_addresses[i]->kernel_tensor().get());
   }
 
@@ -162,8 +162,8 @@ void DeviceQueueDataSourceActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *co
   for (size_t i = 0; i < device_tensors.size(); ++i) {
     MS_EXCEPTION_IF_NULL(launch_info_.outputs_[i]);
     MS_EXCEPTION_IF_NULL(device_tensors[i]);
-    launch_info_.outputs_[i]->addr = device_tensors[i]->GetMutablePtr();
-    launch_info_.outputs_[i]->size = device_tensors[i]->GetSize();
+    launch_info_.outputs_[i]->set_device_ptr(device_tensors[i]->GetMutablePtr());
+    launch_info_.outputs_[i]->set_size(device_tensors[i]->GetSize());
   }
 
   // Copy data from device queue by data kernel launching.

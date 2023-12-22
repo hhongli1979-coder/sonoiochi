@@ -33,9 +33,14 @@ bool MuxSendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
   }
 
   auto send_output = launch_info_.inputs_;
+  kernel::AddressPtrList send_output_addr;
+  for (const auto &output : send_output) {
+    auto output_addr = std::make_shared<Address>(output->device_ptr(), output->size());
+    send_output_addr.emplace_back(output_addr);
+  }
   MS_EXCEPTION_IF_NULL(mux_recv_actor_);
   std::string peer_server_url = mux_recv_actor_->from_actor_aid().Url();
-  auto message = BuildRpcMessage(send_output, peer_server_url);
+  auto message = BuildRpcMessage(send_output_addr, peer_server_url);
   MS_EXCEPTION_IF_NULL(message);
   MS_LOG(INFO) << "Rpc actor send message to: " << peer_server_url;
   client_->SendAsync(std::move(message));
