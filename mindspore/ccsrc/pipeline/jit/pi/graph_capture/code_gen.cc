@@ -21,6 +21,7 @@
 #include <unordered_map>
 #include <vector>
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
+#include "pipeline/jit/pi/graph_capture/local_liveness.h"
 
 namespace mindspore {
 namespace jit {
@@ -667,6 +668,21 @@ AbstractNodeList CodeGenerator::CallSubListWithReturn(const AbstractNodeList &li
 
   std::set<int> reads, unused, cell_visit;
   build_rws(reinterpret_cast<InstrNode *>(list.head()), &reads, &unused, &unused, &cell_visit, f);
+
+  Liveness liveness(graph_);
+  liveness.Init();
+  int bci = this->graph_->GetStopTraceAt() ? this->graph_->GetStopTraceAt()->bci() : 0;
+  BitMap lives = liveness.CollectAlive(bci);
+  auto iter = reads.begin();
+
+  while (iter != reads.end()) {
+    if (!lives.Get(*iter)) {
+      iter = reads.erase(iter);
+    } else {
+      iter++;
+    }
+  }
+
   unused.clear();
   AbstractNodeList call_sub = CallSubList(list, f.GetStacks().size() + stack_off, 1, reads, unused, unused, cell_visit,
                                           JitCompileResults::GRAPH_CANDIDATE);
@@ -1324,26 +1340,42 @@ static void MarkAliveValue(const std::vector<std::set<ValueNode *> *> &values) {
   }
 }
 
-static void collectAliveValue(const FrameStates &last_frame, const std::set<int> &outputs, ValueNode *ret_v,
+static void collectAliveValue(BitMap lives, const FrameStates &last_frame, std::set<int> *outputs, ValueNode *ret_v,
                               std::set<ValueNode *> *alive_v) {
   if (ret_v) {
     alive_v->insert(ret_v);
   }
-  for (auto i : outputs) {
-    alive_v->insert(last_frame.Local(i));
+  std::vector<ValueNode *> locals = last_frame.GetLocals();
+  for (size_t i = 0; i < locals.size(); i++) {
+    if (lives.Get(i) && locals[i] != &ValueNode::UnboundLocal) {
+      alive_v->insert(last_frame.Local(i));
+    }
   }
+  auto iter = outputs->begin();
+  while (iter != outputs->end()) {
+    if (!lives.Get(*iter)) {
+      iter = outputs->erase(iter);
+    } else {
+      iter++;
+    }
+  }
+
   for (auto j : last_frame.GetStacks()) {
     alive_v->insert(j);
   }
   alive_v->erase(&ValueNode::UnboundLocal);
 }
 
-AbstractNodeList CodeGenerator::ReshapeCapturedBytecodes(const FrameStates &last_frame, const std::set<int> &outputs,
+AbstractNodeList CodeGenerator::ReshapeCapturedBytecodes(const FrameStates &last_frame, std::set<int> outputs,
                                                          ValueNode *ret_v) {
   const auto &nodes = this->captured_info_;
 
   std::set<ValueNode *> alive_v;
-  collectAliveValue(last_frame, outputs, ret_v, &alive_v);
+  Liveness liveness(graph_);
+  liveness.Init();
+  int bci = this->graph_->GetStopTraceAt() ? this->graph_->GetStopTraceAt()->bci() : 0;
+  BitMap lives = liveness.CollectAlive(bci);
+  collectAliveValue(lives, last_frame, &outputs, ret_v, &alive_v);
   MarkAliveValue({&alive_v, &this->captured_info_.captured_locals.inputs});
 
   std::unordered_map<ValueNode *, int> graph_outputs;

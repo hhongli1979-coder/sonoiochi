@@ -444,11 +444,6 @@ static bool GraphCapture(JitCompileResults *jcr) {
   GraphAnalyzer analyzer(g.GetGraph());
   analyzer.Analyze();
 
-  // dump DFG
-  if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
-    g.DumpDFG();
-  }
-
   CodeGenerator cg(g.GetGraph(), analyzer.GetCaptureInfo());
   bool is_graph_break = cg.TryToBreakGraphIfParameterUnsupported();
   cg.CutoffBytecodesIfGraphBreak();

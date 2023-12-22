@@ -153,7 +153,7 @@ class CodeGenerator {
 
   // special version of CallSubList, will handle mindspore unsupported operation
   // return call action bytecodes
-  AbstractNodeList ReshapeCapturedBytecodes(const FrameStates &last_frame, const std::set<int> &outputs,
+  AbstractNodeList ReshapeCapturedBytecodes(const FrameStates &last_frame, std::set<int> outputs,
                                             ValueNode *ret = nullptr);
 
   // NOTE: use ValueNode::marker_ as usage count
