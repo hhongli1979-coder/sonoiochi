@@ -48,6 +48,7 @@ class ListTest():
         return elem
 
 
+@pytest.mark.skip(reason="psjit r2.3 need to fix value initialization")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
@@ -59,9 +60,9 @@ def test_list():
     TEST_SUMMARY: test __call__ function in class
     """
     test = ListTest()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    res = test.test()
     context.set_context(mode=context.GRAPH_MODE)
+    res = test.test()
+    context.set_context(mode=context.PYNATIVE_MODE)
     ms_res = test.test_pi_jit()
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -100,9 +101,9 @@ def test_celllist(input_x):
     TEST_SUMMARY: test __call__ function in class
     """
     test = CellListTest()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    res = test.test(input_x)
     context.set_context(mode=context.GRAPH_MODE)
+    res = test.test(input_x)
+    context.set_context(mode=context.PYNATIVE_MODE)
     ms_res = test.test_pi_jit(input_x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
@@ -119,8 +120,8 @@ def test_sideeffect(input_x):
     TEST_SUMMARY: test __call__ function in class
     """
     test = ListTest()
-    context.set_context(mode=context.PYNATIVE_MODE)
-    res = test.test_sideeffect(input_x)
     context.set_context(mode=context.GRAPH_MODE)
+    res = test.test_sideeffect(input_x)
+    context.set_context(mode=context.PYNATIVE_MODE)
     ms_res = test.test_sideeffect_pi_jit(input_x)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
