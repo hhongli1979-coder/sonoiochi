@@ -343,6 +343,49 @@ bool EnableView(const FrontendOpRunInfoPtr &op_run_info) {
 
   return true;
 }
+
+void ProcessCopyBprop(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
+                      const tensor::TensorPtr &view_tensor) {
+  MS_EXCEPTION_IF_NULL(op_run_info);
+  MS_EXCEPTION_IF_NULL(view_tensor);
+  if (!op_run_info->requires_grad || task_type != KernelTaskType::kCOPY_TASK) {
+    return;
+  }
+
+  const auto &storage_info = view_tensor->storage_info();
+  MS_EXCEPTION_IF_NULL(storage_info);
+
+  // Only copy op need insert in indices for bprop
+  const auto &new_shape = storage_info->shape;
+  const auto &new_stride = storage_info->strides;
+  const auto &ori_stride = storage_info->ori_strides;
+  const int64_t &new_offset = SizeToLong(storage_info->storage_offset);
+  int64_t item_num = std::accumulate(new_shape.begin(), new_shape.end(), 1, std::multiplies<int64_t>());
+
+  const auto dims = new_shape.size();
+  std::vector<int64_t> indices_vec(item_num * dims);
+  for (int64_t index = 0; index < item_num; index++) {
+    // Calc new index
+    int64_t new_index = new_offset;
+    for (size_t dim = 0; dim < dims; dim++) {
+      new_index += (index / ori_stride[dim] % new_shape[dim]) * new_stride[dim];
+    }
+
+    // Calc ori index in tensor
+    for (size_t dim = 0; dim < dims; dim++) {
+      indices_vec[index * dims + dim] = new_index / ori_stride[dim];
+      new_index %= ori_stride[dim];
+    }
+  }
+
+  auto indices_tensor_shape = new_shape;
+  (void)indices_tensor_shape.emplace_back(SizeToLong(dims));
+  const auto &indices_tensor =
+    std::make_shared<tensor::Tensor>(kNumberTypeInt64, indices_tensor_shape, indices_vec.data(), kNumberTypeInt64);
+  op_run_info->op_grad_info->input_value.insert(op_run_info->op_grad_info->input_value.begin() + 1, indices_tensor);
+  op_run_info->op_grad_info->input_abs.insert(op_run_info->op_grad_info->input_abs.begin() + 1,
+                                              indices_tensor->ToAbstract());
+}
 }  // namespace
 
 void ForwardExecutor::ClearForwardTask() {
@@ -643,6 +686,8 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
       PyNativeAlgo::DataConvert::ConvertValueToTensor(op_run_info, input_object, index, top_cell);
     }
   }
+
+  ProcessCopyBprop(op_run_info, task_type, view_input_tensor);
   if (EnablePipeline(op_run_info->base_op_run_info.op_name)) {
     if (task_type == KernelTaskType::kNORMAL_VIEW_TASK && !op_run_info->requires_grad) {
       MS_LOG(DEBUG) << "End";
@@ -1278,6 +1323,7 @@ void ForwardExecutor::CreateViewOutputTensor(
   output_tensor->set_contiguous_callback([this](const tensor::TensorPtr &tensor, const DeviceSyncPtr &device_address,
                                                 const TensorStorageInfoPtr &storage_info) -> DeviceSyncPtr {
     if (tensor != nullptr) {
+      GilReleaseWithCheck release_gil;
       frontend_queue_->Wait();
       backend_queue_->Wait();
 
