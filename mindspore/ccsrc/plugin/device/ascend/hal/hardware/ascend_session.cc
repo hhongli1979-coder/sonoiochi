@@ -1097,9 +1097,9 @@ void AscendSession::MemoryAlloc(KernelGraph *kernel_graph) const {
   MS_EXCEPTION_IF_NULL(runtime_instance);
   runtime_instance->AssignMemory(*kernel_graph);
   device::KernelAdjust::GetInstance().AssignLoopCtrlMemory(*kernel_graph);
-  MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << kernel_graph->graph_id()
+  MS_LOG(WARNING) << "Status record: end memory alloc. graph id: " << kernel_graph->graph_id()
                << ", Memory Statistics:" << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
-  MS_LOG(INFO) << "The dynamic memory pool total size is "
+  MS_LOG(WARNING) << "The dynamic memory pool total size is "
                << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
                << "M, total used size is "
                << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte
