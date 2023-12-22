@@ -848,6 +848,22 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
   return ret;
 }
 
+bool GPUKernelExecutor::LaunchCallback(CallbackFunc callback_func, void *user_data, size_t stream_id) const {
+  auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = GPUDeviceManager::GetInstance().default_stream();
+  }
+
+  // void (CUDART_CB* cudaStreamCallback_t)(cudaStream_t stream, cudaError_t status, void* userData);
+  auto ret = cudaStreamAddCallback((cudaStream_t)stream, nullptr, user_data, 0);
+  MS_LOG(DEBUG) << "[multi stream] Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
+  if (!ret) {
+    MS_LOG(WARNING) << "Launch callback for stream_id : " << stream_id << " failed, ret : " << ret << ".";
+    return false;
+  }
+  return true;
+}
+
 #ifndef ENABLE_SECURITY
 bool GPUKernelExecutor::LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                                   const std::vector<KernelTensor *> &workspace,

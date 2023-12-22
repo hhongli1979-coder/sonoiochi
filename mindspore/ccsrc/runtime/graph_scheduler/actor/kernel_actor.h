@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_KERNEL_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_KERNEL_ACTOR_H_
 
+#include <atomic>
 #include <vector>
 #include <set>
 #include <string>
@@ -74,7 +75,9 @@ class KernelActor : public DebugAwareActor {
         is_launch_skipped_(false),
         inputs_continuous_memory_(false),
         somas_info_(nullptr) {
+    static std::atomic<int> gActorId;
     (void)device_contexts_.emplace_back(device_context);
+    actor_id = ++gActorId;
   }
   ~KernelActor() override = default;
 
@@ -103,6 +106,8 @@ class KernelActor : public DebugAwareActor {
     (void)callbacks_.emplace_back(callback);
   }
   virtual void ExecuteCallback(OpContext<DeviceTensor> *const context);
+
+  int actor_id;
 
  protected:
   void Init() override;

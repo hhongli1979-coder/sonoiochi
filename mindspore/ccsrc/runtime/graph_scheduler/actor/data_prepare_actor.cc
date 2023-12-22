@@ -175,8 +175,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
     for (size_t i = 0; i < intput_sizes.size(); ++i) {
       const auto &device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
-      // TODO: Occupy communicate kernel memory exclusivly.
-      // UpdateRefCount(device_tensor.get(), true);
+      // Occupy communicate kernel memory exclusivly.
+      UpdateRefCount(device_tensor.get(), true);
       *total_size += intput_sizes[i];
       (void)size_list->emplace_back(intput_sizes[i]);
       (void)addr_list->emplace_back(device_tensor);
@@ -188,8 +188,8 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
     for (size_t i = 0; i < output_sizes.size(); ++i) {
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
-      // TODO: Occupy communicate kernel memory exclusivly.
-      // UpdateRefCount(device_tensor.get(), true);
+      // Occupy communicate kernel memory exclusivly.
+      UpdateRefCount(device_tensor.get(), true);
       *total_size += output_sizes[i];
       (void)size_list->emplace_back(output_sizes[i]);
       (void)addr_list->emplace_back(device_tensor);
@@ -340,7 +340,6 @@ void DataPrepareActor::Init() {
     MS_LOG(EXCEPTION) << "The number of graphs is not equal to the number of device contexts.";
   }
 
-  MS_LOG(ERROR) << "continuous_memory_nodes_ size : " << continuous_memory_nodes_.size();
   for (auto &iter : continuous_memory_nodes_) {
     size_t total_size = 0;
     std::vector<size_t> size_list;

@@ -468,20 +468,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     return send_recv_pairs_for_parallel_op_outputs_;
   }
 
-  void AddCrossStreamNodeWithBeforeCallbackNode(const CNodePtr &cross_stream_node, const CNodePtr &before_node,
-                                                const size_t index, const CNodePtr &callback_node) {
-    auto iter = cross_stream_node_with_before_callback_nodes_.find(cross_stream_node);
-    if (iter == cross_stream_node_with_before_callback_nodes_.end()) {
-      cross_stream_node_with_before_callback_nodes_[cross_stream_node] = {{before_node, index, callback_node}};
-    } else {
-      iter->second.emplace_back(before_node, index, callback_node);
-    }
-  }
-  const mindspore::HashMap<CNodePtr, std::vector<std::tuple<CNodePtr, size_t, CNodePtr>>> &
-  cross_stream_node_with_before_callback_nodes() const {
-    return cross_stream_node_with_before_callback_nodes_;
-  }
-
   uint32_t label_num() const { return label_num_; }
   void set_label_num(uint32_t num) { label_num_ = num; }
   // The graphs has recursion.
@@ -637,9 +623,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> send_recv_pairs_for_parallel_op_inputs_;
   // key:parallel op ptr, value:vector of <send op receive op > pairs
   mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> send_recv_pairs_for_parallel_op_outputs_;
-  // key:cross stream op ptr, value: vector of <last stream op, index, callback op> pairs
-  mindspore::HashMap<CNodePtr, std::vector<std::tuple<CNodePtr, size_t, CNodePtr>>>
-    cross_stream_node_with_before_callback_nodes_;
   std::atomic<size_t> pre_graph_finished_count_{0};
   std::atomic<size_t> post_graph_finished_count_{0};
   bool first_step_{true};

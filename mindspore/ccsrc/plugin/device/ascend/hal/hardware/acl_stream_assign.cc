@@ -58,9 +58,8 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
   InsertEventForNonTaskSink(kernel_graph);
 }
 
-void AclStreamAssign::GenKernelIoExecInfoMap(
-  const NotNull<KernelGraphPtr> &kernel_graph,
-  mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map) {
+void AclStreamAssign::GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
+                                             mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map) {
   auto &exec_kernels = kernel_graph->execution_order();
   for (size_t i = 0; i < exec_kernels.size(); ++i) {
     auto &process_kernel = exec_kernels[i];
@@ -119,8 +118,6 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
   auto exec_kernels = kernel_graph->execution_order();
   std::vector<CNodePtr> new_exec_orders;
-  //const auto &cross_stream_node_with_before_callback_nodes =
-  //  kernel_graph->cross_stream_node_with_before_callback_nodes();
   for (auto &kernel : exec_kernels) {
     auto before_iter = recv_before_node.find(kernel);
     if (before_iter != recv_before_node.end()) {
@@ -131,17 +128,6 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
     if (after_iter != send_after_node.end()) {
       (void)std::copy(after_iter->second.begin(), after_iter->second.end(), std::back_inserter(new_exec_orders));
     }
-    // Insert callback nodes.
-    // auto iter = cross_stream_node_with_before_callback_nodes.find(kernel);
-    // if (iter != cross_stream_node_with_before_callback_nodes.end()) {
-    //   MS_LOG(INFO) << "Insert callback node for node : " << kernel->DebugString();
-    //   for (auto before_index_callback : iter->second) {
-    //     MS_LOG(INFO) << "Insert callback node : " << std::get<2>(before_index_callback);
-    //     new_exec_orders.emplace_back(std::get<2>(before_index_callback));
-    //   }
-    // } else {
-    //   MS_LOG(ERROR) << "find callback node for node : " << kernel->DebugString() << " failed.";
-    // }
   }
   auto graph_output = kernel_graph->output();
   auto graph_output_iter = recv_before_node.find(graph_output);
@@ -182,7 +168,6 @@ void AclStreamAssign::InsertEventsForInputs(const NotNull<KernelGraphPtr> &kerne
     if (input_exec.second->stream_id == process_stream_id) {
       continue;
     }
-    InsertCrossStreamNodePair(kernel_graph, input_exec.second->node, io_exec_info, kernel);
     InsertEvents(kernel_graph, kernel, input_exec.second->node, kernel_send, kernel_recv, kernel);
   }
 }
@@ -214,13 +199,11 @@ void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kern
     if (output_exec.second->stream_id == process_stream_id) {
       continue;
     }
-    InsertCrossStreamNodePair(kernel_graph, kernel, io_exec_info, output_exec.second->node);
     InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, output_exec.second->node);
   }
 
   // parallel op has output tensor, and it didn't connect to other kernel, it's output is graph output, sync it.
   if (output_exec_info_list.empty() && (AnfAlgo::GetOutputTensorNum(kernel) != 0)) {
-    InsertCrossStreamNodePair(kernel_graph, kernel, io_exec_info, kernel_graph->output());
     InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, kernel_graph->output());
   }
 }
@@ -249,19 +232,6 @@ CNodePtr AclStreamAssign::CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &g
   common::AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), recv_node_ptr);
   AnfAlgo::SetStreamId(stream_id, recv_node_ptr.get());
   return recv_node_ptr;
-}
-
-CNodePtr AclStreamAssign::CreateCallbackApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr,
-                                                    uint32_t stream_id) {
-  auto callback_op = std::make_shared<Primitive>(kStreamCallbackOpName);
-  MS_EXCEPTION_IF_NULL(callback_op);
-  auto callback_apply = std::make_shared<ValueNode>(callback_op);
-  MS_EXCEPTION_IF_NULL(callback_apply);
-  auto callback_node_ptr = graph_ptr->NewCNode({callback_apply});
-  MS_EXCEPTION_IF_NULL(callback_node_ptr);
-  // common::AnfAlgo::SetNodeAttr(kAttrEventId, MakeValue(event_id), callback_node_ptr);
-  AnfAlgo::SetStreamId(stream_id, callback_node_ptr.get());
-  return callback_node_ptr;
 }
 
 void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &parallel_cnode,
@@ -294,49 +264,16 @@ void AclStreamAssign::InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, 
 
   if (parallel_cnode == node_before_send) {
     kernel_graph->InsertSendRecvPairForParallelOpOutputs(parallel_cnode, std::make_pair(send_cnode, recv_cnode));
-    MS_LOG(ERROR) << "Generate send/recv for parallel op " << parallel_cnode->fullname_with_scope() << "'s output."
-                  << "Send node " << send_cnode->fullname_with_scope() << " after "
-                  << node_before_send->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
-                  << " before " << node_after_recv->fullname_with_scope();
+    MS_LOG(INFO) << "Generate send/recv for parallel op " << parallel_cnode->fullname_with_scope() << "'s output."
+                 << "Send node " << send_cnode->fullname_with_scope() << " after "
+                 << node_before_send->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
+                 << " before " << node_after_recv->fullname_with_scope();
   } else {
     kernel_graph->InsertSendRecvPairForParallelOpInputs(parallel_cnode, std::make_pair(send_cnode, recv_cnode));
-    MS_LOG(ERROR) << "Generate send/recv for parallel op " << parallel_cnode->fullname_with_scope() << "'s input."
-                  << "Send node " << send_cnode->fullname_with_scope() << " after "
-                  << node_before_send->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
-                  << " before " << node_after_recv->fullname_with_scope();
-  }
-}
-
-void AclStreamAssign::InsertCrossStreamNodePair(const NotNull<KernelGraphPtr> &kernel_graph,
-                                                const AnfNodePtr &from_node, const NodeIoExecInfoPtr &io_exec_info,
-                                                const AnfNodePtr &to_node) {
-  // CNodePtr callback_cnode = CreateCallbackApplyKernel(kernel_graph, AnfAlgo::GetStreamId(to_node));
-  auto outputs_info = io_exec_info->outputs;
-  size_t index = 0;
-  CNodePtr to_cnode = to_node->cast<CNodePtr>();
-  for (; index != outputs_info.size(); index++) {
-    auto output_info = outputs_info[index];
-    MS_LOG(INFO) << "try to judge, output node : " << output_info->node->DebugString()
-                 << ", to_cnode : " << to_cnode->DebugString();
-    if (output_info->node == to_cnode) {
-      break;
-    }
-  }
-  if (index == outputs_info.size()) {
-    MS_LOG(ERROR) << "[multi stream] Cannot find output anf node, from_node : " << from_node->DebugString()
-                  << ", to_node : " << to_node->DebugString();
-  } else {
-    MS_LOG(ERROR) << "[multi stream] Add cross stream node with before callback node, to_node : "
-                  << to_node->DebugString() << ", from_node : " << from_node->DebugString()
-                  << ", input index : " << index;
-    // << ", callback_cnode : " << callback_cnode->DebugString();
-    CNodePtr from_cnode = from_node->cast<CNodePtr>();
-    auto output_info = outputs_info[index];
-    auto stream_id = output_info->stream_id;
-    MS_LOG(ERROR) << "[multi stream] Cross stream id : " << stream_id;
-    // RegisterCallbackThread(stream_id);
-
-    kernel_graph->AddCrossStreamNodeWithBeforeCallbackNode(to_cnode, from_cnode, index, nullptr);
+    MS_LOG(INFO) << "Generate send/recv for parallel op " << parallel_cnode->fullname_with_scope() << "'s input."
+                 << "Send node " << send_cnode->fullname_with_scope() << " after "
+                 << node_before_send->fullname_with_scope() << ", recv node " << recv_cnode->fullname_with_scope()
+                 << " before " << node_after_recv->fullname_with_scope();
   }
 }
 
@@ -404,7 +341,7 @@ void AclStreamAssign::RegisterCallbackThread(uint32_t stream_id) {
     (void)stream_call_backs_.emplace(stream_id, callback_thread);
     return;
   } else {
-    MS_LOG(ERROR) << "[multi stream] Register callback thread failed, stream : " << stream << ", ret : " << ret;
+    MS_LOG(EXCEPTION) << "[multi stream] Register callback thread failed, stream : " << stream << ", ret : " << ret;
   }
 }
 }  // namespace ascend

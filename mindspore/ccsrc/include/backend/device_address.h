@@ -265,7 +265,7 @@ class DeviceAddress : public mindspore::DeviceSync {
       kernel_tensor_->pointer_ref_count()->DecreaseOriginalRefCount();
     }
   }
-  void DecreaseRefCount() { kernel_tensor_->pointer_ref_count()->DecreaseRefCount(); }
+  size_t DecreaseRefCount() { return kernel_tensor_->pointer_ref_count()->DecreaseRefCount(); }
 
   // The related interface of dynamic reference count operation.
   void set_dynamic_ref_count(int32_t dynamic_ref_count) {

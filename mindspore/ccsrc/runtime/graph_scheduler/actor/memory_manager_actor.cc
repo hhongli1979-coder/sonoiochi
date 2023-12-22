@@ -78,7 +78,6 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
                                                   const std::vector<size_t> *total_size_list,
                                                   const std::vector<const DeviceContext *> *device_contexts,
                                                   OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
-  MS_LOG(ERROR) << "Allocate continuous memory start";
   uint64_t start_time = 0;
   PROFILER_START(start_time);
 
@@ -104,10 +103,6 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
       MS_LOG(WARNING) << "The continuous memory has already been allocated of actor: " << from_aid.Name()
                       << " with index: " << i;
       continue;
-    }
-    MS_LOG(ERROR) << "AllocateContinuousMemory start";
-    for (int i = 0, end = size_list.size(); i != end; i++) {
-      MS_LOG(ERROR) << "AllocateContinuousMemory size : " << size_list[i] << ", stream id : " << alloc_list[i]->stream_id();
     }
     // Allocate memory through the device context.
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
@@ -356,8 +351,8 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
   std::lock_guard<std::mutex> locker(mem_free_mutex_);
   if (device_tensor->original_ref_count() != SIZE_MAX) {
     // The static reference count is decremented to zero to free memory, and reset to the original count.
-    device_tensor->DecreaseRefCount();
-    if (device_tensor->ref_count() == 0) {
+    size_t ref_count = device_tensor->DecreaseRefCount();
+    if (ref_count == 0) {
       MS_LOG(DEBUG) << "ref count for device address:" << device_tensor << " to zero, free memory by actor:" << op_name;
       device_tensor->ResetRefCount();
       device_tensor->ClearUserData();
@@ -375,7 +370,8 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
     device_tensor->DecreaseDynamicRefCount(op_name);
     if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
       device_tensor->ClearUserData();
-      MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();
+      MS_LOG(INFO) << "[multi stream]Free memory by the dynamic reference count, device address"
+                   << device_tensor->GetPtr();
       FreeMemoryByDeviceContext(device_tensor, device_context);
     }
   }

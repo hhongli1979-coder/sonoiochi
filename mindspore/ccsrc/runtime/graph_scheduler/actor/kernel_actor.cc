@@ -231,6 +231,13 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
 
   // Allocate the memory address for other tensors which don't use the somas.
   if (!memory_alloc_list_.empty()) {
+    if (true || !callbacks_.empty()) {
+      for (auto device_tensor : memory_alloc_list_) {
+        MS_LOG(ERROR) << "[multi stream] actor id : " << actor_id << ",  device tensor : " << device_tensor
+                      << ", ref count : " << device_tensor->ref_count()
+                      << ", address : " << device_tensor->GetMutablePtr();
+      }
+    }
     SendMemoryAllocReq(context);
   } else {
     OnMemoryAllocFinish(context);
@@ -313,8 +320,8 @@ void FreeMemory(const std::vector<DeviceTensor *> &free_list, const DeviceContex
       continue;
     }
     // The reference count is decremented to zero to free memory, and reset to the original count.
-    device_tensor->DecreaseRefCount();
-    if (device_tensor->ref_count() == 0) {
+    size_t ref_count = device_tensor->DecreaseRefCount();
+    if (ref_count == 0) {
       // Free memory through the device context.
       if (device_tensor->GetPtr() != nullptr) {
         device_context->device_res_manager_->FreeMemory(device_tensor);
@@ -802,10 +809,10 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
   }
 
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  MS_LOG(INFO) << "Begin launch kernel of actor: " << GetAID().Name();
+  MS_LOG(INFO) << "[multi stream] Begin launch kernel of actor: " << actor_id;
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_info_->stream_id());
-  MS_LOG(DEBUG) << "End launch kernel of actor: " << GetAID().Name();
+  MS_LOG(INFO) << "[multi stream] End launch kernel of actor: " << actor_id;
   return ret;
 }
 
@@ -819,10 +826,10 @@ void KernelActorCallback(void *user_data) {
 void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const) {
   if (!callbacks_.empty()) {
     MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-    MS_LOG(DEBUG) << "Begin launch callback of actor: " << GetAID().Name();
+    MS_LOG(INFO) << "[multi stream] Begin launch callback of actor : " << actor_id << ", actor_id : " << actor_id;
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchCallback(KernelActorCallback, (void *)this,
                                                                              kernel_info_->stream_id());
-    MS_LOG(INFO) << "End launch callback of actor: " << GetAID().Name() << ", ret : " << ret << ".";
+    MS_LOG(INFO) << "[multi stream] End launch callback of actor: " << actor_id << ", ret : " << ret << ".";
   }
 }
 

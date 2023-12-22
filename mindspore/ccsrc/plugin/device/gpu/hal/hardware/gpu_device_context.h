@@ -92,6 +92,8 @@ class GPUKernelExecutor : public KernelExecutor {
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                     size_t stream_id) const override;
 
+  bool LaunchCallback(CallbackFunc callback_func, void *user_data, size_t stream_id) const override;
+
   uint32_t GetRankID() const override;
 
   bool ExecuteKernelTask(const pynative::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,

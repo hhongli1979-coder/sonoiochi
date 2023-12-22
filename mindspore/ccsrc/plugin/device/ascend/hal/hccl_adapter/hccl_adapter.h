@@ -144,6 +144,7 @@ class HcclAdapter {
   HcclSendFunObj launch_hccl_send_ = nullptr;
   HcclRecvFunObj launch_hccl_recv_ = nullptr;
   HcclBarrierFunObj launch_hccl_barrier_ = nullptr;
+  HcclSetConfigFunObj launch_hccl_set_config_ = nullptr;
   HcclGetRankIdFunObj single_op_hccl_get_rank_id_ = nullptr;
   HcclGetRankSizeFunObj single_op_hccl_get_rank_size_ = nullptr;
   HcclAlltoAllVFunObj launch_hccl_all_to_allv_ = nullptr;

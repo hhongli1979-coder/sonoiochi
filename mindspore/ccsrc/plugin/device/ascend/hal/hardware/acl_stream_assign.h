@@ -90,10 +90,9 @@ class AclStreamAssign {
   void GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
                               mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map);
 
-  void UpdateEventsToExecutionOrder(
-    const NotNull<KernelGraphPtr> &kernel_graph,
-    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
-    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node);
+  void UpdateEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
+                                    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
+                                    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node);
 
   void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
@@ -116,14 +115,10 @@ class AclStreamAssign {
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
                     const AnfNodePtr &node_after_recv);
-  void InsertCrossStreamNodePair(const NotNull<KernelGraphPtr> &kernel_graph, const AnfNodePtr &from_node,
-                                 const NodeIoExecInfoPtr &io_exec_info, const AnfNodePtr &to_node);
 
   CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
 
   CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
-
-  CNodePtr CreateCallbackApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t stream_id);
 
   void RegisterCallbackThread(uint32_t stream_id);
 

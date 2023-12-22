@@ -98,7 +98,7 @@ size_t AscendMemoryPool::CalMemBlockAllocSize(size_t size, bool from_persistent_
   alloc_mem_size = alloc_mem_unit_size;
 
   auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context); 
+  MS_EXCEPTION_IF_NULL(ms_context);
   const bool is_graph_run_mode = ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
   if (is_graph_run_mode) {
     // Growing at adding alloc unit size
