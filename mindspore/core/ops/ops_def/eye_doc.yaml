@@ -9,8 +9,7 @@ eye:
       Args:
         n (int): The number of rows of returned tensor. Constant value only.
         m (int): The number of columns of returned tensor. Constant value only.
-        dtype (mindspore.dtype): MindSpore's dtype, the data type of the returned tensor.
-          The data type can be bool or Number.
+        dtype (mindspore.dtype): MindSpore's dtype, the data type of the returned tensor. The data type can be float16, float32, int8, int16, int32, int64, uint8 or bool_.
 
       Returns:
         Tensor, a tensor with ones on the diagonal and the rest of elements are zero. The shape of `output` depends on
