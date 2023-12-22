@@ -914,6 +914,10 @@ def infer_value_for_Tile(x, multiples):
     """Infer value for Tile op."""
     if x is None or multiples is None or None in multiples:
         return None
+
+    for i, multiple in enumerate(multiples):
+        validator.check_positive_int(multiple, "multiples[%d]" % i, "Tile")
+
     return Tensor(np.tile(x.asnumpy(), multiples))
 
 
