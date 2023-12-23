@@ -151,7 +151,7 @@ class Graph {
 
   std::string getCodeInfoName() const { return py::str(co_.ptr()).cast<std::string>(); }
 
-  bool GuardValueNode(ValueNode *);
+  bool GuardValueNode(ValueNode *, bool bool_value = false);
   TracePtr TraceValueNode(ValueNode *, int max_trace_depth = -1);
   int GetPruneBranchCount() const { return prune_branch_count_; }
   void SetPruneBranchCount(int count) { prune_branch_count_ = count; }

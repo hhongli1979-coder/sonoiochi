@@ -37,6 +37,8 @@ typedef enum _GuardLevel {
   GType,
   GAttr,
   GEqual,
+  GBool,
+  GRepr,
 } GuardLevel;
 
 class OptGuard {

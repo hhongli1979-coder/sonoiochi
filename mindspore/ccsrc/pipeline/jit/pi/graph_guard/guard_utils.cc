@@ -230,6 +230,7 @@ class StringData : public ItemData {
     if (needSpecialize) {
       strVal_ = GetObjectString(obj);
     }
+    printf("Create string:%s\n", std::string(py::str(obj)).c_str());
   }
 
   bool operator==(const ItemData &obj) const override {
@@ -1788,6 +1789,46 @@ class IdGuard : public GuardItem {
   PyObject *refId_;
 };
 
+class BoolGuard : public GuardItem {
+ public:
+  explicit BoolGuard(TracePtr obj) : GuardItem(obj) {
+    type_ = GIType::GTBool;
+    refBool_ = PyObject_IsTrue(obj->GetObject());
+  }
+  virtual ~BoolGuard() = default;
+  virtual bool Check(const PyFrameObject *frame, std::map<std::string, PyObject *> *cache) {
+    PyObject *obj = GetObjectFromTrace(frame, var_, cache);
+    bool ret = Check(obj);
+    if (obj != nullptr) {
+      Py_DECREF(obj);
+    }
+    return ret;
+  }
+  virtual bool Check(PyObject *obj) {
+    if (obj == nullptr) {
+      return false;
+    }
+
+    if (PyObject_IsTrue(obj) == refBool_) {
+      return false;
+    } else {
+      return true;
+    }
+  }
+  std::string ToString() override {
+    return std::string("bool(") + var_->ToString() + std::string(")==") + (refBool_ == 1 ? "True" : "False");
+  }
+  bool operator==(const GuardItem &obj) const override {
+    if (GuardItem::operator==(obj)) {
+      return refBool_ == ((const BoolGuard &)obj).refBool_;
+    }
+    return false;
+  }
+
+ protected:
+  int refBool_;
+};
+
 class ReprGuard : public GuardItem {
  public:
   explicit ReprGuard(TracePtr obj) : GuardItem(obj) {
@@ -1942,6 +1983,8 @@ GuardItemPtr GuardId(TracePtr obj) {
 }
 
 GuardItemPtr GuardRepr(TracePtr obj) { return std::make_shared<ReprGuard>(obj); }
+
+GuardItemPtr GuardBool(TracePtr obj) { return std::make_shared<BoolGuard>(obj); }
 
 GuardItemPtr GuardAttr(TracePtr obj) {
   if (obj->GetTraceType() != TraceType::Attr) {

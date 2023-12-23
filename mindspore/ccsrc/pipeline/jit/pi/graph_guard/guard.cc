@@ -148,6 +148,10 @@ bool OptGuard::GuardOn(TracePtr var, GuardLevel tp, bool needSpecialize, int rec
       item = GuardAttr(var);
     } else if (tp == GuardLevel::GEqual) {
       item = GuardEqual(var, needSpecialize, recurseDepth);
+    } else if (tp == GuardLevel::GBool) {
+      item = GuardBool(var);
+    } else if (tp == GuardLevel::GRepr) {
+      item = GuardRepr(var);
     }
   } else {
     // Check obj == None

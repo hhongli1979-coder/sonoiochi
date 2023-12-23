@@ -331,7 +331,7 @@ int CondIsTrue(ValueNode *cond) {
 
 bool isSatisfyPruneLimit(GraphJitConfig conf, int ret, Graph *graph_, ValueNode *cond) {
   int limit_prune = conf.getIntConfig(GraphJitConfig::kMaxPruneCase);
-  return (limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && ret != -1 && graph_->GuardValueNode(cond);
+  return (limit_prune < 0 || limit_prune > graph_->GetPruneBranchCount()) && ret != -1 && graph_->GuardValueNode(cond, true);
 }
 
 extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
