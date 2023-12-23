@@ -14,23 +14,22 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_PYBOOST_OP_CAST_H_
-#define MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_PYBOOST_OP_CAST_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CONTIGUOUS_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CONTIGUOUS_H_
 
-#include "kernel/pyboost/op_runner.h"
-#include "kernel/pyboost/op_register.h"
+#include <memory>
+#include <vector>
+#include "mindapi/base/types.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
-namespace kernel {
-namespace pyboost {
-class BACKEND_EXPORT Cast : public pyboost::OpRunner {
+namespace ops {
+class MIND_API ContiguousFuncImpl : public OpFuncImpl {
  public:
-  Cast() = default;
-  ~Cast() override = default;
-
-  virtual tensor::TensorPtr Call(const TensorPtr &input_tensor, const TypePtr &type) = 0;
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-}  // namespace pyboost
-}  // namespace kernel
+}  // namespace ops
 }  // namespace mindspore
-#endif  // MINDSPORE_MINDSPORE_CCSRC_PIPELINE_PYNATIVE_FORWARD_PYBOOST_OP_CAST_H_
+
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CONTIGUOUS_H_

@@ -1069,6 +1069,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateOutputAddress(const DeviceCon
   const auto &type = abs->GetType();
   const auto &size = LongToSize(tensor->data().nbytes());
   const auto &device_format = format.empty() ? GetFormatByTensorShape(device_context, tensor->shape()) : format;
+
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     shape, type, nullptr, nullptr, size, device_format, tensor->data_type(), tensor->shape(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);

@@ -42,10 +42,22 @@ from mindspore.ops.operations._inner_ops import SiLU
 from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import log_softmax
+from mindspore.ops.auto_generate import gen_ops_def as AG
 
 abs_ = P.Abs()
 add_ = P.Add()
 bias_add_ = P.BiasAdd()
+
+slice_ = P.Slice()
+fast_gelu_ = P.FastGeLU()
+softsign_ = P.Softsign()
+hardswish_ = P.HSwish()
+mish_ = NN_OPS.Mish()
+selu_ = NN_OPS.SeLU()
+scalar_to_tensor_ = P.ScalarToTensor()
+list_to_tensor_ = ListToTensor()
+tuple_to_tensor_ = TupleToTensor()
+tensor_to_tuple_ = TensorToTuple()
 cast_ = P.Cast()
 div_ = P.Div()
 dtype_ = P.DType()

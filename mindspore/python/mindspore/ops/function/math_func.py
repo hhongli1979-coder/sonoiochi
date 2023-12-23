@@ -85,7 +85,7 @@ from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.auto_generate import add
-
+from mindspore.ops.auto_generate import gen_ops_def as AG
 
 @constexpr
 def _make_tensor(val, dtype):
