@@ -21,5 +21,9 @@ namespace transform {
 REGISTER_ACL_OP(WKV).set_run_mode(false);
 
 REGISTER_ACL_OP(WKVGrad).set_run_mode(false);
+
+REGISTER_ACL_OP(BasicLSTMCellWeightGrad).Input(0, {"NCHW"}).Input(1, {"NCHW"}).Input(2, {"NCHW"});
+
+REGISTER_ACL_OP(ExtractImagePatches).Input(0, {"NCHW"}).OutputFormat(0, {"NCHW"});
 }  // namespace transform
 }  // namespace mindspore

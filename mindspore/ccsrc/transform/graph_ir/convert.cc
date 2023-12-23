@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cinttypes>
+#include <deque>
 #include <functional>
 #include <limits>
 #include <queue>
@@ -327,19 +328,23 @@ bool IsOverFlowNode(const AnfNodePtr &node, const AnfNodePtr &input) {
 std::string SelectParamOriFormat(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<AnfNodePtr> visited;
-  const auto &nodes = manager->node_users()[node];
-  for (const auto &node_pair : nodes) {
-    if (AnfUtils::IsRealKernel(node_pair.first) && node_pair.first->isa<CNode>()) {
-      visited.emplace_back(node_pair.first);
+  std::deque<AnfNodePtr> todo{node};
+  while (!todo.empty()) {
+    auto &curr_node = todo.front();
+    todo.pop_front();
+    const auto &nodes = manager->node_users()[curr_node];
+    for (const auto &node_pair : nodes) {
+      if (IsPrimitiveCNode(node_pair.first, prim::kPrimLoad)) {
+        todo.emplace_back(node_pair.first);
+      } else if (node_pair.first->isa<CNode>()) {
+        auto visited_format = GetOpInputFormat(node_pair.first, node_pair.second - kIndex1);
+        if (visited_format != kOpFormat_DEFAULT) {
+          return visited_format;
+        }
+      }
     }
   }
-
-  auto ori_format = std::any_of(visited.begin(), visited.end(),
-                                [](const AnfNodePtr &node) { return GetOpIOFormat(node) == kOpFormat_NCHW; })
-                      ? kOpFormat_NCHW
-                      : kOpFormat_DEFAULT;
-  return ori_format;
+  return kOpFormat_DEFAULT;
 }
 
 std::vector<int> GetGeTensorOrders(const mindspore::HashMap<int, int> &ge_input_to_ms_input,
@@ -1810,7 +1815,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs) {
         MS_LOG(INFO) << "add var input " << it->ToString();
         auto op = Convert(it);
         MS_EXCEPTION_IF_NULL(op);
-        UpdateConstOpDesc(it, vars_[name]);
+        UpdateVariableOpDesc(it, vars_[name]);
         inputs->emplace_back(*op);
       }
     }
@@ -1873,7 +1878,7 @@ void DfGraphConvertor::SetGraphInputs(std::vector<Operator> *inputs, std::vector
         MS_LOG(INFO) << "var input " << it->ToString() << " is already added";
         continue;
       }
-      UpdateConstOpDesc(it, vars_[name]);
+      UpdateVariableOpDesc(it, vars_[name]);
       if (auto ref_data = std::dynamic_pointer_cast<RefData>(op); ref_data != nullptr) {
         (void)ref_data->set_attr_index(index++);
       } else if (IsConstantOp(op)) {
@@ -2010,7 +2015,7 @@ DfGraphConvertor &DfGraphConvertor::GenFakeComputeGraph(const std::string &name)
       } else {
         MS_LOG(EXCEPTION) << "Op " << name << " is invalid type " << op->GetOpType() << " as graph input.";
       }
-      UpdateConstOpDesc(it, vars_[name]);
+      UpdateVariableOpDesc(it, vars_[name]);
       input_datas.emplace_back(op);
     }
   }
@@ -2160,7 +2165,7 @@ void DfGraphConvertor::SetGraphOutputs(bool is_main_graph) {
   }
 }
 
-void DfGraphConvertor::UpdateConstOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const {
+void DfGraphConvertor::UpdateVariableOpDesc(const AnfNodePtr &it, const OperatorPtr &op) const {
   if (!it->isa<Parameter>()) {
     MS_LOG(DEBUG) << "It is not parameter, name: " << it->DebugString();
     return;

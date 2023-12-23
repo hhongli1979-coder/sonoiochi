@@ -161,7 +161,10 @@ GeTensor ConvertAnyUtil(const ValuePtr &value, const AnyTraits<ValueAny>);
 bool IsCustomPrim(const PrimitivePtr &prim);
 bool IsCustomCNode(const AnfNodePtr &node);
 bool IsNoNeedConstantFoldCNode(const PrimitivePtr &prim);
-std::string GetOpIOFormat(const AnfNodePtr &node);
+// get the input format from acl adapter info
+std::string GetOpInputFormat(const AnfNodePtr &node, size_t idx);
+// get the output format from acl adapter info
+std::string GetOpOutputFormat(const AnfNodePtr &node, size_t idx = 0);
 }  // namespace transform
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_ADAPTER_UTIL_H_

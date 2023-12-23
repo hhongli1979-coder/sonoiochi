@@ -19,5 +19,7 @@
 namespace mindspore {
 namespace transform {
 REGISTER_ACL_OP(MatrixDiagV3).set_run_mode(false);
+
+REGISTER_ACL_OP(FullyConnection).Input(0, {"NCHW"}).Input(1, {"NCHW"});
 }  // namespace transform
 }  // namespace mindspore

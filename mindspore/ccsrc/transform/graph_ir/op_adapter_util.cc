@@ -20,10 +20,11 @@
 #include <vector>
 #include <algorithm>
 
+#include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
+#include "transform/acl_ir/acl_adapter_info.h"
 #include "transform/graph_ir/op_adapter_base.h"
-#include "transform/graph_ir/io_format_map.h"
 #include "ir/kernel_tensor_value.h"
 #include "ops/op_utils.h"
 
@@ -415,59 +416,48 @@ bool IsCustomCNode(const AnfNodePtr &anf) {
   return IsCustomPrim(cus_prim);
 }
 
-std::string GetOpIOFormat(const AnfNodePtr &anf) {
-  std::string ret;
-  if (anf == nullptr) {
-    MS_LOG(ERROR) << "The anf is nullptr";
-    return ret;
-  }
-  auto node = anf->cast<CNodePtr>();
-  if (node == nullptr) {
-    MS_LOG(ERROR) << "The anf is not a cnode.";
-    return ret;
-  }
-  if (node->inputs().empty()) {
-    MS_LOG(EXCEPTION) << "Length of node inputs is empty.";
-  }
-  MS_EXCEPTION_IF_NULL(node->input(0));
-  auto &input = node->input(0);
-  AnfNodePtr prim_node = nullptr;
-  if (input->isa<ValueNode>()) {
-    prim_node = input;
-  } else if (input->isa<CNode>() && input->cast<CNodePtr>()->input(0)->isa<ValueNode>()) {
-    // process cnode1, its input(index 0) is a conde0(partial etc.)
-    prim_node = input->cast<CNodePtr>()->input(0);
-  } else {
-    MS_LOG(ERROR) << "The anf is not a value node or cnode.";
-    return ret;
-  }
-  MS_EXCEPTION_IF_NULL(prim_node);
-  auto prim = GetValueNode<PrimitivePtr>(prim_node);
-  if (prim == nullptr) {
-    MS_LOG(ERROR) << "The anf is not a Primitive.";
-    return ret;
-  }
-  if (prim->HasAttr("io_format")) {
-    return ops::GetValueWithCheck<std::string>(prim->GetAttr("io_format"));
-  }
-  auto io_format_map = IOFormatMap::get();
-  auto iter = io_format_map.find(prim->name());
-  if (iter == io_format_map.end()) {
-    return kOpFormat_DEFAULT;
-  }
-  if (iter->second == "format") {
-    ValuePtr format = prim->GetAttr("format");
-    MS_EXCEPTION_IF_NULL(format);
-    if (format->isa<Int64Imm>()) {
-      bool converted = CheckAndConvertUtils::ConvertAttrValueToString(prim->name(), "format", &format);
-      if (converted) {
-        return ops::GetValueWithCheck<std::string>(format);
+std::string GetOpInputFormat(const AnfNodePtr &node, size_t idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto name = common::AnfAlgo::GetCNodeName(cnode);
+  MS_EXCEPTION_IF_CHECK_FAIL(idx >= kIndex0, "Input index must be greater than 0.");
+  if (AclAdapterManager::GetInstance().CheckAclAdapter(name)) {
+    auto &acl_adapter_input_info = AclAdapterManager::GetInstance().GetOpInfo(name).inputs();
+    auto acl_input_iter = acl_adapter_input_info.find(idx);
+    if (acl_input_iter != acl_adapter_input_info.end()) {
+      auto input_formats = acl_input_iter->second.ori_format;
+      if (input_formats.empty()) {
+        return kOpFormat_DEFAULT;
       }
-    } else {
-      return ops::GetValueWithCheck<std::string>(format);
+      MS_LOG(INFO) << "Use acl adapter info to refresh the input format of " << idx
+                   << "th of node: " << node->fullname_with_scope();
+      return input_formats[kIndex0];
     }
   }
-  return iter->second;
+  return kOpFormat_DEFAULT;
+}
+
+std::string GetOpOutputFormat(const AnfNodePtr &node, size_t idx) {
+  MS_EXCEPTION_IF_NULL(node);
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  auto name = common::AnfAlgo::GetCNodeName(cnode);
+  MS_EXCEPTION_IF_CHECK_FAIL(idx >= kIndex0, "Output index must be greater than 0.");
+  if (AclAdapterManager::GetInstance().CheckAclAdapter(name)) {
+    auto &acl_adapter_output_formats = AclAdapterManager::GetInstance().GetOpInfo(name).output_formats();
+    auto acl_output_iter = acl_adapter_output_formats.find(idx);
+    if (acl_output_iter != acl_adapter_output_formats.end()) {
+      auto output_formats = acl_output_iter->second;
+      if (output_formats.empty()) {
+        return kOpFormat_DEFAULT;
+      }
+      MS_LOG(INFO) << "Use acl adapter info to refresh the output format of " << idx
+                   << "th of node: " << node->fullname_with_scope();
+      return output_formats[kIndex0];
+    }
+  }
+  return kOpFormat_DEFAULT;
 }
 }  // namespace transform
 }  // namespace mindspore
