@@ -4,7 +4,7 @@ include_directories(${CMAKE_SOURCE_DIR})
 include_directories(${CUDNN_INCLUDE_PATH} ${CUDA_PATH} ${CUDA_INCLUDE_DIRS} ${CUPTI_INCLUDE_DIRS})
 add_subdirectory(kernel/cuda_impl)
 
-########### mindspore_gpu.so #####
+######## mindspore_gpu.so #####
 set(GPU_SUB_COMP
         hal/device
         hal/hardware
