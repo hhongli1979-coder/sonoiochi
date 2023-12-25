@@ -118,9 +118,9 @@ uint8_t *MemoryManager::MallocDynamicMem(size_t size, bool communication_mem) {
   return nullptr;
 }
 
-bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr &address, size_t size) {
+bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr &address, size_t size, const uint32_t stream_id) {
   MS_EXCEPTION_IF_NULL(address);
-  auto device_ptr = MallocMemFromMemPool(size, address->from_persistent_mem_);
+  auto device_ptr = MallocMemFromMemPool(size, address->from_persistent_mem_, false, stream_id);
   if (!device_ptr) {
     return false;
   }
@@ -131,7 +131,7 @@ bool MemoryManager::MallocMemFromMemPool(const DeviceAddressPtr &address, size_t
   return true;
 }
 
-void *MemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool) {
+void *MemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool, const uint32_t stream_id) {
   if (size == 0) {
     MS_LOG(ERROR) << "MallocMemFromMemPool size is 0.";
   }
@@ -140,6 +140,7 @@ void *MemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem,
 
 bool MemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t,
                                                    std::vector<size_t> size_list) {
+  MS_LOG(ERROR) << "MallocContinuousMemFromMemPool";
   auto device_ptr_list = MallocContinuousMemFromMemPool(size_list);
   if (device_ptr_list.empty()) {
     return false;
@@ -172,6 +173,7 @@ void MemoryManager::FreeMemFromMemPool(void *device_ptr) {
 }
 
 std::vector<void *> MemoryManager::MallocContinuousMemFromMemPool(const std::vector<size_t> &size_list) {
+  MS_LOG(ERROR) << "MallocContinuousMemFromMemPool start";
   if (size_list.empty()) {
     MS_LOG(ERROR) << "MallocContinuousMemFromMemPool size list's size is 0.";
   }

@@ -141,7 +141,7 @@ void CPUDeviceResManager::Destroy() {
   }
 }
 
-void *CPUDeviceResManager::AllocateMemory(size_t size) const {
+void *CPUDeviceResManager::AllocateMemory(size_t size, const uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   return mem_manager_->MallocMemFromMemPool(size, false);
 }

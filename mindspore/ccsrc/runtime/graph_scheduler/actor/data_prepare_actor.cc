@@ -176,7 +176,7 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
       const auto &device_tensor = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       // Occupy communicate kernel memory exclusivly.
-      UpdateRefCount(device_tensor.get(), true);
+      // UpdateRefCount(device_tensor.get(), true);
       *total_size += intput_sizes[i];
       (void)size_list->emplace_back(intput_sizes[i]);
       (void)addr_list->emplace_back(device_tensor);
@@ -189,7 +189,7 @@ void FetchContinuousMemoryInfo(const CNodePtr &node, std::vector<DeviceTensorPtr
       const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(node, i, false);
       MS_EXCEPTION_IF_NULL(device_tensor);
       // Occupy communicate kernel memory exclusivly.
-      UpdateRefCount(device_tensor.get(), true);
+      // UpdateRefCount(device_tensor.get(), true);
       *total_size += output_sizes[i];
       (void)size_list->emplace_back(output_sizes[i]);
       (void)addr_list->emplace_back(device_tensor);
@@ -500,6 +500,7 @@ void DataPrepareActor::SetInitTensorsIfNeeded(const std::vector<std::vector<Tens
 void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &input_tensors,
                                    OpContext<DeviceTensor> *const context, GraphExecutionStrategy real_strategy) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(ERROR) << "Prepare data start";
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch,
                                      GetAID().Name());
 
@@ -547,12 +548,14 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     return;
   }
 
+  MS_LOG(ERROR) << "Start to alloc memory";
   // Allocate continuous memory and send output to trigger the step running.
   if (continuous_memory_alloc_list_list_.size() > 0) {
     SendMemoryAllocReq(context);
   } else {
     PostRun(context);
   }
+  MS_LOG(ERROR) << "Prepare data end";
 }
 
 void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {

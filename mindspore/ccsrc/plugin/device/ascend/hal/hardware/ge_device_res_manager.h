@@ -81,8 +81,8 @@ class GeDeviceResManager : public DeviceResManager {
   }
 
   // Relevant function to allocate and free device memory of raw ptr.
-  bool AllocateMemory(DeviceAddress *const &address) const override;
-  void *AllocateMemory(size_t size) const override;
+  bool AllocateMemory(DeviceAddress *const &address, const uint32_t stream_id = 0) const override;
+  void *AllocateMemory(size_t size, const uint32_t stream_id = 0) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;

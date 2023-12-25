@@ -58,6 +58,7 @@ bool AscendDeviceSynchronizer::SyncHostToDevice(void *device_ptr, void *host_ptr
                                                 const std::string &device_name, uint32_t device_id,
                                                 mindspore::Format format, const ShapeVector &shape, size_t stream_id,
                                                 const UserDataPtr &user_data) const {
+  MS_LOG(ERROR) << "[multi stream] SyncHostToDevice";
   MS_EXCEPTION_IF_NULL(device_ptr);
   MS_EXCEPTION_IF_NULL(host_ptr);
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);

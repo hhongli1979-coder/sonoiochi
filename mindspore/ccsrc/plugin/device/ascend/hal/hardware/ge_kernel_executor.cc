@@ -438,6 +438,9 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
     MS_LOG(INFO) << "Begin launch kernel: " << kernel->fullname_with_scope();
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
     MS_LOG(INFO) << "End launch kernel: " << kernel->fullname_with_scope();
+    if (false && res_manager_->SyncStream(stream_id)) {
+      MS_LOG(WARNING) << "[multi stream] sync execution.";
+    }
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       res_manager_->ResetStreamAndCtx();
@@ -451,7 +454,13 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   return ret;
 }
 
-bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, void *user_data, size_t stream_id) const {
+void AclrtLaunchCallback(void *user_data) {
+  CallbackFunc *callback_func = reinterpret_cast<CallbackFunc *>(user_data);
+  (*callback_func)();
+  delete callback_func;
+}
+
+bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id) const {
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   if (stream == nullptr) {
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
@@ -462,16 +471,19 @@ bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, void *user_dat
   // Test code
   if (false && res_manager_->SyncStream(stream_id)) {
     MS_LOG(WARNING) << "[multi stream] sync execution.";
-    callback_func(user_data);
+    callback_func();
     return true;
   }
 
-  aclError ret = aclrtLaunchCallback(callback_func, user_data, aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK, stream);
+  auto callback_func_ptr = new CallbackFunc(callback_func);
+  aclError ret =
+    aclrtLaunchCallback(AclrtLaunchCallback, callback_func_ptr, aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK, stream);
   MS_LOG(DEBUG) << "[multi stream] Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
   if (ret) {
+    delete callback_func_ptr;
     MS_LOG(WARNING) << "Launch callback for stream_id : " << stream_id << " failed, ret : " << ret << ".";
     if (res_manager_->SyncStream(stream_id)) {
-      callback_func(user_data);
+      callback_func();
       return true;
     }
     res_manager_->ResetStreamAndCtx();

@@ -110,6 +110,13 @@ void KernelActor::InitOutputInfo() {
   for (size_t i = 0; i < output_addresses.size(); ++i) {
     auto &output_address = output_addresses[i];
     MS_EXCEPTION_IF_NULL(output_address);
+
+    if (output_address->stream_id() != kernel_info_->stream_id()) {
+      MS_LOG(ERROR) << "Rewrite output address : " << output_address << " stream id from "
+                    << output_address->stream_id() << " to " << kernel_info_->stream_id();
+      output_address->set_stream_id(kernel_info_->stream_id());
+    }
+
     (void)output_device_tensors_.emplace_back(output_address.get());
     (void)output_kernel_tensors_.emplace_back(output_address->kernel_tensor().get());
     MS_LOG(DEBUG) << "Init output[" << i << "] info for node:" << common::AnfAlgo::GetNodeDebugString(kernel_)
@@ -295,7 +302,8 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
 
 namespace {
 void AllocateMemory(const std::vector<DeviceTensor *> &alloc_list, const DeviceContext *device_context,
-                    OpContext<DeviceTensor> *const context, const std::string &actor_name) {
+                    OpContext<DeviceTensor> *const context, const std::string &actor_name,
+                    const uint32_t stream_id = 0) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(context);
 
@@ -305,7 +313,7 @@ void AllocateMemory(const std::vector<DeviceTensor *> &alloc_list, const DeviceC
       continue;
     }
     // Allocate memory through the device context.
-    if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
+    if (!device_context->device_res_manager_->AllocateMemory(device_tensor, stream_id)) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kStep, *context, *device_context, actor_name,
                                                   device_tensor->GetSize());
     }
@@ -429,15 +437,28 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   }
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     if (ActorDispatcher::is_memory_allocation_sync()) {
-      ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
-                                device_contexts_[0], context, GetAID());
+      if (common::AnfAlgo::IsCommunicationOp(kernel_)) {
+        MS_LOG(ERROR) << "[multi stream] communication op allocate memory";
+        ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateComunicateMemory,
+                                  &memory_alloc_list_, device_contexts_[0], context, GetAID());
+      } else {
+        ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
+                                  device_contexts_[0], context, GetAID());
+      }
       OnMemoryAllocFinish(context);
     } else {
-      ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
-                            device_contexts_[0], context, GetAID());
+      if (common::AnfAlgo::IsCommunicationOp(kernel_)) {
+        MS_LOG(ERROR) << "[multi stream] communication op allocate memory";
+        ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateComunicateMemory, &memory_alloc_list_,
+                              device_contexts_[0], context, GetAID());
+      } else {
+        ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
+                              device_contexts_[0], context, GetAID());
+      }
     }
   } else {
-    AllocateMemory(memory_alloc_list_, device_contexts_[0], context, GetAID().Name());
+    AllocateMemory(memory_alloc_list_, device_contexts_[0], context, GetAID().Name(),
+                   common::AnfAlgo::IsCommunicationOp(kernel_) ? 1 : 0);
   }
 }
 
@@ -495,7 +516,7 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(strategy_, (*context), error_info);
       }
       // Execute kernel actor callbacks.
-      LaunchCallback(context);
+      LaunchCallback();
     }
   } catch (const std::exception &e) {
     if (strategy_ == GraphExecutionStrategy::kPipeline) {
@@ -597,7 +618,7 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
     copy_input_device_tensors_[input_data_index] =
       device_contexts_[0]->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
     MS_EXCEPTION_IF_NULL(copy_input_device_tensors_[input_data_index]);
-    MS_LOG(DEBUG) << "Create device tensor:" << copy_input_device_tensors_[input_data_index]
+    MS_LOG(ERROR) << "[multi stream] Create device tensor:" << copy_input_device_tensors_[input_data_index]
                   << " type:" << copy_input_device_tensors_[input_data_index]->type_id();
   }
   auto &new_device_tensor = copy_input_device_tensors_[input_data_index];
@@ -823,19 +844,68 @@ void KernelActorCallback(void *user_data) {
   }
 }
 
-void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const) {
-  if (!callbacks_.empty()) {
+void KernelActor::LaunchCallback() {
+  // Callback not support graph sink mode.
+  if (common::GetEnv(kGraphOpRun) != "1" || input_device_tensors_.empty()) {
+    return;
+  }
+
+  auto stream_id = kernel_info_->stream_id();
+  auto is_communication_op = common::AnfAlgo::IsCommunicationOp(kernel_);
+  std::vector<device::CallbackFunc> callback_funcs;
+
+  auto process_device_tensor_func = [&callback_funcs, stream_id, is_communication_op,
+                                     device_context_ptr =
+                                       device_contexts_[0]](std::vector<DeviceTensor *> &device_tensors) {
+    for (const auto &device_tensor_ptr : device_tensors) {
+      if (is_communication_op || stream_id != device_tensor_ptr->stream_id()) {
+        size_t ref_count = device_tensor_ptr->IncreaseCounter();
+        if (ref_count == SIZE_MAX) {
+          continue;
+        }
+        auto release_ref_callback = [device_tensor_ptr, device_context_ptr]() {
+          size_t ref_count = device_tensor_ptr->DecreaseCounter();
+          MS_LOG(DEBUG) << "Release ref callback called, decreased ref count : " << ref_count << ".";
+          if (ref_count == 0) {
+            if (device_tensor_ptr->GetPtr() != nullptr) {
+              const auto &held_by_nodes = device_tensor_ptr->held_by_nodes();
+              if (!held_by_nodes.empty()) {
+                MS_LOG(EXCEPTION) << "Callback exception";
+              } else {
+                device_context_ptr->device_res_manager_->FreeMemory(device_tensor_ptr);
+                device_tensor_ptr->ClearUserData();
+                if (device_tensor_ptr->dynamic_ref_count() == INT32_MAX) {
+                  device_tensor_ptr->ResetRefCount();
+                }
+                MS_LOG(INFO) << "Callback is called, device_tensor : " << device_tensor_ptr
+                             << ", ref count is 0, after release : " << device_tensor_ptr->GetMutablePtr();
+              }
+            }
+          }
+        };
+        (void)callback_funcs.emplace_back(release_ref_callback);
+      }
+    }
+  };
+  process_device_tensor_func(input_device_tensors_);
+  process_device_tensor_func(output_device_tensors_);
+
+  if (!callback_funcs.empty()) {
     MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-    MS_LOG(INFO) << "[multi stream] Begin launch callback of actor : " << actor_id << ", actor_id : " << actor_id;
-    auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchCallback(KernelActorCallback, (void *)this,
-                                                                             kernel_info_->stream_id());
-    MS_LOG(INFO) << "[multi stream] End launch callback of actor: " << actor_id << ", ret : " << ret << ".";
+    device::CallbackFunc callback_func = [callback_funcs = std::move(callback_funcs)]() {
+      for (const auto &callback_func : callback_funcs) {
+        callback_func();
+      }
+    };
+    MS_LOG(INFO) << "Begin launch callback of actor : " << actor_id << ", actor_id : " << actor_id;
+    auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchCallback(callback_func, kernel_info_->stream_id());
+    MS_LOG(INFO) << "End launch callback of actor: " << actor_id << ", ret : " << ret << ".";
   }
 }
 
 void KernelActor::ExecuteCallback(OpContext<DeviceTensor> *const) {
   for (const auto &callback : callbacks_) {
-    callback(device_contexts_[0]);
+    callback(nullptr);
   }
 }
 

@@ -144,7 +144,7 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void ResetStreamAndCtx() {}
 
   // Relevant function to allocate and free device memory of raw ptr.
-  virtual void *AllocateMemory(size_t size) const = 0;
+  virtual void *AllocateMemory(size_t size, const uint32_t stream_id = 0) const = 0;
   virtual void FreeMemory(void *ptr) const = 0;
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                const std::vector<size_t> &keep_addr_sizes) const = 0;
@@ -159,7 +159,7 @@ class BACKEND_EXPORT DeviceResManager {
   }
 
   // Relevant function to allocate and free device memory of DeviceAddress.
-  virtual bool AllocateMemory(DeviceAddress *const &address) const;
+  virtual bool AllocateMemory(DeviceAddress *const &address, const uint32_t stream_id = 0) const;
   virtual void FreeMemory(DeviceAddress *const &address) const;
   virtual size_t GetMaxUsedMemorySize() const { return 0; }
 
@@ -261,7 +261,7 @@ class GraphExecutor {
   void SetDeviceContext(DeviceContext *device_context) { device_context_ = device_context; }
 };
 
-using CallbackFunc = void (*)(void *user_data);
+using CallbackFunc = std::function<void(void)>;
 
 class BACKEND_EXPORT KernelExecutor {
  public:
@@ -288,7 +288,7 @@ class BACKEND_EXPORT KernelExecutor {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
   // Launch callback.
-  virtual bool LaunchCallback(CallbackFunc callback_func, void *user_data, size_t stream_id) const {
+  virtual bool LaunchCallback(std::function<void(void)> callback_func, size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   };
   // Unify the MindIR, the default behavior uses the common unified MindIR.

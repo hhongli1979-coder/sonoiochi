@@ -29,6 +29,7 @@
 #include <tuple>
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
+#include "include/common/utils/utils.h"
 #ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
 #endif
@@ -76,15 +77,15 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
 
   // The main program entry of memory alloc.
   DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
-                              const void *stream_id = nullptr);
+                              const uint32_t stream_id = kDefaultStreamIndex);
   // The main program entry of continuous memory alloc.
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
-                                                     const void *stream_id = nullptr);
+                                                     const uint32_t stream_id = kWorldGroupStreamIndex);
   // The main program entry of memory free.
-  void FreeTensorMem(const DeviceMemPtr &device_addr, const void *stream_id = nullptr);
+  void FreeTensorMem(const DeviceMemPtr &device_addr, const uint32_t stream_id = kDefaultStreamIndex);
   // The main program entry of part memorys free and part memorys keep.
   void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
-                          const std::vector<size_t> &keep_addr_sizes, const void *stream_id = nullptr);
+                          const std::vector<size_t> &keep_addr_sizes, const uint32_t stream_id = kDefaultStreamIndex);
 
   // Release the real device memory.
   void ReleaseDeviceRes();
@@ -136,50 +137,51 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
 
  private:
   // Find available memory buf from total pools by status, which contains idle and eager free.
-  DeviceMemPtr FindAvailableMemBuf(size_t size, bool from_persistent_mem, const void *stream_id);
+  DeviceMemPtr FindAvailableMemBuf(size_t size, bool from_persistent_mem, const uint32_t stream_id);
   // Find the target status memory buf from total pools by aligned size when memory alloc.
   DeviceMemPtr FindMemBufByStatus(size_t size, bool from_persistent_mem, DynamicMemBufStatus target_status,
-                                  const void *stream_id);
+                                  const uint32_t stream_id);
   // Find the target status memory buf from specific pool by aligned size when memory alloc.
   DeviceMemPtr FindMemBufInSpecifiedMng(size_t size, bool from_persistent_mem, DynamicMemBufStatus target_status,
-                                        const void *stream_id);
+                                        const uint32_t stream_id);
 
   // Add memory block and memory.
-  DeviceMemPtr AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem, bool need_recycle, const void *stream_id);
+  DeviceMemPtr AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem, bool need_recycle, const uint32_t stream_id);
   // Add memory block and memory buf with eager free api.
-  DeviceMemPtr AddMemBlockAndMemBufByEagerFree(size_t size, bool from_persistent_mem, const void *stream_id);
+  DeviceMemPtr AddMemBlockAndMemBufByEagerFree(size_t size, bool from_persistent_mem, const uint32_t stream_id);
   // Add the memory block and memory buf when memory alloc not find the available memory buf.
   DeviceMemPtr CreateMemBlockAndMemBuf(size_t size, bool from_persistent_mem, DeviceMemPtr source_addr,
-                                       size_t source_size, DynamicMemBufStatus mem_buf_status, const void *stream_id);
+                                       size_t source_size, DynamicMemBufStatus mem_buf_status,
+                                       const uint32_t stream_id);
 
   // Judge whether need split the memory buf by alloc size and memory buf size.
   bool IsSplit(size_t tensor_size, size_t mem_buf_size) const;
   // Split the memory buf by alloc size.
   void SplitMemBuf(size_t size, const DynamicMemBufPtr &mem_buf, const MemStatusManagerPtr &mem_mng,
-                   const void *stream_id);
+                   const uint32_t stream_id);
 
   // Find the memory block by device address.
   DynamicMemBlockPtr FindMemBlock(const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mgr,
-                                  const void *stream_id) const;
+                                  const uint32_t stream_id) const;
   // The Comparator of memory block by device address, because memory blocks are arranged in order by device address.
   static bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
 
   // Free memory inner with no lock, the caller need lock.
-  void FreeTensorMemInner(const DeviceMemPtr &device_addr, const void *stream_id);
+  void FreeTensorMemInner(const DeviceMemPtr &device_addr, const uint32_t stream_id);
   // Combine the memory buf when memory free, to avoid the memory fragmentation.
   void CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
-                     DynamicMemBufStatus target_status, const void *stream_id);
+                     DynamicMemBufStatus target_status, const uint32_t stream_id);
   // Fetch the mem info by the strict addr.
   std::tuple<DynamicMemBlockPtr, DeviceAddrMapMemBuf::iterator, MemStatusManagerPtr> FindByStrictAddr(
-    const DeviceMemPtr &device_addr, const void *stream_id) const;
+    const DeviceMemPtr &device_addr, const uint32_t stream_id) const;
   // Erase memory buf by size and device address when memory buf is combined.
   void EraseMemBufByStatus(size_t size, const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mng,
-                           DynamicMemBufStatus target_status, const void *stream_id) const;
+                           DynamicMemBufStatus target_status, const uint32_t stream_id) const;
 
   // Keep the part memorys by addr.
-  void KeepTensorMemByAddr(const DeviceMemPtr &device_addr, size_t size, const void *stream_id);
+  void KeepTensorMemByAddr(const DeviceMemPtr &device_addr, size_t size, const uint32_t stream_id);
   std::tuple<DynamicMemBlockPtr, DynamicMemBufPtr, MemStatusManagerPtr> FindByKeepAddr(const DeviceMemPtr &device_addr,
-                                                                                       const void *stream_id) const;
+                                                                                       const uint32_t stream_id) const;
   DynamicMemBufPtr FindMemBufByKeepAddr(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block) const;
 
 #ifdef __APPLE__
@@ -248,7 +250,7 @@ struct DynamicMemBuf {
 class DynamicMemBlock {
  public:
   DynamicMemBlock() = default;
-  DynamicMemBlock(DeviceMemPtr addr_base, size_t size, const void *stream_id)
+  DynamicMemBlock(DeviceMemPtr addr_base, size_t size, const uint32_t stream_id)
       : device_addr_base_(addr_base), mem_block_size_(size), stream_id_(stream_id) {}
   ~DynamicMemBlock() { block_all_mem_buf_map_.clear(); }
   const DeviceMemPtr &device_addr() const { return device_addr_base_; }
@@ -265,7 +267,7 @@ class DynamicMemBlock {
   DeviceMemPtr device_addr_base_{nullptr};
 
   size_t mem_block_size_{0};
-  const void *stream_id_;
+  const uint32_t stream_id_;
 };
 
 struct DeviceState {
@@ -284,7 +286,10 @@ struct DeviceState {
 struct MemStatusManager {
   bool Empty() { return mem_block_list_.empty(); }
 
-  DynamicMemBlockPtr GetMemBlock(const DeviceMemPtr &device_addr, const void *stream_id) {
+  DynamicMemBlockPtr GetMemBlock(const DeviceMemPtr &device_addr, const uint32_t stream_id) {
+    if (mem_blocks_.count(stream_id) == 0) {
+      return GetMemBlock(device_addr);
+    }
     return DoGetMemBlock(device_addr, mem_blocks_.at(stream_id));
   }
 
@@ -304,7 +309,7 @@ struct MemStatusManager {
     return nullptr;
   }
 
-  void AddMemBlock(const DynamicMemBlockPtr &mem_block, const void *stream_id) {
+  void AddMemBlock(const DynamicMemBlockPtr &mem_block, const uint32_t stream_id) {
     auto iter = mem_blocks_.find(stream_id);
     if (iter != mem_blocks_.end()) {
       DoAddMemBlock(mem_block, &iter->second);
@@ -323,35 +328,34 @@ struct MemStatusManager {
     (void)mem_block_list->insert(iter, mem_block);
   }
 
-  SizeMapMemBuf &GetIdleMemBufMap(const void *stream_id) { return GetSizeMapMemBuf(&idle_mem_bufs_, stream_id); }
+  SizeMapMemBuf &GetIdleMemBufMap(const uint32_t stream_id) { return GetSizeMapMemBuf(&idle_mem_bufs_, stream_id); }
 
-  void AddIdleMemBuf(const DynamicMemBufPtr &mem_buf, const void *stream_id) {
+  void AddIdleMemBuf(const DynamicMemBufPtr &mem_buf, const uint32_t stream_id) {
     AddMemBuf(&idle_mem_bufs_, mem_buf, stream_id);
   }
 
-  bool RemoveIdleDeviceMem(const size_t size, const DeviceMemPtr &device_addr, const void *stream_id) {
+  bool RemoveIdleDeviceMem(const size_t size, const DeviceMemPtr &device_addr, const uint32_t stream_id) {
     return RemoveDeviceMem(&idle_mem_bufs_, size, device_addr, stream_id);
   }
 
-  SizeMapMemBuf &GetEagerFreeMemBuf(const void *stream_id) {
+  SizeMapMemBuf &GetEagerFreeMemBuf(const uint32_t stream_id) {
     return GetSizeMapMemBuf(&eager_free_mem_bufs_, stream_id);
   }
 
-  void AddEagerFreeMemBuf(const DynamicMemBufPtr &mem_buf, const void *stream_id) {
+  void AddEagerFreeMemBuf(const DynamicMemBufPtr &mem_buf, const uint32_t stream_id) {
     AddMemBuf(&eager_free_mem_bufs_, mem_buf, stream_id);
   }
 
-
-  bool RemoveEagerFreeDeviceMem(const size_t size, const DeviceMemPtr &device_addr, const void *stream_id) {
+  bool RemoveEagerFreeDeviceMem(const size_t size, const DeviceMemPtr &device_addr, const uint32_t stream_id) {
     return RemoveDeviceMem(&eager_free_mem_bufs_, size, device_addr, stream_id);
   }
 
-  SizeMapMemBuf &GetEagerFreeMemBufMap(const void *stream_id) {
+  SizeMapMemBuf &GetEagerFreeMemBufMap(const uint32_t stream_id) {
     return GetSizeMapMemBuf(&eager_free_mem_bufs_, stream_id);
   }
 
-  inline void AddMemBuf(std::map<const void *, SizeMapMemBuf> *container, const DynamicMemBufPtr &mem_buf,
-                        const void *stream_id) {
+  inline void AddMemBuf(std::map<const uint32_t, SizeMapMemBuf> *container, const DynamicMemBufPtr &mem_buf,
+                        const uint32_t stream_id) {
     auto iter = container->find(stream_id);
     if (iter != container->end()) {
       (void)iter->second.emplace(mem_buf->size_, mem_buf);
@@ -360,8 +364,8 @@ struct MemStatusManager {
     }
   }
 
-  inline bool RemoveDeviceMem(std::map<const void *, SizeMapMemBuf> *container, const size_t size,
-                              const DeviceMemPtr &device_addr, const void *stream_id) {
+  inline bool RemoveDeviceMem(std::map<const uint32_t, SizeMapMemBuf> *container, const size_t size,
+                              const DeviceMemPtr &device_addr, const uint32_t stream_id) {
     auto &mem_buf_map = container->at(stream_id);
     auto &&iter = mem_buf_map.equal_range(size);
     while (iter.first != iter.second) {
@@ -374,7 +378,7 @@ struct MemStatusManager {
     return false;
   }
 
-  inline SizeMapMemBuf &GetSizeMapMemBuf(std::map<const void *, SizeMapMemBuf> *container, const void *stream_id) {
+  inline SizeMapMemBuf &GetSizeMapMemBuf(std::map<const uint32_t, SizeMapMemBuf> *container, const uint32_t stream_id) {
     auto iter = container->find(stream_id);
     if (iter != container->end()) {
       return iter->second;
@@ -395,10 +399,10 @@ struct MemStatusManager {
   DeviceState mps_;
 
   std::vector<DynamicMemBlockPtr> mem_block_list_;
-  std::map<const void *, std::vector<DynamicMemBlockPtr>> mem_blocks_;
+  std::map<const uint32_t, std::vector<DynamicMemBlockPtr>> mem_blocks_;
 
-  std::map<const void *, SizeMapMemBuf> idle_mem_bufs_;
-  std::map<const void *, SizeMapMemBuf> eager_free_mem_bufs_;
+  std::map<const uint32_t, SizeMapMemBuf> idle_mem_bufs_;
+  std::map<const uint32_t, SizeMapMemBuf> eager_free_mem_bufs_;
 };
 }  // namespace device
 }  // namespace mindspore

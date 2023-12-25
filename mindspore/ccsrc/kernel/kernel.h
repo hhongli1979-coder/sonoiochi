@@ -106,6 +106,24 @@ class PointerRefCount {
   // Set whether pointer in PointerRefCount is allocated from the memory pool.
   void set_from_mem_pool(bool from_mem_pool) { from_mem_pool_ = from_mem_pool; }
 
+  size_t IncreaseCounter() {
+    if (ref_count_ != SIZE_MAX) {
+      return ++ref_count_;
+    } else if (dynamic_ref_count_ != INT32_MAX) {
+      return ++dynamic_ref_count_;
+    }
+    return SIZE_MAX;
+  }
+
+  size_t DecreaseCounter() {
+    if (ref_count_ != SIZE_MAX) {
+      return --ref_count_;
+    } else if (dynamic_ref_count_ != INT32_MAX) {
+      return --dynamic_ref_count_;
+    }
+    return SIZE_MAX;
+  }
+
   // The related interface of static reference count operation.
   void set_original_ref_count(size_t original_ref_count) { original_ref_count_ = original_ref_count; }
   size_t original_ref_count() const { return original_ref_count_; }
@@ -279,6 +297,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     size_ = other.size_;
     device_name_ = std::move(other.device_name_);
     device_id_ = other.device_id_;
+    stream_id_ = other.stream_id_;
   }
 
   // Move assignment operator.
@@ -298,6 +317,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
     size_ = other.size_;
     device_name_ = std::move(other.device_name_);
     device_id_ = other.device_id_;
+    stream_id_ = other.stream_id_;
 
     return *this;
   }

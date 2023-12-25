@@ -328,11 +328,12 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
     UpdateRefCount(device_tensor.get(), true);
   } else {
     UpdateRefCount(device_tensor.get(), false);
-    // AddCallbackProcess(from_actor, to_actor, device_tensor);
   }
 
   if (IsControlFlowActor(to_actor->type())) {
     device_tensor->SetNodeIndex(from_kernel, from_output_index);
+  } else {
+    // AddCallbackProcess(from_actor, to_actor, device_tensor);
   }
 }
 

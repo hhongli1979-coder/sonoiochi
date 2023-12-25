@@ -246,6 +246,10 @@ class DeviceAddress : public mindspore::DeviceSync {
                                        : KernelWithIndex{node_index_.first.lock(), node_index_.second};
   }
 
+  size_t IncreaseCounter() { return kernel_tensor_->pointer_ref_count()->IncreaseCounter(); }
+
+  size_t DecreaseCounter() { return kernel_tensor_->pointer_ref_count()->DecreaseCounter(); }
+
   // The related interface of reference count operation.
   void set_original_ref_count(size_t original_ref_count) const override {
     kernel_tensor_->pointer_ref_count()->set_original_ref_count(original_ref_count);

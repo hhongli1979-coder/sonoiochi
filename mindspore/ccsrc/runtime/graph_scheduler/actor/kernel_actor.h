@@ -117,7 +117,7 @@ class KernelActor : public DebugAwareActor {
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
 
-  virtual void LaunchCallback(OpContext<DeviceTensor> *const context);
+  virtual void LaunchCallback();
 
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
   void InferShapeAndResize();
