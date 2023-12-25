@@ -406,6 +406,26 @@ def get_convert_tensor_template():
     return convert_to_tensor_template, convert_to_tensor_list_template
 
 
+def generate_pyboost_format_cast_code(cast_args, is_view):
+    """
+    generate_pyboost_format_cast_code.
+    """
+    if is_view:
+        return '', cast_args
+    cast_args_nd_str = []
+    cast_args_nd_str_list = ''
+    cast_args_list = ''
+    for item in cast_args:
+        cast_args_list += f'{item}, '
+        cast_args_nd_str_list += f'{item}_nd, '
+        cast_args_nd_str.append(item + "_nd")
+    cast_args_list = cast_args_list[:-2]
+    cast_args_nd_str_list = cast_args_nd_str_list[:-2]
+    code = f'auto [{cast_args_nd_str_list}] = kernel::pyboost::PyBoostUtils::PyboostNPUFormatCast(' \
+           f'op_run_info->base_op_run_info.device_target, {cast_args_list});\n'
+    return code, cast_args_nd_str
+
+
 def generate_pyboost_functions(work_path, yaml_data):
     """
     Generate pyboost functions file from yaml.
@@ -427,6 +447,7 @@ def generate_pyboost_functions(work_path, yaml_data):
         grad_args_str = []
         call_args_str = []
         cast_args_str = []
+        cast_args_nd_str = []
         convert_stub_str = ''
         optional_to_value_str = ''
         need_contiguous = 'true'
@@ -482,6 +503,7 @@ def generate_pyboost_functions(work_path, yaml_data):
             call_args_str.append(call_arg)
             cast_args_str.append(cast_arg)
         type_num, same_type = gen_signature_same_type_table(op_proto.indexes, operator_data)
+        format_cast_code, cast_args_nd_str = generate_pyboost_format_cast_code(cast_args_str, op_proto.is_view)
         pyboost_func_str += template.PYBOOST_FUNCTION_TEMPLATE.replace(func_name=op_proto.pyboost_function_name,
                                                                        op_def_name=op_def_name_str, same_type=same_type,
                                                                        type_num=type_num, parser_body=parser_body_str,
@@ -490,7 +512,9 @@ def generate_pyboost_functions(work_path, yaml_data):
                                                                        optional_to_value=optional_to_value_str,
                                                                        call_args=call_args_str, grad_args=grad_args_str,
                                                                        cast_args=cast_args_str, op_args=op_args_str,
-                                                                       class_name=op_proto.class_name)
+                                                                       class_name=op_proto.class_name,
+                                                                       cast_args_nd_str=cast_args_nd_str,
+                                                                       format_cast_code=format_cast_code)
         pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
         pyboost_func_pybind_def += template.REGISTER_DEFINE_TEMPLATE.replace(
             pyboost_op_name=get_pyboost_name(op_proto.operator_name),

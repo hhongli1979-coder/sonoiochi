@@ -30,9 +30,9 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
           // Do mixed precision and implicit cast
           static const std::vector<std::vector<size_t>> same_type_table{${same_type}};
           auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
-
+          ${format_cast_code}
           // Run op
-          (void)op->Call(${cast_args});
+          (void)op->Call(${cast_args_nd_str});
           ${optional_to_value}
           // Update op and op_run_info by op outputs
           PyNativeAlgo::PyBoost::UpdateOpRunInfo(op, {${grad_args}}, op_run_info);
