@@ -190,7 +190,7 @@ static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<s
     if (CheckOwnerIsCell(var)) {
       item = GuardEqual(var, true, INT_MAX);
     } else {
-      item = GuardType(var);
+      item = GuardRepr(var);
     }
   } else if (py::isinstance<mindspore::Cell>(obj)) {
     item = GuardRepr(var);
@@ -245,7 +245,7 @@ static GuardItemPtr GuardOnContainer(TracePtr var, const std::map<std::string, b
   if (need_specialize) {
     item = GuardEqual(var, true, INT_MAX);
   } else {
-    item = GuardEqual(var, false, 0);
+    item = GuardEqual(var, false, INT_MAX);
   }
   return item;
 }
