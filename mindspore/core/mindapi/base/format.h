@@ -86,6 +86,7 @@ enum Format : int64_t {
   NUM_OF_FORMAT
 };
 
+// test
 inline std::string FormatEnumToString(mindspore::Format format) {
   static std::vector<std::string> names = {
     "NCHW",
