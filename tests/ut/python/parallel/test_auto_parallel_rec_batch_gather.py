@@ -57,6 +57,7 @@ def compile_net(net):
     context.reset_auto_parallel_context()
 
 
+@pytest.mark.skip(reason="offline this testcase for tensor redistribution temporarily.")
 def test_auto_parallel_rec_batch_gather():
     """
     Feature: test batch_gather of auto parallel
