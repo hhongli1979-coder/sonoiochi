@@ -148,6 +148,7 @@ bool CombineOptimizerFusion::Run(const FuncGraphPtr &graph) {
         inputs.push_back(common::AnfAlgo::GetInputNode(cnode, i));
       }
     }
+    MS_LOG(DEBUG) << "Test pr";
     TraceGuard guard(std::make_shared<TraceOpt>(optimizer_node_list[0]->debug_info()));
     auto combine_optimizer_node = graph->NewCNode(inputs);
     auto kernel_info = std::make_shared<device::KernelInfo>();
