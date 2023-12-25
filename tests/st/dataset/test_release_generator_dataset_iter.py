@@ -24,11 +24,10 @@ import numpy as np
 import mindspore.dataset as ds
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("num_epochs", (-1, 10))
-@pytest.mark.skip(reason="I6UY43")
 def test_release_generator_dataset_iter(num_epochs):
     """
     Feature: test release GeneratorDataset iterator
@@ -38,6 +37,8 @@ def test_release_generator_dataset_iter(num_epochs):
     orginal_prefetch_size = ds.config.get_prefetch_size()
     ds.config.set_prefetch_size(1)
 
+    init_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+
     # Iterable object as input source
     class Iterable:
         def __init__(self):
@@ -46,7 +47,7 @@ def test_release_generator_dataset_iter(num_epochs):
                       np.ones((2048*2048*3*3), dtype=np.int64),
                       np.ones((2048*2048*3*4), dtype=np.int64),
                       np.ones((2048*2048*3*5), dtype=np.int64)]
-            self.b = [np.ones((1024*1024*3), dtype=np.int64),
+            self.b = [np.ones((2048*1024*3), dtype=np.int64),
                       np.ones((1024*1024*3*2), dtype=np.int64),
                       np.ones((1024*1024*3*3), dtype=np.int64),
                       np.ones((1024*1024*3*4), dtype=np.int64),
@@ -60,9 +61,18 @@ def test_release_generator_dataset_iter(num_epochs):
             return self.len
 
     data = Iterable()
-    dataset = ds.GeneratorDataset(source=data, column_names=["data", "label"], shuffle=False)
 
-    init_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    udf_dataset_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (udf_dataset_memory - init_memory) > 1000  # use memory > 1000MB
+
+    # test del data
+    del data
+
+    del_udf_dataset_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
+    assert (del_udf_dataset_memory - init_memory) < 1
+
+    data2 = Iterable()
+    dataset = ds.GeneratorDataset(source=data2, column_names=["data", "label"], shuffle=False)
 
     ds_iter = dataset.create_dict_iterator(output_numpy=True, num_epochs=num_epochs)
 
@@ -72,8 +82,11 @@ def test_release_generator_dataset_iter(num_epochs):
     iter_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
     assert (iter_memory - init_memory) > 1000  # use memory > 1000MB
 
-    del ds_iter
+    # release all the data
     del item  # pylint: disable=undefined-loop-variable
+    del ds_iter
+    del dataset
+    del data2
 
     end_memory = psutil.Process(os.getpid()).memory_info().rss / 1024 / 1024
     assert (end_memory - init_memory) < 2      # after del, use memory < 2MB

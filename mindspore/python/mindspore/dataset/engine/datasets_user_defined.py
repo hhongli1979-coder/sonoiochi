@@ -20,6 +20,7 @@ After declaring the dataset object, you can further apply dataset operations
 """
 import builtins
 import errno
+import gc
 import math
 import os
 import signal
@@ -903,6 +904,11 @@ class GeneratorDataset(MappableDataset, UnionBaseDataset):
                        "to reduce num_parallel_workers to {} or smaller.".format(self.num_parallel_workers,
                                                                                  valid_num_worker)
                 logger.warning(info)
+
+    def __del__(self):
+        del self.prepared_source
+        del self.source
+        gc.collect()  # do gc manually
 
 
 class _NumpySlicesDataset:
