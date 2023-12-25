@@ -297,6 +297,20 @@ void AclRunner::SetPrecisionMode(const AclPrecisionMode mode) {
   }
 }
 
+void AclRunner::SetOpPrecisionMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto op_precision_mode = ms_context->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
+  if (op_precision_mode.empty()) {
+    return;
+  }
+  MS_LOG(INFO) << "Set ACL_OP_PRECISION_MODE: " << op_precision_mode;
+  auto ret = aclSetCompileopt(aclCompileOpt::ACL_OP_PRECISION_MODE, op_precision_mode.c_str());
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Acl set op precision mode failed! op_name is " << op_type_ << " and error flag is " << ret;
+  }
+}
+
 void AclRunner::AoeDump() {
   // Dump acl graph for aoe.
   auto context_ptr = MsContext::GetInstance();
@@ -326,6 +340,36 @@ void AclRunner::AoeDump() {
       SetDynamicMode();
     } else {
       SetStaticMode();
+    }
+  }
+}
+
+void AclRunner::FillOptInputWithPlaceHolder() {
+  if (acl_param_.input_desc.empty()) {
+    return;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(acl_param_.input_desc.size() == acl_param_.input_buffer.size(),
+                             "Acl param input_desc size is not equal to acl param input_buffer size");
+  bool effective_flag = false;
+  for (int i = static_cast<int>(acl_param_.input_desc.size()) - 1; i >= 0; --i) {
+    if (acl_param_.input_desc[i] != nullptr && acl_param_.input_buffer[i] != nullptr) {
+      if (!effective_flag) {
+        effective_flag = true;
+      }
+      continue;
+    }
+    if (!effective_flag) {
+      continue;
+    }
+
+    // create placeholder for input_desc
+    if (acl_param_.input_desc[i] == nullptr) {
+      acl_param_.input_desc[i] = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+    }
+
+    // create placeholder for input_buffer
+    if (acl_param_.input_buffer[i] == nullptr) {
+      acl_param_.input_buffer[i] = aclCreateDataBuffer(nullptr, 0);
     }
   }
 }

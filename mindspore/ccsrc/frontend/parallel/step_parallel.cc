@@ -544,6 +544,11 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
     return;
   }
 
+  if (op_info->name().find(FILLV2) != std::string::npos) {
+    MS_LOG(INFO) << "FillV2 operator info no need to split tensor";
+    return;
+  }
+
   if (op_info->name().find(STAND_ALONE) != std::string::npos) {
     MS_LOG(INFO) << "Stand alone operator info no need to split tensor";
     return;
@@ -1210,6 +1215,9 @@ static std::pair<AnfNodePtr, int64_t> FindParallelCareNode(const AnfNodePtr &nod
     MS_EXCEPTION_IF_NULL(node_prim);
     if ((node_prim->name() == DEPEND && node_pair.second != 1) || IsPrimitiveCNode(cnode, prim::kPrimReceive) ||
         IsPrimitiveCNode(cnode, prim::kPrimSend)) {
+      continue;
+    }
+    if (node_prim->name() == UPDATESTATE && node_pair.second > 0) {
       continue;
     }
     if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>()) {
