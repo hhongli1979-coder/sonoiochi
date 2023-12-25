@@ -41,11 +41,13 @@ namespace py = pybind11;
 namespace mindspore {
 namespace transform {
 std::shared_ptr<::ge::Session> GraphRunner::NewSession(const SessionOptions &sess_options) {
+  MS_LOG(WARNING) << "wyc new session";
 #if (defined ENABLE_D) || (defined ENABLE_LITE_ACL)
   std::shared_ptr<::ge::Session> ret;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   if (ms_context->backend_policy() == "ge") {
+    MS_LOG(WARNING) << "wyc new session branch 0";
     ret = std::make_shared<::ge::Session>(sess_options);
     if (ret == nullptr) {
       MS_LOG(EXCEPTION) << "Create GE session failed!";
@@ -53,8 +55,9 @@ std::shared_ptr<::ge::Session> GraphRunner::NewSession(const SessionOptions &ses
     MS_LOG(INFO) << "Create new GE session success!";
     return ret;
   }
+  MS_LOG(WARNING) << "wyc new session branch 1";
 #endif
-
+  MS_LOG(WARNING) << "wyc new session branch 2";
   MS_LOG(DEBUG) << "no GE client, return nullptr!";
   return nullptr;
 }
@@ -69,10 +72,12 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
   MS_EXCEPTION_IF_NULL(ms_context);
 #endif
   if (options.sess_ptr != nullptr) {
+    MS_LOG(WARNING) << "wyc branch 0";
     sess_ = options.sess_ptr;
   } else {
 #if (defined ENABLE_D) || (defined ENABLE_LITE_ACL)
     if (ms_context->backend_policy() == "ge") {
+      MS_LOG(WARNING) << "wyc branch 1";
       sess_ = NewSession(options.options);
       if (sess_ == nullptr) {
         MS_LOG(EXCEPTION) << "Graph runner sess_ is nullptr!";
