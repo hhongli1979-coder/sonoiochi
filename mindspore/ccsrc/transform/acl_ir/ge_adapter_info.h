@@ -129,7 +129,10 @@ class GeAdapterInfo {
     return info_.output_idx_ms2ge.size();
   }
 
-  int64_t GetDynInputMsProtoIndex() { return dyn_input_ms_proto_idx_; }
+  size_t GetNumStaticOutputsOfMsOpProto() const {
+    // Note: number of ms operator static outputs(not real outputs)
+    return adapter_->getOutputMap().size();
+  }
 
   int GetMaxMsProtoIndexOfInputMap() { return max_input_ms_proto_idx_; }
 
@@ -185,7 +188,6 @@ class GeAdapterInfo {
   GeTensorInfo info_;
   // max MindSpore input index in op prototype of INPUT_MAP and DYN_INPUT_MAP
   int max_input_ms_proto_idx_ = INT_MIN;
-  int64_t dyn_input_ms_proto_idx_ = INT_MAX;
   std::unordered_map<std::pair<std::string, ValuePtr>, ValuePtr, ValuePairHasher> get_attr_cache_;
   std::unordered_map<std::pair<uint32_t, ValuePtr>, ValuePtr, ValuePairHasher> get_input_attr_cache_;
 };

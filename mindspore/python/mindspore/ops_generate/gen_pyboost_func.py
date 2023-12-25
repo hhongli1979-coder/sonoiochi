@@ -17,12 +17,13 @@ Generate pyboost function from pyboost_op.yaml
 """
 
 import os
+import re
 import pathlib
 from dataclasses import dataclass
 import pyboost_utils
 from pyboost_utils import get_convert_type_str, get_input_dtype, get_return_type, tuple_input_to_cpp_type, \
     number_input_to_cpp_type, get_const_number_convert, get_tuple_input_convert, get_pyboost_name, is_cube, \
-    AclnnUtils, get_disable_flag, get_op_name, is_optional_param
+    AclnnUtils, get_disable_flag, is_optional_param
 import template
 from template import CppTemplate
 from op_proto import OpProto
@@ -103,6 +104,7 @@ def generate_malloc_input(need_malloc_tensors):
         malloc_inputs += f'PyBoostUtils::MallocOpInputs(device_context, {args_list});\n'
     return malloc_inputs
 
+
 def generate_get_inputs_kernel_tensors(call_args):
     """
     generate get inputs kernel tensors
@@ -116,8 +118,9 @@ def generate_get_inputs_kernel_tensors(call_args):
     args_list = args_list[:-2]
     if args_list:
         inputs_kernel_tensors += f'const auto &input_address_info = ' \
-                                 f'PyBoostUtils::GetKernelTensors(device_context, op->input_abs(), {args_list});\n'
+                                 f'PyBoostUtils::GetAddressInfo(device_context, op->input_abs(), {args_list});\n'
     return inputs_kernel_tensors
+
 
 def generate_create_input_address(need_malloc_tensors):
     """create input address"""
@@ -129,6 +132,7 @@ def generate_create_input_address(need_malloc_tensors):
     if args_list:
         create_input_address = f'PyBoostUtils::PrepareOpInputs(device_context_, {args_list});\n'
     return create_input_address
+
 
 def generate_pyboost_op_source_code(work_path, op_proto, template_paths, converter):
     """ generate_pyboost_op_source_code """
@@ -149,7 +153,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
         is_gpu = 'gpu' in gen_path
         malloc_inputs = generate_malloc_input(converter.need_malloc_tensors)
         create_input_address = generate_create_input_address(converter.need_malloc_tensors)
-        get_inputs_kernel_tensors = generate_get_inputs_kernel_tensors(converter.call_args)
+        get_inputs_kernel_tensors = generate_get_inputs_kernel_tensors(converter.call_args_with_tensor)
 
         # call_impl
         call_impl = ''
@@ -205,6 +209,8 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                                          value_tuple_convert=converter.value_tuple_convert,
                                          const_number_convert=converter.const_number_convert,
                                          create_input_address=create_input_address,
+                                         tensor_list_convert=converter.tensor_list_convert,
+                                         call_args_with_tensor=converter.call_args_with_tensor,
                                          malloc_inputs=malloc_inputs,
                                          get_inputs_kernel_tensors=get_inputs_kernel_tensors,
                                          get_cube_math_type=get_cube_math_type,
@@ -342,6 +348,8 @@ def generate_parser_func(op_proto: OpProto) -> str:
     parser_func_str = ''
     for index, arg in enumerate(op_proto.op_args):
         is_optional = is_optional_param(arg)
+        if arg.is_type_id:
+            arg.arg_dtype = 'type'
         convert_type_str = get_convert_type_str(arg.arg_dtype, is_optional)
         parser_func_str += convert_template.replace(arg_name=arg.arg_name, convert_func=convert_type_str,
                                                     arg_index=pyboost_utils.get_index(index))
@@ -383,9 +391,6 @@ def generate_pyboost_functions(work_path, yaml_data):
         convert_stub_str = ''
         optional_to_value_str = ''
         for op_arg in op_proto.op_args:
-            grad_arg = ''
-            call_arg = ''
-            cast_arg = ''
             cast_str = 'cast_'
             convert_optional_to_value_template = CppTemplate(
                 "auto ${output} = PyNativeAlgo::PyBoost::OptionalToValue(${input});\n")
@@ -430,20 +435,22 @@ def generate_pyboost_functions(work_path, yaml_data):
             grad_args_str.append(grad_arg)
             call_args_str.append(call_arg)
             cast_args_str.append(cast_arg)
+        type_num, same_type = gen_signature_same_type_table(op_proto.indexes, operator_data)
         pyboost_func_str += template.PYBOOST_FUNCTION_TEMPLATE.replace(func_name=op_proto.pyboost_function_name,
-                                                                       op_def_name=op_def_name_str,
-                                                                       parser_body=parser_body_str, op_name=op_name_str,
+                                                                       op_def_name=op_def_name_str, same_type=same_type,
+                                                                       type_num=type_num, parser_body=parser_body_str,
+                                                                       op_name=op_name_str,
                                                                        convert_stub=convert_stub_str,
                                                                        optional_to_value=optional_to_value_str,
                                                                        call_args=call_args_str, grad_args=grad_args_str,
-                                                                       cast_args=cast_args_str, op_args=op_args_str)
+                                                                       cast_args=cast_args_str, op_args=op_args_str,
+                                                                       class_name=op_proto.class_name)
         pyboost_func_str = pyboost_func_str + template.NEW_LINE + template.NEW_LINE
         pyboost_func_pybind_def += template.REGISTER_DEFINE_TEMPLATE.replace(
             pyboost_op_name=get_pyboost_name(op_proto.operator_name),
-            pyboost_cfunc_name=op_proto.pyboost_function_name)
+            pyboost_cfunc_name=op_proto.pyboost_function_name, class_name=op_proto.class_name)
         pyboost_func_include_headers_str += pyboost_func_include_header_template.replace(operator_name=operator_name)
     register_func_str = template.REGISTER_TEMPLATE.replace(register_func=pyboost_func_pybind_def)
-
     pyboost_func_file = template.PYBOOST_HEADER_TEMPLATE.replace(include_op_header=pyboost_func_include_headers_str,
                                                                  function_body=pyboost_func_str,
                                                                  register_function_body=register_func_str)
@@ -507,7 +514,8 @@ class OpTemplateConverter:
         self.call_args = self.parse_original_call_args(op_proto.op_args)
         self.call_args_types = self.parse_call_args_types(op_proto.op_args)
         self.call_args_with_types = self.parse_call_args_with_types(self.call_args, self.call_args_types)
-        self.need_malloc_tensors = self.parse_need_malloc_tensors(op_proto.op_args, self.call_args)
+        self.need_malloc_tensors, self.tensor_list_convert, self.call_args_with_tensor = \
+            self.parse_need_malloc_tensors(op_proto.op_args, self.call_args)
         self.call_args_after_convert, self.value_tuple_convert, self.const_number_convert = \
             self.op_args_converter(op_proto.op_args, self.call_args)
         self.cpp_func_return = generate_pyboost_op_func_return_type(op_proto)
@@ -557,13 +565,20 @@ class OpTemplateConverter:
         :return: need_malloc_tensors
         """
         need_malloc_tensors = []
+        tensor_list_convert = []
+        call_args_with_tensor = []
         for op_arg, call_arg in zip(op_args, call_args):
             if pyboost_utils.is_tensor(op_arg):
                 call_arg = op_arg.arg_name + "_tensor"
                 need_malloc_tensors.append(call_arg)
-            if tuple_input_to_cpp_type(op_arg.arg_dtype) and pyboost_utils.is_tensor_list(op_arg):
+                call_args_with_tensor.append(call_arg)
+            elif tuple_input_to_cpp_type(op_arg.arg_dtype) and pyboost_utils.is_tensor_list(op_arg):
                 need_malloc_tensors.append(call_arg + "_vector")
-        return need_malloc_tensors
+                tensor_list_convert.append(get_tuple_input_convert(call_arg, op_arg.arg_dtype))
+                call_args_with_tensor.append(call_arg + "_vector")
+            else:
+                call_args_with_tensor.append(call_arg)
+        return need_malloc_tensors, tensor_list_convert, call_args_with_tensor
 
     @staticmethod
     def parse_op_name(name):
@@ -602,7 +617,7 @@ class OpTemplateConverter:
         for op_arg, call_arg in zip(op_args, call_args):
             if number_input_to_cpp_type(op_arg.arg_dtype):
                 call_args_after_convert.append(call_arg + "_imm")
-                const_number_convert.append(get_const_number_convert(call_arg, op_arg.arg_dtype))
+                const_number_convert.append(get_const_number_convert(call_arg, op_arg))
             elif tuple_input_to_cpp_type(op_arg.arg_dtype):
                 call_args_after_convert.append(call_arg + "_vector")
                 value_tuple_convert.append(get_tuple_input_convert(call_arg, op_arg.arg_dtype))
@@ -648,15 +663,64 @@ def generate_pyboost_op_cpp_code(work_path, yaml_data):
     generate_pyboost_op_register_source_code(work_path, all_op_names, all_functional_names)
 
 
+def gen_pyboost_inner_prim(work_path, op_yaml_data):
+    """
+    gen pyboost inner prim
+    :param work_path:
+    :param op_yaml_data:
+    :return:
+    """
+    gen_py = ''
+    gen_header = py_licence_str + template.IMPORT_PYBOOST_PRIM_HEADER
+    for operator_name, operator_data in op_yaml_data.items():
+        op_proto = OpProto.load_from_yaml(operator_name, operator_data)
+        if not op_proto.is_pyboost:
+            continue
+        func_def = operator_data.get('function')
+        func_impl_name = operator_name
+        if func_def is not None:
+            func_disable = get_disable_flag(func_def)
+            if func_disable:
+                continue
+            item = func_def.get("name")
+            if item is not None:
+                func_impl_name = item
+        if func_impl_name.endswith("_ext"):
+            func_impl_name = func_impl_name[:-4]
+        if func_impl_name.endswith("_"):
+            func_impl_name = func_impl_name[:-1]
+        gen_header += template.PYBOOST_PY_FUNC_IMPORT_HEADEAR.replace(class_name=op_proto.class_name)
+        args = operator_data.get('args')
+        input_args = []
+        process_func = ''
+        for arg_name, arg_info in args.items():
+            arg_handler = arg_info.get('arg_handler')
+            input_arg = arg_name
+            if arg_handler is not None and arg_handler != 'dtype_to_enum':
+                process_func += f"""converted_{arg_name} = {arg_handler}({arg_name})\n"""
+                input_arg = 'converted_' + arg_name
+            input_args.append(input_arg)
+
+        gen_py += template.PYTHON_PRIM_TEMPLATE.replace(class_name=op_proto.class_name, input_args=input_args,
+                                                        process_func=process_func, func_impl_name=func_impl_name)
+        dir_path = os.path.join(work_path, "mindspore/python/mindspore/ops/auto_generate")
+        pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
+        dst_file_path = os.path.join(dir_path, "pyboost_inner_prim.py")
+        tmp_file_path = os.path.join(dir_path, "tmp_pyboost_inner_prim.py")
+        with open(tmp_file_path, "w") as f:
+            f.write(gen_header + gen_py)
+        check_change_and_replace_file(dst_file_path, tmp_file_path)
+
+
 def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
     """ gen_pyboost_py_func """
     gen_py = ''
-    gen_py += py_licence_str
     op_desc_dict = {}
+
+    py_header = py_licence_str + template.IMPORT_PYBOOST_FUNC_HEADER
     for operator_name, operator_desc in doc_data.items():
         desc = operator_desc.get("description")
         op_desc_dict[operator_name] = desc
-    gen_py += template.PYBOOST_PY_FUNC_HEADEAR
     func_def = None
     for operator_name, operator_data in op_yaml_data.items():
         op_proto = OpProto.load_from_yaml(operator_name, operator_data)
@@ -673,45 +737,74 @@ def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
                 func_name = item
         if func_name.endswith("_ext"):
             func_name = func_name[:-4]
-
+        func_impl_name = func_name
+        if func_name.endswith("_"):
+            func_impl_name = func_name[:-1]
         description = op_desc_dict.get(operator_name)
         args = operator_data.get('args')
-        class_name = get_op_name(operator_name, operator_data.get('class'))
         func_args = []
-        init_args = []
         input_args = []
         for arg_name, arg_info in args.items():
             init_value = arg_info.get('init')
-
+            arg_handler = arg_info.get('arg_handler')
+            input_arg = arg_name
+            if arg_handler is not None and arg_handler != 'dtype_to_enum':
+                input_arg = 'converted_' + arg_name
             if init_value is None:
                 default_key = 'default'
                 default_value = arg_info.get(default_key)
                 default_value = '=' + str(default_value) if default_key in arg_info else ''
                 func_args.append(arg_name + default_value)
-                input_args.append(arg_name)
+                input_args.append(input_arg)
             else:
                 if init_value == 'NO_VALUE':
                     func_args.append(f"""{arg_name}""")
-                    init_args.append(arg_name)
                 else:
                     func_args.append(f"""{arg_name}={init_value}""")
-                    init_args.append(arg_name)
         gen_py += template.PYBOOST_PY_FUNC_TEMPLATE.replace(func_name=func_name, description=description,
                                                             func_args=func_args,
-                                                            init_args=init_args,
-                                                            operator_name=operator_name,
-                                                            class_name=class_name, input_args=input_args)
+                                                            func_impl_name=func_impl_name,
+                                                            input_args=input_args)
     dir_path = os.path.join(work_path, "mindspore/python/mindspore/ops/auto_generate")
     pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
     dst_file_path = os.path.join(dir_path, "gen_pyboost_func.py")
     tmp_file_path = os.path.join(dir_path, "tmp_gen_pyboost_func.py")
     with open(tmp_file_path, "w") as f:
-        f.write(gen_py)
+        f.write(py_header + gen_py)
     check_change_and_replace_file(dst_file_path, tmp_file_path)
+
+
+def gen_signature_same_type_table(args_map, operator_data):
+    """
+    gen signature same type table
+    :param operator_name:
+    :param operator_data:
+    :return:
+    """
+    args_signature = operator_data.get('args_signature')
+    signature_table = ''
+    type_num = 0
+    if args_signature is not None:
+        dtype_group = args_signature.get('dtype_group')
+        if dtype_group is not None:
+            match = re.findall(r'\((.*?)\)', dtype_group)
+            for item in match:
+                name_args = item.replace(' ', '').split(",")
+                signature_table += '{'
+                for arg in name_args:
+                    arg_index = args_map[arg]
+                    signature_table += f"""{arg_index}, """
+                signature_table = signature_table[:-2]
+                signature_table += '}, '
+                type_num += 1
+            signature_table = signature_table[:-2]
+    return type_num, signature_table
 
 
 def gen_pyboost_code(work_path, ops_yaml_data, doc_yaml_data):
     """ gen_pyboost_code """
+    # generate pyboost inner prim
+    gen_pyboost_inner_prim(work_path, ops_yaml_data)
     # generate pyboost py func
     gen_pyboost_py_func(work_path, ops_yaml_data, doc_yaml_data)
     # generate ops header file

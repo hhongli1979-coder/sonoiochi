@@ -46,6 +46,8 @@ namespace ascend {
 namespace {
 constexpr auto kOpDebugConfigFile = "ge_op_debug_config.ini";
 constexpr char kGeDumpMode[3][7] = {"all", "input", "output"};
+constexpr auto kSaturationMode = "Saturation";
+constexpr auto kINFNANMode = "INFNAN";
 
 bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
   if (func_graph == nullptr) {
@@ -66,6 +68,12 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (IsDynamicShapeFuncGraph(func_graph)) {
+    return false;
+    /*
+    // dynamic shape default kernel be kernel before ge support
+    if (GetRunMode(func_graph) == RunMode::kKernelMode) {
+      return true;
+    }
     opt::GEDynamicUnifyMindIR(func_graph);
     bool all_support = true;
     auto mng = func_graph->manager();
@@ -110,6 +118,7 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
     }
     return all_support;
+    */
   }
   return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
 }
@@ -121,6 +130,10 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
     auto enable_ge = common::GetEnv("MS_PYNATIVE_GE");
     return enable_ge == "1" ? RunMode::kGraphMode : RunMode::kKernelMode;
+  }
+  if (IsDynamicShapeFuncGraph(func_graph)) {
+    MS_LOG(INFO) << "dynamic shape default RunMode::kKernelMode";
+    return RunMode::kKernelMode;
   }
   if (common::GetEnv("GRAPH_OP_RUN") == "1") {
     MS_LOG(INFO) << "RunMode::kKernelMode";
@@ -144,13 +157,14 @@ void GeDeviceContext::Initialize() {
   // set overflow mode in ascend910b
   const auto &soc_version = ms_context->ascend_soc_version();
   if (soc_version == "ascend910b") {
-    bool is_infnan = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "INFNAN_MODE");
-    if (is_infnan) {
-      auto mode = aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
-      auto ret = aclrtSetDeviceSatMode(mode);
-      if (ret != ACL_SUCCESS) {
-        MS_LOG(EXCEPTION) << "aclrtSetDeviceSatMode failed";
-      }
+    bool is_sat = (common::GetEnv("MS_ASCEND_CHECK_OVERFLOW_MODE") == "SATURATION_MODE");
+    auto mode = (is_sat) ? aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_SATURATION
+                         : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
+    auto overflow_mode = (is_sat) ? kSaturationMode : kINFNANMode;
+    MS_LOG(INFO) << "The current overflow detection mode is " << overflow_mode << ".";
+    auto ret = aclrtSetDeviceSatMode(mode);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Set " << overflow_mode << " mode failed.";
     }
   }
   MS_EXCEPTION_IF_NULL(device_res_manager_);
@@ -533,9 +547,6 @@ void GeDeviceContext::InitDump() const {
   if (dump_parser.FileFormatIsNpy()) {
     (void)Adx::AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
   }
-  if (AdxDataDumpServerInit() != 0) {
-    MS_LOG(EXCEPTION) << "Adx data dump server init failed";
-  }
 }
 
 void GeDeviceContext::FinalizeDump() const {
@@ -547,8 +558,8 @@ void GeDeviceContext::FinalizeDump() const {
   if (dump_parser.FileFormatIsNpy() && dump_parser.IsTensorDump()) {
     mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
   }
-  if (AdxDataDumpServerUnInit() != 0) {
-    MS_LOG(EXCEPTION) << "Adx data dump server init failed";
+  if (dump_parser.FileFormatIsNpy()) {
+    Adx::AdxUnRegDumpProcessCallBack();
   }
 }
 

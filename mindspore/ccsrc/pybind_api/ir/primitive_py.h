@@ -19,10 +19,9 @@
 
 #include <map>
 #include <string>
+#include <utility>
 #include <vector>
 #include <memory>
-#include <utility>
-
 #include "utils/hash_map.h"
 #include "abstract/abstract_value.h"
 #include "ir/primitive.h"
@@ -192,6 +191,7 @@ class OpPrimPyRegister {
 class PrimitiveFunctionAdapter {
  public:
   PrimitiveFunctionAdapter() = default;
+  virtual ~PrimitiveFunctionAdapter() = default;
   void set_attached_primitive_function(const PrimitivePtr &prim_func) { attached_primitive_function_ = prim_func; }
   PrimitivePtr attached_primitive_function() { return attached_primitive_function_.lock(); }
   virtual std::string name() { return py::str(attached_primitive_function_.lock()->name()).cast<std::string>(); }
@@ -206,6 +206,7 @@ class PrimitiveFunctionAdapter {
   const bool parse_info_ = true;
 
  private:
+  std::string name_;
   std::weak_ptr<Primitive> attached_primitive_function_;
 };
 using PrimitiveFunctionAdapterPtr = std::shared_ptr<PrimitiveFunctionAdapter>;

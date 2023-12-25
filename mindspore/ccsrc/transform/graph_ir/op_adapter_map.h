@@ -488,7 +488,12 @@ constexpr const char kNameBlendFaceBgPartOne[] = "BlendFaceBgPartOne";
 constexpr const char kNameNonZeroV2[] = "NonZeroV2";
 constexpr const char kNameResize[] = "Resize";
 constexpr const char kNameAdaptiveAvgPool[] = "AdaptiveAvgPool";
+constexpr const char kNameApplyCamePart1[] = "ApplyCamePart1";
+constexpr const char kNameApplyCamePart2[] = "ApplyCamePart2";
+constexpr const char kNameApplyCamePart3[] = "ApplyCamePart3";
+constexpr const char kNameApplyCamePart4[] = "ApplyCamePart4";
 constexpr const char kNamePromptFlashAttention[] = "PromptFlashAttention";
+constexpr const char kNameIncreFlashAttention[] = "IncreFlashAttention";
 constexpr const char kNameFlashAttentionScore[] = "FlashAttentionScore";
 constexpr const char kNameFlashAttentionScoreGrad[] = "FlashAttentionScoreGrad";
 constexpr const char kNameEnvironCreate[] = "EnvironCreate";
@@ -499,6 +504,7 @@ constexpr const char kNameNanToNum[] = "NanToNum";
 constexpr const char kNameSwinAttentionFFN[] = "SwinAttentionFFN";
 constexpr const char kNameSwinTransformerLnQKV[] = "SwinTransformerLnQKV";
 constexpr const char kNameSwinAttentionScore[] = "SwinAttentionScore";
+constexpr const char kNameComputeAccidentalHits[] = "ComputeAccidentalHits";
 
 class OpAdapterDesc;
 

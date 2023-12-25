@@ -323,6 +323,14 @@ def get_obj_id(obj):
     return str(id(obj))
 
 
+def is_lambda_function(obj):
+    """Determine whether is a lambda function."""
+    if isinstance(obj, types.FunctionType):
+        source_code = inspect.getsource(obj)
+        return "lambda" in source_code and "<function" in str(obj) and "<lambda>" in str(obj)
+    return False
+
+
 def get_obj_type(obj):
     """Get the obj type."""
     logger.debug("Get object type: %r", obj)
@@ -487,17 +495,12 @@ def is_cell_list(obj):
     return isinstance(obj, nn.CellList)
 
 
-def is_module_list(obj):
-    """Check if obj is nn.ModuleList"""
-    return hasattr(obj, "__cell_as_list__") and not isinstance(obj, nn.CellList)
-
-
 def convert_cell_list_to_sequence(obj):
     """Convert nn.CellList to sequence."""
     if not hasattr(obj, "__cell_as_list__"):
         raise TypeError(f"Obj should be nn.CellList, but got {obj}")
     if not hasattr(obj, "_cells"):
-        raise AttributeError(f"nn.CellList is missing _cells property.")
+        raise AttributeError(f"nn.CellList or nn.ModuleList is missing _cells property.")
     cells = getattr(obj, "_cells")
     return list(cells.values())
 
@@ -858,8 +861,13 @@ def get_dtype(name: str):
 
 
 def check_attrs(target_object, func_name: str):
+    """Check if attr is overridden."""
+    if isinstance(target_object, Tensor):
+        return False
     if hasattr(target_object, func_name):
         if not hasattr(target_object.__class__.__base__, func_name):
+            if target_object.__class__.__base__ is object:
+                return False
             return True
         if getattr(target_object.__class__, func_name) is not getattr(target_object.__class__.__base__, func_name):
             return True
@@ -1097,6 +1105,15 @@ class Parser:
                 return SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
         return SYNTAX_SUPPORTED
 
+    def check_lambda(self, src):
+        obj_type = get_obj_type(self.fn)
+        if (obj_type != RESOLVE_TYPE_FUNCTION or src[:4] == "def ") and is_lambda_function(self.fn):
+            logger.debug("fn is lambda: %r", self.fn)
+            raise ValueError("An error occurred while parsing the positional information of the lambda expression. "
+                             "Please write the lambda expression on a separate line.\nFor example, "
+                             "the code 'def __init__(self, combine_fn=lambda x: x + 1):' rewritten as\n"
+                             "'def __init__(self, combine_fn=\nlambda x: x + 1\n):' will solve the problem.")
+
     def parse(self):
         """Parse the function or method."""
         logger.debug("fn: %r", self.fn)
@@ -1132,6 +1149,7 @@ class Parser:
                 self.col_offset = \
                     len(original_src.split('\n')[0]) - len(src.split('\n')[0])
                 logger.debug("Get source: %s", src)
+                self.check_lambda(src)
                 try:
                     if self.pack_builder:
                         src = self.pack_builder.get_code_source()

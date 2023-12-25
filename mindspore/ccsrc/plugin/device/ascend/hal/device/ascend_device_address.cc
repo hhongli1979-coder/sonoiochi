@@ -20,6 +20,7 @@
 #include <utility>
 #include <set>
 #include "acl/acl_rt.h"
+#include "graph/def_types.h"
 #include "runtime/mem.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/device/kernel_runtime_manager.h"
@@ -159,6 +160,25 @@ bool SyncDeviceToHostAndFloatToFloat64(void *dst, size_t dst_size, const void *s
   SyncMemory(host_tmp.data(), src, src_size, ACL_MEMCPY_DEVICE_TO_HOST);
   FloatToDouble(dst, host_tmp.data(), elem_num);
   return true;
+}
+
+void AscendDeviceAddress::SetDevicePtrDeleter() {
+  const auto &kernel_tensor = this->kernel_tensor();
+  if (!kernel_tensor) {
+    return;
+  }
+
+  kernel_tensor->set_deleter([communication_ptr = this->communication_ptr_](void *ptr, bool from_mem_pool) {
+    if (ptr == nullptr || !from_mem_pool) {
+      return;
+    }
+
+    if (communication_ptr != nullptr) {
+      AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr);
+    } else {
+      AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
+    }
+  });
 }
 
 void AscendDeviceAddress::BindDevice() const {
@@ -771,7 +791,7 @@ void AscendDeviceAddress::ClearDeviceMemory() {
     device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
     offload_ptr_ = nullptr;
   }
-  if (GetDevicePtr() != nullptr && from_mem_pool_) {
+  if (GetDevicePtr() != nullptr && from_mem_pool()) {
     if (communication_ptr_ != nullptr) {
       AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr_);
       communication_ptr_ = nullptr;
@@ -800,7 +820,16 @@ void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size) const
     SyncMemory(offload_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
-    SyncMemory(GetDevicePtr(), src, size, ACL_MEMCPY_HOST_TO_DEVICE);
+    if (type_id() == kObjectTypeString) {
+      ge::StringHead head{.addr = sizeof(ge::StringHead), static_cast<int64_t>(size)};
+      // sync string head info from device to host
+      SyncMemory(GetDevicePtr(), &head, sizeof(ge::StringHead), ACL_MEMCPY_HOST_TO_DEVICE);
+      // sync string body (real contents) from device to host
+      SyncMemory(static_cast<void *>(static_cast<char *>(GetDevicePtr()) + sizeof(ge::StringHead)), src, size,
+                 ACL_MEMCPY_HOST_TO_DEVICE);
+    } else {
+      SyncMemory(GetDevicePtr(), src, size, ACL_MEMCPY_HOST_TO_DEVICE);
+    }
   }
 }
 
@@ -833,7 +862,16 @@ bool AscendDeviceAddress::CopyBetweenHostDevice(void *dst, const void *src, size
 
 AscendDeviceAddress::~AscendDeviceAddress() {
   try {
-    ClearDeviceMemory();
+    // Only release offload memory, release device memory when `kernel_tensor_` in base class destroyed, because maybe
+    // multi GPUDeviceAddress objects use same device pointer in ref case.
+    std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
+    (void)Wait();
+    if (offload_ptr_ != nullptr) {
+      auto device_context = GetDeviceContext();
+      MS_EXCEPTION_IF_NULL(device_context);
+      device_context->device_res_manager_->FreeOffloadMemory(offload_ptr_);
+      offload_ptr_ = nullptr;
+    }
     LoadableDeviceAddress::ReleaseResource();
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "AscendDeviceAddress destructor failed: " << e.what();

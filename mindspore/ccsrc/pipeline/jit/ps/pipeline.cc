@@ -890,14 +890,7 @@ bool IsPhaseLoadFromMindIR(const std::string &phase) {
 
 std::vector<ActionItem> GetPipeline(const ResourcePtr &resource, const std::string &phase, bool use_vm) {
   MS_EXCEPTION_IF_NULL(resource);
-  bool is_air = IsPhaseExportAir(phase);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->backend_policy();
   compile::SetMindRTEnable();
-  if (use_vm && backend != "ge" && !is_air && IsPhaseLoadFromMindIR(phase)) {
-    return MindIRPipeline();
-  }
   return VmPipeline(resource);
 }
 
@@ -2371,6 +2364,18 @@ py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_
   size_t decrypt_len;
   auto decrypt_data =
     mindspore::Decrypt(&decrypt_len, encrypt_data_path, reinterpret_cast<Byte *>(key), key_len, dec_mode);
+  if (decrypt_data == nullptr) {
+    MS_LOG(ERROR) << "Decrypt failed";
+    return py::none();
+  }
+  auto py_decrypt_data = py::bytes(reinterpret_cast<char *>(decrypt_data.get()), decrypt_len);
+  return py_decrypt_data;
+}
+
+py::bytes PyDecryptData(char *model_data, size_t data_size, char *key, size_t key_len, const std::string &dec_mode) {
+  size_t decrypt_len;
+  auto decrypt_data = mindspore::Decrypt(&decrypt_len, reinterpret_cast<Byte *>(model_data), data_size,
+                                         reinterpret_cast<Byte *>(key), key_len, dec_mode);
   if (decrypt_data == nullptr) {
     MS_LOG(ERROR) << "Decrypt failed";
     return py::none();

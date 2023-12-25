@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,7 +33,6 @@
 #include "framework/common/helper/model_helper.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
-#include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_rnn.h"
 #include "cxx_api/graph/acl/acl_env_guard.h"
 #include "graph/utils/graph_utils_ex.h"
 #include "mindspore/core/utils/singleton.h"
@@ -301,10 +300,13 @@ bool AscendDeprecatedInterface::OpenTsd(const std::shared_ptr<MsContext> &ms_con
   };
   CreateTensorPrintThread(thread_crt);
   if (ms_context_ptr->backend_policy() == "ge") {
-    TensorSummaryUtils::GetInstance().CreateTDTSummaryThread();
     MbufDataHandlerManager::GetInstance().AddHandler(std::make_unique<MbufDataHandler>(
       std::bind(&TensorDumpUtils::AsyncSaveDatasetToNpyFile, &TensorDumpUtils::GetInstance(), std::placeholders::_1),
       device_id, "ms_tensor_dump"));
+    for (auto &summary_channel_name : summary_channel_names) {
+      MbufDataHandlerManager::GetInstance().AddHandler(std::make_unique<MbufDataHandler>(
+        std::bind(SummaryReceiveData, std::placeholders::_1, summary_channel_name), device_id, summary_channel_name));
+    }
   }
   return true;
 }
@@ -322,7 +324,6 @@ bool AscendDeprecatedInterface::CloseTsd(const std::shared_ptr<MsContext> &ms_co
     pybind11::gil_scoped_release gil_release;
     DestroyTensorPrintThread();
     if (ms_context_ptr->backend_policy() == "ge") {
-      TensorSummaryUtils::GetInstance().DestroyTDTSummaryThread();
       MbufDataHandlerManager::GetInstance().DestoryHandler();
     }
     (void)ErrorManagerAdapter::Init();
@@ -348,15 +349,6 @@ bool AscendDeprecatedInterface::IsTsdOpened(const std::shared_ptr<MsContext> &ms
     MS_LOG(EXCEPTION) << "nullptr";
   }
   return ms_context_ptr->get_param<uint32_t>(MS_CTX_TSD_REF) > 0;
-}
-
-void AscendDeprecatedInterface::AclOptimizer(const FuncGraphPtr &graph) {
-  MS_EXCEPTION_IF_NULL(graph);
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto pm = std::make_shared<opt::PassManager>("310_multi_graph_pm");
-  pm->AddPass(std::make_shared<opt::InsertPlaceholderForDynamicRNN>());
-  optimizer->AddPassManager(pm);
-  (void)optimizer->Optimize(graph);
 }
 
 bool AscendDeprecatedInterface::CheckIsAscend910Soc() {

@@ -109,6 +109,7 @@ struct DataConvert {
   static ValuePtr ConvertValueDictToValueTuple(const ValuePtr &v);
   static void PlantTensorTupleToVector(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                        size_t index, const TopCellInfoPtr &top_cell);
+  static void ConvertValueTensorId(const ValuePtr &value, std::vector<std::string> *converted_tensor_id);
   static void ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                         size_t index, const TopCellInfoPtr &top_cell);
   static void MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const ValuePtr &v, size_t index,
@@ -118,14 +119,15 @@ struct DataConvert {
 };
 
 struct PyBoost {
-  static FrontendOpRunInfoPtr Init(const py::args &args);
+  static FrontendOpRunInfoPtr Init(const PrimitivePtr &prim, const py::list &args);
   static void DoGrad(const FrontendOpRunInfoPtr &op_run_info);
   static void MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const std::vector<TensorPtr> &outputs);
   static void UpdateOutputTensorGradInfo(const std::vector<TensorPtr> &outputs);
   static void UpdateStubOutput(const FrontendOpRunInfoPtr &op_run_info, const AbstractBasePtr &abstract);
   static void UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const vector<ValuePtr> &op_inputs,
                               const FrontendOpRunInfoPtr &op_run_info);
-  static py::object RunPyFunction(const py::args &args);
+  static PrimitivePtr ConvertPrimitive(const py::object &obj);
+  static py::object RunPyFunction(const PrimitivePtr &prim, const py::list &args);
   template <typename T>
   static ValuePtr OptionalToValue(const std::optional<T> &val) {
     if (!val.has_value()) {
@@ -146,19 +148,20 @@ struct PyBoost {
     return val;
   }
 
-  template <typename... T>
-  static auto SetPyBoostCastForInputs(const FrontendOpRunInfoPtr &op_run_info, T... t) {
+  template <size_t N, typename... T>
+  static auto SetPyBoostCastForInputs(const FrontendOpRunInfoPtr &op_run_info,
+                                      const std::vector<std::vector<size_t>> &same_type_table, T... t) {
     MS_EXCEPTION_IF_NULL(op_run_info);
-    // For auto grad use
-
-    if (op_run_info->base_op_run_info.op_name == kCast) {
+    if (op_run_info->op_grad_info->op_prim->name() == kCast) {
       return std::make_tuple(t...);
     }
     const auto &pyboost_cast_operation = Common::GetPyNativeExecutor()->forward_executor()->pyboost_cast_operation();
     const auto &ret = pyboost_cast_operation->DoMixPrecisionCast(op_run_info, t...);
-    op_run_info->op_grad_info->input_value = TupleToVector(ret, std::make_index_sequence<sizeof...(t)>());
     op_run_info->input_size = sizeof...(t);
-    return pyboost_cast_operation->DoImplicitCast(op_run_info, ret);
+    if constexpr (N != 0) {
+      return pyboost_cast_operation->DoImplicitCast<N>(op_run_info, same_type_table, ret);
+    }
+    return ret;
   }
 };
 

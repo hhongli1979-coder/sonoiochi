@@ -1437,24 +1437,31 @@ def dyn_shape(input_x):
 
 
 def reshape(input, shape):
-    """
-    Rearranges the input Tensor based on the given shape.
+    r"""
+    Rearranges the input Tensor based on the given `shape` .
 
-    The 'shape' can only have one -1 at most, in which case it's inferred from the remaining dimensions and
+    The`shape` can only have one -1 at most, in which case it's inferred from the remaining dimensions and
     the number of elements in the input.
 
     Args:
-        input (Tensor): The shape of tensor is :math:`(x_1, x_2, ..., x_R)`.
-        shape (Union[tuple[int], Tensor[int]]): Constructed by multiple
-            integers, i.e., :math:`(y_1, y_2, ..., y_S)`. Only constant value is allowed.
+        input (Tensor): The `shape` of tensor is :math:`(x_1, x_2, ..., x_R)`.
+        shape (Union[tuple[int], list[int], Tensor[int]]): If `shape` is a tuple or list, its elements should be
+            integers, and only constant value is allowed. i.e., :math:`(y_1, y_2, ..., y_S)`. If `shape` is a Tensor,
+            data type should be int32 or int64, and only one-dimensional tensor is supported.
 
     Returns:
-        Tensor, the shape of tensor is :math:`(y_1, y_2, ..., y_S)`.
+        Tensor, If the given `shape` does not contain -1, the `shape` of tensor is :math:`(y_1, y_2, ..., y_S)`.
+        If the k-th position in the given `shape` is -1, the `shape` of tensor is :math:`(y_1, ..., y_{k-1},
+        \frac{\prod_{i=1}^{R}x_{i}}{y_1\times ...\times y_{k-1}\times y_{k+1}\times...\times y_S} , y_{k+1}, ..., y_S)`.
 
     Raises:
-        ValueError: Given a shape tuple, if it has several -1; or if the product
-            of its elements is less than or equal to 0 or cannot be divided by the product
-            of the input tensor shape; or if it does not match the input's array size.
+        ValueError: The given `shape` contains more than one -1.
+        ValueError: The given `shape` contains elements less than -1.
+        ValueError: For scenarios where the given `shape` does not contain -1, the product of elements of the given
+            `shape` is not equal to the product of the input's `shape` ,
+            :math:`\prod_{i=1}^{R}x_{i}\ne \prod_{i=1}^{S}y_{i}`, (Namely, it does not match the input's array size).
+            And for scenarios where the given `shape` contains -1, the product of elements other than -1 of the given
+            `shape` cannot be divided by the product of the input's `shape` :math:`\prod_{i=1}^{R}x_{i}`.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -1465,6 +1472,12 @@ def reshape(input, shape):
         >>> from mindspore import Tensor, ops
         >>> input = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
         >>> output = ops.reshape(input, (3, 2))
+        >>> print(output)
+        [[-0.1  0.3]
+         [ 3.6  0.4]
+         [ 0.5 -3.2]]
+        >>> input = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
+        >>> output = ops.reshape(input, Tensor([3, 2]))
         >>> print(output)
         [[-0.1  0.3]
          [ 3.6  0.4]
@@ -3254,7 +3267,7 @@ def gather(input_params, input_indices, axis, batch_dims=0):
     where params represents the input `input_params`, and indices represents the index to be sliced `input_indices`.
 
     .. note::
-        1. The value of input_indices must be in the range of `[0, input_param.shape[axis])`.
+        1. The value of input_indices must be in the range of `[0, input_params.shape[axis])`.
            On CPU and GPU, an error is raised if an out of bound indice is found. On Ascend, the results may be
            undefined.
 
@@ -3281,7 +3294,7 @@ def gather(input_params, input_indices, axis, batch_dims=0):
         ValueError: If `axis` is a Tensor and its size is not 1.
         TypeError:  If `input_params` is not a tensor.
         TypeError:  If `input_indices` is not a tensor of type int.
-        RuntimeError: If `input_indices` is out of range `[0, input_param.shape[axis])` on CPU or GPU.
+        RuntimeError: If `input_indices` is out of range `[0, input_params.shape[axis])` on CPU or GPU.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -7134,6 +7147,7 @@ def repeat_elements(x, rep, axis=0):
     axis = _check_is_int(axis, "axis", "repeat_elements")
     x_rank = rank_(x)
     axis = _check_axis_range(axis, x_rank, "axis", "repeat_elements")
+    axis = axis + x.ndim if axis < 0 else axis
     expand_axis = axis + 1
     x_expand = expand_dims_(x, expand_axis)
     rep_dims = _cal_repeat_dims(x_rank, rep, expand_axis)
@@ -7142,17 +7156,6 @@ def repeat_elements(x, rep, axis=0):
     x_reshape = _cal_reshape(x_shape, rep, axis)
     x_rep = reshape_(x_expand, x_reshape)
     return x_rep
-
-
-@_primexpr
-def _check_sequence_mask_input_len(input_shape, prim_name=None):
-    msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-    if not input_shape:
-        raise ValueError(f"{msg_prefix} input_shape must be greater than 0, but got {input_shape}.")
-    # broadcast only supports 7d shape
-    shape_size = len(input_shape)
-    if shape_size >= 7:
-        raise ValueError(f"{msg_prefix} dimension of input_shape must be less than 7, but got {shape_size}d.")
 
 
 def sequence_mask(lengths, maxlen=None):
@@ -7208,7 +7211,6 @@ def sequence_mask(lengths, maxlen=None):
           [ True  True  True  True ]]]
     """
     const_utils.check_type_valid(ops.dtype(lengths), [mstype.int64, mstype.int32], 'lengths')
-    _check_sequence_mask_input_len(shape_(lengths), "sequence_mask")
 
     if maxlen is None:
         flatten_data = reshape_(lengths, (-1,))

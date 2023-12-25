@@ -95,7 +95,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
     const auto &shape = abs->GetShape();
     const auto &type = abs->GetType();
-    const auto &value = abs->GetValueTrack();
+    const auto &value = abs->GetValue();
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     device_address->set_from_persistent_mem(true);
@@ -105,7 +105,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     }
     MS_LOG(DEBUG) << "Create input " << abs->ToString() << " device address for " << index
                   << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()
-                  << ", Value: " << (value ? value->ToString() : "nullptr");
+                  << ", Value: " << (value ? value->ToString() : "nullptr") << " device address:" << device_address;
     return device_address;
   }
 

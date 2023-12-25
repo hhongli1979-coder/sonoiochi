@@ -526,7 +526,11 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     auto lambda_node = python_adapter::GetPyObjAttr(node, "value");
     if (py::isinstance<py::none>(lambda_node) || ast_->GetNodeType(lambda_node)->node_name() != lambda_name) {
       MS_INTERNAL_EXCEPTION(TypeError) << "Parse Lambda Function Fail. Node type must be Lambda, but got "
-                                       << ast_->GetNodeType(lambda_node)->node_name() << ".";
+                                       << ast_->GetNodeType(lambda_node)->node_name() << ". Please check lambda"
+                                       << " expression to make sure it is defined on a separate line.\n For example, "
+                                       << "the code 'func = nn.ReLU() if y < 1 else lambda x: x + 1' rewritten as\n"
+                                       << "'if y < 1:\n    func = nn.ReLU()\nelse:\n    func = lambda x: x + 1\n'"
+                                       << "will solve the problem.";
     }
     fn_block = ParseLambdaFunction(lambda_node);
   }
@@ -3915,7 +3919,7 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
                               << trace::GetDebugInfoStr(value_node->debug_info());
     }
     auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
-    if (py::hasattr(obj, "__cell_as_list__") || py::hasattr(obj, "__cell_as_dict__")) {
+    if (py::hasattr(obj, PYTHON_CELL_AS_LIST) || py::hasattr(obj, PYTHON_CELL_AS_DICT)) {
       MS_EXCEPTION(TypeError) << "CellList or CellDict object " << py::str(obj).cast<std::string>()
                               << " is not support to do assign subscript.";
     }

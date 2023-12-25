@@ -2,19 +2,22 @@ MS_LOG(DEBUG) << op_name() << " call start";
 
 InferOutput(${call_args});
 
-// Create device address for inputs and outputs
+${tensor_list_convert}
+
+// Create device address for input tensors
 ${create_input_address}
 ${inplace_process}
+// Create device address for output tensors
 PyBoostUtils::PrepareOpOutputs(device_context_, outputs_);
 
 // Async
 auto op = get_op();
 PyBoostUtils::DispatchRun(
-std::make_shared<pynative::PyBoostDeviceTask>([this, op, ${call_args}]() {
+std::make_shared<pynative::PyBoostDeviceTask>([this, op, ${call_args_with_tensor}]() {
   auto device_context = op->device_context();
   const auto &outputs = op->outputs();
 
-  // Create device address for input tensors
+  // Malloc for input tensors
   ${malloc_inputs}
   // Malloc for output tensors
   PyBoostUtils::MallocOpOutputs(device_context, outputs);
@@ -24,10 +27,10 @@ std::make_shared<pynative::PyBoostDeviceTask>([this, op, ${call_args}]() {
 
   // Get outputs kernel tensors
   const auto &output_address_info =
-    PyBoostUtils::GetKernelTensors(device_context, {op->output_abs()}, outputs);
+    PyBoostUtils::GetAddressInfo(device_context, {op->output_abs()}, outputs);
 
   // KernelMod init
-  auto kernel_mod = PyBoostUtils::CreateKernelMod(primitive(), op_name(), op->device_context(),
+  auto kernel_mod = PyBoostUtils::CreateKernelMod(primitive(), primitive()->name(), op->device_context(),
                                                   input_address_info.first, output_address_info.first);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   // KernelMod resize

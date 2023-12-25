@@ -40,7 +40,12 @@ using OpApiUtil = transform::OpApiUtil;
 
 class EmptyKernelTensor {
  public:
-  EmptyKernelTensor() { tensor_ = new KernelTensor(); }
+  EmptyKernelTensor() {
+    tensor_ = new KernelTensor();
+    auto tensor_shape = std::make_shared<abstract::TensorShape>();
+    tensor_shape->SetShapeVector({0});
+    tensor_->SetShape(tensor_shape);
+  }
   ~EmptyKernelTensor() { delete tensor_; }
   void set_dtype_id(TypeId dtype_id) { tensor_->set_dtype_id(dtype_id); }
   KernelTensor *get() const { return tensor_; }
@@ -73,8 +78,6 @@ class AclnnKernelMod : public KernelMod {
 
   void RunOp(void *stream_ptr, const std::vector<KernelTensor *> &workspace);
   void RunOpSync(void *stream_ptr, const std::vector<KernelTensor *> &workspace);
-
-  void SetDTypes(const std::string &op_name);
 
  protected:
   template <size_t N, std::size_t... Is>
@@ -115,8 +118,6 @@ class AclnnKernelMod : public KernelMod {
 
   aclOpExecutor *executor_{nullptr};
   CallBackFunc release_func_{nullptr};
-  std::vector<mindspore::ops::OP_DTYPE> inputs_dtypes_;
-  std::vector<mindspore::ops::OP_DTYPE> outputs_dtypes_;
   std::string op_type_;
 };
 
