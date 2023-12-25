@@ -75,6 +75,7 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
     MS_LOG(WARNING) << "wyc branch 0";
     sess_ = options.sess_ptr;
   } else {
+    MS_LOG(WARNING) << "wyc branch 0.5";
 #if (defined ENABLE_D) || (defined ENABLE_LITE_ACL)
     if (ms_context->backend_policy() == "ge") {
       MS_LOG(WARNING) << "wyc branch 1";
@@ -84,6 +85,7 @@ GraphRunner::GraphRunner(const GraphRunnerOptions &options)
       }
     }
 #endif
+    MS_LOG(WARNING) << "wyc branch 1.5";
   }
 
   std::vector<DfGraphWrapperPtr> wrappers = graph_manager_.GetAllGraphs();
