@@ -19,6 +19,7 @@
 #include <string>
 #include <vector>
 #include <algorithm>
+#include <unordered_set>
 
 #include "include/common/utils/utils.h"
 #include "utils/check_convert_utils.h"
@@ -467,6 +468,17 @@ std::string GetOpIOFormat(const AnfNodePtr &anf) {
       return ops::GetValueWithCheck<std::string>(format);
     }
   }
+
+  const size_t VecSizeOne = 1;
+  const int64_t shapeSizeFour = 4;
+  auto &inputs = node->inputs();
+  if (std::any_of(inputs.begin() + 1, inputs.end(), [](auto &node_input) {
+        auto &shape = dyn_cast<abstract::Shape>(node_input->Shape())->shape();
+        return shape.size() == VecSizeOne && shape[0] > shapeSizeFour;
+      })) {
+    return kOpFormat_DEFAULT;
+  }
+
   return iter->second;
 }
 }  // namespace transform
