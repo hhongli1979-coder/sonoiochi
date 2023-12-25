@@ -3335,7 +3335,9 @@ void DfGraphConvertor::ConvertTopK(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_LOG(INFO) << "Convert TopK second input's type from int64 to int32.";
   auto value_ptr = node->input(2)->cast<ValueNodePtr>();
-  MS_EXCEPTION_IF_NULL(value_ptr);
+  if (value_ptr == nullptr) {
+    return;
+  }
   auto input_value = value_ptr->value();
   MS_EXCEPTION_IF_NULL(input_value);
   if (input_value->isa<tensor::Tensor>()) {
