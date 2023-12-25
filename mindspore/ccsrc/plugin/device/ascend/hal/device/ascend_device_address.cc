@@ -539,7 +539,8 @@ bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size
   }
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   if (DeviceAddress::format() == kOpFormat_NCHW || DeviceAddress::format() == kOpFormat_DEFAULT ||
-      DeviceAddress::format() == kOpFormat_NCDHW || DeviceAddress::format() == format) {
+      DeviceAddress::format() == kOpFormat_NCDHW || DeviceAddress::format() == format ||
+      DeviceAddress::format() == kOpFormat_ND) {
     if (type_id() == type) {
       CopyHostToDevice(host_ptr, size);
       sync_ok = true;

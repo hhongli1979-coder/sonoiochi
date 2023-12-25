@@ -17,6 +17,7 @@
 #include "kernel/pyboost/py_boost_utils.h"
 #include <algorithm>
 #include <utility>
+#include <set>
 #include <unordered_map>
 #include "kernel/common_utils.h"
 #include "kernel/kernel_mod_cache.h"
@@ -28,6 +29,7 @@
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/pyboost/ops/cast.h"
 #include "mindspore/core/ops/array_ops.h"
+#include "kernel/pyboost/auto_generate/identity.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,7 +38,11 @@ using DeviceAddressPromisePtr = pynative::DeviceAddressPromisePtr;
 using DeviceAddressPromise = pynative::DeviceAddressPromise;
 using DeviceAddressFutureDataPtr = pynative::DeviceAddressFutureDataPtr;
 using DeviceAddressFuture = pynative::DeviceAddressFuture;
-
+bool CheckDefaultSupportFormat(const string &format) {
+  static std::set<std::string> default_support = {kOpFormat_DEFAULT, kOpFormat_ND,    kOpFormat_NCHW,
+                                                  kOpFormat_NHWC,    kOpFormat_NDHWC, kOpFormat_NCDHW};
+  return default_support.find(format) != default_support.end();
+}
 void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                      runtime::ProfilerEvent::kPyBoostCreateOutputTensor,
@@ -491,6 +497,65 @@ std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor
     (void)output_tensors.emplace_back(output);
   }
   return output_tensors;
+}
+
+bool PyBoostUtils::BaseFormatToNDCast(const tensor::TensorPtr &tensor) {
+  if (tensor->device_address() == nullptr) {
+    return true;
+  }
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto &format = device_address->format();
+  if (format == kOpFormat_ND) {
+    return true;
+  } else if (CheckDefaultSupportFormat(format)) {
+    device_address->set_format(kOpFormat_ND);
+    MS_LOG(DEBUG) << "Set " << tensor->id() << " device_address format " << format << " to ND";
+    return true;
+  }
+  return false;
+}
+
+tensor::TensorPtr RunIdentityAclOp(const tensor::TensorPtr &input_x) {
+  const auto &op = CREATE_PYBOOST_OP(Identity, "Ascend");
+  op->set_primitive(prim::kPrimIdentity);
+  return op->Call(input_x);
+}
+
+tensor::TensorPtr PyBoostUtils::SpecialFormatToNDCast(const tensor::TensorPtr &tensor) {
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto &format = device_address->format();
+  if (!CheckDefaultSupportFormat(format)) {
+    MS_LOG(DEBUG) << "Set " << tensor->id() << " device_address format " << format << " to ND";
+    const auto &output = RunIdentityAclOp(tensor);
+    (void)BaseFormatToNDCast(output);
+    return output;
+  }
+  MS_LOG(EXCEPTION) << "tensor isn't SpecialFormat";
+}
+
+tensor::TensorPtr PyBoostUtils::PyboostNPUFormatCastImpl(const tensor::TensorPtr &tensor) {
+  if (!BaseFormatToNDCast(tensor)) {
+    return SpecialFormatToNDCast(tensor);
+  }
+  return tensor;
+}
+
+ValueTuplePtr PyBoostUtils::PyboostNPUFormatCastImpl(const ValueTuplePtr &tensor_tuple) {
+  size_t tuple_size = tensor_tuple->size();
+  const auto &value_tuple = tensor_tuple->value();
+  ValuePtrList result(tuple_size, nullptr);
+  for (size_t i = 0; i < tuple_size; i++) {
+    if (value_tuple[i]->isa<tensor::Tensor>()) {
+      auto tensor = std::dynamic_pointer_cast<tensor::Tensor>(value_tuple[i]);
+      auto tensor_nd = PyboostNPUFormatCastImpl(tensor);
+      result[i] = tensor_nd;
+      continue;
+    }
+    result[i] = value_tuple[i];
+  }
+  return std::make_shared<ValueTuple>(result);
 }
 }  // namespace pyboost
 }  // namespace kernel

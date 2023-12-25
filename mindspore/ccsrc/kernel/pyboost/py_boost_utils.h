@@ -166,6 +166,26 @@ class BACKEND_EXPORT PyBoostUtils {
     MS_LOG(DEBUG) << "Convert TensorList to ValueTuple " << result->ToString();
     return result;
   }
+
+  static tensor::TensorPtr SpecialFormatToNDCast(const tensor::TensorPtr &tensor);
+  static bool BaseFormatToNDCast(const tensor::TensorPtr &tensor);
+
+  static tensor::TensorPtr PyboostNPUFormatCastImpl(const tensor::TensorPtr &tensor);
+  static ValueTuplePtr PyboostNPUFormatCastImpl(const ValueTuplePtr &tensor_tuple);
+  template <typename T>
+  static T PyboostNPUFormatCastImpl(const T &t) {
+    MS_EXCEPTION_IF_NULL(t);
+    return t;
+  }
+
+  template <typename... T>
+  static auto PyboostNPUFormatCast(const std::string &device_target, const T &... args) {
+    if (device_target == "Ascend") {
+      return std::make_tuple(PyboostNPUFormatCastImpl(args)...);
+    } else {
+      return std::make_tuple(args...);
+    }
+  }
 };
 
 template <typename T>
