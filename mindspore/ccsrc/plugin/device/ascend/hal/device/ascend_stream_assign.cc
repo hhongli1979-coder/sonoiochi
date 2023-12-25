@@ -59,6 +59,8 @@ constexpr auto kAttrStreamID = "stream_id";
 constexpr uint32_t kHcomSecondaryStreamNum = 3;
 constexpr uint32_t kReservedStreamNum = 40;
 
+constexpr uint32_t kTaskNumPerHcomNodeAllGather = 250;
+constexpr uint32_t kTaskNumPerHcomNodeReduceScatter = 300;
 constexpr uint32_t kTaskNumPerHcomNode = 300;
 constexpr uint32_t kTaskNumPerWorldHcomNode = 350;
 constexpr uint32_t kTaskNumPerSameServerHcomNode = 125;
@@ -245,11 +247,26 @@ uint32_t AscendStreamAssign::GetHcomTaskNum(const CNodePtr &cnode) {
     MS_LOG(EXCEPTION) << "Hcom node " << cnode->fullname_with_scope() << " has no group attribute.";
   }
 
+  auto task_per_hcom_node = kTaskNumPerHcomNode;
+  if (IsPrimitiveCNode(cnode, prim::kPrimAllGather) || IsPrimitiveCNode(cnode, prim::kPrimReduceScatter)) {
+    auto redundancy_str = common::GetEnv("MS_DEV_HCOM_REDUNDANCY_TASK_NUM");
+    size_t redundancy = 0;
+    if (!redundancy_str.empty()) {
+      std::stringstream stream;
+      stream << redundancy_str;
+      stream >> redundancy;
+    }
+    MS_LOG(DEBUG) << "===debug===MS_DEV_HCOM_REDUNDANCY_TASK_NUM is " << redundancy;
+    task_per_hcom_node = kTaskNumPerHcomNodeAllGather + redundancy;
+    task_per_hcom_node = kTaskNumPerHcomNodeAllGather;
+  }
+
   auto rank_ids = common::AnfAlgo::HasNodeAttr(kAttrGroupRankIds, cnode)
                     ? common::AnfAlgo::GetNodeAttr<std::vector<uint32_t>>(cnode, kAttrGroupRankIds)
                     : std::vector<uint32_t>();
   if (rank_ids.empty()) {
-    return kTaskNumPerHcomNode;
+    //    return kTaskNumPerHcomNode;
+    return task_per_hcom_node;
   }
 
   uint32_t device_num = 0;
@@ -262,7 +279,8 @@ uint32_t AscendStreamAssign::GetHcomTaskNum(const CNodePtr &cnode) {
       return kTaskNumPerWorldHcomNode;
     }
 
-    return kTaskNumPerHcomNode;
+    //    return kTaskNumPerHcomNode;
+    return task_per_hcom_node;
   }
 
   if (hccl::HcclAdapter::GetInstance().IsSameServer(rank_ids)) {
@@ -270,7 +288,8 @@ uint32_t AscendStreamAssign::GetHcomTaskNum(const CNodePtr &cnode) {
   } else if (rank_ids.size() == static_cast<size_t>(device_num) && device_num >= kDeviceNumThreshold) {
     return kTaskNumPerWorldHcomNode;
   }
-  return kTaskNumPerHcomNode;
+  //  return kTaskNumPerHcomNode;
+  return task_per_hcom_node;
 }
 
 void AscendStreamAssign::GetMaxStreamTaskNum() {
@@ -1021,7 +1040,16 @@ void AscendStreamAssign::AssignAllNodesStream(const NotNull<KernelGraphPtr> &gra
   auto iter = graph_stream_num_.begin();
   auto device_id = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto runtime_core = AscendRuntimeManager::Instance().GetAscendRuntime(kAscendVM, device_id);
-  while (total_stream_num > max_stream_count_ - kReservedStreamNum) {
+  auto reserved_stream_num = kReservedStreamNum;
+  auto reserved_stream_str = common::GetEnv("MS_DEV_RESERVED_STREAM_NUM");
+  if (!reserved_stream_str.empty()) {
+    std::stringstream stream;
+    stream << reserved_stream_str;
+    stream >> reserved_stream_num;
+  }
+  MS_LOG(DEBUG) << "===debug===MS_DEV_RESERVED_STREAM_NUM is " << reserved_stream_num;
+
+  while (total_stream_num > max_stream_count_ - reserved_stream_num) {
     if (iter == graph_stream_num_.end()) {
       MS_LOG(EXCEPTION) << "Stream isn't enough! Total stream number " << total_stream_num << " exceeds the limit of "
                         << max_stream_count_

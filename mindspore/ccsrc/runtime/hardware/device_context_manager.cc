@@ -204,6 +204,7 @@ bool TestLoadDynamicLib(const std::string &plugin_file, std::string *err_msg) {
     void *handle = dlopen(plugin_file.c_str(), RTLD_LAZY | RTLD_LOCAL);
     if (handle == nullptr) {
       std::string err_msg_str = GetDlErrorMsg();
+      std::cout << "==========debug=========err_msg_str: " << err_msg_str;
       auto ret = write(pipe_fd[1], err_msg_str.c_str(), err_msg_str.size());
       (void)ret;  // write(...) has __wur attr, get return value to make compiler happy.
       exit(-1);

@@ -77,6 +77,9 @@ class OperatorInfo {
     stage_device_list_ = g_device_manager->GetDeviceListInThisStage();
     stage_device_size_ = SizeToLong(stage_device_list_.size());
     cnode_ = nullptr;
+    if (attrs_.find("repeated_num_in_dev_matrix_right") != attrs_.end()) {
+      set_repeated_num_in_dev_matrix_right(GetValue<bool>(attrs_["repeated_num_in_dev_matrix_right"]));
+    }
   }
 
   virtual ~OperatorInfo() = default;
@@ -222,7 +225,10 @@ class OperatorInfo {
   void set_auto_parallel(bool is_auto_parallel) { is_auto_parallel_ = is_auto_parallel; }
   void set_assigned_parallel(bool is_assigned_parallel) { is_assigned_parallel_ = is_assigned_parallel; }
   bool repeated_num_in_dev_matrix_right() const { return repeated_num_in_dev_matrix_right_; }
-  void set_repeated_num_in_dev_matrix_right(bool is_right) { repeated_num_in_dev_matrix_right_ = is_right; }
+  void set_repeated_num_in_dev_matrix_right(bool is_right) {
+    MS_LOG(ERROR) << "======debug======For " << name_ << ", setting repeated_num_in_dev_matrix_right to " << is_right;
+    repeated_num_in_dev_matrix_right_ = is_right;
+  }
 
   // Key for user data.
   constexpr static char key[] = "OpInfo";
