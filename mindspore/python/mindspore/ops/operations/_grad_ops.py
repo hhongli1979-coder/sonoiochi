@@ -1577,7 +1577,6 @@ class RandomGammaGrad(Primitive):
     def __init__(self):
         """Initialize RandomGammaGrad"""
         self.init_prim_io_names(inputs=['alpha', 'sample'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
 
 
 class SiLUGrad(Primitive):

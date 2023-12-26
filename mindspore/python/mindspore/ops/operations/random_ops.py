@@ -70,7 +70,6 @@ class NonDeterministicInts(Primitive):
         self.dtype = dtype
         self.add_prim_attr("max_length", 1000000)
         self.init_prim_io_names(inputs=["shape"], outputs=["output"])
-        self.add_prim_attr("side_effect_hidden", True)
         valid_values = (mstype.int32, mstype.int64, mstype.uint32, mstype.uint64)
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
 
@@ -132,7 +131,6 @@ class TruncatedNormal(Primitive):
         """Initialize TruncatedNormal"""
         self.dtype = dtype
         self.add_prim_attr("max_length", 1000000)
-        self.add_prim_attr("side_effect_hidden", True)
         self.init_prim_io_names(inputs=["shape"], outputs=["output"])
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
@@ -184,7 +182,6 @@ class StandardNormal(Primitive):
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardNormal"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -242,7 +239,6 @@ class StandardLaplace(Primitive):
     def __init__(self, seed=0, seed2=0):
         """Initialize StandardLaplace"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -299,7 +295,6 @@ class RandomGamma(Primitive):
     def __init__(self, seed=0, seed2=0):
         """Initialize Gamma"""
         self.init_prim_io_names(inputs=['shape', 'alpha'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -348,7 +343,6 @@ class LogNormalReverse(Primitive):
     @prim_attr_register
     def __init__(self, mean=1.0, std=2.0):
         """Initialize LogNormalReverse"""
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_value_type("mean", mean, [float], self.name)
         Validator.check_value_type("std", std, [float], self.name)
 
@@ -412,7 +406,6 @@ class Gamma(PrimitiveWithInfer):
         """Initialize RandomGamma"""
         self.init_prim_io_names(
             inputs=['shape', 'alpha', 'beta'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -509,7 +502,6 @@ class ParameterizedTruncatedNormal(Primitive):
         """Initialize ParameterizedTruncatedNormal"""
         self.init_prim_io_names(
             inputs=['shape', 'mean', 'stdevs', 'min', 'max'], outputs=['y'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
 
@@ -566,7 +558,6 @@ class Poisson(PrimitiveWithInfer):
     def __init__(self, seed=0, seed2=0):
         """Initialize Poisson"""
         self.init_prim_io_names(inputs=['shape', 'mean'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -647,7 +638,6 @@ class RandomPoisson(Primitive):
         self.init_prim_io_names(inputs=['shape', 'rate'], outputs=['output'])
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
-        self.add_prim_attr("side_effect_hidden", True)
         valid_values = (mstype.int64, mstype.int32,
                         mstype.float16, mstype.float32, mstype.float64)
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
@@ -715,7 +705,6 @@ class UniformInt(Primitive):
         """Initialize UniformInt"""
         self.init_prim_io_names(
             inputs=['shape', 'minval', 'maxval'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -771,7 +760,6 @@ class UniformReal(Primitive):
     def __init__(self, seed=0, seed2=0):
         """Initialize UniformReal"""
         self.init_prim_io_names(inputs=['shape'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -830,7 +818,6 @@ class RandomChoiceWithMask(Primitive):
         Validator.check_positive_int(count, "count", self.name)
         Validator.check_value_type('seed', seed, [int], self.name)
         Validator.check_value_type('seed2', seed2, [int], self.name)
-        self.add_prim_attr("side_effect_hidden", True)
 
 
 class RandomCategorical(PrimitiveWithInfer):
@@ -886,7 +873,6 @@ class RandomCategorical(PrimitiveWithInfer):
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
         self.init_prim_io_names(inputs=['logits', 'num_samples', 'seed'],
                                 outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
 
 
 class Multinomial(Primitive):
@@ -948,7 +934,6 @@ class Multinomial(Primitive):
         Validator.check_value_type("dtype", dtype, [mstype.Type], self.name)
         valid_values = (mstype.int64, mstype.int32)
         Validator.check_type_name("dtype", dtype, valid_values, self.name)
-        self.add_prim_attr("side_effect_hidden", True)
 
 
 class MultinomialWithReplacement(Primitive):
@@ -1001,7 +986,6 @@ class MultinomialWithReplacement(Primitive):
         Validator.check_non_negative_int(numsamples, "numsamples", self.name)
         Validator.check_value_type("replacement", replacement, [bool], self.name)
         self.init_prim_io_names(inputs=['x', 'seed', 'offset'], outputs=['y'])
-        self.add_prim_attr("side_effect_hidden", True)
 
 
 class UniformCandidateSampler(Primitive):
@@ -1075,7 +1059,6 @@ class UniformCandidateSampler(Primitive):
                             "value of range_max", range_max, Validator.LE, self.name)
         Validator.check("value of seed", seed, '', 0, Validator.GE, self.name)
         self.num_sampled = num_sampled
-        self.add_prim_attr("side_effect_hidden", True)
 
 
 class LogUniformCandidateSampler(Primitive):
@@ -1146,7 +1129,7 @@ class LogUniformCandidateSampler(Primitive):
         self.range_max = range_max
         self.unique = unique
         self.seed = Validator.check_number("seed", seed, 0, Validator.GE, self.name)
-        self.add_prim_attr("side_effect_hidden", True)
+
 
 
 class RandomShuffle(Primitive):
@@ -1193,7 +1176,6 @@ class RandomShuffle(Primitive):
     def __init__(self, seed=0, seed2=0):
         """Initialize RandomShuffle"""
         self.init_prim_io_names(inputs=['input_x'], outputs=['output'])
-        self.add_prim_attr("side_effect_hidden", True)
         Validator.check_non_negative_int(seed, "seed", self.name)
         Validator.check_non_negative_int(seed2, "seed2", self.name)
 
@@ -1240,4 +1222,3 @@ class Uniform(Primitive):
         Validator.check('minval', minval, 'maxval', maxval, Validator.LE, self.name)
         Validator.check_non_negative_float(minval, "minval", self.name)
         Validator.check_non_negative_float(maxval, "maxval", self.name)
-        self.add_prim_attr("side_effect_hidden", True)
