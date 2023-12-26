@@ -176,8 +176,11 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
     if (common::GetEnv("MS_ENABLE_FORMAT_MODE") == "1") {
       options["ge.exec.formatMode"] = "1";
     }
+    MS_LOG(WARNING) << "wyc log 0";
     sess = transform::NewSession(options);
+    MS_LOG(WARNING) << "wyc log 1";
     transform::SetGeSession(sess);
+    MS_LOG(WARNING) << "wyc log 2";
   }
 
   transform::GraphRunnerOptions options;
@@ -185,8 +188,15 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
   if (ms_context->EnableAoeOnline()) {
     transform::DfGraphManager::GetInstance().AoeGeGraph();
   }
+  MS_LOG(WARNING) << "wyc log 3";
+  if (options.sess_ptr != nullptr) {
+    MS_LOG(WARNING) << "wyc log 4";
+  }
+  MS_LOG(WARNING) << "wyc log 5";
   auto graph_runner = transform::NewGraphRunner(options);
+  MS_LOG(WARNING) << "wyc log 6";
   transform::SetGraphRunner(graph_runner);
+  MS_LOG(WARNING) << "wyc log 7";
 }
 
 bool GeDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
