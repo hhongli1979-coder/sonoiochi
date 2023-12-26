@@ -1,0 +1,3 @@
+#operator tuple_to_tensor
+tuple_to_tensor : args : input_tuple : dtype : tuple[number] dtype : dtype : int arg_handler : dtype_to_enum default
+    : None returns : output : dtype : tensor class : disable : false function : disable : false

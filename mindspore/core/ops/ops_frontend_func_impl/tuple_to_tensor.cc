@@ -13,11 +13,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
-#include <set>
-#include <string>
-#include <vector>
 
+#include "ops/ops_func_impl/tuple_to_tensor.h"
+#include "ops/ops_frontend_func_impl.h"
+#include "ops/auto_generate/gen_ops_name.h"
+#include <utility>
+#include <memory>
+#include "ops/op_utils.h"
+#include "ir/dtype.h"
+#include "ir/dtype/number.h"
+#include "ir/dtype/type.h"
+#include "ops/op_name.h"
+#include "utils/check_convert_utils.h"
+#include "include/backend/op_evaluator.h"
+#include "kernel/kernel.h"
+#include "utils/ms_context.h"
 #include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
@@ -25,8 +35,6 @@
 #include "abstract/param_validator.h"
 #include "base/base.h"
 #include "ir/anf.h"
-#include "ir/dtype/number.h"
-#include "ir/dtype/type.h"
 #include "ir/primitive.h"
 #include "mindapi/base/shape_vector.h"
 #include "mindapi/src/helper.h"
@@ -35,20 +43,20 @@
 #include "ops/base_operator.h"
 #include "ops/list_to_tensor.h"
 #include "ops/primitive_c.h"
-#include "ops/tuple_to_tensor.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace ops {
+namespace {
+constexpr auto kTupleToTensor = "TupleToTensor";
 tensor::TensorPtr CreateEmptyTupleTensorByType(const TypePtr &data_type) {
   std::vector<int64_t> tensor_shape = {0};
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(data_type->type_id(), tensor_shape);
   MS_EXCEPTION_IF_NULL(tensor);
   return tensor;
 }
-
 template <typename T, typename S>
 tensor::TensorPtr CreateTensorByTupleCast(const std::vector<T> &values, const TypePtr &type_ptr,
                                           const size_t data_len) {
@@ -67,7 +75,6 @@ tensor::TensorPtr CreateTensorByTupleCast(const std::vector<T> &values, const Ty
   }
   return tensor;
 }
-
 template <typename T>
 tensor::TensorPtr CreateTensorWithValueTuple(const ValueSequencePtr &value_tuple, const TypePtr &type_ptr,
                                              const size_t data_len) {
@@ -132,37 +139,57 @@ tensor::TensorPtr SeqToTensorByType(const ValueSequencePtr &value_tuple, const T
   }
   return tensor;
 }
-class SequenceToTensorInfer : public abstract::OpInferBase {
+}  // namespace
+class TupleToTensorFrontendFuncImpl : public OpFrontendFuncImpl {
  public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
-    auto seq_input = input_args[0];
-    ShapeVector shape;
-    if (seq_input->GetShape()->isa<abstract::DynamicSequenceShape>()) {
-      // For list/tuple with dynamic len, convert to a dynamic tensor.
-      return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeDimAny});
-    }
-    auto seq_shape = seq_input->GetShape()->cast<abstract::SequenceShapePtr>();
-    MS_EXCEPTION_IF_NULL(seq_shape);
-    return std::make_shared<abstract::Shape>(ShapeVector{SizeToLong(seq_shape->size())});
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
+  ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     MS_EXCEPTION_IF_NULL(primitive);
     auto prim_name = primitive->name();
-    const int64_t input_len = 1;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_len,
+    constexpr int64_t input_len = 2;
+    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len,
                                              prim_name);
+    auto elem = abstract::CheckArg<abstract::AbstractSequence>(prim_name, input_args, 0);
+    auto elem_value = elem->GetValue();
+    if (elem_value->ContainsValueAny()) {
+      return nullptr;
+    }
+    auto type_abs = abstract::CheckArg<abstract::AbstractType>(prim_name, input_args, 1);
+    auto dst_type = type_abs->GetValue()->cast<TypePtr>();
+    MS_EXCEPTION_IF_NULL(dst_type);
+    auto value_tuple = elem_value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(value_tuple);
+    return SeqToTensorByType(value_tuple, dst_type);
+  }
+};
+REGISTER_PRIMITIVE_FUNCTION_FRONTEND_FUNC_IMPL(kTupleToTensor, TupleToTensorFrontendFuncImpl);
+
+BaseShapePtr TupleToTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                               const std::vector<AbstractBasePtr> &input_args) const {
+  auto seq_input = input_args[kInputIndex0];
+  if (seq_input->GetShape()->isa<abstract::DynamicSequenceShape>()) {
+    // For list/tuple with dynamic len, convert to a dynamic tensor.
+    return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::Shape::kShapeDimAny});
+  }
+  auto seq_shape = seq_input->GetShape()->cast<abstract::SequenceShapePtr>();
+  MS_EXCEPTION_IF_NULL(seq_shape);
+  return std::make_shared<abstract::Shape>(ShapeVector{SizeToLong(seq_shape->size())});
+}
+TypePtr TupleToTensorFuncImpl::InferType(const PrimitivePtr &primitive,
+                                         const std::vector<AbstractBasePtr> &input_args) const {
+  MS_EXCEPTION_IF_NULL(primitive);
+  auto prim_name = primitive->name();
+  const int64_t input_len = 2;
+  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kGreaterEqual, input_len,
+                                           prim_name);
+  if (input_args[kInputIndex1]->GetType()->isa<TypeNone>()) {
     auto elem = input_args[0];
     if (!CheckAndConvertUtils::IsSequence(elem)) {
       MS_EXCEPTION(TypeError) << "For '" << prim_name
                               << "', the input should be sequence but got: " << elem->ToString();
     }
-
     auto attr = primitive->GetAttr("dtype");
     if (attr == nullptr) {
-      auto type_abs = abstract::CheckArg<abstract::AbstractType>(prim_name, input_args, 1);
+      auto type_abs = abstract::CheckArg<abstract::AbstractType>(prim_name, input_args, kInputIndex1);
       attr = type_abs->GetValue();
       MS_EXCEPTION_IF_NULL(attr);
     }
@@ -183,29 +210,14 @@ class SequenceToTensorInfer : public abstract::OpInferBase {
     (void)CheckAndConvertUtils::CheckSubClass("dtype", dst_type, valid_types, prim_name);
     return dst_type;
   }
+  auto dtype_ptr = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
+  MS_CHECK_VALUE(dtype_ptr.has_value(), primitive->name() + " error: dtype input should has valid value.");
+  auto type = TypeIdToType(static_cast<TypeId>(dtype_ptr.value()));
+  MS_CHECK_VALUE(type == kInt32 || type == kInt64 || type == kFloat32 || type == kFloat64,
+                 primitive->name() + " error: dtype should be " + kInt32->ToString() + " or " + kInt64->ToString() +
+                   " but got " + type->ToString());
+  return std::make_shared<TensorType>(type);
+}
 
-  ValuePtr InferValue(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    MS_EXCEPTION_IF_NULL(primitive);
-    auto prim_name = primitive->name();
-    constexpr int64_t input_len = 2;
-    (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len,
-                                             prim_name);
-    auto elem = abstract::CheckArg<abstract::AbstractSequence>(prim_name, input_args, 0);
-    auto elem_value = elem->GetValue();
-    if (elem_value->ContainsValueAny()) {
-      return nullptr;
-    }
-    auto type_abs = abstract::CheckArg<abstract::AbstractType>(prim_name, input_args, 1);
-    auto dst_type = type_abs->GetValue()->cast<TypePtr>();
-    MS_EXCEPTION_IF_NULL(dst_type);
-    auto value_tuple = elem_value->cast<ValueSequencePtr>();
-    MS_EXCEPTION_IF_NULL(value_tuple);
-    return SeqToTensorByType(value_tuple, dst_type);
-  }
-};
-MIND_API_OPERATOR_IMPL(ListToTensor, BaseOperator);
-MIND_API_OPERATOR_IMPL(TupleToTensor, BaseOperator);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(ListToTensor, prim::kPrimListToTensor, SequenceToTensorInfer, true);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(TupleToTensor, prim::kPrimTupleToTensor, SequenceToTensorInfer, true);
 }  // namespace ops
 }  // namespace mindspore
