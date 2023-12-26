@@ -242,7 +242,7 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
     output_reshape_types.assign(output_num, "");
     for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); i++) {
       auto input_format = AnfAlgo::GetPrevNodeOutputFormat(kernel, i);
-      if (!transform::AclHelper::CheckDefaultSupportFormat(input_format)) {
+      if ((!transform::AclHelper::CheckDefaultSupportFormat(input_format)) && (kernel_type != HCCL_KERNEL)) {
         MS_LOG(EXCEPTION) << "Aicpu kernel input not support this format: " << input_format
                           << ", kernel: " << kernel->fullname_with_scope() << ", input idx: " << i;
       }
@@ -296,6 +296,9 @@ void GenerateKernelBuildInfo(const AnfNodePtr &kernel, const KernelType &kernel_
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
+    if (AnfAlgo::GetKernelMod(kernel)) {
+      continue;
+    }
     kernel::KernelModPtr kernel_mod_ptr = nullptr;
     if (AnfAlgo::GetKernelType(kernel) == KernelType::ACL_KERNEL) {
       kernel_mod_ptr = kernel::AclOpBuild(kernel);
@@ -348,7 +351,6 @@ void GeKernelExecutor::Initialize() {
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
-  // not check graph executor, may use in ascend device context
   initialized_ = true;
 }
 
@@ -376,7 +378,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // GE graph run mode do optimize in ProcessBeforeRun
-  if (kernel_graph->is_graph_run_mode() && common::IsEnableRefMode()) {
+  if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
     return;
   }
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 0);
@@ -401,7 +403,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
                                       MS_EXCEPTION_IF_NULL(item);
                                       return item->IsSimilarityKernelBuildInfo(*build_info);
                                     });
-      if (!find_valid) {
+      if ((!find_valid) && (kernel_type != HCCL_KERNEL)) {
         MS_EXCEPTION(TypeError) << "Invalid Kernel Build Info! Kernel type: " << kernel::KernelTypeLabel(kernel_type)
                                 << ", node: " << kernel->fullname_with_scope()
                                 << KernelSelectDebugString(build_info, kernel_info_list);
@@ -413,7 +415,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
 }
 
 void GeKernelExecutor::CreateKernel(const std::vector<CNodePtr> &nodes) const {
-  if (!nodes.empty() && common::IsEnableRefMode()) {
+  if (!nodes.empty() && IsEnableRefMode()) {
     auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(nodes[0]->func_graph());
     MS_EXCEPTION_IF_NULL(kernel_graph);
     // Not create kernel when use GE
@@ -450,7 +452,7 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
 
   // use GE
-  if (kernel_graph->is_graph_run_mode() && common::IsEnableRefMode()) {
+  if (kernel_graph->is_graph_run_mode() && IsEnableRefMode()) {
     if (GraphWithNoRealKernel(kernel_graph)) {
       return;
     }
@@ -482,8 +484,6 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
 
   // load aicpu so
   LaunchDeviceLibrary();
-  // build kernel mod
-  CreateKernel(nodes);
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 1);
 }
 
@@ -540,6 +540,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
   }
   MS_EXCEPTION_IF_NULL(stream);
+  bool is_dynamic_shape_skip_execute = AnfAlgo::IsDynamicShapeSkipExecute(kernel);
+  if (is_dynamic_shape_skip_execute) {
+    nop_op_to_memcpy_.insert(kernel);
+  }
 #ifdef ENABLE_DEBUGGER
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
     auto register_dumper = debug::OverflowDumper::GetInstance(kAscendDevice);
@@ -636,6 +640,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
     }
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
+      res_manager_->ResetStreamAndCtx();
       return false;
     }
   }
