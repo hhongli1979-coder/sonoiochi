@@ -1725,6 +1725,14 @@ static py::object CopyPyFunc(const py::object &o, const std::string &parent) {
   return py::reinterpret_steal<py::object>(new_func);
 }
 
+ValueNode *GetSelfFromMethod(ValueNode *method) {
+  if (method->GetOpcode() != LOAD_ATTR) {
+    return nullptr;
+  }
+  ValueNode *self = method->input(0);
+  return self;
+}
+
 bool GraphBuilder::ReplaceCall(CallNode *call_node, const py::object &new_func) {
   if (call_node->GetOpcode() == CALL_FUNCTION_EX && call_node->input(1)->GetOpcode() != BUILD_TUPLE) {
     // dynamic length variable arguments, user-defined unpack sequence
@@ -1746,13 +1754,16 @@ bool GraphBuilder::ReplaceCall(CallNode *call_node, const py::object &new_func) 
   ValueNode *self = nullptr;
   AObject::Type func_type = call_node->input(0)->GetVobj()->GetType();
   if (func_type == AObject::kTypeBoundMethod) {
-    // new self node
-    AObject *self_info = call_node->input(0)->GetVobj()->GetAttr(ID___self__);
-    self = this->NewValueNode(self_info, LOAD_ATTR, -1, {call_node->input(0)});
-    self->SetName(GraphBuilder::ID___self__);
-    self->set_bci(call_node->bci());
-    self->SetLineNo(call_node->GetLineNo());
-    nodes.insert(nodes.end() - 1, self);
+    self = GetSelfFromMethod(call_node->input(0));
+    if (self == nullptr) {
+      // new self node
+      AObject *self_info = call_node->input(0)->GetVobj()->GetAttr(ID___self__);
+      self = this->NewValueNode(self_info, LOAD_ATTR, -1, {call_node->input(0)});
+      self->SetName(GraphBuilder::ID___self__);
+      self->set_bci(call_node->bci());
+      self->SetLineNo(call_node->GetLineNo());
+      nodes.insert(nodes.end() - 1, self);
+    }
   } else if (func_type == AObject::kTypeCell || func_type == AObject::kTypeAnyValue) {
     self = call_node->input(0);
   }
@@ -2129,16 +2140,19 @@ static ValueNode *GetBoundSelf(CallNode *call_node, AbstractNodeList *extra_oper
   auto &alloc = call_node->GetGraph()->allocator();
 
   ValueNode *self = nullptr;
-  AObject *tmp;
   switch (vo->GetType()) {
-    case AObject::kTypeBoundMethod:
-      tmp = func_val->get_attr(GraphBuilder::ID___self__);
-      self = alloc.NewNode<ValueNode>(tmp, LOAD_ATTR, -1, std::vector<ValueNode *>({func_val}));
-      self->SetName(GraphBuilder::ID___self__);
-      self->SetGraph(call_node->GetGraph());
-      call_node->AddParam(self);
-      extra_oper->push_back(self);
+    case AObject::kTypeBoundMethod: {
+      self = GetSelfFromMethod(func_val);
+      AObject *tmp = func_val->get_attr(GraphBuilder::ID___self__);
+      ValueNode *node = alloc.NewNode<ValueNode>(tmp, LOAD_ATTR, -1, std::vector<ValueNode *>({func_val}));
+      node->SetName(GraphBuilder::ID___self__);
+      node->SetGraph(call_node->GetGraph());
+      if (self == nullptr) {
+        call_node->AddParam(node);
+      }
+      extra_oper->push_back(node);
       break;
+    }
     case AObject::kTypeCell: /* fallthrough */
     case AObject::kTypeAnyValue:
       self = func_val;
