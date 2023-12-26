@@ -207,7 +207,6 @@ void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto enable_lazy_inline = ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
   if (kernel_graph->is_from_single_op()) {
     SetOperatorInfo(kernel_graph);
     SingleOpGraphOptimize(kernel_graph);
