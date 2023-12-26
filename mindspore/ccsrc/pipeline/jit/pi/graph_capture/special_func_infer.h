@@ -19,6 +19,7 @@
 #include <string>
 #include "pipeline/jit/pi/graph_capture/node.h"
 #include "pipeline/jit/pi/graph_guard/trace.h"
+#include "pipeline/jit/pi/graph_capture/graph_build.h"
 
 namespace mindspore {
 namespace jit {
@@ -30,7 +31,7 @@ bool IsFuncInWhiteList(const py::object &, std::string *key, bool bInferPrimitiv
 
 // infer the return value of special function and generate subgraph, or clear subgraph
 // return true if special function has subgraph
-bool HandleFuncInWhiteList(const std::string &, CallNode *);
+bool HandleFuncInWhiteList(const std::string &, CallNode *, GraphBuilder *);
 
 void HandleGradFuncCall(CallNode *call_node, AObject *decorated, bool sens_param);
 
