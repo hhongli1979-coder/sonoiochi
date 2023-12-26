@@ -6911,7 +6911,7 @@ def block_diag(*inputs):
         if ary.ndim == 2:
             return ary
         raise ValueError(
-            "For 'block_diag', the dimension of each elements in 'inputs' must be 0, 1, or 2, but got "
+            "For 'block_diag', the dimension of each elts in 'inputs' must be 0, 1, or 2, but got "
             f"{ary.ndim}"
         )
 

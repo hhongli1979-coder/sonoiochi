@@ -74,14 +74,13 @@ class AdamInfer : public abstract::OpInferBase {
     MS_EXCEPTION_IF_NULL(var_shape_ptr);
     MS_EXCEPTION_IF_NULL(m_shape_ptr);
     MS_EXCEPTION_IF_NULL(v_shape_ptr);
-    MS_EXCEPTION_IF_NULL(grad_shape_ptr);
     if (var_shape_ptr->IsDynamic() || m_shape_ptr->IsDynamic() || v_shape_ptr->IsDynamic() ||
         grad_shape_ptr->IsDynamic()) {
       return std::make_shared<abstract::TupleShape>(
         std::vector<abstract::BaseShapePtr>{var_shape_ptr, m_shape_ptr, v_shape_ptr});
     }
     CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, m_shape, prim_name);
-    CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, v_shape, prim_name);
+    CheckAndConvertUtils::Check("var_shssape", var_shape, kEqual, v_shape, prim_name);
     CheckAndConvertUtils::Check("var_shape", var_shape, kEqual, grad_shape, prim_name);
 
     int64_t batch_rank = 0;
