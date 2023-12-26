@@ -21,6 +21,7 @@
 #include "ir/functor.h"
 #include "ops/math_ops.h"
 #include "utils/ms_context.h"
+#include "ops/op_utils.h"
 
 namespace mindspore::expander::bprop {
 NodePtrList AddnGradFunc(BpropIRBuilder *ib) {
@@ -701,11 +702,20 @@ REG_BPROP_BUILDER("Maximum").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return MinimumMaximumGrad(ib, x, y, dout, false);
 });
 
-REG_BPROP_BUILDER("CumSum").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("CumSum").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->GetShape(x);
+  auto num_elements = x_shape.size();
   auto axis = ib->GetInput(kIndex1);
+  auto axis_value = GetValue<size_t>(axis->BuildValue());
   auto exclusive = ib->GetInput(kIndex2);
   auto reverse = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
+  constexpr const size_t One = 1;
+  // to par with standards when dim is 1 or element num of input is no greater than 1.
+  if (num_elements <= One || x_shape[axis_value] == One) {
+    return {dout, ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
+  }
   return {ib->CumSum(dout, axis, GetValue<bool>(exclusive->BuildValue()), !GetValue<bool>(reverse->BuildValue())),
           ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
 });
@@ -955,11 +965,25 @@ REG_BPROP_BUILDER("Sinc").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("CumProd").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->GetShape(x);
+  auto num_elements = std::accumulate(x_shape.begin(), x_shape.end(), static_cast<int64_t>(1),
+                                      std::multiplies<int64_t>()) auto axis = ib->GetInput(kIndex1);
   auto axis = ib->GetInput(kIndex1);
+  auto axis_value_ptr = axis->BuildValue();
+  auto axis_opt = ops::GetScalarValue<int64_t>(axis_value_ptr);
+  int64_t axis_value;
+  if (axis_opt.has_value()) {
+    auto axis_value = axis_opt.value();
+  }
   auto exclusive = ib->GetInput(kIndex2);
   auto reverse = ib->GetInput(kIndex3);
   auto out = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex5);
+  constexpr const int64_t One = 1;
+  // to par with standards when dim is 1 or element num of input is no greater than 1.
+  if (num_elements <= One || x_shape[axis_value] == One) {
+    return {dout, ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
+  }
   auto prod = ib->Emit("CumProd", {x, axis, exclusive, reverse});
   out = ib->CumSum(ib->Mul(prod, dout), axis, GetValue<bool>(exclusive->BuildValue()),
                    !GetValue<bool>(reverse->BuildValue()));
