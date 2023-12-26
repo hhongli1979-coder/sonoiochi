@@ -73,7 +73,7 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   auto opt_ge_pm = std::make_shared<PassManager>("opt_ge_pm");
   opt_ge_pm->AddPass(std::make_shared<opt::AllToAllvForGE>());
   opt_ge_pm->AddPass(std::make_shared<opt::InsertTensorMoveForHcclOpGe>());
-  opt_ge_pm->AddPass(std::make_shared<opt::AddDependForAllGather>());
+  //opt_ge_pm->AddPass(std::make_shared<opt::AddDependForAllGather>());
   opt_ge_pm->AddPass(std::make_shared<opt::InsertDependForAllGatherGe>());
   opt_ge_pm->AddPass(std::make_shared<opt::ConvertCondInputToScalar>());
   opt_ge_pm->AddPass(std::make_shared<opt::AdjustPrintForGe>());
