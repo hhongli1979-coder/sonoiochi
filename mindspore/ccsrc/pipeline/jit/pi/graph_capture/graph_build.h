@@ -49,6 +49,7 @@ class GraphBuilder {
 
   void CollectInlineInfo(CallNode *node, int depth);
   Graph *GetGraph() const { return graph_; }
+  auto &GetFrame() { return frame_; }
   void DumpDFG();
 
   // NOTE: nn.Cell will return 'construct'

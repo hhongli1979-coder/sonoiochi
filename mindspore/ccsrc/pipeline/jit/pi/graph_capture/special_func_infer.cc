@@ -31,7 +31,7 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 using CheckFunc = bool (*)(const py::object &);
-using InferFunc = bool (*)(CallNode *);
+using InferFunc = bool (*)(CallNode *, GraphBuilder *);
 struct SpecialAction {
   CheckFunc check;
   InferFunc infer;
@@ -60,7 +60,7 @@ static constexpr const char *kBuiltinNameHasattr = "hasattr";        // call __g
 
 // ------------------------------builtins method--------------------------------
 // static constexpr const char *kBuiltinNameUpdate = "update";  // dict update
-// static constexpr const char *kBuiltinNameAppend = "append";  // list update
+static constexpr const char *kBuiltinNameAppend = "append";  // list update
 // ------------------------------builtins method--------------------------------
 
 // ------------------------------mindspore functions-------------------------------
@@ -90,16 +90,16 @@ static constexpr const char *kJitConstexpr = ".pijit_constexpr";
 static py::object GetGradClass() { return Utils::GetModuleAttr("mindspore._c_expression", "GradOperation_"); }
 
 template <AObject::Type type>
-bool SetCallResType(CallNode *call_node) {
+bool SetCallResType(CallNode *call_node, GraphBuilder *gb) {
   call_node->SetVobj(AObject::MakeAObject(type));
   call_node->SetSubGraph(nullptr);
   return false;
 }
 
-bool JustCallAndSetRes(CallNode *call_node) {
+bool JustCallAndSetRes(CallNode *call_node, GraphBuilder *gb) {
   py::object func = call_node->input(0)->GetVobj()->GetPyObject();
   if (func.ptr() == nullptr) {
-    return SetCallResType<AObject::kTypeAnyValue>(call_node);
+    return SetCallResType<AObject::kTypeAnyValue>(call_node, gb);
   }
 
   std::vector<py::object> args;
@@ -107,7 +107,7 @@ bool JustCallAndSetRes(CallNode *call_node) {
                  [](ValueNode *n) { return n->GetVobj() ? n->GetVobj()->GetPyObject() : py::object(); });
   auto pair = Utils::PackCallStackArgs(args, call_node->GetOpcode());
   if (pair.first.ptr() == nullptr) {
-    return SetCallResType<AObject::kTypeAnyValue>(call_node);
+    return SetCallResType<AObject::kTypeAnyValue>(call_node, gb);
   }
 
   PyObject *value = PyObject_Call(func.ptr(), pair.first.ptr(), pair.second.ptr());
@@ -206,7 +206,7 @@ static bool check_ConvertMap(const py::object &func) {
   }
 }
 
-static bool infer_ConvertMap(CallNode *call_node) {
+static bool infer_ConvertMap(CallNode *call_node, GraphBuilder *gb) {
   AObject *func_info = call_node->input(0)->GetVobj();
   func_info->SetMsFlag(AObject::kMsFlagStandardFunc);
   py::object func = func_info->GetPyObject();
@@ -215,7 +215,7 @@ static bool infer_ConvertMap(CallNode *call_node) {
   auto infer_obj = dict_obj[func];
   AObject *res = nullptr;
   call_node->SetSubGraph(nullptr);
-  SetCallResType<AObject::kTypeTensor>(call_node);
+  SetCallResType<AObject::kTypeTensor>(call_node, gb);
   if (PyFunction_Check(infer_obj.ptr())) {
     MS_LOG(DEBUG) << "infer function " << std::string(py::str(PyFunction_GET_CODE(infer_obj.ptr())));
     int op = call_node->GetOpcode();
@@ -265,7 +265,7 @@ bool check__get_cache_prim(const py::object &f) {
   return is_func;
 }
 
-bool infer__get_cache_prim(CallNode *n) {
+bool infer__get_cache_prim(CallNode *n, GraphBuilder *gb) {
   // just return the first parameter of _get_cache_prim
   Graph *g = n->GetSubGraph();
   n->SetVobj(n->input(1)->GetVobj());
@@ -293,9 +293,9 @@ static bool check_RegistryGet(const py::object &func) {
   return is_tensor;
 }
 
-static bool infer_RegistryGet(CallNode *call_node) {
+static bool infer_RegistryGet(CallNode *call_node, GraphBuilder *gb) {
   Graph *g = call_node->GetSubGraph();
-  JustCallAndSetRes(call_node);
+  JustCallAndSetRes(call_node, gb);
 
   py::object func = call_node->GetVobj()->GetPyObject();
   if (call_node->getInputs().back()->GetOpcode() == LOAD_CONST && func.ptr() != nullptr) {
@@ -321,7 +321,7 @@ bool check_builtin_cfunc(const py::object &f) {
   return builtins_module_check(reinterpret_cast<PyCFunctionObject *>(func)->m_self);
 }
 
-bool infer_builtin_len(CallNode *n) {
+bool infer_builtin_len(CallNode *n, GraphBuilder *gb) {
   auto g = n->GetSubGraph();
   n->SetSubGraph(nullptr);
   n->SetVobj(AObject::MakeAObject(AObject::kTypeInt));
@@ -357,7 +357,7 @@ bool infer_builtin_len(CallNode *n) {
   return false;
 }
 
-bool infer_builtin_getattr(CallNode *call_node) {
+bool infer_builtin_getattr(CallNode *call_node, GraphBuilder *gb) {
   call_node->SetSubGraph(nullptr);
   ValueNode *load_name = call_node->input(2);
   PyObject *pyname = load_name->GetVobj()->GetPyObject().ptr();
@@ -391,14 +391,14 @@ static inline bool InferBuiltinOneArg(CallNode *call_node, PyCFunction cpython_f
   }
 
 #define DECLARE_INFER_BUILTIN_ONE_ARG(func_name) \
-  [](CallNode *n) {                              \
+  [](CallNode *n, GraphBuilder *gb) {                              \
     DECLARE_BUILTIN_CFUNCTION(func_name);        \
     return InferBuiltinOneArg(n, cpython_func);  \
   }
 
 using InstanceSubclassCheckFunc = int (*)(PyObject *, PyObject *);
 template <InstanceSubclassCheckFunc pyfunc>
-bool InferBuiltinInstanceSubclassCheck(CallNode *call_node) {
+bool InferBuiltinInstanceSubclassCheck(CallNode *call_node, GraphBuilder *gb) {
   Graph *g = call_node->GetSubGraph();
   call_node->SetVobj(AObject::MakeAObject(AObject::kTypeBool));
   call_node->SetSubGraph(nullptr);
@@ -421,6 +421,80 @@ bool InferBuiltinInstanceSubclassCheck(CallNode *call_node) {
   return false;
 }
 
+bool check_builtin_methods(const py::object &f) {
+  PyObject *func = f.ptr();
+  if (PyMethod_Check(func)) {
+    func = PyMethod_GET_FUNCTION(func);
+  }
+  if (!PyCFunction_Check(func)) {
+    return false;
+  }
+
+  PyObject *m = reinterpret_cast<PyCFunctionObject *>(func)->m_self;
+  return m && (PyList_Check(m) || PyDict_Check(m) || PyTuple_Check(m));
+}
+
+bool infer_builtin_append(CallNode *n, GraphBuilder *gb) {
+  AObject *arg = n->input(1)->GetVobj();
+  ValueNode *v = n->input(0);
+  if (v->GetOpcode() != LOAD_ATTR || !gb) {
+    n->SetSubGraph(nullptr);
+    n->SetVobj(nullptr);
+    return false;
+  }
+  v = v->input(0);
+  AObject *orig_list = v->GetVobj();
+  if (!arg || !orig_list || v->GetOpcode() != BUILD_LIST) {
+    n->SetSubGraph(nullptr);
+    n->SetVobj(nullptr);
+    return false;
+  }
+  bool success = (static_cast<AbstractList *>(orig_list))->ListAppend(arg);
+  if (!success) {
+    n->SetSubGraph(nullptr);
+    n->SetVobj(nullptr);
+    return false;
+  }
+  n->SetVobj(orig_list);
+  Graph *g = n->GetSubGraph();
+  auto &alloc = g->allocator();
+  ValueNode *retVal;
+  int oparg = v->getInputs().size();
+  auto in_vec = v->getInputs();
+  in_vec.push_back(n->input(1));
+  retVal = alloc.NewValueNode(orig_list, BUILD_LIST, oparg + 1, in_vec);
+  retVal->SetGraph(n->GetGraph());
+
+  for (int i = 0; i < (int)gb->GetFrame().GetLocals().size(); i++) {
+    if (gb->GetFrame().Local(i) == v) {
+      gb->GetFrame().SetLocal(i, retVal);
+    }
+  }
+
+  for (int i = 0; i < (int)gb->GetFrame().GetStacks().size(); i++) {
+    if (gb->GetFrame().Stack(i) == v) {
+      gb->GetFrame().SetStack(i, retVal);
+    }
+  }
+
+  g->GetCFG()->GetFirstBB()->AddNode(retVal);
+  g->SetRetVal(retVal);
+
+  g->AddInstr(alloc.NewInstrNode(ROT_TWO, 0));
+  auto new_node = alloc.NewInstrNode(LOAD_ATTR, 0);
+  new_node->SetName(GraphBuilder::ID___self__);
+  g->AddInstr(new_node);
+
+  g->AddInstr(alloc.NewInstrNode(ROT_TWO, 0));
+  g->AddInstr(alloc.NewInstrNode(LIST_APPEND, 0));
+  g->AddInstr(alloc.NewInstrNode(RETURN_VALUE, 0));
+
+  n->SetInlineReason(kInline);
+  AbstractNodeList b;
+  n->SetExtraOper(reinterpret_cast<InstrNode *>(b.head()));
+  return true;
+}
+
 static bool support_infer_primitive(PyObject *obj) {
   if (obj == nullptr) {
     return false;
@@ -436,7 +510,7 @@ static bool check_primitive(const py::object &func) {
   return AObject::GetPyType(func.ptr()) == AObject::kTypePrimitive;
 }
 
-bool infer_primitive(CallNode *call_node) {
+bool infer_primitive(CallNode *call_node, GraphBuilder *gb) {
   static const std::unordered_map<std::string, AObject::Type> not_ret_tensor_prim = {
     {"Prim[_get_grad_op]<constexpr_prim=True>", AObject::kTypeMetaFuncGraph},
     {"Prim[DType]", AObject::kTypeAnyValue},
@@ -516,7 +590,7 @@ static bool check_MetaFunc_(const py::object &o) {
   return IsMetaFuncGraphType<true>(tp);
 }
 
-static bool infer_MetaFunc_(CallNode *call_node) {
+static bool infer_MetaFunc_(CallNode *call_node, GraphBuilder *gb) {
   call_node->SetSubGraph(nullptr);
   const auto &vo = call_node->input(0)->GetVobj();
   MS_EXCEPTION_IF_CHECK_FAIL(vo->GetType() != AObject::kTypeType, "class call is before ");
@@ -692,7 +766,7 @@ static bool check_GradFunc(const py::object &f) {
          decorated_name == "GradOperation.__call__.<locals>.after_grad";
 }
 
-static bool infer_GradFunc(CallNode *call_node) {
+static bool infer_GradFunc(CallNode *call_node, GraphBuilder *gb) {
   AObject *vo = call_node->input(0)->GetVobj();
   vo->SetMsFlag(AObject::kMsFlagGradFunc);
   py::object after_grad = vo->GetPyObject();
@@ -746,7 +820,7 @@ static bool check_Cell(const py::object &callable_info) {
   return false;
 }
 
-static bool infer_Cell(CallNode *call_node) {
+static bool infer_Cell(CallNode *call_node, GraphBuilder *gb) {
   PyTypeObject *cell_type = call_node->input(0)->GetVobj()->GetTypeObject();
   py::object tp = py::cast<py::object>(reinterpret_cast<PyObject *>(cell_type));
 
@@ -792,9 +866,9 @@ bool check_MSConstexpr(const py::object &func) {
   return tp_name.size() > size ? !tp_name.compare(tp_name.size() - size, size, name) : false;
 }
 
-static bool infer_MSConstexpr(CallNode *call_node) {
+static bool infer_MSConstexpr(CallNode *call_node, GraphBuilder *gb) {
   Graph *g = call_node->GetSubGraph();
-  JustCallAndSetRes(call_node);
+  JustCallAndSetRes(call_node, gb);
 
   py::object cnst = call_node->GetVobj()->GetPyObject();
   if (cnst.ptr() == nullptr) {
@@ -834,6 +908,7 @@ static const std::unordered_map<std::string, SpecialAction> kFuncWhiteListMap = 
   {kBuiltinNameCallable, {check_builtin_cfunc, DECLARE_INFER_BUILTIN_ONE_ARG(kBuiltinNameCallable)}},
   {kBuiltinNameGetattr, {check_builtin_cfunc, infer_builtin_getattr}},
   {kBuiltinNameHasattr, {check_builtin_cfunc, SetCallResType<AObject::kTypeBool>}},
+  {kBuiltinNameAppend, {check_builtin_methods, infer_builtin_append}},
   // object convert map
   {kMindsporeNameConvertMap, {check_ConvertMap, infer_ConvertMap}},
   {kJitForbidden, {check_JitForbidden, SetCallResType<AObject::kTypeAnyValue>}},
@@ -893,9 +968,9 @@ bool IsFuncInWhiteList(const py::object &f, std::string *special_func_key, bool 
   return false;
 }
 
-bool HandleFuncInWhiteList(const std::string &key, CallNode *n) {
+bool HandleFuncInWhiteList(const std::string &key, CallNode *n, GraphBuilder *gb) {
   MS_LOG(DEBUG) << "specialize for " << key;
-  return kFuncWhiteListMap.find(key)->second.infer(n);
+  return kFuncWhiteListMap.find(key)->second.infer(n, gb);
 }
 }  // namespace graph
 }  // namespace jit

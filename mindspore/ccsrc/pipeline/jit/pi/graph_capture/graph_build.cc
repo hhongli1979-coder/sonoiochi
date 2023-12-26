@@ -1476,7 +1476,7 @@ bool GraphBuilder::WhiteListFuncCheckAndInfer(CallNode *call_node, const py::obj
   if (IsFuncInWhiteList(callable, &special_func_key, infer_primitive)) {
     call_node->SetSubGraph(NewGraph(nullptr, nullptr));
     call_node->GetSubGraph()->SetGuard(root_->GetGraph()->GetGuard());
-    bool has_sub_graph = HandleFuncInWhiteList(special_func_key, call_node);
+    bool has_sub_graph = HandleFuncInWhiteList(special_func_key, call_node, this);
     if (!has_sub_graph) {
       call_node->SetInlineReason(InlineReason::kInlineFuncSpecialize);
       MS_ASSERT(!call_node->GetSubGraph());  // check infer function

@@ -43,6 +43,15 @@ class FrameStates {
     locals[i] = v;
   }
 
+  ValueNode *Stack(int i) const {
+    MS_ASSERT((int)stack.size() > i);
+    return stack[i];
+  }
+  void SetStack(int i, ValueNode *v) {
+    MS_ASSERT((int)stack.size() > i);
+    stack[i] = v;
+  }
+
   CellVarNode *Closure(int i) const {
     MS_ASSERT((int)cell_free.size() > i);
     return cell_free[i];

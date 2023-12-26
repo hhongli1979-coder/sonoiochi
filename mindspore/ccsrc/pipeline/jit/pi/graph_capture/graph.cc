@@ -33,6 +33,8 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
   stop_trace_info_ = {-1, StopTraceReason::kNonStopTrace};
   if (!co) {
     frame_states_.emplace_back(std::make_unique<FrameStates>());  // emplace empty frame
+    cfg_ = std::make_unique<CFG>(nullptr, &alloc_, conf);
+    cfg_->NewBBAppend()->SetGraph(this);
     module_name_ = "";
     return;
   }
