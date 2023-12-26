@@ -6912,6 +6912,8 @@ def block_diag(*inputs):
             f"{ary.ndim}"
         )
 
+    if not inputs:
+        raise RuntimeError(f"For 'block_diag', input can not be empty.")
     arys = [to_2d(ary) for ary in inputs]
     matrix = [ops.concat(to_col_block(arys, idx, ary)) for idx, ary in enumerate(arys)]
     return ops.concat(matrix, 1)
