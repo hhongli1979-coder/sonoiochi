@@ -14,23 +14,20 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_SCALAR_TO_TENSOR_H_
-#define MINDSPORE_CORE_OPS_SCALAR_TO_TENSOR_H_
-#include "ops/base_operator.h"
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_TO_TENSOR_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_TO_TENSOR_H_
+
+#include <vector>
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameScalarToTensor = "ScalarToTensor";
-/// \brief ScalarToTensor op is used to convert tuple to tensor.
-class MIND_API ScalarToTensor : public BaseOperator {
+class ScalarToTensorFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(ScalarToTensor);
-  /// \brief Constructor.
-  ScalarToTensor() : BaseOperator(kNameScalarToTensor) { InitIOName({"input_scalar", "dtype"}, {"output_data"}); }
-  /// \brief Init.
-  void Init() const {}
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_SCALAR_TO_TENSOR_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_SCALAR_TO_TENSOR_H_
