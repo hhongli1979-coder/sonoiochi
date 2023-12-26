@@ -680,6 +680,7 @@ constexpr char UPDATESTATE[] = "UpdateState";
 constexpr char LOAD[] = "Load";
 constexpr char OPPOSITE_RANK[] = "opposite_rank";
 constexpr char TARGET_PARAM[] = "target_param";
+constexpr char ANTI_QUANT[] = "anti_quant";
 
 // Batch parallel black list
 constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";
