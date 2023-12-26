@@ -15,6 +15,7 @@
 """ test graph raise """
 import pytest
 import numpy as np
+from pip._internal.exceptions import ConfigurationError
 import mindspore.nn as nn
 from mindspore import Tensor, context
 from mindspore.common.api import _cell_graph_executor
@@ -582,3 +583,20 @@ def test_raise_joinedstr_tensor():
         print("res:", res)
     assert "The input should not be Tensor(shape=[1], dtype=Int64, value=[1])" in str(
         raise_info_joinedstr_tensor.value)
+
+
+def test_raise_config():
+    """
+    Feature: graph raise.
+    Description: Test raise.
+    Expectation: No exception.
+    """
+    class RaiseConfigNet(nn.Cell):
+        def construct(self, x):
+            if x == 1:
+                raise ConfigurationError("test raise config error.")
+            return x
+
+    with pytest.raises(ConfigurationError, match="test raise config error."):
+        net = RaiseConfigNet()
+        net(1)
