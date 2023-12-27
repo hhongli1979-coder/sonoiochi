@@ -155,6 +155,69 @@ GeGraphExecutor::~GeGraphExecutor() {
   }
 }
 
+bool GeGraphExecutor::UpdateDynamicDimsOption(
+  const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
+  std::map<std::string, std::string> *ge_options_ptr) {
+  if (!dyn_kv_cache_info_.dynamic_kv_cache) {
+    MS_LOG(INFO) << "Static ref data.";
+    return true;
+  }
+  if (ge_options_ptr == nullptr) {
+    MS_LOG(ERROR) << "Input argument ge_options_ptr cannot be nullptr";
+    return false;
+  }
+  std::string new_dynamic_dims_str;
+  std::vector<std::vector<int64_t>> config_dynamic_dims;
+  if (!GeDynamicUtils::GetDynamicDims(context_, config_infos_, &config_dynamic_dims)) {
+    MS_LOG(ERROR) << "Failed to get dynamic dims from AscendDeviceInfo or config file";
+    return false;
+  }
+  if (config_dynamic_dims.empty()) {
+    MS_LOG(INFO) << "Not found input shape in AscendDeviceInfo or config file";
+    return true;
+  }
+  std::string input_shape_str;
+  std::vector<GeDynamicShapeInfo> input_shapes;
+  if (!GeDynamicUtils::GetGraphInputShapes(context_, config_infos_, &input_shapes, &input_shape_str)) {
+    MS_LOG(ERROR) << "Failed to get input shape from AscendDeviceInfo or config file";
+    return false;
+  }
+  if (input_shapes.empty()) {
+    MS_LOG(INFO) << "Not found input shape in AscendDeviceInfo or config file";
+    return true;
+  }
+  std::map<std::string, bool> name_map;
+  for (auto &item : input_shapes) {
+    name_map[item.name] = true;
+  }
+  for (auto &item : ref_data_tensors) {
+    name_map[item.first] = false;
+  }
+  int dims_index = 0;
+  for (auto input_dims : config_dynamic_dims) {
+    auto dyn_ref_dims = dyn_kv_cache_info_.dynamic_kv_cache_dims[dims_index++];
+    int input_index = 0;
+    for (auto &item : name_map) {
+      if (item.second) {
+        auto condig_dim = input_dims.at(input_index);
+        new_dynamic_dims_str += std::to_string(condig_dim) + ",";
+        input_index++;
+      } else {
+        for (auto dyn_ref_dim : dyn_ref_dims) {
+          new_dynamic_dims_str += std::to_string(dyn_ref_dim) + ",";
+        }
+      }
+    }
+    new_dynamic_dims_str.erase(new_dynamic_dims_str.end() - 1);
+    new_dynamic_dims_str += ";";
+  }
+  new_dynamic_dims_str.erase(new_dynamic_dims_str.end() - 1);
+  GeDynamicUtils::UpdateGraphDynamicDims(context_, &config_infos_, new_dynamic_dims_str);
+  (*ge_options_ptr)["ge.dynamicDims"] = new_dynamic_dims_str;
+  MS_LOG(INFO) << "Update ge.dynamicDims to " << new_dynamic_dims_str;
+  return true;
+}
+
 bool GeGraphExecutor::GetConfigOption(const std::string &section_name, const std::string &option_name,
                                       std::string *option_val) {
   if (option_val == nullptr) {
