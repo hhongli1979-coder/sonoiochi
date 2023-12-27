@@ -297,9 +297,9 @@ void AscendGraphExecutor::AllocateGraphMemory(const NotNull<KernelGraphPtr> &roo
   runtime_instance_->UpdateRefNodeOutputMem(*root_graph.get());
 
   PROF_END(graph_memory_alloc);
-  MS_LOG(INFO) << "Status record: end memory alloc. graph id: " << root_graph->graph_id()
+  MS_LOG(WARNING) << "Status record: end memory alloc. graph id: " << root_graph->graph_id()
                << ", Memory Statistics: " << device::ascend::AscendMemAdapter::GetInstance().DevMemStatistics();
-  MS_LOG(INFO) << "The dynamic memory pool total size is: "
+  MS_LOG(WARNING) << "The dynamic memory pool total size is: "
                << device::ascend::AscendMemoryPool::GetInstance().TotalMemStatistics() / kMBToByte
                << "M, total used size is "
                << device::ascend::AscendMemoryPool::GetInstance().TotalUsedMemStatistics() / kMBToByte

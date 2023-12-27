@@ -351,6 +351,14 @@ void AddDependNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, 
 }
 }  // namespace
 
+void AddDuplicatedAttr(const FuncGraphPtr &k_fg) {
+  for (const auto &node : k_fg->nodes()) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    node->cast_ptr<CNode>()->AddAttr(kAttrDuplicated, MakeValue(true));
+  }
+}
 bool AddRecomputePrimitive(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
   if (!EnableGraphReuse()) {
     return false;
@@ -398,6 +406,7 @@ bool AddRecomputePrimitive(const FuncGraphPtr &root, const opt::OptimizerPtr &op
     auto new_primal = fg->NewCNodeInOrder(inputs);
     changed = AddNewPrimalNode(manager, fg, node, new_primal) || changed;
     k_fg_caller_cnode->AddAttr(kAddedRecomputeDependAttr, MakeValue(true));
+    AddDuplicatedAttr(k_fg);
     if (HasRecomputedInput(k_fg_caller_cnode)) {
       continue;
     }
