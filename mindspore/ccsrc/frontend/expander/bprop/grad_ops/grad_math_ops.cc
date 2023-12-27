@@ -955,11 +955,19 @@ REG_BPROP_BUILDER("Sinc").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
 
 REG_BPROP_BUILDER("CumProd").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->GetShape(x);
+  auto num_elements = x_shape.size();
   auto axis = ib->GetInput(kIndex1);
+  auto axis_value = GetValue<int64_t>(axis->BuildValue());
   auto exclusive = ib->GetInput(kIndex2);
   auto reverse = ib->GetInput(kIndex3);
   auto out = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex5);
+  constexpr const size_t One = 1;
+  // to par with standards when dim is 1 or element num of input is no greater than 1.
+  if (num_elements <= One || LongToSize(x_shape[axis_value]) == One) {
+    return {dout, ib->OutZeros(axis), ib->OutZeros(exclusive), ib->OutZeros(reverse)};
+  }
   auto prod = ib->Emit("CumProd", {x, axis, exclusive, reverse});
   out = ib->CumSum(ib->Mul(prod, dout), axis, GetValue<bool>(exclusive->BuildValue()),
                    !GetValue<bool>(reverse->BuildValue()));
