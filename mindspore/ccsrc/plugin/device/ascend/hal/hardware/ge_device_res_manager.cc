@@ -139,12 +139,12 @@ std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vect
   MS_EXCEPTION_IF_NULL(mem_manager_);
   std::vector<size_t> aligned_size_list;
   for (auto size : size_list) {
-    auto align_size = device::MemoryManager::GetCommunicationAlignSize(size);
+    auto align_size = device::MemoryManager::GetCommonAlignSize(size);
     aligned_size_list.emplace_back(align_size);
   }
   if (swap_manager_ != nullptr) {
-    MS_LOG(ERROR) << "AllocateContinuousMemory from swap manager";
-    // return swap_manager_->AllocDeviceContinuousMem(aligned_size_list);
+    MS_LOG(ERROR) << "[multi stream] AllocateContinuousMemory from swap manager";
+    return swap_manager_->AllocDeviceContinuousMem(aligned_size_list);
   }
   return mem_manager_->MallocContinuousMemFromMemPool(aligned_size_list);
 }

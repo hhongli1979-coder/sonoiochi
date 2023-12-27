@@ -235,50 +235,6 @@ size_t SchedulerHelper::GetIgnoredInputAddressCount(const AnfNodePtr &node) {
   return static_cast<size_t>(count);
 }
 
-void AddCallbackProcess(AbstractActor *const from_actor, AbstractActor *const to_actor,
-                        const device::DeviceAddressPtr device_tensor) {
-  if (auto from_kernel_actor = dynamic_cast<KernelActor *>(from_actor)) {
-    if (auto to_kernel_actor = dynamic_cast<KernelActor *>(to_actor)) {
-      auto from_stream_id = AnfAlgo::GetStreamId(from_kernel_actor->kernel());
-      auto to_stream_id = AnfAlgo::GetStreamId(to_kernel_actor->kernel());
-      if (from_stream_id != to_stream_id) {
-        UpdateRefCount(device_tensor.get());
-        MS_LOG(INFO) << "[multi stream] Actor id : " << from_kernel_actor->actor_id
-                     << ", add ref count for device_tensor : " << device_tensor.get()
-                     << ", ref count : " << device_tensor->ref_count();
-
-        auto release_ref_callback = [device_tensor_ptr = device_tensor.get()](const DeviceContext *device_context) {
-          MS_LOG(INFO) << "[multi stream] Callback is called, device_tensor : " << device_tensor_ptr
-                       << ", ref count : " << device_tensor_ptr->ref_count()
-                       << ", addr : " << device_tensor_ptr->GetMutablePtr();
-          if (device_tensor_ptr->original_ref_count() == SIZE_MAX) {
-            MS_LOG(INFO) << "Skip release device tensor ref count as ref count is SIZE_MAX.";
-            return;
-          }
-          size_t ref_count = device_tensor_ptr->DecreaseRefCount();
-          if (ref_count == 0) {
-            if (device_tensor_ptr->GetPtr() != nullptr) {
-              const auto &held_by_nodes = device_tensor_ptr->held_by_nodes();
-              if (!held_by_nodes.empty()) {
-                MS_LOG(EXCEPTION) << "[multi stream] Callback exception";
-              } else {
-                device_context->device_res_manager_->FreeMemory(device_tensor_ptr);
-                device_tensor_ptr->ClearUserData();
-                device_tensor_ptr->ResetRefCount();
-                MS_LOG(INFO) << "[multi stream] Callback is called, device_tensor : " << device_tensor_ptr
-                             << ", ref count is 0, after release : " << device_tensor_ptr->GetMutablePtr();
-              }
-            }
-          }
-        };
-        MS_LOG(INFO) << "[multi stream] Add callback for kernel_actor : " << to_kernel_actor->actor_id
-                     << ", cnode : " << to_kernel_actor->kernel()->DebugString();
-        to_kernel_actor->AddCallback(release_ref_callback);
-      }
-    }
-  }
-}
-
 void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActor *const to_actor,
                                    size_t from_output_index, size_t to_input_index, const AnfNodePtr &from_kernel) {
   MS_EXCEPTION_IF_NULL(from_actor);
@@ -332,8 +288,6 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
 
   if (IsControlFlowActor(to_actor->type())) {
     device_tensor->SetNodeIndex(from_kernel, from_output_index);
-  } else {
-    // AddCallbackProcess(from_actor, to_actor, device_tensor);
   }
 }
 

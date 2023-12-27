@@ -77,7 +77,7 @@ class KernelActor : public DebugAwareActor {
         somas_info_(nullptr) {
     static std::atomic<int> gActorId;
     (void)device_contexts_.emplace_back(device_context);
-    actor_id = ++gActorId;
+    actor_id_ = ++gActorId;
   }
   ~KernelActor() override = default;
 
@@ -101,13 +101,7 @@ class KernelActor : public DebugAwareActor {
   SomasInfo *somas_info() const { return somas_info_; }
   const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
 
-  const std::vector<std::function<void(const DeviceContext *device_context)>> &callbacks() { return callbacks_; }
-  void AddCallback(std::function<void(const DeviceContext *device_context)> callback) {
-    (void)callbacks_.emplace_back(callback);
-  }
-  virtual void ExecuteCallback(OpContext<DeviceTensor> *const context);
-
-  int actor_id;
+  int actor_id_;
 
  protected:
   void Init() override;
@@ -117,7 +111,7 @@ class KernelActor : public DebugAwareActor {
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
 
-  virtual void LaunchCallback();
+  virtual void LaunchCallback(OpContext<DeviceTensor> *const context);
 
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
   void InferShapeAndResize();
@@ -215,9 +209,6 @@ class KernelActor : public DebugAwareActor {
   SomasInfo *somas_info_;
   // The graph output node and index use somas info.
   std::set<size_t> somas_graph_output_indexes_;
-
-  // Call back for kernel actor.
-  std::vector<std::function<void(const DeviceContext *device_context)>> callbacks_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;
