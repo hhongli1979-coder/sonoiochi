@@ -198,13 +198,15 @@ class Parameter(Tensor_):
         return (
             Parameter, (data, self.name, self.requires_grad, self.layerwise_parallel))
 
-    def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True):
+    def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True,
+                 parallel_optimizer_plus_size=1):
         self.param_info = ParamInfo()
         self.init_in_server = False
         self.name = name
         self.requires_grad = requires_grad
         self.layerwise_parallel = layerwise_parallel
         self.parallel_optimizer = parallel_optimizer
+        self.parallel_optimizer_plus_size = parallel_optimizer_plus_size
         # this flag for tensor copy data.
         self.init_flag = False
         # this flag is for ge variable copy data.
@@ -541,6 +543,22 @@ class Parameter(Tensor_):
         if not isinstance(value, bool):
             raise TypeError("The argument `parallel_optimizer` must be bool type.")
         self.param_info.parallel_optimizer = value
+
+    @property
+    def parallel_optimizer_plus_size(self):
+        """
+        Get the optimizer parallel extra shard size of the parameter.
+
+        It is used to filter the weight shard operation in `AUTO_PARALLEL` and `SEMI_AUTO_PARALLEL` mode. It works only
+        when enable parallel optimizer in `mindspore.set_auto_parallel_context()`.
+        """
+        return self.param_info.parallel_optimizer_plus_size
+
+    @parallel_optimizer_plus_size.setter
+    def parallel_optimizer_plus_size(self, value=1):
+        if not isinstance(value, int):
+            raise TypeError("The argument `parallel_optimizer_plus_size` must be int type.")
+        self.param_info.parallel_optimizer_plus_size = value
 
     @property
     def cache_enable(self):
