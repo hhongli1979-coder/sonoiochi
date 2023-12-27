@@ -289,5 +289,6 @@ void DropoutDoMaskInfo::ReplaceNodeInputOrAttrs() {
 }
 
 REGISTER(DropoutDoMaskInfo);
+REGISTER(DropoutMaskDecoderPrimitiveInfo);
 }  // namespace parallel
 }  // namespace mindspore
