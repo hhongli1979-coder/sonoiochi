@@ -114,6 +114,7 @@ void HcclAdapter::InitPlugin() {
   launch_hccl_send_ = DlsymFuncObj(HcclSend, plugin_handle_);
   launch_hccl_recv_ = DlsymFuncObj(HcclRecv, plugin_handle_);
   launch_hccl_barrier_ = DlsymFuncObj(HcclBarrier, plugin_handle_);
+  launch_hccl_set_config_ = DlsymFuncObj(HcclSetConfig, plugin_handle_);
   hccl_create_group_ = DlsymFuncObj(HcomCreateGroup, plugin_handle_);
   hccl_destroy_group_ = DlsymFuncObj(HcomDestroyGroup, plugin_handle_);
   hccl_get_rank_id_ = DlsymFuncObj(HcomGetRankId, plugin_handle_);
@@ -192,10 +193,9 @@ void HcclAdapter::CheckExcutionMode() const {
 }
 
 std::string HcclAdapter::GetHcclModeString(HcclMode hccl_mode) {
-  static std::map<HcclMode, std::string> kHcclModeString = {
-    {HcclMode::kGraph, "GRAPH_MODE"},
-    {HcclMode::kPynative, "PYNATIVE_MODE"},
-    {HcclMode::kKernelByKernel, "KERNEL_BY_KERNEL_MODE"}};
+  static std::map<HcclMode, std::string> kHcclModeString = {{HcclMode::kGraph, "GRAPH_MODE"},
+                                                            {HcclMode::kPynative, "PYNATIVE_MODE"},
+                                                            {HcclMode::kKernelByKernel, "KERNEL_BY_KERNEL_MODE"}};
   return kHcclModeString.at(hccl_mode);
 }
 
@@ -208,6 +208,9 @@ bool HcclAdapter::InitHccl(uint32_t device_id, std::string_view rank_id) {
     return true;
   }
   InitPlugin();
+  MS_LOG(ERROR) << "set hccl determinstic";
+  HcclConfigValue configValue = {1};
+  launch_hccl_set_config_(HcclConfig::HCCL_DETERMINISTIC, configValue);
   auto options = GenHcclOptions(device_id, rank_id);
   bool ret = InitKernelInfoStore(options);
   if (!ret) {

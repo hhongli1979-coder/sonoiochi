@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 #include "runtime/graph_scheduler/graph_scheduler.h"
 #include <queue>
 #include "ops/sequence_ops.h"
@@ -1308,16 +1307,10 @@ DataPrepareActorPtr GraphScheduler::BuildDataPrepareActor(const GraphCompilerInf
         }
         auto key =
           std::make_pair(kernel, device::FetchRealDeviceContext(kernel, graph_compiler_info.device_contexts_[index]));
-        auto value = std::make_pair(false, false);
-        if (common::AnfAlgo::GetInputTensorNum(kernel) > 1) {
-          value.first = true;
-        }
-        if (AnfAlgo::GetOutputTensorNum(kernel) > 1) {
-          value.second = true;
-        }
-        if (value.first || value.second) {
-          data_prepare_actor->continuous_memory_nodes_[key] = value;
-        }
+        // auto value =
+        //   std::make_pair(common::AnfAlgo::GetInputTensorNum(kernel) > 1, AnfAlgo::GetOutputTensorNum(kernel) > 1);
+        auto value = std::make_pair(true, true);
+        data_prepare_actor->continuous_memory_nodes_[key] = value;
       }
     }
   }

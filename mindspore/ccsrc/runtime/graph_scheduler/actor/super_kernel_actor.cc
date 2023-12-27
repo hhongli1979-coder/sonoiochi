@@ -341,6 +341,10 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
     new_kernel_tensor->set_device_id(device_context->device_context_key().device_id_);
     new_kernel_tensor->set_device_ptr(nullptr);
 
+    if (new_kernel_tensor->stream_id() == SIZE_MAX) {
+      MS_LOG(ERROR) << "[multi stream] new kernel tensor stream id is SIZE_MAX";
+    }
+
     copy_input_device_tensors_[i] = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
     MS_LOG(DEBUG) << "Create new device tensor:" << copy_input_device_tensors_[i] << " index:" << i
                   << " for actor:" << GetAID();

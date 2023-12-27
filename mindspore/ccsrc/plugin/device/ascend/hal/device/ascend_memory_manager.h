@@ -33,7 +33,8 @@ class AscendMemoryManager : public MemoryManager {
   void Finalize() override;
   void ResetDynamicMemory() override;
   void ClearGlobalIdleMem() override;
-  void *MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle = false) override;
+  void *MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle = false,
+                             const uint32_t stream_id = 0) override;
   void *MallocOverflowMemFromMemFromMemPool(size_t size, bool from_persistent_mem) const;
   void FreeMemFromMemPool(void *device_ptr) override;
   size_t GetMaxUsedMemorySize() const override;

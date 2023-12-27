@@ -318,6 +318,7 @@ bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) co
 }
 
 bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const {
+  MS_LOG(ERROR) << "[multi steram]SyncHostToDevice";
   MS_EXCEPTION_IF_NULL(host_ptr);
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
@@ -330,8 +331,9 @@ bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) co
 
 bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                            void *host_ptr) const {
-  MS_LOG(DEBUG) << "SyncDeviceToHost, Device(format:" << format() << ", type_id:" << TypeIdLabel(type_id())
-                << ", size:" << GetSize() << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
+  MS_LOG(ERROR) << "[multi stream]SyncDeviceToHost, Device(format:" << format()
+                << ", type_id:" << TypeIdLabel(type_id()) << ", size:" << GetSize()
+                << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
@@ -462,7 +464,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormatBasedOnTransData(const
 
 bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &shape, size_t size,
                                                            mindspore::TypeId type, void *host_ptr) const {
-  MS_LOG(DEBUG) << "SyncDeviceToHostAndConvertFormat, Device(format:" << format()
+  MS_LOG(ERROR) << "[mulit stream]SyncDeviceToHostAndConvertFormat, Device(format:" << format()
                 << ", type_id:" << TypeIdLabel(type_id()) << ", size:" << GetSize()
                 << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   static const std::unordered_map<mindspore::TypeId, std::string> type_id_name_map = {
@@ -522,7 +524,7 @@ bool AscendDeviceAddress::SyncDeviceToHostAndConvertFormat(const ShapeVector &sh
 
 bool AscendDeviceAddress::SyncHostToDevice(const ShapeVector &shape, size_t size, mindspore::TypeId type,
                                            const void *host_ptr, const std::string &format) const {
-  MS_LOG(DEBUG) << "SyncHostToDevice, Device(format:" << DeviceAddress::format()
+  MS_LOG(ERROR) << "[multi stream] SyncHostToDevice, Device(format:" << DeviceAddress::format()
                 << ", type_id:" << TypeIdLabel(type_id()) << ", size:" << GetSize() << "), Host(format:" << format
                 << ", type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {

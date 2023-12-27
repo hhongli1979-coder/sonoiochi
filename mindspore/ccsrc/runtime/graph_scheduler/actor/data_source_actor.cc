@@ -388,6 +388,9 @@ void HostQueueDataSourceActor::ReleaseDataNodeAddress() {
       auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
       MS_EXCEPTION_IF_NULL(new_kernel_tensor);
       new_kernel_tensor->set_device_ptr(nullptr);
+      if (new_kernel_tensor->stream_id() == SIZE_MAX) {
+        MS_LOG(ERROR) << "[multi stream] unknown stream id";
+      }
 
       auto new_address = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
       MS_EXCEPTION_IF_NULL(new_address);

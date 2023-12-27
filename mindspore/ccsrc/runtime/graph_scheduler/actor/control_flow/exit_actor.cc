@@ -290,6 +290,9 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(kernel_tensor);
     auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
+    if (new_kernel_tensor->stream_id() == SIZE_MAX) {
+      MS_LOG(ERROR) << "[multi stream] new kernel tensor stream id is SIZEMAX";
+    }
     new_kernel_tensor->set_device_ptr(nullptr);
     DeviceTensorPtr new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);

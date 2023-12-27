@@ -316,6 +316,11 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
+    if (output_kernel_tensor->stream_id() == SIZE_MAX) {
+      MS_LOG(ERROR) << "[multi stream] output kernel tensor stream id is SIZE MAX";
+    }
+    MS_LOG(ERROR) << "[multi stream] rewrite stream id";
+    kernel_tensor->set_stream_id(output_kernel_tensor->stream_id());
     auto tensor_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << " type:" << tensor_device_address->type_id()

@@ -435,9 +435,12 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
       return false;
     }
   } else {
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
+    MS_LOG(INFO) << "Begin launch kernel: " << kernel->fullname_with_scope();
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
-    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+    MS_LOG(INFO) << "End launch kernel: " << kernel->fullname_with_scope();
+    if (false && res_manager_->SyncStream(stream_id)) {
+      MS_LOG(WARNING) << "[multi stream] sync execution.";
+    }
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       res_manager_->ResetStreamAndCtx();
@@ -449,6 +452,44 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
   return ret;
+}
+
+void AclrtLaunchCallback(void *user_data) {
+  CallbackFunc *callback_func = reinterpret_cast<CallbackFunc *>(user_data);
+  (*callback_func)();
+  delete callback_func;
+}
+
+bool GeKernelExecutor::LaunchCallback(CallbackFunc callback_func, size_t stream_id) const {
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  if (stream == nullptr) {
+    stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+    stream_id = kDefaultStreamIndex;
+  }
+  MS_EXCEPTION_IF_NULL(stream);
+
+  // Test code
+  if (false && res_manager_->SyncStream(stream_id)) {
+    MS_LOG(WARNING) << "[multi stream] sync execution.";
+    callback_func();
+    return true;
+  }
+
+  auto callback_func_ptr = new CallbackFunc(callback_func);
+  aclError ret =
+    aclrtLaunchCallback(AclrtLaunchCallback, callback_func_ptr, aclrtCallbackBlockType::ACL_CALLBACK_NO_BLOCK, stream);
+  MS_LOG(DEBUG) << "[multi stream] Launch callback for stream_id : " << stream_id << ", ret : " << ret << ".";
+  if (ret) {
+    delete callback_func_ptr;
+    MS_LOG(WARNING) << "Launch callback for stream_id : " << stream_id << " failed, ret : " << ret << ".";
+    if (res_manager_->SyncStream(stream_id)) {
+      callback_func();
+      return true;
+    }
+    res_manager_->ResetStreamAndCtx();
+    return false;
+  }
+  return true;
 }
 
 bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_type,

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_KERNEL_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_KERNEL_ACTOR_H_
 
+#include <atomic>
 #include <vector>
 #include <set>
 #include <string>
@@ -74,7 +75,9 @@ class KernelActor : public DebugAwareActor {
         is_launch_skipped_(false),
         inputs_continuous_memory_(false),
         somas_info_(nullptr) {
+    static std::atomic<int> gActorId;
     (void)device_contexts_.emplace_back(device_context);
+    actor_id_ = ++gActorId;
   }
   ~KernelActor() override = default;
 
@@ -98,6 +101,8 @@ class KernelActor : public DebugAwareActor {
   SomasInfo *somas_info() const { return somas_info_; }
   const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
 
+  int actor_id_;
+
  protected:
   void Init() override;
   void Run(OpContext<DeviceTensor> *const context) override;
@@ -105,6 +110,8 @@ class KernelActor : public DebugAwareActor {
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
+
+  virtual void LaunchCallback(OpContext<DeviceTensor> *const context);
 
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
   void InferShapeAndResize();
