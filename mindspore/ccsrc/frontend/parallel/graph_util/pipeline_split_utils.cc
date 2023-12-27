@@ -486,9 +486,6 @@ void AddVirtualAssignAdd(const FuncGraphPtr &root) {
     for (auto &temp_user : all_node_users) {
       // Micro virtual operator might be inserted after cast
       auto temp_node = temp_user;
-      if (IsPrimitiveCNode(temp_node.first, prim::kPrimCast)) {
-        temp_node = *node_users_map[temp_node.first].begin();
-      }
       if (!IsSomePrimitiveList(
             temp_node.first->cast<CNodePtr>(),
             {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name(), prim::kPrimLoad->name()})) {
