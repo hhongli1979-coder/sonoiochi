@@ -354,12 +354,14 @@ def {func_name}({', '.join(arg for arg in func_args)}):
 
     return gen_py
 
+
 def get_dtype(arg_info):
     dtype = arg_info.get('dtype')
     # Currently, TypeId is represented by int
     if dtype == 'TypeId':
         dtype = 'int'
     return dtype
+
 
 def process_args(args):
     """
@@ -447,6 +449,78 @@ def _generate_class_description(class_name, func_name, input_args, init_args):
     return description_str
 
 
+def _generate_primitive_call(names, inputs_args, init_args, inputs_default, args_handlers, is_pyboost):
+    """Generate __call__ code string in primitive definition for pynative."""
+    class_name, operator_name = names
+    call_code = ""
+    call_args = ""
+    have_valid_input_args = bool(inputs_args)
+    if have_valid_input_args:
+        # Add default arguments. Do not use python default format for avoiding bad-error-massage.
+        call_code += f"""
+    def __call__(self, *args):"""
+        args_total_num = len(inputs_args)
+        if inputs_default:
+            default_num = len(inputs_default)
+            required_num = args_total_num - default_num
+            default_values = []
+            for name in inputs_args:
+                if name in inputs_default:
+                    default_values.append(f"""{inputs_default[name]}""")
+            default_values_str = f"""{default_values[0]},""" if len(default_values) == 1 else ', '.join(default_values)
+            if args_total_num - required_num == 1:
+                call_code += f"""
+        if len(args) == {required_num}:
+            args = args + ({default_values_str})"""
+            else:
+                call_code += f"""
+        args_len = len(args)
+        if {required_num} <= args_len < {args_total_num}:
+            default_values = ({default_values_str})
+            args = args + default_values[args_len:]"""
+
+        # args handlers may fail inner which raise bad-error-massage,
+        # the better way maybe handlering arguments after args-size-checking.
+        if args_handlers:
+            call_code += f"""
+        if len(args) != {args_total_num}:
+            raise RuntimeError('For Operator[{class_name}], the inputs number should be {args_total_num} but got %d.' % (len(args)))
+        {', '.join([name for name in inputs_args])} = args"""
+
+            args_with_handler = []
+            for arg in inputs_args:
+                if arg in args_handlers:
+                    args_with_handler.append(f"""{args_handlers[arg]}({arg})""")
+                else:
+                    args_with_handler.append(arg)
+            call_args = ', '.join(args_with_handler)
+        else:
+            call_args = "*args"
+    else:
+        call_code += f"""
+    def __call__(self):"""
+
+    if is_pyboost:
+        pyboost_func_name = get_pyboost_name(operator_name)
+        call_code += f"""
+        return _convert_stub({pyboost_func_name}(self, ["""
+    else:
+        call_code += f"""
+        return super().__call__("""
+
+    call_code += f"""{call_args}"""
+
+    if init_args:
+        call_code += ', ' if have_valid_input_args else ''
+        call_code += ', '.join([f'self.{arg}' for arg in init_args])
+    if is_pyboost:
+        call_code += """]))"""
+    else:
+        call_code += """)\n"""
+
+    return call_code
+
+
 def generate_py_primitive(yaml_data):
     """
     Generate python primitive
@@ -457,7 +531,6 @@ def generate_py_primitive(yaml_data):
             continue
         class_name = _get_op_name(operator_name, operator_data)
         func_name = _get_op_func_name(operator_name, operator_data)
-        pyboost_func_name = get_pyboost_name(operator_name)
         args = operator_data.get('args')
         inputs_args, inputs_default, init_args, args_assign, init_args_with_default, args_handlers = process_args(args)
         init_code = '\n'.join(args_assign)
@@ -485,39 +558,17 @@ class {class_name}(Primitive):\n"""
     def __init__(self"""
         if init_args_with_default:
             primitive_code += ", " + f"""{', '.join(init_args_with_default) if init_args_with_default else ''}"""
-        call_args = []
-        for name in inputs_args:
-            call_args.append(f"""{name}={inputs_default[name]}""" if name in inputs_default else name)
         primitive_code += f"""):
 {init_code}
-
-    def __call__(self, {', '.join(call_args)}):"""
-        is_pyboost = is_pyboost_enable(operator_data)
-        if is_pyboost:
-            primitive_code += f"""
-          return _convert_stub({pyboost_func_name}(self, ["""
-        else:
-            primitive_code += f"""
-          return super().__call__("""
-        if inputs_args:
-            args_with_handler = []
-            for arg in inputs_args:
-                if arg in args_handlers:
-                    args_with_handler.append(f"""{args_handlers[arg]}({arg})""")
-                else:
-                    args_with_handler.append(arg)
-            primitive_code += ', '.join(args_with_handler)
-
-        if init_args:
-            primitive_code += ', '
-            primitive_code += ', '.join([f'self.{arg}' for arg in init_args])
-        if is_pyboost:
-            primitive_code += """]))"""
-        else:
-            primitive_code += """)
 """
 
+        is_pyboost = is_pyboost_enable(operator_data)
+        call_code = _generate_primitive_call([class_name, operator_name], inputs_args, init_args,
+                                             inputs_default, args_handlers, is_pyboost)
+        primitive_code += call_code
+
         gen_py += primitive_code
+
     return gen_py
 
 
@@ -704,8 +755,8 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
                 is_optional_str = "true"
 
             input_args_str += f"""\n    {{/*.arg_name_=*/"{arg_name}", /*.arg_dtype_=*/{cc_dtype_str}, """ + \
-                        f"""/*.as_init_arg_=*/{is_prim_init}, /*.arg_handler_=*/"{arg_handler_str}", """ + \
-                        f"""/*.cast_dtype_ =*/{{{type_cast_str}}}, /*.is_optional_=*/{is_optional_str}}},"""
+                f"""/*.as_init_arg_=*/{is_prim_init}, /*.arg_handler_=*/"{arg_handler_str}", """ + \
+                f"""/*.cast_dtype_ =*/{{{type_cast_str}}}, /*.is_optional_=*/{is_optional_str}}},"""
 
         # Process outputs.
         return_args_str = ''
