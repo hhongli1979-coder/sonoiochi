@@ -417,6 +417,9 @@ AnfNodePtr CommunicationOpFusion::CreateFusedCommunicationOp(const FuncGraphPtr 
     auto final_node_prim = GetCNodePrimitive(final_node);
     fused_prim->set_instance_name(final_node_prim->instance_name());
   }
+  if (final_node->HasAttr(kAttrParallelOptBpAllGather)) {
+    fused_node->cast<CNodePtr>()->AddAttr(kAttrParallelOptBpAllGather, final_node->GetAttr(kAttrParallelOptBpAllGather));
+  }
   if (common::AnfAlgo::HasNodeAttr(kAttrNotDelayFusion, final_node)) {
     common::AnfAlgo::CopyNodeAttr(kAttrNotDelayFusion, final_node, fused_node);
   }
