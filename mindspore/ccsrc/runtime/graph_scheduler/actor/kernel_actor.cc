@@ -274,6 +274,10 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
       auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
         nullptr, workspace_sizes[i], "", kTypeUnknown, ShapeVector(),
         device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
+      if (kernel_tensor->stream_id() == SIZE_MAX) {
+        MS_LOG(ERROR) << "[multi stream] unknown stream id, rewrite it";
+        kernel_tensor->set_stream_id(kernel_info_->stream_id());
+      }
       auto device_address = device_contexts_[0]->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel_)
                     << " addr:" << device_address;
@@ -612,6 +616,15 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
       real_input_info->size_, real_input_info->format_, real_input_info->type_id_, real_input_info->shape_,
       device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(new_kernel_tensor);
+    if (new_kernel_tensor->stream_id() == SIZE_MAX) {
+      if (pre_kernel_tensor->stream_id() == SIZE_MAX) {
+        MS_LOG(ERROR) << "[multi stream]pre kernel tensor id is SIZE_MAX";
+        new_kernel_tensor->set_stream_id(kernel_info_->stream_id());
+      } else {
+        MS_LOG(ERROR) << "[multi stream] Rewrite stream id";
+        new_kernel_tensor->set_stream_id(pre_kernel_tensor->stream_id());
+      }
+    }
 
     copy_input_device_tensors_[input_data_index] =
       device_contexts_[0]->device_res_manager_->CreateDeviceAddress(new_kernel_tensor);
@@ -850,13 +863,15 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
     if (ref_count == SIZE_MAX) {
       continue;
     }
-    auto device_context_ptr = device_contexts_[0];
     auto const &aid = GetAID();
-    auto release_ref_callback = [device_tensor_ptr, memory_manager_aid = &memory_manager_aid_, device_context_ptr,
-                                 context, aid]() {
+    auto release_ref_callback = [device_tensor_ptr, memory_manager_aid = &memory_manager_aid_,
+                                 device_context_ptr = device_contexts_[0], context, aid]() {
       std::vector<DeviceTensor *> free_list{device_tensor_ptr};
-      ActorDispatcher::SendSync(memory_manager_aid, &MemoryManagerActor::FreeMemory, &free_list, device_context_ptr,
-                                context, aid);
+      auto actor_manager = ActorMgr::GetActorMgrRef();
+      auto base_actor = actor_manager->GetActor(memory_manager_aid);
+      MemoryManagerActor *memory_manager_actor = static_cast<MemoryManagerActor *>(base_actor.get());
+      MS_EXCEPTION_IF_NULL(memory_manager_actor);
+      memory_manager_actor->FreeMemory(&free_list, device_context_ptr, context, aid);
       MS_LOG(INFO) << "Callback is called, device_tensor : " << device_tensor_ptr
                    << ", ref count is 0, after release : " << device_tensor_ptr->GetMutablePtr();
     };

@@ -551,6 +551,11 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
     const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
       tuple_shape, tuple_type, nullptr, nullptr, 0, kOpFormat_DEFAULT, TypeId::kNumberTypeInt64, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    if ((*device_tensor)->stream_id() == SIZE_MAX) {
+      MS_LOG(ERROR) << "[multi stream] device tensor stream id is SIZE MAX";
+    }
+    MS_LOG(ERROR) << "[multi stream] rewrite stream id to " << (*device_tensor)->stream_id();
+    kernel_tensor->set_stream_id((*device_tensor)->stream_id());
     const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->set_dynamic_ref_count(0);
@@ -587,6 +592,12 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
     tuple_shape, tuple_type, nullptr, nullptr, total_size, addr_list[0]->format(), addr_list[0]->type_id(), total_shape,
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  if ((*device_tensor)->stream_id() == SIZE_MAX) {
+    MS_LOG(ERROR) << "[multi stream] device tensor stream id is SIZE MAX";
+  }
+  MS_LOG(ERROR) << "[multi stream] rewrite stream id to " << (*device_tensor)->stream_id();
+  kernel_tensor->set_stream_id((*device_tensor)->stream_id());
+
   const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(new_device_tensor);
 
@@ -611,6 +622,11 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   auto tmp_kernel_tensor = std::make_shared<kernel::KernelTensor>(
     new_device_tensor->GetMutablePtr(), addr_list[0]->GetSize(), addr_list[0]->format(), addr_list[0]->type_id(), shape,
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  if ((*device_tensor)->stream_id() == SIZE_MAX) {
+    MS_LOG(ERROR) << "[multi stream] device tensor stream id is SIZE MAX";
+  }
+  MS_LOG(ERROR) << "[multi stream] rewrite stream id to " << (*device_tensor)->stream_id();
+  tmp_kernel_tensor->set_stream_id((*device_tensor)->stream_id());
   const auto &tmp_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(tmp_kernel_tensor);
   MS_EXCEPTION_IF_NULL(tmp_device_tensor);
   MS_LOG(DEBUG) << "Create device tensor:" << tmp_device_tensor << " type:" << tmp_device_tensor->type_id();
