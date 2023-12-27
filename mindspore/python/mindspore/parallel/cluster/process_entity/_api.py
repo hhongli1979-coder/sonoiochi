@@ -14,9 +14,10 @@
 # ============================================================================
 """API for ms_run"""
 import os
-import multiprocessing
+import mindspore.multiprocessing as mp
 import sys
 from ._utils import _generate_cmd, _generate_url, _is_local_ip, _send_scale_num, _get_status_and_params
+import mindspore.log as logger
 
 class _Node:
     """
@@ -71,7 +72,8 @@ class _ComputeGraphNode(_Node):
 
         """
         super().run()
-        os.environ["MS_NODE_ID"] = str(self.node_id)
+        if self.node_id is not None:
+            os.environ["MS_NODE_ID"] = str(self.node_id)
         os.environ["MS_ROLE"] = "MS_WORKER"
         os.system(self.entrypoint)
 
@@ -98,8 +100,10 @@ class _ProcessManager:
         self.master_addr = args.master_addr
         self.master_port = args.master_port
 
-        self.total_nodes = args.total_nodes
-        self.local_nodes = args.local_nodes
+        self.worker_num = args.worker_num
+        self.local_worker_num = args.local_worker_num
+        self.node_rank = args.node_rank
+        self.log_dir = args.log_dir
 
         self.cmd = args.training_script
         self.cmd_args = args.training_script_args
@@ -116,6 +120,16 @@ class _ProcessManager:
 
         self.scheduler_url = _generate_url(self.master_addr, self.master_port)
 
+        # Create log directory and set the permission if not exists.
+        if self.log_dir and not os.path.exists(self.log_dir):
+            try:
+                permissions = os.R_OK | os.W_OK | os.X_OK
+                origin_mask = os.umask(permissions << 3 | permissions)
+                mode = permissions << 6
+                os.makedirs(self.log_dir, mode=mode, exist_ok=True)
+            finally:
+                os.umask(origin_mask)
+
     def run(self):
         """
         Runs the process manager.
@@ -125,7 +139,7 @@ class _ProcessManager:
             response_message = _send_scale_num(self.scheduler_url, self.scale_num)
             is_first_manager = response_message
             if is_first_manager:
-                self.local_nodes = 0
+                self.local_worker_num = 0
             else:
                 sys.exit()
         else:
@@ -138,9 +152,9 @@ class _ProcessManager:
         Starts the scheduler node.
 
         """
-        msn = _MetaServerNode(self.total_nodes, self.master_addr, self.master_port,
-                              _generate_cmd(self.cmd, self.cmd_args, "scheduler"))
-        process = multiprocessing.Process(target=msn.run)
+        msn = _MetaServerNode(self.worker_num, self.master_addr, self.master_port,
+                              _generate_cmd(self.cmd, self.cmd_args, os.path.join(self.log_dir, "scheduler")))
+        process = mp.Process(target=msn.run)
         self.processes.append(process)
         process.start()
 
@@ -149,24 +163,30 @@ class _ProcessManager:
         Starts the worker nodes.
 
         """
-        for i in range(self.local_nodes):
-            cgn = _ComputeGraphNode(self.total_nodes, self.master_addr, self.master_port,
-                                    i, _generate_cmd(self.cmd, self.cmd_args, "worker_"+str(i)))
-            process = multiprocessing.Process(target=cgn.run)
+        for i in range(self.local_worker_num):
+            node_id, log_name = self._get_node_id_and_log_path(i)
+            cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port,
+                                    node_id, _generate_cmd(self.cmd, self.cmd_args, log_name))
+            process = mp.Process(target=cgn.run)
             self.processes.append(process)
             process.start()
+            if node_id is None:
+                logger.warning(f"Rank ids will be assigned automatically, " 
+                               "please use 'grep -rn 'rank id:'' command to check each worker log's rank id.")
+            else:
+                logger.warning(f"Start worker process with rank id:{node_id}, log file:{log_name}")
 
     def heartbeat_with_scheduler(self):
         """
-        Sends a heartbeat to the scheduler and updates the total_nodes and local_nodes.
+        Sends a heartbeat to the scheduler and updates the worker_num and local_worker_num.
 
         Returns:
             bool: True if the network has changed, False otherwise.
 
         """
-        network_changed, total_nodes, local_nodes = _get_status_and_params(self.scheduler_url)
-        self.total_nodes = total_nodes
-        self.local_nodes = local_nodes
+        network_changed, worker_num, local_worker_num = _get_status_and_params(self.scheduler_url)
+        self.worker_num = worker_num
+        self.local_worker_num = local_worker_num
         return network_changed
 
     def stop_processes(self):
@@ -187,3 +207,21 @@ class _ProcessManager:
         if self.is_master:
             self.start_scheduler()
         self.start_workers()
+
+    def _get_node_id_and_log_path(self, index):
+        """
+        Generate node id and log path for corresponding process.
+        """
+        if self.local_worker_num == self.worker_num:
+            # This means only one node is involved.
+            return index, os.path.join(self.log_dir, "worker_" + str(index))
+        else:
+            if self.node_rank >= 0:
+                # We assume that each node has same process number.
+                node_id = self.node_rank * self.local_worker_num + index
+                log_name = os.path.join(self.log_dir, "worker_" + str(node_id))
+            else:
+                # If node_rank is default value -1, let MindSpore assign rank id.
+                node_id = None
+                log_name = os.path.join(self.log_dir, "worker_" + str(index))
+            return node_id, log_name
