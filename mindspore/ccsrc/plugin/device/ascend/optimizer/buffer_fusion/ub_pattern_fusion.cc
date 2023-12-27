@@ -34,6 +34,11 @@
 
 namespace mindspore {
 namespace opt {
+bool IsInGrad(const AnfNodePtr &node) {
+  auto cnode = node->cast<CNodePtr>();
+  return (cnode != nullptr && cnode->HasAttr(kAttrDuplicated)) || (node->fullname_with_scope().find("Gradients") == 0);
+}
+
 using mindspore::kernel::tbe::TbeUtils;
 namespace {
 constexpr int8_t MAX_PATTERN_SIZE = 7;
@@ -560,6 +565,10 @@ bool UbPatternFusion::ReplaceFusionOp(mindspore::HashMap<int64_t, BufferFusionIn
   if (types.empty() || shapes.empty()) {
     MS_LOG(WARNING) << "The outputs_list of buffer_fusion_info is empty.";
     return false;
+  }
+  if (std::any_of(buffer_fusion_info.anf_nodes.begin(), buffer_fusion_info.anf_nodes.end(),
+                  [&](const auto &node) { return IsInGrad(node); })) {
+    buffer_fusion->AddAttr(kAttrDuplicated, MakeValue(true));
   }
   common::AnfAlgo::SetOutputTypeAndDetailShape(types, shapes, buffer_fusion.get());
   common::AnfAlgo::SetNodeAttr(kAttrIsUBFusionOp, MakeValue(true), buffer_fusion);

@@ -24,6 +24,8 @@
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task_factory.h"
 #include "mindspore/core/utils/log_adapter.h"
 #include "include/common/utils/utils.h"
+#include "plugin/device/ascend/hal/device/ge_runtime/task/hccl_task.h"
+#include "utils/profile.h"
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
@@ -189,10 +191,19 @@ void RuntimeModel::Load(uint32_t device_id, uint64_t session_id, const std::shar
 
 void RuntimeModel::DistributeTask() {
   MS_LOG(INFO) << "DistributeTask start.";
+  double hccl_time = 0;
   for (auto &task : task_list_) {
     MS_EXCEPTION_IF_NULL(task);
     task->set_model_handle(rt_model_handle_);
-    task->Distribute();
+    if (dynamic_cast<HcclTask *>(task.get()) != nullptr) {
+      // if (typeid(task) == typeid(HcclTask)) {
+      double st = GetTime();
+      task->Distribute();
+      double et = GetTime();
+      hccl_time += (et - st);
+    } else {
+      task->Distribute();
+    }
 
     uint32_t task_id = 0;
     uint32_t stream_id = 0;
@@ -202,13 +213,14 @@ void RuntimeModel::DistributeTask() {
     }
     task_id_list_.push_back(task_id);
     stream_id_list_.push_back(stream_id);
-    std::shared_ptr<RuntimeInfo> runtime_tuple = std::make_shared<RuntimeInfo>(task_id, stream_id, task->Args());
-    auto emplace_ret = runtime_info_map_.emplace(task->task_name(), runtime_tuple);
-    if (!emplace_ret.second) {
-      // The task_name is (fullname_with_scope + UniqueId). There should be no duplication.
-      MS_LOG(EXCEPTION) << "Task name exist: " << task->task_name();
+    if (task->Args() != nullptr) {
+      std::shared_ptr<RuntimeInfo> runtime_tuple = std::make_shared<RuntimeInfo>(task_id, stream_id, task->Args());
+      auto emplace_ret = runtime_info_map_.emplace(task->task_name(), runtime_tuple);
+      if (!emplace_ret.second) {
+        // The task_name is (fullname_with_scope + UniqueId). There should be no duplication.
+        MS_LOG(EXCEPTION) << "Task name exist: " << task->task_name();
+      }
     }
-
     if (task->task_name() == kEndGraph) {
       (void)end_graph_info_map_.emplace(task_id, stream_id);
     }
@@ -216,6 +228,7 @@ void RuntimeModel::DistributeTask() {
   if (task_list_.empty()) {
     MS_LOG(EXCEPTION) << "Task list is empty";
   }
+  MS_LOG(WARNING) << "HCCL LoadTask Time: " << hccl_time;
 
   MS_LOG(INFO) << "DistributeTask success.";
 }
