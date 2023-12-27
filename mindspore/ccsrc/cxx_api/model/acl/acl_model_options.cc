@@ -153,6 +153,7 @@ std::tuple<std::map<std::string, std::string>, std::map<std::string, std::string
     if (init_options.find(item.first) != init_options.end()) {
       MS_LOG(WARNING) << "the parameters[" << item.first
                       << "] have been set through the API and do not need to be repeated.";
+      init_options[item.first] = item.second;
       continue;
     }
     init_options.emplace(item.first, item.second);
