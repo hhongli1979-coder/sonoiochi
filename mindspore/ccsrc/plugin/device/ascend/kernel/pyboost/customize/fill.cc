@@ -37,6 +37,7 @@ tensor::TensorPtr FillAscendCustomize(const std::shared_ptr<OpRunner> &op, const
  }
 
  auto output = std::make_shared<tensor::Tensor>(dtype->type_id(), shape_vect);
+ output->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
  op->SetOutput({output});
  op->SetOutputAbs(output->ToAbstract());
  PrepareOpOutputs(op->device_context(), op->outputs());
