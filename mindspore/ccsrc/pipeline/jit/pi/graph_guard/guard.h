@@ -38,6 +38,8 @@ typedef enum _GuardLevel {
   GType,
   GAttr,
   GEqual,
+  GBool,
+  GRepr,
 } GuardLevel;
 
 using GuardItemVector = std::vector<GuardItemPtr>;

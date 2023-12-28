@@ -198,7 +198,7 @@ TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_d
   return nullptr;
 }
 
-bool Graph::GuardValueNode(ValueNode *node) {
+bool Graph::GuardValueNode(ValueNode *node, bool bool_value) {
   AObject *vo = node->GetVobj();
   if (guard_ == nullptr || !vo || vo->GetPyObject().ptr() == nullptr) {
     return false;
@@ -210,7 +210,8 @@ bool Graph::GuardValueNode(ValueNode *node) {
                         Config().GetBoolConfig(GraphJitConfig::kPrintGuard), 0,
                         Config().getIntConfig(GraphJitConfig::GraphJitConfig::kMaxTraceDepth));
   if (t != nullptr) {
-    bool ret = guard_->GetGuard()->GuardOn(t, mindspore::jit::graph::GuardLevel::GEqual);
+    bool ret = guard_->GetGuard()->GuardOn(
+      t, bool_value ? mindspore::jit::graph::GuardLevel::GBool : mindspore::jit::graph::GuardLevel::GEqual);
     if (Config().GetBoolConfig(GraphJitConfig::kGuardDetachObject)) {
       t->Detach();
     }

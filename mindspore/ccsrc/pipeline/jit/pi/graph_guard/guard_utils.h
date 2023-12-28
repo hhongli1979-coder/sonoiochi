@@ -36,6 +36,7 @@ typedef enum _GIType {
   GTType,
   GTId,
   GTAttr,
+  GTBool,
   GTRepr,
 } GIType;
 
@@ -68,6 +69,7 @@ GuardItemPtr GuardType(TracePtr obj);
 GuardItemPtr GuardId(TracePtr obj);
 GuardItemPtr GuardAttr(TracePtr obj);
 GuardItemPtr GuardRepr(TracePtr obj);
+GuardItemPtr GuardBool(TracePtr obj);
 bool IsPyObjectEqual(PyObject *src, PyObject *dst);
 PyObject *GetMsModule();
 PyObject *GetMsType();
