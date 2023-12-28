@@ -21,9 +21,9 @@
 namespace ge {
 template <typename T>
 static void CaclDims(const Tensor &data, std::vector<int64_t> &vec_dim) {
-  int32_t size = data.GetSize() / sizeof(T);
+  int32_t size = data.GetSize() / static_cast<int64_t>(sizeof(T));
   for (int32_t i = 0; i < size; i++) {
-    T dim = *((T *)data.GetData() + i);
+    T dim = *(reinterpret_cast<const T *>(data.GetData()) + i);
     vec_dim.push_back(dim);
   }
 }
@@ -50,7 +50,7 @@ IMPLEMT_INFERFUNC(BroadcastTo, BroadcastToInferShape) {
 
     std::vector<int64_t> shape_vector;
     std::vector<std::pair<int64_t, int64_t>> range_vector;
-    for (int64_t item = 0; item < shapedims[0]; ++item) {
+    for (size_t item = 0; item < dim_num; ++item) {
       shape_vector.push_back(-1);
       range_vector.push_back(std::make_pair(1, -1));
     }

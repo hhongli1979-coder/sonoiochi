@@ -18,7 +18,7 @@ import re
 import subprocess
 import pytest
 
-match_dyn_mem = re.compile(r'Total Dynamic memory size: (.*?)M', re.S)
+match_dyn_mem = re.compile(r'Total Static Memory size: (.*?)M', re.S)
 
 
 def get_max(mem_uses):
@@ -42,7 +42,7 @@ def run_testcase(testcase_name, expect_memory_usage):
     with open(log_filename, "r") as f:
         data = f.read()
     mem_uses = re.findall(match_dyn_mem, data)
-    assert len(mem_uses) == 3
+    assert len(mem_uses) == 2
     max_mem = get_max(mem_uses)
     assert max_mem == expect_memory_usage
     # Clear log file
@@ -59,7 +59,7 @@ def test_recompute_cell_recompute():
     Description: Each block is set recompute by the cell recompute api.
     Expectation: Run successfully and the memory usage is reduced.
     """
-    run_testcase("test_recompute_block_recompute", 34)
+    run_testcase("test_recompute_block_recompute", 33)
 
 
 @pytest.mark.level0
@@ -72,7 +72,7 @@ def test_recompute_op_recompute1():
     Description: Each block is set recompute by the primitive recompute api.
     Expectation: Run successfully and the memory usage is reduced.
     """
-    run_testcase("test_recompute_op_recompute1", 58)
+    run_testcase("test_recompute_op_recompute1", 45)
 
 
 @pytest.mark.level0
@@ -85,7 +85,7 @@ def test_recompute_op_recompute2():
     Description: Each block is set recompute by the primitive recompute api.
     Expectation: Run successfully and the memory usage is reduced.
     """
-    run_testcase("test_recompute_op_recompute2", 49)
+    run_testcase("test_recompute_op_recompute2", 19)
 
 
 @pytest.mark.level0
@@ -98,7 +98,7 @@ def test_recompute_cell_and_op_recompute1():
     Description: Each block is set recompute by both the primitive and cell recompute api.
     Expectation: Run successfully and the memory usage is reduced.
     """
-    run_testcase("test_recompute_cell_and_op_recompute1", 58)
+    run_testcase("test_recompute_cell_and_op_recompute1", 45)
 
 
 @pytest.mark.level0
@@ -111,4 +111,4 @@ def test_recompute_cell_and_op_recompute2():
     Description: Each block is set recompute by both the primitive and cell recompute api.
     Expectation: Run successfully and the memory usage is reduced.
     """
-    run_testcase("test_recompute_cell_and_op_recompute2", 64)
+    run_testcase("test_recompute_cell_and_op_recompute2", 51)

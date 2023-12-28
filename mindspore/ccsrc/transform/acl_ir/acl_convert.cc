@@ -18,9 +18,12 @@
 #include <map>
 #include <algorithm>
 #include "transform/acl_ir/acl_adapter_info.h"
-#include "transform/graph_ir/op_adapter_util.h"
 #include "include/common/utils/convert_utils.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "ops/op_utils.h"
+#include "include/backend/device_address.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore::transform {
 namespace {
@@ -138,7 +141,39 @@ void DumpAclString(const aclDataType data_type, const ShapeVector &ori_shape, co
     dump->tensor_type = AclDumpString::TensorType::kHostTensor;
   }
 }
+
+AddressPtr GetAddrPtr(KernelTensor *ptr) {
+  MS_EXCEPTION_IF_NULL(ptr);
+  return std::make_shared<mindspore::kernel::Address>(ptr->device_ptr(), ptr->size());
+}
 }  // namespace
+
+template <typename ConvertType>
+void AttrHelper<ConvertType>::ConvertValueToDstType(const ValuePtr &value, const TypeId src_type) {
+  MS_EXCEPTION_IF_NULL(value);
+  auto sub_converter = static_cast<ConvertType *>(this);
+  switch (src_type) {
+    case kNumberTypeInt32: {
+      sub_converter->ConvertValue(value, AttrDeclType<int32_t>());
+      break;
+    }
+    case kNumberTypeInt64: {
+      sub_converter->ConvertValue(value, AttrDeclType<int64_t>());
+      break;
+    }
+    case kNumberTypeFloat32: {
+      sub_converter->ConvertValue(value, AttrDeclType<float>());
+      break;
+    }
+    case kNumberTypeFloat64: {
+      sub_converter->ConvertValue(value, AttrDeclType<double>());
+      break;
+    }
+    default: {
+      MS_LOG(EXCEPTION) << "Unsupported type: " << src_type;
+    }
+  }
+}
 
 template <typename ConvertType>
 template <typename T>
@@ -184,7 +219,13 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, T trans_str
   const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
   ShapeVector shape;
   TypePtr type_ptr = nullptr;
-  GetValueSequenceDataTypeAndShape(value_sequence, &type_ptr, &shape);
+  bool is_ge_datatype = false;
+  auto sub_converter = static_cast<ConvertType *>(this);
+  GetValueSequenceDataTypeAndShape(value_sequence, &type_ptr, &shape, &is_ge_datatype);
+  if (is_ge_datatype) {
+    sub_converter->ConvertValue(value, AttrDeclType<std::vector<::ge::DataType>>(), trans_struct);
+    return;
+  }
   if (type_ptr == nullptr) {
     return;
   }
@@ -196,7 +237,6 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, T trans_str
     trans_struct->dev_shape = shape;
   }
 
-  auto sub_converter = static_cast<ConvertType *>(this);
   if (shape.size() > 1) {
     if (type_id == TypeId::kNumberTypeInt64) {
       sub_converter->ConvertValue(value, AttrDeclType<std::vector<std::vector<int64_t>>>(), shape, trans_struct);
@@ -226,7 +266,7 @@ void AttrHelper<ConvertType>::ConvertListAttr(const ValuePtr &value, T trans_str
 
 template <typename ConvertType>
 void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrList &value_sequence, TypePtr *data_type,
-                                                               ShapeVector *shape) {
+                                                               ShapeVector *shape, bool *is_ge_datatype) {
   MS_EXCEPTION_IF_NULL(data_type);
   MS_EXCEPTION_IF_NULL(shape);
   if (value_sequence.size() == 0) {
@@ -235,51 +275,95 @@ void AttrHelper<ConvertType>::GetValueSequenceDataTypeAndShape(const ValuePtrLis
   }
   (void)shape->push_back(value_sequence.size());
   auto val = value_sequence[0];
+  if (val->isa<GeDataTypeImm>()) {
+    *is_ge_datatype = true;
+    return;
+  }
   if (val->isa<Scalar>()) {
     *data_type = val->type();
   }
   if (val->isa<ValueSequence>()) {
     const auto &sub_sequence = val->cast<ValueSequencePtr>()->value();
-    GetValueSequenceDataTypeAndShape(sub_sequence, data_type, shape);
+    GetValueSequenceDataTypeAndShape(sub_sequence, data_type, shape, is_ge_datatype);
+  }
+}
+void AclConverter::ConvertValueDependToHostInput(const std::string &kernel_name,
+                                                 const std::vector<KernelTensor *> &inputs,
+                                                 const std::vector<TensorParams> &input_params,
+                                                 const std::set<int64_t> &value_depend_args) {
+  MS_LOG(DEBUG) << "Start convert value_depend to acl host_input";
+  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  MS_EXCEPTION_IF_NULL(info);
+  for (const auto ms_proto_idx : value_depend_args) {
+    auto idx_convert_iter = inputs_idx_convert_map_.find(ms_proto_idx);
+    if (idx_convert_iter == inputs_idx_convert_map_.end()) {
+      MS_LOG(DEBUG) << kernel_name << " input(" << ms_proto_idx << ") is invalid.";
+      continue;
+    }
+    size_t ms_real_idx = idx_convert_iter->second.real_offset;
+    MS_LOG(DEBUG) << "ms adapter proto index is " << ms_proto_idx << " real index is " << ms_real_idx;
+    const auto &input = inputs[ms_real_idx];
+    const auto &param = input_params[ms_real_idx];
+    auto value_ptr = input->GetValue();
+    MS_EXCEPTION_IF_NULL(value_ptr);
+    auto type_id = input->dtype_id();
+    AclHostInfoPtr acl_host_input;
+    if (!transform::AclHelper::IsInputDtypeSupport(kernel_name, param.data_type, ms_proto_idx) &&
+        param.data_type != kMetaTypeNone) {
+      ValueDependToInputConverter value_convert;
+      auto cast_map = value_convert.GetValueDependCastMap();
+      auto iter = cast_map.find(param.data_type);
+      if (iter == cast_map.end()) {
+        MS_LOG(INTERNAL_EXCEPTION) << kernel_name << " input(" << ms_proto_idx
+                                   << ") data type not support and can not add Cast.";
+      }
+      if (!transform::AclHelper::IsInputDtypeSupport(kernel_name, iter->second, ms_proto_idx)) {
+        MS_LOG(INTERNAL_EXCEPTION) << kernel_name << " input(" << ms_proto_idx << ") data type not support.";
+      }
+      value_convert.ConvertValueToDstType(value_ptr, param.data_type);
+      value_depend_cast_[ms_real_idx] = std::move(value_convert.GetData());
+      acl_host_input = std::make_shared<AclHostInfo>(value_depend_cast_[ms_real_idx].data(),
+                                                     value_depend_cast_[ms_real_idx].size(), iter->second);
+    } else {
+      acl_host_input = std::make_shared<AclHostInfo>(const_cast<void *>(input->GetValuePtr()), input->size(), type_id);
+    }
+    input_on_host_.emplace(ms_real_idx, acl_host_input);
   }
 }
 
-void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToHost &host_inputs,
-                                     const std::vector<AddressPtr> &inputs,
-                                     const std::vector<TensorParams> &input_params) {
-  auto &prim_name = prim->name();
-  auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
-  MS_EXCEPTION_IF_NULL(info);
-  auto flags = info->GetInputMappingFlags();
-  if ((flags & GeTensorInfo::kEmptyParam) != 0) {
-    return;
+bool AclConverter::IsNeedSkipExecute(const std::string &kernel_name, const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  auto opinfo = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  MS_EXCEPTION_IF_NULL(opinfo);
+  auto op_type = opinfo->op_type();
+
+  if (!AclAdapterManager::GetInstance().CheckAclAdapter(op_type)) {
+    return false;
   }
-
-  // Special const input.
-  bool set_const = false;
-  if (AclAdapterManager::GetInstance().CheckAclAdapter(info->op_type())) {
-    set_const = AclAdapterManager::GetInstance().GetOpInfo(info->op_type()).is_const_input();
+  auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
+  if (acl_info.input_check_selector() != nullptr) {
+    auto func = acl_info.input_check_selector();
+    auto is_real_skip = func(inputs);
+    if (is_real_skip) {
+      aclError status = aclrtMemcpyAsync(outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
+                                         inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+      if (status != ACL_ERROR_NONE) {
+        MS_LOG(EXCEPTION) << "MemCpyAsync op aclrtMemcpyAsync failed, ret:" << status
+                          << " destMax:" << outputs[0]->size() << " count:" << inputs[0]->size();
+      }
+      return true;
+    }
   }
+  return false;
+}
 
-  // NOTE: Key of `input_params` is input index of mindspore operator prototype in MS->GE op adapter
-  // this lambda function is used to process operator not containing dynamic input
-  auto get_input_param = [&inputs, &host_inputs, &prim](
-                           size_t ms_proto_idx, size_t ms_real_idx) -> std::pair<AddressPtr, tensor::TensorPtr> {
-    auto host_input_tensor = host_inputs.get(ms_proto_idx);
-    if (host_input_tensor != nullptr) {
-      return {nullptr, host_input_tensor};
-    }
-    if (ms_real_idx >= inputs.size()) {
-      MS_LOG(EXCEPTION) << "Failed to find input " << ms_proto_idx << " for " << prim->name();
-    }
-    return {inputs[ms_real_idx], nullptr};
-  };
-
-  // NOTE: num of real inputs params may less than `info->GetNumInputsOfMsOpProto()`, e.g. Conv2D without bias
-  size_t num_real_inputs = inputs.size();
-  size_t ms_real_idx = 0;
-  for (size_t ms_idx = 0; ms_idx < info->GetNumInputsOfMsOpProto(); ++ms_idx) {
-    // skip attribute convert input
+void AclConverter::ConvertInputsNormal(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
+                                       const GeAdapterInfoPtr &info) {
+  // NOTE: num of real inputs params may less than `info->GetMaxMsProtoIndexOfInputMap()`, e.g. Conv2D without bias
+  int ms_real_idx = 0;
+  int num_real_inputs = static_cast<int>(inputs.size());
+  for (int ms_idx = 0; ms_idx <= info->GetMaxMsProtoIndexOfInputMap(); ++ms_idx) {
+    // skip attr convert input
     auto attr_iter = info->attr_input_map().find(ms_idx);
     if ((attr_iter != info->attr_input_map().end()) && (prim->attrs().count(attr_iter->second) > 0)) {
       MS_LOG(DEBUG) << "Skip input " << ms_idx << " converted from attribute " << attr_iter->second;
@@ -293,40 +377,128 @@ void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const AclInputToH
     auto opt_ge_input_info = info->GetOptGeInputByMsInputIndex(ms_idx);
     // mindpore input mapped to GE attribute
     if (!opt_ge_input_info.has_value()) {
-      MS_LOG(DEBUG) << "Not found matched GE input for mindspore input idx:" << ms_idx << " of primitive " << prim_name;
+      MS_LOG(DEBUG) << "Not found matched GE input for mindspore input idx:" << ms_idx << " of primitive "
+                    << prim->name();
       ms_real_idx += 1;
       continue;
     }
 
     auto &ge_input_info = opt_ge_input_info.value();
-    size_t count = (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? num_folded_inputs_ : 1);
-    size_t ge_start_idx = (ge_input_info.is_after_dynamic ? ge_input_info.index + count - 1 : ge_input_info.index);
-    AclDumpString dump_str;
-    AclDumpString *dump_str_pointer = transform::AclHelper::IsPrintDebugString() ? &dump_str : nullptr;
+    size_t count = (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? num_folded_inputs_.second : 1);
+    size_t ge_start_idx =
+      (ge_input_info.is_after_dynamic ? ge_input_info.index + num_folded_inputs_.second - 1 : ge_input_info.index);
 
-    for (size_t i = 0; i < count; i++) {
-      auto [dev_address, host_tensor] = get_input_param(ms_idx, ms_real_idx);
-      std::string arg_name =
-        (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? ge_input_info.name + std::to_string(i) : ge_input_info.name);
-      size_t acl_real_input_idx = ge_start_idx + i;
-      MS_LOG(DEBUG) << "Fill acl real input " << acl_real_input_idx << " use ms real input " << ms_real_idx;
-      auto [acl_desc, acl_data] =
-        (host_tensor != nullptr)
-          ? ConvertTensorToAclDesc(host_tensor, input_params[ms_real_idx], arg_name, dump_str_pointer)
-          : ConvertTensorToAclDesc(dev_address, input_params[ms_real_idx], arg_name, dump_str_pointer);
-      if (set_const && (host_tensor != nullptr)) {
-        (void)aclSetTensorConst(acl_desc, host_tensor->data_c(), host_tensor->Size());
-      }
-      runner_.SetInput(acl_real_input_idx, acl_desc, acl_data);
-      if (transform::AclHelper::IsPrintDebugString()) {
-        input_str_[acl_real_input_idx] = dump_str;
-      }
-      ms_real_idx += 1;
-    }
+    MsInputInfo ms_input_info = {static_cast<size_t>(ms_idx), static_cast<size_t>(ms_real_idx), count, ge_start_idx};
+    inputs_idx_convert_map_[static_cast<size_t>(ms_idx)] = ms_input_info;
+    ms_real_idx += count;
   }
 }
 
-void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std::vector<AddressPtr> &outputs,
+void AclConverter::ConvertInputsMutiDynParams(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
+                                              const GeAdapterInfoPtr &info) {
+  // Calculate GE input proto index to MS real input index and number of folded inputs
+  // NOTE: here we use an ordered map to sort ge input indices ascendly
+  std::map<uint32_t, MsInputInfo> ge2ms_real_input_map;
+  size_t ms_idx = 0;
+  size_t offset = 0;  // offset in real inputs corresponding to input proto index
+  while (offset < inputs.size()) {
+    size_t num_folded_inputs = (dyn_inputs_map_.count(ms_idx) > 0 ? dyn_inputs_map_[ms_idx] : 1);
+    auto ge_idx = info->GetGeInputByMsInputIndex(ms_idx).index;
+    ge2ms_real_input_map[ge_idx] = MsInputInfo{ms_idx, offset, num_folded_inputs, 0};
+    offset += num_folded_inputs;
+    ms_idx += 1;
+  }
+  if (offset != inputs.size()) {
+    MS_LOG(EXCEPTION) << "Number of real inputs is " << inputs.size() << ", which is not equal to expected size "
+                      << offset << " of primitive " << prim->name();
+  }
+
+  // construct acl inputs by ge input indices increasingly
+  size_t ge_start_idx = 0;
+  size_t ge_index_cnt = 0;
+  for (auto &[ge_idx, ms_info] : ge2ms_real_input_map) {
+    if (ge_idx != ge_index_cnt++) {
+      MS_LOG(EXCEPTION) << "There is no mindspore input corresponded to ge input index " << ge_index_cnt
+                        << " of primitive " << prim->name();
+    }
+
+    ms_info.ge_offset = ge_start_idx;
+    inputs_idx_convert_map_[ms_info.proto_index] = ms_info;
+    ge_start_idx += ms_info.folded_size;
+  }
+}
+
+void AclConverter::ConvertInputMsIndexToAclIndex(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs) {
+  auto info = GeAdapterManager::GetInstance().GetInfo(prim->name(), true);
+  MS_EXCEPTION_IF_NULL(info);
+  auto flags = info->GetInputMappingFlags();
+  if (flags & GeTensorInfo::kMultiDynParam) {
+    ConvertInputsMutiDynParams(prim, inputs, info);
+  } else {
+    ConvertInputsNormal(prim, inputs, info);
+  }
+}
+
+void AclConverter::ConvertToAclInput(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
+                                     const std::vector<TensorParams> &input_params) {
+  auto info = GeAdapterManager::GetInstance().GetInfo(prim->name(), true);
+  MS_EXCEPTION_IF_NULL(info);
+  auto flags = info->GetInputMappingFlags();
+  if (flags & GeTensorInfo::kEmptyParam) {
+    return;
+  }
+
+  // Special const input.
+  bool set_const = false;
+  if (AclAdapterManager::GetInstance().CheckAclAdapter(info->op_type())) {
+    set_const = AclAdapterManager::GetInstance().GetOpInfo(info->op_type()).is_const_input();
+  }
+
+  // NOTE: Key of `input_params` is input index of mindspore operator prototype in MS->GE op adapter
+  // this lambda function is used to process operator not containing dynamic input
+  auto &input_on_host = input_on_host_;
+  auto get_input_param = [&inputs, &input_on_host, &prim](size_t ms_real_idx) -> std::pair<AddressPtr, AclHostInfoPtr> {
+    auto host_input = input_on_host.get(ms_real_idx);
+    if (host_input != nullptr) {
+      return {nullptr, host_input};
+    }
+    if (ms_real_idx >= inputs.size()) {
+      MS_LOG(EXCEPTION) << "Failed to find input " << ms_real_idx << " for " << prim->name();
+    }
+    return {GetAddrPtr(inputs[ms_real_idx]), nullptr};
+  };
+
+  for (auto &[ms_idx, ms_input_info] : inputs_idx_convert_map_) {
+    AclDumpString dump_str;
+    AclDumpString *dump_str_pointer = transform::AclHelper::IsPrintDebugString() ? &dump_str : nullptr;
+
+    for (size_t i = 0; i < ms_input_info.folded_size; i++) {
+      auto &ge_input_info = info->GetGeInputByMsInputIndex(ms_idx);
+      size_t ms_real_idx = ms_input_info.real_offset + i;
+      auto [dev_address, host_input] = get_input_param(ms_real_idx);
+      std::string arg_name =
+        (ge_input_info.type == Ms2GeParamInfo::DYNAMIC ? ge_input_info.name + std::to_string(i) : ge_input_info.name);
+      size_t ge_real_idx = ms_input_info.ge_offset + i;
+      MS_LOG(DEBUG) << "Fill ge real input " << ge_real_idx << " use ms real input " << ms_real_idx;
+      auto [acl_desc, acl_data] =
+        (host_input != nullptr)
+          ? ConvertTensorToAclDesc(host_input, input_params[ms_real_idx], arg_name, dump_str_pointer)
+          : ConvertTensorToAclDesc(dev_address, input_params[ms_real_idx], arg_name, dump_str_pointer);
+      if (set_const && (host_input != nullptr)) {
+        (void)aclSetTensorConst(acl_desc, host_input->host_addr, host_input->size);
+      }
+      runner_.SetInput(ge_real_idx, acl_desc, acl_data);
+      if (transform::AclHelper::IsPrintDebugString()) {
+        input_str_[ge_real_idx] = dump_str;
+      }
+    }
+  }
+
+  // fill null optional input in the range of inputs with placeholder
+  runner_.FillOptInputWithPlaceHolder();
+}
+
+void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std::vector<KernelTensor *> &outputs,
                                       const std::vector<TensorParams> &output_params) {
   // Get output real index
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
@@ -377,8 +549,8 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 
       size_t acl_real_output_idx = ge_start_idx + i;
       MS_LOG(DEBUG) << "Fill acl real output " << acl_real_output_idx << " use ms real output " << ms_real_idx;
-      auto [acl_desc, acl_data] =
-        ConvertTensorToAclDesc(outputs[ms_real_idx], output_params[ms_real_idx], arg_name, dump_str_pointer);
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(GetAddrPtr(outputs[ms_real_idx]), output_params[ms_real_idx],
+                                                         arg_name, dump_str_pointer);
       runner_.SetOutput(acl_real_output_idx, acl_desc, acl_data);
       if (transform::AclHelper::IsPrintDebugString()) {
         output_str_[acl_real_output_idx] = dump_str;
@@ -389,9 +561,8 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
 }
 
 void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, ValuePtr> &attrs,
-                                         const std::string &kernel_name, AclInputToHost *inputs_on_host) {
+                                         const std::string &kernel_name) {
   MS_LOG(DEBUG) << "Start convert attr to acl input";
-  MS_EXCEPTION_IF_NULL(inputs_on_host);
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   MS_EXCEPTION_IF_NULL(info);
   for (const auto &[input_idx, ms_attr_name] : info->attr_input_map()) {
@@ -414,21 +585,23 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
       MS_LOG(EXCEPTION) << "Mindspore attribute " << ms_attr_name << " mapped to a dynamic GE input";
     }
     size_t acl_real_input_idx =
-      (ge_input_info.is_after_dynamic ? ge_input_info.index + num_folded_inputs_ - 1 : ge_input_info.index);
+      (ge_input_info.is_after_dynamic ? ge_input_info.index + num_folded_inputs_.second - 1 : ge_input_info.index);
 
     AttrToInputConverter attr_coverter;
     TensorParams new_params;
     attr_coverter.ConvertValueToRealType(iter->second, ms_attr_name, &new_params);
-    auto input_tensor = attr_coverter.GetTensor();
-    inputs_on_host->emplace(input_idx, input_tensor);
+    attr_input_value_.push_back(std::move(attr_coverter.GetData()));
+    auto acl_host_input = std::make_shared<AclHostInfo>(attr_input_value_.back().data(),
+                                                        attr_input_value_.back().size(), new_params.data_type);
     AclDumpString dump_str;
     AclDumpString *dump_str_pointer = transform::AclHelper::IsPrintDebugString() ? &dump_str : nullptr;
-    auto [acl_desc, acl_data] = ConvertTensorToAclDesc(input_tensor, new_params, ge_input_info.name, dump_str_pointer);
+    auto [acl_desc, acl_data] =
+      ConvertTensorToAclDesc(acl_host_input, new_params, ge_input_info.name, dump_str_pointer);
 
     if (AclAdapterManager::GetInstance().CheckAclAdapter(info->op_type())) {
       auto set_const = AclAdapterManager::GetInstance().GetOpInfo(info->op_type()).is_const_input();
-      if (set_const && (input_tensor != nullptr)) {
-        auto const_ret = aclSetTensorConst(acl_desc, input_tensor->data_c(), input_tensor->Size());
+      if (set_const && (acl_host_input != nullptr)) {
+        auto const_ret = aclSetTensorConst(acl_desc, acl_host_input->host_addr, acl_host_input->size);
         if (const_ret != ACL_SUCCESS) {
           MS_LOG(EXCEPTION) << "AclSetTensorConst failed! error op is " << info->op_type()
                             << " with error code:" << const_ret;
@@ -446,22 +619,49 @@ void AclConverter::ConvertAttrToAclInput(const mindspore::HashMap<std::string, V
   MS_LOG(DEBUG) << "Convert attr to acl input over";
 }
 
-void AclConverter::ConvertInputToAclAttr(const AclInputToHost &inputs, const std::string &kernel_name) {
+std::string AclConverter::GetFormatFromInputAttrMap(const std::vector<KernelTensor *> &inputs,
+                                                    const std::string &kernel_name) {
+  MS_LOG(DEBUG) << "Start GetFormatFromInputAttrMap";
+  std::string format;
+  auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
+  MS_EXCEPTION_IF_NULL(info);
+  for (const auto &[input_idx, attr_name] : info->input_attr_map()) {
+    if (attr_name == kAttrDataFormat) {
+      // adapter dyn_num input
+      size_t ms_real_idx = input_idx > num_folded_inputs_.first ? input_idx + num_folded_inputs_.second - 1 : input_idx;
+      MS_LOG(DEBUG) << "Operator " << kernel_name << " converts input " << input_idx << " to attribute " << attr_name;
+      if (ms_real_idx >= inputs.size()) {
+        MS_LOG(DEBUG) << "Operator " << kernel_name << " index " << ms_real_idx
+                      << " is out of range of inputs, size of which is " << inputs.size() << ", ignore it.";
+        continue;
+      }
+      MS_EXCEPTION_IF_NULL(inputs[ms_real_idx]);
+      auto format_enum = ops::GetScalarValue<int64_t>(inputs[ms_real_idx]->GetValue());
+      format = FormatEnumToString(static_cast<mindspore::Format>(format_enum.value()));
+    }
+  }
+  return format;
+}
+
+void AclConverter::ConvertInputToAclAttr(const std::vector<KernelTensor *> &inputs, const std::string &kernel_name) {
   MS_LOG(DEBUG) << "Start convert input to acl attr";
   auto info = GeAdapterManager::GetInstance().GetInfo(kernel_name, true);
   MS_EXCEPTION_IF_NULL(info);
   for (const auto &[input_idx, attr_name] : info->input_attr_map()) {
-    auto input_tensor = inputs.get(input_idx);
-    if (input_tensor == nullptr) {
-      MS_LOG(ERROR) << "failed to get input [" << input_idx << "] for primitive " << kernel_name;
+    // adapter dyn_num input
+    size_t ms_real_idx = input_idx > num_folded_inputs_.first ? input_idx + num_folded_inputs_.second - 1 : input_idx;
+    MS_LOG(DEBUG) << "Operator " << kernel_name << " converts input " << input_idx << " to attribute " << attr_name;
+    if (ms_real_idx >= inputs.size()) {
+      MS_LOG(DEBUG) << "Operator " << kernel_name << " index " << ms_real_idx
+                    << " is out of range of inputs, size of which is " << inputs.size() << ", ignore it.";
       continue;
     }
-    auto tensor_value = CreateValueFromTensor(input_tensor);
-    ValuePtr ge_attr_value;
-    info->GetGeAttrValueByMsInputValue(input_idx + 1, tensor_value, &ge_attr_value);
+    MS_EXCEPTION_IF_NULL(inputs[ms_real_idx]);
+    ValuePtr attr_value = inputs[ms_real_idx]->GetValue();
+    info->GetGeAttrValueByMsInputValue(input_idx + 1, &attr_value);
 
     AttrConverter attr_coverter;
-    attr_coverter.ConvertValueToRealType(ge_attr_value, attr_name, this);
+    attr_coverter.ConvertValueToRealType(attr_value, attr_name, this);
   }
   MS_LOG(DEBUG) << "Convert input to acl attr over";
 }
@@ -478,18 +678,17 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
     if (attrs.count(ms_attr_name) != 0) {
       attr_value = attrs.at(ms_attr_name);
     }
-    ValuePtr ge_attr_value;
-    info->GetGeAttrValueByMsAttrValue(ms_attr_name, attr_value, &ge_attr_value);
+    info->GetGeAttrValueByMsAttrValue(ms_attr_name, &attr_value);
 
     // Dump Info
     if (ms_attr_str != nullptr) {
       std::stringstream ss;
-      ss << "attr name: " << ms_attr_name << ", value: " << ge_attr_value->ToString();
+      ss << "attr name: " << ms_attr_name << ", value: " << attr_value->ToString();
       (void)ms_attr_str->emplace_back(ss.str());
     }
 
     AttrConverter attr_coverter;
-    attr_coverter.ConvertValueToRealType(ge_attr_value, ge_attr_name, this);
+    attr_coverter.ConvertValueToRealType(attr_value, ge_attr_name, this);
   }
   MS_LOG(DEBUG) << "convert mindspore attr to acl attr over";
 }
@@ -509,23 +708,58 @@ void AclConverter::ResizeAclOpInputs(const PrimitivePtr &prim) {
   auto flags = info->GetInputMappingFlags();
   size_t num_max_inputs = info->GetNumInputsOfMsOpProto();
 
+  std::vector<int64_t> dyn_input_sizes = {};
+  if (prim->HasAttr(kAttrDynInputSizes)) {
+    dyn_input_sizes = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
+  }
+
   if (flags & GeTensorInfo::kDynamicParam) {
-    std::vector<int64_t> dyn_input_sizes = {};
-    if (prim->HasAttr(kAttrDynInputSizes)) {
-      dyn_input_sizes = GetValue<std::vector<int64_t>>(prim->GetAttr(kAttrDynInputSizes));
-    }
-    if (dyn_input_sizes.size() != 1) {
+    if (dyn_input_sizes.empty()) {
       MS_LOG(EXCEPTION) << "Attribute " << kAttrDynInputSizes << " of primitive " << prim_name << " is "
-                        << dyn_input_sizes << ", of which size is not 1";
+                        << dyn_input_sizes << ", of which size is empty";
     }
-    num_folded_inputs_ = LongToSize(dyn_input_sizes[0]);
-    num_max_inputs = info->GetNumInputsOfMsOpProto() + num_folded_inputs_ - 1;
+    // NOTE: attribute kAttrDynInputSizes is a vector<int64_t> with its element value -1 for dynamic input, and number
+    // of foled real inputs for dynamic input. For example a op with 5 inputs, of whicch the input 1 and 2 are dynamic
+    // inputs, the attribute `dyn_input_size` of it may be the value as below:
+    // ms_proto_index : |  0 |  1 |  2 |  3 |  4 |
+    // dyn_input_sizes: | -1 |  2 |  5 | -1 | -1 |
+    size_t idx = 0;
+    std::for_each(dyn_input_sizes.begin(), dyn_input_sizes.end(), [this, &idx](int64_t num_folded_inputs) {
+      if (num_folded_inputs < 0) {
+        idx++;
+        return;
+      }
+      num_folded_inputs_.first = idx;
+      num_folded_inputs_.second = num_folded_inputs;
+      idx++;
+    });
+    num_max_inputs = info->GetNumInputsOfMsOpProto() + num_folded_inputs_.second - 1;
+  } else if (flags & GeTensorInfo::kMultiDynParam) {
+    // initialize dyn_inputs_map_ with number of folded inputs equal to 1
+    for (auto &[ms_idx, ge_info] : info->GetMs2GeInputMap()) {
+      if (ge_info.type != Ms2GeParamInfo::DYNAMIC) {
+        continue;
+      }
+      if (static_cast<int64_t>(dyn_input_sizes.size()) < ms_idx) {
+        MS_LOG(EXCEPTION) << "Attribute " << kAttrDynInputSizes << " of primitive " << prim->name() << " is "
+                          << dyn_input_sizes << ", of which size is less than " << ms_idx;
+      }
+      dyn_inputs_map_[ms_idx] = dyn_input_sizes[ms_idx];
+    }
+
+    // calculate max size
+    num_max_inputs = info->GetNumInputsOfMsOpProto();
+    for (auto it = dyn_inputs_map_.cbegin(); it != dyn_inputs_map_.cend(); ++it) {
+      num_max_inputs += it->second - 1;
+    }
   }
 
   if (transform::AclHelper::IsPrintDebugString()) {
     input_str_.clear();
     input_str_.resize(num_max_inputs);
   }
+  value_depend_cast_.clear();
+  value_depend_cast_.resize(num_max_inputs);
   runner_.ResizeOpInputs(num_max_inputs);
 }
 
@@ -535,8 +769,11 @@ aclDataType AclConverter::ConvertType(TypeId type) {
     AT_ALL_MINDSPORE_TYPE_AND_ACL_DATATYPE_PAIR(DEFINE_ENUM)
 #undef DEFINE_ENUM
   };
-  if (type == kMetaTypeNone) {
+  if (type == kMetaTypeNone || type == kTypeUnknown) {
     return ACL_DT_UNDEFINED;
+  }
+  if (type == kObjectTypeString) {
+    return ACL_STRING;
   }
   if (type <= kNumberTypeBegin || type >= kNumberTypeEnd) {
     MS_LOG(EXCEPTION) << "Invalid datatype:" << type;
@@ -588,7 +825,45 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
   MS_EXCEPTION_IF_NULL(acl_desc);
 
   // Create buf.
-  auto buffer_maker = std::make_shared<AclTensorBufferMaker>(address->addr, address->size);
+  auto buffer_maker = std::make_shared<AclTensorBufferMaker>(address->addr, address->size, params.data_type);
+  auto acl_data = buffer_maker->Get();
+  MS_EXCEPTION_IF_NULL(acl_data);
+
+  return std::make_pair(acl_desc, acl_data);
+}
+
+std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc(const AclHostInfoPtr &acl_host_info,
+                                                                                 const TensorParams &params,
+                                                                                 const std::string &desc_name,
+                                                                                 AclDumpString *dump_str) const {
+  AclTensorDescMaker tensor;
+  if (dump_str != nullptr) {
+    dump_str->tensor_name = desc_name;
+  }
+
+  // Create desc.
+  aclTensorDesc *acl_desc = nullptr;
+  if (params.data_type == kMetaTypeNone) {
+    acl_desc = tensor.Create(ACL_DT_UNDEFINED, ACL_FORMAT_UNDEFINED)
+                 .SetTensorPlaceMent(ACL_MEMTYPE_HOST_COMPILE_INDEPENDENT)
+                 .SetName(desc_name)
+                 .Get();
+    DumpAclString(ACL_DT_UNDEFINED, params.ori_shape, params.dev_shape, ACL_FORMAT_UNDEFINED, ACL_FORMAT_UNDEFINED,
+                  dump_str);
+  } else {
+    auto acl_data_type = ConvertType(acl_host_info->dtype_id);
+    auto acl_ori_format = ConvertFormat(params.ori_format);
+    acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
+                 .SetTensorPlaceMent(ACL_MEMTYPE_HOST)
+                 .SetName(desc_name)
+                 .Get();
+    DumpAclString(acl_data_type, params.ori_shape, params.dev_shape, acl_ori_format, ACL_FORMAT_UNDEFINED, dump_str);
+  }
+  MS_EXCEPTION_IF_NULL(acl_desc);
+
+  // Create buf.
+  auto buffer_maker =
+    std::make_shared<AclTensorBufferMaker>(acl_host_info->host_addr, acl_host_info->size, acl_host_info->dtype_id);
   auto acl_data = buffer_maker->Get();
   MS_EXCEPTION_IF_NULL(acl_data);
 
@@ -614,7 +889,7 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
     DumpAclString(ACL_DT_UNDEFINED, params.ori_shape, params.dev_shape, ACL_FORMAT_UNDEFINED, ACL_FORMAT_UNDEFINED,
                   dump_str);
   } else {
-    auto acl_data_type = ConvertType(params.data_type);
+    auto acl_data_type = ConvertType(host_tensor->data_type());
     auto acl_ori_format = ConvertFormat(params.ori_format);
     acl_desc = tensor.Create(acl_data_type, params.ori_shape, acl_ori_format)
                  .SetTensorPlaceMent(ACL_MEMTYPE_HOST)
@@ -624,10 +899,6 @@ std::pair<aclTensorDesc *, aclDataBuffer *> AclConverter::ConvertTensorToAclDesc
   }
   MS_EXCEPTION_IF_NULL(acl_desc);
 
-  // convert host_tensor's data_type to params.data_type
-  if (host_tensor->data_type() != params.data_type && params.data_type != kMetaTypeNone) {
-    (void)host_tensor->set_data_type(params.data_type);
-  }
   // Create buf.
   auto buffer_maker = std::make_shared<AclTensorBufferMaker>(host_tensor);
   auto acl_data = buffer_maker->Get();
@@ -641,8 +912,8 @@ void AclConverter::AclRunnerAddAttr(const std::string &attrName, T value) {
   runner_.AddAttr(attrName, value);
   if (transform::AclHelper::IsPrintDebugString()) {
     std::stringstream ss;
-    ss << "attr name: " << attrName << ", value: " << value;
-    (void)attr_map_str_.emplace_back(ss.str());
+    ss << ", value: " << value;
+    attr_map_str_[attrName] = ss.str();
     MS_LOG(DEBUG) << "set acl attr:" << attrName << " value:" << value;
   }
 }
@@ -657,8 +928,8 @@ std::string AclConverter::DebugString() const {
     ss << "InputDesc[" << i << "]:";
     ss << AclTensorDescString(input_str_[i]) << std::endl;
   }
-  for (size_t i = 0; i < attr_map_str_.size(); ++i) {
-    ss << "Attr[" << i << "] " << attr_map_str_[i] << std::endl;
+  for (auto iter = attr_map_str_.begin(); iter != attr_map_str_.end(); iter++) {
+    ss << "Attr name : " << iter->first << iter->second << std::endl;
   }
   for (size_t i = 0; i < runner_.GetNumRealOutputs(); ++i) {
     ss << "OutputDesc[" << i << "]:";
@@ -710,13 +981,8 @@ void AclConverter::Run(void *stream_ptr) { runner_.Run(stream_ptr, is_need_retri
 void AclConverter::Reset() {
   runner_.Reset();
   if (transform::AclHelper::IsPrintDebugString()) {
-    input_str_.clear();
     output_str_.clear();
-    attr_map_str_.clear();
   }
-  num_folded_inputs_ = 0;
-  is_dynamic_ = false;
-  precision_mode_ = FORCE_FP32;
-  is_need_retrieve_output_shape_ = false;
+  input_on_host_.clear();
 }
 }  // namespace mindspore::transform

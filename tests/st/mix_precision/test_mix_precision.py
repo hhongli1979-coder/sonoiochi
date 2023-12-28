@@ -20,6 +20,7 @@ import numpy as np
 import mindspore as ms
 from mindspore.amp import auto_mixed_precision
 from mindspore.common import dtype
+from mindspore._c_expression import security
 from mindspore import nn
 from mindspore import ops
 from mindspore import amp
@@ -32,7 +33,18 @@ from utils import allclose_nparray
 from utils import FakeDataInitMode
 from utils import find_newest_validateir_file
 from utils import clean_all_ir_files
-from tests.security_utils import security_off_wrap
+from functools import wraps
+
+def security_off_wrap(func):
+    """Wrapper for tests which do not need to run security on."""
+
+    @wraps(func)
+    def pass_test_when_security_on(*args, **kwargs):
+        if security.enable_security():
+            return None
+        return func(*args, **kwargs)
+
+    return pass_test_when_security_on
 
 def read_validateir_file(path_folder):
     filename = find_newest_validateir_file(path_folder)
@@ -76,9 +88,9 @@ class Net(nn.Cell):
 
 
 @pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_sit_auto_mix_precision_train_o3():
     input_data = np.random.randn(32, 3, 224, 224).astype(np.float64)
@@ -140,10 +152,10 @@ def test_sit_auto_mix_precision_model_o0():
     clean_all_ir_files('./test_amp_o0/')
 
 
-@pytest.mark.level0
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @security_off_wrap
 def test_sit_auto_mix_precision_model_o2():
@@ -184,9 +196,9 @@ def test_sit_auto_mix_precision_model_o2():
 
 
 @pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @security_off_wrap
 def test_sit_auto_mix_precision_model_o1():
@@ -228,10 +240,10 @@ def test_sit_auto_mix_precision_model_o1():
     allclose_nparray(out_graph.asnumpy(), out_pynative.asnumpy(), 0.001, 0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 @security_off_wrap
 def test_custom_mix_precision():

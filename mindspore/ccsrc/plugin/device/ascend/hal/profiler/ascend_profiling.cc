@@ -21,16 +21,11 @@
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
-#include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include <nlohmann/json.hpp>
-#include "plugin/device/ascend/hal/device/profiling/profiling_reporter.h"
-#include "kernel/kernel.h"
 #include "acl/acl_rt.h"
 
 using mindspore::device::ascend::ErrorManagerAdapter;
-using mindspore::device::ascend::ProfilingManager;
-using mindspore::device::ascend::ProfilingReporter;
 using mindspore::profiler::ascend::MemoryProfiling;
 
 namespace mindspore {
@@ -83,10 +78,6 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
 
   // Init ErrorManager instance in order to get error msg reported by Ascend.
   (void)ErrorManagerAdapter::Init();
-
-  if (options["op_time"] == "on") {
-    (void)ProfilingManager::GetInstance().InitProfiling(profiling_path, device_id);
-  }
 
   MemoryProfiling::GetInstance().SetMemoryProfilingInitialize(profiling_options_);
 
@@ -162,7 +153,6 @@ void AscendProfiler::Start() {
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStart function.";
   }
-  (void)ProfilingManager::GetInstance().SetStepStart(true);
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
 
@@ -173,7 +163,6 @@ void AscendProfiler::Start() {
 
 void AscendProfiler::Stop() {
   MS_LOG(INFO) << "Begin to stop profiling.";
-  (void)ProfilingManager::GetInstance().SetStepStart(false);
 
   if (acl_config_ == nullptr) {
     MS_LOG(EXCEPTION)
@@ -201,60 +190,6 @@ void AscendProfiler::Finalize() {
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
   }
-}
-
-void AscendProfiler::MsprofInitProfiler() const {
-  if (ProfilingManager::GetInstance().IsMsprofiling()) {
-    auto ret = ProfilingManager::GetInstance().ProfRegisterCtrlCallback();
-    if (!ret) {
-      MS_LOG(ERROR) << "Call ProfRegisterCtrlCallback failed, the ret = " << ret << ".";
-    }
-    auto prof_ret = MsprofInit(MSPROF_CTRL_INIT_DYNA, nullptr, 0);
-    if (prof_ret > 0) {
-      MS_LOG(ERROR) << "Call MsprofInit failed, the prof_ret = " << prof_ret << ".";
-    }
-  }
-}
-
-void AscendProfiler::MsprofStopProfiler() const {
-  if (ProfilingManager::GetInstance().IsMsprofiling()) {
-    auto ret = MsprofFinalize();
-    if (ret > 0) {
-      MS_LOG(ERROR) << "Call MsprofFinalize failed, the ret = " << ret << ".";
-    }
-  }
-}
-
-void AscendProfiler::GetNodeTaskIdStreamId(const CNodePtr &kernel, uint32_t graph_id, int device_id,
-                                           const KernelType kernel_type, int32_t kernel_mod_task_id) {
-  uint32_t stream_id;
-  uint32_t task_id;
-  uint32_t aicpu_task_id;
-  uint32_t rt_model_id = 0;
-  std::vector<CNodePtr> cnode_list;
-  std::vector<uint32_t> stream_ids;
-  std::vector<uint32_t> task_ids;
-  std::thread::id t_id = std::this_thread::get_id();
-  auto rt_ret = rtGetTaskIdAndStreamID(&task_id, &stream_id);
-  if (rt_ret != RT_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Profiling get task_id and stream_id failed.";
-  }
-  if (kernel_mod_task_id != -1) {
-    task_id = static_cast<uint32_t>(kernel_mod_task_id);
-  }
-  ProfilingReporter reporter(device_id, graph_id, rt_model_id, cnode_list, stream_ids, task_ids);
-  if (task_id <= last_tid_[t_id] && stream_id == last_streamid_[t_id]) {
-    MS_LOG(INFO) << "No task id is allocated to the node <" << kernel->fullname_with_scope() << ">.";
-  } else {
-    if (task_id >= max_op_taskid_limit_ && kernel_type == AICPU_KERNEL) {
-      aicpu_task_id = task_id % max_op_taskid_limit_;
-      reporter.DynamicNodeReport(kernel, stream_id, aicpu_task_id, kernel_type);
-    } else {
-      reporter.DynamicNodeReport(kernel, stream_id, task_id, kernel_type);
-    }
-  }
-  last_tid_[t_id] = task_id;
-  last_streamid_[t_id] = stream_id;
 }
 }  // namespace ascend
 }  // namespace profiler

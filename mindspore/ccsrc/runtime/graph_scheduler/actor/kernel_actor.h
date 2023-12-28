@@ -36,8 +36,10 @@ namespace runtime {
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::kernel::Address;
-using mindspore::kernel::KernelLaunchInfo;
+using mindspore::kernel::KernelLaunchAddr;
 using mindspore::kernel::KernelMod;
+using mindspore::kernel::KernelTensor;
+using mindspore::kernel::KernelTensorPtr;
 using mindspore::session::SomasInfo;
 using mindspore::tensor::TensorPtr;
 
@@ -63,6 +65,7 @@ class KernelActor : public DebugAwareActor {
       : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid),
         kernel_(kernel),
         is_dynamic_shape_(false),
+        is_dynamic_value_(false),
         kernel_info_(nullptr),
         real_input_num_(0),
         strategy_(strategy),
@@ -93,6 +96,7 @@ class KernelActor : public DebugAwareActor {
   bool is_launch_skipped() const { return is_launch_skipped_; }
   bool inputs_continuous_memory() const { return inputs_continuous_memory_; }
   SomasInfo *somas_info() const { return somas_info_; }
+  const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
 
  protected:
   void Init() override;
@@ -102,18 +106,34 @@ class KernelActor : public DebugAwareActor {
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
 
+  // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
+  void InferShapeTypeAndResize();
+
+  // Re-InferShape and resize before kernel launch in dynamic scenarios.
+  void InferShapeAndResize();
+
   // The info of kernel.
   CNodePtr kernel_;
   bool is_dynamic_shape_;
+  bool is_dynamic_value_;
+  bool is_dynamic_type_;
   KernelInfo *kernel_info_;
   KernelMod *kernel_mod_;
   // The kernel launch info is fetched by the device tensors.
-  KernelLaunchInfo launch_info_;
+  KernelLaunchAddr launch_info_;
 
   // The device tensors for launch.
   std::vector<DeviceTensor *> input_device_tensors_;
   std::vector<DeviceTensor *> output_device_tensors_;
   std::vector<DeviceTensor *> workspace_device_tensors_;
+
+  // The input kernel tensors for infer shape.
+  std::vector<abstract::AbstractBasePtr> input_kernel_tensors_for_infer_;
+  // The kernel tensors for resize and launch.
+  std::vector<KernelTensor *> input_kernel_tensors_;
+  std::vector<KernelTensor *> output_kernel_tensors_;
+  std::vector<KernelTensor *> workspace_kernel_tensors_;
+
   // The received input device type and format may be different from the formal parameter in the control flow scenarios,
   // so it needs to be copied from the input data to real data that kernel launch needs.
   std::vector<DeviceTensorPtr> copy_input_device_tensors_;
@@ -184,6 +204,8 @@ class KernelActor : public DebugAwareActor {
 
   // The information used for integration of dynamic and static memory.
   SomasInfo *somas_info_;
+  // The graph output node and index use somas info.
+  std::set<size_t> somas_graph_output_indexes_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

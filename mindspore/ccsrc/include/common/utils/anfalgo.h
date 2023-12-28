@@ -77,6 +77,7 @@ class COMMON_EXPORT AnfAlgo {
   static FuncGraphPtr GetCNodeFuncGraphPtr(const AnfNodePtr &node);
   // get kernel_name of anf node
   static std::string GetCNodeName(const AnfNodePtr &node);
+  static bool IsGetNextNode(const AnfNodePtr &node);
   // get detail info of anf node
   static std::string GetNodeDebugString(const AnfNodePtr &node);
   // get attr of anf node
@@ -127,15 +128,15 @@ class COMMON_EXPORT AnfAlgo {
   // get output shapes inferred by ME from input nodes.
   static ShapeVector GetOutputInferShape(const AnfNodePtr &node, size_t output_idx,
                                          bool is_real_squence_output = false);
-  static ShapeVector GetOutputInferShape(const AnfNodePtr &node, const abstract::BaseShapePtr &base_shape,
-                                         size_t output_idx, bool is_real_squence_output = false);
   // get input shapes inferred by ME from input nodes.
   static ShapeVector GetPrevNodeOutputInferShape(const AnfNodePtr &node, size_t input_idx);
   // get output data type inferred by ME of anf node
+  static TypePtr GetOutputInferType(const AnfNodePtr &node, size_t output_idx, bool is_real_tuple = false);
   static TypeId GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx);
   static TypeId GetOutputInferDataType(const TypePtr &type, size_t output_idx);
   // get output original data type from prev node,input_index is the input index of current node related to prev node
   static TypeId GetPrevNodeOutputInferDataType(const AnfNodePtr &node, size_t input_idx);
+  static TypePtr GetPrevNodeOutputInferType(const AnfNodePtr &node, size_t input_idx);
   // for tuple condition
   static std::vector<TypeId> GetRealPrevNodesOutputInferDataType(const AnfNodePtr &node, size_t input_idx);
   // set infer shapes and types of anf node
@@ -181,6 +182,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsNodeOutputDynamicShape(const AnfNodePtr &node);
   static bool IsDynamicShape(const AnfNodePtr &node);
   static bool IsDynamicRankNode(const AnfNodePtr &node);
+  static bool IsDynamicValue(const AnfNodePtr &node);
   static bool IsNodeInputDynamicRank(const CNodePtr &anf_node_ptr);
   static bool IsNodeOutputDynamicRank(const AnfNodePtr &node);
   static bool IsInputAnchorDynamicRank(const AnfNodePtr &node, size_t idx);
@@ -298,24 +300,27 @@ class COMMON_EXPORT AnfAlgo {
   static TypeId GetSparseTypeIdAt(const AnfNodePtr &node, size_t idx);
 
   static std::string GetTensorValueString(const tensor::TensorPtr &tensor);
-  static abstract::AbstractBasePtr GetNodeAbstractByIndex(const AnfNodePtr &node, size_t index);
+  static abstract::AbstractBasePtr FrontendGetNodeAbstractByIndex(const AnfNodePtr &node, size_t index);
 
   // Get jit level from func_graph
   static std::string GetJitLevel(const FuncGraphPtr &func_graph);
 
+  static bool IsNodeMutableScalar(const AnfNodePtr &node);
   static bool IsDynamicSequence(const AnfNodePtr &node);
   static bool IsAnyTypeOutput(const AnfNodePtr &node);
   static bool IsAnyTypeInput(const std::vector<AnfNodePtr> &inputs);
   static bool HasTupleInput(const CNodePtr &node);
   static bool HasDynamicTupleInput(const CNodePtr &node);
   static bool IsReduceOp(const std::string &op_name);
-
+  static bool IsTypeTransformOp(const std::string &op_name);
   // Get the element shape of dynamic sequence shape.
   static abstract::BaseShapePtr GetDynamicSequenceShape(const AnfNodePtr &node, size_t output_idx);
   // Fetch the sub abstract from the top abstract by the index.
   static abstract::AbstractBasePtr FetchAbstractByIndex(const AbstractBasePtr &abstract, size_t index);
 
   static std::string GetInputName(const CNodePtr &origin_op, size_t input_index);
+  static bool IsNoOuputNode(const AnfNodePtr &node);
+  static ValuePtr ValueToScalar(const ValuePtr &value, TypeId type_id);
 };
 
 inline AnfNodePtr CreateShapeVectorNode(const ShapeVector &value) {

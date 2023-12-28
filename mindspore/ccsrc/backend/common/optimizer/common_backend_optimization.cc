@@ -30,7 +30,6 @@
 #include "backend/common/pass/convert_attr_to_unify_mindir.h"
 #include "backend/common/pass/optimize_updatestate.h"
 #include "backend/common/pass/conv_transpose_to_conv_bp.h"
-#include "backend/common/pass/reduce_optimizer.h"
 #include "backend/common/pass/add_dynamic_shape_attr.h"
 #include "backend/common/pass/add_akg_kernel_attrs.h"
 #include "backend/common/pass/inplace_assign_for_custom_op.h"
@@ -41,27 +40,7 @@
 #include "backend/common/pass/convert_unused_tuple_para_to_make_tuple.h"
 #include "backend/common/pass/convert_dynamic_broadcast_to.h"
 #include "backend/common/pass/broadcast_to_fusion.h"
-#include "backend/common/pass/accumulate_n_v2_fusion.h"
-#include "backend/common/pass/addn_fusion.h"
-#include "backend/common/pass/argmax_min_with_value_fusion.h"
-#include "backend/common/pass/batch_matmul_attr_fusion.h"
-#include "backend/common/pass/concat_offset_v1_fusion.h"
-#include "backend/common/pass/dynamic_rnn_fusion.h"
-#include "backend/common/pass/gather_fusion.h"
-#include "backend/common/pass/im2col_fusion.h"
-#include "backend/common/pass/iou_fusion.h"
-#include "backend/common/pass/log_fusion.h"
-#include "backend/common/pass/max_pool_with_argmax_v2_fusion.h"
-#include "backend/common/pass/nan_to_num_fusion.h"
-#include "backend/common/pass/parallel_concat_fusion.h"
-#include "backend/common/pass/ragged_tensor_to_sparse_fusion.h"
-#include "backend/common/pass/resize_v2_fusion.h"
-#include "backend/common/pass/sparse_concat_fusion.h"
-#include "backend/common/pass/sparse_cross_fusion.h"
-#include "backend/common/pass/sparse_tensor_dense_mat_mul_fusion.h"
-#include "backend/common/pass/split_fusion.h"
-#include "backend/common/pass/standard_normal_fusion.h"
-#include "backend/common/pass/conv3d_backprop_input_padlist_fusion.h"
+#include "backend/common/pass/add_attr_to_node/add_attr_to_node.h"
 #include "utils/ms_context.h"
 #include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DUMP_IR
@@ -77,43 +56,20 @@ PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &gr
   auto common_pm = std::make_shared<PassManager>("common_pm");
   common_pm->AddPass(std::make_shared<AddDynamicShapeAttr>());
   common_pm->AddPass(std::make_shared<ConvertDynamicBroadcastTo>());
-  common_pm->AddPass(std::make_shared<ReduceOptimizer>());
   common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
   common_pm->AddPass(std::make_shared<CustomOpConstInputToAttr>());
-  common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  // Disable const to tensor pass, ascend platform need to match the change in the future.
+  // common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInputForPrint>());
   common_pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
   common_pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
-  common_pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
-  if (graph->has_flag(kAttrMutableKernel) || graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
-    common_pm->AddPass(std::make_shared<ConvertTupleInputToDynamicInput>());
-  }
+  // Disable const to tensor pass, ascend platform need to match the change in the future.
+  // common_pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
   common_pm->AddPass(std::make_shared<FlattenConcatFission>());
   common_pm->AddPass(std::make_shared<AddDropoutAttrs>());
   common_pm->AddPass(std::make_shared<AddInputStructuralForPyExecute>());
   common_pm->AddPass(std::make_shared<BroadcastToFusion>());
-  common_pm->AddPass(std::make_shared<AccumulateNV2Fusion>());
-  common_pm->AddPass(std::make_shared<AddNFusion>());
-  common_pm->AddPass(std::make_shared<ArgMaxWithValueFusion>());
-  common_pm->AddPass(std::make_shared<ArgMinWithValueFusion>());
-  common_pm->AddPass(std::make_shared<BatchMatMulAttrFusion>());
-  common_pm->AddPass(std::make_shared<ConcatOffsetV1Fusion>());
-  common_pm->AddPass(std::make_shared<DynamicRNNFusion>());
-  common_pm->AddPass(std::make_shared<GatherFusion>());
-  common_pm->AddPass(std::make_shared<Im2ColFusion>());
-  common_pm->AddPass(std::make_shared<IOUFusion>());
-  common_pm->AddPass(std::make_shared<LogFusion>());
-  common_pm->AddPass(std::make_shared<MaxPoolWithArgmaxV2Fusion>());
-  common_pm->AddPass(std::make_shared<NanToNumFusion>());
-  common_pm->AddPass(std::make_shared<ParallelConcatFusion>());
-  common_pm->AddPass(std::make_shared<RaggedTensorToSparseFusion>());
-  common_pm->AddPass(std::make_shared<ResizeV2Fusion>());
-  common_pm->AddPass(std::make_shared<SparseConcatFusion>());
-  common_pm->AddPass(std::make_shared<SparseCrossFusion>());
-  common_pm->AddPass(std::make_shared<SparseTensorDenseMatMulFusion>());
-  common_pm->AddPass(std::make_shared<SplitFusion>());
-  common_pm->AddPass(std::make_shared<StandardNormalFusion>());
-  common_pm->AddPass(std::make_shared<Conv3DBackpropInputPadListFusion>());
-  common_pm->AddPass(std::make_shared<Conv3DBackpropFilterPadListFusion>());
+  common_pm->AddPass(std::make_shared<AddAttrToNode>());
   return common_pm;
 }
 
@@ -149,32 +105,11 @@ void OpBackendCommonOptimization(const std::shared_ptr<session::KernelGraph> &ke
   MS_LOG(INFO) << "Status record: start op common optimization. graph id: " << kernel_graph->graph_id();
   auto optimizer = std::make_shared<GraphOptimizer>();
   auto common_pm = std::make_shared<PassManager>("op_common_pm");
-  common_pm->AddPass(std::make_shared<ReduceOptimizer>());
-  common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  // Disable const to tensor pass, ascend platform need to match the change in the future.
+  // common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInputForPrint>());
   common_pm->AddPass(std::make_shared<BroadcastToFusion>());
-  common_pm->AddPass(std::make_shared<AccumulateNV2Fusion>());
-  common_pm->AddPass(std::make_shared<AddNFusion>());
-  common_pm->AddPass(std::make_shared<ArgMaxWithValueFusion>());
-  common_pm->AddPass(std::make_shared<ArgMinWithValueFusion>());
-  common_pm->AddPass(std::make_shared<BatchMatMulAttrFusion>());
-  common_pm->AddPass(std::make_shared<ConcatOffsetV1Fusion>());
-  common_pm->AddPass(std::make_shared<DynamicRNNFusion>());
-  common_pm->AddPass(std::make_shared<GatherFusion>());
-  common_pm->AddPass(std::make_shared<Im2ColFusion>());
-  common_pm->AddPass(std::make_shared<IOUFusion>());
-  common_pm->AddPass(std::make_shared<LogFusion>());
-  common_pm->AddPass(std::make_shared<MaxPoolWithArgmaxV2Fusion>());
-  common_pm->AddPass(std::make_shared<NanToNumFusion>());
-  common_pm->AddPass(std::make_shared<ParallelConcatFusion>());
-  common_pm->AddPass(std::make_shared<RaggedTensorToSparseFusion>());
-  common_pm->AddPass(std::make_shared<ResizeV2Fusion>());
-  common_pm->AddPass(std::make_shared<SparseConcatFusion>());
-  common_pm->AddPass(std::make_shared<SparseCrossFusion>());
-  common_pm->AddPass(std::make_shared<SparseTensorDenseMatMulFusion>());
-  common_pm->AddPass(std::make_shared<SplitFusion>());
-  common_pm->AddPass(std::make_shared<StandardNormalFusion>());
-  common_pm->AddPass(std::make_shared<Conv3DBackpropInputPadListFusion>());
-  common_pm->AddPass(std::make_shared<Conv3DBackpropFilterPadListFusion>());
+  common_pm->AddPass(std::make_shared<AddAttrToNode>());
   if (kernel_graph->has_attr(kAttrPackFunction)) {
     common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
   }
@@ -361,7 +296,7 @@ void OptimizationForAnyTypeKernelGraph(const std::shared_ptr<session::KernelGrap
   common_pm->AddPass(std::make_shared<ConvertListToTuple>("convert_list_to_tuple"));
   common_pm->AddPass(std::make_shared<EliminateFuncDataType>());
   common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
-  common_pm->AddPass(std::make_shared<opt::ConvertConstInputToTensorInput>());
+  common_pm->AddPass(std::make_shared<opt::ConvertConstInputToTensorInputForPrint>());
   common_pm->AddPass(std::make_shared<opt::ConvertTupleOutputToMaketuple>());
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   optimizer->AddPassManager(common_pm);

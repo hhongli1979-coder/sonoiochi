@@ -88,6 +88,7 @@ bool ModelInfer::Init() {
 }
 
 bool ModelInfer::Finalize() {
+  std::lock_guard<std::mutex> lock(g_context_mutex);
   if (!init_flag_) {
     MS_LOG(INFO) << "Init is not ok, no need to finalize.";
     return true;
@@ -105,7 +106,7 @@ bool ModelInfer::Finalize() {
       MS_LOG(ERROR) << "Stop profiling failed";
     }
   }
-  std::lock_guard<std::mutex> lock(g_context_mutex);
+
   if (stream_ != nullptr) {
     rt_ret = aclrtDestroyStream(stream_);
     if (rt_ret != ACL_ERROR_NONE) {
@@ -152,7 +153,7 @@ bool ModelInfer::Load(const void *om_data, size_t om_data_size) {
   return true;
 }
 
-bool ModelInfer::Inference(const std::vector<KernelTensorPtr> &inputs, const std::vector<KernelTensorPtr> &outputs) {
+bool ModelInfer::Inference(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   aclError rt_ret = aclrtSetCurrentContext(context_);
   if (rt_ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Set the ascend device context failed, ret = " << rt_ret;

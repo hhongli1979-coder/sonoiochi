@@ -16,7 +16,6 @@
 
 #include "include/common/expander/core/infer.h"
 
-#include <algorithm>
 #include "mindspore/core/ops/other_ops.h"
 #include "mindspore/core/ops/nn_optimizer_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
@@ -50,6 +49,13 @@ void CppInfer::InferAnfnode(const AnfNodePtr &anfnode) const {
                          }
                          return abs;
                        });
+
+  auto abstract_optional = abstract::InferAbstractByFuncImpl(prim, abs_list);
+  if (abstract_optional.has_value()) {
+    cnode->set_abstract(abstract_optional.value());
+    return;
+  }
+
   auto &infer_impl = CppInfer::infer_impl_cache()[prim];
   if (infer_impl.Get() == nullptr) {
     auto found = abstract::GetPrimitiveInferImpl(prim);

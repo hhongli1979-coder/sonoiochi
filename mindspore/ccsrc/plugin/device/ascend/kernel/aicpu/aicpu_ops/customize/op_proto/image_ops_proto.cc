@@ -99,7 +99,7 @@ IMPLEMT_INFERFUNC(ExtractGlimpse, ExtractGlimpseInfer) {
   }
   auto x_dims = op.GetInputDesc(0).GetShape().GetDims();
   auto offsets_dims = op.GetInputDesc(2).GetShape().GetDims();
-  CHECK(x_dims.size() < 4 || offsets_dims.size() < 2, OP_LOGE(TbeGetName(op), "invalid x_dims or offsets_dims."),
+  CHECK((x_dims.size() < 4 || offsets_dims.size() < 2), OP_LOGE(TbeGetName(op), "invalid x_dims or offsets_dims."),
         return GRAPH_FAILED);
   int64_t batch_dim;
   if (Merge(x_dims[0], offsets_dims[0], batch_dim) != GRAPH_SUCCESS) {
@@ -235,9 +235,6 @@ bool ResizeConstInferShape(const Operator &op, const std::pair<uint32_t, std::st
   y_shape.SetDim(image_h_idx, size_out[0]);
   y_shape.SetDim(image_w_idx, size_out[1]);
   // infer shape end
-
-  // charge whether is dynamic, when output is static shape, return true
-  CHECK(!y_shape.IsUnknownShape(), OP_LOGD(TbeGetName(op), "the output is static shape. infer succ"), return true);
 
   OP_LOGD(TbeGetName(op), "the output is dynamic shape. will infer range");
   // infer shape_range start

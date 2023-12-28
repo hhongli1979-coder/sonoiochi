@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -491,7 +491,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
     auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
     MS_EXCEPTION_IF_NULL(prim);
 
-    auto search_cnode = from_cnode_to_info.find(cnode->UniqueId());
+    auto search_cnode = from_cnode_to_info.find(cnode->UniqueId() + prim->name());
     if (search_cnode == from_cnode_to_info.cend()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
@@ -509,7 +509,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
                      << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                      << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                      << " is set OperatorInfo: " << current_op_ptr->name() << ", Primitive: " << prim->name();
-        (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId(), current_op_ptr));
+        (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId() + prim->name(), current_op_ptr));
         continue;
       }
       bool is_last_nodes = IsPrimitiveCNode(cnode, prim::kPrimVirtualOutput);
@@ -530,7 +530,7 @@ Status ConstructCostGraphNodesByUniqueId(const std::vector<AnfNodePtr> &all_node
                    << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                    << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                    << " is set OperatorInfo: " << operator_info->name() << ", Primitive: " << prim->name();
-      (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId(), operator_info));
+      (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueId() + prim->name(), operator_info));
       if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
         (void)ops_in_a_loop_.insert(operator_info->name());
@@ -608,7 +608,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
     auto prim = GetValueNode<PrimitivePtr>(prim_anf_node);
 
     // Find the operatorInfo if it exists
-    auto search_cnode = from_cnode_to_info.find(cnode->UniqueIdThroughCopy());
+    auto search_cnode = from_cnode_to_info.find(cnode->UniqueIdThroughCopy() + prim->name());
     if (search_cnode == from_cnode_to_info.cend()) {
       size_t loop_index = 0;
       bool is_in_loop = GetLoopIndexFromCNode(cnode, &loop_index);
@@ -627,7 +627,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
                      << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                      << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                      << " is set OperatorInfo: " << current_op_ptr->name() << ", Primitive: " << prim->name();
-        (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy(), current_op_ptr));
+        (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy() + prim->name(), current_op_ptr));
         continue;
       }
       // In this case, the corresponding OperatorInfo is not created, create the new one.
@@ -648,7 +648,7 @@ Status ConstructCostGraphNodesByUniqueIdTC(const std::vector<AnfNodePtr> &all_no
                    << " and UniqueIdThroughCopy: " << cnode->UniqueIdThroughCopy()
                    << ", CNode fullname_with_scope: " << cnode->fullname_with_scope()
                    << " is set OperatorInfo: " << operator_info->name() << ", Primitive: " << prim->name();
-      (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy(), operator_info));
+      (void)from_cnode_to_info.emplace(std::make_pair(cnode->UniqueIdThroughCopy() + prim->name(), operator_info));
       if (single_loop && is_in_loop) {
         operators_in_forloop.push_back(operator_info);
         (void)ops_in_a_loop_.insert(operator_info->name());
@@ -1381,6 +1381,43 @@ void WriteStrategiesBackToAnfGraph(const std::vector<std::shared_ptr<OperatorInf
   }
 }
 
+void TMpInferBatchMatMul(const std::shared_ptr<Graph> &graph, Graph::NodeType *node) {
+  if (node->apply.arguments[0].tensor_shape.shape_c != -1 && node->apply.arguments[1].tensor_shape.shape_c == -1) {
+    auto infer_shape = node->apply.arguments[0].tensor_shape.shape_c;
+    node->apply.arguments[1].tensor_shape.shape_c = infer_shape;
+
+    if (node->node_out.size() == 0) {
+      MS_LOG(EXCEPTION) << "The current BatchMatMul (" << node->name << ") does not have an outgoing node.";
+    }
+    auto &outgoing_node = graph->nodes[node->node_out[0]];
+    if (outgoing_node.apply.arguments[0].tensor_shape.shape_c == node->tensor_parm.tensor_shape.shape_c) {
+      outgoing_node.apply.arguments[0].tensor_shape.shape_c = infer_shape;
+    }
+
+    node->tensor_parm.tensor_shape.shape_c = infer_shape;
+  }
+}
+
+void TmpInferForDynamicShapeInSAPP(const std::shared_ptr<Graph> &graph) {
+  for (size_t index = graph->nodes.size(); index > 0; index--) {
+    auto node = graph->nodes[index - 1];
+    if (node.apply.op_type == OperatorType::kRecBatchMatMul) {
+      TMpInferBatchMatMul(graph, &node);
+    }
+  }
+}
+
+bool HasUserConfiguredStrategy(const std::vector<std::shared_ptr<OperatorInfo>> &ops) {
+  for (auto op : ops) {
+    auto prim_anf_node = GetValueNode<PrimitivePtr>(op->cnode()->input(0));
+    bool has_user_configured_strategy = prim_anf_node->HasAttr(parallel::IN_STRATEGY);
+    if (has_user_configured_strategy) {
+      return true;
+    }
+  }
+  return false;
+}
+
 Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphPtr &root, size_t rank_id,
                                  const size_t device_num) {
   bool dyn_shape_tmp_fix = false;
@@ -1409,6 +1446,12 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
   }
 
   auto ops = entire_costgraph->GetOperators();
+
+  if (dyn_shape_tmp_fix && HasUserConfiguredStrategy(ops)) {
+    MS_LOG(WARNING) << "Now the split strategy will be automatically generated through SAPP, which will overwrite "
+                       "the strategy that has been manually configured by the user.";
+  }
+
   std::vector<std::vector<std::string>> input_tensor_names = entire_costgraph->get_inputs_tensor_name_list();
   // Needed by rec_parser 2
   auto param_users_uniqueid_list = entire_costgraph->get_param_users_uniqueid_list();
@@ -1422,8 +1465,12 @@ Status ParallelStrategyRecSearch(const std::vector<AnfNodePtr> &all_nodes, const
     GetIndexOfOpsSharingInputTensor(param_users_uniqueid_list, input_tensor_names);
   std::shared_ptr<std::vector<std::vector<size_t>>> eli_list = std::make_shared<std::vector<std::vector<size_t>>>();
   std::shared_ptr<std::vector<size_t>> index_list = std::make_shared<std::vector<size_t>>();
-  graph = EliminateGraph(graph, eli_list, index_list);
+  graph = EliminateGraph(graph, eli_list, index_list, dyn_shape_tmp_fix);
   graph->dyn_shape_tmp_fix = dyn_shape_tmp_fix;
+
+  if (graph->dyn_shape_tmp_fix) {
+    TmpInferForDynamicShapeInSAPP(graph);
+  }
 
   CalculateRealBatchSize(graph, root);
 

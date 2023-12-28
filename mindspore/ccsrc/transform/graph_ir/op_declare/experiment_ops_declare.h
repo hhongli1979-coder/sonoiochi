@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_EXPERIMENT_OPS_DECLARE_H_
 
 #include "inc/ops/experiment_ops.h"
+#include "inc/ops/fusion_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 
 // PromptFlashAttention
@@ -26,6 +27,7 @@ DECLARE_OP_USE_OUTPUT(PromptFlashAttention)
 
 // IncreFlashAttention
 DECLARE_OP_ADAPTER(IncreFlashAttention)
+DECLARE_OP_USE_DYN_INPUT(IncreFlashAttention)
 DECLARE_OP_USE_OUTPUT(IncreFlashAttention)
 
 // BlendFaceBgPartOne
@@ -37,4 +39,17 @@ DECLARE_OP_USE_OUTPUT(FlashAttentionScore)
 
 DECLARE_OP_ADAPTER(FlashAttentionScoreGrad)
 DECLARE_OP_USE_OUTPUT(FlashAttentionScoreGrad)
+
+DECLARE_OP_ADAPTER(ApplyCamePart1)
+DECLARE_OP_USE_OUTPUT(ApplyCamePart1)
+
+DECLARE_OP_ADAPTER(ApplyCamePart2)
+DECLARE_OP_USE_OUTPUT(ApplyCamePart2)
+
+DECLARE_OP_ADAPTER(ApplyCamePart3)
+DECLARE_OP_USE_INPUT_ATTR(ApplyCamePart3)
+DECLARE_OP_USE_OUTPUT(ApplyCamePart3)
+
+DECLARE_OP_ADAPTER(ApplyCamePart4)
+DECLARE_OP_USE_OUTPUT(ApplyCamePart4)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_EXPERIMENT_OPS_DECLARE_H_

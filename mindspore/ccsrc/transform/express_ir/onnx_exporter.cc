@@ -33,6 +33,7 @@
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/nn_optimizer_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 #include "proto/onnx.pb.h"
 #include "utils/check_convert_utils.h"
 #include "utils/hash_map.h"
@@ -1879,8 +1880,9 @@ void OnnxExporter::ExportPrimStridedSlice(const FuncGraphPtr &, const CNodePtr &
     }
   }
 
+  size_t axes_size = end_value.size();
   std::vector<int64_t> axes_value;
-  for (size_t i = 0; i < x_shape.size(); ++i) {
+  for (size_t i = 0; i < axes_size; ++i) {
     axes_value.push_back(static_cast<int64_t>(i));
   }
 

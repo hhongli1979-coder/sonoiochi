@@ -58,9 +58,7 @@ class Node:
 
         A node is corresponding to source code like:
 
-        .. code-block::
-
-            `targets` = self.`name`(*`args`, **`kwargs`)
+        ``targets = self.name(*args, **kwargs)``
 
         Args:
             cell (Cell): Cell-operator of this forward-layer.
@@ -283,7 +281,7 @@ class Node:
             >>> dst_node = stree.get_node("relu_3")
             >>> dst_node.set_arg_by_node(0, src_node, 0)
             >>> print(dst_node.get_args())
-            [fc1]
+            [fc1_var]
         """
         Validator.check_value_type("arg_idx", arg_idx, [int], "Node")
         Validator.check_value_type("src_node", src_node, [Node], "Node")
@@ -403,14 +401,14 @@ class Node:
             SymbolTree, None if current node does not belong to any SymbolTree.
 
         Examples:
-        >>> from mindspore.rewrite import SymbolTree
-        >>> # Define the network structure of LeNet5. Refer to
-        >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
-        >>> net = LeNet5()
-        >>> stree = SymbolTree.create(net)
-        >>> node = stree.get_node("conv1")
-        >>> print(type(node.get_symbol_tree()))
-        <class 'mindspore.rewrite.api.symbol_tree.SymbolTree'>
+            >>> from mindspore.rewrite import SymbolTree
+            >>> # Define the network structure of LeNet5. Refer to
+            >>> # https://gitee.com/mindspore/docs/blob/master/docs/mindspore/code/lenet.py
+            >>> net = LeNet5()
+            >>> stree = SymbolTree.create(net)
+            >>> node = stree.get_node("conv1")
+            >>> print(type(node.get_symbol_tree()))
+            <class 'mindspore.rewrite.api.symbol_tree.SymbolTree'>
         """
         from .symbol_tree import SymbolTree
         stree_impl = self._node.get_belong_symbol_tree()

@@ -318,6 +318,7 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
   if (need_map) {
     std::string origin_name_str = origin_name.value();
     std::string mapped_name_str = mapped_name.value();
+    std::lock_guard<std::mutex> guard(lock_);
     auto mapping_file = Common::CreatePrefixPath(prefix_path.value() + "/mapping.csv");
     if (!mapping_file.has_value()) {
       MS_LOG(ERROR) << "CreatePrefixPath for mapping.csv failed.";
@@ -354,7 +355,9 @@ bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, s
     (void)fd.write(reinterpret_cast<const char *>(data), SizeToLong(len));
     if (fd.bad()) {
       fd.close();
-      MS_LOG(EXCEPTION) << "Write mem to file " << file_path_str << " failed.";
+      MS_LOG(EXCEPTION)
+        << "Write mem to file " << file_path_str
+        << " failed. This error may be caused by insufficient disk space. Please check the available disk space.";
     }
     fd.close();
     ChangeFileMode(file_path_str, S_IRUSR);

@@ -15,7 +15,6 @@
  */
 
 #include "include/common/expander/core/node.h"
-#include <algorithm>
 #include "include/common/expander/core/emitter.h"
 #include "include/common/expander/core/infer.h"
 
@@ -30,7 +29,7 @@ AbstractBasePtr Node::abstract() { return emitter()->infer()->GetAbstract(shared
 
 bool Node::HasAbstractValue() {
   ValuePtr value = abstract()->BuildValue();
-  return (value != nullptr && value != kValueAny);
+  return (value != nullptr && !value->ContainsValueAny());
 }
 
 ValuePtr Node::BuildValue() {

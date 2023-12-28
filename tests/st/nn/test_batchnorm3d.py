@@ -24,7 +24,7 @@ from mindspore import Tensor
 class Net(nn.Cell):
     def __init__(self):
         super(Net, self).__init__()
-        self.batchnorm3d = nn.BatchNorm3d(num_features=3, dtype=ms.float16)
+        self.batchnorm3d = nn.BatchNorm3d(num_features=3)
 
     def construct(self, x):
         out = self.batchnorm3d(x)

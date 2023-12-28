@@ -36,7 +36,7 @@
 #include "ops/fusion/mat_mul_fusion.h"
 #include "ops/batch_matmul.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
-#include "ops/gather.h"
+#include "ops/ops_func_impl/gather.h"
 #include "ops/op_utils.h"
 #include "src/common/utils.h"
 #include "src/common/file_utils.h"
@@ -150,12 +150,12 @@ bool IsGraphOutDTypeCast(const FuncGraphPtr &func_graph, const CNodePtr &cnode) 
   if (manager == nullptr) {
     manager = Manage(func_graph, true);
   }
-  CHECK_NULL_RETURN(manager);
+  MS_CHECK_TRUE_MSG(manager != nullptr, false, "manager is nullptr.");
   auto node_users = manager->node_users()[cnode];
-  MS_CHECK_TRUE_RET(!node_users.empty(), RET_NULL_PTR);
+  MS_CHECK_TRUE_MSG(!node_users.empty(), false, "node_users is empty.");
   for (auto &node_user : node_users) {
     auto output_cnode = node_user.first->cast<CNodePtr>();
-    CHECK_NULL_RETURN(output_cnode);
+    MS_CHECK_TRUE_MSG(output_cnode != nullptr, false, "output_cnode is nullptr.");
     if (!opt::CheckPrimitiveType(output_cnode, prim::kPrimReturn)) {
       return false;
     }

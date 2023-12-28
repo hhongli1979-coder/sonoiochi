@@ -59,7 +59,7 @@ REG_ADPT_DESC(AddV2, prim::kPrimAddV2->name(), ADPT_DESC(AddV2))
 // AccumulateNV2
 INPUT_MAP(AccumulateNV2) = EMPTY_INPUT_MAP;
 DYN_INPUT_MAP(AccumulateNV2) = {{1, DYN_INPUT_DESC(x)}};
-ATTR_MAP(AccumulateNV2) = {{"n", ATTR_DESC(N, AnyTraits<int64_t>())}};
+ATTR_MAP(AccumulateNV2) = {{kAttrDynInputSizes, ATTR_DESC(N, AnyTraits<std::vector<int64_t>>(), 0)}};
 OUTPUT_MAP(AccumulateNV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AccumulateNV2, kNameAccumulateNV2, ADPT_DESC(AccumulateNV2))
 
@@ -75,6 +75,7 @@ INPUT_MAP(GreaterEqual) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(GreaterEqual) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(GreaterEqual) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(GreaterEqual, kNameGreaterEqual, ADPT_DESC(GreaterEqual))
+REG_ADPT_DESC(ScalarGe, prim::kPrimScalarGe->name(), ADPT_DESC(GreaterEqual))
 
 // AssignAdd
 INPUT_MAP(AssignAdd) = {{1, INPUT_DESC(ref)}, {2, INPUT_DESC(value)}};
@@ -130,6 +131,7 @@ INPUT_MAP(Div) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Div) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Div) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Div, kNameDiv, ADPT_DESC(Div))
+REG_ADPT_DESC(ScalarDiv, prim::kPrimScalarDiv->name(), ADPT_DESC(Div))
 
 // TruncateDiv
 INPUT_MAP(TruncateDiv) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
@@ -166,6 +168,7 @@ INPUT_MAP(FloorDiv) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(FloorDiv) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(FloorDiv) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(FloorDiv, kNameFloorDiv, ADPT_DESC(FloorDiv))
+REG_ADPT_DESC(ScalarFloorDiv, prim::kPrimScalarFloorDiv->name(), ADPT_DESC(FloorDiv))
 
 // FloorMod
 INPUT_MAP(FloorMod) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
@@ -178,6 +181,12 @@ INPUT_MAP(Sin) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Sin) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Sin) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Sin, kNameSin, ADPT_DESC(Sin))
+
+// Sinc
+CUST_INPUT_MAP(Sinc) = {{1, INPUT_DESC(x)}};
+CUST_ATTR_MAP(Sinc) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(Sinc) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(Sinc, prim::kPrimSinc->name(), CUST_ADPT_DESC(Sinc));
 
 // Sinh
 INPUT_MAP(Sinh) = {{1, INPUT_DESC(x)}};
@@ -251,6 +260,7 @@ INPUT_MAP(Mod) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Mod) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Mod) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Mod, kNameMod, ADPT_DESC(Mod))
+REG_ADPT_DESC(ScalarMod, prim::kPrimScalarMod->name(), ADPT_DESC(Mod))
 
 // Exp
 INPUT_MAP(Exp) = {{1, INPUT_DESC(x)}};
@@ -265,9 +275,10 @@ OUTPUT_MAP(Expm1) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Expm1, kNameExpm1, ADPT_DESC(Expm1))
 
 // BiasAdd
-INPUT_MAP(BiasAdd) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(bias)}};
-ATTR_MAP(BiasAdd) = {{"format", ATTR_DESC(data_format, AnyTraits<std::string>())}};
-OUTPUT_MAP(BiasAdd) = {{0, OUTPUT_DESC(y)}};
+INPUT_MAP(BiasAdd) = {{kIndex1, INPUT_DESC(x)}, {kIndex2, INPUT_DESC(bias)}};
+ATTR_MAP(BiasAdd) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(BiasAdd) = {{kIndex3, ATTR_DESC(data_format, AnyTraits<GEDataFormat>())}};
+OUTPUT_MAP(BiasAdd) = {{kIndex0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(BiasAdd, kNameBiasAdd, ADPT_DESC(BiasAdd))
 
 // ZerosLike
@@ -284,8 +295,8 @@ REG_ADPT_DESC(OnesLike, kNameOnesLike, ADPT_DESC(OnesLike))
 
 // ArgMax
 CUST_INPUT_MAP(ArgMax) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(dimension)}};
-CUST_ATTR_INPUT_MAP(ArgMax) = {{"axis", "dimension"}};
-CUST_ATTR_MAP(ArgMax) = {{"output_type", ATTR_DESC(dtype, AnyTraits<GEType>())}};
+CUST_ATTR_MAP(ArgMax) = {};
+CUST_INPUT_ATTR_MAP(ArgMax) = {{3, ATTR_DESC(dtype, AnyTraits<GEType>())}};
 CUST_OUTPUT_MAP(ArgMax) = {{0, OUTPUT_DESC(y)}};
 
 // ArgMaxD
@@ -384,7 +395,7 @@ REG_ADPT_DESC(ReciprocalGrad, kNameReciprocalGrad, ADPT_DESC(ReciprocalGrad))
 // AddN
 INPUT_MAP(AddN) = EMPTY_INPUT_MAP;
 DYN_INPUT_MAP(AddN) = {{1, DYN_INPUT_DESC(x)}};
-ATTR_MAP(AddN) = {{"n", ATTR_DESC(N, AnyTraits<int64_t>())}};
+ATTR_MAP(AddN) = {{kAttrDynInputSizes, ATTR_DESC(N, AnyTraits<std::vector<int64_t>>(), 0)}};
 OUTPUT_MAP(AddN) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AddN, kNameAddN, ADPT_DESC(AddN))
 
@@ -393,6 +404,7 @@ INPUT_MAP(Mul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Mul) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Mul) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Mul, prim::kPrimMul->name(), ADPT_DESC(Mul))
+REG_ADPT_DESC(ScalarMul, prim::kPrimScalarMul->name(), ADPT_DESC(Mul))
 
 // MulNoNan
 INPUT_MAP(MulNoNan) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
@@ -408,8 +420,8 @@ REG_ADPT_DESC(RealDiv, kNameRealDiv, ADPT_DESC(RealDiv))
 
 // Cast
 INPUT_MAP(Cast) = {{1, INPUT_DESC(x)}};
-INPUT_ATTR_MAP(Cast) = {{2, ATTR_DESC(dst_type, AnyTraits<GEType>())}};
-ATTR_MAP(Cast) = {{"dst_type", ATTR_DESC(dst_type, AnyTraits<GEType>())}};
+INPUT_ATTR_MAP(Cast) = {{2, ATTR_DESC(dst_type, AnyTraits<GEType>(), AnyTraits<int64_t>())}};
+ATTR_MAP(Cast) = {{"dst_type", ATTR_DESC(dst_type, AnyTraits<GEType>(), AnyTraits<int64_t>())}};
 OUTPUT_MAP(Cast) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Cast, prim::kPrimCast->name(), ADPT_DESC(Cast))
 REG_ADPT_DESC(ScalarCast, prim::kPrimScalarCast->name(), ADPT_DESC(Cast))
@@ -425,6 +437,7 @@ INPUT_MAP(Sub) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Sub) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Sub) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Sub, prim::kPrimSub->name(), ADPT_DESC(Sub))
+REG_ADPT_DESC(ScalarSub, prim::kPrimScalarSub->name(), ADPT_DESC(Sub))
 
 // Neg
 INPUT_MAP(Neg) = {{1, INPUT_DESC(x)}};
@@ -437,6 +450,7 @@ INPUT_MAP(Less) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Less) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Less) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Less, kNameLess, ADPT_DESC(Less))
+REG_ADPT_DESC(ScalarLt, prim::kPrimScalarLt->name(), ADPT_DESC(Less))
 
 // Rsqrt
 INPUT_MAP(Rsqrt) = {{1, INPUT_DESC(x)}};
@@ -488,16 +502,17 @@ OUTPUT_MAP(Minimum) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Minimum, prim::kPrimMinimum->name(), ADPT_DESC(Minimum))
 
 // MaximumGrad
-INPUT_MAP(MaximumGrad) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(grads)}};
-ATTR_MAP(MaximumGrad) = {{"grad_x", ATTR_DESC(grad_x, AnyTraits<bool>())},
-                         {"grad_y", ATTR_DESC(grad_y, AnyTraits<bool>())}};
-OUTPUT_MAP(MaximumGrad) = {{0, OUTPUT_DESC(y1)}, {1, OUTPUT_DESC(y2)}};
+INPUT_MAP(MaximumGrad) = {{kIndex1, INPUT_DESC(x1)}, {kIndex2, INPUT_DESC(x2)}, {kIndex3, INPUT_DESC(grads)}};
+ATTR_MAP(MaximumGrad) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MaximumGrad) = {{kIndex4, ATTR_DESC(grad_x, AnyTraits<bool>())},
+                               {kIndex5, ATTR_DESC(grad_y, AnyTraits<bool>())}};
+OUTPUT_MAP(MaximumGrad) = {{kIndex0, OUTPUT_DESC(y1)}, {kIndex1, OUTPUT_DESC(y2)}};
 REG_ADPT_DESC(MaximumGrad, prim::kPrimMaximumGrad->name(), ADPT_DESC(MaximumGrad))
 
 // MinimumGrad
 INPUT_MAP(MinimumGrad) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(grads)}};
-ATTR_MAP(MinimumGrad) = {{"grad_x", ATTR_DESC(grad_x, AnyTraits<bool>())},
-                         {"grad_y", ATTR_DESC(grad_y, AnyTraits<bool>())}};
+ATTR_MAP(MinimumGrad) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MinimumGrad) = {{4, ATTR_DESC(grad_x, AnyTraits<bool>())}, {5, ATTR_DESC(grad_y, AnyTraits<bool>())}};
 OUTPUT_MAP(MinimumGrad) = {{0, OUTPUT_DESC(y1)}, {1, OUTPUT_DESC(y2)}};
 REG_ADPT_DESC(MinimumGrad, prim::kPrimMinimumGrad->name(), ADPT_DESC(MinimumGrad))
 
@@ -509,6 +524,7 @@ INPUT_MAP(Pow) = {
 ATTR_MAP(Pow) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Pow) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Pow, kNamePow, ADPT_DESC(Pow))
+REG_ADPT_DESC(ScalarPow, prim::kPrimScalarPow->name(), ADPT_DESC(Pow))
 
 // PopulationCount
 INPUT_MAP(PopulationCount) = {{1, INPUT_DESC(x)}};
@@ -521,6 +537,7 @@ INPUT_MAP(Equal) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Equal) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Equal) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Equal, kNameEqual, ADPT_DESC(Equal))
+REG_ADPT_DESC(ScalarEq, prim::kPrimScalarEq->name(), ADPT_DESC(Equal))
 
 // ApproximateEqual
 INPUT_MAP(ApproximateEqual) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
@@ -559,18 +576,21 @@ INPUT_MAP(LogicalNot) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(LogicalNot) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(LogicalNot) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(LogicalNot, kNameLogicalNot, ADPT_DESC(LogicalNot))
+REG_ADPT_DESC(BoolNot, prim::kPrimBoolNot->name(), ADPT_DESC(LogicalNot))
 
 // Greater
 INPUT_MAP(Greater) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(Greater) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(Greater) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Greater, kNameGreater, ADPT_DESC(Greater))
+REG_ADPT_DESC(ScalarGt, prim::kPrimScalarGt->name(), ADPT_DESC(Greater))
 
 // LessEqual
 INPUT_MAP(LessEqual) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(LessEqual) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(LessEqual) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(LessEqual, kNameLessEqual, ADPT_DESC(LessEqual))
+REG_ADPT_DESC(ScalarLe, prim::kPrimScalarLe->name(), ADPT_DESC(LessEqual))
 
 // Abs
 INPUT_MAP(Abs) = {{1, INPUT_DESC(x)}};
@@ -649,7 +669,7 @@ REG_ADPT_DESC(LambApplyWeightAssign, kNameLambApplyWeightAssign, ADPT_DESC(LambA
 // Eltwise
 INPUT_MAP(Eltwise) = EMPTY_INPUT_MAP;
 DYN_INPUT_MAP(Eltwise) = {{1, DYN_INPUT_DESC(x)}};
-ATTR_MAP(Eltwise) = {{"n", ATTR_DESC(N, AnyTraits<int64_t>())},
+ATTR_MAP(Eltwise) = {{kAttrDynInputSizes, ATTR_DESC(N, AnyTraits<std::vector<int64_t>>(), 0)},
                      {"mode", ATTR_DESC(mode, AnyTraits<int64_t>())},
                      {"coeff", ATTR_DESC(coeff, AnyTraits<std::vector<float>>(), AnyTraits<float>())}};
 OUTPUT_MAP(Eltwise) = {{0, OUTPUT_DESC(y)}};
@@ -676,8 +696,8 @@ REG_ADPT_DESC(Erfinv, prim::kPrimErfinv->name(), ADPT_DESC(Erfinv))
 
 // ArgMin
 INPUT_MAP(ArgMin) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(dimension)}};
-ATTR_INPUT_MAP(ArgMin) = {{"axis", "dimension"}};
-ATTR_MAP(ArgMin) = {{"output_type", ATTR_DESC(dtype, AnyTraits<GEType>())}};
+ATTR_MAP(ArgMin) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(ArgMin) = {{3, ATTR_DESC(dtype, AnyTraits<GEType>())}};
 OUTPUT_MAP(ArgMin) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ArgMin, kArgMinOpName, ADPT_DESC(ArgMin))
 REG_ADPT_DESC(ArgMinD, kArgMinDOpName, ADPT_DESC(ArgMin))
@@ -734,4 +754,31 @@ INPUT_MAP(RightShift) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(y)}};
 ATTR_MAP(RightShift) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(RightShift) = {{0, OUTPUT_DESC(z)}};
 REG_ADPT_DESC(RightShift, kNameRightShift, ADPT_DESC(RightShift))
+
+// NanToNum
+INPUT_MAP(NanToNum) = {{1, INPUT_DESC(x)}};
+ATTR_MAP(NanToNum) = {{"nan", ATTR_DESC(nan, AnyTraits<float>())},
+                      {"posinf", ATTR_DESC(posinf, AnyTraits<float>())},
+                      {"neginf", ATTR_DESC(neginf, AnyTraits<float>())}};
+OUTPUT_MAP(NanToNum) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(NanToNum, kNameNanToNum, ADPT_DESC(NanToNum))
+
+// AdamApplyOneWithDecayAssign
+INPUT_MAP(AdamApplyOneWithDecayAssign) = {{1, INPUT_DESC(input0)},  {2, INPUT_DESC(input1)}, {3, INPUT_DESC(input2)},
+                                          {4, INPUT_DESC(input3)},  {5, INPUT_DESC(input4)}, {6, INPUT_DESC(mul0_x)},
+                                          {7, INPUT_DESC(mul1_x)},  {8, INPUT_DESC(mul2_x)}, {9, INPUT_DESC(mul3_x)},
+                                          {10, INPUT_DESC(mul4_x)}, {11, INPUT_DESC(add2_y)}};
+ATTR_MAP(AdamApplyOneWithDecayAssign) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AdamApplyOneWithDecayAssign) = {
+  {0, OUTPUT_DESC(input1)}, {1, OUTPUT_DESC(input2)}, {2, OUTPUT_DESC(input3)}};
+REG_ADPT_DESC(AdamApplyOneWithDecayAssign, kAdamApplyOneWithDecayAssignOpName, ADPT_DESC(AdamApplyOneWithDecayAssign))
+
+// AdamApplyOneWithDecay
+INPUT_MAP(AdamApplyOneWithDecay) = {{1, INPUT_DESC(input0)},  {2, INPUT_DESC(input1)}, {3, INPUT_DESC(input2)},
+                                    {4, INPUT_DESC(input3)},  {5, INPUT_DESC(input4)}, {6, INPUT_DESC(mul0_x)},
+                                    {7, INPUT_DESC(mul1_x)},  {8, INPUT_DESC(mul2_x)}, {9, INPUT_DESC(mul3_x)},
+                                    {10, INPUT_DESC(mul4_x)}, {11, INPUT_DESC(add2_y)}};
+ATTR_MAP(AdamApplyOneWithDecay) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AdamApplyOneWithDecay) = {{0, OUTPUT_DESC(output0)}, {1, OUTPUT_DESC(output1)}, {2, OUTPUT_DESC(output2)}};
+REG_ADPT_DESC(AdamApplyOneWithDecay, kAdamApplyOneWithDecayOpName, ADPT_DESC(AdamApplyOneWithDecay))
 }  // namespace mindspore::transform

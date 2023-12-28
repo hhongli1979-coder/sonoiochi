@@ -33,6 +33,7 @@
 namespace mindspore {
 namespace runtime {
 using mindspore::device::DeviceContext;
+using mindspore::kernel::KernelTensor;
 
 // The flag of output data.
 constexpr size_t kOutputDataFlagInit = 0;
@@ -115,6 +116,8 @@ class AbstractActor : public OpActor<DeviceTensor> {
 
   // Fetch input data from the device tensor store.
   void FetchInputByTensorStore(std::vector<DeviceTensor *> *const input_device_tensors,
+                               std::vector<KernelTensor *> *const input_kernel_tensors,
+                               std::vector<abstract::AbstractBasePtr> *const input_kernel_tensors_for_infer,
                                std::vector<DeviceTensor *> *const memory_free_tensors,
                                OpContext<DeviceTensor> *const context) const;
 
@@ -128,7 +131,7 @@ class AbstractActor : public OpActor<DeviceTensor> {
   // Send recorder info to recorder actor.
   virtual void SendRecorderInfo(OpContext<DeviceTensor> *const context) const {}
   void SendOutputData(OpContext<DeviceTensor> *const context, const std::vector<AnfNodePtr> &output_data_nodes,
-                      const std::vector<DataArrowPtr> output_data_arrows,
+                      const std::vector<DataArrowPtr> &output_data_arrows,
                       const std::vector<std::pair<OpDataUniquePtr<DeviceTensor>, size_t>> &output_data_list,
                       const mindspore::HashMap<DataArrow *, size_t> &data_arrow_to_fusion_actor_indexs,
                       mindspore::HashMap<std::string, std::vector<OpData<DeviceTensor> *>> *batch_output_data);

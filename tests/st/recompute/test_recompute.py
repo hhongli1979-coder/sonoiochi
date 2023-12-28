@@ -18,7 +18,6 @@ from mindspore.nn import Cell
 from mindspore.common import Tensor, Parameter
 import mindspore.ops.operations as P
 from mindspore import context, ops, lazy_inline, nn
-from mindspore.common.api import _cell_graph_executor
 
 context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
@@ -37,7 +36,6 @@ class Grad(Cell):
 class Block(Cell):
     def __init__(self):
         super(Block, self).__init__()
-        self.y = Parameter(Tensor(np.ones((8, 128, 128)).astype(np.float32)))
         self.transpose1 = P.Transpose()
         self.transpose2 = P.Transpose()
         self.transpose3 = P.Transpose()
@@ -52,6 +50,7 @@ class Block(Cell):
         self.expand_dims = P.ExpandDims()
         self.sub = P.Sub()
         self.mul = P.Mul()
+        self.y = Parameter(Tensor(np.ones((8, 128, 128)).astype(np.float32)))
 
     def construct(self, x):
         transpose1 = self.transpose1(x, (0, 2, 1, 3))
@@ -105,7 +104,7 @@ def test_recompute_block_recompute():
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     net = Net()
     grad_net = Grad(net)
-    _cell_graph_executor.compile(grad_net, x)
+    grad_net(x)
 
 
 def test_recompute_op_recompute1():
@@ -145,7 +144,7 @@ def test_recompute_op_recompute1():
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     net = Net()
     grad_net = Grad(net)
-    _cell_graph_executor.compile(grad_net, x)
+    grad_net(x)
 
 
 def test_recompute_op_recompute2():
@@ -189,7 +188,7 @@ def test_recompute_op_recompute2():
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     net = Net()
     grad_net = Grad(net)
-    _cell_graph_executor.compile(grad_net, x)
+    grad_net(x)
 
 
 def test_recompute_cell_and_op_recompute1():
@@ -213,7 +212,6 @@ def test_recompute_cell_and_op_recompute1():
     class Block1(Cell):
         def __init__(self):
             super(Block1, self).__init__()
-            self.y = Parameter(Tensor(np.ones((8, 128, 128)).astype(np.float32)))
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -234,6 +232,7 @@ def test_recompute_cell_and_op_recompute1():
             self.mul = P.Mul()
             self.net1 = Net1()
             self.net1.recompute()
+            self.y = Parameter(Tensor(np.ones((8, 128, 128)).astype(np.float32)))
 
         def construct(self, x):
             transpose1 = self.transpose1(x, (0, 2, 1, 3))
@@ -277,7 +276,7 @@ def test_recompute_cell_and_op_recompute1():
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     net = Net()
     grad_net = Grad(net)
-    _cell_graph_executor.compile(grad_net, x)
+    grad_net(x)
 
 
 def test_recompute_cell_and_op_recompute2():
@@ -301,7 +300,6 @@ def test_recompute_cell_and_op_recompute2():
     class Block1(Cell):
         def __init__(self):
             super(Block1, self).__init__()
-            self.y = Parameter(Tensor(np.ones((8, 128, 128)).astype(np.float32)))
             self.transpose1 = P.Transpose()
             self.transpose2 = P.Transpose()
             self.transpose3 = P.Transpose()
@@ -323,6 +321,7 @@ def test_recompute_cell_and_op_recompute2():
             self.depend = ops.Depend()
             self.net1 = Net1()
             self.net1.recompute()
+            self.y = Parameter(Tensor(np.ones((8, 128, 128)).astype(np.float32)))
 
         def construct(self, x):
             real_div2 = self.net1(x)
@@ -367,4 +366,4 @@ def test_recompute_cell_and_op_recompute2():
     x = Tensor(np.ones((8, 128, 16, 32)).astype(np.float32))
     net = Net()
     grad_net = Grad(net)
-    _cell_graph_executor.compile(grad_net, x)
+    grad_net(x)

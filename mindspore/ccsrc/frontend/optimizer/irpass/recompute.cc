@@ -21,7 +21,7 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
-bool EnableGraphReuse() {
+bool EnableCellReuse() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   const auto cell_reuse = context->CellReuseLevel() != CellReuseLevel::kNoCellReuse;
@@ -102,6 +102,17 @@ bool IsFpropReturn(const AnfNodePtr &make_tuple) {
   return IsValueNode<FuncGraph>(cnode->input(fprop_output_size));
 }
 
+AnfNodePtr GetPrimalFromFprop(const FuncGraphPtr &k_fg) {
+  if (!IsPrimitiveCNode(k_fg->output(), prim::kPrimMakeTuple)) {
+    return nullptr;
+  }
+  auto k_fg_outputs = k_fg->output()->cast<CNodePtr>()->inputs();
+  if (k_fg_outputs.size() != 3) {
+    return nullptr;
+  }
+  return k_fg_outputs[kIndex1];
+}
+
 bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, const AnfNodePtr &origin_primal,
                       const AnfNodePtr &new_primal, bool recompute_cell,
                       std::unordered_map<AnfNodePtr, AnfNodePtr> *origin_to_new_primal) {
@@ -133,7 +144,7 @@ bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg
       std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
       for (size_t i = 1; i < user_cnode->size(); ++i) {
         // Create value_node 0 as a placeholder.
-        (void)make_tuple_inputs.emplace_back(NewValueNode(0));
+        (void)make_tuple_inputs.emplace_back(NewValueNode(static_cast<int64_t>(0)));
       }
       auto new_primal_make_tuple = fg->NewCNode(make_tuple_inputs);
       new_primal_make_tuple->set_input(node_and_idx.second, new_primal);
@@ -331,7 +342,9 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
     }
     if (!HasRecomputedInput(node)) {
       (void)std::copy(node->inputs().begin(), node->inputs().end(), std::back_inserter(new_inputs));
-      new_inputs[1] = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[1], depend_nodes});
+      auto depend = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[1], depend_nodes});
+      depend->AddAttr(kRecomputeInsert, MakeValue(true));
+      new_inputs[1] = depend;
     } else {
       for (auto &input : node->inputs()) {
         if (!input->isa<CNode>()) {
@@ -354,7 +367,9 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
         new_depend_nodes = bprop_fg->NewCNode(new_depend_nodes_inputs);
       }
       for (size_t i = 1; i < new_inputs.size(); ++i) {
-        new_inputs[i] = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[i], new_depend_nodes});
+        auto depend = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[i], new_depend_nodes});
+        depend->AddAttr(kRecomputeInsert, MakeValue(true));
+        new_inputs[i] = depend;
       }
     }
     auto new_k_fg_caller = bprop_fg->NewCNode(new_inputs);
@@ -473,7 +488,7 @@ void AddDependNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, 
   if (bprop_fg == fg) {
     if (!IsRecomputeCell(GetValueNode<FuncGraphPtr>(k_fg_caller_cnode->input(0)))) {
       auto depend = fg->NewCNode({NewValueNode(prim::kPrimDepend), k_fg_caller_cnode->input(1), depend_nodes});
-      depend->AddAttr("recompute_insert", MakeValue(true));
+      depend->AddAttr(kRecomputeInsert, MakeValue(true));
       manager->SetEdge(k_fg_caller_cnode, 1, depend);
       k_fg_caller_cnode->AddAttr(kAddedRecomputeDependAttr, MakeValue(true));
     } else {
@@ -481,7 +496,9 @@ void AddDependNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, 
       (void)std::transform(k_fg_caller_cnode->inputs().begin() + 1, k_fg_caller_cnode->inputs().end(),
                            std::back_inserter(new_k_fg_caller_inputs),
                            [&fg, &depend_nodes](const AnfNodePtr &input) -> AnfNodePtr {
-                             return fg->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), input, depend_nodes});
+                             auto depend = fg->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), input, depend_nodes});
+                             depend->AddAttr(kRecomputeInsert, MakeValue(true));
+                             return depend;
                            });
       auto new_k_fg_caller = fg->NewCNodeInOrder(new_k_fg_caller_inputs);
       auto primal_fg_caller = k_fg_caller_cnode->user_data<CNode>(kPrimalFgCallerUserDataKey);
@@ -561,10 +578,18 @@ bool IsNestedRecomputed(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(fg);
   return fg->has_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH);
 }
+
+void SetPrimalAttrs(const CNodePtr &new_primal, const FuncGraphPtr &k_fg) {
+  auto forward_in_k_fg = GetPrimalFromFprop(k_fg);
+  auto forward_cnode_in_k_fg = dyn_cast<CNode>(forward_in_k_fg);
+  if (forward_cnode_in_k_fg != nullptr) {
+    new_primal->set_primal_attrs(forward_cnode_in_k_fg->primal_attrs());
+  }
+}
 }  // namespace
 
 bool AddRecomputeNodes(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
-  if (!EnableGraphReuse()) {
+  if (!EnableCellReuse()) {
     return false;
   }
 #ifdef ENABLE_DUMP_IR
@@ -613,6 +638,9 @@ bool AddRecomputeNodes(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
     auto fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     auto new_primal = fg->NewCNodeInOrder(inputs);
+    if (IsValueNode<Primitive>(primal)) {
+      SetPrimalAttrs(new_primal, k_fg);
+    }
     std::unordered_map<AnfNodePtr, AnfNodePtr> origin_to_new_primal;
     bool change = AddNewPrimalNode(manager, fg, node, new_primal, recompute_cell, &origin_to_new_primal);
     changed = change || changed;

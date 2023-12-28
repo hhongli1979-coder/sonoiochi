@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2021 Huawei Technologies Co., Ltd
+ * Copyright 2020-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,11 +14,6 @@
  * limitations under the License.
  */
 #include "minddata/dataset/engine/datasetops/bucket_batch_by_length_op.h"
-
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
 
 #include "minddata/dataset/core/config_manager.h"
 #include "minddata/dataset/core/tensor_shape.h"
@@ -133,6 +128,7 @@ Status BucketBatchByLengthOp::ObtainElementLength(int32_t *out_element_length, T
 }
 
 Status BucketBatchByLengthOp::PadAndBatchBucket(int32_t bucket_index, TensorRow *batched_bucket) {
+  RETURN_UNEXPECTED_IF_NULL(batched_bucket);
   std::unique_ptr<TensorQTable> *bucket = &buckets_[bucket_index];
 
   PadInfo pad_info_copy = pad_info_;
@@ -183,6 +179,7 @@ Status BucketBatchByLengthOp::ComputeColMap() {
 }
 
 Status BucketBatchByLengthOp::GetNextRowPullMode(TensorRow *const row) {
+  RETURN_UNEXPECTED_IF_NULL(row);
   row->clear();
   if (eoe_received_) {
     if (!drop_remainder_) {

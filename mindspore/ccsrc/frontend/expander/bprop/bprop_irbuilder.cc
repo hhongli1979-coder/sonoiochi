@@ -20,9 +20,13 @@
 #include <limits>
 #include <vector>
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
+#include "include/common/expander/core/node.h"
 #include "include/common/utils/utils.h"
+#include "ir/anf.h"
 #include "ops/array_ops.h"
 #include "ops/sequence_op_name.h"
+#include "ops/tensor_to_scalar.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 
 namespace mindspore {
@@ -180,11 +184,20 @@ NodePtr BpropIRBuilder::StridedSlice(const NodePtr &x, const std::map<int64_t, s
 DEF_PURE_SHAPE_CALC(g_dyn_size)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray { return {{abstract::ShapeSize(inputs.at(0))}}; })
   .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> ShapeVector { return {1}; });
+
 NodePtr BpropIRBuilder::DynSize(const NodePtr &node) {
   if (!IsDynamic(GetShape(node))) {
     return Value(GetSize(node));
   }
   return ShapeCalc(g_dyn_size, {node})[0];
+}
+
+NodePtr BpropIRBuilder::DynSize(const NodePtr &node, const TypePtr &type) {
+  return Cast(SequenceToTensor(DynSize(node)), type);
+}
+
+NodePtr BpropIRBuilder::DynSize(const NodePtr &node, TypeId type_id) {
+  return Cast(SequenceToTensor(DynSize(node)), type_id);
 }
 
 NodePtr BpropIRBuilder::SequenceToTensor(const NodePtr &node, const TypePtr &dtype) {
@@ -234,6 +247,17 @@ NodePtr BpropIRBuilder::SequenceSetItem(const NodePtr &node, const NodePtr &inde
 NodePtr BpropIRBuilder::SequenceSlice(const NodePtr &node, const NodePtr &start, const NodePtr &stop,
                                       const NodePtr &step) {
   return Emit(kSequenceSliceOpName, {node, start, stop, step});
+}
+
+NodePtr BpropIRBuilder::TensorToScalar(const NodePtr &node) {
+  if (node->isa<ValueNode>()) {
+    auto value = GetIntList(node);
+    if (value.size() != 1) {
+      MS_LOG(EXCEPTION) << "For TensorToScalar, the input value should have only one element, but got " << value.size();
+    }
+    return Value(value[0]);
+  }
+  return Emit(ops::kNameTensorToScalar, {node});
 }
 }  // namespace bprop
 }  // namespace expander

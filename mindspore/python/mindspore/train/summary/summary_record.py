@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -64,28 +64,20 @@ def _cache_summary_tensor_data(summary):
         return True
 
 
-def _get_summary_tensor_data(step_index=-1):
+def _get_summary_tensor_data(end_flag=None, del_end_flag=False):
     """Get summary tensor data."""
     global SUMMARY_TENSOR_CACHE
-    step_end_flag = "step_end_flag_" + str(step_index) + "[:Tensor]"
+    if end_flag:
+        for _ in range(0, 100):
+            if SUMMARY_TENSOR_CACHE.get(end_flag):
+                break
+            time.sleep(0.01)
+        if del_end_flag and SUMMARY_TENSOR_CACHE.get(end_flag):
+            del SUMMARY_TENSOR_CACHE[end_flag]
     with _summary_lock:
-        if step_index >= 0:
-            for _ in range(0, 10):
-                if _summary_step_end(step_end_flag):
-                    break
-                time.sleep(0.1)
-        if SUMMARY_TENSOR_CACHE.get(step_end_flag):
-            del SUMMARY_TENSOR_CACHE[step_end_flag]
         data = SUMMARY_TENSOR_CACHE
         SUMMARY_TENSOR_CACHE = {}
         return data
-
-
-def _summary_step_end(step_end_flag):
-    for summary_item in SUMMARY_TENSOR_CACHE:
-        if summary_item == step_end_flag:
-            return True
-    return False
 
 
 def _record_summary_tensor_data():
@@ -149,12 +141,11 @@ class SummaryRecord:
     can be added by calling add_value.
 
     Note:
-        1. When using SummaryRecord, you need to run the code in `if __name__ == "__main__"` .
-        2. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
+        1. Make sure to close the SummaryRecord at the end, otherwise the process will not exit.
            Please see the Example section below to learn how to close properly in two ways.
-        3. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.
-        4. SummaryRecord only supports Linux systems.
-        5. The Summary is not supported when compile source with `-s on` option.
+        2. Only one SummaryRecord instance is allowed at a time, otherwise it will cause data writing problems.
+        3. SummaryRecord only supports Linux systems.
+        4. The Summary is not supported when compile source with `-s on` option.
 
     Args:
         log_dir (str): The log_dir is a directory location to save the summary.
@@ -468,7 +459,10 @@ class SummaryRecord:
     def _add_summary_tensor_data(self, step_index=-1):
         """Add summary tensor data."""
         _record_summary_tensor_data()
-        summary_data = _get_summary_tensor_data(step_index)
+        end_flag = None
+        if step_index >= 0:
+            end_flag = "step_end_flag_" + str(step_index) + "[:Tensor]"
+        summary_data = _get_summary_tensor_data(end_flag=end_flag, del_end_flag=True)
         if not summary_data:
             logger.debug(f'No summary data bubbled from the network.')
         for name, tensor in summary_data.items():

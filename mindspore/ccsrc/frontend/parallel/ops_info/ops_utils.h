@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -70,7 +70,7 @@ constexpr size_t DSD_MATMUL_STRATEGY_V_SIZE = 4;
 constexpr size_t SoftmaxCrossEntropyWithLogitsAttrSize = 1;
 constexpr size_t SoftmaxCrossEntropyWithLogitsInputsSize = 2;
 constexpr size_t SoftmaxCrossEntropyWithLogitsOutputsSize = 2;
-constexpr int64_t ONE_HOT_CNODE_INPUT_SIZE = 5;
+constexpr int64_t ONE_HOT_CNODE_INPUT_SIZE = 6;
 constexpr size_t UNIQUE_INPUTS_SIZE = 1;
 constexpr size_t UNIQUE_INPUT_SIZE = 1;
 constexpr size_t UNIQUE_OUTPUTS_SIZE = 2;
@@ -173,6 +173,7 @@ constexpr char SIZE[] = "size";
 constexpr char ALIGN_CORNERS[] = "align_corners";
 constexpr char END[] = "end";
 constexpr char GROUP[] = "group";
+constexpr char RANK_SIZE[] = "rank_size";
 constexpr char FUSION[] = "fusion";
 constexpr char COMM_REUSE[] = "comm_reuse";
 constexpr char DO_MIRROR[] = "do_mirror";
@@ -583,8 +584,9 @@ constexpr char LIN_SPACE[] = "LinSpace";
 constexpr char SORT[] = "SORT";
 constexpr char FILLV2[] = "FillV2";
 constexpr char WKV[] = "WKV";
-constexpr char MOE_FFN[] = "MoeFFN";
+constexpr char FFN[] = "FFN";
 constexpr char FLASH_ATTENTION_SCORE[] = "FlashAttentionScore";
+constexpr char KV_CACHE_MGR[] = "KVCacheMgr";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
@@ -617,6 +619,8 @@ constexpr char FUNC_GRAPH_FLAG_STRIDED_SLICE[] = "strided_slice_flag";
 constexpr char INTERLEAVED_NUM[] = "interleave_num";
 constexpr char MICRO_INTERLEAVED_INDEX[] = "micro_interleaved_index";
 constexpr char MICRO_INTERLEAVED_FORWARD_COMM_ORDER[] = "micro_interleaved_forward_comm_order";
+constexpr char FINE_GRAINED_INTERLEAVED_TAG[] = "fine_grained_interleaved_tag";
+constexpr char FINE_GRAINED_INTERLEAVED_BLOCK[] = "fine_grained_interleaved_block";
 constexpr char SEND_REC_DEPEND[] = "send_receive_depend";
 constexpr char USER_NODE_STAGE[] = "user_node_stage";
 constexpr char NODE_STAGE[] = "node_stage";
@@ -659,6 +663,7 @@ constexpr char SCALARSUMMARY[] = "ScalarSummary";
 constexpr char IMAGESUMMARY[] = "ImageSummary";
 constexpr char TENSORSUMMARY[] = "TensorSummary";
 constexpr char HISTOGRAMSUMMARY[] = "HistogramSummary";
+constexpr char TENSORDUMP[] = "TensorDump";
 constexpr char DEBUG[] = "Debug";
 constexpr char BROADCASTGRADIENTARGS[] = "BroadcastGradientArgs";
 constexpr char INVERTPERMUTATION[] = "InvertPermutation";

@@ -23,6 +23,9 @@ using UnInitHugeMemThreadLocalCast = void (*)(void *, bool);
 using ReleaseHugeMemCast = void (*)(void *, bool);
 }  // namespace
 
+static std::mutex init_mutex;
+static bool aclnn_init = false;
+
 OpApiDefaultResource &OpApiDefaultResource::GetInstance() {
   static OpApiDefaultResource instance;
   return instance;
@@ -64,23 +67,6 @@ ReleaseHugeMem OpApiDefaultResource::release_mem_func() {
   return release_mem_func_;
 }
 
-void RunOpApi(const std::string &aclnn_api, const aclrtStream acl_stream, void *workspace_addr, uint64_t workspace_size,
-              aclOpExecutor *executor, const ReleaseCallBack &release_func) {
-  static const auto op_api_func = GetOpApiFunc(aclnn_api.c_str());
-  if (op_api_func == nullptr) {
-    MS_LOG(EXCEPTION) << aclnn_api << " not in " << GetOpApiLibName() << ", please check!";
-  }
-  using RunApiFunc = int (*)(void *, uint64_t, aclOpExecutor *, const aclrtStream);
-  auto run_api_func = reinterpret_cast<RunApiFunc>(op_api_func);
-  auto ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);
-  if (ret != 0) {
-    MS_LOG(EXCEPTION) << "call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();
-  }
-  if (release_func != nullptr) {
-    release_func();
-  }
-}
-
 ShapeVector UpdateOutputShape(const aclTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   static const auto op_api_func = GetOpApiFunc("aclGetViewShape");
@@ -99,5 +85,44 @@ ShapeVector UpdateOutputShape(const aclTensor *tensor) {
   delete view_dims;
   view_dims = nullptr;
   return output_shape;
+}
+
+void AclnnInit() {
+  std::lock_guard<std::mutex> lock(init_mutex);
+  if (aclnn_init) {
+    return;
+  }
+  static const auto aclnn_init_func = GetOpApiFunc("aclnnInit");
+  if (aclnn_init_func == nullptr) {
+    MS_LOG(EXCEPTION) << "aclnnInit not in " << GetOpApiLibName() << ", please check!";
+  }
+  using aclnnInitFunc = int (*)(const char *);
+  auto aclnnInit = reinterpret_cast<aclnnInitFunc>(aclnn_init_func);
+
+  auto ret = aclnnInit(nullptr);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "aclnnInit failed!";
+  }
+  aclnn_init = true;
+  MS_LOG(DEBUG) << "aclnn init success!";
+}
+
+void AclnnFinalize() {
+  if (!aclnn_init) {
+    return;
+  }
+  static const auto aclnn_finalize_func = GetOpApiFunc("aclnnFinalize");
+  if (aclnn_finalize_func == nullptr) {
+    MS_LOG(EXCEPTION) << "aclnnFinalize not in " << GetOpApiLibName() << ", please check!";
+  }
+  using aclnnFinalizeFunc = int (*)();
+  auto aclnnFinalize = reinterpret_cast<aclnnFinalizeFunc>(aclnn_finalize_func);
+
+  auto ret = aclnnFinalize();
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "aclnnFinalize failed!";
+  }
+  aclnn_init = false;
+  MS_LOG(DEBUG) << "aclnn finalize success!";
 }
 }  // namespace mindspore::transform

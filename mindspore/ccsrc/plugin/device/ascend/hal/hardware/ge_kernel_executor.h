@@ -45,13 +45,16 @@ class GeKernelExecutor : public KernelExecutor {
   // Generate 'KernelMod' for all kernels and set 'KernelMod' into kernel,
   // 'KernelMod' is real executive object of kernel.
   void CreateKernel(const std::vector<CNodePtr> &nodes) const override;
+  kernel::KernelModPtr CreateKernelMod(const std::string &op_name) const override {
+    MS_LOG(EXCEPTION) << "Ascend Unsupported";
+  };
 
   // Adjust kernel graph before run graph, used in Graph Mode.
   void PreprocessBeforeRun(const FuncGraphPtr &graph) const override;
 
   // Launch a kernel via 'KernelMod' of the kernel.
-  bool LaunchKernel(const CNodePtr &kernel, const std::vector<AddressPtr> &inputs,
-                    const std::vector<AddressPtr> &workspace, const std::vector<AddressPtr> &outputs,
+  bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
+                    const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                     size_t stream_id) const override;
 
   // Unify the MindIR, the default behavior uses the common unified MindIR.
@@ -66,12 +69,10 @@ class GeKernelExecutor : public KernelExecutor {
                          const device::DeviceAddressPtrList &output_addr_list) const override;
 
  private:
-  // Launch device aicpu library
-  static void LaunchDeviceLibrary();
-
   // launch
   bool PySyncRuning() const;
-  bool MemoryCopyAsync(const CNodePtr &node, const vector<AddressPtr> &inputs, const vector<AddressPtr> &outputs) const;
+  bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
+                       const vector<KernelTensor *> &outputs) const;
 
   mutable std::set<CNodePtr> nop_op_to_memcpy_;
   // Maybe AscendDeviceResManager and GEDeviceResManager now

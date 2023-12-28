@@ -262,19 +262,13 @@ void SchedulerHelper::AddDataArrow(AbstractActor *const from_actor, AbstractActo
 
   AddMemorySign(from_actor, to_actor);
 
-  // Ignore the input address that is not used in the kernel launch.
-  if (IsIgnoredInputAddress(to_actor, to_input_index)) {
-    MS_LOG(DEBUG) << "Ignored input to actor:" << to_actor->GetAID() << " to index:" << to_input_index;
-    return;
-  }
-
   auto data_arrow = std::make_shared<DataArrow>(from_output_index, to_actor->GetAID(), to_input_index);
   (void)from_actor->output_data_arrows_.emplace_back(data_arrow);
   (void)from_actor->output_data_nodes_.emplace_back(from_kernel);
   to_actor->input_datas_num_++;
   (void)to_actor->input_data_arrow_aids_.emplace_back(std::make_pair(from_actor->GetAID(), data_arrow.get()));
 
-  if (from_kernel == nullptr || from_actor->type() == KernelTransformType::kAnyTypeKernelActor) {
+  if (from_kernel == nullptr) {
     return;
   }
   // Update the reference count of from_kernel.
@@ -796,6 +790,32 @@ void SchedulerHelper::AddSomasInfo(AbstractActor *const actor) {
   kernel_actor->somas_info_ = somas_info;
 }
 
+void SchedulerHelper::AddSomasInfoForGraphOutput(AbstractActor *const output_actor, const AnfNodePtr &output_kernel,
+                                                 size_t output_index, size_t graph_id) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+    return;
+  }
+  if ((output_actor == nullptr) || (output_actor->type() != KernelTransformType::kKernelActor)) {
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(output_kernel);
+  auto kernel_info = dynamic_cast<KernelInfo *>(output_kernel->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  const auto &somas_outputs = kernel_info->somas_output_result();
+  auto is_somas = kernel_info->IsTensorEnableSomas(somas_outputs, output_index);
+  MS_LOG(INFO) << "The graph " << graph_id << " output node:" << output_kernel->fullname_with_scope()
+               << " with index: " << output_index << " somas enable or not: " << is_somas
+               << ", somas offset: " << kernel_info->GetTensorSomasOffset(somas_outputs, output_index)
+               << ", aligned size: " << kernel_info->GetTensorSomasAlignedSize(somas_outputs, output_index);
+  if (is_somas) {
+    auto kernel_actor = dynamic_cast<KernelActor *>(output_actor);
+    kernel_actor->somas_graph_output_indexes_.insert(output_index);
+  }
+}
+
 namespace {
 void CheckKernelActorValid(const std::vector<KernelActorPtr> &kernel_actors) {
   for (const auto &kernel_actor : kernel_actors) {
@@ -951,8 +971,7 @@ void SchedulerHelper::CheckActorValid(const ActorSet *actor_set) {
         MS_EXCEPTION_IF_NULL(kernel_actor);
         auto &kernel = kernel_actor->kernel();
         MS_EXCEPTION_IF_NULL(kernel);
-        size_t total_input_num = common::AnfAlgo::GetInputTensorNum(kernel);
-        expect_input_num = total_input_num - GetIgnoredInputAddressCount(kernel);
+        expect_input_num = common::AnfAlgo::GetInputTensorNum(kernel);
       }
       auto input_data_num = actor->input_datas_num_;
       auto device_tensor_store_num = actor->device_tensor_store_keys_.size();

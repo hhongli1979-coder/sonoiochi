@@ -31,6 +31,7 @@
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/tensor_future.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace pynative {
@@ -51,8 +52,8 @@ struct BaseOpRunInfo {
 #else
   size_t next_input_index = 0;
 #endif
-  std::vector<tensor::TensorPtr> input_tensor;
-  std::vector<int64_t> input_mask;
+  std::vector<ValuePtr> expanded_input_values;
+  std::vector<int64_t> input_masks;
   AbstractBasePtr abstract;
   std::vector<size_t> output_indexes;
   std::vector<int64_t> dyn_input_sizes;
@@ -126,6 +127,8 @@ struct FrontendOpRunInfo {
   bool is_view_op = false;
   int mix_type{0};
   size_t input_size = 0;
+  // none_intit_inputs is the inputs those not defined in Primitive's __init__ function
+  size_t none_init_inputs_num = 0;
   // real_out return to python; out_value in OpGradInfo may be fake value;
   ValuePtr real_out{nullptr};
   std::string op_info;
@@ -136,6 +139,7 @@ struct FrontendOpRunInfo {
   std::vector<std::string> input_value_id{};
   stub::StubNodePtr stub_output{nullptr};
   std::vector<Signature> signatures{};
+  std::vector<ops::OP_DTYPE> source_type{};
   AsyncStatus async_status;
   mindspore::HashSet<size_t> input_to_attr{};
   std::vector<DeviceAddressPromisePtr> device_sync_promises;
