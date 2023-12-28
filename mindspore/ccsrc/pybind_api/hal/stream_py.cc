@@ -123,6 +123,9 @@ void RegStream(py::module *m) {
     .def("synchronize", &StreamPy::Synchronize, R"mydelimiter(
                              Wait for tasks on this stream to complete.
                              )mydelimiter")
+    .def("id", &StreamPy::stream_id)
+    .def("device_name", &StreamPy::device_name)
+    .def("device_id", &StreamPy::device_id)
     .def("__repr__", &StreamPy::ToStringRepr)
     .def("__eq__", &StreamPy::StreamEqual);
 
