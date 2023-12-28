@@ -44,15 +44,17 @@ tensor::TensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   runtime::DeviceAddressUtils::CreateInputAddress(op->device_context(), convert_input, "");
   PrepareOpOutputs(op->device_context(), op->outputs());
 
+  auto axis_value = GetValue<int64_t>(axis);
+
   // Async
-  DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, convert_input, axis]() {
+  DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, convert_input, axis_value]() {
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     runtime::DeviceAddressUtils::MallocForInput(device_context, convert_input, "");
     // Malloc for output tensors
     MallocOpOutputs(device_context, outputs);
     auto stream_ptr = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
-    LAUNCH_ACLNN(aclnnSoftmax, device_context, stream_ptr, convert_input, axis, outputs[0]);
+    LAUNCH_ACLNN(aclnnSoftmax, device_context, stream_ptr, convert_input, axis_value, outputs[0]);
   }));
 
   return output_tensor;
