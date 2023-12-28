@@ -390,6 +390,11 @@ def generate_pyboost_functions(work_path, yaml_data):
                 call_arg = op_arg.arg_name
                 grad_arg = cast_str + op_arg.arg_name
                 cast_arg = grad_arg
+                if op_arg.as_init_arg and str(op_arg.default) == 'None':
+                    convert_stub_output_name = op_arg.arg_name + "_value"
+                    optional_to_value_str += convert_optional_to_value_template.replace(input=call_arg,
+                                                                                        output=convert_optional_to_value_name)
+                    grad_arg = convert_optional_to_value_name
             grad_args_str.append(grad_arg)
             call_args_str.append(call_arg)
             cast_args_str.append(cast_arg)
