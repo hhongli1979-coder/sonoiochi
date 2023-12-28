@@ -137,7 +137,7 @@ static bool PrepareTraceParam(std::vector<ValueNode *> *inputs, TraceVector *tv,
 
 static bool CheckDepth(int depth, int max_depth) { return depth < max_depth || max_depth == -1; }
 
-static bool CheckObjPtr(ValueNode *node) { 
+static bool CheckObjPtr(ValueNode *node) {
   return node->GetVobj() == nullptr || node->GetVobj()->GetPyObject().ptr() == nullptr;
 }
 

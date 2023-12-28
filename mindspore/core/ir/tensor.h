@@ -593,14 +593,14 @@ class MS_CORE_API Tensor : public MetaTensor {
   void set_need_release_device_mem(bool release_device_mem) { need_release_device_mem_ = release_device_mem; }
 
   /// \brief Set the padding type of this Tensor.
-  /// 
+  ///
   /// \param[in] padding_type The input padding type.
-  void set_padding_type(const std::string padding_type) {padding_type_ = padding_type; }
+  void set_padding_type(const std::string padding_type) { padding_type_ = padding_type; }
 
   /// \brief Get the padding type of this Tensor.
   ///
   /// \return The padding type.
-  std::string padding_type() const {return padding_type_; }
+  std::string padding_type() const { return padding_type_; }
 
   /// \brief Get the id of this Tensor.
   ///
