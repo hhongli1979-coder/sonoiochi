@@ -624,8 +624,9 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
   auto &replicated_func_graph = replicated_map_func_graph_[func_graph_user];
   auto [iter, inserted] = replicated_func_graph.emplace(func_graph, nullptr);
   if (inserted) {
-    auto value_node = BuildPrimitiveValueNode(prim::kPrimPartial);
-    AnfNodeWeakPtrList cnode_inputs{value_node, BuildFuncGraphValueNode(func_graph, preset_abstract())};
+    const auto value_node = BuildPrimitiveValueNode(prim::kPrimPartial);
+    const auto fg_value = BuildFuncGraphValueNode(func_graph, preset_abstract());
+    AnfNodeWeakPtrList cnode_inputs{value_node, fg_value};
     auto partial_node = func_graph_user->NewCNodeWeak(std::move(cnode_inputs));
     iter->second = partial_node;
   }

@@ -317,7 +317,8 @@ class SccFinder {
     MS_EXCEPTION_IF_NULL(graph);
     auto [inserted, ok] = visited_.emplace(graph, std::make_unique<State>(index_++));
     if (!ok) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Already visited: " << graph->ToString();
+      MS_LOG(INFO) << "Already visited: " << graph->ToString();
+      return *(inserted->second);
     }
     auto &state = *(inserted->second);
     // Push visited graph to stack.

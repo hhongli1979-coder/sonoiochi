@@ -62,7 +62,7 @@ class SwitchSimplify : public OptimizerCaller {
       }
       auto fg = GetValuePtr<FuncGraph>(branch_node);
       if (fg != nullptr) {
-        MS_LOG(WARNING) << "No recursive, " << fg->ToString();
+        MS_LOG(DEBUG) << "No recursive, " << fg->ToString();
         fg->set_flag(FUNC_GRAPH_FLAG_NO_RECURSIVE, true);
       }
       return branch_node;
