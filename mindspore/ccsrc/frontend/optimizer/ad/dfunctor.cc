@@ -367,6 +367,9 @@ AdjointPtr DFunctor::MapMorphism(const AnfNodePtr &morph) {
     } else {
       // Input might be a CNode that needs to be handled previously.
       node_adjoint = MapMorphism(node);
+      if (node_adjoint == nullptr) {  // If not CNode.
+        continue;
+      }
     }
     MS_EXCEPTION_IF_NULL(node_adjoint);
     AnfNodePtr k = node_adjoint->k();
@@ -519,7 +522,7 @@ void DFunctor::MapMorphism() {
   // Topo sort all nodes firstly in case of stack overflow fault.
   auto nodes = TopoSort(output_node);
   for (const auto &node : nodes) {
-    (void)MapMorphism(node);
+    (void)MapMorphism(SkipHookNodeInBackProp(node));
   }
 
   // Construct K for primal_graph_.
