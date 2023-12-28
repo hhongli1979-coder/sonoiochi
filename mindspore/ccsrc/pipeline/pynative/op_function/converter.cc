@@ -311,6 +311,14 @@ TypePtr Converter::ToDtype(size_t i) {
   return obj.cast<TypePtr>();
 }
 
+std::optional<TypePtr> Converter::ToDtypeOptional(size_t i) {
+  const py::object &obj = (*python_args_)[i];
+  if (py::isinstance<py::none>(obj)) {
+    return std::nullopt;
+  }
+  return std::make_optional(ToDtype(i));
+}
+
 py::object Converter::Wrap(const TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   if (tensor->NeedWait()) {

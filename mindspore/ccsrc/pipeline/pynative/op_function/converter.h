@@ -48,6 +48,7 @@ class Converter {
   ScalarPtr ToScalar(size_t i);
   StringImmPtr ToString(size_t i);
   TypePtr ToDtype(size_t i);
+  std::optional<TypePtr> ToDtypeOptional(size_t i);
   py::object Wrap(const TensorPtr &tensor);
 
  private:
