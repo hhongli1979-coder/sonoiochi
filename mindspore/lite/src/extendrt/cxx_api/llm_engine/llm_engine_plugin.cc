@@ -583,102 +583,14 @@ Status LLMEnginePlugin::ReleasePromptPrefix(const LLMReq &req) {
 
 Status LLMEnginePlugin::LinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets,
                                      int32_t timeout) {
-  if (finalized_) {
-    MS_LOG(ERROR) << "LLMEngine has been finalized";
-    return kLiteLLMEngineFinalized;
-  }
-  if (llm_engine_ == nullptr) {
-    MS_LOG(ERROR) << "LLMEngine has not been inited or inited failed";
-    return kLiteError;
-  }
-  if (rets == nullptr) {
-    MS_LOG(ERROR) << "Input argument rets is nullptr";
-    return kLiteError;
-  }
-  MS_LOG(INFO) << "Start to call llm::LLMEngine::LinkClusters, cluster size " << clusters.size();
-  std::function<std::string(const LLMIpInfo &)> ip_info_as_str = [](const LLMIpInfo &info) {
-    return std::to_string(info.ip) + ":" + std::to_string(info.port);
-  };
-  std::vector<llm::ClusterInfo> llm_clusters;
-  for (size_t i = 0; i < clusters.size(); i++) {
-    auto &cluster = clusters[i];
-    MS_LOG(INFO) << "Cluster " << i << ", remote_cluster_id " << cluster.remote_cluster_id << ", remote_role_type "
-                 << cluster.remote_role_type;
-    MS_LOG(INFO) << "local ip infos: " << lite::VectorToStr(cluster.local_ip_infos, ip_info_as_str);
-    MS_LOG(INFO) << "remote ip infos: " << lite::VectorToStr(cluster.remote_ip_infos, ip_info_as_str);
-  }
-  TransLLMClusterInfos(clusters, &llm_clusters);
-  std::vector<ge::Status> ge_rets;
-  auto ret = llm_engine_->LinkClusters(llm_clusters, ge_rets, timeout);
-  if (!ge_rets.empty() && llm_clusters.size() != ge_rets.size()) {
-    MS_LOG(ERROR) << "Cluster info size " << llm_clusters.size() << "!="
-                  << " LinkClusters rets size " << ge_rets.size();
-    return kLiteError;
-  }
-  for (size_t i = 0; i < ge_rets.size(); i++) {
-    auto ge_ret = ge_rets[i];
-    if (ge_ret != ge::GRAPH_SUCCESS) {
-      rets->push_back(kLiteError);
-      auto &cluster = clusters[i];
-      MS_LOG(ERROR) << "Cluster " << i << " error occur, ge error code " << ge_ret << ", remote_cluster_id "
-                    << cluster.remote_cluster_id << ", remote_role_type " << cluster.remote_role_type
-                    << ", local ip infos: " << lite::VectorToStr(cluster.local_ip_infos, ip_info_as_str)
-                    << "remote ip infos: " << lite::VectorToStr(cluster.remote_ip_infos, ip_info_as_str);
-    } else {
-      rets->push_back(kSuccess);
-    }
-  }
-  return OnGeStatus(ret, "LinkClusters", "return");
+  MS_LOG(ERROR) << "Not implement";
+  return kLiteError;
 }
 
 Status LLMEnginePlugin::UnlinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets,
                                        int32_t timeout) {
-  if (finalized_) {
-    MS_LOG(ERROR) << "LLMEngine has been finalized";
-    return kLiteLLMEngineFinalized;
-  }
-  if (llm_engine_ == nullptr) {
-    MS_LOG(ERROR) << "LLMEngine has not been inited or inited failed";
-    return kLiteError;
-  }
-  if (rets == nullptr) {
-    MS_LOG(ERROR) << "Input argument rets is nullptr";
-    return kLiteError;
-  }
-  MS_LOG(INFO) << "Start to call llm::LLMEngine::UnlinkClusters, cluster size " << clusters.size();
-  std::function<std::string(const LLMIpInfo &)> ip_info_as_str = [](const LLMIpInfo &info) {
-    return std::to_string(info.ip) + ":" + std::to_string(info.port);
-  };
-  std::vector<llm::ClusterInfo> llm_clusters;
-  for (size_t i = 0; i < clusters.size(); i++) {
-    auto &cluster = clusters[i];
-    MS_LOG(INFO) << "Cluster " << i << ", remote_cluster_id " << cluster.remote_cluster_id << ", remote_role_type "
-                 << cluster.remote_role_type;
-    MS_LOG(INFO) << "local ip infos: " << lite::VectorToStr(cluster.local_ip_infos, ip_info_as_str);
-    MS_LOG(INFO) << "remote ip infos: " << lite::VectorToStr(cluster.remote_ip_infos, ip_info_as_str);
-  }
-  TransLLMClusterInfos(clusters, &llm_clusters);
-  std::vector<ge::Status> ge_rets;
-  auto ret = llm_engine_->UnlinkClusters(llm_clusters, ge_rets, timeout);
-  if (!ge_rets.empty() && llm_clusters.size() != ge_rets.size()) {
-    MS_LOG(ERROR) << "Cluster info size " << llm_clusters.size() << "!="
-                  << " UnlinkClusters rets size " << ge_rets.size();
-    return kLiteError;
-  }
-  for (size_t i = 0; i < ge_rets.size(); i++) {
-    auto ge_ret = ge_rets[i];
-    if (ge_ret != ge::GRAPH_SUCCESS) {
-      rets->push_back(kLiteError);
-      auto &cluster = clusters[i];
-      MS_LOG(ERROR) << "Cluster " << i << " error occur, ge error code " << ge_ret << ", remote_cluster_id "
-                    << cluster.remote_cluster_id << ", remote_role_type " << cluster.remote_role_type
-                    << ", local ip infos: " << lite::VectorToStr(cluster.local_ip_infos, ip_info_as_str)
-                    << "remote ip infos: " << lite::VectorToStr(cluster.remote_ip_infos, ip_info_as_str);
-    } else {
-      rets->push_back(kSuccess);
-    }
-  }
-  return OnGeStatus(ret, "UnlinkClusters", "return");
+  MS_LOG(ERROR) << "Not implement";
+  return kLiteError;
 }
 
 MSTensor LLMEnginePlugin::ConvertGeTensorNoCopy(::ge::Tensor *ge_tensor_ptr) {

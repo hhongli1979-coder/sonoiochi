@@ -123,18 +123,13 @@ class LLMEngine {
 
   ge::Status RunDecoder(const std::vector<uint64_t> &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &);
 
-  ge::Status LinkClusters(const std::vector<ClusterInfo> &, std::vector<ge::Status> &, const int32_t timeout = -1);
-  ge::Status UnlinkClusters(const std::vector<ClusterInfo> &, std::vector<ge::Status> &, const int32_t timeout = -1);
-
  private:
   std::shared_ptr<PromptManager> prompt_manager_;
   std::shared_ptr<DecoderManager> decoder_manager_;
-  std::shared_ptr<PriorityScheduleManager> priority_schedule_manager_;
   uint64_t cluster_id_;
   std::string role_;
   std::atomic<bool> is_initialized_{false};
   std::atomic<bool> is_finalized_{false};
-  RunMode run_mode_{RunMode::kSeparateSchedule};
 };
 }  // namespace llm
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_LLM_ENGINE_MOCK_H_
