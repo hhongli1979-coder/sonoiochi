@@ -20,10 +20,10 @@
 #include "abstract/dshape.h"
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
+#include "ops/auto_generate/gen_ops_name.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameFill = "Fill";
 class MIND_API Fill : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(Fill);

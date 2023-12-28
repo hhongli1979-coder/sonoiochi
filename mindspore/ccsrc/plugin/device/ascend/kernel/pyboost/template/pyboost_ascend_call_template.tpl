@@ -1,10 +1,13 @@
-  runtime::OpExecutor::GetInstance().WaitAll();
   MS_LOG(DEBUG) << "Call start";
   InferOutput(${call_args});
   // ValueTuple to std::vector
   ${value_tuple_convert}
   // Convert ValuePtr to c++ scalar
   ${const_number_convert}
+
+  ${create_input_address}
+  ${inplace_process}
+  PrepareOpOutputs(device_context_, outputs_);
 
   // Async
   auto op = get_op();
@@ -15,9 +18,8 @@
           const auto &outputs = op->outputs();
           // Malloc for input tensors
           ${malloc_inputs}
-          ${inplace_process}
           // Malloc for output tensors
-          PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
+          MallocOpOutputs(device_context, outputs);
           ${get_cube_math_type}
           auto stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
           LAUNCH_ACLNN(${aclnn_name}, device_context, stream_ptr, ${aclnn_call_args}${outputs}${cube_math_type});

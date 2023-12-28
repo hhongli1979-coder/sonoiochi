@@ -64,6 +64,10 @@ from mindspore.ops._utils.utils import ms_arrange
 from mindspore.ops.auto_generate import concat_
 from mindspore.ops.operations.manually_defined import tile
 
+from mindspore.ops.auto_generate import gen_ops_def as AG
+
+from mindspore.ops.extend import math_func as FE
+
 tuple_to_tensor_ = TupleToTensor()
 eye_ = P.Eye()
 fills_ = Fills()
@@ -1029,17 +1033,7 @@ def zeros(size, dtype=None):  # pylint: disable=redefined-outer-name
         [[0. 0.]
          [0. 0.]]
     """
-    zero_op = _get_cache_prim(P.FillV2)()
-    _dtype = mstype.float32 if dtype is None else dtype
-    value = Tensor(0, _dtype)
-    if isinstance(size, int):
-        size = tuple([size])
-    elif isinstance(size, list):
-        size = Tensor(size, dtype=mstype.int64)
-    elif isinstance(size, Tensor) and size.ndim == 0 and size.size == 1:
-        size = size.reshape(1)
-    output = zero_op(size, value)
-    return output
+    return AG.fill(size, 0, dtype)
 
 
 def zeros_like(input, *, dtype=None):
@@ -2066,8 +2060,8 @@ def stack(tensors, axis=0):
         [[0. 1.]
          [2. 3.]]
     """
-    _stack = _get_cache_prim(P.Stack)(axis)
-    return _stack(tensors)
+
+    return AG.stack(tensors)
 
 
 def unstack(input_x, axis=0):

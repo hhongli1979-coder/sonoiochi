@@ -117,18 +117,22 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
     for call_tpl, src_tpl, view_tpl, cus_tpl, gen_path in zip(op_call_template_path, op_source_template_path,
                                                               op_view_template_path, op_custom_template_path,
                                                               code_generate_path):
-        malloc_inputs = ''
+        create_input_address = ''
         is_ascend = 'ascend' in gen_path
         if is_ascend:
             for item in need_malloc_tensors:
-                malloc_inputs += \
-                    f'(void)runtime::DeviceAddressUtils::CreateInputAddress(device_context, {item}, "{item}");\n'
+                create_input_address += \
+                    f'(void)runtime::DeviceAddressUtils::CreateInputAddress(device_context_, {item}, "{item}");\n'
         else:
-            malloc_inputs += f'std::vector<kernel::KernelTensor *> input_kernel_tensors;\n'
+            create_input_address += f'std::vector<kernel::KernelTensor *> input_kernel_tensors;\n'
             for item in common_inputs:
-                malloc_inputs += f'const auto &address_{item} = ' \
-                                 f'runtime::DeviceAddressUtils::CreateInputAddress(device_context, {item}, "{item}");\n'
-                malloc_inputs += f'(void)input_kernel_tensors.emplace_back(address_{item}->kernel_tensor().get());\n'
+                create_input_address += f'const auto &address_{item} = ' \
+                                 f'runtime::DeviceAddressUtils::CreateInputAddress(device_context_, {item}, "{item}");\n'
+                create_input_address += f'(void)input_kernel_tensors.emplace_back(address_{item}->kernel_tensor().get());\n'
+
+        malloc_inputs = ''
+        for item in need_malloc_tensors:
+            malloc_inputs += f'runtime::DeviceAddressUtils::MallocForInput(device_context, {item}, "{item}");\n'
 
         # launch mode: cube or not
         # call_impl
@@ -171,6 +175,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                                          call_tensors=call_args_tensor,
                                          value_tuple_convert=value_tuple_convert,
                                          const_number_convert=const_number_convert,
+                                         create_input_address=create_input_address,
                                          malloc_inputs=malloc_inputs,
                                          get_cube_math_type=get_cube_math_type,
                                          cube_math_type=cube_math_type,
@@ -386,6 +391,11 @@ def generate_pyboost_functions(work_path, yaml_data):
                 call_arg = op_arg.arg_name
                 grad_arg = cast_str + op_arg.arg_name
                 cast_arg = grad_arg
+                if op_arg.as_init_arg and str(op_arg.default) == 'None':
+                    convert_stub_output_name = op_arg.arg_name + "_value"
+                    optional_to_value_str += convert_optional_to_value_template.replace(input=call_arg,
+                                                                                        output=convert_optional_to_value_name)
+                    grad_arg = convert_optional_to_value_name
             grad_args_str.append(grad_arg)
             call_args_str.append(call_arg)
             cast_args_str.append(cast_arg)
@@ -423,9 +433,8 @@ def generate_inplace_process_cpp_code(op_proto):
     has_ref = False
     for index, return_obj in enumerate(op_proto.returns):
         if return_obj.inplace != '':
-            inplace_process += f'op->device_sync_promises()[{index}]->SetValue(' \
-                               f'std::make_shared<pynative::DeviceAddressFutureData>(' \
-                               f'{return_obj.inplace}_tensor->device_address(), nullptr)); '
+            inplace_process += f'outputs_[{index}]->set_device_address(' \
+                               f'{return_obj.inplace}_tensor->device_address());'
             has_ref = True
             break
     if has_ref:

@@ -19,10 +19,14 @@
 #include "runtime/device/device_address_utils.h"
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
+#include "runtime/pynative/op_executor.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
+static std::string kCreateTensorStr = "CreateTensor";
+
 using DeviceAddressPromisePtr = pynative::DeviceAddressPromisePtr;
 using DeviceAddressPromise = pynative::DeviceAddressPromise;
 using DeviceAddressFutureDataPtr = pynative::DeviceAddressFutureDataPtr;
@@ -30,6 +34,8 @@ using DeviceAddressFuture = pynative::DeviceAddressFuture;
 
 void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
                                       std::vector<pynative::DeviceAddressPromisePtr> *device_sync_promises) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kDefault,
+                                     kCreateTensorStr, false);
   auto create_tensor = [&outputs, &device_sync_promises](const TypePtr &type, const ShapeVector &shape_vector) {
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
@@ -72,6 +78,8 @@ void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vect
 }
 
 void PyBoostUtils::CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostCreateTensor,
+                                     "", false);
   auto create_tensor = [&outputs](const TypePtr &type, const ShapeVector &shape_vector) {
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
@@ -121,6 +129,8 @@ device::DeviceAddressPtr PyBoostUtils::ContiguousByDeviceAddress(const device::D
                                                                  const TensorStorageInfoPtr &old_storage_info) {
   MS_EXCEPTION_IF_NULL(old_device_address);
   MS_EXCEPTION_IF_NULL(old_storage_info);
+
+  GilReleaseWithCheck gil_release;
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {old_device_address->device_name(), old_device_address->device_id()});
@@ -193,30 +203,18 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
   return nullptr;
 }
 
-std::vector<device::DeviceAddressPtr> PrepareOpOutputs(DeviceContext *device_context,
-                                                       const std::vector<TensorPtr> &outputs) {
-  std::vector<device::DeviceAddressPtr> output_device_address;
-  for (const auto &output : outputs) {
-    (void)output_device_address.emplace_back(
-      runtime::DeviceAddressUtils::CreateInputAddress(device_context, output, "output"));
+void PrepareOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs) {
+  auto output_size = outputs.size();
+  for (size_t i = 0; i < output_size; ++i) {
+    runtime::DeviceAddressUtils::CreateOutputTensorAddress(device_context, outputs[i], "output");
   }
-  return output_device_address;
 }
 
-std::vector<device::DeviceAddressPtr> PrepareOpOutputs(
-  DeviceContext *device_context, const std::vector<TensorPtr> &outputs,
-  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises) {
+void MallocOpOutputs(DeviceContext *device_context, const std::vector<TensorPtr> &outputs) {
   auto output_size = outputs.size();
-  if (output_size != device_sync_promises.size()) {
-    MS_LOG(EXCEPTION) << "outputs size " << output_size << " but device_sync_promises size "
-                      << device_sync_promises.size();
-  }
-  std::vector<device::DeviceAddressPtr> output_device_address;
   for (size_t i = 0; i < output_size; ++i) {
-    (void)output_device_address.emplace_back(runtime::DeviceAddressUtils::CreateOutputTensorAddress(
-      device_context, outputs[i], device_sync_promises[i], "output"));
+    runtime::DeviceAddressUtils::MallocForOutput(device_context, outputs[i], "output");
   }
-  return output_device_address;
 }
 
 template <typename T>
@@ -328,7 +326,13 @@ DeviceContext *CreateOrGetDeviceContextAndInit(const std::string &target_device)
   return device_context;
 }
 
-void DispatchRun(const std::shared_ptr<pynative::PyBoostDeviceTask> &task) { task->Run(); }
+void DispatchRun(const std::shared_ptr<pynative::PyBoostDeviceTask> &task) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE)) {
+    task->Run();
+  } else {
+    runtime::OpExecutor::GetInstance().PushOpRunTask(task);
+  }
+}
 
 std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const KernelModPtr &kernel_mod,
                                                               const device::DeviceContext *device_context,

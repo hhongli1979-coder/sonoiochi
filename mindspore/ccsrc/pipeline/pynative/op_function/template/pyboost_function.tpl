@@ -1,5 +1,5 @@
 py::object ${func_name}(const py::args &args) {
-  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kRunOp);
+  runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kPyBoost);
   auto op_run_info = PyNativeAlgo::PyBoost::Init(args);
   static Converter converter(&ops::${op_def_name});
   py::list input_args = args[kIndex1];
@@ -11,6 +11,8 @@ py::object ${func_name}(const py::args &args) {
   GilReleaseWithCheck release_gil;
   op_run_info->stub_output = node.second;
 
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostDispatch,
+                                     "${func_name}", false);
     DispatchOp(
       std::make_shared<FrontendTask>(
         [${op_args}](const FrontendOpRunInfoPtr &op_run_info) {

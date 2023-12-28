@@ -84,6 +84,7 @@ def get_convert_type_str(dtype: str, optional):
         'float': 'ToFloatOptional',
         'number': 'ToScalarOptional',
         'tensor': 'ToTensorOptional',
+        'type': 'ToDtypeOptional'
     }
     if optional:
         if dtype in optional_type_convert:

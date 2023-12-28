@@ -38,7 +38,7 @@ from mindspore.common._stub_tensor import _convert_stub
 
 slice_get_item = SliceGetItem()
 hyper_map = base.HyperMap()
-stack = P.Stack(axis=-1)
+#stack = P.Stack(axis=-1)
 copy_slice = TensorCopySlices()
 toptypeof = TopTypeof()
 is_parameter = IsParameter()
@@ -226,7 +226,7 @@ def _tensor_add(self, other):
         other = sequence_to_tensor(other, F.dtype(self))
     if isinstance(other, COOTensor):
         return other + self
-    return F.add(self, other)
+    return F.add_ext(self, other)
 
 
 def _tensor_sub(self, other):
@@ -236,7 +236,7 @@ def _tensor_sub(self, other):
         other = sequence_to_tensor(other, F.dtype(self))
     if isinstance(other, COOTensor):
         return F.tensor_scatter_sub(self, other.indices, other.values)
-    return F.sub(self, other)
+    return F.sub_ext(self, other)
 
 
 def _tensor_mul(self, other):
@@ -453,7 +453,8 @@ def handle_multi_dim_index_tensor(new_index, arg):
         new_broadcast_tensors = ()
         for tensor in broadcast_tensors:
             new_broadcast_tensors += (F.cast(tensor, mstype.int64),)
-        new_index = stack(new_broadcast_tensors)
+        #new_index = stack(new_broadcast_tensors)
+        new_index = stack(new_broadcast_tensors, -1)
         return new_index
     broadcast_shape, final_shape, index_tensor_new_shape, slice_shapes, tensor_positions, fancy_position = arg
     for i, index in enumerate(new_index):
@@ -468,7 +469,8 @@ def handle_multi_dim_index_tensor(new_index, arg):
             slice_index_tensor = _broadcast(final_shape, array)
             new_indies_tensor.append(F.cast(slice_index_tensor, mstype.int64))
             slice_cnt += 1
-    new_index = stack(new_indies_tensor)
+    #new_index = stack(new_indies_tensor)
+    new_index = F.stack(tuple(new_indies_tensor), -1)
     return new_index
 
 
