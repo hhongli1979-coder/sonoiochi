@@ -32,7 +32,6 @@
 #include "base/bfloat16.h"
 #include "utils/shape_utils.h"
 #include "utils/ms_exception.h"
-#include "ir/device_event.h"
 #include "utils/os.h"
 #include "ir/quantization_param.h"
 #include "ir/meta_grad_data.h"
@@ -597,16 +596,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return The id of this Tensor.
   std::string id() const { return id_; }
 
-  /// \brief Get the cast dtype of this Tensor.
-  ///
-  /// \return The cast dtype of this Tensor.
-  TypePtr cast_dtype() { return cast_dtype_; }
-
-  /// \brief Set the cast dtype of this Tensor.
-  ///
-  /// \param[in] dtype The input cast dtype.
-  void set_cast_dtype(const TypePtr &dtype = nullptr) { cast_dtype_ = dtype; }
-
   /// \brief Used cache_enable to update the tensor from the cache to the host.
   ///
   /// \return True if caching is enabled, otherwise false.
@@ -677,28 +666,6 @@ class MS_CORE_API Tensor : public MetaTensor {
       event->Wait();
     }
     event_ = nullptr;
-  }
-
-  /// \brief Set device event.
-  ///
-  /// \param[in] device_event The input device event.
-  void SetDeviceEvent(const std::shared_ptr<DeviceEvent> &device_event) { device_event_ = device_event; }
-
-  /// \brief Require the device event to wait.
-  void WaitDevice() {
-    if (device_event_ != nullptr) {
-      device_event_->WaitEvent();
-    }
-  }
-
-  /// \brief Set whether the device needs to wait.
-  ///
-  /// \return Whether the device needs to wait.
-  bool NeedWaitDevice() const {
-    if (device_event_ != nullptr) {
-      return device_event_->NeedWait();
-    }
-    return false;
   }
 
   /// \brief Set synchronization status.
@@ -919,8 +886,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   BaseShapePtr base_shape_ptr_{nullptr};
   std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
-  TypePtr cast_dtype_{nullptr};
-  std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
   std::function<DeviceSyncPtr(const tensor::TensorPtr &, const DeviceSyncPtr &, const TensorStorageInfoPtr &)>
     contiguous_callback_{nullptr};

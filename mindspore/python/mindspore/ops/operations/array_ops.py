@@ -313,7 +313,6 @@ class Cast(PrimitiveWithCheck):
                     return (True, x)
             if isinstance(x, Tensor) and x.dtype == dtype and not PackFunc.is_tracing():
                 x = Tensor(x)
-                x.set_cast_dtype()
                 return (True, x)
             if isinstance(x, numbers.Number):
                 return (True, Tensor(x, dtype=dtype))

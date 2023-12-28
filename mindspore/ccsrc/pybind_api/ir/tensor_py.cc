@@ -837,7 +837,6 @@ void RegMetaTensor(const py::module *m) {
                                   >>> ret = (data.offload_file_path() != '')
                                   True
                               )mydelimiter")
-    .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
     .def("contiguous", &Tensor::contiguous)
     .def("is_contiguous", &Tensor::is_contiguous)
