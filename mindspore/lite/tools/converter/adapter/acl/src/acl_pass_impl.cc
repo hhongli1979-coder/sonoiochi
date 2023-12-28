@@ -69,6 +69,8 @@
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/common/custom_ascend_utils.h"
+#include "tools/optimizer/fusion/ffn_antiquant_fusion.h"
+#include "tools/optimizer/graph/kvcache_quant_pass.h"
 
 namespace mindspore {
 namespace opt {
@@ -90,6 +92,7 @@ constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionFor
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
+constexpr auto kKVCacheQuantPass = "KVCacheQuantPass";
 constexpr auto kFuncType = "func_type";
 constexpr auto kUniqueName = "uniq_name";
 constexpr size_t kDependInputNum = 3;
@@ -938,9 +941,28 @@ STATUS AclPassImpl::PreQuantization(const FuncGraphPtr &func_graph) {
 }
 
 STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
-  if (param_->commonQuantParam.quant_type != lite::quant::QUANT_ALL) {
-    return lite::RET_OK;
+  STATUS ret = lite::RET_OK;
+  if (param_->chip_name == "910b") {
+    auto optimizer = std::make_shared<opt::GraphOptimizer>();
+    CHECK_NULL_RETURN(optimizer);
+    auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
+    CHECK_NULL_RETURN(fusion_pm);
+    fusion_pm->AddPass(std::make_shared<opt::KVCacheQuantPass>());
+    optimizer->AddPassManager(fusion_pm);
+    if (optimizer->Optimize(func_graph) == nullptr) {
+      MS_LOG(ERROR) << "run op fusion failed.";
+      return RET_ERROR;
+    }
   }
+  if (param_->commonQuantParam.quant_type == lite::quant::QUANT_ALL) {
+    ret = PostFullQuantization(func_graph);
+  } else if (param_->commonQuantParam.quant_type == lite::quant::QUANT_WEIGHT) {
+    ret = PostWeightQuantization(func_graph);
+  }
+  return ret;
+}
+
+STATUS AclPassImpl::PostFullQuantization(const FuncGraphPtr &func_graph) {
   if (!lite::RunOptimizerPass(func_graph, {kInferShapePass})) {
     MS_LOG(ERROR) << "Infer shape pass failed.";
     return lite::RET_ERROR;
@@ -983,6 +1005,25 @@ STATUS AclPassImpl::PostQuantization(const FuncGraphPtr &func_graph) {
       MS_LOG(ERROR) << "Update datatype failed, cnode name: " << cnode->fullname_with_scope();
       return ret;
     }
+  }
+  return RET_OK;
+}
+
+STATUS AclPassImpl::PostWeightQuantization(const FuncGraphPtr &func_graph) {
+  std::vector<opt::PassPtr> quant_fusions{std::make_shared<opt::FFNAntiquantFusion>()};
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  CHECK_NULL_RETURN(optimizer);
+  auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
+  CHECK_NULL_RETURN(fusion_pm);
+  for (size_t index = 0; index < quant_fusions.size(); index++) {
+    auto pass_ptr = quant_fusions.at(index);
+    MS_CHECK_TRUE_RET(pass_ptr != nullptr, RET_ERROR);
+    fusion_pm->AddPass(pass_ptr);
+  }
+  optimizer->AddPassManager(fusion_pm);
+  if (optimizer->Optimize(func_graph) == nullptr) {
+    MS_LOG(ERROR) << "run op fusion failed.";
+    return RET_ERROR;
   }
   return RET_OK;
 }

@@ -68,6 +68,7 @@
 #include "src/extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
 #include "tools/optimizer/graph/input_and_output_variable_pass.h"
 #include "tools/optimizer/graph/output_variable_pass.h"
+#include "tools/optimizer/common/pass_manager_extends.h"
 
 namespace mindspore {
 namespace lite {
@@ -341,6 +342,23 @@ void SetInputParameterAbstractName(const FuncGraphPtr &func_graph) {
   }
 }
 
+STATUS ConverterFuncGraph::QuantizationOptimizeForGE(const std::shared_ptr<ConverterPara> &param,
+                                                     FuncGraphPtr func_graph) {
+  CHECK_NULL_RETURN(param);
+  CHECK_NULL_RETURN(func_graph);
+  MS_LOG(INFO) << "It will run quant optimize";
+  auto acl_pass_ptr = opt::AclPassPlugin::CreateAclPass(param);
+  if (acl_pass_ptr == nullptr) {
+    MS_LOG(ERROR) << "Failed to create acl pass";
+    return RET_ERROR;
+  }
+  if (!acl_pass_ptr->Run(func_graph)) {
+    MS_LOG(ERROR) << "Acl pass failed.";
+    return RET_ERROR;
+  }
+  return RET_OK;
+}
+
 STATUS ConverterFuncGraph::OptimizeForGE(const std::shared_ptr<ConverterPara> &param, FuncGraphPtr func_graph) {
   AnfTransformForGe transform;
   auto status = transform.Transform(func_graph, param);
@@ -349,15 +367,10 @@ STATUS ConverterFuncGraph::OptimizeForGE(const std::shared_ptr<ConverterPara> &p
     return status;
   }
   if (CheckNeedQuant(param, func_graph)) {
-    MS_LOG(INFO) << "It will run quant optimize";
-    auto acl_pass_ptr = opt::AclPassPlugin::CreateAclPass(param);
-    if (acl_pass_ptr == nullptr) {
-      MS_LOG(ERROR) << "Failed to create acl pass";
-      return RET_ERROR;
-    }
-    if (!acl_pass_ptr->Run(func_graph)) {
-      MS_LOG(ERROR) << "Acl pass failed.";
-      return RET_ERROR;
+    status = QuantizationOptimizeForGE(param, func_graph);
+    if (status != RET_OK) {
+      MS_LOG(ERROR) << "Failed to quantization optimize for GE";
+      return status;
     }
   }
   auto ret = RunGeOfflineConvert(param, func_graph);
