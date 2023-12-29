@@ -790,7 +790,7 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
 
   fn(common_mem_, std::string(kCommonMem));
   fn(persistent_mem_, std::string(kPersistentParamMem));
-  MS_LOG(INFO) << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() / kMBToByte
+  MS_LOG(WARNING) << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() / kMBToByte
                << "M, peak used mem:" << UsedMemPeakStatistics() / kMBToByte
                << "M, in used mem:" << TotalUsedMemStatistics() / kMBToByte
                << "M, total idle mem:" << TotalIdleMemStatistics() / kMBToByte
