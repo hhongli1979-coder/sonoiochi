@@ -21,7 +21,7 @@ import threading
 from enum import Enum
 from typing import Union, List, Tuple, Dict
 from mindspore_lite._checkparam import check_isinstance
-from mindspore_lite.tensor import Tensor
+from mindspore_lite.tensor import Tensor, data_type_cxx_py_map, DataType
 from mindspore_lite.lib._c_lite_wrapper import LLMEngine_, LLMReq_, LLMRole_, StatusCode, LLMClusterInfo_
 from mindspore_lite.model import set_env
 
@@ -292,6 +292,13 @@ class LLMClusterInfo:
             raise ValueError(f"address port should in range [0,65535], but got {port}")
         if isinstance(ip, str):
             try:
+                if "." not in ip:   # format ("[0-9]+", xxx)
+                    ip = int(ip)
+                    return ip, port
+            except ValueError:
+                raise ValueError(
+                    f"address must be in format of ('xxx.xxx.xxx.xxx', xxx) or (xxx, xxx), but got {address}")
+            try:
                 import socket
                 ip = socket.inet_aton(ip)
                 ip = int.from_bytes(ip, byteorder=sys.byteorder)
@@ -301,20 +308,35 @@ class LLMClusterInfo:
         return ip, port
 
 
-class LLMEngine:
+def _handle_llm_status(status, func_name, other_info):
+    """Handle LLM error code"""
+    status_code = status.StatusCode()
+    if status_code == StatusCode.kLiteLLMWaitProcessTimeOut:
+        raise LLMWaitProcessTimeOut(f"{func_name} failed: Waiting for processing timeout, {other_info}")
+    if status_code == StatusCode.kLiteLLMKVCacheNotExist:
+        raise LLMKVCacheNotExist(f"{func_name} failed: KV Cache not exist, {other_info}.")
+    if status_code == StatusCode.kLiteLLMRepeatRequest:
+        raise LLMRepeatRequest(f"{func_name} failed: Repeat request, {other_info}.")
+    if status_code == StatusCode.kLiteLLMRequestAlreadyCompleted:
+        raise LLMRequestAlreadyCompleted(f"{func_name} failed: Request has already completed, {other_info}.")
+    if status_code == StatusCode.kLiteLLMEngineFinalized:
+        raise LLMEngineFinalized(f"{func_name} failed: LLMEngine has finalized, {other_info}.")
+    if status_code == StatusCode.kLiteParamInvalid:
+        raise LLMParamInvalid(f"{func_name} failed: Parameters invalid, {other_info}.")
+    if status_code != StatusCode.kSuccess:
+        raise RuntimeError(f"{func_name} failed, {other_info}.")
+
+
+def _llm_req_str(llm_req):
+    return "{" + f"llm_req: {llm_req.req_id}, prompt_cluster_id: {llm_req.prompt_cluster_id}, " \
+                 f"decoder_cluster_id: {llm_req.decoder_cluster_id}, prefix_id: {llm_req.prefix_id}, " \
+                 f"prompt_length: {llm_req.prompt_length}" + "}"
+
+
+class LLMModel:
     """
-    The `LLMEngine` class defines a MindSpore Lite's LLMEngine, used to load and manage Large Language Mode,
-    and schedule and execute inference request.
-
-    Args:
-        role (LLMRole): Role of this LLMEngine object.
-        cluster_id (int): Cluster id of this LLMEngine object.
-        batch_mode (str): Controls whether the request batching is "auto" formed by the framework or "manual"ly
-            by the user. Option is "auto" or "manual", default "auto".
-
-    Raises:
-        TypeError: `role` is not a LLMRole.
-        TypeError: `cluster_id` is not an int.
+    The `LLMModel` class defines one model of MindSpore Lite's LLMEngine, used to schedule and execute inference
+    request. LLMModel object should be created from LLMEngine.add_model.
 
     Examples:
         >>> import mindspore_lite as mslite
@@ -322,26 +344,17 @@ class LLMEngine:
         >>> llm_engine = mslite.LLMEngine(mslite.LLMRole.Prompt, cluster_id)
         >>> model_paths = [os.path.join(model_dir, f"device_${rank}") for rank in range(4)]
         >>> options = {}
-        >>> llm_engine.init(model_paths, options)
+        >>> llm_model = llm_engine.add_mode(model_paths, options)  # return LLMModel object
+        >>> llm_engine.init()
         >>> llm_req = mslite.LLMReq(llm_engine.cluster_id, mslite.LLMReq.next_req_id(), prompt_length=1024)
         >>> inputs = [mslite.Tensor(np_input) for np_input in np_inputs]
-        >>> outputs = llm_req.predit(inputs)
+        >>> outputs = llm_model.predit(llm_req, inputs)
         >>> for output in outputs:
         >>>    print(f"output is {output.get_data_to_numpy()}")
-        >>> llm_req.complete()
+        >>> llm_engine.complete(llm_req)
     """
-
-    def __init__(self, role: LLMRole, cluster_id: int, batch_mode="auto"):
-        check_isinstance("role", role, LLMRole)
-        check_isinstance("cluster_id", cluster_id, int)
-        check_isinstance("batch_mode", batch_mode, str)
-        if batch_mode != "auto" and batch_mode != "manual":
-            raise RuntimeError(f"batch_mode should be str \"auto\" or \"manual\", but got {batch_mode}")
-        if role != LLMRole.Decoder and batch_mode != "auto":
-            raise RuntimeError(f"batch_mode should be \"auto\" when role is not Decoder, but got {batch_mode}")
-        self.role_ = role
-        self.cluster_id_ = cluster_id
-        self.engine_ = None
+    def __init__(self, model_obj, batch_mode):
+        self.model_ = model_obj  # inited by LLMEngine
         self.batch_mode_ = batch_mode
 
     @property
@@ -463,13 +476,13 @@ class LLMEngine:
             LLMEngineFinalized: LLMEngine has finalized.
             LLMParamInvalid: Parameters invalid.
         """
-        if not self.engine_:
+        if not self.model_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         if not isinstance(inputs, (tuple, list)):
             raise TypeError(f"inputs must be list/tuple of Tensor, but got {type(inputs)}.")
         if not isinstance(llm_req, (list, tuple, LLMReq)):
             raise TypeError(f"llm_req must be instance of LLMReq or list/tuple of LLMReq, but got {type(llm_req)}.")
-        if self.batch_mode == "manual":
+        if self.batch_mode_ == "manual":
             if not isinstance(llm_req, (list, tuple)):
                 raise TypeError(f"llm_req must be list/tuple of LLMReq when batch_mode is \"manual\","
                                 f" but got {type(llm_req)}.")
@@ -490,18 +503,18 @@ class LLMEngine:
         # pylint: disable=protected-access
         if self.batch_mode == "manual":
             llm_req_list = [item.llm_request_ for item in llm_req]
-            outputs, status = self.engine_.predict_batch(llm_req_list, _inputs)
+            outputs, status = self.model_.predict_batch(llm_req_list, _inputs)
         else:
-            outputs, status = self.engine_.predict(llm_req.llm_request_, _inputs)
+            outputs, status = self.model_.predict(llm_req.llm_request_, _inputs)
 
         if isinstance(llm_req, LLMReq):
-            req_infos = LLMEngine._llm_req_str(llm_req)
+            req_infos = _llm_req_str(llm_req)
         else:
-            req_infos = [LLMEngine._llm_req_str(llm) for llm in llm_req]
+            req_infos = [_llm_req_str(llm) for llm in llm_req]
 
         input_infos = [(item.shape, item.dtype) for item in inputs]
         info = f"llm_req {req_infos}, inputs {input_infos}"
-        LLMEngine._handle_llm_status(status, "predict", info)
+        _handle_llm_status(status, "predict", info)
         if not outputs:
             raise RuntimeError(f"predict failed, {info}.")
         predict_outputs = [Tensor(output) for output in outputs]
@@ -541,20 +554,22 @@ class LLMEngine:
                 by calling method LLMEngine.complete_request.
             LLMParamInvalid: Parameters invalid.
         """
-        if not self.engine_:
+        if not self.model_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
-        if self.batch_mode != "manual":
+        if self.batch_mode_ != "manual":
             raise RuntimeError(f"LLMEngine.pull_kv is only support when batch_mode is \"manual\"")
         check_isinstance("llm_req", llm_req, LLMReq)
         # pylint: disable=protected-access
         status = self.engine_.pull_kv(llm_req.llm_request_)
         LLMEngine._handle_llm_status(status, "pull_kv", "llm_req " + LLMEngine._llm_req_str(llm_req))
 
-    def merge_kv(self, llm_req: LLMReq, batch_index: int):
+    def merge_kv(self, llm_req: LLMReq, batch_index: int, batch_id: int = 0):
         """
         For Decoder LLMEngine, merge KVCache of LLMReq specified by `llm_req.req_id` into `batch_index` slot.
         Args:
             llm_req (LLMReq): Request of LLMEngine.
+            batch_index (int): Request batch index.
+            batch_id (int): Request pipline index for ping pong pipeline.
 
         Raises:
             TypeError: `llm_req` is not a LLMReq.
@@ -562,9 +577,9 @@ class LLMEngine:
             RuntimeError: Failed to merge KVCache.
             LLMParamInvalid: Parameters invalid.
         """
-        if not self.engine_:
+        if not self.model_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
-        if self.batch_mode != "manual":
+        if self.batch_mode_ != "manual":
             raise RuntimeError(f"LLMEngine.pull_kv is only support when batch_mode is \"manual\"")
         check_isinstance("llm_req", llm_req, LLMReq)
         check_isinstance("batch_index", batch_index, int)
@@ -603,7 +618,7 @@ class LLMEngine:
             RuntimeError: this LLMEngine object has not been inited.
             LLMParamInvalid: Parameters invalid.
         """
-        if not self.engine_:
+        if not self.model_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         if not isinstance(inputs, (tuple, list)):
             raise TypeError(f"inputs must be list/tuple of Tensor, but got {type(inputs)}.")
@@ -630,7 +645,7 @@ class LLMEngine:
             RuntimeError: this LLMEngine object has not been inited.
             LLMParamInvalid: Parameters invalid.
         """
-        if not self.engine_:
+        if not self.model_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         check_isinstance("llm_req", llm_req, LLMReq)
         # pylint: disable=protected-access
@@ -671,7 +686,7 @@ class LLMEngine:
             >>>        if not ret_item.IsOk():
             >>>            # do something
         """
-        if not self.engine_:
+        if not self.inited_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         if not isinstance(clusters, (tuple, list)):
             raise TypeError(f"clusters must be list/tuple of LLMClusterInfo, but got {type(clusters)}.")
@@ -721,7 +736,7 @@ class LLMEngine:
             >>>        if not ret_item.IsOk():
             >>>            # do something
         """
-        if not self.engine_:
+        if not self.inited_:
             raise RuntimeError(f"LLMEngine is not inited or init failed")
         if not isinstance(clusters, (tuple, list)):
             raise TypeError(f"clusters must be list/tuple of LLMClusterInfo, but got {type(clusters)}.")
