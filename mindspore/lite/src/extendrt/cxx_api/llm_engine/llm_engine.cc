@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "extendrt/cxx_api/llm_engine/llm_engine.h"
+#include "include/api/llm_engine.h"
 #include <set>
 #include "mindspore/lite/src/extendrt/cxx_api/dlutils.h"
 #include "mindspore/lite/src/extendrt/cxx_api/file_utils.h"
@@ -177,15 +177,24 @@ std::shared_ptr<LLMEnginePluginBase> LLEnginePluginLoader::CreatePlugin() {
   return std::shared_ptr<LLMEnginePluginBase>(create_plugin_func_());
 }
 
-LLMEngine::LLMEngine() { plugin_ = LLEnginePluginLoader::Instance().CreatePlugin(); }
+LLMEngine::LLMEngine(LLMRole role, uint64_t cluster_id, const VecChar &batch_mode)
+    : role_(role), cluster_id_(cluster_id), batch_mode_(batch_mode) {}
 
-Status LLMEngine::Init(const std::vector<std::string> &model_paths, LLMRole role, uint64_t cluster_id,
-                       const std::map<std::string, std::string> &options, const std::string &batch_mode,
-                       const std::string &postprocess_model_path) {
-  if (plugin_ == nullptr) {
-    MS_LOG(ERROR) << "LLMEngine plugin has not been created";
+Status LLMEngine::Init(const std::vector<VecChar> &model_paths_c, const std::map<VecChar, VecChar> &options_c,
+                       const VecChar &postprocess_model_path_c) {
+  if (plugin_ != nullptr) {
+    MS_LOG(ERROR) << "LLMEngine plugin has been created";
     return kLiteError;
   }
+  plugin_ = LLEnginePluginLoader::Instance().CreatePlugin();
+  if (plugin_ == nullptr) {
+    MS_LOG(ERROR) << "Failed to create LLMEngine plugin";
+    return kLiteError;
+  }
+  auto model_paths = VectorCharToString(model_paths_c);
+  auto options = MapVectorCharToString(options_c);
+  auto postprocess_model_path = CharToString(postprocess_model_path_c);
+  auto batch_mode = CharToString(batch_mode_);
   std::vector<LLMEngineModelInfo> infos;
   std::set<std::string> names;
   for (auto &model_path : model_paths) {
@@ -209,7 +218,7 @@ Status LLMEngine::Init(const std::vector<std::string> &model_paths, LLMRole role
       return kLiteError;
     }
   }
-  return plugin_->Init(infos, role, cluster_id, options, batch_mode, postprocess_model_info);
+  return plugin_->Init(infos, role_, cluster_id_, options, batch_mode, postprocess_model_info);
 }
 
 void LLMEngine::Finalize() {

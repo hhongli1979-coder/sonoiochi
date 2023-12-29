@@ -16,7 +16,7 @@
 #include "include/api/types.h"
 #include "pybind11/pybind11.h"
 #include "pybind11/stl.h"
-#include "mindspore/lite/src/extendrt/cxx_api/llm_engine/llm_engine.h"
+#include "include/api/llm_engine.h"
 #include "src/common/log_adapter.h"
 #include "mindspore/lite/python/src/common_pybind.h"
 
@@ -161,7 +161,7 @@ void LLMEnginePyBind(const py::module &m) {
     .def_readwrite("empty_max_prompt_kv", &LLMEngineStatus::empty_max_prompt_kv);
 
   (void)py::class_<LLMEngine, std::shared_ptr<LLMEngine>>(m, "LLMEngine_")
-    .def(py::init<>())
+    .def(py::init<LLMRole, uint64_t, const std::string &>())
     .def("init", &LLMEngine::Init, py::call_guard<py::gil_scoped_release>())
     .def("finalize", &LLMEngine::Finalize, py::call_guard<py::gil_scoped_release>())
     .def("predict", &PyLLMEnginePredict, py::call_guard<py::gil_scoped_release>())

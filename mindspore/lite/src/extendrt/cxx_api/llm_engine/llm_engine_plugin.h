@@ -31,7 +31,7 @@
 #include "extendrt/infer_session.h"
 #include "src/common/config_infos.h"
 #include "mindapi/ir/common.h"
-#include "extendrt/cxx_api/llm_engine/llm_engine.h"
+#include "include/api/llm_engine.h"
 
 namespace mindspore {
 struct LLMEngineModelInfo {
