@@ -20,6 +20,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/cpu/hal/hardware/cpu_memory_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_hash_table_util.h"
+#include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
@@ -132,7 +133,9 @@ bool CPUDeviceAddress::DumpMemToFile(const std::string &filepath, const std::str
     MS_LOG(INFO) << "Data size is 0 for file: " << path << ", no need to dump.";
     return true;
   }
-  ret = DumpJsonParser::DumpToFile(path, GetDevicePtr(), GetSize(), host_shape, host_type);
+  auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+  MS_EXCEPTION_IF_NULL(src_ptr);
+  ret = DumpJsonParser::DumpToFile(path, src_ptr, GetSize(), host_shape, host_type);
 #endif
   return ret;
 }
@@ -143,8 +146,12 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << GetSize();
     return true;
   }
-  MS_EXCEPTION_IF_NULL(GetDevicePtr());
-  if (host_ptr == GetDevicePtr()) {
+  auto src_ptr = GetDevicePtr();
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && src_ptr == nullptr) {
+    src_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+  }
+  MS_EXCEPTION_IF_NULL(src_ptr);
+  if (host_ptr == src_ptr) {
     MS_LOG(DEBUG) << "host_ptr is equal to device ptr, request ignored.";
     return true;
   }
@@ -154,10 +161,10 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
       MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << GetSize();
       return true;
     }
-    auto ret_code = memcpy_s(host_ptr, size, GetDevicePtr(), size);
+    auto ret_code = memcpy_s(host_ptr, size, src_ptr, size);
     // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
     if (ret_code == ERANGE) {
-      ConvertSameType(host_ptr, GetDevicePtr(), size, type);
+      ConvertSameType(host_ptr, src_ptr, size, type);
     } else if (ret_code != EOK) {
       MS_LOG(ERROR) << "Failed to copy tensor!";
       return false;
@@ -165,15 +172,15 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
       return true;
     }
   } else if (type == kNumberTypeFloat16 && type_id() == kNumberTypeFloat32) {
-    FloatToHalf(host_ptr, GetDevicePtr(), size >> 1);
+    FloatToHalf(host_ptr, src_ptr, size >> 1);
   } else if (type == kNumberTypeFloat64 && type_id() == kNumberTypeFloat32) {
-    FloatToDouble(host_ptr, GetDevicePtr(), size / sizeof(double));
+    FloatToDouble(host_ptr, src_ptr, size / sizeof(double));
   } else if (type == kNumberTypeFloat32 && type_id() == kNumberTypeFloat64) {
-    DoubleToFloat(host_ptr, GetDevicePtr(), size >> 1);
+    DoubleToFloat(host_ptr, src_ptr, size >> 1);
   } else if (type == kNumberTypeInt16 && type_id() == kNumberTypeInt32) {
-    IntToShort(host_ptr, GetDevicePtr(), size >> 1);
+    IntToShort(host_ptr, src_ptr, size >> 1);
   } else if (type == kNumberTypeInt64 && type_id() == kNumberTypeInt32) {
-    IntToLong(host_ptr, GetDevicePtr(), size / sizeof(int64_t));
+    IntToLong(host_ptr, src_ptr, size / sizeof(int64_t));
   } else {
     MS_LOG(ERROR) << "Types not match. Device type: " << TypeIdLabel(type_id()) << ", host type: " << TypeIdLabel(type)
                   << " device_address:" << this << " !";
@@ -193,6 +200,12 @@ bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << GetSize();
     return true;
   }
+
+  // Return when not allocate memory for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    return true;
+  }
+
   if (GetDevicePtr() == nullptr) {
     MS_LOG(ERROR) << "The pointer device ptr is null!";
     return false;
@@ -240,6 +253,12 @@ bool CPUDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) con
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_cpu_device = dynamic_cast<const CPUDeviceAddress *>(src_device_addr);
   MS_EXCEPTION_IF_NULL(src_cpu_device);
+  if (kernel::IsDataNotPrepared((src_cpu_device->kernel_tensor()).get()) && src_cpu_device->GetPtr() == nullptr) {
+    auto src_ptr = const_cast<void *>(src_cpu_device->kernel_tensor()->GetValuePtr());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    return SyncHostToDevice(src_cpu_device->host_shape(), src_cpu_device->GetSize(), src_cpu_device->type_id(), src_ptr,
+                            src_cpu_device->format());
+  }
   return SyncDeviceToDevice(src_cpu_device->host_shape(), src_cpu_device->GetSize(), src_cpu_device->type_id(),
                             src_cpu_device->GetPtr(), src_cpu_device->format());
 }
@@ -249,7 +268,12 @@ bool CPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
   MS_LOG(DEBUG) << "SyncDeviceToDevice, dst(format:" << DeviceAddress::format()
                 << ", type_id:" << TypeIdLabel(type_id()) << ", size:" << GetSize() << "), src(format:" << format
                 << ", type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
-  if (GetDevicePtr() == src_ptr) {
+  auto dst_ptr = GetDevicePtr();
+  // Use host data for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && dst_ptr == nullptr) {
+    dst_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+  }
+  if (dst_ptr == src_ptr) {
     MS_LOG(INFO) << "Dst addr is same with src addr, no need memcpy data.";
     return true;
   }
@@ -265,21 +289,21 @@ bool CPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
   }
 
   MS_EXCEPTION_IF_NULL(src_ptr);
-  MS_EXCEPTION_IF_NULL(GetDevicePtr());
+  MS_EXCEPTION_IF_NULL(dst_ptr);
   if (type == type_id()) {
-    return CopySameTypeMem(GetDevicePtr(), size, src_ptr, size, type);
+    return CopySameTypeMem(dst_ptr, size, src_ptr, size, type);
   } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat16) {
-    HalfToFloat(GetDevicePtr(), src_ptr, size >> 1);
+    HalfToFloat(dst_ptr, src_ptr, size >> 1);
   } else if (type_id() == kNumberTypeFloat16 && type == kNumberTypeFloat32) {
-    FloatToHalf(GetDevicePtr(), src_ptr, size / sizeof(float));
+    FloatToHalf(dst_ptr, src_ptr, size / sizeof(float));
   } else if (type_id() == kNumberTypeFloat32 && type == kNumberTypeFloat64) {
-    DoubleToFloat(GetDevicePtr(), src_ptr, size / sizeof(double));
+    DoubleToFloat(dst_ptr, src_ptr, size / sizeof(double));
   } else if (type_id() == kNumberTypeFloat64 && type == kNumberTypeFloat32) {
-    FloatToDouble(GetDevicePtr(), src_ptr, size / sizeof(float));
+    FloatToDouble(dst_ptr, src_ptr, size / sizeof(float));
   } else if (type_id() == kNumberTypeInt64 && type == kNumberTypeInt32) {
-    IntToLong(GetDevicePtr(), src_ptr, size / sizeof(int32_t));
+    IntToLong(dst_ptr, src_ptr, size / sizeof(int32_t));
   } else if (type_id() == kNumberTypeInt32 && type == kNumberTypeInt64) {
-    LongToInt(GetDevicePtr(), src_ptr, size / sizeof(int64_t));
+    LongToInt(dst_ptr, src_ptr, size / sizeof(int64_t));
   } else {
     MS_LOG(ERROR) << "Types not match. Device type: " << TypeIdLabel(type_id()) << ", host type: " << TypeIdLabel(type)
                   << "!";

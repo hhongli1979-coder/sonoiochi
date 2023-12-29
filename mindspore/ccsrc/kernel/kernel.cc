@@ -22,6 +22,7 @@
 #include <numeric>
 #include <set>
 
+#include "runtime/hardware/device_context_manager.h"
 #include "kernel/format_utils.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
@@ -529,8 +530,51 @@ const void *KernelTensor::GetValuePtr() {
   return host_info_->kernel_tensor_value_->GetDataPtr();
 }
 
+void *KernelTensor::device_ptr() {
+  // Return device ptr when ready.
+  if (!kernel::IsDataNotPrepared(this)) {
+    return this->pointer_ref_count()->ptr();
+  }
+  // Allocate memory for const value when used.
+  std::lock_guard<std::mutex> lock(host_info_->ptr_mutex_);
+  if (this->pointer_ref_count()->ptr()) {
+    return this->pointer_ref_count()->ptr();
+  }
+
+  MS_EXCEPTION_IF_NULL(device_info_);
+  if (device_info_->dtype_id_ == kMetaTypeNone || device_info_->dtype_id_ == kMetaTypeType) {
+    MS_LOG(DEBUG) << "None or Type type KernelTensor has no device ptr.";
+    return nullptr;
+  }
+
+  const void *host_ptr = GetValuePtr();
+  if (host_ptr == nullptr) {
+    MS_LOG(DEBUG) << "The host ptr of const value " << this->ToString() << " is null.";
+    return nullptr;
+  }
+
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {device_info_->device_name_, device_info_->device_id_});
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+  void *addr = device_context->device_res_manager_->AllocateMemory(device_info_->size_);
+  this->pointer_ref_count()->set_ptr(addr);
+
+  MS_LOG(DEBUG) << "Allocate memory for const value: " << this->ToString() << ", addr: " << addr << ".";
+
+  MS_EXCEPTION_IF_NULL(device_synchronizer_);
+  auto ret = device_synchronizer_->SyncHostToDevice(
+    addr, host_ptr, device_info_->size_, device_info_->device_name_, device_info_->device_id_, device_info_->format_,
+    host_info_->shape_vector_, device_info_->stream_id_, device_info_->dtype_id_, user_data_);
+  if (!ret) {
+    MS_EXCEPTION(DeviceProcessError) << "SyncMemory from host " << host_ptr << " to device " << addr
+                                     << " failed for const value: " << this->ToString() << ".";
+  }
+  return this->pointer_ref_count()->ptr();
+}
+
 bool KernelTensor::SyncDataFromDeviceToHost() const {
-  void *device_ptr = this->device_ptr();
+  void *device_ptr = this->pointer_ref_count()->ptr();
   if (device_ptr == nullptr) {
     MS_LOG(ERROR) << "Not malloc device memory yet, sync data from device to host side failed, size: "
                   << device_info_->size_;

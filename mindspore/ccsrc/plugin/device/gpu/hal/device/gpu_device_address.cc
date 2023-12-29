@@ -26,6 +26,7 @@
 #include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/device/gpu/hal/device/gpu_event.h"
+#include "kernel/common_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -81,6 +82,17 @@ bool GPUDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
     MS_EXCEPTION_IF_NULL(offload_ptr_);
     return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, offload_ptr_, size);
   } else {
+    // Use host data for const value.
+    if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+      auto src_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+      MS_EXCEPTION_IF_NULL(src_ptr);
+      if (src_ptr == host_ptr) {
+        return true;
+      }
+      MS_LOG(DEBUG) << "The data of const value is on the host, sync host to host, from " << src_ptr << " to "
+                    << host_ptr << ".";
+      return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, src_ptr, size);
+    }
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, GetDevicePtr(), size);
   }
@@ -96,6 +108,12 @@ bool GPUDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const
     MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << GetSize();
     return true;
   }
+
+  // Return when not allocate memory for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    return true;
+  }
+
   MS_EXCEPTION_IF_NULL(host_ptr);
   if (size != GetSize()) {
     // nccl kernel input and output device address is aligned, may lead to host size is not equal to device size
@@ -165,6 +183,10 @@ bool GPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId
   if (user_data() != nullptr && user_data()->has(kUserDataType)) {
     return SyncUserDataToDevice(user_data(), host_ptr, size);
   }
+  // Return when not allocate memory for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    return true;
+  }
 
   MoveToDevice(false);
   auto ms_context = MsContext::GetInstance();
@@ -195,6 +217,15 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) con
     return SyncHostToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
                             src_gpu_device->GetOffloadPtr(), src_gpu_device->format());
   } else {
+    // Use host data for const value.
+    if (kernel::IsDataNotPrepared((src_gpu_device->kernel_tensor()).get()) && src_gpu_device->GetPtr() == nullptr) {
+      auto src_ptr = const_cast<void *>(src_gpu_device->kernel_tensor()->GetValuePtr());
+      MS_EXCEPTION_IF_NULL(src_ptr);
+      MS_LOG(DEBUG) << "The data of const value is on the host, sync host to device, from " << src_ptr << " to "
+                    << GetDevicePtr() << ".";
+      return SyncHostToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
+                              src_ptr, src_gpu_device->format());
+    }
     return SyncDeviceToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
                               src_gpu_device->GetPtr(), src_gpu_device->format());
   }
@@ -229,9 +260,20 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
 
   MoveToDevice(false);
   MS_EXCEPTION_IF_NULL(src_ptr);
-  MS_EXCEPTION_IF_NULL(GetDevicePtr());
   auto &stream = GPUDeviceManager::GetInstance().default_stream();
   MS_EXCEPTION_IF_NULL(stream);
+  // Use host data for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    auto host_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+    MS_EXCEPTION_IF_NULL(host_ptr);
+    MS_LOG(DEBUG) << "The data of const value is on the host, sync device to host, from " << src_ptr << " to "
+                  << host_ptr << ".";
+    if (!GPUDeviceManager::GetInstance().CopyDeviceMemToHostAsync(host_ptr, src_ptr, size, stream)) {
+      MS_LOG(ERROR) << "CopyDeviceMemToDeviceAsync failed";
+      return false;
+    }
+  }
+  MS_EXCEPTION_IF_NULL(GetDevicePtr());
   if (mem_offloaded()) {
     if (!GPUDeviceManager::GetInstance().CopyDeviceMemToHostAsync(offload_ptr_, src_ptr, size, stream)) {
       MS_LOG(ERROR) << "CopyDeviceMemToDeviceAsync failed";
@@ -247,6 +289,10 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const ShapeVector &, size_t size, Type
 bool GPUDeviceAddress::AsyncHostToDevice(const ShapeVector &, size_t size, TypeId, const void *host_ptr,
                                          size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
+  // Return when not allocate memory for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    return true;
+  }
   MoveToDevice(false);
   MS_ERROR_IF_NULL(GetDevicePtr());
   const auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
@@ -261,6 +307,18 @@ bool GPUDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeI
                                          size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
   MoveToDevice(false);
+  // Use host data for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    auto src_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (src_ptr == host_ptr) {
+      return true;
+    }
+    MS_LOG(DEBUG) << "The data of const value is on the host, sync host to host, from " << src_ptr << " to " << host_ptr
+                  << ".";
+    CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyHostMemToHost(host_ptr, src_ptr, size), "CopyHostMemToHost failed");
+    return true;
+  }
   MS_ERROR_IF_NULL(GetDevicePtr());
   const auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);
