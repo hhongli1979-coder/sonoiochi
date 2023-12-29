@@ -299,12 +299,7 @@ class FuncGraphMetaFgPrimTotalComputer final : public DepComputer {
 class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGraphManager> {
  public:
   explicit FuncGraphManager(const std::vector<FuncGraphPtr> &roots, bool manage = true);
-  virtual ~FuncGraphManager() {
-    if (is_manage_) {
-      RemoveRoots();
-    }
-    Clear();
-  }
+  virtual ~FuncGraphManager();
 
   void Reset();
   void Init();

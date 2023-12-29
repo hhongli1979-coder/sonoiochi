@@ -28,8 +28,6 @@
 #include "utils/counter.h"
 #include "utils/trace_base.h"
 
-#include "mindspore/core/utils/profile.h"
-
 namespace mindspore {
 namespace change {
 
@@ -212,6 +210,13 @@ FuncGraphManager::FuncGraphManager(const std::vector<FuncGraphPtr> &roots, bool 
   Reset();
 }
 
+FuncGraphManager::~FuncGraphManager() {
+  if (is_manage_) {
+    RemoveRoots();
+  }
+  Clear();
+}
+
 void FuncGraphManager::Reset() {
   func_graphs_ = FuncGraphSet();
   func_graphs_index_ = FuncGraphIndexMap();
@@ -391,7 +396,7 @@ void FuncGraphManager::AddFuncGraphs(const FuncGraphPtr &source_func_graph) {
     if (return_node != nullptr) {
       (void)new_nodes.emplace_back(std::move(return_node));
     } else {
-      MS_LOG(ERROR) << "The func graph " << func_graph->ToString() << " has no return node.";
+      MS_LOG(INFO) << "The func graph " << func_graph->ToString() << " has no return node.";
     }
 
     (void)func_graphs_index_.emplace(func_graph, std::make_shared<FuncGraphPassIndex>());
@@ -481,7 +486,10 @@ void FuncGraphManager::KeepRoots(const std::vector<FuncGraphPtr> &func_graphs) {
 void FuncGraphManager::RemoveRoots() {
   MS_LOG(DEBUG) << "Start remove roots";
   roots_.clear();
-  MaybeDropFuncGraphs(func_graphs_, true);
+  try {
+    MaybeDropFuncGraphs(func_graphs_, true);
+  } catch (...) {
+  }
 }
 
 void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
@@ -745,7 +753,6 @@ void FuncGraphManager::AddEdge(const AnfNodePtr &node, const AnfNodePtr &value) 
 void FuncGraphManager::MoveAllCNodeDropGraph(const FuncGraphPtr &source, const FuncGraphPtr &target,
                                              const AnfNodePtr &call_node, const ScopePtr &scope,
                                              bool update_debug_info) {
-  double start = GetTime();
   MS_EXCEPTION_IF_NULL(source);
   CNodePtr source_return = source->get_return();
   MS_EXCEPTION_IF_NULL(source_return);
@@ -755,61 +762,34 @@ void FuncGraphManager::MoveAllCNodeDropGraph(const FuncGraphPtr &source, const F
   int index = 0;
   (void)node_users_[source_prim].erase(make_pair(source_return, index));
   OnEdgeRemoved(source_return, index, source_prim);
-  double start1 = GetTime();
   index = 1;
   (void)node_users_[source_output].erase(make_pair(source_return, index));
   OnEdgeRemoved(source_return, index, source_output);
-  double start2 = GetTime();
   (void)all_nodes_.erase(source_return);
   (void)node_users_.erase(source_return);
   source->DropNode(source_return);
-  double start3 = GetTime();
   for (auto &node : source->nodes()) {
-    double start40 = GetTime();
     node->set_func_graph(target);
-    double start41 = GetTime();
-    MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.4.1", (start41 - start40));
     if (node->scope() == kDefaultScope) {
       node->set_scope(scope);
     }
-    double start42 = GetTime();
-    MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.4.2", (start42 - start41));
     if (update_debug_info && node->isa<CNode>()) {
-      double start43 = GetTime();
       MS_LOG(DEBUG) << "Start move inlined node:" << node->DebugString();
       auto new_debug_info = DebugInfo::UpdateInlineCNodeDebugInfo(call_node->debug_info(), node->debug_info());
-      double start44 = GetTime();
-      MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.4.3", (start44 - start43));
       auto node_new_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(new_debug_info);
       MS_EXCEPTION_IF_NULL(node_new_debug_info);
       node->set_debug_info(node_new_debug_info);
       node_new_debug_info->set_node(node);
-      double start45 = GetTime();
-      MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.4.4", (start45 - start44));
     }
-    double start46 = GetTime();
-    MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.4.3-4", (start46 - start42));
   }
-  double start4 = GetTime();
 
   MoveAllNodes(source, target);
-  double start5 = GetTime();
   all_nodes_.difference_update(source->parameters());
-  double start6 = GetTime();
   EraseOneGraph(source);
   source->set_dropped(true);
   if (source->manager().get() == this) {
     source->set_manager(nullptr);
   }
-  double end = GetTime();
-
-  MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.1", (start1 - start));
-  MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.2", (start2 - start1));
-  MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.3", (start3 - start2));
-  MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.4", (start4 - start3));
-  MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.5", (start5 - start4));
-  MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph.6", (start6 - start5));
-  MsProfile::StatTime("halfway_inline.MoveAllCNodeDropGraph", (end - start));
 }
 
 void FuncGraphManager::OnEdgeAdded(const AnfNodePtr &node, int index, const AnfNodePtr &input) {
