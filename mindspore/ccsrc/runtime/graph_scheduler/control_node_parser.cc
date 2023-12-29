@@ -378,9 +378,13 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     // Create device tensor.
     std::string output_format = AnfAlgo::GetOutputFormat(backend_node, 0);
 
-    const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-      {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    const auto &sub_abstract =
+      common::AnfAlgo::FetchAbstractByIndex(front_node->abstract(), front_node_with_index.second);
+    MS_EXCEPTION_IF_NULL(sub_abstract);
+    const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
+      sub_abstract->BuildShape(), sub_abstract->BuildType(), sub_abstract->BuildValue(), nullptr, tensor_size,
+      output_format, output_type_id, ShapeVector(), device_context->device_context_key().device_name_,
+      device_context->device_context_key().device_id_);
     kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(backend_node));
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   }

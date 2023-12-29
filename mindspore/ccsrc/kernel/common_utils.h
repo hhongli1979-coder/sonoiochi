@@ -239,6 +239,8 @@ BACKEND_EXPORT TypeId KernelObjectTypeToTypeId(const KernelObjectType &object_ty
 
 BACKEND_EXPORT bool CheckAttrForAllSameInput(const size_t input_num, const std::vector<mindspore::TypeId> &input_types,
                                              const KernelAttr &cur_kernel_attr);
+BACKEND_EXPORT void *GetSyncSrcPtr(const KernelTensorPtr &kernel_tensor);
+BACKEND_EXPORT bool IsDataNotPrepared(const KernelTensor *kernel_tensor);
 
 template <typename Derived>
 class MatchKernelHelper {

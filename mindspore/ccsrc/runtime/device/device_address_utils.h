@@ -22,6 +22,7 @@
 #include <memory>
 #include "runtime/hardware/device_context.h"
 #include "runtime/pynative/op_compiler.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -32,9 +33,8 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void CopyNonTensorDataToDevice(const device::DeviceContext *device_context,
                                         const device::DeviceAddressPtr &device_address);
   static void CreateParameterDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
-  static device::DeviceAddressPtrList CreateDeviceAddressForTensorValue(const DeviceContext *device_context,
-                                                                        const ValuePtr &node_value, size_t output_idx,
-                                                                        const ValueNodePtr &value_node);
+  static void CreateDeviceAddressForTensorValue(const DeviceContext *device_context, const ValuePtr &node_value,
+                                                size_t output_idx, const ValueNodePtr &value_node);
   static void CreateValueNodeDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph,
                                               bool is_gradient_out);
@@ -99,7 +99,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     device_address->set_from_persistent_mem(true);
 
-    if (device_address->GetPtr() == nullptr) {
+    if ((!kernel::IsDataNotPrepared(kernel_tensor.get())) && (device_address->GetPtr() == nullptr)) {
       CopyNonTensorDataToDevice(device_context, device_address);
     }
     MS_LOG(DEBUG) << "Create input " << abs->ToString() << " device address for " << index
