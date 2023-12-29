@@ -277,12 +277,12 @@ Status LLMEngine::PullKV(const LLMReq &req) {
   return plugin_->PullKV(req);
 }
 
-Status LLMEngine::MergeKV(const LLMReq &req, uint32_t batch_index) {
+Status LLMEngine::MergeKV(const LLMReq &req, uint32_t batch_index, uint32_t batch_id) {
   if (plugin_ == nullptr) {
     MS_LOG(ERROR) << "LLMEngine plugin has not been created";
     return kLiteError;
   }
-  return plugin_->MergeKV(req, batch_index);
+  return plugin_->MergeKV(req, batch_index, batch_id);
 }
 
 Status LLMEngine::LinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets,

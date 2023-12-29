@@ -45,7 +45,7 @@ class LLMEnginePlugin : public LLMEnginePluginBase {
   Status ReleasePromptPrefix(const LLMReq &req) override;
 
   Status PullKV(const LLMReq &req) override;
-  Status MergeKV(const LLMReq &req, uint32_t batch_index) override;
+  Status MergeKV(const LLMReq &req, uint32_t batch_index, uint32_t batch_id) override;
 
   Status LinkClusters(const std::vector<LLMClusterInfo> &, std::vector<Status> *rets, int32_t timeout) override;
   Status UnlinkClusters(const std::vector<LLMClusterInfo> &, std::vector<Status> *rets, int32_t timeout) override;
@@ -497,13 +497,14 @@ Status LLMEnginePlugin::PullKV(const LLMReq &req) {
   return OnGeStatus(ge_ret, "PullKv", "return");
 }
 
-Status LLMEnginePlugin::MergeKV(const LLMReq &req, uint32_t batch_index) {
+Status LLMEnginePlugin::MergeKV(const LLMReq &req, uint32_t batch_index, uint32_t batch_id) {
   if (llm_engine_ == nullptr) {
     MS_LOG(ERROR) << "LLMEngine has not been inited or inited failed";
     return kLiteError;
   }
-  MS_LOG(INFO) << "Start to call MergeKV, req_id " << req.req_id << ", batch_index " << batch_index;
-  auto ge_ret = llm_engine_->MergeKv(req.req_id, batch_index);
+  MS_LOG(INFO) << "Start to call MergeKV, req_id " << req.req_id << ", batch_index " << batch_index << ", batch_id "
+               << batch_id;
+  auto ge_ret = llm_engine_->MergeKv(req.req_id, batch_index, batch_id);
   return OnGeStatus(ge_ret, "MergeKV", "return");
 }
 

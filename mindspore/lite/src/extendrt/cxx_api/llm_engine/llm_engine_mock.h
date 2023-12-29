@@ -119,7 +119,7 @@ class LLMEngine {
   ge::Status ReleasePromptPrefix(const LLMReq &);
 
   ge::Status PullKv(const LLMReq &);
-  ge::Status MergeKv(const uint64_t req_id, const int32_t batch_index);
+  ge::Status MergeKv(const uint64_t req_id, const int32_t batch_index, const int32_t batch_id = 0);
 
   ge::Status RunDecoder(const std::vector<uint64_t> &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &);
 

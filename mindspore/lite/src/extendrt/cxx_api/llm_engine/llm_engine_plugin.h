@@ -61,7 +61,7 @@ class LLMEnginePluginBase {
   virtual Status PreloadPromptPrefix(const LLMReq &req, const std::vector<MSTensor> &inputs) = 0;
   virtual Status ReleasePromptPrefix(const LLMReq &req) = 0;
   virtual Status PullKV(const LLMReq &req) = 0;
-  virtual Status MergeKV(const LLMReq &req, uint32_t batch_index) = 0;
+  virtual Status MergeKV(const LLMReq &req, uint32_t batch_index, uint32_t batch_id) = 0;
 
   virtual Status LinkClusters(const std::vector<LLMClusterInfo> &, std::vector<Status> *rets, int32_t timeout) = 0;
   virtual Status UnlinkClusters(const std::vector<LLMClusterInfo> &, std::vector<Status> *rets, int32_t timeout) = 0;

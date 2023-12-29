@@ -69,7 +69,7 @@ class MS_API LLMEngine {
   Status PreloadPromptPrefix(const LLMReq &req, const std::vector<MSTensor> &inputs);
   Status ReleasePromptPrefix(const LLMReq &req);
   Status PullKV(const LLMReq &req);
-  Status MergeKV(const LLMReq &req, uint32_t batch_index);
+  Status MergeKV(const LLMReq &req, uint32_t batch_index, uint32_t batch_id);
 
   Status LinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets, int32_t timeout = -1);
   Status UnlinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets, int32_t timeout = -1);
