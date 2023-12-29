@@ -26,6 +26,7 @@
 #include "plugin/device/gpu/hal/device/gpu_hash_table_util.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
 #include "plugin/device/gpu/hal/device/gpu_event.h"
+#include "kernel/common_utils.h"
 #ifdef ENABLE_DEBUGGER
 #include "debug/debug_services.h"
 #include "debug/tensor_load.h"
@@ -81,6 +82,16 @@ bool GPUDeviceAddress::SyncDeviceToHost(size_t size, void *host_ptr) const {
     MS_EXCEPTION_IF_NULL(offload_ptr_);
     return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, offload_ptr_, size);
   } else {
+    if (kernel::IsDataNotPrepared(kernel_tensor().get())) {
+      auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+      MS_EXCEPTION_IF_NULL(src_ptr);
+      if (src_ptr == host_ptr) {
+        return true;
+      }
+      MS_LOG(DEBUG) << "The data of const value is on the host, sync host to host, from " << src_ptr << " to "
+                    << host_ptr << ".";
+      return GPUDeviceManager::GetInstance().CopyHostMemToHost(host_ptr, src_ptr, size);
+    }
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     return GPUDeviceManager::GetInstance().CopyDeviceMemToHost(host_ptr, GetDevicePtr(), size);
   }
@@ -195,6 +206,12 @@ bool GPUDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) con
     return SyncHostToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
                             src_gpu_device->GetOffloadPtr(), src_gpu_device->format());
   } else {
+    if (kernel::IsDataNotPrepared((src_gpu_device->kernel_tensor()).get())) {
+      auto src_ptr = kernel::GetSyncSrcPtr(src_gpu_device->kernel_tensor());
+      MS_EXCEPTION_IF_NULL(src_ptr);
+      return SyncHostToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
+                              src_ptr, src_gpu_device->format());
+    }
     return SyncDeviceToDevice(src_gpu_device->host_shape(), src_gpu_device->GetSize(), src_gpu_device->type_id(),
                               src_gpu_device->GetPtr(), src_gpu_device->format());
   }
@@ -261,6 +278,17 @@ bool GPUDeviceAddress::AsyncDeviceToHost(const ShapeVector &, size_t size, TypeI
                                          size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
   MoveToDevice(false);
+  if (kernel::IsDataNotPrepared(kernel_tensor().get())) {
+    auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (src_ptr == host_ptr) {
+      return true;
+    }
+    MS_LOG(DEBUG) << "The data of const value is on the host, sync host to host, from " << src_ptr << " to " << host_ptr
+                  << ".";
+    CHECK_RET_WITH_RETURN_ERROR(CudaDriver::CopyHostMemToHost(host_ptr, src_ptr, size), "CopyHostMemToHost failed");
+    return true;
+  }
   MS_ERROR_IF_NULL(GetDevicePtr());
   const auto stream = GPUDeviceManager::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);

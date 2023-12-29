@@ -23,6 +23,7 @@
 #include "include/common/fallback.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/backend/py_execute_utils.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -41,11 +42,14 @@ AnyTypeKernelActor::AnyTypeKernelActor(const std::string &name, const KernelGrap
 void AnyTypeKernelActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
-  MS_EXCEPTION_IF_NULL(input_data->data_->kernel_tensor());
+  const auto &kernel_tensor = input_data->data_->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph());
+
   auto &sequential_num = context->sequential_num_;
-  if (!input_data->data_->IsPtrValid() && !TEST_FLAG(input_data->data_->flag(), device::kDeviceAddressFlagNotUsed)) {
+  if ((!kernel::IsDataNotPrepared(kernel_tensor.get()) && !input_data->data_->IsPtrValid()) &&
+      !TEST_FLAG(input_data->data_->flag(), device::kDeviceAddressFlagNotUsed)) {
     MS_LOG(EXCEPTION) << "The input_data does not have a valid ptr of actor:" << GetAID().Name()
                       << " with index:" << input_data->index_ << ", flag:" << input_data->data_->flag()
                       << " device address:" << input_data->data_ << " ref count:" << input_data->data_->ref_count()
@@ -59,9 +63,8 @@ void AnyTypeKernelActor::RunOpData(OpData<DeviceTensor> *const input_data, OpCon
                 << " ref count:" << input_data->data_->ref_count()
                 << " dynamic ref count:" << input_data->data_->dynamic_ref_count()
                 << " origin ref count:" << input_data->data_->original_ref_count()
-                << " user data:" << input_data->data_->user_data()
-                << " type:" << input_data->data_->kernel_tensor()->GetType()
-                << " type id:" << input_data->data_->kernel_tensor()->type_id();
+                << " user data:" << input_data->data_->user_data() << " type:" << kernel_tensor->GetType()
+                << " type id:" << kernel_tensor->type_id();
   if (input_data->index_ < SizeToLong(graph()->input_nodes().size())) {
     // Collect graph input data.
     input_op_datas_[sequential_num].emplace_back(input_data);

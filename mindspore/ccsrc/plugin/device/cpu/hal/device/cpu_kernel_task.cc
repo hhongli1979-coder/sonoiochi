@@ -17,6 +17,7 @@
 #include "plugin/device/cpu/hal/device/cpu_kernel_task.h"
 #include "plugin/device/cpu/kernel/contiguous_cpu_kernel.h"
 #include "plugin/device/cpu/kernel/copy_with_slice_cpu_kernel.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore::device::cpu {
 kernel::KernelTensorPtr MallocMemoryForDeviceAddress(const device::DeviceAddressPtr &device_address,
@@ -24,7 +25,7 @@ kernel::KernelTensorPtr MallocMemoryForDeviceAddress(const device::DeviceAddress
   if (!device_address) {
     return std::make_shared<kernel::KernelTensor>();
   }
-  if (device_address->GetPtr() == nullptr) {
+  if (!kernel::IsDataNotPrepared((device_address->kernel_tensor()).get()) && device_address->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }

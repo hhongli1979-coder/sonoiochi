@@ -23,6 +23,8 @@
 #include "utils/hash_map.h"
 #include "utils/ms_utils.h"
 #include "include/backend/device_address.h"
+#include "kernel/common_utils.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -89,14 +91,68 @@ class DeviceTensorStore {
     }
   }
 
-  DeviceTensorPtr Fetch(AnfNode *key, DeviceTensorType value_type) const {
+  void CopyDataFromHostDeviceTensor(AnfNode *key, DeviceTensorPtr device_tensor) {
+    MS_EXCEPTION_IF_NULL(key);
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    const auto &kernel_tensor = device_tensor->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    if (!kernel::IsDataNotPrepared(kernel_tensor.get())) {
+      MS_LOG(DEBUG) << "Device tensor of parameter do not prepare data, start to prepare data for node "
+                    << key->DebugString();
+      DeviceTensorPtr host_device_tensor;
+      auto device_tensor_store = Fetch(key);
+      for (auto target_device_tensor : device_tensor_store) {
+        if (kernel::IsDataNotPrepared((target_device_tensor->kernel_tensor()).get())) {
+          host_device_tensor = target_device_tensor;
+          break;
+        }
+      }
+      if (host_device_tensor == nullptr) {
+        return;
+      }
+      if (host_device_tensor->kernel_tensor()->type_id() == kMetaTypeNone ||
+          host_device_tensor->kernel_tensor()->type_id() == kMetaTypeType) {
+        return;
+      }
+      auto host_ptr = host_device_tensor->kernel_tensor()->GetValuePtr();
+      if (host_ptr == nullptr) {
+        return;
+      };
+      const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+        {kernel_tensor->device_name(), kernel_tensor->device_id()});
+      MS_EXCEPTION_IF_NULL(device_context);
+      MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+      device_context->device_res_manager_->AllocateMemory(device_tensor.get());
+      device_tensor->SyncHostToDevice(kernel_tensor->GetShapeVector(), kernel_tensor->size(), kernel_tensor->dtype_id(),
+                                      host_ptr);
+      MS_LOG(DEBUG) << "Prepare data for node " << key->DebugString() << " end, device tensor: " << device_tensor
+                    << ", device ptr: " << device_tensor->GetPtr();
+    }
+    //  else {
+    //   // To avoid that parameters copy data from const host data, but the host data is not synchronized with device,
+    //   in
+    //   // heterogeneous scenarios.
+    //   auto host_ptr = const_cast<void *>(kernel_tensor->GetValuePtr());
+    //   MS_EXCEPTION_IF_NULL(host_ptr);
+    //   if (device_tensor->GetPtr()) {
+    //     device_tensor->SyncDeviceToHost(kernel_tensor->GetShapeVector(), kernel_tensor->size(),
+    //                                     kernel_tensor->dtype_id(), host_ptr);
+    //   }
+    // }
+  }
+
+  DeviceTensorPtr Fetch(AnfNode *key, DeviceTensorType value_type) {
     MS_EXCEPTION_IF_NULL(key);
     std::shared_lock<std::shared_mutex> lock(map_mutex_);
     const auto &iter = device_tensors_.find(key);
     if (iter != device_tensors_.end()) {
-      for (const auto &device_tensor : iter->second) {
+      std::lock_guard<std::mutex> lock(copy_mutex_);
+      for (auto device_tensor : iter->second) {
         MS_EXCEPTION_IF_NULL(device_tensor);
         if (device_tensor->GetDeviceType() == value_type) {
+          if (device_tensor->GetPtr() == nullptr) {
+            CopyDataFromHostDeviceTensor(key, device_tensor);
+          }
           return device_tensor;
         }
       }
@@ -119,6 +175,8 @@ class DeviceTensorStore {
   mindspore::HashMap<AnfNode *, std::vector<DeviceTensorPtr>> device_tensors_;
   // Read/Write lock for map.
   mutable std::shared_mutex map_mutex_;
+
+  std::mutex copy_mutex_;
 };
 }  // namespace runtime
 }  // namespace mindspore

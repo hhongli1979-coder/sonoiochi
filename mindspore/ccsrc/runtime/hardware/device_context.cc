@@ -15,6 +15,7 @@
  */
 
 #include "runtime/hardware/device_context.h"
+#include "kernel/common_utils.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 
 namespace mindspore {
@@ -42,6 +43,10 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
 
 void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
+  // return when data is const value and device ptr is null.
+  if (kernel::IsDataNotPrepared((address->kernel_tensor()).get()) && address->GetPtr() == nullptr) {
+    return;
+  }
   if (address->GetPtr() == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr is null in device address:" << address << " to release!";
   }

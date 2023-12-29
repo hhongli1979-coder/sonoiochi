@@ -25,6 +25,7 @@
 #include "include/backend/distributed/collective/collective_manager.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
+#include "kernel/common_utils.h"
 #include "mindspore/core/ops/framework_ops.h"
 
 namespace mindspore {
@@ -396,7 +397,8 @@ void KernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
     for (const auto &out_in : kernel_info_->out_in_ref_map()) {
       MS_EXCEPTION_IF_NULL(input_device_tensors_[out_in.second]);
       const auto &ptr = input_device_tensors_[out_in.second]->GetValidPtr(kDefaultStreamIndex);
-      if (ptr == nullptr || output_device_tensors_[out_in.first] == nullptr ||
+      if ((!kernel::IsDataNotPrepared(input_device_tensors_[out_in.second]->kernel_tensor().get()) && ptr == nullptr) ||
+          output_device_tensors_[out_in.first] == nullptr ||
           output_device_tensors_[out_in.first]->GetPtr() != nullptr) {
         continue;
       }
