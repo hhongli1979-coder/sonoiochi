@@ -277,7 +277,11 @@ Status PromptFlashAttentionInfo::InferMirrorOps() {
 void PromptFlashAttentionInfo::ReplaceNodeInputOrAttrs() {
   for (auto &cnode : cnodes_) {
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    prim->set_attr(kAttrHeadNum, MakeValue(head_num_ / mp_));
+    MS_EXCEPTION_IF_NULL(prim);
+    MS_LOG(WARNING) << "head_num_: " << head_num_ << ", mp_: "<< mp_;
+    auto clone_prim = prim->Clone();
+    clone_prim->set_attr(kAttrHeadNum, MakeValue(head_num_ / mp_));
+    cnode->set_input(0, NewValueNode(clone_prim)->cast<AnfNodePtr>());
   }
 }
 
