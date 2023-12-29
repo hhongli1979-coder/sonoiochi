@@ -34,6 +34,7 @@
 #include "abstract/utils.h"
 #include "include/common/utils/utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
@@ -337,6 +338,11 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
+  // Device ptr of value node may be nullptr
+  if (kernel::IsDataNotPrepared(kernel_tensor().get())) {
+    CopyDeviceToHost(host_ptr, size);
+    return true;
+  }
   BindDevice();
   SyncStream();
   if (!MoveToDevice(false)) {
@@ -623,6 +629,12 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
       device_context->device_res_manager_->FreeMemory(temp_device_ptr);
       return ret;
     }
+    if (kernel::IsDataNotPrepared((src_device_address->kernel_tensor()).get())) {
+      auto src_ptr = kernel::GetSyncSrcPtr(src_device_address->kernel_tensor());
+      MS_EXCEPTION_IF_NULL(src_ptr);
+      return SyncHostToDevice(ShapeVector(), src_device_address->GetSize(), src_device_address->type_id(), src_ptr,
+                              src_device_address->format());
+    }
     return SyncDeviceToDevice(ShapeVector(), src_device_address->GetSize(), src_device_address->type_id(),
                               src_device_address->GetPtr(), src_device_address->format());
   } else {
@@ -722,6 +734,20 @@ bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector & /* shape */, siz
   MS_ERROR_IF_NULL(GetDevicePtr());
   const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);
+  if (kernel::IsDataNotPrepared(kernel_tensor().get())) {
+    auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (src_ptr == host_ptr) {
+      return true;
+    }
+    auto ret = aclrtMemcpyAsync(host_ptr, size, src_ptr, size, ACL_MEMCPY_HOST_TO_HOST, stream);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to host failed, the error num[" << ret << "]";
+      return false;
+    }
+    return true;
+  }
+
   auto ret = aclrtMemcpyAsync(host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";
@@ -808,6 +834,14 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
     MS_EXCEPTION_IF_NULL(offload_ptr_);
     SyncMemory(dst, offload_ptr_, size, ACL_MEMCPY_HOST_TO_HOST);
   } else {
+    if (kernel::IsDataNotPrepared(kernel_tensor().get())) {
+      auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+      MS_EXCEPTION_IF_NULL(src_ptr);
+      if (src_ptr == dst) {
+        return;
+      }
+      SyncMemory(dst, src_ptr, size, ACL_MEMCPY_HOST_TO_HOST);
+    }
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     SyncMemory(dst, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST);
   }
