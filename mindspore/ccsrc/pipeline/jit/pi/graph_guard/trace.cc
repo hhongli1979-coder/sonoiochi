@@ -1243,16 +1243,17 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
                                                                      Py_DECREF(empty);
                                                                      return str;
                                                                    }}},
-  {LOAD_METHOD,
-   {ByteCodeSupported,
-    [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
-                                                                   * {
-                                                                     PyObject *name =
-                                                                       PyTuple_GetItem(ctx->f_code->co_names, opargs);
-                                                                     PyObject *meth = nullptr;
-                                                                     (void)_PyObject_GetMethod(objs[0], name, &meth);
-                                                                     return meth;
-                                                                   }}},
+  // {LOAD_METHOD,
+  //  {ByteCodeSupported,
+  //   [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
+  //                                                                  * {
+  //                                                                    PyObject *name =
+  //                                                                      PyTuple_GetItem(ctx->f_code->co_names,
+  //                                                                      opargs);
+  //                                                                    PyObject *meth = nullptr;
+  //                                                                    (void)_PyObject_GetMethod(objs[0], name, &meth);
+  //                                                                    return meth;
+  //                                                                  }}},
   {CALL_METHOD, {ByteCodeUnsupported, nullptr}},
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 9)
   {ROT_FOUR, {ByteCodeUnsupported, nullptr}},

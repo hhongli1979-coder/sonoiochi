@@ -1971,7 +1971,8 @@ AbstractNodeList GraphBuilder::UnpackDynamicLengthTupleByBytecode(std::vector<Va
                                                                   CallNode *call_node) {
   // user-defined sequence, dynamic length tuple unpack
   auto items = static_cast<AbstractTuple *>(args_node->GetVobj())->items();
-  for (uint i = 0; i < items.size(); i++) {
+  std::size_t i;
+  for (i = 0; i < items.size(); i++) {
     ValueNode *idx_node = this->NewValueNode(AObject::Convert(py::int_(i)), LOAD_CONST, -1, {});
     auto value = this->NewValueNode(items[i], BINARY_SUBSCR, 0, {args_node, idx_node});
     params->insert(params->begin() + i, value);
@@ -1979,7 +1980,7 @@ AbstractNodeList GraphBuilder::UnpackDynamicLengthTupleByBytecode(std::vector<Va
     call_node->AddParam(value);
   }
 
-  for (uint i = 0; i < items.size(); i++) {
+  for (i = 0; i < items.size(); i++) {
     ValueNode *idx_node = this->NewValueNode(AObject::Convert(py::int_(i)), LOAD_CONST, -1, {});
     tuple_unpack.push_back(this->NewInstrNode(DUP_TOP, 0));
     tuple_unpack.push_back(idx_node);
