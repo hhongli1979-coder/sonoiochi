@@ -20,6 +20,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "utils/trace_base.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore::debug {
 constexpr int kSummaryGetItem = 2;
@@ -85,7 +86,7 @@ void Summary::SummaryTensor(KernelGraph *graph) {
     TypeId type_id = common::AnfAlgo::GetOutputInferDataType(node, index);
     tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_id, shape);
     MS_EXCEPTION_IF_NULL(address);
-    if (!address->GetPtr()) {
+    if (!kernel::IsDataNotPrepared((address->kernel_tensor()).get()) && !address->GetPtr()) {
       continue;
     }
     if (!address->SyncDeviceToHost(trans::GetRuntimePaddingShape(node, index), LongToSize(tensor->data().nbytes()),

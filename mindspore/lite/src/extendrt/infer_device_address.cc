@@ -18,6 +18,7 @@
 #include <string>
 
 #include "src/extendrt/infer_device_address.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 void InferDeviceAddress::ClearDeviceMemory() {
@@ -34,11 +35,12 @@ bool InferDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, Type
     MS_LOG(INFO) << "No need sync, host size: " << size << ", device size: " << GetSize();
     return true;
   }
-  if (GetDevicePtr() == nullptr) {
+  auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+  if (src_ptr == nullptr) {
     MS_LOG(ERROR) << "The pointer device ptr is null!";
     return false;
   }
-  if (host_ptr == GetDevicePtr()) {
+  if (host_ptr == src_ptr) {
     MS_LOG(DEBUG) << "host_ptr is equal to device ptr, request ignored.";
     return true;
   }
@@ -48,7 +50,7 @@ bool InferDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, Type
       MS_LOG(WARNING) << "Please check whether need sync data, host size: " << size << ", device size: " << GetSize();
       return true;
     }
-    errno_t ret_code = memcpy_s(host_ptr, size, GetDevicePtr(), size);
+    errno_t ret_code = memcpy_s(host_ptr, size, src_ptr, size);
     // Return ERANGE when the copy size is larger than SECUREC_MEM_MAX_LEN.
     if (ret_code != EOK) {
       MS_LOG(ERROR) << "Failed to copy tensor!";

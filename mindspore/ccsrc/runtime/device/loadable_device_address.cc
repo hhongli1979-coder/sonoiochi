@@ -18,6 +18,7 @@
 #include "include/common/debug/common.h"
 #include "include/common/utils/offload_context.h"
 #include "utils/file_utils.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -128,7 +129,9 @@ bool LoadableDeviceAddress::MoveToHost(bool async, size_t stream_id) const {
       status_ = DeviceAddressStatus::kInHost;
     }
   } else {
-    if (!CopyDeviceToHost(storage_info_.host_ptr_, GetDevicePtr(), GetSize(), async, stream_id)) {
+    auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (!CopyDeviceToHost(storage_info_.host_ptr_, src_ptr, GetSize(), async, stream_id)) {
       MS_LOG(WARNING) << "Copy data from device to host failed.";
       return false;
     }
@@ -146,6 +149,10 @@ bool LoadableDeviceAddress::MoveToHost(bool async, size_t stream_id) const {
 
 bool LoadableDeviceAddress::MoveToDevice(bool async, size_t stream_id) const {
   if (status_ == DeviceAddressStatus::kInDevice) {
+    return true;
+  }
+  if (kernel::IsDataNotPrepared(kernel_tensor().get())) {
+    MS_LOG(DEBUG) << "Const value do not need to move to device.";
     return true;
   }
   const auto device_context = GetDeviceContext();
@@ -215,10 +222,14 @@ bool LoadableDeviceAddress::MoveToFile(bool async, size_t stream_id) const {
     if (storage_info_.file_name_.empty() || storage_info_.file_name_mutable_) {
       storage_info_.file_name_ = GetSwapFileName();
     }
-    if (DeviceToFileDirectly(GetDevicePtr(), GetSize(), storage_info_.file_name_, stream_id)) {
+    auto src_ptr = kernel::GetSyncSrcPtr(kernel_tensor());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (DeviceToFileDirectly(src_ptr, GetSize(), storage_info_.file_name_, stream_id)) {
       status_ = DeviceAddressStatus::kInFile;
       if (ptr_ != nullptr) {
-        swap_manager->FreeDeviceMemory(GetDevicePtr());
+        if (GetDevicePtr()) {
+          swap_manager->FreeDeviceMemory(GetDevicePtr());
+        }
         ptr_ = nullptr;
       }
       if (storage_info_.host_ptr_ != nullptr) {
@@ -396,7 +407,9 @@ bool LoadableDeviceAddress::Wait() const {
     }
     status_ = DeviceAddressStatus::kInHost;
   } else if (status_ == DeviceAddressStatus::kInDeviceToHost) {
-    swap_manager->FreeDeviceMemory(GetDevicePtr());
+    if (GetDevicePtr()) {
+      swap_manager->FreeDeviceMemory(GetDevicePtr());
+    }
     status_ = DeviceAddressStatus::kInHost;
   } else {
     if (storage_info_.host_ptr_mutable_) {
