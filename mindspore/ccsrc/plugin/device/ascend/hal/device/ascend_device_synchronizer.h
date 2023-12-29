@@ -37,7 +37,7 @@ class AscendDeviceSynchronizer : public DeviceSynchronizer {
   // Copy host memory to device side synchronously.
   bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
                         uint32_t device_id, mindspore::Format format, const ShapeVector &shape, size_t stream_id,
-                        const UserDataPtr &user_data = nullptr) const override;
+                        const TypeId &type_id, const UserDataPtr &user_data = nullptr) const override;
 };
 }  // namespace ascend
 }  // namespace device

@@ -22,6 +22,7 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -309,7 +310,8 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
                                                     DeviceTensor *input_device_tensor,
                                                     const DeviceTensorPtr &node_device_tensor, size_t i) {
   if ((input_device_tensor->GetDeviceType() == node_device_tensor->GetDeviceType()) &&
-      AnfAlgo::IsEquivalentFormat(input_device_tensor->format(), node_device_tensor->format())) {
+      AnfAlgo::IsEquivalentFormat(input_device_tensor->format(), node_device_tensor->format()) &&
+      !kernel::IsDataNotPrepared((node_device_tensor->kernel_tensor()).get())) {
     MS_LOG(DEBUG) << "Not need copy for device tensor:" << node_device_tensor << " ptr:" << node_device_tensor->GetPtr()
                   << " index:" << i << " for actor:" << GetAID();
     // Set the ptr from input_device_tensor and set mem pool false to avoid memory double management for
@@ -318,6 +320,11 @@ bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_
       node_device_tensor->set_ptr(input_device_tensor->GetMutablePtr());
     } else {
       node_device_tensor->set_ptr(input_device_tensor->GetValidPtr(input_device_tensor->stream_id()));
+      if (kernel::IsDataNotPrepared((input_device_tensor->kernel_tensor()).get())) {
+        auto value = input_device_tensor->kernel_tensor()->GetValueTrack();
+        MS_EXCEPTION_IF_NULL(value);
+        node_device_tensor->kernel_tensor()->set_value(value);
+      }
     }
     MS_LOG(DEBUG) << "Actor:" << GetAID() << "set need sync flag from:" << input_device_tensor
                   << " to:" << node_device_tensor
@@ -390,6 +397,12 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
           input_device_tensor->GetValidPtr(input_device_tensor->stream_id()) != nullptr) {
         MS_LOG(DEBUG) << "Actor:" << GetAID() << " input device tensor " << i << ":" << input_device_tensor
                       << " no need copy.";
+      }
+      if (input_device_tensor && input_device_tensor->kernel_tensor() &&
+          kernel::IsDataNotPrepared((input_device_tensor->kernel_tensor()).get())) {
+        const auto node_kernel_tensor = node_device_tensor->kernel_tensor();
+        MS_EXCEPTION_IF_NULL(node_kernel_tensor);
+        node_kernel_tensor->SetValue(input_device_tensor->kernel_tensor()->GetValueTrack());
       }
       continue;
     }
