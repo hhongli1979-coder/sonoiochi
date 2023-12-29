@@ -187,11 +187,11 @@ static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<s
   } else if (IsTensorPyObject(obj)) {
     item = GuardOnTensor(var, config);
   } else if (py::isinstance<mindspore::PrimitivePyAdapter>(obj)) {
-    if (CheckOwnerIsCell(var)) {
-      item = GuardEqual(var, true, INT_MAX);
-    } else {
-      item = GuardRepr(var);
-    }
+    // if (CheckOwnerIsCell(var)) {
+    //   item = GuardEqual(var, true, INT_MAX);
+    // } else {
+    item = GuardRepr(var);
+    // }
   } else if (py::isinstance<mindspore::Cell>(obj)) {
     item = GuardRepr(var);
   } else if (py::isinstance<mindspore::ParamInfo>(obj)) {

@@ -119,7 +119,7 @@ static bool CheckAttrItemSupport(ValueNode *v, bool repeat_op) {
   return true;
 }
 
-extern bool CheckJitConstexpr(const py::object &func);
+// extern bool CheckJitConstexpr(const py::object &func);
 bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
   if (IsNonLocalValue(v)) {
     return true;
@@ -137,8 +137,8 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     }
     // don't pass unknown callable to graph
     bool is_known_func = f->GetType() == AObject::kTypeCell || f->GetType() == AObject::kTypePrimitive ||
-                         f->GetType() == AObject::kTypeMetaFuncGraph ||
-                         (f->GetType() == AObject::kTypeFunction && CheckJitConstexpr(f->GetPyObject()));
+                         f->GetType() == AObject::kTypeMetaFuncGraph;
+                         // ||  (f->GetType() == AObject::kTypeFunction && CheckJitConstexpr(f->GetPyObject()));
     bool is_ms_support_func = f->TestMsFlag(kMsFlagSet);
     if (!is_known_func && !is_ms_support_func) {
       return false;

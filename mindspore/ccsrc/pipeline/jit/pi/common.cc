@@ -580,20 +580,18 @@ void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) 
       continue;
     }
 
-    TracePtr ptr = std::make_shared<RootTrace>(v, TraceType::Global, -1, key);
-
     AObject::Type t = AObject::GetPyType(v);
     GuardLevel level = GuardLevel::GType;
     if (t == AObject::kTypeCell || t == AObject::kTypePrimitive || t == AObject::kTypeMSDType) {
       level = GuardLevel::GDeduce;
     } else if (t == AObject::kTypeFunction) {
-      ptr = std::make_shared<OpTrace>(PyFunction_GET_CODE(v), LOAD_ATTR, -1, std::vector<TracePtr>({ptr}), "__code__");
       level = GuardLevel::GId;
     } else if (t == AObject::kTypeTuple || t == AObject::kTypeList || t == AObject::kTypeDict) {
-      // level = GuardLevel::GId;
+      // guard has an problem for these type
       continue;
     }
 
+    RootTracePtr ptr = std::make_shared<RootTrace>(v, TraceType::Global, -1, key);
     guard->GuardOn(ptr, level, false);
     if (detach) {
       ptr->Detach();
