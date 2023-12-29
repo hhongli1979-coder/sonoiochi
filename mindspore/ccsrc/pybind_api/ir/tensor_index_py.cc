@@ -1665,7 +1665,8 @@ py::object TensorIndex::GetItemByTuple(const ShapeVector &data_shape, const std:
   return TensorGetitemByTuple(new_data_shape, new_tuple_indexes, &data_transfer_types, &data_transfer_args);
 }
 
-py::object TensorIndex::GetItemByBool(const ValuePtr &data_value, const ShapeVector &data_shape, bool index) {
+py::object TensorIndex::GetItemByBool(const ValuePtr &data_value, const ShapeVector &data_shape, bool index,
+                                      const TypeId &type_id) {
   MS_LOG(INFO) << "(View) In branch get item by bool, data_shape: " << data_shape << " tensor_indexes: " << index;
   constexpr int min_data_dim = 0;
   constexpr int max_data_dim = 7;
@@ -1674,8 +1675,23 @@ py::object TensorIndex::GetItemByBool(const ValuePtr &data_value, const ShapeVec
   if (!index) {
     MS_EXCEPTION(IndexError) << "When tensor is indexed by a bool object, the value only support 'True'.";
   }
-  auto transfer_type = (data_value == nullptr ? ValueTransferType::kExpandDims : ValueTransferType::kUnsqueeze);
-  return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(transfer_type)), py::make_tuple(py::int_(0)));
+
+  if (data_value == nullptr) {
+    return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(ValueTransferType::kExpandDims)),
+                          py::make_tuple(py::int_(0)));
+  }
+  auto slice_op_info = std::make_shared<pynative::SliceOpInfo>();
+  auto copy_op_info = std::make_shared<pynative::SliceOpInfo>();
+  auto deep_copied_tensor = std::make_shared<tensor::Tensor>(type_id, data_shape);
+  copy_op_info->slice_op_name = kCopyWithScileOpName;
+  copy_op_info->data_indexs = {1, 0};
+  slice_op_info->slice_op_name = prim::kPrimExpandDims->name();
+  (void)slice_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(0));
+  (void)slice_op_info->data_indexs.emplace_back(py::int_(0));
+  auto slice_output = pynative::PyNativeExecutor::GetInstance()->RunSliceOpStub({data_value, deep_copied_tensor},
+                                                                                {copy_op_info, slice_op_info});
+  return py::make_tuple(py::none(), py::make_tuple(static_cast<int>(static_cast<int>(ValueTransferType::kJustReturn))),
+                        py::make_tuple(slice_output));
 }
 
 py::object TensorIndex::GetItemByNumber(const ShapeVector &data_shape, int64_t index) {
@@ -1799,9 +1815,9 @@ py::object TensorIndex::GetItemBySlice(const ValuePtr &data_value, const ShapeVe
 }
 
 py::object TensorIndex::GetItemIndexSimpleIndex(const py::object &py_index, const ValuePtr &data_value,
-                                                const ShapeVector &data_shape) {
+                                                const ShapeVector &data_shape, const TypeId &type_id) {
   if (py::isinstance<py::bool_>(py_index)) {
-    return TensorIndex::GetItemByBool(data_value, data_shape, TensorIndex(py_index).boolean());
+    return TensorIndex::GetItemByBool(data_value, data_shape, TensorIndex(py_index).boolean(), type_id);
   }
   if (data_value != nullptr && py::isinstance<py::int_>(py_index)) {
     return TensorIndex::GetItemByNumberWithView(data_value, data_shape, TensorIndex(py_index).integer());
@@ -1810,7 +1826,7 @@ py::object TensorIndex::GetItemIndexSimpleIndex(const py::object &py_index, cons
     return TensorIndex::GetItemBySlice(data_value, data_shape, TensorIndex(py_index));
   }
   if (py::isinstance<py::none>(py_index)) {
-    return TensorIndex::GetItemByBool(data_value, data_shape, 1);
+    return TensorIndex::GetItemByBool(data_value, data_shape, true, type_id);
   }
   return py::none();
 }
@@ -1849,6 +1865,8 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
                                          const py::bool_ &is_ascend) {
   ShapeVector data_shape;
   ValuePtr data_value;
+  TypeId type_id;
+
   if (IsStubTensor(py_data)) {
     auto value_info = GetStubTensorValue(py_data);
     MS_EXCEPTION_IF_NULL(value_info.first);
@@ -1856,14 +1874,15 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
     MS_EXCEPTION_IF_NULL(abs);
     data_shape = dyn_cast<abstract::Shape>(abs->BuildShape())->shape();
 
-    const auto &type_id = GetStubAbsTypeId(abs);
+    type_id = GetStubAbsTypeId(abs);
     if (EnableView(value_info.second, type_id, is_ascend)) {
       data_value = value_info.first;
     }
   } else if (py::isinstance<Tensor>(py_data)) {
     auto tensor = py_data.cast<TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    if (EnableView(false, tensor->data_type(), is_ascend)) {
+    type_id = tensor->data_type();
+    if (EnableView(false, type_id, is_ascend)) {
       data_value = tensor;
     }
     data_shape = tensor->shape();
@@ -1871,7 +1890,7 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
     MS_EXCEPTION(TypeError) << "First input of Tensor index must be tensor but got " << py_data;
   }
 
-  const auto &simple_index_output = GetItemIndexSimpleIndex(py_index, data_value, data_shape);
+  const auto &simple_index_output = GetItemIndexSimpleIndex(py_index, data_value, data_shape, type_id);
   if (simple_index_output != py::none()) {
     return simple_index_output;
   }
@@ -1907,7 +1926,7 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
       break;
     }
     case TensorIndexType::Boolean: {
-      output = GetItemByBool(data_value, data_shape, index.boolean());
+      output = GetItemByBool(data_value, data_shape, index.boolean(), type_id);
       break;
     }
     case TensorIndexType::Ellipsis: {
