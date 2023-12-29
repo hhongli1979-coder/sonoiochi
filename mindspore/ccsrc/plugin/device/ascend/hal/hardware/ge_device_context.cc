@@ -67,6 +67,7 @@ bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  opt::GEDynamicUnifyMindIR(func_graph);
   if (IsDynamicShapeFuncGraph(func_graph)) {
     return false;
     /*
