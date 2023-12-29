@@ -90,18 +90,18 @@ class OpAdapterImpl {
   OutHandler getNormalOutput(const OperatorPtr &op, int index);
   std::vector<OutHandler> getNormalOutputs(const OperatorPtr &op) const;
   std::vector<OutHandler> getCustomOutputs(const OperatorPtr &op) const;
-  Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                                const std::string &format);
+  Status UpdateSingleOutputDesc(const AnfNodePtr &node, const OperatorPtr &op, const abstract::BaseShapePtr &shp,
+                                const TypePtr &type);
   size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) const;
   std::map<std::string, ValuePtr> GetNormalOpAttrList(const OperatorPtr &op, const AnfNodePtr &node) const;
   std::map<std::string, ValuePtr> GetOpAttrList(const OperatorPtr &op) const;
   std::shared_ptr<GeTensorDesc> CreateOutputDesc(const abstract::ShapePtr &shape_ptr, const TypePtr &type,
                                                  const std::string &format) const;
-  Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                               const std::string &format);
+  Status UpdateMultiOutputDesc(const AnfNodePtr &node, const OperatorPtr &op, const abstract::BaseShapePtr &shp,
+                               const TypePtr &type);
   std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format) const;
-  void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node, const std::string format);
-  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format) const;
+  void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
+  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node) const;
   void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node);
   void updateOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
                         const AnfNodePtr &node);
@@ -348,9 +348,9 @@ class OpAdapter : public BaseOpAdapter {
 
   OutHandler getNormalOutput(const OperatorPtr &op, int index) { return impl_->getNormalOutput(op, index); }
 
-  Status UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                                const std::string &format) {
-    return impl_->UpdateSingleOutputDesc(op, shp, type, format);
+  Status UpdateSingleOutputDesc(const AnfNodePtr &node, const OperatorPtr &op, const abstract::BaseShapePtr &shp,
+                                const TypePtr &type) {
+    return impl_->UpdateSingleOutputDesc(node, op, shp, type);
   }
 
   size_t GetCustomOpOutputSize(const CusOperatorPtr &cus_op) { return impl_->GetCustomOpOutputSize(cus_op); }
@@ -360,21 +360,21 @@ class OpAdapter : public BaseOpAdapter {
     return impl_->CreateOutputDesc(shape_ptr, type, format);
   }
 
-  Status UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp, const TypePtr &type,
-                               const std::string &format) {
-    return impl_->UpdateMultiOutputDesc(op, shp, type, format);
+  Status UpdateMultiOutputDesc(const AnfNodePtr &node, const OperatorPtr &op, const abstract::BaseShapePtr &shp,
+                               const TypePtr &type) {
+    return impl_->UpdateMultiOutputDesc(node, op, shp, type);
   }
 
   std::shared_ptr<GeTensorDesc> CreateNodeDesc(const AnfNodePtr &node, const std::string &format) {
     return impl_->CreateNodeDesc(node, format);
   }
 
-  void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr node, const std::string format) {
-    return impl_->UpdateNormalOpInputDesc(op, node, format);
+  void UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr node) {
+    return impl_->UpdateNormalOpInputDesc(op, node);
   }
 
-  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node, const std::string format) {
-    return impl_->UpdateCustomOpInputDesc(op, node, format);
+  void UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node) {
+    return impl_->UpdateCustomOpInputDesc(op, node);
   }
 
   void updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) { impl_->updateInputDesc(op, node); }

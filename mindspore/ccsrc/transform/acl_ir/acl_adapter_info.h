@@ -52,8 +52,13 @@ class AclAdapterInfo {
     return *this;
   }
 
-  AclAdapterInfo &Output(size_t index, const std::vector<std::string> &dev_format = {}) {
-    (void)output_info_.emplace(index, dev_format);
+  AclAdapterInfo &OutputDevFormat(size_t index, const std::vector<std::string> &dev_format = {}) {
+    (void)output_dev_format_.emplace(index, dev_format);
+    return *this;
+  }
+
+  AclAdapterInfo &OutputFormat(size_t index, const std::vector<std::string> &format = {}) {
+    (void)output_format_.emplace(index, format);
     return *this;
   }
 
@@ -113,7 +118,8 @@ class AclAdapterInfo {
   }
 
   const std::map<size_t, AclSpecialInfo> &inputs() const { return input_info_; }
-  bool no_special_outputs() const { return (output_info_.empty() && output_index_info_.empty()); }
+  const std::map<size_t, std::vector<std::string>> &output_formats() const { return output_format_; }
+  bool no_special_outputs() const { return (output_dev_format_.empty() && output_index_info_.empty()); }
   std::string output_format(size_t index, const std::vector<std::string> &input_formats) const;
   const std::string &op_type() const { return op_type_; }
   const bool &is_3d() const { return is_3d_ops_; }
@@ -138,7 +144,8 @@ class AclAdapterInfo {
   bool is_const_input_{false};
   AclPrecisionMode precision_mode_{ALLOW_FP32_TO_FP16};  // 910 default mix precision.
   std::map<size_t, AclSpecialInfo> input_info_{};
-  std::map<size_t, std::vector<std::string>> output_info_{};
+  std::map<size_t, std::vector<std::string>> output_dev_format_{};
+  std::map<size_t, std::vector<std::string>> output_format_{};
   std::map<size_t, size_t> output_index_info_{};
   std::vector<ge::DataType> extra_supported_datatype_{};
   std::map<size_t, AclFormatSelector> input_selector_{};

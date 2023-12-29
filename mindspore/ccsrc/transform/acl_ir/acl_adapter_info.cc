@@ -28,8 +28,8 @@ std::string AclAdapterInfo::SelectFormatFromIndex(size_t index, const std::vecto
 }
 
 std::string AclAdapterInfo::output_format(size_t index, const std::vector<std::string> &input_formats) const {
-  if (!output_info_.empty()) {
-    const auto &format_list = output_info_.at(index);
+  if (!output_dev_format_.empty()) {
+    const auto &format_list = output_dev_format_.at(index);
     if (format_list.empty()) {
       return SelectFormatFromIndex(index, input_formats);
     }

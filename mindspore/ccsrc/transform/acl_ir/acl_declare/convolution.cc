@@ -46,15 +46,57 @@ REGISTER_ACL_OP(Conv2D)
   .Input(0, {"NCHW"})
   .Input(1, {"NCHW"})
   .Input(2, {"NCHW"})
+  .Input(3, {"NCHW"})
+  .OutputFormat(0, {"NCHW"})
   .InputSelector(1, &SelectConvFz)
   .OutputSelector(&CheckConvNdSupported);
 
-REGISTER_ACL_OP(Conv3D).Input(0, {"NCHW"}).Input(1, {"NCHW"}).Input(2, {"NCHW"});
+REGISTER_ACL_OP(DepthwiseConv2D)
+  .Input(0, {"NCHW"})
+  .Input(1, {"NCHW"})
+  .Input(2, {"NCHW"})
+  .Input(3, {"NCHW"})
+  .OutputFormat(0, {"NCHW"});
 
-REGISTER_ACL_OP(Conv2DBackpropInput).Input(0, {"NCHW"}).Input(1, {"NCHW"}).OutputSelector(&CheckConvNdSupported);
+REGISTER_ACL_OP(Conv2DBackpropInput)
+  .Input(0, {"NCHW"})
+  .Input(1, {"NCHW"})
+  .Input(2, {"NCHW"})
+  .OutputFormat(0, {"NCHW"})
+  .OutputSelector(&CheckConvNdSupported);
 
-REGISTER_ACL_OP(Conv3DBackpropInput).Input(0, {"NCHW"}).Input(1, {"NCHW"});
+REGISTER_ACL_OP(Conv2DBackpropFilter)
+  .Input(0, {"NCHW"})
+  .Input(1, {"NCHW"})
+  .Input(2, {"NCHW"})
+  .OutputFormat(0, {"NCHW"});
 
-REGISTER_ACL_OP(Conv2DBackpropFilter).Input(0, {"NCHW"}).Input(1, {"NCHW"});
+REGISTER_ACL_OP(Conv3D)
+  .Input(0, {"NCDHW"})
+  .Input(1, {"NCDHW"})
+  .Input(2, {"NCDHW"})
+  .Input(3, {"NCDHW"})
+  .OutputFormat(0, {"NCDHW"});
+
+REGISTER_ACL_OP(Conv3DTranspose)
+  .Input(0, {"NCDHW"})
+  .Input(1, {"NCDHW"})
+  .Input(2, {"NCDHW"})
+  .Input(3, {"NCDHW"})
+  .Input(4, {"NCDHW"})
+  .OutputFormat(0, {"NCDHW"});
+
+REGISTER_ACL_OP(Conv3DBackpropInput)
+  .Input(0, {"NCDHW"})
+  .Input(1, {"NCDHW"})
+  .Input(2, {"NCDHW"})
+  .OutputFormat(0, {"NCDHW"});
+
+REGISTER_ACL_OP(Conv3DBackpropFilter)
+  .Input(0, {"NCDHW"})
+  .Input(1, {"NCDHW"})
+  .Input(2, {"NCDHW"})
+  .OutputFormat(0, {"NCDHW"});
+
 }  // namespace transform
 }  // namespace mindspore

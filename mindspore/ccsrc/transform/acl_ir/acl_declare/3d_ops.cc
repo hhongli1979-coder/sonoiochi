@@ -22,10 +22,17 @@ REGISTER_ACL_OP(Conv3D).set_is_3d_ops();
 
 REGISTER_ACL_OP(GridSampler3D).set_is_3d_ops();
 
-REGISTER_ACL_OP(AvgPool3D).set_is_3d_ops();
+REGISTER_ACL_OP(AvgPool3D).Input(0, {"NCDHW"}).OutputFormat(0, {"NCDHW"}).set_is_3d_ops();
 
-REGISTER_ACL_OP(MaxPool3D).set_is_3d_ops();
+REGISTER_ACL_OP(AvgPool3DGrad).Input(0, {"NCDHW"}).Input(1, {"NCDHW"}).OutputFormat(0, {"NCDHW"}).set_is_3d_ops();
 
-REGISTER_ACL_OP(MaxPool3DGrad).set_is_3d_ops();
+REGISTER_ACL_OP(MaxPool3D).Input(0, {"NCDHW"}).OutputFormat(0, {"NCDHW"}).set_is_3d_ops();
+
+REGISTER_ACL_OP(MaxPool3DGrad)
+  .Input(0, {"NCDHW"})
+  .Input(1, {"NCDHW"})
+  .Input(2, {"NCDHW"})
+  .OutputFormat(0, {"NCDHW"})
+  .set_is_3d_ops();
 }  // namespace transform
 }  // namespace mindspore

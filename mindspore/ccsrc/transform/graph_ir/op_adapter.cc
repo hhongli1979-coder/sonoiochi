@@ -496,10 +496,11 @@ std::vector<OutHandler> OpAdapterImpl::getCustomOutputs(const OperatorPtr &op) c
   return handles;
 }
 
-Status OpAdapterImpl::UpdateSingleOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp,
-                                             const TypePtr &type, const std::string &format) {
+Status OpAdapterImpl::UpdateSingleOutputDesc(const AnfNodePtr &node, const OperatorPtr &op,
+                                             const abstract::BaseShapePtr &shp, const TypePtr &type) {
   MS_EXCEPTION_IF_NULL(type);
 
+  std::string format = GetOpOutputFormat(node);
   auto desc = CreateOutputDesc(dyn_cast<abstract::Shape>(shp), type, format);
   if (desc == nullptr) {
     MS_LOG(ERROR) << "Update output descriptor failed!";
@@ -560,8 +561,8 @@ std::shared_ptr<GeTensorDesc> OpAdapterImpl::CreateOutputDesc(const abstract::Sh
   return TransformUtil::GetGeTensorDesc((shape_ptr == nullptr) ? ShapeVector{} : shape_ptr->shape(), me_type, format);
 }
 
-Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstract::BaseShapePtr &shp,
-                                            const TypePtr &type, const std::string &format) {
+Status OpAdapterImpl::UpdateMultiOutputDesc(const AnfNodePtr &node, const OperatorPtr &op,
+                                            const abstract::BaseShapePtr &shp, const TypePtr &type) {
   auto tuple_shp = dyn_cast<abstract::TupleShape>(shp);
   MS_EXCEPTION_IF_NULL(tuple_shp);
 
@@ -595,6 +596,7 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
     MS_EXCEPTION_IF_NULL(tuple_type);
     TypePtr type_elem = tuple_type->elements()[i];
 
+    std::string format = GetOpOutputFormat(node, i);
     auto desc = CreateOutputDesc(dyn_cast<abstract::Shape>(tuple_shp->shape()[i]), type_elem, format);
     if (desc == nullptr) {
       MS_LOG(ERROR) << "Create output descriptor failed!";
@@ -648,7 +650,7 @@ std::shared_ptr<GeTensorDesc> OpAdapterImpl::CreateNodeDesc(const AnfNodePtr &no
   return desc;
 }
 
-void OpAdapterImpl::UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node, const std::string format) {
+void OpAdapterImpl::UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNodePtr &node) {
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is nullptr";
     return;
@@ -659,7 +661,8 @@ void OpAdapterImpl::UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNode
   for (size_t i = 1; i < inputs.size(); ++i) {
     auto it = input_map_.find(i);
     if (it != input_map_.end()) {
-      auto desc = CreateNodeDesc(inputs[i], format);
+      std::string input_format = GetOpInputFormat(node, i - kIndex1);
+      auto desc = CreateNodeDesc(inputs[i], input_format);
       if (desc == nullptr) {
         continue;
       }
@@ -669,8 +672,7 @@ void OpAdapterImpl::UpdateNormalOpInputDesc(const OperatorPtr &op, const AnfNode
   }
 }
 
-void OpAdapterImpl::UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node,
-                                            const std::string format) const {
+void OpAdapterImpl::UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfNodePtr &node) const {
   if (op == nullptr) {
     MS_LOG(ERROR) << "op is nullptr";
     return;
@@ -686,7 +688,8 @@ void OpAdapterImpl::UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfN
   auto inputs = node->cast<CNodePtr>()->inputs();
   for (size_t i = 1; i < inputs.size(); ++i) {
     if (input_map.find(i) != input_map.end()) {
-      auto desc = CreateNodeDesc(inputs[i], format);
+      std::string input_format = GetOpInputFormat(node, i - kIndex1);
+      auto desc = CreateNodeDesc(inputs[i], input_format);
       if (desc == nullptr) {
         continue;
       }
@@ -698,12 +701,11 @@ void OpAdapterImpl::UpdateCustomOpInputDesc(const CusOperatorPtr &op, const AnfN
 void OpAdapterImpl::updateInputDesc(const OperatorPtr &op, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(node);
-  std::string format = GetOpIOFormat(node);
   if (IsCustomOp(op)) {
     auto cus_op = std::dynamic_pointer_cast<CustomOperator>(op);
-    UpdateCustomOpInputDesc(cus_op, node, format);
+    UpdateCustomOpInputDesc(cus_op, node);
   } else {
-    UpdateNormalOpInputDesc(op, node, format);
+    UpdateNormalOpInputDesc(op, node);
   }
 }
 
@@ -722,14 +724,13 @@ void OpAdapterImpl::updateOutputDesc(const OperatorPtr &op, const abstract::Base
 
   auto normal_shape_ptr = dyn_cast<abstract::Shape>(shp);
   auto no_shape_ptr = dyn_cast<abstract::NoShape>(shp);
-  std::string format = GetOpIOFormat(node);
 
   if ((normal_shape_ptr != nullptr) || (no_shape_ptr != nullptr)) {
-    if (UpdateSingleOutputDesc(op, shp, type, format) != SUCCESS) {
+    if (UpdateSingleOutputDesc(node, op, shp, type) != SUCCESS) {
       return;
     }
   } else if (dyn_cast<abstract::TupleShape>(shp) != nullptr) {
-    if (UpdateMultiOutputDesc(op, shp, type, format) != SUCCESS) {
+    if (UpdateMultiOutputDesc(node, op, shp, type) != SUCCESS) {
       return;
     }
   } else {

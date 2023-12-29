@@ -59,6 +59,10 @@ if(ENABLE_D OR ENABLE_ACL)
     file(GLOB_RECURSE _TRANSFORM_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
     if(BUILD_LITE)
         list(REMOVE_ITEM _TRANSFORM_SRC_LIST "callbacks_ge.cc")
+        file(GLOB_RECURSE _ACL_ADAPTER_SRC_LIST
+          ${TOP_DIR}/mindspore/ccsrc/transform/acl_ir/acl_declare/*.cc)
+        list(APPEND _TRANSFORM_SRC_LIST
+          ${_ACL_ADAPTER_SRC_LIST} ${TOP_DIR}/mindspore/ccsrc/transform/acl_ir/acl_adapter_info.cc)
     endif()
     set_property(SOURCE ${_TRANSFORM_SRC_LIST} PROPERTY COMPILE_DEFINITIONS
       SUBMODULE_ID=mindspore::SubModuleId::SM_GE_ADPT)
