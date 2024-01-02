@@ -104,6 +104,7 @@ constexpr auto kAttrDynInput = "dynamic";
 constexpr auto kAttrDynInputSizes = "dyn_input_sizes";
 constexpr auto kAttrChannelName = "channel_name";
 constexpr auto kAttrTupleInputStructural = "tuple_input_structural";
+constexpr auto kAttrUndefinedName = "undefined_name";
 constexpr auto kAttrListStartIndex = "list_start_index";
 constexpr auto kAttrPyExecuteNeedUpdateShape = "pyexecute_need_update_shape";
 constexpr auto kAttrPyExecuteOutput = "pyexecute_output";

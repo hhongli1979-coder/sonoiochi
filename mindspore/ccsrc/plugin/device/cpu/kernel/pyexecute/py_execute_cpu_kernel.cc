@@ -86,6 +86,11 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, co
   // Set Python data for kernel node.
   auto out_user_data = output_user_data_.at(kPyExecuteOutIndex);
   out_user_data->set(PyExecuteOutputUserData::key, py_output);
+  auto undefined_name = primitive_->GetAttr(kAttrUndefinedName);
+  if (undefined_name != nullptr) {
+    std::string name = GetValue<std::string>(undefined_name);
+    out_user_data->set(kAttrUndefinedName, std::make_shared<std::string>(name));
+  }
   if (is_output_any_) {
     return true;
   }

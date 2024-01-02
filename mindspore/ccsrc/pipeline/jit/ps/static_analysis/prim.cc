@@ -2904,6 +2904,11 @@ EvalResultPtr PyExecuteEvaluator::EvalPrim(const AnalysisEnginePtr &, const Abst
       any_abstract->element()->set_type(dtype);
       any_abstract->set_supposed_tensor_dtype(true);
     }
+    const auto &undefined_name = node->user_data<std::string>(kAttrUndefinedName);
+    if (undefined_name != nullptr) {
+      MS_LOG(DEBUG) << "The node is undefined" << *undefined_name;
+      any_abstract->SetData<std::string>(kAttrUndefinedName, std::make_shared<std::string>(*undefined_name));
+    }
     res = any_abstract;
   }
 

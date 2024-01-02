@@ -315,6 +315,13 @@ kernel::PyExecuteOutputUserDataPtr GetUserDataFromAddress(const py::object &res)
       MS_LOG(DEBUG) << "res tensor_address:" << tensor_address;
       MS_EXCEPTION_IF_NULL(tensor_address);
       if (tensor_address->user_data() != nullptr) {
+        if (tensor_address->user_data()->has(kAttrUndefinedName)) {
+          auto undefined_name = tensor_address->user_data()->get<std::string>(kAttrUndefinedName);
+          if (undefined_name != nullptr) {
+            MS_EXCEPTION(UnboundLocalError)
+              << "local variable '" << *undefined_name << "' referenced before assignment";
+          }
+        }
         return tensor_address->user_data()->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key);
       }
     }

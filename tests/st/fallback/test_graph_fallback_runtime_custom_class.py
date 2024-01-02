@@ -16,8 +16,9 @@
 import pytest
 import numpy as np
 import mindspore as ms
-from mindspore import ops
-from mindspore import mutable
+import mindspore.nn as nn
+from mindspore import ops, mutable, Tensor
+from mindspore import dtype as mstype
 
 ms.set_context(mode=ms.GRAPH_MODE)
 
@@ -549,3 +550,33 @@ def test_kwargs_is_custom_class_attr():
     net = Net(config)
     output = net(x=ms.Tensor(3))
     assert output == 6
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_use_defined_class_obj_in_for():
+    """
+    Feature: Syntax resolve.
+    Description: Graph syntax resolve support custom class input.
+    Expectation: No error.
+    """
+    class Test:
+        def __init__(self):
+            self.number = 1
+
+    class Net(nn.Cell):
+        def __init__(self):
+            super(Net, self).__init__()
+            self.value = [1, 2, 3]
+            self.test = Test()
+
+        def construct(self, x):
+            for i in self.value:
+                x = i + self.test.number
+            ret = x + x
+            return ret
+
+    net = Net()
+    out = net(Tensor([1, 2, 3], mstype.float32))
+    assert out == 8
