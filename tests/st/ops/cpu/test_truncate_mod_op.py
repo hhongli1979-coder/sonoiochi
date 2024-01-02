@@ -158,6 +158,22 @@ def test_truncatemod_cannot_broadcast():
         _ = TruncateMod()(input_x, input_y).asnumpy()
 
 
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_truncatemod_tuple_not_supported():
+    """
+    Feature: TruncateMod cpu op
+    Description: Test output for tuple input
+    Expectation: Raise TypeError exception
+    """
+    with pytest.raises(TypeError):
+        input_x = (-1, -2)
+        input_y = (3, 4)
+
+        _ = TruncateMod()(input_x, input_y).asnumpy()
+
+
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
