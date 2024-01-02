@@ -37,6 +37,9 @@ void RegValues(const py::module *m);
 void RegMsContext(const py::module *m);
 void RegSecurity(py::module *m);
 void RegForkUtils(py::module *m);
+void RegReduceSumPrim(const py::module *m);
+void RegAvgPoolPrim(const py::module *m);
+void RegPowPrim(const py::module *m);
 
 namespace initializer {
 void RegRandomNormal(py::module *m);
