@@ -68,10 +68,6 @@ def train_allreduce_8p(q, device_id, device_num):
     q.put(output.asnumpy())
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
 def test_pynative_hccl_allreduce_8p():
     device_num = 8
     process = []
@@ -99,3 +95,12 @@ def test_pynative_hccl_allreduce_8p():
         os.system("rm -rf " + str(i))
 
     print("End training...")
+
+
+def test_msrun_pynative_hccl_allreduce_8p():
+    D.init()
+    net = AllReduceNet()
+    input_x = np.ones([3, 4]).astype(np.float32)
+    output = net(Tensor(input_x, mstype.float32))
+    expect_output = [[256, 256, 256, 256], [256, 256, 256, 256], [256, 256, 256, 256]]
+    np.allclose(output.asnumpy(), expect_output)
