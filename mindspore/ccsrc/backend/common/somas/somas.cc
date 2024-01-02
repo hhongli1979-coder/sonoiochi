@@ -2053,12 +2053,15 @@ size_t Somas::CalcLowerBound() const {
   size_t upper;
   for (const auto &tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
+    lower = tensor->lifetime_.start_;
+    upper = tensor->lifetime_.end_;
     if (tensor->lifelong_value_ == kLifeLongGraphAll) {
       lower = 0;
       upper = max_node_id;
-    } else {
-      lower = tensor->lifetime_.start_;
-      upper = tensor->lifetime_.end_;
+    } else if (tensor->lifelong_value_ == kLifeLongGraphStart) {
+      lower = 0;
+    } else if (tensor->lifelong_value_ == kLifeLongGraphEnd) {
+      upper = max_node_id;
     }
 
     for (size_t time = lower; time <= upper; time++) {
