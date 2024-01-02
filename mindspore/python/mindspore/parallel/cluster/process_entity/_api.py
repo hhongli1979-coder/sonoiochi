@@ -219,7 +219,8 @@ class _ProcessManager:
         if has_exception:
             logger.warning("Analyzing exception log...")
             self._analyze_log()
-            raise RuntimeError("Distributed job exited with exception. Please check logs and outputs.")
+            raise RuntimeError("Distributed job exited with exception. Please check logs in "
+                               f"directory: {self.log_dir}.")
 
     def stop_processes(self):
         """
@@ -266,7 +267,7 @@ class _ProcessManager:
         Analyze exception logs.
         """
         scheduler_log_path = os.path.join(self.log_dir, "scheduler.log")
-        os.system(f"cat {scheduler_log_path}|grep -E 'ERROR|CRITICAL|Traceback' -C 10")
+        os.system(f"cat {scheduler_log_path}|grep -E 'ERROR|CRITICAL|Traceback|RuntimeError' -C 10")
         time_out_node_ids = []
         with open(scheduler_log_path, "r") as log:
             scheduler_log = log.read()
@@ -279,13 +280,13 @@ class _ProcessManager:
 
         # If 'time_out_node_ids' is not empty, only analyze logs of these time out nodes.
         # Unless get the error logs of all workers.
-        if not time_out_node_ids:
+        if time_out_node_ids:
             logger.error(f"Time out nodes are {time_out_node_ids}")
             # Get the logs which have these timeout node ids.
             grepper = lambda id: os.system(f"grep -rn 'node {id}' {self.log_dir}"
                                            "|awk -F: '{print $1}'")
             log_names = list(grepper(id) for id in time_out_node_ids)
             for log in log_names:
-                os.system(f"cat {os.path.join(self.log_dir, log)}|grep -E 'ERROR|CRITICAL|Traceback' -C 10")
+                os.system(f"cat {os.path.join(self.log_dir, log)}|grep -E 'ERROR|CRITICAL|Traceback|RuntimeError' -C 10")
         else:
-            os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback' -C 10 {self.log_dir}")
+            os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|RuntimeError' -C 10 {self.log_dir}")

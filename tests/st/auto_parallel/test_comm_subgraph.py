@@ -63,10 +63,25 @@ def compute_process(q, device_id, device_num, enable_comm_subgraph):
     q.put(res.asnumpy())
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+def test_msrun_compute_process():
+    device_num = 8
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=device_num)
+    init()
+
+    net1 = DenseMatMulNet()
+    np.random.seed(1)
+    x = Tensor(np.random.rand(2, 16).astype(np.float32))
+    res1 = net1(x)
+
+    os.environ['MS_COMM_COMPILER_OPT'] = '-1'
+    net2 = DenseMatMulNet()
+    np.random.seed(1)
+    x = Tensor(np.random.rand(2, 16).astype(np.float32))
+    res2 = net2(x)
+    assert res1.all() == res2.all()
+
+
 def test_comm_subgraph_8p():
     '''
     Feature: extract communication subgraphs and reuse them to replace original communication ops under GRAPH mode
