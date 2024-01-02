@@ -25,6 +25,9 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 
+extern bool CheckMSConstexpr(const py::object &func);
+extern bool CheckJitConstexpr(const py::object &func);
+
 const int kMsFlagSet = AObject::kMsFlagGradFunc | AObject::kMsFlagStandardFunc | AObject::kMsFlagShardFunc |
                        AObject::kMsFlagVmapFunc | AObject::kMsFlagJitFunc;
 static bool IsRepeatWithoutSideEffect(ValueNode *v, bool repeat_attr_item_access);
@@ -119,7 +122,6 @@ static bool CheckAttrItemSupport(ValueNode *v, bool repeat_op) {
   return true;
 }
 
-// extern bool CheckJitConstexpr(const py::object &func);
 bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
   if (IsNonLocalValue(v)) {
     return true;
@@ -138,7 +140,7 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     // don't pass unknown callable to graph
     bool is_known_func = f->GetType() == AObject::kTypeCell || f->GetType() == AObject::kTypePrimitive ||
                          f->GetType() == AObject::kTypeMetaFuncGraph;
-                         // ||  (f->GetType() == AObject::kTypeFunction && CheckJitConstexpr(f->GetPyObject()));
+    // ||  (f->GetType() == AObject::kTypeFunction && CheckJitConstexpr(f->GetPyObject()));
     bool is_ms_support_func = f->TestMsFlag(kMsFlagSet);
     if (!is_known_func && !is_ms_support_func) {
       return false;
@@ -314,11 +316,20 @@ bool GraphAnalyzer::HasTensorOperation() const {
     AObject *value = i->GetVobj();
     int op = i->GetOpcode();
     if (Utils::IsCallOp(op)) {
+      py::object callable = i->input(0)->GetVobj()->GetPyObject();
+      if (callable.ptr() == nullptr) {
+        return true;
+      }
+      if (CheckJitConstexpr(callable) || CheckMSConstexpr(callable)) {
+        continue;
+      }
+      if (value->GetType() == AObject::kTypeCFunction) {
+        continue;
+      }
       return true;
     }
     if (Utils::IsBinaryMathOp(op) && value->GetType() == AObject::kTypeTensor) {
-      has_tensor_cal = true;
-      break;
+      return true;
     }
   }
   return has_tensor_cal;

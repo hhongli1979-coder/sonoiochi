@@ -58,6 +58,7 @@ class BytecodeInliner {
   std::unique_ptr<FrameStates> last_frame_;
   std::map<int, std::unique_ptr<FrameStates>> new_frames_;
   int new_break_bci_;
+  bool inline_partial_;
 };
 
 }  // namespace graph
