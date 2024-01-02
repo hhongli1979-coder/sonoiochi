@@ -989,6 +989,11 @@ bool GraphExecutorPy::CompileInner(const py::object &source, const py::tuple &ar
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   compile_cache_context.SetUseCompileCache(use_compile_cache);
 
+  // If the mode is pynative, set JIT_SYNTAX_LEVEL to kStrict.
+  auto mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (mode == kPynativeMode) {
+    common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "0", 0);
+  }
   auto actions = GetPipeline(resource, phase_, use_vm);
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase_));
 
