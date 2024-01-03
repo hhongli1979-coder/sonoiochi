@@ -291,7 +291,7 @@ class AbstractTensor : public AbstractObject {
   AObject *GetAttr(const std::string &name) override;
   std::string ToString() const override;
 
-  AObject *GetItem(AObject *key) override { return MakeAObject(kTypeTensor); }
+  AObject *GetItem(AObject *key) override;
   bool SetItem(AObject *key, AObject *value) override { return true; }
   py::object GetPyObject() override;
 
