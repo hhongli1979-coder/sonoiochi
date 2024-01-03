@@ -635,18 +635,21 @@ static bool support_create_primitive(PyObject *obj) {
   }
 }
 
-extern bool CheckJitConstexpr(const py::object &func);
+// extern bool CheckJitConstexpr(const py::object &func);
 extern bool CheckMSConstexpr(const py::object &func);
 extern bool CheckBuiltinFuncOrMethod(const py::object &func);
 static bool SupportCall(PyObject *func, const std::string &name) {
   py::object handle = py::cast<py::object>(func);
-  if (CheckJitConstexpr(handle)) {
-    return true;
-  }
+  // if (CheckJitConstexpr(handle)) {
+  //   return true;
+  // }
   if (CheckMSConstexpr(handle)) {
     return true;
   }
   if (CheckBuiltinFuncOrMethod(handle)) {
+    return true;
+  }
+  if (func == reinterpret_cast<PyObject *>(&PyBool_Type)) {
     return true;
   }
   return support_infer_primitive(func) || support_create_primitive(func) || IsMsClass(func) ||
@@ -724,7 +727,7 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
    {ByteCodeTest(UNARY_NOT),
     [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject * {
       if (ByteCodeCheck(UNARY_NOT, opargs, objs)) {
-        auto ret = PyObject_IsTrue(objs[0]) ? Py_True : Py_False;
+        auto ret = PyObject_IsTrue(objs[0]) ? Py_False : Py_True;
         Py_INCREF(ret);
         return ret;
       } else {
