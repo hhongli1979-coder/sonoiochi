@@ -44,6 +44,7 @@ update_submodule()
   git submodule update --init graphengine
   cd "${BASEPATH}/graphengine"
   GRAPHENGINE_SUBMODULE="910/metadef"
+  cp "${BASEPATH}/tests/ut/python/fusion_ops.h" "${BASEPATH}/graphengine/910/third_party/fwkacllib/inc/ops/fusion_ops.h"
   git submodule update --init ${GRAPHENGINE_SUBMODULE}
   cd "${BASEPATH}"
   if [[ "X$ENABLE_AKG" = "Xon" ]]; then
