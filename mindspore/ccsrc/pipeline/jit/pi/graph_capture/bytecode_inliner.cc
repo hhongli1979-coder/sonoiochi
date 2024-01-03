@@ -29,6 +29,8 @@ namespace graph {
 extern std::string PrintInstr(const std::vector<std::unique_ptr<Instr>> &list);
 extern std::vector<ValueNode *> CollectInterpretOutputs(const FrameStates &last_frame, const BitMap &alive,
                                                         std::vector<int> *alive_locals);
+extern bool CheckMSConstexpr(const py::object &func);
+extern bool CheckJitConstexpr(const py::object &func);
 
 void BytecodeInliner::Run() {
   if (graph_->IsBreakAtLoop() && !graph_->RestoreLoopStatus()) {
@@ -131,6 +133,10 @@ void BytecodeInliner::Rebuild() {
     ns.outputs = CollectInterpretOutputs(*last_frame_, cfg_->GetLiveness()->CollectAlive(0), &alive_locals);
   } else {
     ns.outputs.push_back(graph_->GetRetVal());
+  }
+  if (graph_->Config().GetBoolConfig(GraphJitConfig::kEnableEliminateUnusedOperation)) {
+    // erase dead local between inline and code rebuild
+    EraseDeadLocal(ns.outputs);
   }
   Rebuild(&cg);
   if (last_frame_ != nullptr) {
@@ -354,6 +360,63 @@ void BytecodeInliner::InitCFG() {
   cfg_->MarkDeadBB();
   cfg_->GetLiveness();
 }
+
+static bool IsEliminate(ValueNode *v) {
+  int op = v->GetOpcode();
+  if (Utils::IsNoSideEffectOp(op)) {
+    return true;
+  }
+  if (Utils::IsGeneralNoSideEffectOp(op)) {
+    if (Utils::IsBinaryMathOp(op) || op == COMPARE_OP) {
+      return v->input(0)->GetVobj()->GetType() != AObject::kTypeAnyValue;
+    }
+    return true;
+  }
+  if (Utils::IsBinaryMathOp(op)) {
+    // inplace binary
+    AObject::Type t = v->input(0)->GetVobj()->GetType();
+    return t != AObject::kTypeAnyValue && t != AObject::kTypeList && t != AObject::kTypeCell &&
+           t != AObject::kTypeNNCellList;
+  }
+  if (Utils::IsCallOp(op)) {
+    py::object callable = v->GetVobj()->GetPyObject();
+    if (callable.ptr() == nullptr) {
+      return false;
+    }
+    return CheckJitConstexpr(callable) || CheckMSConstexpr(callable);
+  }
+  if (op == GET_ITER) {
+    return v->input(0)->GetVobj()->GetType() != AObject::kTypeAnyValue;
+  }
+  return false;
+}
+
+void BytecodeInliner::EraseDeadLocal(const std::vector<ValueNode *> &alive_nodes) {
+  std::unordered_set<ValueNode *> alive;
+  for (auto i : alive_nodes) {
+    alive.insert(i);
+  }
+
+  // erase dead locals
+  std::unordered_set<ValueNode *> used;
+  do {
+    used = alive;
+    for (auto i : traced_nodes_) {
+      for (auto j : i->getInputs()) {
+        used.insert(j);
+      }
+    }
+    auto iter = std::remove_if(traced_nodes_.begin(), traced_nodes_.end(), [&used](ValueNode *i) {
+      // check it
+      return used.find(i) == used.end() && IsEliminate(i);
+    });
+    if (iter == traced_nodes_.end()) {
+      break;
+    }
+    traced_nodes_.erase(iter, traced_nodes_.end());
+  } while (true);
+}
+
 
 }  // namespace graph
 }  // namespace jit
