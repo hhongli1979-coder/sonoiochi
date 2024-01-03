@@ -30,12 +30,37 @@
 
 namespace mindspore {
 namespace parallel {
-class AntiQuantInfo : public ActivationOther {
+
+class QuantInfoBase : public ActivationOther {
+ public:
+  QuantInfoBase(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<identityCost>()) {}
+  ~QuantInfoBase() override = default;
+};
+
+class AntiQuantInfo : public QuantInfoBase {
  public:
   AntiQuantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                 const PrimitiveAttrs &attrs)
-      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<identityCost>()) {}
+      : QuantInfoBase(name, inputs_shape, outputs_shape, attrs) {}
   ~AntiQuantInfo() override = default;
+};
+
+class QuantInfo : public QuantInfoBase {
+ public:
+  QuantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+            const PrimitiveAttrs &attrs)
+      : QuantInfoBase(name, inputs_shape, outputs_shape, attrs) {}
+  ~QuantInfo() override = default;
+};
+
+class DequantInfo : public QuantInfoBase {
+ public:
+  DequantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+              const PrimitiveAttrs &attrs)
+      : QuantInfoBase(name, inputs_shape, outputs_shape, attrs) {}
+  ~DequantInfo() override = default;
 };
 
 }  // namespace parallel
