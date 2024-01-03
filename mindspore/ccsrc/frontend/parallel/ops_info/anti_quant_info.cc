@@ -28,5 +28,7 @@
 namespace mindspore {
 namespace parallel {
 REGISTER(AntiQuantInfo);
+REGISTER(QuantInfo);
+REGISTER(DequantInfo);
 }  // namespace parallel
 }  // namespace mindspore
