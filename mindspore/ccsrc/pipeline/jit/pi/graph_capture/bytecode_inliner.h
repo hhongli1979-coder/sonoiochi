@@ -44,6 +44,7 @@ class BytecodeInliner {
   void ResetGraphStat();
 
   void ProcessGraph(Graph *, int local_off = 0);
+  void EraseDeadLocal(const std::vector<ValueNode *> &alive_nodes);
   void Reconstruct(ValueNode *node, int local_off);
   void InitCFG();
 
