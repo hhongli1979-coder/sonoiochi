@@ -25,128 +25,128 @@ namespace mindspore {
 enum Format : int64_t {
   DEFAULT_FORMAT = -1,
   NCHW = 0,
-  NHWC,
-  NHWC4,
-  HWKC,
-  HWCK,
-  KCHW,
-  CKHW,
-  KHWC,
-  CHWK,
-  HW,
-  HW4,
-  NC,
-  NC4,
-  NC4HW4,
-  NCDHW,
-  NWC,
-  NCW,
-  NDHWC,
-  NC8HW8,
-  FRACTAL_NZ,
-  ND,         // Nd Tensor
-  NC1HWC0,    // NC1HWC0
-  FRACTAL_Z,  // FRACTAL_Z
-  NC1C0HWPAD,
-  NHWC1C0,
-  FSR_NCHW,
-  FRACTAL_DECONV,
-  C1HWNC0,
-  FRACTAL_DECONV_TRANSPOSE,
-  FRACTAL_DECONV_SP_STRIDE_TRANS,
-  NC1HWC0_C04,    // NC1HWC0, C0 is 4
-  FRACTAL_Z_C04,  // FRACZ, C0 is 4
-  CHWN,
-  FRACTAL_DECONV_SP_STRIDE8_TRANS,
-  HWCN,
-  NC1KHKWHWC0,  // KH,KW kernel h& kernel w maxpooling max output format
-  BN_WEIGHT,
-  FILTER_HWCK,  // filter input tensor format
-  LOOKUP_LOOKUPS,
-  LOOKUP_KEYS,
-  LOOKUP_VALUE,
-  LOOKUP_OUTPUT,
-  LOOKUP_HITS,
-  C1HWNCoC0,
-  MD,
-  FRACTAL_ZZ,
-  DHWCN,  // 3D filter input tensor format
-  NDC1HWC0,
-  FRACTAL_Z_3D,
-  CN,
-  DHWNC,
-  FRACTAL_Z_3D_TRANSPOSE,  // 3D filter(transpose) input tensor format
-  FRACTAL_ZN_LSTM,
-  FRACTAL_Z_G,
-  ND_RNN_BIAS,
-  FRACTAL_ZN_RNN,
-  NYUV,
-  NYUV_A,
-  NCL,
-  NUM_OF_FORMAT
+  NHWC = 1,
+  NHWC4 = 2,
+  HWKC = 3,
+  HWCK = 4,
+  KCHW = 5,
+  CKHW = 6,
+  KHWC = 7,
+  CHWK = 8,
+  HW = 9,
+  HW4 = 10,
+  NC = 11,
+  NC4 = 12,
+  NC4HW4 = 13,
+  NCDHW = 14,
+  NWC = 15,
+  NCW = 16,
+  NDHWC = 17,
+  NC8HW8 = 18,
+  FRACTAL_NZ = 19,
+  ND = 20,         // Nd Tensor
+  NC1HWC0 = 21,    // NC1HWC0
+  FRACTAL_Z = 22,  // FRACTAL_Z
+  NC1C0HWPAD = 23,
+  NHWC1C0 = 24,
+  FSR_NCHW = 25,
+  FRACTAL_DECONV = 26,
+  C1HWNC0 = 27,
+  FRACTAL_DECONV_TRANSPOSE = 28,
+  FRACTAL_DECONV_SP_STRIDE_TRANS = 29,
+  NC1HWC0_C04 = 30,    // NC1HWC0, C0 is 4
+  FRACTAL_Z_C04 = 31,  // FRACZ, C0 is 4
+  CHWN = 32,
+  FRACTAL_DECONV_SP_STRIDE8_TRANS = 33,
+  HWCN = 34,
+  NC1KHKWHWC0 = 35,  // KH,KW kernel h& kernel w maxpooling max output format
+  BN_WEIGHT = 36,
+  FILTER_HWCK = 37,  // filter input tensor format
+  LOOKUP_LOOKUPS = 38,
+  LOOKUP_KEYS = 39,
+  LOOKUP_VALUE = 40,
+  LOOKUP_OUTPUT = 41,
+  LOOKUP_HITS = 42,
+  C1HWNCoC0 = 43,
+  MD = 44,
+  FRACTAL_ZZ = 45,
+  DHWCN = 46,  // 3D filter input tensor format
+  NDC1HWC0 = 47,
+  FRACTAL_Z_3D = 48,
+  CN = 49,
+  DHWNC = 50,
+  FRACTAL_Z_3D_TRANSPOSE = 51,  // 3D filter(transpose) input tensor format
+  FRACTAL_ZN_LSTM = 52,
+  FRACTAL_Z_G = 53,
+  ND_RNN_BIAS = 54,
+  FRACTAL_ZN_RNN = 55,
+  NYUV = 56,
+  NYUV_A = 57,
+  NCL = 58,
+  NUM_OF_FORMAT = 59,
 };
 
 inline const std::vector<std::string> &GetFormatNames() {
   static std::vector<std::string> names = {
-    "NCHW",
-    "NHWC",
-    "NHWC4",
-    "HWKC",
-    "HWCK",
-    "KCHW",
-    "CKHW",
-    "KHWC",
-    "CHWK",
-    "HW",
-    "HW4",
-    "NC",
-    "NC4",
-    "NC4HW4",
-    "NCDHW",
-    "NWC",
-    "NCW",
-    "NDHWC",
-    "NC8HW8",
-    "FRACTAL_NZ",
-    "ND",
-    "NC1HWC0",
-    "FRACTAL_Z",
-    "NC1C0HWPAD",
-    "NHWC1C0",
-    "FSR_NCHW",
-    "FRACTAL_DECONV",
-    "C1HWNC0",
-    "FRACTAL_DECONV_TRANSPOSE",
-    "FRACTAL_DECONV_SP_STRIDE_TRANS",
-    "NC1HWC0_C04",
-    "FRACTAL_Z_C04",
-    "CHWN",
-    "FRACTAL_DECONV_SP_STRIDE8_TRANS",
-    "HWCN",
-    "NC1KHKWHWC0",
-    "BN_WEIGHT",
-    "FILTER_HWCK",
-    "LOOKUP_LOOKUPS",
-    "LOOKUP_KEYS",
-    "LOOKUP_VALUE",
-    "LOOKUP_OUTPUT",
-    "LOOKUP_HITS",
-    "C1HWNCoC0",
-    "MD",
-    "FRACTAL_ZZ",
-    "DHWCN",
-    "NDC1HWC0",
-    "FRACTAL_Z_3D",
-    "CN",
-    "DHWNC",
-    "FRACTAL_Z_3D_TRANSPOSE",
-    "FRACTAL_ZN_LSTM",
-    "FRACTAL_Z_G",
-    "ND_RNN_BIAS",
-    "FRACTAL_ZN_RNN",
-    "NYUV",
-    "NYUV_A",
-    "NCL",
+    "NCHW",                             // 0
+    "NHWC",                             // 1
+    "NHWC4",                            // 2
+    "HWKC",                             // 3
+    "HWCK",                             // 4
+    "KCHW",                             // 5
+    "CKHW",                             // 6
+    "KHWC",                             // 7
+    "CHWK",                             // 8
+    "HW",                               // 9
+    "HW4",                              // 10
+    "NC",                               // 11
+    "NC4",                              // 12
+    "NC4HW4",                           // 13
+    "NCDHW",                            // 14
+    "NWC",                              // 15
+    "NCW",                              // 16
+    "NDHWC",                            // 17
+    "NC8HW8",                           // 18
+    "FRACTAL_NZ",                       // 19
+    "ND",                               // 20
+    "NC1HWC0",                          // 21
+    "FRACTAL_Z",                        // 22
+    "NC1C0HWPAD",                       // 23
+    "NHWC1C0",                          // 24
+    "FSR_NCHW",                         // 25
+    "FRACTAL_DECONV",                   // 26
+    "C1HWNC0",                          // 27
+    "FRACTAL_DECONV_TRANSPOSE",         // 28
+    "FRACTAL_DECONV_SP_STRIDE_TRANS",   // 29
+    "NC1HWC0_C04",                      // 30
+    "FRACTAL_Z_C04",                    // 31
+    "CHWN",                             // 32
+    "FRACTAL_DECONV_SP_STRIDE8_TRANS",  // 33
+    "HWCN",                             // 34
+    "NC1KHKWHWC0",                      // 35
+    "BN_WEIGHT",                        // 36
+    "FILTER_HWCK",                      // 37
+    "LOOKUP_LOOKUPS",                   // 38
+    "LOOKUP_KEYS",                      // 39
+    "LOOKUP_VALUE",                     // 40
+    "LOOKUP_OUTPUT",                    // 41
+    "LOOKUP_HITS",                      // 42
+    "C1HWNCoC0",                        // 43
+    "MD",                               // 44
+    "FRACTAL_ZZ",                       // 45
+    "DHWCN",                            // 46
+    "NDC1HWC0",                         // 47
+    "FRACTAL_Z_3D",                     // 48
+    "CN",                               // 49
+    "DHWNC",                            // 50
+    "FRACTAL_Z_3D_TRANSPOSE",           // 51
+    "FRACTAL_ZN_LSTM",                  // 52
+    "FRACTAL_Z_G",                      // 53
+    "ND_RNN_BIAS",                      // 54
+    "FRACTAL_ZN_RNN",                   // 55
+    "NYUV",                             // 56
+    "NYUV_A",                           // 57
+    "NCL",                              // 58
   };
   return names;
 }
