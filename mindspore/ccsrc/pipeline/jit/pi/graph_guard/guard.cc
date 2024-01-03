@@ -187,11 +187,11 @@ static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<s
   } else if (IsTensorPyObject(obj)) {
     item = GuardOnTensor(var, config);
   } else if (py::isinstance<mindspore::PrimitivePyAdapter>(obj)) {
-    if (CheckOwnerIsCell(var)) {
-      item = GuardEqual(var, true, INT_MAX);
-    } else {
-      item = GuardRepr(var);
-    }
+    // if (CheckOwnerIsCell(var)) {
+    //   item = GuardEqual(var, true, INT_MAX);
+    // } else {
+    item = GuardRepr(var);
+    // }
   } else if (py::isinstance<mindspore::Cell>(obj)) {
     item = GuardRepr(var);
   } else if (py::isinstance<mindspore::ParamInfo>(obj)) {
@@ -492,6 +492,14 @@ void OptGuard::RevertDynamicShape(PyFrameObject *f, const std::vector<PyObject *
       PyCell_SET(cell, backup[f->f_code->co_nlocals + arg]);
     }
   }
+}
+
+std::string OptGuard::ToString() const {
+  std::stringstream s;
+  for (const auto &i : guardMap_) {
+    s << "  guard [ " << i.first << " ] at [" << i.second.get() << "]\n";
+  }
+  return s.str();
 }
 
 }  // namespace graph
