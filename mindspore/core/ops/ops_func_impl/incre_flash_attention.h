@@ -13,8 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CORE_OPS_INCRE_FLASH_ATTENTION_H_
-#define MINDSPORE_CORE_OPS_INCRE_FLASH_ATTENTION_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INCRE_FLASH_ATTENTION_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INCRE_FLASH_ATTENTION_H_
+#include <set>
 #include <map>
 #include <memory>
 #include <vector>
@@ -23,10 +24,10 @@
 #include "ops/primitive_c.h"
 #include "abstract/abstract_value.h"
 #include "mindspore/core/ops/op_name.h"
+#include "ops/ops_func_impl/op_func_impl.h"
 
 namespace mindspore {
 namespace ops {
-constexpr auto kNameIncreFlashAttention = "IncreFlashAttention";
 enum IncreFlashAttentionInputIndex : size_t {
   kIncreFlashAttentionInputQueryIndex = 0,
   kIncreFlashAttentionInputKeyIndex,
@@ -38,12 +39,19 @@ enum IncreFlashAttentionInputIndex : size_t {
   kIncreFlashAttentionInputQuantScale1,
   kIncreFlashAttentionInputDequantScale2,
   kIncreFlashAttentionInputQuantScale2,
-  kIncreFlashAttentionInputQuantOffset2,
+  kIncreFlashAttentionInputQuantOffset2,  // ten
   kIncreFlashAttentionInputAntiquantScale,
   kIncreFlashAttentionInputAntiquantOffset,
   kIncreFlashAttentionInputBlockTable,
-  kIncreFlashAttentionInputsNum,
+  kIncreFlashAttentionInputNumHeads,
+  kIncreFlashAttentionInputInputLayout,
+  kIncreFlashAttentionInputScaleValue,
+  kIncreFlashAttentionInputNumKeyValueHeads,
+  kIncreFlashAttentionInputBlockSize,
+  kIncreFlashAttentionInputInnerPrecise,
+  kIncreFlashAttentionInputsNum,  // twenty
 };
+
 enum IncreFlashAttentionOutputIndex : size_t {
   kIncreFlashAttentionOutputAttentionOutIndex = 0,
   kIncreFlashAttentionOutputsNum,
@@ -51,21 +59,13 @@ enum IncreFlashAttentionOutputIndex : size_t {
 
 /// \brief IncreFlashAttention.
 /// Refer to Python API @ref mindspore.ops.IncreFlashAttention for more details.
-class MIND_API IncreFlashAttention : public BaseOperator {
+class MIND_API IncreFlashAttentionFuncImpl : public OpFuncImpl {
  public:
-  MIND_API_BASE_MEMBER(IncreFlashAttention);
-  /// \brief Constructor.
-  IncreFlashAttention() : BaseOperator(kNameIncreFlashAttention) {
-    InitIOName(
-      {"query", "key", "value", "attn_mask", "actual_seq_lengths", "padding_mask", "dequant_scale1", "quant_scale1",
-       "dequant_scale2", "quant_scale2", "quant_offset2", "antiquant_scale", "antiquant_offset", "block_table"},
-      {"attention_out"});
-  }
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  std::set<int64_t> GetValueDependArgIndices() const override { return {4}; }  // 4: actual seq lengths
 };
-AbstractBasePtr IncreFlashAttentionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args);
-using IncreFlashAttentionPtr = std::shared_ptr<IncreFlashAttention>;
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_INCRE_FLASH_ATTENTION_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_INCRE_FLASH_ATTENTION_H_
