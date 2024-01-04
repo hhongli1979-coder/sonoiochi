@@ -278,7 +278,7 @@ void BytecodeInliner::Reconstruct(ValueNode *node, int local_off) {
 }
 
 void BytecodeInliner::FixInstr(Graph *graph, int local_off, std::vector<std::unique_ptr<Instr>> *list) {
-  if (list->size() == 0) {
+  if (list->empty()) {
     return;
   }
   for (const auto &i : *list) {
@@ -402,13 +402,13 @@ static bool IsEliminate(ValueNode *v) {
 }
 
 void BytecodeInliner::EraseDeadLocal(const std::vector<ValueNode *> &alive_nodes) {
-  std::unordered_set<ValueNode *> alive;
+  std::set<ValueNode *> alive;
   for (auto i : alive_nodes) {
     alive.insert(i);
   }
 
   // erase dead locals
-  std::unordered_set<ValueNode *> used;
+  std::set<ValueNode *> used;
   do {
     used = alive;
     for (auto i : traced_nodes_) {
@@ -426,7 +426,6 @@ void BytecodeInliner::EraseDeadLocal(const std::vector<ValueNode *> &alive_nodes
     traced_nodes_.erase(iter, traced_nodes_.end());
   } while (true);
 }
-
 
 }  // namespace graph
 }  // namespace jit
