@@ -23,6 +23,7 @@ namespace ops {
 BaseShapePtr DiagFuncImpl::InferShape(const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) const {
   auto input_shape = input_args[0]->GetShape()->GetShapeVector();
+  MS_LOG(ERROR) << "==========input_shape.size(): " << input_shape.size() << input_shape;
   // Support the dynamic rank.
   if (IsDynamicRank(input_shape)) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
@@ -31,12 +32,17 @@ BaseShapePtr DiagFuncImpl::InferShape(const PrimitivePtr &primitive,
 
   int64_t batch_rank = 0;
   if (primitive->HasAttr(kBatchRank)) {
+    MS_LOG(ERROR) << "==========batch_rank " << batch_rank;
     auto value_ptr = primitive->GetAttr(kBatchRank);
     batch_rank = GetValue<int64_t>(value_ptr);
+    MS_LOG(ERROR) << "==========batch_rank " << batch_rank;
   }
 
   // Vmap
+  MS_LOG(ERROR) << "==========batch_rank " << batch_rank;
   if (batch_rank > 0) {
+    MS_LOG(ERROR) << "==========batch_rank " << batch_rank;
+    MS_LOG(ERROR) << "==========input_shape.size(): " << input_shape.size() << input_shape;
     (void)CheckAndConvertUtils::CheckInteger("input rank", SizeToLong(input_shape.size()), kGreaterEqual,
                                              (batch_rank + 1), primitive->name());
     // The shape of batch rank.
@@ -45,6 +51,8 @@ BaseShapePtr DiagFuncImpl::InferShape(const PrimitivePtr &primitive,
     (void)out_shape.insert(out_shape.end(), input_shape.begin() + batch_rank, input_shape.end());
     (void)out_shape.insert(out_shape.end(), input_shape.begin() + batch_rank, input_shape.end());
   } else {
+    MS_LOG(ERROR) << "==========batch_rank " << batch_rank;
+    MS_LOG(ERROR) << "==========input_shape.size(): " << input_shape.size() << input_shape;
     (void)CheckAndConvertUtils::CheckInteger("input rank", SizeToLong(input_shape.size()), kGreaterEqual, 1,
                                              primitive->name());
     (void)out_shape.insert(out_shape.end(), input_shape.begin(), input_shape.end());

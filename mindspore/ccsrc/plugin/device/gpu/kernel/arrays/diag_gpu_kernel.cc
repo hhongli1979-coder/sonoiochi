@@ -82,8 +82,11 @@ bool DiagGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std
 
   // Get kernel launch function.
   kernel_launch_func_ = diag_func_list_[index].second;
+  MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
   if (primitive_->HasAttr(kBatchRank)) {
+    MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
     batch_rank_ = GetValue<int64_t>(primitive_->GetAttr(kBatchRank));
+    MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
   }
   return true;
 }
@@ -98,13 +101,16 @@ int DiagGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
   auto input = inputs.at(kIndex0);
   MS_EXCEPTION_IF_NULL(input);
   auto input_shape = input->GetShapeVector();
+  MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
   MS_EXCEPTION_IF_CHECK_FAIL((input_shape.size() > LongToSize(batch_rank_)),
                              "The input shape should be larger than batch rank.");
   batch_size_ = 1;
+  MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
   for (size_t i = 0; i < LongToSize(batch_rank_); ++i) {
     batch_size_ *= LongToSize(input_shape[i]);
   }
   input_size_ = 1;
+  MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
   for (size_t i = LongToSize(batch_rank_); i < input_shape.size(); ++i) {
     input_size_ *= LongToSize(input_shape[i]);
   }
@@ -117,9 +123,11 @@ int DiagGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
   auto output = outputs.at(kIndex0);
   MS_EXCEPTION_IF_NULL(output);
   auto output_shape = output->GetShapeVector();
+  MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
   MS_EXCEPTION_IF_CHECK_FAIL((output_shape.size() > LongToSize(batch_rank_)),
                              "The output shape should be larger than batch rank.");
   output_size_ = 1;
+  MS_LOG(ERROR) << "==========batch_rank " << batch_rank_;
   for (size_t i = LongToSize(batch_rank_); i < output_shape.size(); ++i) {
     output_size_ *= LongToSize(output_shape[i]);
   }
