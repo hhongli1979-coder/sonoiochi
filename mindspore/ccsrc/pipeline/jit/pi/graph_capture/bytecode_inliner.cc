@@ -37,6 +37,7 @@ void BytecodeInliner::Run() {
     return;
   }
 
+  inline_partial_ = graph_->Config().GetBoolConfig(GraphJitConfig::kFeatureBreakAtInlinedFunction);
   cfg_ = std::make_unique<CFG>(nullptr);
 
   // collect traced nodes, inline second half bytecode
@@ -51,7 +52,7 @@ void BytecodeInliner::Run() {
     return;
   }
 
-  if (graph_->GetStopTraceBci() != -1) {
+  if (inline_partial_ && graph_->GetStopTraceBci() != -1) {
     InitCFG();
   }
 
@@ -130,7 +131,9 @@ void BytecodeInliner::Rebuild() {
 
   std::vector<int> alive_locals;
   if (last_frame_ != nullptr) {
-    ns.outputs = CollectInterpretOutputs(*last_frame_, cfg_->GetLiveness()->CollectAlive(0), &alive_locals);
+    BitMap alive = inline_partial_ ? cfg_->GetLiveness()->CollectAlive(0)
+                                   : graph_->GetCFG()->GetLiveness()->CollectAlive(graph_->GetStopTraceBci());
+    ns.outputs = CollectInterpretOutputs(*last_frame_, alive, &alive_locals);
   } else {
     ns.outputs.push_back(graph_->GetRetVal());
   }
@@ -183,6 +186,7 @@ void BytecodeInliner::ProcessGraph(Graph *graph, int local_off) {
   const FrameStates &f = graph->GetFrame(break_bci);
   last_frame_->GetLocals().insert(last_frame_->GetLocals().end(), f.GetLocals().begin(), f.GetLocals().end());
   last_frame_->GetStacks().insert(last_frame_->GetStacks().end(), f.GetStacks().begin(), f.GetStacks().end());
+
   CollectTracedNodes(graph);
 
   const auto &nodes = graph->GetTracedNodes();
@@ -197,7 +201,9 @@ void BytecodeInliner::ProcessGraph(Graph *graph, int local_off) {
   }
 
   std::vector<std::unique_ptr<Instr>> list = CodeGenerator::CopyInstr(graph->GetCFG()->instr_pool(), break_bci);
-  FixInstr(graph, local_off, &list);
+  if (inline_partial_) {
+    FixInstr(graph, local_off, &list);
+  }
   std::move(list.begin(), list.end(), std::back_inserter(cfg_->instr_pool()));
   cfg_->SetLocalCount(std::max(static_cast<size_t>(cfg_->GetLocalCount()), local_off + f.GetLocals().size()));
 }
@@ -256,7 +262,7 @@ void BytecodeInliner::Reconstruct(ValueNode *node, int local_off) {
                              "check break bci, too many value produced");
   last_frame_->Popn(-stack_effect + is_value);
 
-  if (node->GetType() == AbstractNode::Call) {
+  if (inline_partial_ && node->GetType() == AbstractNode::Call) {
     CallNode *call_node = static_cast<CallNode *>(node);
     if (CanInine(this->graph_, call_node->GetSubGraph())) {
       std::copy(call_node->GetParams().begin(), call_node->GetParams().end(), std::back_inserter(traced_nodes_));
@@ -272,8 +278,9 @@ void BytecodeInliner::Reconstruct(ValueNode *node, int local_off) {
 }
 
 void BytecodeInliner::FixInstr(Graph *graph, int local_off, std::vector<std::unique_ptr<Instr>> *list) {
-  MS_EXCEPTION_IF_CHECK_FAIL(list->size() > 0 && list->back()->op() == RETURN_VALUE,
-                             "check instruction list, not end with RETURN_VALUE");
+  if (list->size() == 0) {
+    return;
+  }
   for (const auto &i : *list) {
     if (Utils::IsLocalAccessOp(i->op())) {
       i->set_arg(i->arg() + local_off);
@@ -303,11 +310,14 @@ void BytecodeInliner::FixInstr(Graph *graph, int local_off, std::vector<std::uni
     }
   }
 
+  if (list->back()->op() != JUMP_FORWARD || list->back()->extra_jump() != list->back().get()) {
+    return;
+  }
+  list->back()->set_extra_jump(nullptr);
   if (graph != this->graph_) {
     list->back()->set_op(NOP);
   } else {
     list->back()->set_op(RETURN_VALUE);
-    list->back()->set_extra_jump(nullptr);
   }
 }
 
