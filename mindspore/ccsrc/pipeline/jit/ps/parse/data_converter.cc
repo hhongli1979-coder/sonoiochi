@@ -1043,7 +1043,7 @@ ValuePtr ConvertTensor(const py::object &obj) {
   return ObjCast<TensorPtr>(obj);
 }
 
-static TensorPtr ConvertTensorValue(const py::object &obj) {
+TensorPtr ConvertTensorValue(const py::object &obj) {
   // The difference between the new ConvertTensorValue function and the existing ConvertTensor is:
   // If the obj a StubNode, it must be called the WaitValue to convert to a Tensor.
   if (IsStubTensor(obj)) {
