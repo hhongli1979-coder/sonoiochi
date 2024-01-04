@@ -101,18 +101,24 @@ void AsinhGradCpuKernel::SpecialCompute(int64_t start, int64_t end, const T *inp
 
 template <typename T>
 uint32_t AsinhGradCpuKernel::AsinhGradCompute(const CpuKernelContext &ctx) {
+  KERNEL_LOG_DEBUG("start AsinhGradCompute");
   auto in0 = reinterpret_cast<T *>(ctx.Input(0)->GetData());
   auto in1 = reinterpret_cast<T *>(ctx.Input(1)->GetData());
   auto out = reinterpret_cast<T *>(ctx.Output(0)->GetData());
+  KERNEL_LOG_DEBUG("start AsinhGradCompute2");
   if (data_num >= kParallelDataNum) {
+    KERNEL_LOG_DEBUG("start SpecialCompute");
     auto sharder_asinh_grad = [&](int64_t start, int64_t end) { SpecialCompute<T>(start, end, in0, in1, out); };
+    KERNEL_LOG_DEBUG("end SpecialCompute");
     if (max_core_num == 0) {
       KERNEL_LOG_ERROR("max core num could not be 0");
     }
     KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, data_num, data_num / max_core_num, sharder_asinh_grad),
                         "AsinhGrad Compute failed.");
   } else {
+    KERNEL_LOG_DEBUG("start SpecialCompute2");
     SpecialCompute<T>(0, data_num, in0, in1, out);
+    KERNEL_LOG_DEBUG("end SpecialCompute2");
   }
   return KERNEL_STATUS_OK;
 }
