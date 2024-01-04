@@ -25,6 +25,7 @@
 
 namespace mindspore {
 namespace opt {
+constexpr size_t kInputIndex1 = 1;
 bool DropoutGenMaskDepend::Run(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   std::vector<AnfNodePtr> genmasks;
@@ -46,6 +47,21 @@ bool DropoutGenMaskDepend::Run(const FuncGraphPtr &func_graph) {
     MS_LOG(INFO) << "No Dropout Gen Mask.";
     return false;
   }
+
+  auto kernel_graph = func_graph->cast<std::shared_ptr<session::KernelGraph>>();
+  for (auto &mask_node : genmasks) {
+    auto mask_cnode = mask_node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(mask_cnode);
+    auto inputs = mask_cnode->inputs();
+    auto input_node = inputs[kInputIndex1];
+    if (IsValueNode<ValueSequence>(input_node)) {
+      auto tensor_input = CreateTensorInput(kernel_graph, input_node);
+      if (tensor_input != nullptr) {
+        mask_cnode->set_input(kInputIndex1, tensor_input);
+      }
+    }
+  }
+
   for (size_t i = 0; i < nodes_size - 1; ++i) {
     auto this_node = genmasks[i];
     auto next_node = genmasks[i + 1];
