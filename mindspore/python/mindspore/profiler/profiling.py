@@ -22,6 +22,7 @@ import subprocess
 import csv
 from enum import Enum
 import numpy as np
+from typing import List, Optional
 
 from mindspore import log as logger, context
 from mindspore.context import get_auto_parallel_context
@@ -36,6 +37,8 @@ from mindspore.profiler.common.util import get_file_path
 from mindspore.profiler.common.validator.validate_path import validate_and_normalize_path
 from mindspore.profiler.parser.framework_parser import GpuFrameWorkParser, DynamicFrameWorkParser
 from mindspore.profiler.parser.integrator import Integrator, DeviceTarget
+from mindspore.profiler.parser.ascend_trace_view_generator import AscendTraceViewGenerator
+from mindspore.profiler.parser.ascend_analysis.function_event import CANNEvent
 from mindspore.profiler.parser.cpu_gpu_timeline_generator import GpuTimelineGenerator, CpuTimelineGenerator
 from mindspore.profiler.parser.ascend_timeline_generator import AscendTimelineGenerator
 from mindspore.profiler.parser.memory_usage_parser import MemoryUsageParser
@@ -67,6 +70,11 @@ AICORE_METRICS_DICT = {
     5: "MemoryUB",
     -1: "None"
 }
+
+class ModelTraingMode(Enum):
+    PYNATIVE = 0
+    KERNEL_BY_KERNEL = 1
+    UNKNOWN = 2
 
 
 class DeviceSupportParam(Enum):
@@ -1009,6 +1017,20 @@ class Profiler:
             return bool(self._ascend_job_id)
         return False
 
+    def _get_model_trainig_mode(self):
+        """Returns the detailed network training mode"""
+        if context.get_context("mode") == context.PYNATIVE_MODE:
+            return ModelTraingMode.PYNATIVE
+        if context.get_context("mode") == context.GRAPH_MODE:
+            ms_enable_ge = os.environ.get("MS_ENABLE_GE", 0)
+            ms_ge_train = os.environ.get("MS_GE_TRAIN", 0)
+            ms_dev_force_acl = os.environ.get("MS_DEV_FORCE_ACL", 0)
+            graph_op_run = os.environ.get("GRAPH_OP_RUN", 0)
+            if ms_enable_ge and ms_ge_train and ms_dev_force_acl and graph_op_run:
+                return ModelTraingMode.KERNEL_BY_KERNEL
+        return ModelTraingMode.UNKNOWN
+
+
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data."""
         self._rank_size = 1
@@ -1077,7 +1099,7 @@ class Profiler:
             pass
         return points
 
-    def _ascend_op_analyse(self, op_summary, op_statistic, dynamic_status):
+    def _ascend_op_analyse(self, op_summary, op_statistic, dynamic_status, launch_ops: List):
         """
         Ascend graph model hwts analyse.
 
@@ -1104,7 +1126,7 @@ class Profiler:
             else:
                 output_timeline_data_path = None
 
-            op_analyser = AscendOPGenerator(op_summary, op_statistic, dynamic_status)
+            op_analyser = AscendOPGenerator(op_summary, op_statistic, dynamic_status, launch_ops)
             op_analyser.parse()
             op_analyser.write(op_intermediate_detail_path, op_intermediate_type_path,
                               aicpu_intermediate_detail_path, framework_raw_path, output_timeline_data_path)
@@ -1157,7 +1179,7 @@ class Profiler:
         dynamic_parser = DynamicFrameWorkParser(self._output_path, self._rank_id)
         dynamic_parser.write_dynamic_shape_data(op_summary)
 
-    def _ascend_flops_analyse(self, op_summary):
+    def _ascend_flops_analyse(self, op_summary, launch_ops):
         """Get op FLOPs from op_summary, write output_op_flops_x.csv."""
         if len(op_summary.dtype) != 18:
             logger.warning("[Profiler] Can not found cube fops and vector fops data in the op summary.")
@@ -1172,7 +1194,7 @@ class Profiler:
             flops_path = validate_and_normalize_path(flops_path)
             flops_summary_path = validate_and_normalize_path(flops_summary_path)
 
-            flops_analyser = AscendFlopsGenerator(op_summary)
+            flops_analyser = AscendFlopsGenerator(op_summary, launch_ops)
             flops_analyser.parse()
             flops_analyser.write(flops_path, flops_summary_path)
 
@@ -1258,6 +1280,39 @@ class Profiler:
         if context.get_context("mode") == context.PYNATIVE_MODE:
             logger.warning("Pynative mode does not support MSAdvisor analyzer currently.")
 
+    def _ascend_trace_view_analyse(self, source_path: str) -> List[CANNEvent]:
+        """Genearate trace view json file"""
+        if self._get_model_trainig_mode() != ModelTraingMode.KERNEL_BY_KERNEL:
+            return []
+        ascend_trace_view_generator = AscendTraceViewGenerator(source_path, self._rank_id)
+        ascend_trace_view_generator.parse()
+        return ascend_trace_view_generator.kernels
+
+    def _get_kernel_op_map(self, op_summary, kernels: List[CANNEvent]) -> List:
+        """Get the mapping between framework operator and device kernel."""
+        if not kernels:
+            return []
+        kernel_map = {}
+        for kernel in kernels:
+            stream_id = kernel.args.get("Stream Id", 0)
+            kernel_map[(kernel.name, stream_id, str(kernel.ts))] = kernel.parent
+        launch_ops = [None] * len(op_summary)
+        for index, summary in enumerate(op_summary):
+            ts = str(summary['Task Start Time']).strip("\t")
+            stream_id = summary['Stream ID']
+            name = summary['Op Name']
+            launch_op = kernel_map.get((name, stream_id, ts))
+            if not launch_op:
+                logger.error(f"Failed to get launch operator for {name}!")
+                continue
+            launch_ops[index] = launch_op.name
+        return launch_ops
+
+    def _op_summary_us_to_ms(self, op_summary):
+        op_summary['Task Start Time'] = op_summary['Task Start Time'].astype(float) * 1e-3
+        op_summary['Task Duration'] = op_summary['Task Duration'] * 1e-3
+        op_summary['Task Wait Time'] = op_summary['Task Wait Time'] * 1e-3
+
     def _ascend_graph_analyse(self):
         """Ascend graph mode analyse."""
         self._ascend_profiler.finalize()
@@ -1273,7 +1328,10 @@ class Profiler:
         if self._op_time:
             _ascend_graph_msprof_generator(source_path, self._model_iteration_dict)
             op_summary, op_statistic, steptrace = _ascend_graph_msprof_analyse(source_path)
-            self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status)
+            kernels = self._ascend_trace_view_analyse(source_path)
+            launch_ops = self._get_kernel_op_map(op_summary, kernels)
+            self._op_summary_us_to_ms(op_summary)
+            self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status, launch_ops)
             self._ascend_timeline_analyse(op_summary, steptrace)
             graph_ids = np.unique(op_summary['Model ID']).tolist()
             points = self._ascend_fpbp_analyse(op_summary, steptrace)
@@ -1281,7 +1339,7 @@ class Profiler:
                 self._ascend_step_trace_analyse(steptrace)
             if self._dynamic_status:
                 self._ascend_dynamic_net_analyse(op_summary)
-            self._ascend_flops_analyse(op_summary)
+            self._ascend_flops_analyse(op_summary, launch_ops)
             self._ascend_graph_memory_analyse(points)
             self._ascend_graph_cluster_analyse(source_path)
             self._ascend_graph_hccl_analyse(source_path)
@@ -1481,7 +1539,7 @@ class Profiler:
                 device_dir = [dir for dir in os.listdir(self._ascend_job_id) if dir.startswith('device')]
                 info_file_path = get_file_path(os.path.join(self._ascend_job_id, device_dir[0]), "info.json")
                 training_rank_id, _ = self._parse_info_json(info_file_path)
-                self._rank_id = int(training_rank_id)
+                self._rank_id = int(training_rank_id) if int(training_rank_id) >= 0 else self._rank_id
                 return os.path.join(job_id, device_dir[0])
             return job_id
 
