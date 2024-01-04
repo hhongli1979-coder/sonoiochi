@@ -74,6 +74,8 @@ class AclPassImpl {
   STATUS Quantization(const FuncGraphPtr &func_graph);
   STATUS PreQuantization(const FuncGraphPtr &func_graph);
   STATUS PostQuantization(const FuncGraphPtr &func_graph);
+  STATUS PostFullQuantization(const FuncGraphPtr &func_graph);
+  STATUS PostWeightQuantization(const FuncGraphPtr &func_graph);
   STATUS RemoveQuantDtypeCast(const FuncGraphPtr &func_graph);
 
  protected:

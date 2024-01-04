@@ -244,6 +244,7 @@ STATUS KVCacheQuantPass::RunAntiQuantPass(const FuncGraphPtr &func_graph, const 
 
 bool KVCacheQuantPass::Run(const FuncGraphPtr &func_graph) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, false);
+  MS_LOG(INFO) << "Begin to run KVCacheQuantPass";
   auto manager = func_graph->manager();
   MS_CHECK_TRUE_RET(manager != nullptr, false);
   auto status = RunQuantPass(func_graph, manager);

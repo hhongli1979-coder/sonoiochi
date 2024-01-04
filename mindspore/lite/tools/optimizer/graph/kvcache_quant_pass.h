@@ -24,7 +24,7 @@
 namespace mindspore::opt {
 class KVCacheQuantPass : public Pass {
  public:
-  KVCacheQuantPass() : Pass("kvcache_quant_pass") {}
+  KVCacheQuantPass() : Pass("KVCacheQuantPass") {}
   ~KVCacheQuantPass() override = default;
   bool Run(const FuncGraphPtr &func_graph) override;
 
