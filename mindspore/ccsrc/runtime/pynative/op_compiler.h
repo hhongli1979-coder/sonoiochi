@@ -68,6 +68,7 @@ struct OpCompilerInfo {
   std::map<device::DeviceAddressPtr, tensor::TensorPtr> value_map_to_tensor_;
   ExecuteKernelInfoList execute_kernel_list_;
   std::set<device::DeviceAddressPtr> ignore_host_to_device_inputs_;
+  std::unordered_map<size_t, std::pair<size_t, size_t>> graph_input_to_kernel_input;
 };
 using OpCompilerInfoPtr = std::shared_ptr<OpCompilerInfo>;
 
