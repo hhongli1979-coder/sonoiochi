@@ -1062,5 +1062,26 @@ template MS_CORE_API std::optional<ArrayValue<float>> GetArrayValue(const Abstra
 template MS_CORE_API std::optional<ArrayValue<bool>> GetArrayValue(const AbstractBasePtr &abs_base);
 template MS_CORE_API std::optional<ArrayValue<std::string>> GetArrayValue(const AbstractBasePtr &abs_base);
 template MS_CORE_API std::optional<ArrayValue<float16>> GetArrayValue(const AbstractBasePtr &abs_base);
+
+void CheckTensorRank(const PrimitivePtr &primitive, const AbstractBasePtr input_arg, const std::string &arg_name,
+                     const int64_t expected_rank) {
+  MS_EXCEPTION_IF_NULL(input_arg);
+  auto shape_ptr = input_arg->GetShape();
+  MS_EXCEPTION_IF_NULL(shape_ptr);
+  const auto &input_shape = shape_ptr->GetShapeVector();
+  if (expected_rank == 0) {
+    if (MS_LIKELY(!IsDynamic(input_shape))) {
+      MS_CHECK_VALUE(input_shape.size() == LongToSize(expected_rank),
+                     CheckAndConvertUtils::FormatCheckIntegerMsg("rank of " + arg_name, SizeToLong(input_shape.size()),
+                                                                 kEqual, expected_rank, primitive));
+    }
+  } else {
+    if (MS_LIKELY(!IsDynamicRank(input_shape))) {
+      MS_CHECK_VALUE(input_shape.size() == LongToSize(expected_rank),
+                     CheckAndConvertUtils::FormatCheckIntegerMsg("rank of " + arg_name, SizeToLong(input_shape.size()),
+                                                                 kEqual, expected_rank, primitive));
+    }
+  }
+}
 }  // namespace ops
 }  // namespace mindspore
