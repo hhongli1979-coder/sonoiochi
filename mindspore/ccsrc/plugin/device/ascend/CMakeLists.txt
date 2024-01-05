@@ -25,6 +25,7 @@ ${ASCEND_RPATH}:/usr/local/Ascend/ascend-toolkit/latest/opp/built-in/op_impl/ai_
 ${ASCEND_RPATH}:/usr/local/Ascend/latest/opp/built-in/op_impl/ai_core/tbe/op_tiling/lib/linux/aarch64)
 endif()
 
+
 ### cxx api need file ###
 if(ENABLE_ACL)
     include_directories(${GRAPHENGINE_PATH}/ge)
