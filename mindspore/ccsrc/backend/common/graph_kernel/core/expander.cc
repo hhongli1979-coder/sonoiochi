@@ -67,7 +67,8 @@ AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
   if (new_fg == nullptr) {
     return nullptr;
   }
-  AnfNodeWeakPtrList inputs = {NewValueNode(new_fg)};
+  const auto fg_node = NewValueNode(new_fg);
+  AnfNodeWeakPtrList inputs = {fg_node};
   (void)inputs.insert(inputs.end(), cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend());
   return node->func_graph()->NewCNodeWeak(inputs);
 }
