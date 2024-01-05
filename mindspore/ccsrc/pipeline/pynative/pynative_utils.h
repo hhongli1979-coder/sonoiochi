@@ -26,6 +26,7 @@
 #include "kernel/pyboost/op_runner.h"
 #include "kernel/pyboost/op_register.h"
 #include "pipeline/pynative/forward/forward_task.h"
+#include "ir/exec_node.h"
 
 #ifndef MS_UNLIKELY
 #ifdef _MSC_VER
@@ -71,6 +72,7 @@ struct Common {
                                   const std::string &device_target, bool is_dynamic_shape,
                                   mindspore::HashSet<size_t> *input_to_attr_index);
   static ValueNodePtr CreateValueNodeByValue(const ValuePtr &v, const abstract::AbstractBasePtr &abs = nullptr);
+  static VNodePtr CreateVNodeByValue(const ValuePtr &v, const abstract::AbstractBasePtr &abs = nullptr);
   static ValuePtr CreateFakeValueWithoutDeviceAddress(const ValuePtr &value);
   static tensor::TensorPtr CreateFakeTensorWithoutDeviceAddress(const tensor::TensorPtr &tensor);
   static inline bool IsParam(TensorGradType grad_type) {

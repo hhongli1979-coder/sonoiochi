@@ -24,6 +24,7 @@
 #include <memory>
 #include <unordered_map>
 #include "ir/anf.h"
+#include "ir/exec_node.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 
 namespace mindspore {
@@ -31,25 +32,25 @@ namespace expander {
 namespace bprop {
 bool HasBpropExpander(const std::string &prim_name);
 void ClearBpropOpGraphMap();
-using UserType = std::unordered_map<AnfNodePtr, std::vector<std::pair<std::weak_ptr<CNode>, int>>>;
+using UserType = std::unordered_map<AnfNodePtr, std::vector<std::pair<std::weak_ptr<SNode>, int>>>;
 struct UserMap {
   UserType dout_user_;
   UserType tuple_getitem_user_;
 };
 class BpropExpander {
  public:
-  BpropExpander(CNodePtrList *outputs, UserMap *users) : outputs_(outputs), users_(users) {}
+  BpropExpander(SNodePtrList *outputs, UserMap *users) : outputs_(outputs), users_(users) {}
   ~BpropExpander() = default;
-  bool Run(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values = {});
+  bool Run(const SNodePtr &snode, const std::vector<ValuePtr> &input_values = {});
   static const mindspore::HashSet<size_t> &GetUnusedInputs(const string &op_name);
 
  protected:
-  bool RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values);
-  void PostProcess(const CNodePtr &cnode) const;
+  bool RunBprop(const SNodePtr &snode, const std::vector<ValuePtr> &input_values);
+  void PostProcess(const SNodePtr &snode) const;
   void DumpResult(const std::string &name) const;
   NodePtrList input_nodes_;
   NodePtrList output_nodes_;
-  CNodePtrList *outputs_{nullptr};
+  SNodePtrList *outputs_{nullptr};
   UserMap *users_{nullptr};
 };
 

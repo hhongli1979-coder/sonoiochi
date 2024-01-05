@@ -100,8 +100,8 @@ class PynativeIRBuilder : public BpropIRBuilder {
     for (size_t i = 0; i < output_nodes.size(); i++) {
       auto &node = output_nodes[i];
       // A Value node gradient will loss the trace context in pynative, so emit a node. A example is Eye.
-      if (node->isa<ValueNode>() || IsPrimitiveCNode(node->get(), prim::kPrimZerosLike)) {
-        if (node->isa<ValueNode>()) {
+      if (node->isa<VNode>() || IsPrimitiveSNode(node->get(), prim::kPrimZerosLike)) {
+        if (node->isa<VNode>()) {
           auto abs = node->abstract();
           MS_EXCEPTION_IF_NULL(abs);
           if (abs->isa<abstract::AbstractScalar>()) {
@@ -118,14 +118,14 @@ class PynativeIRBuilder : public BpropIRBuilder {
 
  protected:
   NodePtr EmitGetItemValue(const NodePtrList &inputs) {
-    auto real_input = inputs[0]->get<ValueNodePtr>();
+    auto real_input = inputs[0]->get<VNodePtr>();
     if (real_input != nullptr) {
       auto real_input_value = real_input->value()->cast<ValueSequeuePtr>();
       if (real_input_value != nullptr) {
-        auto item_idx = GetValue<int64_t>(inputs[1]->get<ValueNodePtr>()->value());
-        auto valuenode = NewValueNode((*real_input_value)[item_idx]);
-        valuenode->set_abstract(valuenode->value()->ToAbstract());
-        return NewNode(valuenode);
+        auto item_idx = GetValue<int64_t>(inputs[1]->get<VNodePtr>()->value());
+        auto vnode = NewVNode((*real_input_value)[item_idx]);
+        vnode->set_abstract(vnode->value()->ToAbstract());
+        return NewNode(vnode);
       }
     }
     return nullptr;
@@ -143,21 +143,20 @@ class PynativeIRBuilder : public BpropIRBuilder {
         return getitem_value;
       }
     }
-    AnfNodePtrList cnode_inputs{NewValueNode(prim)};
-    cnode_inputs.reserve(inputs.size() + 1);
-    (void)std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(cnode_inputs),
+    AnfNodePtrList snode_inputs;
+    snode_inputs.reserve(inputs.size());
+    (void)std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(snode_inputs),
                          [](const NodePtr &inp) { return inp->get(); });
-    // PyNative use kernel graph construct bprop graph, which indicate func_graph_ here is kernel graph;
-    // And, use kernel graph create cnode will do PostNewCNode which is not necessary
-    auto cnode = func_graph_->isa<KernelGraph>() ? func_graph_->FuncGraph::NewCNode(cnode_inputs)
-                                                 : func_graph_->NewCNode(cnode_inputs);
+    auto snode = NewSNode(prim, std::move(snode_inputs), func_graph_);
     if (scope_ != nullptr) {
-      cnode->set_scope(scope_);
+      snode->set_scope(scope_);
     }
 
-    auto node = NewNode(cnode->cast<AnfNodePtr>());
+    auto node = NewNode(snode->cast<AnfNodePtr>());
+    //to do
     if (need_infer_) {
-      auto value_depend = abstract::GetValueDependArgIndices(cnode);
+      // auto value_depend = abstract::GetValueDependArgIndices(snode);
+      std::set<int64_t> value_depend;
       if (!value_depend.empty()) {
         for (auto idx : value_depend) {
           size_t i = LongToSize(idx);
@@ -174,16 +173,16 @@ class PynativeIRBuilder : public BpropIRBuilder {
       infer_->Infer(node);
     }
     // record the users
-    for (size_t i = 1; i < cnode_inputs.size(); i++) {
-      auto &inp = cnode_inputs[i];
-      if (inp == dout_ || inp->isa<Parameter>()) {
-        (void)users_->dout_user_[inp].emplace_back(cnode, i);
-      } else if (IsPrimitiveCNode(inp, prim::kPrimTupleGetItem)) {
+    for (size_t i = 0; i < snode_inputs.size(); i++) {
+      auto &inp = snode_inputs[i];
+      if (inp == dout_ || inp->isa<PNode>()) {
+        (void)users_->dout_user_[inp].emplace_back(snode, i);
+      } else if (IsPrimitiveSNode(inp, prim::kPrimTupleGetItem)) {
         // record the dout's successor getitem's users
-        auto getitem = inp->cast<CNodePtr>();
+        auto getitem = inp->cast<SNodePtr>();
         auto real_input = getitem->input(kIndex1);
         if (real_input == dout_) {
-          (void)users_->tuple_getitem_user_[inp].emplace_back(cnode, i);
+          (void)users_->tuple_getitem_user_[inp].emplace_back(snode, i);
         }
       }
     }
@@ -312,14 +311,15 @@ class PynativeIRBuilderWithCache : public PynativeIRBuilder {
 
 void ClearBpropOpGraphMap() { PynativeIRBuilderWithCache ::bprop_op_graph_map.clear(); }
 
-bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values) {
-  MS_EXCEPTION_IF_NULL(cnode);
-  MS_LOG(DEBUG) << "Begin building bprop for " << cnode->fullname_with_scope();
+bool BpropExpander::Run(const SNodePtr &snode, const std::vector<ValuePtr> &input_values) {
+  MS_EXCEPTION_IF_NULL(snode);
+  MS_LOG(DEBUG) << "Begin building bprop for " << snode->fullname_with_scope();
   bool ret = true;
   if (outputs_ != nullptr) {
     outputs_->clear();
   }
-  auto node_name = AnfUtils::GetCNodeName(cnode);
+  // to do
+  auto node_name = snode->primitive()->name();
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeGradExpander,
                                      node_name, true);
   if (OpEnvManager::UsePyBprop(node_name)) {
@@ -327,7 +327,7 @@ bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &inpu
     return false;
   }
   try {
-    ret = RunBprop(cnode, input_values);
+    ret = RunBprop(snode, input_values);
   } catch (const ShapeCalcException &e) {
     MS_LOG(INFO) << "Bprop \"" << node_name << "\" encounter a problem: [" << e.what()
                  << "]. python bprop will be used.";
@@ -339,7 +339,7 @@ bool BpropExpander::Run(const CNodePtr &cnode, const std::vector<ValuePtr> &inpu
     MS_LOG(ERROR) << "Bprop \"" << node_name << "\" encounter a problem: [" << e.what() << "]";
     std::rethrow_exception(std::current_exception());
   }
-  MS_LOG(DEBUG) << "Finish building bprop for " << cnode->fullname_with_scope();
+  MS_LOG(DEBUG) << "Finish building bprop for " << snode->fullname_with_scope();
   return ret;
 }
 
@@ -353,20 +353,20 @@ const mindspore::HashSet<size_t> &BpropExpander::GetUnusedInputs(const string &o
   return handle->unused_inputs;
 }
 
-bool BpropExpander::RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> &input_values) {
+bool BpropExpander::RunBprop(const SNodePtr &snode, const std::vector<ValuePtr> &input_values) {
   static const bool cache_env = (common::GetEnv("MS_DEV_DISABLE_BPROP_CACHE") != "on");
-  const auto prim = GetCNodePrimitive(cnode);
+  const auto prim = snode->primitive();
   const auto name = prim->name();
   std::shared_ptr<PynativeIRBuilder> ir_builder;
   if (cache_env) {
-    ir_builder = std::make_shared<PynativeIRBuilderWithCache>(prim, cnode->func_graph(), std::make_shared<CppInfer>(),
-                                                              users_, cnode->inputs().back());
+    ir_builder = std::make_shared<PynativeIRBuilderWithCache>(prim, snode->func_graph(), std::make_shared<CppInfer>(),
+                                                              users_, snode->inputs().back());
   } else {
-    ir_builder = std::make_shared<PynativeIRBuilder>(prim, cnode->func_graph(), std::make_shared<CppInfer>(), users_,
-                                                     cnode->inputs().back());
+    ir_builder = std::make_shared<PynativeIRBuilder>(prim, snode->func_graph(), std::make_shared<CppInfer>(), users_,
+                                                     snode->inputs().back());
   }
-  input_nodes_.reserve(cnode->size());
-  (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(input_nodes_),
+  input_nodes_.reserve(snode->size());
+  (void)std::transform(snode->inputs().cbegin(), snode->inputs().cend(), std::back_inserter(input_nodes_),
                        [&ir_builder](const AnfNodePtr &no) { return std::make_shared<Node>(no, ir_builder.get()); });
   mindspore::HashMap<std::string, ValuePtr> attrs;
   {
@@ -383,21 +383,22 @@ bool BpropExpander::RunBprop(const CNodePtr &cnode, const std::vector<ValuePtr> 
     MS_LOG(DEBUG) << "The output nodes of bprop function [" << name << "] is empty.";
     return false;
   }
-  PostProcess(cnode);
+  PostProcess(snode);
+  // to do
   DumpResult(name);
   return true;
 }
 
-void BpropExpander::PostProcess(const CNodePtr &cnode) const {
+void BpropExpander::PostProcess(const SNodePtr &snode) const {
   outputs_->reserve(output_nodes_.size());
   constexpr const size_t num_out_and_dout = 2;
   if (output_nodes_.size() + num_out_and_dout != input_nodes_.size()) {
-    MS_LOG(EXCEPTION) << "For bprop [" << AnfUtils::GetCNodeName(cnode)
+    MS_LOG(EXCEPTION) << "For bprop [" << snode->primitive()->name()
                       << "], the output size should be equal to input size (exclude out and dout), but got "
                       << output_nodes_.size() << " vs " << (input_nodes_.size() - num_out_and_dout);
   }
   for (size_t i = 0; i < output_nodes_.size(); i++) {
-    (void)outputs_->emplace_back(output_nodes_[i]->get<CNodePtr>());
+    (void)outputs_->emplace_back(output_nodes_[i]->get<SNodePtr>());
   }
 }
 
@@ -415,7 +416,8 @@ void BpropExpander::DumpResult(const std::string &name) const {
     node_map[inp->get()] = p;
   }
   std::queue<CNodePtr> que;
-  (void)std::for_each(outputs_->cbegin(), outputs_->cend(), [&que](const CNodePtr &cnode) { que.push(cnode); });
+  // to do
+  //(void)std::for_each(outputs_->cbegin(), outputs_->cend(), [&que](const CNodePtr &cnode) { que.push(cnode); });
 
   while (!que.empty()) {
     auto node = que.front();
@@ -449,11 +451,11 @@ void BpropExpander::DumpResult(const std::string &name) const {
   } else {
     AnfNodePtrList new_outputs{NewValueNode(prim::kPrimMakeTuple)};
     AbstractBasePtrList abs;
-    (void)std::transform(outputs_->cbegin(), outputs_->cend(), std::back_inserter(new_outputs),
-                         [&node_map, &abs](const CNodePtr &node) {
-                           abs.push_back(node->abstract());
-                           return node_map[node];
-                         });
+//    (void)std::transform(outputs_->cbegin(), outputs_->cend(), std::back_inserter(new_outputs),
+//                         [&node_map, &abs](const CNodePtr &node) {
+//                           abs.push_back(node->abstract());
+//                           return node_map[node];
+//                         });
     auto mt = fg->NewCNode(new_outputs);
     mt->set_abstract(std::make_shared<abstract::AbstractTuple>(abs));
     fg->set_output(mt);

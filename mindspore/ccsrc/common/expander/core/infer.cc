@@ -68,6 +68,45 @@ void CppInfer::InferAnfnode(const AnfNodePtr &anfnode) const {
   cnode->set_abstract(infer_impl.InferShapeAndType(nullptr, prim, abs_list));
 }
 
+void CppInfer::InferSNode(const AnfNodePtr &anfnode) const {
+  if (anfnode->isa<VNode>()) {
+    anfnode->set_abstract(anfnode->cast<VNodePtr>()->value()->ToAbstract());
+    return;
+  }
+  auto snode = anfnode->cast<SNodePtr>();
+  MS_EXCEPTION_IF_NULL(snode);
+  auto prim = snode->primitive();
+  MS_EXCEPTION_IF_NULL(prim);
+  AbstractBasePtrList abs_list;
+  abs_list.reserve(snode->size());
+  (void)std::transform(snode->inputs().cbegin(), snode->inputs().cend(), std::back_inserter(abs_list),
+                       [](const AnfNodePtr &node) {
+                         const auto &abs = node->abstract();
+                         if (abs == nullptr) {
+                           MS_EXCEPTION_IF_CHECK_FAIL(node->isa<ValueNode>(), node->ToString() + " has no abstract");
+                           return node->cast<ValueNodePtr>()->value()->ToAbstract();
+                         }
+                         return abs;
+                       });
+
+  auto abstract_optional = abstract::InferAbstractByFuncImpl(prim, abs_list);
+  if (abstract_optional.has_value()) {
+    snode->set_abstract(abstract_optional.value());
+    return;
+  }
+
+  auto &infer_impl = CppInfer::infer_impl_cache()[prim];
+  if (infer_impl.Get() == nullptr) {
+    auto found = abstract::GetPrimitiveInferImpl(prim);
+    if (found.has_value() && found.value().IsImplInferShapeAndType()) {
+      infer_impl = found.value();
+    } else {
+      MS_LOG(EXCEPTION) << "The infer function of [" << prim->name() << "] is not defined.";
+    }
+  }
+  snode->set_abstract(infer_impl.InferShapeAndType(nullptr, prim, abs_list));
+}
+
 BaseShapePtr CppInfer::GetShape(const NodePtr &node) {
   auto abs = GetAbstract(node);
   MS_EXCEPTION_IF_NULL(abs);

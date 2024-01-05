@@ -24,6 +24,7 @@
 #include <string>
 #include <tuple>
 #include "ir/anf.h"
+#include "ir/exec_node.h"
 #include "ir/func_graph.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pipeline/pynative/base.h"
@@ -51,21 +52,37 @@ struct GradAttr {
   bool weight_param_is_tuple;
 };
 
+struct GradientWithIndex {
+  GradientWithIndex(size_t output_index, AnfNodePtr din) : output_index(output_index), din(std::move(din)) {}
+  size_t output_index;
+  AnfNodePtr din;
+};
+
 class VariableAdjoint;
 class FunctionNode {
  public:
-  FunctionNode(KernelGraphPtr tape, const AnfNodePtr &dout)
-      : tape_(std::move(tape)), accumulate_dout_(dout), fake_dout_(dout) {}
-  void AddNextEdge(const std::shared_ptr<VariableAdjoint> &next_variable, const AnfNodePtr &din);
-  void UpdateAccumulativeDout(const AnfNodePtr &new_dout);
-  const std::vector<std::pair<std::shared_ptr<VariableAdjoint>, AnfNodePtr>> &next_edges() const { return next_edges_; }
+  FunctionNode(KernelGraphPtr tape, const AnfNodePtr &dout, ValuePtr out_value)
+      : tape_(std::move(tape)), accumulate_dout_(nullptr), fake_dout_(dout), out_value_(std::move(out_value)) {}
+  void AddNextEdge(const std::shared_ptr<VariableAdjoint> &next_variable, const GradientWithIndex &din_pair);
+  void UpdateAccumulativeDout(const GradientWithIndex &din_pair, bool is_align);
+  void SetAccumulateDoutAlign(const GradientWithIndex &gradient, bool is_align);
+  AnfNodePtr AlignShape(const ValuePtr &out_value, const GradientWithIndex &din_pair, size_t &seq_idx);
+  [[nodiscard]] const std::vector<std::pair<std::shared_ptr<VariableAdjoint>, GradientWithIndex>> &next_edges() const {
+    return next_edges_;
+  }
   const KernelGraphPtr &tape() { return tape_; }
-  const AnfNodePtr &accumulate_dout() const { return accumulate_dout_; }
+  [[nodiscard]] const AnfNodePtr &accumulate_dout() const { return accumulate_dout_; }
   void set_accumulate_dout(const AnfNodePtr &accumulate_dout) { accumulate_dout_ = accumulate_dout; }
   void ReplaceEdges();
-  const AnfNodePtr &fake_dout() const { return fake_dout_; }
+  void GenerateExecNodes();
+  [[nodiscard]] const AnfNodePtr &fake_dout() const { return fake_dout_; }
+  [[nodiscard]] ValuePtr out_value() const { return out_value_; }
+  std::vector<std::vector<tensor::TensorPtr>> Apply(const std::vector<tensor::TensorPtr> &grad);
+  const std::vector<AnfNodePtr> &exec_nodes() { return exec_nodes_; }
 
  private:
+  AnfNodePtr HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node, size_t &seq_index,
+                      size_t output_index);
   AnfNodePtr HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node);
   // Bprop func graph
   const KernelGraphPtr tape_;
@@ -73,8 +90,12 @@ class FunctionNode {
   AnfNodePtr accumulate_dout_;
   // First we generate a fake dout
   const AnfNodePtr fake_dout_;
-  // The pair.first is a variable, pair.second is dout of variable
-  std::vector<std::pair<std::shared_ptr<VariableAdjoint>, AnfNodePtr>> next_edges_;
+  // op output
+  ValuePtr out_value_{nullptr};
+  // The pair.first is a variable, pair.second is pair <seq_index, dout> of variable, seq_index is op output index.
+  std::vector<std::pair<std::shared_ptr<VariableAdjoint>, GradientWithIndex>> next_edges_;
+  // Bprop of execution order.
+  std::vector <AnfNodePtr> exec_nodes_;
   // Replace next_edges where din == dout in brprop function
   std::vector<int> need_replace_edges_;
 };
@@ -84,11 +105,8 @@ using FunctionNodePtr = std::shared_ptr<FunctionNode>;
 class VariableAdjoint {
  public:
   VariableAdjoint() = default;
-  VariableAdjoint(FunctionNodePtr fn, ValuePtr out_value, bool is_leaf = false)
-      : fn_(std::move(fn)), out_value_(std::move(out_value)), is_leaf_(is_leaf) {}
-
-  ValuePtr out_value() const { return out_value_; }
-  FunctionNodePtr fn() const { return fn_; }
+  explicit VariableAdjoint(FunctionNodePtr fn, bool is_leaf = false) : fn_(std::move(fn)), is_leaf_(is_leaf) {}
+  const FunctionNodePtr &fn() const { return fn_; }
   const string &fake_prim_name() const { return fake_prim_name_; }
   void set_fake_prim_name(const string &fake_prim_name) { fake_prim_name_ = fake_prim_name; }
   bool is_fake_bprop() const { return is_fake_bprop_; }
@@ -99,17 +117,22 @@ class VariableAdjoint {
   void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; }
   bool is_leaf() const { return is_leaf_; }
   void set_is_leaf(bool is_leaf) { is_leaf_ = is_leaf; }
+  tensor::TensorPtr grad() { return grad_; }
+  void set_grad(const tensor::TensorPtr &grad) { grad_ = grad; }
   AnfNodePtr k_node() const { return k_node_; }
   void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
   AnfNodePtr RealDout();
   std::string ToString() const;
 
  private:
+  // Only leaf node has grad_.
+  tensor::TensorPtr grad_;
   // Abstract bprop function
   FunctionNodePtr fn_{nullptr};
-  ValuePtr out_value_{nullptr};
   // If node has not bprop, we record its prim name
   std::string fake_prim_name_;
+  // K mapped cnode for primal CNode; primal CNode is owned by primal funcgraph, this is owned by tape_;
+  AnfNodePtr k_node_{nullptr};
   // Record this node is a fake bprop
   bool is_fake_bprop_{false};
   // Flag to judge need to propagrate
@@ -118,8 +141,6 @@ class VariableAdjoint {
   bool is_need_grad_{true};
   // Flag the variable is a leaf in bprop.
   bool is_leaf_{false};
-  // K mapped cnode for primal CNode; primal CNode is owned by primal funcgraph, this is owned by tape_;
-  AnfNodePtr k_node_{nullptr};
 };
 using VariableAdjointPtr = std::shared_ptr<VariableAdjoint>;
 using expander::bprop::UserType;
@@ -139,7 +160,7 @@ struct AdParam {
   // Record cnode's input map for tape_
   expander::bprop::UserMap users_;
   UserType reverse_users_;
-  std::vector<std::tuple<AnfNodePtr, CNodePtr, size_t>> lazy_user_data_;
+  std::vector<std::tuple<AnfNodePtr, SNodePtr, size_t>> lazy_user_data_;
 };
 using AdParamPtr = std::shared_ptr<AdParam>;
 
@@ -164,8 +185,8 @@ class AutoGradCellImpl {
   }
   // Input node is user cnode one of input, index is user input index
   // User->input(index) is input node
-  void AddUser(const AnfNodePtr &input, const CNodePtr &user, size_t index);
-  void AddReverseUser(const AnfNodePtr &input, const CNodePtr &user, size_t index);
+  void AddUser(const AnfNodePtr &input, const SNodePtr &user, size_t index);
+  void AddReverseUser(const AnfNodePtr &input, const SNodePtr &user, size_t index);
   inline bool grad_by_value() { return grad_by_value_; }
 
  private:
@@ -186,14 +207,14 @@ class AutoGradCellImpl {
   void ProcessMetaFuncGraphOp(const GradParamPtr &grad_param, const PrimitivePtr &prim, const CNodePtr &cnode,
                               const ValuePtrList &op_args, const ValuePtr &out);
   // Construct input as cnode for expander
-  CNodePtr ConstructBpropGraphInput(const GradParamPtr &grad_param, const AnfNodePtr &dout,
+  SNodePtr ConstructBpropGraphInput(const GradParamPtr &grad_param, const AnfNodePtr &dout,
                                     const VariableAdjointPtr &variable_adjoint, bool is_custom_prim);
   void PrepareGradCNodeInputs(const PrimitivePtr &prim, const CNodePtr &cnode, ValuePtrList *inputs_value,
                               AnfNodePtrList *cnode_inputs);
   // Back propagate for one node;
-  void UpdateNextEdgesAsync(const VariableAdjointPtr &variable, const std::vector<CNodePtr> &dins,
+  void UpdateNextEdgesAsync(const VariableAdjointPtr &variable, const std::vector<SNodePtr> &dins,
                             const GradParamPtr &grad_param);
-  void UpdateNextEdges(const VariableAdjointPtr &variable, const std::vector<CNodePtr> &dins,
+  void UpdateNextEdges(const VariableAdjointPtr &variable, const std::vector<SNodePtr> &dins,
                        const ValuePtrList &inputs_value, const abstract::AbstractBasePtrList &abs,
                        const string &op_name = "");
   void UpdateNextEdge(const FunctionNodePtr &fn, const AnfNodePtr &din, const ValuePtr &input_arg,
@@ -201,17 +222,17 @@ class AutoGradCellImpl {
 
   AbstractBasePtr BuildForwardLastNode();
   // Add parameter(weights) to anfnode_to_variable_adjoint_
-  ParameterPtr CreateTapeParameter(const tensor::TensorPtr &tensor, const abstract::AbstractBasePtr &abs);
-  ParameterPtr AddParameterNode(const tensor::TensorPtr &tensor, const abstract::AbstractBasePtr &abs);
+  PNodePtr CreateTapeParameter(const tensor::TensorPtr &tensor, const abstract::AbstractBasePtr &abs) const;
+  PNodePtr AddParameterNode(const tensor::TensorPtr &tensor, const abstract::AbstractBasePtr &abs);
   AnfNodePtr MapParameter(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
-  ParameterPtr ExtractParameter(const tensor::TensorPtr &tensor) const;
+  PNodePtr ExtractParameter(const tensor::TensorPtr &tensor) const;
   AnfNodePtrList ExtractParamters(const tensor::TensorPtrList &weights) const;
   void UpdateSensParameter(const ValuePtr &value);
   AnfNodePtr TraceShape(const FunctionNodePtr &fn, const ValuePtr &out_value, const abstract::AbstractBasePtr &out_abs,
                         const tensor::TensorPtr &input_tensor, const AnfNodePtr &din);
-  void BuildBPropCutCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
-  void BuildCustomBpropCNode(const CNodePtr &cnode, const PrimitivePtr &prim, std::vector<CNodePtr> *outputs);
-  void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs) const;
+  void BuildBPropCutCNode(const SNodePtr &snode, const PrimitivePtr &prim, std::vector<SNodePtr> *outputs);
+  void BuildCustomBpropCNode(const SNodePtr &snode, const PrimitivePtr &prim, std::vector<SNodePtr> *outputs);
+  void BuildFakeBpropCNode(const SNodePtr &snode, std::vector<SNodePtr> *outputs) const;
   // Replace input or weights parameter from primal funcgraph to parameters of tape_;
   void ReplacePrimalParameter(bool has_sens_arg);
   void UpdateTapeParameter(const tensor::TensorPtr &tensor);
@@ -229,9 +250,9 @@ class AutoGradCellImpl {
   AnfNodePtr GetGradNodeByIndex(const tensor::TensorPtr &tensor);
   AnfNodePtr GetInputGrad(bool grad_all_inputs, bool get_by_position, const std::vector<size_t> &grad_position);
   AnfNodePtr GetWeightGrad(bool grad_weights, const tensor::TensorPtrList &weights, bool weight_param_is_tuple);
-  void LazyAddUser(const AnfNodePtr &node, const CNodePtr &user, size_t index);
+  void LazyAddUser(const AnfNodePtr &node, const SNodePtr &user, size_t index);
   void UpdateLazyUser();
-  void AddTupleGetItemUser(const AnfNodePtr &input, const CNodePtr &user, size_t index);
+  void AddTupleGetItemUser(const AnfNodePtr &input, const SNodePtr &user, size_t index);
   void Replace(const AnfNodePtr &old_node, const AnfNodePtr &new_node, UserType *user, bool need_update = false);
   // To elimate tuplegetitem cnode
   void ElimateTupleGetItem();

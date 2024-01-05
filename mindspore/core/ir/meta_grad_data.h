@@ -22,7 +22,7 @@
 #include <map>
 #include <vector>
 #include <string>
-#include "ir/anf.h"
+#include "ir/exec_node.h"
 
 namespace mindspore {
 namespace pynative {
@@ -48,31 +48,35 @@ enum class TensorGradType {
 class AutoGradMetaData {
  public:
   AutoGradMetaData() = default;
-  AutoGradMetaData(const VariableAdjointPtr &variable, const ParameterPtr &parameter,
+  AutoGradMetaData(const VariableAdjointPtr &variable, const PNodePtr &parameter,
                    const pynative::TensorGradType &grad_type = pynative::TensorGradType::kConstant)
       : variable_(variable), parameter_(parameter), grad_type_(grad_type) {}
   VariableAdjointPtr variable() const { return variable_.lock(); }
   void set_variable(const VariableAdjointPtr &variable) { variable_ = variable; }
-  ParameterPtr parameter() const { return parameter_.lock(); }
-  void set_parameter(const ParameterPtr &parameter) { parameter_ = parameter; }
+  PNodePtr parameter() const { return parameter_.lock(); }
+  void set_parameter(const PNodePtr &parameter) { parameter_ = parameter; }
   void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
   AnfNodePtr k_node() const { return k_node_.lock(); }
   pynative::TensorGradType grad_type() const { return grad_type_; }
   void set_grad_type(const pynative::TensorGradType &grad_type) { grad_type_ = grad_type; }
   size_t op_index() const { return op_index_; }
   void set_op_index(size_t op_index) { op_index_ = op_index; }
+  size_t output_index() const { return output_index_; }
+  void set_output_index(size_t output_index) { output_index_ = output_index; }
 
  private:
   // Weakptr for variable, to avoid circular reference
   VariableAdjointWeakPtr variable_;
   // Weakptr to hold ir parameter of input or parameter
-  ParameterWeakPtr parameter_;
+  PNodeWeakPtr parameter_;
   // Weakptr to k_node for tensor
   AnfNodeWeakPtr k_node_;
   // Type of grad tensor
   pynative::TensorGradType grad_type_;
   // Optional for op output, represent index of op in execute order.
   size_t op_index_{0};
+  // Index of outputs tensors.
+  size_t output_index_{0};
 };
 using AutoGradMetaDataPtr = std::shared_ptr<AutoGradMetaData>;
 }  // namespace mindspore
