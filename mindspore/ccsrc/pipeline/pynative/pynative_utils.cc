@@ -994,6 +994,16 @@ inline void PrintTypeError(const ops::OpDefPtr &op_def, const py::list &op_input
   MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
 }
 
+inline bool IsSupportTensorCast(const std::vector<ops::OP_DTYPE> &cast_types) {
+  for (const auto &type : cast_types) {
+    if (type == ops::DT_TENSOR) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs, bool stub,
                          const FrontendOpRunInfoPtr &op_run_info) {
   size_t input_size = op_inputs.size();
@@ -1032,6 +1042,29 @@ void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs,
           op_run_info->op_grad_info->input_value[i] = value;
           op_run_info->source_type[i] = cast_dtype;
           break;
+        }
+      }
+
+      if (value == nullptr && IsSupportTensorCast(op_arg.cast_dtype_)) {
+        auto tensor = parse::ConvertTensorValue(op_inputs[i]);
+        auto PrintVectorFunc = [](const ShapeVector &shape) -> std::string {
+          std::stringstream ss;
+          ss << "[";
+          for (size_t i = 0; i < shape.size(); i++) {
+            if (i != 0) {
+              ss << ", " << shape[i];
+            } else {
+              ss << shape[i];
+            }
+          }
+          ss << "]";
+          return ss.str();
+        };
+        if (tensor != nullptr) {
+          MS_EXCEPTION(TypeError) << "For " << op_def->name_ << ", the " << i << "'th input is a Tensor whose shape is "
+                                  << PrintVectorFunc(tensor->shape()) << " and dtype is ["
+                                  << TypeIdToString(tensor->data_type()) << "], which can't be converted to "
+                                  << ops::EnumToString(op_arg.arg_dtype_) << ".";
         }
       }
     }
