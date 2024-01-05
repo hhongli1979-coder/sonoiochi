@@ -2074,7 +2074,8 @@ class HuberLoss(LossBase):
             The value must be positive. Default: ``1.0`` .
 
     Inputs:
-        - **logits** (Tensor) - Predicted value, Tensor of any dimension. The data type must be float16 or float32.
+        - **logits** (Tensor) - Predicted value, Tensor of any dimension. The data type must be float16, float32 or
+          float64.
         - **labels** (Tensor) - Target value, same dtype and shape as the `logits` in common cases.
           However, it supports the shape of `logits` is different from the shape of `labels`
           and they should be broadcasted to each other.
@@ -2084,7 +2085,7 @@ class HuberLoss(LossBase):
         Otherwise, a scalar value will be returned.
 
     Raises:
-        TypeError: If data type of `logits` or `labels` is neither float16 nor float32.
+        TypeError: If data type of `logits` or `labels` is not float16, float32 or float64.
         TypeError: If data type of `logits` or `labels` are not the same.
         TypeError: If dtype of `delta` is neither float nor int.
         ValueError: If `delta` is less than or equal to 0.
