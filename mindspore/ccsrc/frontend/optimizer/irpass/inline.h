@@ -227,7 +227,9 @@ class InlinerBase : public AnfVisitor {
     MS_EXCEPTION_IF_NULL(mng);
     ReplaceParams(mng, args, fg);
     auto out_node = fg->output();
-    mng->MoveAllCNodeDropGraph(fg, node->func_graph(), node, inputs[0]->scope(), pipeline::GetJitLevel() == "O0");
+    const auto update_debug_info =
+      pipeline::GetJitLevel() == "O0" || MsContext::GetInstance()->GetSaveGraphsLevel() > 0;
+    mng->MoveAllCNodeDropGraph(fg, node->func_graph(), node, inputs[0]->scope(), update_debug_info);
     return out_node;
   }
 
