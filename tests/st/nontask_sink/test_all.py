@@ -58,3 +58,31 @@ def test_hccl_barrier():
     """
     return_code = os.system("mpirun --allow-run-as-root -n 8 pytest -s test_barrier.py")
     assert return_code == 0
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_hccl_scatter():
+    """
+    Feature: mpi run 4P case of 'Scatter' communication operator.
+    Description: mpi run 4P case of 'Scatter' communication operator.
+    Expectation: success
+    """
+    return_code = os.system("mpirun --allow-run-as-root -n 4 pytest -s test_collective_scatter.py")
+    assert return_code == 0
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+def test_hccl_gather():
+    """
+    Feature: mpi run 4P case of 'Gather' communication operator.
+    Description: mpi run 4P case of 'Gather' communication operator.
+    Expectation: success
+    """
+    return_code = os.system("mpirun --allow-run-as-root -n 4 pytest -s test_collective_gather.py")
+    assert return_code == 0
