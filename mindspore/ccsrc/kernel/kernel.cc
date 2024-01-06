@@ -29,8 +29,6 @@
 namespace mindspore {
 namespace kernel {
 constexpr int64_t kInvalidShape = -2;
-// Static mutex used to Used to ensure that all KernelTensor objects securely create the KernelHostInfo member variable.
-static std::mutex kernel_host_info_mutex;
 
 namespace {
 using ShapeTransposeFunc = std::function<void(const ShapeVector *, ShapeVector *)>;
@@ -165,7 +163,6 @@ KernelTensor::KernelTensor(const KernelTensor &other) {
 
 inline void KernelTensor::CheckHostInfoValid() {
   if (MS_UNLIKELY(!host_info_)) {
-    std::lock_guard<std::mutex> lock(kernel_host_info_mutex);
     host_info_ = std::make_unique<KernelHostInfo>();
   }
 }
