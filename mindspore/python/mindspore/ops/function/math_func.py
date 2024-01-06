@@ -1902,7 +1902,7 @@ def sgn(input):
         return ops.sign(input)
     modulus = ops.ComplexAbs()(input)
     zeros_mask = modulus.equal(0)
-    non_zero_modulus = ops.masked_fill(modulus, zeros_mask, 1)
+    non_zero_modulus = ops.masked_fill(modulus, zeros_mask, ops.cast(1, modulus.dtype))
     zeros_modulus = ops.zeros_like(non_zero_modulus)
     complex_modulus = ops.Complex()(non_zero_modulus, zeros_modulus)
     res = input / complex_modulus
@@ -11476,7 +11476,7 @@ def nansum(input, axis=None, keepdims=False, *, dtype=None):
     if input.dtype == mstype.bool_:
         input = input.astype(mstype.int64)
     is_nan = isnan_(input)
-    input = ops.masked_fill(input, is_nan, 0)
+    input = ops.masked_fill(input, is_nan, ops.cast(0, input.dtype))
     input = _get_cache_prim(P.ReduceSum)(keepdims)(input, axis)
     if dtype is not None and input.dtype != dtype:
         input = input.astype(dtype)
