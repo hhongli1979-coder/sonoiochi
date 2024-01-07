@@ -396,23 +396,6 @@ bool Common::IsTensor(const ValuePtr &v, bool include_sequence) {
   return v->isa<tensor::Tensor>() || v->isa<tensor::MetaSparseTensor>();
 }
 
-bool Common::ExistTensor(const ValuePtr &value) {
-  if (value->isa<tensor::Tensor>()) {
-    return true;
-  } else if (value->isa<ValueSequence>()) {
-    bool is_exist = false;
-    auto seq = value->cast<ValueSequencePtr>();
-    for (const auto &val : seq->value()) {
-      is_exist = is_exist || ExistTensor(val);
-      if (is_exist) {
-        return true;
-      }
-    }
-    return is_exist;
-  }
-  return false;
-}
-
 bool Common::IsControlFlowGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   return !func_graph->func_graphs_used_total().empty();
@@ -831,6 +814,9 @@ void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position)
   auto make_tuple_param = bprop_graph->NewCNode(make_tuple);
   make_tuple_param->set_abstract(target_abstract);
   auto manager = bprop_graph->manager();
+  if (manager == nullptr) {
+    manager = MakeManager({bprop_graph}, false);
+  }
   MS_EXCEPTION_IF_NULL(manager);
   auto tr = manager->Transact();
   (void)tr.Replace(target_param, make_tuple_param);
@@ -884,6 +870,16 @@ void Common::FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph) {
     cnode->set_forward(nullptr, "");
   }
   func_graph->ClearUsedForwardNodes();
+}
+
+size_t Common::GetValueSize(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (v->isa<tensor::Tensor>()) {
+    return 1;
+  } else if (v->isa<ValueSequence>()) {
+    return v->cast<ValueSequencePtr>()->size();
+  }
+  return 0;
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
@@ -1019,6 +1015,39 @@ std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
   std::stringstream ss;
   ss << obj.get_type();
   return ss.str();
+}
+
+void PyParser::PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &op_inputs, size_t idx) {
+  auto const &op_arg = op_def->args_[idx];
+  bool is_suppport_tensor_cast = std::any_of(op_arg.cast_dtype_.begin(), op_arg.cast_dtype_.end(),
+                                             [](const auto &type) { return type == ops::DT_TENSOR; });
+  if (is_suppport_tensor_cast) {
+    auto tensor = parse::ConvertTensorValue(op_inputs[idx]);
+    auto PrintVectorFunc = [](const ShapeVector &shape) -> std::string {
+      std::stringstream ss;
+      ss << "[";
+      for (size_t i = 0; i < shape.size(); i++) {
+        if (i != 0) {
+          ss << ", " << shape[i];
+        } else {
+          ss << shape[i];
+        }
+      }
+      ss << "]";
+      return ss.str();
+    };
+    if (tensor != nullptr) {
+      MS_EXCEPTION(ValueError) << "For " << op_def->name_ << ", the " << idx << "'th input is a Tensor whose shape is "
+                               << PrintVectorFunc(tensor->shape()) << " and dtype is ["
+                               << TypeIdToString(tensor->data_type()) << "], which can not be converted to "
+                               << ops::EnumToString(op_arg.arg_dtype_) << ".";
+    }
+  }
+  std::vector<std::string> op_type_list;
+  for (size_t index = 0; index < op_inputs.size(); ++index) {
+    (void)op_type_list.emplace_back(PyParser::BuilidPyInputTypeString(op_inputs[index]));
+  }
+  MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
 }
 
 inline ValuePtr ConvertScalarToTensor(const ValuePtr &value) {
@@ -1197,17 +1226,55 @@ ValuePtr DataConvert::VectorRefToValue(const VectorRef &vec_ref, bool requires_g
   return std::make_shared<ValueTuple>(v_list);
 }
 
-void DataConvert::FlattenValueSeqArg(const ValuePtr &v, std::vector<ValuePtr> *flatten_v) {
+void DataConvert::FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_tensor_seq,
+                                     std::vector<ValuePtr> *flatten_v) {
   MS_EXCEPTION_IF_NULL(v);
   MS_EXCEPTION_IF_NULL(flatten_v);
   if (v->isa<tensor::Tensor>()) {
     (void)flatten_v->emplace_back(v);
   } else if (v->isa<ValueSequence>()) {
     const auto &v_vec = v->cast<ValueSequencePtr>()->value();
-    for (const auto &elem : v_vec) {
-      FlattenValueSeqArg(elem, flatten_v);
+    if (v_vec.empty()) {
+      return;
     }
+    if (is_only_flatten_tensor_seq && !v_vec.front()->isa<tensor::Tensor>()) {
+      (void)flatten_v->emplace_back(v);
+    } else {
+      for (const auto &elem : v_vec) {
+        FlattenValueSeqArg(elem, is_only_flatten_tensor_seq, flatten_v);
+      }
+    }
+  } else if (is_only_flatten_tensor_seq) {
+    (void)flatten_v->emplace_back(v);
   }
+}
+
+ValuePtrList DataConvert::FlattenTensorSeqInValue(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  ValuePtrList outputs;
+  FlattenValueSeqArg(v, true, &outputs);
+  return outputs;
+}
+
+ValuePtrList DataConvert::FlattenTensorSeqInValueSeq(const ValuePtrList &v) {
+  ValuePtrList outputs;
+  for (const auto &item : v) {
+    FlattenValueSeqArg(item, true, &outputs);
+  }
+  return outputs;
+}
+
+ValuePtrList DataConvert::VectorRefToValuePtrList(const VectorRef &vec_ref) {
+  MS_EXCEPTION_IF_NULL(vec_ref);
+  ValuePtrList value_ptr_list;
+  value_ptr_list.reserve(vec_ref.size());
+  for (const auto &ref : vec_ref.elements_) {
+    if (!utils::isa<tensor::Tensor>(ref)) {
+      MS_LOG(EXCEPTION) << "Get output is not tensor";
+    }
+    (void)value_ptr_list.emplace_back(utils::cast<tensor::TensorPtr>(ref));
+  }
+  return value_ptr_list;
 }
 
 void DataConvert::FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v, bool has_sens) {
@@ -1226,7 +1293,7 @@ void DataConvert::FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<Va
     if (Common::IsTensor(v_vec[input_size])) {
       (void)flatten_v->emplace_back(v_vec[input_size]);
     } else if (v_vec[input_size]->isa<ValueSequence>()) {
-      FlattenValueSeqArg(v_vec[input_size], flatten_v);
+      FlattenValueSeqArg(v_vec[input_size], false, flatten_v);
     }
   }
 }
