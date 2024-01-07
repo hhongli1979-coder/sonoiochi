@@ -202,8 +202,9 @@ NodePtr BpropIRBuilder::DynSize(const NodePtr &node, TypeId type_id) {
 
 NodePtr BpropIRBuilder::SequenceToTensor(const NodePtr &node, const TypePtr &dtype) {
   auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractSequence>()) {
-    if (node->isa<ValueNode>()) {
+    if (node->node_type() == NodeType::kConstant) {
       return Tensor(GetIntList(node), dtype);
     }
     if (abs->isa<abstract::AbstractTuple>()) {
@@ -218,12 +219,12 @@ NodePtr BpropIRBuilder::SequenceToTensor(const NodePtr &node, const TypePtr &dty
 NodePtr BpropIRBuilder::TensorToSequence(const NodePtr &node, const AbstractBasePtr &abs, const TypePtr &dtype) {
   if (node->abstract()->isa<abstract::AbstractTensor>()) {
     if (abs->isa<abstract::AbstractTuple>()) {
-      if (node->isa<ValueNode>()) {
+      if (node->node_type() == NodeType::kConstant) {
         return EmitValue(MakeValue(GetIntList(node)));
       }
       return Emit(kTensorToTupleOpName, {node});
     } else {
-      if (node->isa<ValueNode>()) {
+      if (node->node_type() == NodeType::kConstant) {
         auto vec = GetIntList(node);
         std::vector<ValuePtr> value_list;
         (void)std::transform(vec.begin(), vec.end(), std::back_inserter(value_list),
@@ -250,7 +251,7 @@ NodePtr BpropIRBuilder::SequenceSlice(const NodePtr &node, const NodePtr &start,
 }
 
 NodePtr BpropIRBuilder::TensorToScalar(const NodePtr &node) {
-  if (node->isa<ValueNode>()) {
+  if (node->node_type() == NodeType::kConstant) {
     auto value = GetIntList(node);
     if (value.size() != 1) {
       MS_LOG(EXCEPTION) << "For TensorToScalar, the input value should have only one element, but got " << value.size();
@@ -258,6 +259,38 @@ NodePtr BpropIRBuilder::TensorToScalar(const NodePtr &node) {
     return Value(value[0]);
   }
   return Emit(ops::kNameTensorToScalar, {node});
+}
+
+NodePtr FuncGraphIrBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
+  AnfNodePtrList cnode_inputs = {NewValueNode(prim)};
+  cnode_inputs.reserve(inputs.size() + 1);
+  (void)std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(cnode_inputs), [](const NodePtr &no) {
+    MS_EXCEPTION_IF_NULL(no);
+    return no->get();
+  });
+  auto cnode = func_graph_->NewCNode(cnode_inputs);
+  if (scope_ != nullptr) {
+    cnode->set_scope(scope_);
+  }
+  auto node = NewTraceNode(cnode->cast<AnfNodePtr>());
+  infer_->Infer(node);
+  return node;
+}
+
+NodePtr FuncGraphIrBuilder::EmitValue(const ValuePtr &value) {
+  auto node = NewTraceNode(NewValueNode(value));
+  infer_->Infer(node);
+  return node;
+}
+
+NodePtr FuncGraphIrBuilder::Conditional(const NodePtr &cond, const BlockFunc &true_case, const BlockFunc &false_case) {
+  CtrlFlowBlock cfb(this, this->func_graph());
+  return cfb.IfThenElse(cond, true_case, false_case);
+}
+
+NodePtr FuncGraphIrBuilder::While(const NodePtr &cond, const BlockFunc &body, const NodePtrList &init_list) {
+  CtrlFlowBlock cfb(this, this->func_graph());
+  return cfb.While(cond, body, init_list);
 }
 }  // namespace bprop
 }  // namespace expander

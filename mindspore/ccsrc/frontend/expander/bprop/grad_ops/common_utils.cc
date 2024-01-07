@@ -100,7 +100,7 @@ NodePtrList DynBinopGradCommon(BpropIRBuilder *ib, const NodePtr &x, const NodeP
   for (size_t i = 0; i < kDim2; i++) {
     auto dout_shape = ib->GetShape(reduce[i]);
     if (!need_shapecalc[i] && IsDynamicRank(dout_shape)) {
-      MS_LOG(WARNING) << "The dynamic shape inference of" << reduce[i]->get()->ToString() << " is overly generalized.";
+      MS_LOG(WARNING) << "The dynamic shape inference of" << reduce[i]->ToString() << " is overly generalized.";
     }
     if (!need_shapecalc[i] && !IsDynamicRank(dout_shape)) {
       if (!reduce_axis[i].empty()) {
@@ -262,18 +262,13 @@ std::vector<int64_t> ReduceShape(const std::vector<int64_t> &x, const std::vecto
 
 int64_t GetIntValue(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  auto real_node = node->get();
-  MS_EXCEPTION_IF_NULL(real_node);
-  if (real_node->isa<ValueNode>()) {
-    MS_EXCEPTION_IF_NULL(real_node->abstract());
-    if (real_node->abstract()->isa<abstract::AbstractTensor>()) {
-      auto value_node = real_node->cast<ValueNodePtr>();
-      auto t_vec = CheckAndConvertUtils::CheckTensorIntValue("tensor", value_node->value(), "bprop");
-      MS_EXCEPTION_IF_CHECK_FAIL(t_vec.size() >= kIndex1, "Get single tensor value failed");
-      return t_vec[kIndex0];
-    }
+  auto value = node->BuildValue();
+  if (value->isa<tensor::Tensor>()) {
+    auto t_vec = CheckAndConvertUtils::CheckTensorIntValue("tensor", value, "bprop");
+    MS_EXCEPTION_IF_CHECK_FAIL(t_vec.size() >= kIndex1, "Get single tensor value failed");
+    return t_vec[kIndex0];
   }
-  return AnfUtils::GetIntValue(node->BuildValue());
+  return AnfUtils::GetIntValue(value);
 }
 
 std::vector<int64_t> GetIntList(const ValuePtr &value) {
@@ -537,7 +532,7 @@ NodePtr SumGrad(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis, const
     grad = ib->Reshape(grad, calc_res[0]);
   }
   auto tile_scaling = calc_res[1];
-  if (tile_scaling->isa<ValueNode>() || IsDynamic(x->shape())) {
+  if (tile_scaling->node_type() == NodeType::kConstant || IsDynamic(x->shape())) {
     return ib->Tile(grad, tile_scaling);
   }
   return ib->BroadcastTo(grad, x);
