@@ -42,7 +42,7 @@ enum class ProfilerStage {
   kDefault,
   kPython,
   kRunGraph,
-  kRunGradGraph,
+  kRunGrad,
   kRunOp,
   kAsnumpy,
   kCompileGradGraph,
