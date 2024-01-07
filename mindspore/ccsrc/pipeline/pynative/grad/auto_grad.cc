@@ -230,14 +230,6 @@ AnfNodePtr BuildSpecialNode(const KernelGraphPtr &tape, const ValuePtr &value, c
   }
 }
 
-void ClearDeviceAddress(const ValuePtr &value) {
-  std::vector<tensor::TensorPtr> tensors;
-  TensorValueToTensor(value, &tensors);
-  for (const auto &tensor : tensors) {
-    tensor->set_device_address(nullptr);
-  }
-}
-
 bool IsZerosLikeNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
@@ -660,7 +652,7 @@ bool AutoGradCellImpl::KPynativeOp(const GradParamPtr &grad_param) {
   auto cloned_value = grad_param->op_grad_info->out_value;
   if (grad_param->op_grad_info->out_value->isa<ValueSequence>()) {
     cloned_value = ShallowCopyTensorValue(grad_param->op_grad_info->out_value);
-    ClearDeviceAddress(cloned_value);
+    PyNativeAlgo::Common::ClearDeviceAddress(cloned_value);
   }
 
   // construct zeroslike placeholder, if need use in bprop, we replace it in backprogate.
