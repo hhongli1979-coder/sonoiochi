@@ -163,6 +163,9 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMove(const FuncGraphPtr &graph
 void InsertTensorMoveForHcclOpGe::InsertTensorMove(const FuncGraphPtr &graph, const CNodePtr &hccl_node) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(hccl_node);
+  bool need_tensor_move_async = false;
+  std::vector<AnfNodePtr> new_inputs = {hccl_node->input(0)};
+  for (size_t i = 1; i < hccl_node->size(); ++i) {
     auto input = hccl_node->input(i);
     if (HasAbstractMonad(input)) {
       MS_LOG(DEBUG) << "Do not insert TensorMove for Monad. For node " << input->DebugString() << ", in input " << i;
