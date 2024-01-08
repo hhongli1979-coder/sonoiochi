@@ -51,6 +51,15 @@ class OptimizerKernel : public LiteKernel {
     return RET_OK;
   }
 
+  int SetupVirtualBatch(int virtual_batch_multiplier, int param) override {
+    if (virtual_batch_multiplier < 0) {
+      MS_LOG(ERROR) << "virtual_batch_multiplier must be greater than 0 when WeightUpdateMode is VIRTUAL_BATCH";
+      return RET_OK;
+    }
+    virtual_batch_multiplier_ = virtual_batch_multiplier;
+    return RET_OK;
+  }
+
   int SetLearningRate(float lr) {
     lr_ = lr;
     return RET_OK;
@@ -177,7 +186,7 @@ class OptimizerKernel : public LiteKernel {
     int start = stride * task_id;
     int end = start + count;
     for (int i = start; i < end; ++i) {
-      grad_sum_[i] += gradient[i];
+      grad_sum_[i] += (gradient[i] / virtual_batch_multiplier_);
     }
     valid_grad_sum_ = true;
     return RET_OK;
@@ -241,6 +250,7 @@ class OptimizerKernel : public LiteKernel {
   int grad_idx_ = 0;
   float *grad_sum_ = nullptr;
   std::atomic_bool valid_grad_sum_ = false;
+  int virtual_batch_multiplier_ = 0;
 
  private:
   WeightUpdateMode weight_update_mod_ = WeightUpdateMode::NORMAL;

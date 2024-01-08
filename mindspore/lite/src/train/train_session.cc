@@ -1007,7 +1007,9 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
         return RET_ERROR;
       }
       if (mod == kernel::WeightUpdateMode::VIRTUAL_BATCH) {
-        lr = (lr < 0.0f) ? (optimizer->GetLearningRate() / static_cast<float>(virtual_batch_multiplier_)) : lr;
+        ret = optimizer->SetupVirtualBatch(virtual_batch_multiplier_, 0);
+        MS_CHECK_TRUE_MSG(ret == RET_OK, ret, kernel->name() << " failed to set up virtual batch");
+        lr = (lr < 0.0f) ? optimizer->GetLearningRate() : lr;
         ret = optimizer->SetLearningRate(lr);
       } else {
         ret = optimizer->RestoreDefaultLearningRate();
@@ -1021,6 +1023,14 @@ int TrainSession::AdminSetupVirtualBatch(int virtual_batch_multiplier, float lr,
     if (IsBN(kernel) && kernel->IsTrainable()) {
       auto batchnorm = static_cast<kernel::LiteKernel *>(kernel->kernel());
       auto ret = batchnorm->SetupVirtualBatch(virtual_batch_multiplier_, momentum);
+      if (ret != RET_OK) {
+        MS_LOG(ERROR) << kernel->name() << " failed to set momentum";
+        return RET_ERROR;
+      }
+    }
+    if (IsAssign(kernel) && kernel->IsTrainable()) {
+      auto assign = static_cast<kernel::LiteKernel *>(kernel->kernel());
+      auto ret = assign->SetupVirtualBatch(virtual_batch_multiplier_, 0);
       if (ret != RET_OK) {
         MS_LOG(ERROR) << kernel->name() << " failed to set momentum";
         return RET_ERROR;
@@ -1078,6 +1088,10 @@ bool TrainSession::IsMaskOutput(kernel::KernelExec *kernel) const {
 bool TrainSession::IsBN(kernel::KernelExec *kernel) const {
   return ((kernel->type() == schema::PrimitiveType_BatchNorm) ||
           (kernel->type() == schema::PrimitiveType_FusedBatchNorm));
+}
+
+bool TrainSession::IsAssign(kernel::KernelExec *kernel) const {
+  return (kernel->type() == schema::PrimitiveType_Assign);
 }
 
 int TrainSession::Resize(const std::vector<lite::Tensor *> &inputs, const std::vector<std::vector<int>> &dims) {
