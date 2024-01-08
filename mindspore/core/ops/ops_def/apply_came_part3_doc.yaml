@@ -3,9 +3,9 @@ apply_came_part2:
         Computes Part 3 of the CAME Optimizer.
 
         Args:
-            - **u** (list[Parameter]) - The shape = 2D :math:`(..., n, m)`.
+            - **u** (Parameter) - The shape = 2D :math:`(..., n, m)`.
               A Tensor of types: float16, float32, bfloat16.
-            - **m** (Tensor) - The shape = 2D :math:`(..., n, m)`.
+            - **m** (Parameter) - The shape = 2D :math:`(..., n, m)`.
               A Tensor of types: float16, float32, bfloat16.
             - **eps** (float) - data type must be float.
             - **beta1** (float) - data type must be float.
