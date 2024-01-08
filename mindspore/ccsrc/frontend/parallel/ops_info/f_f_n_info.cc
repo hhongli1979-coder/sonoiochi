@@ -256,7 +256,7 @@ Status FFNInfo::InferTensorMap() {
     Shape input_offset_tensor_map{expert_pos};
     // input deqscale1: [expert, ffn_hidden_size]
     Shape input_deqscale1_tensor_map{expert_pos, 0};
-    // input deqscale2: [expert, hidden]
+    // input deqscale2: [expert, hidden_size]
     Shape input_deqscale2_tensor_map{expert_pos, 1};
 
     // aq scale1: [expert, ffn_hidden_size]
