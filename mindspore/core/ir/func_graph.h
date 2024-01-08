@@ -348,7 +348,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // Parameter default value.
   std::map<std::string, AnfNodePtr> parameter_default_value_;
 
-  SeenNum seen_;
+  SeenNum seen_{0};
   SeenNum extra_seen_{0};
 
   std::list<CNodePtr> GetOrderedCnodes();

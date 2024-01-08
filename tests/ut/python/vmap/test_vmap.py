@@ -48,7 +48,7 @@ def test_single_op():
     """
     Feature: vmap
     Description: The first argument of `vmap` is a single primitive.
-    Expectation: throw RuntimeError:"'VmapOperation' arg0 PrimitiveAbstractClosure: S_Prim_Add cast to 'FuncGraphAbstractClosure' failed."
+    Expectation: throw RuntimeError.
     """
     x_hat = Tensor([[1, 2, 3], [4, 5, 6]], mstype.float32)
     y_hat = Tensor([[1, 2, 3], [4, 5, 6]], mstype.float32)

@@ -986,6 +986,8 @@ void DepComputer::Recompute(const FuncGraphPtr &fg) {
 
 FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
+  constexpr auto out_call_stack = 0;
+  constexpr auto in_call_stack = 1;
   auto seen = NewFgSeenGeneration();
   func_graph->seen_ = seen;
   std::deque<FuncGraphPtr> todo;
@@ -993,7 +995,12 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &f
   FuncGraphSetPtr parents = std::make_shared<FuncGraphSet>();
   while (!todo.empty()) {
     const auto &fg = todo.back();
-    todo.pop_back();
+    // For the func graph both in deque and in call stack, just pop it.
+    if (fg->extra_seen_ == in_call_stack) {
+      fg->extra_seen_ = out_call_stack;
+      todo.pop_back();
+      continue;
+    }
 
     // Append all the fvs in fg.
     auto &fvs = fg->free_variables();
@@ -1006,13 +1013,15 @@ FuncGraphSetPtr FuncGraphParentsTotalComputer::SeekParents(const FuncGraphPtr &f
                      << fg->ToString() << "\nFV: " << trace::GetDebugInfoStr(fv_node->debug_info());
         continue;
       }
-      if (fv_func_graph->extra_seen_ != seen) {  // Not in the call stack.
+      // Found a parent if not in the call stack.
+      if (fv_func_graph->extra_seen_ != in_call_stack) {
         parents->add(fv_func_graph);
       }
     }
-    fg->extra_seen_ = seen;
 
-    // Add the fg's child func graph to search.
+    // Before push the used func graphs of 'fg', mark it as in call stack.
+    fg->extra_seen_ = in_call_stack;
+    // Add the fg's used func graph to search.
     auto &fgs = fg->func_graphs_used();
     for (auto &item : fgs) {
       auto &gt = item.first;
