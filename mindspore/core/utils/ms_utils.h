@@ -101,7 +101,6 @@ static inline void SetOMPThreadNum() {
   (void)SetEnv("OMP_NUM_THREADS", OMP_env.c_str(), 0);
   (void)SetEnv("GRAPH_OP_RUN", "1", 0);
   (void)SetEnv("MS_GRAPH_OUTPUT_REUSE", "1", 0);
-  (void)SetEnv("MS_ENABLE_ACLNN", "1", 0);
 }
 
 static inline bool IsLittleByteOrder() {

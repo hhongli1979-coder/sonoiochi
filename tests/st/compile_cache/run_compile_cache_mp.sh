@@ -1,6 +1,5 @@
 #!/bin/bash
 
-export MS_ENABLE_GE=1
 export MS_WORKER_NUM=8
 export MS_SCHED_HOST=127.0.0.1
 export MS_SCHED_PORT=8118

@@ -216,6 +216,9 @@ class _ProcessManager:
             has_exception = True
             logger.error(f"Scheduler process {self.msn_process.pid} exit with exception.")
 
+        check_proc_cmd = " ".join(args_list)
+        logger.warning(f"Checking process of {check_proc_cmd}")
+        os.system(f"ps -ef|grep {check_proc_cmd}")
         if has_exception:
             logger.warning("Analyzing exception log...")
             self._analyze_log()
