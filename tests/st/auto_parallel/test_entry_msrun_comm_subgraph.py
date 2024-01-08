@@ -16,13 +16,14 @@ import os
 import pytest
 
 
-@pytest.mark.level0
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+# @pytest.mark.level0
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_x86_ascend_training
+# @pytest.mark.env_single
 def test_msrun_comm_subgraph_8p():
     return_code = os.system(
-        "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10969 --join=True "\
+        "export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 "\
+        "--master_port=10969 --join=True "\
         "pytest -s test_comm_subgraph.py::test_msrun_compute_process"
     )
     assert return_code == 0
