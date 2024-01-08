@@ -27,16 +27,35 @@
 #include "mindspore/core/ops/nn_optimizer_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
+#include "frontend/parallel/pass/pass_utils.h"
 
 namespace mindspore {
 namespace parallel {
 namespace {
 constexpr auto kAttrConcatN = "N";
 
-void MergeMultiMatmulAssingAdd(const FuncGraphManagerPtr &manager, const FuncGraphPtr &each_graph,
+void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGraphPtr &each_graph,
                                const std::vector<CNodePtr> &matmul_dw_nodes,
-                               const std::pair<AnfNodePtr, std::vector<AnfNodePtr>> &pair) {
-  auto matmul_dw_nodes_front = matmul_dw_nodes.front();
+                               const std::pair<AnfNodePtr, std::vector<AnfNodePtr>> &pair,
+                               const std::unordered_map<CNodePtr, CNodePtr> &backward_matmul_dx_dw_map) {
+  auto matmul_dw_node_front = matmul_dw_nodes.front();
+  for (auto matmul_dw_node : matmul_dw_nodes) {
+    auto dx_dw_iter = std::find_if(backward_matmul_dx_dw_map.begin(), backward_matmul_dx_dw_map.end(), [&](auto dx_dw) {
+      return (dx_dw.second == matmul_dw_node && dx_dw.first->HasAttr(INTERLEAVED_OVERLAP_MATMUL));
+    });
+
+    if (dx_dw_iter != backward_matmul_dx_dw_map.end()) {
+      continue;
+    }
+    matmul_dw_node_front = matmul_dw_node;
+    break;
+  }
+  if (matmul_dw_node_front->HasPrimalAttr(kPrimalAttrForwardUniqueId)) {
+    MS_LOG(INFO) << "matmul_dw_node_front:" << matmul_dw_node_front->fullname_with_scope() << ", forward_unique_id:"
+                 << GetValue<std::string>(
+                      matmul_dw_node_front->cast<CNodePtr>()->GetPrimalAttr(kPrimalAttrForwardUniqueId));
+  }
+
   // concat all matmul nodes inputs
   std::vector<AnfNodePtr> maketuple1_inputs{NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> maketuple2_inputs{NewValueNode(prim::kPrimMakeTuple)};
@@ -61,8 +80,7 @@ void MergeMultiMatmulAssingAdd(const FuncGraphManagerPtr &manager, const FuncGra
   std::vector<AnfNodePtr> merged_matmul_inputs{NewValueNode(prim::kPrimMatMul), concat1, concat2};
   auto merged_matmul = each_graph->NewCNode(merged_matmul_inputs);
   // set abstract and attr
-  auto matmul_dw_node_front = matmul_dw_nodes.front();
-  auto mat1_prim = GetCNodePrimitive(matmul_dw_nodes_front);
+  auto mat1_prim = GetCNodePrimitive(matmul_dw_node_front);
   auto transpose_a1 = GetValue<bool>(mat1_prim->GetAttr(TRANSPOSE_A));
   auto transpose_b1 = GetValue<bool>(mat1_prim->GetAttr(TRANSPOSE_B));
   auto matmul_dw_node_front_input_node1_abstract = matmul_dw_node_front->input(1)->abstract();
@@ -123,6 +141,8 @@ void AssignAddOpt(const FuncGraphPtr &graph) {
     std::list<CNodePtr> graph_orders = each_graph->GetOrderedCnodes();
     std::vector<CNodePtr> origin_nodes_topological(graph_orders.cbegin(), graph_orders.cend());
     std::unordered_map<AnfNodePtr, std::vector<AnfNodePtr>> assign_add_map;
+    std::unordered_map<CNodePtr, CNodePtr> backward_matmul_dx_dw_map;
+    ExtractBackwardMatMul(origin_nodes_topological, &backward_matmul_dx_dw_map);
     for (const auto &node : origin_nodes_topological) {
       if (!IsPrimitiveCNode(node, prim::kPrimAssignAdd)) {
         continue;
@@ -198,7 +218,7 @@ void AssignAddOpt(const FuncGraphPtr &graph) {
       if (!is_same_matmul) {
         return;
       }
-      MergeMultiMatmulAssingAdd(manager, each_graph, matmul_dw_nodes, pair);
+      MergeMultiMatmulAssignAdd(manager, each_graph, matmul_dw_nodes, pair, backward_matmul_dx_dw_map);
     }
   }
 }
