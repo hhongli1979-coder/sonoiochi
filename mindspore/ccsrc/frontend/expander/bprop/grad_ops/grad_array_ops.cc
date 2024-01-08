@@ -1789,20 +1789,30 @@ REG_BPROP_BUILDER("SplitV").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("Col2Im").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
-  auto ksizes = GetValue<std::vector<int64_t>>(ib->GetAttr("kernel_size"));
-  auto dilations = GetValue<std::vector<int64_t>>(ib->GetAttr("dilation"));
-  auto strides = GetValue<std::vector<int64_t>>(ib->GetAttr("stride"));
-  auto pads = GetValue<std::vector<int64_t>>(ib->GetAttr("padding"));
+REG_BPROP_BUILDER("Col2Im").SetUnusedInputs({i0, i1, i7}).SetBody(BODYFUNC(ib) {
   auto output_size = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
+  auto ksizes = ib->GetInput(kIndex2);
+  auto dilations = ib->GetInput(kIndex3);
+  auto strides = ib->GetInput(kIndex4);
+  auto pads = ib->GetInput(kIndex5);
+  auto ksizes_value = GetValue<std::vector<int64_t>>(ksizes->BuildValue());
+  auto dilations_value = GetValue<std::vector<int64_t>>(dilations->BuildValue());
+  auto strides_value = GetValue<std::vector<int64_t>>(strides->BuildValue());
+  auto pads_value = GetValue<std::vector<int64_t>>(pads->BuildValue());
+
+  auto dout = ib->GetInput(kIndex7);
   auto dx = ib->Emit("Im2Col", {dout},
-                     {{"ksizes", MakeValue(ksizes)},
-                      {"dilations", MakeValue(dilations)},
-                      {"strides", MakeValue(strides)},
+                     {{"ksizes", ksizes->BuildValue()},
+                      {"dilations", dilations->BuildValue()},
+                      {"strides", strides->BuildValue()},
                       {"padding_mode", MakeValue("CALCULATED")},
-                      {"pads", MakeValue(pads)}});
-  return {dx, ib->OutZeros(output_size)};
+                      {"pads", pads->BuildValue()}});
+  return {dx,
+          ib->OutZeros(output_size),
+          ib->OutZeros(ksizes),
+          ib->OutZeros(dilations),
+          ib->OutZeros(strides),
+          ib->OutZeros(pads)};
 });
 
 REG_BPROP_BUILDER("ExtractVolumePatches").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -2115,11 +2125,8 @@ REG_BPROP_BUILDER("Im2Col").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
     ShapeVector output_shape(x_shape.begin() + i2, x_shape.end());
     shape = ib->Tensor(output_shape);
   }
-  auto dx = ib->Emit("Col2Im", {dout, shape},
-                     {{"kernel_size", MakeValue(kernel_size)},
-                      {"dilation", MakeValue(dilation)},
-                      {"stride", MakeValue(stride)},
-                      {"padding", MakeValue(padding)}});
+  auto dx = ib->Emit("Col2Im", {dout, shape, ib->EmitValue(MakeValue(kernel_size)), ib->EmitValue(MakeValue(dilation)),
+                                ib->EmitValue(MakeValue(stride)), ib->EmitValue(MakeValue(padding))});
   return {dx};
 });
 

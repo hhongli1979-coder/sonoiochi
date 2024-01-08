@@ -1,0 +1,38 @@
+#operator col2im
+col2im:
+    args:
+        x:
+            dtype: tensor
+        output_size:
+            dtype: tuple[int]
+            type_cast: tensor
+        kernel_size:
+            dtype: tuple[int]
+            type_cast: int, list[int]
+            prim_init: True
+            arg_handler: to_kernel_size
+        dilation:
+            dtype: tuple[int]
+            type_cast: int, list[int]
+            default: 1
+            prim_init: True
+            arg_handler: to_dilations
+        padding:
+            dtype: tuple[int]
+            type_cast: int, list[int]
+            default: 0
+            prim_init: True
+            arg_handler: to_paddings
+        stride:
+            dtype: tuple[int]
+            type_cast: int, list[int]
+            default: 1
+            prim_init: True
+            arg_handler: to_strides
+    returns:
+          output:
+              dtype: tensor
+    function:
+        name: col2im
+    class:
+        name: Col2Im

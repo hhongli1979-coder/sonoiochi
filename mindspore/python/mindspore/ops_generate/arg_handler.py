@@ -26,6 +26,8 @@ def to_kernel_size(kernel_size):
     if isinstance(kernel_size, int):
         return (kernel_size, kernel_size)
     if isinstance(kernel_size, (tuple, list)):
+        if len(kernel_size) == 1:
+            return (kernel_size[0], kernel_size[0])
         if len(kernel_size) == 4:
             return (kernel_size[2], kernel_size[3])
         return kernel_size
@@ -39,6 +41,8 @@ def to_strides(stride):
     if isinstance(stride, int):
         return (stride, stride)
     if isinstance(stride, (tuple, list)):
+        if len(stride) == 1:
+            return (stride[0], stride[0])
         if len(stride) == 4:
             return (stride[2], stride[3])
         return stride
@@ -65,6 +69,8 @@ def to_dilations(dilation):
     if isinstance(dilation, int):
         return (dilation, dilation)
     if isinstance(dilation, (tuple, list)):
+        if len(dilation) == 1:
+            return (dilation[0], dilation[0])
         if len(dilation) == 4:
             return (dilation[2], dilation[3])
         return dilation
@@ -78,6 +84,8 @@ def to_paddings(pad):
     if isinstance(pad, int):
         return (pad,) * 4
     if isinstance(pad, (tuple, list)):
+        if len(pad) == 1:
+            return (pad[0], pad[0])
         return pad
     raise ValueError(f"For arg 'pad', the value is invalid: {pad}.")
 
