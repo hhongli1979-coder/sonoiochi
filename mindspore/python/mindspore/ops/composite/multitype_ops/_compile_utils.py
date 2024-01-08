@@ -211,10 +211,7 @@ def _tensor_setitem(self, index, value):
     data_update_types = setitem_info[3]
     data_update_args = setitem_info[4]
     value = value_update(v_transfer_types, v_transfer_args, self, value)
-    output = data_update(data_update_types, data_update_args, self, new_index, value)
-    if new_index == "view":
-        return (self,)
-    return output
+    return data_update(data_update_types, data_update_args, self, new_index, value)
 
 
 tensor_operator_registry.register("__getitem__", _tensor_getitem)

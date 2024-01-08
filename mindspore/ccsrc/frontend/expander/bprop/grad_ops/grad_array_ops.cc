@@ -1963,9 +1963,13 @@ REG_BPROP_BUILDER("ScatterAddWithAxis").SetUnusedInputs({i0, i2, i3}).SetBody(BO
   return {dout, ib->OutZeros(indices), update_grad};
 });
 
-REG_BPROP_BUILDER("CopyWithSlice").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
-  auto dout = ib->GetInput(kIndex3);
-  return {ib->OutZeros(dout), dout};
+REG_BPROP_BUILDER("CopyWithSlice").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+  auto indices = ib->GetInput(kIndex1);
+  auto update = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto x_grad = ib->TensorScatterUpdate(dout, indices, ib->ZerosLike(update));
+  auto update_grad = ib->GatherNd(dout, indices);
+  return {x_grad, ib->OutZeros(indices), update_grad};
 });
 
 REG_BPROP_BUILDER("Expand").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
