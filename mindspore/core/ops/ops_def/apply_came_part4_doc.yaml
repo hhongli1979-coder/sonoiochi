@@ -58,6 +58,6 @@ apply_came_part2:
             >>> sum_u_rc = Tensor(np.array([128.]), dtype=ms.float32)
             >>> global_shape = (1024, 64)
             >>> output = apply_came_part4(param, m, r, c, weight_decay, lr, beta3, \
-                sum_r, sum_u_r, sum_u_c, sum_u_rc, global_shape)
+            ... sum_r, sum_u_r, sum_u_c, sum_u_rc, global_shape)
             >>> print(output[0].shape)
             (1024, 64)
