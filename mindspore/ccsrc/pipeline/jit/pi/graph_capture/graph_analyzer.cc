@@ -122,6 +122,7 @@ static bool CheckAttrItemSupport(ValueNode *v, bool repeat_op) {
   return true;
 }
 
+extern bool CheckBoundMethodWhiteList(const py::object &func);
 extern bool CheckJitConstexpr(const py::object &func);
 bool GraphAnalyzer::HandleCallableToGraph(AObject *f) {
   if (f == nullptr) {
@@ -130,7 +131,8 @@ bool GraphAnalyzer::HandleCallableToGraph(AObject *f) {
   // don't pass unknown callable to graph
   bool is_known_func = f->GetType() == AObject::kTypeCell || f->GetType() == AObject::kTypePrimitive ||
                        f->GetType() == AObject::kTypeMetaFuncGraph ||
-                       (f->GetType() == AObject::kTypeFunction && CheckJitConstexpr(f->GetPyObject()));
+                       (f->GetType() == AObject::kTypeFunction && CheckJitConstexpr(f->GetPyObject())) ||
+                       (f->GetType() == AObject::kTypeBoundMethod && CheckBoundMethodWhiteList(f->GetPyObject()));
   bool is_ms_support_func = f->TestMsFlag(kMsFlagSet);
   if (!is_known_func && !is_ms_support_func) {
     return false;

@@ -639,6 +639,7 @@ static bool support_create_primitive(PyObject *obj) {
 extern bool CheckJitConstexpr(const py::object &func);
 extern bool CheckMSConstexpr(const py::object &func);
 extern bool CheckBuiltinFuncOrMethod(const py::object &func);
+extern bool CheckBoundMethodWhiteList(const py::object &func);
 static bool SupportCall(PyObject *func, const std::string &name) {
   /**
    * NOTE: exclude method type, it shouldn't be guard
@@ -661,6 +662,9 @@ static bool SupportCall(PyObject *func, const std::string &name) {
     return true;
   }
   if (CheckBuiltinFuncOrMethod(handle)) {
+    return true;
+  }
+  if (CheckBoundMethodWhiteList(handle)) {
     return true;
   }
   return support_infer_primitive(func) || support_create_primitive(func) || IsMsClass(func) ||
