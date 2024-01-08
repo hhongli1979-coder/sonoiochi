@@ -4,7 +4,7 @@ apply_came_part1:
 
         Args:
             - **grad** (Tensor) - The shape = 2D :math:`(..., n, m)`.
-            A Tensor of types: float16, float32, bfloat16.
+              A Tensor of types: float16, float32, bfloat16.
             - **eps** (float) - data type must be float.
 
         Returns:
