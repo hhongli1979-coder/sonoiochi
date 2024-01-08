@@ -13,8 +13,7 @@ masked_fill:
     returns:
         output:
             dtype: tensor
-            inplace: input
+            #inplace: input
     dispatch:
-        enable: False
-
-
+        enable: True
+        Ascend: MaskedFillAscend
