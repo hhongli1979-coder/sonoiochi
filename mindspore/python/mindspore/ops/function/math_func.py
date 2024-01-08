@@ -37,7 +37,7 @@ from mindspore.ops.operations.math_ops import LuUnpack
 from mindspore.ops.operations.math_ops import Roll
 from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
-from mindspore.ops.auto_generate import (minimum, mul, sin, sinh, cummax)
+from mindspore.ops.auto_generate import (minimum, mul, sin, sinc, sinh, cummax, real, roll_)
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore import _checkparam as validator
@@ -13224,15 +13224,19 @@ __all__ = [
     'ldexp',
     'rsqrt',
     'reciprocal',
+    'real',
     'sqrt',
     'square',
     't',
+    'sin',
     'cos',
     'tan',
     'asin',
     'acos',
     'arccos',
     'atan',
+    'sinc',
+    'sinh',
     'cosh',
     'tanh',
     'tanhshrink',
@@ -13348,6 +13352,7 @@ __all__ = [
     'logical_xor',
     'imag',
     'roll',
+    'roll_',
     'sum',
     'matrix_exp',
     'matrix_power',
