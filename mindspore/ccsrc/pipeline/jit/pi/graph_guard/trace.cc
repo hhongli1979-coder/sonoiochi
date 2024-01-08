@@ -1261,7 +1261,7 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
     [](int opargs, const PyObjectArray &objs, PTraceContext ctx) -> PyObject
                                                                    * {
                                                                      PyObject *name =
-                                                                       PyTuple_GetItem(ctx->f_code->co_names,opargs);
+                                                                       PyTuple_GetItem(ctx->f_code->co_names, opargs);
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
                                                                      PyObject *meth = PyObject_GetAttr(objs[0], name);
 #else

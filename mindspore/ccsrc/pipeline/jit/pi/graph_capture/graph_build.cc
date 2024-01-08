@@ -918,6 +918,21 @@ static bool ReplaceMergeOp(ValueNode *container) {
       container->SetOparg(inputs.size());
       break;
     case LIST_EXTEND:
+      if (arg->GetOpcode() == LOAD_CONST) {
+        if (arg->GetVobj() != nullptr && arg->GetVobj()->GetType() == AObject::kTypeTuple) {
+          for (auto item : arg->GetVobj()->GetPyObject()) {
+            ValueNode *v;
+            v = container->GetGraph()->allocator().NewNode<ValueNode>(AObject::Convert(item.ptr()), LOAD_CONST, -1,
+                                                                      std::vector<ValueNode *>());
+            v->SetGraph(container->GetGraph());
+            inputs.push_back(v);
+          }
+          container->getInputs() = inputs;
+          container->SetOpcode(BUILD_LIST);
+          container->SetOparg(inputs.size());
+          break;
+        }
+      }
       if (arg->GetOpcode() != BUILD_LIST && arg->GetOpcode() != BUILD_TUPLE) {
         return false;
       }
@@ -1595,9 +1610,7 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
       // exclude make function, because of function always a new function but code is constant
       stat = GuardInlinedFunc(call_node) ? stat : InlineReason::kInlinePolicyDisabled;
     }
-  }
-
-  if (stat != InlineReason::kInline) {
+    if (stat != InlineReason::kInline) {
       code->GetGuard()->Rollback();
     } else {
       code->GetGuard()->Pop();
@@ -1672,7 +1685,7 @@ bool GraphBuilder::UnpackCallExDict(std::vector<ValueNode *> *params, CallNode *
 bool GraphBuilder::UnpackDynamicLengthTupleByBytecode(std::vector<ValueNode *> *params, ValueNode *args_node,
                                                       CallNode *call_node) {
   // user-defined sequence, dynamic length tuple unpack
-if (args_node->GetVobj() && args_node->GetVobj()->GetType() != AObject::kTypeTuple) {
+  if (args_node->GetVobj() && args_node->GetVobj()->GetType() != AObject::kTypeTuple) {
     return false;
   }
   AbstractTuple *tuple = static_cast<AbstractTuple *>(args_node->GetVobj());
@@ -1709,7 +1722,7 @@ bool GraphBuilder::UnpackCallExParams(std::vector<ValueNode *> *params, int extr
   }
   *has_kw = params->size();
   if (args_node->GetOpcode() != BUILD_TUPLE) {
-      return UnpackDynamicLengthTupleByBytecode(params, args_node, call_node);
+    return UnpackDynamicLengthTupleByBytecode(params, args_node, call_node);
   }
   params->insert(params->begin(), args_node->getInputs().begin(), args_node->getInputs().end());
   return true;

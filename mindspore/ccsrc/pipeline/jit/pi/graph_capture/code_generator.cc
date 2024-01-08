@@ -902,7 +902,7 @@ py::object CodeBreakGenerator::MakeCode(bool make_graph) {
   nlocals = std::max(nlocals, co_->co_nlocals);
   nlocals = std::max(nlocals, cfg_->GetLocalCount());
 
-  code_gen.SetArgsInfo(co_->co_argcount, co_->co_kwonlyargcount);
+  code_gen.SetArgsInfo(co_->co_argcount + co_->co_kwonlyargcount, 0);
   code_gen.SetLocalsCount(nlocals);
   code_gen.SetCodeFlags(co_->co_flags);
   code_gen.SetFirstLineNumber(co_->co_firstlineno);
@@ -1295,12 +1295,12 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_ef
       block_end = FindLoopEnd(start_bci, cfg);
       break;
   }
-  if (list[start_bci]->op() == FOR_ITER && block_end == start_bci - 1) {
+  if (list[start_bci]->op() == FOR_ITER && static_cast<int>(block_end) == start_bci - 1) {
     // break at FOR_ITER and it is not a loop
     block_end = list[start_bci]->extra_jump()->bci() - 1;
   }
   *end_bci = block_end;
-  return block_end != start_bci - 1;
+  return static_cast<int>(block_end) != start_bci - 1;
 }
 
 #else
