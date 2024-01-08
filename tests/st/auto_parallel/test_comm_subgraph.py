@@ -16,7 +16,6 @@
 import os
 import time
 from multiprocessing import Process, Queue
-import pytest
 import numpy as np
 
 import mindspore.nn as nn

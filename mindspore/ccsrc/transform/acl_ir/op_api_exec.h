@@ -22,6 +22,7 @@
 #include <functional>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include "acl/acl_base.h"
 #include "acl/acl.h"
 #include "transform/acl_ir/op_api_convert.h"
@@ -158,7 +159,7 @@ class ApiCachePool {
 #define GEN_EXECUTOR(aclnn_api, ...)                                                                              \
   [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {           \
     static transform::ApiCachePool api_cache_pool;                                                                \
-    const char *api_name = api_cache_pool.get(api_str);                                                    \
+    const char *api_name = api_cache_pool.get(api_str);                                                           \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
       MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \

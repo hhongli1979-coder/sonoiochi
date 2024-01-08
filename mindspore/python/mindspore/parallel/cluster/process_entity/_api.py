@@ -287,6 +287,7 @@ class _ProcessManager:
                                            "|awk -F: '{print $1}'")
             log_names = list(grepper(id) for id in time_out_node_ids)
             for log in log_names:
-                os.system(f"cat {os.path.join(self.log_dir, log)}|grep -E 'ERROR|CRITICAL|Traceback|RuntimeError' -C 10")
+                os.system(f"cat {os.path.join(self.log_dir, log)}\
+                |grep -E 'ERROR|CRITICAL|Traceback|RuntimeError' -C 10")
         else:
             os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|RuntimeError' -C 10 {self.log_dir}")

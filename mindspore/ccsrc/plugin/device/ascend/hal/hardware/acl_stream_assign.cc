@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <unordered_set>
 #include <utility>
-#include <ops/framework_op_name.h>
 
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
@@ -25,6 +24,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/utils.h"
 #include "ops/ascend_op_name.h"
+#include "ops/framework_op_name.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
@@ -35,20 +35,27 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
   if (kernels.empty()) {
     return;
   }
+  if (kernel_graph->is_from_single_op()) {
+    MS_LOG(INFO) << "Not stream assign when pynative forward.";
+    return;
+  }
   for (const auto &node : kernels) {
     if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
       continue;
     }
     if (common::AnfAlgo::IsCommunicationOp(node)) {
       AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
     } else {
       AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
   }
   for (size_t i = 1; i < kernels.size(); ++i) {
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {
       auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
       AnfAlgo::SetStreamId(stream_id, kernels[i - 1].get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(stream_id), kernels[i - 1]);
     }
   }
   InsertEventForNonTaskSink(kernel_graph);
