@@ -1582,6 +1582,7 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
     stat = InlineReason::kInlineInfer_Fail;
   }
   if (stat != InlineReason::kInline) {
+    code->GetGuard()->Rollback();
     if (!is_make_func) {
       /**
        * replace function call, inline or resume capture after break graph
@@ -1597,9 +1598,10 @@ StopTraceReason GraphBuilder::BuildSubGraph(CallNode *call_node, int depth, cons
   }
 
   if (stat != InlineReason::kInline) {
-    code->GetGuard()->Rollback();
-  } else {
-    code->GetGuard()->Pop();
+      code->GetGuard()->Rollback();
+    } else {
+      code->GetGuard()->Pop();
+    }
   }
 
   // if stat == InlineReason::kInline, guard free variable
