@@ -279,6 +279,7 @@ AbstractBasePtr GetTupleIndexInfoInferInner(const PrimitivePtr &primitive,
     output_abs_list.insert(output_abs_list.begin() + kIndex3, scalar_abs_any);
     return std::make_shared<abstract::AbstractTuple>(output_abs_list);
   }
+
   if (data_shape.size() < 1 || data_shape.size() > kMaxTensorIndexDimNums) {
     MS_EXCEPTION(ValueError) << "The input data's dim must in the range of [1, 8], but got " << data_shape.size();
   }
@@ -302,11 +303,6 @@ AbstractBasePtr GetTupleIndexInfoInferInner(const PrimitivePtr &primitive,
   ShapeVector broadcast_shape;
   ShapeVector final_shape;
   ShapeVector index_tensor_new_shape;
-  auto fancy_position_opt = GetScalarValue<int64_t>(fancy_position_abs->GetValue());
-  if (!fancy_position_opt.has_value()) {
-    MS_EXCEPTION(ValueError) << "The value of fancy_position should not be none.";
-  }
-  auto fancy_position = fancy_position_opt.value();
   auto new_slice_shapes = GetTupleIndexInfo::ConstGetTupleIndexInfo(
     data_shape, tensor_indices_shapes, tuple_index_types, &broadcast_shape, &final_shape, &index_tensor_new_shape,
     reinterpret_cast<size_t *>(&fancy_position), tuple_index_info_type);
