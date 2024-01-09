@@ -93,7 +93,9 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::GradAux>() || meta_func_graph->isa<prim::PyExecuteGradient>() ||
          meta_func_graph->isa<prim::MutableGradient>() || meta_func_graph->isa<prim::ZerosLike>() ||
          meta_func_graph->isa<prim::ListAdd>() || meta_func_graph->isa<prim::StarredGetItem>() ||
-         meta_func_graph->isa<prim::StarredUnpack>() || meta_func_graph->isa<prim::StarredUnpackMerge>();
+         meta_func_graph->isa<prim::StarredUnpack>() || meta_func_graph->isa<prim::StarredUnpackMerge>() ||
+         meta_func_graph->isa<prim::IterConverter>() || meta_func_graph->isa<prim::HasNext>() ||
+         meta_func_graph->isa<prim::Next>();
 }
 
 std::string GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph) {
@@ -197,6 +199,7 @@ std::string GetSequenceText(const ValuePtr &value, const std::shared_ptr<SubGrap
 
 std::string GetDictText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   std::ostringstream oss;
+  MS_EXCEPTION_IF_NULL(value);
   ValueDictionaryPtr dict = value->cast<ValueDictionaryPtr>();
   oss << "{";
   bool first_flag = true;
@@ -1159,6 +1162,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
 }
 
 void DumpIRHead(const FuncGraphPtr &top_func, std::ostringstream &ofs) {
+  MS_EXCEPTION_IF_NULL(top_func);
   auto sub_graphs = top_func->func_graphs_used_total();
   DumpGlobalInfoEntry(top_func, ofs, sub_graphs.size());
   OrderedMap<AnfNodePtr, int32_t> para_map;

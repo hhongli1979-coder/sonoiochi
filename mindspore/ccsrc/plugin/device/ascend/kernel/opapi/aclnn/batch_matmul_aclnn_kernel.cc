@@ -15,24 +15,24 @@
  */
 #include "plugin/device/ascend/kernel/opapi/aclnn/batch_matmul_aclnn_kernel.h"
 #include <vector>
-#include <algorithm>
 #include "ir/tensor.h"
 #include "runtime/stream.h"
-#include "runtime/device/kernel_runtime.h"
+#include "transform/acl_ir/acl_helper.h"
+#include "abstract/ops/primitive_infer_map.h"
 
 namespace mindspore {
 namespace kernel {
 void BMMAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
   const auto &attr_list = primitive()->attrs();
-  if (attr_list.at("transpose_a") || attr_list.at("transpose_b")) {
-    MS_LOG(EXCEPTION) << "Please check attr transpose_a or transpose_b in BatchMatMul";
+  bool trans_a = false;
+  bool trans_b = false;
+  if (attr_list.at("transpose_a") && attr_list.at("transpose_b")) {
+    trans_a = GetValue<bool>(attr_list.at("transpose_a"));
+    trans_b = GetValue<bool>(attr_list.at("transpose_b"));
   }
-  auto trans_a = GetValue<bool>(attr_list.at("transpose_a"));
-  auto trans_b = GetValue<bool>(attr_list.at("transpose_b"));
   input_a_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a);
-  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_b);
-
+  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b);
   auto return_value = GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType());
   UpdateWorkspace(return_value);
 }
@@ -40,9 +40,12 @@ void BMMAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inpu
 bool BMMAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
+  input_a_.first = inputs[kIndex0];
+  input_b_.first = inputs[kIndex1];
   ParseGenExecutor(GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType()));
   RunOp(stream_ptr, workspace);
   return true;
 }
+MS_ACLLNN_KERNEL_FACTORY_REG(BatchMatMul, BMMAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

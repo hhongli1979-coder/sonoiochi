@@ -243,10 +243,10 @@ class TensorDump(Primitive):
 
     .. warning::
         - If a large amount of data is stored within a short period, it may lead to memory overflow on the device side.
-            Consider slicing the data to reduce the data scale.
+          Consider slicing the data to reduce the data scale.
         - Since data saving is processed asynchronously, when the amount of data is too large or the main process exits
-            too quickly, data loss may occur. You need to actively control the destruction time of the main process,
-            such as using sleep.
+          too quickly, data loss may occur. You need to actively control the destruction time of the main process,
+          such as using sleep.
 
     Inputs:
         - **file** (str) - The path of the file to be saved.
@@ -311,8 +311,10 @@ class TensorDump(Primitive):
         new_file = os.path.join(directory, new_filename)
         if not new_file.endswith(npy_suffix):
             new_file += npy_suffix
+        if os.path.exists(new_file):
+            os.chmod(new_file, stat.S_IWUSR)
         np.save(new_file, input_x.asnumpy())
-        os.chmod(new_file, stat.S_IREAD)
+        os.chmod(new_file, stat.S_IRUSR)
         TENSORDUMP_ID += 1
 
 

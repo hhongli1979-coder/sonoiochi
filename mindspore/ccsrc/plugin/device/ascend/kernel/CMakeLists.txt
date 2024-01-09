@@ -38,7 +38,6 @@ endif()
 file(GLOB_RECURSE SRC_IN_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "acl/*.cc"
         "host/*.cc"
-        "aicpu/*.cc"
         "hccl/*.cc"
         "opapi/*.cc"
         "pyboost/*.cc"
@@ -54,5 +53,5 @@ if(ENABLE_D)
     add_library(_mindspore_plugin_device_ascend_kernel_910b_obj OBJECT ${SRC_IN_910B})
 endif()
 
-#add_subdirectory(bisheng)
 add_subdirectory(aicore)
+add_subdirectory(ascendc)

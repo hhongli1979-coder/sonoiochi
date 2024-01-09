@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -482,7 +482,6 @@ constexpr char LOGICALAND[] = "LogicalAnd";
 constexpr char LOGICALOR[] = "LogicalOr";
 constexpr char ELU[] = "Elu";
 constexpr char RELU6[] = "ReLU6";
-constexpr char RELUV2[] = "ReLUV2";
 constexpr char SOFTPLUS[] = "Softplus";
 constexpr char SOFTSIGN[] = "Softsign";
 constexpr char GREATEREQUAL[] = "GreaterEqual";
@@ -586,6 +585,7 @@ constexpr char FILLV2[] = "FillV2";
 constexpr char WKV[] = "WKV";
 constexpr char FFN[] = "FFN";
 constexpr char FLASH_ATTENTION_SCORE[] = "FlashAttentionScore";
+constexpr char KV_CACHE_MGR[] = "KVCacheMgr";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
@@ -618,6 +618,8 @@ constexpr char FUNC_GRAPH_FLAG_STRIDED_SLICE[] = "strided_slice_flag";
 constexpr char INTERLEAVED_NUM[] = "interleave_num";
 constexpr char MICRO_INTERLEAVED_INDEX[] = "micro_interleaved_index";
 constexpr char MICRO_INTERLEAVED_FORWARD_COMM_ORDER[] = "micro_interleaved_forward_comm_order";
+constexpr char FINE_GRAINED_INTERLEAVED_TAG[] = "fine_grained_interleaved_tag";
+constexpr char FINE_GRAINED_INTERLEAVED_BLOCK[] = "fine_grained_interleaved_block";
 constexpr char SEND_REC_DEPEND[] = "send_receive_depend";
 constexpr char USER_NODE_STAGE[] = "user_node_stage";
 constexpr char NODE_STAGE[] = "node_stage";
@@ -678,6 +680,9 @@ constexpr char UPDATESTATE[] = "UpdateState";
 constexpr char LOAD[] = "Load";
 constexpr char OPPOSITE_RANK[] = "opposite_rank";
 constexpr char TARGET_PARAM[] = "target_param";
+constexpr char ASCEND_QUANT[] = "Quant";
+constexpr char ASCEND_DEQUANT[] = "Dequant";
+constexpr char ANTI_QUANT[] = "AntiQuant";
 
 // Batch parallel black list
 constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";

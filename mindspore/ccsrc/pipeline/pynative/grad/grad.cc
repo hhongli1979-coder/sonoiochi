@@ -415,7 +415,8 @@ void KPynativeGraph(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr, con
   auto_grad_cell_ptr->KPynativeWithFProp(grad_param);
 }
 
-void CheckBpropCutNode(const TopCellInfoPtr &top_cell, PrimitivePtr op_prim) {
+void CheckBpropCutNode(const TopCellInfoPtr &top_cell, const PrimitivePtr &op_prim) {
+  MS_EXCEPTION_IF_NULL(op_prim);
   if (op_prim->name() == kHookBackwardName || op_prim->name() == kCellBackwardHookName) {
     top_cell->set_has_bprop_cut_op(true);
   }
@@ -720,6 +721,9 @@ void GradExecutor::EndGraphImpl(const InputArgsInfoPtr &input_args_info) {
   bool is_top_cell_end = (input_args_info->cell_id == top_cell()->cell_id());
   if (is_top_cell_end) {
     auto out_tensor = ConvertOutputValueToTensor(input_args_info->out_value);
+    std::vector<std::string> output_tensors_id;
+    PyNativeAlgo::DataConvert::ConvertValueTensorId(out_tensor, &output_tensors_id);
+    top_cell()->set_outputs_ids(std::move(output_tensors_id));
     if (out_tensor != nullptr) {
       input_args_info->out_value = out_tensor;
     }
@@ -1872,8 +1876,8 @@ void GradExecutor::RecordForwardGraph(const FrontendOpRunInfoPtr &op_run_info) c
                            std::back_inserter(op_run_info->input_value_id),
                            [](const ValuePtr &value) { return PyNativeAlgo::Common::GetIdByValue(value); });
     }
-    if (op_run_info->out_value_id == "") {
-      op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->op_grad_info->out_value);
+    if (op_run_info->out_value_id.empty()) {
+      op_run_info->out_value_id = PyNativeAlgo::Common::GetIdByValue(op_run_info->real_out);
     }
     const auto &cnode = ConstructForwardGraph(op_run_info);
     MS_EXCEPTION_IF_NULL(cnode);

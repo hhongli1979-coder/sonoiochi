@@ -85,9 +85,10 @@ bool EnableGradForScalar(const abstract::AbstractBasePtr &abs) {
          abs->BuildType()->isa<Number>();
 }
 
-bool EnableTupleBroaden(const abstract::AbstractBasePtr &abs) {
+bool EnableSequenceBroaden(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
-  return abs->isa<abstract::AbstractTuple>() && abs->cast<abstract::AbstractTuplePtr>()->ContainsAllBroadenTensors();
+  return abs->isa<abstract::AbstractSequence>() &&
+         abs->cast<abstract::AbstractSequencePtr>()->ContainsAllBroadenTensors();
 }
 
 bool ContainsAbstractFunction(const abstract::AbstractBasePtr &abs) {
@@ -131,7 +132,7 @@ void UpdateFuncGraphParameter(const FuncGraphPtr &func_graph, const std::vector<
     AbstractBasePtr param_abs = param_node->abstract();
     MS_EXCEPTION_IF_NULL(param_abs);
     if ((param_abs->BuildValue()->ContainsValueAny() && !ContainsAbstractFunction(param_abs)) ||
-        EnableGradForScalar(param_abs) || EnableTupleBroaden(param_abs)) {
+        EnableGradForScalar(param_abs) || EnableSequenceBroaden(param_abs)) {
       new_paras.push_back(param_node);
     } else {
       MS_LOG(INFO) << "Remove the " << i << "th parameter, since it's passed a constant argument.";
@@ -348,6 +349,10 @@ bool ParseAction(const ResourcePtr &resource) {
   }
 
   py::object input = resource->source_input();
+  // CellList need convert to FuncGraph in Parse, add flag for input from top graph.
+  if (py::hasattr(input, PYTHON_CELL_AS_LIST)) {
+    py::setattr(input, PYTHON_CELL_LIST_FROM_TOP, py::bool_(true));
+  }
   parse::Parser::InitParserEnvironment(input);
   parse::Parser::EnableDeferResolve(false);
   py::module path = py::module::import("os.path");
@@ -611,12 +616,12 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   const bool enable_ge = context->backend_policy() == "ge";
-  const bool graph_op_run = common::GetEnv("GRAPH_OP_RUN") == "1";
   const bool force_no_inline = common::GetEnv("MS_FORCE_NO_INLINE") == "1";
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   if (cell_reused) {
     MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
-    auto cell_reuse_level = (enable_ge && !graph_op_run) ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
+    auto cell_reuse_level =
+      (enable_ge && !context->IsKByKExecutorMode()) ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     if (force_no_inline) {
       cell_reuse_level = CellReuseLevel::kNoInline;
     }
@@ -1242,11 +1247,9 @@ void SetRunMode(const FuncGraphPtr &func_graph, compile::Backend *backend_ptr) {
     return;
   }
 
-  const bool enable_memory_offload = context_ptr->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD);
-  const bool pynative_not_sink = pynative_mode && (jit_level != "O2") && (context_ptr->backend_policy() != "ge");
   // GRAPH | Single Op : KernelByKernel path in MindRT.
-  if (common::GetEnv(kGraphOpRun) == "1" || pynative_not_sink || enable_memory_offload) {
-    MS_LOG(INFO) << "Run graph mode with kernel by kernel because env value GRAPH_OP_RUN is set to 1.";
+  if (context_ptr->IsKByKExecutorMode()) {
+    MS_LOG(INFO) << "Run graph mode with kernel by kernel by configuration.";
     set_ctx(false, false, false);
     return;
   }
@@ -1601,7 +1604,7 @@ static std::vector<ActionItem> CommonPipeline() {
   const bool is_parallel_mode =
     parallel_mode == parallel::kSemiAutoParallel || parallel_mode == parallel::kAutoParallel;
   static const auto combine_like_graphs = (common::GetEnv("COMBINE_LIKE_GRAPHS") == "1");
-  if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs) && pipeline::GetJitLevel() != "O0") {
+  if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs)) {
     (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
   }
 
@@ -1632,7 +1635,9 @@ std::vector<ActionItem> VmPipeline(const ResourcePtr &resource) {
   is_cluster_initialized = distributed::cluster::ClusterContext::instance()->initialized();
   std::vector<ActionItem> actions;
   // If enable compilation cache and the cache is read successfully, only do the backend actions.
-  if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
+  if (IsPhaseLoadFromMindIR(PhaseManager::GetInstance().phase())) {
+    actions = MindIRPipeline();
+  } else if (!resource->EnableCompileCache() || resource->func_graph() == nullptr) {
     actions = CommonPipeline();
 
     // Optimize
@@ -1690,10 +1695,6 @@ std::vector<ActionItem> MindIRPipeline() {
   // Set funcGraph loaded from MindIR to resource.
   (void)actions.emplace_back(std::make_pair(kLoadMindir, SetMindIRGraphAction));
   (void)actions.emplace_back(std::make_pair(kValidate, ValidateAction));
-  // Compile the ANF graph
-  (void)actions.emplace_back(std::make_pair(kTaskEmit, TaskEmitAction));
-  // Execute the graph
-  (void)actions.emplace_back(std::make_pair(kExecute, ExecuteAction));
   return actions;
 }
 }  // namespace pipeline

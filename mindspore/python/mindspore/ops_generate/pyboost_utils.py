@@ -15,6 +15,7 @@
 """pyboost utils."""
 
 import os
+import logging
 from gen_utils import safe_load_yaml
 
 
@@ -153,6 +154,8 @@ def get_input_dtype(dtype: str, optional):
         'float': 'FP32ImmPtr',
         'bool': 'BoolImmPtr',
         'number': 'ScalarPtr',
+        'str': 'StringImmPtr',
+        'tensor': 'TensorPtr',
         'tuple[int]': kValueTuplePtr,
         'tuple[float]': kValueTuplePtr,
         'tuple[bool]': kValueTuplePtr,
@@ -161,9 +164,6 @@ def get_input_dtype(dtype: str, optional):
         'list[float]': kValueTuplePtr,
         'list[bool]': kValueTuplePtr,
         'list[tensor]': kValueTuplePtr,
-        'tensor': 'TensorPtr',
-        'str': 'StringImmPtr',
-        'type': 'TypePtr',
     }
     kValueTuplePtrOptional = 'std::optional<ValueTuplePtr>'
     optional_type_convert = {
@@ -171,9 +171,8 @@ def get_input_dtype(dtype: str, optional):
         'float': 'std::optional<FP32ImmPtr>',
         'bool': 'std::optional<BoolImmPtr>',
         'number': 'std::optional<ScalarPtr>',
-        'tensor': 'std::optional<TensorPtr>',
         'str': 'std::optional<StringImmPtr>',
-        'type': 'std::optional<TypePtr>',
+        'tensor': 'std::optional<TensorPtr>',
         'tuple[int]': kValueTuplePtrOptional,
         'tuple[float]': kValueTuplePtrOptional,
         'tuple[bool]': kValueTuplePtrOptional,
@@ -243,8 +242,11 @@ def convert_python_func_name_to_c(func_name: str) -> str:
     return ''.join(word.capitalize() for word in func_name.split('_'))
 
 
-def get_const_number_convert(arg_name, arg_type):
-    cpp_type = number_input_to_cpp_type(arg_type)
+def get_const_number_convert(arg_name, op_arg):
+    cpp_type = number_input_to_cpp_type(op_arg.arg_dtype)
+    print(arg_name, op_arg.is_type_id)
+    if op_arg.is_type_id:
+        return f"TypeId {arg_name}_imm = static_cast<TypeId>(GetValue<{cpp_type}>({arg_name}));\n"
     return f"auto {arg_name}_imm = GetValue<{cpp_type}>({arg_name});\n"
 
 
@@ -266,6 +268,41 @@ def is_pyboost_enable(operator_data):
         if enable:
             return True
     return False
+
+
+def convert_types(inputs):
+    '''convert type to acl type'''
+    inputs_dtypes = {}
+    flag = False
+    for i in inputs:
+        inputs_dtypes[i] = inputs.get(i).get('dtype')
+        if inputs_dtypes[i] != 'tensor':
+            flag = True
+        if 'tuple' in inputs_dtypes[i]:
+            data_type = inputs_dtypes[i].split('[')[1].strip(']')
+            if  data_type == 'tensor':
+                logging.info("Not support tuple[tensor] input.")
+            elif data_type == 'int':
+                inputs_dtypes[i] = 'std::vector<int64_t>'
+            elif data_type == 'float':
+                inputs_dtypes[i] = 'std::vector<float>'
+            elif data_type == 'bool':
+                inputs_dtypes[i] = 'std::vector<uint8_t>'
+            else:
+                logging.warning("Not support tuple[%s]] input.", data_type)
+        if inputs_dtypes[i] == 'number':
+            inputs_dtypes[i] = 'ScalarPtr'
+    return inputs_dtypes, flag
+
+
+def get_dtypes(op_yaml):
+    """get op inputs and outputs dtypes"""
+    inputs = op_yaml.get('args')
+    outputs = op_yaml.get('returns')
+    inputs_dtypes, flag_in = convert_types(inputs)
+    outputs_dtypes, flag_out = convert_types(outputs)
+    none_tensor_exist = (flag_in or flag_out)
+    return inputs_dtypes, outputs_dtypes, none_tensor_exist
 
 
 class AclnnUtils:

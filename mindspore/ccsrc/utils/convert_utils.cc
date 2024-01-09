@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -444,6 +444,8 @@ KernelTensorValuePtr ConvertValueToKernelTensorValue(const ValuePtr &value) {
     auto string_ptr = value->cast<StringImmPtr>();
     MS_EXCEPTION_IF_NULL(string_ptr);
     return std::make_shared<KernelTensorValue>(string_ptr, string_ptr->type());
+  } else if (value->isa<Type>()) {
+    return nullptr;
   } else {
     MS_LOG(WARNING) << "KernelTensorValue not support the value type: " << value->ToString();
     return nullptr;
@@ -570,9 +572,7 @@ size_t CountValueNum(const ValueSequencePtr &value_sequence) {
   size_t cnt = 0;
   const auto &value_list = value_sequence->value();
   for (const auto &value : value_list) {
-    if (value->isa<None>()) {
-      continue;
-    } else if (value->isa<ValueSequence>()) {
+    if (value->isa<ValueSequence>()) {
       cnt += CountValueNum(value->cast<ValueSequencePtr>());
     } else {
       cnt++;

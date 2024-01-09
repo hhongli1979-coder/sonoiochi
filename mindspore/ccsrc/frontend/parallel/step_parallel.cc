@@ -542,6 +542,11 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
     return;
   }
 
+  if (op_info->name().find(FILLV2) != std::string::npos) {
+    MS_LOG(INFO) << "FillV2 operator info no need to split tensor";
+    return;
+  }
+
   if (op_info->name().find(STAND_ALONE) != std::string::npos) {
     MS_LOG(INFO) << "Stand alone operator info no need to split tensor";
     return;
@@ -726,6 +731,10 @@ static void StepReplaceOp(OperatorVector replace_op, const CNodePtr &node) {
     if (index == replace_op.size() - 1) {
       replace_node->set_user_data<OperatorInfo>(node->user_data<OperatorInfo>());
       replace_node->set_primal_attrs(node->primal_attrs());
+    }
+    replace_node->AddPrimalAttr(kPrimalAttrForwardCommNodeUniqueId, MakeValue<std::string>(replace_node->UniqueId()));
+    if (node->HasPrimalAttr(MICRO)) {
+      replace_node->AddPrimalAttr(MICRO, node->GetPrimalAttr(MICRO));
     }
     replace_node->set_in_forward_flag(true);
     replace_input[0]->set_scope(scope);
@@ -999,7 +1008,7 @@ bool InsertMirrorBeforeCast(const CNodePtr &node, size_t index) {
   return true;
 }
 
-static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &node, size_t node_size) {
+static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &node) {
   if (IsPrimitiveCNode(node, prim::kPrimSend)) {
     return true;
   }
@@ -1014,16 +1023,6 @@ static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &no
       (AnfNodeIsPrimitive(node->input(1), MAKE_TUPLE) || AnfNodeIsPrimitive(node->input(1), MAKE_LIST))) {
     MS_LOG(INFO) << "The mirror for " << GetPrimName(node) << " has handle by make_tuple node";
     return false;
-  }
-  auto valid_mirror_ops_num = mirror_ops.size();
-  if (IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
-    valid_mirror_ops_num =
-      std::count_if(mirror_ops.begin(), mirror_ops.end(), [](OperatorVector op) -> bool { return !op.empty(); });
-  }
-
-  if (valid_mirror_ops_num != node_size - 1) {
-    MS_LOG(EXCEPTION) << "For " << node->fullname_with_scope() << ", the Mirrorops's size is wrong! mirror_ops size is "
-                      << mirror_ops.size() << ", node_size is " << (node_size - 1);
   }
   return true;
 }
@@ -1047,14 +1046,17 @@ static CNodePtr SkipTrivialNodesMoveUp(CNodePtr node) {
   }
 }
 
-static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node,
-                              size_t node_size) {
+static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
   FuncGraphPtr func_graph = node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  auto mirror_size = mirror_ops.size();
+  if (IsPrimitiveCNode(node, prim::kPrimSend)) {
+    mirror_size = 1;
+  }
 
-  for (size_t index = 1; index < node_size; ++index) {
+  for (size_t index = 1; index <= mirror_size; ++index) {
     OperatorVector backward_op = mirror_ops[index - 1];
     if (IsPrimitiveCNode(node, prim::kPrimSend)) {
       auto param_index = GetValue<int>(node->GetPrimalAttr(PARAM_INDEX));
@@ -1146,18 +1148,11 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
 
 static void InsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
-  size_t node_size = node->inputs().size();
-  for (auto input : node->inputs()) {
-    if (HasAbstractMonad(input)) {
-      node_size--;
-    }
-  }
-
-  if (!CheckInsertMirrorOps(mirror_ops, node, node_size)) {
+  if (!CheckInsertMirrorOps(mirror_ops, node)) {
     return;
   }
 
-  DoInsertMirrorOps(root, mirror_ops, node, node_size);
+  DoInsertMirrorOps(root, mirror_ops, node);
 }
 
 static void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPtr &distribute_operator,
@@ -1216,7 +1211,14 @@ static std::pair<AnfNodePtr, int64_t> FindParallelCareNode(const AnfNodePtr &nod
       continue;
     }
     if (IsParallelCareNode(cnode) && cnode->has_user_data<OperatorInfo>()) {
-      return node_pair;
+      size_t input_index = node_pair.second;
+      size_t real_input_index = input_index;
+      for (size_t i = 1; i < input_index; i++) {  // skip None inputs
+        if (IsValueNode<None>(cnode->input(i))) {
+          real_input_index -= 1;
+        }
+      }
+      return {node_pair.first, real_input_index};
     } else {
       auto tmp_pair = FindParallelCareNode(node_pair.first, recursion_num + 1);
       if (tmp_pair.first != nullptr) {
@@ -3022,6 +3024,11 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   MS_EXCEPTION_IF_NULL(ret);
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   std::reverse(all_nodes.begin(), all_nodes.end());
+  bool merged = MergeConcatSlice(all_nodes, manager);
+  if (merged) {
+    all_nodes = DeepScopedGraphSearch(ret);
+    std::reverse(all_nodes.begin(), all_nodes.end());
+  }
   if (pipeline_stages <= 1 && parallel_mode != kAutoParallel && ParallelInit() != SUCCESS) {
     MS_LOG(EXCEPTION) << "Parallel init failed";
   }

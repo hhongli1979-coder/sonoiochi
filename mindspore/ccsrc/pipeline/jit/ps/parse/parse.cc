@@ -526,7 +526,11 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     auto lambda_node = python_adapter::GetPyObjAttr(node, "value");
     if (py::isinstance<py::none>(lambda_node) || ast_->GetNodeType(lambda_node)->node_name() != lambda_name) {
       MS_INTERNAL_EXCEPTION(TypeError) << "Parse Lambda Function Fail. Node type must be Lambda, but got "
-                                       << ast_->GetNodeType(lambda_node)->node_name() << ".";
+                                       << ast_->GetNodeType(lambda_node)->node_name() << ". Please check lambda"
+                                       << " expression to make sure it is defined on a separate line.\n For example, "
+                                       << "the code 'func = nn.ReLU() if y < 1 else lambda x: x + 1' rewritten as\n"
+                                       << "'if y < 1:\n    func = nn.ReLU()\nelse:\n    func = lambda x: x + 1\n'"
+                                       << "will solve the problem.";
     }
     fn_block = ParseLambdaFunction(lambda_node);
   }
@@ -1691,19 +1695,13 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   if (namespace_info.size() == global_info_size) {
     constexpr size_t flag_index = 3;
     auto syntax_support = namespace_info[flag_index].cast<int32_t>();
-    if (syntax_support == SYNTAX_HYBRID_TYPE) {
-      // For hybrid type function, such as print, the inputs to the function determine whether the call_cnode is
-      // a graph node or the interpret node. If the inputs contain interpret node (not Tensor), the call_cnode will
-      // be interpretive executived. Otherwise, call_cnode will be a graph node.
-      if (args_context.has_interpret_without_internal) {
-        call_cnode->set_interpret(true);
-        if (name_id == "print") {
-          // Ensure the order of print
-          call_cnode = fallback::ConvertCNodeToPyExecuteForPrim(call_cnode->cast<CNodePtr>(), name_id);
-        } else {
-          call_cnode = HandleInterpret(block, call_cnode, node);
-        }
-      }
+    // For print, the inputs to the function determine whether the call_cnode is
+    // a graph node or the interpret node. If the inputs contain interpret node (not Tensor), the call_cnode will
+    // be interpretive executived. Otherwise, call_cnode will be a graph node.
+    if (name_id == "print" && args_context.has_interpret_without_internal) {
+      call_cnode->set_interpret(true);
+      // Ensure the order of print
+      call_cnode = fallback::ConvertCNodeToPyExecuteForPrim(call_cnode->cast<CNodePtr>(), name_id);
       return call_cnode;
     } else if (syntax_support != SYNTAX_SUPPORTED) {
       call_cnode->set_interpret(true);
@@ -1952,16 +1950,18 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   if (is_self) {
     obj_name = "self";
     getattr_obj = ast()->obj();
+    AnfNodePtr ret_node;
     AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg);
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
-      return getattr_node;
+      ret_node = getattr_node;
       // if processing class value 'self', but did not find setattr before getattr, convert getattr later
     } else {
-      auto ret_node = ProcessAttributeWithClassMember(block, node);
+      ret_node = ProcessAttributeWithClassMember(block, node);
       (void)getattr_nodes_map_["self"][attr_str].emplace_back(ret_node);
-      return ret_node;
     }
+    ret_node->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
+    return ret_node;
   }
   // If not self.xx, process the obj, eg: obj.xx
   AnfNodePtr value_node = ParseExprNode(block, value_body);
@@ -2029,11 +2029,12 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg);
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
-      return getattr_node;
+      attr_cnode = getattr_node;
     } else {
       // if getting attr from other obj, but did not find setattr before getattr, convert getattr later
       (void)getattr_nodes_map_[GetLocation(value_body)->expr_src()][attr_str].emplace_back(attr_cnode);
     }
+    attr_cnode->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
   }
   return attr_cnode;
 }
@@ -2434,6 +2435,22 @@ AnfNodePtr Parser::ParseDictByKeysAndValues(const FunctionBlockPtr &block, const
   return block->func_graph()->NewCNodeInOrder({make_dict_op, keys_tuple, values_tuple});
 }
 
+std::pair<AnfNodePtr, AnfNodePtr> Parser::GetRealKeysValuesFromName(const FunctionBlockPtr &block,
+                                                                    const py::object &node) {
+  MS_EXCEPTION_IF_NULL(block);
+  auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
+  AnfNodePtr dict = block->ReadVariable(name_id);
+  auto keys = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimDictGetKeys), dict});
+  auto values = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimDictGetValues), dict});
+  // Using the MakeTuple node, pass the need_unpack tag from the AnfNode to the abstract
+  auto tuple_keys = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), keys});
+  auto tuple_values = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), values});
+  constexpr auto need_unpack = "need_unpack";
+  tuple_keys->set_user_data<bool>(need_unpack, std::make_shared<bool>(true));
+  tuple_values->set_user_data<bool>(need_unpack, std::make_shared<bool>(true));
+  return {tuple_keys, tuple_values};
+}
+
 std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> Parser::GetRealKeysValues(const FunctionBlockPtr &block,
                                                                                       const py::object &node) {
   py::list keys = node.attr("keys");
@@ -2451,14 +2468,19 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> Parser::GetRealKeysV
       auto unpack_dict = values[index];
       auto inner_value_node_type =
         AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, unpack_dict)));
-      if (inner_value_node_type != AST_SUB_TYPE_DICT) {
+      if (inner_value_node_type == AST_SUB_TYPE_DICT) {
+        auto [unpack_keys, unpack_values] = GetRealKeysValues(block, unpack_dict);
+        for (size_t i = 0; i < unpack_keys.size(); ++i) {
+          inner_key_nodes.push_back(unpack_keys[i]);
+          inner_value_nodes.push_back(unpack_values[i]);
+        }
+      } else if (inner_value_node_type == AST_SUB_TYPE_NAME) {
+        auto [unpack_key, unpack_value] = GetRealKeysValuesFromName(block, unpack_dict);
+        inner_key_nodes.push_back(unpack_key);
+        inner_value_nodes.push_back(unpack_value);
+      } else {
         MS_LOG(INTERNAL_EXCEPTION) << "The input of dict which need unpack must be dict, but got "
                                    << inner_value_node_type;
-      }
-      auto [unpack_keys, unpack_values] = GetRealKeysValues(block, unpack_dict);
-      for (size_t i = 0; i < unpack_keys.size(); ++i) {
-        inner_key_nodes.push_back(unpack_keys[i]);
-        inner_value_nodes.push_back(unpack_values[i]);
       }
     } else {
       AnfNodePtr key_node = ParseExprNode(block, keys[index]);
@@ -3212,7 +3234,11 @@ FunctionBlockPtr Parser::ParseListCompIter(const FunctionBlockPtr &block, const 
   top_block->AddPrevBlock(block);
   // Handle iter attribute.
   py::object iter_node = python_adapter::GetPyObjAttr(generator_node, "iter");
-  AnfNodePtr iter_anf_node = ParseExprNode(block, iter_node);
+  AnfNodePtr origin_iter_anf_node = ParseExprNode(block, iter_node);
+  MS_EXCEPTION_IF_NULL(origin_iter_anf_node);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
+  MS_EXCEPTION_IF_NULL(op_iter);
+  AnfNodePtr iter_anf_node = block->func_graph()->NewCNodeInOrder({op_iter, origin_iter_anf_node});
   MS_EXCEPTION_IF_NULL(iter_anf_node);
 
   // Create header graph.
@@ -3378,7 +3404,11 @@ FunctionBlockPtr Parser::ParseDictCompIter(const FunctionBlockPtr &block, const 
   top_block->AddPrevBlock(block);
   // Handle iter attribute.
   py::object iter_node = python_adapter::GetPyObjAttr(generator_node, "iter");
-  AnfNodePtr iter_anf_node = ParseExprNode(block, iter_node);
+  AnfNodePtr origin_iter_anf_node = ParseExprNode(block, iter_node);
+  MS_EXCEPTION_IF_NULL(origin_iter_anf_node);
+  AnfNodePtr op_iter = block->MakeResolveOperation(NAMED_PRIMITIVE_ITER);
+  MS_EXCEPTION_IF_NULL(op_iter);
+  AnfNodePtr iter_anf_node = block->func_graph()->NewCNodeInOrder({op_iter, origin_iter_anf_node});
   MS_EXCEPTION_IF_NULL(iter_anf_node);
 
   // Create header graph.
@@ -3562,7 +3592,7 @@ AnfNodePtr Parser::ParseJoinedStr(const FunctionBlockPtr &block, const py::objec
     AnfNodePtr str_value = ParseExprNode(block, py_values[i]);
     // If exist interpret node in JoinedStr, all object in py_values will convert to interpret node.
     // Need to parse all elements in py_values in order to put them in local param dict.
-    if (!has_interpret_node && IsPrimitiveCNode(str_value, prim::kPrimPyInterpret)) {
+    if (!has_interpret_node && fallback::CheckInterpretInput(str_value)) {
       has_interpret_node = true;
     }
     (void)value_nodes.emplace_back(str_value);
@@ -3889,7 +3919,7 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
                               << trace::GetDebugInfoStr(value_node->debug_info());
     }
     auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
-    if (py::hasattr(obj, "__cell_as_list__") || py::hasattr(obj, "__cell_as_dict__")) {
+    if (py::hasattr(obj, PYTHON_CELL_AS_LIST) || py::hasattr(obj, PYTHON_CELL_AS_DICT)) {
       MS_EXCEPTION(TypeError) << "CellList or CellDict object " << py::str(obj).cast<std::string>()
                               << " is not support to do assign subscript.";
     }

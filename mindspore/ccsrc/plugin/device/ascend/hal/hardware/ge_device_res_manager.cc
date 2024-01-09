@@ -70,7 +70,7 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto device_name_in_address = GetDeviceNameByType(static_cast<const DeviceType>(address->GetDeviceType()));
-  if (device_name_in_address != device_context_->device_context_key().device_name_) {
+  if (IsEnableRefMode() && device_name_in_address != device_context_->device_context_key().device_name_) {
     MS_LOG(EXCEPTION) << "The device address type is wrong: type name in address:" << device_name_in_address
                       << ", type name in context:" << device_context_->device_context_key().device_name_;
   }
@@ -83,8 +83,9 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   if (runtime_instance_ != nullptr) {
     runtime_instance_->SetContext();
   }
-  void *device_ptr =
-    mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(), address->need_recycle());
+  auto size =
+    address->type_id() == kObjectTypeString ? address->GetSize() + sizeof(ge::StringHead) : address->GetSize();
+  void *device_ptr = mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle());
   if (!device_ptr) {
     return false;
   }
@@ -130,10 +131,18 @@ std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vect
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   if (common::IsEnableRefMode()) {
+    if (kernel_tensor->device_name().empty()) {
+      kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
+      kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
+    }
     auto device_address = std::make_shared<AscendDeviceAddress>(kernel_tensor);
     device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
     return device_address;
   } else {
+    if (kernel_tensor->device_name().empty()) {
+      kernel_tensor->set_device_name(kCPUDevice);
+      kernel_tensor->set_device_id(0);
+    }
     auto device_address = std::make_shared<cpu::CPUDeviceAddress>(kernel_tensor);
     device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
     return device_address;

@@ -26,7 +26,6 @@
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "runtime/dev.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -84,6 +83,12 @@ OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic
   OptionMap options{};
   if (IsGeTrain() && GetPhasePrefix() == "train") {
     (void)options.emplace("ge.exec.variable_acc", "1");
+  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto max_threshold = ms_context->get_param<std::string>(MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD);
+  if (!max_threshold.empty()) {
+    (void)options.emplace("ge.exec.hostSchedulingMaxThreshold", max_threshold);
   }
   if (!is_dynamic_shape) {
     return options;

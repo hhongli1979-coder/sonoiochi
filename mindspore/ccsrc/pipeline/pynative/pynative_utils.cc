@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,10 +26,8 @@
 #include "ir/cell.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/primfunc_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pipeline/pynative/grad/jit/jit_grad.h"
@@ -37,6 +35,7 @@
 #include "ops/structure_ops.h"
 #include "ops/other_ops.h"
 #include "pipeline/pynative/predict_out_type_map.h"
+#include "kernel/pyboost/auto_generate/contiguous.h"
 
 namespace mindspore {
 namespace pynative {
@@ -136,6 +135,54 @@ void PlantTupleParam(const FuncGraphPtr &bprop_graph, const abstract::AbstractSe
       plant_param->set_abstract(abs_seq->elements()[i]);
       (void)make_tuple->emplace_back(plant_param);
       (void)new_param->emplace_back(plant_param);
+    }
+  }
+}
+
+void RefreshGradContiguousTensor(const FrontendOpRunInfoPtr &op_run_info, size_t index) {
+  if (op_run_info->input_unused_in_bprop[index] || op_run_info->base_op_run_info.device_target != kAscendDevice) {
+    // Input is not used in bprop, no need to contiguous.
+    // GPU/CPU contiguous tensor when convert stub node
+    return;
+  }
+
+  auto contiguous_tensor = [&op_run_info](const ValuePtr &v) -> ValuePtr {
+    const auto &tensor = v->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->storage_info() == nullptr) {
+      return nullptr;
+    }
+
+    auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, op_run_info->base_op_run_info.device_target);
+    return contiguous_op->Call(tensor);
+  };
+
+  const auto &v = op_run_info->op_grad_info->input_value[index];
+  if (v->isa<tensor::Tensor>()) {
+    const auto &new_tensor = contiguous_tensor(v);
+    if (new_tensor != nullptr) {
+      op_run_info->op_grad_info->input_value[index] = new_tensor;
+    }
+  } else if (v->isa<ValueSequence>()) {
+    const auto &vec = v->cast<ValueSequencePtr>()->value();
+    if (vec.empty() || !vec[0]->isa<tensor::Tensor>()) {
+      return;
+    }
+    // Tensor tuple need contiguous tensor.
+    bool need_refresh_tuple = false;
+    std::vector<ValuePtr> new_vec(vec.size());
+    for (size_t i = 0; i < vec.size(); i++) {
+      const auto &new_tensor = contiguous_tensor(vec[i]);
+      if (new_tensor == nullptr) {
+        new_vec[i] = vec[i];
+      } else {
+        // Not-contiguous tensor in input_value, need refresh tuple after contiguous tensor.
+        need_refresh_tuple = true;
+        new_vec[i] = new_tensor;
+      }
+    }
+    if (need_refresh_tuple) {
+      op_run_info->op_grad_info->input_value[index] = MakeValue(new_vec);
     }
   }
 }
@@ -390,7 +437,7 @@ tensor::TensorPtr Common::GetTensorFromParam(const AnfNodePtr &param_node) {
   return tensor_value;
 }
 
-std::shared_ptr<PyNativeExecutor> Common::GetPyNativeExecutor() {
+const std::shared_ptr<PyNativeExecutor> &Common::GetPyNativeExecutor() {
   const auto &executor = PyNativeExecutor::GetInstance();
   MS_EXCEPTION_IF_NULL(executor);
   return executor;
@@ -519,20 +566,43 @@ TensorPtr Common::StubNodeToTensor(const ValuePtr &v) {
   MS_LOG(EXCEPTION) << "It should be stub tensor, but got " << v->ToString();
 }
 
-std::optional<tensor::TensorPtr> Common::StubNodeToTensorOptional(const std::optional<ValuePtr> &value) {
-  if (!value.has_value()) {
-    return std::nullopt;
+tensor::TensorPtr Common::ConvertToContiguousTensor(const tensor::TensorPtr &tensor, const std::string &device_target) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->storage_info() == nullptr) {
+    return tensor;
   }
-  return std::make_optional(StubNodeToTensor(value.value()));
+
+  auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
+  return contiguous_op->Call(tensor);
 }
 
-ValueTuplePtr Common::StubNodeToValueTuple(const ValuePtr &v) {
+TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, const std::string &device_target, bool need_contiguous) {
+  const auto &tensor = StubNodeToTensor(v);
+  if (!need_contiguous || device_target == kAscendDevice) {
+    return tensor;
+  }
+  return ConvertToContiguousTensor(tensor, device_target);
+}
+
+std::optional<tensor::TensorPtr> Common::ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
+                                                                 const std::string &device_target,
+                                                                 bool need_contiguous) {
+  if (!v.has_value()) {
+    return std::nullopt;
+  }
+  return std::make_optional(ConvertStubNodeToTensor(v.value(), device_target, need_contiguous));
+}
+
+ValueTuplePtr Common::ConvertStubNodeToValueTuple(const ValuePtr &v, const std::string &device_target,
+                                                  bool need_contiguous) {
   if (utils::isa<ValueSequence>(v)) {
     const auto &value_seq = utils::cast<ValueSequencePtr>(v);
     const auto &values = value_seq->value();
     std::vector<ValuePtr> tensor_list;
     (void)std::transform(values.begin(), values.end(), std::back_inserter(tensor_list),
-                         [](const ValuePtr &value) { return StubNodeToTensor(value); });
+                         [&device_target, need_contiguous](const ValuePtr &value) {
+                           return ConvertStubNodeToTensor(value, device_target, need_contiguous);
+                         });
     return std::make_shared<ValueTuple>(tensor_list);
   }
   MS_LOG(EXCEPTION) << "It should be stub tensor sequence, but got " << v->ToString();
@@ -789,7 +859,11 @@ std::pair<std::vector<std::string>, std::vector<ValuePtr>> PyParser::GetArgsIdAn
   input_arg_id_vec.reserve(arg_size);
   input_arg_value_vec.reserve(arg_size);
   for (size_t i = 0; i < arg_size; ++i) {
-    (void)input_arg_value_vec.emplace_back(DataConvert::PyObjToValue(args[i]));
+    if (py::isinstance<py::list>(args[i])) {
+      (void)input_arg_value_vec.emplace_back(DataConvert::PyObjToValue(py::cast<py::tuple>(args[i])));
+    } else {
+      (void)input_arg_value_vec.emplace_back(DataConvert::PyObjToValue(args[i]));
+    }
     (void)input_arg_id_vec.emplace_back(Common::GetIdByValue(input_arg_value_vec.back()));
   }
   return {input_arg_id_vec, input_arg_value_vec};
@@ -814,7 +888,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
   op_run_info->base_op_run_info.py_prim_id_ = adapter->id();
 }
 
-static std::string BuilidPyInputTypeString(const py::object &obj) {
+std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
   if (py::isinstance<py::bool_>(obj)) {
     return "bool";
   }
@@ -910,48 +984,32 @@ inline ValuePtr ConvertBySignature(const py::object &obj, const FrontendOpRunInf
   return nullptr;
 }
 
-inline void PrintTypeError(const ops::OpDefPtr &op_def, const py::list &op_inputs) {
-  std::vector<std::string> op_type_list;
-  for (size_t index = 0; index < op_inputs.size(); ++index) {
-    (void)op_type_list.emplace_back(BuilidPyInputTypeString(op_inputs[index]));
-  }
-  MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
-}
-
 void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs, bool stub,
-                         std::vector<ValuePtr> *input_values, const FrontendOpRunInfoPtr &op_run_info) {
-  if (op_inputs.size() != op_def->args_.size()) {
+                         const FrontendOpRunInfoPtr &op_run_info) {
+  size_t input_size = op_inputs.size();
+  if (input_size != op_def->args_.size()) {
     MS_LOG(EXCEPTION) << "For Operator[" << op_def->name_ << "], the inputs number should be " << op_def->args_.size()
                       << " but got " << op_inputs.size() << ".";
   }
-
+  (void)op_run_info->op_grad_info->input_value.resize(input_size);
   parse::OpDefConvertFunc convert_func;
-  size_t hit_signature_cast_num = 0;
   for (size_t i = 0; i < op_def->args_.size(); i++) {
     auto const &op_arg = op_def->args_[i];
     op_run_info->none_init_inputs_num += static_cast<size_t>(!op_arg.as_init_arg_);
+
+    // Optional argument is valid for None as input.
+    if (op_arg.is_optional_ && py::isinstance<py::none>(op_inputs[i])) {
+      op_run_info->op_grad_info->input_value[i] = kNone;
+      continue;
+    }
+
     ValuePtr value = nullptr;
     convert_func = parse::GetConverterByType(static_cast<int32_t>(op_arg.arg_dtype_));
     MS_EXCEPTION_IF_NULL(convert_func);
     value = convert_func(op_inputs[i]);
     if (value != nullptr) {
-      input_values->emplace_back(value);
+      op_run_info->op_grad_info->input_value[i] = value;
       continue;
-    }
-
-    // for ops those have signature cast, the Number value must be convert to Tensor with the other arg's dtype
-    // e.g: for Add(Tensor(1.0, dtype=ms.float16), 4.1), 4.1 is casted into a Tensor whose dtype is ms.float16
-    // init arg has no signature
-    if (!op_arg.as_init_arg_) {
-      value = ConvertBySignature(op_inputs[i], op_run_info, i);
-      if (value != nullptr) {
-        // 'value' is a Scalar and will be convert to Tensor in the following step(SetImplicitCast)
-        MS_LOG(DEBUG) << "Convert arg " << i << " with type " << op_inputs[i].get_type()
-                      << " to Number by signature cast, its value is: " << value->ToString();
-        input_values->emplace_back(value);
-        hit_signature_cast_num++;
-        continue;
-      }
     }
 
     // type cast has lower priority then signature cast
@@ -961,19 +1019,16 @@ void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs,
         MS_EXCEPTION_IF_NULL(convert_func);
         value = convert_func(op_inputs[i]);
         if (value != nullptr) {
+          op_run_info->op_grad_info->input_value[i] = value;
+          op_run_info->source_type[i] = cast_dtype;
           break;
         }
       }
     }
 
     if (value == nullptr) {
-      PrintTypeError(op_def, op_inputs);
+      PyParser::PrintTypeCastError(op_def, op_inputs, i);
     }
-    input_values->emplace_back(value);
-  }
-
-  if (hit_signature_cast_num == op_run_info->none_init_inputs_num) {
-    PrintTypeError(op_def, op_inputs);
   }
 }
 
@@ -981,7 +1036,7 @@ void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, 
   MS_EXCEPTION_IF_NULL(op_run_info);
   op_run_info->input_size = op_inputs.size();
   op_run_info->op_grad_info->input_abs.resize(op_run_info->input_size);
-
+  op_run_info->source_type.resize(op_run_info->input_size);
   auto op_def = mindspore::ops::GetOpDef(op_run_info->base_op_run_info.op_name);
   if (op_def == nullptr) {
     op_run_info->op_grad_info->input_value.resize(op_run_info->input_size);
@@ -991,7 +1046,7 @@ void PyParser::ParseOpInputByPythonObj(const FrontendOpRunInfoPtr &op_run_info, 
     }
   } else {
     op_run_info->none_init_inputs_num = 0;
-    ParseOpInputByOpDef(op_def, op_inputs, stub, &op_run_info->op_grad_info->input_value, op_run_info);
+    ParseOpInputByOpDef(op_def, op_inputs, stub, op_run_info);
   }
   PrepareOpGradInfo(op_run_info);
 }
@@ -1136,36 +1191,38 @@ bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_ru
   return true;
 }
 
-FrontendOpRunInfoPtr PyBoost::Init(const py::args &args) {
-  if (args.size() != kIndex2) {
-    MS_LOG(EXCEPTION) << "Two args are needed by RunOp"
-                      << ", but got " << args.size();
-  }
+FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &args) {
   const auto &pynative_executor = PyNativeAlgo::Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
   const auto &op_run_info = std::make_shared<FrontendOpRunInfo>();
-  PyParser::SetPrim(op_run_info, args[kIndex0]);
+  prim->EnableSharedMutex();
+  op_run_info->op_grad_info->op_prim = prim;
+  op_run_info->base_op_run_info.op_name = prim->name();
   pynative_executor->StoreAsyncStatus(op_run_info);
   forward_executor->InitOpRunInfo(op_run_info);
   return op_run_info;
 }
 
 void PyBoost::MakeOutputValue(const FrontendOpRunInfoPtr &op_run_info, const std::vector<TensorPtr> &outputs) {
-  std::vector<ValuePtr> output_values;
-  for (auto &output_tensor : outputs) {
-    MS_EXCEPTION_IF_NULL(output_tensor);
-    if (op_run_info->requires_grad) {
-      output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
-      output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
-    }
-    (void)output_values.emplace_back(output_tensor);
+  size_t size = outputs.size();
+  if (size == kSizeOne) {
+    op_run_info->real_out = outputs[0];
+    return;
   }
-  auto result_value = std::make_shared<ValueTuple>(output_values);
-  if (result_value->size() == 1 && op_run_info->base_op_run_info.abstract != nullptr &&
-      !op_run_info->base_op_run_info.abstract->isa<abstract::AbstractSequence>()) {
-    op_run_info->real_out = result_value->value().front();
-  } else {
-    op_run_info->real_out = result_value;
+  std::vector<ValuePtr> output_values(size);
+  for (size_t i = 0; i < size; ++i) {
+    const auto &output_tensor = outputs[i];
+    MS_EXCEPTION_IF_NULL(output_tensor);
+    output_values[i] = output_tensor;
+  }
+  op_run_info->real_out = std::make_shared<ValueTuple>(output_values);
+}
+
+void PyBoost::UpdateOutputTensorGradInfo(const std::vector<TensorPtr> &outputs) {
+  for (size_t i = 0; i < outputs.size(); ++i) {
+    const auto &output_tensor = outputs[i];
+    output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
+    output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
   }
 }
 
@@ -1192,32 +1249,49 @@ void PyBoost::UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const vector<Val
   MS_EXCEPTION_IF_NULL(op);
   MS_EXCEPTION_IF_NULL(op_run_info);
   // Set result to python
-  op_run_info->base_op_run_info.abstract = op->output_abs();
   MakeOutputValue(op_run_info, op->outputs());
   UpdateStubOutput(op_run_info, op->output_abs());
 
   // Update op run info for auto grad
   if (op_run_info->requires_grad) {
+    if (op_inputs.size() != op->input_abs().size()) {
+      MS_LOG(EXCEPTION) << "Op input size " << op_inputs.size() << " not equal to input abstract num "
+                        << op->input_abs().size() << ". Please call GenerateAbstract in Xxx::Call().";
+    }
+    op_run_info->base_op_run_info.abstract = op->output_abs();
+    op_run_info->op_grad_info->input_value = op_inputs;
     op_run_info->op_grad_info->input_abs = op->input_abs();
     op_run_info->op_grad_info->out_value = op_run_info->real_out;
     op_run_info->op_grad_info->out_abs = op->output_abs();
-    op->set_grad_func([op_run_info]() { DoGrad(op_run_info); });
+    UpdateOutputTensorGradInfo(op->outputs());
   }
 }
 
-py::object PyBoost::RunPyFunction(const py::args &args) {
-  const auto &adapter = args[kIndex0].cast<PrimitivePyAdapterPtr>();
+PrimitivePtr PyBoost::ConvertPrimitive(const py::object &obj) {
+  const auto &adapter = obj.cast<PrimitivePyAdapterPtr>();
   MS_EXCEPTION_IF_NULL(adapter);
   auto prim = adapter->attached_primitive();
   if (prim == nullptr) {
-    prim = std::make_shared<PrimitivePy>(args[kIndex0]);
+    prim = std::make_shared<PrimitivePy>(obj);
     adapter->set_attached_primitive(prim);
   }
-  py::str prim_name = prim->name();
+  if (!prim->HasPyObj()) {
+    MS_LOG(EXCEPTION) << "Pyobj is empty";
+  }
+  prim->EnableSharedMutex();
+  return prim;
+}
+
+py::object PyBoost::RunPyFunction(const PrimitivePtr &prim, const py::list &args) {
   py::tuple wrap_args(kIndex3);
-  wrap_args[kIndex0] = args[kIndex0];
-  wrap_args[kIndex1] = prim_name;
-  wrap_args[kIndex2] = args[kIndex1];
+  auto prim_py = prim->cast<PrimitivePyPtr>();
+  MS_EXCEPTION_IF_NULL(prim_py);
+  if (!prim_py->HasPyObj()) {
+    MS_LOG(EXCEPTION) << "Prim has not python obj!";
+  }
+  wrap_args[kIndex0] = prim_py->GetPyObj();
+  wrap_args[kIndex1] = prim->name();
+  wrap_args[kIndex2] = args;
   const auto &pynative_executor = PyNativeAlgo::Common::GetPyNativeExecutor();
   return pynative_executor->RunOpStub(wrap_args);
 }
@@ -1228,6 +1302,8 @@ void PyBoost::DoGrad(const FrontendOpRunInfoPtr &op_run_info) {
 
   PyParser::PrepareOpGradInfo(op_run_info);
   for (size_t index = 0; index < op_run_info->input_size; ++index) {
+    // Inplace input_value with contiguous tensor.
+    RefreshGradContiguousTensor(op_run_info, index);
     const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
     DataConvert::MarkInputs(op_run_info, input_object, index, forward->grad()->top_cell());
   }
@@ -1338,6 +1414,17 @@ void DataConvert::ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_ru
   }
 }
 
+void DataConvert::ConvertValueTensorId(const ValuePtr &value, std::vector<std::string> *converted_tensor_id) {
+  if (value->isa<tensor::Tensor>()) {
+    (void)converted_tensor_id->emplace_back(value->cast<tensor::TensorPtr>()->id());
+  } else if (value->isa<ValueSequence>()) {
+    const auto &seq = value->cast<ValueSequencePtr>();
+    for (const auto &val : seq->value()) {
+      ConvertValueTensorId(val, converted_tensor_id);
+    }
+  }
+}
+
 void DataConvert::ConvertTupleValueToTensor(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &value_seq,
                                             size_t index, const TopCellInfoPtr &top_cell) {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -1374,12 +1461,12 @@ void DataConvert::MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const Valu
     if (op_run_info->requires_grad) {
       op_run_info->op_grad_info->input_value_grad_type[index] = Common::SetTensorGradInfo(tensor_ptr, top_cell);
     }
-  } else if (v->isa<BoolImm>() || v->isa<FloatImm>() || v->isa<Type>() || v->isa<StringImm>()) {
+  } else if (v->isa<BoolImm>() || v->isa<FloatImm>() || v->isa<Type>() || v->isa<StringImm>() || v->isa<None>()) {
     (void)op_run_info->base_op_run_info.expanded_input_values.emplace_back(v);
     (void)op_run_info->base_op_run_info.input_masks.emplace_back(kValueNodeMask);
     return;
   } else if (v->isa<IntegerImm>()) {
-    if (op_run_info->op_grad_info->op_prim->name() == prim::kPrimCSRReduceSum->name()) {
+    if (op_run_info->base_op_run_info.op_name == prim::kPrimCSRReduceSum->name()) {
       int64_t input = v->cast<Int64ImmPtr>()->value();
       op_run_info->op_grad_info->op_prim->set_attr("axis", MakeValue(input));
       return;
@@ -1393,7 +1480,7 @@ void DataConvert::MarkInputs(const FrontendOpRunInfoPtr &op_run_info, const Valu
   } else if (v->isa<tensor::CSRTensor>()) {
     ConvertCSRTensorToTensorList(op_run_info, v->cast<tensor::CSRTensorPtr>(), top_cell, index);
     return;
-  } else if (v->isa<None>() || v->isa<Monad>()) {
+  } else if (v->isa<Monad>()) {
     return;
   } else if (v->isa<parse::InterpretedObject>()) {
     MS_EXCEPTION(TypeError) << "Not support for " << v->ToString();
@@ -1518,9 +1605,13 @@ void GradCommon::GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore
 
 void DispatchOp(const std::shared_ptr<FrontendTask> &task) {
   auto forward_executor = PyNativeExecutor::GetInstance()->forward_executor();
-  forward_executor->frontend_queue()->Push(task);
-  if (!forward_executor->enable_async()) {
-    forward_executor->frontend_queue()->Wait();
+  static bool need_sync = runtime::OpExecutor::NeedSync();
+  if (need_sync) {
+    MS_LOG(INFO) << "PyBoost sync run frontend task";
+    runtime::OpExecutor::GetInstance().WaitAll();
+    task->Run();
+  } else {
+    forward_executor->frontend_queue()->Push(task);
   }
 }
 }  // namespace pynative

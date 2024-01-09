@@ -95,11 +95,11 @@ class SymbolTree:
         - Parsing loop statements is not currently supported.
         - Parsing decorator syntax is not currently supported.
         - Parsing class variable syntax is not currently supported. If class variable uses external data,
-            the network after rewrite may be missing data.
+          the network after rewrite may be missing data.
         - Parsing local classes and embedded classes is not currently supported, that is, the definition
-            of classes need to be placed on the outermost layer.
+          of classes need to be placed on the outermost layer.
         - Parsing closure syntax is not currently supported, that is, the definition of out-of-class
-            functions need to be placed at the outermost layer.
+          functions need to be placed at the outermost layer.
         - Parsing lambda expression syntax is not currently supported.
 
         For statements that do not support parsing, rewrite will generate nodes of type `NodeType.Python`
@@ -168,8 +168,8 @@ class SymbolTree:
             >>> net = LeNet5()
             >>> stree = SymbolTree.create(net)
             >>> print([node.get_name() for node in stree.nodes()])
-            ['input_x', 'Expr', 'conv1', 'relu', 'max_pool2d', 'conv2', 'relu_1', 'max_pool2d_1',
-             'flatten', 'fc1', 'relu_2', 'fc2', 'relu_3', 'fc3', 'return']
+            ['input_x', 'Expr', 'conv1', 'relu', 'max_pool2d', 'conv2', 'relu_1', 'max_pool2d_1', 'attribute_assign',
+             'unaryop_not', 'if_node', 'flatten', 'fc1', 'relu_2', 'fc2', 'relu_3', 'fc3', 'return_1']
         """
         Validator.check_value_type("all_nodes", all_nodes, [bool], "nodes")
         nodes = self._symbol_tree.all_nodes() if all_nodes else self._symbol_tree.nodes()

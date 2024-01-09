@@ -211,6 +211,7 @@ ATTR_MAP(GetNext) = {{"types", ATTR_DESC(output_types, AnyTraits<std::vector<GET
                      {"output_num", ATTR_DESC(output_num, AnyTraits<int64_t>())},
                      {"shared_name", ATTR_DESC(channel_name, AnyTraits<string>())}};
 REG_ADPT_DESC(GetNext, prim::kPrimGetNext->name(), ADPT_DESC(GetNext))
+REG_ADPT_DESC(DynamicGetNextAscend, prim::kPrimDynamicGetNextAscend->name(), ADPT_DESC(GetNext))
 
 INPUT_MAP(STFT) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(window)}};
 OUTPUT_MAP(STFT) = {{0, OUTPUT_DESC(y)}};
@@ -354,9 +355,10 @@ REG_ADPT_DESC(Real, prim::kPrimReal->name(), ADPT_DESC(Real))
 
 // Diagonal
 CUST_INPUT_MAP(Diagonal) = {{1, INPUT_DESC(x)}};
-CUST_ATTR_MAP(Diagonal) = {{"offset", ATTR_DESC(offset, AnyTraits<int64_t>())},
-                           {"dim1", ATTR_DESC(dim1, AnyTraits<int64_t>())},
-                           {"dim2", ATTR_DESC(dim2, AnyTraits<int64_t>())}};
+CUST_INPUT_ATTR_MAP(Diagonal) = {{2, ATTR_DESC(offset, AnyTraits<int64_t>())},
+                                 {3, ATTR_DESC(dim1, AnyTraits<int64_t>())},
+                                 {4, ATTR_DESC(dim2, AnyTraits<int64_t>())}};
+CUST_ATTR_MAP(Diagonal) = EMPTY_ATTR_MAP;
 CUST_OUTPUT_MAP(Diagonal) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Diagonal, prim::kPrimDiagonal->name(), CUST_ADPT_DESC(Diagonal))
 }  // namespace mindspore::transform

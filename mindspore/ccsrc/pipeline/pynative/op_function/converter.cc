@@ -17,26 +17,14 @@
 #include <unordered_map>
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
+#include "pipeline/pynative/pynative_utils.h"
 
 namespace mindspore {
 namespace pynative {
-namespace {
-using OP_DTYPE = mindspore::ops::OP_DTYPE;
-ValuePtr ConvertByCastDtype(const py::object &input, const ops::OpInputArg &op_arg) {
-  for (auto &cast_dtype : op_arg.cast_dtype_) {
-    auto convert_func = parse::GetConverterByType(parse::CombineTypesForTypeCast(cast_dtype, op_arg.arg_dtype_));
-    if (convert_func == nullptr) {
-      MS_LOG(EXCEPTION) << "Can't find convert function for src_dtype[" << cast_dtype << "] and dst_type"
-                        << op_arg.arg_dtype_ << "].";
-    }
-    auto value = convert_func(input);
-    if (value != nullptr) {
-      return value;
-    }
-  }
-  return nullptr;
-}
 
+namespace {
+static constexpr size_t N = 10;
+using OP_DTYPE = mindspore::ops::OP_DTYPE;
 template <typename T, typename U>
 std::shared_ptr<U> PyCast(const py::object &obj) {
   return std::make_shared<U>(py::cast<T>(obj));
@@ -86,9 +74,10 @@ ValueTuplePtr ConvertList(const py::object &obj) {
   if (!py::isinstance<T>(obj)) {
     return nullptr;
   }
-  auto seq = obj.cast<T>();
-  std::vector<ValuePtr> convert;
-  for (size_t i = 0; i < seq.size(); ++i) {
+  auto seq = py::cast<T>(obj);
+  size_t size = seq.size();
+  std::vector<ValuePtr> convert(size);
+  for (size_t i = 0; i < size; ++i) {
     if (!py::isinstance<U>(seq[i])) {
       return {};
     }
@@ -96,13 +85,13 @@ ValueTuplePtr ConvertList(const py::object &obj) {
     if (out == nullptr) {
       return nullptr;
     }
-    (void)convert.emplace_back(out);
+    convert[i] = out;
   }
-  return std::make_shared<ValueTuple>(convert);
+  return std::make_shared<ValueTuple>(std::move(convert));
 }
 }  // namespace
 
-Converter::Converter(ops::OpDef *op_def) { op_def_ = op_def; }
+Converter::Converter(ops::OpDef *op_def) : op_def_(op_def), source_type_(std::vector<ops::OP_DTYPE>(N)) {}
 
 void Converter::Parse(py::list python_args) {
   python_args_ = &python_args;
@@ -115,17 +104,19 @@ void Converter::Parse(py::list python_args) {
 ValuePtr Converter::ToTensor(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto tensor = parse::ConvertTensor(obj);
   if (tensor != nullptr) {
     return tensor;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    auto convert = ConvertByCastDtype(obj, op_arg)->cast<TensorPtr>();
-    if (convert != nullptr) {
-      return convert;
+    auto convert = ConvertByCastDtype(obj, op_arg, i);
+    if (convert != nullptr && convert->isa<tensor::Tensor>()) {
+      return convert->cast<tensor::TensorPtr>();
     }
   }
-  ThrowException(i);
+
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -141,35 +132,37 @@ template <typename T>
 ValueTuplePtr Converter::ToTensorList(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto val_seq = parse::ConvertSequence<py::tuple, ValueTuple, parse::ConvertTensor>(obj);
 
   if (val_seq != nullptr && val_seq->isa<ValueTuple>()) {
     return val_seq->cast<ValueTuplePtr>();
   }
   if (!op_arg.cast_dtype_.empty()) {
-    auto convert_value = ConvertByCastDtype(obj, op_arg);
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
     if (convert_value != nullptr && convert_value->isa<ValueTuple>()) {
       return convert_value->cast<ValueTuplePtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
 Int64ImmPtr Converter::ToInt(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto convert = ConvertInt(obj);
   if (convert != nullptr) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    convert = ConvertByCastDtype(obj, op_arg)->cast<Int64ImmPtr>();
-    if (convert != nullptr) {
-      return convert;
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
+    if (convert_value != nullptr && convert_value->isa<Int64Imm>()) {
+      return convert_value->cast<Int64ImmPtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -190,12 +183,12 @@ ValueTuplePtr Converter::ToIntList(size_t i) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    auto convert_value = ConvertByCastDtype(obj, op_arg);
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
     if (convert_value != nullptr && convert_value->isa<ValueTuple>()) {
       return convert_value->cast<ValueTuplePtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -211,17 +204,18 @@ std::optional<ValueTuplePtr> Converter::ToIntListOptional(size_t i) {
 BoolImmPtr Converter::ToBool(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto convert = ConvertBool(obj);
   if (convert != nullptr) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    convert = ConvertByCastDtype(obj, op_arg)->cast<BoolImmPtr>();
-    if (convert != nullptr) {
-      return convert;
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
+    if (convert_value != nullptr && convert_value->isa<BoolImm>()) {
+      return convert_value->cast<BoolImmPtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -237,23 +231,25 @@ template <typename T>
 ValueTuplePtr Converter::ToBoolList(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   ValueTuplePtr convert = ConvertList<T, py::bool_, BoolImm>(obj);
   if (convert != nullptr) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    auto convert_value = ConvertByCastDtype(obj, op_arg);
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
     if (convert_value != nullptr && convert_value->isa<ValueTuple>()) {
       return convert_value->cast<ValueTuplePtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
 template <typename T>
 std::optional<ValueTuplePtr> Converter::ToBoolListOptional(size_t i) {
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   if (py::isinstance<py::none>(obj)) {
     return std::nullopt;
   }
@@ -263,17 +259,18 @@ std::optional<ValueTuplePtr> Converter::ToBoolListOptional(size_t i) {
 FP32ImmPtr Converter::ToFloat(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto convert = ConvertFloat(obj);
   if (convert != nullptr) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    convert = ConvertByCastDtype(obj, op_arg)->cast<FP32ImmPtr>();
-    if (convert != nullptr) {
-      return convert;
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
+    if (convert_value != nullptr && convert_value->isa<FP32Imm>()) {
+      return convert_value->cast<FP32ImmPtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -281,17 +278,18 @@ template <typename T>
 ValueTuplePtr Converter::ToFloatList(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   ValueTuplePtr convert = ConvertList<T, py::float_, FP32Imm>(obj);
   if (convert != nullptr) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    auto convert_value = ConvertByCastDtype(obj, op_arg);
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
     if (convert_value != nullptr && convert_value->isa<ValueTuple>()) {
       return convert_value->cast<ValueTuplePtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -307,17 +305,18 @@ std::optional<ValueTuplePtr> Converter::ToFloatListOptional(size_t i) {
 ScalarPtr Converter::ToScalar(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto convert = ConvertNumber(obj);
   if (convert != nullptr) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    convert = ConvertByCastDtype(obj, op_arg)->cast<ScalarPtr>();
-    if (convert != nullptr) {
-      return convert;
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i)->cast<ScalarPtr>();
+    if (convert_value != nullptr && convert_value->isa<Scalar>()) {
+      return convert_value->cast<ScalarPtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -332,17 +331,18 @@ std::optional<ScalarPtr> Converter::ToScalarOptional(size_t i) {
 StringImmPtr Converter::ToString(size_t i) {
   const auto &op_arg = op_def_->args_[i];
   const py::object &obj = (*python_args_)[i];
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
   auto convert = ConvertStr(obj);
   if (convert != nullptr) {
     return convert;
   }
   if (!op_arg.cast_dtype_.empty()) {
-    convert = ConvertByCastDtype(obj, op_arg)->cast<StringImmPtr>();
-    if (convert != nullptr) {
-      return convert;
+    auto convert_value = ConvertByCastDtype(obj, op_arg, i);
+    if (convert_value != nullptr && convert_value->isa<StringImm>()) {
+      return convert_value->cast<StringImmPtr>();
     }
   }
-  ThrowException(i);
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
   return nullptr;
 }
 
@@ -354,15 +354,22 @@ std::optional<StringImmPtr> Converter::ToStringOptional(size_t i) {
   return std::make_optional(ToString(i));
 }
 
-TypePtr Converter::ToDtype(size_t i) {
+Int64ImmPtr Converter::ToDtype(size_t i) {
   const py::object &obj = (*python_args_)[i];
-  if (!py::isinstance<mindspore::Type>(obj)) {
-    MS_LOG(EXCEPTION) << "Get arg is not mindspore type: " << py::str(obj);
+  source_type_[i] = OP_DTYPE::DT_BEGIN;
+  auto convert = ConvertInt(obj);
+  if (convert != nullptr) {
+    return convert;
   }
-  return obj.cast<TypePtr>();
+  if (py::isinstance<mindspore::Type>(obj)) {
+    TypePtr type = py::cast<mindspore::TypePtr>(obj);
+    return std::make_shared<Int64Imm>(static_cast<int>(type->type_id()));
+  }
+  PyNativeAlgo::PyParser::PrintTypeCastError(op_def_, *python_args_, i);
+  return nullptr;
 }
 
-std::optional<TypePtr> Converter::ToDtypeOptional(size_t i) {
+std::optional<Int64ImmPtr> Converter::ToDtypeOptional(size_t i) {
   const py::object &obj = (*python_args_)[i];
   if (py::isinstance<py::none>(obj)) {
     return std::nullopt;
@@ -370,10 +377,20 @@ std::optional<TypePtr> Converter::ToDtypeOptional(size_t i) {
   return std::make_optional(ToDtype(i));
 }
 
-void Converter::ThrowException(size_t i) {
-  MS_LOG(EXCEPTION) << "For op " << op_def_->name_ << ", the " << i + 1 << "th arg dtype is not right!"
-                    << " Expect dtype: " << ops::EnumToString(op_def_->args_[i].arg_dtype_)
-                    << ", but got dtype: " << py::str((*python_args_)[i]);
+ValuePtr Converter::ConvertByCastDtype(const py::object &input, const ops::OpInputArg &op_arg, size_t i) {
+  for (auto &cast_dtype : op_arg.cast_dtype_) {
+    auto convert_func = parse::GetConverterByType(parse::CombineTypesForTypeCast(cast_dtype, op_arg.arg_dtype_));
+    if (convert_func == nullptr) {
+      MS_LOG(EXCEPTION) << "Can't find convert function for src_dtype[" << cast_dtype << "] and dst_type"
+                        << op_arg.arg_dtype_ << "].";
+    }
+    auto value = convert_func(input);
+    if (value != nullptr) {
+      source_type_[i] = cast_dtype;
+      return value;
+    }
+  }
+  return nullptr;
 }
 
 // Declare template to compile corresponding method.

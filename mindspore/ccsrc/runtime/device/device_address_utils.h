@@ -62,6 +62,9 @@ class BACKEND_EXPORT DeviceAddressUtils {
   // Overloading
   static void CreateInputTensorAddress(const DeviceContext *device_context, size_t index,
                                        const tensor::TensorPtr &tensor);
+  static void MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor);
+  static void MallocForInput(const DeviceContext *device_context, const std::optional<tensor::TensorPtr> &val);
+  static void MallocForInput(const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &tensors);
   static void CreateInputTensorAddress(const DeviceContext *device_context, size_t index,
                                        const std::optional<tensor::TensorPtr> &val);
   template <typename T>
@@ -84,6 +87,9 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
                                                      const abstract::AbstractBasePtr &abs, size_t index,
                                                      const StringImmPtr &string_imm);
+  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
+                                                     const abstract::AbstractBasePtr &abs, size_t index,
+                                                     const TypePtr &type_ptr);
   template <typename T>
   static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
                                                      const abstract::AbstractBasePtr &abs, size_t index, const T &t) {
@@ -92,7 +98,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
 
     const auto &shape = abs->GetShape();
     const auto &type = abs->GetType();
-    const auto &value = abs->GetValueTrack();
+    const auto &value = abs->GetValue();
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     device_address->set_from_persistent_mem(true);
@@ -102,13 +108,13 @@ class BACKEND_EXPORT DeviceAddressUtils {
     }
     MS_LOG(DEBUG) << "Create input " << abs->ToString() << " device address for " << index
                   << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()
-                  << ", Value: " << (value ? value->ToString() : "nullptr");
+                  << ", Value: " << (value ? value->ToString() : "nullptr") << " device address:" << device_address;
     return device_address;
   }
 
   static void CreateOutputTensorAddress(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
-  static void CreateOutputTensorAddress(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs,
-                                        const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises);
+
+  static void MallocForOutputs(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
 
   static device::DeviceAddressPtr CreateOutputAddress(const DeviceContext *device_context,
                                                       const abstract::AbstractBasePtr &abs, size_t index,

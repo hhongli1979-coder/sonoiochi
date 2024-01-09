@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <functional>
 #include "ops/conv_pool_op_name.h"
+#include "kernel/format_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,6 +39,7 @@ void PoolingCpuKernelMod::InitPoolingFields(const std::vector<KernelTensor *> &i
     CHECK_KERNEL_INPUTS_NUM(inputs.size(), kPoolingInputsNum, kernel_name_);
   }
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPoolingOutputsNum, kernel_name_);
+  dtype_ = inputs[0]->GetDtype();
 
   if (kernel_name_ == kAvgPoolOpName) {
     kernel_include_nc = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
@@ -49,8 +51,7 @@ void PoolingCpuKernelMod::InitPoolingFields(const std::vector<KernelTensor *> &i
     strides_include_nc = GetValue<std::vector<int64_t>>(KernelMod::primitive_->GetAttr(STRIDES));
     pad_mode_ = static_cast<mindspore::PadMode>(
       ops::PadModeStringToInt(GetValue<std::string>(KernelMod::primitive_->GetAttr(PAD_MODE))));
-    format_ = static_cast<mindspore::Format>(
-      ops::PadModeStringToInt(GetValue<std::string>(KernelMod::primitive_->GetAttr(FORMAT))));
+    format_ = GetFormatFromStrToEnum(GetValue<std::string>(KernelMod::primitive_->GetAttr(FORMAT)));
   }
 
   if (KernelMod::primitive_->HasAttr(CEIL_MODE)) {

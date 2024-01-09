@@ -23,6 +23,7 @@
 #include "utils/ms_utils.h"
 #include "include/common/utils/utils.h"
 #include "utils/convert_utils_base.h"
+#include "utils/phase.h"
 
 #if defined(_WIN32) || defined(_WIN64)
 #include <windows.h>
@@ -35,8 +36,6 @@ namespace {
 std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior},     {"bisheng", kMsBackendBishengPrior},
                                                      {"vm", kMsBackendVmOnly},      {"ms", kMsBackendMsPrior},
                                                      {"ge_only", kMsBackendGeOnly}, {"vm_prior", kMsBackendVmPrior}};
-std::map<std::string, AscendSocVersion> kAscendSocVersion = {{"ascend910", k910AAscendVersion},
-                                                             {"ascend910b", k910BAscendVersion}};
 
 constexpr auto kDeviceTargetSize2 = 2;
 }  // namespace
@@ -79,6 +78,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
   set_param<std::string>(MS_CTX_AOE_JOB_TYPE, "2");
   set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
+  set_param<std::string>(MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD, "");
 
   set_param<uint32_t>(MS_CTX_TSD_REF, 0);
   set_param<uint32_t>(MS_CTX_GE_REF, 0);
@@ -154,7 +154,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<uint32_t>(MS_CTX_INTER_OP_PARALLEL_NUM, inter_op_parallel_num_default);
 
   backend_policy_ = kPolicyMap[policy];
-  ascend_soc_version_ = kNotAscend;
+  ascend_soc_version_ = "";
 
   params_read_status_ = std::vector<bool>(
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
@@ -184,7 +184,7 @@ void MsContext::RefreshExecutionMode() {
   if (target == kAscendDevice) {
     if (MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
       set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
-    } else if (common::GetEnv(kGraphOpRun) == "1") {
+    } else if (IsKByKExecutorMode()) {
       set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
     }
   }
@@ -201,8 +201,7 @@ void MsContext::RefreshMemoryOffload() {
     set_param(MS_CTX_ENABLE_MEM_OFFLOAD, false);
     return;
   }
-  if (target == kAscendDevice && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode &&
-      common::GetEnv(kGraphOpRun) != "1") {
+  if (target == kAscendDevice && get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode && !IsKByKExecutorMode()) {
     MS_LOG(WARNING) << "Run graph mode with kernel by kernel because memory offload is ON.";
     set_param<bool>(MS_CTX_ENABLE_TASK_SINK, false);
     return;
@@ -238,24 +237,11 @@ std::string MsContext::backend_policy() const {
 }
 
 bool MsContext::set_ascend_soc_version(const std::string &soc_version) {
-  auto iter = kAscendSocVersion.find(soc_version);
-  if (iter == kAscendSocVersion.end()) {
-    MS_LOG(ERROR) << "invalid ascend soc version: " << soc_version;
-    return false;
-  }
-  ascend_soc_version_ = iter->second;
+  ascend_soc_version_ = soc_version;
   return true;
 }
 
-std::string MsContext::ascend_soc_version() const {
-  auto res = std::find_if(
-    kAscendSocVersion.begin(), kAscendSocVersion.end(),
-    [&, this](const std::pair<std::string, AscendSocVersion> &item) { return item.second == ascend_soc_version_; });
-  if (res != kAscendSocVersion.end()) {
-    return res->first;
-  }
-  return "unknown";
-}
+std::string MsContext::ascend_soc_version() const { return ascend_soc_version_; }
 
 bool MsContext::enable_dump_ir() const {
 #ifdef ENABLE_DUMP_IR
@@ -469,7 +455,8 @@ void MsContext::CheckReadStatus(MsCtxParam param, const T &value) const {
   params_read_status_ = origin_status;
   if (params_read_status_[static_cast<size_t>(param)] && value != origin_value) {
     MS_EXCEPTION(TypeError) << "For 'set_context', the parameter " << iter->second
-                            << " can not be set repeatedly, origin value [" << origin_value << "] has been in effect.";
+                            << " can not be set repeatedly, origin value [" << origin_value << "] has been in effect."
+                            << " Maybe 'mindspore.communication.init()' has been called before 'set_context()'.";
   }
 #endif
 }
@@ -498,6 +485,44 @@ bool MsContext::EnableAoeOnline() const {
 bool MsContext::EnableAoeOffline() const {
   std::string aoe_tune_mode = MsContext::GetInstance()->get_param<std::string>(MS_CTX_AOE_TUNE_MODE);
   return aoe_tune_mode == "offline";
+}
+
+bool MsContext::IsKByKExecutorMode() const {
+  // Get jit level.
+  const auto &jit_config = PhaseManager::GetInstance().jit_config();
+  std::string jit_level = "O1";
+  auto iter = jit_config.find("jit_level");
+  if (iter != jit_config.end()) {
+    jit_level = iter->second;
+  }
+  MS_LOG(INFO) << "The jit level is: " << jit_level;
+
+  if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+    MS_LOG(INFO) << "Enable kbyk executor mode by mem offload.";
+    return true;
+  }
+
+  auto mode = get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (mode == kPynativeMode) {
+    if (common::GetEnv("MS_PYNATIVE_GE") == "1" || jit_level == "O2") {
+      MS_LOG(INFO) << "The pynative mode enable ge executor mode by MS_PYNATIVE_GE or JitLevelO2.";
+      return false;
+    }
+    MS_LOG(INFO) << "The pynative mode enable kbyk executor mode.";
+    return true;
+  }
+
+  if (mode == kGraphMode) {
+    if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == "O0") {
+      MS_LOG(INFO) << "The graph mode enable kbyk executor mode by GRAPH_OP_RUN or JitLevelO0.";
+      return true;
+    }
+    MS_LOG(INFO) << "The graph mode enable ge executor mode.";
+    return false;
+  }
+
+  MS_LOG(ERROR) << "No valid executor mode.";
+  return false;
 }
 
 template MS_CORE_API void MsContext::CheckReadStatus<bool>(MsCtxParam, const bool &) const;

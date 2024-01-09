@@ -20,7 +20,6 @@
 #include <set>
 #include <functional>
 #include "ir/tensor.h"
-#include "runtime/stream.h"
 #include "runtime/device/kernel_runtime.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -46,6 +45,18 @@ std::string MsTensorDescString(const TensorParams &param) {
 
 bool AclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   converter_ = std::make_shared<transform::AclConverter>();
+  converter_->ConvertToAclOpType(kernel_name_);
+  converter_->ResizeAclOpInputs(primitive_);
+  converter_->ConvertInputMsIndexToAclIndex(primitive_, inputs);
+  converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_);
+  converter_->ConvertInputToAclAttr(inputs, kernel_name_);
+  if (transform::AclHelper::IsPrintDebugString()) {
+    ms_attr_str_.clear();
+    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, &ms_attr_str_);
+  } else {
+    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, nullptr);
+  }
+  converter_->ProcessRunnerSpecialInfo(kernel_name_, output_params_);
   return true;
 }
 
@@ -128,12 +139,7 @@ int AclKernelMod::GetOutputInfo(const std::vector<KernelTensor *> &outputs) {
     MS_EXCEPTION_IF_NULL(output);
     auto shape = output->GetShapeVector();
     if (!IsValidShape(shape)) {
-      shape = output->GetMaxShape();
-      if (shape.empty()) {
-        MS_LOG(EXCEPTION) << "For " << kernel_name_
-                          << ", the max_shape should not be empty when input shape is unknown.";
-      }
-      ret = KRET_UNKNOWN_OUT_SHAPE;
+      MS_LOG(EXCEPTION) << "Shape of output " << i << " is invalid, of which value is " << shape;
     }
     PackageOutput(i, shape);
   }
@@ -143,19 +149,9 @@ int AclKernelMod::GetOutputInfo(const std::vector<KernelTensor *> &outputs) {
 void AclKernelMod::CreateAclConverter() {
   MS_EXCEPTION_IF_NULL(converter_);
   converter_->Reset();
-  converter_->ConvertToAclOpType(kernel_name_);
-  converter_->ResizeAclOpInputs(primitive_);
-  converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_, &input_to_host_array_);
   if (inputs_ != nullptr) {
     converter_->ConvertInputToAclAttr(*inputs_, kernel_name_);
   }
-  if (transform::AclHelper::IsPrintDebugString()) {
-    ms_attr_str_.clear();
-    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, &ms_attr_str_);
-  } else {
-    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, nullptr);
-  }
-  converter_->ProcessRunnerSpecialInfo(kernel_name_, output_params_);
 }
 
 int AclKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
@@ -194,9 +190,9 @@ void AclKernelMod::SetValueDependArgs(const std::set<int64_t> &indices) {
   MS_EXCEPTION_IF_NULL(info);
 
   value_depend_args_.clear();
-  for (auto item : indices) {
-    if (info->input_attr_map().count(item) == 0) {
-      value_depend_args_.emplace(item);
+  for (auto ms_proto_idx : indices) {
+    if (info->input_attr_map().count(ms_proto_idx) == 0) {
+      value_depend_args_.emplace(ms_proto_idx);
     }
   }
 }
@@ -214,13 +210,14 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   // operator validation (e.g. ReduceSum), so put it on host will be more efficiencient to reduce the count of sync from
   // device to host.
   MS_EXCEPTION_IF_NULL(converter_);
-  converter_->ConvertValueDependToHostInput(kernel_name_, inputs, input_params_, value_depend_args_,
-                                            &input_to_host_array_);
-  converter_->ConvertToAclInput(primitive_, input_to_host_array_, inputs, input_params_);
+  auto is_need_skip_execute = converter_->IsNeedSkipExecute(kernel_name_, inputs, outputs, stream_ptr);
+  if (is_need_skip_execute) {
+    return true;
+  }
+  converter_->ConvertValueDependToHostInput(kernel_name_, inputs, input_params_, value_depend_args_);
+  converter_->ConvertToAclInput(primitive_, inputs, input_params_);
   converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);
   converter_->SetRunnerSpecialInfo();
-  // cppcheck-suppress unreadVariable
-  auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
   MS_LOG(DEBUG) << this->DebugString();
   MS_LOG(DEBUG) << converter_->DebugString();
   // release gil before run
@@ -247,9 +244,6 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
                                << output_device_formats.size() << " and type's size:" << output_device_types.size();
   }
 
-  if (primitive_ == nullptr && op_ != nullptr) {
-    primitive_ = op_->GetPrim();
-  }
   auto in_def_flag =
     primitive_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_, true);
   input_params_.resize(input_device_formats.size());

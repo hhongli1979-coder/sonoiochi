@@ -20,8 +20,10 @@
 #include "ops/base_operator.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
 #include "transform/acl_ir/acl_convert.h"
+
 namespace mindspore {
 namespace kernel {
+using TensorParams = transform::TensorParams;
 
 class BMMAclnnKernelMod : public AclnnKernelMod {
  public:

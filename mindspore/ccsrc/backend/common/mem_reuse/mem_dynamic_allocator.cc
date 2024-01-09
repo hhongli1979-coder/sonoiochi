@@ -183,6 +183,18 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool f
     (target_status == DynamicMemBufStatus::kMemBufIdle) ? mem_mng->idle_mem_buf_map_ : mem_mng->eager_free_mem_buf_map_;
   auto iter = mem_buf_map.lower_bound(size);
   if (iter != mem_buf_map.end()) {
+    if (IsMemoryPoolRecycle()) {
+      // Ensure that the addresses corresponding to the same Tensor for each step are consistent, making the memory pool
+      // recycling function more stable.
+      auto find_size = iter->first;
+      // Can be optimized in the future.
+      auto [lb, ub] = mem_buf_map.equal_range(find_size);
+      for (auto i = lb; i != ub; ++i) {
+        if (i->second->device_addr_ > iter->second->device_addr_) {
+          iter = i;
+        }
+      }
+    }
     auto mem_buf = iter->second;
     MS_EXCEPTION_IF_NULL(mem_buf);
     if (mem_buf->status_ != target_status) {
@@ -267,6 +279,9 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size, bool from_
   size_t alloc_mem_size = CalMemBlockAllocSize(size, from_persistent_mem, need_recycle);
   MS_LOG(DEBUG) << "CalMemBlockAllocSize return : " << size << ", alloc_mem_size : " << alloc_mem_size;
   if (alloc_mem_size == 0) {
+    if (auto device_addr = FindAvailableMemBuf(size, !from_persistent_mem)) {
+      return device_addr;
+    }
     if (IsEnableEagerFree()) {
       is_trigger_eager_free_ = true;
       return AddMemBlockAndMemBufByEagerFree(size, from_persistent_mem);

@@ -16,7 +16,6 @@
 
 #include "plugin/device/ascend/kernel/host/dynamic_shape_kernel.h"
 #include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
 #include "utils/trace_base.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/mem.h"
@@ -37,8 +36,6 @@ void TensorShapeKernelMod::Execute(const std::vector<KernelTensor *> &inputs,
       MS_LOG(EXCEPTION) << "Execute TensorShapeKernel memcpy_s failed!";
     }
   } else {
-    // cppcheck-suppress unreadVariable
-    auto lock = device::KernelRuntime::LockRuntime(stream_ptr);
     auto status = rtMemcpyAsync(outputs[0]->device_ptr(), outputs[0]->size(), shape.data(), LongToSize(size),
                                 RT_MEMCPY_HOST_TO_DEVICE_EX, stream_ptr);
     if (status != RT_ERROR_NONE) {

@@ -64,20 +64,6 @@ class AicpuOpKernelMod : public KernelMod {
 
   void CloseTdtWingManQueue();
 
-  // =======================Old interface, will deleted after all kernel modified used new interface=================
-
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    MS_LOG(EXCEPTION) << "Deprecated aicpu kernel module launch interface.";
-  }
-
-  int Resize(
-    const BaseOperatorPtr &base_operator, const std::vector<KernelTensorPtr> &inputs,
-    const std::vector<KernelTensorPtr> &outputs,
-    const std::map<uint32_t, tensor::TensorPtr> &inputsOnHost = std::map<uint32_t, tensor::TensorPtr>()) override {
-    MS_LOG(EXCEPTION) << "Deprecated aicpu kernel module resize interface.";
-  }
-
  protected:
   std::string args_;
   std::string ext_info_;
@@ -101,7 +87,7 @@ class AicpuOpKernelMod : public KernelMod {
   bool IsOutputAllEmptyTensor(const std::vector<KernelTensor *> &outputs);
   std::vector<int64_t> input_list_;
   std::vector<int64_t> output_list_;
-  rtEvent_t rt_event_ = nullptr;
+  aclrtEvent rt_event_ = nullptr;
   bool is_blocking_;  // is op has asyncflag
   bool need_skip_execute_ = false;
   bool is_output_all_empty_tensor_{false};
