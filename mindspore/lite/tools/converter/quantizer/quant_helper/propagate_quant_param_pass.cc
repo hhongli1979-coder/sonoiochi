@@ -319,12 +319,13 @@ int PropagateQuantParamPass::BackwardPerNode(const CNodePtr &post_cnode, const C
   }
   // find input index
   size_t input_index = 0;
-  auto iter = std::find(post_cnode->inputs().cbegin(), post_cnode->inputs().cend(), cnode);
+  auto post_cnode_inputs = post_cnode->inputs();
+  auto iter = std::find(post_cnode_inputs.cbegin(), post_cnode_inputs.cend(), cnode);
   if (iter == post_cnode->inputs().cend()) {
     MS_LOG(INFO) << cnode->fullname_with_scope() << "find backward node failed!";
     return RET_NOT_SUPPORT;
   } else {
-    input_index = static_cast<size_t>(std::distance(post_cnode->inputs().cbegin(), iter) - kPrimOffset);
+    input_index = static_cast<size_t>(std::distance(post_cnode_inputs.cbegin(), iter) - kPrimOffset);
   }
 
   auto post_quant_holder = GetCNodeQuantHolder(post_cnode);

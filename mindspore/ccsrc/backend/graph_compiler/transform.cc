@@ -477,7 +477,9 @@ FuncGraphPtr WrapPrimitives(const FuncGraphPtr &graph) {
       args.push_back(prim_ct);
       MS_EXCEPTION_IF_NULL(type);
       TypedPrimitiveAbstractClosurePtr tp = dyn_cast<abstract::TypedPrimitiveAbstractClosure>(type->GetUnique());
-      MS_EXCEPTION_IF_NULL(tp);
+      if (tp == nullptr) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Not TypedPrimitiveAbstractClosure, but got " << type->GetUnique()->ToString();
+      }
       MS_EXCEPTION_IF_NULL(g);
       for (const auto &t : tp->args_abs_list()) {
         ParameterPtr p = g->add_parameter();

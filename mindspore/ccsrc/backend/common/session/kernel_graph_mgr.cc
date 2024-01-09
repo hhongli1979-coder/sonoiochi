@@ -1970,7 +1970,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
   // add a make_tuple at the end of graph as output
   graph->set_child_graph_order(child_graph_order);
   graph->set_output(ConstructOutput(outputs, graph));
-  FuncGraphManagerPtr manager = MakeManager({graph});
+  FuncGraphManagerPtr manager = MakeManager({graph}, false);
   if (manager) {
     manager->AddFuncGraph(graph);
     graph->set_manager(manager);

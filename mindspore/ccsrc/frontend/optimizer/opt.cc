@@ -274,7 +274,11 @@ void SubstitutionList::DisplayStatusOfSubstitution(const mindspore::HashMap<std:
   for (size_t i = 0; i < list_.size(); i++) {
     auto name = list_[i]->name_;
     ss << std::left << std::setw(SizeToInt(space) + pad_width) << name << "\t";
-    for (auto change : status.at(name + std::to_string(i))) {
+    auto iter = status.find(name + std::to_string(i));
+    if (iter == status.cend()) {
+      continue;
+    }
+    for (auto change : iter->second) {
       ss << change << " ";
     }
     ss << std::endl;
@@ -298,7 +302,9 @@ bool SubstitutionList::ApplySubstitutionsToIR(const OptimizerPtr &optimizer, con
     loop = false;
     for (size_t i = 0; i < list_.size(); i++) {
       const auto &substitution = list_[i];
+      MS_LOG(DEBUG) << "Run substitution: " << substitution->name_;
       bool change = ApplySubstitutionToIR(optimizer, func_graph, substitution);
+      MS_LOG(DEBUG) << "End run substitution: " << substitution->name_ << ", change: " << change;
       changes = changes || change;
       loop = loop || change;
 #ifdef ENABLE_DUMP_IR
@@ -384,8 +390,8 @@ bool SimpleRewriter::Run() {
     node->seen_ = seen;
     auto cnode = node->cast_ptr<CNode>();
     if (cnode != nullptr) {
-      for (auto &input : cnode->inputs()) {
-        add_todo(input);
+      for (auto &input : cnode->weak_inputs()) {
+        add_todo(input.lock());
       }
     } else {
       auto fg = GetValuePtr<FuncGraph>(node);
