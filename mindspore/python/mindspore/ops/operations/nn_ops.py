@@ -10311,3 +10311,14 @@ class FlashAttentionScore(Primitive):
         self.init_prim_io_names(
             inputs=['query', 'key', 'value', 'attn_mask', 'drop_mask', 'real_shift', 'padding_mask', 'prefix'],
             outputs=['attention_out', 'softmax_max', 'softmax_sum'])
+
+class ApplyRotrayPosEmb(Primitive):
+
+    @prim_attr_register
+    def __init__(self, cos, sin, query, key, position_ids):
+        """Initialize ROPE."""
+        validator.check_value_type('cos', cos, [float], self.name)
+        validator.check_value_type('sin', sin, [float], self.name)
+        self.init_prim_io_names(inputs=["query", "key", "position_ids"],
+                                outputs=["query_embed", "key_embed"])
+        
