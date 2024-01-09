@@ -15,8 +15,7 @@ include_directories(${TOP_DIR}/graphengine/910b/inc/external)
 include_directories(${TOP_DIR}/graphengine/910b/third_party/fwkacllib)
 include_directories(${TOP_DIR}/graphengine/910b/third_party/fwkacllib/inc)
 
-set(OP_HOST_DIR ${CMAKE_SOURCE_DIR}/mindspore/lite/tools/kernel_builder/ascend/ascendc/op_host)
-aux_source_directory(${OP_HOST_DIR} ops_srcs)
+aux_source_directory(${CMAKE_CURRENT_SOURCE_DIR} ops_srcs)
 opbuild(OPS_SRC ${ops_srcs} OUT_DIR ${ASCEND_AUTOGEN_PATH} INC_DIR ${BUILD_INC_910A_DIR}
         SEC_INC ${SECUREC_INC_DIR})
 

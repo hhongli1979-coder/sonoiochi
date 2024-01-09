@@ -52,14 +52,35 @@ set(PROJECT_DIR "vendors/${VENDOR_NAME}")
 set(OUT_DIR ${CMAKE_CURRENT_BINARY_DIR})
 message(STATUS "OUT_DIR=${OUT_DIR}")
 
-set(OP_PROTO_TARGET "op_proto")
-set(OP_PROTO_TARGET_OUT_DIR ${OUT_DIR}/${PROJECT_DIR}/op_proto/)
+set(TF_PLUGIN_TARGET "cust_tf_parsers")
+set(TF_PLUGIN_TARGET_OUT_DIR
+        ${OUT_DIR}/packages/${PROJECT_DIR}/framework/tensorflow/)
+
+set(OP_PROTO_TARGET "cust_op_proto")
+set(OP_PROTO_TARGET_OUT_DIR ${OUT_DIR}/packages/${PROJECT_DIR}/op_proto/)
+
+set(AIC_FUSION_PASS_TARGET "cust_aic_fusion_pass")
+set(AIC_FUSION_PASS_TARGET_OUT_DIR
+        ${OUT_DIR}/packages/${PROJECT_DIR}/fusion_pass/ai_core)
+
+set(AIV_FUSION_PASS_TARGET "cust_aiv_fusion_pass")
+set(AIV_FUSION_PASS_TARGET_OUT_DIR
+        ${OUT_DIR}/packages/${PROJECT_DIR}/fusion_pass/vector_core)
 
 set(AIC_OP_INFO_CFG_OUT_DIR ${OUT_DIR}/${PROJECT_DIR}/op_impl/ai_core/tbe/config)
 set(AIV_OP_INFO_CFG_OUT_DIR ${OUT_DIR}/${PROJECT_DIR}/op_impl/vector_core/tbe/config/)
 
-set(OPS_DIR ${CMAKE_SOURCE_DIR}/mindspore/lite/tools/kernel_builder/ascend/tbe_and_aicpu/)
-set(INI_2_JSON_PY "${OPS_DIR}/cmake/util/parse_ini_to_json.py")
+set(AICPU_CONFIG_JSON_TARGET "aicpu_config_json")
+set(AICPU_OP_INFO_CFG_OUT_DIR
+    ${OUT_DIR}/packages/${PROJECT_DIR}/op_impl/cpu/config)
+set(AICPU_OP_IMPL_OUT_DIR
+    ${OUT_DIR}/packages/${PROJECT_DIR}/op_impl/cpu/aicpu_kernel/impl/)
+
+set(INI_2_JSON_PY "${CMAKE_CURRENT_SOURCE_DIR}/cmake/util/parse_ini_to_json.py")
+set(AICPU_INI_2_JSON_PY
+    "${CMAKE_CURRENT_SOURCE_DIR}/cmake/util/aicpu_parser_ini.py")
+
+set(AICPU_KERNEL_TARGET $ENV{AICPU_KERNEL_TARGET})
 
 set(CMAKE_SKIP_RPATH TRUE)
 
@@ -98,5 +119,8 @@ set(CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS} -fstack-check")
 set(CMAKE_C_FLAGS_DEBUG
     "-fPIC -pthread -Wfloat-equal -Wshadow -Wformat=2 -Wno-deprecated -fstack-protector-strong -Wall -Wextra"
 )
+if("x${AICPU_KERNEL_TARGET}" STREQUAL "x")
+  set(AICPU_KERNEL_TARGET "cust_aicpu_kernels")
+endif()
 
 include_directories(${ASCEND_INC})
