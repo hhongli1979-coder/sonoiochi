@@ -149,6 +149,8 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
     check_cmd = "ps -ef | grep python | grep run_compile_cache_mp.py | grep -v grep"
     # wait for net train finish
     ret = utils.process_check(100, check_cmd)
+    grep_cmd = "grep -rn -E 'ERROR|CRITICAL' * && pkill python"
+    os.system(grep_cmd)
     assert ret
     assert os.path.exists(cache_path)
     log_fullname = log_file_name_first + "0"
@@ -163,6 +165,8 @@ def run_compile_cache_mp(file_name, cache_path, log_file_name_first, log_file_na
                                                             utils.rank_table_path)
     os.system(cmd)
     ret = utils.process_check(100, check_cmd)
+    grep_cmd = "grep -rn -E 'ERROR|CRITICAL' * && pkill python"
+    os.system(grep_cmd)
     assert ret
 
     log_fullname = log_file_name_second + "0"
