@@ -76,7 +76,7 @@ void UpdateDynamicSequenceType(const AnfNodePtr &output_node, const kernel::Kern
     return;
   }
 
-  if (output_node->abstract() == nullptr || output_node->abstract()->isa<abstract::AbstractSequence>()) {
+  if (output_node->abstract() == nullptr || (!output_node->abstract()->isa<abstract::AbstractSequence>())) {
     MS_LOG(WARNING) << "Skip update type for output node:" << output_node->DebugString();
     return;
   }
