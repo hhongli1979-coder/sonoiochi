@@ -19,6 +19,8 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <iostream>
+#include <string>
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
@@ -55,6 +57,12 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
                          [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
     (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<unsigned int>>(rank_list));
+    std::cout << "WMQ CNodeName:" << common::AnfAlgo::GetCNodeName(node) << " DebugName:"
+              << common::AnfAlgo::GetNodeDebugString(node) << " rank list:";
+    for(unsigned int rank: rank_list) {
+        std::cout << rank;
+    }
+    std::cout << std::endl;
   }
 }
 }  // namespace opt

@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.14.0)
 project(MindSpore)
 
+set(CMAKE_CUDA_COMPILER /usr/local/cuda-11.6/bin/nvcc)
+
 if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     if(CMAKE_CXX_COMPILER_VERSION VERSION_LESS 7.3.0)
         message(FATAL_ERROR "GCC version must be 7.3.0 and above, but found ${CMAKE_CXX_COMPILER_VERSION}")
@@ -17,8 +19,10 @@ include(${CMAKE_SOURCE_DIR}/cmake/ascend_variables.cmake)
 if(DEFINED ENV{ENABLE_GEN_CODE})
     set(ENABLE_GEN_CODE $ENV{ENABLE_GEN_CODE})
 endif()
-set(ENABLE_GEN_CODE on)
-set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_GEN_CODE")
+if (ENABLE_GEN_CODE)
+    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DENABLE_GEN_CODE")
+    include(${CMAKE_SOURCE_DIR}/cmake/gencode.cmake)
+endif()
 
 set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} "${CMAKE_SOURCE_DIR}/cmake/modules/")
 if(CMAKE_SYSTEM_NAME MATCHES "Linux")
