@@ -94,7 +94,7 @@ int EmbeddingHashMap::InsertDataUnsafe(const int key) {
   }
 
   ids_to_indices_->Put(key, hash_index);
-  hash_map_elements_[hash_index].set_step(1UL);
+  hash_map_elements_[hash_index].set_step((size_t)1);
   return hash_index;
 }
 

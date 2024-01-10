@@ -14,40 +14,36 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_op_with_optional_inputs.h"
+#include "plugin/device/ascend/optimizer/enhancer/add_placeholder_for_dynamic_gru.h"
+#include "ops/array_op_name.h"
 #include "include/backend/optimizer/helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
 #include "abstract/abstract_value.h"
-#include "ops/nn_ops.h"
-#include "ops/array_ops.h"
 
 namespace mindspore {
 namespace opt {
-namespace {
-const PrimitiveSet candidate_prim_set = {prim::kPrimFlashAttentionScore, prim::kPrimFlashAttentionScoreGrad,
-                                         prim::kPrimDynamicGRUV2};
+std::vector<std::string> InsertPlaceholderForDynamicGRUV2::MustExistPrimitiveName() const {
+  std::vector<std::string> ret;
+  ret.emplace_back(kDynamicGRUV2OpName);
+  return ret;
 }
-const BaseRef InsertPlaceholderForOpWithOptionalInputs::DefinePattern() const {
+
+const BaseRef InsertPlaceholderForDynamicGRUV2::DefinePattern() const {
   std::shared_ptr<Var> V = std::make_shared<CondVar>(UnVisited);
   std::shared_ptr<Var> Xs = std::make_shared<SeqVar>();
   return VectorRef({V, Xs});
 }
 
-const AnfNodePtr InsertPlaceholderForOpWithOptionalInputs::Process(const FuncGraphPtr &func_graph,
-                                                                   const AnfNodePtr &node, const EquivPtr &) const {
+const AnfNodePtr InsertPlaceholderForDynamicGRUV2::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                                           const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-
-  if (!IsOneOfPrimitiveCNode(cnode, candidate_prim_set)) {
-    return nullptr;
-  }
-  auto primitive = GetCNodePrimitive(cnode);
-  MS_EXCEPTION_IF_NULL(primitive);
-  if (!primitive->HasAttr(kAttrPlaceHolderIndex)) {
+  auto op_name = common::AnfAlgo::GetCNodeName(cnode);
+  if (op_name != kDynamicGRUV2OpName) {
     return nullptr;
   }
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), node);

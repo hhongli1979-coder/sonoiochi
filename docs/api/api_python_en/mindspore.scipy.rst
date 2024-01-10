@@ -2,7 +2,7 @@ mindspore.scipy
 ===============
 
 .. warning::
-    These are experimental APIs that are subject to change or deletion. Only support Linux.
+    These are experimental APIs that are subject to change or deletion.
 
 .. automodule:: mindspore.scipy
 

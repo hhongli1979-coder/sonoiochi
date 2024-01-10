@@ -13,15 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include "mindspore/ccsrc/transform/graph_ir/custom_op_proto/cust_array_ops.h"
+
 #include "inc/ops/transformation_ops.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 #include "utils/common_shape_fns.h"
 #include "graph/common_error_codes.h"
 namespace ge {
-namespace {
 const std::string ATTR_NAME_DATA_SLICE = "_data_slice";
+
 static bool CheckListEmptyAndValue(const std::string &op_name, const std::vector<int64_t> &list,
                                    const std::string &attr_name) {
   if (list.size() < 1) {
@@ -38,10 +38,9 @@ static std::vector<int64_t> GetAttrValue(const Operator &op, const std::string &
   }
   return list;
 }
-}  // namespace
 
 // -----------------Im2col Op-------------------------
-CUST_IMPLEMT_VERIFIER(Im2col, CustIm2colVerify) {
+IMPLEMT_VERIFIER(Im2col, Im2colVerify) {
   std::vector<int64_t> ksize;
   ksize = GetAttrValue(op, "ksizes");
   if (ksize.size() < 2) {
@@ -80,7 +79,7 @@ CUST_IMPLEMT_VERIFIER(Im2col, CustIm2colVerify) {
   return GRAPH_SUCCESS;
 }
 
-IMPLEMT_COMMON_INFERFUNC(CustIm2colInferShape) {
+IMPLEMT_COMMON_INFERFUNC(Im2colInferShape) {
   OP_LOGI(TbeGetName(op).c_str(), "Enter op_proto inferfunction!");
 
   std::vector<int64_t> ksize;
@@ -185,10 +184,7 @@ IMPLEMT_COMMON_INFERFUNC(CustIm2colInferShape) {
     OP_LOGE(TbeGetName(op).c_str(), "The padding_mode only support VALID, SAME and CALCULATED.");
     return GRAPH_FAILED;
   }
-
-  out_c = in_c;
-  out_w = out_h * out_w;
-  out_h = filter_h * filter_w;
+  out_c = in_c * filter_h * filter_w;
 
   std::vector<int64_t> out_dim{in_n, out_h, out_w, out_c};
   if (x_format == FORMAT_NCHW) {
@@ -200,7 +196,7 @@ IMPLEMT_COMMON_INFERFUNC(CustIm2colInferShape) {
   return GRAPH_SUCCESS;
 }
 
-CUST_COMMON_INFER_FUNC_REG(Im2col, CustIm2colInferShape);
-CUST_VERIFY_FUNC_REG(Im2col, CustIm2colVerify);
+COMMON_INFER_FUNC_REG(Im2col, Im2colInferShape);
+VERIFY_FUNC_REG(Im2col, Im2colVerify);
 // -----------------Im2col END-------------------------
 }  // namespace ge

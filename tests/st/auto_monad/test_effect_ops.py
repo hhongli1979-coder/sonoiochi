@@ -40,7 +40,7 @@ class AssignAddNet(nn.Cell):
         return self.para
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -100,7 +100,7 @@ class ScatterAddNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -131,7 +131,7 @@ class ScatterSubNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -193,7 +193,7 @@ class ScatterDivNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -224,7 +224,7 @@ class ScatterMaxNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -255,7 +255,7 @@ class ScatterMinNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -286,7 +286,7 @@ class ScatterUpdateNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -317,7 +317,7 @@ class ScatterNdAddNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -379,7 +379,7 @@ class ScatterNdUpdateNet(nn.Cell):
         return self.input_x
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -410,7 +410,7 @@ class ScatterNonAliasingAddNet(nn.Cell):
         return out
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
@@ -459,7 +459,7 @@ def train_summary_record(test_writer, steps):
     return out_me_dict
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
@@ -484,7 +484,7 @@ def test_summary():
                 assert tags == {'tensor', 'histogram', 'scalar', 'image'}
 
 
-@pytest.mark.level2
+@pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
