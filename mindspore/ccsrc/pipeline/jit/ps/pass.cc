@@ -897,6 +897,8 @@ bool ValidatePass(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource->func_graph());
   FuncGraphPtr func_graph = resource->func_graph();
   Validate(func_graph);
+  std::string file_name = "func_graph_" + func_graph->ToString() + ".ir";
+  DumpIR(file_name, func_graph, true, kWholeStack);
   return true;
 }
 

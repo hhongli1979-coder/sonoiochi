@@ -174,10 +174,10 @@ void InlineSubGraph(const KernelGraphPtr &graph) {
   }
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterInline(graph);
 #ifdef ENABLE_DUMP_IR
-  if (save_graphs) {
-    std::string file_name = "hwopt_d_after_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
-    DumpIR(file_name, graph, true, kWholeStack);
-  }
+  // if (save_graphs) {
+  std::string file_name = "hwopt_d_after_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
+  DumpIR(file_name, graph, true, kWholeStack);
+  // }
 #endif
 }
 }  // namespace
