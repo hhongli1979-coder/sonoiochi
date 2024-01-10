@@ -17,7 +17,6 @@
 #include <algorithm>
 #include <unordered_set>
 #include <utility>
-#include <ops/framework_op_name.h>
 
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/optimizer/helper.h"
@@ -25,6 +24,7 @@
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/utils.h"
 #include "ops/ascend_op_name.h"
+#include "ops/framework_op_name.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 
 namespace mindspore {
