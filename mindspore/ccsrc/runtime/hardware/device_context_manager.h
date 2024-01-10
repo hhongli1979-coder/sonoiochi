@@ -33,7 +33,7 @@ namespace plugin_loader {
 class PluginLoader {
  public:
   static bool LoadDynamicLib(const std::string &plugin_file, std::map<std::string, void *> *all_handles,
-                             std::stringstream *err_msg);
+                             std::stringstream *err_msg, const bool gpu_flag = false);
   static void CloseDynamicLib(const std::string &dl_name, void *handle);
   static bool GetPluginPath(std::string *file_path);
 
