@@ -159,8 +159,8 @@ AbstractBasePtr RemoveExpandedDimsInner(const PrimitivePtr &primitive, const std
   ShapeVector value_shape_len{SizeToLong(new_value_shape.size())};
   auto value_shape_tensor = std::make_shared<tensor::Tensor>(kNumberTypeInt64, value_shape_len, new_value_shape.data(),
                                                              new_value_shape.size() * sizeof(ShapeValueDType));
-  auto idx_advanced_tensor = std::make_shared<abstract::AbstractScalar>(new_idx_advanced);
-  AbstractBasePtrList abs_list{indices_out_tensor, value_shape_tensor->ToAbstract(), idx_advanced_tensor};
+  auto idx_advanced_scalar = std::make_shared<abstract::AbstractScalar>(new_idx_advanced);
+  AbstractBasePtrList abs_list{indices_out_tensor->ToAbstract(), value_shape_tensor->ToAbstract(), idx_advanced_scalar};
   return std::make_shared<abstract::AbstractTuple>(abs_list);
 }
 MIND_API_OPERATOR_IMPL(RemoveExpandedDims, BaseOperator);
