@@ -33,6 +33,7 @@
 #include "include/common/utils/contract.h"
 #include "include/backend/device_type.h"
 #include "include/backend/kernel_info.h"
+#include "include/backend/device_address.h"
 #include "include/backend/visible.h"
 
 namespace mindspore {
@@ -61,6 +62,22 @@ struct SomasInfo {
   void *base_address_{nullptr};
   // Block offset -> address.
   std::map<size_t, void *> merged_base_addresses_;
+
+  // Used to keep the graph output address when somas block memory free.
+  void InsertGraphOutputInfo(device::DeviceAddress *graph_output_device_address, size_t graph_output_address_size) {
+    // Not insert the repeat size.
+    if (graph_output_address_sizes_set_.count(graph_output_address_size) > 0) {
+      MS_LOG(INFO) << "The graph:" << graph_id_
+                   << " output somas device is same for size: " << graph_output_address_size;
+      return;
+    }
+    (void)graph_output_device_addresses_.emplace_back(graph_output_device_address);
+    (void)graph_output_address_sizes_.emplace_back(graph_output_address_size);
+    (void)graph_output_address_sizes_set_.insert(graph_output_address_size);
+  }
+  std::vector<device::DeviceAddress *> graph_output_device_addresses_;
+  std::vector<size_t> graph_output_address_sizes_;
+  std::set<size_t> graph_output_address_sizes_set_;
 
   // The owner graph id.
   uint32_t graph_id_{0};
@@ -154,8 +171,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) const;
   ParameterPtr NewParameter(const ParameterPtr &parameter = nullptr);
   ParameterPtr NewParameter(const abstract::AbstractBasePtr &abstract);
-  ValueNodePtr NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value) const;
   ValueNodePtr NewValueNode(const ValueNodePtr &value_node = nullptr) const;
+  ValueNodePtr NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value);
   ValueNodePtr NewValueNode(const tensor::TensorPtr &input_tensor);
   ValueNodePtr NewValueNode(const ValuePtr &input_value);
   // trans tuple output to maketuple + no_tuple out
@@ -191,11 +208,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   // add value node tensor relation map
   void TensorValueNodeMapAdd(const tensor::TensorPtr &tensor, const ValueNodePtr &value_node);
   // get all value nodes of graph
-  const mindspore::HashSet<ValueNodePtr> &graph_value_nodes() const { return graph_value_nodes_; }
+  mindspore::HashSet<ValueNodePtr> graph_value_nodes() const;
   // add value node to graph
   void AddValueNodeToGraph(const ValueNodePtr &value_node);
+  // remove value node form graph
+  bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
   void ClearAllValueNode() { graph_value_nodes_.clear(); }
-  void EraseValueNode(const ValueNodePtr &value_node);
   // ref output is in map
   bool IsInRefOutputMap(const AnfWithOutIndex &pair) const;
   // Whether the value corresponds to ref output.
@@ -520,8 +538,6 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
 
  private:
-  // remove value node form graph
-  bool RemoveValueNodeFromGraph(const ValueNodePtr &value_node);
   AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
 
   AnfNodePtr TransValueNodeTuple(const AbstractBasePtr &abstract, const ValuePtr &value);
@@ -547,8 +563,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   mindspore::HashMap<AnfNodePtr, AnfWithOutIndex> tuple_backend_front_anf_index_map_;
   // there may be a tensor from ME backend ,a value ndoe will be create according the tensor,map record
   mindspore::HashMap<tensor::TensorPtr, ValueNodePtr> tensor_to_value_node_map_;
-  // include all value nodes
-  mindspore::HashSet<ValueNodePtr> graph_value_nodes_;
+  // include all value nodes, this second size_t represents the number of times value_node is used in the graph.
+  mindspore::HashMap<ValueNodePtr, size_t> graph_value_nodes_;
   // record map between ref final output anf with index and ref origin input with index
   std::map<AnfWithOutIndex, AnfWithOutIndex> ref_out_in_map_;
   mindspore::HashMap<AnfNodePtr, std::vector<AnfNodePtr>> node_output_edges_;

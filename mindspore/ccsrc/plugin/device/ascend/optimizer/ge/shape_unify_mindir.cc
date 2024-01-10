@@ -19,6 +19,7 @@
 #include <vector>
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/common/utils/anfalgo.h"
 
 /* This pass changes the following pattern.
@@ -60,20 +61,23 @@ const AnfNodePtr ShapeUnifyMindIR::Process(const FuncGraphPtr &graph, const AnfN
   MS_EXCEPTION_IF_NULL(manager);
   auto shape_users = manager->node_users()[shape_cnode];
   for (auto &shape_user : shape_users) {
-    auto tuple_get_node = shape_user.first->cast<CNodePtr>();
-    if (common::AnfAlgo::CheckPrimitiveType(tuple_get_node, prim::kPrimTupleGetItem)) {
-      auto strided_slice_node = CreateStridedSlice(graph, tensor_shape_node, tuple_get_node, manager);
+    auto user_cnode = shape_user.first->cast<CNodePtr>();
+    if (common::AnfAlgo::CheckPrimitiveType(user_cnode, prim::kPrimTupleGetItem)) {
+      auto strided_slice_node = CreateStridedSlice(graph, tensor_shape_node, user_cnode, manager);
       MS_EXCEPTION_IF_NULL(strided_slice_node);
 
       CNodePtr tensor_to_scalar = CreateTensorToScalar(graph, strided_slice_node);
       MS_EXCEPTION_IF_NULL(tensor_to_scalar);
 
-      auto tuple_get_users = manager->node_users()[tuple_get_node];
+      auto tuple_get_users = manager->node_users()[user_cnode];
       for (auto &tuple_get_user : tuple_get_users) {
         auto post_cnode = tuple_get_user.first->cast<CNodePtr>();
         MS_EXCEPTION_IF_NULL(post_cnode);
-        manager->SetEdge(post_cnode, GetInputNodeIndex(tuple_get_node, post_cnode) + kSizeOne, tensor_to_scalar);
+        manager->SetEdge(post_cnode, GetInputNodeIndex(user_cnode, post_cnode) + kSizeOne, tensor_to_scalar);
       }
+    } else if (common::AnfAlgo::CheckPrimitiveType(user_cnode, prim::kPrimReturn)) {
+      auto tensor_to_tuple_cnode = CreateTensorToTuple(graph, tensor_shape_node);
+      manager->SetEdge(user_cnode, GetInputNodeIndex(shape_cnode, user_cnode) + kSizeOne, tensor_to_tuple_cnode);
     }
   }
   return tensor_shape_node;
@@ -100,6 +104,7 @@ CNodePtr ShapeUnifyMindIR::CreateTensorShape(const FuncGraphPtr &func_graph, con
   auto prim = std::make_shared<Primitive>(kTensorShapeOpName);
   MS_EXCEPTION_IF_NULL(prim);
   auto shape_cnode = anf_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(shape_cnode);
   AnfNodePtrList inputs = {NewValueNode(prim), shape_cnode->input(kIndex1)};
 
   CNodePtr tensor_shape_node = func_graph->NewCNode(inputs);
@@ -127,29 +132,21 @@ CNodePtr ShapeUnifyMindIR::CreateStridedSlice(const FuncGraphPtr &func_graph, co
   auto strides_node = CreateScalarValueTuple(func_graph, kSizeOne);
   MS_EXCEPTION_IF_NULL(strides_node);
 
-  // set abstract
-  ShapeVector tensor_shape = {1};
-  auto tensor_shape_ptr = std::make_shared<abstract::Shape>(tensor_shape);
-  MS_EXCEPTION_IF_NULL(tensor_shape_ptr);
-
-  auto abstract_tensor = shape_node->abstract()->cast<abstract::AbstractTensorPtr>();
-  auto type_ptr = abstract_tensor->element()->GetTypeTrack();
-  TypeId infer_type = type_ptr->type_id();
-
-  auto tmp_abstract = abstract::MakeAbstract(std::make_shared<abstract::Shape>(tensor_shape), TypeIdToType(infer_type));
-  MS_EXCEPTION_IF_NULL(tmp_abstract);
-
   auto prim = NewValueNode(std::make_shared<Primitive>(kStridedSliceOpName));
   MS_EXCEPTION_IF_NULL(prim);
   AnfNodePtrList inputs = {prim, shape_node, begin_node, end_node, strides_node};
   CNodePtr strided_slice = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(strided_slice);
   strided_slice->set_fullname_with_scope(tuple_get_node->fullname_with_scope() + "_strided_slice");
+  auto primitive = GetCNodePrimitive(strided_slice);
+  MS_EXCEPTION_IF_NULL(primitive);
+
+  // set abstract
+  auto tmp_abstract = InferAbstract(primitive, {shape_node, begin_node, end_node, strides_node});
+  MS_EXCEPTION_IF_NULL(tmp_abstract);
   strided_slice->set_abstract(tmp_abstract);
 
   // set attrs, all defaults to zero
-  auto primitive = GetCNodePrimitive(strided_slice);
-  MS_EXCEPTION_IF_NULL(primitive);
   primitive->set_attr("new_axis_mask", MakeValue<int64_t>(0));
   primitive->set_attr("shrink_axis_mask", MakeValue<int64_t>(0));
   primitive->set_attr("end_mask", MakeValue<int64_t>(0));
@@ -169,6 +166,22 @@ ValueNodePtr ShapeUnifyMindIR::CreateScalarValueTuple(const FuncGraphPtr &func_g
   tuple_node->set_abstract(tuple_value->ToAbstract());
   func_graph->AddValueNode(tuple_node);
   return tuple_node;
+}
+
+CNodePtr ShapeUnifyMindIR::CreateTensorToTuple(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
+  auto prim = std::make_shared<Primitive>(kTensorToTupleOpName);
+  MS_EXCEPTION_IF_NULL(prim);
+  AnfNodePtrList inputs = {NewValueNode(prim), node};
+  CNodePtr tensor_to_tuple = func_graph->NewCNode(inputs);
+  MS_EXCEPTION_IF_NULL(tensor_to_tuple);
+
+  // set abstract
+  auto abs = InferAbstract(prim, {node});
+  MS_EXCEPTION_IF_NULL(abs);
+  MS_LOG(DEBUG) << "Abstract for TensorToTuple op is " << abs->ToString();
+  tensor_to_tuple->set_abstract(abs);
+
+  return tensor_to_tuple;
 }
 
 }  // namespace opt

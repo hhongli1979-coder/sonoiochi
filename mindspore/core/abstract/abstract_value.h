@@ -928,6 +928,11 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
   /// \param[in] new_sequence_node The new node to replace old node in sequence nodes.
   void UpdateSequenceNode(const AnfNodePtr &old_sequence_node, const AnfNodePtr &new_sequence_node);
 
+  /// \brief Check whether all elements of the sequence are tensors.
+  ///
+  /// \return Whether all elements of the sequence are tensors.
+  bool ContainsAllBroadenTensors() const;
+
   std::size_t hash() const override;
 
   std::string ToStringInternal() const;
@@ -989,66 +994,6 @@ class MS_CORE_API AbstractSequence : public AbstractBase {
 };
 using AbstractSequencePtr = std::shared_ptr<AbstractSequence>;
 
-/// \brief Class AbstractTuple describes a tuple.
-class MS_CORE_API AbstractTuple : public AbstractSequence {
- public:
-  /// \brief Constructor of AbstractTuple.
-  ///
-  /// \param[in] elements A list of abstracts.
-  /// \param[in] tuple_nodes The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
-  explicit AbstractTuple(AbstractBasePtrList &&elements,
-                         const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr);
-
-  /// \brief Constructor of AbstractTuple.
-  ///
-  /// \param[in] elements A list of abstracts.
-  /// \param[in] tuple_nodes The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
-  explicit AbstractTuple(const AbstractBasePtrList &elements,
-                         const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr);
-
-  /// \brief Destructor of AbstractTuple.
-  ~AbstractTuple() override = default;
-  MS_DECLARE_PARENT(AbstractTuple, AbstractSequence)
-
-  /// \brief Set the shape for the AbstractTuple, only use for dynamic shape.
-  ///
-  /// \param[in] shape The shape that will be set to the AbstractTuple.
-  void set_shape(const BaseShapePtr &shape) override;
-
-  TypePtr BuildType() const override;
-
-  BaseShapePtr BuildShape() const override;
-
-  AbstractBasePtr Clone() const override;
-
-  AbstractBasePtr Broaden() const override;
-
-  AbstractBasePtr PartialBroaden() const override;
-
-  AbstractBasePtr Join(const AbstractBasePtr &other) override;
-
-  /// \brief Check whether all elements of the tuple are tensors.
-  ///
-  /// \return Whether all elements of the tuple are tensors.
-  bool ContainsAllBroadenTensors() const;
-
-  /// \brief Check whether all elements of the tuple are constants.
-  ///
-  /// \return Whether all elements of the tuple are constants.
-  bool ContainsAllConstants() const;
-
-  /// \brief Overwrite the operator '==' to compare other abstract tuple.
-  ///
-  /// \param[in] other The other instance of AbstractTuple.
-  ///
-  /// \return A boolean, which indicates whether the other abstract is same.
-  bool operator==(const AbstractBase &other) const override;
-
- protected:
-  ValuePtr RealBuildValue() const override;
-};
-using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
-
 class MS_CORE_API ExtraInfoHolder {
  public:
   ~ExtraInfoHolder() = default;
@@ -1093,6 +1038,56 @@ class MS_CORE_API ExtraInfoHolder {
  protected:
   UserDataPtr extra_info_ = std::make_shared<UserData>();
 };
+
+/// \brief Class AbstractTuple describes a tuple.
+class MS_CORE_API AbstractTuple : public AbstractSequence, public ExtraInfoHolder {
+ public:
+  /// \brief Constructor of AbstractTuple.
+  ///
+  /// \param[in] elements A list of abstracts.
+  /// \param[in] tuple_nodes The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
+  explicit AbstractTuple(AbstractBasePtrList &&elements,
+                         const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr);
+
+  /// \brief Constructor of AbstractTuple.
+  ///
+  /// \param[in] elements A list of abstracts.
+  /// \param[in] tuple_nodes The nodes of tuple, usually are MakeTuple CNodes or tuple ValueNodes.
+  explicit AbstractTuple(const AbstractBasePtrList &elements,
+                         const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes = nullptr);
+
+  /// \brief Destructor of AbstractTuple.
+  ~AbstractTuple() override = default;
+  MS_DECLARE_PARENT(AbstractTuple, AbstractSequence)
+
+  /// \brief Set the shape for the AbstractTuple, only use for dynamic shape.
+  ///
+  /// \param[in] shape The shape that will be set to the AbstractTuple.
+  void set_shape(const BaseShapePtr &shape) override;
+
+  TypePtr BuildType() const override;
+
+  BaseShapePtr BuildShape() const override;
+
+  AbstractBasePtr Clone() const override;
+
+  AbstractBasePtr Broaden() const override;
+
+  AbstractBasePtr PartialBroaden() const override;
+
+  AbstractBasePtr Join(const AbstractBasePtr &other) override;
+
+  /// \brief Overwrite the operator '==' to compare other abstract tuple.
+  ///
+  /// \param[in] other The other instance of AbstractTuple.
+  ///
+  /// \return A boolean, which indicates whether the other abstract is same.
+  bool operator==(const AbstractBase &other) const override;
+
+ protected:
+  ValuePtr RealBuildValue() const override;
+};
+using AbstractTuplePtr = std::shared_ptr<AbstractTuple>;
 
 /// \brief Class AbstractList describes a list.
 class MS_CORE_API AbstractList final : public AbstractSequence, public ExtraInfoHolder {
@@ -1150,8 +1145,9 @@ class MS_CORE_API AbstractNamedTuple final : public AbstractTuple {
   /// \param[in] name The name of a namedtuple.
   /// \param[in] values  A List of data in namedtuple.
   /// \param[in] keys A list of label in namedtuple.
-  AbstractNamedTuple(const std::string &type_name, const AbstractBasePtrList &keys, const AbstractBasePtrList &values)
-      : AbstractTuple(values), type_name_{type_name}, keys_(keys) {}
+  AbstractNamedTuple(const std::string &sub_class_name, const AbstractBasePtrList &keys,
+                     const AbstractBasePtrList &values)
+      : AbstractTuple(values), sub_class_name_{sub_class_name}, keys_(keys) {}
 
   /// \brief Destructor of  AbstractNamedTuple.
   ~AbstractNamedTuple() override = default;
@@ -1163,13 +1159,13 @@ class MS_CORE_API AbstractNamedTuple final : public AbstractTuple {
   /// \brief Get the name of namedtuple object.
   ///
   /// \return A string of namedtuple's type name.
-  const std::string &name() const { return type_name_; }
+  const std::string &sub_class_name() const { return sub_class_name_; }
 
  protected:
   ValuePtr RealBuildValue() const override;
 
  private:
-  std::string type_name_;
+  std::string sub_class_name_;
   AbstractBasePtrList keys_;
 };
 using AbstractNamedTuplePtr = std::shared_ptr<AbstractNamedTuple>;

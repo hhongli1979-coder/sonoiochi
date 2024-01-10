@@ -15,12 +15,14 @@
  */
 
 #include "include/backend/optimizer/helper.h"
+#include <memory>
 #include <string>
 #include <utility>
 #include <algorithm>
 #include <map>
 #include <set>
 #include <deque>
+#include "kernel/kernel_build_info.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/array_ops.h"
@@ -30,6 +32,7 @@
 #include "base/base_ref.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
+#include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/kernel_info.h"
@@ -217,7 +220,6 @@ void CreateMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNod
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(outputs);
   auto type_ptr = node->Type();
-  auto shape_ptr = node->Shape();
   for (size_t i = 0; i < output_num; i++) {
     int64_t temp = SizeToLong(i);
     auto idx = NewValueNode(temp);
@@ -228,8 +230,7 @@ void CreateMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNod
     auto tuple_getitem = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});
     MS_EXCEPTION_IF_NULL(tuple_getitem);
     common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(type_ptr, i)},
-                                                {common::AnfAlgo::GetOutputInferShape(node, shape_ptr, i)},
-                                                tuple_getitem.get());
+                                                {common::AnfAlgo::GetOutputInferShape(node, i)}, tuple_getitem.get());
     (*outputs).push_back(tuple_getitem);
   }
 }
@@ -1021,6 +1022,37 @@ AbstractBasePtrList RectifyAbstract(const PrimitivePtr &prim, const AbstractBase
   }
   return RectifyAbstractFromDynamicInput(prim, input_abstract);
 }
+
+inline AbstractBasePtr InferShapeWithCheck(const PrimitivePtr &prim, const PrimitivePtr &prim_clone,
+                                           const AbstractBasePtrList &infer_spec_list, const AbstractBasePtr &orig_abs,
+                                           const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(prim_clone);
+  MS_EXCEPTION_IF_NULL(orig_abs);
+  AbstractBasePtr out_abs;
+  if (auto shape_optional = abstract::InferShapeByFuncImpl(prim_clone, infer_spec_list); shape_optional.has_value()) {
+    out_abs = orig_abs->Clone();
+    out_abs->set_shape(shape_optional.value());
+  } else if (auto found = abstract::GetBackendPrimitiveInferImpl(prim_clone); found.has_value()) {
+    auto infer = found.value();
+    MS_EXCEPTION_IF_CHECK_FAIL(infer.IsImplInferShapeAndType(), "There is no infer-shape implement for backend!");
+    MS_EXCEPTION_IF_NULL(cnode);
+    if (common::AnfAlgo::IsDynamicSequence(cnode)) {
+      out_abs = infer.InferShapeAndType(nullptr, prim_clone, infer_spec_list);
+    } else {
+      out_abs = orig_abs->Clone();
+      auto shape = infer.InferShape(prim_clone, infer_spec_list);
+      if (shape == nullptr) {
+        MS_LOG(EXCEPTION) << "Infer shape with backend function failed";
+      }
+      out_abs->set_shape(shape);
+    }
+  } else {
+    MS_EXCEPTION_IF_NULL(prim);
+    MS_LOG(EXCEPTION) << "Get infer functions failed, the operator is not support dynamic shape yet, primitive name:"
+                      << prim->name() << " primitive type:" << prim->type_name();
+  }
+  return out_abs;
+}
 }  // namespace
 
 AnfNodePtr SexpToNode(const BaseRef &sexp, const BaseRef &graph, PrimitiveVarMap *primitive_vars, bool multigraph) {
@@ -1187,7 +1219,6 @@ void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spe
   MS_EXCEPTION_IF_NULL(cnode);
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferInner,
                                      prim->name(), true);
-  AbstractBasePtr out_abs;
   auto old_abs = cnode->abstract();
   MS_EXCEPTION_IF_NULL(old_abs);
 
@@ -1212,26 +1243,7 @@ void CppInferShape(const PrimitivePtr &prim, const AbstractBasePtrList &args_spe
   }
 
   auto infer_spec_list = RectifyAbstract(prim_clone, args_spec_list);
-  if (auto shape_optional = abstract::InferShapeByFuncImpl(prim_clone, infer_spec_list); shape_optional.has_value()) {
-    out_abs = old_abs->Clone();
-    out_abs->set_shape(shape_optional.value());
-  } else if (auto found = abstract::GetBackendPrimitiveInferImpl(prim_clone); found.has_value()) {
-    auto infer = found.value();
-    MS_EXCEPTION_IF_CHECK_FAIL(infer.IsImplInferShapeAndType(), "There is no infer-shape implement for backend!");
-    if (common::AnfAlgo::IsDynamicSequence(cnode)) {
-      out_abs = infer.InferShapeAndType(nullptr, prim_clone, infer_spec_list);
-    } else {
-      out_abs = old_abs->Clone();
-      auto shape = infer.InferShape(prim_clone, infer_spec_list);
-      if (shape == nullptr) {
-        MS_LOG(EXCEPTION) << "Infer shape with backend function failed";
-      }
-      out_abs->set_shape(shape);
-    }
-  } else {
-    MS_LOG(EXCEPTION) << "Get infer functions failed, the operator is not support dynamic shape yet, primitive name:"
-                      << prim->name() << " primitive type:" << prim->type_name();
-  }
+  AbstractBasePtr out_abs = InferShapeWithCheck(prim, prim_clone, infer_spec_list, old_abs, cnode);
 
   if (prim_clone != prim) {
     *prim = *prim_clone;
@@ -1483,8 +1495,13 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
 
 void InferOp(const CNodePtr &node, void *args) { dynamic_shape::InferOp(node, args); }
 
-void SetCppInferPyHanbdler(const InfPyHandler &infer_handler) {
-  dynamic_shape::set_cpp_infer_py_handler(infer_handler);
+LaunchHandler launch_py_handler{nullptr};
+void set_launch_handler(const LaunchHandler &handler) { launch_py_handler = handler; }
+
+abstract::AbstractBasePtr LaunchPy(const PrimitivePtr &primitive,
+                                   const std::vector<abstract::AbstractBase *> &args_abs_list) {
+  MS_EXCEPTION_IF_NULL(launch_py_handler);
+  return launch_py_handler(primitive, args_abs_list);
 }
 
 AbstractBasePtr InferAbstract(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &input_list) {
@@ -1506,6 +1523,34 @@ AbstractBasePtr InferAbstract(const PrimitivePtr &primitive, const std::vector<A
     }
   }
   MS_LOG(EXCEPTION) << "The InferAbstract function of [" << op_name << "] is not defined.";
+}
+
+AnfNodePtr CreateValueNodeWithKernelInfo(const FuncGraphPtr &graph, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(value);
+  auto value_node = NewValueNode(value);
+  MS_EXCEPTION_IF_NULL(value_node);
+  auto value_abs = value->ToAbstract();
+  value_node->set_abstract(value_abs);
+
+  MS_EXCEPTION_IF_NULL(graph);
+  auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  if (kernel_graph != nullptr) {
+    // In kernel graph case, a new value node should set kernel_info and kernel_build_info here for no-kernel-selecting.
+    auto kernel_info = std::make_shared<device::KernelInfo>();
+    value_node->set_kernel_info(kernel_info);
+    kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
+    builder.SetOutputsFormat({kOpFormat_DEFAULT});
+    MS_EXCEPTION_IF_NULL(value->type());
+    auto type_id = value->type()->type_id();
+    builder.SetOutputsDeviceType({type_id});
+    auto object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(value_abs));
+    builder.SetOutputsKernelObjectType({object_type});
+    AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), value_node.get());
+
+    kernel_graph->AddValueNodeToGraph(value_node);
+  }
+
+  return value_node;
 }
 }  // namespace opt
 }  // namespace mindspore

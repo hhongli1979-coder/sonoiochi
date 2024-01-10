@@ -228,7 +228,16 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
     // need resolve to determine whether it needs to be marked with interpret.
     auto resolve_node = MakeResolveSymbol(var_name);
     MS_EXCEPTION_IF_NULL(resolve_node);
-    CheckUndefinedSymbol(var_name, resolve_node);
+    // Avoid to build phi node if current block is not matured and resolve_node is an undefined symbol.
+    if (!matured_ && resolve_node->isa<ValueNode>()) {
+      auto value = GetValuePtr<ValueProblem>(resolve_node->cast<ValueNodePtr>());
+      if (!is_dead_block() && value != nullptr && value->IsUndefined()) {
+        MS_LOG(DEBUG) << "Avoid to build phi node and return undefined node, var_name: " << var_name
+                      << ", block: " << ToString() << ", matured_: " << matured_
+                      << ", prev_blocks_.size: " << prev_blocks_.size();
+        return resolve_node;
+      }
+    }
     phi_param->set_interpret(resolve_node->interpret());
     phi_param->set_interpret_internal_type(resolve_node->interpret_internal_type());
     if (resolve_node->isa<Parameter>()) {
@@ -345,7 +354,8 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
     resolved_node->set_interpret(true);
     if (syntax_support == SYNTAX_UNSUPPORTED_INTERNAL_TYPE) {
       resolved_node->set_interpret_internal_type(true);
-      if (ast->CallParserObjMethod(PYTHON_PARSE_IS_CLASS_TENSOR_TYPE, py_obj)) {
+      bool is_class_tensor_type = py::cast<bool>(ast->CallParserObjMethod(PYTHON_PARSE_IS_CLASS_TENSOR_TYPE, py_obj));
+      if (is_class_tensor_type) {
         resolved_node->set_user_data<bool>(kClassTensorType, std::make_shared<bool>(true));
       }
     }
@@ -545,7 +555,7 @@ std::string GetVariableDefinedLocation(const FunctionBlock *block, const std::st
     (void)visited.insert(cur_block);
     (void)std::copy(cur_block->prev_blocks().cbegin(), cur_block->prev_blocks().cend(), std::back_inserter(todo_list));
     auto node = cur_block->ReadLocalVariable(var);
-    if (node != nullptr && !node->isa<Parameter>()) {
+    if (node != nullptr) {
       const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
       const auto &location = debug_info->location();
       return location->ToString(kSourceSectionTipNextLineHere, start_line);
@@ -571,7 +581,11 @@ void FunctionBlock::CheckVariableNotDefined(const std::pair<std::string, AnfNode
     oss << "The local variable '" << var << "' is not defined in " << not_defined_branch_name << ", but defined in "
         << (not_defined_branch_name == "true branch" ? "false branch" : "true branch") << ".\n";
   }
-  oss << GetVariableDefinedLocation(this, var, start_line);
+  std::string location_info = GetVariableDefinedLocation(this, var, start_line);
+  if (location_info.empty()) {
+    return;
+  }
+  oss << location_info;
   MS_EXCEPTION(UnboundLocalError) << oss.str();
 }
 

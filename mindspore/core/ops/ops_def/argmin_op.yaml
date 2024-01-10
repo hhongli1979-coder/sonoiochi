@@ -5,11 +5,13 @@ argmin:
       dtype: tensor
     axis:
       dtype: int
-      init: -1
+      default: -1
+      prim_init: True
     output_type:
-      dtype: int
-      init: mstype.int32
-      arg_handler: dtype_to_enum
+      dtype: TypeId
+      default: mstype.int32
+      prim_init: True
+      arg_handler: dtype_to_type_id
   returns:
     output:
       dtype: tensor

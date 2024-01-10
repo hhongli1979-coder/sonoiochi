@@ -24,18 +24,18 @@
 #include <memory>
 #include "kernel/kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_mod.h"
+#include "plugin/device/gpu/kernel/akg/akg_gpu_kernel_mod.h"
 #include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
-struct GpuKernelMeta {
-  CUfunction func_addr_;
-  CUmodule module_;
-  std::vector<uint32_t> thread_info_;
-  GpuKernelMeta(CUfunction funcAddr, CUmodule module, const std::vector<uint32_t> &thread_info)
-      : func_addr_(funcAddr), module_(module), thread_info_(thread_info) {}
-};
-using GpuKernelMetaPtr = std::shared_ptr<GpuKernelMeta>;
+constexpr auto kMappingUpdated = "updated";
+constexpr auto kBlockIdxX = "blockIdx.x";
+constexpr auto kBlockIdxY = "blockIdx.y";
+constexpr auto kBlockIdxZ = "blockIdx.z";
+constexpr auto kThreadIdxX = "threadIdx.x";
+constexpr auto kThreadIdxY = "threadIdx.y";
+constexpr auto kThreadIdxZ = "threadIdx.z";
 
 class DynamicAkgGpuKernelManager {
  public:
@@ -70,8 +70,8 @@ class DynamicAkgGpuKernelMod : public GpuKernelMod {
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override;
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
   void InitMappingInfo();
   void UpdateMappingInfo();
@@ -100,8 +100,8 @@ class DynamicAkgGpuKernelModDebug : public DynamicAkgGpuKernelMod {
  public:
   explicit DynamicAkgGpuKernelModDebug(const KernelPackPtr &kernel_pack) : DynamicAkgGpuKernelMod(kernel_pack) {}
   virtual ~DynamicAkgGpuKernelModDebug() {}
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) {
+  bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+              const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
     auto ptr = reinterpret_cast<CUstream>(stream_ptr);
     CUresult before_launch = cuStreamSynchronize(ptr);
     const char *msg = nullptr;

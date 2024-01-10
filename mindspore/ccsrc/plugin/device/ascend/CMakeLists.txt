@@ -82,17 +82,9 @@ list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_grap
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_acl_ir_obj>)
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_acl_declare_obj>)
 
-if(${ASCEND_VERSION} STREQUAL "910")
-    #==============910a==========
-    list(APPEND ASCEND_SUB_OBJECTS_SRC ${ASCEND_COMMON_OBJECTS_SRC})
-    add_library(mindspore_ascend SHARED ${ASCEND_SUB_OBJECTS_SRC})
-    set_target_properties(mindspore_ascend PROPERTIES VERSION 1)
-elseif(${ASCEND_VERSION} STREQUAL "910b")
-    #==============910b==========
-    list(APPEND ASCEND_910B_OBJ_SRC ${ASCEND_COMMON_OBJECTS_SRC})
-    add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
-    set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
-endif()
+list(APPEND ASCEND_910B_OBJ_SRC ${ASCEND_COMMON_OBJECTS_SRC})
+add_library(mindspore_ascend SHARED ${ASCEND_910B_OBJ_SRC})
+set_target_properties(mindspore_ascend PROPERTIES VERSION 2)
 
 target_link_libraries(mindspore_ascend PRIVATE mindspore_backend mindspore_core mindspore_common)
 target_link_libraries(mindspore_ascend PRIVATE mindspore_shared_lib)
@@ -106,6 +98,12 @@ if(ENABLE_DEBUGGER)
     # debugger: link grpc
     if(ENABLE_D)
         target_link_libraries(mindspore_ascend PRIVATE -Wl,--no-as-needed mindspore::grpc++)
+    endif()
+endif()
+
+if(NOT ENABLE_SECURITY)
+    if(ENABLE_D)
+        target_link_libraries(mindspore_ascend PRIVATE _mindspore_debug_obj)
     endif()
 endif()
 
@@ -156,7 +154,7 @@ if(MODE_ASCEND_ALL)
     target_link_libraries(mindspore_ascend PRIVATE ${RUNTIME_LIB} ${TSDCLIENT} ${DATATRANSFER} ${ERROR_MANAGER}
             -Wl,--no-as-needed ${OPTILING} ${OPMASTER_RT2} ${PLATFORM} ${ACL} ${ACL_TDT_CHANNEL} ${OPT_FEATURE}
             ${PROFILING} ${ACL_OP_COMPILER} ${CANN_KB} ${COMPRESS} ${OPSKERNEL} ${AICPU_ASCEND_ENGINE}
-            ${HOST_CPU_ENGINE} ${AICPU_TF_ENGINE} ${SLICE} ${AOE_EXECUTOR})
+            ${HOST_CPU_ENGINE} ${AICPU_TF_ENGINE} ${SLICE} ${AOE_EXECUTOR} ${ACL_DVPP_OP} ${ACL_DVPP_MPI})
     target_link_libraries(mindspore_ascend PRIVATE ${adump_server})
 endif()
 

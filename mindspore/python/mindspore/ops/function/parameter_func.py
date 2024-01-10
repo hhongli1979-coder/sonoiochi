@@ -17,9 +17,11 @@
 
 from mindspore.ops import operations as P
 from mindspore.ops._primitive_cache import _get_cache_prim
+from mindspore.ops.auto_generate import assign
 
 
 assign_sub_ = P.AssignSub()
+assign_add_ = P.AssignAdd()
 
 
 def assign_sub(variable, value):
@@ -67,9 +69,6 @@ def assign_sub(variable, value):
         [-99]
     """
     return assign_sub_(variable, value)
-
-
-assign_add_ = P.AssignAdd()
 
 
 def assign_add(variable, value):
@@ -173,6 +172,7 @@ def index_add(x, indices, y, axis, use_lock=True, check_index_bound=True):
 
 
 __all__ = [
+    'assign',
     'assign_sub',
     'assign_add',
     'index_add'

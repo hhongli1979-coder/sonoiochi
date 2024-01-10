@@ -7,8 +7,9 @@ resize_linear_1d_grad:
       dtype: tensor
     coordinate_transformation_mode:
       dtype: int
-      init: "'align_corners'"
-      arg_handler: coordinate_transformation_mode_to_enum
+      default: "'align_corners'"
+      prim_init: True
+      arg_handler: str_to_enum
   returns:
     output:
       dtype: tensor

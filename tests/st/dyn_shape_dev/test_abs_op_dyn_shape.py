@@ -30,12 +30,10 @@ def eltwise_case(prim_func, expect_func, expect_grad_func, mode, inputs_np=None)
     # inputs data
     input_args = get_inputs_tensor(inputs_np)
     # forward:
-    print("start forward test:", flush=True)
     output = prim_func(*input_args)
     expect_output = expect_func(*inputs_np)
     compare(output, expect_output)
     # backward:
-    print("start backward test:", flush=True)
     output_grad = ops.grad(prim_func)(*input_args)
     expect_grad = expect_grad_func(inputs_np, expect_output)
     compare(output_grad, expect_grad)
@@ -74,7 +72,7 @@ def abs_infervalue_func2():
     return ops.auto_generate.abs(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -134,7 +132,7 @@ def test_abs_vmap(mode):
     eltwise_case_vmap(abs_func, mode)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training

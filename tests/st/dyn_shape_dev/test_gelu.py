@@ -38,7 +38,7 @@ def gelu_dyn_shape_func(x):
     return ops.auto_generate.gelu_(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -59,7 +59,7 @@ def test_gelu_forward(mode):
     assert np.allclose(out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -76,12 +76,11 @@ def test_gelu_backward(mode):
     np_array = np.array([1.0, 2.0, 3.0]).astype('float32')
     x = Tensor(np_array)
     grads = gelu_backward_func(x)
-    print("grads: ", grads)
     expect = np.array([1.0829641, 1.0860993, 1.0115843]).astype('float32')
     assert np.allclose(grads.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -99,13 +98,12 @@ def test_gelu_vmap(mode):
     x = Tensor(np_array)
     nest_vmap = ops.vmap(ops.vmap(gelu_forward_func, in_axes=0), in_axes=0)
     out = nest_vmap(x)
-    print("vmap out: ", out)
     expect = np.array(
         [[0.345714, 0.26216117, -0.11462908, -0.08414857]]).astype(np.float32)
     assert np.allclose(out.asnumpy(), expect, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -135,7 +133,7 @@ def test_gelu_dynamic(mode):
     assert np.allclose(output1.asnumpy(), expect1, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

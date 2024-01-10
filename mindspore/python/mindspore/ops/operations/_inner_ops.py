@@ -38,7 +38,8 @@ from mindspore.communication.management import GlobalComm, get_rank
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
-from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches
+from mindspore.ops._tracefunc import PackFunc
+from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches, DecoderKVCache, PromptKVCache, ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
 
 
 # Bit operation
@@ -73,7 +74,7 @@ class Quant(PrimitiveWithInfer):
         y = round(scale * x * scale + offset)
 
     Note:
-        This operation only support Ascend 310 inference environment.
+        This operation only support Atlas 200/300/500 inference product.
 
     Args:
         scale (float) : Specifies the scaling ratio.
@@ -185,7 +186,7 @@ class Dequant(PrimitiveWithInfer):
         y = x * deq\_scale * deq\_scale
 
     Note:
-        This operation only support Ascend 310 inference environment.
+        This operation only support Atlas 200/300/500 inference product.
 
     Args:
         sqrt_mode (bool) : Specifies whether to perform square root on `scale`. Default: ``False``.
@@ -425,7 +426,9 @@ class Receive(PrimitiveWithInfer):
         self.dtype = dtype
         self.group = group
         self.add_prim_attr("no_eliminate", True)
-        valid_type = [mstype.float16, mstype.float32, mstype.int32, mstype.int8, mstype.uint8]
+        valid_type = [mstype.float16, mstype.float32, mstype.float64,
+                      mstype.int8, mstype.int16, mstype.int32, mstype.int64,
+                      mstype.uint8, mstype.uint16, mstype.uint32, mstype.uint64]
         args = {"dtype": dtype}
         validator.check_scalar_or_tensor_types_same(args, valid_type, self.name)
 
@@ -2376,6 +2379,8 @@ class ConvertToAdapterTensor(Primitive):
 
     def __call__(self, x):
         """Run in PyNative mode"""
+        if PackFunc.is_tracing() and not PackFunc.current.is_pynative_mode:
+            return super().__call__(x)
         return ms_adapter_registry.tensor(x, cast_tensor=True)
 
 
@@ -2409,6 +2414,8 @@ class ConvertToMsTensor(Primitive):
 
     def __call__(self, x):
         """Run in PyNative mode"""
+        if PackFunc.is_tracing() and not PackFunc.current.is_pynative_mode:
+            return super().__call__(x)
         if isinstance(x, StubTensor):
             return StubTensor(stub=x.stub, tensor=x.tensor)
         return ops.auto_generate.deepcopy(x)

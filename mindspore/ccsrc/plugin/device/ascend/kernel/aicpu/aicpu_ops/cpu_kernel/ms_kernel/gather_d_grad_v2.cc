@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@
 #include "cpu_kernel_utils.h"
 #include "Eigen/Core"
 #include "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/common/atomic_op.h"
+#include "mindspore/core/utils/ms_utils_secure.h"
 
 namespace aicpu {
 namespace {
@@ -109,8 +110,13 @@ uint32_t GatherDGradV2Kernel::GatherDGradV2Task(CpuKernelContext &ctx) {
   int64_t dim_after_axis =
     std::accumulate(output_shape_.begin() + dim_ + 1, output_shape_.end(), 1, std::multiplies<int64_t>());
   int64_t output_size = dim_before_axis * dim_at_axis_output * dim_after_axis * sizeof(S);
-  if (memset_s(output, output_size, 0x0, output_size) != EOK) {
-    AICPU_LOGE("memset_s failed!");
+  uint8_t *data = reinterpret_cast<uint8_t *>(output);
+  if (data == nullptr) {
+    AICPU_LOGE("For '%s', the output is nullptr.");
+    return KERNEL_STATUS_INNER_ERROR;
+  }
+  if (mindspore::common::huge_memset(data, output_size, 0x0, output_size) != EOK) {
+    AICPU_LOGE("For '%s', failed to init output.", kGatherDGradV2);
     return KERNEL_STATUS_INNER_ERROR;
   }
   return GatherGrad(index, grad, output, dim_before_axis, dim_at_axis_grad, dim_at_axis_output, dim_after_axis, ctx);

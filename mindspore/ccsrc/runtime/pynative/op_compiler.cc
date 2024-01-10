@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -172,10 +172,6 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
     // Save inputs
     auto input_num = common::AnfAlgo::GetInputTensorNum(node);
     for (size_t i = 0; i < input_num; ++i) {
-      if (common::AnfAlgo::IsNoneInput(node, i)) {
-        (void)exe_kernel_info.inputs_device_address_.emplace_back(nullptr);
-        continue;
-      }
       session::KernelWithIndex kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i, false);
       auto node_address = AnfAlgo::GetMutableOutputAddr(kernel_with_index.first, kernel_with_index.second, false);
       auto cached_address = GetGraphMapToCacheAddress(*graph_map_cache, kernel_with_index);
@@ -271,12 +267,8 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   const auto &graph_info = GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
   const auto &iter = op_compiler_infos_.find(graph_info);
   // Check if the graph cache exists.
-  auto &op_executor = runtime::OpExecutor::GetInstance();
   if (iter != op_compiler_infos_.end()) {
     MS_EXCEPTION_IF_NULL(iter->second);
-    if (op_executor.BuildInQueue(iter->second->graph_id_)) {
-      op_executor.Wait();
-    }
     const auto &op_compiler_info = iter->second;
     MS_EXCEPTION_IF_NULL(op_compiler_info);
     *single_op_cache_hit = true;
@@ -434,6 +426,29 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
 }
 #endif
 
+inline std::set<int64_t> GetDependList(const pynative::BaseOpRunInfo &op_info, const PrimitivePtr &op_prim) {
+  auto depend_list = mindspore::ops::GetInputDependValueList(op_prim);
+  if (!op_info.dyn_input_sizes.empty()) {
+    auto list_tmp = depend_list;
+    depend_list.clear();
+    for (const auto item : list_tmp) {
+      int64_t bias = 0;
+      for (int64_t i = 0; i < item; i++) {
+        auto idx = static_cast<size_t>(i);
+        if (op_info.dyn_input_sizes[idx] == -1) {
+          bias += 1;
+        } else {
+          bias += op_info.dyn_input_sizes[idx];
+        }
+      }
+      depend_list.emplace(bias);
+      MS_LOG(DEBUG) << "Adjust depend list from " << item << " to " << bias << " for op: " << op_prim->name();
+    }
+  }
+
+  return depend_list;
+}
+
 std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info,
                                              const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
@@ -467,6 +482,8 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
       graph_info.append(element.second->ToString());
     });
   }
+
+  const auto &depend_list = GetDependList(op_info, op_prim);
   for (size_t index = 0; index < op_info.expanded_input_values.size(); ++index) {
     auto const &value = op_info.expanded_input_values[index];
     if (value->isa<tensor::Tensor>()) {
@@ -497,10 +514,8 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
         graph_info += p_address->format();
         graph_info += p_address->padding_type();
       }
-      // For constant input or op depend input value
-      const auto &depend_list = mindspore::ops::GetInputDependValueList(op_prim);
-      if (op_info.input_masks[index] == kValueNodeMask ||
-          (!depend_list.empty() && depend_list.find(index) != depend_list.end())) {
+
+      if (op_info.input_masks[index] == kValueNodeMask || depend_list.find(index) != depend_list.end()) {
         graph_info += common::AnfAlgo::GetTensorValueString(input_tensor);
       }
     } else {

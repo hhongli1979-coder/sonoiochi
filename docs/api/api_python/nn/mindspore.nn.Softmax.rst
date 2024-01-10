@@ -3,7 +3,7 @@ mindspore.nn.Softmax
 
 .. py:class:: mindspore.nn.Softmax(axis=-1)
 
-    Softmax激活函数，它是二分类函数 :class:`mindspore.nn.Sigmoid` 在多分类上的推广，目的是将多分类的结果以概率的形式展现出来。
+    逐元素计算Softmax激活函数，它是二分类函数 :class:`mindspore.nn.Sigmoid` 在多分类上的推广，目的是将多分类的结果以概率的形式展现出来。
 
     对输入Tensor在轴 `axis` 上的元素计算其指数函数值，然后归一化到[0, 1]范围，总和为1。
 
@@ -15,7 +15,7 @@ mindspore.nn.Softmax
     其中， :math:`x_{i}` 是输入Tensor在轴 `axis` 上的第 :math:`i` 个元素。
 
     参数：
-        - **axis** (Union[int, tuple[int]]) - 指定Softmax运算的轴axis，假设输入 `x` 的维度为x.ndim，则axis的范围为 `[-x.ndim, x.ndim)` ，-1表示最后一个维度。默认值： ``-1`` 。CPU环境下，axis只支持int类型。
+        - **axis** (int，可选) - 指定Softmax运算的轴axis，假设输入 `x` 的维度为x.ndim，则axis的范围为 `[-x.ndim, x.ndim)` ，-1表示最后一个维度。默认值： ``-1`` 。
 
     输入：
         - **x** (Tensor) - 用于计算Softmax函数的Tensor，数据类型为float16或float32。

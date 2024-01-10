@@ -36,7 +36,7 @@ namespace runtime {
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::kernel::Address;
-using mindspore::kernel::KernelLaunchInfo;
+using mindspore::kernel::KernelLaunchAddr;
 using mindspore::kernel::KernelMod;
 using mindspore::kernel::KernelTensor;
 using mindspore::kernel::KernelTensorPtr;
@@ -96,6 +96,7 @@ class KernelActor : public DebugAwareActor {
   bool is_launch_skipped() const { return is_launch_skipped_; }
   bool inputs_continuous_memory() const { return inputs_continuous_memory_; }
   SomasInfo *somas_info() const { return somas_info_; }
+  const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
 
  protected:
   void Init() override;
@@ -105,6 +106,9 @@ class KernelActor : public DebugAwareActor {
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
 
+  // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
+  void InferShapeTypeAndResize();
+
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
   void InferShapeAndResize();
 
@@ -112,10 +116,11 @@ class KernelActor : public DebugAwareActor {
   CNodePtr kernel_;
   bool is_dynamic_shape_;
   bool is_dynamic_value_;
+  bool is_dynamic_type_;
   KernelInfo *kernel_info_;
   KernelMod *kernel_mod_;
   // The kernel launch info is fetched by the device tensors.
-  KernelLaunchInfo launch_info_;
+  KernelLaunchAddr launch_info_;
 
   // The device tensors for launch.
   std::vector<DeviceTensor *> input_device_tensors_;
@@ -199,6 +204,8 @@ class KernelActor : public DebugAwareActor {
 
   // The information used for integration of dynamic and static memory.
   SomasInfo *somas_info_;
+  // The graph output node and index use somas info.
+  std::set<size_t> somas_graph_output_indexes_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

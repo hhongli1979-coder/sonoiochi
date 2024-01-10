@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "abstract/abstract_value.h"
@@ -27,6 +28,7 @@
 #include "ir/primitive.h"
 #include "ir/value.h"
 #include "mindapi/base/shared_ptr.h"
+#include "mindapi/base/types.h"
 #include "mindapi/ir/value.h"
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/image_ops.h"
@@ -49,10 +51,12 @@ const int64_t kVALUE_3 = 3;
 const int64_t kVALUE_4 = 4;
 const int64_t kVALUE_5 = 5;
 
-void UpdateAttrNoneList(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
-                        size_t *const scales_idx, const std::string &prim_name) {
+std::pair<size_t, std::vector<int64_t>> CheckAndGetScalesIdxAndNoneList(const PrimitivePtr &primitive,
+                                                                        const std::vector<AbstractBasePtr> &input_args,
+                                                                        const std::string &prim_name) {
+  size_t scales_idx = kInputIndex3;
+  std::vector<int64_t> none_list{};
   if (input_args.size() == kVALUE_4) {
-    std::vector<int64_t> none_list{};
     auto size_type = input_args[kInputIndex2]->GetType();
     MS_EXCEPTION_IF_NULL(size_type);
     auto is_output_size_none = size_type->type_id() == kMetaTypeNone;
@@ -68,10 +72,11 @@ void UpdateAttrNoneList(const PrimitivePtr &primitive, const std::vector<Abstrac
     } else {
       none_list.push_back(kVALUE_3);
     }
-    (void)primitive->AddAttr(kAttrNoneList, MakeValue<std::vector<int64_t>>(none_list));
   } else {
-    *scales_idx = kInputIndex2;
+    scales_idx = kInputIndex2;
   }
+
+  return std::make_pair(scales_idx, none_list);
 }
 
 void InferFromSize(const PrimitivePtr &primitive, const AbstractBasePtr &input_arg, const std::string &prim_name,
@@ -80,7 +85,7 @@ void InferFromSize(const PrimitivePtr &primitive, const AbstractBasePtr &input_a
   MS_EXCEPTION_IF_NULL(size_value_ptr);
   auto output_size = GetShapeValue(primitive, input_arg);
   if (IsValueKnown(size_value_ptr)) {
-    (void)CheckAndConvertUtils::CheckPositiveVector(kOutputSize, output_size, prim_name);
+    (void)CheckAndConvertUtils::CheckPositiveVector<int64_t>(kOutputSize, output_size, prim_name);
   }
   if (!IsDynamicRank(output_size)) {
     (void)CheckAndConvertUtils::CheckInteger("elements number of output_size", SizeToLong(output_size.size()), kEqual,
@@ -95,16 +100,10 @@ void InferFromScales(const AbstractBasePtr &input_arg, const std::string &prim_n
                      const std::vector<int64_t> &input_size, std::vector<int64_t> *const y_shape) {
   auto scales_value_ptr = input_arg->GetValue();
   MS_EXCEPTION_IF_NULL(scales_value_ptr);
-  if (IsValueKnown(scales_value_ptr)) {
-    std::vector<double> scales;
-    if (scales_value_ptr->isa<tensor::Tensor>()) {
-      scales = CheckAndConvertUtils::CheckTensorFloatValue("scales", scales_value_ptr, prim_name);
-    } else if (scales_value_ptr->isa<ValueSequence>()) {
-      scales = CheckAndConvertUtils::CheckListOrTupleFloat("scales", scales_value_ptr, prim_name);
-    } else {
-      MS_EXCEPTION(TypeError) << "For '" << prim_name << "', scales should be 1D Tensor[Float] or Tuple[Float].";
-    }
-    (void)CheckAndConvertUtils::CheckPositiveVector(kScales, scales, prim_name);
+  auto scales_opt = GetArrayValue<pyfloat>(scales_value_ptr);
+  if (scales_opt.has_value() && !scales_opt.value().HasUnknownValue()) {
+    const auto &scales = scales_opt.value().ToVector();
+    (void)CheckAndConvertUtils::CheckPositiveVector<pyfloat>(kScales, scales, prim_name);
     (void)CheckAndConvertUtils::CheckInteger("elements number of scales", SizeToLong(scales.size()), kEqual, kVALUE_3,
                                              prim_name);
     for (int64_t idx = 0; idx < kVALUE_3; ++idx) {
@@ -123,14 +122,15 @@ void InferFromScales(const AbstractBasePtr &input_arg, const std::string &prim_n
 void UpsampleInterpolating3DGradCheck(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                                       const ShapeVector &grad_shape, const ShapeVector &input_size) {
   auto prim_name = primitive->name();
-  size_t scales_idx(kInputIndex3);
-  UpdateAttrNoneList(primitive, input_args, &scales_idx, prim_name);
-
+  auto [scales_idx, none_list] = CheckAndGetScalesIdxAndNoneList(primitive, input_args, prim_name);
   if (IsDynamicRank(input_size)) {
     return;
   }
 
-  auto none_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kAttrNoneList));
+  if (none_list.empty()) {
+    return;
+  }
+
   (void)CheckAndConvertUtils::CheckInteger("the length of non_list", SizeToLong(none_list.size()), kEqual, kVALUE_1,
                                            prim_name);
 

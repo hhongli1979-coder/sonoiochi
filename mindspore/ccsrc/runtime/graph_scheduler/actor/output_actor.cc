@@ -76,26 +76,43 @@ void UpdateDynamicSequenceType(const AnfNodePtr &output_node, const kernel::Kern
     return;
   }
 
-  const auto &abs = output_node->abstract();
-  MS_EXCEPTION_IF_NULL(abs);
-  const auto &seq_abs = abs->cast<abstract::AbstractSequencePtr>();
-  MS_EXCEPTION_IF_NULL(seq_abs);
-
-  // Update abstract.
-  if (seq_abs->dynamic_len()) {
-    std::vector<ShapeVector> shapes = BaseShapeToShapeVector(output_kernel_tensor->GetShape());
-    std::vector<TypeId> types = std::vector(shapes.size(), output_kernel_tensor->dtype_id());
-    common::AnfAlgo::SetScalarTupleOutputInferType(types, shapes, output_node);
+  if (output_node->abstract() == nullptr || (!output_node->abstract()->isa<abstract::AbstractSequence>())) {
+    MS_LOG(WARNING) << "Skip update type for output node:" << output_node->DebugString();
+    return;
   }
 
-  // Update real type into output kernel tensor.
-  const auto &type = output_kernel_tensor->GetType();
-  MS_EXCEPTION_IF_NULL(type);
-  const auto &seq_type = type->cast<TuplePtr>();
-  MS_EXCEPTION_IF_NULL(seq_type);
-  if (seq_type->dynamic_len()) {
-    output_kernel_tensor->SetType(output_node->abstract()->GetType());
+  if (output_kernel_tensor->GetShape() == nullptr ||
+      (!output_kernel_tensor->GetShape()->isa<abstract::SequenceShape>())) {
+    MS_LOG(WARNING) << "Skip update type for output node:" << output_node->DebugString() << " as invalid shape:"
+                    << (output_kernel_tensor->GetShape() == nullptr ? "nullptr"
+                                                                    : output_kernel_tensor->GetShape()->ToString());
+    return;
   }
+
+  abstract::AbstractBasePtr element_abstract = nullptr;
+  const auto &sequence_abstract = output_node->abstract()->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_abstract);
+  if (sequence_abstract->dynamic_len()) {
+    if (sequence_abstract->dynamic_len_element_abs() != nullptr) {
+      element_abstract = sequence_abstract->dynamic_len_element_abs();
+    }
+  } else if (sequence_abstract->size() != 0) {
+    element_abstract = sequence_abstract->elements()[0];
+  }
+
+  TypePtr element_type = TypeIdToType(output_kernel_tensor->dtype_id());
+  if (element_abstract != nullptr && element_abstract->isa<abstract::AbstractTensor>()) {
+    element_type = std::make_shared<TensorType>(element_type);
+  }
+
+  const auto &sequence_shape = output_kernel_tensor->GetShape()->cast<abstract::SequenceShapePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_shape);
+  TypePtrList types(sequence_shape->size(), element_type);
+  if (sequence_abstract->isa<abstract::AbstractTuple>()) {
+    output_kernel_tensor->SetType(std::make_shared<Tuple>(types));
+    return;
+  }
+  output_kernel_tensor->SetType(std::make_shared<List>(types));
 }
 
 void OutputActor::Init() {
@@ -187,6 +204,19 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
       if (device_tensor_store_key.first >= outputs_.size()) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
       }
+      if (device_tensor_store_key.second != nullptr && device_tensor_store_key.second->isa<ValueNode>()) {
+        const auto &value = device_tensor_store_key.second->cast<ValueNodePtr>()->value();
+        MS_EXCEPTION_IF_NULL(value);
+        if (value->isa<tensor::Tensor>()) {
+          outputs_[device_tensor_store_key.first] = value->cast<tensor::TensorPtr>();
+          continue;
+        } else if (value->isa<Scalar>()) {
+          outputs_[device_tensor_store_key.first] = ScalarToTensor(value->cast<ScalarPtr>());
+          continue;
+        } else {
+          MS_LOG(DEBUG) << "Output value node:" << device_tensor_store_key.second->DebugString();
+        }
+      }
       outputs_[device_tensor_store_key.first] =
         CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first);
       if (outputs_[device_tensor_store_key.first] == nullptr) {
@@ -255,7 +285,8 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_index);
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   MS_LOG(DEBUG) << "Create output tensor, output node: " << output_node->fullname_with_scope()
-                << ", output index: " << output_index << ", output position: " << output_position
+                << " debug string:" << output_node->DebugString() << ", output index: " << output_index
+                << ", output position: " << output_position
                 << ", output kernel tensor: " << output_kernel_tensor->ToString();
 
   // For dynamice sequence output, the Type(Tuple) hasn't been re-inferred, only Shape has been re-inferred, need update
@@ -263,15 +294,14 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
   UpdateDynamicSequenceType(output_node, output_kernel_tensor);
 
   // If output is an empty sequence return an empty tensor directly.
-  if (output_node->abstract() != nullptr && output_node->abstract()->isa<abstract::AbstractSequence>() &&
-      !output_kernel_tensor->GetShapeVector().empty() && output_kernel_tensor->GetShapeVector().front() == 0) {
-    const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
-    MS_EXCEPTION_IF_NULL(device_tensor);
+  const auto &output_shape = output_kernel_tensor->GetShape();
+  if (output_shape != nullptr && output_shape->isa<abstract::SequenceShape>() &&
+      output_shape->cast<abstract::SequenceShapePtr>()->size() == 0) {
     ShapeVector shape = {0};
-    TypeId type_id =
-      (device_tensor->type_id() == TypeId::kTypeUnknown ? TypeId::kNumberTypeInt64 : device_tensor->type_id());
+    TypeId type_id = (output_kernel_tensor->dtype_id() == TypeId::kTypeUnknown ? TypeId::kNumberTypeInt64
+                                                                               : output_kernel_tensor->dtype_id());
     const auto &tensor = std::make_shared<tensor::Tensor>(type_id, shape);
-    tensor->set_base_shape(output_kernel_tensor->GetShape());
+    tensor->set_base_shape(output_shape);
     return tensor;
   }
 
@@ -339,7 +369,7 @@ void OutputActor::UpdateOutputDeviceAddress() {
     }
     auto device_tensor = output_device_tensors_[i];
     if (output_node == nullptr || device_tensor == nullptr) {
-      MS_LOG(WARNING) << "The output node or device tensor is nullptr, need check whether affect the result.";
+      MS_LOG(INFO) << "The output node or device tensor is nullptr, need check whether affect the result.";
       continue;
     }
 

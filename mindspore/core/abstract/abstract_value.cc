@@ -755,6 +755,59 @@ AnfNodeWeakPtrList SynchronizeSequenceNodesElementsUseFlags(const AnfNodeWeakPtr
   CheckSequenceNodesValid(sequence_nodes);
   return sequence_nodes;
 }
+
+bool AbstractCanJoin(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2) {
+  try {
+    MS_LOG_TRY_CATCH_SCOPE;
+    (void)abs1->Join(abs2);
+  } catch (std::exception &) {
+    return false;
+  }
+  return true;
+}
+
+bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const AbstractBasePtr &cur_element, const size_t i,
+                              bool raise_exception) {
+  MS_EXCEPTION_IF_NULL(first_element);
+  MS_EXCEPTION_IF_NULL(cur_element);
+  if (first_element->isa<abstract::AbstractAny>() || cur_element->isa<abstract::AbstractAny>()) {
+    return true;
+  }
+  auto first_element_type_id = first_element->BuildType()->generic_type_id();
+  auto cur_element_type_id = cur_element->BuildType()->generic_type_id();
+  if (first_element_type_id != cur_element_type_id) {
+    if (!raise_exception) {
+      return false;
+    }
+    MS_EXCEPTION(ValueError) << "In graph mode, the element type of dynamic length array must be the same."
+                             << "The element type do not match, can not convert to dynamic length sequence. "
+                             << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The " << i
+                             << "th element type is: " << TypeIdToString(cur_element_type_id);
+  }
+  auto first_element_shape = first_element->GetShape();
+  MS_EXCEPTION_IF_NULL(first_element_shape);
+  auto cur_element_shape = cur_element->GetShape();
+  MS_EXCEPTION_IF_NULL(cur_element_shape);
+  if (*first_element_shape != *cur_element_shape) {
+    if (!raise_exception) {
+      return false;
+    }
+    MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
+                             << "The element shape do not match, can not convert to dynamic length sequence. "
+                             << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
+                             << "th element shape is: " << cur_element_shape->ToString();
+  }
+  if (!AbstractCanJoin(first_element, cur_element)) {
+    if (!raise_exception) {
+      return false;
+    }
+    MS_EXCEPTION(TypeError) << "In graph mode, the element shape of dynamic length array must be the same."
+                            << "The element do not match, can not convert to dynamic length sequence. "
+                            << "The 0th element is: " << first_element->ToString() << ". The " << i
+                            << "th element shape is: " << cur_element->ToString();
+  }
+  return true;
+}
 }  // namespace
 
 AbstractSequence::AbstractSequence(AbstractBasePtrList &&elements,
@@ -1032,16 +1085,6 @@ bool AbstractSequence::PurifyElements() {
   return true;
 }
 
-bool AbstractCanJoin(const AbstractBasePtr &abs1, const AbstractBasePtr &abs2) {
-  try {
-    MS_LOG_TRY_CATCH_SCOPE;
-    (void)abs1->Join(abs2);
-  } catch (std::exception &) {
-    return false;
-  }
-  return true;
-}
-
 // Convert self from a fixed length sequence to dynamic length sequence.
 void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception) {
   // Can not use size() since it will raise error when sequence is already dynamic length.
@@ -1049,41 +1092,12 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception)
   if (input_len > 1) {
     auto first_element = elements()[0];
     MS_EXCEPTION_IF_NULL(first_element);
-    auto first_element_shape = first_element->GetShape();
-    MS_EXCEPTION_IF_NULL(first_element_shape);
-    auto first_element_type_id = first_element->BuildType()->generic_type_id();
     for (size_t i = 1; i < input_len; ++i) {
       auto cur_element = elements()[i];
       MS_EXCEPTION_IF_NULL(cur_element);
-      auto cur_element_type_id = cur_element->BuildType()->generic_type_id();
-      if (first_element_type_id != cur_element_type_id) {
-        if (!raise_exception) {
-          return;
-        }
-        MS_EXCEPTION(ValueError) << "In graph mode, the element type of dynamic length array must be the same."
-                                 << "The element type do not match, can not convert to dynamic length sequence. "
-                                 << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The "
-                                 << i << "th element type is: " << TypeIdToString(cur_element_type_id);
-      }
-      auto cur_element_shape = cur_element->GetShape();
-      MS_EXCEPTION_IF_NULL(cur_element_shape);
-      if (*first_element_shape != *cur_element_shape) {
-        if (!raise_exception) {
-          return;
-        }
-        MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
-                                 << "The element shape do not match, can not convert to dynamic length sequence. "
-                                 << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
-                                 << "th element shape is: " << cur_element_shape->ToString();
-      }
-      if (!AbstractCanJoin(first_element, cur_element)) {
-        if (!raise_exception) {
-          return;
-        }
-        MS_EXCEPTION(TypeError) << "In graph mode, the element shape of dynamic length array must be the same."
-                                << "The element do not match, can not convert to dynamic length sequence. "
-                                << "The 0th element is: " << first_element->ToString() << ". The " << i
-                                << "th element shape is: " << cur_element->ToString();
+      bool ret = CheckElementAbstractSame(first_element, cur_element, i, raise_exception);
+      if (!ret) {
+        return;
       }
     }
     set_dynamic_len_element_abs(first_element);
@@ -1185,6 +1199,10 @@ ValuePtr AbstractSequence::ElementsBuildValue() const {
       continue;
     }
     element_value = element->BuildValue();
+    MS_EXCEPTION_IF_NULL(element_value);
+    if (element_value->isa<ValueAny>()) {
+      return kValueAny;
+    }
     element_value_list.push_back(element_value);
   }
   return std::make_shared<T>(element_value_list);
@@ -1305,6 +1323,25 @@ void AbstractSequence::set_dyn_len_arg() { dyn_len_arg_ = true; }
 
 bool AbstractSequence::dyn_len_arg() const { return dyn_len_arg_; }
 
+bool AbstractSequence::ContainsAllBroadenTensors() const {
+  if (dynamic_len_) {
+    if (dynamic_len_element_abs_ != nullptr && dynamic_len_element_abs_->isa<AbstractTensor>()) {
+      return true;
+    }
+    return false;
+  }
+  if (elements_.empty()) {
+    return false;
+  }
+  auto exist_not_broadened_tensor = [](const AbstractBasePtr &abs) {
+    bool is_broaden_tensor = abs->isa<abstract::AbstractUndetermined>() && abs->IsBroaden();
+    bool is_broaden_sequence = abs->isa<abstract::AbstractSequence>() &&
+                               abs->cast_ptr<abstract::AbstractSequence>()->ContainsAllBroadenTensors();
+    return !is_broaden_tensor && !is_broaden_sequence;
+  };
+  return !std::any_of(elements_.cbegin(), elements_.cend(), exist_not_broadened_tensor);
+}
+
 AbstractTuple::AbstractTuple(AbstractBasePtrList &&elements, const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
     : AbstractSequence(std::move(elements), tuple_nodes) {}
 
@@ -1373,42 +1410,6 @@ void AbstractTuple::set_shape(const BaseShapePtr &shape) {
     MS_EXCEPTION_IF_NULL(elements_[i]);
     elements_[i]->set_shape(tuple_shape->shape()[i]);
   }
-}
-
-bool AbstractTuple::ContainsAllBroadenTensors() const {
-  if (dynamic_len_) {
-    if (dynamic_len_element_abs_ != nullptr && dynamic_len_element_abs_->isa<AbstractTensor>()) {
-      return true;
-    }
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); ++i) {
-    if (!(elements_[i]->isa<abstract::AbstractUndetermined>() && elements_[i]->IsBroaden()) &&
-        !(elements_[i]->isa<abstract::AbstractTuple>() &&
-          elements_[i]->cast_ptr<abstract::AbstractTuple>()->ContainsAllBroadenTensors())) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool AbstractTuple::ContainsAllConstants() const {
-  for (const auto &element : elements_) {
-    auto element_value = element->BuildValue();
-    MS_EXCEPTION_IF_NULL(element_value);
-    // Check if tuple contains only constants, i.e. string, number, constant tensor and tuple.
-    if (!(element_value->isa<StringImm>() || element_value->isa<Scalar>() ||
-          (element->isa<abstract::AbstractTensor>() && !element_value->ContainsValueAny()) ||
-          element->isa<abstract::AbstractTuple>())) {
-      return false;
-    }
-    // Check if inner tuple contains only constants recursively.
-    if (element->isa<abstract::AbstractTuple>() &&
-        !element->cast_ptr<abstract::AbstractTuple>()->ContainsAllConstants()) {
-      return false;
-    }
-  }
-  return true;
 }
 
 bool AbstractTuple::operator==(const AbstractBase &other) const {
@@ -1595,7 +1596,7 @@ ValuePtr AbstractNamedTuple::RealBuildValue() const {
     MS_EXCEPTION_IF_NULL(key_value);
     key_value_list.push_back(key_value);
   }
-  return std::make_shared<ValueNamedTuple>(type_name_, key_value_list, element_value_list);
+  return std::make_shared<ValueNamedTuple>(sub_class_name_, key_value_list, element_value_list);
 }
 
 TypePtr AbstractSlice::BuildType() const {

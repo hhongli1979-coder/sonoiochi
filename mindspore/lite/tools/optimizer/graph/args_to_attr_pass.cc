@@ -15,15 +15,8 @@
  */
 
 #include "tools/optimizer/graph/args_to_attr_pass.h"
-#include "mindspore/core/ops/lite_ops.h"
-#include "mindspore/core/ops/array_ops.h"
-#include "mindspore/core/ops/framework_ops.h"
 #include "tools/common/node_util.h"
-#include "tools/common/tensor_util.h"
-#include "nnacl/op_base.h"
 #include "src/common/log_util.h"
-#include "ops/op_utils.h"
-#include "tools/optimizer/graph/decrease_transpose_algo.h"
 #include "ops/primitive_c.h"
 #include "ops/base_operator.h"
 #include "ops/op_def.h"
@@ -58,7 +51,9 @@ bool ArgsToAttrPass::Run(const FuncGraphPtr &func_graph) {
     std::vector<AnfNodePtr> new_node_inputs;
 
     // change PrimtiveFunction into Primitive
-    if (prim->GetAttr("primitive_function") == nullptr) {
+    bool is_primitive_function =
+      prim->GetAttr("primitive_function") != nullptr && GetValue<bool>(prim->GetAttr("primitive_function"));
+    if (!is_primitive_function) {
       continue;
     }
     auto op_type = prim->name();

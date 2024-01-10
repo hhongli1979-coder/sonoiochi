@@ -25,6 +25,8 @@
 #include "utils/file_utils.h"
 #include "acl/acl.h"
 #include "acl/acl_mdl.h"
+#include "include/common/profiler.h"
+#include "transform/acl_ir/op_api_util.h"
 
 namespace {
 /*
@@ -145,12 +147,6 @@ class AclDumper {
  private:
   std::string acl_dump_config_ = "";
 };
-
-std::mutex set_opt_mutex;
-aclError SetCompileopt(aclCompileOpt opt, const char *value) {
-  std::lock_guard<std::mutex> lock(set_opt_mutex);
-  return aclSetCompileopt(opt, value);
-}
 }  // namespace
 
 namespace mindspore {
@@ -251,27 +247,17 @@ void AclAttrMaker::SetAttr(const string &attr_name, const std::vector<::ge::Data
 AclRunner::~AclRunner() { Reset(); }
 
 void AclRunner::Reset() {
-  (void)std::for_each(acl_param_.input_desc.begin(), acl_param_.input_desc.end(), aclDestroyTensorDesc);
   (void)std::for_each(acl_param_.output_desc.begin(), acl_param_.output_desc.end(), aclDestroyTensorDesc);
-  (void)std::for_each(acl_param_.input_buffer.begin(), acl_param_.input_buffer.end(), aclDestroyDataBuffer);
   (void)std::for_each(acl_param_.output_buffer.begin(), acl_param_.output_buffer.end(), aclDestroyDataBuffer);
-  if (acl_param_.attr != nullptr) {
-    aclopDestroyAttr(acl_param_.attr);
-    acl_param_.attr = nullptr;
-  }
-
-  acl_param_.input_desc.clear();
-  acl_param_.input_buffer.clear();
 
   acl_param_.output_desc.clear();
   acl_param_.output_buffer.clear();
 
-  op_type_ = "";
   is_dynamic_ = true;
 }
 
 void AclRunner::SetStaticMode() {
-  auto set_compile_flag = SetCompileopt(aclCompileOpt::ACL_OP_JIT_COMPILE, "enable");
+  auto set_compile_flag = AclUtil::SetCompileMode(0);
   if (set_compile_flag != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set static compile mode failed! op_name is " << op_type_ << " and error flag is "
                       << set_compile_flag;
@@ -280,7 +266,7 @@ void AclRunner::SetStaticMode() {
 }
 
 void AclRunner::SetDynamicMode() {
-  auto set_compile_flag = SetCompileopt(aclCompileOpt::ACL_OP_JIT_COMPILE, "disable");
+  auto set_compile_flag = AclUtil::SetCompileMode(1);
   if (set_compile_flag != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set static compile mode failed! op_name is " << op_type_ << " and error flag is "
                       << set_compile_flag;
@@ -289,40 +275,15 @@ void AclRunner::SetDynamicMode() {
 }
 
 void AclRunner::SetPrecisionMode(const AclPrecisionMode mode) {
-  int ret = -1;
-  static std::string precision_mode = "not_inited";
-  if (precision_mode == "not_inited") {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    precision_mode = ms_context->get_param<std::string>(MS_CTX_PRECISION_MODE);
-  }
-  if (!precision_mode.empty()) {
-    ret = SetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, precision_mode.c_str());
-  } else if (mode == ALLOW_FP32_TO_FP16) {
-    static const std::string allow_fp32_to_fp16 = "allow_fp32_to_fp16";
-    ret = SetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, allow_fp32_to_fp16.c_str());
-  } else if (mode == FORCE_FP32) {
-    static const std::string force_fp32 = "force_fp32";
-    ret = SetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, force_fp32.c_str());
-  } else {
+  auto iter = acl_precision_map.find(mode);
+  if (iter == acl_precision_map.end()) {
     MS_LOG(EXCEPTION) << "Acl set run mode failed! op_name is " << op_type_ << " and error mode is " << mode;
   }
-  if (ret != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Acl set precision mode failed! op_name is " << op_type_ << " and error flag is " << ret;
-  }
-}
 
-void AclRunner::SetOpPrecisionMode() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto op_precision_mode = ms_context->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
-  if (op_precision_mode.empty()) {
-    return;
-  }
-  MS_LOG(DEBUG) << "Set ACL_OP_PRECISION_MODE: " << op_precision_mode;
-  auto ret = SetCompileopt(aclCompileOpt::ACL_OP_PRECISION_MODE, op_precision_mode.c_str());
+  auto ret = AclUtil::SetPrecisionMode(iter->second);
   if (ret != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Acl set op precision mode failed! op_name is " << op_type_ << " and error flag is " << ret;
+    MS_LOG(EXCEPTION) << "Acl set precision mode failed! mode is " << iter->second << ", op_name is " << op_type_
+                      << " and error flag is " << ret;
   }
 }
 
@@ -359,6 +320,36 @@ void AclRunner::AoeDump() {
   }
 }
 
+void AclRunner::FillOptInputWithPlaceHolder() {
+  if (acl_param_.input_desc.empty()) {
+    return;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(acl_param_.input_desc.size() == acl_param_.input_buffer.size(),
+                             "Acl param input_desc size is not equal to acl param input_buffer size");
+  bool effective_flag = false;
+  for (int i = static_cast<int>(acl_param_.input_desc.size()) - 1; i >= 0; --i) {
+    if (acl_param_.input_desc[i] != nullptr && acl_param_.input_buffer[i] != nullptr) {
+      if (!effective_flag) {
+        effective_flag = true;
+      }
+      continue;
+    }
+    if (!effective_flag) {
+      continue;
+    }
+
+    // create placeholder for input_desc
+    if (acl_param_.input_desc[i] == nullptr) {
+      acl_param_.input_desc[i] = aclCreateTensorDesc(ACL_DT_UNDEFINED, 0, nullptr, ACL_FORMAT_UNDEFINED);
+    }
+
+    // create placeholder for input_buffer
+    if (acl_param_.input_buffer[i] == nullptr) {
+      acl_param_.input_buffer[i] = aclCreateDataBuffer(nullptr, 0);
+    }
+  }
+}
+
 void AclRunner::Run(void *stream_ptr, bool is_sync) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   AclAllocatorRegister::Instance().RegisterAllocator(stream_ptr);
@@ -373,6 +364,8 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Acl syncsteam failed, op_type_:" << op_type_;
     }
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunchInner,
+                                       "aclopCompileAndExecuteV2", true);
     ret = aclopCompileAndExecuteV2(const_cast<char *>(op_type_.c_str()), GetNumRealInputs(),
                                    const_cast<aclTensorDesc **>(acl_param_.input_desc.data()),
                                    const_cast<aclDataBuffer **>(acl_param_.input_buffer.data()), GetNumRealOutputs(),
@@ -383,6 +376,8 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
       MS_LOG(EXCEPTION) << "Acl compile and execute failed, op_type_:" << op_type_;
     }
   } else {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunchInner,
+                                       "aclopCompileAndExecute", true);
     bool ret = aclopCompileAndExecute(const_cast<char *>(op_type_.c_str()), GetNumRealInputs(),
                                       acl_param_.input_desc.data(), acl_param_.input_buffer.data(), GetNumRealOutputs(),
                                       acl_param_.output_desc.data(), acl_param_.output_buffer.data(), acl_param_.attr,

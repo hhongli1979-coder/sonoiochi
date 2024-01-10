@@ -25,7 +25,7 @@ def reciprocal_grad_func(y, dy):
     return ops.auto_generate.reciprocal_grad(y, dy)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -42,12 +42,11 @@ def test_reciprocal_grad(mode):
     y = Tensor(np.array([1., 0.5, 0.25]).astype(np.float32))
     dy = Tensor(np.array([1., 1., 1.]).astype(np.float32))
     output = reciprocal_grad_func(y, dy)
-    print("output:\n", output)
     expect_output = np.asarray([-1., -0.25, -0.0625]).astype(np.float32)
     np.testing.assert_array_almost_equal(output.asnumpy(), expect_output, decimal=4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -65,16 +64,15 @@ def test_reciprocal_grad_vmap(mode):
     dy = Tensor(np.array([[[1., 1., 1.]]]).astype(np.float32))
     nest_vmap = ops.vmap(ops.vmap(reciprocal_grad_func))
     output = nest_vmap(y, dy)
-    print("output:", output)
     expect_out = reciprocal_grad_func(y, dy)
     np.testing.assert_equal(output.asnumpy(), expect_out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-# @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @test_utils.run_test_func
 def test_reciprocal_grad_dynamic(mode):
@@ -91,7 +89,6 @@ def test_reciprocal_grad_dynamic(mode):
     y1 = Tensor(np.array([1., 0.5, 0.25]).astype(np.float32))
     dy1 = Tensor(np.array([1., 1., 1.]).astype(np.float32))
     output1 = test_cell(y1, dy1)
-    print("output1:", output1)
     expect_output1 = np.asarray([-1., -0.25, -0.0625]).astype(np.float32)
     np.testing.assert_array_almost_equal(output1.asnumpy(), expect_output1, decimal=4)
     y2 = Tensor(np.array([[1.0, 0.5],
@@ -99,7 +96,6 @@ def test_reciprocal_grad_dynamic(mode):
     dy2 = Tensor(np.array([[1., 1.],
                            [1., 1.]]).astype(np.float32))
     output2 = test_cell(y2, dy2)
-    print("output2:", output2)
     expect_output2 = np.asarray([[-1., -0.25],
                                  [-0.0625, -0.04]]).astype(np.float32)
     np.testing.assert_array_almost_equal(output2.asnumpy(), expect_output2, decimal=4)

@@ -35,7 +35,6 @@
 #include "ops/random_op_name.h"
 #include "ops/sequence_op_name.h"
 #include "ops/sparse_op_name.h"
-#include "plugin/device/ascend/kernel/aicpu/aicpu_util.h"
 
 namespace mindspore {
 namespace opt {
@@ -78,6 +77,7 @@ static const std::unordered_set<std::string> kAICpuOpNames = {kDropoutGenMaskOpN
                                                               kCastOpName,
                                                               kGammaOpName};
 static const std::unordered_set<std::string> kMigrateAicpuKernelOps = {
+  mindspore::kLinearSumAssignmentOpName,
   mindspore::kSliceGradOpName,
   mindspore::kAdaptiveAvgPool2DOpName,
   mindspore::kAdaptiveAvgPool2DGradOpName,

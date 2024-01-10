@@ -50,7 +50,7 @@ def notequal_vmap_func(x, y):
     return ops.vmap(notequal_forward_func, in_axes=0, out_axes=0)(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -70,10 +70,9 @@ def test_notequal_op_forward(context_mode, data_type):
     out = notequal_forward_func(x, y)
     expect_out = np.array([True, True, True]).astype(np.bool)
     np.testing.assert_array_equal(out.asnumpy(), expect_out)
-    print("out:", out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -90,14 +89,12 @@ def test_notequal_op_infervalue(context_mode):
     out = notequal_infervalue_func1()
     expect_out = np.array([False, False, True]).astype(np.bool)
     np.testing.assert_array_equal(out.asnumpy(), expect_out)
-    print("out1:", out)
     out = notequal_infervalue_func2()
     expect_out = np.array([True, True, True]).astype(np.bool)
     np.testing.assert_array_equal(out.asnumpy(), expect_out)
-    print("out2:", out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -117,10 +114,9 @@ def test_notequal_op_backward(context_mode, data_type):
     grads = notequal_backward_func(x, y)
     expect_out = np.array([0., 0., 0.]).astype(np.float32)
     np.testing.assert_allclose(grads[0].asnumpy(), expect_out, rtol=1e-3)
-    print("grads:", grads)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -140,4 +136,3 @@ def test_notequal_op_vmap(context_mode, data_type):
     out = notequal_vmap_func(x, y)
     expect_out = np.array([[False, False, False], [False, False, False]]).astype(np.bool)
     np.testing.assert_array_equal(out.asnumpy(), expect_out)
-    print("vmap:", out)

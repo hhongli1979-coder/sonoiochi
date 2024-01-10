@@ -21,7 +21,7 @@
 #include <set>
 #include <string>
 #include "ops/base_operator.h"
-#include "plugin/device/ascend/kernel/ascend_kernel_mod.h"
+#include "kernel/kernel.h"
 #include "runtime/pynative/op_runtime_info.h"
 #include "transform/acl_ir/acl_convert.h"
 #include "include/common/utils/anfalgo.h"
@@ -59,36 +59,29 @@ class AclKernelMod : public KernelMod {
   void PackageOutput(const size_t idx, const ShapeVector &shape);
   void SetNeedConvertHostTensor(const bool convert_flag) { need_convert_host_tensor_ = convert_flag; }
   void CreateAclConverter();
-  void SetValueDependArgs(const std::set<int64_t> &indices) { value_depend_args_ = indices; }
+  void SetValueDependArgs(const std::set<int64_t> &indices);
   std::string GetFormatFromInput(const std::vector<KernelTensor *> &inputs);
 
   const std::set<int64_t> &GetValueDependArgs() const { return value_depend_args_; }
   std::vector<KernelAttr> GetOpSupport() override { MS_LOG(EXCEPTION) << "This interface is not support in ACL."; }
-
-  // =======================Old interface, will deleted after all kernel modified used new interface=================
-  bool Launch(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-              const std::vector<AddressPtr> &outputs, void *stream_ptr) override {
-    MS_LOG(EXCEPTION) << "This interface is discarded.";
-  }
 
  protected:
   std::string DebugString() const;
   void GetInputInfo(const std::vector<KernelTensor *> &inputs);
   int GetOutputInfo(const std::vector<KernelTensor *> &outputs);
 
+  std::vector<std::string> ms_attr_str_;
+  transform::AclConverterPtr converter_;
+  std::vector<TensorParams> output_params_;
+
  private:
   std::vector<TensorParams> input_params_;
-  std::vector<TensorParams> output_params_;
   // record indices of value depend arguments
   std::set<int64_t> value_depend_args_;
   // inputs of operator
   const std::vector<KernelTensor *> *inputs_ = nullptr;
 
-  std::vector<std::string> ms_attr_str_;
-  transform::AclConverterPtr converter_;
-
   bool need_convert_host_tensor_{false};
-  transform::AclInputToHost input_to_host_array_;
 };
 
 using AclKernelModPtr = std::shared_ptr<AclKernelMod>;

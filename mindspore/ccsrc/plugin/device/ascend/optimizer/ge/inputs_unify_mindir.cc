@@ -19,6 +19,7 @@
 #include <vector>
 #include <memory>
 #include "mindspore/core/ops/arithmetic_ops.h"
+#include "mindspore/core/ops/nn_ops.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/transform/graph_ir/utils.h"
 
@@ -101,17 +102,18 @@ const AnfNodePtr InputsUnifyMindIR::Process(const FuncGraphPtr &func_graph, cons
     if (src_type_it == it.second.supported_dtypes.end()) {
       auto iter = kReduceRaiseMap.find(src_type);
       if (iter == kReduceRaiseMap.end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << cnode->fullname_with_scope() << " input(" << it.first
-                                   << ") data type can not add Cast.";
+        MS_LOG(WARNING) << cnode->fullname_with_scope() << " input(" << it.first << ") data type can not add Cast.";
+      } else {
+        auto dst_type_it = std::find(it.second.supported_dtypes.begin(), it.second.supported_dtypes.end(),
+                                     transform::TransformUtil::ConvertDataType(iter->second));
+        if (dst_type_it == it.second.supported_dtypes.end()) {
+          MS_LOG(WARNING) << cnode->fullname_with_scope() << " input(" << it.first << ") data type is not support.";
+        } else {
+          MS_LOG(INFO) << "Convert data type from " << TypeIdToString(src_type) << " to "
+                       << TypeIdToString(iter->second);
+          tensor_node = CreateCastNode(func_graph, tensor_node, TypeIdToType(iter->second));
+        }
       }
-      auto dst_type_it = std::find(it.second.supported_dtypes.begin(), it.second.supported_dtypes.end(),
-                                   transform::TransformUtil::ConvertDataType(iter->second));
-      if (dst_type_it == it.second.supported_dtypes.end()) {
-        MS_LOG(INTERNAL_EXCEPTION) << cnode->fullname_with_scope() << " input(" << it.first
-                                   << ") data type is not support.";
-      }
-      MS_LOG(INFO) << "Convert data type from " << TypeIdToString(src_type) << " to " << TypeIdToString(iter->second);
-      tensor_node = CreateCastNode(func_graph, tensor_node, TypeIdToType(iter->second));
     }
     manager->SetEdge(cnode, it.first, tensor_node);
   }
@@ -126,7 +128,7 @@ ValueNodePtr InputsUnifyMindIR::CreateValueTensor(const FuncGraphPtr &func_graph
     tensor = ScalarToTensor(value->cast<ScalarPtr>());
   } else if (value->isa<ValueSequence>()) {
     tensor = SequenceToTensor(value->cast<ValueSequencePtr>());
-  } else if (value->isa<tensor::Tensor>() || value->isa<StringImm>()) {
+  } else if (value->isa<tensor::Tensor>() || value->isa<StringImm>() || value->isa<None>()) {
     return node->cast<ValueNodePtr>();
   } else {
     MS_LOG(WARNING) << "Value is unsupported type. Value: " << value->ToString();
@@ -145,13 +147,15 @@ CNodePtr InputsUnifyMindIR::CreateScalarToTensor(const FuncGraphPtr &func_graph,
   AnfNodePtrList inputs = {prim, node};
   CNodePtr scalar_to_tensor = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(scalar_to_tensor);
+  auto primitive = GetCNodePrimitive(scalar_to_tensor);
+  MS_EXCEPTION_IF_NULL(primitive);
 
   // attr dtype
   auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
   common::AnfAlgo::SetNodeAttr(kAttrDType, TypeIdToType(data_type), scalar_to_tensor);
 
   // set abstract
-  auto abs = abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector{1}), TypeIdToType(data_type));
+  auto abs = InferAbstract(primitive, {node});
   MS_EXCEPTION_IF_NULL(abs);
   MS_LOG(DEBUG) << "Abstract for ScalarToTensor op is " << abs->ToString();
   scalar_to_tensor->set_abstract(abs);

@@ -18,6 +18,7 @@
 #include <exception>
 #include <queue>
 #include <set>
+#include "abstract/ops/primitive_infer_map.h"
 #include "backend/common/session/exec_order_builder.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/backend/kernel_info.h"
@@ -462,7 +463,7 @@ ValueNodePtr KernelGraph::NewValueNode(const ValueNodePtr &value_node) const {
   return new_value_node;
 }
 
-ValueNodePtr KernelGraph::NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value) const {
+ValueNodePtr KernelGraph::NewValueNode(const AbstractBasePtr &abstract, const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(abstract);
   MS_EXCEPTION_IF_NULL(value);
   ValueNodePtr new_value_node = std::make_shared<ValueNode>(value);
@@ -470,6 +471,7 @@ ValueNodePtr KernelGraph::NewValueNode(const AbstractBasePtr &abstract, const Va
   new_value_node->set_abstract(abstract);
   SetKernelInfoForNode(new_value_node);
   AnfAlgo::SetGraphId(graph_id(), new_value_node.get());
+  AddValueNodeToGraph(new_value_node);
   return new_value_node;
 }
 
@@ -579,6 +581,10 @@ AnfNodePtr KernelGraph::TransCNodeTuple(const CNodePtr &node) {
   std::vector<AbstractBasePtr> abstract_list;
   for (size_t tuple_out_index = 0; tuple_out_index < output_num; ++tuple_out_index) {
     auto out = CreatTupleGetItemNode(node, tuple_out_index);
+    MS_EXCEPTION_IF_NULL(out);
+    if (common::AnfAlgo::IsTupleOutput(out)) {
+      out = TransCNodeTuple(out->cast<CNodePtr>());
+    }
     make_tuple_inputs_list.emplace_back(out);
     MS_EXCEPTION_IF_NULL(out->abstract());
     abstract_list.emplace_back(out->abstract()->Clone());
@@ -706,9 +712,33 @@ void KernelGraph::TensorValueNodeMapAdd(const tensor::TensorPtr &tensor, const V
   tensor_to_value_node_map_[tensor] = value_node;
 }
 
-void KernelGraph::AddValueNodeToGraph(const ValueNodePtr &value_node) { (void)graph_value_nodes_.emplace(value_node); }
+void KernelGraph::AddValueNodeToGraph(const ValueNodePtr &value_node) {
+  if (graph_value_nodes_.find(value_node) != graph_value_nodes_.end()) {
+    ++graph_value_nodes_[value_node];
+  } else {
+    graph_value_nodes_[value_node] = 1;
+  }
+  MS_LOG(DEBUG) << "graph:" << ToString()
+                << " add value node:" << (value_node == nullptr ? "null" : value_node->DebugString())
+                << " num:" << graph_value_nodes_[value_node];
+}
 
-void KernelGraph::EraseValueNode(const ValueNodePtr &value_node) { (void)graph_value_nodes_.erase(value_node); }
+bool KernelGraph::RemoveValueNodeFromGraph(const ValueNodePtr &value_node) {
+  if (graph_value_nodes_.find(value_node) != graph_value_nodes_.end() && graph_value_nodes_[value_node] > 1) {
+    --graph_value_nodes_[value_node];
+    return true;
+  }
+  MS_LOG(INFO) << "graph:" << ToString()
+               << " erase value node:" << (value_node == nullptr ? "null" : value_node->DebugString());
+  return graph_value_nodes_.erase(value_node) != 0;
+}
+
+mindspore::HashSet<ValueNodePtr> KernelGraph::graph_value_nodes() const {
+  mindspore::HashSet<ValueNodePtr> value_nodes;
+  (void)std::for_each(graph_value_nodes_.begin(), graph_value_nodes_.end(),
+                      [&value_nodes](const auto &node_pair) { (void)value_nodes.emplace(node_pair.first); });
+  return value_nodes;
+}
 
 bool KernelGraph::IsInRefOutputMap(const AnfWithOutIndex &pair) const { return ref_out_in_map_.count(pair) != 0; }
 
@@ -750,10 +780,6 @@ void KernelGraph::ReplaceRefPair(const AnfWithOutIndex &old_pair, const AnfWithO
       item.second = new_pair;
     }
   }
-}
-
-bool KernelGraph::RemoveValueNodeFromGraph(const ValueNodePtr &value_node) {
-  return graph_value_nodes_.erase(value_node) != 0;
 }
 
 void KernelGraph::SetOutputNodeToTensor(const KernelMapTensor &node_to_tensor) {
@@ -1134,21 +1160,48 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
 }
 
 kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   auto tuple_get_item = node->cast<CNodePtr>();
   auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(tuple_get_item, 0);
   auto input_node = kernel_with_index.first;
+  MS_EXCEPTION_IF_NULL(input_node);
   auto output_idx = kernel_with_index.second;
   auto kernel_info = dynamic_cast<device::KernelInfo *>(input_node->kernel_info());
+  MS_LOG(DEBUG) << "GetItem node:" << node->DebugString() << " real node:" << input_node->DebugString()
+                << " index:" << output_idx << " kernel info:" << kernel_info;
   if (kernel_info != nullptr && kernel_info->has_build_info()) {
     auto build_info = kernel_info->select_kernel_build_info();
     const auto &output_kernel_obj_types = build_info->GetAllOutputKernelObjectTypes();
     const auto &output_elements_kernel_obj_types = build_info->GetAllOutputElementsKernelObjectTypes();
+    MS_LOG(DEBUG) << "real node:" << input_node->fullname_with_scope()
+                  << " output kernel object type:" << output_elements_kernel_obj_types
+                  << " size:" << output_elements_kernel_obj_types.size();
     if (output_idx < output_elements_kernel_obj_types.size() && output_kernel_obj_types.size() == 1 &&
         output_kernel_obj_types[0] == kernel::KernelObjectType::TUPLE_UNFOLD) {
+      MS_LOG(DEBUG) << "return type:" << output_elements_kernel_obj_types[output_idx];
       return output_elements_kernel_obj_types[output_idx];
+    } else if (output_kernel_obj_types.size() == 1 && output_kernel_obj_types[0] == kernel::KernelObjectType::TUPLE &&
+               input_node->abstract() != nullptr && input_node->abstract()->isa<abstract::AbstractSequence>()) {
+      const auto &sequence_abstract = input_node->abstract()->cast<abstract::AbstractSequencePtr>();
+      MS_EXCEPTION_IF_NULL(sequence_abstract);
+      if (sequence_abstract->dynamic_len()) {
+        MS_EXCEPTION_IF_NULL(sequence_abstract->dynamic_len_element_abs());
+        return kernel::TypeIdToKernelObjectType(
+          AnfAlgo::GetAbstractObjectType(sequence_abstract->dynamic_len_element_abs()));
+      } else {
+        if (output_idx < sequence_abstract->size()) {
+          return kernel::TypeIdToKernelObjectType(
+            AnfAlgo::GetAbstractObjectType(sequence_abstract->elements()[output_idx]));
+        } else {
+          MS_LOG(EXCEPTION) << "Invalid index:" << output_idx << " for abstract:" << sequence_abstract->ToString()
+                            << " in node:" << input_node->fullname_with_scope()
+                            << " real node:" << node->fullname_with_scope();
+        }
+      }
     }
   }
   if (node->abstract() != nullptr && node->abstract()->isa<abstract::AbstractSequence>()) {
+    MS_LOG(DEBUG) << "node:" << node->fullname_with_scope() << " abstract:" << node->abstract()->ToString();
     const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abs);
     if (sequence_abs->dynamic_len()) {
@@ -1175,6 +1228,7 @@ void KernelGraph::SetKernelObjectTypesForUnrealNodes() const {
       if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) &&
           (!kernel_info->has_build_info() || AnfAlgo::GetOutputKernelObjectTypes(node).empty())) {
         output_kernel_object_types = {GetTupleGetItemOutputKernelObjectType(node)};
+        MS_LOG(DEBUG) << "node:" << node->DebugString() << " output kernel object type:" << output_kernel_object_types;
         const auto &input_object_types = AnfAlgo::GetAllInputObjectType(node);
         input_kernel_object_types = kernel::TypeIdToKernelObjectTypeForTupleUnfold(input_object_types);
       }
@@ -1278,7 +1332,7 @@ void KernelGraph::RemoveNodeFromGraph(const AnfNodePtr &node) {
     (void)backend_front_anf_map_.erase(iter);
   }
   if (node->isa<ValueNode>()) {
-    (void)graph_value_nodes_.erase(node->cast<ValueNodePtr>());
+    (void)RemoveValueNodeFromGraph(node->cast<ValueNodePtr>());
   }
 }
 
@@ -1397,6 +1451,23 @@ KernelGraph::~KernelGraph() {
   }
 }
 
+std::vector<abstract::AbstractBasePtr> FetchInputAbstracts(const CNodePtr &cnode) {
+  MS_EXCEPTION_IF_NULL(cnode);
+  std::vector<abstract::AbstractBasePtr> abstracts{};
+  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+    const auto &input = cnode->inputs()[i];
+    MS_EXCEPTION_IF_NULL(input);
+    const auto &abstract = input->abstract();
+    if (abstract == nullptr) {
+      MS_LOG(EXCEPTION) << "Invalid abstract for input:" << input->DebugString()
+                        << " for node:" << cnode->fullname_with_scope() << " input index:" << i;
+    }
+    MS_LOG(DEBUG) << "Add abstract:" << abstract->ToString() << " for input:" << input->DebugString();
+    abstracts.emplace_back(abstract);
+  }
+  return abstracts;
+}
+
 void KernelGraph::InferType() {
   MS_LOG(DEBUG) << "Start infer type for graph:" << ToString();
   std::vector<AnfNodePtr> nodes = TopoSort(get_return());
@@ -1414,50 +1485,17 @@ void KernelGraph::InferType() {
     MS_LOG(DEBUG) << "Infer abstract for node:" << node->fullname_with_scope();
 
     // Fetch input abstracts.
-    std::vector<abstract::AbstractBasePtr> abstracts;
-    for (size_t i = 1; i < cnode->inputs().size(); ++i) {
-      const auto &input = cnode->inputs()[i];
-      MS_EXCEPTION_IF_NULL(input);
-      const auto &abstract = input->abstract();
-      if (abstract == nullptr) {
-        MS_LOG(EXCEPTION) << "Invalid abstract for input:" << input->DebugString()
-                          << " for node:" << cnode->fullname_with_scope() << " input index:" << i;
-      }
-      MS_LOG(DEBUG) << "Add abstract:" << abstract->ToString() << " for input:" << input->DebugString();
-      abstracts.emplace_back(abstract);
-    }
+    std::vector<abstract::AbstractBasePtr> abstracts = FetchInputAbstracts(cnode);
 
     // Fetch infer function.
-    std::optional<abstract::StandardPrimitiveImplReg> eval_impl;
     const auto &primitive = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(primitive);
-
-    auto op_def = mindspore::ops::GetOpDef(primitive->name());
-    if (op_def) {
-      (void)op_def->func_impl_.CheckValidation(primitive, abstracts);
-      auto shape = op_def->func_impl_.InferShape(primitive, abstracts);
-      auto type = op_def->func_impl_.InferType(primitive, abstracts);
-      auto abstract = mindspore::abstract::MakeAbstract(shape, type);
-      cnode->set_abstract(abstract);
-      MS_LOG(INFO) << "Set abstract:" << abstract->ToString() << " for node:" << cnode->DebugString();
-      continue;
-    }
-
-    auto find = abstract::GetPrimitiveInferImpl(primitive);
-    if (find.has_value()) {
-      eval_impl = find.value();
-    }
-    if (!eval_impl.has_value()) {
-      MS_LOG(EXCEPTION) << "Failed to get eval impl for primitive:" << primitive->ToString()
-                        << " in node:" << cnode->fullname_with_scope();
-    }
-
-    // Infer shape and type for cnode.
-    auto abstract = eval_impl->InferShapeAndType(nullptr, primitive, abstracts);
-    if (abstract == nullptr) {
+    auto abstract_opt = abstract::TryInferAbstract(primitive, abstracts);
+    if (!abstract_opt.has_value()) {
       MS_LOG(EXCEPTION) << "Failed to infer for primitive:" << primitive->ToString()
                         << " in node:" << cnode->fullname_with_scope();
     }
+    auto abstract = abstract_opt.value();
     MS_LOG(INFO) << "Set abstract:" << abstract->ToString() << " for node:" << cnode->DebugString();
     cnode->set_abstract(abstract);
   }

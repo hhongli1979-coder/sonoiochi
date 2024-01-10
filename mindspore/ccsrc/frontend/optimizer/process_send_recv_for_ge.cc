@@ -320,6 +320,9 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
   if (!is_enable_ge || no_cell_reuse) {
     return;
   }
+  if (context->IsKByKExecutorMode()) {
+    return;
+  }
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto stages = parallel_context->pipeline_stage_split_num();

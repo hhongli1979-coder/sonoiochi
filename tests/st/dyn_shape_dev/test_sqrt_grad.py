@@ -30,7 +30,7 @@ def sqrt_grad_dyn_shape_func(dy, x):
     return ops.auto_generate.sqrt_grad(dy, x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -49,11 +49,10 @@ def test_sqrt_grad_forward(mode):
     x = ms.Tensor(x_np * x_np)
     expect_out = np.array([[0.0129776, 0.12512207]]).astype(np.float32)
     out = sqrt_grad_forward_func(dy, x)
-    print("out:", out)
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -75,11 +74,10 @@ def test_sqrt_grad_vmap(mode):
     nest_vmap = ops.vmap(ops.vmap(
         sqrt_grad_forward_func, in_axes=in_axes, out_axes=0), in_axes=in_axes, out_axes=0)
     out = nest_vmap(dy, x)
-    print("out:", out)
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -111,7 +109,7 @@ def test_sqrt_grad_dynamic(mode):
     assert np.allclose(output1.asnumpy(), expect_out1, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

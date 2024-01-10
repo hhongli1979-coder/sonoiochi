@@ -14,3 +14,7 @@ div:
             dtype: tensor
     function:
         name: div_
+    dispatch:
+        enable: False
+
+

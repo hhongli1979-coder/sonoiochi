@@ -400,7 +400,8 @@ REG_BPROP_BUILDER("TopK").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
     NodePtr ind_2d = ib->Reshape(indices, re0);
     auto res = ib->ShapeCalc(g_topk_2, {input_x, ind_2d});
     auto in_shape_1d = res[0];
-    auto range_flatten_index = ib->Range(ib->Value<int64_t>(0), ib->TensorToScalar(res[1]), ib->TensorToScalar(res[2]));
+    auto range_flatten_index =
+      ib->Range(ib->Value<int64_t>(0), ib->TupleGetItem(res[1], 0), ib->TupleGetItem(res[2], 0));
     auto ind = ib->Reshape(ind_2d + ib->Reshape(range_flatten_index, {-1, 1}), {-1, 1});
     auto out_grad = ib->ScatterNd(ind, ib->Reshape(dout0, {-1}), in_shape_1d);
     out_grad = ib->Reshape(out_grad, ib->Shape(input_x));
@@ -633,6 +634,27 @@ REG_BPROP_BUILDER("MirrorPad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex3);
   auto dx = ib->Emit("MirrorPadGrad", {dout, paddings}, {{kAttrMode, ib->GetAttr(kAttrMode)}});
   return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("GLU").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("GluGrad", {dout, x}, {{"axis", ib->GetAttr("axis")}});
+  return {dx};
+});
+
+REG_BPROP_BUILDER("MaxPoolWithArgmaxV2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("MaxPoolGradWithArgmaxV2", {x, ib->TupleGetItem(dout, i0), ib->TupleGetItem(out, i1)},
+                     {{"kernel_size", ib->GetAttr("kernel_size")},
+                      {"strides", ib->GetAttr("strides")},
+                      {"pads", ib->GetAttr("pads")},
+                      {"dilation", ib->GetAttr("dilation")},
+                      {"ceil_mode", ib->GetAttr("ceil_mode")},
+                      {"argmax_type", ib->GetAttr("argmax_type")}});
+  return {dx};
 });
 
 REG_BPROP_BUILDER("LayerNorm").SetUnusedInputs({i2, i5}).SetBody(BODYFUNC(ib) {
@@ -926,7 +948,7 @@ REG_BPROP_BUILDER("MaxPoolGrad").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) 
     if (IsDynamic(x2_shape)) {
       auto shape = ib->Emit("Shape", {x2});
       auto res = ib->ShapeCalc(g_max_pool_grad, {x2});
-      auto batch = ib->Cast(ib->Range(ib->TensorToScalar(res[0])), kInt32);
+      auto batch = ib->Cast(ib->Range(ib->TupleGetItem(res[0], 0)), kInt32);
       batch = ib->Tile(ib->Reshape(batch, {-1, 1}), res[2]);
       int64_t axis = -1;
       auto gather_ind = ib->Stack({batch, ib->Reshape(ind, res[1])}, axis);
@@ -1075,14 +1097,6 @@ REG_BPROP_BUILDER("ReLU6").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("ReLUV2").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
-  auto mask = ib->TupleGetItem(out, 1);
-  auto dx = ib->Emit("ReluGradV2", {ib->TupleGetItem(dout, 0), mask});
-  return {dx};
-});
-
 REG_BPROP_BUILDER("BiasAddGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
   auto dy = ib->GetInput(kIndex0);
   auto format = ib->GetInput(kIndex1);
@@ -1110,7 +1124,7 @@ REG_BPROP_BUILDER("ExtractImagePatches").SetUnusedInputs({i0, i5}).SetBody(BODYF
   auto x_shape = ib->GetShape(x);
   auto out_shape = ib->GetShape(out);
 
-  auto ksizes_opt = ops::GetArrayValue<int64_t>(ksizes->BuildValue());
+  auto ksizes_opt = ops::GetArrayValue<int64_t>(ksizes->abstract());
   int64_t ksizes_row = 1;
   int64_t ksizes_col = 1;
   if (ksizes_opt.has_value()) {
@@ -1123,12 +1137,12 @@ REG_BPROP_BUILDER("ExtractImagePatches").SetUnusedInputs({i0, i5}).SetBody(BODYF
   if (IsDynamic(x_shape) || IsDynamic(out_shape)) {
     auto res = ib->ShapeCalc(std::make_shared<ExtractImagePatchesShapeCalc>(ksizes_row, ksizes_col), {x, out});
     auto x_idx =
-      ib->Cast(ib->Range(ib->Value<int64_t>(1), ib->TensorToScalar(res[0]), ib->Value<int64_t>(1)), kFloat32);
+      ib->Cast(ib->Range(ib->Value<int64_t>(1), ib->TupleGetItem(res[0], 0), ib->Value<int64_t>(1)), kFloat32);
     x_idx = ib->Reshape(x_idx, res[1]);
 
     auto x_idx_patch = ib->Cast(ib->Emit("ExtractImagePatches", {x_idx, ksizes, strides, rates, padding}), kInt32);
     x_idx_patch = ib->Transpose(x_idx_patch, {0, 2, 3, 1});
-    auto out_idx = ib->Cast(ib->Range(ib->TensorToScalar(res[2])), kInt32);
+    auto out_idx = ib->Cast(ib->Range(ib->TupleGetItem(res[2], 0)), kInt32);
     out_idx = ib->Reshape(out_idx, res[3]);
     auto idx_tensor = ib->Emit("Concat", {ib->MakeTuple({ib->ExpandDims(x_idx_patch, -1), ib->ExpandDims(out_idx, -1)}),
                                           ib->Value<int64_t>(-1)});
@@ -1469,6 +1483,31 @@ REG_BPROP_BUILDER("DynamicRNN").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   dc_prev = ib->ExpandDims(dc_prev, 0);
   constexpr int64_t zero = 0;
   return {dx, dw, db, ib->OutZeros(ib->Tensor(zero)), dh_prev, dc_prev};
+});
+
+REG_BPROP_BUILDER("GRUV2").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto hx = ib->GetInput(kIndex1);
+  auto w = ib->GetInput(kIndex2);
+  auto seq_length = ib->GetInput(kIndex3);
+  auto out = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex5);
+  auto y = ib->TupleGetItem(out, i0);
+  auto hy = ib->TupleGetItem(out, i1);
+  auto reverse = ib->TupleGetItem(out, i2);
+  auto dy = ib->TupleGetItem(dout, i0);
+  auto dhy = ib->TupleGetItem(dout, i1);
+  auto tmp = ib->Emit("GRUV2Grad", {x, hx, w, seq_length, y, hy, dy, dhy, reverse},
+                      {{"input_size", ib->GetAttr("input_size")},
+                       {"hidden_size", ib->GetAttr("hidden_size")},
+                       {"num_layers", ib->GetAttr("num_layers")},
+                       {"has_bias", ib->GetAttr("has_bias")},
+                       {"bidirectional", ib->GetAttr("bidirectional")},
+                       {"dropout", ib->GetAttr("dropout")}});
+  auto dx = ib->TupleGetItem(tmp, i0);
+  auto dhx = ib->TupleGetItem(tmp, i1);
+  auto dw = ib->TupleGetItem(tmp, i2);
+  return {dx, dhx, dw, ib->OutZeros(seq_length)};
 });
 
 REG_BPROP_BUILDER("DynamicGRUV2").SetUnusedInputs({i3, i4, i5}).SetBody(BODYFUNC(ib) {
@@ -2043,16 +2082,17 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto drop_mask = ib->GetInput(kIndex4);
   auto pse_shift = ib->GetInput(kIndex5);
   auto padding_mask = ib->GetInput(kIndex6);
-  auto out = ib->GetInput(kIndex7);
+  auto prefix = ib->GetInput(kIndex7);
+  auto out = ib->GetInput(kIndex8);
   auto attention_out = ib->TupleGetItem(out, kIndex0);
   auto softmax_max = ib->TupleGetItem(out, kIndex1);
   auto softmax_sum = ib->TupleGetItem(out, kIndex2);
   auto softmax_out = ib->EmitValue(kNone);
-  auto dout = ib->GetInput(kIndex8);
+  auto dout = ib->GetInput(kIndex9);
   auto d_attention_out = ib->TupleGetItem(dout, kIndex0);
   auto grad = ib->Emit("FlashAttentionScoreGrad",
                        {query, key, value, attn_mask, attention_out, softmax_max, softmax_sum, d_attention_out,
-                        drop_mask, pse_shift, padding_mask, softmax_out},
+                        drop_mask, pse_shift, padding_mask, softmax_out, prefix},
                        {
                          {"head_num", ib->GetAttr("head_num")},
                          {"keep_prob", ib->GetAttr("keep_prob")},
@@ -2061,6 +2101,7 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
                          {"next_tokens", ib->GetAttr("next_tokens")},
                          {"inner_precise", ib->GetAttr("inner_precise")},
                          {"input_layout", ib->GetAttr("input_layout")},
+                         {"sparse_mode", ib->GetAttr("sparse_mode")},
                        });
   auto g_query = ib->TupleGetItem(grad, kIndex0);
   auto g_key = ib->TupleGetItem(grad, kIndex1);
@@ -2069,7 +2110,8 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto g_drop_mask = ib->ZerosLike(drop_mask);
   auto g_pse_shift = ib->ZerosLike(pse_shift);
   auto g_padding_mask = ib->ZerosLike(padding_mask);
-  return {g_query, g_key, g_value, g_attn_mask, g_drop_mask, g_pse_shift, g_padding_mask};
+  auto g_prefix = ib->ZerosLike(prefix);
+  return {g_query, g_key, g_value, g_attn_mask, g_drop_mask, g_pse_shift, g_padding_mask, g_prefix};
 }));
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

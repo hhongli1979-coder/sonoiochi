@@ -33,7 +33,7 @@ def grid_sampler_3d_backward_func(input_x, grid):
     return ops.grad(grid_sampler_3d_forward_func, (0, 1))(input_x, grid)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -77,11 +77,10 @@ def test_grid_sampler_3d_forward(mode):
                              [[30.449999]]]]])
 
     out = grid_sampler_3d_forward_func(input_x, grid)
-    print("out:", out)
     assert np.allclose(out.asnumpy(), except_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -136,12 +135,11 @@ def test_grid_sampler_3d_backward(mode):
                             [[[[1.00000095e+00, 2.00000000e+00, 3.99999952e+00]]],
                              [[[1.00000000e+00, 1.99999905e+00, 4.00000095e+00]]]]])
     grads = grid_sampler_3d_backward_func(input_x, grid)
-    print("grads:", grads)
     assert np.allclose(grads[0].asnumpy(), expect_out1, 1e-04, 1e-04)
     assert np.allclose(grads[1].asnumpy(), expect_out2, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -189,5 +187,4 @@ def test_grid_sampler_3d_vmap(mode):
     nest_vmap = ops.vmap(grid_sampler_3d_forward_vmap,
                          in_axes=in_axes, out_axes=0)
     out = nest_vmap(input_x, grid)
-    print("out:", out)
     assert np.allclose(out.asnumpy(), except_out, 1e-04, 1e-04)

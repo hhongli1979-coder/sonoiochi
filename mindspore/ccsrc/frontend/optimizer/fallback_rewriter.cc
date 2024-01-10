@@ -354,7 +354,7 @@ class BeforeOptARewriter : public BaseRewriter {
 
   AnfNodePtr ConvertDictGetItem(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-    if (!allow_fallback_runtime || ConvertDictToTuple(node, node->func_graph())) {
+    if (!allow_fallback_runtime || (!is_dict_output_ && !has_dict_inplace_)) {
       return ConvertDictGetItemToTupleGetItem(node);
     }
     return nullptr;
@@ -775,16 +775,22 @@ AnfNodePtr ConvertSequenceGetItemInner(const CNodePtr &node) {
 
   auto output_abs = node->abstract();
   MS_EXCEPTION_IF_NULL(output_abs);
-  if (!CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(inputs_abs) &&
-      !output_abs->isa<abstract::AbstractAny>()) {
-    return nullptr;
-  }
 
-  if (!IsPrimitiveCNode(node, prim::kPrimDictGetItem)) {
-    auto target_node = node_inputs[target_index];
-    auto target_abs = target_node->abstract();
-    if (target_abs == nullptr || !target_abs->BuildValue()->ContainsValueAny()) {
+  auto sequence_node = node_inputs[sequence_index];
+  MS_EXCEPTION_IF_NULL(sequence_node);
+  auto sequence_abs = sequence_node->abstract();
+  // If the sequence is any, then the sequence getitem should be converted to PyExecute node.
+  if (sequence_abs == nullptr || !sequence_abs->isa<abstract::AbstractAny>()) {
+    if (!CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(inputs_abs) &&
+        !output_abs->isa<abstract::AbstractAny>()) {
       return nullptr;
+    }
+    if (!IsPrimitiveCNode(node, prim::kPrimDictGetItem)) {
+      auto target_node = node_inputs[target_index];
+      auto target_abs = target_node->abstract();
+      if (target_abs == nullptr || !target_abs->BuildValue()->ContainsValueAny()) {
+        return nullptr;
+      }
     }
   }
 
@@ -925,7 +931,7 @@ class AfterOptARewriter : public BaseRewriter {
         const auto &tensor_val = dyn_cast<abstract::AbstractTensor>(val);
         if (tensor_val != nullptr) {
           const auto &tensor_type = tensor_val->element()->BuildType();
-          fallback::SetRealType<AnfNode, Type>(dict_getitem_node, tensor_type);
+          fallback::SetRealType<AnfNode, Type>(dict_getitem_node, tensor_val->BuildType());
           const auto &tensor_shape = dyn_cast<abstract::Shape>(tensor_val->BuildShape());
           MS_EXCEPTION_IF_NULL(tensor_shape);
           fallback::SetRealShape<AnfNode, abstract::BaseShape>(dict_getitem_node, tensor_shape);
@@ -1463,6 +1469,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertRaise(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the raise statement, it is best to set jit_syntax_level to LAX, "
+                      << "because there is no the real raise operator.\n";
       return nullptr;
     }
     MS_EXCEPTION_IF_NULL(cnode);
@@ -1540,6 +1548,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertScalarCast(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the ScalarCast statement with some syntaxes that is not supported in graph mode, "
+                      << "it is best to set jit_syntax_level to LAX.\n";
       return nullptr;
     }
     constexpr size_t x_index = 1;
@@ -1650,6 +1660,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertIsInstance(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the isinstance statement, it is best to set jit_syntax_level to LAX, "
+                      << "because there is no the real isinstance operator.\n";
       return nullptr;
     }
     const auto &fg = cnode->func_graph();
@@ -1673,6 +1685,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertJoinedStr(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the JoinedStr statement, it is best to set jit_syntax_level to LAX, "
+                      << "because there is no the real JoinedStr operator.\n";
       return nullptr;
     }
     MS_EXCEPTION_IF_NULL(cnode);
@@ -1717,6 +1731,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertPrint(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the print statement with some syntaxes that is not supported in graph mode, "
+                      << "it is best to set jit_syntax_level to LAX.\n";
       return nullptr;
     }
     const auto &fg = cnode->func_graph();
@@ -1801,6 +1817,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertMakeRange(const CNodePtr &cnode) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the range statement with some syntaxes that is not supported in graph mode, "
+                      << "it is best to set jit_syntax_level to LAX.\n";
       return nullptr;
     }
     const auto &fg = cnode->func_graph();
@@ -1816,6 +1834,8 @@ class AfterOptARewriter : public BaseRewriter {
   AnfNodePtr ConvertIsAndIsNot(const CNodePtr &cnode, bool is) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the is/is_not statement with some syntaxes that is not supported in graph mode, "
+                      << "it is best to set jit_syntax_level to LAX.\n";
       return nullptr;
     }
     const auto &fg = cnode->func_graph();
@@ -2493,8 +2513,7 @@ bool CheckNeedConvertList(const AbstractBasePtr &abs) {
 AnfNodePtr ConvertToPyExecuteListInner(const AnfNodePtr &node, const FuncGraphPtr &fg) {
   MS_EXCEPTION_IF_NULL(node);
   auto abs = node->abstract();
-  MS_EXCEPTION_IF_NULL(abs);
-  if (!CheckNeedConvertList(abs)) {
+  if (abs == nullptr || !CheckNeedConvertList(abs)) {
     return nullptr;
   }
   auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();

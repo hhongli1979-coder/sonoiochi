@@ -36,6 +36,7 @@ void RegSignatureEnumRW(const py::module *m);
 void RegValues(const py::module *m);
 void RegMsContext(const py::module *m);
 void RegSecurity(py::module *m);
+void RegForkUtils(py::module *m);
 
 namespace initializer {
 void RegRandomNormal(py::module *m);
@@ -43,7 +44,8 @@ void RegRandomNormal(py::module *m);
 
 namespace pynative {
 void RegPyNativeExecutor(const py::module *m);
-}
+void RegisterPyBoostFunction(py::module *m);
+}  // namespace pynative
 
 namespace tensor {
 void RegMetaTensor(const py::module *m);
@@ -68,6 +70,10 @@ namespace abstract {
 void RegPrimitiveFrontEval();
 }
 #endif
+
+namespace ops {
+void RegOpEnum(py::module *m);
+}  // namespace ops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_

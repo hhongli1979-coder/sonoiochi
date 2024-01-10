@@ -93,7 +93,9 @@ inline bool Skip(const MetaFuncGraphPtr &meta_func_graph) {
          meta_func_graph->isa<prim::GradAux>() || meta_func_graph->isa<prim::PyExecuteGradient>() ||
          meta_func_graph->isa<prim::MutableGradient>() || meta_func_graph->isa<prim::ZerosLike>() ||
          meta_func_graph->isa<prim::ListAdd>() || meta_func_graph->isa<prim::StarredGetItem>() ||
-         meta_func_graph->isa<prim::StarredUnpack>() || meta_func_graph->isa<prim::StarredUnpackMerge>();
+         meta_func_graph->isa<prim::StarredUnpack>() || meta_func_graph->isa<prim::StarredUnpackMerge>() ||
+         meta_func_graph->isa<prim::IterConverter>() || meta_func_graph->isa<prim::HasNext>() ||
+         meta_func_graph->isa<prim::Next>();
 }
 
 std::string GetMetaFuncGraphText(const MetaFuncGraphPtr &meta_func_graph) {
@@ -197,6 +199,7 @@ std::string GetSequenceText(const ValuePtr &value, const std::shared_ptr<SubGrap
 
 std::string GetDictText(const ValuePtr &value, const std::shared_ptr<SubGraphIRInfo> &gsub) {
   std::ostringstream oss;
+  MS_EXCEPTION_IF_NULL(value);
   ValueDictionaryPtr dict = value->cast<ValueDictionaryPtr>();
   oss << "{";
   bool first_flag = true;
@@ -884,7 +887,8 @@ int GetDumpFormatLevel() {
     try {
       format_level = std::stoi(format);
     } catch (const std::invalid_argument &ia) {
-      MS_LOG(DEBUG) << "Invalid argument: " << ia.what() << " when parse " << format;
+      MS_LOG(ERROR) << "Invalid argument: " << ia.what() << " when parse " << format
+                    << ". Please set this env variable to number 0-2.";
     }
   }
   return format_level;
@@ -1105,15 +1109,15 @@ void GetEnvDumpIrLineLevel(LocDumpMode *dump_location) {
 #ifdef ENABLE_DUMP_IR
 void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name, LocDumpMode dump_location,
             const std::string &target_file) {
-  bool need_dump = Common::CheckIfPrintIrPass(filename);
   GetEnvDumpIrLineLevel(&dump_location);
   if (graph == nullptr) {
     return;
   }
+  auto path = GetSaveGraphsPathName(Common::AddId(filename, ".ir"));
+  bool need_dump = Common::CheckIfPrintIrPass(filename);
   if (!need_dump) {
     return;
   }
-  auto path = GetSaveGraphsPathName(Common::AddId(filename, ".ir"));
   if (!target_file.empty()) {
     path = target_file;
   }
@@ -1158,6 +1162,7 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
 }
 
 void DumpIRHead(const FuncGraphPtr &top_func, std::ostringstream &ofs) {
+  MS_EXCEPTION_IF_NULL(top_func);
   auto sub_graphs = top_func->func_graphs_used_total();
   DumpGlobalInfoEntry(top_func, ofs, sub_graphs.size());
   OrderedMap<AnfNodePtr, int32_t> para_map;
@@ -1191,15 +1196,15 @@ void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool du
 
 void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name,
                   LocDumpMode dump_location) {
-  bool need_dump = Common::CheckIfPrintIrPass(filename);
   GetEnvDumpIrLineLevel(&dump_location);
   if (graph == nullptr) {
     return;
   }
+  auto path = Common::AddId(filename, ".ir");
+  bool need_dump = Common::CheckIfPrintIrPass(filename);
   if (!need_dump) {
     return;
   }
-  auto path = Common::AddId(filename, ".ir");
   auto realpath = Common::CreatePrefixPath(path);
   if (!realpath.has_value()) {
     MS_LOG(ERROR) << "Get real path failed. path=" << path;

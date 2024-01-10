@@ -150,6 +150,8 @@ class TopCellInfo {
   inline void set_use_dynamic_shape_process(bool use_dynamic_shape_process) {
     use_dynamic_shape_process_ = use_dynamic_shape_process;
   }
+  inline bool has_bprop_cut_op() const { return has_bprop_cut_op_; }
+  inline void set_has_bprop_cut_op(bool has_bprop_cut_op) { has_bprop_cut_op_ = has_bprop_cut_op; }
   inline void set_resume_flag(bool resume_flag) { resume_flag_ = resume_flag; }
   bool resume_flag() const { return resume_flag_; }
   void SaveTensorIdWithOpInfo(const std::string &op_info, const ValuePtr &v) {
@@ -157,6 +159,10 @@ class TopCellInfo {
   }
   void SaveForwardOutputTensorInfoInBpropGraph(const FuncGraphPtr &func_graph);
   void ChangeTopCellInfo(const std::vector<BaseShapePtr> &args_new_shape);
+  const std::vector<std::string> &output_ids() const { return output_ids_; }
+  void set_outputs_ids(std::vector<std::string> output_ids) { output_ids_ = std::move(output_ids); }
+  // Check whether the tensor is top cell output.
+  bool IsOutputTensor(const tensor::TensorPtr &tensor) const;
 
  private:
   void SetMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node) const;
@@ -186,6 +192,7 @@ class TopCellInfo {
   std::string already_run_cell_id_;
   std::string input_args_id_;
   std::string grad_operation_;
+  std::vector<std::string> output_ids_;
   pipeline::ResourcePtr resource_{nullptr};
   FuncGraphPtr fg_{nullptr};
   autograd::AutoGradCellImplPtr auto_grad_cell_ptr_{nullptr};
@@ -200,6 +207,7 @@ class TopCellInfo {
   mindspore::OrderedMap<tensor::TensorPtr, AutoGradMetaDataPtr> param_grad_info_;
   InputArgsInfoPtr input_args_info_{nullptr};
   bool use_dynamic_shape_process_{false};
+  bool has_bprop_cut_op_{false};
   // Judge whether need resume param grad info.
   bool resume_flag_{false};
 };

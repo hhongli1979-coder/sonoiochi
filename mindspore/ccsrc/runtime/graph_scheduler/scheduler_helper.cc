@@ -308,7 +308,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
 
   if (!AnfAlgo::OutputAddrExist(from_kernel, from_output_index, false)) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << from_kernel->DebugString()
-                               << " device address does not exist";
+                               << " index:" << from_output_index << " device address does not exist";
   }
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
@@ -788,6 +788,32 @@ void SchedulerHelper::AddSomasInfo(AbstractActor *const actor) {
   MS_EXCEPTION_IF_NULL(somas_info);
   somas_info->graph_id_ = graph->graph_id();
   kernel_actor->somas_info_ = somas_info;
+}
+
+void SchedulerHelper::AddSomasInfoForGraphOutput(AbstractActor *const output_actor, const AnfNodePtr &output_kernel,
+                                                 size_t output_index, size_t graph_id) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
+    return;
+  }
+  if ((output_actor == nullptr) || (output_actor->type() != KernelTransformType::kKernelActor)) {
+    return;
+  }
+
+  MS_EXCEPTION_IF_NULL(output_kernel);
+  auto kernel_info = dynamic_cast<KernelInfo *>(output_kernel->kernel_info());
+  MS_EXCEPTION_IF_NULL(kernel_info);
+  const auto &somas_outputs = kernel_info->somas_output_result();
+  auto is_somas = kernel_info->IsTensorEnableSomas(somas_outputs, output_index);
+  MS_LOG(INFO) << "The graph " << graph_id << " output node:" << output_kernel->fullname_with_scope()
+               << " with index: " << output_index << " somas enable or not: " << is_somas
+               << ", somas offset: " << kernel_info->GetTensorSomasOffset(somas_outputs, output_index)
+               << ", aligned size: " << kernel_info->GetTensorSomasAlignedSize(somas_outputs, output_index);
+  if (is_somas) {
+    auto kernel_actor = dynamic_cast<KernelActor *>(output_actor);
+    kernel_actor->somas_graph_output_indexes_.insert(output_index);
+  }
 }
 
 namespace {

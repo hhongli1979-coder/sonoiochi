@@ -320,11 +320,11 @@ size_t CheckAndConvertUtils::CheckAbstractShapeSame(const std::vector<AbstractBa
   }
   const auto &first_elem_abs = abs_list[0];
   MS_EXCEPTION_IF_NULL(first_elem_abs);
-  auto abs1_shape = first_elem_abs->BuildShape();
+  auto abs1_shape = first_elem_abs->GetShape();
   MS_EXCEPTION_IF_NULL(abs1_shape);
   for (size_t i = 0; i < abs_list.size(); ++i) {
     MS_EXCEPTION_IF_NULL(abs_list[i]);
-    auto abs2_shape = abs_list[i]->BuildShape();
+    auto abs2_shape = abs_list[i]->GetShape();
     MS_EXCEPTION_IF_NULL(abs2_shape);
     if (*abs1_shape != *abs2_shape) {
       MS_LOG(ERROR) << "Abstract shapes are not same, shape1:" << abs1_shape->ToString()
@@ -460,6 +460,7 @@ bool CheckAndConvertUtils::CheckContainNestedOrIrregularSequence(const std::vect
         return true;
       }
       try {
+        // cppcheck-suppress unreadVariable
         MS_LOG_TRY_CATCH_SCOPE;
         (void)first_element->Join(cur_element);
       } catch (std::exception &) {
@@ -752,7 +753,7 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
       MS_EXCEPTION(TypeError) << buffer.str();
     }
   }
-  (void)_CheckTypeSame(types, prim_name, false);
+  (void)CheckTypeSame(types, prim_name, false);
   return CheckTensorSubClass(types.begin()->first, types.begin()->second, check_list, prim_name);
 }
 
@@ -1056,12 +1057,12 @@ TypePtr CheckAndConvertUtils::CheckSubClassWithMoreInfo(const std::string &type_
 TypePtr CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
                                                            const std::set<TypePtr> &valid_values,
                                                            const std::string &prim_name, bool allow_mix) {
-  (void)_CheckTypeSame(args, prim_name, allow_mix);
+  (void)CheckTypeSame(args, prim_name, allow_mix);
   return CheckTensorSubClass(args.begin()->first, args.begin()->second, valid_values, prim_name, true);
 }
 
-TypePtr CheckAndConvertUtils::_CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
-                                             const bool allow_mix) {
+TypePtr CheckAndConvertUtils::CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
+                                            const bool allow_mix) {
   if (args.empty()) {
     MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty types map!";
   }
@@ -1285,10 +1286,7 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
 std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string &arg_name, const AbstractBasePtr &abs,
                                                               const std::string &prim_name) {
   std::vector<int64_t> result{};
-  MS_EXCEPTION_IF_NULL(abs);
-  auto abs_value = abs->GetValue();
-  MS_EXCEPTION_IF_NULL(abs_value);
-  if (!ops::IsValueKnown(abs_value)) {
+  if (!ops::IsValueKnown(abs)) {
     MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], the value of  [" << arg_name
                              << "] is unknown, please handle this case before calling this function.";
   }
@@ -1298,14 +1296,14 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
       return result;
     }
     if (type_list.front()->type_id() == kNumberTypeInt64) {
-      const auto &arr_value = ops::GetArrayValue<int64_t>(abs_value);
+      const auto &arr_value = ops::GetArrayValue<int64_t>(abs);
       if (arr_value->HasUnknownValue()) {
         MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], there are unknown values in the " << arg_name
                                  << ", please handle this case before calling this function.";
       }
       result = arr_value->ToVector();
     } else if (type_list.front()->type_id() == kNumberTypeInt32) {
-      const auto &arr_value = ops::GetArrayValue<int>(abs_value);
+      const auto &arr_value = ops::GetArrayValue<int>(abs);
       if (arr_value->HasUnknownValue()) {
         MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], there are unknown values in the " << arg_name
                                  << ", please handle this case before calling this function.";
@@ -1323,10 +1321,10 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
     auto data_type = abs->GetType();
     MS_EXCEPTION_IF_NULL(data_type);
     if (data_type->type_id() == kNumberTypeInt64) {
-      const auto &val = ops::GetScalarValue<int64_t>(abs_value);
+      const auto &val = ops::GetScalarValue<int64_t>(abs->GetValue());
       result.push_back(val.value());
     } else if (data_type->type_id() == kNumberTypeInt32) {
-      const auto &val = ops::GetScalarValue<int>(abs_value);
+      const auto &val = ops::GetScalarValue<int>(abs->GetValue());
       result.push_back(val.value());
     } else {
       MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], when the " << arg_name

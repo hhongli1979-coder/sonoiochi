@@ -150,6 +150,8 @@ class Parser {
   FunctionBlockPtr ParseGlobal(const FunctionBlockPtr &block, const py::object &node);
   // Process assign statement.
   FunctionBlockPtr ParseAssign(const FunctionBlockPtr &block, const py::object &node);
+  // Process annassign statement.
+  FunctionBlockPtr ParseAnnAssign(const FunctionBlockPtr &block, const py::object &node);
   // Process break statement.
   FunctionBlockPtr ParseBreak(const FunctionBlockPtr &block, const py::object &node);
   // Process continue statement.
@@ -238,6 +240,7 @@ class Parser {
 
   std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> GetRealKeysValues(const FunctionBlockPtr &block,
                                                                                 const py::object &node);
+  std::pair<AnfNodePtr, AnfNodePtr> GetRealKeysValuesFromName(const FunctionBlockPtr &block, const py::object &node);
   // Process DictComp expression.
   AnfNodePtr ParseDictComp(const FunctionBlockPtr &block, const py::object &node);
   FunctionBlockPtr ParseDictCompIter(const FunctionBlockPtr &block, const py::object &node,
@@ -276,26 +279,14 @@ class Parser {
   // Check if script_text is in global/local params.
   bool IsScriptInParams(const std::string &script_text, const py::dict &global_dict,
                         const std::map<std::string, AnfNodePtr> &local_keys, const FuncGraphPtr &func_graph) const;
-  // Set the interpret flag for the node calling the interpret node.
-  void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const AnfNodePtr &node) const;
-  void UpdateInterpretForUserNode(const AnfNodePtr &user_node, const std::vector<AnfNodePtr> &nodes) const;
   // Make interpret node.
   AnfNodePtr MakeInterpretNode(const FunctionBlockPtr &block, const AnfNodePtr &value_node, const string &script_text);
-  // Convert interpret iter node to list.
-  AnfNodePtr ConvertInterpretIterNodeToList(const FunctionBlockPtr &block, const AnfNodePtr &iter_node,
-                                            const py::object &iter_obj);
   // Check if the node need interpreting.
   AnfNodePtr HandleInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
-                             const py::object &value_object, bool force_interpret = false);
+                             const py::object &value_object);
 
-  AnfNodePtr HandleCondInterpret(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
-                                 const py::object &value_object);
   bool CheckNeedConvertInterpret(const FunctionBlockPtr &block, const AnfNodePtr &node,
                                  const string &script_text) const;
-  // Handle interpret for augassign expression.
-  AnfNodePtr HandleInterpretForAugassign(const FunctionBlockPtr &block, const AnfNodePtr &augassign_node,
-                                         const py::object &op_object, const py::object &target_object,
-                                         const py::object &value_object);
 
   // Generate argument nodes for ast function node.
   void GenerateArgsNodeForFunction(const FunctionBlockPtr &block, const py::object &fn_node);
@@ -356,10 +347,6 @@ class Parser {
   // Assign value to subscript.
   void HandleAssignSubscript(const FunctionBlockPtr &block, const py::object &target, const AnfNodePtr &assigned_node);
 
-  // Interpret the return node.
-  AnfNodePtr HandelReturnExprNode(const FunctionBlockPtr &block, const AnfNodePtr &return_expr_node,
-                                  const py::object &value_object);
-
   // Process a bool operation value list.
   AnfNodePtr ProcessBoolOpValueList(const FunctionBlockPtr &block, const py::list &value_list, AstSubType mode);
 
@@ -414,6 +401,16 @@ class Parser {
                    bool *bool_res) const;
   bool CompareLessEqual(const FunctionBlockPtr &block, const py::object &left_obj, const py::object &comparator_obj,
                         bool *bool_res) const;
+  py::object GetValuePythonObject(const py::object &value_node);
+  CNodePtr MakeSetitemNode(const FunctionBlockPtr &block, const py::object &value_obj, const py::object &slice_obj,
+                           const AnfNodePtr &assigned_node, const AnfNodePtr &value_node);
+
+  void ProcessPopOperation(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                           const py::object &target_object);
+
+  void ProcessPopOperationInAugAssign(const FunctionBlockPtr &block, const AnfNodePtr &value_node,
+                                      const AnfNodePtr &target_node, const AnfNodePtr &op_node,
+                                      const py::object &target_object);
 
   // The shared_ptr will be hold by GraphManager, so just hold a weak ref here.
   static FuncGraphWeakPtr top_func_graph_;

@@ -75,6 +75,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CCSRC_DIR}/kernel/kernel_build_info.cc
             ${CCSRC_DIR}/kernel/ops_utils.cc
             ${CCSRC_DIR}/kernel/common_utils.cc
+            ${CCSRC_DIR}/kernel/format_utils.cc
             ${CCSRC_DIR}/kernel/framework_utils.cc
             ${CCSRC_DIR}/kernel/philox_random.cc
             ${CCSRC_DIR}/kernel/kernel_factory.cc
@@ -82,7 +83,6 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
             ${CCSRC_DIR}/kernel/kernel_get_value.cc
             ${CCSRC_DIR}/kernel/kash/kernel_pack.cc
             ${CCSRC_DIR}/kernel/oplib/oplib.cc
-            ${CCSRC_DIR}/kernel/oplib/super_bar.cc
             ${CMAKE_CURRENT_SOURCE_DIR}/mock/anf_ir_dump.cc
             ${CCSRC_DIR}/common/debug/common.cc
             ${CCSRC_DIR}/common/debug/env_config_parser.cc

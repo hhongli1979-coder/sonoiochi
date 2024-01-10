@@ -20,28 +20,25 @@
 
 namespace mindspore {
 namespace pynative {
-DeviceOpBuildTask::~DeviceOpBuildTask() {
-  if (!has_set_value_) {
-    promise_.set_value(false);
-  }
-}
-
-void DeviceOpBuildTask::SetBuildReady(bool build_success) {
-  promise_.set_value(build_success);
-  has_set_value_ = true;
+namespace {
+constexpr auto kProfilerNamePyboost = "pyboost";
 }
 
 void DeviceOpRunTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
-                                     runtime::ProfilerRecorder::kNoName, false);
-  MS_LOG(DEBUG) << "Wait for build";
-  auto build_status = future_.get();
-  if (!build_status) {
-    MS_LOG(WARNING) << "Op build failed, no need to launch.";
-    return;
-  }
+                                     context_->op_run_info()->base_op_run_info.op_name, false);
   MS_EXCEPTION_IF_NULL(run_func_);
   run_func_(context_);
+}
+
+void PyBoostDeviceTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
+                                     kProfilerNamePyboost, false);
+  if (run_func_) {
+    run_func_();
+  } else {
+    MS_LOG(EXCEPTION) << "No run function!";
+  }
 }
 
 void AllocViewMemDeviceTask::Run() {

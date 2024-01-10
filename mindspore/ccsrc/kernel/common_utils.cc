@@ -31,6 +31,8 @@
 #include "include/common/utils/anfalgo.h"
 #include "ir/graph_utils.h"
 #include "kernel/oplib/oplib.h"
+#include "kernel/format_utils.h"
+#include "mindapi/base/type_id.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "nlohmann/json.hpp"
 #include "ops/array_op_name.h"
@@ -48,6 +50,39 @@ constexpr char kTypeInt32[] = "Int32";
 constexpr auto kQuad = 4;
 constexpr size_t kInputFirstIndex = 0;
 }  // namespace
+
+size_t GetOutputNum(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &type = node->Type();
+  if (type == nullptr) {
+    MS_LOG(EXCEPTION) << "Failed to get type in node:" << node->fullname_with_scope();
+  } else if (type->isa<Tuple>()) {
+    auto tuple_type = type->cast<TuplePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_type);
+    if (tuple_type->dynamic_len()) {
+      return 1;
+    }
+    const auto &sub_types = tuple_type->elements();
+    return static_cast<size_t>(std::count_if(sub_types.begin(), sub_types.end(), [](const TypePtr &sub_type) {
+      return sub_type != nullptr && (!sub_type->isa<MonadType>());
+    }));
+  } else if (type->isa<List>()) {
+    auto list_type = type->cast<ListPtr>();
+    MS_EXCEPTION_IF_NULL(list_type);
+    if (list_type->dynamic_len()) {
+      return 1;
+    }
+    const auto &sub_types = list_type->elements();
+    return static_cast<size_t>(std::count_if(sub_types.begin(), sub_types.end(), [](const TypePtr &sub_type) {
+      return sub_type != nullptr && (!sub_type->isa<MonadType>());
+    }));
+  } else if (type->isa<CSRTensorType>()) {
+    return 5;
+  } else if (type->isa<COOTensorType>()) {
+    return 4;
+  }
+  return 1;
+}
 
 int CalDiagOffset(int diag_index, int max_diag_len, int inner_rows, int inner_cols,
                   const std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> &alignment) {
@@ -206,17 +241,6 @@ std::vector<TypeId> GetInputObjectTypeListFromKernelAttr(const kernel::KernelAtt
   return res;
 }
 
-bool IsTupleNestedOutputKernelAttr(const kernel::KernelAttr &kernel_attr) {
-  if (kernel_attr.GetOutputSize() > 1) {
-    for (size_t i = 0; i < kernel_attr.GetOutputSize(); i++) {
-      if (kernel_attr.GetOutputAttr(i).object_type == kObjectTypeTuple) {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
 KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id) {
   std::unordered_map<TypeId, KernelObjectType> trans_map{{kObjectTypeTuple, KernelObjectType::TUPLE},
                                                          {kObjectTypeNumber, KernelObjectType::SCALAR},
@@ -317,7 +341,9 @@ std::vector<KernelObjectType> CalOutputElementObjectTypes(const AnfNodePtr &kern
                                                           const kernel::KernelAttr &selected_kernel_attr) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto selected_output_object_types = GetOutputObjectTypeListFromKernelAttr(selected_kernel_attr);
-  auto element_num = AnfAlgo::GetOutputElementNum(kernel_node);
+  MS_LOG(DEBUG) << "Output object type:" << selected_output_object_types << " for node:" << kernel_node->DebugString()
+                << " select attr:" << kernel::FetchPrintInfoByKernelAttr(selected_kernel_attr);
+  auto element_num = GetOutputNum(kernel_node);
   if (selected_kernel_attr.GetAllSame() && selected_output_object_types.size() == 1) {
     return std::vector<KernelObjectType>(element_num, TypeIdToKernelObjectType(selected_output_object_types[0]));
   }
@@ -407,12 +433,20 @@ void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kern
   if (HasOutputElementsKernelObjectType(output_kernel_object_types)) {
     output_element_object_types = CalOutputElementObjectTypes(kernel_node, selected_kernel_attr);
   }
+  MS_LOG(DEBUG) << "Set kernel object type:" << output_kernel_object_types
+                << " for node:" << kernel_node->fullname_with_scope();
   SetKernelObjectTypeBuildInfo(kernel_node, input_kernel_object_types, output_kernel_object_types,
                                output_element_object_types);
 }
 
 KernelAttr &KernelAttr::AddInputAttr(const TypeId &object_type, const TypeId &ms_type, const std::string &format) {
   (void)input_type_.emplace_back(DataType(ms_type, format, object_type));
+  return *this;
+}
+
+KernelAttr &KernelAttr::AddOptionalInputAttr(const TypeId &object_type, const TypeId &ms_type,
+                                             const std::string &format) {
+  (void)input_type_.emplace_back(DataType(ms_type, format, object_type, true));
   return *this;
 }
 
@@ -423,6 +457,11 @@ KernelAttr &KernelAttr::AddOutputAttr(const TypeId &object_type, const TypeId &m
 
 KernelAttr &KernelAttr::AddInputAttr(const TypeId &ms_type, const std::string &format) {
   (void)input_type_.emplace_back(DataType(ms_type, format));
+  return *this;
+}
+
+KernelAttr &KernelAttr::AddOptionalInputAttr(const TypeId &ms_type, const std::string &format) {
+  (void)input_type_.emplace_back(DataType(ms_type, format, kObjectTypeTensorType, true));
   return *this;
 }
 
@@ -494,6 +533,9 @@ std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
     ss << ", input(";
     for (size_t i = 0; i < input_num; ++i) {
       ss << TypeIdLabel(kernel_attr.GetInputAttr(i).dtype);
+      if (kernel_attr.GetInputAttr(i).is_optional) {
+        ss << "|None";
+      }
       if (i != input_num - 1) {
         ss << ",";
       }
@@ -600,7 +642,8 @@ bool CheckAttrForAllSameInput(const size_t input_num, const std::vector<mindspor
   for (size_t i = cur_all_same_input_num; i < cur_standalone_input_num; ++i) {
     auto dtype = cur_kernel_attr.GetInputAttr(i).dtype;
     auto start = each_attr_input_num * cur_all_same_input_num + i;
-    if (input_types[start] != dtype && input_types[start] != kTypeUnknown) {
+    if (!(cur_kernel_attr.GetInputAttr(i).is_optional && input_types[start] == kMetaTypeNone) &&
+        (input_types[start] != dtype && input_types[start] != kTypeUnknown)) {
       return true;
     }
   }
@@ -740,46 +783,6 @@ KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   return GetKernelAttrFromBuildInfo(build_info);
-}
-
-const std::map<std::string, Format> format_relation_map = {{"DefaultFormat", Format::DEFAULT_FORMAT},
-                                                           {"NCHW", Format::NCHW},
-                                                           {"NHWC", Format::NHWC},
-                                                           {"NHWC4", Format::NHWC4},
-                                                           {"HWKC", Format::HWKC},
-                                                           {"HWCK", Format::HWCK},
-                                                           {"KCHW", Format::KCHW},
-                                                           {"CKHW", Format::CKHW},
-                                                           {"KHWC", Format::KHWC},
-                                                           {"CHWK", Format::CHWK},
-                                                           {"HW", Format::HW},
-                                                           {"HW4", Format::HW4},
-                                                           {"NC", Format::NC},
-                                                           {"NC4", Format::NC4},
-                                                           {"NC4HW4", Format::NC4HW4},
-                                                           {"NUM_OF_FORMAT", Format::NUM_OF_FORMAT},
-                                                           {"NCDHW", Format::NCDHW},
-                                                           {"NWC", Format::NWC},
-                                                           {"NCW", Format::NCW},
-                                                           {"NDHWC", Format::NDHWC}};
-
-Format GetFormatFromStrToEnum(const std::string &format_str) {
-  auto iter = format_relation_map.find(format_str);
-  if (iter != format_relation_map.end()) {
-    return iter->second;
-  }
-  MS_LOG(DEBUG) << "The data format " << format_str << " can not be converted to enum.";
-  return Format::DEFAULT_FORMAT;
-}
-
-std::string GetFormatFromEnumToStr(Format format) {
-  std::string format_str = kOpFormat_DEFAULT;
-  auto iter = std::find_if(format_relation_map.begin(), format_relation_map.end(),
-                           [format](auto item) { return item.second == format; });
-  if (iter != format_relation_map.end()) {
-    return iter->first;
-  }
-  return format_str;
 }
 
 // Delete after KernelMod rectified.
