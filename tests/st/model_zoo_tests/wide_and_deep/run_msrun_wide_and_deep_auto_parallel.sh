@@ -15,7 +15,6 @@
 # ============================================================================
 set -e
 BASE_PATH=$(cd "$(dirname $0)"; pwd)
-CONFIG_PATH=/home/workspace/mindspore_config
 unset SLOG_PRINT_TO_STDOUT
 CODE_DIR="./"
 if [ -d ${BASE_PATH}/../../../../tests/models/official/recommend/wide_and_deep ]; then

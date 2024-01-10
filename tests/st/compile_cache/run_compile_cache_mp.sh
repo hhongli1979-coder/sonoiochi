@@ -8,7 +8,6 @@ export MS_SCHED_PORT=8118
 file_name=$1
 cache_path=$2
 log_name=$3
-rank_table_path=$4
 export GLOG_v=2
 
 export MS_ROLE=MS_SCHED

@@ -191,10 +191,9 @@ void HcclAdapter::CheckExcutionMode() const {
 }
 
 std::string HcclAdapter::GetHcclModeString(HcclMode hccl_mode) {
-  static std::map<HcclMode, std::string> kHcclModeString = {
-    {HcclMode::kGraph, "GRAPH_MODE"},
-    {HcclMode::kPynative, "PYNATIVE_MODE"},
-    {HcclMode::kKernelByKernel, "KERNEL_BY_KERNEL_MODE"}};
+  static std::map<HcclMode, std::string> kHcclModeString = {{HcclMode::kGraph, "GRAPH_MODE"},
+                                                            {HcclMode::kPynative, "PYNATIVE_MODE"},
+                                                            {HcclMode::kKernelByKernel, "KERNEL_BY_KERNEL_MODE"}};
   return kHcclModeString.at(hccl_mode);
 }
 
