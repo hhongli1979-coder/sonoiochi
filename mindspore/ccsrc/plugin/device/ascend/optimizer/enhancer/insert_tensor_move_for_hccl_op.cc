@@ -150,7 +150,6 @@ void InsertTensorMoveForHcclOp::InsertTensorMove(const FuncGraphPtr &graph, cons
       new_inputs.push_back(input);
     }
   }
-
   if (need_tensor_move_async) {
     CNodePtr new_hccl_node = std::make_shared<CNode>(*hccl_node);
     new_hccl_node->CloneUserData(hccl_node);
