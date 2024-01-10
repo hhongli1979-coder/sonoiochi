@@ -34,6 +34,34 @@ namespace {
 const std::set<std::string> kNeedInsertTensorMoveOpSet = {kLambNextMVOpName, kLambNextMVWithDecayOpName,
                                                           kLambUpdateWithLROpName, kGetNextOpName};
 
+static const PrimitiveSet virtual_prims = {
+  prim::kPrimStateSetItem, prim::kPrimReturn, prim::kPrimPartial,
+  prim::kPrimUpdateState, prim::kPrimDynamicLossScale};
+
+bool IsCareNode(const AnfNodePtr& node, const FuncGraphManagerPtr& manager, size_t idx) {
+  if (!IsPrimitiveCNode(node)) {
+    return true;
+  }
+  auto cnode = node->cast<CNodePtr>();
+  if (IsOneOfPrimitive(cnode->input(kAnfPrimitiveIndex), virtual_prims)) {
+    return false;
+  }
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
+      IsPrimitiveCNode(cnode, prim::kPrimLoad) || IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+    if (idx == kIndex2 && IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
+      return false;
+    }
+    auto node_users = manager->node_users()[cnode];
+    for (const auto& node_pair : node_users) {
+      if (IsCareNode(node_pair.first, manager, node_pair.second)) {
+        return true;
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
 // NodeUsersMap, for node B input i use node A, it will be one item in map with key: A, and value: (B, i)
 bool IsNodeOutPutUsedByOtherRealKernel(const FuncGraphPtr &graph, const AnfNodePtr &input, size_t input_idx,
                                        const CNodePtr &cur_node) {
@@ -53,7 +81,7 @@ bool IsNodeOutPutUsedByOtherRealKernel(const FuncGraphPtr &graph, const AnfNodeP
     auto node = node_pair.first;
     auto idx = node_pair.second;
     MS_EXCEPTION_IF_NULL(node);
-    if (AnfUtils::IsRealKernel(node) && (node != cur_node || idx != SizeToInt(input_idx))) {
+    if ((node != cur_node || idx != SizeToInt(input_idx)) && IsCareNode(node, manager, size_t(idx))) {
       MS_LOG(INFO) << "This node only used other real kernel: " << node->fullname_with_scope();
       return true;
     }
@@ -96,9 +124,6 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMoveForSpecialCase(const AnfNo
   if (IsPrimitiveCNode(cur_node, prim::kPrimReceive)) {
     return false;
   }
-  if (IsPrimitiveCNode(cur_node, prim::kPrimAllToAllv) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
-    return false;
-  }
   // visited skip nop node.
   auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input, 0, true);
   auto real_input = kernel_with_index.first;
@@ -109,6 +134,10 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMoveForSpecialCase(const AnfNo
   // when input is some special cnodes: kLambNextMVOpName, kLambNextMVWithDecayOpName, kLambUpdateWithLROpName,
   // kGetNextOpName
   if (kNeedInsertTensorMoveOpSet.find(common::AnfAlgo::GetCNodeName(real_input)) != kNeedInsertTensorMoveOpSet.end()) {
+    return true;
+  }
+  // when input is communication node
+  if (common::AnfAlgo::IsCommunicationOp(real_input)) {
     return true;
   }
 
@@ -122,9 +151,6 @@ bool InsertTensorMoveForHcclOpGe::NeedInsertTensorMove(const FuncGraphPtr &graph
   MS_EXCEPTION_IF_NULL(cur_node);
   auto tuple = input->abstract()->cast<abstract::AbstractTuplePtr>();
   if (tuple) {
-    return false;
-  }
-  if (IsPrimitiveCNode(cur_node, prim::kPrimAllToAllv) || IsPrimitiveCNode(cur_node, prim::kPrimAllToAll)) {
     return false;
   }
   if (IsNodeOutPutUsedByOtherRealKernel(graph, input, input_idx, cur_node)) {

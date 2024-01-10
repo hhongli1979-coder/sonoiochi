@@ -4,7 +4,7 @@ mindspore.scipy
 Scipy-like interfaces in mindspore.
 
 .. warning::
-    These are experimental APIs that are subject to change or deletion. Only support Linux.
+    These are experimental APIs that are subject to change or deletion.
 
 mindspore.scipy.linalg
 ----------------------
@@ -37,4 +37,3 @@ Optimize submodule.
 
     mindspore.scipy.optimize.line_search
     mindspore.scipy.optimize.minimize
-    mindspore.scipy.optimize.linear_sum_assignment

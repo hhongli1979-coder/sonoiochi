@@ -18,6 +18,7 @@
 #include <algorithm>
 #include "include/common/utils/parallel_context.h"
 #include "acl/acl_rt.h"
+#include "acl/acl_op_compiler.h"
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
@@ -28,6 +29,7 @@
 #include "plugin/device/ascend/kernel/aicpu/aicpu_attr_and_input_convert_regist.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
+#include "plugin/device/ascend/hal/device/ge_types_convert.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/optimizer/helper.h"
@@ -57,29 +59,6 @@ using mindspore::profiler::ascend::MemoryProfiling;
 
 namespace mindspore::device::ascend {
 namespace {
-static const HashMap<::ge::DataType, std::string> kGeTypeToString = {{::ge::DataType::DT_BOOL, "bool"},
-                                                                     {::ge::DataType::DT_INT8, "int8"},
-                                                                     {::ge::DataType::DT_INT16, "int16"},
-                                                                     {::ge::DataType::DT_INT32, "int32"},
-                                                                     {::ge::DataType::DT_INT64, "int64"},
-                                                                     {::ge::DataType::DT_UINT8, "uint8"},
-                                                                     {::ge::DataType::DT_UINT16, "uint16"},
-                                                                     {::ge::DataType::DT_UINT32, "uint32"},
-                                                                     {::ge::DataType::DT_UINT64, "uint64"},
-                                                                     {::ge::DataType::DT_FLOAT16, "float16"},
-                                                                     {::ge::DataType::DT_FLOAT, "float"},
-                                                                     {::ge::DataType::DT_DOUBLE, "double"},
-                                                                     {::ge::DataType::DT_STRING, "string"},
-                                                                     {::ge::DataType::DT_COMPLEX64, "complex64"},
-                                                                     {::ge::DataType::DT_COMPLEX128, "complex128"},
-                                                                     {::ge::DataType::DT_BF16, "bf16"}};
-std::string ConvertGeTypeToString(::ge::DataType type) {
-  if (kGeTypeToString.count(type) != 0) {
-    return kGeTypeToString.at(type);
-  }
-  return "";
-}
-
 void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType acl_err_type) {
   std::stringstream ss;
   ss << "The current [" << node->fullname_with_scope()
@@ -101,7 +80,7 @@ void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType 
       for (auto [index, dtypes] : input_supported_dtypes) {
         ss << "InputDesc [" << index << "] support {";
         for (auto dtype : dtypes) {
-          ss << ConvertGeTypeToString(dtype) << ",";
+          ss << GeTypesConvert::ConvertGeTypeToString(dtype) << ",";
         }
         ss << "}" << std::endl;
       }
@@ -109,7 +88,7 @@ void PrintQueryAclTypeErr(const AnfNodePtr &node, const transform::ErrorAclType 
       for (auto [index, dtypes] : output_supported_dtypes) {
         ss << "OutputDesc [" << index << "] support {";
         for (auto dtype : dtypes) {
-          ss << ConvertGeTypeToString(dtype) << ",";
+          ss << GeTypesConvert::ConvertGeTypeToString(dtype) << ",";
         }
         ss << "}" << std::endl;
       }
@@ -341,6 +320,20 @@ pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_t
       MS_LOG(EXCEPTION) << "KernelTaskType is invalid, task_type:" << task_type;
   }
 }
+
+void SetAclOpPrecisionMode() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto op_precision_mode = ms_context->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
+  if (op_precision_mode.empty()) {
+    return;
+  }
+  MS_LOG(INFO) << "Set ACL_OP_PRECISION_MODE: " << op_precision_mode;
+  auto ret = aclSetCompileopt(aclCompileOpt::ACL_OP_PRECISION_MODE, op_precision_mode.c_str());
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Acl set op precision mode failed! Error flag is " << ret;
+  }
+}
 }  // namespace
 
 void GeKernelExecutor::Initialize() {
@@ -351,6 +344,8 @@ void GeKernelExecutor::Initialize() {
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
+  // not check graph executor, may use in ascend device context
+  SetAclOpPrecisionMode();
   initialized_ = true;
 }
 

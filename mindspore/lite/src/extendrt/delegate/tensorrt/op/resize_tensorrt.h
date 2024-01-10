@@ -44,6 +44,9 @@ class ResizeTensorRT : public TensorRTOp {
 
   int SetOutputDims(TensorRTContext *ctx, nvinfer1::ITensor *resize_in_tensor, nvinfer1::IResizeLayer *resize_layer);
 
+  void ParseValueFromShapeTensor(TensorRTContext *ctx, const TensorInfo &shape_value_tensor,
+                                 std::vector<float> *out_shape);
+
   int SetParams(nvinfer1::IResizeLayer *resize_layer);
 
   std::shared_ptr<ops::Resize> resize_op_{nullptr};
