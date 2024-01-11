@@ -2379,14 +2379,17 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
   StrategyMap stra_map;
   TensorInfoMap tensor_info_map;
   ManualShapeMap manual_shape_map;
+  MS_LOG(WARNING) << "#######CheckpointStrategy ckpt begin: "<< root->ToString();
   for (auto &node : all_nodes) {
     MS_EXCEPTION_IF_NULL(node);
     auto cnode = node->cast<CNodePtr>();
     if ((cnode == nullptr) || !IsValueNode<Primitive>(cnode->input(0))) {
       continue;
     }
+    MS_LOG(WARNING) << "#######CheckpointStrategy CNode, debug_string: "<< cnode->DebugString();
     auto param_names = NodeParameterName(cnode, -1, 0);
     if (param_names.empty()) {
+      MS_LOG(WARNING) << "#######CheckpointStrategy , param_names empty ";
       continue;
     }
     string param_name = param_names[0].first;
@@ -2394,15 +2397,20 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
     MS_EXCEPTION_IF_NULL(prim);
     OperatorInfoPtr operator_info = cnode->user_data<OperatorInfo>();
     if (operator_info) {
+      MS_LOG(WARNING) << "#######CheckpointStrategy , operator_info->name(): "<< operator_info->name();
       if (operator_info->name().find(RESHAPEINFO) != std::string::npos) {
-        continue;
+        MS_LOG(WARNING) << "#######CheckpointStrategy , should reshape skipped: ";
+        // continue;
       }
       std::string strategy_key_name = prim->name() + "_" + param_name;
+      MS_LOG(WARNING) << "#######CheckpointStrategy strategy_key_name: "<< strategy_key_name;
       stra_map[strategy_key_name] = operator_info->strategy();
       for (auto param_name_pair : param_names) {
+        MS_LOG(WARNING) << "#######CheckpointStrategy tensor_info_map key name: "<< param_name_pair.first;
         tensor_info_map[param_name_pair.first] = param_name_pair.second->user_data<TensorLayout>();
       }
       if (IsGatherInfo(operator_info->name())) {
+        MS_LOG(WARNING) << "#######CheckpointStrategy IsGatherInfo  name: "<< operator_info->name();
         auto gather_info = std::dynamic_pointer_cast<GatherInfo>(operator_info);
         auto param_split_shapes = gather_info->param_split_shapes();
         auto index_offsets = gather_info->index_offsets();
@@ -2415,27 +2423,33 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
             std::make_pair(param_split_shapes[LongToSize(i)], index_offsets[LongToSize(i)]));
         }
         manual_shape_map[param_name] = manual_shape;
+        MS_LOG(WARNING) << "#######CheckpointStrategy IsGatherInfo  manual_shape_map created";
       }
+    } else {
+      MS_LOG(WARNING) << "#######CheckpointStrategy , operator_info is empty !";
     }
   }
   for (auto &cloned_parameter_node : root->parameters()) {
     MS_EXCEPTION_IF_NULL(cloned_parameter_node);
     auto cloned_parameter = cloned_parameter_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(cloned_parameter);
-
+    MS_LOG(WARNING) << "#######CheckpointStrategy cloned_parameter_node";
     if (!ParameterIsCloned(cloned_parameter_node)) {
       continue;
     }
     std::string cloned_param_name = cloned_parameter_node->cast<ParameterPtr>()->name();
+    MS_LOG(WARNING) << "#######CheckpointStrategy cloned_param_name: "<< cloned_param_name;
     auto cloned_param_layout = cloned_parameter_node->user_data<TensorLayout>();
     if (cloned_param_layout == nullptr) {
       continue;
     }
+    MS_LOG(WARNING) << "#######CheckpointStrategy tensor_info_map: "<< cloned_param_name;
     tensor_info_map[cloned_param_name] = cloned_param_layout;
   }
   if (StrategyCheckpoint::GetInstance().Save(stra_map, tensor_info_map, manual_shape_map) != SUCCESS) {
     MS_LOG(EXCEPTION) << "Save strategy checkpoint failed";
   }
+  MS_LOG(WARNING) << "#######CheckpointStrategy ckpt saved, func graph: "<< root->ToString();
 }
 
 static void SetForwardFlag(const std::vector<AnfNodePtr> &all_nodes) {
