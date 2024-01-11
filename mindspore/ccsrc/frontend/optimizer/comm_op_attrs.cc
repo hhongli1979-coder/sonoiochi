@@ -19,6 +19,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
+#include <iostream>
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "include/common/utils/anfalgo.h"
@@ -55,6 +56,53 @@ void CommOpAttrs(const FuncGraphPtr &graph) {
     (void)std::transform(long_rank_list.begin(), long_rank_list.end(), std::back_inserter(rank_list),
                          [](int64_t d) -> unsigned int { return IntToUint(LongToInt(d)); });
     (void)comm_prim->AddAttr(kAttrGroupRankIds, MakeValue<std::vector<unsigned int>>(rank_list));
+    std::cout << node->fullname_with_scope() << ":" << "[";
+    unsigned int rank_list_size = rank_list.size();
+    for (unsigned int i = 0; i < rank_list_size; i++) {
+        if (i == rank_list_size - 1) {
+            std::cout << rank_list[i];
+        } else {
+            std::cout << rank_list[i] << " ";
+        }
+    }
+    std::cout << "]";
+    if (!node->isa<CNode>()) {
+        std::cout << std::endl;
+        return;
+    }
+
+    std::vector<int64_t> inputNodeShape = common::AnfAlgo::GetPrevNodeOutputInferShape(node, 0);
+    unsigned int inputNodeShapeSize = inputNodeShape.size();
+    std::cout << "-" << "[";
+    TypeId inputNodeDtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, 0);
+    std::cout << inputNodeDtype << ",";
+    std::cout << "(";
+    for (unsigned int i = 0; i < inputNodeShapeSize; i++) {
+        if (i == inputNodeShapeSize - 1) {
+            std::cout << inputNodeShape[i];
+        } else {
+            std::cout << inputNodeShape[i] << ",";
+        }
+    }
+    std::cout << ")";
+    std::cout << "]";
+
+    std::vector<int64_t> outputNodeShape = common::AnfAlgo::GetOutputInferShape(node, 0);
+    unsigned int outputNodeShapeSize = outputNodeShape.size();
+    std::cout << "-" << "[";
+    TypeId outputNodeDtype = common::AnfAlgo::GetOutputInferDataType(node, 0);
+    std::cout << outputNodeDtype << ",";
+    std::cout << "(";
+    for (unsigned int i = 0; i < outputNodeShapeSize; i++) {
+        if (i == outputNodeShapeSize - 1) {
+            std::cout << outputNodeShape[i];
+        } else {
+            std::cout << outputNodeShape[i] << ",";
+        }
+    }
+    std::cout << ")";
+    std::cout << "]";
+    std::cout << std::endl;
   }
 }
 }  // namespace opt
