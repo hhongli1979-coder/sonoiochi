@@ -85,6 +85,8 @@ static constexpr const char *kMindsporeNameMsCell = "mindspore.nn.Cell";
  * refer to convert_object_map in mindspore._extends.parse.resources.py
  */
 static constexpr const char *kMindsporeNameConvertMap = "mindspore._extends.parse.resources.convert_object_map";
+static constexpr const char *kMindsporeNameTensorInitCheck = "_init_check";
+static constexpr const char *kMindsporeNameTensorContiguous = "contiguous";
 // ------------------------------mindspore functions-------------------------------
 
 static constexpr const char *kJitForbidden = ".pijit_forbidden";
@@ -287,6 +289,28 @@ bool CheckGetCachePrim_(const py::object &f) {
 
 bool InferGetCachePrim_(CallNode *n) {
   // just return the first parameter of _get_cache_prim
+  Graph *g = n->GetSubGraph();
+  n->SetVobj(n->input(1)->GetVobj());
+  g->SetRetVal(n->input(1));
+  return true;
+}
+
+bool CheckTensorBypass(const py::object &f) {
+  if (!PyFunction_Check(f.ptr())) {
+    return false;
+  }
+  auto func_ptr = reinterpret_cast<PyFunctionObject *>(f.ptr());
+  std::string module = PyUnicode_AsUTF8(func_ptr->func_module);
+  static std::vector<std::string> tensor_module = {"mindspore.common.tensor", "mindtorch.torch.tensor.Tensor"};
+  if (std::any_of(tensor_module.begin(), tensor_module.end(), [module](auto &item) { return item == module; })) {
+    std::string meth = PyUnicode_AsUTF8(func_ptr->func_qualname);
+    static std::vector<std::string> tensor_method = {"Tensor._init_check", "Tensor.contiguous"};
+    return std::any_of(tensor_method.begin(), tensor_method.end(), [meth](auto &item) { return item == meth; });
+  }
+  return false;
+}
+
+bool InferTensorBypass(CallNode *n) {
   Graph *g = n->GetSubGraph();
   n->SetVobj(n->input(1)->GetVobj());
   g->SetRetVal(n->input(1));
@@ -806,6 +830,8 @@ static const std::unordered_map<std::string, SpecialAction> kFuncWhiteListMap = 
   {kMindsporeNameJitFunc, {CheckJitFunc, SetCallResType<AObject::kTypeTensor>}},
   {kMindsporeNameGetCachePrim, {CheckGetCachePrim_, InferGetCachePrim_}},
   {kMindsporeNameRegistryGet, {CheckRegistryGet, InferRegistryGet}},
+  {kMindsporeNameTensorInitCheck, {CheckTensorBypass, InferTensorBypass}},
+  {kMindsporeNameTensorContiguous, {CheckTensorBypass, InferTensorBypass}},
   // builtin_function_or_method
   {kBuiltinNameFunctionOrMethod, {CheckBuiltinFuncOrMethod, InferBuiltinFuncOrMethod}},
   // object convert map
