@@ -221,7 +221,7 @@ bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
 
   if (v->GetGraph() != nullptr && this->graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
     auto tr = GetTrace(v, false, true, 0, -1);
-    GRAPH_JIT_LOG_F("trace %s", tr ? tr->ToString().c_str() : "trace failed");
+    GRAPH_JIT_LOG_F("trace %s", tr ? tr->FormatString().c_str() : "trace failed");
     GRAPH_JIT_LOG_F("capture failed, operations is unsupported [%s] at [%U: %d]", v->ToString().c_str(),
                     v->GetGraph()->GetCodeObj()->co_filename, v->GetLineNo());
     GRAPH_JIT_LOG_F("parameters");

@@ -19,6 +19,7 @@
 #include <unordered_map>
 #include <functional>
 #include <utility>
+#include <regex>
 #include "pipeline/jit/pi/graph_guard/guard_utils.h"
 #include "pybind11/pybind11.h"
 #include "pybind_api/ir/primitive_py.h"
@@ -1522,6 +1523,21 @@ std::string OpTrace::ToString() {
   return ret;
 }
 
+std::string OpTrace::FormatString() {
+  std::stringstream s;
+  s << "operation" << Utils::GetOpName(opcode_) << " " << opargs_;
+  if (!name_.empty()) {
+    s << ",name: " << name_;
+  }
+  s << ":\n";
+  for (auto i : params_) {
+    s << "| " << std::regex_replace(i->FormatString(), std::regex("\n"), "\n| ") << "\n";
+  }
+  s.seekp(-1, s.cur);
+  s << '\0';
+  return s.str();
+}
+
 bool OpTrace::operator==(const Trace &trace) {
   bool ret = false;
   if (Trace::operator==(trace)) {
@@ -1681,6 +1697,17 @@ std::string UnsupportedTrace::ToString() {
   ret = ret + ")";
   strTrace_ = ret;
   return ret;
+}
+
+std::string UnsupportedTrace::FormatString() {
+  std::stringstream s;
+  s << "unsupported " << Utils::GetOpName(op_) << " " << arg_ << ":\n";
+  for (auto i : params_) {
+    s << "| " << std::regex_replace(i->FormatString(), std::regex("\n"), "\n| ") << "\n";
+  }
+  s.seekp(-1, s.cur);
+  s << '\0';
+  return s.str();
 }
 
 TraceVector UnsupportedTrace::GetParams() { return params_; }

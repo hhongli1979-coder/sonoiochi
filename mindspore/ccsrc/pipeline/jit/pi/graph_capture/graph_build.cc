@@ -2291,7 +2291,7 @@ static void LogPrunBranch(ValueNode *cond, const Instr &instr, const GraphJitCon
 
   if (conf.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
     auto tr = GetTrace(cond, false, true, 0, conf.getIntConfig(GraphJitConfig::kMaxTraceDepth));
-    GRAPH_JIT_LOG_F("trace %s", tr ? tr->ToString().c_str() : "trace failed");
+    GRAPH_JIT_LOG_F("trace %s", tr ? tr->FormatString().c_str() : "trace failed");
     GRAPH_JIT_LOG_F("if branch prune failed, condition [%s] at [%U : %d]", cond->ToString().c_str(),
                     cond->GetGraph()->GetCodeObj()->co_filename, cond->GetLineNo());
   }
