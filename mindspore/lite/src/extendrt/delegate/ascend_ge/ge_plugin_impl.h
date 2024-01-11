@@ -17,6 +17,7 @@
 #define MINDSPORE_LITE_SRC_EXTENDRT_ASCEND_GE_GE_PLUGIN_IMPL_H_
 
 #include <memory>
+#include <vector>
 #include "include/api/status.h"
 #include "utils/log_adapter.h"
 #include "extendrt/delegate/plugin/ascend_ge_executor_plugin.h"
@@ -38,6 +39,7 @@ class AscendGeExecutorPluginImpl : public lite::AscendGeExecutorPluginImplBase {
  private:
   std::shared_ptr<GeGraphExecutor> InitGeGraphExecutor(const std::shared_ptr<mindspore::Context> &context,
                                                        const ConfigInfos &config_infos);
+  std::vector<std::shared_ptr<GeGraphExecutor>> executors_in_one_session_;
 };
 
 extern "C" MS_API AscendGeExecutorPluginImpl *CreateAscendGeExecutorPluginImpl();

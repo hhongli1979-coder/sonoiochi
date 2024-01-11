@@ -194,6 +194,7 @@ class LLMClusterInfo:
         >>> # ... llm_engine.init
         >>> llm_engine.link_clusters([cluster])
     """
+
     def __init__(self, remote_role: LLMRole, remote_cluster_id: int):
         check_isinstance("remote_cluster_id", remote_cluster_id, int)
         check_isinstance("remote_role", remote_role, LLMRole)
