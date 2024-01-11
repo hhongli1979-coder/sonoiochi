@@ -15,6 +15,7 @@
  */
 #include "pipeline/jit/pi/graph_guard/trace.h"
 #include <map>
+#include <set>
 #include <vector>
 #include <unordered_map>
 #include <functional>

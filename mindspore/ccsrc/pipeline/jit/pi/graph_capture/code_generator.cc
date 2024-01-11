@@ -1102,8 +1102,8 @@ void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer::CapturedI
   interpret_.operations = info->ordered_escaped_locals;
 
   captured_.inputs = std::vector<ValueNode *>(info->captured_locals.inputs.begin(), info->captured_locals.inputs.end());
-  captured_.inputs = CollectGraphOutputs(info->escaped_locals, interpret_.outputs);
-  captured_.inputs = info->captured_locals.order;
+  captured_.outputs = CollectGraphOutputs(info->escaped_locals, interpret_.outputs);
+  captured_.operations = info->captured_locals.order;
 }
 
 const CFG *CodeBreakGenerator::GetCFG() const { return cfg_; }
