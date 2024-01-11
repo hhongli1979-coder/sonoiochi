@@ -50,14 +50,14 @@ class BACKEND_EXPORT PyBoostUtils {
 
   // Create input device address without kernel tensor
   template <typename... Args>
-  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &... args) {
+  static void PrepareOpInputs(const DeviceContext *device_context, size_t stream_id, const Args &...args) {
     size_t index = 0;
     auto add_index = [&index]() { return index++; };
     (runtime::DeviceAddressUtils::CreateInputTensorAddress(device_context, stream_id, add_index(), args), ...);
   }
 
   template <typename... T>
-  static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputs(const DeviceContext *device_context, const T &...args) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
     (runtime::DeviceAddressUtils::MallocForInput(device_context, args), ...);
@@ -65,7 +65,7 @@ class BACKEND_EXPORT PyBoostUtils {
 
   template <typename... T>
   static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, size_t stream_id,
-                                        const std::vector<AbstractBasePtr> &input_abs, const T &... args) {
+                                        const std::vector<AbstractBasePtr> &input_abs, const T &...args) {
     std::vector<kernel::KernelTensor *> kernel_tensor_list;
     // Kernel tensor is a raw ppointer, device address need to be returned.
     device::DeviceAddressPtrList device_address_list;
@@ -160,6 +160,8 @@ class BACKEND_EXPORT PyBoostUtils {
                                                   const AbstractBasePtr &outputs_abs,
                                                   const DeviceContext *device_context, const std::string &op_name);
   static tensor::TensorPtr CastTensor(const tensor::TensorPtr &tensor, const TypeId &type_id,
+                                      const std::string &device_target);
+  static tensor::TensorPtr CastTensor(const std::optional<tensor::TensorPtr> &tensor, const TypeId &type_id,
                                       const std::string &device_target);
   static std::vector<tensor::TensorPtr> CastTensor(const std::vector<tensor::TensorPtr> &tensors,
                                                    const std::vector<TypeId> &type_id_list,
