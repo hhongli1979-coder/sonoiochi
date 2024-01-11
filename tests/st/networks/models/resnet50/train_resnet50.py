@@ -13,7 +13,6 @@
 # limitations under the License.
 # ============================================================================
 """resnet train & eval case."""
-import os
 import time
 import mindspore as ms
 from mindspore import nn
@@ -109,7 +108,7 @@ def run_train():
     model = ms.Model(net, loss_fn=loss, optimizer=opt,
                      loss_scale_manager=loss_scale, amp_level="O2", keep_batchnorm_fp32=False,
                      metrics={'acc': DistAccuracy(batch_size=config.eval_batch_size,
-                     device_num=ms.communication.get_group_size())},
+                                                  device_num=ms.communication.get_group_size())},
                      eval_network=dist_eval_network)
     loss_cb = LossGet(1, step_size)
     device_id = ms.communication.get_local_rank()

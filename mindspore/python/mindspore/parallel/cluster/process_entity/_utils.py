@@ -24,7 +24,7 @@ def _generate_cmd(cmd, cmd_args, output_name):
 
     """
     if cmd != 'python' and cmd != 'pytest':
-        # If user don't set binary file name, defaulty use 'python' to launch the job.
+        # If user don't set binary file name, default use 'python' to launch the job.
         command = f"python {cmd} {' '.join(cmd_args)} > {output_name} 2>&1 &"
     else:
         command = f"{cmd} {' '.join(cmd_args)} > {output_name} 2>&1 &"
@@ -35,7 +35,7 @@ def _generate_cmd_args_list(cmd, cmd_args):
     Generates arguments list for 'Popen'. It consists of a binary file name and subsequential arguments.
     """
     if cmd != 'python' and cmd != 'pytest':
-        # If user don't set binary file name, defaulty use 'python' to launch the job.
+        # If user don't set binary file name, default use 'python' to launch the job.
         return ['python'] + [cmd] + cmd_args
     return [cmd] + cmd_args
 

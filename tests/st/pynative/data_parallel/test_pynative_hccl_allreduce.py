@@ -17,7 +17,6 @@
 
 import os
 from multiprocessing import Process, Queue
-import pytest
 import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor
