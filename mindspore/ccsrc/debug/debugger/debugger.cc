@@ -257,7 +257,6 @@ void Debugger::CheckDebuggerEnabledParam() const {
     }
   }
 }
-
 bool Debugger::CheckDebuggerPartialMemoryEnabled() const {
   std::string env_partial_mem_str = common::GetEnv("MS_DEBUGGER_PARTIAL_MEM");
   if (!env_partial_mem_str.empty()) {

@@ -292,19 +292,20 @@ def _ascend_graph_msprof_analyse(source_path):
     Ascend graph model msprof data analyse.
 
     Returns:
-        list[obj]: The list is : df_op_summary, df_op_statistic, df_step_trace
+        list[obj]: The list is : df_op_summary, df_op_statistic, df_step_trace, df_step_trace_model
     """
     df_op_summary = []
     df_op_statistic = []
     df_step_trace = []
+    df_step_trace_model = []
     try:
         msprof_analyser = AscendMsprofDataGenerator(os.path.join(source_path, 'summary'))
-        df_op_summary, df_op_statistic, df_step_trace = msprof_analyser.parse()
+        df_op_summary, df_op_statistic, df_step_trace, df_step_trace_model = msprof_analyser.parse()
     except ProfilerException as err:
         logger.warning(err.message)
     finally:
         pass
-    return df_op_summary, df_op_statistic, df_step_trace
+    return df_op_summary, df_op_statistic, df_step_trace, df_step_trace_model
 
 
 class Profiler:
@@ -1288,13 +1289,15 @@ class Profiler:
         self._minddata_analyse(source_path)
         if self._op_time:
             _ascend_graph_msprof_generator(source_path, self._step_list)
-            op_summary, op_statistic, steptrace = _ascend_graph_msprof_analyse(source_path)
+            op_summary, op_statistic, steptrace, steptrace_model = _ascend_graph_msprof_analyse(source_path)
             self._ascend_op_analyse(op_summary, op_statistic, self._dynamic_status)
             self._ascend_timeline_analyse(op_summary, steptrace)
             graph_ids = np.unique(op_summary['Model ID']).tolist()
             points = self._ascend_fpbp_analyse(op_summary, steptrace)
             if len(graph_ids) == 1:
                 self._ascend_step_trace_analyse(steptrace)
+            else:
+                self._ascend_step_trace_analyse(steptrace_model)
             if self._dynamic_status:
                 self._ascend_dynamic_net_analyse(op_summary)
             self._ascend_flops_analyse(op_summary)

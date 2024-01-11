@@ -29,12 +29,16 @@
 
 #include "external/ge/ge_api.h"
 
+extern "C" {
+int aclInit(const char *configPath) { return 0; }
+}
+
 namespace ge {
 
-Session::Session(const std::map<std::string, std::string>& options) {}
+Session::Session(const std::map<std::string, std::string> &options) {}
 Session::~Session() {}
 
-Status Session::RunGraph(uint32_t id, const std::vector<Tensor>& inputs, std::vector<Tensor>& outputs) {
+Status Session::RunGraph(uint32_t id, const std::vector<Tensor> &inputs, std::vector<Tensor> &outputs) {
   // for test!!! just copy inputs to outputs:
   for (auto it = inputs.begin(); it != inputs.end(); it++) {
     outputs.emplace_back(*it);
@@ -42,13 +46,13 @@ Status Session::RunGraph(uint32_t id, const std::vector<Tensor>& inputs, std::ve
   return ge::GRAPH_SUCCESS;
 }
 
-Status Session::AddGraph(uint32_t id, const Graph& graph) { return ge::GRAPH_SUCCESS; }
+Status Session::AddGraph(uint32_t id, const Graph &graph) { return ge::GRAPH_SUCCESS; }
 
-Status GEInitialize(const std::map<std::string, std::string>& options) { return ge::GRAPH_SUCCESS; }
+Status GEInitialize(const std::map<std::string, std::string> &options) { return ge::GRAPH_SUCCESS; }
 
 Status GEFinalize() { return ge::GRAPH_SUCCESS; }
 
-Status Graph::SaveToFile(const string& file_name) const { return ge::GRAPH_SUCCESS; }
+Status Graph::SaveToFile(const string &file_name) const { return ge::GRAPH_SUCCESS; }
 
 }  // namespace ge
 
