@@ -1399,6 +1399,7 @@ void TMpInferBatchMatMul(const std::shared_ptr<Graph> &graph, Graph::NodeType *n
 }
 
 void TmpInferForDynamicShapeInSAPP(const std::shared_ptr<Graph> &graph) {
+  MS_LOG(INFO) << "TmpInferForDynamicShapeInSAPP";
   for (size_t index = graph->nodes.size(); index > 0; index--) {
     auto node = graph->nodes[index - 1];
     if (node.apply.op_type == OperatorType::kRecBatchMatMul) {
