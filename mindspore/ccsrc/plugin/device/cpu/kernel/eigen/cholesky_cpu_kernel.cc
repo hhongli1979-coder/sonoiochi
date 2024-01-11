@@ -65,12 +65,19 @@ bool CholeskyCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const
   }
   kernel_func_ = func_list_[index].second;
   // If clean attribute exits, we will remain rand triangular data by clean flag, otherwise clean it to zero.
+   MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   if (primitive_->HasAttr(CLEAN)) {
+     MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
     clean_ = GetValue<bool>(primitive_->GetAttr(CLEAN));
+     MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   }
+  MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   if (primitive_->HasAttr(LOWER)) {
+    MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
     lower_ = GetValue<bool>(primitive_->GetAttr(LOWER));
+     MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   }
+   MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   return true;
 }
 
@@ -79,7 +86,9 @@ int CholeskyCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
     return ret;
   }
+   MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   upper_ = inputs[kIndex1]->GetValueWithCheck<bool>();
+   MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   auto input_shape = LongVecToSizeVec(inputs[kInputIndex]->GetShapeVector());
   InitMatrixInfo(input_shape, &input_row_, &input_col_);
   auto output_shape = LongVecToSizeVec(inputs[kOutputIndex]->GetShapeVector());
@@ -93,6 +102,7 @@ bool CholeskyCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &input
   T *batch_input_value = reinterpret_cast<T *>(inputs[kInputIndex]->device_ptr());
   T *batch_output_value = reinterpret_cast<T *>(outputs[kOutputIndex]->device_ptr());
   Eigen::LLT<Matrix<T, RowMajor>> llt;
+   MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   for (size_t batch = 0; batch < outer_batch_; ++batch) {
     T *input_value = batch_input_value + batch * input_row_ * input_col_;
     T *output_value = batch_output_value + batch * output_row_ * output_col_;
@@ -124,6 +134,7 @@ bool CholeskyCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &input
       }
     }
   }
+  MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", " << flag_ << ".";
   return true;
 }
 
