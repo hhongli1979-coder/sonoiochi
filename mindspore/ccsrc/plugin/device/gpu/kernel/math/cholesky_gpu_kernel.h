@@ -52,12 +52,41 @@ class CholeskyGpuKernelMod : public NativeGpuKernelMod {
     CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kCholeskyOutputsNum, kernel_name_);
 
     // If clean attribute exits, we will remain rand triangular data by clean flag, otherwise clean it to zero.
+    MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                  << flag_ << ".";
     if (primitive_->HasAttr(kClean)) {
+      MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                    << flag_ << ".";
       clean_ = GetValue<bool>(primitive_->GetAttr(kClean));
+      MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                    << flag_ << ".";
     }
+    MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                  << flag_ << ".";
     if (primitive_->HasAttr(kLower)) {
+      MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                    << flag_ << ".";
       lower_ = GetValue<bool>(primitive_->GetAttr(kLower));
+      MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                    << flag_ << ".";
     }
+    MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                  << flag_ << ".";
+    // Get CuSolver Dense: matrix handler
+    handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
+    return true;
+  }
+
+  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
+    if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
+      return ret;
+    }
+    output_size_list_.clear();
+    MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                  << flag_ << ".";  // 1 0 1 1
+    upper_ = inputs[kIndex1]->GetValueWithCheck<bool>();
+    MS_LOG(ERROR) << "========== lower, upper, clean, flag: " << lower_ << ", " << upper_ << ", " << clean_ << ", "
+                  << flag_ << ".";  // 1 1 1 1
     // if clean attribute exits, we will remain rand triangular data by clean flag, otherwise clean it to zero.
     // Cholesky input is sys_positive_matrix and saved by col_major in gpu backend.
     // so we reverse lower to upper, to fake transpose col_major input to row_major.
@@ -74,17 +103,6 @@ class CholeskyGpuKernelMod : public NativeGpuKernelMod {
         uplo_ = CUBLAS_FILL_MODE_LOWER;
       }
     }
-    // Get CuSolver Dense: matrix handler
-    handle_ = device::gpu::GPUDeviceManager::GetInstance().GetCusolverDnHandle();
-    return true;
-  }
-
-  int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override {
-    if (auto ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
-      return ret;
-    }
-    output_size_list_.clear();
-    upper_ = inputs[kIndex1]->GetValueWithCheck<bool>();
     auto in_shape = LongVecToSizeVec(inputs[kInputIndex]->GetShapeVector());
     if (!InitNoSplitDim(in_shape)) {
       return KRET_RESIZE_FAILED;
@@ -196,7 +214,7 @@ class CholeskyGpuKernelMod : public NativeGpuKernelMod {
   std::vector<pointer> h_array_;
   bool upper_{false};
   bool lower_{true};
-  bool flag_{true};
+  bool flag_{false};
   bool clean_{true};
 };
 }  // namespace kernel

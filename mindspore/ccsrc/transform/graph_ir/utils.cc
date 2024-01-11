@@ -56,7 +56,7 @@ OpAdapterPtr FindAdapter(const AnfNodePtr node, bool train) {
     if (it_adpt != OpAdapterMap::get().end()) {
       return it_adpt->second->Get(train);
     }
-    MS_LOG(WARNING) << "Can't find OpAdapter for " << name;
+    MS_LOG(INFO) << "Can't find OpAdapter for " << name;
     return OpAdapterPtr(nullptr);
   }
 

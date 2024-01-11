@@ -53,7 +53,7 @@ class CholeskyCpuKernelMod : public NativeCpuKernelMod {
   static std::vector<std::pair<KernelAttr, CholeskyFunc>> func_list_;
   CholeskyFunc kernel_func_;
 
-  bool flag_{true};
+  bool flag_{false};
   bool upper_{false};
   bool lower_{true};
   bool clean_{true};
