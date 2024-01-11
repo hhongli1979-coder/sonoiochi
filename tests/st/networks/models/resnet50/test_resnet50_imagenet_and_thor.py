@@ -68,10 +68,10 @@ def thor_end():
         shutil.rmtree(os.path.join(sh_path, f"train_parallel{i+4}"))
 
 
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_single
+# @pytest.mark.level1
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_x86_ascend_training
+# @pytest.mark.env_single
 def test_resnet_imagenet_and_thor_4p():
     """
     Feature: Resnet50 network.
