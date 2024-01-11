@@ -195,6 +195,8 @@ class BACKEND_EXPORT DeviceResManager {
     return nullptr;
   };
 
+  virtual void *GetStream() const { return nullptr; };
+
   // Destroy a stream bound to the input parameter "stream_id".
   virtual bool DestroyStream(size_t stream_id) const {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";

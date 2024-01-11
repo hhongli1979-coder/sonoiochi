@@ -29,6 +29,10 @@
 
 #include "external/ge/ge_api.h"
 
+extern "C" {
+int aclInit(const char *configPath) { return 0; }
+}
+
 namespace ge {
 
 Session::Session(const std::map<std::string, std::string>& options) {}

@@ -65,6 +65,8 @@ std::string GetSocVersion();
 std::string GetAICoreNumber();
 std::string GetAscendPath();
 std::string GetErrorMsg(uint32_t rt_error_code);
+
+void InitializeAcl();
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
