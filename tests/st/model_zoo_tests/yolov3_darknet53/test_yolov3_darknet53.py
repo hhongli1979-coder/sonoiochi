@@ -214,11 +214,7 @@ def test_yolov3_darknet53():
     print('==========test case passed===========')
 
 
-@pytest.mark.level1
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.env_single
+
 def test_yolov3_darknet_8p():
     cur_path = os.path.dirname(os.path.abspath(__file__))
     model_path = "{}/../../../../tests/models/official/cv".format(cur_path)

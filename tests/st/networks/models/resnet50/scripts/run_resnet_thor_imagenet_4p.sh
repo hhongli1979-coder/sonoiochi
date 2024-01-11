@@ -20,9 +20,9 @@ export ASCEND_RT_VISIBLE_DEVICES=4,5,6,7
 export MS_WORKER_NUM=4
 export MS_SCHED_HOST=127.0.0.1
 export MS_SCHED_PORT=8119
-
+export GLOG_v=1
 export MS_ROLE=MS_SCHED
-python $BASE_PATH/../train_resnet50_thor.py >scheduler.log 2>&1 &
+python $BASE_PATH/../train_resnet50_thor.py >scheduler_thor.log 2>&1 &
 
 cpus=`cat /proc/cpuinfo| grep "processor"| wc -l`
 avg=`expr $cpus \/ 8`
@@ -36,14 +36,36 @@ do
     cmdopt=$start"-"$end
     export MS_ROLE=MS_WORKER
     export MS_NODE_ID=${i}
-    rm -rf $BASE_PATH/../train_parallel$j
-    mkdir $BASE_PATH/../train_parallel$j
-    cd $BASE_PATH/../train_parallel$j || exit
+    rm -rf $BASE_PATH/../train_parallel_thor$j
+    mkdir $BASE_PATH/../train_parallel_thor$j
+    cd $BASE_PATH/../train_parallel_thor$j || exit
     echo "start resnet thor training for rank $RANK_ID, device $DEVICE_ID"
     (taskset -c $cmdopt python $BASE_PATH/../train_resnet50_thor.py &> log; grep "#-#" log > thor_$i.txt) &
     cd ..
 done
 wait
 echo "result:"
-cat $BASE_PATH/../train_parallel5/log
-cat $BASE_PATH/../train_parallel*/thor_*.txt
+tail -400 $BASE_PATH/../train_parallel_thor5/log
+tail -400 $BASE_PATH/../train_parallel_thor*/thor_*.txt
+
+echo "=====resnet result0:====="
+tail -400 $BASE_PATH/../train_parallel0/log
+echo "=====end resnet result0:====="
+
+echo "=====resnet result1:====="
+tail -400 $BASE_PATH/../train_parallel1/log
+echo "=====end resnet result1:====="
+
+echo "=====resnet result2:====="
+tail -400 $BASE_PATH/../train_parallel2/log
+echo "=====end resnet result2:====="
+
+echo "=====resnet result3:====="
+tail -400 $BASE_PATH/../train_parallel3/log
+echo "=====end resnet result3:====="
+
+echo "=====resnet scheduler:====="
+tail -400 $BASE_PATH/../scheduler.log
+echo "=====end resnet scheduler:====="
+
+cat $BASE_PATH/../train_parallel*/resnet_*.txt
