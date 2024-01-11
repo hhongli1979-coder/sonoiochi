@@ -186,6 +186,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
   UpdateSomasResultToGraph(graph);
   DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
 
+  MS_LOG(ERROR) << "Total Memory Size after reused:" << reused_memory_size_ << ", graph: " << graph.graph_id();
   MS_LOG(INFO) << "Somas Allocate end.";
   return true;
 }
