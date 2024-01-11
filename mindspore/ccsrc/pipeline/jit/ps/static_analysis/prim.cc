@@ -1746,6 +1746,11 @@ EvalResultPtr GetEvaluatedValueForNameSpaceString(const AbstractBasePtrList &arg
     MS_LOG(INTERNAL_EXCEPTION) << "Resolve node failed";
   }
 
+  if (IsValueNode<FuncGraph>(new_node)) {
+    auto new_graph = GetValueNode<FuncGraphPtr>(new_node);
+    new_graph->set_user_data<FuncGraph>(fallback::kParentGraph, out_conf->func_graph());
+  }
+
   if (IsValueNode<TypeNull>(new_node)) {
     // Do not find the attribute.
     constexpr auto max_args_len = 3;
@@ -3049,7 +3054,8 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     // Make global and local parameters.
     py::tuple params = MakeParameters(args_abs_list, script);
     // Would convert PyInterpret to PyExecute then.
-    if (non_const_err_ || fallback::GetJitAnnotationSideEffectFromComment(node)) {
+    if (non_const_err_ || fallback::GetJitAnnotationSideEffectFromComment(node) ||
+        raiseutils::HasVariableCondition(out_conf->func_graph())) {
       // Make abstract by type and shape.
       AbstractBasePtr res = nullptr;
       // Support Tensor annotation type. Add list and tuple here later.
@@ -3114,6 +3120,10 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
       MS_LOG(DEBUG) << "The InterpretedObject(" << converted_val->ToString() << ") is converted by PyInterpret"
                     << " node: " << node->DebugString();
       interpreted_value->set_has_converted(true);
+    }
+
+    if (converted_val->isa<FuncGraph>()) {
+      converted_val->set_user_data<FuncGraph>(fallback::kParentGraph, out_conf->func_graph());
     }
 
     AbstractBasePtr res = ToAbstract(converted_val, AnalysisContext::DummyContext(), out_conf);

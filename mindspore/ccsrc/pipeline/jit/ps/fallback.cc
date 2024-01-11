@@ -1075,6 +1075,11 @@ bool HasVariableCondition(const FuncGraphPtr &cur_graph, std::vector<FuncGraphPt
       return true;
     }
   }
+  if (cur_fg_map.size() == 0 && cur_graph->has_user_data(fallback::kParentGraph)) {
+    if (HasVariableCondition(cur_graph->user_data<FuncGraph>(fallback::kParentGraph), prev_graph)) {
+      return true;
+    }
+  }
   if (HasVariableCondition(cur_graph->parent(), prev_graph)) {
     return true;
   }

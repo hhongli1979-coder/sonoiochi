@@ -1669,10 +1669,40 @@ class AfterOptARewriter : public BaseRewriter {
     if (!CheckInputsHasAnyType(cnode)) {
       return nullptr;
     }
-    const auto &prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    const auto &inputs = cnode->inputs();
+    const auto &prim = GetValueNode<PrimitivePtr>(inputs[0]);
+    constexpr auto target_index = 2;
+    const auto &target_node = inputs[target_index];
     MS_EXCEPTION_IF_NULL(prim);
     string name = prim->name();
-    auto pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, name);
+    AnfNodePtr pyexecute_node;
+    if (IsValueNode<ValueTuple>(target_node)) {
+      auto target_tuple = GetValueNode<ValueTuplePtr>(target_node)->value();
+      std::vector<ValuePtr> values;
+      for (const auto &element : target_tuple) {
+        if (element->isa<prim::DoSignaturePrimitive>()) {
+          auto dosig = element->cast<prim::DoSignaturePrimitivePtr>();
+          if (!(dosig->name() == "S_Prim_MakeCSRTensor" || dosig->name() == "S_Prim_MakeCOOTensor" ||
+                dosig->name() == "S_Prim_MakeRowTensor")) {
+            (void)values.emplace_back(element);
+          }
+        } else {
+          (void)values.emplace_back(element);
+        }
+      }
+      std::vector<AnfNodePtr> new_inputs;
+      for (size_t i = 0; i < inputs.size(); i++) {
+        if (i == 2) {
+          new_inputs.push_back(NewValueNode(std::make_shared<ValueTuple>(values)));
+        } else {
+          new_inputs.push_back(inputs[i]);
+        }
+      }
+      CNodePtr new_cnode = fg->NewCNode(new_inputs);
+      pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(new_cnode, name);
+    } else {
+      pyexecute_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, name);
+    }
     MS_LOG(DEBUG) << "Convert: " << cnode->DebugString() << " -> " << pyexecute_node->DebugString();
     return pyexecute_node;
   }
