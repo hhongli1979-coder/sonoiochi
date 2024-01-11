@@ -31,6 +31,7 @@
 #include "ops/framework_ops.h"
 #include "ops/op_utils.h"
 #include "ops/op_def.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "include/common/utils/utils.h"

@@ -31,6 +31,7 @@
 #include "ops/nn_ops.h"
 #include "ops/sequence_ops.h"
 #include "ops/op_utils.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 namespace opt {
