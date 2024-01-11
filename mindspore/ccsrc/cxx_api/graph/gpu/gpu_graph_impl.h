@@ -22,7 +22,7 @@
 #include "include/api/status.h"
 #include "include/api/graph.h"
 #include "cxx_api/graph/graph_impl.h"
-#include "backend/common/session/session_basic.h"
+#include "backend/graph_compiler/backend.h"
 #include "ir/anf.h"
 #include "cxx_api/model/model_impl.h"
 
@@ -42,13 +42,15 @@ class GPUGraphImpl : public GraphCell::GraphImpl {
  private:
   Status InitEnv();
   Status FinalizeEnv();
-  Status CompileGraph(const std::shared_ptr<FuncGraph> &funcGraphPtr);
+  Status CompileGraph(const std::shared_ptr<FuncGraph> &func_graph);
   Status CheckModelInputs(const std::vector<tensor::TensorPtr> &inputs) const;
   std::vector<tensor::TensorPtr> RunGraph(const std::vector<tensor::TensorPtr> &inputs);
   Status ExecuteModel(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs);
 
-  std::shared_ptr<session::SessionBasic> session_impl_;
-  uint32_t graph_id_;
+  std::shared_ptr<compile::MindRTBackend> backend_;
+  std::string actor_info_;
+  std::weak_ptr<KernelGraph> kernel_graph_;
+  std::weak_ptr<FuncGraph> func_graph_;
   std::string device_type_;
   uint32_t device_id_;
   std::vector<tensor::TensorPtr> inputs_info_;
