@@ -44,8 +44,6 @@ class UpsampleNearest3DCpuKernelMod : public NativeCpuKernelMod {
 
   std::vector<KernelAttr> GetOpSupport() override;
 
-  std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const override { return {kIndex1}; }
-
  private:
   void ComputeNearestIndex(int64_t *const indices, const int64_t stride, const int64_t input_szie,
                            const int64_t output_size, const double scale) const;

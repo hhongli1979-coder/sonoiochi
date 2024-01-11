@@ -86,6 +86,40 @@ ATTR_MAP(Resize) = {
 OUTPUT_MAP(Resize) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Resize, kNameResize, ADPT_DESC(Resize))
 
+// UpsampleNearest3d
+INPUT_MAP(UpsampleNearest3d) = {{kIndex1, INPUT_DESC(x)}};
+INPUT_ATTR_MAP(UpsampleNearest3d) = {{kIndex2, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                     {kIndex3, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
+ATTR_MAP(UpsampleNearest3d) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UpsampleNearest3d) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleNearest3d, kNameUpsampleNearest3D, ADPT_DESC(UpsampleNearest3d))
+
+// UpsampleNearest3dGrad
+INPUT_MAP(UpsampleNearest3dGrad) = {{kIndex1, INPUT_DESC(grad_output)}};
+INPUT_ATTR_MAP(UpsampleNearest3dGrad) = {{kIndex2, ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>())},
+                                         {kIndex3, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                         {kIndex4, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
+ATTR_MAP(UpsampleNearest3dGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UpsampleNearest3dGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleNearest3dGrad, kNameUpsampleNearest3DGrad, ADPT_DESC(UpsampleNearest3dGrad))
+
+// UpsampleTrilinear3d
+INPUT_MAP(UpsampleTrilinear3d) = {{kIndex1, INPUT_DESC(x)}};
+INPUT_ATTR_MAP(UpsampleTrilinear3d) = {{kIndex2, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                       {kIndex3, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
+ATTR_MAP(UpsampleTrilinear3d) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<float>())}};
+OUTPUT_MAP(UpsampleTrilinear3d) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleTrilinear3d, kNameUpsampleTrilinear3D, ADPT_DESC(UpsampleTrilinear3d))
+
+// UpsampleTrilinear3dGrad
+INPUT_MAP(UpsampleTrilinear3dGrad) = {{kIndex1, INPUT_DESC(grad_output)}};
+INPUT_ATTR_MAP(UpsampleTrilinear3dGrad) = {{kIndex2, ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>())},
+                                           {kIndex3, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                           {kIndex4, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
+ATTR_MAP(UpsampleTrilinear3dGrad) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<float>())}};
+OUTPUT_MAP(UpsampleTrilinear3dGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleTrilinear3dGrad, kNameUpsampleTrilinear3DGrad, ADPT_DESC(UpsampleTrilinear3dGrad))
+
 // CropAndResize
 INPUT_MAP(CropAndResizeD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(boxes)}, {3, INPUT_DESC(box_index)}};
 INPUT_ATTR_MAP(CropAndResizeD) = {{4, ATTR_DESC(crop_size, AnyTraits<std::vector<int64_t>>())}};

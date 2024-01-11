@@ -19,7 +19,6 @@
 #include "kernel/kernel_get_value.h"
 #include "kernel/ops_utils.h"
 #include "mindapi/base/type_id.h"
-#include "ops/grad/upsample_trilinear_3d_grad.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -56,10 +55,6 @@ void UpsampleTrilinear3DGradCpuKernelMod::ComputeHelper(
 
 bool UpsampleTrilinear3DGradCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                                const std::vector<KernelTensor *> &outputs) {
-  align_corners_ = GetValue<bool>(primitive_->GetAttr(ops::kAlignCorners));
-  auto x = inputs.at(kIndex0);
-  MS_EXCEPTION_IF_NULL(x);
-  x_type_ = x->dtype_id();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -67,6 +62,12 @@ bool UpsampleTrilinear3DGradCpuKernelMod::Init(const std::vector<KernelTensor *>
     return false;
   }
   kernel_func_ = func_list_[index].second;
+
+  auto x = inputs.at(kIndex0);
+  MS_EXCEPTION_IF_NULL(x);
+  x_type_ = x->dtype_id();
+  align_corners_ = GetValue<bool>(primitive_->GetAttr(ops::kAlignCorners));
+
   return true;
 }
 
@@ -226,35 +227,14 @@ bool UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel(const std::vector<kernel:
   return true;
 }
 
-#define UpsampleTrilinear3D_GRAD_CPU_KERNEL_REG(M_S, T, S)                    \
-  std::make_pair(KernelAttr()                                                 \
-                   .AddInputAttr(M_S)                                         \
-                   .AddInputAttr(kNumberTypeInt32)                            \
-                   .AddOptionalInputAttr(kNumberTypeInt32)                    \
-                   .AddOptionalInputAttr(kNumberTypeFloat32)                  \
-                   .AddOutputAttr(M_S),                                       \
-                 &UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel<T, S>),   \
-    std::make_pair(KernelAttr()                                               \
-                     .AddInputAttr(M_S)                                       \
-                     .AddInputAttr(kNumberTypeInt32)                          \
-                     .AddOptionalInputAttr(kNumberTypeInt64)                  \
-                     .AddOptionalInputAttr(kNumberTypeFloat32)                \
-                     .AddOutputAttr(M_S),                                     \
-                   &UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel<T, S>), \
-    std::make_pair(KernelAttr()                                               \
-                     .AddInputAttr(M_S)                                       \
-                     .AddInputAttr(kNumberTypeInt64)                          \
-                     .AddOptionalInputAttr(kNumberTypeInt32)                  \
-                     .AddOptionalInputAttr(kNumberTypeFloat32)                \
-                     .AddOutputAttr(M_S),                                     \
-                   &UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel<T, S>), \
-    std::make_pair(KernelAttr()                                               \
-                     .AddInputAttr(M_S)                                       \
-                     .AddInputAttr(kNumberTypeInt64)                          \
-                     .AddOptionalInputAttr(kNumberTypeInt64)                  \
-                     .AddOptionalInputAttr(kNumberTypeFloat32)                \
-                     .AddOutputAttr(M_S),                                     \
-                   &UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel<T, S>)
+#define UpsampleTrilinear3D_GRAD_CPU_KERNEL_REG(M_S, T, S)                     \
+  std::make_pair(KernelAttr()                                                  \
+                   .AddInputAttr(M_S)                                          \
+                   .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)           \
+                   .AddOptionalInputAttr(kObjectTypeTuple, kNumberTypeInt64)   \
+                   .AddOptionalInputAttr(kObjectTypeTuple, kNumberTypeFloat32) \
+                   .AddOutputAttr(M_S),                                        \
+                 &UpsampleTrilinear3DGradCpuKernelMod::LaunchKernel<T, S>)
 
 std::vector<std::pair<KernelAttr, UpsampleTrilinear3DGradCpuKernelMod::KernelRunFunc>>
   UpsampleTrilinear3DGradCpuKernelMod::func_list_ = {
