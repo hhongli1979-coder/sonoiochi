@@ -458,6 +458,14 @@ tensor::TensorPtr PyBoostUtils::CastTensor(const tensor::TensorPtr &tensor, cons
   cast_op->set_primitive(prim::kPrimCast);
   return cast_op->Call(tensor, TypeIdToType(type_id));
 }
+tensor::TensorPtr PyBoostUtils::CastTensor(const std::optional<tensor::TensorPtr> &tensor, const TypeId &type_id,
+                                         const std::string &device_target) {
+  if (tensor.has_value()) {
+    const auto &output = CastTensor(tensor.value(), type_id, device_target);
+    return output;
+  }
+  return nullptr;
+}
 
 std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor::TensorPtr> &tensors,
                                                         const std::vector<TypeId> &type_id_list,
