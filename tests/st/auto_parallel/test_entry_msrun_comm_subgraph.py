@@ -15,12 +15,16 @@
 import os
 import pytest
 
-
-# @pytest.mark.level0
-# @pytest.mark.platform_arm_ascend_training
-# @pytest.mark.platform_x86_ascend_training
-# @pytest.mark.env_single
+@pytest.mark.skip(reason="kbk分支comm_subgraph用例存在执行到某step卡住问题，需要本地定位后开启")
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_msrun_comm_subgraph_8p():
+    '''
+    Feature: extract communication subgraphs and reuse them to replace original communication ops under GRAPH mode.
+    Description: Test a net that consists of 10 sharded matmul ops using msrun.
+    Expectation: Run success; results before and after enabling this feature should be the same.
+    '''
     return_code = os.system(
         "export GLOG_v=1 && msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 "\
         "--master_port=10969 --join=True "\

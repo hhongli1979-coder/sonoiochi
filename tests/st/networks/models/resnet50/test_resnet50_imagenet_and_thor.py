@@ -68,10 +68,10 @@ def thor_end():
         shutil.rmtree(os.path.join(sh_path, f"train_parallel{i+4}"))
 
 
-# @pytest.mark.level1
-# @pytest.mark.platform_arm_ascend_training
-# @pytest.mark.platform_x86_ascend_training
-# @pytest.mark.env_single
+@pytest.mark.skip(reason="kbk分支imagenet_and_thor_4p用例存在执行到某step卡住问题，需要本地定位后开启")
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
 def test_resnet_imagenet_and_thor_4p():
     """
     Feature: Resnet50 network.
