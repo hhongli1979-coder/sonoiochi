@@ -985,8 +985,10 @@ void MindRTBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerIn
   run_op_context->set_device_address_list(device_address_list);
 
   auto &op_executor = runtime::OpExecutor::GetInstance();
-  op_executor.PushOpRunTask(std::make_shared<pynative::DeviceOpRunTask>(
-    run_op_context, [this](const std::shared_ptr<pynative::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); }));
+  auto task = std::make_shared<pynative::DeviceOpRunTask>(
+    run_op_context, [this](const std::shared_ptr<pynative::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); });
+  task->set_task_id(op_compiler_info->graph_id_);
+  op_executor.PushOpRunTask(task);
 }
 
 void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
@@ -1072,6 +1074,7 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   }
   if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
+    runtime::UpdateDeviceAddressDynamic(op_compiler_info, op_run_info);
     // Create graph output device address
     auto device_address_list = runtime::DeviceAddressUtils::CreateGraphOutputDeviceAddress(
       op_compiler_info, op_run_info->base_op_run_info.abstract);
@@ -1085,6 +1088,8 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   if (!op_executor.RunQueueEmpty()) {
     WaitTaskFinish();
   }
+
+  runtime::UpdateDeviceAddressDynamic(op_compiler_info, op_run_info);
 
   std::vector<device::DeviceAddressPtr> device_address_list;
   runtime::RunSingleOpDynamic(op_run_info, op_compiler_info, &device_address_list);
@@ -1127,6 +1132,12 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
   auto op_compiler_info =
     pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_name_, device_id_);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
+
+  if (runtime::OpExecutor::GetInstance().ActorInQueue(op_compiler_info->graph_id_)) {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
+                                       op_run_info->base_op_run_info.op_name, true);
+    runtime::OpExecutor::GetInstance().Wait();
+  }
 
   RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
 }

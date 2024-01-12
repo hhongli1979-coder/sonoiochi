@@ -600,37 +600,11 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
   MS_EXCEPTION_IF_NULL(new_device_address);
   new_device_address->set_from_persistent_mem(tensor->is_parameter());
 
-  if (!skip_sync) {
-    if (!device_context->device_res_manager_->AllocateMemory(new_device_address.get())) {
-      MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
-                        << ") memory isn't enough and alloc failed, kernel name: " << node->DebugString()
-                        << ", alloc size: " << new_device_address->GetSize() << "B.";
-    }
-    if (!new_device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), tensor_size, dtype,
-                                              tensor->data_c(), tensor->device_info().host_format_)) {
-      MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
-    }
-  } else {
+  if (skip_sync) {
     kernel_tensor->SetValue(tensor);
   }
 
-  cached_device_address->set_ptr(new_device_address->GetMutablePtr());
   return new_device_address;
-}
-
-void UpdateTensorCache(const DeviceContext *device_context, const device::DeviceAddressPtr &input_device_address,
-                       const device::DeviceAddressPtr &cached_device_address, const TensorPtr &tensor,
-                       const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(cached_device_address);
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(input_device_address);
-  auto format = cached_device_address->format();
-  auto size = DeviceAddressUtils::GetTensorDeviceSize(device_context, node, tensor->shape(), format,
-                                                      cached_device_address->type_id(), 0);
-  cached_device_address->SetSize(size);
-  cached_device_address->set_host_shape(tensor->shape());
-  cached_device_address->kernel_tensor()->SetShapeVector(tensor->shape());
-  cached_device_address->set_ptr(input_device_address->GetMutablePtr());
 }
 
 void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_addressess, const CNodePtr &kernel) {
@@ -652,7 +626,7 @@ void UpdateOutputDeviceInfo(const std::vector<device::DeviceAddressPtr> &device_
   }
 }
 
-void UpdateInputTensorForHeterogeneous(const DeviceContext *device_context, const TensorPtr input_tensor,
+void UpdateInputTensorForHeterogeneous(const DeviceContext *device_context, const TensorPtr &input_tensor,
                                        const device::DeviceAddressPtr &cached_device_address) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(cached_device_address);
@@ -672,8 +646,8 @@ void UpdateInputTensorForHeterogeneous(const DeviceContext *device_context, cons
   }
 }
 
-void UpdateInputInCompileInfo(const OpCompilerInfoPtr &op_compiler_info, const std::vector<TensorPtr> &input_tensors,
-                              std::map<device::DeviceAddressPtr, tensor::TensorPtr> *address_map_to_tensor) {
+void MallocAndCopyInput(const OpCompilerInfoPtr &op_compiler_info, const session::BackendOpRunInfoPtr &op_run_info) {
+  auto input_tensors = GetTensorWithoutValueMask(op_run_info);
   MS_EXCEPTION_IF_NULL(op_compiler_info->graph_);
   auto input_tensors_num = input_tensors.size();
   auto cached_input_num = op_compiler_info->inputs_.size();
@@ -685,28 +659,28 @@ void UpdateInputInCompileInfo(const OpCompilerInfoPtr &op_compiler_info, const s
   for (size_t i = 0; i < input_tensors_num; ++i) {
     auto &input_tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(input_tensor);
-    UpdateInputTensorForHeterogeneous(device_context, input_tensor, op_compiler_info->inputs_[i]);
     auto device_sync = input_tensor->device_address();
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
-    auto skip_sync = true;
-    auto &ignore_list = op_compiler_info->ignore_host_to_device_inputs_;
-    if (ignore_list.empty() || ignore_list.find(op_compiler_info->inputs_[i]) == ignore_list.end()) {
-      skip_sync = false;
+    if (device_address == nullptr) {
+      // skip sync tensor have no device address.
+      continue;
     }
-    common::AnfAlgo::SetOutputInferTypeAndShape({input_tensor->data_type()}, {input_tensor->shape()},
-                                                op_compiler_info->graph_->inputs()[i].get());
-    if (device_address != nullptr) {
-      // Update cached input info by input tensor info
-      UpdateTensorCache(device_context, device_address, op_compiler_info->inputs_[i], input_tensor,
-                        op_compiler_info->graph_->inputs()[i]);
-    } else {
-      // Create new device address using tensor and cached device address
-      auto new_device_address = CreateTensorDeviceAddressWithTensorAndCachedInfo(
-        op_compiler_info, input_tensor, op_compiler_info->inputs_[i], op_compiler_info->graph_->inputs()[i], skip_sync);
-      if (!skip_sync) {
-        input_tensor->set_device_address(new_device_address);
+
+    const auto &node = op_compiler_info->graph_->inputs()[i];
+    common::AnfAlgo::SetOutputInferTypeAndShape({input_tensor->data_type()}, {input_tensor->shape()}, node.get());
+    // Need malloc and copy to device
+    if (device_address->GetMutablePtr() == nullptr) {
+      MS_LOG(DEBUG) << "Malloc for input address " << device_address.get();
+      if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+        MS_LOG(EXCEPTION) << "Device(id:" << device_context->device_context_key().device_id_
+                          << ") memory isn't enough and alloc failed, kernel name: " << node->DebugString()
+                          << ", alloc size: " << device_address->GetSize() << "B.";
       }
-      (*address_map_to_tensor)[op_compiler_info->inputs_[i]] = input_tensor;
+      if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), device_address->GetSize(),
+                                            device_address->type_id(), input_tensor->data_c(),
+                                            input_tensor->device_info().host_format_)) {
+        MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
+      }
     }
   }
 }
@@ -865,11 +839,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
                           const session::BackendOpRunInfoPtr &op_run_info,
                           std::vector<device::DeviceAddressPtr> *device_address_list) {
   MS_LOG(DEBUG) << "Start";
-  // Get input tensors without const value
-  auto input_tensors = GetTensorWithoutValueMask(op_run_info);
-  // Update input tensors to op compiler info cache
-  std::map<device::DeviceAddressPtr, tensor::TensorPtr> address_map_to_tensor;
-  UpdateInputInCompileInfo(op_compiler_info, input_tensors, &address_map_to_tensor);
+  MallocAndCopyInput(op_compiler_info, op_run_info);
   // Alloc const value memory
   MallocForConstValue(op_compiler_info);
 
@@ -913,6 +883,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
     input_kernel_tensors_for_infer.resize(input_size);
     for (size_t j = 0; j < input_size; j++) {
       MS_EXCEPTION_IF_NULL(input_device_addresses[j]);
+      MS_LOG(DEBUG) << "launch kernel input address " << input_device_addresses[j].get();
       input_kernel_tensors[j] = input_device_addresses[j]->kernel_tensor().get();
       input_kernel_tensors_for_infer[j] = input_device_addresses[j]->kernel_tensor();
     }
@@ -1059,6 +1030,50 @@ void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::
   UpdateInputNodeDeviceAddress(input_nodes, tensors_without_value_mask);
   UpdateRefNodeOutputDeviceAddress(graph);
   MS_LOG(DEBUG) << "End";
+}
+
+void UpdateDeviceAddressDynamic(const OpCompilerInfoPtr &op_compiler_info,
+                                const session::BackendOpRunInfoPtr &op_run_info) {
+  MS_EXCEPTION_IF_NULL(op_compiler_info->graph_);
+  auto input_tensors = GetTensorWithoutValueMask(op_run_info);
+  auto input_tensors_num = input_tensors.size();
+  auto cached_input_num = op_compiler_info->inputs_.size();
+  if (input_tensors_num != cached_input_num) {
+    MS_LOG(EXCEPTION) << "Real input tensor's number " << input_tensors_num
+                      << " is not equal cached input tensor's number " << cached_input_num << " !";
+  }
+  const auto &device_context = op_compiler_info->device_context_;
+  for (size_t i = 0; i < input_tensors_num; ++i) {
+    auto &input_tensor = input_tensors[i];
+    MS_EXCEPTION_IF_NULL(input_tensor);
+    UpdateInputTensorForHeterogeneous(device_context, input_tensor, op_compiler_info->inputs_[i]);
+    auto device_sync = input_tensor->device_address();
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+    auto skip_sync = true;
+    auto &ignore_list = op_compiler_info->ignore_host_to_device_inputs_;
+    if (ignore_list.empty() || ignore_list.find(op_compiler_info->inputs_[i]) == ignore_list.end()) {
+      skip_sync = false;
+    }
+
+    const auto &node = op_compiler_info->graph_->inputs()[i];
+    common::AnfAlgo::SetOutputInferTypeAndShape({input_tensor->data_type()}, {input_tensor->shape()}, node.get());
+    if (device_address != nullptr) {
+      op_compiler_info->inputs_[i] = device_address;
+      auto [kernel_index, input_index] = op_compiler_info->graph_input_to_kernel_input[i];
+      op_compiler_info->execute_kernel_list_[kernel_index].inputs_device_address_[input_index] = device_address;
+      MS_LOG(DEBUG) << "update graph input address " << device_address.get() << " kernel_index " << kernel_index
+                    << " input_index " << input_index;
+    } else {
+      auto new_device_address = CreateTensorDeviceAddressWithTensorAndCachedInfo(
+        op_compiler_info, input_tensor, op_compiler_info->inputs_[i], node, skip_sync);
+      if (!skip_sync) {
+        input_tensor->set_device_address(new_device_address);
+      }
+      op_compiler_info->inputs_[i] = new_device_address;
+      auto [kernel_index, input_index] = op_compiler_info->graph_input_to_kernel_input[i];
+      op_compiler_info->execute_kernel_list_[kernel_index].inputs_device_address_[input_index] = new_device_address;
+    }
+  }
 }
 
 void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,

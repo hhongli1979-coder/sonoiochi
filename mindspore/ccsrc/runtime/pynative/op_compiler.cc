@@ -99,6 +99,7 @@ void CacheForGraphInputs(const OpCompilerInfoPtr &op_compiler_info,
       (*graph_map_cache)[kernel_with_index] = cached_address;
     }
     (void)op_compiler_info->inputs_.emplace_back(cached_address);
+    MS_LOG(DEBUG) << "cache input address " << cached_address.get();
   }
 }
 
@@ -157,6 +158,15 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
   auto &graph = op_compiler_info->graph_;
   MS_EXCEPTION_IF_NULL(graph);
   auto device_context = op_compiler_info->device_context_;
+
+  const auto &graph_inputs = graph->inputs();
+  std::map<AnfNodePtr, size_t> graph_input_with_index;
+  for (size_t i = 0; i < graph_inputs.size(); ++i) {
+    graph_input_with_index[graph_inputs[i]] = i;
+  }
+
+  size_t kernel_index = 0;
+
   const auto &nodes = graph->execution_order();
   for (auto const &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
@@ -180,6 +190,12 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
         (*graph_map_cache)[kernel_with_index] = cached_address;
       }
       (void)exe_kernel_info.inputs_device_address_.emplace_back(cached_address);
+      MS_LOG(DEBUG) << "cache kernel input device address " << cached_address.get();
+
+      auto iter = graph_input_with_index.find(kernel_with_index.first);
+      if (iter != graph_input_with_index.end()) {
+        op_compiler_info->graph_input_to_kernel_input[iter->second] = std::make_pair(kernel_index, i);
+      }
     }
 
     // Save outputs
@@ -196,6 +212,7 @@ void CacheForGraphExecuteList(const OpCompilerInfoPtr &op_compiler_info,
     }
 
     (void)op_compiler_info->execute_kernel_list_.emplace_back(exe_kernel_info);
+    ++kernel_index;
   }
 }
 }  // namespace
