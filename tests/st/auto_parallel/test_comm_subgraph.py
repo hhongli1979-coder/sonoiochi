@@ -63,6 +63,11 @@ def compute_process(q, device_id, device_num, enable_comm_subgraph):
 
 
 def test_msrun_compute_process():
+    '''
+    Feature: extract communication subgraphs and reuse them to replace original communication ops under GRAPH mode
+    Description: Test a net that consists of 10 sharded matmul ops
+    Expectation: Run success; results before and after enabling this feature should be the same
+    '''
     device_num = 8
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL, device_num=device_num)
