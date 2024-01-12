@@ -150,6 +150,22 @@ def run_ge_dump(test_name):
         del os.environ['MINDSPORE_DUMP_CONFIG']
 
 
+def run_ge_dump_acl(test_name):
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp_dir:
+        dump_path = os.path.join(tmp_dir, 'ge_dump')
+        dump_config_path = os.path.join(tmp_dir, 'ge_dump.json')
+        generate_dump_json(dump_path, dump_config_path, test_name)
+        os.environ['MINDSPORE_DUMP_CONFIG'] = dump_config_path
+        os.environ['MS_ACL_DUMP_CFG_PATH'] = "1"
+        if os.path.isdir(dump_path):
+            shutil.rmtree(dump_path)
+        add = Net()
+        add(Tensor(x), Tensor(y))
+        check_ge_dump_structure_acl(dump_path, 1, 1)
+        del os.environ['MINDSPORE_DUMP_CONFIG']
+
+
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
