@@ -17,19 +17,16 @@ import os
 import pytest
 
 
-# 'msrun' will be the main stream way for launching distributed jobs, so make this test case offline.
-def test_broadcast_auto_parallel():
-    sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret = os.system(f"sh {sh_path}/run_broadcast_auto_parallel.sh")
-    os.system(f"grep -E 'ERROR|error' {sh_path}/lenet_broadcast*/test_lenet_auto_parallel_broadcast_8p_log*log -C 3")
-    assert ret == 0
-
-
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
 def test_msrun_broadcast_auto_parallel():
+    '''
+    Feature: broadcast parameter feature in auto parallel.
+    Description: Test broadcast parameter feature.
+    Expectation: Run success.
+    '''
     sh_path = os.path.split(os.path.realpath(__file__))[0]
     ret = os.system(f"source {sh_path}/env.sh && msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 "
                     "--master_port=10969 --join=True "

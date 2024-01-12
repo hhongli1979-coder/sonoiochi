@@ -15,7 +15,6 @@
 
 """create train or eval dataset."""
 
-import os
 import mindspore.common.dtype as mstype
 import mindspore.dataset as ds
 import mindspore.dataset.vision as C

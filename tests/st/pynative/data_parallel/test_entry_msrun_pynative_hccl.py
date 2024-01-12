@@ -21,11 +21,11 @@ import pytest
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
 def test_pynative_hccl_allreduce_8p():
-    """
-    Feature: 'msrun' launch utility.
-    Description: Launch distributed training job with dynamic cluster using msrun.
-    Expectation: All workers are successfully spawned and running training.
-    """
+    '''
+    Feature: run allreduce op in pynative mode using msrun.
+    Description: Test case entry allreduce op in pynative mode.
+    Expectation: Run success.
+    '''
     return_code = os.system(
         "msrun --worker_num=8 --local_worker_num=8 --master_addr=127.0.0.1 --master_port=10969 --join=True "\
         "pytest -s test_pynative_hccl_allreduce.py::test_msrun_pynative_hccl_allreduce_8p"
