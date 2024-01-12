@@ -16,7 +16,6 @@
 """test hccl allreduce performance with 8p"""
 
 import os
-from multiprocessing import Process, Queue
 import numpy as np
 import mindspore.nn as nn
 from mindspore import Tensor
