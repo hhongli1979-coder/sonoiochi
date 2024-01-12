@@ -70,7 +70,7 @@ bool IsRegFile(const std::string &file_path) {
 
 void openssl_md5(char *input, char *output, int64_t len) {
   unsigned char digest[MD5_DIGEST_LENGTH];
-  MD5((unsigned char *)input, len, (unsigned char *)digest);
+  MD5(reinterpret_cast<unsigned char *>(input), len, reinterpret_cast<unsigned char *>(digest));
   for (int i = 0; i < MD5_DIGEST_LENGTH; i++) {
     snprintf(&output[i * md5_bit_wide], md5_len - i * md5_bit_wide, "%02x", (unsigned int)digest[i]);
   }
