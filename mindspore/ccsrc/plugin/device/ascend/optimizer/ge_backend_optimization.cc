@@ -99,10 +99,10 @@ void GEBackendOptimization(const KernelGraphPtr &kernel_graph) {
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
 #ifdef ENABLE_DUMP_IR
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "hwopt_d_end_opt_ge_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
-    DumpIR(file_name, kernel_graph, true, kWholeStack);
-  }
+  // if (context_ptr->CanDump(kIntroductory)) {
+  std::string file_name = "hwopt_d_end_opt_ge_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
+  DumpIR(file_name, kernel_graph, true, kWholeStack);
+  // }
 #endif
   PROF_END(ascend_backend_optimize_ge);
   MS_LOG(DEBUG) << "Status record: end ascend backend optimize ge pass. graph id: " << kernel_graph->graph_id();
@@ -223,7 +223,7 @@ void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   auto after_inline_pm = std::make_shared<PassManager>("after_inline_pm");
   after_inline_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
   after_inline_pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
-  after_inline_pm->AddPass(std::make_shared<EliminateRedundantOp>());
+//  after_inline_pm->AddPass(std::make_shared<EliminateRedundantOp>());
   after_inline_pm->AddPass(std::make_shared<EliminateMaketupleGetitem>());
   after_inline_pm->AddPass(std::make_shared<MergeTransData>());
   optimizer->AddPassManager(after_inline_pm);

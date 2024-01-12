@@ -186,6 +186,7 @@ bool Somas::Assign(const session::KernelGraph &graph) {
   UpdateSomasResultToGraph(graph);
   DumpSomasModelInfo("somas_tensor_offset", graph.graph_id());
 
+  MS_LOG(ERROR) << "Total Memory Size after reused:" << reused_memory_size_ << ", graph: " << graph.graph_id();
   MS_LOG(INFO) << "Somas Allocate end.";
   return true;
 }
@@ -251,7 +252,7 @@ bool Somas::ConfigSomas(const session::KernelGraph &graph) {
   enable_cache_ = GetEnableCacheFlag(graph);
   depend_exec_order_ = GetDependExecOrderFlag(graph);
   auto debug_config = GetDebugConfig();
-  save_debug_info_ = debug_config.first;
+  save_debug_info_ = true;
   debug_info_path_ = debug_config.second;
   streams_groups_ = GetStreamGroupInfo();
   un_reuse_node_type_.clear();
@@ -1802,16 +1803,17 @@ void Somas::UpdateUnionTensorsConflict() {
 }
 
 std::string Somas::GetSplitName(const std::string &scope_name) {
-  auto index = scope_name.rfind('/');
-  if (index == std::string::npos) {
-    return scope_name;
-  } else {
-    if (index < scope_name.size() - 1) {
-      auto split_name = scope_name.substr(index + 1);
-      return split_name;
-    }
-    return scope_name;
-  }
+//  auto index = scope_name.rfind('/');
+//  if (index == std::string::npos) {
+//    return scope_name;
+//  } else {
+//    if (index < scope_name.size() - 1) {
+//      auto split_name = scope_name.substr(index + 1);
+//      return split_name;
+//    }
+//    return scope_name;
+//  }
+  return scope_name;
 }
 
 std::string Somas::SomasInfo(bool calc_hash) const {
