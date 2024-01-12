@@ -230,13 +230,17 @@ bool Converter::GetEnableEncryption() const {
 void Converter::SetEncryptKey(const std::vector<char> &key) {
   if (data_ != nullptr) {
     data_->encrypt_key = CharToString(key);
+    auto ret = memset_s(const_cast<std::vector<char> *>(&key), sizeof(key), 0, sizeof(key));
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+    }
   }
 }
 
 std::vector<char> Converter::GetEncryptKeyChar() const {
   std::string encrypt_key = "";
   if (data_ != nullptr) {
-    encrypt_key = data_->encrypt_key;
+    return StringToChar(data_->encrypt_key);
   }
   return StringToChar(encrypt_key);
 }
@@ -365,11 +369,27 @@ std::vector<char> Converter::GetChipNameChar() {
   return StringToChar(chip_name);
 }
 
+void Converter::clean_key_info() {
+  if (data_->encrypt_key.size() > 0) {
+    auto ret =
+      memset_s(const_cast<char *>(data_->encrypt_key.c_str()), data_->encrypt_key.size(), 0, data_->encrypt_key.size());
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+    }
+  }
+  if (data_->decrypt_key.size() > 0) {
+    auto ret =
+      memset_s(const_cast<char *>(data_->decrypt_key.c_str()), data_->decrypt_key.size(), 0, data_->decrypt_key.size());
+    if (ret != EOK) {
+      MS_LOG(EXCEPTION) << "memset_s error, errno: " << ret;
+    }
+  }
+}
+
 Status Converter::Convert() {
   if (data_ != nullptr) {
     Status ret = Status(static_cast<StatusCode>(lite::RunConverter(data_, nullptr, nullptr, false)));
-    data_->decrypt_key.clear();  // clear key
-    data_->encrypt_key.clear();  // clear key
+    Converter::clean_key_info();
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Convert model failed, ret=" << ret;
     }
@@ -383,8 +403,7 @@ void *Converter::Convert(size_t *data_size) {
   void *model_data = nullptr;
   if (data_ != nullptr) {
     Status ret = Status(static_cast<StatusCode>(lite::RunConverter(data_, &model_data, data_size, true)));
-    data_->decrypt_key.clear();  // clear key
-    data_->encrypt_key.clear();  // clear key
+    Converter::clean_key_info();
     if (ret != kSuccess) {
       MS_LOG(ERROR) << "Convert model failed, ret=" << ret;
     }

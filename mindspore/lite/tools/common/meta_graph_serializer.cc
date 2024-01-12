@@ -292,6 +292,12 @@ bool MetaGraphSerializer::SerializeModel(const void *content, size_t size, const
   if (key_len > 0) {
     size_t encrypt_len;
     auto encrypt_content = Encrypt(&encrypt_len, reinterpret_cast<const Byte *>(content), size, key, key_len, enc_mode);
+    auto ret = memset_s(const_cast<Byte *>(key), key_len, 0, key_len);
+    if (ret != EOK) {
+      MS_LOG(ERROR) << "memset_s error, errno: " << ret;
+      model_fs_->close();
+      return false;
+    }
     if (encrypt_content == nullptr || encrypt_len == 0) {
       MS_LOG(ERROR) << "Encrypt failed.";
       model_fs_->close();
