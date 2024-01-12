@@ -87,7 +87,7 @@ bool AddParallelGroupIdAttr::Run(const FuncGraphPtr &func_graph) {
       if (common::AnfAlgo::IsCommunicationOp(cnode)) {
         // is comm op
         if (IsPrimitiveCNode(cnode, prim::kPrimAllGather)) {
-          if (cnode->HasAttr("interleaved_overlap_matmul")) {
+          if (cnode->HasAttr("interleaved_overlap_matmul") || cnode->HasAttr("grad_overlap_matmul")) {
             group_id = GroupId::FORWARD_ALLGATHER_OVERLAPPED;
             MS_LOG(WARNING) << "FORWARD_ALLGATHER_OVERLAPPED";
           } else {
@@ -95,7 +95,7 @@ bool AddParallelGroupIdAttr::Run(const FuncGraphPtr &func_graph) {
             MS_LOG(WARNING) << "FORWARD_ALLGATHER_NOT_OVERLAPPED";
           }
         } else if (IsPrimitiveCNode(cnode, prim::kPrimReduceScatter)) {
-          if (cnode->HasAttr("interleaved_overlap_matmul")) {
+          if (cnode->HasAttr("interleaved_overlap_matmul") || cnode->HasAttr("grad_overlap_matmul")) {
             group_id = GroupId::FORWARD_REDUCE_SCATTER_OVERLAPPED;
             MS_LOG(WARNING) << "FORWARD_REDUCE_SCATTER_OVERLAPPED";
           } else {
@@ -113,7 +113,7 @@ bool AddParallelGroupIdAttr::Run(const FuncGraphPtr &func_graph) {
         }
       } else {
         // is compute op
-        if (cnode->HasAttr("interleaved_overlap_matmul")) {
+        if (cnode->HasAttr("interleaved_overlap_matmul") || cnode->HasAttr("grad_overlap_matmul")) {
           group_id = GroupId::FORWARD_COMPUTE_OVERLAPPED;
         } else {
           group_id = GroupId::FORWARD_COMPUTE_NOT_OVERLAPPED;
@@ -124,7 +124,7 @@ bool AddParallelGroupIdAttr::Run(const FuncGraphPtr &func_graph) {
       if (common::AnfAlgo::IsCommunicationOp(cnode)) {
         // is comm op
         if (IsPrimitiveCNode(cnode, prim::kPrimAllGather)) {
-          if (cnode->HasAttr("interleaved_overlap_matmul")) {
+          if (cnode->HasAttr("interleaved_overlap_matmul") || cnode->HasAttr("grad_overlap_matmul")) {
             group_id = GroupId::BACKWARD_ALLGATHER_OVERLAPPED;
             MS_LOG(WARNING) << "BACKWARD_ALLGATHER_OVERLAPPED";
           } else {
@@ -132,7 +132,7 @@ bool AddParallelGroupIdAttr::Run(const FuncGraphPtr &func_graph) {
             MS_LOG(WARNING) << "BACKWARD_ALLGATHER_NOT_OVERLAPPED";
           }
         } else if (IsPrimitiveCNode(cnode, prim::kPrimReduceScatter)) {
-          if (cnode->HasAttr("interleaved_overlap_matmul")) {
+          if (cnode->HasAttr("interleaved_overlap_matmul") || cnode->HasAttr("grad_overlap_matmul")) {
             group_id = GroupId::BACKWARD_REDUCE_SCATTER_OVERLAPPED;
             MS_LOG(WARNING) << "BACKWARD_REDUCE_SCATTER_OVERLAPPED";
           } else {
@@ -150,7 +150,7 @@ bool AddParallelGroupIdAttr::Run(const FuncGraphPtr &func_graph) {
         }
       } else {
         // is compute op
-        if (cnode->HasAttr("interleaved_overlap_matmul")) {
+        if (cnode->HasAttr("interleaved_overlap_matmul") || cnode->HasAttr("grad_overlap_matmul")) {
           group_id = GroupId::BACKWARD_COMPUTE_OVERLAPPED;
         } else {
           group_id = GroupId::BACKWARD_COMPUTE_NOT_OVERLAPPED;
