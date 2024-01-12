@@ -1,0 +1,107 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "debug/data_dump/acl_dump_json_writer.h"
+#include <string>
+#include <map>
+#include <set>
+#include <mutex>
+#include <vector>
+#include <memory>
+#include "nlohmann/json.hpp"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+
+namespace mindspore {
+void AclDumpJsonWriter::Parse() {
+  auto &dump_parser = DumpJsonParser::GetInstance();
+  dump_parser.Parse();
+  auto base_dump_path = dump_parser.path();
+  MS_LOG(INFO) << "Base dump path is: " << base_dump_path;
+  dump_base_path_ = base_dump_path;
+  acl_dump_json_path_ = base_dump_path;
+  auto dump_mode = dump_parser.dump_mode();
+  MS_LOG(INFO) << "Dump mode is: " << dump_mode;
+  switch (dump_mode) {
+    case 0:
+      dump_mode_ = "all";
+      break;
+    case 1:
+      dump_mode_ = "input";
+      break;
+    case 2:
+      dump_mode_ = "output";
+      break;
+    default:
+      dump_mode_ = "all";
+      break;
+  }
+  auto kernels = dump_parser.kernels();
+  MS_LOG(INFO) << "Dump kernels is as follows: ";
+  for (const auto &iter : kernels) {
+    layer_.emplace_back(iter.first);
+    MS_LOG(INFO) << iter.first;
+  }
+  auto op_debug_mode = dump_parser.op_debug_mode();
+  MS_LOG(INFO) << "Op_debug_mode is: " << op_debug_mode;
+  switch (op_debug_mode) {
+    case 0:
+      dump_scene_ = "normal";
+      break;
+    case 1:
+      dump_scene_ = "debug";
+      break;
+    case 2:
+      dump_scene_ = "debug";
+      break;
+    case 3:
+      dump_scene_ = "debug";
+      break;
+    case 4:
+      dump_scene_ = "exception";
+      break;
+    case 5:
+      dump_scene_ = "lite_exception";
+      break;
+    default:
+      dump_scene_ = "normal";
+      break;
+  }
+}
+
+bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id) {
+  nlohmann::json layer = nlohmann::json::parse(layer_);
+  nlohmann::json dump_list = {"layer" : layer};
+  std::string dump_path = dump_base_path_ + "/" + to_string(step_id);
+  nlohmann::json dump = {
+    {"dump_list", dump_list}, {"dump_path", dump_base_path_}, {"dump_mode", dump_mode_}, {"dump_scene", dump_scene}};
+  nlohmann::json whole_content = {"dump", dump};
+  std::string json_file_str = whole_content.dump();
+  std::string file_name = acl_dump_json_path_ + "/acl_dump_" + to_string(device_id) + ".json";
+  std::ofstream json_file(file_name);
+  if (!json_file.is_open()) {
+    MS_LOG(EXCEPTION) << "Write file:" << file_name << " open failed."
+                      << " Errno:" << errno;
+  }
+  try {
+    json_file << json_file_str;
+  } catch (std::exception &e) {
+    MS_LOG(ERROR) << "Write json file: " << file_name << " failed. ";
+    json_file.close();
+    MS_LOG(EXCEPTION) << "Write dump json failed, error:" << e.what();
+  }
+  MS_LOG(INFO) << "Write to file: " << file_name << " finished.";
+}
+}  // namespace mindspore

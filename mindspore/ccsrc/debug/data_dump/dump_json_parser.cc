@@ -659,9 +659,9 @@ bool DumpJsonParser::ParseEnable(const nlohmann::json &content) const {
 void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kOpDebugMode);
   op_debug_mode_ = content;
-  const size_t max_mode = 3;
+  const size_t max_mode = 5;
   if (op_debug_mode_ > max_mode) {
-    MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
+    MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3, 4, 5";
   }
 }
 
