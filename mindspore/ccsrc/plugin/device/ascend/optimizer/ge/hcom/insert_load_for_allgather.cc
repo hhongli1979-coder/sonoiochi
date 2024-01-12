@@ -36,6 +36,7 @@ const AnfNodePtr InsertLoadForAllGather::Process(const FuncGraphPtr &graph, cons
                                                  const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
+  return nullptr;
   if (!IsPrimitiveCNode(node, prim::kPrimAllGather)) {
     MS_LOG(ERROR) << "Not target node AllGather, but is: " << node->fullname_with_scope();
     return nullptr;
