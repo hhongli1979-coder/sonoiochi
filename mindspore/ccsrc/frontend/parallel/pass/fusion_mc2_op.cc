@@ -77,9 +77,9 @@ bool MatmulReduceScatterPatternFilter(const AnfNodePtr &node) {
     return true;
   }
   auto matmul_cnode = matmul_node->cast<CNodePtr>();
-  if (matmul_node->func_graph() != reduce_scatter_cnode->func_graph()) {
-    return true;
-  }
+  //  if (matmul_node->func_graph() != reduce_scatter_cnode->func_graph()) {
+  //    return true;
+  //  }
   auto matmul_cnode_users = matmul_cnode->func_graph()->manager()->node_users()[matmul_cnode];
   if (matmul_cnode_users.size() != 1) {
     return true;
