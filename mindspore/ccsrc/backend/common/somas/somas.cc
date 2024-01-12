@@ -1745,7 +1745,7 @@ void Somas::UpdateUnionTensorsConflict() {
 
   std::map<size_t, size_t> kv;
   std::vector<vector<size_t>> tmp_union;
-  std::vector<set<size_t>> union_tensor_sets;
+  std::vector<std::set<size_t>> union_tensor_sets;
   for (const auto &union_node_list : union_tensors_list_) {
     for (size_t tid : union_node_list) {
       size_t fa = find_father(&father, tid);
