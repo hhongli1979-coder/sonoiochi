@@ -433,35 +433,51 @@ std::string AnfRuntimeAlgorithm::GetOriginDataFormat(const AnfNodePtr &node) {
 
 std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(WARNING)<<"node:"<<node->DebugString()<<" index:"<<output_idx;
   if (output_idx > AnfAlgo::GetOutputElementNum(node) && (!common::AnfAlgo::IsDynamicSequence(node))) {
     MS_LOG(EXCEPTION) << "Output index:" << output_idx
                       << " is out of the node output range :" << AnfAlgo::GetOutputElementNum(node) << " #node ["
                       << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
+  MS_LOG(WARNING)<<"************************************";
   if (common::AnfAlgo::CheckAbsSparseTensor(node)) {
+  MS_LOG(WARNING)<<"************************************";
     return kOpFormat_DEFAULT;
   }
+  MS_LOG(WARNING)<<"************************************";
   if (!AnfUtils::IsRealKernel(node)) {
+    MS_LOG(WARNING)<<"************************************";
     return AnfAlgo::GetPrevNodeOutputFormat(node, output_idx);
   }
+  MS_LOG(WARNING)<<"************************************";
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_LOG(WARNING)<<"************************************";
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
+  MS_LOG(WARNING)<<"************************************";
   MS_EXCEPTION_IF_NULL(build_info);
   std::string format;
+  MS_LOG(WARNING)<<"************************************";
   // If the output is TUPLE, output format list's size is 1. So we use the first element as the output format.
   // This scenario could happen before 'insert_type_transform_op' pass.
   auto output_obj_types = build_info->GetAllOutputKernelObjectTypes();
+  MS_LOG(WARNING)<<"************************************";
   if (!output_obj_types.empty() && output_obj_types[kIndex0] == KernelObjectType::TUPLE) {
     MS_LOG(DEBUG) << "TUPLE only has one output. So use index 0 output format.";
     format = build_info->GetOutputFormat(kIndex0);
+  MS_LOG(WARNING)<<"************************************";
   } else {
+  MS_LOG(WARNING)<<"************************************";
     format = build_info->GetOutputFormat(output_idx);
+  MS_LOG(WARNING)<<"************************************";
   }
+  MS_LOG(WARNING)<<"************************************";
   if (format == kernel::KernelBuildInfo::kInvalidFormat) {
+  MS_LOG(WARNING)<<"************************************";
     MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]"
                       << " has a invalid output format" << trace::DumpSourceLines(node);
   }
+  MS_LOG(WARNING)<<"************************************";
   return format;
 }
 
