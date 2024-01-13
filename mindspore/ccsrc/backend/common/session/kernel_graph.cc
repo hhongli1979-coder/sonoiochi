@@ -1216,7 +1216,7 @@ kernel::KernelObjectType GetTupleGetItemOutputKernelObjectType(const AnfNodePtr 
     MS_LOG(DEBUG) << "node:" << node->fullname_with_scope() << " abstract:" << node->abstract()->ToString();
     const auto &sequence_abs = node->abstract()->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(sequence_abs);
-    if (sequence_abs->dynamic_len() || (common::AnfAlgo::GetTupleGetItemRealInput(node)->abstract()->isa<abstract::AbstractSequence>() && common::AnfAlgo::GetTupleGetItemRealInput(node)->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len())) {
+    if (sequence_abs->dynamic_len() || (common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())->abstract()->isa<abstract::AbstractSequence>() && common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len())) {
       return kernel::KernelObjectType::TUPLE;
     }
   }
