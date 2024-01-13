@@ -446,7 +446,7 @@ std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t 
   }
   MS_LOG(WARNING)<<"************************************";
   if (!AnfUtils::IsRealKernel(node) &&(!common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)
-  || common::AnfAlgo::IsDynamicSequence(common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())))) {
+  || !common::AnfAlgo::IsDynamicSequence(common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())))) {
     MS_LOG(WARNING)<<"************************************ abstract:"<<
     common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())->DebugString()
     <<common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())->abstract()->ToString();
