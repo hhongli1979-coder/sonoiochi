@@ -287,14 +287,18 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   MS_EXCEPTION_IF_NULL(cnode);
   // TupleGetItem and SparseGetAttr needs to find real input
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
-    if (cnode->HasAttr(kAttrReplaceRealKernelInBackend) || (cnode->abstract()->isa<abstract::AbstractSequence>()
-    &&cnode->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len())) {
+    if (cnode->HasAttr(kAttrReplaceRealKernelInBackend)) {
       MS_LOG(INFO) << "cnode:" << cnode->DebugString() << " has replace flag";
+      return KernelWithIndex(anf_node, index);
+    }
+    const auto &input_node = GetTupleGetItemRealInput(cnode);
+    if((input_node->abstract()->isa<abstract::AbstractSequence>()
+    &&input_node->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len())) {
       return KernelWithIndex(anf_node, index);
     }
     abstract::AbstractBasePtr abs = nullptr;
     auto item_with_index_tmp = VisitKernelWithReturnType(
-      GetTupleGetItemRealInput(cnode), GetTupleGetItemOutIndex(cnode), skip_nop_node, return_types, &abs);
+      input_node, GetTupleGetItemOutIndex(cnode), skip_nop_node, return_types, &abs);
     if (IsOneOfPrimitiveCNode(item_with_index_tmp.first, expand_prims)) {
       MS_EXCEPTION_IF_NULL(item_with_index_tmp.first);
       auto make_tuple = item_with_index_tmp.first->cast<CNodePtr>();
