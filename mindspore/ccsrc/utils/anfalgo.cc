@@ -926,6 +926,7 @@ TypeId AnfAlgo::GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx
 
 TypeId AnfAlgo::GetPrevNodeOutputInferDataType(const AnfNodePtr &node, size_t input_idx) {
   KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, input_idx);
+  MS_LOG(WARNING)<<"node:"<<node->DebugString()<<" index:"<<input_idx<<" pre node:"<<kernel_with_index.first->DebugString()<<" index:"<<kernel_with_index.second;
   return AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
 }
 
