@@ -288,7 +288,7 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
   // TupleGetItem and SparseGetAttr needs to find real input
   if (CheckPrimitiveType(cnode, prim::kPrimTupleGetItem)) {
     if (cnode->HasAttr(kAttrReplaceRealKernelInBackend) || (cnode->abstract()->isa<abstract::AbstractSequence>()
-    &&cnode->abstract()->cast<AbstractSequencePtr>()->dynamic_len())) {
+    &&cnode->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len())) {
       MS_LOG(INFO) << "cnode:" << cnode->DebugString() << " has replace flag";
       return KernelWithIndex(anf_node, index);
     }
