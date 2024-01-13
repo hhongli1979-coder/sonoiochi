@@ -17,18 +17,20 @@
 #include "plugin/device/ascend/kernel/internal/matmul.h"
 namespace mindspore {
 namespace kernel {
-internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
-                                   const std::vector<KernelTensor *> &outputs) {
+internal::OpParamPtr MatMul::CreateOpParam(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &outputs) {
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
   internal::MatMulParam matmul_param;
   // setup matmul param from inputs
   param_ptr->specificParam = matmul_param;
-  return param;
+  return param_ptr;
 }
 void MatMul::SetInOutIdx() {
-  inputsIdxMap[0] = 0;
-  inputsIdxMap[1] = 1;
-  outputsIdxMap[0] = 0;
+  inputsIdxMap_[0] = 0;
+  inputsIdxMap_[1] = 1;
+  outputsIdxMap_[0] = 0;
 }
+
+MS_INTERNAL_KERNEL_FACTORY_REG(MatMul, MatMul);
 }  // namespace kernel
 }  // namespace mindspore
