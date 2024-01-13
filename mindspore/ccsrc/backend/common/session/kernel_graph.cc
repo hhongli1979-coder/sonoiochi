@@ -1129,16 +1129,28 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const std::vector<AnfNode
   MS_LOG(INFO) << "Get graph backend output nodes.";
   std::vector<KernelWithIndex> backend_output_nodes;
   for (auto &backend_output : backend_outputs) {
+    MS_LOG(DEBUG) << "backend output:" << backend_output->DebugString();
     auto temp_backend_outputs = common::AnfAlgo::GetAllOutputWithIndex(backend_output);
     (void)backend_output_nodes.insert(backend_output_nodes.end(), temp_backend_outputs.cbegin(),
                                       temp_backend_outputs.cend());
+    for (auto &node_with_index : temp_backend_outputs) {
+      MS_LOG(DEBUG) << "backend node:" << backend_output->DebugString()
+                    << " real output node:" << node_with_index.first->DebugString()
+                    << " index:" << node_with_index.second;
+    }
   }
 
   MS_LOG(INFO) << "Get graph front output nodes.";
   std::vector<KernelWithIndex> front_output_nodes;
   for (auto &front_output : front_outputs) {
+    MS_LOG(DEBUG) << "front output:" << front_output->DebugString();
     auto temp_front_outputs = common::AnfAlgo::GetAllOutputWithIndex(front_output);
     (void)front_output_nodes.insert(front_output_nodes.cend(), temp_front_outputs.cbegin(), temp_front_outputs.cend());
+    for (auto &node_with_index : temp_front_outputs) {
+      MS_LOG(DEBUG) << "front node:" << front_output->DebugString()
+                    << " real output node:" << node_with_index.first->DebugString()
+                    << " index:" << node_with_index.second;
+    }
   }
 
   if (backend_output_nodes.size() != front_output_nodes.size()) {

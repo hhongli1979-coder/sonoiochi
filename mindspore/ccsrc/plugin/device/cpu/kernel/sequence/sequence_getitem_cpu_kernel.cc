@@ -25,6 +25,50 @@ namespace kernel {
 namespace {
 constexpr int kInputsNum = 2;
 constexpr int kOutputsNum = 1;
+bool IsRealShape(const abstract::BaseShapePtr &base_shape) {
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if(base_shape->isa<abstract::NoShape>()){
+    return true;
+  } else if(base_shape->isa<abstract::TensorShape>()) {
+    const auto &tensor_shape = base_shape->cast<abstract::TensorShapePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_shape);    
+    if (std::any_of(tensor_shape->GetShapeVector().begin(), tensor_shape->GetShapeVector().end(), [](int64_t dim) { return dim < 0; })) {
+      return false;
+    }
+    return true;
+  } else if(base_shape->isa<abstract::DynamicSequenceShape>()){
+    return false;
+  } else if(base_shape->isa<abstract::SequenceShape>()) {
+    const auto &sequence_shape = base_shape->cast<abstract::SequenceShapePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_shape);
+    for(size_t i = 0; i<sequence_shape->size();++i) {
+      if(!IsRealShape(sequence_shape->shape()[i])){
+        return false;
+      }
+    }
+    return true;
+  } else {
+    MS_LOG(EXCEPTION)<<"Invalid shape:"<<base_shape->ToString();
+  }
+}
+
+size_t GetShapeSize(const abstract::BaseShapePtr &base_shape) {
+  MS_EXCEPTION_IF_NULL(base_shape);
+  if(base_shape->isa<abstract::NoShape>()){
+    return 1;
+  } else if(base_shape->isa<abstract::TensorShape>()) {
+    const auto &tensor_shape = base_shape->cast<abstract::TensorShapePtr>();
+    MS_EXCEPTION_IF_NULL(tensor_shape);    
+    return SizeOf(tensor_shape->GetShapeVector());
+  } else if(base_shape->isa<abstract::SequenceShape>()) {
+    const auto &sequence_shape = base_shape->cast<abstract::SequenceShapePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_shape);
+    return std::accumulate(sequence_shape->shape().begin(), sequence_shape->shape().end(), static_cast<size_t>(0), 
+    [](size_t size, const abstract::BaseShapePtr &shape){ return size + GetShapeSize(shape); });
+  } else {
+    MS_LOG(EXCEPTION)<<"Invalid shape:"<<base_shape->ToString();
+  }
+}
 }  // namespace
 bool SequenceGetItemCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                        const std::vector<KernelTensor *> &outputs) {
@@ -35,17 +79,18 @@ bool SequenceGetItemCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs
 
 int SequenceGetItemCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  int ret = KernelMod::Resize(inputs, outputs);
-  if (ret != 0) {
-    return ret;
+  output_size_list_.clear();
+  if(inputs.empty() || inputs[0] == nullptr || outputs.empty() || outputs[0] == nullptr) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input or output is invalid, input size:"<< inputs.size()
+    << " output size:" << outputs.size();
   }
-  if (inputs.empty() || inputs[0] == nullptr) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input is invalid, input size:" << inputs.size();
+  const auto &output_shape = outputs[0]->GetShape();
+  MS_EXCEPTION_IF_NULL(output_shape);
+  MS_LOG(WARNING)<<"Input shape:"<<inputs[0]->GetShape()->ToString()<<" output shape:"<<output_shape->ToString();
+  if (!IsRealShape(output_shape)) {
+    return KRET_UNKNOWN_OUT_SHAPE;
   }
-  tuple_shape_ = inputs[0]->GetShapeVector();
-  if (tuple_shape_.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << " the input tuple size must greater 0";
-  }
+  (void)output_size_list_.emplace_back(GetShapeSize(output_shape) * GetTypeByte(TypeIdToType(outputs[0]->dtype_id())));
   return KRET_OK;
 }
 
@@ -58,27 +103,33 @@ bool SequenceGetItemCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *>
   auto index = *(GetDeviceAddress<int64_t>(inputs, 1));
   auto output_addr = GetDeviceAddress<T>(outputs, 0);
   MS_EXCEPTION_IF_NULL(output_addr);
-  auto len = static_cast<int64_t>(tuple_shape_[0]);
+  const auto &input_shape = inputs[0]->GetShape();
+  MS_EXCEPTION_IF_NULL(input_shape);
+  if (!input_shape->isa<abstract::SequenceShape>()) {
+    MS_LOG(ERROR)<<"Invalid input shape:"<<input_shape->ToString()<<" for 'RealSequenceGetItem.'";
+    return false;
+  }
+  const auto &sequence_shape = input_shape->cast<abstract::SequenceShapePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_shape);
+  auto len = static_cast<int64_t>(sequence_shape->size());
   if (index >= len || index < -len) {
-    MS_EXCEPTION(ValueError) << "index is out of range: " << -len << " <= index < " << len << ", but got " << index
+    MS_EXCEPTION(ValueError) << "Index is out of range: " << -len << " <= index < " << len << ", but got " << index
                              << ".";
   }
   if (index < 0) {
     index += len;
   }
-  if (tuple_shape_.size() == 1) {
-    *output_addr = input_addr[index];
-    return true;
-  }
-  auto output_size = output_size_list_[0];
-  size_t element_index_size =
-    static_cast<size_t>(std::accumulate(tuple_shape_.begin() + 1, tuple_shape_.end(), 1, std::multiplies<int64_t>()));
-  size_t input_addr_offset = element_index_size * LongToSize(index);
-  auto cp_ret = memcpy_s(output_addr, output_size, input_addr + input_addr_offset, element_index_size * sizeof(T));
-  if (cp_ret != EOK) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
-  }
+  size_t offset = std::accumulate(sequence_shape->shape().begin(), sequence_shape->shape().begin() + index, static_cast<size_t>(0), 
+    [](size_t size, const abstract::BaseShapePtr &shape){ return size + GetShapeSize(shape); });
+  MS_LOG(WARNING)<<"offset:"<<offset<<" output size:"<<output_size_list_;
 
+
+  auto output_size = output_size_list_[0];
+  auto cp_ret = memcpy_s(output_addr, output_size, input_addr + offset, output_size);
+  if (cp_ret != EOK) {
+    MS_LOG(ERROR) << "For " << kernel_name_ << ", memcpy error, errorno: " << cp_ret;
+    return false;
+  }
   return true;
 }
 

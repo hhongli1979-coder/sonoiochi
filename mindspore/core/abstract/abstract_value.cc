@@ -792,10 +792,11 @@ bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const Abstra
     if (!raise_exception) {
       return false;
     }
-    MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
+    MS_LOG(ERROR) << "In graph mode, the element shape of dynamic length array must be the same."
                              << "The element shape do not match, can not convert to dynamic length sequence. "
                              << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
                              << "th element shape is: " << cur_element_shape->ToString();
+    return false;
   }
   if (!AbstractCanJoin(first_element, cur_element)) {
     if (!raise_exception) {
@@ -1097,7 +1098,9 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception)
       MS_EXCEPTION_IF_NULL(cur_element);
       bool ret = CheckElementAbstractSame(first_element, cur_element, i, raise_exception);
       if (!ret) {
-        return;
+        first_element = std::make_shared<AbstractTensor>(first_element->BuildType()->cast<TensorTypePtr>()->element(), 
+        std::make_shared<Shape>(ShapeVector({Shape::kShapeRankAny})));
+        break;
       }
     }
     set_dynamic_len_element_abs(first_element);
