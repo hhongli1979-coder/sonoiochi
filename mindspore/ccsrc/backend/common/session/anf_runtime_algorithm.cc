@@ -445,7 +445,8 @@ std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t 
     return kOpFormat_DEFAULT;
   }
   MS_LOG(WARNING)<<"************************************";
-  if (!AnfUtils::IsRealKernel(node)) {
+  if (!AnfUtils::IsRealKernel(node) &&(!common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)
+  || GetInputKernelObjectType(node, 0) != KernelObjectType::TUPLE)) {
     MS_LOG(WARNING)<<"************************************";
     return AnfAlgo::GetPrevNodeOutputFormat(node, output_idx);
   }
