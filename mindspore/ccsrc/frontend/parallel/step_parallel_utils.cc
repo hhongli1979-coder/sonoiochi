@@ -2184,12 +2184,14 @@ TensorLayout GetInputLayoutFromCNode(const std::pair<AnfNodePtr, int64_t> &node_
 bool IsCellReuseForwardGraph(const FuncGraphPtr &graph) { return graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE); }
 
 FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph) {
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
+    return nullptr;
+  }
   AnfNodePtr node = forward_graph->get_return();
   std::vector<std::pair<PrimitivePtr, int64_t>> patterns = {
     {prim::kPrimReturn, kIndex1}, {prim::kPrimMakeTuple, kIndex2}, {prim::kPrimPartial, kIndex1}};
   for (const auto &pattern : patterns) {
-    auto cnode = node->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(cnode);
     if (!IsPrimitiveCNode(cnode, pattern.first)) {
       return nullptr;
     }
