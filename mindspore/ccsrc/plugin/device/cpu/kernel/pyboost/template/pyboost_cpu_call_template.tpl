@@ -6,7 +6,7 @@ ${tensor_list_convert}
 MS_EXCEPTION_IF_NULL(primitive());
 auto kernel_attr_pair =
   PyBoostUtils::SelectKernel(input_abs(), output_abs(), device_context(), primitive()->name());
-if (kernel_attr_pair.first) {
+if (kernel_attr_pair.first || op_name() == "Cast") {
   // Create device address for input tensors
   ${create_input_address}
   ${inplace_process}

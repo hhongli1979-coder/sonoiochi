@@ -106,7 +106,8 @@ const AnfNodePtr GeTensorArrayCastIndex::Process(const FuncGraphPtr &graph, cons
   MS_EXCEPTION_IF_NULL(cast_primitive);
 
   TypePtr src_type = TypeIdToType(TypeId::kNumberTypeInt64);
-  TypePtr dst_type = TypeIdToType(TypeId::kNumberTypeInt32);
+  // 这里的修改感觉很别扭ß
+  auto dst_type = std::make_shared<Int64Imm>(TypeId::kNumberTypeInt32);
   MS_EXCEPTION_IF_NULL(src_type);
   MS_EXCEPTION_IF_NULL(dst_type);
   auto src_attr_value = MakeValue(src_type);
@@ -125,7 +126,7 @@ const AnfNodePtr GeTensorArrayCastIndex::Process(const FuncGraphPtr &graph, cons
   auto cast_abstract = index_input_node->abstract();
   MS_EXCEPTION_IF_NULL(cast_abstract);
   MS_EXCEPTION_IF_NULL(new_node);
-  cast_abstract->set_type(dst_type);
+  cast_abstract->set_type(TypeIdToType(TypeId::kNumberTypeInt32));
   new_node->set_abstract(cast_abstract);
 
   auto input_names = std::vector<std::string>{"x", "dst_type"};
