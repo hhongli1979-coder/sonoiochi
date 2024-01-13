@@ -390,7 +390,8 @@ bool NeedConvertToRealTupleGetItem(const CNodePtr &cnode) {
   if (cnode->inputs().size() != kTupleGetItemInputSize) {
     return false;
   }
-  if (!cnode->input(kInputNodeOutputIndexInTupleGetItem)->isa<ValueNode>() || GetTupleGetItemOutIndex(cnode) < 0) {
+  if (!cnode->input(kInputNodeOutputIndexInTupleGetItem)->isa<ValueNode>() || GetTupleGetItemOutIndex(cnode) < 0
+  || common::AnfAlgo::IsDynamicSequence(common::AnfAlgo::GetTupleGetItemRealInput(cnode))) {
     return true;
   }
   size_t nest_level = 0;
