@@ -26,3 +26,4 @@ group_norm:
   dispatch:
     enable: True
     Ascend: GroupNormAscend
+    CPU: GroupNormCPU
