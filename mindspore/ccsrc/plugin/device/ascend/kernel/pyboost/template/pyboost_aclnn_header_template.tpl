@@ -29,7 +29,7 @@ class ${op_name}Ascend : public pyboost::${op_name} {
   ${op_name}Ascend() = default;
   ~${op_name}Ascend() = default;
 
-  ${return_type} Call(${call_args_with_type}) override;
+  ${return_type} Call(${call_args_with_type}, OpRunnerInfo * op_runner_info = nullptr) override;
 };
 }  // namespace pyboost
 }  // namespace kernel
