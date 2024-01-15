@@ -23,6 +23,7 @@ from mindspore.profiler.common.validator.validate_path import validate_and_norma
 from mindspore.profiler.parser.ascend_analysis.file_manager import FileManager
 from mindspore.profiler.parser.ascend_analysis.tlv_decoder import TLVDecoder
 from mindspore.profiler.parser.ascend_analysis.function_event import MindSporeOpEvent
+from mindspore.profiler.parser.ascend_analysis.function_event import MindsporeOpRoot
 from mindspore.profiler.parser.ascend_analysis.trace_event_manager import TraceEventManager
 
 
@@ -38,6 +39,7 @@ class FwkFileParser:
         """
         self.rank_id = rank_id
         self._op_range_path = None
+        self.root_event = MindsporeOpRoot()
         self.__init_framework_path(source_path)
 
     def get_op_range_data(self) -> List[MindSporeOpEvent]:
@@ -48,6 +50,7 @@ class FwkFileParser:
             op_range_list = TLVDecoder.decode(op_range_bytes, MindSporeOpEvent, self._op_range_struct_size)
         else:
             logger.error("Failed to find op_range data.")
+        self.__build_tree(op_range_list)
         return op_range_list
 
     def get_fwk_trace_data(self, mindspore_op_data: List[MindSporeOpEvent] = None):
@@ -66,6 +69,39 @@ class FwkFileParser:
         for pid, tid_list in tid_map.items():
             fwk_m_event_list.extend(TraceEventManager.create_m_event(pid, tid_list))
         return fwk_x_event_list + fwk_m_event_list
+
+    def __build_tree(self, op_range_list: List[MindSporeOpEvent]):
+        """Build tree for mindspore op events"""
+        op_data_by_tid = defaultdict(list)
+        for op_data in op_range_list:
+            op_data_by_tid[op_data.tid].append(op_data)
+
+        for tid in op_data_by_tid:
+            self.__build_sub_tree(op_data_by_tid[tid])
+
+    def __build_sub_tree(self, op_data_list: List[MindSporeOpEvent]):
+        """Build sub-tree for particular thread id mindspore op events"""
+        op_data_sorted = sorted(op_data_list, key=lambda x: (x.ts, -x.dur))
+        last_event = self.root_event
+        for event in op_data_sorted:
+            while last_event:
+                if last_event != self.root_event and event.ts > last_event.end_us:
+                    last_event = last_event.parent
+                    continue
+                last_event.children.append(event)
+                event.parent = last_event
+                last_event = event
+                break
+        # update max_end_us
+        for event in op_data_sorted:
+            if event.children:
+                continue
+            par = event.parent
+            cur = event
+            while par:
+                par.max_end_us = max(par.max_end_us, cur.max_end_us)
+                cur = par
+                par = cur.parent
 
     def __init_framework_path(self, source_path: str):
         """Init the oprange data path."""

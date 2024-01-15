@@ -41,6 +41,7 @@ class AscendOPGenerator:
         self.framework_raw = None
         self.output_timeline_data = None
         self.launch_ops = launch_ops if launch_ops else []
+        self.aclnn_status = bool(launch_ops)
         self._full_kernel_name = None
         self._sub_graph = None
         self._op_name = None
@@ -198,11 +199,23 @@ class AscendOPGenerator:
         Args:
             op_summary(DataFrame): op summary data.
         """
-        op_detail = np.empty((len(op_summary),), dtype=self.op_detail_dt)
-        op_detail['task_type'] = op_summary['Task Type']
-        op_detail['execution_frequency'] = np.ones((len(op_summary),), dtype=int)
-        op_detail['task_duration'] = op_summary['Task Duration']
-        op_detail['full_kernel_name'] = self._full_kernel_name
+        if self.aclnn_status:
+            op_detail = np.empty((len(op_summary),), dtype=self.op_detail_dt)
+            op_detail['task_type'] = op_summary['Task Type']
+            op_detail['execution_frequency'] = np.ones((len(op_summary),), dtype=int)
+            op_detail['task_duration'] = op_summary['Task Duration']
+            op_detail['full_kernel_name'] = self._full_kernel_name
+        else:
+            groups, index, inverse, counts = np.unique(op_summary['Op Name'], return_index=True,
+                                                       return_inverse=True, return_counts=True)
+
+            op_detail = np.empty((len(groups),), dtype=self.op_detail_dt)
+            op_detail['full_kernel_name'] = groups
+            op_detail['task_type'] = op_summary[index]['Task Type']
+            nonzero_duration = np.bincount(inverse) != 0
+            op_detail['task_duration'] = np.where(nonzero_duration, np.bincount(
+                inverse, weights=op_summary['Task Duration']) / np.bincount(inverse), 0)
+            op_detail['execution_frequency'] = counts
 
         return op_detail
 
@@ -283,7 +296,7 @@ class AscendOPGenerator:
                     }
             return json.dumps(op_info)
 
-        if self.dynamic_status:
+        if self.dynamic_status or self.aclnn_status:
             index = list(range(op_summary.shape[0]))
         else:
             _, index, _, _ = np.unique(op_summary['Op Name'], return_index=True, return_inverse=True,

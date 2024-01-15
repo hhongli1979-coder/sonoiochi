@@ -42,6 +42,7 @@ class BaseEvent(ABC):
         self.end_us: Decimal = Decimal(0)
         self.dur: float = 0.0
         self.args: Dict = {}
+        self.is_root: bool = False
         self.parent: Optional[BaseEvent] = None
         self.children: List[BaseEvent] = []
         self._init_params()
@@ -115,6 +116,7 @@ class MindSporeOpEvent(BaseEvent):
     def __init__(self, data: Dict):
         self.is_mindspore_op = True
         super().__init__(data)
+        self.max_end_us = self.end_us
 
     def _init_params(self):
         """Initialize the attribute value of MindSporeOpEvent."""
@@ -140,3 +142,15 @@ class MindSporeOpEvent(BaseEvent):
             else:
                 args[type_name] = self._orig_data.get(type_id)
         return args
+
+
+class MindsporeOpRoot(BaseEvent):
+    """
+    Root event of mindspore function event.
+    """
+    def __init__(self):
+        super().__init__({})
+        self.max_end_us = self.end_us
+
+    def _init_params(self):
+        self.is_root = True

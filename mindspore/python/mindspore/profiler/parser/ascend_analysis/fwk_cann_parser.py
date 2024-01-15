@@ -14,7 +14,7 @@
 # ============================================================================
 """The parser for integrating data from the framework side and CANN side."""
 from collections import defaultdict
-from typing import List, Tuple, Optional
+from typing import List, Optional
 from decimal import Decimal
 
 from mindspore import log as logger
@@ -36,8 +36,9 @@ class FwkCANNParser:
         ProfilerInfoParser.init_source_path(source_path)
         fwk_parser = FwkFileParser(source_path, rank_id)
         msprof_timeline_parser = MsprofTimelineParser(msprof_data)
-        self._fwk_op_data = fwk_parser.get_op_range_data()
-        self._fwk_trace_data = fwk_parser.get_fwk_trace_data(self._fwk_op_data)
+        fwk_op_data = fwk_parser.get_op_range_data()
+        self.root_ms_event = fwk_parser.root_event
+        self._fwk_trace_data = fwk_parser.get_fwk_trace_data(fwk_op_data)
         self._acl_to_npu = msprof_timeline_parser.get_acl_to_npu_data()
         self.rank_id: int = rank_id
         self.kernels: List[CANNEvent] = []
@@ -55,7 +56,7 @@ class FwkCANNParser:
         trace_data = []
         op_data_by_tid = defaultdict(list)
         acl_to_npu_by_tid = {}
-        for op_data in self._fwk_op_data:
+        for op_data in self.root_ms_event.children:
             op_data_by_tid[op_data.tid].append(op_data)
         for (ts, tid), event_list in self._acl_to_npu.items():
             acl_to_npu_by_tid.setdefault(tid, defaultdict(list))[ts].extend(event_list)
@@ -64,17 +65,15 @@ class FwkCANNParser:
             return trace_data
 
         for tid in op_data_by_tid:
-            op_idx = 0
             op_data_sorted = sorted(op_data_by_tid[tid], key=lambda x: x.ts)
             acl_sorted = sorted(acl_to_npu_by_tid[tid].items(), key=lambda x: x[0])
             for ts, cann_event_list in acl_sorted:
-                op_idx, status = self.__find_launch_op(ts, op_data_sorted, op_idx)
-                if not status:
+                ms_op_event = self.__find_launch_op(ts, op_data_sorted)
+                if not ms_op_event:
                     continue
                 for cann_event in cann_event_list:
-                    cann_event.parent = self._fwk_op_data[op_idx]
-                    self._fwk_op_data[op_idx].children.append(cann_event)
-                    flow_list = TraceEventManager.create_mindspore_to_npu_flow(self._fwk_op_data[op_idx], cann_event)
+                    cann_event.parent = ms_op_event
+                    flow_list = TraceEventManager.create_mindspore_to_npu_flow(ms_op_event, cann_event)
                     self.kernels.append(cann_event)
                     trace_data += flow_list
         return trace_data
@@ -82,7 +81,7 @@ class FwkCANNParser:
     def __find_launch_op(
             self, ts: Decimal, op_list: List[MindSporeOpEvent],
             left: Optional[int] = None, right: Optional[int] = None
-        ) -> Tuple[int, bool]:
+        ) -> Optional[MindSporeOpEvent]:
         """
         Searching the op_list in [left, right) range and find the operator
         whose start time is larger than ts and end time is less than ts.
@@ -90,20 +89,31 @@ class FwkCANNParser:
         Args:
             ts(Decimal): kernel start time
             op_list(List): MindSporeOpEvent list
-            left & right(int): the searching index range is [left, right)
+            left & right(int): the searching index range is [left, right]
 
         Return:
             Tuple[int, bool]: the first element is the searched index, the second element
                 marks where the operator index is found or not.
         """
         left = 0 if (left is None or left < 0) else left
-        right = len(op_list) if (right is None or right < 0) else right
-        # The data in range [left, right) is considered.
+        right = len(op_list) - 1 if (right is None or right < 0) else right
+        ms_op_event = None
+        # The data in range [left, right] is considered.
         while right > left:
-            if op_list[left].ts > ts:
-                return left, False
-            if op_list[left].end_us < ts:
-                left += 1
+            mid = left + ((right - left) >> 1)
+            if op_list[mid].ts > ts:
+                right = mid - 1
+            elif op_list[mid].max_end_us < ts:
+                left = mid + 1
             else:
-                return left, True
-        return left, False
+                left = mid
+                break
+        if op_list[left].ts <= ts <= op_list[left].max_end_us:
+            op_list[left].children.sort(key=lambda x: x.ts)
+            children = op_list[left].children
+            matched_child = None
+            if children:
+                matched_child = self.__find_launch_op(ts, children)
+            return matched_child if matched_child else op_list[left]
+
+        return ms_op_event

@@ -1295,14 +1295,12 @@ class Profiler:
             return []
         kernel_map = {}
         for kernel in kernels:
-            stream_id = kernel.args.get("Stream Id", 0)
-            kernel_map[(kernel.name, stream_id, str(kernel.ts))] = kernel.parent
+            kernel_map[(kernel.name, str(kernel.ts))] = kernel.parent
         launch_ops = [None] * len(op_summary)
         for index, summary in enumerate(op_summary):
             ts = str(summary['Task Start Time(us)']).strip("\t")
-            stream_id = summary['Stream ID']
             name = summary['Op Name']
-            launch_op = kernel_map.get((name, stream_id, ts))
+            launch_op = kernel_map.get((name, ts))
             if not launch_op:
                 logger.error(f"Failed to get launch operator for {name}!")
                 continue

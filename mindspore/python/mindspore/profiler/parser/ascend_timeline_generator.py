@@ -519,6 +519,7 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
         task_list = []
         hardware_data_list = []
         cann_data_list = []
+        hccl_data_list = []
 
         with ThreadPoolExecutor() as pool:
 
@@ -549,7 +550,9 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             if not file_list_hccl:
                 logger.error('Could not find hccl file in %s', self._msprof_timeline_dir)
             else:
-                task_list.append(pool.submit(self._parse_hccl_data, get_newest_file(file_list_hccl)))
+                hccl_data = self._parse_hccl_data(get_newest_file(file_list_hccl))
+                timeline_data.extend(hccl_data)
+                hccl_data_list.extend(hccl_data)
 
             # get CANN
             cann_file_name = fr'{self._msprof_timeline_dir}/msprof_*.json'
@@ -564,7 +567,8 @@ class AscendTimelineGenerator(BaseTimelineGenerator):
             oprange_name = self._op_range_name.format(self._rank_id)
             fwk_file_path = fr'{self._profiling_dir}/{self._framework_dir}/{oprange_name}'
             if os.path.exists(fwk_file_path):
-                task_list.append(pool.submit(self._parse_fwk_device_data, hardware_data_list + cann_data_list))
+                msprof_side_data = hardware_data_list + cann_data_list + hccl_data_list
+                task_list.append(pool.submit(self._parse_fwk_device_data, msprof_side_data))
 
             # get overlap analysis
             overlap_file_name = fr'{self._msprof_timeline_dir}/msprof_*.json'
