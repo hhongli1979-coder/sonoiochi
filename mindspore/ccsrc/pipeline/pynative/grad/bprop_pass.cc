@@ -698,7 +698,7 @@ void PyNativePassForward::ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrLi
         MS_LOG(EXCEPTION) << "Can not find " << t.second << " in anfnode_to_variable_adjoint";
       }
       AddCNodeInputs(cnode, cnode_inputs, t.first, it->second->k_node());
-      (void)inputs_value->insert(inputs_value->begin() + SizeToLong(t.first), it->second->out_value());
+      (void)inputs_value->insert(inputs_value->begin() + SizeToLong(t.first), it->second->fn()->out_value());
     } else {
       MS_LOG(EXCEPTION) << "No scenario for " << t.second->DebugString();
     }
