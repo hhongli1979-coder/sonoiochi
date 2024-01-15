@@ -812,14 +812,13 @@ void Somas::InitCommonNodeInputs(const CNodePtr &kernel) {
       if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
         continue;
       }
-      auto index = AnfAlgo::GetInputKernelIdxByGraphIdx(kernel, i);
       size_t input_size = 0;
-      if (index >= input_size_list.size()) {
-        MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << index
+      if (i >= input_size_list.size()) {
+        MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << i
                      << " greater than the size of input_size_list: " << input_size_list.size()
                      << ", so use 0 as parameter size.";
       } else {
-        input_size = input_size_list.at(index);
+        input_size = input_size_list.at(i);
       }
       auto parameter =
         GetSomasParameter(prenode_index.first, prenode_index.second, input_size, kernel->fullname_with_scope());
@@ -1018,6 +1017,7 @@ void Somas::SummaryInputProcess(const session::KernelGraph &graph) {
 #endif
 
 void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
+  bool need_reuse_graph_output = NeedReuseGraphOutput();
   size_t count = 0;
   auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph.output());
   for (auto &output : outputs) {
@@ -1045,8 +1045,12 @@ void Somas::GraphOutputProcess(const session::KernelGraph &graph) {
       MS_EXCEPTION_IF_NULL(node);
       if (output_index <= node->output_tensors_.size()) {
         auto &tensor = node->output_tensors_[output_index];
-        tensor->aligned_size_ = 0;
-        tensor->type_ = kGraphOutput;
+        if (need_reuse_graph_output) {
+          tensor->lifelong_value_ = kLifeLongGraphEnd;
+        } else {
+          tensor->aligned_size_ = 0;
+          tensor->type_ = kGraphOutput;
+        }
         count++;
       } else {
         MS_LOG(INTERNAL_EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope()
