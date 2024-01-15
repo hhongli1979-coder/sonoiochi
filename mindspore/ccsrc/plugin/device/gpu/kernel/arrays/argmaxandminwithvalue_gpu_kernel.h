@@ -22,15 +22,21 @@
 #include <memory>
 #include <map>
 #include <functional>
-#include "mindspore/core/ops/argmax_with_value.h"
-#include "mindspore/core/ops/argmin_with_value.h"
 #include "plugin/device/gpu/kernel/gpu_kernel.h"
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/general_reduction_impl.cuh"
 namespace mindspore {
 namespace kernel {
-constexpr size_t kInputNum = 1;
+constexpr size_t kInputNum = 3;
 constexpr size_t kOutputNum = 2;
+
+#define ARG_WITH_VALUE_GPU_REG(MS_T)                   \
+  KernelAttr()                                         \
+    .AddInputAttr(MS_T)                                \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)  \
+    .AddOutputAttr(kNumberTypeInt32)                   \
+    .AddOutputAttr(MS_T)
 
 template <typename T, typename S>
 class ArgMaxAndMinWithValueGpuKernelMod : public NativeGpuKernelMod {
@@ -51,17 +57,12 @@ class ArgMaxAndMinWithValueGpuKernelMod : public NativeGpuKernelMod {
 
   std::vector<KernelAttr> GetOpSupport() override {
     static std::vector<KernelAttr> support_list = {
-      KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt8),
-      KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-      KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt8),
-      KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-      KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt16),
-      KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-      KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt16),
-      KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt32),
-      KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-      KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-      KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16)};
+      ARG_WITH_VALUE_GPU_REG(kNumberTypeInt8),    ARG_WITH_VALUE_GPU_REG(kNumberTypeInt64),
+      ARG_WITH_VALUE_GPU_REG(kNumberTypeUInt8),   ARG_WITH_VALUE_GPU_REG(kNumberTypeUInt64),
+      ARG_WITH_VALUE_GPU_REG(kNumberTypeInt16),   ARG_WITH_VALUE_GPU_REG(kNumberTypeInt32),
+      ARG_WITH_VALUE_GPU_REG(kNumberTypeUInt16),  ARG_WITH_VALUE_GPU_REG(kNumberTypeUInt32),
+      ARG_WITH_VALUE_GPU_REG(kNumberTypeFloat64), ARG_WITH_VALUE_GPU_REG(kNumberTypeFloat32),
+      ARG_WITH_VALUE_GPU_REG(kNumberTypeFloat16)};
     return support_list;
   }
 
@@ -104,7 +105,8 @@ class ArgMaxAndMinWithValueGpuKernelMod : public NativeGpuKernelMod {
     MS_EXCEPTION_IF_NULL(outputs[0]);
     auto output_shape = Convert2SizeTClipNeg(outputs[0]->GetShapeVector());
     int64_t dims = SizeToLong(shape.size());
-    axis_ = GetValue<int64_t>(primitive_->GetAttr("axis"));
+    constexpr auto kSizeIndex = 1;
+    axis_ = inputs[kSizeIndex]->GetValueWithCheck<int64_t>();
     is_zero_dim_ = (dims == 0);
 
     if (is_zero_dim_) {
