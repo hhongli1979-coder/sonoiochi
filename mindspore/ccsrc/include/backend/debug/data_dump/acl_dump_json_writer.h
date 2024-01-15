@@ -37,7 +37,7 @@ class BACKEND_EXPORT AclDumpJsonWriter {
   }
   static void Finalize() { instance_ = nullptr; }
 
-  ~AclDumpJsonWriter() = default;
+  ~AclDumpJsonWriter() { Finalize(); }
   // Parse the json file by DumpJsonParser.
   void Parse();
   // Write the parsed feilds to a new json file with acldump format.
@@ -45,11 +45,13 @@ class BACKEND_EXPORT AclDumpJsonWriter {
   std::string GetAclDumpJsonPath() { return acl_dump_json_path_; }
 
  private:
+  inline static std::shared_ptr<AclDumpJsonWriter> instance_ = nullptr;
+  inline static std::once_flag instance_mutex_;
   std::string acl_dump_json_path_ = "";
   std::string dump_base_path_ = "";
   uint32_t dump_mode_{0};
   std::vector<std::string> layer_;
   std::string dump_scene_ = "normal";
-}
+};  // class AclDumpJsonWriter
 }  // namespace mindspore
 #endif  // MINDSPORE_ACL_DUMP_JSON_WRITER_H

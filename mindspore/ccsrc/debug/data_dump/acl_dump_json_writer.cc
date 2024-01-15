@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "debug/data_dump/acl_dump_json_writer.h"
+#include "include/backend/debug/data_dump/acl_dump_json_writer.h"
 #include <string>
 #include <map>
 #include <set>
