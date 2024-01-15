@@ -238,7 +238,7 @@ bool Somas::ConfigSomas(const session::KernelGraph &graph) {
   enable_cache_ = GetEnableCacheFlag(graph);
   depend_exec_order_ = GetDependExecOrderFlag(graph);
   auto debug_config = GetDebugConfig();
-  save_debug_info_ = debug_config.first;
+  save_debug_info_ = true;
   debug_info_path_ = debug_config.second;
   streams_groups_ = GetStreamGroupInfo();
   un_reuse_node_type_.clear();

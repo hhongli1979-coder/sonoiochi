@@ -41,6 +41,7 @@
 #include "frontend/optimizer/irpass/item_dict_eliminate.h"
 #include "frontend/optimizer/irpass/merge_addn.h"
 #include "frontend/optimizer/irpass/accumulaten_eliminate.h"
+#include "frontend/optimizer/irpass/addn_eliminate.h"
 #include "frontend/optimizer/irpass/less_batch_normalization.h"
 #include "frontend/optimizer/irpass/minmax_grad.h"
 #include "frontend/optimizer/irpass/param_replace.h"
@@ -240,6 +241,8 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   virtual_dataset_eliminate_ = MakeSubstitution(std::make_shared<VirtualDatasetEliminater>(),
                                                 "virtual_dataset_eliminate", prim::kPrimVirtualDataset);
 
+  // AddN Eliminate
+  addn_eliminater_ = MakeSubstitution(std::make_shared<AddNEliminater>(), "addn_eliminater", prim::kPrimAddN);
   // Virtual Output
   virtual_output_eliminate_ =
     MakeSubstitution(std::make_shared<VirtualOutputEliminater>(), "virtual_output_eliminate", prim::kPrimVirtualOutput);
