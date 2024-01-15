@@ -1073,8 +1073,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [[1. 2. 3.]
              [4. 5. 6.]]
         """
-        Tensor_.contiguous(self)
-        return self
+        return tensor_operator_registry.get('contiguous')(self)
 
     def is_contiguous(self):
         """

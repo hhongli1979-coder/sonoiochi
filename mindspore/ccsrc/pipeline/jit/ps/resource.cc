@@ -428,6 +428,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"fold", std::string("fold")},                                      // fold()
        {"unfold", std::string("unfold")},                                  // unfold()
        {"expand", std::string("expand")},                                  // expand()
+       {"contiguous", std::string("contiguous")},                          // contiguous()
        {"cumprod", std::string("cumprod")},                                // cumprod()
        {"div", std::string("div")},                                        // div()
        {"divide", std::string("div")},                                     // divide()

@@ -34,6 +34,7 @@ from ..._checkparam import check_is_number, check_reshape_shp, check_axis_in_ran
 from ...ops import functional as F
 from ...ops import operations as P
 from ...ops import composite
+from ...ops import auto_generate
 from ...ops.operations import array_ops
 from ...ops.composite import MultitypeFuncGraph, env_get, hyper_add, \
     zeros_like, ones_like, repeat_elements
@@ -4309,6 +4310,13 @@ def frac(x):
     For details, please refer to :func:`mindspore.ops.frac`.
     """
     return F.frac(x)
+
+
+def contiguous(input):
+    r"""
+    Converts a Tensor into a continuous-memory Tensor that contains the same data as the original Tensor.
+    """
+    return auto_generate.contiguous(input)
 
 
 def argwhere(input):
