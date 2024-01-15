@@ -61,15 +61,14 @@ from mindspore import _checkparam as validator
 from mindspore._c_expression import Tensor as Tensor_
 from mindspore.ops._utils.utils import ms_arrange
 
-from mindspore.ops.auto_generate import concat_, range, scatter_nd, deepcopy
-from mindspore.ops.operations.manually_defined import tile
+from mindspore.ops.auto_generate import concat_, range, scatter_nd, deepcopy, masked_fill, diagonal
+from mindspore.ops.operations.manually_defined import tile, rank
 
 arg_max_with_value_ = P.ArgMaxWithValue()
 batch_to_space_nd_v2_ = P.BatchToSpaceNDV2()
 cast_ = P.Cast()
 diag_ = P.Diag()
 dynamic_broadcast_to_ = DynamicBroadcastTo()
-expand_ = Expand()
 expand_dims_ = P.ExpandDims()
 eye_ = P.Eye()
 fills_ = Fills()
@@ -93,7 +92,6 @@ reduce_max_ = P.ReduceMax()
 reduce_min_ = P.ReduceMin()
 reshape_ = P.Reshape()
 scalar_cast_ = P.ScalarCast()
-scalar_to_array_ = P.ScalarToArray()
 scalar_to_tensor_ = P.ScalarToTensor()
 scatter_add_ = P.ScatterAdd()
 scatter_div_ = P.ScatterDiv()
@@ -203,8 +201,11 @@ def arange(start=0, end=None, step=1, *, dtype=None):
 
     Keyword Args:
         dtype (mindspore.dtype, optional): The required data type of returned Tensor. Default: ``None`` .
-            If the value is not specified or is ``None`` , the type with the highest precision in the
-            `start`, `end`, and `step` parameters is inferred.
+            When `dtype` is not specified or ``None``:
+
+            If `start`, `end`, and `step` are all integers, the dtype of output is int64,
+
+            If `start`, `end`, and `step` contain at least one floating-point number, the dtype of output is float32.
 
     Returns:
         A 1-D Tensor, with the same type as the inputs.
@@ -241,7 +242,7 @@ def arange(start=0, end=None, step=1, *, dtype=None):
         >>> print(output)
         [12. 11. 10.  9.  8.  7.  6.  5.  4.  3.]
         >>> print(output.dtype)
-        Float64
+        Float32
     """
     if end is None:
         start, end = 0, start
@@ -5073,7 +5074,7 @@ def scalar_to_array(input_x):
     """
     The  interface is deprecated. Please use the :func:`mindspore.ops.scalar_to_tensor` instead.
     """
-    return scalar_to_array_(input_x)
+    return P.ScalarToArray()(input_x)
 
 
 def scalar_to_tensor(input_x, dtype=mstype.float32):
@@ -6316,7 +6317,8 @@ def expand(input_x, size):
     :func:`mindspore.ops.expand` will be deprecated in the future.
     Please use :func:`mindspore.ops.broadcast_to` instead.
     """
-    return expand_(input_x, size)
+    expand_op = _get_cache_prim(Expand)()
+    return expand_op(input_x, size)
 
 
 @_primexpr
@@ -7260,6 +7262,7 @@ __all__ = [
     'full',
     'full_like',
     'dyn_shape',
+    'rank',
     'arange',
     'range',
     'reshape',
@@ -7309,6 +7312,7 @@ __all__ = [
     'gather_elements',
     'gather_nd',
     'one_hot',
+    'masked_fill',
     'masked_select',
     'where',
     'narrow',
@@ -7350,6 +7354,7 @@ __all__ = [
     'expand',
     'fold',
     'unfold',
+    'diagonal',
     'diagonal_scatter',
     'lstsq',
     'mvlgamma',

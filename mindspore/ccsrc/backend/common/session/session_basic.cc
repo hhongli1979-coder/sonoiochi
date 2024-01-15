@@ -1187,8 +1187,7 @@ void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr
 
 std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendOpRunInfoPtr &op_run_info,
                                                                   const std::vector<ValuePtr> &input_values,
-                                                                  const std::vector<int64_t> &tensors_mask,
-                                                                  bool is_ascend) {
+                                                                  const std::vector<int64_t> &tensors_mask) {
   auto graph = std::make_shared<KernelGraph>();
   graph->set_graph_id(graph_sum_);
   graph_sum_++;
@@ -1238,11 +1237,7 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   }
   // set execution order
   graph->set_execution_order({cnode});
-  if (is_ascend && !is_mutable) {
-    graph->set_output(cnode);
-  } else {
-    CreateOutputNode(cnode, graph);
-  }
+  CreateOutputNode(cnode, graph);
   graph->SetInputNodes();
   auto manager = MakeManager({graph});
   if (manager != nullptr) {
@@ -1493,8 +1488,7 @@ void SessionBasic::DumpGraphs(const std::vector<KernelGraphPtr> &graphs) const {
       }
     }
     std::string final_graph = "trace_code_graph_" + std::to_string(graph->graph_id());
-    if ((json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) &&
-        context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
+    if (json_parser.e2e_dump_enabled() && context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode) {
       std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
       MS_LOG(INFO) << "Dump graph and exeorder for graph: " << graph->graph_id()
                    << "root_graph_id: " << graph->root_graph_id();

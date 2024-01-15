@@ -957,8 +957,15 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
   }
 }
 
-void MindRTBackendBase::ContiguousArgs(const VectorRef &args) {
-  auto dispatch_contiguous_task = [this](const tensor::TensorPtr &t) {
+void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
+  auto stream_id = kDefaultStreamIndex;
+  if (!graph_compiler_info.device_contexts_.empty()) {
+    auto device_context = graph_compiler_info.device_contexts_[0];
+    MS_EXCEPTION_IF_NULL(device_context);
+    stream_id = device_context->device_res_manager_->GetCurrentStreamId();
+  }
+
+  auto dispatch_contiguous_task = [stream_id, this](const tensor::TensorPtr &t) {
     MS_EXCEPTION_IF_NULL(t);
     if (t->storage_info() == nullptr) {
       return;
@@ -966,7 +973,8 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args) {
 
     GilReleaseWithCheck release_gil;
     MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << t->id();
-    RunContiguousTask(t, false);
+
+    RunContiguousTask(t, stream_id, false);
   };
 
   for (const auto &arg : args) {
@@ -989,6 +997,15 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args) {
         auto t = v->cast<tensor::TensorPtr>();
         dispatch_contiguous_task(t);
       }
+    }
+  }
+}
+
+void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_info) {
+  for (auto device_context : graph_compiler_info.device_contexts_) {
+    MS_EXCEPTION_IF_NULL(device_context);
+    if (device_context->device_res_manager_->single_op_multi_stream_enable()) {
+      device_context->device_res_manager_->SyncNotDefaultStreams();
     }
   }
 }
@@ -1017,9 +1034,9 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
   // For pynative and graph mix execution.
-
-  ContiguousArgs(args);
+  ContiguousArgs(args, graph_compiler_info);
   WaitTaskFinish();
+  WaitMultiStream(graph_compiler_info);
 
   // Run in the pynative mode.
   MS_EXCEPTION_IF_NULL(outputs);
@@ -1209,8 +1226,9 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
     auto split_tensor = std::make_shared<tensor::Tensor>(tensor_type_id, split_tensor_shape);
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-      nullptr, split_tensor_size, device_tensor->format(), device_tensor->type_id(), split_tensor_shape,
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      nullptr, split_tensor_size, kernel::GetFormatFromStrToEnum(device_tensor->format()), device_tensor->type_id(),
+      split_tensor_shape, device_context->device_context_key().device_name_,
+      device_context->device_context_key().device_id_);
     kernel_tensor->SetType(element_types[i]);
     kernel_tensor->SetShape((*tensor_shape)[i]);
 

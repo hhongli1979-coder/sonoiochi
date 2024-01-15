@@ -11,7 +11,7 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-# ============================================================================
+# =========================================================================
 """ test_tensor_slice """
 import numpy as np
 import pytest
@@ -78,6 +78,7 @@ class NetWorkSliceEllipsis(Cell):
 
 
 @pytest.mark.level0
+
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -150,6 +151,7 @@ class NetWorkReduceDimension(Cell):
 
 
 @pytest.mark.level0
+
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -305,7 +307,7 @@ class TensorItemByItem(Cell):
         return ret
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -324,9 +326,9 @@ def test_item_by_int():
     output_3d_ms_1 = net(input_3d_ms, index_np_1)
     output_3d_ms_2 = net(input_3d_ms, index_np_3)
 
-    assert np.all(output_1d_ms.asnumpy() == input_1d_np.item(index_np_1))
-    assert np.all(output_3d_ms_1.asnumpy() == input_3d_np.item(index_np_1))
-    assert np.all(output_3d_ms_2.asnumpy() == input_3d_np.item(index_np_3))
+    assert np.all(output_1d_ms == input_1d_np.item(index_np_1))
+    assert np.all(output_3d_ms_1 == input_3d_np.item(index_np_1))
+    assert np.all(output_3d_ms_2 == input_3d_np.item(index_np_3))
 
     with pytest.raises(TypeError):
         net(input_1d_ms, index_np_2)
@@ -341,7 +343,7 @@ def test_item_by_int():
         net(input_3d_ms, index_np_4)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -361,8 +363,8 @@ def test_item_by_tuple():
 
     output_1d_ms = net(input_1d_ms, index_np_1)
     output_3d_ms = net(input_3d_ms, index_np_3)
-    assert np.all(output_1d_ms.asnumpy() == input_1d_np.item(index_np_1))
-    assert np.all(output_3d_ms.asnumpy() == input_3d_np.item(index_np_3))
+    assert np.all(output_1d_ms == input_1d_np.item(index_np_1))
+    assert np.all(output_3d_ms == input_3d_np.item(index_np_3))
 
     with pytest.raises(ValueError):
         net(input_1d_ms, index_np_2)
@@ -1131,7 +1133,7 @@ class TensorAssignWithBoolTensorIndex2Error(Cell):
         return a
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -1217,7 +1219,7 @@ def test_tensor_assign_bool_index_exception():
         net4(Ta, u_scalar)
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -1239,7 +1241,7 @@ def test_tensor_slice_reduce_out_of_bounds_neg():
     assert "index -7 is out of bounds for dimension with size 6" in str(ex.value)
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
@@ -1261,7 +1263,7 @@ def test_tensor_slice_reduce_out_of_bounds_positive():
     assert "index 6 is out of bounds for dimension with size 6" in str(ex.value)
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training

@@ -35,6 +35,8 @@ namespace {
 static std::map<std::string, std::string> kMsOpNameToHcomHcclType = {
   {mindspore::kAllReduceOpName, mindspore::kHcomOpTypeAllReduce},
   {mindspore::kReduceOpName, mindspore::kHcomOpTypeReduce},
+  {mindspore::kCollectiveScatterOpName, mindspore::kHcomOpTypeScatter},
+  {mindspore::kCollectiveGatherOpName, mindspore::kHcomOpTypeGather},
   {mindspore::kAllGatherOpName, mindspore::kHcomOpTypeAllGather},
   {mindspore::kBroadcastOpName, mindspore::kHcomOpTypeBroadcast},
   {mindspore::kSendOpName, mindspore::kHcomOpTypeSend},
@@ -141,31 +143,12 @@ void HcclKernel::CalLoopSize() {
                       << hccl_kernel_input_shape_list_.size();
   }
   loop_size_ = hccl_data_type_list_.size();
-  if (hccl_kernel_input_shape_list_.size() > 1 && kernel_name_ == kAllGatherOpName && fusion >= 1) {
+  if (hccl_kernel_input_shape_list_.size() > 1 && (kernel_name_ == kAllGatherOpName) && fusion >= 1) {
     loop_size_ *= static_cast<ulong>(rank_size);
   }
   if (kernel_name_ == kReduceScatterOpName && fusion >= 1) {
     loop_size_ = hccl_kernel_output_shape_list_.size();
   }
-}
-
-void HcclKernel::CalcWorkspaceSize(const std::vector<KernelTensor *> &inputs,
-                                   const std::vector<KernelTensor *> &outputs) {
-  auto context_ptr = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context_ptr);
-
-  bool is_task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
-  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
-  // Not task sink mode.
-  if (!workspace_size_list_.empty() || hccl_data_type_list_.empty() || (!is_task_sink && mode == kGraphMode) ||
-      (mode == kPynativeMode && !is_graph_mode_)) {
-    return;
-  }
-
-  // Task sink mode.
-  workspace_size_list_.emplace_back(
-    hccl::HcclAdapter::GetInstance().CalcWorkspaceSize(primitive_, inputs, outputs, hccl_data_type_list_[0]));
-  return;
 }
 
 bool HcclKernel::CalcTypeShapeAndCount(const std::vector<KernelTensor *> &inputs,
@@ -255,8 +238,6 @@ int HcclKernel::Resize(const std::vector<KernelTensor *> &inputs, const std::vec
     }
     output_size_list_.push_back(size);
   }
-
-  CalcWorkspaceSize(inputs, outputs);
 
   return KRET_OK;
 }

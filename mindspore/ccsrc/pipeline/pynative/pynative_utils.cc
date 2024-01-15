@@ -26,10 +26,8 @@
 #include "ir/cell.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
-#include "include/common/utils/primfunc_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "pipeline/jit/ps/parse/resolve.h"
-#include "pipeline/jit/ps/parse/data_converter.h"
 #include "include/common/utils/stub_tensor.h"
 #include "frontend/expander/bprop/bprop.h"
 #include "pipeline/pynative/grad/jit/jit_grad.h"
@@ -137,6 +135,54 @@ void PlantTupleParam(const FuncGraphPtr &bprop_graph, const abstract::AbstractSe
       plant_param->set_abstract(abs_seq->elements()[i]);
       (void)make_tuple->emplace_back(plant_param);
       (void)new_param->emplace_back(plant_param);
+    }
+  }
+}
+
+void RefreshGradContiguousTensor(const FrontendOpRunInfoPtr &op_run_info, size_t index) {
+  if (op_run_info->input_unused_in_bprop[index] || op_run_info->base_op_run_info.device_target != kAscendDevice) {
+    // Input is not used in bprop, no need to contiguous.
+    // GPU/CPU contiguous tensor when convert stub node
+    return;
+  }
+
+  auto contiguous_tensor = [&op_run_info](const ValuePtr &v) -> ValuePtr {
+    const auto &tensor = v->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->storage_info() == nullptr) {
+      return nullptr;
+    }
+
+    auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, op_run_info->base_op_run_info.device_target);
+    return contiguous_op->Call(tensor);
+  };
+
+  const auto &v = op_run_info->op_grad_info->input_value[index];
+  if (v->isa<tensor::Tensor>()) {
+    const auto &new_tensor = contiguous_tensor(v);
+    if (new_tensor != nullptr) {
+      op_run_info->op_grad_info->input_value[index] = new_tensor;
+    }
+  } else if (v->isa<ValueSequence>()) {
+    const auto &vec = v->cast<ValueSequencePtr>()->value();
+    if (vec.empty() || !vec[0]->isa<tensor::Tensor>()) {
+      return;
+    }
+    // Tensor tuple need contiguous tensor.
+    bool need_refresh_tuple = false;
+    std::vector<ValuePtr> new_vec(vec.size());
+    for (size_t i = 0; i < vec.size(); i++) {
+      const auto &new_tensor = contiguous_tensor(vec[i]);
+      if (new_tensor == nullptr) {
+        new_vec[i] = vec[i];
+      } else {
+        // Not-contiguous tensor in input_value, need refresh tuple after contiguous tensor.
+        need_refresh_tuple = true;
+        new_vec[i] = new_tensor;
+      }
+    }
+    if (need_refresh_tuple) {
+      op_run_info->op_grad_info->input_value[index] = MakeValue(new_vec);
     }
   }
 }
@@ -355,7 +401,7 @@ bool Common::IsControlFlowGraph(const FuncGraphPtr &func_graph) {
   return !func_graph->func_graphs_used_total().empty();
 }
 
-ValuePtr Common::FilterSensValues(const ValuePtr &value) {
+ValuePtr Common::FilterSensValues(const ValuePtr &value, bool dict_convert_to_tuple) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>() || value->isa<tensor::COOTensor>() || value->isa<tensor::CSRTensor>()) {
     return value;
@@ -364,13 +410,16 @@ ValuePtr Common::FilterSensValues(const ValuePtr &value) {
     auto value_seq = value->cast<ValueSequencePtr>();
     MS_EXCEPTION_IF_NULL(value_seq);
     for (auto &filter_value : value_seq->value()) {
-      if (auto t = FilterSensValues(filter_value); t != nullptr) {
+      if (auto t = FilterSensValues(filter_value, dict_convert_to_tuple); t != nullptr) {
         (void)value_list.emplace_back(t);
       }
     }
     return std::make_shared<ValueTuple>(value_list);
   } else if (value->isa<ValueDictionary>()) {
-    return FilterSensValues(DataConvert::ConvertValueDictToValueTuple(value));
+    if (dict_convert_to_tuple) {
+      return FilterSensValues(DataConvert::ConvertValueDictToValueTuple(value), dict_convert_to_tuple);
+    }
+    return value;
   } else {
     MS_LOG(DEBUG) << "Value type: " << value->ToString();
     return nullptr;
@@ -632,6 +681,13 @@ ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value) {
   } else if (value->isa<stub::StubNode>()) {
     const auto &stub_node = value->cast<stub::StubNodePtr>();
     return CreateFakeValueWithoutDeviceAddress(stub_node->WaitValue());
+  } else if (value->isa<ValueDictionary>()) {
+    auto dic_v = value->cast<ValueDictionaryPtr>();
+    std::vector<std::pair<ValuePtr, ValuePtr>> key_values;
+    for (const auto &v : dic_v->value()) {
+      (void)key_values.emplace_back(v.first, CreateFakeValueWithoutDeviceAddress(v.second));
+    }
+    return std::make_shared<ValueDictionary>(key_values);
   } else {
     return value;
   }
@@ -757,6 +813,41 @@ void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position)
   tr.Commit();
 }
 
+void Common::ProcessDictParam(const FuncGraphPtr &bprop_graph, size_t position) {
+  auto bprop_params = bprop_graph->parameters();
+  auto target_param = bprop_params[position];
+  MS_EXCEPTION_IF_NULL(target_param);
+  const auto &target_abstract = target_param->abstract();
+  MS_EXCEPTION_IF_NULL(target_abstract);
+  if (!target_abstract->isa<abstract::AbstractDictionary>()) {
+    MS_LOG(EXCEPTION) << "Get wrong param " << target_abstract->ToString();
+  }
+  MS_LOG(DEBUG) << "Process tuple param " << target_abstract->ToString();
+  auto it = std::find(bprop_params.begin(), bprop_params.end(), target_param);
+  it = bprop_params.erase(it);
+  const auto &abs_dict = target_abstract->cast<abstract::AbstractDictionaryPtr>();
+  abstract::AbstractBasePtrList local_key_abs_inputs;
+  abstract::AbstractBasePtrList local_value_abs_inputs;
+  for (size_t i = 0; i < abs_dict->size(); ++i) {
+    (void)local_key_abs_inputs.emplace_back(abs_dict->elements()[i].first);
+    (void)local_value_abs_inputs.emplace_back(abs_dict->elements()[i].second);
+  }
+  auto key_param = bprop_graph->add_parameter();
+  key_param->set_abstract(std::make_shared<abstract::AbstractTuple>(local_key_abs_inputs));
+  auto value_param = bprop_graph->add_parameter();
+  value_param->set_abstract(std::make_shared<abstract::AbstractTuple>(local_value_abs_inputs));
+  auto key_it = bprop_params.insert(it, value_param);
+  (void)bprop_params.insert(key_it, key_param);
+  bprop_graph->set_parameters(bprop_params);
+  auto dict_node = bprop_graph->NewCNode({NewValueNode(prim::kPrimMakeDict), key_param, value_param});
+  dict_node->set_abstract(abs_dict);
+  auto manager = bprop_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto tr = manager->Transact();
+  (void)tr.Replace(target_param, dict_node);
+  tr.Commit();
+}
+
 void Common::FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph->used_forward_nodes().empty()) {
@@ -813,7 +904,11 @@ std::pair<std::vector<std::string>, std::vector<ValuePtr>> PyParser::GetArgsIdAn
   input_arg_id_vec.reserve(arg_size);
   input_arg_value_vec.reserve(arg_size);
   for (size_t i = 0; i < arg_size; ++i) {
-    (void)input_arg_value_vec.emplace_back(DataConvert::PyObjToValue(args[i]));
+    if (py::isinstance<py::list>(args[i])) {
+      (void)input_arg_value_vec.emplace_back(DataConvert::PyObjToValue(py::cast<py::tuple>(args[i])));
+    } else {
+      (void)input_arg_value_vec.emplace_back(DataConvert::PyObjToValue(args[i]));
+    }
     (void)input_arg_id_vec.emplace_back(Common::GetIdByValue(input_arg_value_vec.back()));
   }
   return {input_arg_id_vec, input_arg_value_vec};
@@ -838,7 +933,7 @@ void PyParser::SetPrim(const FrontendOpRunInfoPtr &op_run_info, const py::object
   op_run_info->base_op_run_info.py_prim_id_ = adapter->id();
 }
 
-static std::string BuilidPyInputTypeString(const py::object &obj) {
+std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
   if (py::isinstance<py::bool_>(obj)) {
     return "bool";
   }
@@ -934,14 +1029,6 @@ inline ValuePtr ConvertBySignature(const py::object &obj, const FrontendOpRunInf
   return nullptr;
 }
 
-inline void PrintTypeError(const ops::OpDefPtr &op_def, const py::list &op_inputs) {
-  std::vector<std::string> op_type_list;
-  for (size_t index = 0; index < op_inputs.size(); ++index) {
-    (void)op_type_list.emplace_back(BuilidPyInputTypeString(op_inputs[index]));
-  }
-  MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
-}
-
 void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs, bool stub,
                          const FrontendOpRunInfoPtr &op_run_info) {
   size_t input_size = op_inputs.size();
@@ -985,7 +1072,7 @@ void ParseOpInputByOpDef(const ops::OpDefPtr &op_def, const py::list &op_inputs,
     }
 
     if (value == nullptr) {
-      PrintTypeError(op_def, op_inputs);
+      PyParser::PrintTypeCastError(op_def, op_inputs, i);
     }
   }
 }
@@ -1212,13 +1299,16 @@ void PyBoost::UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const vector<Val
 
   // Update op run info for auto grad
   if (op_run_info->requires_grad) {
+    if (op_inputs.size() != op->input_abs().size()) {
+      MS_LOG(EXCEPTION) << "Op input size " << op_inputs.size() << " not equal to input abstract num "
+                        << op->input_abs().size() << ". Please call GenerateAbstract in Xxx::Call().";
+    }
     op_run_info->base_op_run_info.abstract = op->output_abs();
     op_run_info->op_grad_info->input_value = op_inputs;
     op_run_info->op_grad_info->input_abs = op->input_abs();
     op_run_info->op_grad_info->out_value = op_run_info->real_out;
     op_run_info->op_grad_info->out_abs = op->output_abs();
     UpdateOutputTensorGradInfo(op->outputs());
-    op->set_grad_func([op_run_info]() { DoGrad(op_run_info); });
   }
 }
 
@@ -1257,6 +1347,8 @@ void PyBoost::DoGrad(const FrontendOpRunInfoPtr &op_run_info) {
 
   PyParser::PrepareOpGradInfo(op_run_info);
   for (size_t index = 0; index < op_run_info->input_size; ++index) {
+    // Inplace input_value with contiguous tensor.
+    RefreshGradContiguousTensor(op_run_info, index);
     const ValuePtr &input_object = op_run_info->op_grad_info->input_value[index];
     DataConvert::MarkInputs(op_run_info, input_object, index, forward->grad()->top_cell());
   }
@@ -1375,6 +1467,8 @@ void DataConvert::ConvertValueTensorId(const ValuePtr &value, std::vector<std::s
     for (const auto &val : seq->value()) {
       ConvertValueTensorId(val, converted_tensor_id);
     }
+  } else if (value->isa<ValueDictionary>()) {
+    ConvertValueTensorId(ConvertValueDictToValueTuple(value), converted_tensor_id);
   }
 }
 
@@ -1556,7 +1650,7 @@ void GradCommon::GetUsedCNodeInBpropGraph(const CNodePtr &cnode, const mindspore
 }
 }  // namespace PyNativeAlgo
 
-void DispatchOp(const std::shared_ptr<FrontendTask> &task) {
+void DispatchOp(const std::shared_ptr<AsyncTask> &task) {
   auto forward_executor = PyNativeExecutor::GetInstance()->forward_executor();
   static bool need_sync = runtime::OpExecutor::NeedSync();
   if (need_sync) {

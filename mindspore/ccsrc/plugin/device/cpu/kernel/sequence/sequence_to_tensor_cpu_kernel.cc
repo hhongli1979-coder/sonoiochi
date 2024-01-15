@@ -61,7 +61,8 @@ int SeqToTensorCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   }
   auto tuple_shape = inputs[0]->GetShapeVector();
   if (tuple_shape.size() != 1 && !tuple_shape.empty()) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the input_x element must be scalar or noshape tensor";
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_
+                      << "', the input_x element must be scalar or noshape tensor, but get shape:" << tuple_shape;
   }
   return KRET_OK;
 }
@@ -82,16 +83,22 @@ bool SeqToTensorCpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &in
   return true;
 }
 
-#define ADD_TUPLE_KERNEL(x_dtype, out_dtype, in_type, out_type)                                              \
-  {                                                                                                          \
-    KernelAttr().AddInputAttr(kObjectTypeTuple, kNumberType##x_dtype).AddOutputAttr(kNumberType##out_dtype), \
-      &SeqToTensorCpuKernelMod::LaunchKernel<in_type, out_type>                                              \
+#define ADD_TUPLE_KERNEL(x_dtype, out_dtype, in_type, out_type)  \
+  {                                                              \
+    KernelAttr()                                                 \
+      .AddInputAttr(kObjectTypeTuple, kNumberType##x_dtype)      \
+      .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+      .AddOutputAttr(kNumberType##out_dtype),                    \
+      &SeqToTensorCpuKernelMod::LaunchKernel<in_type, out_type>  \
   }
 
-#define ADD_SCALAR_KERNEL(x_dtype, out_dtype, in_type, out_type)                                              \
-  {                                                                                                           \
-    KernelAttr().AddInputAttr(kObjectTypeNumber, kNumberType##x_dtype).AddOutputAttr(kNumberType##out_dtype), \
-      &SeqToTensorCpuKernelMod::LaunchKernel<in_type, out_type>                                               \
+#define ADD_SCALAR_KERNEL(x_dtype, out_dtype, in_type, out_type) \
+  {                                                              \
+    KernelAttr()                                                 \
+      .AddInputAttr(kObjectTypeNumber, kNumberType##x_dtype)     \
+      .AddOptionalInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+      .AddOutputAttr(kNumberType##out_dtype),                    \
+      &SeqToTensorCpuKernelMod::LaunchKernel<in_type, out_type>  \
   }
 
 std::vector<std::pair<KernelAttr, SeqToTensorCpuKernelMod::SeqToTensorFunc>> SeqToTensorCpuKernelMod::seq_func_list_ = {

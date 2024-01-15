@@ -355,6 +355,9 @@ constexpr auto kAttrGraphSplitGroup = "graph_split_group";
 constexpr const char kAttrNeedAllGather[] = "parallel_optimizer_allgather";
 constexpr const char kAttrNodeCloseFollowing[] = "node_close_following";
 constexpr const char kAttrNodeWithoutOutput[] = "node_without_output";
+constexpr char kAttrInputLayout[] = "input_layout";
+constexpr char kAttrKeepProb[] = "keep_prob";
+constexpr char kAttrHeadNum[] = "head_num";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -399,7 +402,6 @@ constexpr auto kFakeTensorListPos = "fake_tensor_list_pos";
 constexpr auto kChannelNameNpuLog = "_npu_log";
 
 // env key
-constexpr auto kGraphOpRun = "GRAPH_OP_RUN";
 constexpr auto kCompilerCacheEnable = "MS_COMPILER_CACHE_ENABLE";
 constexpr auto kCompilerCachePath = "MS_COMPILER_CACHE_PATH";
 
@@ -691,5 +693,8 @@ static inline uint64_t GetCurrentUSec() {
 #define SET_FLAG(value, flag) ((value) = ((value) | (flag)))
 #define TEST_FLAG(value, flag) (((value) & (flag)) == (flag))
 #define CLEAR_FLAG(value, flag) ((value) = ((value) & (~(flag))))
+
+#define _STRINGIZE(x) #x
+#define STRINGIZE(x) _STRINGIZE(x)
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_UTILS_H_

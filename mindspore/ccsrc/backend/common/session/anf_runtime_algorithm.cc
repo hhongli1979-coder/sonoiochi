@@ -909,7 +909,7 @@ std::tuple<abstract::BaseShapePtr, TypePtr, ValuePtr> AnfRuntimeAlgorithm::GetAb
     MS_EXCEPTION_IF_NULL(abs);
     shape = abs->GetShape();
     type = abs->GetType();
-    value = kValueAny;
+    value = nullptr;
   }
 
   // Insert cast pass will change the device type for some reason like CPU do not support fp16 actually,
@@ -974,7 +974,12 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
 
   // Get output kernel tensor in device address if exists.
   if (kernel_info->OutputAddrExist(output_idx)) {
-    return kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
+    const auto &kt = kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
+    if (!kt->host_info_exist()) {
+      auto [shape, type, value] = GetAbstractInfo(node, output_idx);
+      kt->SetHostInfo(shape, type, value);
+    }
+    return kt;
   }
 
   // Get output kernel tensor if exists.
@@ -1721,14 +1726,15 @@ bool AnfRuntimeAlgorithm::NodeValueIsFuncGraph(const AnfNodePtr &node) {
   return value->isa<FuncGraph>();
 }
 
-bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff(const KernelGraphPtr &graph) {
+bool AnfRuntimeAlgorithm::IsNodeSupportKernelSelectBackoff(const AnfNodePtr &node, const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(node);
   static std::string disable_kernel_backoff;
   static bool first_get_backoff_env = true;
   if (first_get_backoff_env) {
     disable_kernel_backoff = common::GetEnv(kDisableKernelBackoff);
     first_get_backoff_env = false;
   }
-  if (disable_kernel_backoff == "1") {
+  if (disable_kernel_backoff == "1" && (!common::AnfAlgo::IsTypeTransformOp(common::AnfAlgo::GetCNodeName(node)))) {
     MS_LOG(INFO) << "MS_DISABLE_KERNEL_BACKOFF has been set to turn off the kernel backoff ability.";
     return false;
   }
@@ -1736,7 +1742,7 @@ bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff(const KernelGraphPtr &grap
   if (graph == nullptr) {
     return false;
   }
-  if (graph->is_from_single_op()) {
+  if (graph->is_from_single_op() || graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     MS_LOG(INFO) << "The pynative single op does not support the kernel backoff ability for graph:"
                  << graph->graph_id();
     return false;
@@ -2231,7 +2237,7 @@ tensor::TensorPtr AnfRuntimeAlgorithm::SequenceToTensor(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(tensor);
   SetScalarToTensor(values, tensor);
   // Build the tuple shape and set into tensor.
-  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
+  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({}));
   const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), element_shape);
   tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
   return tensor;

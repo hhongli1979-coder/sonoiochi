@@ -83,7 +83,7 @@ constexpr size_t kSwitchAfterIndex = 3;
 constexpr size_t kAfterIndexInCache = 2;
 constexpr size_t kCnodeInputSizeOne = 1;
 constexpr size_t kDataInputIndex = 1;
-constexpr size_t kReturnInputSize = 2;
+constexpr size_t kInputSize2 = 2;
 constexpr size_t kMergeInputSize = 2;
 constexpr size_t kNoOpOptThreshold = 3;
 constexpr auto kHcclFusionByFusionID = 2;
@@ -327,19 +327,23 @@ bool IsOverFlowNode(const AnfNodePtr &node, const AnfNodePtr &input) {
 std::string SelectParamOriFormat(const FuncGraphManagerPtr &manager, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(manager);
   MS_EXCEPTION_IF_NULL(node);
-  std::vector<AnfNodePtr> visited;
-  const auto &nodes = manager->node_users()[node];
-  for (const auto &node_pair : nodes) {
-    if (AnfUtils::IsRealKernel(node_pair.first) && node_pair.first->isa<CNode>()) {
-      visited.emplace_back(node_pair.first);
+  std::deque<AnfNodePtr> todo{node};
+  while (!todo.empty()) {
+    auto &curr_node = todo.front();
+    todo.pop_front();
+    const auto &nodes = manager->node_users()[curr_node];
+    for (const auto &node_pair : nodes) {
+      if (IsPrimitiveCNode(node_pair.first, prim::kPrimLoad)) {
+        todo.emplace_back(node_pair.first);
+      } else if (node_pair.first->isa<CNode>()) {
+        auto visited_format = GetOpIOFormat(node_pair.first);
+        if (visited_format != kOpFormat_DEFAULT) {
+          return visited_format;
+        }
+      }
     }
   }
-
-  auto ori_format = std::any_of(visited.begin(), visited.end(),
-                                [](const AnfNodePtr &node) { return GetOpIOFormat(node) == kOpFormat_NCHW; })
-                      ? kOpFormat_NCHW
-                      : kOpFormat_DEFAULT;
-  return ori_format;
+  return kOpFormat_DEFAULT;
 }
 
 std::vector<int> GetGeTensorOrders(const mindspore::HashMap<int, int> &ge_input_to_ms_input,
@@ -1959,8 +1963,15 @@ void DfGraphConvertor::FillEmptyInputsWithNoInputOp(std::vector<Operator> *input
     if (!it->isa<CNode>()) {
       continue;
     }
+    std::string name = common::AnfAlgo::GetCNodeName(it);
+    if (name == prim::kPrimSwitch->name() || name == prim::kPrimSwitchLayer->name() ||
+        name == prim::kPrimPartial->name()) {
+      continue;
+    }
     auto adpt = FindAdapter(it, training_);
-    MS_EXCEPTION_IF_NULL(adpt);
+    if (adpt == nullptr) {
+      continue;
+    }
     if (adpt->getInputMap().empty() && adpt->getAttrInputMap().empty()) {
       auto cnode_op = op_cache_.find(it.get());
       if (cnode_op != op_cache_.end()) {
@@ -2081,9 +2092,7 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
   (void)std::transform(graph_const_inputs_.begin(), graph_const_inputs_.end(), std::back_inserter(inputs),
                        [](const OperatorPtr &x) { return *x; });
 
-  if (inputs.empty()) {
-    FillEmptyInputsWithNoInputOp(&inputs);
-  }
+  FillEmptyInputsWithNoInputOp(&inputs);
 
   MS_LOG(INFO) << "Set graph input num: " << inputs.size();
   (void)df_graph_->SetInputs(inputs);
@@ -3191,13 +3200,6 @@ void DfGraphConvertor::UpdateOpDesc(const AnfNodePtr node) {
   OperatorPtr op = Convert(node);
   MS_EXCEPTION_IF_NULL(op);
   std::string name = op->GetOpType();
-  // When IdentityN's input is Function or IdentityN, it can not find GEType mapping to MSType. There are ERROR logs
-  // that do not affect the result. So it no need to set OutputDesc of IdentityN, It can be inferred by GE. eg:
-  // MakeTuple-->MakeTuple
-  if (name == kTypeIdentityN) {
-    MS_LOG(DEBUG) << "No need set IdentityN and NoOp OpDesc, node: " << node->fullname_with_scope();
-    return;
-  }
   // NoOp has not output, so it no need to set OutputDesc.
   if (name == kTypeNoOp) {
     return;
@@ -3514,7 +3516,12 @@ void DfGraphConvertor::ConvertLoad(const CNodePtr &node) {
   auto nodes = node->inputs();
   bool need_constant = false;
   for (size_t i = 1; i < nodes.size(); ++i) {
-    if (IsPrimitiveCNode(nodes[i], prim::kPrimAllGather) || IsPrimitiveCNode(nodes[i], prim::kPrimDepend)) {
+    auto care_node = nodes[i];
+    while (IsPrimitiveCNode(care_node, prim::kPrimDepend)) {
+      care_node = care_node->cast<CNodePtr>()->input(kIndex1);
+    }
+    if (IsPrimitiveCNode(care_node, prim::kPrimAllGather) &&
+        common::AnfAlgo::IsFromParallelOptimizer(care_node->cast<CNodePtr>())) {
       need_constant = true;
     }
   }
@@ -3527,8 +3534,12 @@ void DfGraphConvertor::ConvertLoad(const CNodePtr &node) {
   }
   auto op = adpt->generate(node);
   MS_EXCEPTION_IF_NULL(op);
-  (void)op->SetAttr("no_need_constant_folding", need_constant);
-  (void)op->SetAttr("_cannot_be_deleted", need_constant);
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->CellReuseLevel() == CellReuseLevel::kNoCellReuse) {
+    (void)op->SetAttr("no_need_constant_folding", need_constant);
+    (void)op->SetAttr("_cannot_be_deleted", need_constant);
+  }
   op_cache_[node.get()] = op;
 }
 
@@ -3800,11 +3811,10 @@ void DfGraphConvertor::SetNodeAbstract(const CNodePtr &node) const {
     node->set_abstract(std::make_shared<abstract::AbstractTuple>(elem));
     return;
   }
-  if (IsPrimitiveCNode(node, prim::kPrimReturn)) {
+  if (IsPrimitiveCNode(node, prim::kPrimReturn) || IsPrimitiveCNode(node, prim::kPrimDepend)) {
     auto inputs = node->inputs();
-    if (inputs.size() < kReturnInputSize) {
-      MS_LOG(EXCEPTION) << "Return node input size " << inputs.size()
-                        << " less than 2, node: " << node->fullname_with_scope();
+    if (inputs.size() < kInputSize2) {
+      MS_LOG(EXCEPTION) << "node input size " << inputs.size() << " less than 2, node: " << node->fullname_with_scope();
     }
     auto input = inputs[1];
     MS_EXCEPTION_IF_NULL(input);

@@ -34,7 +34,6 @@
 #include "backend/common/pass/add_akg_kernel_attrs.h"
 #include "backend/common/pass/inplace_assign_for_custom_op.h"
 #include "backend/common/pass/flatten_concat_fission.h"
-#include "backend/common/pass/add_dropout_attrs.h"
 #include "backend/common/optimizer/dynamic_shape/convert_custom_op.h"
 #include "backend/common/optimizer/dynamic_shape/link_custom_op.h"
 #include "backend/common/pass/convert_unused_tuple_para_to_make_tuple.h"
@@ -59,14 +58,15 @@ PassManagerPtr GetBackendCommonOptimizationPassManagerPtr(const FuncGraphPtr &gr
   common_pm->AddPass(std::make_shared<ConvertConstInputToAttr>());
   common_pm->AddPass(std::make_shared<CustomOpConstInputToAttr>());
   // Disable const to tensor pass, ascend platform need to match the change in the future.
-  // common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  auto context = MsContext::GetInstance();
+  int execution_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE);
+  if (execution_mode == kPynativeMode) {
+    common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInput>());
+  }
   common_pm->AddPass(std::make_shared<ConvertConstInputToTensorInputForPrint>());
   common_pm->AddPass(std::make_shared<ConvertTupleOutputToMaketuple>());
   common_pm->AddPass(std::make_shared<ConvertUnusedTupleParaToMakeTuple>());
-  // Disable const to tensor pass, ascend platform need to match the change in the future.
-  // common_pm->AddPass(std::make_shared<ConvertConstScalarToTensor>());
   common_pm->AddPass(std::make_shared<FlattenConcatFission>());
-  common_pm->AddPass(std::make_shared<AddDropoutAttrs>());
   common_pm->AddPass(std::make_shared<AddInputStructuralForPyExecute>());
   common_pm->AddPass(std::make_shared<BroadcastToFusion>());
   common_pm->AddPass(std::make_shared<AddAttrToNode>());
@@ -136,31 +136,6 @@ void CommonFinalOptimization(const std::shared_ptr<session::KernelGraph> &kernel
   if (context->CanDump(kIntroductory)) {
     std::string filename = "hwopt_common_final_graph_" + std::to_string(kernel_graph->graph_id()) + ".ir";
     DumpIR(filename, kernel_graph);
-  }
-  std::string device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  int execution_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  if (device_target != kAscendDevice || execution_mode != kPynativeMode) {
-    // Here dump graphs only for Ascend pynative mode.
-    return;
-  }
-  std::string final_graph = "trace_code_graph_" + std::to_string(kernel_graph->graph_id());
-  auto &json_parser = DumpJsonParser::GetInstance();
-  if (json_parser.e2e_dump_enabled() || json_parser.async_dump_enabled()) {
-    uint32_t rank_id = GetRankId();
-    std::string root_dir = json_parser.path() + "/rank_" + std::to_string(rank_id);
-    MS_LOG(INFO) << "Dump graph and exeorder for graph: " << kernel_graph->graph_id()
-                 << "root_graph_id: " << kernel_graph->root_graph_id();
-    std::string target_dir = root_dir + "/graphs";
-    std::string cst_file_dir = GenerateDumpPath(kernel_graph->root_graph_id(), rank_id, true);
-    std::string ir_file_path = target_dir + "/" + "ms_output_" + final_graph + ".ir";
-    DumpIRProtoWithSrcInfo(kernel_graph, final_graph, target_dir, kDebugWholeStack);
-    if (!MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_MINDRT)) {
-      // Dump constant data for old runtime ascend.
-      DumpConstantInfo(kernel_graph, cst_file_dir);
-    }
-    DumpIR("trace_code_graph", kernel_graph, true, kWholeStack, ir_file_path);
-    DumpGraphExeOrder("ms_execution_order_graph_" + std::to_string(kernel_graph->graph_id()) + ".csv", root_dir,
-                      kernel_graph->execution_order());
   }
 #endif
 }

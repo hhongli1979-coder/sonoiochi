@@ -26,7 +26,7 @@ constexpr auto kProfilerNamePyboost = "pyboost";
 
 void DeviceOpRunTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
-                                     runtime::ProfilerRecorder::kNoName, false);
+                                     context_->op_run_info()->base_op_run_info.op_name, false);
   MS_EXCEPTION_IF_NULL(run_func_);
   run_func_(context_);
 }
@@ -51,6 +51,12 @@ void KernelDeviceTask::Run() {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
                                      std::string("KernelTask"), false);
   run_func_(task_type_, input_addr_list_, input_storage_list_, output_addr_list_, device_context_);
+}
+
+void PassthroughDeviceTask::Run() {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeDeviceTask,
+                                     runtime::ProfilerRecorder::kNoName, false);
+  run_func_();
 }
 }  // namespace pynative
 }  // namespace mindspore

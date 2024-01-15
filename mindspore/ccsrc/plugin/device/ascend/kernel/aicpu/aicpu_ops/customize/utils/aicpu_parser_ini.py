@@ -114,7 +114,6 @@ cust_op_lists = [
     "matrixtriangularsolve",
     "maxpool3dgradwithargmax",
     "maxpool3dwithargmax",
-    "meshgrid",
     "mul",
     "mulnonan",
     "multimarginloss",
@@ -196,7 +195,8 @@ cust_op_lists = [
     "environcreate",
     "environdestroyall",
     "environget",
-    "environset"
+    "environset",
+    "layernormgradgrad"
 ]
 
 

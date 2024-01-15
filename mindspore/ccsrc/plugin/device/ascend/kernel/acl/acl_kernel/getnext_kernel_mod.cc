@@ -19,6 +19,7 @@
 #include "include/backend/data_queue/data_queue_mgr.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "ops/structure_op_name.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,17 +32,12 @@ bool GetNextAclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const 
   converter_->ResizeAclOpInputs(primitive_);
   converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_);
   converter_->ConvertInputToAclAttr(inputs, kernel_name_);
-  if (transform::AclHelper::IsPrintDebugString()) {
-    ms_attr_str_.clear();
-    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, &ms_attr_str_);
-  } else {
-    converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, nullptr);
-  }
   converter_->ProcessRunnerSpecialInfo(kernel_name_, output_params_);
   return true;
 }
 
 int GetNextAclKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  GilReleaseWithCheck gil_release;
   GetInputInfo(inputs);
 
   auto wingman_queue = device::GetTdtWingManQueue(primitive_);

@@ -134,6 +134,18 @@ def generate_create_input_address(need_malloc_tensors):
     return create_input_address
 
 
+def generate_tensor_cpu_cast_input_code(call_args_with_tensor, call_tensors):
+    cast_input = ""
+    real_call_args_tensor = call_args_with_tensor.copy()
+    for i, tensor in enumerate(call_args_with_tensor):
+        if real_call_args_tensor[i] in call_tensors:
+            cast_input += f'const auto &real_{tensor} = PyBoostUtils::CastTensor({tensor}, ' \
+                          f'select_kernel.input_type()[{i}].dtype, "CPU");\n'
+            real_call_args_tensor[i] = "real_" + real_call_args_tensor[i]
+
+    return cast_input, real_call_args_tensor
+
+
 def generate_pyboost_op_source_code(work_path, op_proto, template_paths, converter):
     """ generate_pyboost_op_source_code """
     # PyBoost source generate
@@ -195,6 +207,8 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                                          input=converter.call_args[0])
             customize_include = "#include \"mindspore/core/ops/view/{}_strides_calc.h\"".format(proto_operator_name)
         else:
+            cast_input_code, real_call_args_tensor = generate_tensor_cpu_cast_input_code(
+                converter.call_args_with_tensor, call_args_tensor)
             if is_ascend and is_cube(op_proto.class_name):
                 get_cube_math_type = f'// cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION\n'
                 get_cube_math_type += "auto cube_math_type = GetCubeMathType();"
@@ -202,6 +216,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
             aclnn_name = AclnnUtils.get_aclnn_interface(op_name_str)
             if converter.inplace_process != '':
                 real_output = ''
+            customize_include = '#include "ops/auto_generate/gen_ops_primitive.h"'
 
             call_impl = call_tpl.replace(aclnn_name=aclnn_name,
                                          call_args=converter.call_args,
@@ -218,7 +233,10 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
                                          real_call_args=converter.call_args_after_convert,
                                          return_values=converter.call_func_outputs,
                                          outputs=real_output,
-                                         inplace_process=converter.inplace_process)
+                                         inplace_process=converter.inplace_process,
+                                         cast_input_code=cast_input_code,
+                                         real_call_args_tensor=real_call_args_tensor,
+                                         class_name=op_proto.class_name)
 
         pyboost_op_source_str = src_tpl.replace(op_name=op_name_str,
                                                 operator_name=operator_name,
@@ -651,6 +669,27 @@ class OpTemplateConverter:
             value_tuple_convert.insert(0, '// ValueTuple to std::vector\n')
         return call_args_after_convert, value_tuple_convert, const_number_convert
 
+def delete_residual_files(work_path, all_op_names, code_generate_path_list):
+    """
+    Delete residual files.
+    """
+    low_all_op_names = [item.lower() for item in all_op_names]
+    code_generate_path_list.append("mindspore/ccsrc/kernel/pyboost/auto_generate/")
+    for code_generate_path in code_generate_path_list:
+        all_files_name = []
+        code_generate_path = os.path.join(work_path, code_generate_path)
+        if os.path.exists(code_generate_path):
+            all_files_name = os.listdir(code_generate_path)
+        all_registered_op = set(item.split(".")[0].replace("_", "") for item in all_files_name)
+        need_clean_op = all_registered_op - set(low_all_op_names)
+        for file in all_files_name:
+            if file == "op_register.cc":
+                continue
+            for clean_name in need_clean_op:
+                judge_file = file.replace("_", "")
+                if judge_file.startswith(clean_name):
+                    file_path = os.path.join(code_generate_path, file)
+                    os.remove(file_path)
 
 def generate_pyboost_op_cpp_code(work_path, yaml_data):
     """
@@ -682,6 +721,7 @@ def generate_pyboost_op_cpp_code(work_path, yaml_data):
                                      functional_name, call_args_with_types, cpp_func_return)
         generate_pyboost_op_header_code(header_data)
         generate_pyboost_op_source_code(work_path, op_proto, template_paths, converter)
+    delete_residual_files(work_path, all_op_names, template_paths.code_generate_path)
     generate_pyboost_op_register_source_code(work_path, all_op_names, all_functional_names)
 
 
@@ -718,7 +758,7 @@ def gen_pyboost_inner_prim(work_path, op_yaml_data):
         for arg_name, arg_info in args.items():
             arg_handler = arg_info.get('arg_handler')
             input_arg = arg_name
-            if arg_handler is not None and arg_handler != 'dtype_to_enum':
+            if arg_handler is not None and arg_handler != 'dtype_to_type_id':
                 process_func += f"""converted_{arg_name} = {arg_handler}({arg_name})\n"""
                 input_arg = 'converted_' + arg_name
             input_args.append(input_arg)
@@ -770,7 +810,7 @@ def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
             init_value = arg_info.get('init')
             arg_handler = arg_info.get('arg_handler')
             input_arg = arg_name
-            if arg_handler is not None and arg_handler != 'dtype_to_enum':
+            if arg_handler is not None and arg_handler != 'dtype_to_type_id':
                 input_arg = 'converted_' + arg_name
             if init_value is None:
                 default_key = 'default'

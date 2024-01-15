@@ -444,7 +444,7 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensors(const std::shared_
     if (workspace_size < workspace_sizes.size()) {
       for (size_t i = workspace_size; i < workspace_sizes.size(); ++i) {
         auto kernel_tensor = std::make_shared<KernelTensor>(
-          nullptr, workspace_sizes[i], "", kTypeUnknown, ShapeVector(),
+          nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
           device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
         auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
         MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel)
@@ -491,9 +491,9 @@ std::vector<kernel::KernelTensor *> GetWorkspaceKernelTensorsDynamic(
   std::vector<kernel::KernelTensor *> workspaces;
   workspaces.reserve(workspace_sizes.size());
   for (size_t i = 0; i < workspace_sizes.size(); ++i) {
-    auto kernel_tensor = std::make_shared<KernelTensor>(nullptr, workspace_sizes[i], "", kTypeUnknown, ShapeVector(),
-                                                        device_context->device_context_key().device_name_,
-                                                        device_context->device_context_key().device_id_);
+    auto kernel_tensor = std::make_shared<KernelTensor>(
+      nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
+      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(device_address);
     if (device_address->GetPtr() == nullptr &&
@@ -587,12 +587,18 @@ device::DeviceAddressPtr CreateTensorDeviceAddressWithTensorAndCachedInfo(
 
   // Update shape and size for cached device address.
   cached_device_address->set_host_shape(shape);
-  cached_device_address->kernel_tensor()->SetShapeVector(shape);
-  cached_device_address->SetSize(tensor_size);
 
   // Create new device address from cached device device address.
   const auto &kernel_tensor = cached_device_address->kernel_tensor();
   MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (!kernel_tensor->host_info_exist()) {
+    // Host info is nullptr, need to set host info.
+    kernel_tensor->SetHostInfo(std::make_shared<abstract::TensorShape>(tensor->shape()),
+                               std::make_shared<TensorType>(tensor->Dtype()), nullptr);
+  }
+  kernel_tensor->SetShapeVector(shape);
+  cached_device_address->SetSize(tensor_size);
+
   auto new_kernel_tensor = kernel_tensor->CloneKernelTensor();
   MS_EXCEPTION_IF_NULL(new_kernel_tensor);
   new_kernel_tensor->set_device_ptr(nullptr);
@@ -629,7 +635,14 @@ void UpdateTensorCache(const DeviceContext *device_context, const device::Device
                                                       cached_device_address->type_id(), 0);
   cached_device_address->SetSize(size);
   cached_device_address->set_host_shape(tensor->shape());
-  cached_device_address->kernel_tensor()->SetShapeVector(tensor->shape());
+  const auto &kernel_tensor = cached_device_address->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (!kernel_tensor->host_info_exist()) {
+    // Host info is nullptr, need to set host info.
+    kernel_tensor->SetHostInfo(std::make_shared<abstract::TensorShape>(tensor->shape()),
+                               std::make_shared<TensorType>(tensor->Dtype()), nullptr);
+  }
+  kernel_tensor->SetShapeVector(tensor->shape());
   cached_device_address->set_ptr(input_device_address->GetMutablePtr());
 }
 
@@ -835,6 +848,7 @@ void UpdateOutputAddressForRef(const OpCompilerInfoPtr &op_compiler_info,
     output_address->set_from_mem_pool(input_address->from_mem_pool());
     output_address->set_from_persistent_mem(input_address->from_persistent_mem());
     output_address->set_host_shape(input_address->host_shape());
+    DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(output_address, ref_node, output_index);
     output_address->kernel_tensor()->SetShapeVector(input_address->host_shape());
 
     for (size_t index = 0; index < op_compiler_info->outputs_.size(); ++index) {
@@ -950,7 +964,7 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
     AllocateOutputMemory(execute_kernel.outputs_device_address_, device_context, &alloc_output_device_address);
 
     // Launch kernel
-    const size_t stream_id = AnfAlgo::GetStreamId(kernel);
+    const size_t stream_id = op_run_info->base_op_run_info.stream_id;
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(true));
     if (!device_context->GetKernelExecutor(true)->LaunchKernel(kernel, input_kernel_tensors, workspace_kernel_tensors,
@@ -978,7 +992,8 @@ void LaunchKernelsDynamic(const pynative::OpCompilerInfoPtr &op_compiler_info,
   ReleaseCacheInfo(op_compiler_info, ref_node);
 }
 
-void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
+void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
+                   const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
@@ -1017,7 +1032,7 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
       MS_LOG(EXCEPTION) << "Malloc for kernel output failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
 
-    const size_t stream_id = AnfAlgo::GetStreamId(node);
+    const size_t stream_id = op_run_info->base_op_run_info.stream_id;
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetKernelExecutor(true));
     if (!device_context->GetKernelExecutor(false)->LaunchKernel(node, inputs, workspaces, outputs, stream_id)) {
@@ -1062,9 +1077,9 @@ void UpdateDeviceAddress(const KernelGraphPtr &graph, const std::vector<tensor::
 }
 
 void RunSingleOpGraph(const KernelGraphPtr &graph, const std::vector<tensor::TensorPtr> &input_tensors,
-                      const device::DeviceContext *device_context) {
+                      const device::DeviceContext *device_context, const session::BackendOpRunInfoPtr &op_run_info) {
   CopyDataToDevice(graph, input_tensors, device_context);
-  LaunchKernels(graph, device_context);
+  LaunchKernels(graph, device_context, op_run_info);
 }
 
 void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const OpCompilerInfoPtr &op_compiler_info,
@@ -1075,11 +1090,11 @@ void RunSingleOpDynamic(const session::BackendOpRunInfoPtr &op_run_info, const O
 void LaunchKernelTask(const pynative::KernelTaskType &task_type, DeviceContext *device_context,
                       const device::DeviceAddressPtrList &input_addr_list,
                       const TensorStorageInfoPtrList &input_storage_list,
-                      const device::DeviceAddressPtrList &output_addr_list) {
+                      const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start, task_type:" << task_type;
   if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(task_type, input_addr_list, input_storage_list,
-                                                                   output_addr_list)) {
+                                                                   output_addr_list, stream_id)) {
     MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << task_type;
   }
   MS_LOG(DEBUG) << "End";

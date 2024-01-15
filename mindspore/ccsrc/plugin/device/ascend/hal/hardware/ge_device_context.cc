@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_device_context.h"
 #include <tuple>
 #include <algorithm>
+#include <sstream>
 #include <map>
 #include <set>
 #include "include/transform/graph_ir/types.h"
@@ -26,6 +27,7 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "include/backend/debug/profiler/profiling.h"
@@ -34,11 +36,8 @@
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 #include "mindspore/core/utils/file_utils.h"
-#include "toolchain/adx_datadump_server.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
-#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
 #include "acl/acl_base.h"
-#include "runtime/config.h"
 
 namespace mindspore {
 namespace device {
@@ -126,16 +125,12 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
 RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  // PyNative is only support ACL now on 910B.
-  if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    auto enable_ge = common::GetEnv("MS_PYNATIVE_GE");
-    return enable_ge == "1" ? RunMode::kGraphMode : RunMode::kKernelMode;
-  }
   if (IsDynamicShapeFuncGraph(func_graph)) {
     MS_LOG(INFO) << "dynamic shape default RunMode::kKernelMode";
     return RunMode::kKernelMode;
   }
-  if (common::GetEnv("GRAPH_OP_RUN") == "1") {
+
+  if (context->IsKByKExecutorMode()) {
     MS_LOG(INFO) << "RunMode::kKernelMode";
     return RunMode::kKernelMode;
   } else {
@@ -171,9 +166,7 @@ void GeDeviceContext::Initialize() {
   device_res_manager_->Initialize();
 
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
-  int32_t is_heterogenous = 0;
-  (void)rtGetIsHeterogenous(&is_heterogenous);
-  ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, is_heterogenous == 1);
+  ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   InitGe(ms_context);
 
   if (IsEnableRefMode()) {
@@ -414,6 +407,8 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   // enable deterministic
   (*ge_options)[::ge::DETERMINISTIC] = ms_context_ptr->get_param<std::string>(MS_CTX_DETERMINISTIC) == "ON" ? "1" : "0";
   UseOpDebugConfig(ge_options);
+
+  SetPassthroughGeOptions(true, ge_options);
 }
 
 void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_options) const {
@@ -571,6 +566,36 @@ DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
   return deprecated_interface_.get();
 }
 
+uint32_t GeDeviceContext::GetDeviceCount() {
+  uint32_t device_count = 0;
+  auto ret = aclrtGetDeviceCount(&device_count);
+  if (ret != ACL_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount, ret[" << static_cast<int>(ret) << "]";
+  }
+  return device_count;
+}
+
+std::string GeDeviceContext::GetDeviceName(uint32_t) {
+  const char *name = aclrtGetSocName();
+  std::string device_name = (name == nullptr) ? "" : name;
+  return device_name;
+}
+
+AscendDeviceProperties GeDeviceContext::GetDeviceProperties(uint32_t) {
+  AscendDeviceProperties device_properties;
+  const char *name = aclrtGetSocName();
+  device_properties.name = (name == nullptr) ? "" : name;
+
+  size_t free_size{0}, total_size{0};
+  auto ret = aclrtGetMemInfo(ACL_HBM_MEM, &free_size, &total_size);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Failed get memory info for current device. Error number: " << ret;
+  }
+  device_properties.total_memory = total_size;
+  device_properties.free_memory = free_size;
+  return device_properties;
+}
+
 MS_REGISTER_DEVICE(kAscendDevice, GeDeviceContext);
 #ifdef WITH_BACKEND
 namespace {
@@ -616,6 +641,27 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
   SetContextSocVersion(ctx);
 });
 #endif
+
+// Register functions to _c_expression so python hal module could call Ascend device interfaces.
+void PybindAscendStatelessFunc(py::module *m) {
+  MS_EXCEPTION_IF_NULL(m);
+  (void)py::class_<AscendDeviceProperties>(*m, "AscendDeviceProperties")
+    .def_readonly("name", &AscendDeviceProperties::name)
+    .def_readonly("total_memory", &AscendDeviceProperties::total_memory)
+    .def_readonly("free_memory", &AscendDeviceProperties::free_memory)
+    .def("__repr__", [](const AscendDeviceProperties &p) {
+      std::ostringstream s;
+      s << "AscendDeviceProperties(name='" << p.name << "', total_memory=" << p.total_memory / (1024 * 1024)
+        << "MB, free_memory=" << p.free_memory / (1024 * 1024) << "MB)";
+      return s.str();
+    });
+  (void)m->def("ascend_get_device_count", &GeDeviceContext::GetDeviceCount, "Get Ascend device count.");
+  (void)m->def("ascend_get_device_name", &GeDeviceContext::GetDeviceName,
+               "Get Ascend device name of specified device id.");
+  (void)m->def("ascend_get_device_properties", &GeDeviceContext::GetDeviceProperties,
+               "Get Ascend device properties of specified device id.");
+}
+REGISTER_DEV_STATELESS_FUNC_CB(kAscendDevice, PybindAscendStatelessFunc);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

@@ -100,12 +100,23 @@ pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_t
 void SetAclOpPrecisionMode() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
+
+  auto precision_mode = ms_context->get_param<std::string>(MS_CTX_PRECISION_MODE);
+  if (precision_mode.empty()) {
+    precision_mode = (transform::AclUtil::KeepOriginDType() == 1) ? "must_keep_origin_dtype" : "allow_fp32_to_fp16";
+  }
+  MS_LOG(INFO) << "Set aclop PRECISION_MODE: " << precision_mode;
+  auto ret = aclSetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, precision_mode.c_str());
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Acl set precision mode failed! Error flag is " << ret;
+  }
+
   auto op_precision_mode = ms_context->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
   if (op_precision_mode.empty()) {
     return;
   }
-  MS_LOG(INFO) << "Set ACL_OP_PRECISION_MODE: " << op_precision_mode;
-  auto ret = aclSetCompileopt(aclCompileOpt::ACL_OP_PRECISION_MODE, op_precision_mode.c_str());
+  MS_LOG(INFO) << "Set aclop OP_PRECISION_MODE: " << op_precision_mode;
+  ret = aclSetCompileopt(aclCompileOpt::ACL_OP_PRECISION_MODE, op_precision_mode.c_str());
   if (ret != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set op precision mode failed! Error flag is " << ret;
   }
@@ -116,12 +127,18 @@ void GeKernelExecutor::Initialize() {
   if (initialized_) {
     return;
   }
+  auto ret = aclInit(nullptr);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "Call aclInit failed. Error flag is " << ret;
+  }
+  MS_LOG(INFO) << "Call aclInit successfully.";
   MS_EXCEPTION_IF_NULL(device_context_);
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
   // not check graph executor, may use in ascend device context
   SetAclOpPrecisionMode();
+  transform::AclUtil::SetDeterministic();
   initialized_ = true;
 }
 
@@ -166,7 +183,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
       device::ascend::HandleKernelSelectFailure(kernel_graph, kernel, failure_info);
     }
   }
-  if (!kernel_graph->is_from_single_op()) {
+  if (!kernel_graph->is_from_single_op() && !kernel_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     kernel_graph->SetKernelObjectTypesForUnrealNodes();
   }
 
@@ -322,8 +339,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
 bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_type,
                                          const device::DeviceAddressPtrList &input_addr_list,
                                          const TensorStorageInfoPtrList &input_storage_list,
-                                         const device::DeviceAddressPtrList &output_addr_list) const {
-  auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+                                         const device::DeviceAddressPtrList &output_addr_list,
+                                         const size_t &stream_id) const {
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(stream);
 
   auto task_context = std::make_shared<pynative::KernelTaskContext>(device_context_, input_addr_list,
                                                                     input_storage_list, output_addr_list, stream);

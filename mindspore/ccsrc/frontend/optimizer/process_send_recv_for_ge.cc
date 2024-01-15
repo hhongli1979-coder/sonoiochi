@@ -42,11 +42,21 @@ std::string GetNotCutEnv() {
 }
 
 bool IsCommOps(const AnfNodePtr &node) {
-  static const PrimitiveSet kCommunicationOpsPrim = {
-    prim::kPrimSend,      prim::kPrimReceive,          prim::kPrimAllReduce,          prim::kPrimReduce,
-    prim::kPrimAllGather, prim::kPrimReduceScatter,    prim::kPrimAllToAll,           prim::kPrimAllSwap,
-    prim::kPrimAllToAllv, prim::kPrimNeighborExchange, prim::kPrimNeighborExchangeV2, prim::kPrimNeighborExchangeV2Grad,
-    prim::kPrimBarrier};
+  static const PrimitiveSet kCommunicationOpsPrim = {prim::kPrimSend,
+                                                     prim::kPrimReceive,
+                                                     prim::kPrimAllReduce,
+                                                     prim::kPrimReduce,
+                                                     prim::kPrimAllGather,
+                                                     prim::kPrimReduceScatter,
+                                                     prim::kPrimAllToAll,
+                                                     prim::kPrimAllSwap,
+                                                     prim::kPrimAllToAllv,
+                                                     prim::kPrimNeighborExchange,
+                                                     prim::kPrimNeighborExchangeV2,
+                                                     prim::kPrimNeighborExchangeV2Grad,
+                                                     prim::kPrimBarrier,
+                                                     prim::kPrimCollectiveScatter,
+                                                     prim::kPrimCollectiveGather};
   return IsOneOfPrimitiveCNode(node, kCommunicationOpsPrim) && GetNotCutEnv() != "2";
 }
 
@@ -320,8 +330,7 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
   if (!is_enable_ge || no_cell_reuse) {
     return;
   }
-  const bool graph_op_run = common::GetEnv("GRAPH_OP_RUN") == "1";
-  if (graph_op_run) {
+  if (context->IsKByKExecutorMode()) {
     return;
   }
   auto parallel_context = parallel::ParallelContext::GetInstance();
