@@ -103,6 +103,6 @@ def test_roll_exception_2():
     shifts = ()
     axis = 0
     try:
-        _ = ms.ops.roll_(input_x, shifts, dims=axis)
+        _ = ms.ops.roll(input_x, shifts, dims=axis)
     except TypeError:
         assert True
