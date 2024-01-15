@@ -23,6 +23,7 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/auto_mem_offload.h"
+#include "runtime/device/device_address_utils.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
@@ -375,32 +376,15 @@ void DataPrepareActor::UpdateDynamicShape(const AnfNodePtr &input_node, const Te
   if (!input_param->has_dynamic_shape()) {
     return;
   }
-  std::vector<TypeId> types = {common::AnfAlgo::GetOutputInferDataType(input_node, 0)};
-  std::vector<ShapeVector> shapes = {input_tensor->shape()};
 
-  // Updata shape to input nodes could be deleted and replaced by update KernelTensor's shape after adapt dynamic
-  // sequence case.
-  // If the shape of the tensor exists and is a tuple shape, it means that the tensor is a tuple type,
-  // and it needs to be restored the shape to tuple type when infer shape.
-  if (input_tensor->base_shape_ptr() != nullptr && input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>()) {
-    MS_LOG(DEBUG) << "trans to scalar abs for node:" << input_node->fullname_with_scope()
-                  << " shape:" << input_tensor->base_shape_ptr()->ToString()
-                  << " abs:" << (input_node->abstract() == nullptr ? "nullptr" : input_node->abstract()->ToString());
-    shapes = BaseShapeToShapeVector(input_tensor->base_shape_ptr());
-    types = std::vector(shapes.size(), input_tensor->data_type());
-    common::AnfAlgo::SetScalarTupleOutputInferType(types, shapes, input_node);
-  } else {
-    // In runtime, the dynamic len tag should be removed.
-    common::AnfAlgo::SetOutputInferTypeAndShape(types, shapes, input_node.get(), true);
-  }
-
-  // Update kernel tensor shape and type by abstract.
-  const auto &abstract = input_node->abstract();
-  MS_EXCEPTION_IF_NULL(abstract);
+  MS_LOG(DEBUG) << "Update dynamic shape for parameter:" << input_param->DebugString();
   const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(input_node, 0);
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
-  output_kernel_tensor->SetType(abstract->GetType());
-  output_kernel_tensor->SetShape(abstract->GetShape());
+  if (input_tensor->base_shape_ptr() == nullptr || (!input_tensor->base_shape_ptr()->isa<abstract::SequenceShape>())) {
+    output_kernel_tensor->SetShape(input_tensor->ToAbstract()->GetShape());
+    return;
+  }
+  output_kernel_tensor->SetShape(input_tensor->base_shape_ptr());
 }
 
 namespace {
@@ -467,6 +451,7 @@ void DataPrepareActor::UpdateDeviceAddressForDataNode(const AnfNodePtr &input_no
   // Assign tensor address to input data node and set `ref_count` to `SIZE_MAX` for avoiding clean.
   (void)address_modified_input_nodes_.insert(input_node.get());
   tensor_address->set_flag(device_address->flag());
+  DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(tensor_address, input_node, 0);
   AnfAlgo::SetOutputAddr(tensor_address, 0, input_node.get());
   MS_LOG(DEBUG) << "Update device address of " << input_node->DebugString() << " to " << tensor_address.get()
                 << ", kernel tensor addr:" << tensor_address->kernel_tensor().get();
@@ -1070,6 +1055,7 @@ void DataPrepareActor::PrepareDataForWeightNode(const AnfNodePtr &backend_node, 
       } else {
         (void)address_modified_input_nodes_.insert(backend_node.get());
         host_tensor_address->set_flag(device_tensor->flag());
+        DeviceAddressUtils::UpdateDeviceAddressHostInfoByNode(host_tensor_address, backend_node, 0);
         AnfAlgo::SetOutputAddr(host_tensor_address, 0, backend_node.get());
       }
     }

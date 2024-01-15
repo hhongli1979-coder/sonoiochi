@@ -472,6 +472,8 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
     device_address->set_is_view(true);
     return;
   }
+
+  MS_LOG(DEBUG) << "Start";
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {op_run_info->base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
@@ -480,7 +482,7 @@ void ForwardExecutor::CreateDeviceAddressForViewInput(const FrontendOpRunInfoPtr
   auto address_size = GetTypeByte(TypeIdToType(input_tensor->data_type())) * SizeOf(input_tensor->shape());
 
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    nullptr, address_size, kOpFormat_DEFAULT, input_tensor->data_type(), input_tensor->shape(),
+    nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
   kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));

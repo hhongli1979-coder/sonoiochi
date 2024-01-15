@@ -1044,7 +1044,12 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
 
   // Get output kernel tensor in device address if exists.
   if (kernel_info->OutputAddrExist(output_idx)) {
-    return kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
+    const auto &kt = kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
+    if (!kt->host_info_exist()) {
+      auto [shape, type, value] = GetAbstractInfo(node, output_idx);
+      kt->SetHostInfo(shape, type, value);
+    }
+    return kt;
   }
 
   // Get output kernel tensor if exists.
@@ -2302,7 +2307,7 @@ tensor::TensorPtr AnfRuntimeAlgorithm::SequenceToTensor(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(tensor);
   SetScalarToTensor(values, tensor);
   // Build the tuple shape and set into tensor.
-  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
+  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({}));
   const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), element_shape);
   tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
   return tensor;
