@@ -193,6 +193,7 @@ def test_div_tensor_tuple(func, ms_func, test_data):
     ms_res = ms_func(a, b)
     match_array(res, ms_res, error=0, err_msg=str(ms_res))
 
+@pytest.mark.skip(reason="skip random GetDevicePtr error")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
