@@ -2398,13 +2398,22 @@ static void CheckpointStrategy(const std::vector<AnfNodePtr> &all_nodes, const F
     OperatorInfoPtr operator_info = cnode->user_data<OperatorInfo>();
     if (operator_info) {
       MS_LOG(WARNING) << "#######CheckpointStrategy , operator_info->name(): "<< operator_info->name();
-      if (operator_info->name().find(RESHAPEINFO) != std::string::npos) {
-        MS_LOG(WARNING) << "#######CheckpointStrategy , should reshape skipped: ";
-        // continue;
-      }
       std::string strategy_key_name = prim->name() + "_" + param_name;
       MS_LOG(WARNING) << "#######CheckpointStrategy strategy_key_name: "<< strategy_key_name;
-      stra_map[strategy_key_name] = operator_info->strategy();
+
+      StrategyPtr stra;
+      if (operator_info->name().find(RESHAPEINFO) != std::string::npos) {
+        auto reshape_info = std::dynamic_pointer_cast<ReshapeInfo>(operator_info);
+        stra = reshape_info-> get_input_shard_strategy();
+        if (stra == nullptr) {
+          MS_LOG(WARNING) << "#######CheckpointStrategy , should reshape skipped: ";
+          continue;
+        }
+      } else {
+        stra = operator_info->strategy();
+      }
+      stra_map[strategy_key_name] = stra;
+
       for (auto param_name_pair : param_names) {
         MS_LOG(WARNING) << "#######CheckpointStrategy tensor_info_map key name: "<< param_name_pair.first;
         tensor_info_map[param_name_pair.first] = param_name_pair.second->user_data<TensorLayout>();
