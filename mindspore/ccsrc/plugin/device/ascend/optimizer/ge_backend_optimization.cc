@@ -20,8 +20,6 @@
 #include <string>
 #include "backend/common/pass/dropout_gen_mask_fusion.h"
 #include "backend/common/pass/common_subexpression_elimination.h"
-#include "backend/common/pass/eliminate_redundant_op.h"
-#include "backend/common/pass/merge_transdata.h"
 #include "backend/common/pass/erase_visit_attr.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/debug/dump_proto.h"
@@ -223,9 +221,7 @@ void GEAfterInlineOptimize(const KernelGraphPtr &kernel_graph) {
   auto after_inline_pm = std::make_shared<PassManager>("after_inline_pm");
   after_inline_pm->AddPass(std::make_shared<DropoutGenMaskFusion>());
   after_inline_pm->AddPass(std::make_shared<CommonSubexpressionElimination>());
-  after_inline_pm->AddPass(std::make_shared<EliminateRedundantOp>());
   after_inline_pm->AddPass(std::make_shared<EliminateMaketupleGetitem>());
-  after_inline_pm->AddPass(std::make_shared<MergeTransData>());
   optimizer->AddPassManager(after_inline_pm);
   (void)optimizer->Optimize(kernel_graph);
   kernel_graph->SetExecOrderByDefault();
