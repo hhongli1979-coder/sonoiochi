@@ -15,5 +15,4 @@
 import os
 
 
-os.environ['MS_ENABLE_GE'] = '1'
 os.environ['MS_DEV_FORCE_ACL'] = '1'

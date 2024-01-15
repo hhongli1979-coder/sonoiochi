@@ -269,12 +269,6 @@ void GetOutputBuildInfo(const AnfNodePtr &node, const size_t output_num, const A
   }
 }
 
-void SetOutputIdentityFlag(const AnfNodePtr &node, const std::vector<std::string> &output_formats) {
-  if (common::GetEnv("MS_DEV_FORCE_ACL") != "1" && AclHelper::NeedIdentityFlag(output_formats)) {
-    common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
-  }
-}
-
 void RefreshRefFormat(const std::unordered_map<size_t, size_t> &ref_map, const std::vector<std::string> &input_formats,
                       std::vector<std::string> *output_formats) {
   if (ref_map.empty()) {
@@ -542,7 +536,6 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
       } else {
         output_formats->assign(input_formats->begin(), input_formats->end());
       }
-      SetOutputIdentityFlag(node, *output_formats);
     }
 
     if (!special_inputs.empty()) {
@@ -555,7 +548,6 @@ void AclHelper::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   auto acl_info = AclAdapterManager::GetInstance().GetOpInfo(op_type);
   GetInputBuildInfo(node, input_num, acl_info, info, input_formats, input_reshape_types);
   GetOutputBuildInfo(node, output_num, acl_info, *input_formats, output_formats);
-  SetOutputIdentityFlag(node, *output_formats);
   RefreshRefFormat(info->GetRefMappingInfo(), *input_formats, output_formats);
 }
 

@@ -18,7 +18,6 @@ BASE_PATH=$(cd "$(dirname $0)"; pwd)
 rm -rf ${BASE_PATH}/while_by_cell_list_in_while
 mkdir ${BASE_PATH}/while_by_cell_list_in_while
 export PYTHONPATH=${BASE_PATH}/:$PYTHONPATH
-export MS_ENABLE_GE=1
 export MS_DEV_FORCE_ACL=1
 unset SLOG_PRINT_TO_STDOUT
 cd ${BASE_PATH}/while_by_cell_list_in_while
@@ -27,7 +26,6 @@ env > env.log
 python ../run_while_by_cell_list_in_while.py > test_while_by_cell_list_in_while.log 2>&1 &
 process_pid=`echo $!`
 wait ${process_pid}
-unset MS_ENABLE_GE
 unset MS_DEV_FORCE_ACL
 status=`echo $?`
 if [ "${status}" != "0" ]; then
