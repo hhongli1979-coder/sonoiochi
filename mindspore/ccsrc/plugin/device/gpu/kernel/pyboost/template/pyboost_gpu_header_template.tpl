@@ -29,7 +29,7 @@ class ${op_name}GPU : public pyboost::${op_name} {
   ${op_name}GPU() = default;
   ~${op_name}GPU() = default;
 
-  ${return_type} Call(${call_args_with_type}) override;
+  ${return_type} Call(${call_args_with_type}, OpRunnerInfo * op_runner_info = nullptr) override;
 };
 
 MS_REG_PYBOOST_OP(GPU, ${op_name});
