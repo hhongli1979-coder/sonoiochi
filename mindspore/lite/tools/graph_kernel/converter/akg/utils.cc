@@ -217,6 +217,29 @@ bool CompileSingleJson(const std::string &json_name) {
   return true;
 }
 
+bool CompileSingleJsonAKGV2(const std::string &json_name) {
+  std::string attrs = "None";
+  std::ostringstream py_cmd;
+  py_cmd << "import os\n";
+  py_cmd << "import sys\n";
+  py_cmd << "akg_v2_path=os.getenv(\'AKG_V2_PATH\',default=\'\')\n";
+  py_cmd << "sys.path.append(akg_v2_path)\n";
+  py_cmd << "p = __import__(\'akg_v2\', globals(), locals())\n";
+  py_cmd << "driver = getattr(p, \'AkgV2Process\')\n";
+  py_cmd << "driver.compiler(\'" << json_name << "\')\n";
+  std::string cmd = "python -c \"" + py_cmd.str() + "\"";
+  auto ret = std::system(cmd.c_str());
+  if (!WIFEXITED(ret)) {
+    MS_LOG(ERROR) << "Python process start fail! process content is as follows:\n" << cmd;
+    return false;
+  }
+  if (WEXITSTATUS(ret) != 0) {
+    MS_LOG(ERROR) << "Failed to compile json: " << json_name;
+    return false;
+  }
+  return true;
+}
+
 bool RetStatus(const int status) {
   if (WIFEXITED(status)) {
     if (WEXITSTATUS(status) == 0) {
@@ -244,7 +267,12 @@ bool CompileJsonsInList(const std::string &dir_path, const std::vector<std::stri
   auto func = [&](void *cdata, int task_id, float lhs_scale, float rhs_scale) -> int {
     bool all_pass{true};
     for (int j = task_id; j < json_list_size; j += PROCESS_LIMIT) {
-      auto res = CompileSingleJson(dir_path + "/" + json_list[j] + ".info");
+      bool res = false;
+      if (graphkernel::GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion) {
+        res = CompileSingleJsonAKGV2(dir_path + "/" + json_list[j] + ".info");
+      } else {
+        res = CompileSingleJson(dir_path + "/" + json_list[j] + ".info");
+      }
       if (!res) {
         all_pass = false;
       }
