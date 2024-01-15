@@ -1745,14 +1745,20 @@ void Somas::UpdateUnionTensorsConflict() {
 
   std::map<size_t, size_t> kv;
   std::vector<vector<size_t>> tmp_union;
+  std::vector<std::set<size_t>> union_tensor_sets;
   for (const auto &union_node_list : union_tensors_list_) {
     for (size_t tid : union_node_list) {
       size_t fa = find_father(&father, tid);
       if (kv.find(fa) == kv.end()) {
         tmp_union.emplace_back();
+        union_tensor_sets.emplace_back();
         kv.emplace(fa, tmp_union.size() - 1);
       }
-      tmp_union[kv.at(fa)].push_back(tid);
+      auto& union_tensor_set = union_tensor_sets[kv.at(fa)];
+      if (union_tensor_set.find(tid) == union_tensor_set.end()) {
+        tmp_union[kv.at(fa)].push_back(tid);
+        union_tensor_set.insert(tid);
+      }
     }
   }
 
