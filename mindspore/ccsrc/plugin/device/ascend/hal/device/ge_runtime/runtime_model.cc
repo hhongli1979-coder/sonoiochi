@@ -18,6 +18,7 @@
 #include <set>
 #include "runtime/kernel.h"
 #include "runtime/rt_model.h"
+#include "runtime/mem.h"
 #include "external/runtime/rt_error_codes.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/model_context.h"
 #include "plugin/device/ascend/hal/device/ge_runtime/task/task.h"
@@ -212,6 +213,17 @@ void RuntimeModel::DistributeTask() {
 #endif
     task->set_model_handle(rt_model_handle_);
     task->Distribute();
+    size_t free_size;
+    size_t total_size;
+    auto mem_rt_ret = rtMemGetInfoEx(RT_MEMORYINFO_DDR, &free_size, &total_size);
+    if (mem_rt_ret != RT_ERROR_NONE) {
+      MS_LOG(ERROR) << "===debug===After load task " << task->task_name()
+                    << ", get ddr size failed, ret: " << mem_rt_ret;
+    } else {
+      MS_LOG(ERROR) << "===debug===After load task " << task->task_name() << ", ddr free size is " << free_size
+                    << ", total size is " << total_size;
+    }
+
     std::string task_info = task->DebugString();
 
     uint32_t task_id = 0;
