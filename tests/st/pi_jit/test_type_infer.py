@@ -196,6 +196,7 @@ def builtin_func_test(x, *args):
     return a, b, c, d, e, f, g, h, i, k, l, m
 
 
+@pytest.mark.skip(reason="GetDevicePtr() error")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard

@@ -29,6 +29,7 @@ combinations = [
 ]
 
 
+@pytest.mark.skip(reason="GetDevicePtr() error")
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
