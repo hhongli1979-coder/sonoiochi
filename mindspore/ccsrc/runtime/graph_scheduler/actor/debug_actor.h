@@ -39,7 +39,7 @@ class DebugActor : public ActorBase {
  public:
   DebugActor() : ActorBase("DebugActor") {}
   ~DebugActor() override = default;
-  
+
   auto GetDumpStep(const std::string &str);
 
   auto GetIteration();
