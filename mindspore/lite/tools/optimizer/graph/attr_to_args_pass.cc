@@ -145,6 +145,15 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "axis",
    }},
+  {"IncreFlashAttention",
+   {
+     "num_heads",
+     "input_layout",
+     "scale_value",
+     "num_key_value_heads",
+     "block_size",
+     "inner_precise",
+   }},
 };
 
 int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {

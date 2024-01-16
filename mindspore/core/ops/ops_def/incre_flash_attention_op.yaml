@@ -1,0 +1,73 @@
+#oprator incre_flash_attention_op
+incre_flash_attention:
+  args:
+    query:
+      dtype: tensor
+    key:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+    value:
+      dtype: tuple[tensor]
+      type_cast: list[tensor]
+    attn_mask:
+      dtype: tensor
+      default: None
+    actual_seq_lengths:
+      dtype: tensor
+      default: None
+      type_cast: list[int]
+    padding_mask:
+      dtype: tensor
+      default: None
+    dequant_scale1:
+      dtype: tensor
+      default: None
+    quant_scale1:
+      dtype: tensor
+      default: None
+    dequant_scale2:
+      dtype: tensor
+      default: None
+    quant_scale2:
+      dtype: tensor
+      default: None
+    quant_offset2:
+      dtype: tensor
+      default: None
+    antiquant_scale:
+      dtype: tensor
+      default: None
+    antiquant_offset:
+      dtype: tensor
+      default: None
+    block_table:
+      dtype: tensor
+      default: None
+    num_heads:
+      dtype: int
+      prim_init: True
+    input_layout:
+      dtype: str
+      default: "'BSH'"
+      prim_init: True
+    scale_value:
+      dtype: float
+      default: 1.0
+      prim_init: True
+    num_key_value_heads:
+      dtype: int
+      default: 0
+      prim_init: True
+    block_size:
+      dtype: int
+      default: 0
+      prim_init: True
+    inner_precise:
+      dtype: int
+      default: 1
+      prim_init: True
+  returns:
+    attention_out:
+      dtype: tensor
+  function:
+    disable: True
