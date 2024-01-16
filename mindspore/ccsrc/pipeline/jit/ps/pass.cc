@@ -59,7 +59,6 @@
 #include "frontend/parallel/pass/overlap_gradmatmul_and_gradallreduce.h"
 #include "frontend/parallel/pass/split_matmul_comm_elementwise_fp.h"
 #include "frontend/parallel/pass/split_layernorm_comm_fp.h"
-#include "frontend/parallel/pass/fusion_mc2_op.h"
 #include "frontend/parallel/pipeline_transformer/pipeline_transformer.h"
 #include "frontend/optimizer/recompute.h"
 #include "frontend/optimizer/irpass/recompute.h"
