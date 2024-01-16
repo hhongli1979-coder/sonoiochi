@@ -94,7 +94,7 @@ bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id) {
     dump_list["layer"] = layer;
   }
   std::string dump_path = dump_base_path_ + "/" + std::to_string(step_id);
-  nlohmann::json dump = {{"dump_path", dump_base_path_}, {"dump_mode", dump_mode_}, {"dump_scene", dump_scene}};
+  nlohmann::json dump = {{"dump_path", dump_base_path_}, {"dump_mode", dump_mode_}, {"dump_scene", dump_scene_}};
   if (!dump_list.empty()) {
     dump["dump_list"] = dump_list;
   }
