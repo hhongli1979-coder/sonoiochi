@@ -1266,6 +1266,7 @@ class LogSigmoid(Cell):
         \text{logsigmoid}(x_{i}) = \log(\frac{1}{1 + \exp(-x_i)}),
 
     where :math:`x_{i}` is the element of the input.
+    where :math:`x_{i}` is the element of the input.
 
     LogSigmoid Activation Function Graph:
 
@@ -1274,7 +1275,7 @@ class LogSigmoid(Cell):
 
     Inputs:
         - **x** (Tensor) - The input of LogSigmoid with data type of float16 or float32.
-          The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
+          The shape is :math:`(N,*)`.
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
