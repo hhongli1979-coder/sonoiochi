@@ -1711,6 +1711,7 @@ void Somas::UpdateUnionTensorsOffset() {
   }
 }
 
+namespace {
 // Disjoint-set
 size_t find_father(std::vector<size_t> *father, size_t x) {
   MS_EXCEPTION_IF_NULL(father);
@@ -1724,15 +1725,13 @@ size_t find_father(std::vector<size_t> *father, size_t x) {
   return (*father)[x];
 }
 
-void Somas::UpdateUnionTensorsConflict() {
-  // Keep all constraints for first tensor in list
-  MS_EXCEPTION_IF_NULL(tensors_list_.back());
-  size_t cnt = tensors_list_.back()->GetId() + 1;
+std::vector<vector<size_t>> GetRegularUnionTensorsList(size_t cnt,
+                                                       const std::vector<vector<size_t>> &union_tensors_list) {
   std::vector<size_t> father;
   for (size_t i = 0; i < cnt; i++) {
     father.push_back(i);
   }
-  for (auto union_node_list : union_tensors_list_) {
+  for (auto union_node_list : union_tensors_list) {
     if (union_node_list.empty()) {
       MS_LOG(INTERNAL_EXCEPTION) << "union node list is empty.";
     }
@@ -1744,25 +1743,32 @@ void Somas::UpdateUnionTensorsConflict() {
   }
 
   std::map<size_t, size_t> kv;
-  std::vector<vector<size_t>> tmp_union;
+  std::vector<vector<size_t>> ret_union_list;
   std::vector<std::set<size_t>> union_tensor_sets;
-  for (const auto &union_node_list : union_tensors_list_) {
+  for (const auto &union_node_list : union_tensors_list) {
     for (size_t tid : union_node_list) {
       size_t fa = find_father(&father, tid);
       if (kv.find(fa) == kv.end()) {
-        tmp_union.emplace_back();
+        ret_union_list.emplace_back();
         union_tensor_sets.emplace_back();
-        kv.emplace(fa, tmp_union.size() - 1);
+        kv.emplace(fa, ret_union_list.size() - 1);
       }
-      auto& union_tensor_set = union_tensor_sets[kv.at(fa)];
+      auto &union_tensor_set = union_tensor_sets[kv.at(fa)];
       if (union_tensor_set.find(tid) == union_tensor_set.end()) {
-        tmp_union[kv.at(fa)].push_back(tid);
+        ret_union_list[kv.at(fa)].push_back(tid);
         union_tensor_set.insert(tid);
       }
     }
   }
+  return ret_union_list;
+}
+}  // namespace
 
-  union_tensors_list_ = tmp_union;
+void Somas::UpdateUnionTensorsConflict() {
+  // Keep all constraints for first tensor in list
+  MS_EXCEPTION_IF_NULL(tensors_list_.back());
+  size_t cnt = tensors_list_.back()->GetId() + 1;
+  union_tensors_list_ = GetRegularUnionTensorsList(cnt, union_tensors_list_);
 
   for (auto union_node_list : union_tensors_list_) {
     size_t tid_0 = union_node_list[0];
