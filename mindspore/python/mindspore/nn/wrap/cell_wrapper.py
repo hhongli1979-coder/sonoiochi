@@ -19,7 +19,6 @@ from __future__ import division
 import os
 
 from types import FunctionType, MethodType
-from collections import defaultdict
 
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
@@ -393,13 +392,15 @@ class TrainOneStepCell(Cell):
         self.return_grad = return_grad
         if return_grad:
             self.weights_name = [i.name for i in self.optimizer.parameters]
-        self._silent_check_level = self._get_sdc_level()
-        self._silent_check_index = self.get_silent_check_index()
+        self._silent_check_level = self._get_silent_check_level()
+        self._silent_check_index = self._get_silent_check_index()
+        self.allreduce = P.AllReduce()
 
         self._rank_id = os.environ.get("RANK_ID", 0)
         self.reducer_flag = False
         self.grad_reducer = nn.Identity()
         self.parallel_mode = _get_parallel_mode()
+        self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL) or \
                             _is_pynative_parallel()
         if self.reducer_flag:
@@ -429,11 +430,8 @@ class TrainOneStepCell(Cell):
         sdc_check_status = self.get_silent_check_status(grads, self._silent_check_index)
         grads = F.depend(grads, sdc_check_status)
         grads = self.grad_reducer(grads)
-        if sdc_check_status:
-            if self.return_grad:
-                return loss, self._get_grad_name(grads)
-            return loss
-        loss = F.depend(loss, self.optimizer(grads))
+        if not sdc_check_status:
+            loss = F.depend(loss, self.optimizer(grads))
         if self.return_grad:
             return loss, self._get_grad_name(grads)
         return loss
@@ -442,24 +440,21 @@ class TrainOneStepCell(Cell):
         """construct implementation when the 'sens' parameter is passed in."""
         loss = self.network(*inputs)
         grads = self.grad_no_sens(self.network, self.weights)(*inputs)
-        sdc_status = self.get_silent_check_status(grads, self._sdc_check_index)
+        sdc_check_status = self.get_silent_check_status(grads, self._silent_check_index)
         grads = F.depend(grads, sdc_check_status)
         grads = self.grad_reducer(grads)
-        if sdc_status:
-            if self.return_grad:
-                return loss, self._get_grad_name(grads)
-            return loss
-        loss = F.depend(loss, self.optimizer(grads))
+        if not sdc_check_status:
+            loss = F.depend(loss, self.optimizer(grads))
         if self.return_grad:
             return loss, self._get_grad_name(grads)
         return loss
 
-    def _get_sdc_level(self):
+    def _get_silent_check_level(self):
         """Get sdc level"""
         sdc_check_level = os.environ.get('SDC_CHECK_LEVEL', 0)
         return sdc_check_level
 
-    def get_silent_check_index(self):
+    def _get_silent_check_index(self):
         """
         Get silent check index
         """
@@ -467,24 +462,17 @@ class TrainOneStepCell(Cell):
 
         params = self.optimizer.parameters
         params_idx = {param.name: idx for idx, param in enumerate(params)}
-        vaild_cells = defaultdict(list)
+        vaild_cells = []
         vaild_index = []
-        # Get first and last layer
         for _, cell in self.network.cells_and_names():
-            for cell_to_check in cells_to_check:
-                cell_name = cell_to_check.__name__
-                if isinstance(cell, cell_to_check):
-                    if len(vaild_cells[cell_name]) < 2:
-                        vaild_cells[cell_name].append(cell)
-                    else:
-                        vaild_cells[cell_name][-1] = cell
-        for _, cells in vaild_cells.items():
-            for cell in cells:
-                for param in cell.trainable_params(recurse=False):
-                    if param.name in params_idx:
-                        vaild_index.append(params_idx.get(param.name))
+            if isinstance(cell, cells_to_check):
+                vaild_cells.append(cell)
+        for cell in vaild_cells:
+            for param in cell.trainable_params(recurse=False):
+                if param.name in params_idx:
+                    vaild_index.append(params_idx.get(param.name))
         return vaild_index
-    
+
     def get_silent_check_status(self, grads, index):
         """
         Get silent check status
@@ -493,13 +481,16 @@ class TrainOneStepCell(Cell):
             return False
         features = [ops.max(grads[idx]) for idx in index]
         status = self.silent_check(features)
-        if status:
+        if status != 0:
             print(f"[SDC]: A silent fault occurs on rank {self._rank_id}.")
+        if self.is_distributed:
+            status = self.allreduce(status.int())
         if status != 0:
             print("[SDC]: A silent fault occurs in the current step, and the update is automatically skipped.")
-        return status
+        return status.bool()
 
     def silent_check(self, features):
+        print("silent check features are ")
         for feature in features:
             print(feature)
         return ops.randn((1,)) > 0.5
