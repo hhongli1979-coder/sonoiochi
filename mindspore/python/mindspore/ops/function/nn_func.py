@@ -282,7 +282,7 @@ def avg_pool1d(input_x, kernel_size=1, stride=1, padding=0, ceil_mode=False, cou
         ValueError: If `kernel_size` or `stride` is less than `1`.
         ValueError: If `padding` is not int nor a tuple whose length is equal to `2`.
         ValueError: If value(s) of `padding` is less than `0`.
-mindspore/python/mindspore/ops/function/nn_func.py
+
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
 
