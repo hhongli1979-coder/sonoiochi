@@ -51,7 +51,7 @@ class DebugActor : public ActorBase {
   auto ParseIteration(const nlohmann::json &content);
 
   // The debug of each node.
-  void Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_info_, const DeviceContext *device_context,
+  void Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_info_, const DeviceContext *device_context,
              OpContext<DeviceTensor> *const op_context, const AID *from_aid);
 
   // The debug of kernel graph.

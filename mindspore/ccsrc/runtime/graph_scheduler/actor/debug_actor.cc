@@ -35,77 +35,6 @@
 
 namespace mindspore {
 namespace runtime {
-auto DebugActor::ParseIteration(const nlohmann::json &content) {
-  std::string input = content;
-  vector<int> result;
-  size_t pos = 0;
-  string token;
-  while ((pos = input.find("|")) != string::npos) {
-    token = input.substr(0, pos);
-    input.erase(0, pos + 1);
-    size_t dash_pos = token.find("-");
-    if (dash_pos != string::npos) {
-      int start = stoi(token.substr(0, dash_pos));
-      int end = stoi(token.substr(dash_pos + 1));
-      for (int i = start; i <= end; i++) {
-        result.push_back(i);
-      }
-    } else {
-      result.push_back(stoi(token));
-    }
-  }
-
-  size_t dash_pos = input.find("-");
-  if (dash_pos != string::npos) {
-    int start = stoi(input.substr(0, dash_pos));
-    int end = stoi(input.substr(dash_pos + 1));
-    for (int i = start; i <= end; i++) {
-      result.push_back(i);
-    }
-  } else {
-    result.push_back(stoi(input));
-  }
-  return result;
-}
-
-auto DebugActor::CheckJsonKeyExist(const nlohmann::json &content, const std::string &key) {
-  nlohmann::json::const_iterator iter = content.find(key);
-  if (iter == content.end()) {
-    MS_LOG(EXCEPTION) << "Check dump json failed, " << key << " not found";
-  }
-  return iter;
-}
-
-auto DebugActor::ParseCommonDumpSetting(const nlohmann::json &content) {
-  constexpr auto kIteration = "iteration";
-  auto iteration = CheckJsonKeyExist(content, kIteration);
-  return iteration;
-}
-
-auto DebugActor::GetIteration() {
-  constexpr auto kNewDumpConfigPath = "MS_GRAPH_DUMP_CFG_PATH";
-  auto acl_dump_config_file = Common::GetConfigFile(kNewDumpConfigPath);
-  if (!acl_dump_config_file.has_value()) {
-    MS_LOG(EXCEPTION) << "Get acl dump config file failed";
-  }
-
-  std::ifstream json_file(acl_dump_config_file.value());
-  if (!json_file.is_open()) {
-    MS_LOG(EXCEPTION) << "Dump file:" << acl_dump_config_file.value() << " open failed."
-                      << " Errno:" << errno;
-  }
-  nlohmann::json j;
-  try {
-    json_file >> j;
-  } catch (nlohmann::json::parse_error &e) {
-    json_file.close();
-    MS_LOG(EXCEPTION) << "Parse dump json failed, error:" << e.what();
-  }
-  auto iteration = ParseCommonDumpSetting(j);
-  auto iteration_result = ParseIteration(*iteration);
-  return iteration_result;
-}
-
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: GPU.
@@ -196,7 +125,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
-  auto iteration = GetIteration();
   auto device_context = device_contexts[0];
   auto step_count_num = 0;
   if (counter == 1) {
@@ -205,15 +133,14 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     step_count_num = step_count + 1;
   }
   if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
-    for (uint32_t i = 0; i < iteration.size(); i++) {
-      dump_flag = 1;
-      if (iteration[i] == (step_count_num)) {
-        auto registered_dumper =
-          datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
-        if (registered_dumper != nullptr) {
-          registered_dumper->Initialize();
-          registered_dumper->EnableDump();
-        }
+    dump_flag = 1;
+    if (DumpJsonParser::GetInstance().async_dump_enabled() &&
+        DumpJsonParser::GetInstance().IsDumpIter(step_count_num)) {
+      auto registered_dumper =
+        datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+      if (registered_dumper != nullptr) {
+        registered_dumper->Initialize();
+        registered_dumper->EnableDump();
       }
     }
   }
@@ -253,19 +180,16 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
-  auto iteration = GetIteration();
   step_count = total_running_count_;
-  for (uint32_t i = 0; i < iteration.size(); i++) {
-    if (dump_flag == 1) {
-      if (iteration[i] == step_count) {
-        auto registered_dumper =
-          datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
-        if (registered_dumper != nullptr) {
-          registered_dumper->Finalize();
-        }
+  if (dump_flag == 1) {
+    if (DumpJsonParser::GetInstance().async_dump_enabled() && DumpJsonParser::GetInstance().IsDumpIter(step_count)) {
+      auto registered_dumper =
+        datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+      if (registered_dumper != nullptr) {
+        registered_dumper->Finalize();
       }
-      dump_flag = 0;
     }
+    dump_flag = 0;
   }
 
   if (backend == "ge") {
