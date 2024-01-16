@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+#include "plugin/device/ascend/kernel/internal/tiling_cache.h"
 
 #include "acl/acl_rt.h"
 
@@ -91,39 +92,10 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   impl_->InferShape(input_shapes, output_shapes);
 
   auto tiling_size = impl_->GetTilingBufSize();
-  internal::HostRawBuf host_tiling_buf;
-  host_tiling_buf.addr_ = malloc(tiling_size);
-  host_tiling_buf.size_ = tiling_size;
-
-  ret = impl_->Tiling(host_tiling_buf);
-  if (ret != 0) {
-    MS_LOG(ERROR) << "op " << op_type_ << " tiling failed";
-    return KRET_RESIZE_FAILED;
-  }
-
-  // allocate device tiling buf
-  if (tiling_size != device_tiling_buf_.size_) {
-    if (device_tiling_buf_.addr_ != nullptr) {
-      ret = aclrtFree(device_tiling_buf_.addr_);
-      if (ret != 0) {
-        MS_LOG(ERROR) << "op " << op_type_ << " free old device tiling buf failed";
-        return KRET_RESIZE_FAILED;
-      }
-      device_tiling_buf_.addr_ = nullptr;
-    }
-    device_tiling_buf_.size_ = tiling_size;
-    ret = aclrtMalloc(&device_tiling_buf_.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
-    if (ret != 0) {
-      MS_LOG(ERROR) << "op " << op_type_ << " alloc device tiling buf failed";
-      return KRET_RESIZE_FAILED;
-    }
-  }
-  ret = aclrtMemcpy(device_tiling_buf_.addr_, device_tiling_buf_.size_, host_tiling_buf.addr_, host_tiling_buf.size_,
-                    ACL_MEMCPY_HOST_TO_DEVICE);
-  if (ret != 0) {
-    MS_LOG(ERROR) << "op " << op_type_ << " copy tiling buf to device failed";
-    return KRET_RESIZE_FAILED;
-  }
+  std::string key = GenCacheKey(kernel_name_, primitive_, inputs);
+  auto f = [this](internal::HostRawBuf host_buf) { return this->impl_->Tiling(host_buf); };
+  device_tiling_buf_ = GetOrCreateDevBuf(key, f, tiling_size);
+  impl_->SetDeviceTilingBuf(device_tiling_buf_);
 
   // update workspace_size list
   auto workspace_size_list = impl_->GetWorkSpaceSize();
@@ -142,7 +114,6 @@ bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
   }
   impl_->SetInputs(inputs_);
   impl_->SetStream(stream_ptr);
-  impl_->SetDeviceTilingBuf(device_tiling_buf_);
   std::vector<internal::DeviceRawBuf> ws_raw_bufs(workspace.size());
   for (size_t i = 0; i < workspace.size(); ++i) {
     ws_raw_bufs[i] = InternalKernelUtils::ToDeviceRawBuf(workspace[i]);

@@ -1,0 +1,144 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+#include <plugin/device/ascend/kernel/internal/tiling_cache.h>
+#include <set>
+
+namespace mindspore::kernel {
+void InitCache() {
+  offset = 0;
+  auto ret = memset_s(buf, sizeof(buf), 0, sizeof(buf));
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "Init cache failed!";
+  }
+}
+
+std::string GenCacheKey(const std::string &name, const Args &... args) {
+  InitCache();
+  GenCache(name, args...);
+  std::string str(buf);
+  return str;
+}
+
+std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::vector<KernelTensor *> &inputs) {
+  InitCache();
+  ConcatKey(name.c_str(), static_cast<int64_t>(name.size()));
+  std::set<int64_t> value_depend_list = GetInputDependValueList(prim);
+  for (size_t i = 0; i < inputs.size(); i++) {
+    GenCache(inputs[i]);
+    if (value_depend_list.find(i) != value_depend_list.end()) {
+      // all the depend value has host value.
+      ConcatKey(inputs[i]->GetHostData()->addr, inputs[i]->GetHostData()->size());
+    }
+  }
+  std::string str(buf);
+  return str;
+}
+
+internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
+                                         const std::function<int(internal::HostRawBuf)> &tiling_func,
+                                         size_t tiling_size) {
+  internal::DeviceRawBuf device_tiling_buf;
+  // check in cache_buf_
+  if (cache_buf_.find(key) != cache_buf_.end()) {
+    MS_LOG(DEBUG) << "Find cache, cache key: " << key;
+    device_tiling_buf = cache_buf_[key];
+    return device_tiling_buf;
+  }
+  internal::HostRawBuf host_tiling_buf;
+  host_tiling_buf.addr_ = malloc(tiling_size);
+  host_tiling_buf.size_ = tiling_size;
+
+  bool ret = tiling_func(host_tiling_buf);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Tiling failed!";
+  }
+  // allocate device tiling buf
+  internal::DeviceRawBuf dev_tiling_buf;
+  dev_tiling_buf.size_ = tiling_size;
+  ret = aclrtMalloc(&dev_tiling_buf.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "Alloc device tiling buf failed!";
+  }
+  ret = aclrtMemcpy(dev_tiling_buf.addr_, dev_tiling_buf.size_, host_tiling_buf.addr_, host_tiling_buf.size_,
+                    ACL_MEMCPY_HOST_TO_DEVICE);
+  free(host_tiling_buf.addr_);
+  // TODO(sl): how to free HostRawBuf
+  if (ret != 0) {
+    MS_LOG(EXCEPTION) << "ACL_MEMCPY_HOST_TO_DEVICE failed!";
+  }
+  AppendToCache(key, dev_tiling_buf);
+
+  return device_tiling_buf;
+}
+
+void AppendToCache(const std::string &key, internal::DeviceRawBuf device_tiling_buf) {
+  if (cache_buf_.size() >= MAXSIZE) {
+    // TODO(sl): Need free the dev mem after launch when the cache is full.
+    MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf.";
+    return;
+  }
+  cache_buf_[key] = device_tiling_buf;
+}
+
+void GenCache(const string &s) { ConcatKey(s.c_str(), static_cast<int64_t>(s.size())); }
+
+void GenCache(const ScalarPtr &scalar) {
+  MS_EXCEPTION_IF_NULL(scalar);
+  if (scalar->isa<BoolImm>()) {
+    auto value = GetValue<bool>(scalar);
+    ConcatKey(&value, sizeof(bool));
+  } else if (scalar->isa<Int64Imm>()) {
+    auto value = GetValue<int64_t>(scalar);
+    ConcatKey(&value, sizeof(int64_t));
+  } else if (scalar->isa<FP32Imm>()) {
+    auto value = GetValue<float>(scalar);
+    ConcatKey(&value, sizeof(float));
+  } else if (scalar->isa<Int32Imm>()) {
+    auto value = GetValue<int32_t>(scalar);
+    ConcatKey(&value, sizeof(int32_t));
+  } else {
+    MS_LOG(EXCEPTION) << "Currently not support value: " << scalar->ToString();
+  }
+}
+
+void GenCache(const TypePtr &type) {
+  const auto type_id = type->type_id();
+  ConcatKey(&type_id, sizeof(int));
+}
+
+void GenCache(TypeId type_id) { ConcatKey(&type_id, sizeof(int)); }
+
+void GenCache(const mindspore::Format &format) { ConcatKey(&format, sizeof(int)); }
+
+void GenCache(mindspore::kernel::KernelTensor *input) {
+  if (input == nullptr) {
+    return;
+  }
+  // shape
+  auto shape = tensor->GetShapeVector();
+  const auto dim = shape.size();
+  if (!shape.empty()) {
+    ConcatKey(shape.data(), static_cast<int64_t>(dim * sizeof(int64_t)));
+  }
+  // type
+  auto type = input->dtype_id();
+  ConcatKey(&type, sizeof(int));
+  // format
+  auto format = input->format();
+  ConcatKey(&format, sizeof(int));
+}
+
+}  // namespace mindspore::kernel
