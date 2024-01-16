@@ -753,6 +753,7 @@ COO函数
     mindspore.ops.coo_isnan
     mindspore.ops.coo_log
     mindspore.ops.coo_log1p
+    mindspore.ops.csr_cos
     mindspore.ops.coo_neg
     mindspore.ops.coo_relu
     mindspore.ops.coo_relu6
