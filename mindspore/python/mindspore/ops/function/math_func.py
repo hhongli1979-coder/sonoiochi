@@ -86,7 +86,6 @@ import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.auto_generate import add
 
-
 @constexpr
 def _make_tensor(val, dtype):
     """Returns the tensor with value `val` and dtype `dtype`."""
