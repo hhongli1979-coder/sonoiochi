@@ -16,6 +16,7 @@
 
 #include "include/backend/debug/data_dump/acl_dump_json_writer.h"
 #include <string>
+#include <fstream>
 #include <map>
 #include <set>
 #include <mutex>
@@ -23,6 +24,8 @@
 #include <memory>
 #include "nlohmann/json.hpp"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "utils/file_utils.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 void AclDumpJsonWriter::Parse() {
@@ -48,7 +51,7 @@ void AclDumpJsonWriter::Parse() {
       dump_mode_ = "all";
       break;
   }
-  auto kernels = dump_parser.kernels();
+  auto kernels = dump_parser.GetKernels();
   MS_LOG(INFO) << "Dump kernels is as follows: ";
   for (const auto &iter : kernels) {
     layer_.emplace_back(iter.first);
@@ -82,17 +85,31 @@ void AclDumpJsonWriter::Parse() {
 }
 
 bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id) {
-  nlohmann::json layer = nlohmann::json::parse(layer_);
-  nlohmann::json dump_list = {"layer" : layer};
-  std::string dump_path = dump_base_path_ + "/" + to_string(step_id);
-  nlohmann::json dump = {
-    {"dump_list", dump_list}, {"dump_path", dump_base_path_}, {"dump_mode", dump_mode_}, {"dump_scene", dump_scene}};
-  nlohmann::json whole_content = {"dump", dump};
+  nlohmann::json layer;
+  for (auto v : layer_) {
+    layer.push_back(nlohmann::json::parse(v));
+  }
+  nlohmann::json dump_list;
+  if (!layer.empty()) {
+    dump_list["layer"] = layer;
+  }
+  std::string dump_path = dump_base_path_ + "/" + std::to_string(step_id);
+  nlohmann::json dump = {{"dump_path", dump_base_path_}, {"dump_mode", dump_mode_}, {"dump_scene", dump_scene}};
+  if (!dump_list.empty()) {
+    dump["dump_list"] = dump_list;
+  }
+  nlohmann::json whole_content = {{"dump", dump}};
   std::string json_file_str = whole_content.dump();
-  std::string file_name = acl_dump_json_path_ + "/acl_dump_" + to_string(device_id) + ".json";
-  std::ofstream json_file(file_name);
+  std::string file_name = acl_dump_json_path_ + "/acl_dump_" + std::to_string(device_id) + ".json";
+  auto realpath = Common::CreatePrefixPath(file_name);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get realpath failed, path=" << file_name;
+    return false;
+  }
+  ChangeFileMode(realpath.value(), S_IWUSR);
+  std::ofstream json_file(realpath.value());
   if (!json_file.is_open()) {
-    MS_LOG(EXCEPTION) << "Write file:" << file_name << " open failed."
+    MS_LOG(EXCEPTION) << "Write file:" << realpath.value() << " open failed."
                       << " Errno:" << errno;
   }
   try {
@@ -103,5 +120,6 @@ bool AclDumpJsonWriter::WriteToFile(uint32_t device_id, uint32_t step_id) {
     MS_LOG(EXCEPTION) << "Write dump json failed, error:" << e.what();
   }
   MS_LOG(INFO) << "Write to file: " << file_name << " finished.";
+  return true;
 }
 }  // namespace mindspore
