@@ -1251,7 +1251,7 @@ class Profiler:
             pass
 
     def _ascend_graph_msadvisor_analyse(self, job_id):
-        """Call MSAdvisor function."""
+        """Call MSAdvisor function.     """
         logger.info("MSAdvisor starts running.")
         msadvisor = Msadvisor(job_id, self._rank_id, self._output_path, pretty=self._pretty_json)
         try:
