@@ -54,17 +54,23 @@ class AclDataDumper : public DataDumper {
     }
   }
   void EnableDump() override {
-    std::string acl_dump_config_ = common::GetEnv(kNewDumpConfigPath);
-    if (acl_dump_config_.empty()) {
-      return;
-    }
-    if (aclmdlSetDump(acl_dump_config_.c_str()) != ACL_ERROR_NONE) {
-      MS_LOG(WARNING)
-        << "Call aclmdlSetDump failed, acl data dump function will be unusable. Please check whether the config file `"
-        << acl_dump_config_ << "` set by environment variable `" << kNewDumpConfigPath
-        << "` is json file and correct, or may not have permission to read it.";
+    // Test the kernel by kernel dump here.
+    auto &dump_parser = DumpJsonParser::GetInstance();
+    dump_parser.Parse();
+    if (dump_parser.async_dump_enabled()) {
+      auto &acl_json_writer = AclDumpJsonWriter::GetInstance();
+      acl_json_writer.Parse();
+      acl_json_writer.WriteToFile(0, 0);
+      auto acl_dump_file_path = acl_json_writer.GetAclDumpJsonPath();
+      std::string json_file_name = acl_dump_file_path + +"/acl_dump_" + std::to_string(0) + ".json";
+      if (aclmdlSetDump(json_file_name.c_str()) != ACL_ERROR_NONE) {
+        MS_LOG(WARNING)
+          << "Call aclmdlSetDump failed, acl data dump function will be unusable. Please check whether the config file"
+          << json_file_name;
+      }
     }
   }
+
   void Finalize() override {
     if (aclmdlFinalizeDump() != ACL_ERROR_NONE) {
       MS_LOG(WARNING) << "Call aclmdlFinalizeDump failed.";
