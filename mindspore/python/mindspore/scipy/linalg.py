@@ -228,14 +228,10 @@ def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
     """
     Compute the cholesky decomposition of a matrix.
 
-    Returns the cholesky decomposition of a Hermitian positive-definite matrix A. Base on the value of `lower`,
-    perform the following decomposition:
-
-    - when `lower` is True: :math:`A = L L^*`
-    - when `lower` is False: :math:`A = U^* U`
-
-    :math:`L^*` is a conjugate transpose matrix of L.
-    :math:`U^*` is a conjugate transpose matrix of U.
+    Returns the cholesky decomposition, :math:`a = l l^*` or
+    :math:`a = u^* u` of a Hermitian positive-definite matrix a.
+    Returns the cholesky decomposition, :math:`a = l l^*` or
+    :math:`a = u^* u` of a Hermitian positive-definite matrix a.
 
     Note:
         - `cholesky` is not supported on Windows platform yet.
@@ -247,10 +243,6 @@ def cholesky(a, lower=False, overwrite_a=False, check_finite=True):
         lower (bool, optional): Whether to compute the upper- or lower-triangular cholesky
             factorization. Default: ``False`` .
         overwrite_a (bool, optional): Whether to overwrite data in `a` (may improve performance). Default: ``False`` .
-            in mindspore, this arg does not work right now.
-        check_finite (bool, optional): Whether to check that the input matrix contains only finite numbers.
-            Disabling may give a performance gain, but may result in problems
-            (crashes, non-termination) if the inputs do contain infinities or NaNs. Default: ``True`` .
             in mindspore, this arg does not work right now.
 
     Returns:

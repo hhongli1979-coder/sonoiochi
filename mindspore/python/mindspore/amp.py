@@ -288,10 +288,11 @@ class DynamicLossScaler(LossScaler):
     r"""
     Dynamic Loss scale class.
 
-    Dynamic loss scaling tries to determine the largest loss scale value that
-    will keep gradients finite. It does this by increasing the loss scale every
+    It does this by increasing the loss scale every
     `scale_window` steps by `factor` if the grads remain finite, otherwise it reduces
     the loss scale by `1 / factor` and resets the counter.
+    Dynamic loss scaling tries to determine the largest loss scale value that
+    will keep gradients finite.
 
     .. warning::
         This is an experimental API that is subject to change or deletion.

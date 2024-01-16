@@ -1948,6 +1948,10 @@ class Dataset:
 
         Returns:
             int, the batch size of data.
+            int, the batch size of data.
+            int, the batch size of data.
+            int, the batch size of data.
+            int, the batch size of data.
 
         Examples:
             >>> import mindspore.dataset as ds

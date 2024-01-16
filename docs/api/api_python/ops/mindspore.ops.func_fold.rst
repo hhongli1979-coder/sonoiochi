@@ -6,7 +6,7 @@ mindspore.ops.fold
     将提取出的滑动局部区域块还原成更大的输出Tensor。
 
     考虑一个batch的输入Tensor，其shape为 :math:`(N, C \times \prod(\text{kernel_size}), L)` ，
-    其中 :math:`C \times \prod(\text{kernel_size})` 为每个滑块内值的总数量(一个滑块有 :math:`\prod(\text{kernel_size})` 个空间位置，
+    其中 :math:`C \times \prod(\text{kernel_size})` (一个滑块有 :math:`\prod(\text{kernel_size})` 个空间位置，
     每个位置都包含一个 `C` 通道的向量)，共有 :math:`L` 个这样的滑块：
 
     .. math::
@@ -28,7 +28,7 @@ mindspore.ops.fold
         - **output_size** (Tensor) - 包含两个int元素的一维Tensor。
         - **kernel_size** (Union[int, tuple[int], list[int]]) - 滑动窗口的大小。如果类型为tuple或者list，则存在两个int元素分别对应kernel的高度与宽度；如果类型为int，则kernel的高度与宽度均为该值。
         - **dilation** (Union[int, tuple[int], list[int]]，可选) - 窗口的空洞卷积的扩充率。如果类型为tuple或者list，则存在两个int元素分别作用于滑窗的高度和宽度；如果类型为int，则这个值作用于滑窗的高度和宽度。默认值： ``1`` 。
-        - **padding** (Union[int, tuple[int], list[int]]，可选) - 滑窗的隐式零填充量。如果类型为tuple或者list，则存在的两个int元素分别为滑窗的高度和宽度方向的填充量；如果类型为int，则高度和宽度方向的填充量均为这个int值。默认值： ``0`` 。
+        - **padding** (Union[int, tuple[int], list[int]]，可选) - 滑窗的隐式零填充量。，则存在的两个int元素分别为滑窗的高度和宽度方向的填充量；如果类型为int，则高度和宽度方向的填充量均为这个int值。默认值： ``0`` 。
         - **stride** (Union[int, tuple[int], list[int]]，可选) - 空间维度上滑动的步长。如果类型为tuple或者list，则存在的两个int元素分别为滑窗的高度和宽度方向上的步长；如果类型为，则高度和宽度方向上的步长均为这个int值。默认值： ``1`` 。
 
     返回：

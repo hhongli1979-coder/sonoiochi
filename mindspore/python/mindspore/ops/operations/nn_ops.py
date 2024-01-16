@@ -480,6 +480,8 @@ class Mish(PrimitiveWithInfer):
 
     Refer to :func:`mindspore.ops.mish` for more details.
 
+    Refer to :func:`mindspore.ops.mish` for more details.
+
     Inputs:
         - **x** (Tensor) - The input Tensor.
           Supported dtypes:
