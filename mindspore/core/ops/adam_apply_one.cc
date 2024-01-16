@@ -53,7 +53,7 @@ auto AddInfer = [](const abstract::AnalysisEnginePtr &, const PrimitivePtr &prim
 
 auto SubInfer = [](const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                    const AbstractBasePtrList &input_args) {
-  auto sub_op = AddFuncImpl();
+  auto sub_op = SubFuncImpl();
   return abstract::MakeAbstract(sub_op.InferShape(primitive, input_args), sub_op.InferType(primitive, input_args));
 };
 

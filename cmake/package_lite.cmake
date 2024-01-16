@@ -146,7 +146,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/tuple_get_item.h
             ${TOP_DIR}/mindspore/core/ops/tuple_get_item.h
             ${TOP_DIR}/mindspore/core/ops/scale.h
-            ${TOP_DIR}/mindspore/core/ops/sub.h
             ${TOP_DIR}/mindspore/core/ops/conv2d_transpose.h
             ${TOP_DIR}/mindspore/core/ops/conv2d.h
             ${TOP_DIR}/mindspore/core/ops/topk.h
