@@ -22,8 +22,6 @@
 #ifndef CANN_CUSTOMIZE_CONTEXT_UTIL_H_
 #define CANN_CUSTOMIZE_CONTEXT_UTIL_H_
 
-#include "runtime/infer_shape_context.h"
-#include "runtime/tiling_context.h"
 #include "op_log.h"
 
 namespace ops {
@@ -31,7 +29,6 @@ namespace ops {
   if ((ptr) == nullptr) {                                                                        \
     const char *name = ((context)->GetNodeName() == nullptr) ? "nil" : (context)->GetNodeName(); \
     OP_LOGE_WITHOUT_REPORT(name, "%s is nullptr!", #ptr);                                        \
-    REPORT_CALL_ERROR("EZ9999", "op[%s], %s is nullptr!", name, #ptr);                           \
     return ge::GRAPH_FAILED;                                                                     \
   }
 
@@ -39,7 +36,6 @@ namespace ops {
   if ((ptr) == nullptr) {                                                                        \
     const char *name = ((context)->GetNodeName() == nullptr) ? "nil" : (context)->GetNodeName(); \
     OP_LOGE_WITHOUT_REPORT(name, "%s is nullptr!", #ptr);                                        \
-    REPORT_CALL_ERROR("EZ9999", "op[%s], %s is nullptr!", name, #ptr);                           \
     return ret;                                                                                  \
   }
 }  // namespace ops
