@@ -478,6 +478,12 @@ void FlashAttentionScoreInfo::ReplaceNodeInputOrAttrs() {
     Shape input_slice_shape = inputs_tensor_info_[ops::kFlashAttentionScoreInputDropMaskIndex].slice_shape();
     ValuePtr new_shape = MakeValue(input_slice_shape);
     AnfNodePtr val = NewValueNode(new_shape);
+    FuncGraphPtr func_graph = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    FuncGraphManagerPtr manager = func_graph->manager();
+    if (manager == nullptr) {
+      MS_LOG(EXCEPTION) << "Failure: AddNode error since manager is nullptr.";
+    }
     manager->SetEdge(reshape_cnode, kIndex2, val);
 
     std::vector<Operator> replace_op = GetDropoutGenMaskReplaceOp(reshape_cnode);
