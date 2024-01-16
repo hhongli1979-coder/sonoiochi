@@ -39,11 +39,7 @@ class DebugActor : public ActorBase {
  public:
   DebugActor() : ActorBase("DebugActor") {}
   ~DebugActor() override = default;
-
-  // The debug of each node.
-<<<<<<< HEAD
-  void Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_info_, const DeviceContext *device_context,
-=======
+  
   auto GetDumpStep(const std::string &str);
 
   auto GetIteration();
@@ -56,7 +52,6 @@ class DebugActor : public ActorBase {
 
   // The debug of each node.
   void Debug(const AnfNodePtr &node, const KernelLaunchInfo *launch_info_, const DeviceContext *device_context,
->>>>>>> 0ea39140dbb... acl subgraphs dump
              OpContext<DeviceTensor> *const op_context, const AID *from_aid);
 
   // The debug of kernel graph.
