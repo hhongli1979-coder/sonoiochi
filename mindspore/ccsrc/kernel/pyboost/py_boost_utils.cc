@@ -26,7 +26,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.h"
-#include "kernel/pyboost/ops/cast.h"
+#include "kernel/pyboost/auto_generate/cast.h"
 #include "mindspore/core/ops/array_ops.h"
 
 namespace mindspore {
@@ -212,7 +212,7 @@ tensor::TensorPtr PyBoostUtils::ContiguousTensor(const tensor::TensorPtr &input_
   auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(old_device_address);
   auto old_storage_info = input_tensor->storage_info();
-  auto new_device_address = ContiguousByDeviceAddress(old_device_address, old_storage_info);
+  auto new_device_address = PyBoostUtils::ContiguousByDeviceAddress(old_device_address, old_storage_info);
 
   input_tensor->set_device_address(new_device_address);
   input_tensor->set_storage_info(nullptr);
@@ -454,7 +454,7 @@ tensor::TensorPtr PyBoostUtils::CastTensor(const tensor::TensorPtr &tensor, cons
   }
   const auto &cast_op = CREATE_PYBOOST_OP(Cast, device_target);
   cast_op->set_primitive(prim::kPrimCast);
-  return cast_op->Call(tensor, TypeIdToType(type_id));
+  return cast_op->Call(tensor, std::make_shared<Int64Imm>(static_cast<int64_t>(type_id)));
 }
 
 std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor::TensorPtr> &tensors,

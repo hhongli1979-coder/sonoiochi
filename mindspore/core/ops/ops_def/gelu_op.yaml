@@ -3,6 +3,9 @@ gelu:
     args:
         x:
             dtype: tensor
+        approximate:
+            dtype: str
+            default: "'none'"
     returns:
         output: 
             dtype: tensor
@@ -10,3 +13,6 @@ gelu:
         name: GeLU
     function:
         name: gelu_
+    dispatch:
+        enable: True
+        Ascend: GeLuAscend

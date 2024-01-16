@@ -16,6 +16,7 @@
 
 #include "plugin/device/ascend/kernel/pyboost/auto_generate/${operator_name}.h"
 ${customize_include}
+#include "include/common/profiler.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -24,6 +25,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 ${return_type} ${op_name}Ascend::Call(${call_args_with_type}) {
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeFrontendTask,
+                                     "${op_name}", false);
   ${call_impl}
 }
 }  // namespace pyboost

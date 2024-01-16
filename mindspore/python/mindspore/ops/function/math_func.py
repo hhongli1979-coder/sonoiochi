@@ -85,7 +85,7 @@ from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
 from mindspore.ops.auto_generate import add
-
+from mindspore.ops.auto_generate import gen_pyboost_func as AG
 
 @constexpr
 def _make_tensor(val, dtype):
@@ -114,7 +114,7 @@ tensor_exp = P.Exp()
 tensor_expm1 = P.Expm1()
 tensor_floordiv = P.FloorDiv()
 floordiv = tensor_floordiv
-tensor_ge = P.GreaterEqual()
+tensor_ge = AG.greater_equal
 tensor_gt = P.Greater()
 tensor_le = P.LessEqual()
 tensor_lt = P.Less()
@@ -124,7 +124,7 @@ tensor_mul = P.Mul()
 tensor_pow = P.Pow()
 pows = tensor_pow
 tensor_sub = P.Sub()
-transpose_ = P.Transpose()
+transpose_ = AG.transpose
 xdivy_ = P.Xdivy()
 
 #####################################
@@ -9444,10 +9444,11 @@ def bmm(input_x, mat2):
           [[3255. 3312. 3369.]]
           [[4362. 4428. 4494.]]]]
     """
-    if not (isinstance(input_x, Tensor) and isinstance(mat2, Tensor)):
-        raise TypeError("For bmm op, inputs input_x and mat2 must be all tensors.")
+    return AG.bmm(input_x, mat2)
+    #if not (isinstance(input_x, Tensor) and isinstance(mat2, Tensor)):
+    #    raise TypeError("For bmm op, inputs input_x and mat2 must be all tensors.")
 
-    return batch_matmul_(input_x, mat2)
+    #return batch_matmul_(input_x, mat2)
 
 
 def quantile(input, q, axis=None, keepdims=False):

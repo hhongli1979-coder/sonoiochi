@@ -51,3 +51,4 @@ tensor::TensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, co
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
+

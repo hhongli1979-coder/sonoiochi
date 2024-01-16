@@ -66,10 +66,18 @@ from mindspore.ops.operations.manually_defined import tile, rank
 
 arg_max_with_value_ = P.ArgMaxWithValue()
 batch_to_space_nd_v2_ = P.BatchToSpaceNDV2()
-cast_ = P.Cast()
+
 diag_ = P.Diag()
 dynamic_broadcast_to_ = DynamicBroadcastTo()
 expand_dims_ = P.ExpandDims()
+
+from mindspore.ops.auto_generate import gen_pyboost_func as AG
+
+from mindspore.ops.extend import math_func as FE
+
+cast_ = AG.cast
+
+tuple_to_tensor_ = TupleToTensor()
 eye_ = P.Eye()
 fills_ = Fills()
 fillv2_ = P.FillV2()
@@ -90,7 +98,7 @@ range_ = P.Range()
 rank_ = P.Rank()
 reduce_max_ = P.ReduceMax()
 reduce_min_ = P.ReduceMin()
-reshape_ = P.Reshape()
+reshape_ = AG.reshape
 scalar_cast_ = P.ScalarCast()
 scalar_to_tensor_ = P.ScalarToTensor()
 scatter_add_ = P.ScatterAdd()
@@ -112,7 +120,7 @@ tensor_select_ = P.Select()
 tensor_shape_ = P.TensorShape()
 tensor_slice = P.Slice()
 tile_ = P.Tile()
-transpose_ = P.Transpose()
+transpose_ = AG.transpose
 tuple_to_array_ = P.TupleToArray()
 tuple_to_tensor_ = TupleToTensor()
 unique_ = P.Unique()
@@ -1016,6 +1024,8 @@ def ones_like(input, *, dtype=None):
     output = cast_(output, _dtype)
     return output
 
+fp32_zero_tensor = Tensor(0, mstype.float32)
+fp16_zero_tensor = Tensor(0, mstype.float16)
 
 def zeros(size, dtype=None):  # pylint: disable=redefined-outer-name
     r"""
@@ -1046,7 +1056,12 @@ def zeros(size, dtype=None):  # pylint: disable=redefined-outer-name
          [0. 0.]]
     """
     _dtype = mstype.float32 if dtype is None else dtype
-    value = Tensor(0, _dtype)
+    if _dtype == mstype.float32:
+        value = fp32_zero_tensor
+    elif _dtype == mstype.float16:
+        value = fp16_zero_tensor
+    else:
+        value = Tensor(0, _dtype)
     if isinstance(size, int):
         size = tuple([size])
     elif isinstance(size, list):
@@ -2089,8 +2104,8 @@ def stack(tensors, axis=0):
         [[0. 1.]
          [2. 3.]]
     """
-    _stack = _get_cache_prim(P.Stack)(axis)
-    return _stack(tensors)
+
+    return AG.stack(tensors)
 
 
 def unstack(input_x, axis=0):

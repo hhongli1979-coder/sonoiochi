@@ -13,6 +13,6 @@ masked_fill:
             dtype: tensor
             inplace: input
     dispatch:
-        enable: False
+        enable: True
 
 

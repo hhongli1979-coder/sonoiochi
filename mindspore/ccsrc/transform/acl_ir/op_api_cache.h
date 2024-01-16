@@ -78,7 +78,9 @@ void GatherInfo(const std::optional<TypePtr> &);
 
 template <typename T>
 void GatherInfo(const std::vector<T> &values) {
-  MemcpyToBuf(values.data(), values.size() * sizeof(T));
+  if (!values.empty()) {
+    MemcpyToBuf(values.data(), values.size() * sizeof(T));
+  }
 }
 
 inline void GatherInfo(TypeId type_id) { MemcpyToBuf(&type_id, sizeof(int)); }

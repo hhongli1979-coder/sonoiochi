@@ -30,10 +30,15 @@ from mindspore.ops.primitive import constexpr
 from . import (
     math_func,
     nn_func,
+    attention,
 )
 
 from .math_func import (
-    baddbmm
+    baddbmm,
+)
+
+from .attention import (
+    AttnProcessor,
 )
 
 __all__ = []

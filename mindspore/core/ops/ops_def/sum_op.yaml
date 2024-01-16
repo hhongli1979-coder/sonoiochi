@@ -1,0 +1,22 @@
+#operator sum
+sum:
+  args:
+    input:
+      dtype: tensor
+    dim:
+      dtype: tuple[int]
+      type_cast: int
+    keepdim:
+      dtype: bool
+      default: False
+    dtype:
+      dtype: TypeId
+      default: mstype.type_none
+      arg_handler: dtype_to_type_id
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: Sum
+  dispatch:
+    enable: True

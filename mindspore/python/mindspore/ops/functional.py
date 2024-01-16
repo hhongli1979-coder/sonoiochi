@@ -37,9 +37,17 @@ from mindspore.ops.operations.manually_defined.ops_def import scalar_div, scalar
     scalar_sub, scalar_gt, scalar_ge, scalar_le, scalar_lt, scalar_eq, scalar_floordiv, scalar_log, scalar_pow,\
     scalar_uadd, scalar_usub
 
+from mindspore.ops.auto_generate.gen_ops_def import sub_ext
+from mindspore.ops.auto_generate import gen_pyboost_func as AG
+
 typeof = Primitive('typeof')
 hastype = Primitive('hastype')
-cast = P.Cast()
+cast = AG.cast
+pow = AG.pow
+sub = AG.sub
+add = AG.add
+masked_fill = AG.masked_fill
+tensor_lt = AG.less
 dtype = P.DType()
 isconstant = _inner_ops.IsConstant()
 isconstant.set_const_prim(True)
@@ -165,7 +173,7 @@ tensor_operator_registry.register('reverse', reverse)
 tensor_operator_registry.register('reverse_sequence', reverse_sequence)
 tensor_operator_registry.register('xlogy', xlogy)
 tensor_operator_registry.register('flatten', flatten)
-tensor_operator_registry.register('transpose', transpose)
+tensor_operator_registry.register('transpose', AG.transpose)
 tensor_operator_registry.register('broadcast_to', broadcast_to)
 tensor_operator_registry.register('matmul', matmul)
 tensor_operator_registry.register('inner', inner)

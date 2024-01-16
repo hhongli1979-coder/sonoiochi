@@ -204,6 +204,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
             call_impl = view_tpl.replace(op_name=op_proto.class_name,
                                          call_args=converter.call_args,
                                          call_tensors=call_args_tensor,
+                                         return_values=converter.call_func_outputs,
                                          input=converter.call_args[0])
             customize_include = "#include \"mindspore/core/ops/view/{}_strides_calc.h\"".format(proto_operator_name)
         else:
@@ -523,20 +524,14 @@ def get_auto_generate_template():
     get template collections
     :return: TemplatePaths
     """
-    op_header_template_path = [template.PYBOOST_ASCEND_OP_HEADER_TEMPLATE, template.PYBOOST_GPU_OP_HEADER_TEMPLATE,
-                               template.PYBOOST_CPU_OP_HEADER_TEMPLATE]
-    op_call_template_path = [template.PYBOOST_ASCEND_CALL_TEMPLATE, template.PYBOOST_GPU_CALL_TEMPLATE,
-                             template.PYBOOST_CPU_CALL_TEMPLATE]
-    op_source_template_path = [template.PYBOOST_ASCEND_OP_SOURCE_TEMPLATE, template.PYBOOST_GPU_OP_SOURCE_TEMPLATE,
-                               template.PYBOOST_CPU_OP_SOURCE_TEMPLATE]
+    op_header_template_path = [template.PYBOOST_ASCEND_OP_HEADER_TEMPLATE, template.PYBOOST_GPU_OP_HEADER_TEMPLATE]
+    op_call_template_path = [template.PYBOOST_ASCEND_CALL_TEMPLATE, template.PYBOOST_GPU_CALL_TEMPLATE]
+    op_source_template_path = [template.PYBOOST_ASCEND_OP_SOURCE_TEMPLATE, template.PYBOOST_GPU_OP_SOURCE_TEMPLATE]
     op_custom_template_path = [template.PYBOOST_ASCEND_CUSTOMIZE_CALL_TEMPLATE,
-                               template.PYBOOST_GPU_CUSTOMIZE_CALL_TEMPLATE,
-                               template.PYBOOST_CPU_CUSTOMIZE_CALL_TEMPLATE]
-    op_view_template_path = [template.PYBOOST_ASCEND_VIEW_CALL_TEMPLATE, template.PYBOOST_GPU_VIEW_CALL_TEMPLATE,
-                             template.PYBOOST_CPU_VIEW_CALL_TEMPLATE]
+                               template.PYBOOST_GPU_CUSTOMIZE_CALL_TEMPLATE]
+    op_view_template_path = [template.PYBOOST_ASCEND_VIEW_CALL_TEMPLATE, template.PYBOOST_GPU_VIEW_CALL_TEMPLATE]
     code_generate_path = ["mindspore/ccsrc/plugin/device/ascend/kernel/pyboost/auto_generate/",
-                          "mindspore/ccsrc/plugin/device/gpu/kernel/pyboost/auto_generate/",
-                          "mindspore/ccsrc/plugin/device/cpu/kernel/pyboost/auto_generate/"]
+                          "mindspore/ccsrc/plugin/device/gpu/kernel/pyboost/auto_generate/"]
     return TemplatePaths(op_header_template_path, op_call_template_path, op_source_template_path,
                          op_custom_template_path,
                          op_view_template_path, code_generate_path)

@@ -19,11 +19,11 @@ namespace mindspore {
 namespace ops {
 BaseShapePtr ViewFuncImpl::InferShape(const PrimitivePtr &primitive,
                                       const std::vector<AbstractBasePtr> &input_args) const {
-  MS_LOG(EXCEPTION) << "not impl";
+  return nullptr;
 }
 
 TypePtr ViewFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  MS_LOG(EXCEPTION) << "not impl";
+  return nullptr;
 }
 }  // namespace ops
 }  // namespace mindspore
