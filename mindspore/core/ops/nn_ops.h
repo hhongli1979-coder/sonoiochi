@@ -215,6 +215,7 @@ GVAR_DEF(PrimitivePtr, kPrimApplyCamePart1, std::make_shared<Primitive>(kApplyCa
 GVAR_DEF(PrimitivePtr, kPrimApplyCamePart2, std::make_shared<Primitive>(kApplyCamePart2OpName));
 GVAR_DEF(PrimitivePtr, kPrimApplyCamePart3, std::make_shared<Primitive>(kApplyCamePart3OpName));
 GVAR_DEF(PrimitivePtr, kPrimApplyCamePart4, std::make_shared<Primitive>(kApplyCamePart4OpName));
+GVAR_DEF(PrimitivePtr, kPrimFusedInferAttentionScore, std::make_shared<Primitive>(kFusedInferAttentionScoreOpName));
 }  // namespace prim
 }  // namespace mindspore
 
