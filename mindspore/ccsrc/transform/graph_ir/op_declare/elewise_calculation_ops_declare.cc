@@ -682,11 +682,11 @@ OUTPUT_MAP(TensorMove) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(TensorMove, kNameTensorMove, ADPT_DESC(TensorMove))
 
 // KLDiv
-INPUT_MAP(KLDiv) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(target)}};
-ATTR_MAP(KLDiv) = {{"reduction", ATTR_DESC(reduction, AnyTraits<std::string>())}};
-OUTPUT_MAP(KLDiv) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(KLDivLoss, kNameKLDivLoss, ADPT_DESC(KLDiv))
-REG_ADPT_DESC(KLDiv, kNameKLDiv, ADPT_DESC(KLDiv))
+INPUT_MAP(KLDivV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(target)}};
+ATTR_MAP(KLDivV2) = {{"reduction", ATTR_DESC(reduction, AnyTraits<std::string>())}};
+OUTPUT_MAP(KLDivV2) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(KLDivLoss, kNameKLDivLoss, ADPT_DESC(KLDivV2))
+REG_ADPT_DESC(KLDiv, kNameKLDiv, ADPT_DESC(KLDivV2))
 
 // Erfinv
 INPUT_MAP(Erfinv) = {{1, INPUT_DESC(input_x)}};
