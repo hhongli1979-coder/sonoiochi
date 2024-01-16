@@ -494,6 +494,7 @@ constexpr const char kNameEnvironGet[] = "EnvironGet";
 constexpr const char kNameEnvironSet[] = "EnvironSet";
 constexpr const char kNameMatmulReduceScatter[] = "MatmulReduceScatter";
 constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
+constexpr const char kNameFusedInferAttentionScore[] = "FusedInferAttentionScore";
 
 class OpAdapterDesc;
 

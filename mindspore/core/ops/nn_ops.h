@@ -210,6 +210,7 @@ GVAR_DEF(PrimitivePtr, kPrimChannelShuffle, std::make_shared<Primitive>(kChannel
 GVAR_DEF(PrimitivePtr, kPrimPromptFlashAttention, std::make_shared<Primitive>(kFlashPromptFlashAttentionOpName));
 GVAR_DEF(PrimitivePtr, kPrimFlashAttentionScore, std::make_shared<Primitive>(kFlashAttentionScoreOpName));
 GVAR_DEF(PrimitivePtr, kPrimFlashAttentionScoreGrad, std::make_shared<Primitive>(kFlashAttentionScoreGradOpName));
+GVAR_DEF(PrimitivePtr, kPrimFusedInferAttentionScore, std::make_shared<Primitive>(kFusedInferAttentionScoreOpName));
 }  // namespace prim
 }  // namespace mindspore
 
