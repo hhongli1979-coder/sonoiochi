@@ -282,7 +282,6 @@ void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(kernel_graph);
   // stream assign
-  auto nodes = kernel_graph->execution_order();
   AclStreamAssign::GetInstance().AssignStream(NOT_NULL(kernel_graph));
   CreateEventKernelMod(kernel_graph);
   kernel_graph->PrintGraphExecuteOrder();
