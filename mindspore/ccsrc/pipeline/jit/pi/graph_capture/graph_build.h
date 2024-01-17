@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include <utility>
 #include "pipeline/jit/pi/graph_capture/graph.h"
+#include "pipeline/jit/pi/graph_build/func_graph_builder.h"
 
 namespace mindspore {
 namespace jit {
@@ -41,6 +42,7 @@ class GraphBuilder {
     graph_pool_.clear();
   }
 
+  mindspore::FuncGraphBuilder fg_builder_;
   StopTraceReason TraceRun();
 
   void CollectInlineInfo(CallNode *node, int depth);

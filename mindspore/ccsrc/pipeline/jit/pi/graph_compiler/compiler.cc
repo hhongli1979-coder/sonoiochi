@@ -24,6 +24,7 @@
 #include "pipeline/jit/pi/graph_compiler/parser/byte_code_parser.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/pynative/pynative_execute.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace jit {
@@ -132,7 +133,8 @@ py::tuple ExpandVariableArgs(const py::tuple &args, const PyCodeObject &code) {
 }
 }  // namespace
 
-CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObject &frame, const std::string &phase) {
+CallableGraph Compiler::Compile(const JitCompileResults &jcr, const PyFunctionObject &func, const PyFrameObject &frame,
+                                const std::string &phase) {
   const PyCodeObject *code = frame.f_code;
   std::string name = py::cast<std::string>(code->co_name);
   MS_EXCEPTION_IF_CHECK_FAIL(!phase.empty(), "Phase name should not be empty for function " + name + ".");
@@ -185,7 +187,14 @@ CallableGraph Compiler::Compile(const PyFunctionObject &func, const PyFrameObjec
   args = EliminateStubTensor(args);
   auto byteCodeParser = std::make_shared<ByteCodeParser>(func);
   ir::FunctionNodePtr func_node = byteCodeParser->Parse();
-  FuncGraphPtr graph = FuncGraphBuilder::BuildFuncGraph(func_node, args, kwargs);
+  FuncGraphPtr graph;
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    // TODO(xiaruijie): we use this fg to reuse the second stage which should be removed by new plan in stage one
+    graph = jcr.fg;
+    DumpIR("new2.ir", graph);
+  } else {
+    graph = FuncGraphBuilder::BuildFuncGraph(func_node, args, kwargs);
+  }
   if (graph == nullptr) {
     return nullptr;
   }

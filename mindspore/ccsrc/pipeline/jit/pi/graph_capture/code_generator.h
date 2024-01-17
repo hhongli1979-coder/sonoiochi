@@ -23,6 +23,8 @@
 #include <utility>
 #include <memory>
 #include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
+#include "pipeline/jit/pi/graph_capture/graph_build.h"
+#include "pipeline/jit/pi/graph_build/func_graph_builder.h"
 
 namespace mindspore {
 namespace jit {
@@ -167,6 +169,9 @@ class CodeGenerator {
 class CodeBreakGenerator {
  public:
   explicit CodeBreakGenerator(PyCodeObject *co) : co_(co), cfg_(nullptr), break_bci_(-1), extra_local_(-1) {}
+  CodeBreakGenerator(const mindspore::FuncGraphBuilder &builder, PyCodeObject *co)
+      : builder_(builder), co_(co), cfg_(nullptr), break_bci_(-1), extra_local_(-1) {}
+  mindspore::FuncGraphBuilder builder_;
 
   void SetGlobals(const py::dict &dict) { globals_ = dict; }
   const py::dict &GetGlobals() const { return globals_; }
@@ -244,6 +249,7 @@ void MapAdd(const py::dict &dict, const std::string &key, const py::object &valu
 
 // make new code by graph and captured information
 py::object MakeCodeFromCodeGen(Graph *graph, const GraphAnalyzer &analyzer, PyObject *globals);
+py::object MakeCodeFromCodeGen(const GraphBuilder &builder, const GraphAnalyzer &analyzer, PyObject *globals);
 
 }  // namespace graph
 }  // namespace jit

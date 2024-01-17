@@ -445,6 +445,30 @@ static void MarkBreak(Graph *g) {
   }
 }
 
+void FGAddInput(JitCompileResults *jcr, GraphBuilder *g) {
+  // TODO(xiaruijie): new plan need add input and output after UD, from now on we just focus on no break case
+  std::vector<py::object> packed_args = PackArgs(jcr->origin_frame_);
+  py::list args = py::cast<py::list>(packed_args[0]);
+  for (size_t i = 0; i < args.size(); ++i) {
+    MS_LOG(INFO) << "try add input: " << py::str(args[i]);
+    g->fg_builder_.AddInput(args[i]);
+    MS_LOG(INFO) << "add input suc";
+  }
+}
+
+void FGAddOutput(GraphBuilder *g) {
+  if (auto ret = g->GetGraph()->GetRetVal()) {
+    auto out = ret->GetVobj()->GetPyObject();
+    MS_LOG(INFO) << "try add output: " << py::str(out);
+    if (g->fg_builder_.AddOutput(out)) {
+      MS_LOG(INFO) << "add output succuss";
+      DumpIR("new.ir", g->fg_builder_.graph());
+    } else {
+      MS_LOG(ERROR) << "add output fail";
+    }
+  }
+}
+
 // preprocess before compile, split bytecode to sub-function
 // return whether the code should be modified
 static bool GraphCapture(JitCompileResults *jcr) {
@@ -453,13 +477,26 @@ static bool GraphCapture(JitCompileResults *jcr) {
   GraphJitConfig &conf = *jcr->conf;
 
   GraphBuilder g(jcr->origin_frame_);
-  (void)g.TraceRun();
 
-  BytecodeInliner inliner(g.GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
-  inliner.Run();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    FGAddInput(jcr, &g);
+  }
+
+  (void)g.TraceRun();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    FGAddOutput(&g);
+  }
+
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") != "on") {
+    BytecodeInliner inliner(g.GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
+    inliner.Run();
+  }
 
   GraphAnalyzer analyzer(g.GetGraph());
-  analyzer.Analyze();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") != "on") {
+    // TODO(xiaruijie): new plan need UD, from now on we just focus on no break case
+    analyzer.Analyze();
+  }
 
   MarkBreak(g.GetGraph());
 
@@ -485,7 +522,12 @@ static bool GraphCapture(JitCompileResults *jcr) {
     g.DumpDFG();
   }
 
-  py::object new_code = MakeCodeFromCodeGen(g.GetGraph(), analyzer, jcr->origin_frame_->f_globals);
+  py::object new_code;
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    new_code = MakeCodeFromCodeGen(g, analyzer, jcr->origin_frame_->f_globals);
+  } else {
+    new_code = MakeCodeFromCodeGen(g.GetGraph(), analyzer, jcr->origin_frame_->f_globals);
+  }
   jcr->code->SetPythonCode(new_code);
   jcr->stat = JitCompileResults::GRAPH_CALLABLE;
 
@@ -499,6 +541,10 @@ static bool GraphCapture(JitCompileResults *jcr) {
   AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
 
   bool captured = !analyzer.NeedInterpret() && !conf.GetBoolConfig(GraphJitConfig::kInterpretCapturedCode);
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    // TODO(xiaruijie): we just focus on no break case now
+    captured = true;
+  }
   if (captured) {
     jcr->stat = JitCompileResults::GRAPH_CAPTURED;
   }
@@ -663,8 +709,14 @@ static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) 
 static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, const PyFrameObject *frame) {
   std::string phase = GetFuncGraphPhase(*frame, jcr->code);
   MS_LOG(DEBUG) << "Phase is " << phase << "!";
-
-  CallableGraph callable = mindspore::jit::graph::Compiler::Compile(*func, *frame, phase);
+  CallableGraph callable;
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    // TODO(xiaruijie): we just reuse the second stage to debug, the new plan should adapt this to stage one.
+    JitCompileResults *child = getJitCompileResults(reinterpret_cast<PyObject *>(frame->f_code));
+    callable = mindspore::jit::graph::Compiler::Compile(*child, *func, *frame, phase);
+  } else {
+    callable = mindspore::jit::graph::Compiler::Compile(*jcr, *func, *frame, phase);
+  }
 
   ReleaseFunc rFunc = nullptr;
   if (jcr->conf->GetBoolConfig(GraphJitConfig::kAutoCleanCache)) {
@@ -812,7 +864,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   return true;
 }
 
-static std::vector<py::object> PackArgs(const PyFrameObject *frame) {
+std::vector<py::object> PackArgs(const PyFrameObject *frame) {
   const Py_ssize_t argc = frame->f_code->co_argcount + frame->f_code->co_kwonlyargcount;
   bool has_varg = frame->f_code->co_flags & CO_VARARGS;
   py::list args(argc);

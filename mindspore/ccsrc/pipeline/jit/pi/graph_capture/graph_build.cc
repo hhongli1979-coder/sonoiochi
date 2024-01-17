@@ -27,6 +27,7 @@
 #include "pipeline/jit/pi/graph_capture/special_func_infer.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/external.h"
+#include "pipeline/jit/pi/graph_build/func_graph_builder.h"
 
 namespace mindspore {
 namespace jit {
@@ -2011,6 +2012,24 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
 
 static void SetGradFuncInfo(mindspore::jit::graph::CallNode *call_node);
 
+py::object FGAddNode(mindspore::FuncGraphBuilder *fg_builder, CallNode *call_node, StopTraceReason *stop_reason) {
+  std::vector<py::object> args;
+  std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
+                 [](ValueNode *n) { return n->GetVobj() ? n->GetVobj()->GetPyObject() : py::object(); });
+  AObject *callable = call_node->input(0)->GetVobj();
+  auto callable_info = callable->GetPyObject();
+  MS_LOG(INFO) << "try add node: " << py::str(callable_info);
+  auto res = fg_builder->AddNode(callable_info, args);
+  if (res.ptr() == nullptr) {
+    MS_LOG(ERROR) << "add node fail";
+  } else {
+    MS_LOG(INFO) << "add node suc";
+    call_node->SetVobj(AObject::Convert(res));
+    *stop_reason = StopTraceReason::kNonStopTrace;
+  }
+  return py::object();
+}
+
 py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   AObject *callable = call_node->input(0)->GetVobj();
   py::object callable_info;
@@ -2020,6 +2039,11 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
     return callable_info;
   }
   callable_info = callable->GetPyObject();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    if (fg_builder_.CheckCallable(callable_info)) {
+      return FGAddNode(&fg_builder_, call_node, stop_reason);
+    }
+  }
   if (callable_info.ptr() == nullptr) {
     callable_info = py::cast<py::object>(reinterpret_cast<PyObject *>(callable->GetTypeObject()));
   }

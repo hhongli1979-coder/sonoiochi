@@ -133,9 +133,12 @@ typedef struct CodeExtra {
   int IncCodeCount() { return compile_count_++; }
   int compile_count_;
   int break_count_;
+  // TODO(xiaruijie): we use this fg to reuse the second stage which should be removed by new plan in stage one
+  FuncGraphPtr fg = nullptr;
 } JitCompileResults;
 
 JitCompileResults *getJitCompileResults(PyObject *code, bool alloc = true);
+std::vector<py::object> PackArgs(const PyFrameObject *frame);
 }  // namespace graph
 }  // namespace jit
 }  // namespace mindspore
