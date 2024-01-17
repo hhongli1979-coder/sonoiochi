@@ -91,7 +91,7 @@ bool AscendCollectiveCommLib::InitializeHccl() {
   hccl::HcclMode hccl_mode = hccl::HcclMode::kGraph;
   if (mode == kPynativeMode) {
     hccl_mode = hccl::HcclMode::kPynative;
-  } else if (common::GetEnv("GRAPH_OP_RUN") == "1") {
+  } else if (ms_context->IsKByKExecutorMode()) {
     hccl_mode = hccl::HcclMode::kKernelByKernel;
   }
 
