@@ -275,8 +275,8 @@ ShapeVector InferShapeBNSD(const PrimitivePtr &primitive, const std::vector<Abst
   return ShapeVector{dim_b, q_n, dim_q_s, dim_d};
 }
 
-abstract::TupleShapePtr PromptFlashAttentionInferShape(const PrimitivePtr &primitive,
-                                                       const std::vector<AbstractBasePtr> &input_args) {
+abstract::BaseShapePtr PromptFlashAttentionInferShape(const PrimitivePtr &primitive,
+                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kPromptFlashAttentionInputsNum, op_name);
@@ -303,13 +303,10 @@ abstract::TupleShapePtr PromptFlashAttentionInferShape(const PrimitivePtr &primi
   } else {
     attention_out_shape = {abstract::Shape::kShapeRankAny};
   }
-  abstract::BaseShapePtrList output_shape_ptr_list(kPromptFlashAttentionOutputsNum);
-  output_shape_ptr_list[kPromptFlashAttentionOutputAttentionOutIndex] =
-    std::make_shared<abstract::Shape>(attention_out_shape);
-  return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
+  return std::make_shared<abstract::Shape>(attention_out_shape);
 }
 
-TuplePtr PromptFlashAttentionInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr PromptFlashAttentionInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
   auto op_name = prim->name();
   std::map<std::string, TypePtr> types;
   (void)types.emplace("query", input_args[kPromptFlashAttentionInputQueryIndex]->GetType());
@@ -317,9 +314,7 @@ TuplePtr PromptFlashAttentionInferType(const PrimitivePtr &prim, const std::vect
   (void)types.emplace("value", input_args[kPromptFlashAttentionInputValueIndex]->GetType());
   const std::set<TypePtr> valid_types = {kFloat16, kBFloat16};
   auto type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
-  TypePtrList output_type_ptr_list(kPromptFlashAttentionOutputsNum);
-  output_type_ptr_list[kPromptFlashAttentionOutputAttentionOutIndex] = type;
-  return std::make_shared<Tuple>(output_type_ptr_list);
+  return type;
 }
 }  // namespace
 
