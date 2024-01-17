@@ -49,10 +49,8 @@ NodePtr CsrMulDiv(BpropIRBuilder *ib, const NodePtr &indptr, const NodePtr &indi
                   const NodePtr &shape, const NodePtr &y, const std::string &op_name) {
   MS_EXCEPTION_IF_NULL(y);
   NodePtr new_y = y;
-  if (y->isa<ValueNode>()) {
-    auto value_node = y->get<ValueNodePtr>();
-    MS_EXCEPTION_IF_NULL(value_node);
-    auto v = value_node->value();
+  if (y->node_type() == NodeType::kConstant) {
+    auto v = y->BuildValue();
     MS_EXCEPTION_IF_NULL(v);
     // isinstance(y, (int, float, bool))
     if (v->isa<Int64Imm>()) {

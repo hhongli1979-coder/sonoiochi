@@ -82,13 +82,13 @@ class InferHostAndDevice : public CppInfer {
 };
 
 FallbackIRBuilder::FallbackIRBuilder(const std::string &name, const FuncGraphPtr &fg, const SelectKernelFunc &func)
-    : Emitter(fg, std::make_shared<InferHostAndDevice>(func, &success_),
-              std::make_shared<Scope>(std::string("Expand/_") + name)),
+    : IrEmitter(fg, std::make_shared<InferHostAndDevice>(func, &success_),
+                std::make_shared<Scope>(std::string("Expand/_") + name)),
       name_(name) {}
 AnfNodePtr FallbackIRBuilder::Run(const CNodePtr &cnode, const IRBuilderHandle &handle) {
   inputs_.resize(cnode->size() - 1);
   (void)std::transform(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), inputs_.begin(),
-                       [this](const AnfNodePtr &no) { return this->NewNode(no); });
+                       [this](const AnfNodePtr &no) { return this->NewTraceNode(no); });
   attrs_ptr_ = &(GetCNodePrimitive(cnode)->attrs());
   auto outputs = handle.func(this);
   if (!success_ || outputs.empty()) {
