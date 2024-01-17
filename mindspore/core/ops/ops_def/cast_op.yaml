@@ -1,0 +1,17 @@
+#operator cast
+cast:
+    args:
+        input_x:
+            dtype: tensor
+            type_cast: number
+        dtype:
+            dtype: TypeId
+            arg_handler: dtype_to_type_id
+    returns:
+        output:
+            dtype: tensor
+    labels:
+        input_names: ['x', 'dst_type']
+        output_names: "'output'"
+    dispatch:
+        enable: True

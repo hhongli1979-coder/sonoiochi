@@ -874,7 +874,8 @@ AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, cons
     prim = std::make_shared<PrimitivePy>(cast_prim);
   }
   // Insert cast.
-  auto type_node = NewValueNode(compute_node_type);
+  auto TypeId = static_cast<int64_t>(compute_node_type->type_id());
+  auto type_node = NewValueNode(TypeId);
   type_node->set_abstract(compute_node_type->ToAbstract());
   auto new_node = node->func_graph()->NewCNode({NewValueNode(prim), pre_node, type_node});
   new_node->set_abstract(node->abstract());

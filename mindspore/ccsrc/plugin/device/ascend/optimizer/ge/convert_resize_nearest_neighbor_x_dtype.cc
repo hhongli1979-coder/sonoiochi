@@ -59,7 +59,7 @@ const AnfNodePtr ConvertDataTypeForCNodeInput(const AnfNodePtr &node, size_t inp
     (void)cast_prim->AddAttr("SrcT", TypeIdToType(src_type));
     // Create dest type node.
     auto dest_type_ptr = TypeIdToType(dest_type);
-    auto dest_type_node = NewValueNode(dest_type_ptr);
+    auto dest_type_node = NewValueNode(static_cast<int64_t>(dest_type));
     MS_EXCEPTION_IF_NULL(dest_type_node);
     MS_EXCEPTION_IF_NULL(dest_type_ptr);
     dest_type_node->set_abstract(dest_type_ptr->ToAbstract());
@@ -68,6 +68,7 @@ const AnfNodePtr ConvertDataTypeForCNodeInput(const AnfNodePtr &node, size_t inp
     MS_EXCEPTION_IF_NULL(func_graph);
     auto input_node = cnode->input(input_idx);
     MS_EXCEPTION_IF_NULL(input_node);
+    // 可能需要修改？
     auto cast = func_graph->NewCNode({NewValueNode(cast_prim), input_node, dest_type_node});
     auto cast_abstract = input_node->abstract();
     MS_EXCEPTION_IF_NULL(cast);

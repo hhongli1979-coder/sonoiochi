@@ -25,7 +25,11 @@ NodePtr MatrixDiag(BpropIRBuilder *ib, const NodePtr &x) {
   NodePtr row = nullptr;
   if (IsDynamic(shape)) {
     auto real_shape = ib->Shape(x);
-    row = ib->Emit("Cast", {ib->TupleGetItem(real_shape, ib->Value(static_cast<int64_t>(-1))), ib->EmitValue(kInt32)});
+    // 可能需要修改？
+    // row = ib->Emit("Cast", {ib->TupleGetItem(real_shape, ib->Value(static_cast<int64_t>(-1))),
+    // Value(static_cast<int64_t>(kInt32->type_id()))}); row = ib->Emit("Cast", {ib->TupleGetItem(real_shape,
+    // ib->Value(static_cast<int64_t>(-1))), ib->EmitValue(kInt32)});
+    row = ib->Cast(ib->TupleGetItem(real_shape, ib->Value(static_cast<int64_t>(-1))), kInt32);
   } else {
     row = ib->Tensor(shape[shape.size() - 1], kInt32);
   }

@@ -38,7 +38,7 @@ from mindspore.common.api import _cell_graph_executor, _pynative_executor, _get_
 from mindspore.common.api import _generate_branch_control_input
 from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.tensor import Tensor
-from mindspore.ops.operations import Cast
+from mindspore.ops.auto_generate.gen_ops_def import Cast
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.operations import _inner_ops as inner
 from mindspore.parallel.shard import Shard
