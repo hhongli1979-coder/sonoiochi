@@ -708,12 +708,12 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
   // Add func graphs into cache.
   auto &cache_context = CompileCacheContext::GetInstance();
   if (cache_context.UseCompileCache()) {
-    MS_LOG(INFO) << "Use compile cache, add root graph : " << root_graph->ToStringSimple() << ".";
-    (void)cache_context.front_graph_map().emplace(root_graph->ToStringSimple(), root_graph);
+    MS_LOG(INFO) << "Use compile cache, add root graph : " << root_graph->ToString() << ".";
+    (void)cache_context.front_graph_map().emplace(root_graph->ToString(), root_graph);
     for (const auto &sub_graph : cand_graph) {
       if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph)) {
-        MS_LOG(INFO) << "Use compile cache, add sub graph : " << sub_graph->ToStringSimple() << ".";
-        (void)cache_context.front_graph_map().emplace(sub_graph->ToStringSimple(), sub_graph);
+        MS_LOG(INFO) << "Use compile cache, add sub graph : " << sub_graph->ToString() << ".";
+        (void)cache_context.front_graph_map().emplace(sub_graph->ToString(), sub_graph);
       }
     }
   }

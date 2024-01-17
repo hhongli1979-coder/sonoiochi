@@ -721,7 +721,7 @@ nlohmann::json GenKernelGraphJson(const KernelGraphPtr &kg, const std::vector<An
   auto &cache_context = CompileCacheContext::GetInstance();
   auto front_graph = cache_context.GetFrontendGraphByBackendGraph(kg);
   if (front_graph) {
-    kg_json[kCorrespondFrontendGraph] = front_graph->ToStringSimple();
+    kg_json[kCorrespondFrontendGraph] = front_graph->ToString();
   }
   kg_json[kBackendParamToFrontendParamIndex] = SaveBackendParamToFrontendParamIndex(kg, front_graph);
   return kg_json;
