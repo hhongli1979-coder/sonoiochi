@@ -68,6 +68,7 @@ def thor_end():
         shutil.rmtree(os.path.join(sh_path, f"train_parallel{i+4}"))
 
 
+@pytest.mark.skip("kbk分支门禁存在卡住问题。")
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
