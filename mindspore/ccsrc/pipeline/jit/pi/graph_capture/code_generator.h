@@ -172,7 +172,7 @@ class CodeBreakGenerator {
   const py::dict &GetGlobals() const { return globals_; }
 
   // TODO(chaiyouheng): collect nodes inputs and outputs at graph analyze
-  void Init(const Graph *, const GraphAnalyzer::CapturedInfo *);
+  void Init(const Graph *, const GraphAnalyzer &);
 
   py::object MakeCode(bool make_graph);
   const CFG *GetCFG() const;
@@ -231,6 +231,9 @@ class CodeBreakGenerator {
 
   // break bci alive locals
   std::vector<int> alive_locals_;
+
+  // graph parameter builder
+  GraphParameterBuilder *param_info_;
 
   // break bci
   int break_bci_;

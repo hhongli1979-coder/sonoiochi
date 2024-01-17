@@ -81,8 +81,8 @@ static bool IsRepeatWithoutSideEffect(ValueNode *v, bool repeat_attr_item_access
 
 bool GraphAnalyzer::ProduceInterpretValue(ValueNode *v) {
   bool repeat_op = graph_->Config().GetBoolConfig(GraphJitConfig::kEnableOptimizeForAttrItem);
-  auto &locals = GetCaptureInfo().escaped_locals;
-  auto &values = GetCaptureInfo().captured_locals.values;
+  auto &locals = GetCaptureInfo().interpret_.values;
+  auto &values = GetCaptureInfo().captured_.values;
   for (auto i : v->getInputs()) {
     if (IsNonLocalValue(i) || locals.find(i) != locals.end()) {
       continue;
@@ -157,8 +157,8 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     GetCaptureInfo().has_grad_ |= f->TestMsFlag(AObject::kMsFlagGradFunc);
   }
 
-  auto &locals = GetCaptureInfo().escaped_locals;          // interpret values
-  auto &values = GetCaptureInfo().captured_locals.values;  // graph produced values
+  auto &locals = GetCaptureInfo().interpret_.values;  // interpret values
+  auto &values = GetCaptureInfo().captured_.values;   // graph produced values
   for (auto i : v->getInputs()) {
     bool produced_in_graph = values.find(i) != values.end() || IsNonLocalValue(i);
     MS_EXCEPTION_IF_CHECK_FAIL(produced_in_graph || locals.find(i) != locals.end(),
@@ -174,16 +174,16 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     }
   }
 
-  GetCaptureInfo().captured_locals.values.insert(v);
-  GetCaptureInfo().captured_locals.order.push_back(v);
+  GetCaptureInfo().captured_.values.insert(v);
+  GetCaptureInfo().captured_.operations.push_back(v);
   return true;
 }
 
 void GraphAnalyzer::AddToEscaped(ValueNode *v) {
-  MS_EXCEPTION_IF_CHECK_FAIL(GetCaptureInfo().escaped_locals.find(v) == GetCaptureInfo().escaped_locals.end(),
+  MS_EXCEPTION_IF_CHECK_FAIL(GetCaptureInfo().interpret_.values.find(v) == GetCaptureInfo().interpret_.values.end(),
                              "duplicate escaped values");
-  GetCaptureInfo().escaped_locals.insert(v);
-  GetCaptureInfo().ordered_escaped_locals.push_back(v);
+  GetCaptureInfo().interpret_.values.insert(v);
+  GetCaptureInfo().interpret_.operations.push_back(v);
 }
 
 extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
@@ -275,10 +275,10 @@ bool GraphAnalyzer::AnalyzeRecursive(Graph *g) {
 }
 
 void GraphAnalyzer::CollectInputs() {
-  auto &locals = GetCaptureInfo().escaped_locals;
-  auto &values = GetCaptureInfo().captured_locals.values;
-  auto &inputs = GetCaptureInfo().captured_locals.inputs;
-  for (ValueNode *i : GetCaptureInfo().captured_locals.order) {
+  auto &locals = GetCaptureInfo().interpret_.values;
+  auto &values = GetCaptureInfo().captured_.values;
+  std::set<ValueNode *> inputs;
+  for (ValueNode *i : GetCaptureInfo().captured_.operations) {
     for (auto input : i->getInputs()) {
       if (values.find(input) != values.end() || IsNonLocalValue(input)) {
         continue;
@@ -287,6 +287,7 @@ void GraphAnalyzer::CollectInputs() {
       inputs.insert(input);
     }
   }
+  GetCaptureInfo().captured_.inputs = {inputs.begin(), inputs.end()};
 }
 
 void GraphAnalyzer::UseDefAnalyze() {
@@ -306,16 +307,44 @@ void GraphAnalyzer::UseDefAnalyze() {
 
 void GraphAnalyzer::Analyze() {
   const FrameStates &enter_frame = graph_->GetFrame(0);
-  GetCaptureInfo().escaped_locals.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
+  GetCaptureInfo().interpret_.values.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
+
+  /**
+   * TODO: two stage to one stage
+   * replace AnalyzeRecursive and HasTensorOperation to collect bytecode operations by func_graph_builder, add node to
+   * captured_.operations.
+   * ...
+   */
   AnalyzeRecursive(graph_);
   if (!HasTensorOperation()) {
     CleanCapturedValue();
   }
-  UseDefAnalyze();
-  CollectInputs();
 
+  UseDefAnalyze();
+
+  /**
+   * TODO: two stage to one stage
+   * check func_graph_builder after UD analyzer, MakeCallable
+   * check bytecode operations and AnfNode, CNode, FuncGraph
+   * ...
+   */
+
+  CollectInputs();
+  CheckNeedInterpret();
+  InitNodeSet();
+  InitGraphInputs();
+
+  /**
+   * TODO: two stage to one stage
+   * add input and output for func_graph_builder. inputs is captured_.inputs, outputs is captured_.outputs.
+   * if not need interpret, inputs is interpret_.inputs, outputs is interpret_.outputs.
+   * ...
+   */
+}
+
+void GraphAnalyzer::CheckNeedInterpret() {
   need_interpret_ = true;
-  if (graph_->GetStopTraceBci() != -1 || !GetCaptureInfo().ordered_escaped_locals.empty()) {
+  if (graph_->GetStopTraceBci() != -1 || !GetCaptureInfo().interpret_.operations.empty()) {
     return;
   }
   bool support_ret = graph_->GetRetVal()->GetVobj() && graph_->GetRetVal()->GetVobj()->IsMindSporeSupportedType();
@@ -323,7 +352,7 @@ void GraphAnalyzer::Analyze() {
     return;
   }
   PyCodeObject *co = graph_->GetCodeObj();
-  const auto &args = enter_frame.GetLocals();
+  const auto &args = graph_->GetFrame(0).GetLocals();
   int argc = co->co_argcount + co->co_kwonlyargcount;
   // check all parameters is graph supported, but here not check variable arguments
   auto end = args.begin() + argc;
@@ -377,19 +406,38 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
   bool isAllNodesSupportOutput = true;
   for (auto node : aliveNodes) {
     AObject *o = node->GetVobj();
+
+    /**
+     * TODO: two stage to one stage
+     * check outputs is supported
+     */
     bool supported_type = o && o->IsMindSporeSupportedType();
     if (supported_type) {
       continue;
     }
-    auto capturedLocals = info_.captured_locals.order;
+
+    /**
+     * TODO: two stage to one stage
+     * find rollback point of func_graph
+     */
+    auto capturedLocals = info_.captured_.operations;
     if (std::find(capturedLocals.begin(), capturedLocals.end(), node) == capturedLocals.end()) {
       continue;
     }
 
+    /**
+     * TODO: two stage to one stage
+     * if not tensor operation or other calculations, rollback all captured operations to intepret
+     */
     if (!HasTensorOperation()) {
       CleanCapturedValue();
       break;
     }
+
+    /**
+     * TODO: two stage to one stage
+     * rollback func_graph by bci
+     */
 
     //  reset break graph point
     isAllNodesSupportOutput = false;
@@ -402,10 +450,15 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
     }
     this->graph_->StopTraceAt(new_break_point, StopTraceReason::kStopTraceDataDependsOnGraphOut);
 
+    /**
+     * TODO: two stage to one stage
+     * re-collect bytecode operations by func_graph_builder, add node to captured_.operations.
+     */
+
     // re-collect captured info
     ClearCapturedInfo();
     const FrameStates &enter_frame = graph_->GetFrame(0);
-    GetCaptureInfo().escaped_locals.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
+    GetCaptureInfo().interpret_.values.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
     (void)AnalyzeRecursive(graph_);
     break;
   }
@@ -414,7 +467,7 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
 
 bool GraphAnalyzer::HasTensorOperation() const {
   bool has_tensor_cal = false;
-  for (auto i : info_.captured_locals.values) {
+  for (auto i : info_.captured_.values) {
     AObject *value = i->GetVobj();
     int op = i->GetOpcode();
     if (Utils::IsCallOp(op)) {
@@ -438,23 +491,25 @@ bool GraphAnalyzer::HasTensorOperation() const {
 }
 
 void GraphAnalyzer::ClearCapturedInfo() {
-  info_.escaped_locals.clear();
-  info_.ordered_escaped_locals.clear();
-  info_.captured_locals.inputs.clear();
-  info_.captured_locals.values.clear();
-  info_.captured_locals.order.clear();
+  info_.interpret_.values.clear();
+  info_.interpret_.operations.clear();
+  info_.interpret_.outputs.clear();
+  info_.captured_.values.clear();
+  info_.captured_.inputs.clear();
+  info_.captured_.operations.clear();
+  info_.captured_.outputs.clear();
 }
 
 void GraphAnalyzer::CleanCapturedValue() {
-  auto &locals = info_.escaped_locals;
-  for (auto i : info_.captured_locals.order) {
+  auto &locals = info_.interpret_.values;
+  for (auto i : info_.captured_.operations) {
     if (locals.find(i) == locals.end()) {
       locals.insert(i);
-      info_.ordered_escaped_locals.emplace_back(i);
+      info_.interpret_.operations.emplace_back(i);
     }
   }
-  info_.captured_locals.values.clear();
-  info_.captured_locals.order.clear();
+  info_.captured_.values.clear();
+  info_.captured_.operations.clear();
 }
 
 /**
@@ -462,6 +517,11 @@ void GraphAnalyzer::CleanCapturedValue() {
  * avoid parameter unsupported error by global
  */
 bool ValidateGraphParameters(ValueNode *node) {
+  /**
+   * TODO: two stage to one stage
+   * check inputs as Parameter is supported
+   */
+
   static const std::set<AObject::Type> unsupported_parameter = {
     AObject::kTypeAnyValue,  AObject::kTypeFunction,      AObject::kTypeBoundMethod,
     AObject::kTypePrimitive, AObject::kTypeMetaFuncGraph, AObject::kTypeCell,
@@ -471,6 +531,180 @@ bool ValidateGraphParameters(ValueNode *node) {
     return false;
   }
   return unsupported_parameter.find(info->GetType()) == unsupported_parameter.end();
+}
+
+// collect untracked bytecodes inputs
+std::vector<ValueNode *> CollectInterpretOutputs(const FrameStates &last_frame, const BitMap &alive,
+                                                 std::vector<int> *alive_locals) {
+  // stack values must be the first of outputs
+  std::vector<ValueNode *> outputs = last_frame.GetStacks();
+
+  // collect alive locals
+  for (size_t i = 0; i < alive.size(); ++i) {
+    // exclude undefined locals
+    if (alive.Get(i) && last_frame.Local(i) != &ValueNode::UnboundLocal) {
+      alive_locals->push_back(i);
+      outputs.push_back(last_frame.Local(i));
+    }
+  }
+  return outputs;
+}
+
+static std::vector<ValueNode *> CollectGraphOutputs(const std::set<ValueNode *> &interpret,
+                                                    const std::vector<ValueNode *> &alive) {
+  std::vector<ValueNode *> outputs;
+  for (auto i : alive) {
+    if (interpret.find(i) == interpret.end() && !IsNonLocalValue(i)) {
+      outputs.push_back(i);
+    }
+  }
+  return outputs;
+}
+
+void GraphAnalyzer::InitNodeSet() {
+  int break_bci = graph_->GetStopTraceBci();
+  CFG *cfg = graph_->GetCFG().get();
+
+  std::vector<ValueNode *> alive_nodes;
+  if (break_bci != -1) {
+    const auto &f = graph_->GetFrame(break_bci);
+    alive_nodes = CollectInterpretOutputs(f, cfg->GetLiveness()->CollectAlive(break_bci), &alive_locals_);
+  } else {
+    alive_nodes = {graph_->GetRetVal()};
+  }
+
+  GetCaptureInfo().captured_.outputs = CollectGraphOutputs(GetCaptureInfo().interpret_.values, alive_nodes);
+
+  GetCaptureInfo().interpret_.inputs = graph_->GetFrame(0).GetLocals();
+  GetCaptureInfo().interpret_.outputs = std::move(alive_nodes);
+}
+
+void GraphAnalyzer::InitGraphInputs() {
+  param_info_ = std::make_unique<GraphParameterBuilder>();
+  PyCodeObject *co_ = graph_->GetCodeObj();
+  auto &interpret_ = GetCaptureInfo().interpret_;
+  auto &captured_ = GetCaptureInfo().captured_;
+  auto *builder = param_info_.get();
+
+  // NOTE: if *vargs is cell variable, it is not parameter node
+  MS_EXCEPTION_IF_CHECK_FAIL(co_->co_nlocals == static_cast<int>(interpret_.inputs.size()),
+                             "interpret inputs must be same as locals");
+
+  ValueNode *vargs = nullptr;
+  ValueNode *kwargs = nullptr;
+  int arg_index = co_->co_argcount + co_->co_kwonlyargcount;
+  if ((co_->co_flags & CO_VARARGS) && interpret_.inputs[arg_index] != &ValueNode::UnboundLocal) {
+    vargs = interpret_.inputs[arg_index];
+  }
+  arg_index += (co_->co_flags & CO_VARARGS) != 0;
+  if ((co_->co_flags & CO_VARKEYWORDS) && interpret_.inputs[arg_index] != &ValueNode::UnboundLocal) {
+    kwargs = interpret_.inputs[arg_index];
+  }
+
+  builder->Init(captured_.inputs, vargs, kwargs);
+
+  size_t inputs_count = captured_.inputs.size();
+  captured_.inputs = builder->args_;
+  if (builder->vargs_ != nullptr) {
+    captured_.inputs.push_back(builder->vargs_);
+  }
+  if (builder->kwargs_ != nullptr) {
+    captured_.inputs.push_back(builder->kwargs_);
+  }
+  captured_.inputs.insert(captured_.inputs.end(), builder->globals_.begin(), builder->globals_.end());
+  MS_EXCEPTION_IF_CHECK_FAIL(inputs_count == captured_.inputs.size(), "error parameters");
+}
+
+std::string GraphParameterBuilder::Key(int index, ValueNode *n) {
+  PyTypeObject *tp = n->GetVobj() ? n->GetVobj()->GetTypeObject() : nullptr;
+  std::string descr = AObject::GetTypeDesc(n->GetVobj() ? n->GetVobj()->GetType() : AObject::kTypeAnyValue);
+  std::stringstream s;
+  s << "Parameter<" << index << ">" << (tp ? (tp->tp_name ? tp->tp_name : "<unnamed>") : descr);
+  return s.str();
+}
+
+void GraphParameterBuilder::Init(const std::vector<ValueNode *> &graph_inputs, ValueNode *vargs, ValueNode *kwargs) {
+  // Identify parameters and global variables
+  vargs_ = nullptr;
+  kwargs_ = nullptr;
+  for (auto param : graph_inputs) {
+    if (param == vargs) {
+      vargs_ = vargs;
+    } else if (param == kwargs) {
+      kwargs_ = kwargs;
+    } else if (ValidateGraphParameters(param)) {
+      args_.push_back(param);
+    } else {
+      globals_.push_back(param);
+    }
+  }
+}
+
+void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &locals) {
+  auto Load = [&locals](ValueNode *param) {
+    auto iter = locals.find(param);
+    MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
+    return std::make_unique<Instr>(0, LOAD_FAST, iter->second);
+  };
+
+  /**
+   * TODO:
+   * graph parameter treat tuple, list, dict as constant
+   * must be unpack these parameters and pack it by graph
+   * if param is tuple or param is list:
+   *   TupleRebuild(param, &load_, &sort_, &args_)
+   * if param is dict:
+   *   DictRebuild(param, &load_, &sort_, &args_)
+   **/
+  std::transform(args_.begin(), args_.end(), std::back_inserter(load_), Load);
+
+  const int argc = args_.size() + (vargs_ != nullptr) + (kwargs_ != nullptr);
+  for (size_t i = 0; i < globals_.size(); ++i) {
+    std::string name = GraphParameterBuilder::Key(i, globals_[i]);
+    load_.emplace_back(Load(globals_[i]));
+    load_.emplace_back(std::make_unique<Instr>(0, STORE_GLOBAL));
+    load_.back()->set_name(name);
+    dele_.emplace_back(std::make_unique<Instr>(0, DELETE_GLOBAL));
+    dele_.back()->set_name(name);
+    sort_.emplace_back(std::make_unique<Instr>(0, LOAD_GLOBAL));
+    sort_.back()->set_name(name);
+    sort_.emplace_back(std::make_unique<Instr>(0, STORE_FAST, argc + i));
+  }
+  if (vargs_) {
+    BuildVargs(locals);
+  }
+  if (kwargs_) {
+    BuildKwVargs(locals);
+  }
+}
+
+void GraphParameterBuilder::BuildVargs(const std::unordered_map<ValueNode *, int> &locals) {
+  auto iter = locals.find(vargs_);
+  MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
+  if (args_.size() == 0) {
+    load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+    return;
+  }
+
+  load_.push_back(std::make_unique<Instr>(0, BUILD_LIST, args_.size()));
+  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9
+  load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE_UNPACK, 2));
+#else
+  load_.push_back(std::make_unique<Instr>(0, LIST_EXTEND, 1));
+  load_.push_back(std::make_unique<Instr>(0, LIST_TO_TUPLE, 0));
+#endif
+}
+
+void GraphParameterBuilder::BuildKwVargs(const std::unordered_map<ValueNode *, int> &locals) {
+  auto iter = locals.find(kwargs_);
+  MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
+
+  if (vargs_ == nullptr) {
+    // only kwargs
+    load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE, args_.size()));
+  }
+  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
 }
 
 }  // namespace graph

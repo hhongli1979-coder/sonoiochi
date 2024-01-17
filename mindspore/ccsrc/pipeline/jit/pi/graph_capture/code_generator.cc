@@ -35,26 +35,6 @@ namespace mindspore {
 namespace jit {
 namespace graph {
 
-class GraphParameterBuilder {
- public:
-  static std::string Key(int, ValueNode *n);
-
-  void Init(const std::vector<ValueNode *> &graph_inputs, ValueNode *vargs, ValueNode *kwargs);
-  void Build(const std::unordered_map<ValueNode *, int> &locals);
-
-  std::vector<ValueNode *> args_;
-  std::vector<ValueNode *> globals_;
-  std::vector<std::unique_ptr<Instr>> load_;  // load parameters and store parameters to global, for caller
-  std::vector<std::unique_ptr<Instr>> dele_;  // delete global parameters, for caller
-  std::vector<std::unique_ptr<Instr>> sort_;  // load global parameter and store to locals, for callee
-  ValueNode *vargs_;
-  ValueNode *kwargs_;
-
- private:
-  void BuildVargs(const std::unordered_map<ValueNode *, int> &locals);
-  void BuildKwVargs(const std::unordered_map<ValueNode *, int> &locals);
-};
-
 static bool FindBlock(int start_bci, const CFG *cfg, int *target_bci, int *stack_effect);
 std::unique_ptr<Instr> LoadNonLocalValue(ValueNode *node, const py::dict &map);
 std::string PrintInstr(const std::vector<std::unique_ptr<Instr>> &list);
@@ -669,6 +649,10 @@ py::object CodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Inst
   child->stat = CodeExtra::GRAPH_CAPTURED;
   child->conf = parent->conf;
   child->tbs = parent->tbs;
+  /**
+   * TODO: two stage to one stage
+   * add func_graph_builder callable to here
+   */
   return code;
 }
 
@@ -676,22 +660,22 @@ void CodeBreakGenerator::CallCapturedCode(CodeGenerator *code_gen) {
   if (captured_.operations.empty()) {
     return;
   }
-  GraphParameterBuilder param_info;
-  BuildGraphParameters(code_gen->GetLocalsMap(), &param_info);
-  int flag = (param_info.vargs_ ? CO_VARARGS : 0) | (param_info.kwargs_ ? CO_VARKEYWORDS : 0);
-  py::object code = MakeCapturedCode(std::move(param_info.sort_), param_info.args_.size(), flag);
+
+  param_info_->Build(code_gen->GetLocalsMap());
+  int flag = (param_info_->vargs_ ? CO_VARARGS : 0) | (param_info_->kwargs_ ? CO_VARKEYWORDS : 0);
+  py::object code = MakeCapturedCode(std::move(param_info_->sort_), param_info_->args_.size(), flag);
 
   int closures = PyTuple_GET_SIZE(co_->co_cellvars) + PyTuple_GET_SIZE(co_->co_freevars);
   code_gen->AddInstrs(MakeFunc(code, "<pijit.compile>", closures));
-  code_gen->AddInstrs(std::move(param_info.load_));
+  code_gen->AddInstrs(std::move(param_info_->load_));
   if (flag) {
     code_gen->NewInstr(CALL_FUNCTION_EX, static_cast<bool>(flag & CO_VARKEYWORDS));
   } else {
-    code_gen->NewInstr(CALL_FUNCTION, param_info.args_.size());
+    code_gen->NewInstr(CALL_FUNCTION, param_info_->args_.size());
   }
   extra_local_ = code_gen->AllocLocal(nullptr);
   code_gen->NewInstr(STORE_FAST, extra_local_);
-  code_gen->AddInstrs(std::move(param_info.dele_));
+  code_gen->AddInstrs(std::move(param_info_->dele_));
 }
 
 py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracked_stack_effect) const {
@@ -932,6 +916,10 @@ py::object CodeBreakGenerator::MakeCode(bool make_graph) {
     child->stat = CodeExtra::GRAPH_CAPTURED;
     child->conf = jcr->conf;
     child->tbs = jcr->tbs;
+    /**
+     * TODO: two stage to one stage
+     * add func_graph_builder callable to here
+     */
   }
   return result;
 }
@@ -1058,183 +1046,25 @@ std::unique_ptr<Instr> LoadNonLocalValue(ValueNode *node, const py::dict &map) {
   return i;
 }
 
-// collect untracked bytecodes inputs
-std::vector<ValueNode *> CollectInterpretOutputs(const FrameStates &last_frame, const BitMap &alive,
-                                                 std::vector<int> *alive_locals) {
-  // stack values must be the first of outputs
-  std::vector<ValueNode *> outputs = last_frame.GetStacks();
+void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer &analyzer) {
+  const GraphAnalyzer::CapturedInfo &info = analyzer.GetCaptureInfo();
 
-  // collect alive locals
-  for (size_t i = 0; i < alive.size(); ++i) {
-    // exclude undefined locals
-    if (alive.Get(i) && last_frame.Local(i) != &ValueNode::UnboundLocal) {
-      alive_locals->push_back(i);
-      outputs.push_back(last_frame.Local(i));
-    }
-  }
-  return outputs;
-}
-
-static std::vector<ValueNode *> CollectGraphOutputs(const std::set<ValueNode *> &interpret,
-                                                    const std::vector<ValueNode *> &alive) {
-  std::vector<ValueNode *> outputs;
-  for (auto i : alive) {
-    if (interpret.find(i) == interpret.end() && !IsNonLocalValue(i)) {
-      outputs.push_back(i);
-    }
-  }
-  return outputs;
-}
-
-void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer::CapturedInfo *info) {
   break_bci_ = graph->GetStopTraceBci();
   cfg_ = graph->GetCFG().get();
 
-  std::vector<ValueNode *> alive_nodes;
-  if (break_bci_ != -1) {
-    const auto &f = graph->GetFrame(break_bci_);
-    alive_nodes = CollectInterpretOutputs(f, graph->GetCFG()->GetLiveness()->CollectAlive(break_bci_), &alive_locals_);
-  } else {
-    alive_nodes = {graph->GetRetVal()};
-  }
+  alive_locals_ = analyzer.alive_locals();
+  param_info_ = analyzer.param_info().get();
 
-  interpret_ = {
-    .inputs = graph->GetFrame(0).GetLocals(),
-    .outputs = std::move(alive_nodes),
-    .operations = info->ordered_escaped_locals,
-  };
-  captured_ = {
-    .inputs = std::vector<ValueNode *>(info->captured_locals.inputs.begin(), info->captured_locals.inputs.end()),
-    .outputs = CollectGraphOutputs(info->escaped_locals, interpret_.outputs),
-    .operations = info->captured_locals.order,
-  };
+  interpret_.inputs = info.interpret_.inputs;
+  interpret_.outputs = info.interpret_.outputs;
+  interpret_.operations = info.interpret_.operations;
+
+  captured_.inputs = info.captured_.inputs;
+  captured_.outputs = info.captured_.outputs;
+  captured_.operations = info.captured_.operations;
 }
 
 const CFG *CodeBreakGenerator::GetCFG() const { return cfg_; }
-
-void CodeBreakGenerator::BuildGraphParameters(const std::unordered_map<ValueNode *, int> &locals,
-                                              GraphParameterBuilder *builder) {
-  // NOTE: if *vargs is cell variable, it is not parameter node
-  MS_EXCEPTION_IF_CHECK_FAIL(co_->co_nlocals == static_cast<int>(interpret_.inputs.size()),
-                             "interpret inputs must be same as locals");
-
-  ValueNode *vargs = nullptr;
-  ValueNode *kwargs = nullptr;
-  int arg_index = co_->co_argcount + co_->co_kwonlyargcount;
-  if ((co_->co_flags & CO_VARARGS) && interpret_.inputs[arg_index] != &ValueNode::UnboundLocal) {
-    vargs = interpret_.inputs[arg_index];
-  }
-  arg_index += (co_->co_flags & CO_VARARGS) != 0;
-  if ((co_->co_flags & CO_VARKEYWORDS) && interpret_.inputs[arg_index] != &ValueNode::UnboundLocal) {
-    kwargs = interpret_.inputs[arg_index];
-  }
-
-  builder->Init(captured_.inputs, vargs, kwargs);
-  builder->Build(locals);
-
-  size_t inputs_count = captured_.inputs.size();
-  captured_.inputs = builder->args_;
-  if (builder->vargs_ != nullptr) {
-    captured_.inputs.push_back(builder->vargs_);
-  }
-  if (builder->kwargs_ != nullptr) {
-    captured_.inputs.push_back(builder->kwargs_);
-  }
-  captured_.inputs.insert(captured_.inputs.end(), builder->globals_.begin(), builder->globals_.end());
-  MS_EXCEPTION_IF_CHECK_FAIL(inputs_count == captured_.inputs.size(), "error parameters");
-}
-
-std::string GraphParameterBuilder::Key(int index, ValueNode *n) {
-  PyTypeObject *tp = n->GetVobj() ? n->GetVobj()->GetTypeObject() : nullptr;
-  std::string descr = AObject::GetTypeDesc(n->GetVobj() ? n->GetVobj()->GetType() : AObject::kTypeAnyValue);
-  std::stringstream s;
-  s << "Parameter<" << index << ">" << (tp ? (tp->tp_name ? tp->tp_name : "<unnamed>") : descr);
-  return s.str();
-}
-
-void GraphParameterBuilder::Init(const std::vector<ValueNode *> &graph_inputs, ValueNode *vargs, ValueNode *kwargs) {
-  // Identify parameters and global variables
-  vargs_ = nullptr;
-  kwargs_ = nullptr;
-  for (auto param : graph_inputs) {
-    if (param == vargs) {
-      vargs_ = vargs;
-    } else if (param == kwargs) {
-      kwargs_ = kwargs;
-    } else if (ValidateGraphParameters(param)) {
-      args_.push_back(param);
-    } else {
-      globals_.push_back(param);
-    }
-  }
-}
-
-void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &locals) {
-  auto Load = [&locals](ValueNode *param) {
-    auto iter = locals.find(param);
-    MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
-    return std::make_unique<Instr>(0, LOAD_FAST, iter->second);
-  };
-
-  /**
-   * TODO:
-   * graph parameter treat tuple, list, dict as constant
-   * must be unpack these parameters and pack it by graph
-   * if param is tuple or param is list:
-   *   TupleRebuild(param, &load_, &sort_, &args_)
-   * if param is dict:
-   *   DictRebuild(param, &load_, &sort_, &args_)
-   **/
-  std::transform(args_.begin(), args_.end(), std::back_inserter(load_), Load);
-
-  const int argc = args_.size() + (vargs_ != nullptr) + (kwargs_ != nullptr);
-  for (size_t i = 0; i < globals_.size(); ++i) {
-    std::string name = GraphParameterBuilder::Key(i, globals_[i]);
-    load_.emplace_back(Load(globals_[i]));
-    load_.emplace_back(std::make_unique<Instr>(0, STORE_GLOBAL));
-    load_.back()->set_name(name);
-    dele_.emplace_back(std::make_unique<Instr>(0, DELETE_GLOBAL));
-    dele_.back()->set_name(name);
-    sort_.emplace_back(std::make_unique<Instr>(0, LOAD_GLOBAL));
-    sort_.back()->set_name(name);
-    sort_.emplace_back(std::make_unique<Instr>(0, STORE_FAST, argc + i));
-  }
-  if (vargs_) {
-    BuildVargs(locals);
-  }
-  if (kwargs_) {
-    BuildKwVargs(locals);
-  }
-}
-
-void GraphParameterBuilder::BuildVargs(const std::unordered_map<ValueNode *, int> &locals) {
-  auto iter = locals.find(vargs_);
-  MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
-  if (args_.size() == 0) {
-    load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
-    return;
-  }
-
-  load_.push_back(std::make_unique<Instr>(0, BUILD_LIST, args_.size()));
-  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
-#if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9
-  load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE_UNPACK, 2));
-#else
-  load_.push_back(std::make_unique<Instr>(0, LIST_EXTEND, 1));
-  load_.push_back(std::make_unique<Instr>(0, LIST_TO_TUPLE, 0));
-#endif
-}
-
-void GraphParameterBuilder::BuildKwVargs(const std::unordered_map<ValueNode *, int> &locals) {
-  auto iter = locals.find(kwargs_);
-  MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
-
-  if (vargs_ == nullptr) {
-    // only kwargs
-    load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE, args_.size()));
-  }
-  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
-}
 
 // e.g. while..., for..., while...else..., for...else...,
 static int FindLoopEnd(int start, const CFG *cfg) {
@@ -1393,7 +1223,7 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_ef
 
 py::object MakeCodeFromCodeGen(Graph *graph, const GraphAnalyzer &analyzer, PyObject *globals) {
   CodeBreakGenerator cg(graph->GetCodeObj());
-  cg.Init(graph, &analyzer.GetCaptureInfo());
+  cg.Init(graph, analyzer);
   cg.SetGlobals(py::cast<py::dict>(globals));
   py::object code = cg.MakeCode(!analyzer.NeedInterpret());
   return code;
