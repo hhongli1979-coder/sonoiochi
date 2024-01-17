@@ -382,11 +382,15 @@ def tensor_itemset_by_number_with_number(data, int_index, number_value):
 
 
 def tensor_itemset_by_tuple_with_number(data, tuple_index, nubmer_value):
+    print("385=================== data", data, "F.dtype(data)", F.dtype(data))
+    print("386=================== tuple_index", tuple_index, "type(tuple_index)", type(tuple_index))
+    print("387=================== nubmer_value", nubmer_value, "type(nubmer_value)", type(nubmer_value))
     if len(tuple_index) != data.ndim:
         exp_msg = const_utils.gen_exception_msg(
             "Tuple index len({}) is not same to tensor dimension({})", len(tuple_index), data.ndim)
         const_utils.raise_index_error(exp_msg)
     nubmer_value = F.cast(nubmer_value, F.dtype(data))
+    print("388=================== nubmer_value", nubmer_value, "type(nubmer_value)", type(nubmer_value))
     return tensor_itemset_by_tuple_with_tensor(data, tuple_index, nubmer_value)
 
 
@@ -1030,6 +1034,8 @@ def _tensor_getitem_by_tuple(data, tuple_index, op_name):
 
 def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
     """Generate an indices tensor from a tuple of tensor."""
+    print("1037=================== tuple_index", tuple_index, "type(tuple_index)", type(tuple_index))
+    print("1038=================== op_name", op_name)
     indexes_types = hyper_map(F.dtype, tuple_index)
     const_utils.check_types_valid(indexes_types, mstype.int_type, op_name)
     tensor_index_shape = hyper_map(F.shape, tuple_index)
@@ -1038,9 +1044,15 @@ def _generate_indices_from_tuple_of_tensor(tuple_index, op_name):
         broadcast_shape = (1,) + broadcast_shape
     broadcast_tensors = hyper_map(F.partial(_broadcast, broadcast_shape), tuple_index)
     new_broadcast_tensors = ()
+    print("1047=================== broadcast_tensors", broadcast_tensors, "type(broadcast_tensors)", type(broadcast_tensors))
     for tensor in broadcast_tensors:
+        print("1049=================== tensor", tensor, "F.dtype(tensor)", F.dtype(tensor))
+        print("1050=================== F.cast(tensor, mstype.int64)", F.cast(tensor, mstype.int64), "type(F.cast(tensor, mstype.int64))", type(F.cast(tensor, mstype.int64)))
         new_broadcast_tensors += (F.cast(tensor, mstype.int64),)
+
+    print("1053=================== new_broadcast_tensors", new_broadcast_tensors, "type(new_broadcast_tensors)", type(new_broadcast_tensors))
     indices = stack(new_broadcast_tensors)
+    print("1053=================== indices", indices, "type(indices)", type(indices))
     return indices
 
 
@@ -1526,9 +1538,11 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
 def tensor_itemset_by_tuple_with_tensor(data, tuple_index, value):
     """Assigns the tensor by tuple with tensor value."""
     op_name = const_utils.TENSOR_SETITEM
+    print("1533=================== op_name", op_name)
     tuple_index = _transform_ellipsis_to_slice(data, tuple_index, op_name)
-
+    print("1535=================== tuple_index", tuple_index)
     if const_utils.use_copy_slice(tuple_index) and not const_utils.is_ascend():
+        print("1537=================== op_name", op_name)
         if F.is_sequence_value_unknown(F.shape(data)):
             return tensor_copy_slice_from_tuple(data, tuple_index, value)
         dim1_start, dim1_stop, _ = const_utils.normalize_slice(tuple_index[1], data.shape[1])
@@ -1542,6 +1556,9 @@ def tensor_itemset_by_tuple_with_tensor(data, tuple_index, value):
         value = _broadcast(value_shape, value)
         return copy_slice(data, value.astype(data.dtype), start, stop, step)
     tuple_index, value, idx_advanced = remove_expanded_dims(tuple_index, F.shape(data), value)
+    print("1551=================== tuple_index", tuple_index, "type(tuple_index)", type(tuple_index))
+    print("1552=================== value", value, "type(value)", type(value))
+    print("1553=================== idx_advanced", idx_advanced, "type(idx_advanced)", type(idx_advanced))
 
     if tuple_index is False:
         return data
@@ -1552,12 +1569,17 @@ def tensor_itemset_by_tuple_with_tensor(data, tuple_index, value):
     contain_type = const_utils.tuple_index_type_cnt(indexes_types, op_name)
 
     if contain_type == const_utils.ALL_TENSOR:
+        print("1566===================")
         indices = _generate_indices_from_tuple_of_tensor(tuple_index, op_name)
     else:
+        print("1569===================")
         indices = _generate_indices_from_tuple(data, tuple_index, op_name, idx_advanced)
         if indices is False:
             return data
     updates = _generate_updates_from_tensor(data, indices, value, const_utils.SET_ITEM_BY_TUPLE_OF_TENSOR)
+    print("1570=================== data", data, "F.dtype(data)", F.dtype(data))
+    print("1571=================== indices", indices, "type(indices)", type(indices))
+    print("1572=================== updates", updates, "type(updates)", type(updates))
     return F.tensor_scatter_update(data, indices, updates)
 
 
@@ -1568,7 +1590,14 @@ def tensor_setitem_by_tuple_with_sequence(data, tuple_index, value):
 
 def tensor_setitem_by_number_with_number(data, index, value):
     """Assigns the tensor by number with number value."""
+    print("1571=================== data", data)
+    print("1572===================F.dtype(data): ", F.dtype(data))
+    print("1573=================== index", index)
+    print("1574=================== value", value)
+    import mindspore as ms
+    # value = F.cast(value, F.dtype(data))
     value = F.cast(value, F.dtype(data))
+    print("1578===================F.dtype(value): ", F.dtype(value))
     return tensor_setitem_by_number_with_tensor(data, index, value)
 
 
@@ -1580,12 +1609,14 @@ def tensor_setitem_by_number_with_sequence(data, index, value):
 
 def tensor_setitem_by_number_with_tensor(data, index, value):
     """Assigns the tensor by number with tensor value."""
+    print("1590=================== index", index)
     data_shape = F.shape(data)
     if F.is_sequence_value_unknown(data_shape):
+        print("1593=================== index", index)
         index = _scalar_to_tensor(index)
         index = F.expand_dims(index, -1)
         return _tensor_setitem_by_int_tensor_with_tensor(data, index, value)
-
+    print("1597=================== index", index)
     dim_size = data_shape[0]
     if index < -dim_size or index >= dim_size:
         raise IndexError(f'index {index} is out of bounds for axis 0 with size {dim_size}')
@@ -1593,8 +1624,12 @@ def tensor_setitem_by_number_with_tensor(data, index, value):
     value_shape = const_utils.tuple_slice(F.shape(index), None, -1)
     value = _broadcast(value_shape, value.astype(F.dtype(data)))
     if is_parameter(data):
+        print("1605=================== index", index)
         F.scatter_nd_update(data, index, value)
         return data
+    print("1608============= data: ", data)
+    print("1609============= index: ", index)
+    print("1610============= value: ", value)
     return F.tensor_scatter_update(data, index, value)
 
 

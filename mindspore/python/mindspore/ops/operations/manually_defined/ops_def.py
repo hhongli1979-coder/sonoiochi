@@ -1003,6 +1003,7 @@ def _infer_value_for_Reduce(input_x, axis, keep_dims, prim_name):
 
 def infer_value_for_Cast(x, dst_type_enum):
     """Infer value for Cast op."""
+    print("1006=================== infer start")
     if x is None:
         return None
     dst_type = mstype.dtype_enum_to_dtype(dst_type_enum)
@@ -1014,7 +1015,7 @@ def infer_value_for_Cast(x, dst_type_enum):
         src_type = src_type.element_type()
     if isinstance(dst_type, type(mstype.tensor_type)):
         dst_type = dst_type.element_type()
-
+    print("1006=================== infer start")
     value = None
     np_dst_type = mstype.dtype_to_nptype(dst_type)
     if isinstance(x, (int, float)):
@@ -1022,6 +1023,7 @@ def infer_value_for_Cast(x, dst_type_enum):
     elif x.dtype == mstype.bfloat16:
         value = Tensor_(x.float().asnumpy().astype(np_dst_type), dtype=dst_type)
     else:
+        print("1006=================== infer start")
         value = Tensor_(x.asnumpy().astype(np_dst_type), dtype=dst_type)
     return value
 

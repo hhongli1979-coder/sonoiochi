@@ -52,14 +52,31 @@ int CastGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
   return KRET_OK;
 }
 
+// void PrintDeviceMem(void dAddr, size_t size) {
+//   int64_t hOutput = new int64_t[size / 8];
+//   cudaMemcpy(hOutput, dAddr, size, cudaMemcpyDeviceToHost);
+//   for (unsigned int i = 0; i < size / 8; i++) {
+//     std::cout << hOutput[i] << " ";
+//   }
+//   std::cout << std::endl;
+//   return;
+// }
+
 template <typename S, typename T>
 bool CastGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
-                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+                                    const std::vector<KernelTensor *> &outputs, void *stream_ptr) { 
+  MS_LOG(ERROR) << "==========Lauch start:";
+  MS_LOG(ERROR) << "==========S: " << typeid(S).name() << "==========T: " << typeid(T).name();
+  // MS_LOG(DEBUG) << "Type source: " << typeid(S).name() << "; target: " << typeid(T).name();
   if (is_null_input_) {
     return true;
   }
   S *input_addr = GetPossiblyNullDeviceAddress<S>(inputs, kIndex0);
   T *output_addr = GetPossiblyNullDeviceAddress<T>(outputs, kIndex0);
+
+  // PrintDeviceMem(input_addr, input_size_);
+  // MS_LOG(ERROR) << "==========input_addr:" << input_addr;
+  // PrintDeviceMem(input_addr, input_size_);
 
   if (input_addr == nullptr && output_addr == nullptr) {
     return true;
@@ -70,7 +87,8 @@ bool CastGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, c
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the input and output device addresses must be both null or both not null";
   }
-
+  // MS_LOG(ERROR) << "==========output_addr:" << output_addr;
+  MS_LOG(ERROR) << "==========Lauch end:";
   return true;
 }
 

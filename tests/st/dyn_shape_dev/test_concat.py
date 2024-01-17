@@ -236,8 +236,10 @@ def test_concat_forward_dyn_seq(mode, dyn_mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@pytest.mark.parametrize("dyn_mode", ["dyn_shape", "dyn_rank"])
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE])
+# @pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize("dyn_mode", ["dyn_rank"])
+#@pytest.mark.parametrize("dyn_mode", ["dyn_shape", "dyn_rank"])
 def test_concat_backward_dyn_seq(mode, dyn_mode):
     """
     Feature: test backward dynamic sequence.

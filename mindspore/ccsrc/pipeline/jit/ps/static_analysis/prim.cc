@@ -1237,6 +1237,7 @@ void PrimitiveFunctionEvaluator::CheckArgsSizeAndType(const AbstractBasePtrList 
   }
 
   // Check inputs type.
+  // MS_LOG(ERROR) << "========== op_args.size():" << op_args.size(); // 2
   for (size_t i = 0; i < op_args.size(); i++) {
     if (!ValidateArgOptional(real_abs_args[i], op_args[i]) &&
         !ops::ValidateArgsType(real_abs_args[i], op_args[i].arg_dtype_)) {

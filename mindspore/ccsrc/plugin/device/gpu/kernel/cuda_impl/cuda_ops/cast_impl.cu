@@ -138,6 +138,10 @@ template <typename S, typename T>
 cudaError_t Cast(const int input_size, const S *input, T *output, cudaStream_t cuda_stream) {
   CastFunctor<S, T> functor;
   cuda::elementwise::Unary(functor, (uint)(input_size), output, input, cuda_stream);
+  // std::cout << "output===================: " << output[0] << std::end;
+  // if (output[0] != nullptr) {
+  //   printf("output===================:  %d", int(output[0]));
+  // }
   return GetCudaStatus();
 }
 

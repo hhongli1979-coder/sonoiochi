@@ -104,7 +104,7 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
   auto &cache_helper = kernel::KernelModCache::GetInstance();
   const auto &key = cache_helper.GetKernelModKey(op_name, device_name, inputs);
   auto kernel_mod = cache_helper.GetKernelMod(key);
-  if (kernel_mod == nullptr) {
+  if (true) {
     kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     if (!kernel_mod->Init(prim, inputs, outputs)) {
@@ -322,6 +322,7 @@ void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, device::DeviceCon
   // KernelMod init
   auto kernel_mod = PyBoostUtils::CreateKernelMod(primitive, real_name, device_context, input_address_info.first,
                                                   output_address_info.first);
+  MS_LOG(ERROR) << "==========kernel_mod:" << kernel_mod;
   MS_EXCEPTION_IF_NULL(kernel_mod);
   // KernelMod resize
   if (kernel_mod->Resize(input_address_info.first, output_address_info.first) == kernel::KRET_RESIZE_FAILED) {
