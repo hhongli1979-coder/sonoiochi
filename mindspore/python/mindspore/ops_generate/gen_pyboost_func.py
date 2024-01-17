@@ -23,7 +23,7 @@ from dataclasses import dataclass
 import pyboost_utils
 from pyboost_utils import get_convert_type_str, get_input_dtype, get_return_type, tuple_input_to_cpp_type, \
     number_input_to_cpp_type, get_const_number_convert, get_tuple_input_convert, get_pyboost_name, is_cube, \
-    AclnnUtils, get_disable_flag, is_optional_param, get_value_convert_type_str
+    AclnnUtils, get_disable_flag, is_optional_param, get_value_convert_type_str, is_pyboost_enable
 import template
 from template import CppTemplate
 from op_proto import OpProto
@@ -537,6 +537,8 @@ def generate_pyboost_grad_functions(work_path, yaml_data):
     pyboost_func_include_headers_str = ''
     pyboost_func_include_header_template = CppTemplate("#include \"kernel/pyboost/auto_generate/${operator_name}.h\"\n")
     for operator_name, operator_data in yaml_data.items():
+        if not is_pyboost_enable(operator_data):
+            continue
         op_proto = OpProto.load_from_yaml(operator_name, operator_data)
         if not op_proto.is_pyboost:
             continue
