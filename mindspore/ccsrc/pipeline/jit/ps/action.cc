@@ -62,6 +62,7 @@
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "include/backend/debug/profiler/profiling.h"
+
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/cluster/cluster_context.h"
 #include "include/backend/distributed/ps/ps_context.h"
@@ -396,6 +397,9 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
   auto &obj_map = parse::data_converter::GetObjGraphs();
   for (auto it = obj_map.rbegin(); it != obj_map.rend(); ++it) {
+    if (it->first.find(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE) != it->first.npos) {
+      continue;
+    }
     auto &graphs = it->second;
     MS_LOG(DEBUG) << "Start combine like graph:" << it->first << ", size:" << graphs.size();
     auto fg = graphs[0];
@@ -453,98 +457,45 @@ bool CombineLikeGraphs(const ResourcePtr &resource) {
 }
 
 namespace {
-// Get all the trainable parameters of the reusable cell.
-void GetTrainableParameters(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *parameters) {
-  if (common::GetEnv("MS_DEV_DISABLE_TRACE") != "on" && expander::IsPackGraph(fg)) {
-    return expander::GetPackGraphParams(fg, parameters);
-  }
-  MS_EXCEPTION_IF_NULL(parameters);
-  if (fg->manager() == nullptr) {
-    MS_LOG(INFO) << fg->ToString() << " manager is null. This Cell init should not be assigned cell_attr_register.";
-    return;
-  }
-  auto used_fgs = fg->func_graphs_used_total();
-  std::set<const AnfNode *> memo;
-  for (auto &g : used_fgs) {
-    for (auto &item : g->parameter_obj_nodes()) {
-      MS_LOG(DEBUG) << fg->ToString() << " has_default: " << item->cast<ParameterPtr>()->has_default()
-                    << " parameter: " << item->cast<ParameterPtr>()->ToString();
-      if (item->cast<ParameterPtr>()->has_default() && memo.emplace(item.get()).second) {
-        parameters->push_back(item);
-      }
+void GeneralizeReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphPtr &top_func_graph) {
+  MS_LOG(DEBUG) << "Generalize the reusing graph: " << reusing_graph->ToString();
+  auto manager = reusing_graph->manager();
+  MS_EXCEPTION_IF_NULL(manager);
+  auto matcher = [](const CNodePtr &cnode, const FuncGraphPtr &fg) {
+    MS_EXCEPTION_IF_NULL(cnode->func_graph());
+    if (cnode->func_graph() == fg) {
+      return true;
     }
-    if (common::GetEnv("MS_DEV_DISABLE_TRACE") != "on" && expander::IsPackGraph(g)) {
-      expander::GetSubPackGraphParams(fg, g, parameters, &memo);
+    return fg->func_graphs_used_total().count(cnode->func_graph()) > 0;
+  };
+
+  for (auto &node : reusing_graph->parameters()) {
+    Parameter *param = dynamic_cast<Parameter *>(node.get());
+    MS_LOG(DEBUG) << param->ToString() << " name: " << param->name() << " debug name: " << param->debug_info()->name();
+    if (param->name().find("CR_") == std::string::npos) {
+      continue;
     }
-  }
-  MS_LOG(DEBUG) << fg->ToString() << ", parameters: " << parameters->size();
-}
+    const int pre_reusing_cell_name_len = 3;
+    auto fv = top_func_graph->GetParameterByName(param->name().substr(pre_reusing_cell_name_len));
+    if (fv == nullptr) {
+      MS_LOG(WARNING) << reusing_graph->ToString() << " has not free variable: " << param->ToString();
+      continue;
+    }
 
-FuncGraphPtr GenerateReusingGraph(const FuncGraphPtr &fg) {
-  std::vector<AnfNodePtr> parameters;
-  MS_LOG(DEBUG) << fg->ToString();
-  GetTrainableParameters(fg, &parameters);
-  if (parameters.empty()) {
-    MS_LOG(DEBUG) << "Finish handling the reusable graph: " << fg->ToString()
-                  << ", parameter size: " << parameters.size();
-    return nullptr;
-  }
-  FuncGraphVector func_graphs = {fg};
-  Cloner cloner(func_graphs, false, false, true, std::make_shared<TraceCopy>(), std::make_shared<TraceGraphReusing>());
-  cloner.Run();
-  auto cloned_fg_iter = cloner.cloned_func_graphs().find(fg);
-  if (cloned_fg_iter == cloner.cloned_func_graphs().end()) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Clone func graph failed! " << fg->ToString();
-  }
-  auto reusing_graph = cloned_fg_iter->second;
-  if (common::GetEnv("MS_DEV_DISABLE_TRACE") != "on" && expander::IsPackGraph(fg)) {
-    return expander::UpdateReusingGraphForPack(reusing_graph, parameters);
-  }
-
-  // Make the reusable graph to be the no_inline status.
-  reusing_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
-  reusing_graph->set_flag(FUNC_GRAPH_FLAG_CELL_REUSE, true);
-
-  // Make the all trainable parameters of the reusable cell to be the
-  // parameters of the reusable graph.
-  auto &cloned_nodes = cloner.cloned_nodes();
-  auto manager = fg->manager();
-  for (auto &fv : parameters) {
-    TraceGuard guard(std::make_shared<TraceGraphReusing>(fv->debug_info()));
-    auto param = reusing_graph->add_parameter();
-    auto &node_users = manager->node_users()[fv];
-    for (auto &n : node_users) {
-      auto iter = cloned_nodes.find(n.first);
-      if (iter == cloned_nodes.end()) {
+    // Can't use reference because the node_user will be changed by SetEdge.
+    auto node_users = manager->node_users()[fv];
+    for (const auto &n : node_users) {
+      const auto used_cnode = n.first->cast<CNodePtr>();
+      if (used_cnode == nullptr) {
         continue;
       }
-      auto repl_n = iter->second->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(repl_n);
-      repl_n->set_input(IntToSize(n.second), param);
+      if (matcher(used_cnode, reusing_graph)) {
+        manager->SetEdge(used_cnode, n.second, node);
+      }
     }
   }
   MS_LOG(DEBUG) << "The reusable graph parameter size: " << reusing_graph->parameters().size();
-  return reusing_graph;
 }
-
-void ReplaceWithReusingGraph(const FuncGraphPtr &reusing_graph, const FuncGraphPtr &origin_graph) {
-  std::vector<AnfNodePtr> fvs;
-  MS_LOG(DEBUG) << origin_graph->ToString();
-  GetTrainableParameters(origin_graph, &fvs);
-  std::vector<AnfNodePtr> new_node_inputs;
-  new_node_inputs.push_back(NewValueNode(reusing_graph));
-  for (auto &p : origin_graph->parameters()) {
-    AnfNodePtr para_after_cast = parse::GetMixedPrecisionCastHelp(origin_graph, p);
-    new_node_inputs.push_back(para_after_cast);
-  }
-  (void)new_node_inputs.insert(new_node_inputs.cend(), fvs.cbegin(), fvs.cend());
-  AnfNodePtr out = origin_graph->NewCNodeBefore(origin_graph->get_return(), new_node_inputs);
-  origin_graph->set_output(out);
-  MS_LOG(DEBUG) << "The original graph's new out: " << out->DebugString();
-  origin_graph->erase_flag(FUNC_GRAPH_FLAG_NO_INLINE);
-  origin_graph->erase_flag(FUNC_GRAPH_OUTPUT_NO_RECOMPUTE);
-}
-
 void SetCalledSubGraphMixedPrecisionFlag(const FuncGraphPtr &func_graph) {
   FuncGraphPtr fp16_mixed_precision_fg;
   FuncGraphPtr fp32_mixed_precision_fg;
@@ -586,32 +537,22 @@ void SetCalledSubGraphMixedPrecisionFlag(const FuncGraphPtr &func_graph) {
 }  // namespace
 
 // Make the reusable cell to be the reusable function graph.
-bool GraphReusingAction(const ResourcePtr &resource) {
+bool GeneralizeResuingGraph(const ResourcePtr &resource) {
   MS_EXCEPTION_IF_NULL(resource);
-  const auto &obj_map = parse::data_converter::GetObjGraphs();
-  bool cell_reused = false;
-  for (const auto &[cell_key, graphs] : obj_map) {
-    MS_LOG(DEBUG) << "Start to handle the reusable graph: " << cell_key << ", size: " << graphs.size();
-    const auto &fg = graphs[0];
-    // fg->parameter_obj_nodes().empty() have been handled by combine like.
-    if (!fg->parameter_obj_nodes().empty()) {
-      MS_LOG(INFO) << "Finish handling the reusable graph: " << cell_key;
+  static bool cell_reused = false;
+  auto func_graph = resource->func_graph();
+  std::set<std::pair<int, FuncGraphPtr>> order_fgs;
+  for (auto &fg : func_graph->func_graphs_used_total()) {
+    auto order_value = fg->get_attr(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER);
+    if (order_value == nullptr) {
       continue;
     }
-    if (cell_key.find("lazy_inline") == cell_key.npos) {
-      continue;
-    }
-    auto reusing_graph = GenerateReusingGraph(fg);
-    if (reusing_graph == nullptr) {
-      MS_LOG(WARNING) << "Failed to generate reused graph for cell_key: " << cell_key;
-      continue;
-    }
-    // Let the original cell graph call the reusable graph.
-    (void)std::for_each(graphs.begin(), graphs.end(), [&reusing_graph](const auto &origin_graph) {
-      ReplaceWithReusingGraph(reusing_graph, origin_graph);
-    });
+    order_fgs.insert(std::make_pair(GetValue<int>(order_value), fg));
+  }
+  for (auto it = order_fgs.rbegin(); it != order_fgs.rend(); ++it) {
+    MS_LOG(DEBUG) << "Order: " << it->first << " fg: " << it->second->ToString();
+    GeneralizeReusingGraph(it->second, func_graph);
     cell_reused = true;
-    MS_LOG(DEBUG) << "Finish handling the reusable graph: " << cell_key;
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
@@ -852,7 +793,7 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
 
   UpdateFuncGraphParameter(new_fg, resource->arguments());
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
-  return true;
+  return GeneralizeResuingGraph(resource);
 }
 
 bool OptimizeAction(const ResourcePtr &resource, const std::vector<PassItem> &passes) {
@@ -906,7 +847,10 @@ bool PackExpandAction(const ResourcePtr &resource) {
   if (resource->func_graph() == nullptr) {
     MS_LOG(EXCEPTION) << "PackExpandAction error, graph is null.";
   }
-  return PackExpandPass(resource);
+  if (PackExpandPass(resource)) {
+    return GeneralizeResuingGraph(resource);
+  }
+  return false;
 }
 
 bool OptInlineAction(const ResourcePtr &resource) {
@@ -1617,9 +1561,6 @@ static std::vector<ActionItem> CommonPipeline() {
   if (!is_cluster_initialized && (!is_parallel_mode || combine_like_graphs)) {
     (void)actions.emplace_back(std::make_pair(kCombineLikeGraphs, CombineLikeGraphs));
   }
-
-  // Make the reusable cell to be the reusable function graph
-  (void)actions.emplace_back(std::make_pair(kGraphReusing, GraphReusingAction));
   (void)actions.emplace_back(std::make_pair(kMetaUnpackPrepare, MetaUnpackPrepareAction));
   // Pre-Lift the func graphs.
   (void)actions.emplace_back(std::make_pair(kPreCConv, PreCConvAction));

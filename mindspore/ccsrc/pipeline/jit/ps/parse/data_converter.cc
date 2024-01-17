@@ -788,6 +788,63 @@ bool ConvertStubData(const py::object &obj, ValuePtr *data, bool use_signature, 
   return ConvertData(obj, data, use_signature, dtype, forbid_reuse);
 }
 
+// Get all the trainable parameters of the reusable cell.
+void GenerateTopGraphParams(const FuncGraphPtr &fg, std::vector<AnfNodePtr> *params) {
+  MS_LOG(DEBUG) << "enter GenerateTopGraphParams: " << fg->ToString();
+  auto obj_value = fg->python_obj();
+  MS_EXCEPTION_IF_NULL(obj_value);
+  auto wrapper = dyn_cast_ptr<parse::PyObjectWrapper>(obj_value);
+  MS_EXCEPTION_IF_NULL(wrapper);
+  auto obj = wrapper->obj();
+  auto trainable_parameters = py::getattr(obj, "parameters_and_names", py::none())();
+  auto top_func_graph = Parser::GetTopFuncGraph();
+  for (auto tr : trainable_parameters) {
+    auto item = py::cast<py::tuple>(tr);
+    auto value = item[1];
+    auto par_name = item[0].cast<std::string>();
+    auto parameter_name = py::getattr(value, "name", py::str(par_name)).cast<std::string>();
+    auto exist_fv = top_func_graph->GetParameterByName(parameter_name);
+    if (exist_fv) {
+      params->push_back(exist_fv);
+      MS_LOG(DEBUG) << "exist: " << parameter_name;
+    } else {
+      auto fv = top_func_graph->AddFvParameter(parameter_name, GetParameterValue(value));
+      MS_LOG(DEBUG) << "New: " << parameter_name;
+      params->push_back(fv);
+    }
+  }
+  MS_LOG(DEBUG) << "finish GenerateTopGraphParams: " << fg->ToString();
+}
+
+FuncGraphPtr NewCellFuncGraph(const py::object &obj, const std::string &obj_id, const FuncGraphPtr &reusing_graph) {
+  FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
+  // Normalize the name.
+  auto function_name = obj_id;
+  std::replace(function_name.begin(), function_name.end(), '.', '_');
+  std::replace(function_name.begin(), function_name.end(), '<', '_');
+  std::replace(function_name.begin(), function_name.end(), '>', '_');
+  func_graph->debug_info()->set_name(function_name);
+  PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
+  func_graph->set_python_obj(python_obj);
+  std::vector<AnfNodePtr> new_node_inputs;
+  new_node_inputs.push_back(NewValueNode(reusing_graph));
+  std::vector<AnfNodePtr> fvs;
+  GenerateTopGraphParams(func_graph, &fvs);
+  auto params = reusing_graph->parameters();
+  params.resize(params.size() - fvs.size());
+  for (auto origin_param : params) {
+    auto param = func_graph->add_parameter();
+    param->set_debug_info(origin_param->debug_info());
+    new_node_inputs.push_back(param);
+  }
+  (void)new_node_inputs.insert(new_node_inputs.cend(), fvs.cbegin(), fvs.cend());
+
+  AnfNodePtr out = func_graph->NewCNodeInOrder(new_node_inputs);
+  func_graph->set_output(out);
+  MS_LOG(DEBUG) << "Cell: " << func_graph->ToString() << ", args: " << func_graph->parameters().size();
+  return func_graph;
+}
+
 // Convert data to graph
 FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list,
                                 const std::string &python_mod_get_parse_method, bool forbid_reuse) {
@@ -808,11 +865,52 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
       return func_graph;
     }
   }
+  if (obj_key.find(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE) != obj_key.npos) {
+    ValuePtr key_value = nullptr;
+    FuncGraphPtr reusing_graph = nullptr;
+    bool is_key_cache = data_converter::GetObjectValue(obj_key, &key_value);
+    if (is_key_cache && key_value != nullptr && key_value->isa<FuncGraph>()) {
+      MS_LOG(DEBUG) << "Get the cache data, obj: " << obj_key;
+      reusing_graph = key_value->cast<FuncGraphPtr>();
+    } else {
+      reusing_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+      if (reusing_graph == nullptr) {
+        MS_LOG(ERROR) << "Parse resolve function error.";
+        return nullptr;
+      }
+      PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
+      reusing_graph->set_python_obj(python_obj);
+      MS_LOG(DEBUG) << "Parse reusing function: " << reusing_graph->ToString();
+      // Make the reusable graph to be the no_inline status.
+      reusing_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
+      reusing_graph->set_flag(FUNC_GRAPH_FLAG_CELL_REUSE, true);
+      static int order = 0;
+      reusing_graph->set_attr(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER, MakeValue(++order));
+      reusing_graph->debug_info()->set_name("CR_" + reusing_graph->debug_info()->name());
+      data_converter::CacheObjectValue(obj_key, reusing_graph);
 
-  func_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Parse resolve function error.";
-    return nullptr;
+      std::vector<AnfNodePtr> fvs;
+      MS_LOG(DEBUG) << "Get Params: " << reusing_graph->ToString();
+      GenerateTopGraphParams(reusing_graph, &fvs);
+      for (auto &node : fvs) {
+        auto param = reusing_graph->add_parameter();
+        std::string name = "CR_" + node->debug_info()->name();
+        param->debug_info()->set_name(name);
+        param->set_name(name);
+      }
+      MS_LOG(DEBUG) << "Get Params: " << reusing_graph->ToString() << fvs.size();
+    }
+    // Let the original cell graph call the reusable graph.
+    func_graph = NewCellFuncGraph(obj, results[0], reusing_graph);
+    MS_LOG(DEBUG) << func_graph->ToString() << " calls " << reusing_graph->ToString();
+  } else {
+    func_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Parse resolve function error.";
+      return nullptr;
+    }
+    PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
+    func_graph->set_python_obj(python_obj);
   }
 
   data_converter::CacheObjectValue(obj_id, func_graph);
@@ -820,10 +918,6 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
     MS_LOG(DEBUG) << "Add graph: " << obj_key << ", func_graph: " << func_graph->ToString();
     data_converter::SetObjGraphValue(obj_key, func_graph);
   }
-
-  PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
-  func_graph->set_python_obj(python_obj);
-
   return func_graph;
 }
 
