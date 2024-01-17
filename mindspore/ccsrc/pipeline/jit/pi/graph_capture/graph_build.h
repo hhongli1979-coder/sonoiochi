@@ -213,6 +213,8 @@ class GraphBuilder {
   bool DoFormatValue(const Instr &instr);
   bool DoImport(const Instr &instr);
   bool NotImplementBytecode(const Instr &instr);
+  AObject *HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p, bool is_compare);
+  AObject *HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p);
   static const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> bytecode_meth_map_;
 };
 }  // namespace graph
