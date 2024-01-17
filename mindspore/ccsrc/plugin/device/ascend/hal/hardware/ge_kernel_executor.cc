@@ -127,6 +127,7 @@ void GeKernelExecutor::Initialize() {
   graph_executor_ = dynamic_cast<GeGraphExecutor *>(device_context_->graph_executor_.get());
   // not check graph executor, may use in ascend device context
   SetAclOpPrecisionMode();
+  transform::AclUtil::SetDeterministic();
   initialized_ = true;
 }
 
@@ -171,7 +172,7 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
       device::ascend::HandleKernelSelectFailure(kernel_graph, kernel, failure_info);
     }
   }
-  if (!kernel_graph->is_from_single_op()) {
+  if (!kernel_graph->is_from_single_op() && !kernel_graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     kernel_graph->SetKernelObjectTypesForUnrealNodes();
   }
 
