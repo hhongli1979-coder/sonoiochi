@@ -342,21 +342,34 @@ void FreeUselessValue(const FrontendOpRunInfoPtr &op_run_info, const TopCellInfo
     return;
   }
 
-  // Free bprop not used input
-  for (size_t i = 0; i < op_run_info->input_size; i++) {
-    if (!op_run_info->input_unused_in_bprop[i]) {
-      continue;
+  // Common op : free bprop not used output
+  if (MS_LIKELY(op_run_info->input_unused_in_bprop.empty())) {
+    const auto &unused_inputs = BpropExpander::GetUnusedInputs(op_run_info->op_grad_info->op_prim->name());
+    for (const auto &item : unused_inputs) {
+      if (item < op_run_info->input_size) {
+        op_run_info->op_grad_info->input_value[item] =
+          PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[item]);
+      } else if (item == op_run_info->input_size) {
+        op_run_info->op_grad_info->out_value =
+          PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->out_value);
+      }
     }
-    op_run_info->op_grad_info->input_value[i] =
-      PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[i]);
+  } else {
+    // PackFunc: free bprop not used output
+    for (size_t i = 0; i < op_run_info->input_size; i++) {
+      if (!op_run_info->input_unused_in_bprop[i]) {
+        continue;
+      }
+      op_run_info->op_grad_info->input_value[i] =
+        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->input_value[i]);
+    }
+    // Process output
+    if (op_run_info->input_unused_in_bprop[op_run_info->input_size]) {
+      op_run_info->op_grad_info->out_value =
+        PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->out_value);
+    }
   }
 
-  // Free bprop not used output
-  if (op_run_info->input_unused_in_bprop[op_run_info->input_size]) {
-    // Process output
-    op_run_info->op_grad_info->out_value =
-      PyNativeAlgo::Common::CreateFakeValueWithoutDeviceAddress(op_run_info->op_grad_info->out_value);
-  }
   // Free special op memory
   FreeSpecialOpValue(op_run_info->op_grad_info->op_prim->name(), op_run_info, &op_run_info->op_grad_info->out_value);
 }
