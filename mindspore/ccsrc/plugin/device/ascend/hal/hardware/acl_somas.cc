@@ -114,7 +114,7 @@ void AclSomas::CommunicationTensorProcess(const std::vector<somas::SomasTensorPt
 
 bool AclSomas::NeedContiguous(const std::vector<size_t> &inputs) const { return inputs.size() > ALONE; }
 
-bool AclSomas::NeedReuseGraphOutput() const { return common::GetEnv("MS_GRAPH_OUTPUT_REUSE") == "1"; }
+bool AclSomas::NeedReuseGraphOutput() const { return true; }
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
