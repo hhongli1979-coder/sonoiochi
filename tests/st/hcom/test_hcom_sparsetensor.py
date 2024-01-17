@@ -21,8 +21,13 @@ import pytest
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_single
-def test_allreduce_sparsegatherv2_adam_auto_parallel():
+def test_msrun_allreduce_sparsegatherv2_adam_auto_parallel():
+    '''
+    Feature: auto parallel with sparse operators.
+    Description: Test auto parallel with sparse operators.
+    Expectation: Run success.
+    '''
     sh_path = os.path.split(os.path.realpath(__file__))[0]
-    ret = os.system(f"sh {sh_path}/run_hcom_sparsetensor.sh")
-    os.system(f"grep -E 'ERROR|error' {sh_path}/hcom_sparsetensor*/test_hcom_sparsetensor_8p_log* -C 3")
+    ret = os.system(f"source {sh_path}/env_hcom.sh && msrun --worker_num=8 --local_worker_num=8"
+                    " --master_addr=127.0.0.1 --master_port=10969 --join=True pytest -s -v hcom_sparsetensor.py")
     assert ret == 0
