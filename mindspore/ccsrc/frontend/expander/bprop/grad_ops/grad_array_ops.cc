@@ -1003,17 +1003,21 @@ DEF_PURE_SHAPE_CALC(g_concat)
     return std::make_pair(ShapeVector(input_num, x_rank), false);
   });
 REG_BPROP_BUILDER("Concat").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+  MS_LOG(ERROR) << "========== : ";
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex3);
 
   auto axis_node = ib->GetInput(kIndex1);
 
   auto x_abs = x->get()->abstract();
+  MS_LOG(ERROR) << "========== ";
   MS_EXCEPTION_IF_NULL(x_abs);
   auto base_shape = x_abs->GetShape();
   MS_EXCEPTION_IF_NULL(base_shape);
   auto x_is_dyn_seq = base_shape->isa<abstract::DynamicSequenceShape>();
+  MS_LOG(ERROR) << "========== ";
   if (!x_is_dyn_seq) {
+    MS_LOG(ERROR) << "========== ";
     auto input_shapes = ib->GetShapes(x);
     if (input_shapes.empty()) {
       MS_EXCEPTION(ValueError) << "For gradient of 'Concat', 'x' can not be empty";
@@ -1042,36 +1046,42 @@ REG_BPROP_BUILDER("Concat").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
       tuple_out.push_back(slice_out);
     }
     auto res = ib->MakeTuple(tuple_out);
+    MS_LOG(ERROR) << "========== ";
     return {res, ib->OutZeros(axis_node)};
   }
-
+  MS_LOG(ERROR) << "========== ";
   // Here the x is a dynamic sequence, so the infer out is a dynamic sequence too!
   auto concat_offset = ib->ShapeCalc(g_concat, {x, axis_node}, {1})[0];
   auto first_input = ib->Shape(ib->TupleGetItem(x, 0));
   auto offset = ib->TupleGetItem(concat_offset, 0);
   auto first_slice_out = ib->Emit(kSliceOpName, {dout, offset, first_input});
   auto res_list = ib->MakeList({first_slice_out});
-
+  MS_LOG(ERROR) << "========== ";
   // Cannot use `auto i = ib->Tensor(1, kInt64);`.
   // If so, the i will be treat as a const Tensor but variable expected which will be not caught as a while body
   // parameter.
   // Here Emit a `ScalarToTensor` to make it a fake-variable-in-logit node.
-  auto i = ib->Emit("ScalarToTensor", {ib->Value<int64_t>(1), ib->EmitValue(kInt64)});
-  auto len = ib->Emit("ScalarToTensor", {ib->Emit("sequence_len", {x}), ib->EmitValue(kInt64)});
+  auto i = ib->Emit("ScalarToTensor", {ib->Value<int64_t>(1), ib->Value<int64_t>(kInt64->type_id())});
+  auto len = ib->Emit("ScalarToTensor", {ib->Emit("sequence_len", {x}), ib->Value<int64_t>(kInt64->type_id())});
+  MS_LOG(ERROR) << "========== ";
   auto while_body = [&x, &dout, &concat_offset, &i, &res_list](Emitter *e) -> NodePtrList {
+    MS_LOG(ERROR) << "========== ";
     auto scalar_i = e->Emit("TensorToScalar", {i});
     auto input = e->Shape(e->Emit(kTupleGetItemOpName, {x, scalar_i}));
     auto offset = e->Emit(kTupleGetItemOpName, {concat_offset, scalar_i});
     auto slice_out = e->Emit(kSliceOpName, {dout, offset, input});
     auto new_list = e->Emit("ListAppend", {res_list, slice_out});
     auto new_i = e->Emit("Add", {i, e->Tensor(1, kInt64)});
+    MS_LOG(ERROR) << "========== ";
     return {x, dout, concat_offset, new_i, new_list};
   };
   auto cond = ib->Less(i, len);
   auto while_block = ib->While(cond, while_body, {x, dout, concat_offset, i, res_list});
+  MS_LOG(ERROR) << "========== ";
   // The `res_list` is a list, it should return a Tuple type rigorously.
   // Because there are no ListToTuple, and list type is ok for now.....
   auto dyn_list = ib->TupleGetItem(while_block, kIndex4);
+  MS_LOG(ERROR) << "========== ";
   return {dyn_list, ib->OutZeros(axis_node)};
 });
 

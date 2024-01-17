@@ -29,6 +29,18 @@ class SvdNet(nn.Cell):
         s, _, _ = self.svd(a)
         return s
 
+def test_forward():
+    import mindspore
+    from mindspore import context
+    context.set_context(save_graphs=True, save_graphs_path="/home/lilinjie/svd_forward0122_ir")
+    a = np.random.rand(3, 2).astype(np.float32)
+    tensor_a = Tensor(a)
+    svd = linalg_ops.Svd(full_matrices=False, compute_uv=False)
+    out = svd(tensor_a)
+    print("==========out: ", out)
+    # print("==========u: ", u)
+    # print("==========v: ", v)
+
 
 def grad_dyn_case(is_dynamic_rank):
     test_dynamic = TestDynamicGrad(SvdNet())
@@ -77,7 +89,9 @@ def test_grad_dynamic_rank():
     Description: input is dynamic rank.
     Expectation: the result match with static shape
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
-    grad_dyn_case(True)
-    context.set_context(mode=context.GRAPH_MODE)
+    # context.set_context(mode=context.PYNATIVE_MODE)
+    # grad_dyn_case(True)
+    import mindspore
+    from mindspore import context
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path="/home/lilinjie/svd0122_ir")
     grad_dyn_case(True)

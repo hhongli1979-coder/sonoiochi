@@ -34,6 +34,10 @@ TypePtr CastFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector
                << ", GetType():" << input_args[kIndex1]->GetType();
   MS_EXCEPTION_IF_NULL(primitive);
   const auto prim_name = primitive->name();
+    MS_LOG(ERROR) << "========== :" << input_args[kIndex0]->ToString();
+    MS_LOG(ERROR) << "========== :" << input_args[kIndex0]->GetValue()->ToString();
+    MS_LOG(ERROR) << "========== :" << input_args[kIndex1]->ToString();
+    MS_LOG(ERROR) << "========== :" << input_args[kIndex1]->GetValue()->ToString();
   (void)CheckAndConvertUtils::CheckTypeValid("x", input_args[kIndex0]->GetType(), common_valid_types_with_complex_and_bool, prim_name);
 
   constexpr int64_t kCastInputNumWithDtype = 2;
@@ -41,10 +45,13 @@ TypePtr CastFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector
     auto dtype_ptr = GetScalarValue<int64_t>(input_args[kIndex1]->GetValue());
     MS_CHECK_VALUE(dtype_ptr.has_value(), primitive->name() + " error: dtype input should has valid value.");
     auto type = TypeIdToType(static_cast<TypeId>(dtype_ptr.value()));
+    
+    // MS_LOG(ERROR) << "========= input type name: " << input_args[kIndex0]->GetType()->cast<TensorTypePtr>()->element()->type_name()<< "========== inferred type name: " << type->type_name();
     return std::make_shared<TensorType>(type);
   } else {
     auto dst_type = primitive->GetAttr(kDstType);
     MS_EXCEPTION_IF_NULL(dst_type);
+    MS_LOG(ERROR) << "========== : ";
     return dst_type->cast<TypePtr>();
   }
 }

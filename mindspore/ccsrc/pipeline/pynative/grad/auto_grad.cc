@@ -1227,6 +1227,7 @@ CNodePtr AutoGradCellImpl::ConstructBpropGraphInput(const GradParamPtr &grad_par
   (void)node_list.emplace_back(NewValueNode(grad_param->op_grad_info->op_prim));
   if (grad_by_value_ || is_custom_prim) {
     for (size_t i = 0; i < grad_param->input_size; ++i) {
+      MS_LOG(ERROR) << "========== :grad_param->op_grad_info->input_value[i]" << grad_param->op_grad_info->input_value[i]->ToString();
       if (PyNativeAlgo::Common::IsParam(grad_param->op_grad_info->input_value_grad_type[i])) {
         // To solve the input is a tuple like (parameter, ...)
         auto parameter = MapParameter(grad_param->op_grad_info->input_value[i], grad_param->op_grad_info->input_abs[i]);

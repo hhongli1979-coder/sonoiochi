@@ -36,6 +36,7 @@ BaseShapePtr ScalarToTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr ScalarToTensorFuncImpl::InferType(const PrimitivePtr &primitive,
                                           const std::vector<AbstractBasePtr> &input_args) const {
+  MS_LOG(ERROR) << "========== infer start:";
   MS_EXCEPTION_IF_NULL(primitive);
   auto op_name = primitive->name();
   const int64_t input_len = 2;
@@ -56,13 +57,19 @@ TypePtr ScalarToTensorFuncImpl::InferType(const PrimitivePtr &primitive,
     }
     dst_type = attr->isa<TensorType>() ? attr->cast_ptr<TensorType>()->element() : attr->cast<TypePtr>();
   } else {
+    MS_LOG(ERROR) << "========== :" << input_args[kInputIndex1]->ToString();
+    MS_LOG(ERROR) << "========== :" << input_args[kInputIndex1]->GetValue();
+    MS_LOG(ERROR) << "========== :" << input_args[kInputIndex1]->GetValue()->ToString();
+    MS_LOG(ERROR) << "========== :" << input_args[kInputIndex1]->GetValue()->ToAbstract();
     auto dtype_value = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
+    MS_LOG(ERROR) << "========== :" << input_args[kInputIndex1]->ToString();
     MS_CHECK_VALUE(dtype_value.has_value(),
                    CheckAndConvertUtils::FormatCommMsg("For primitive[", op_name,
                                                        "], the `dtype` should has valid value for static type."));
     dst_type = TypeIdToType(static_cast<TypeId>(dtype_value.value()));
   }
   (void)CheckAndConvertUtils::CheckSubClass("dtype", dst_type, valid_types, op_name);
+  MS_LOG(ERROR) << "========== infer end:";
   return std::make_shared<TensorType>(dst_type);
 }
 

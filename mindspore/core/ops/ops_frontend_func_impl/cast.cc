@@ -24,6 +24,11 @@ constexpr auto kCast = "Cast";
 class CastFrontendFuncImpl : public OpFrontendFuncImpl {
  public:
   ValuePtr InferValue(const PrimitivePtr &, const std::vector<AbstractBasePtr> &input_args) const override {
+
+    MS_LOG(ERROR) << "========== infer value:";
+    for (auto arg : input_args) {
+      MS_LOG(ERROR) << "========== :" << arg->ToString();
+    }
     return InferValueCallback::GetInstance().CallPyInferValue(kCast, input_args);
   }
 };
