@@ -138,7 +138,7 @@ Status OperatorInfo::CheckStrategyByVector(const Shapes &stra, const Shapes &inp
     Shape sub_input_shape = inputs_shape.at(i);
     size_t strategy_len = sub_strategy.size();
     size_t inputs_len = sub_input_shape.size();
-    MS_LOG(INFO) << "Compare: sub_input_shape:" << sub_input_shape << " sub_strategy: " << sub_strategy;
+    MS_LOG(DEBUG) << "Compare: sub_input_shape:" << sub_input_shape << " sub_strategy: " << sub_strategy;
     if (strategy_len != inputs_len) {
       MS_LOG(ERROR) << name_ << ": The strategy is " << StrategyToString(stra) << ", strategy len: " << strategy_len
                     << " is not equal to inputs len: " << inputs_len << ", index: " << i;
@@ -343,6 +343,42 @@ Status OperatorInfo::GetLayoutConfig() {
   return CheckLayoutConfigBase();
 }
 
+bool OperatorInfo::IsDynamicShape() {
+  for (auto &input_shape : inputs_shape_) {
+    auto in_it = std::find_if(input_shape.cbegin(), input_shape.cend(), [&](const int64_t ele) { return ele == -1; });
+    if (in_it != input_shape.end()) {
+      return True;
+    }
+  }
+
+  for (auto &output_shape : outputs_shape_) {
+    auto out_it =
+      std::find_if(output_shape.cbegin(), output_shape.cend(), [&](const int64_t ele) { return ele == -1; });
+    if (out_it != output_shape.end()) {
+      return True;
+    }
+  }
+  return False;
+}
+
+bool OperatorInfo::IsDynamicRank() {
+  for (auto &input_shape : inputs_shape_) {
+    auto in_it = std::find_if(input_shape.cbegin(), input_shape.cend(), [&](const int64_t ele) { return ele == -2; });
+    if (in_it != input_shape.end()) {
+      return True;
+    }
+  }
+
+  for (auto &output_shape : outputs_shape_) {
+    auto out_it =
+      std::find_if(output_shape.cbegin(), output_shape.cend(), [&](const int64_t ele) { return ele == -2; });
+    if (out_it != output_shape.end()) {
+      return True;
+    }
+  }
+  return False;
+}
+
 Status OperatorInfo::InferAttrs() {
   if (infer_attrs_completed_) {
     return SUCCESS;
@@ -357,6 +393,16 @@ Status OperatorInfo::InferAttrs() {
   }
 
   if (is_layout_config_ && CheckLayoutConfig() != SUCCESS) {
+    return FAILED;
+  }
+
+  is_dynamic_shape_ = IsDynamicShape();
+  is_dynamic_rank_ = IsDynamicRank();
+
+  if (is_dynamic_rank_) {
+    MS_LOG(ERROR) << name_
+                  << ": it does not support dynamic rank now, the inupts' shape: " << ShapesToString(inputs_shape_)
+                  << ", the outputs' shape: " << ShapesToString(outputs_shape_);
     return FAILED;
   }
 
@@ -967,6 +1013,11 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
     // must be after InferAttrs()
     if (CheckStrategy(in_strategy) != SUCCESS) {
       FILTER_LOG(is_auto_parallel_) << name_ << ": CheckStrategy failed.";
+      return FAILED;
+    }
+
+    if (is_dynamic_shape_ && CheckStrategyForDynamicShape(in_strategy) != SUCCESS) {
+      MS_LOG(ERROR) << name_ << ": Check strategy for dynamic shape failed";
       return FAILED;
     }
     strategy_ = in_strategy;
