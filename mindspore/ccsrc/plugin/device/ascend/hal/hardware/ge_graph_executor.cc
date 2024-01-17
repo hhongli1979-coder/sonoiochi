@@ -770,7 +770,8 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
       output_device_addr->set_need_recycle(true);
     }
     AnfAlgo::SetOutputAddr(output_device_addr, index, output_node.get());
-
+    MS_LOG(INFO) << "Output node info: (name " << output_node->fullname_with_scope() << ", "
+                 << output_node->DebugString() << " ), output size: " << output_device_addr->GetSize();
     // When both the input and output of NopNode are used as outputs, different memory needs to be allocated for them.
   }
   MS_LOG(INFO) << "AllocOutputMemory finish.";

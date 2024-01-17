@@ -39,6 +39,10 @@ constexpr auto kCheckListDictInplace = "check_list_dict_inplace";
 constexpr auto kLocalDictCheck = "local_dict_check";
 constexpr auto kIsAdapter = "is_adapter";
 
+AnfNodePtr MakeInterpretNodeWithUnicodeStr(const FuncGraphPtr &fg, const AnfNodePtr &node,
+                                           const std::string &format_str);
+AnfNodePtr MakePyExecuteNodeWithUnicodeStr(const FuncGraphPtr &fg, const AnfNodePtr &node,
+                                           const std::string &format_str);
 // Create a PyExecute CNode by old node or debug_info.
 CNodePtr CreatePyExecuteCNode(const FuncGraphPtr &fg, const AnfNodePtr &script, const AnfNodePtr &keys,
                               const AnfNodePtr &values, const NodeDebugInfoPtr &debug_info);

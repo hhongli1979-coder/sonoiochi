@@ -30,6 +30,10 @@
 #include "runtime/device/hash_table.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
+#ifdef ENABLE_DEBUGGER
+#include "include/backend/debug/debugger/debugger.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
+#endif
 
 namespace mindspore {
 using tensor::TensorPtr;
@@ -371,10 +375,30 @@ mindspore::HashSet<mindspore::AnfNodePtr> FetchValueNodesNeedDevicePtr(const Ker
   return nodes;
 }
 
+device::DeviceAddressPtr CreateDeviceAddressForTypeValue(const DeviceContext *device_context,
+                                                         const ValueNodePtr &value_node) {
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(value_node);
+  const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
+    {value_node, 0}, nullptr, 0, kOpFormat_DEFAULT, kMetaTypeTypeType, {},
+    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  device::DeviceAddressPtr address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  MS_LOG(DEBUG) << "Create addr for node:" << value_node->DebugString() << " addr:" << address;
+  MS_EXCEPTION_IF_NULL(address);
+  address->set_from_persistent_mem(true);
+  AnfAlgo::SetOutputAddr(address, 0, value_node.get());
+  return address;
+}
+
 void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *device_context,
                                                       const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(graph);
+#ifdef ENABLE_DEBUGGER
+  auto debugger = Debugger::GetInstance();
+  auto &dump_json_parser = DumpJsonParser::GetInstance();
+  bool enable_debug = debugger->debugger_enabled() || dump_json_parser.InputNeedDump();
+#endif
   // store node without init args, means need device addr
   auto value_nodes_without_init_args = FetchValueNodesNeedDevicePtr(graph);
   for (const ValueNodePtr &value_node : graph->graph_value_nodes()) {
@@ -395,10 +419,18 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
       // Deal with tensor and tuple
       if (value_nodes_without_init_args.find(value_node) == value_nodes_without_init_args.end()) {
         for (const auto &address : address_list) {
+#ifdef ENABLE_DEBUGGER
+          if (enable_debug) {
+            continue;
+          }
+#endif
           address->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
           MS_LOG(DEBUG) << "Find node " << value_node->DebugString() << " has init args";
         }
       }
+      continue;
+    } else if (node_value->isa<Type>()) {
+      CreateDeviceAddressForTypeValue(device_context, value_node);
       continue;
     }
 
@@ -407,6 +439,11 @@ void DeviceAddressUtils::CreateValueNodeDeviceAddress(const DeviceContext *devic
     if (address && (value_nodes_without_init_args.find(value_node) == value_nodes_without_init_args.end())) {
       address->UpdateFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
       MS_LOG(DEBUG) << "Find node " << value_node->DebugString() << " has init args";
+#ifdef ENABLE_DEBUGGER
+      if (enable_debug) {
+        address->ClearFlag(device::kDeviceAddressFlagIgnoreDevicePtr);
+      }
+#endif
     }
     if (address != nullptr) {
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(value_node)
