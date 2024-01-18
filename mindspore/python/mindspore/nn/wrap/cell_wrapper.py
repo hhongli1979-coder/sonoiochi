@@ -22,7 +22,7 @@ from types import FunctionType, MethodType
 
 from mindspore import log as logger
 from mindspore.parallel._utils import _get_device_num, _get_gradients_mean,\
-    _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel
+    _get_parallel_mode, _get_enable_parallel_optimizer, _is_pynative_parallel, _get_global_rank
 from mindspore.context import ParallelMode
 from mindspore import _checkparam as validator
 from mindspore import ops, nn
@@ -392,11 +392,11 @@ class TrainOneStepCell(Cell):
         self.return_grad = return_grad
         if return_grad:
             self.weights_name = [i.name for i in self.optimizer.parameters]
-        self._silent_check_level = self._get_silent_check_level()
+        self._enable_npu_silent_detect, self._enable_npu_silent_recovery = self._get_silent_check_level()
         self._silent_check_index = self._get_silent_check_index()
         self.allreduce = P.AllReduce()
 
-        self._rank_id = os.environ.get("RANK_ID", 0)
+        self._rank_id = _get_global_rank()
         self.reducer_flag = False
         self.grad_reducer = nn.Identity()
         self.parallel_mode = _get_parallel_mode()
@@ -427,10 +427,10 @@ class TrainOneStepCell(Cell):
         loss = self.network(*inputs)
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
-        sdc_check_status = self.get_silent_check_status(grads, self._silent_check_index)
-        grads = F.depend(grads, sdc_check_status)
+        is_silent_fault = self._get_silent_check_status(grads, self._silent_check_index)
+        grads = F.depend(grads, is_silent_fault)
         grads = self.grad_reducer(grads)
-        if not sdc_check_status:
+        if not self._enable_npu_silent_recovery or not is_silent_fault:
             loss = F.depend(loss, self.optimizer(grads))
         if self.return_grad:
             return loss, self._get_grad_name(grads)
@@ -440,10 +440,10 @@ class TrainOneStepCell(Cell):
         """construct implementation when the 'sens' parameter is passed in."""
         loss = self.network(*inputs)
         grads = self.grad_no_sens(self.network, self.weights)(*inputs)
-        sdc_check_status = self.get_silent_check_status(grads, self._silent_check_index)
-        grads = F.depend(grads, sdc_check_status)
+        is_silent_fault = self._get_silent_check_status(grads, self._silent_check_index)
+        grads = F.depend(grads, is_silent_fault)
         grads = self.grad_reducer(grads)
-        if not sdc_check_status:
+        if not self._enable_npu_silent_recovery or not is_silent_fault:
             loss = F.depend(loss, self.optimizer(grads))
         if self.return_grad:
             return loss, self._get_grad_name(grads)
@@ -451,8 +451,9 @@ class TrainOneStepCell(Cell):
 
     def _get_silent_check_level(self):
         """Get sdc level"""
-        sdc_check_level = os.environ.get('SDC_CHECK_LEVEL', 0)
-        return sdc_check_level
+        npu_detect = os.environ.get('NPU_DETECT', 0)
+        npu_recovery = os.environ.get('NPU_RECOVERY', 0)
+        return npu_detect, npu_recovery
 
     def _get_silent_check_index(self):
         """
@@ -473,24 +474,23 @@ class TrainOneStepCell(Cell):
                     vaild_index.append(params_idx.get(param.name))
         return vaild_index
 
-    def get_silent_check_status(self, grads, index):
+    def _get_silent_check_status(self, grads, index):
         """
         Get silent check status
         """
-        if self._silent_check_level == 0:
+        if not self._enable_npu_silent_detect:
             return False
         features = [ops.max(grads[idx]) for idx in index]
-        status = self.silent_check(features)
+        status = self._silent_check(features)
         if status != 0:
-            print(f"[SDC]: A silent fault occurs on rank {self._rank_id}.")
+            print(f"[Silent Fault]: A silent fault occurs on rank {self._rank_id}.")
         if self.is_distributed:
             status = self.allreduce(status.int())
         if status != 0:
-            print("[SDC]: A silent fault occurs in the current step, and the update is automatically skipped.")
+            print("[Silent Fault]: A silent fault occurs in the current step, and the update is automatically skipped.")
         return status.bool()
 
-    def silent_check(self, features):
-        print("silent check features are ")
+    def _silent_check(self, features):
         for feature in features:
             print(feature)
         return ops.randn((1,)) > 0.5
