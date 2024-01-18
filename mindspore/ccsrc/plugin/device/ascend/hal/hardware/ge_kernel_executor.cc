@@ -22,6 +22,7 @@
 #include "include/common/profiler.h"
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "backend/common/session/kernel_graph_mgr.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/hardware/ge_graph_optimization.h"
@@ -176,8 +177,8 @@ void InlineSubGraph(const KernelGraphPtr &graph) {
       MS_EXCEPTION_IF_NULL(kernel_info);
       AnfNodePtrList inp(kernel_cnode->inputs().begin() + 1, kernel_cnode->inputs().end());
       const auto &ref_map = sub_graph->GetRefMap();
-      auto out = AnfAlgo::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(), kernel_info->graph_id(),
-                                   ref_map, graph);
+      auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(),
+                                                   kernel_info->graph_id(), ref_map, graph);
       (void)mng->Replace(kernel_cnode, out);
     }
   }
