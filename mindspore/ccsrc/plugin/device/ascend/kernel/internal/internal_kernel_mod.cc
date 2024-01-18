@@ -16,7 +16,6 @@
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
-#include "plugin/device/ascend/kernel/internal/tiling_cache.h"
 
 #include "acl/acl_rt.h"
 
@@ -105,10 +104,15 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   MS_LOG(ERROR) << "get tiling size " << tiling_size;
 
   MS_LOG(ERROR) << "get tiling_cache key " << key;
-  auto f = [this](internal::HostRawBuf host_buf) { return this->impl_->Tiling(host_buf); };
-  device_tiling_buf_ = GetOrCreateDevBuf(key, f, tiling_size);
-  MS_LOG(ERROR) << "get tiling_cache addr " << device_tiling_buf_.addr_;
-  impl_->SetDeviceTilingBuf(device_tiling_buf_);
+  auto f = [this](internal::HostRawBuf host_buf, internal::RunInfo &run_info) {
+    auto ret = this->impl_->Tiling(host_buf);
+    run_infp = impl_->GetRunInfo();
+    return ret;
+  };
+  tiling_cache_elem_ = GetOrCreateDevBuf(key, f, tiling_size);
+  MS_LOG(ERROR) << "get tiling_cache addr " << tiling_cache_elem_.device_buf_.addr_;
+  impl_->SetDeviceTilingBuf(tiling_cache_elem_.device_buf_);
+  impl_->SetRunInfo(tiling_cache_elem_.run_info_);
   current_cache_key_ = key;
 
   // update workspace_size list
@@ -128,7 +132,6 @@ bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
   }
   impl_->SetInputs(inputs_);
   impl_->SetStream(stream_ptr);
-  impl_->SetDeviceTilingBuf(device_tiling_buf_);
   std::vector<internal::DeviceRawBuf> ws_raw_bufs(workspace.size());
   for (size_t i = 0; i < workspace.size(); ++i) {
     ws_raw_bufs[i] = InternalKernelUtils::ToDeviceRawBuf(workspace[i]);

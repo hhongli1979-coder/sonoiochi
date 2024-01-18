@@ -27,8 +27,13 @@ namespace mindspore::kernel {
 // Set the max cache size to avoid memory leak. one buf 8192/8/1024 = 1kb, total MAXSIZE kb.
 constexpr size_t MAXSIZE = 10240;
 
+struct TilingCacheElement {
+  internal::DeviceRawBuf device_buf_;
+  internal::RunInfo run_info_;
+};
+
 // Store the device tiling buffer with cache key.
-extern std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
+extern std::unordered_map<std::string, TilingCacheElement> cache_buf_;
 
 constexpr int buf_size = 8192;
 constexpr int buf_max_size = buf_size + 1024;
@@ -54,7 +59,7 @@ std::string GenCacheKey(const std::string &name, const Args &...args) {
 std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::vector<KernelTensor *> &inputs);
 
 // Get the device tiling buffer form cache if exist, else create a new one.
-internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
+TilingCacheElement GetOrCreateDevBuf(const std::string &key,
                                          const std::function<int(internal::HostRawBuf)> &tiling_func,
                                          size_t tiling_size);
 

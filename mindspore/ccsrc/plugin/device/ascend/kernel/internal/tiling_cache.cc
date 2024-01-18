@@ -21,7 +21,7 @@
 #include "ops/op_utils.h"
 
 namespace mindspore::kernel {
-std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
+std::unordered_map<std::string, TilingCacheElement> cache_buf_;
 thread_local char buf[buf_size];
 thread_local int offset = 0;
 
@@ -55,49 +55,50 @@ std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::v
   return str;
 }
 
-void AppendToCache(const std::string &key, internal::DeviceRawBuf device_tiling_buf) {
+void AppendToCache(const std::string &key, TilingCacheElement tiling_cache_elem) {
   if (cache_buf_.size() >= MAXSIZE) {
     // TODO(sl): Need free the dev mem after launch when the cache is full.
     MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf.";
     return;
   }
-  cache_buf_[key] = device_tiling_buf;
+  cache_buf_[key] = tiling_cache_elem;
 }
 
-internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
-                                         const std::function<int(internal::HostRawBuf)> &tiling_func,
-                                         size_t tiling_size) {
-  internal::DeviceRawBuf device_tiling_buf;
+TilingCacheElement GetOrCreateDevBuf(const std::string &key,
+                                     const std::function<int(internal::HostRawBuf, internal::RunInfo &)> &tiling_func,
+                                     size_t tiling_size) {
+  TilingCacheElement tiling_cache_elem;
   // check in cache_buf_
   if (cache_buf_.find(key) != cache_buf_.end()) {
     MS_LOG(DEBUG) << "Find cache, cache key: " << key;
-    device_tiling_buf = cache_buf_[key];
-    return device_tiling_buf;
+    tiling_cache_elem = cache_buf_[key];
+    return tiling_cache_elem;
   }
   internal::HostRawBuf host_tiling_buf;
   host_tiling_buf.addr_ = malloc(tiling_size);
   host_tiling_buf.size_ = tiling_size;
 
-  bool ret = tiling_func(host_tiling_buf);
+  bool ret = tiling_func(host_tiling_buf, tiling_cache_elem.run_info_);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Tiling failed!";
   }
+
   // allocate device tiling buf
-  device_tiling_buf.size_ = tiling_size;
-  ret = aclrtMalloc(&device_tiling_buf.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
+  tiling_cache_elem.device_buf_.size_ = tiling_size;
+  ret = aclrtMalloc(&tiling_cache_elem.device_buf_.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Alloc device tiling buf failed!";
   }
-  ret = aclrtMemcpy(device_tiling_buf.addr_, device_tiling_buf.size_, host_tiling_buf.addr_, host_tiling_buf.size_,
-                    ACL_MEMCPY_HOST_TO_DEVICE);
+  ret = aclrtMemcpy(tiling_cache_elem.device_buf_.addr_, tiling_cache_elem.device_buf_.size_, host_tiling_buf.addr_,
+                    host_tiling_buf.size_, ACL_MEMCPY_HOST_TO_DEVICE);
   free(host_tiling_buf.addr_);
   // TODO(sl): how to free HostRawBuf
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "ACL_MEMCPY_HOST_TO_DEVICE failed!";
   }
-  AppendToCache(key, device_tiling_buf);
+  AppendToCache(key, tiling_cache_elem);
 
-  return device_tiling_buf;
+  return tiling_cache_elem;
 }
 
 void GenCache(const string &s) { ConcatKey(s.c_str(), static_cast<int64_t>(s.size())); }
