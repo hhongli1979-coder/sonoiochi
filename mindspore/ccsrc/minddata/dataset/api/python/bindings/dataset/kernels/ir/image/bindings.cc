@@ -340,8 +340,8 @@ PYBIND_REGISTER(GetImageSize, 1, ([](py::module *m) {
 PYBIND_REGISTER(HorizontalFlipOperation, 1, ([](const py::module *m) {
                   (void)py::class_<vision::HorizontalFlipOperation, TensorOperation,
                                    std::shared_ptr<vision::HorizontalFlipOperation>>(*m, "HorizontalFlipOperation")
-                    .def(py::init([]() {
-                      auto horizontal_flip = std::make_shared<vision::HorizontalFlipOperation>();
+                    .def(py::init([](std::string device_target) {
+                      auto horizontal_flip = std::make_shared<vision::HorizontalFlipOperation>(device_target);
                       THROW_IF_ERROR(horizontal_flip->ValidateParams());
                       return horizontal_flip;
                     }));

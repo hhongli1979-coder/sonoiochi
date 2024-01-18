@@ -705,7 +705,7 @@ class HorizontalFlip(ImageTensorOperation):
         super().__init__()
 
     def parse(self):
-        return cde.HorizontalFlipOperation()
+        return cde.HorizontalFlipOperation("CPU")
 
 
 class HWC2CHW(ImageTensorOperation):
