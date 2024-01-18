@@ -20,7 +20,7 @@
 #include <string>
 #include <functional>
 #include <vector>
-#include "plugin/device/ascend/kernel/internal/internal_kernel.h"
+#include "./internal_kernel.h"
 
 namespace mindspore::kernel {
 // Set the max cache size to avoid memory leak. one buf 8192/8/1024 = 1kb, total MAXSIZE kb.
