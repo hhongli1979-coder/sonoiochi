@@ -22,6 +22,8 @@
 
 namespace mindspore::kernel {
 std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
+thread_local char buf[buf_size];
+thread_local int offset = 0;
 
 void InitCache() {
   offset = 0;
