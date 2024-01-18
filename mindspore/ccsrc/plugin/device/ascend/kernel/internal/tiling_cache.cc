@@ -84,19 +84,19 @@ internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
   }
   // allocate device tiling buf
   internal::DeviceRawBuf dev_tiling_buf;
-  dev_tiling_buf.size_ = tiling_size;
-  ret = aclrtMalloc(&dev_tiling_buf.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
+  device_tiling_buf.size_ = tiling_size;
+  ret = aclrtMalloc(&device_tiling_buf.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Alloc device tiling buf failed!";
   }
-  ret = aclrtMemcpy(dev_tiling_buf.addr_, dev_tiling_buf.size_, host_tiling_buf.addr_, host_tiling_buf.size_,
+  ret = aclrtMemcpy(device_tiling_buf.addr_, device_tiling_buf.size_, host_tiling_buf.addr_, host_tiling_buf.size_,
                     ACL_MEMCPY_HOST_TO_DEVICE);
   free(host_tiling_buf.addr_);
   // TODO(sl): how to free HostRawBuf
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "ACL_MEMCPY_HOST_TO_DEVICE failed!";
   }
-  AppendToCache(key, dev_tiling_buf);
+  AppendToCache(key, device_tiling_buf);
 
   return device_tiling_buf;
 }
