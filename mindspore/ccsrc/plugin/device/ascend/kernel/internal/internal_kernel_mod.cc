@@ -69,8 +69,8 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
   outputs_.resize(outputsIdxMap_.size());
   std::generate(outputs_.begin(), outputs_.end(), []() { return new internal::Tensor(); });
 
-  device_tiling_buf_.size_ = 0;
-  device_tiling_buf_.addr_ = nullptr;
+  tiling_cache_elem_.device_buf_.size_ = 0;
+  tiling_cache_elem_.device_buf_.addr_ = nullptr;
   return true;
 }
 
@@ -106,7 +106,7 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   MS_LOG(ERROR) << "get tiling_cache key " << key;
   auto f = [this](internal::HostRawBuf host_buf, internal::RunInfo &run_info) {
     auto ret = this->impl_->Tiling(host_buf);
-    run_infp = impl_->GetRunInfo();
+    run_info = impl_->GetRunInfo();
     return ret;
   };
   tiling_cache_elem_ = GetOrCreateDevBuf(key, f, tiling_size);
