@@ -17,6 +17,7 @@
 #include "backend/common/graph_kernel/core/expander.h"
 
 #include <string>
+#include <algorithm>
 
 #include "utils/anf_utils.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
@@ -67,9 +68,7 @@ AnfNodePtr DefaultExpander::Run(const AnfNodePtr &node) {
   if (new_fg == nullptr) {
     return nullptr;
   }
-  AnfNodePtrList inputs = {NewValueNode(new_fg)};
-  (void)inputs.insert(inputs.end(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
-  return node->func_graph()->NewCNode(inputs);
+  return CreateCallCNode(new_fg, cnode);
 }
 
 FuncGraphPtr DefaultExpander::ExpandToGraph(const CNodePtr &node) {
@@ -95,6 +94,14 @@ FuncGraphPtr DefaultExpander::ExpandToGraph(const CNodePtr &node) {
     fg->set_output(outputs[0]->as<AnfNodePtr>());
   }
   return fg;
+}
+
+AnfNodePtr DefaultExpander::CreateCallCNode(const FuncGraphPtr &sub_fg, const CNodePtr &cnode) {
+  AnfNodePtrList inputs = {NewValueNode(sub_fg)};
+  // Be consistent with e->inputs(node)
+  std::copy_if(cnode->inputs().cbegin() + 1, cnode->inputs().cend(), std::back_inserter(inputs),
+               [](const AnfNodePtr &node) { return !node->isa<ValueNode>(); });
+  return cnode->func_graph()->NewCNode(inputs);
 }
 
 FuncGraphPtr LitegraphExpander::ExpandToGraph(const CNodePtr &node) {
@@ -128,5 +135,14 @@ FuncGraphPtr LitegraphExpander::ExpandToGraph(const CNodePtr &node) {
     return nullptr;
   }
   return GkUtils::LiteGraph2AnfGraph(litegraph, cb_);
+}
+
+AnfNodePtr LitegraphExpander::CreateCallCNode(const FuncGraphPtr &fg, const CNodePtr &cnode) {
+  if (expander::IrBuilderRegistry::Instance().HasOp(AnfUtils::GetCNodeName(cnode))) {
+    return DefaultExpander::CreateCallCNode(fg, cnode);
+  }
+  AnfNodePtrList inputs = {NewValueNode(fg)};
+  (void)inputs.insert(inputs.end(), cnode->inputs().cbegin() + 1, cnode->inputs().cend());
+  return cnode->func_graph()->NewCNode(inputs);
 }
 }  // namespace mindspore::graphkernel
