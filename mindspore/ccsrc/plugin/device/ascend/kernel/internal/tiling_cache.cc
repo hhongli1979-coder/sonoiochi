@@ -40,7 +40,7 @@ void InitCache() {
 std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::vector<KernelTensor *> &inputs) {
   InitCache();
   ConcatKey(name.c_str(), static_cast<int64_t>(name.size()));
-  std::set<int64_t> value_depend_list = GetInputDependValueList(prim);
+  std::set<int64_t> value_depend_list = ops::GetInputDependValueList(prim);
   for (size_t i = 0; i < inputs.size(); i++) {
     GenCache(inputs[i]);
     if (value_depend_list.find(i) != value_depend_list.end()) {
