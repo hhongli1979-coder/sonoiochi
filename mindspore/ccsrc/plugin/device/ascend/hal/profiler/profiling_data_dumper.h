@@ -52,8 +52,9 @@ class Utils {
   static std::string RelativeToAbsPath(const std::string &path);
   static std::string DirName(const std::string &path);
   static uint64_t GetClockMonotonicRawNs();
-  static uint64_t getClockSyscnt();
-  static uint64_t GetClockTime();
+  static uint64_t GetClockSyscnt();
+  static uint64_t GetSysClock();
+  static std::map<std::string, uint64_t> GetSysTimes();
   static bool CreateFile(const std::string &path);
   static bool IsSoftLink(const std::string &path);
   static uint64_t GetTid();
