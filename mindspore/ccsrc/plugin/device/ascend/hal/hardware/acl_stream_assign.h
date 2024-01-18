@@ -29,6 +29,7 @@
 #include <utility>
 #include "include/backend/kernel_graph.h"
 #include "include/common/utils/contract.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -57,45 +58,48 @@ class AclStreamAssign {
   AclStreamAssign(const AclStreamAssign &) = delete;
   AclStreamAssign &operator=(const AclStreamAssign &) = delete;
 
-  void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) const;
+  void AssignStream(const NotNull<KernelGraphPtr> &kernel_graph);
 
  private:
   AclStreamAssign() = default;
   ~AclStreamAssign() = default;
 
   void GenKernelIoExecInfoMap(const NotNull<KernelGraphPtr> &kernel_graph,
-                              mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map) const;
+                              mindspore::HashMap<CNodePtr, NodeIoExecInfoPtr> *kernel_io_exec_info_map);
 
-  void UpdateEventsToExecutionOrder(
-    const NotNull<KernelGraphPtr> &kernel_graph,
-    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
-    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node) const;
+  void UpdateEventsToExecutionOrder(const NotNull<KernelGraphPtr> &kernel_graph,
+                                    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
+                                    const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &recv_before_node);
 
   void GenEventsForParallelOp(const NotNull<KernelGraphPtr> &kernel_graph,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const;
+                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv);
 
-  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph) const;
+  void InsertEventForNonTaskSink(const NotNull<KernelGraphPtr> &kernel_graph);
 
   void InsertEventsForInputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                              const NodeIoExecInfoPtr &io_exec_info,
                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const;
+                             mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv);
 
   void InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &kernel,
                               const NodeIoExecInfoPtr &io_exec_info,
                               mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
-                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv) const;
+                              mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv);
 
   void InsertEvents(const NotNull<KernelGraphPtr> &kernel_graph, const CNodePtr &parallel_cnode,
                     const AnfNodePtr &node_before_send,
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_send,
                     mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> *kernel_recv,
-                    const AnfNodePtr &node_after_recv) const;
+                    const AnfNodePtr &node_after_recv);
 
-  CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
+  CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
 
-  CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
+  CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id);
+
+  void RegisterCallbackThread(uint32_t stream_id);
+
+  mindspore::HashMap<uint32_t, CallbackThreadPtr> stream_call_backs_;
 };
 }  // namespace ascend
 }  // namespace device

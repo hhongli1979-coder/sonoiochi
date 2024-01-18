@@ -31,41 +31,6 @@ static constexpr const char kMsEnableGmem[] = "MS_ENABLE_GMEM";
 constexpr uint64_t kAscendMmapAlignSize = 1 << 21;
 constexpr int kMapPeerShared = 0x8000000;
 
-void *callback_thread_func(void *data);
-
-struct CallbackThread {
-  ~CallbackThread() { cancel(); }
-
-  // pthread_cancel may cause bug now, so just set flag to false.
-  void cancel() {
-    if (flag_.load()) {
-      flag_.store(false);
-    }
-  }
-
-  int create() {
-    flag_.store(true);
-    return pthread_create(&thread_, nullptr, &callback_thread_func, this);
-  }
-
-  pthread_t thread_;
-  std::atomic_bool flag_{true};
-  int32_t default_timeout_{100};
-};
-
-void *callback_thread_func(void *data) {
-  pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, nullptr);
-  pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, nullptr);
-#ifdef WITH_BACKEND
-  auto callback_thread = reinterpret_cast<CallbackThread *>(data);
-  while (callback_thread->flag_.load()) {
-    aclrtProcessReport(callback_thread->default_timeout_);
-  }
-  MS_LOG(INFO) << "Exit callback thread loop.";
-#endif
-  return data;
-}
-
 const size_t AscendGmemAdapter::GetRoundUpAlignSize(size_t input_size) const {
   return (input_size + kAscendMmapAlignSize - 1) & ~(kAscendMmapAlignSize - 1);
 }

@@ -72,7 +72,7 @@ class GPUDeviceResManager : public DeviceResManager {
 
  protected:
   // Relevant function to allocate and free device memory of raw ptr.
-  void *AllocateMemory(size_t size) const override;
+  void *AllocateMemory(size_t size, const uint32_t stream_id = UINT32_MAX) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
@@ -104,6 +104,8 @@ class GPUKernelExecutor : public KernelExecutor {
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
                     size_t stream_id) const override;
+
+  bool LaunchCallback(CallbackFunc callback_func, size_t stream_id) const override;
 
   uint32_t GetRankID() const override;
 

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_KERNEL_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_KERNEL_ACTOR_H_
 
+#include <atomic>
 #include <vector>
 #include <set>
 #include <string>
@@ -97,6 +98,8 @@ class KernelActor : public DebugAwareActor {
   bool inputs_continuous_memory() const { return inputs_continuous_memory_; }
   SomasInfo *somas_info() const { return somas_info_; }
   const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
+  CallbackCounterPtr callback_counter() const { return callback_counter_; }
+  void set_callback_counter(CallbackCounterPtr &callback_counter) { callback_counter_ = callback_counter; }
 
  protected:
   void Init() override;
@@ -108,6 +111,7 @@ class KernelActor : public DebugAwareActor {
 
   // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
   void InferShapeTypeAndResize();
+  virtual void LaunchCallback(OpContext<DeviceTensor> *const context);
 
   // Re-InferShape and resize before kernel launch in dynamic scenarios.
   void InferShapeAndResize();
@@ -206,6 +210,8 @@ class KernelActor : public DebugAwareActor {
   SomasInfo *somas_info_;
   // The graph output node and index use somas info.
   std::set<size_t> somas_graph_output_indexes_;
+
+  CallbackCounterPtr callback_counter_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

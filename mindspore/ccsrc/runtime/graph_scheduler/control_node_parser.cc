@@ -381,6 +381,10 @@ void CreateDeviceTensorForValueNode(const KernelWithIndex &front_node_with_index
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {backend_node, 0}, nullptr, tensor_size, output_format, output_type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    auto stream_id = AnfAlgo::GetStreamId(backend_node);
+    MS_LOG(INFO) << "Rewrite kernel tensor : " << kernel_tensor << " stream id with node stream id : " << stream_id
+                 << ".";
+    kernel_tensor->set_stream_id(stream_id);
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   }
   MS_EXCEPTION_IF_NULL(address);
@@ -478,6 +482,9 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
         sub_abstract->BuildShape(), sub_abstract->BuildType(), sub_abstract->BuildValue(), nullptr, size,
         kOpFormat_DEFAULT, type_id, ShapeVector(), device_context->device_context_key().device_name_,
         device_context->device_context_key().device_id_);
+      auto stream_id = AnfAlgo::GetStreamId(node);
+      MS_LOG(INFO) << "Rewrite kernel tensor stream id with node stream id : " << stream_id << ".";
+      kernel_tensor->set_stream_id(stream_id);
       address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     }
   } else {
@@ -485,6 +492,10 @@ void CreateDeviceTensorForFrontNode(const KernelWithIndex &front_node_with_index
     const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
       {node, front_node_with_index.second}, nullptr, size, kOpFormat_DEFAULT, type_id, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    auto stream_id = AnfAlgo::GetStreamId(node);
+    MS_LOG(ERROR) << "Rewrite kernel tensor : " << kernel_tensor << " stream id with node stream id : " << stream_id
+                  << ".";
+    kernel_tensor->set_stream_id(stream_id);
     address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   }
   MS_EXCEPTION_IF_NULL(address);

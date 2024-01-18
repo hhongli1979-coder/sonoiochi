@@ -73,6 +73,49 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, from_aid.Name(), false);
 }
 
+void MemoryManagerActor::AllocateComunicateMemory(const std::vector<DeviceTensor *> *alloc_list,
+                                                  const DeviceContext *device_context,
+                                                  OpContext<DeviceTensor> *const op_context, const AID &from_aid) {
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
+
+  MS_EXCEPTION_IF_NULL(alloc_list);
+  MS_EXCEPTION_IF_NULL(device_context);
+  MS_EXCEPTION_IF_NULL(op_context);
+
+  for (auto &device_tensor : *alloc_list) {
+    MS_EXCEPTION_IF_NULL(device_tensor);
+    // Unused device address need skip to reduce memory use.
+    if (device_tensor->IsPtrValid() || TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+      continue;
+    }
+
+    try {
+      // Allocate memory through the device context.
+      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+      if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
+        SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
+        return;
+      }
+    } catch (const std::exception &e) {
+      SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
+      return;
+    }
+
+    if (common::IsNeedProfileMemory()) {
+      auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
+      MS_LOG(WARNING) << "Need Profile Memory, alloc type: MemoryManagerActor, device address class ptr: "
+                      << output_address << ", device address size: " << device_tensor->GetSize()
+                      << ", device address addr: " << device_tensor->GetPtr();
+    }
+  }
+
+  // Call back to the from actor to process after memory allocation finished.
+  OnMemoryAllocFinish(from_aid, op_context);
+
+  PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, from_aid.Name(), false);
+}
+
 void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<DeviceTensorPtr>> *alloc_list_list,
                                                   const std::vector<std::vector<size_t>> *size_list_list,
                                                   const std::vector<size_t> *total_size_list,
@@ -130,6 +173,9 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
           dev_ptr_list[index], old_size, kernel::GetFormatFromStrToEnum(old_dev_addr->format()),
           old_dev_addr->type_id(), old_dev_addr->host_shape(), device_context->device_context_key().device_name_,
           device_context->device_context_key().device_id_);
+        auto stream_id = old_dev_addr->stream_id();
+        MS_LOG(INFO) << "Rewrite kernel tensor : " << kernel_tensor << " with old stream id : " << stream_id << ".";
+        kernel_tensor->set_stream_id(stream_id);
         auto new_dev_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
         MS_LOG(DEBUG) << "Create device tensor:" << new_dev_addr << " type:" << new_dev_addr->type_id();
         (void)new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
@@ -207,6 +253,7 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
   }
   try {
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+    MS_LOG(INFO) << "Alloc somas memory, size : " << somas_info->whole_block_size_;
     auto device_ptr = device_context->device_res_manager_->AllocateMemory(somas_info->whole_block_size_);
     if (device_ptr == nullptr) {
       MS_LOG(WARNING) << from_aid.Name()
@@ -232,6 +279,7 @@ void MemoryManagerActor::AllocateSomasMemory(SomasInfo *const somas_info, const 
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
       }
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+      MS_LOG(INFO) << "Alloc somas memory, size : " << block_size;
       auto device_ptr = device_context->device_res_manager_->AllocateMemory(block_size);
       if (device_ptr == nullptr) {
         SetOpContextMemoryAllocFail(from_aid.Name(), device_context, block_size, op_context);
@@ -258,6 +306,9 @@ void MemoryManagerActor::FreeMemory(const std::vector<DeviceTensor *> *free_list
 
   MS_EXCEPTION_IF_NULL(free_list);
   for (auto &device_tensor : *free_list) {
+    MS_LOG(INFO) << "Free device tensor : " << device_tensor << ", ptr : " << device_tensor->GetPtr()
+                 << ", size : " << device_tensor->GetSize() << ", ref count : " << device_tensor->ref_count()
+                 << ", dynamic ref count : " << device_tensor->dynamic_ref_count();
     FreeMemoryByRefCount(device_tensor, device_context, from_aid.Name());
   }
 
@@ -352,9 +403,9 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
   std::lock_guard<std::mutex> locker(mem_free_mutex_);
   if (device_tensor->original_ref_count() != SIZE_MAX) {
     // The static reference count is decremented to zero to free memory, and reset to the original count.
-    device_tensor->DecreaseRefCount();
-    if (device_tensor->ref_count() == 0) {
-      MS_LOG(DEBUG) << "ref count for device address:" << device_tensor << " to zero, free memory by actor:" << op_name;
+    size_t ref_count = device_tensor->DecreaseRefCount();
+    if (ref_count == 0) {
+      MS_LOG(INFO) << "ref count for device address:" << device_tensor << " to zero, free memory by actor:" << op_name;
       device_tensor->ResetRefCount();
       device_tensor->ClearUserData();
       if (device_tensor->GetPtr() != nullptr) {
@@ -371,7 +422,7 @@ void MemoryManagerActor::FreeMemoryByRefCount(DeviceTensor *const device_tensor,
     device_tensor->DecreaseDynamicRefCount(op_name);
     if ((device_tensor->dynamic_ref_count() == 0) && (device_tensor->GetPtr() != nullptr)) {
       device_tensor->ClearUserData();
-      MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr();
+      MS_LOG(DEBUG) << "Free memory by the dynamic reference count, device address" << device_tensor->GetPtr() << ".";
       FreeMemoryByDeviceContext(device_tensor, device_context);
     }
   }

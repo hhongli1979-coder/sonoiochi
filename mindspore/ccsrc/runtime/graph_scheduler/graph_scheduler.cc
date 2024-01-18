@@ -806,6 +806,7 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   actor_set->rpc_actors_ = rpc_node_scheduler_->Build(actor_set.get());
 #endif
+  actor_set->InitCallbackCounter();
   return actor_set;
 }
 
@@ -2636,6 +2637,10 @@ void GraphScheduler::PersistDeviceTensorForValueNode(const AnfNodePtr &value_nod
       {value_node, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
       device_tensor->host_shape(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
+    auto stream_id = device_tensor->stream_id();
+    MS_LOG(INFO) << "Rewrite kernel tensor : " << kernel_tensor
+                 << " stream id with value node device tensor stream id : " << stream_id << ".";
+    kernel_tensor->set_stream_id(stream_id);
     auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(other_type_device_tensor);
     other_type_device_tensor->SetNodeIndex(value_node, 0);
@@ -2684,6 +2689,10 @@ void GraphScheduler::PersistDeviceTensorForParameter(const AnfNodePtr &parameter
       {parameter, 0}, nullptr, device_tensor->GetSize(), device_tensor->format(), device_tensor->type_id(),
       device_tensor->host_shape(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
+    auto stream_id = device_tensor->stream_id();
+    MS_LOG(INFO) << "Rewrite kernel tensor : " << kernel_tensor
+                 << " stream id with device tensor stream id : " << stream_id << ".";
+    kernel_tensor->set_stream_id(stream_id);
     auto other_type_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     if (front_node->isa<ValueNode>()) {
       const auto &value_node = front_node->cast<ValueNodePtr>();
@@ -2744,6 +2753,10 @@ void GraphScheduler::PersistDeviceTensorForRootGraphControlNode(const GraphCompi
       sub_device_tensor->type_id(), sub_device_tensor->host_shape(), device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
+    auto stream_id = AnfAlgo::GetStreamId(backend_node);
+    MS_LOG(INFO) << "Rewrite kernel tensor : " << kernel_tensor
+                 << " stream id with backend node stream id : " << stream_id << ".";
+    kernel_tensor->set_stream_id(stream_id);
     auto new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->SetNodeIndex(backend_node, index);
@@ -2761,9 +2774,9 @@ void GraphScheduler::DumpActor(const ActorSet *actor_set, const GraphCompilerInf
   MS_EXCEPTION_IF_NULL(actor_set);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (!context->CanDump(kIntroductory)) {
-    return;
-  }
+  // if (!context->CanDump(kIntroductory)) {
+  //  return;
+  // }
 
   // Get the saved actor set name.
   std::string strategy = kGraphExecutionStrategyStr.at(graph_compiler_info.strategy_);
@@ -2812,7 +2825,8 @@ void GraphScheduler::DumpDeviceTensorStore(const GraphCompilerInfo &graph_compil
       for (const auto &device_tensor : device_tensors) {
         MS_EXCEPTION_IF_NULL(device_tensor);
         ofs << "\t\t\tdevice tensor value:" << device_tensor << "\tptr:" << device_tensor->GetPtr()
-            << "\tsize:" << device_tensor->GetSize() << "\toriginal_ref_count:" << device_tensor->original_ref_count()
+            << "\tsize:" << device_tensor->GetSize() << "\tstream id:" << device_tensor->stream_id()
+            << "\toriginal_ref_count:" << device_tensor->original_ref_count()
             << "\tdynamic_ref_count:" << device_tensor->dynamic_ref_count() << "\tflag:" << device_tensor->flag()
             << "\tdevice_type:" << device_tensor->GetDeviceType()
             << "\tis_ptr_persisted:" << device_tensor->is_ptr_persisted() << "\n ";
