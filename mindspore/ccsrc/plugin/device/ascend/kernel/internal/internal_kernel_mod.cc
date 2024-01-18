@@ -36,6 +36,10 @@ InternalKernelMod::~InternalKernelMod() {
 int InternalKernelMod::Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto param = CreateOpParam(inputs, outputs);
   impl_ = internal::CreateInternalKernelImpl(param);
+  if (impl_ == nullptr) {
+    MS_LOG(ERROR) << "create kernel impl failed, kernel name: " << kernel_name_;
+    return KRET_RESIZE_FAILED;
+  }
 
   // abstract validation info from inputs
   internal::ValidateInfo info;
