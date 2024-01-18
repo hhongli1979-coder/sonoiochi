@@ -92,9 +92,12 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   impl_->InferShape(input_shapes, output_shapes);
 
   auto tiling_size = impl_->GetTilingBufSize();
+  MS_LOG(ERROR) << "get tiling size " << tiling_size;
   std::string key = GenCacheKey(kernel_name_, primitive_, inputs);
+  MS_LOG(ERROR) << "get tiling_cache key " << key;
   auto f = [this](internal::HostRawBuf host_buf) { return this->impl_->Tiling(host_buf); };
   device_tiling_buf_ = GetOrCreateDevBuf(key, f, tiling_size);
+  MS_LOG(ERROR) << "get tiling_cache addr " << device_tiling_buf_.addr_;
   impl_->SetDeviceTilingBuf(device_tiling_buf_);
 
   // update workspace_size list
