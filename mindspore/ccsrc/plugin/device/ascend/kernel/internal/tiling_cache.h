@@ -60,8 +60,8 @@ std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::v
 
 // Get the device tiling buffer form cache if exist, else create a new one.
 TilingCacheElement GetOrCreateDevBuf(const std::string &key,
-                                         const std::function<int(internal::HostRawBuf)> &tiling_func,
-                                         size_t tiling_size);
+                                     const std::function<int(internal::HostRawBuf, internal::RunInfo &)> &tiling_func,
+                                     size_t tiling_size);
 
 ////////////////// detial functions ////////////////////////
 // concat all the data which influence tiling result into an array[char].
