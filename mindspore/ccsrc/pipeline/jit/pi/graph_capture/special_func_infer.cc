@@ -95,6 +95,7 @@ static constexpr const char *kJitConstexpr = ".pijit_constexpr";
 static const std::vector<std::string> tensor_module = {"mindspore.common.tensor", "mindtorch.torch.tensor"};
 static const std::vector<std::string> bypass_function_whilelist = {kMindsporeNameTensorInitCheck,
                                                                    kMindsporeNameTensorContiguous};
+static const std::vector<std::string> boundmethod_whitelist = {"Tensor.astype"};
 
 static py::object GetGradClass() { return Utils::GetModuleAttr("mindspore._c_expression", "GradOperation_"); }
 
@@ -749,6 +750,24 @@ bool CheckMSConstexpr(const py::object &func) {
   constexpr const char name[] = ".<locals>.deco.<locals>.CompileOp'>";
   constexpr const int size = sizeof(name) - 1;
   return tp_name.size() > size ? !tp_name.compare(tp_name.size() - size, size, name) : false;
+}
+
+bool CheckBoundMethodWhiteList(const py::object &func) {
+  if (func.ptr() == nullptr) {
+    return false;
+  }
+  PyObject *ptr = func.ptr();
+  if (PyMethod_Check(ptr)) {
+    ptr = PyMethod_GET_FUNCTION(ptr);
+    if (PyFunction_Check(ptr)) {
+      auto func_ptr = reinterpret_cast<PyFunctionObject *>(ptr);
+      std::string name = PyUnicode_AsUTF8(func_ptr->func_qualname);
+      if (std::find(boundmethod_whitelist.begin(), boundmethod_whitelist.end(), name) != boundmethod_whitelist.end()) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 static bool InferMSConstexpr(CallNode *call_node) {
