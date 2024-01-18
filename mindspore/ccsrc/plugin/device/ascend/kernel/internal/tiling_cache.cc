@@ -45,7 +45,7 @@ std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::v
     GenCache(inputs[i]);
     if (value_depend_list.find(i) != value_depend_list.end()) {
       // all the depend value has host value.
-      ConcatKey(inputs[i]->GetHostData()->addr, inputs[i]->GetHostData()->size());
+      ConcatKey(inputs[i]->GetHostData()->addr, inputs[i]->GetHostData()->size);
     }
   }
   std::string str(buf);
