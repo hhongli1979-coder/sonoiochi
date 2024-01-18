@@ -60,8 +60,7 @@ DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
-                                                   const uint32_t stream_id_const) {
-  uint32_t stream_id = stream_id_const;
+                                                   uint32_t stream_id) {
   if (stream_id == UINT32_MAX) {
     MS_LOG(DEBUG) << "Rewrite stream id from INT32 MAX to 0.";
     stream_id = 0;
@@ -101,7 +100,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
 }
 
 std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const std::vector<size_t> &size_list,
-                                                                          const uint32_t stream_id) {
+                                                                          uint32_t stream_id) {
   std::vector<DeviceMemPtr> device_addr_list;
   size_t total_size = std::accumulate(size_list.begin(), size_list.end(), IntToSize(0));
   // Pre-alloc the one whole piece memory.
@@ -157,8 +156,7 @@ size_t DynamicMemPoolBestFit::AlignMemorySize(size_t size) const {
   return ((size + kDynamicMemAlignSize - 1) / kDynamicMemAlignSize) * kDynamicMemAlignSize;
 }
 
-DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_persistent_mem,
-                                                        const uint32_t stream_id) {
+DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_persistent_mem, uint32_t stream_id) {
   auto addr = FindMemBufByStatus(size, from_persistent_mem, DynamicMemBufStatus::kMemBufIdle, stream_id);
   if (addr == nullptr && is_trigger_eager_free_) {
     MS_LOG(DEBUG) << "Find idle mem buf failed and eager free is enabled, try to search in eager free bufs.";
@@ -174,7 +172,7 @@ DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_p
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::FindMemBufByStatus(size_t size, bool from_persistent_mem,
-                                                       DynamicMemBufStatus target_status, const uint32_t stream_id) {
+                                                       DynamicMemBufStatus target_status, uint32_t stream_id) {
   auto addr = FindMemBufInSpecifiedMng(size, from_persistent_mem, target_status, stream_id);
   if (addr == nullptr) {
     if (from_persistent_mem && !persistent_mem_->mem_block_list_.empty()) {
@@ -186,8 +184,7 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufByStatus(size_t size, bool from_pe
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool from_persistent_mem,
-                                                             DynamicMemBufStatus target_status,
-                                                             const uint32_t stream_id) {
+                                                             DynamicMemBufStatus target_status, uint32_t stream_id) {
   auto &mem_mng = from_persistent_mem ? persistent_mem_ : common_mem_;
   auto &mem_buf_map = (target_status == DynamicMemBufStatus::kMemBufIdle) ? mem_mng->GetIdleMemBufMap(stream_id)
                                                                           : mem_mng->GetEagerFreeMemBufMap(stream_id);
@@ -464,14 +461,13 @@ bool DynamicMemPoolBestFit::CmpMemBlock(const DeviceMemPtr &device_addr, const D
 }
 
 DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &device_addr,
-                                                       const MemStatusManagerPtr &mem_mng,
-                                                       const uint32_t stream_id) const {
+                                                       const MemStatusManagerPtr &mem_mng) const {
   MS_EXCEPTION_IF_NULL(device_addr);
   MS_EXCEPTION_IF_NULL(mem_mng);
   return mem_mng->GetMemBlock(device_addr);
 }
 
-void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr, const uint32_t stream_id) {
+void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr, uint32_t stream_id) {
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
@@ -480,7 +476,7 @@ void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr, const
   FreeTensorMemInner(device_addr, stream_id);
 }
 
-void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr, const uint32_t stream_id) {
+void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr, uint32_t stream_id) {
   CombineMemBuf(device_addr, DynamicMemBufStatus::kMemBufUsed, DynamicMemBufStatus::kMemBufIdle, stream_id);
 
   if (IsMemoryPoolRecycle()) {

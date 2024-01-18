@@ -113,8 +113,8 @@ void KernelActor::InitOutputInfo() {
     MS_EXCEPTION_IF_NULL(output_address);
 
     if (output_address->stream_id() != kernel_info_->stream_id()) {
-      MS_LOG(INFO) << "Rewrite output address : " << output_address << " stream id from " << output_address->stream_id()
-                   << " to " << kernel_info_->stream_id();
+      MS_LOG(DEBUG) << "Rewrite output address : " << output_address << " stream id from "
+                    << output_address->stream_id() << " to " << kernel_info_->stream_id();
       output_address->set_stream_id(kernel_info_->stream_id());
     }
 
@@ -282,8 +282,8 @@ void KernelActor::FetchWorkspaceDeviceTensor() {
         nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
         device_contexts_[0]->device_context_key().device_name_, device_contexts_[0]->device_context_key().device_id_);
       auto stream_id = kernel_info_->stream_id();
-      MS_LOG(INFO) << "Rewrite kernel tensor : " << kernel_tensor
-                   << " stream id with kernel info stream id : " << stream_id << ".";
+      MS_LOG(DEBUG) << "Rewrite kernel tensor : " << kernel_tensor
+                    << " stream id with kernel info stream id : " << stream_id << ".";
       kernel_tensor->set_stream_id(stream_id);
       auto device_address = device_contexts_[0]->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(kernel_)
@@ -610,12 +610,12 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
     auto pre_stream_id = pre_kernel_tensor->stream_id();
     if (pre_stream_id == SIZE_MAX) {
       auto stream_id = kernel_info_->stream_id();
-      MS_LOG(INFO) << "Rewrite kernel tensor : " << new_kernel_tensor
-                   << " stream id with kernel info stream id : " << stream_id << ".";
+      MS_LOG(DEBUG) << "Rewrite kernel tensor : " << new_kernel_tensor
+                    << " stream id with kernel info stream id : " << stream_id << ".";
       new_kernel_tensor->set_stream_id(stream_id);
     } else {
-      MS_LOG(INFO) << "Rewrite kernel tensor : " << new_kernel_tensor
-                   << " stream id with pre kernel tensor stream id : " << pre_stream_id << ".";
+      MS_LOG(DEBUG) << "Rewrite kernel tensor : " << new_kernel_tensor
+                    << " stream id with pre kernel tensor stream id : " << pre_stream_id << ".";
       new_kernel_tensor->set_stream_id(pre_stream_id);
     }
 

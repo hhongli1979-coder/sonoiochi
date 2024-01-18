@@ -77,12 +77,12 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
 
   // The main program entry of memory alloc.
   DeviceMemPtr AllocTensorMem(size_t size, bool from_persistent_mem = false, bool need_recycle = false,
-                              const uint32_t stream_id = UINT32_MAX);
+                              uint32_t stream_id = UINT32_MAX);
   // The main program entry of continuous memory alloc.
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
-                                                     const uint32_t stream_id = kWorldGroupStreamIndex);
+                                                     uint32_t stream_id = kWorldGroupStreamIndex);
   // The main program entry of memory free.
-  void FreeTensorMem(const DeviceMemPtr &device_addr, const uint32_t stream_id = kDefaultStreamIndex);
+  void FreeTensorMem(const DeviceMemPtr &device_addr, uint32_t stream_id = kDefaultStreamIndex);
   // The main program entry of part memorys free and part memorys keep.
   void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
                           const std::vector<size_t> &keep_addr_sizes, const uint32_t stream_id = kDefaultStreamIndex);
@@ -137,13 +137,13 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
 
  private:
   // Find available memory buf from total pools by status, which contains idle and eager free.
-  DeviceMemPtr FindAvailableMemBuf(size_t size, bool from_persistent_mem, const uint32_t stream_id);
+  DeviceMemPtr FindAvailableMemBuf(size_t size, bool from_persistent_mem, uint32_t stream_id);
   // Find the target status memory buf from total pools by aligned size when memory alloc.
   DeviceMemPtr FindMemBufByStatus(size_t size, bool from_persistent_mem, DynamicMemBufStatus target_status,
-                                  const uint32_t stream_id);
+                                  uint32_t stream_id);
   // Find the target status memory buf from specific pool by aligned size when memory alloc.
   DeviceMemPtr FindMemBufInSpecifiedMng(size_t size, bool from_persistent_mem, DynamicMemBufStatus target_status,
-                                        const uint32_t stream_id);
+                                        uint32_t stream_id);
 
   // Add memory block and memory.
   DeviceMemPtr AddMemBlockAndMemBuf(size_t size, bool from_persistent_mem, bool need_recycle, const uint32_t stream_id);
@@ -161,13 +161,12 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
                    const uint32_t stream_id);
 
   // Find the memory block by device address.
-  DynamicMemBlockPtr FindMemBlock(const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mgr,
-                                  const uint32_t stream_id) const;
+  DynamicMemBlockPtr FindMemBlock(const DeviceMemPtr &device_addr, const MemStatusManagerPtr &mem_mgr) const;
   // The Comparator of memory block by device address, because memory blocks are arranged in order by device address.
   static bool CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block);
 
   // Free memory inner with no lock, the caller need lock.
-  void FreeTensorMemInner(const DeviceMemPtr &device_addr, const uint32_t stream_id);
+  void FreeTensorMemInner(const DeviceMemPtr &device_addr, uint32_t stream_id);
   // Combine the memory buf when memory free, to avoid the memory fragmentation.
   void CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
                      DynamicMemBufStatus target_status, const uint32_t stream_id);
