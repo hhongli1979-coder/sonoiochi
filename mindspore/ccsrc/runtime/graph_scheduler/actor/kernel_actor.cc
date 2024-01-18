@@ -834,7 +834,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
   }
 
   MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-  MS_LOG(DEBUG) << "Begin launch kernel of actor: " << GetAID().Name();
+  MS_LOG(INFO) << "Begin launch kernel of actor: " << GetAID().Name();
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_info_->stream_id());
   MS_LOG(DEBUG) << "End launch kernel of actor: " << GetAID().Name();
