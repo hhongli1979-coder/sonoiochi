@@ -20,8 +20,9 @@
 #include "acl/acl_rt.h"
 #include "ops/op_utils.h"
 
-
 namespace mindspore::kernel {
+std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
+
 void InitCache() {
   offset = 0;
   auto ret = memset_s(buf, sizeof(buf), 0, sizeof(buf));

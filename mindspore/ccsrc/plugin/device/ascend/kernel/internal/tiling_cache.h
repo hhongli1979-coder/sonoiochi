@@ -28,7 +28,7 @@ namespace mindspore::kernel {
 constexpr size_t MAXSIZE = 10240;
 
 // Store the device tiling buffer with cache key.
-std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
+extern std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
 
 constexpr int buf_size = 8192;
 constexpr int buf_max_size = buf_size + 1024;
@@ -40,7 +40,7 @@ void InitCache();
 // Generate tiling cache key by input, kernel should provide the specific data which will change
 // the tiling tactics.
 template <typename... Args>
-std::string GenCacheKey(const std::string &name, const Args &... args) {
+std::string GenCacheKey(const std::string &name, const Args &...args) {
   InitCache();
   GenCache(name, args...);
   std::string str(buf);
@@ -98,7 +98,7 @@ void GenCache(const mindspore::Format &);
 void GenCache(TypeId type_id);
 // cache input recursively
 template <typename T, typename... Args>
-void GenCache(const T &arg, const Args &... args) {
+void GenCache(const T &arg, const Args &...args) {
   GenCache(arg);
   GenCache(args...);
 }
