@@ -3683,6 +3683,33 @@ void DfGraphConvertor::ConvertHcclNode(const CNodePtr &node) {
   op_cache_[node.get()] = op;
 }
 
+void DfGraphConvertor::ConvertFillNode(const CNodePtr &node) {
+  MS_LOG(INFO) << "ConvertFillNode start";
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    MS_LOG(INFO) << "adpt null";
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  op_cache_[node.get()] = op;
+
+  if (!common::AnfAlgo::HasNodeAttr("keep_alive", node)) {
+    MS_LOG(INFO) << "no attr keep_alive";
+    return;
+  }
+
+  auto alive = common::AnfAlgo::GetNodeAttr<bool>(node, "keep_alive");
+  MS_LOG(INFO) << "keep_alive=" << alive;
+  if (!alive) {
+    return;
+  }
+
+  const char *ATTR_NO_NEED_CONSTANT_FOLDING = "no_need_constant_folding";
+  (void)op->SetAttr(ATTR_NO_NEED_CONSTANT_FOLDING, true);
+  MS_LOG(INFO) << "ConvertFillNode end";
+}
+
 void DfGraphConvertor::AddCommAttrForHcclNode(const CNodePtr &node, const OperatorPtr &converted_op) const {
 #ifdef ENABLE_D
   MS_EXCEPTION_IF_NULL(node);
@@ -3814,8 +3841,9 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {prim::kPrimReceive->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimAllToAllv->name(), &DfGraphConvertor::ConvertAllToAllv},
       {prim::kPrimUniformReal->name(), &DfGraphConvertor::ConvertUniformReal},
+      {prim::kPrimFillV2->name(), &DfGraphConvertor::ConvertFillNode},
     };
-
+  MS_LOG(INFO) << "process node name=" << name;
   if (const auto it = auxiliary_node_converters.find(name); it != auxiliary_node_converters.cend()) {
     it->second(this, node);
   }
