@@ -54,8 +54,9 @@
 #include "frontend/expander/pack/pack_expander.h"
 #include "include/common/profiler.h"
 
-namespace py = pybind11;
+#include "pipeline/jit/pi/external.h"
 
+namespace py = pybind11;
 using GraphExecutorPy = mindspore::pipeline::GraphExecutorPy;
 using Pipeline = mindspore::pipeline::Pipeline;
 using PrimitivePy = mindspore::PrimitivePy;
@@ -647,4 +648,9 @@ PYBIND11_MODULE(_c_expression, m) {
 
   (void)m.def("_ms_memory_recycle", &mindspore::pipeline::MemoryRecycle, "Recycle memory used by mindspore.");
   (void)m.def("_bind_device_ctx", &mindspore::pipeline::BindDeviceCtx, "Bind device context to current thread");
+
+  (void)m.def("jit_mode_pi_enable", &mindspore::pi_jit_enable, "enable jit from python byte code");
+  (void)m.def("jit_mode_pi_disable", &mindspore::pi_jit_disable, "disable jit from python byte code");
+  (void)m.def("jit_mode_pi_compile", &mindspore::pi_jit_should_compile, "add function to compile");
+  (void)m.def("update_pijit_default_config", &mindspore::update_pijit_default_config, "update pijit default config");
 }
