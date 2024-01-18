@@ -14,7 +14,12 @@
  * limitations under the License.
  */
 #include <plugin/device/ascend/kernel/internal/tiling_cache.h>
+
 #include <set>
+
+#include "acl/acl_rt.h"
+#include "ops/op_utils.h"
+
 
 namespace mindspore::kernel {
 void InitCache() {
@@ -45,6 +50,15 @@ std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::v
   }
   std::string str(buf);
   return str;
+}
+
+void AppendToCache(const std::string &key, internal::DeviceRawBuf device_tiling_buf) {
+  if (cache_buf_.size() >= MAXSIZE) {
+    // TODO(sl): Need free the dev mem after launch when the cache is full.
+    MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf.";
+    return;
+  }
+  cache_buf_[key] = device_tiling_buf;
 }
 
 internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
@@ -84,15 +98,6 @@ internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
   return device_tiling_buf;
 }
 
-void AppendToCache(const std::string &key, internal::DeviceRawBuf device_tiling_buf) {
-  if (cache_buf_.size() >= MAXSIZE) {
-    // TODO(sl): Need free the dev mem after launch when the cache is full.
-    MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf.";
-    return;
-  }
-  cache_buf_[key] = device_tiling_buf;
-}
-
 void GenCache(const string &s) { ConcatKey(s.c_str(), static_cast<int64_t>(s.size())); }
 
 void GenCache(const ScalarPtr &scalar) {
@@ -128,7 +133,7 @@ void GenCache(mindspore::kernel::KernelTensor *input) {
     return;
   }
   // shape
-  auto shape = tensor->GetShapeVector();
+  auto shape = input->GetShapeVector();
   const auto dim = shape.size();
   if (!shape.empty()) {
     ConcatKey(shape.data(), static_cast<int64_t>(dim * sizeof(int64_t)));
