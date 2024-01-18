@@ -30,12 +30,12 @@ void InitCache() {
   }
 }
 
-std::string GenCacheKey(const std::string &name, const Args &... args) {
-  InitCache();
-  GenCache(name, args...);
-  std::string str(buf);
-  return str;
-}
+// std::string GenCacheKey(const std::string &name, const Args &... args) {
+//   InitCache();
+//   GenCache(name, args...);
+//   std::string str(buf);
+//   return str;
+// }
 
 std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::vector<KernelTensor *> &inputs) {
   InitCache();
