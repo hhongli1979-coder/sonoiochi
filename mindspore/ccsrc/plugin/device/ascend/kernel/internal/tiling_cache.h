@@ -20,6 +20,7 @@
 #include <string>
 #include <functional>
 #include <vector>
+#include "kernel/kernel.h"
 #include "./internal_kernel.h"
 
 namespace mindspore::kernel {
@@ -32,7 +33,7 @@ std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
 // Generate tiling cache key by input, kernel should provide the specific data which will change
 // the tiling tactics.
 template <typename... Args>
-std::string GenCacheKey(const std::string &name, const Args &… args);
+std::string GenCacheKey(const std::string &name, const Args &... args);
 
 // Generate tiling cache key by default inputs. All of the input shape, type, format and depend value
 // will be the cache key. It's a normal way, which means some non-essential data will be part of the key.
