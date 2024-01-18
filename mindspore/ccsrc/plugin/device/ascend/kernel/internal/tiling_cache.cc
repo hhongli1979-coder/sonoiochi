@@ -83,7 +83,6 @@ internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
     MS_LOG(EXCEPTION) << "Tiling failed!";
   }
   // allocate device tiling buf
-  internal::DeviceRawBuf dev_tiling_buf;
   device_tiling_buf.size_ = tiling_size;
   ret = aclrtMalloc(&device_tiling_buf.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
   if (ret != 0) {
