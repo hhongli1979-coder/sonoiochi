@@ -30,6 +30,11 @@ constexpr size_t MAXSIZE = 10240;
 // Store the device tiling buffer with cache key.
 std::unordered_map<std::string, internal::DeviceRawBuf> cache_buf_;
 
+constexpr int buf_size = 8192;
+constexpr int buf_max_size = buf_size + 1024;
+extern thread_local char buf[buf_size];
+extern thread_local int offset;
+
 void InitCache();
 
 // Generate tiling cache key by input, kernel should provide the specific data which will change
@@ -54,10 +59,6 @@ internal::DeviceRawBuf GetOrCreateDevBuf(const std::string &key,
                                          size_t tiling_size);
 
 ////////////////// detial functions ////////////////////////
-constexpr int buf_size = 8192;
-constexpr int buf_max_size = buf_size + 1024;
-extern thread_local char buf[buf_size];
-extern thread_local int offset;
 // concat all the data which influence tiling result into an array[char].
 inline void ConcatKey(const void *data, size_t size) {
   if (size == 0) {
