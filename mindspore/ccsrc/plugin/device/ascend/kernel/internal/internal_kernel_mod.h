@@ -54,6 +54,7 @@ class InternalKernelMod : public KernelMod {
   std::vector<internal::Tensor *> outputs_;
   internal::DeviceRawBuf device_tiling_buf_;
   std::string op_type_;
+  std::string current_cache_key_;
 };
 
 using InternalKernelModPtr = std::shared_ptr<InternalKernelMod>;

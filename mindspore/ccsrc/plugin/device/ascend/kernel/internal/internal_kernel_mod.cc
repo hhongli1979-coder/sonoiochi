@@ -76,6 +76,12 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
 }
 
 int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  std::string key = GenCacheKey(kernel_name_, primitive_, inputs);
+  if (key == current_cache_key_) {
+    MS_LOG(DEBUG) << "kernel " << kernel_name_ << " get cache key " << key << " not changed";
+    return 0;
+  }
+
   auto ret = KernelMod::Resize(inputs, outputs);
   if (ret != 0) {
     MS_LOG(ERROR) << "op " << op_type_ << " invoke resize failed";
@@ -97,12 +103,13 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
 
   auto tiling_size = impl_->GetTilingBufSize();
   MS_LOG(ERROR) << "get tiling size " << tiling_size;
-  std::string key = GenCacheKey(kernel_name_, primitive_, inputs);
+
   MS_LOG(ERROR) << "get tiling_cache key " << key;
   auto f = [this](internal::HostRawBuf host_buf) { return this->impl_->Tiling(host_buf); };
   device_tiling_buf_ = GetOrCreateDevBuf(key, f, tiling_size);
   MS_LOG(ERROR) << "get tiling_cache addr " << device_tiling_buf_.addr_;
   impl_->SetDeviceTilingBuf(device_tiling_buf_);
+  current_cache_key_ = key;
 
   // update workspace_size list
   auto workspace_size_list = impl_->GetWorkSpaceSize();
