@@ -113,6 +113,10 @@ bool MatrixDiagPartV3CpuKernelMod::LaunchKernel(const std::vector<kernel::Kernel
   if (k_len == k_len_max) {
     upper_diag_index_ = k_Data[1];
   }
+  if (!(upper_diag_index_ > -2 && upper_diag_index_ < 3)) {
+    MS_LOG(EXCEPTION) << "Op MatrixDiagPartV3, the variable upper_diag_index_ of value " << lower_diag_index
+                      << "is illegal, should be 0 or in range(-2, 3)";
+  }
   if (!(lower_diag_index <= upper_diag_index_)) {
     MS_LOG(EXCEPTION) << "For MatrixDiagPartV3, k[0] can not be larger than k[1] . ,received " << lower_diag_index
                       << " is larger than " << upper_diag_index_;
