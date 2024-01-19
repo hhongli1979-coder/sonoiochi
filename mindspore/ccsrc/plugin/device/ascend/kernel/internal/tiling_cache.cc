@@ -61,7 +61,8 @@ void AppendToCache(const std::string &key, TilingCacheElement &tiling_cache_elem
     MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf.";
     return;
   }
-  tiling_cache_elem.CopyTo(cache_buf_[key]);
+  cache_buf_[key] = tiling_cache_elem;
+  // tiling_cache_elem.CopyTo(cache_buf_[key]);
 }
 
 TilingCacheElement &GetOrCreateDevBuf(const std::string &key,
