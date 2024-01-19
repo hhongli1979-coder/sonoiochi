@@ -107,6 +107,9 @@ PLUGIN_METHOD(DvppAdjustSaturation, int, const std::shared_ptr<mindspore::datase
 PLUGIN_METHOD(DvppHorizontalFlip, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
               std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
 
+PLUGIN_METHOD(DvppVerticalFlip, int, const std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> &,
+              std::shared_ptr<mindspore::dataset::DeviceTensorAscend910B> *);
+
 // acl
 PLUGIN_METHOD(GetSocName, int, std::string *);
 
