@@ -172,7 +172,7 @@ class LinearSumAssignment(Primitive):
         - **cost_matrix** (Tensor) - 2-D cost matrix. Tensor of shape :math:`(M, N)` .
         - **dimension_limit** (Tensor, optional) - A scalar used to limit the actual size of the 2nd dimension of
           ``cost_matrix``. Default is ``Tensor(sys.maxsize)``, which means no limitation. The type is 0-D int64
-          Tensor.
+          tensor.
         - **maximize** (bool) - Calculate a maximum weight matching if true, otherwise calculate a minimum weight
           matching.
 
