@@ -27,6 +27,7 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
   MS_EXCEPTION_IF_NULL(input_tensor);
 
   auto old_storage_info = input_tensor->storage_info();
+  // TODO 特殊格式可能会有问题
   if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
     // tensor is contiguous, no need contiguous
     op->set_outputs({input_tensor});

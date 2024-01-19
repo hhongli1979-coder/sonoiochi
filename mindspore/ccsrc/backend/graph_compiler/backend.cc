@@ -1228,7 +1228,6 @@ void MindRTBackend::RunContiguousTask(const tensor::TensorPtr &tensor, size_t st
   MS_EXCEPTION_IF_NULL(new_device_address);
 
   tensor->set_device_address(new_device_address);
-  tensor->set_storage_info(nullptr);
 }
 
 device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device::DeviceAddressPtr &old_device_address,
@@ -1249,8 +1248,6 @@ device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device:
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, Format::DEFAULT_FORMAT, type_id, old_storage_info->shape,
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(type_id)));
-  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
 
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   new_device_address->set_device_shape(old_storage_info->shape);
