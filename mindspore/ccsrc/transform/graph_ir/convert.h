@@ -238,6 +238,7 @@ class DfGraphConvertor {
   void ConvertLoad(const CNodePtr &node);
   void ConvertHcomFusionId(const CNodePtr &node);
   void ConvertHcclNode(const CNodePtr &node);
+  void ConvertFillNode(const CNodePtr &node);
   void ConvertAllToAllv(const CNodePtr &node);
   void ConvertUniformReal(const CNodePtr &node);
   void AddCommAttrForHcclNode(const CNodePtr &node, const OperatorPtr &converted_op) const;
