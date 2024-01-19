@@ -976,10 +976,23 @@ bool GraphExecutorPy::CompileInner(const FuncGraphPtr &graph, const py::tuple &a
 
   auto actions = GetPipeline(resource, phase, use_vm);
   for (auto iter = actions.begin(); iter != actions.end();) {
-    if (iter->first == "parse") {
-      iter = actions.erase(iter);
+    if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+      if (iter->first == "parse" || iter->first == "symbol_resolve" || iter->first == "pre_cconv" ||
+          iter->first == "meta_unpack_prepare" || iter->first == "graph_reusing" ||
+          iter->first == "combine_like_graphs" || iter->first == "set_mixed_precision_flag") {
+        // TODO(xiaruijie): graph input will have unused input, should remove in this action.
+        // when graph remove unused input, we can skip this action.
+        // || iter->first == "abstract_specialize") {
+        iter = actions.erase(iter);
+      } else {
+        iter++;
+      }
     } else {
-      iter++;
+      if (iter->first == "parse") {
+        iter = actions.erase(iter);
+      } else {
+        iter++;
+      }
     }
   }
   std::shared_ptr<Pipeline> pip = std::make_shared<Pipeline>(resource, FilterActions(actions, phase));

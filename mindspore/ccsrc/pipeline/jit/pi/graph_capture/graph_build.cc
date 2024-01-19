@@ -27,6 +27,10 @@
 #include "pipeline/jit/pi/graph_capture/special_func_infer.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/external.h"
+#include "pipeline/jit/pi/graph_build/func_graph_builder.h"
+#include "pipeline/jit/pi/graph_compiler/utils.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 
 namespace mindspore {
 namespace jit {
@@ -669,6 +673,12 @@ static ValueNode *TupleDictItemAccess(ValueNode *container, ValueNode *index) {
 bool GraphBuilder::DoGetItem(const Instr &instr) {
   auto r = pop();
   auto l = pop();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    auto o = HandleMultiOp(instr, {l, r}, false);
+    auto v = NewValueNode(o, instr, {l, r});
+    push(v);
+    return true;
+  }
   ValueNode *v = TupleDictItemAccess(l, r);
   if (v != nullptr) {
     push(v);
@@ -818,9 +828,35 @@ bool GraphBuilder::DoMakeFunction(const Instr &instr) {
   return true;
 }
 
+AObject *GraphBuilder::HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p, bool is_compare) {
+  int opcode = instr.op();
+  int oparg = instr.arg();
+  std::vector<py::object> input_obj;
+  for (auto input : p) {
+    if (input->GetVobj() == nullptr) {
+      return AObject::MakeAObject(AObject::kTypeAnyValue);
+    }
+    (void)input_obj.emplace_back(input->GetVobj()->GetPyObject());
+  }
+  const auto &op_name = is_compare ? jit::graph::GraphUtils::OpCompareArgToGraphName(oparg)
+                                   : jit::graph::GraphUtils::OpCodeToGraphName(opcode);
+  MS_LOG(DEBUG) << "operation name is " << op_name;
+  if (op_name == "") {
+    return AObject::MakeAObject(AObject::kTypeAnyValue);
+  }
+  auto node = fg_builder_.AddMultiNode(op_name, input_obj);
+  return AObject::Convert(node);
+}
+
 bool GraphBuilder::DoUnary(const Instr &instr) {
   int opcode = instr.op();
   auto o = pop();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    auto r = HandleMultiOp(instr, {o}, false);
+    auto v = NewValueNode(r, instr, {o});
+    push(v);
+    return true;
+  }
   auto t = o->GetVobj();
   auto r = NewValueNode(t ? t->Unary(opcode) : AObject::MakeAObject(AObject::kTypeAnyValue), instr, {o});
   push(r);
@@ -832,6 +868,12 @@ bool GraphBuilder::DoBinary(const Instr &instr) {
   int oparg = instr.arg();
   auto r = pop();
   auto l = pop();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    auto o = HandleMultiOp(instr, {l, r}, false);
+    auto v = NewValueNode(o, instr, {l, r});
+    push(v);
+    return true;
+  }
   auto o = l->GetVobj() ? l->GetVobj()->Binary(r->GetVobj(), opcode) : AObject::MakeAObject(AObject::kTypeAnyValue);
   if ((opcode == CONTAINS_OP || opcode == IS_OP) && o && o->GetPyObject().ptr()) {
     bool res = (o->GetPyObject().ptr() == Py_True) ^ oparg;
@@ -846,6 +888,13 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
   int oparg = instr.arg();
   auto r = pop();
   auto l = pop();
+
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    auto o = HandleMultiOp(instr, {l, r}, true);
+    auto v = NewValueNode(o, instr, {l, r});
+    push(v);
+    return true;
+  }
 
 #if (PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9)
   AObject *tmp;
@@ -885,6 +934,39 @@ bool GraphBuilder::DoCompare(const Instr &instr) {
   return true;
 }
 
+AObject *GraphBuilder::HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p) {
+  auto opcode = instr.op();
+  std::vector<py::object> input_obj;
+  for (auto input : p) {
+    if (input->GetVobj() == nullptr) {
+      return AObject::MakeAObject(AObject::kTypeAnyValue);
+    }
+    (void)input_obj.emplace_back(input->GetVobj()->GetPyObject());
+  }
+  auto primitive = jit::graph::GraphUtils::GetPrimitive(opcode);
+  if (primitive == nullptr) {
+    return AObject::MakeAObject(AObject::kTypeAnyValue);
+  }
+  if (primitive == prim::kPrimMakeDict) {
+    if (opcode == BUILD_CONST_KEY_MAP) {
+      MS_LOG(DEBUG) << "BUILD_CONST_KEY_MAP case, need to pack values.";
+      std::vector<py::object> value_inputs;
+      (void)std::transform(input_obj.begin(), input_obj.end() - 1, std::back_inserter(value_inputs),
+                           [](const py::object &obj) { return obj; });
+      auto value_node = fg_builder_.AddNode(prim::kPrimMakeTuple, value_inputs);
+      input_obj = {input_obj.back(), value_node};
+    } else {
+      // Graph do not support map with variable key.
+      return AObject::MakeAObject(AObject::kTypeAnyValue);
+    }
+  }
+  auto node = fg_builder_.AddNode(primitive, input_obj);
+  auto ret = AObject::Convert(node);
+  // Container object, such as list/tuple/dict will copy after Convert.
+  fg_builder_.UpdatePyObject(ret->GetPyObject(), node);
+  return ret;
+}
+
 bool GraphBuilder::DoBuildOp(const Instr &instr) {
   int opcode = instr.op();
   int oparg = instr.arg();
@@ -892,6 +974,13 @@ bool GraphBuilder::DoBuildOp(const Instr &instr) {
   tmp_arg += opcode == BUILD_CONST_KEY_MAP;
   tmp_arg += opcode == BUILD_MAP ? tmp_arg : 0;
   std::vector<ValueNode *> p(frame_.GetStacks().end() - tmp_arg, frame_.GetStacks().end());
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    auto o = HandleBuildOp(instr, p);
+    popn(tmp_arg);
+    auto v = NewValueNode(o, instr, p);
+    push(v);
+    return true;
+  }
   AObject *vo = AObject::BuildOperations(CollectObjects(p), opcode);
   popn(tmp_arg);
   auto v = NewValueNode(vo, instr, p);
@@ -2024,6 +2113,24 @@ bool GraphBuilder::HandleCallParameters(const py::object &func_info, CallNode *c
 
 static void SetGradFuncInfo(mindspore::jit::graph::CallNode *call_node);
 
+py::object FGAddNode(mindspore::FuncGraphBuilder *fg_builder, CallNode *call_node, StopTraceReason *stop_reason) {
+  std::vector<py::object> args;
+  std::transform(call_node->getInputs().begin() + 1, call_node->getInputs().end(), std::back_inserter(args),
+                 [](ValueNode *n) { return n->GetVobj() ? n->GetVobj()->GetPyObject() : py::object(); });
+  AObject *callable = call_node->input(0)->GetVobj();
+  auto callable_info = callable->GetPyObject();
+  MS_LOG(INFO) << "try add node: " << py::str(callable_info);
+  auto res = fg_builder->AddNode(callable_info, args);
+  if (res.ptr() == nullptr) {
+    MS_LOG(ERROR) << "add node fail";
+  } else {
+    MS_LOG(INFO) << "add node suc";
+    call_node->SetVobj(AObject::Convert(res));
+    *stop_reason = StopTraceReason::kNonStopTrace;
+  }
+  return py::object();
+}
+
 py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) {
   AObject *callable = call_node->input(0)->GetVobj();
   py::object callable_info;
@@ -2033,6 +2140,11 @@ py::object GraphBuilder::ResolveCallable(CallNode *call_node, StopTraceReason *s
     return callable_info;
   }
   callable_info = callable->GetPyObject();
+  if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+    if (fg_builder_.CheckCallable(callable_info)) {
+      return FGAddNode(&fg_builder_, call_node, stop_reason);
+    }
+  }
   if (callable_info.ptr() == nullptr) {
     callable_info = py::cast<py::object>(reinterpret_cast<PyObject *>(callable->GetTypeObject()));
   }

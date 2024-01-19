@@ -929,6 +929,15 @@ py::object CodeBreakGenerator::MakeCode(bool make_graph) {
   py::object result = CodeGenerator::Transform(code_gen.GetCode());
   if (make_graph) {
     JitCompileResults *child = getJitCompileResults(result.ptr());
+    if (common::GetEnv("MS_DEV_ENABLE_TRACE") == "on") {
+      // TODO(xiaruijie): we use this fg to reuse the second stage which should be removed by new plan in stage one
+      MS_LOG(INFO) << "child->fg = " << builder_.graph();
+      child->fg = builder_.graph();
+      // TODO(xiaruijie): for new plan in stage one
+      // std::string phase = GetFuncGraphPhase(*frame, child->code);
+      // child->code->SetNativeFunc("", callable, nullptr);
+      // child->stat = CodeExtra::GRAPH_CALLABLE;
+    }
     child->stat = CodeExtra::GRAPH_CAPTURED;
     child->conf = jcr->conf;
     child->tbs = jcr->tbs;
@@ -1390,6 +1399,17 @@ static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_ef
   return *end_bci != start_bci - 1;
 }
 #endif
+
+py::object MakeCodeFromCodeGen(const GraphBuilder &builder, const GraphAnalyzer &analyzer, PyObject *globals) {
+  auto graph = builder.GetGraph();
+  CodeBreakGenerator cg(builder.fg_builder_, graph->GetCodeObj());
+  GraphAnalyzer::CapturedInfo info;
+  info.captured_locals.order = graph->GetTracedNodes();
+  cg.Init(graph, &info);
+  cg.SetGlobals(py::cast<py::dict>(globals));
+  py::object code = cg.MakeCode(true);
+  return code;
+}
 
 py::object MakeCodeFromCodeGen(Graph *graph, const GraphAnalyzer &analyzer, PyObject *globals) {
   CodeBreakGenerator cg(graph->GetCodeObj());

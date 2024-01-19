@@ -22,6 +22,7 @@
 #include <functional>
 #include <string>
 #include "include/common/utils/python_adapter.h"
+#include "pipeline/jit/pi/common.h"
 
 namespace mindspore {
 namespace jit {
@@ -30,7 +31,8 @@ using CallableGraph = std::function<PyObject *(PyObject *, PyObject *)>;
 // Compiler to parse python byte code
 class Compiler {
  public:
-  static CallableGraph Compile(const PyFunctionObject &func, const PyFrameObject &frame, const std::string &phase);
+  static CallableGraph Compile(const JitCompileResults &jcr, const PyFunctionObject &func, const PyFrameObject &frame,
+                               const std::string &phase);
 
  private:
   Compiler() = default;
