@@ -65,7 +65,7 @@ void AppendToCache(const std::string &key, TilingCacheElement &tiling_cache_elem
   // tiling_cache_elem.CopyTo(cache_buf_[key]);
 }
 
-TilingCacheElement &GetOrCreateDevBuf(const std::string &key,
+TilingCacheElement GetOrCreateDevBuf(const std::string &key,
                                      const std::function<int(internal::HostRawBuf, internal::RunInfo &)> &tiling_func,
                                      size_t tiling_size) {
   // check in cache_buf_
