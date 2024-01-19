@@ -61,19 +61,20 @@ void AppendToCache(const std::string &key, TilingCacheElement &tiling_cache_elem
     MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf.";
     return;
   }
-  cache_buf_[key] = tiling_cache_elem;
+  tiling_cache_elem.CopyTo(cache_buf_[key]);
 }
 
-TilingCacheElement GetOrCreateDevBuf(const std::string &key,
+TilingCacheElement &GetOrCreateDevBuf(const std::string &key,
                                      const std::function<int(internal::HostRawBuf, internal::RunInfo &)> &tiling_func,
                                      size_t tiling_size) {
-  TilingCacheElement tiling_cache_elem;
   // check in cache_buf_
   if (cache_buf_.find(key) != cache_buf_.end()) {
     MS_LOG(DEBUG) << "Find cache, cache key: " << key;
-    tiling_cache_elem = cache_buf_[key];
-    return tiling_cache_elem;
+    return cache_buf_[key];
   }
+
+  TilingCacheElement tiling_cache_elem;
+
   internal::HostRawBuf host_tiling_buf;
   host_tiling_buf.addr_ = malloc(tiling_size);
   host_tiling_buf.size_ = tiling_size;
