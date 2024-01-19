@@ -30,6 +30,11 @@ constexpr size_t MAXSIZE = 10240;
 struct TilingCacheElement {
   internal::DeviceRawBuf device_buf_;
   internal::RunInfo run_info_;
+
+  const TilingCacheElement &operator=(const TilingCacheElement& other) {
+    this->device_buf_ = other.device_buf_;
+    other.run_info_.CopyTo(this->run_info_);
+  }
 };
 
 // Store the device tiling buffer with cache key.
