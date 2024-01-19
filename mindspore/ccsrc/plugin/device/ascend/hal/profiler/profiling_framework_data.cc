@@ -14,44 +14,16 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/profiler/profiling_framework_data.h"
-#include <sys/syscall.h>
 #include <utility>
 #include <algorithm>
-#include <mutex>
-#include "ir/dtype.h"
-#include "ops/structure_op_name.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
 #include "utils/ms_context.h"
-#include "nlohmann/json.hpp"
 #include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {
 namespace profiler {
 namespace ascend {
-
-uint64_t getClockSyscnt() {
-  uint64_t cycles;
-#if defined(__aarch64__)
-  asm volatile("mrs %0, cntvct_el0" : "=r"(cycles));
-#elif defined(__x86_64__)
-  constexpr uint32_t uint32Bits = 32U;
-  uint32_t hi = 0;
-  uint32_t lo = 0;
-  __asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi));
-  cycles = (static_cast<uint64_t>(lo)) | ((static_cast<uint64_t>(hi)) << uint32Bits);
-#elif defined(__arm__)
-  const uint32_t uint32Bits = 32U;
-  uint32_t hi = 0;
-  uint32_t lo = 0;
-  asm volatile("mrrc p15, 1, %0, %1, c14" : "=r"(lo), "=r"(hi));
-  cycles = (static_cast<uint64_t>(lo)) | ((static_cast<uint64_t>(hi)) << uint32Bits);
-#else
-  cycles = 0;
-#endif
-  return cycles;
-}
 
 uint64_t GetClockMonotonicRawNs() {
   struct timespec ts = {0};
@@ -148,7 +120,7 @@ void ProfilingFrameworkData::RecordLaunchGETaskBegin(const CNodePtr &node) {
     return;
   }
 
-  int64_t start_ns = getClockSyscnt();
+  int64_t start_ns = Utils::GetClockSyscnt();
   auto tid = syscall(SYS_gettid);
   kernel_launch_begin_[std::to_string(tid) + "_" + node->fullname_with_scope()] = start_ns;
 }
@@ -169,7 +141,7 @@ void ProfilingFrameworkData::RecordGETask(const CNodePtr &node) {
     return;
   }
   int64_t start_ns = iter->second;
-  int64_t end_ns = getClockSyscnt();
+  int64_t end_ns = Utils::GetClockSyscnt();
   int64_t sequence_number = 0;
   uint64_t process_id = getpid();
   uint64_t start_thread_id = static_cast<uint64_t>(tid);

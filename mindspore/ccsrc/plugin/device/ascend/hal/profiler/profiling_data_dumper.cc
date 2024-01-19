@@ -15,17 +15,8 @@
  */
 #include "plugin/device/ascend/hal/profiler/profiling_data_dumper.h"
 #include <sys/syscall.h>
-#include <algorithm>
-#include <mutex>
-#include <utility>
+#include <chrono>
 #include "kernel/kernel.h"
-#include "ops/structure_op_name.h"
-#include "include/backend/anf_runtime_algorithm.h"
-#include "include/common/utils/anfalgo.h"
-#include "include/common/utils/utils.h"
-#include "utils/ms_context.h"
-#include "nlohmann/json.hpp"
-#include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {
 namespace profiler {
@@ -74,11 +65,11 @@ bool Utils::CreateDir(const std::string &path) {
         return false;
       }
     }
-    if (mkdir(base_dir.c_str(), 0750) != 0) {
+    if (mkdir(base_dir.c_str(), 0700) != 0) {
       return false;
     }
   }
-  return (mkdir(path.c_str(), 0750) == 0) ? true : false;
+  return (mkdir(path.c_str(), 0700) == 0) ? true : false;
 }
 
 std::string Utils::RealPath(const std::string &path) {
@@ -122,7 +113,7 @@ uint64_t Utils::GetClockMonotonicRawNs() {
          static_cast<uint64_t>(ts.tv_nsec);  // 1000000000为秒转换为纳秒的倍数
 }
 
-uint64_t Utils::getClockSyscnt() {
+uint64_t Utils::GetClockSyscnt() {
   uint64_t cycles;
 #if defined(__aarch64__)
   asm volatile("mrs %0, cntvct_el0" : "=r"(cycles));
@@ -142,6 +133,23 @@ uint64_t Utils::getClockSyscnt() {
   cycles = 0;
 #endif
   return cycles;
+}
+
+uint64_t Utils::GetSysClock() {
+  auto now = std::chrono::system_clock::now();
+  auto duration = now.time_since_epoch();
+  int64_t microsecondsSinceEpoch = std::chrono::duration_cast<std::chrono::microseconds>(duration).count();
+  uint64_t sys_clk = static_cast<uint64_t>(microsecondsSinceEpoch);
+  return sys_clk;
+}
+
+std::map<std::string, uint64_t> Utils::GetSysTimes() {
+  std::map<std::string, uint64_t> sys_time;
+  uint64_t sys_cnt = GetClockSyscnt();
+  uint64_t sys_clock = GetSysClock();
+  sys_time["sys_cnt"] = sys_cnt;
+  sys_time["sys_clock"] = sys_clock;
+  return sys_time;
 }
 
 bool Utils::CreateFile(const std::string &path) {

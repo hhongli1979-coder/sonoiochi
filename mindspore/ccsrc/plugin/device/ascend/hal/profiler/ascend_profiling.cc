@@ -14,6 +14,7 @@
  */
 
 #include "plugin/device/ascend/hal/profiler/ascend_profiling.h"
+#include <dirent.h>
 #include <map>
 #include <string>
 #include <vector>
@@ -158,6 +159,14 @@ void AscendProfiler::Start() {
   MemoryProfiling::GetInstance().StartMemoryProfiling();
 
   profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
+
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+    ProfilingFrameworkData::Device_Id = context->get_param<int32_t>(MS_CTX_DEVICE_ID);
+  } else if (!common::GetEnv("RANK_ID").empty()) {
+    ProfilingFrameworkData::Device_Id = static_cast<int32_t>(std::atoi(common::GetEnv("RANK_ID").c_str()));
+  }
   std::string op_range_dir = profile_data_path_ + "/FRAMEWORK";
   if (access(op_range_dir.c_str(), 0) != 0) {
     int DEFAULT_MKDIR_MODE = 0700;
@@ -167,15 +176,10 @@ void AscendProfiler::Start() {
       return;
     }
   }
-
-  auto context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
-    ProfilingFrameworkData::Device_Id = context->get_param<int32_t>(MS_CTX_DEVICE_ID);
-  } else if (!common::GetEnv("RANK_ID").empty()) {
-    ProfilingFrameworkData::Device_Id = static_cast<int32_t>(std::atoi(common::GetEnv("RANK_ID").c_str()));
+  std::string file_name = "op_range_" + std::to_string(ProfilingFrameworkData::Device_Id);
+  if (remove((op_range_dir + "/" + file_name).c_str()) == 0) {
+    MS_LOG(INFO) << "op range file already exists and will be replaced. file_name: " << file_name;
   }
-
   ProfilingDataDumper::GetInstance()->Init(op_range_dir);
   ProfilingDataDumper::GetInstance()->Start();
   StepProfilingEnable(true);
