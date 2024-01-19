@@ -151,11 +151,18 @@ device::DeviceAddressPtr PyBoostUtils::ContiguousByDeviceAddress(const device::D
   return new_device_address;
 }
 
-void PyBoostUtils::CreateOutputTensor(const tensor::TensorPtr &input, const TensorStorageInfoPtr &storage_info,
+void PyBoostUtils::CreateOutputTensor(DeviceContext *device_context, const tensor::TensorPtr &input,
+                                      const TensorStorageInfoPtr &storage_info,
                                       std::vector<tensor::TensorPtr> *outputs) {
+  MS_EXCEPTION_IF_NULL(input);
+  MS_EXCEPTION_IF_NULL(storage_info);
+  MS_EXCEPTION_IF_NULL(device_context);
+
+  runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
+                                     runtime::ProfilerEvent::kPyBoostCreateOutputTensor,
+                                     runtime::ProfilerRecorder::kNoName, false);
   auto output_tensor = std::make_shared<tensor::Tensor>(storage_info->data_type, storage_info->shape);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-  output_tensor->set_storage_info(storage_info);
   output_tensor->set_device_address(input->device_address());
   output_tensor->set_contiguous_callback([](const tensor::TensorPtr &tensor, const DeviceSyncPtr &device_address,
                                             const TensorStorageInfoPtr &storage_info) -> DeviceSyncPtr {
@@ -167,6 +174,27 @@ void PyBoostUtils::CreateOutputTensor(const tensor::TensorPtr &input, const Tens
     auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address);
     return ContiguousByDeviceAddress(device_addr, storage_info);
   });
+
+  auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input->device_address());
+  MS_EXCEPTION_IF_NULL(input_device_address);
+  input_device_address->set_is_view(true);
+
+  // Create view output address
+  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
+    nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
+    output_tensor->shape(), device_context->device_context_key().device_name_,
+    device_context->device_context_key().device_id_);
+  kernel_tensor->set_tensor_storage_info(storage_info);
+
+  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  MS_EXCEPTION_IF_NULL(output_device_address);
+
+  // The pointer_ref_count of view output device address shared with input address.
+  input_device_address->IncreaseOriginalRefCount();
+  input_device_address->ResetRefCount();
+  output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
+  output_tensor->set_device_address(output_device_address);
+
   (void)outputs->emplace_back(output_tensor);
   MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
 }
@@ -217,7 +245,6 @@ tensor::TensorPtr PyBoostUtils::ContiguousTensor(const tensor::TensorPtr &input_
   auto new_device_address = ContiguousByDeviceAddress(old_device_address, old_storage_info);
 
   input_tensor->set_device_address(new_device_address);
-  input_tensor->set_storage_info(nullptr);
   return input_tensor;
 }
 

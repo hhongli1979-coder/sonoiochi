@@ -49,8 +49,8 @@ class BACKEND_EXPORT PyBoostUtils {
 
   // Create output tensors
   static void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs);
-  static void CreateOutputTensor(const tensor::TensorPtr &input, const TensorStorageInfoPtr &storage_info,
-                                 std::vector<tensor::TensorPtr> *outputs);
+  static void CreateOutputTensor(DeviceContext *device_context, const tensor::TensorPtr &input,
+                                 const TensorStorageInfoPtr &storage_info, std::vector<tensor::TensorPtr> *outputs);
 
   // Create input device address without kernel tensor
   template <typename... Args>

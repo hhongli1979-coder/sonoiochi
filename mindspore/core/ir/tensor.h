@@ -36,7 +36,6 @@
 #include "utils/os.h"
 #include "ir/quantization_param.h"
 #include "ir/meta_grad_data.h"
-#include "ir/tensor_storage_info.h"
 
 // brief mindspore namespace.
 //
@@ -865,15 +864,10 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return offload file path, or empty string if tensor has not offload.
   const std::string GetOffloadFilePath() const;
 
-  /// \brief Set tensor storage info.
-  ///
-  /// \param[in] tensors The tensors to be processed.
-  void set_storage_info(const TensorStorageInfoPtr &storage_info) const { storage_info_ = storage_info; }
-
   /// \brief Get tensor storage info.
   ///
   /// \return Tensor storage info, the value is nullptr default.
-  const TensorStorageInfoPtr storage_info() const { return storage_info_; }
+  const TensorStorageInfoPtr storage_info() const;
 
   /// \brief pin tensor memory.
   ///
@@ -891,12 +885,9 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return True if tensor memory is contiguous, false otherwise.
   bool is_contiguous() const;
 
-  std::vector<int64_t> stride();
+  std::vector<int64_t> stride() const;
 
-  int64_t storage_offset() {
-    auto storage_info = storage_info_;
-    return storage_info == nullptr ? 0 : SizeToLong(storage_info->storage_offset);
-  }
+  const int64_t storage_offset() const;
 
  private:
   void ExecuteLazyTask() const;
@@ -930,7 +921,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
   mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
-  mutable TensorStorageInfoPtr storage_info_{nullptr};
 };
 
 // CSRTensor entity class
