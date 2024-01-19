@@ -27,6 +27,8 @@ from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.ops import composite as C
 from mindspore.ops.primitive import constexpr, _primexpr
+from mindspore.ops.auto_generate import Correlate
+from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.common import dtype as mstype
 from mindspore.common import Tensor
 from mindspore._c_expression import typing
@@ -70,7 +72,6 @@ _round = P.Round()
 _rint = P.Rint()
 
 
-
 def absolute(x, dtype=None):
     """
     Calculates the absolute value element-wise.
@@ -107,7 +108,8 @@ def absolute(x, dtype=None):
     if _get_device() == "Ascend":
         allowed_types = (mstype.float16, mstype.float32)
     else:
-        allowed_types = (mstype.int32, mstype.float16, mstype.float32, mstype.float64)
+        allowed_types = (mstype.int32, mstype.float16,
+                         mstype.float32, mstype.float64)
     if original_dtype not in allowed_types and dtype is None:
         x = x.astype(mstype.float32)
         return _apply_tensor_op(F.absolute, x, dtype=dtype).astype(original_dtype)
@@ -1053,16 +1055,19 @@ def average(x, axis=None, weights=None, returned=False):
             x_avg, sum_of_weights = comput_avg(x, axis, weights)
         elif F.rank(weights) == 1:
             if not isinstance(axis, int):
-                _raise_type_error("Axis must be specified when shapes of x and weights differ.")
+                _raise_type_error(
+                    "Axis must be specified when shapes of x and weights differ.")
             perm = _expanded_shape(x.ndim, weights.shape[0], axis)
             weights = weights.reshape(perm)
             x_avg, sum_of_weights = comput_avg(x, axis, weights)
         else:
-            _raise_type_error("Weights should be None, 1-D or the same shape as input x.")
+            _raise_type_error(
+                "Weights should be None, 1-D or the same shape as input x.")
 
     if returned:
         if x_avg.shape != sum_of_weights.shape:
-            sum_of_weights = _broadcast_to(sum_of_weights, sum_of_weights.shape, x_avg.shape, x_avg.ndim)
+            sum_of_weights = _broadcast_to(
+                sum_of_weights, sum_of_weights.shape, x_avg.shape, x_avg.ndim)
         return (x_avg, sum_of_weights)
     return x_avg
 
@@ -1074,7 +1079,8 @@ def compute_weights_for_mean(x, x_avg, axis):
     else:
         fill_value = 1
         if isinstance(axis, int) or (isinstance(axis, tuple) and F.tuple_len(axis) == 1):
-            fill_value = x.shape[axis] if isinstance(axis, int) else x.shape[axis[0]]
+            fill_value = x.shape[axis] if isinstance(
+                axis, int) else x.shape[axis[0]]
         elif axis is None:
             for sh in x.shape:
                 fill_value *= sh
@@ -1278,7 +1284,8 @@ def log(x, dtype=None):
 def _prop_nan(fn, x1, x2):
     """Selects NaN if either element is NaN"""
     has_nan = F.logical_or(_isnan(x1), _isnan(x2))
-    nan_tensor = F.fill(_promote(F.dtype(x1), F.dtype(x2)), F.shape(has_nan), nan)
+    nan_tensor = F.fill(_promote(F.dtype(x1), F.dtype(x2)),
+                        F.shape(has_nan), nan)
     res = fn(x1, x2)
     return F.select(has_nan, nan_tensor, res)
 
@@ -1894,10 +1901,12 @@ def _handle_prepend_append(combined, tensor, additional_tensor, axis):
     if isinstance(additional_tensor, (int, float, bool)):
         additional_tensor = asarray_const(additional_tensor)
     elif not isinstance(additional_tensor, Tensor):
-        _raise_type_error("prepend must be scalar or Tensor, but got ", additional_tensor)
+        _raise_type_error(
+            "prepend must be scalar or Tensor, but got ", additional_tensor)
     additional_shape = tensor.shape
     additional_shape = _tuple_setitem(additional_shape, axis, 1)
-    additional_tensor = _broadcast_to_shape(additional_tensor, additional_shape)
+    additional_tensor = _broadcast_to_shape(
+        additional_tensor, additional_shape)
     combined += (additional_tensor,)
     return combined
 
@@ -1968,7 +1977,8 @@ def diff(a, n=1, axis=-1, prepend=None, append=None):
 
     # if n > maximum length allowed, the tensor is empty, and is not supported
     if n >= a.shape[new_axis]:
-        _raise_value_error("n is bigger then the specified dimension, this will result in an empty tensor.")
+        _raise_value_error(
+            "n is bigger then the specified dimension, this will result in an empty tensor.")
 
     original_dtype = a.dtype
     # will change once F.tensor_slice supports types other than float32
@@ -2090,12 +2100,15 @@ def trapz(y, x=None, dx=1.0, axis=-1):
     dx = F.cast(dx, F.dtype(y))
 
     # product of dx and y with the last column removed
-    y_slice_left = F.tensor_slice(y, y_start_axis_left + (0,) + y_start_axis_right, y_slice_size)
+    y_slice_left = F.tensor_slice(
+        y, y_start_axis_left + (0,) + y_start_axis_right, y_slice_size)
     prod_left = F.tensor_mul(y_slice_left, dx)
     # product of dx and y with the first column removed
-    y_slice_right = F.tensor_slice(y, y_start_axis_left + (1,) + y_start_axis_right, y_slice_size)
+    y_slice_right = F.tensor_slice(
+        y, y_start_axis_left + (1,) + y_start_axis_right, y_slice_size)
     prod_right = F.tensor_mul(y_slice_right, dx)
-    prod_sum = F.tensor_div(F.tensor_add(prod_left, prod_right), _to_tensor(2.0).astype(F.dtype(y)))
+    prod_sum = F.tensor_div(F.tensor_add(
+        prod_left, prod_right), _to_tensor(2.0).astype(F.dtype(y)))
     return F.reduce_sum(prod_sum, axis)
 
 
@@ -2276,7 +2289,8 @@ def _handle_inputs(cov_input, rowvar):
         _raise_value_error("input array has dimension more than 2.")
     cov_input = cov_input.astype("float32")
     if cov_input.size == 0:
-        _raise_value_error("The value of cov_input should not be None, but got {}.".format(cov_input))
+        _raise_value_error(
+            "The value of cov_input should not be None, but got {}.".format(cov_input))
     cov_input = _expand(cov_input, 2)
     if not isinstance(rowvar, bool):
         _raise_type_error("input rowvar should be boolean.")
@@ -2471,7 +2485,8 @@ def _reduce(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
             if cmp_fn is None:
                 initial = nan
             else:
-                _raise_value_error('initial value must be provided for zero-size arrays')
+                _raise_value_error(
+                    'initial value must be provided for zero-size arrays')
         return full(shape_out, initial, dtype)
 
     if initial is not None:
@@ -2480,7 +2495,8 @@ def _reduce(a, reduce_fn, cmp_fn=None, axis=None, keepdims=False, initial=None, 
 
     if isinstance(where, Tensor):
         if initial is None:
-            _raise_value_error('initial value must be provided for where masks')
+            _raise_value_error(
+                'initial value must be provided for where masks')
         ndim_orig = F.rank(a)
         a = where_(where, a, initial)
         axes = _real_axes(ndim_orig, F.rank(a), axes)
@@ -2641,7 +2657,8 @@ def nansum(a, axis=None, dtype=None, keepdims=False):
 
 def _count_nonnan(a, axis, keepdims=False):
     """Counts the number of elements excluding NaNs."""
-    nonnan_mask = F.select(_isnan(a), zeros(F.shape(a), F.dtype(a)), ones(F.shape(a), F.dtype(a)))
+    nonnan_mask = F.select(_isnan(a), zeros(
+        F.shape(a), F.dtype(a)), ones(F.shape(a), F.dtype(a)))
     if keepdims:
         return _reduce_sum_keepdims(nonnan_mask, axis)
     return _reduce_sum_default(nonnan_mask, axis)
@@ -2964,7 +2981,8 @@ def cross(a, b, axisa=- 1, axisb=- 1, axisc=- 1, axis=None):
     shape_a = F.shape(a)
     shape_b = F.shape(b)
     if F.shape(a)[-1] not in (2, 3) or F.shape(b)[-1] not in (2, 3):
-        _raise_value_error('incompatible dimensions for cross product (dimension must be 2 or 3)')
+        _raise_value_error(
+            'incompatible dimensions for cross product (dimension must be 2 or 3)')
     a_has_z = shape_a[-1] == 3
     b_has_z = shape_b[-1] == 3
     shape_out = _infer_out_shape(shape_a[:-1], shape_b[:-1])
@@ -2989,19 +3007,22 @@ def cross(a, b, axisa=- 1, axisb=- 1, axisc=- 1, axis=None):
         return multiply(F.tensor_slice(a, a_slice_start + (idx_a,), a_slice_size),
                         F.tensor_slice(b, b_slice_start + (idx_b,), b_slice_size))
 
-    cz = F.tensor_sub(_get_slice_product(0, 1), _get_slice_product(1, 0)) # ax*by - ay*bx
+    cz = F.tensor_sub(_get_slice_product(
+        0, 1), _get_slice_product(1, 0))  # ax*by - ay*bx
     if not a_has_z and not b_has_z:
         return F.reshape(cz, shape_out).astype(dtype)
 
     if a_has_z and b_has_z:
-        cx = F.tensor_sub(_get_slice_product(1, 2), _get_slice_product(2, 1)) # ay*bz - az*by
-        cy = F.tensor_sub(_get_slice_product(2, 0), _get_slice_product(0, 2)) # az*bx - ax*bz
+        cx = F.tensor_sub(_get_slice_product(
+            1, 2), _get_slice_product(2, 1))  # ay*bz - az*by
+        cy = F.tensor_sub(_get_slice_product(
+            2, 0), _get_slice_product(0, 2))  # az*bx - ax*bz
     elif a_has_z:
-        cx = F.neg_tensor(_get_slice_product(2, 1)) # -az*by
+        cx = F.neg_tensor(_get_slice_product(2, 1))  # -az*by
         cy = _get_slice_product(2, 0)               # az*bx
-    else: # b_has_z
+    else:  # b_has_z
         cx = _get_slice_product(1, 2)               # ay*bz
-        cy = F.neg_tensor(_get_slice_product(0, 2)) # -ax*bz
+        cy = F.neg_tensor(_get_slice_product(0, 2))  # -ax*bz
     res = _concat((cx, cy, cz)).reshape(shape_out)
     return moveaxis(res, -1, axisc).astype(dtype)
 
@@ -3936,12 +3957,15 @@ def _slice_along_axis(f, axis, slice_start, slice_end):
 def _gradient_along_axis(f, h, axis):
     """compute the gradients of `f` along a given axis, a helper function of gradient."""
     end = f.shape[axis]
-    upper_edge = _slice_along_axis(f, axis, 1, 2) - _slice_along_axis(f, axis, 0, 1)
-    lower_edge = _slice_along_axis(f, axis, end-1, end) - _slice_along_axis(f, axis, end-2, end-1)
+    upper_edge = _slice_along_axis(
+        f, axis, 1, 2) - _slice_along_axis(f, axis, 0, 1)
+    lower_edge = _slice_along_axis(
+        f, axis, end-1, end) - _slice_along_axis(f, axis, end-2, end-1)
     if end <= 2:
         a_grad = concatenate((upper_edge, lower_edge), axis)
     else:
-        middle = (_slice_along_axis(f, axis, 2, end) - _slice_along_axis(f, axis, 0, end-2)) * 0.5
+        middle = (_slice_along_axis(f, axis, 2, end) -
+                  _slice_along_axis(f, axis, 0, end-2)) * 0.5
         a_grad = concatenate((upper_edge, middle, lower_edge), axis)
     return a_grad / h
 
@@ -4191,7 +4215,8 @@ def multi_dot(arrays):
     else:
         arrays = _to_tensor(arrays)
         num = len(arrays)
-        arrays = F.reshape(arrays, (-1,) + _tuple_slice(F.shape(arrays), 2, None))
+        arrays = F.reshape(
+            arrays, (-1,) + _tuple_slice(F.shape(arrays), 2, None))
         arrays = split(arrays, num)
     if len(arrays) == 2:
         return dot(*arrays)
@@ -4348,7 +4373,8 @@ def searchsorted(a, v, side='left', sorter=None):
     shape = F.shape(v)
     if sorter is not None:
         if F.rank(sorter) != 1 or sorter.size != a.size:
-            _raise_value_error('sorter must be 1-D array with the same size as `a`')
+            _raise_value_error(
+                'sorter must be 1-D array with the same size as `a`')
         sorter = _to_tensor(sorter)
         sorter = F.expand_dims(sorter, -1)
         a = F.gather_nd(a, sorter)
@@ -4413,7 +4439,8 @@ def interp(x, xp, fp, left=None, right=None):
         _raise_value_error('xp and fp must be 1-d sequences')
     size = xp.size
     if fp.size != size:
-        _raise_value_error('the y-coordinates must have the same length as `xp`')
+        _raise_value_error(
+            'the y-coordinates must have the same length as `xp`')
 
     xp = xp.astype(mstype.float32)
     fp = fp.astype(mstype.float32)
@@ -4488,7 +4515,8 @@ def sign(x, dtype=None):
         [-1.  0.  1.  1.]
     """
     if not isinstance(x, (int, float, list, tuple, Tensor)):
-        _raise_type_error('integer, float, list, tuple or Tensor are expected, but got', x)
+        _raise_type_error(
+            'integer, float, list, tuple or Tensor are expected, but got', x)
     x = _to_tensor(x)
     if _check_same_type(F.dtype(x), mstype.bool_):
         _raise_type_error("sign does not accept dtype bool.")
@@ -4538,9 +4566,11 @@ def copysign(x1, x2, dtype=None):
         [-1  1 -1]
     """
     if not isinstance(x1, (int, float, list, tuple, Tensor)):
-        _raise_type_error('integer, float, list, tuple or Tensor are expected, but got', x1)
+        _raise_type_error(
+            'integer, float, list, tuple or Tensor are expected, but got', x1)
     if not isinstance(x2, (int, float, list, tuple, Tensor)):
-        _raise_type_error('integer, float, list, tuple or Tensor are expected, but got', x2)
+        _raise_type_error(
+            'integer, float, list, tuple or Tensor are expected, but got', x2)
     x1, x2 = _to_tensor(x1, x2)
     shape_out = _infer_out_shape(F.shape(x1), F.shape(x2))
     x1 = _broadcast_to_shape(x1, shape_out)
@@ -4663,9 +4693,11 @@ def bincount(x, weights=None, minlength=0, length=None):
     x = clip(x, 0, None)
     if length is None:
         if F.isconstant(x):
-            length = int(maximum(F.reduce_max(x.astype(mstype.float32)), minlength - 1).asnumpy()) + 1
+            length = int(maximum(F.reduce_max(
+                x.astype(mstype.float32)), minlength - 1).asnumpy()) + 1
         else:
-            _raise_value_error('argument `length` must be provided in graph mode')
+            _raise_value_error(
+                'argument `length` must be provided in graph mode')
     idx = arange(length).reshape(length, 1)
     idx_mapping = F.equal(x, idx)
     if weights is not None:
@@ -4676,7 +4708,7 @@ def bincount(x, weights=None, minlength=0, length=None):
     return F.reduce_sum(idx_mapping.astype(mstype.float32), 1).ravel()
 
 
-def histogram(a, bins=10, range=None, weights=None, density=False): # pylint: disable=redefined-builtin
+def histogram(a, bins=10, range=None, weights=None, density=False):  # pylint: disable=redefined-builtin
     """
     Computes the histogram of a dataset.
 
@@ -4738,7 +4770,8 @@ def histogram(a, bins=10, range=None, weights=None, density=False): # pylint: di
     bin_edges = histogram_bin_edges(a, bins, range, weights)
     data_to_bins = searchsorted(bin_edges, a, 'right')
     bin_size = _type_convert(int, bin_edges.size)
-    data_to_bins = where_(a == bin_edges[-1], _to_tensor(bin_size - 1), data_to_bins)
+    data_to_bins = where_(
+        a == bin_edges[-1], _to_tensor(bin_size - 1), data_to_bins)
     count = bincount(data_to_bins, weights, length=bin_size)[1:]
     if count.size == 0:
         return count, bin_edges
@@ -4764,7 +4797,8 @@ def _get_histogramdd_count(ndim, bin_edges, sample, weights):
     for i in F.make_range(ndim):
         data_to_bins = searchsorted(bin_edges[i], sample[:, i], 'right')
         bin_size = _type_convert(int, bin_edges[i].size)
-        data_to_bins = where_(sample[:, i] == bin_edges[i][-1], _to_tensor(bin_size - 1), data_to_bins)
+        data_to_bins = where_(
+            sample[:, i] == bin_edges[i][-1], _to_tensor(bin_size - 1), data_to_bins)
         data_indices.append(data_to_bins)
         nbin += (bin_size + 1,)
         flattened_bin_size *= (bin_size + 1)
@@ -4774,14 +4808,15 @@ def _get_histogramdd_count(ndim, bin_edges, sample, weights):
     if _get_device() == 'Ascend':
         stacked_indices = F.cast(stacked_indices, mstype.float32)
     flattened_hist = F.reduce_sum(stacked_indices.astype(mstype.float32), 0)
-    count = bincount(flattened_hist.astype(mstype.int32), weights, length=flattened_bin_size)
+    count = bincount(flattened_hist.astype(mstype.int32),
+                     weights, length=flattened_bin_size)
     count = F.reshape(count, nbin)
     slices = _list_comprehensions(ndim, F.make_slice(1, -1, 1), True)
     count = count[slices]
     return count
 
 
-def histogramdd(sample, bins=10, range=None, weights=None, density=False): # pylint: disable=redefined-builtin
+def histogramdd(sample, bins=10, range=None, weights=None, density=False):  # pylint: disable=redefined-builtin
     """
     Computes the multidimensional histogram of some data.
 
@@ -4855,7 +4890,8 @@ def histogramdd(sample, bins=10, range=None, weights=None, density=False): # pyl
         sample = _to_tensor(*sample)
         sample = stack(sample, -1)
     elif not isinstance(sample, Tensor):
-        _raise_type_error('sample should be (N, D) array, or (D, N) array_like')
+        _raise_type_error(
+            'sample should be (N, D) array, or (D, N) array_like')
     if F.rank(sample) != 2:
         _raise_value_error('when an array, sample should be 2-dimensional')
     ndim = F.shape(sample)[1]
@@ -4864,7 +4900,8 @@ def histogramdd(sample, bins=10, range=None, weights=None, density=False): # pyl
         bins = _list_comprehensions(ndim, bins)
     if isinstance(bins, (tuple, list, Tensor)):
         if len(bins) != ndim:
-            _raise_value_error('The dimension of bins must be equal to the dimension of the sample')
+            _raise_value_error(
+                'The dimension of bins must be equal to the dimension of the sample')
     else:
         _raise_type_error('bins should be int or sequence')
 
@@ -4872,7 +4909,8 @@ def histogramdd(sample, bins=10, range=None, weights=None, density=False): # pyl
         range = _list_comprehensions(ndim, None, False, True)
     else:
         if len(range) != ndim:
-            _raise_value_error('range argument must have one entry per dimension')
+            _raise_value_error(
+                'range argument must have one entry per dimension')
 
     bin_edges = []
     dedges = []
@@ -4892,7 +4930,7 @@ def histogramdd(sample, bins=10, range=None, weights=None, density=False): # pyl
     return count, bin_edges
 
 
-def histogram2d(x, y, bins=10, range=None, weights=None, density=False): # pylint: disable=redefined-builtin
+def histogram2d(x, y, bins=10, range=None, weights=None, density=False):  # pylint: disable=redefined-builtin
     """
     Computes the multidimensional histogram of some data.
 
@@ -4948,7 +4986,8 @@ def histogram2d(x, y, bins=10, range=None, weights=None, density=False): # pylin
         Tensor(shape=[4], dtype=Float32, value=
         [ 2.00000000e+00,  3.33333349e+00,  4.66666698e+00,  6.00000000e+00]))
     """
-    count, bin_edges = histogramdd((x, y), bins=bins, range=range, weights=weights, density=density)
+    count, bin_edges = histogramdd(
+        (x, y), bins=bins, range=range, weights=weights, density=density)
     return count, bin_edges[0], bin_edges[1]
 
 
@@ -5155,7 +5194,8 @@ def polyval(p, x):
     p = _to_poly1d(p)
     x = _to_tensor(x)
     shape = F.shape(x)
-    exp_p = arange(_type_convert(int, p.size) - 1, -1, -1).astype(mstype.float32)
+    exp_p = arange(_type_convert(int, p.size) -
+                   1, -1, -1).astype(mstype.float32)
     var_p = (x.reshape(shape + (1,)))**exp_p
     return F.reduce_sum(p*var_p, -1)
 
@@ -5370,10 +5410,13 @@ def unwrap(p, discont=3.141592653589793, axis=-1):
     axis = _check_axis_in_range(axis, ndim)
     dd = diff(p, axis=axis)
     ddmod = remainder(add(dd, pi), 2*pi) - pi
-    ddmod = F.masked_fill(ddmod, F.logical_and(ddmod == -pi, dd > 0), F.cast(pi, ddmod.dtype))
+    ddmod = F.masked_fill(ddmod, F.logical_and(
+        ddmod == -pi, dd > 0), F.cast(pi, ddmod.dtype))
     ph_correct = ddmod - dd
-    ph_correct = F.masked_fill(ph_correct, absolute(dd) < discont, F.cast(0, ph_correct.dtype))
-    slice_all = _list_comprehensions(F.rank(p), F.make_slice(None, None, None), True)
+    ph_correct = F.masked_fill(ph_correct, absolute(
+        dd) < discont, F.cast(0, ph_correct.dtype))
+    slice_all = _list_comprehensions(
+        F.rank(p), F.make_slice(None, None, None), True)
     slice0 = _tuple_setitem(slice_all, axis, F.make_slice(0, 1, None))
     slice1 = _tuple_setitem(slice_all, axis, F.make_slice(1, None, None))
     head = p[slice0]
@@ -5515,13 +5558,15 @@ def ravel_multi_index(multi_index, dims, mode='clip', order='C'):
         _raise_type_error("only 1-D integer arrays are accepted.")
     multi_index = _to_tensor(multi_index)
     if len(multi_index) != len(dims):
-        _raise_value_error("parameter multi_index must be a sequence of length ", len(dims))
+        _raise_value_error(
+            "parameter multi_index must be a sequence of length ", len(dims))
     if multi_index.dtype in (mstype.float16, mstype.float32, mstype.float64):
         _raise_type_error("only int indices permitted")
 
     multi_index = _process_index(multi_index, dims, mode)
     strides = _get_strides(dims, order)
-    s_shape = strides.shape + _list_comprehensions(multi_index.ndim - 1, 1, True)
+    s_shape = strides.shape + \
+        _list_comprehensions(multi_index.ndim - 1, 1, True)
     strides = _broadcast_to_shape(strides.reshape(s_shape), multi_index.shape)
     return sum_((multi_index * strides).astype('float32'), axis=0)
 
@@ -5529,7 +5574,8 @@ def ravel_multi_index(multi_index, dims, mode='clip', order='C'):
 def _vector_norm(x, _ord, axis, keepdims):
     """Returns norm of a vector."""
     if _in(_ord, ('fro', 'nuc')):
-        _raise_value_error('Frobenius norm and nuclear norm are only defined for vectors')
+        _raise_value_error(
+            'Frobenius norm and nuclear norm are only defined for vectors')
     if _ord is None:
         _ord = 2
     if _ord == inf:
@@ -5537,9 +5583,11 @@ def _vector_norm(x, _ord, axis, keepdims):
     elif _ord == -inf:
         res = P.ReduceMin(keepdims)(absolute(x), axis)
     elif _ord == 0:
-        res = P.ReduceSum(keepdims)(F.not_equal(x, 0).astype(mstype.float32), axis)
+        res = P.ReduceSum(keepdims)(F.not_equal(
+            x, 0).astype(mstype.float32), axis)
     else:
-        res = power(P.ReduceSum(keepdims)(power(absolute(x), _ord), axis), 1./_ord)
+        res = power(P.ReduceSum(keepdims)(
+            power(absolute(x), _ord), axis), 1./_ord)
     return res
 
 
@@ -5570,7 +5618,7 @@ def _matrix_norm(x, _ord, axis, keepdims):
     return _raise_value_error('invalid norm order for matrices')
 
 
-def norm(x, ord=None, axis=None, keepdims=False): # pylint: disable=redefined-builtin
+def norm(x, ord=None, axis=None, keepdims=False):  # pylint: disable=redefined-builtin
     """
     Matrix or vector norm.
     This function is able to return one of eight different matrix norms, or one of an
@@ -5617,7 +5665,8 @@ def norm(x, ord=None, axis=None, keepdims=False): # pylint: disable=redefined-bu
         if ord is None:
             x = x.ravel()
         if F.rank(x) not in (1, 2):
-            _raise_value_error('for None axis, array must a vector or a 2-D matrix')
+            _raise_value_error(
+                'for None axis, array must a vector or a 2-D matrix')
         axis = F.make_range(F.rank(x))
     axis = _check_axis_valid(axis, F.rank(x))
 
@@ -5810,7 +5859,9 @@ def correlate(a, v, mode='valid'):
     with `a` and `v` sequences being zero-padded where necessary and conj being the conjugate.
 
     Note:
-        Currently, complex numbers are not supported.
+        - `correlate` is currently only used in `mindscience` scientific computing scenarios and
+          dose not support other usage scenarios.
+        - `correlate` is not supported on Windows platform yet.
 
     Args:
         a (Union[list, tuple, Tensor]): First input sequence.
@@ -5830,42 +5881,28 @@ def correlate(a, v, mode='valid'):
         Tensor. Discrete cross-correlation of `a` and `v`.
 
     Raises:
-        TypeError: If the inputs can not be converted to tensor.
-        ValueError: If `a` and `v` are empty or have wrong dimensions
+        TypeError: If the inputs is not a tensor.
+        TypeError: If `a` and `v` is of different dtype.
+        ValueError: If `a` and `v` are empty or not 1-dimensions.
 
     Supported Platforms:
-        ``GPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
         >>> import mindspore.numpy as np
-        >>> output = np.correlate([1, 2, 3], [0, 1, 0.5])
+        >>> from mindspore import Tensor
+        >>> output = np.correlate(Tensor([1, 2, 3]), Tensor([0, 1, 0.5]))
         >>> print(output)
         [3.5]
-        >>> output = np.correlate([1, 2, 3], [0, 1, 0.5], mode="same")
+        >>> output = np.correlate(Tensor([1, 2, 3]), Tensor([0, 1, 0.5], mode="same")
         >>> print(output)
         [2.  3.5 3. ]
-        >>> output = np.correlate([1, 2, 3, 4, 5], [1, 2], mode="same")
+        >>> output = np.correlate(Tensor([1, 2, 3, 4, 5]), Tensor([1, 2], mode="same")
         >>> print(output)
         [ 2.  5.  8. 11. 14.]
     """
-    a, v = _to_tensor(a, v)
-    if a.ndim != 1 or v.ndim != 1:
-        _raise_value_error("only support 1-dimensional inputs.")
-    if a.size == 0 or v.size == 0:
-        _raise_value_error("Inputs cannot be empty.")
-
-    promote_dtype = _promote(a.dtype, v.dtype)
-    # P.Conv2D requires that the two tensors have the same data type.
-    # If the promote data type is not supported, it will be converted to float32.
-    # The supported dtype list may vary in the future.
-    if promote_dtype not in [mstype.float32, mstype.float16]:
-        promote_dtype = mstype.float32
-    a = a.astype(promote_dtype)
-    v = v.astype(promote_dtype)
-    if a.size < v.size:
-        a, v = v, a
-        return _compute_1d_conv(a, v, mode)[::-1]
-    return _compute_1d_conv(a, v, mode)
+    correlate_op = _get_cache_prim(Correlate)(mode=mode)
+    return correlate_op(a, v)
 
 
 def _compute_1d_conv(a, v, mode):
@@ -5876,7 +5913,8 @@ def _compute_1d_conv(a, v, mode):
     if v_size > 1:
         if mode == 'same':
             pad_left = _to_tensor(_list_comprehensions(v_size // 2, 0.0, True))
-            pad_right = _to_tensor(_list_comprehensions(v_size - v_size // 2 - 1, 0.0, True))
+            pad_right = _to_tensor(_list_comprehensions(
+                v_size - v_size // 2 - 1, 0.0, True))
             a = P.Concat(0)((pad_left, a, pad_right))
         elif mode == 'full':
             pad = _to_tensor(_list_comprehensions(v_size - 1, 0.0, True))

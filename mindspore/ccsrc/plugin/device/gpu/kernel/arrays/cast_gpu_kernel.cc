@@ -70,7 +70,8 @@ bool CastGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs, c
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
                       << "', the input and output device addresses must be both null or both not null";
   }
-
+  auto status = Cast(input_size_, input_addr, output_addr, reinterpret_cast<cudaStream_t>(stream_ptr));
+  CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
 
