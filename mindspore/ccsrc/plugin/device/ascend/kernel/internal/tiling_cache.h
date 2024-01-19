@@ -34,6 +34,7 @@ struct TilingCacheElement {
   const TilingCacheElement &operator=(const TilingCacheElement& other) {
     this->device_buf_ = other.device_buf_;
     other.run_info_.CopyTo(this->run_info_);
+    return *this;
   }
 };
 
