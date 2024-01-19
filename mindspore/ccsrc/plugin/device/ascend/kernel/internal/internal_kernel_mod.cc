@@ -106,7 +106,7 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   MS_LOG(ERROR) << "get tiling_cache key " << key;
   auto f = [this](internal::HostRawBuf host_buf, internal::RunInfo &run_info) {
     auto ret = this->impl_->Tiling(host_buf);
-    run_info = this->impl_->GetRunInfo();
+    this->impl_->GetRunInfo().CopyTo(run_info);
     return ret;
   };
   tiling_cache_elem_ = GetOrCreateDevBuf(key, f, tiling_size);
