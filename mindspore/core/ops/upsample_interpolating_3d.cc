@@ -21,7 +21,6 @@
 #include <utility>
 #include <vector>
 
-#include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
 #include "abstract/ops/op_infer.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -35,6 +34,7 @@
 #include "mindapi/ir/value.h"
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/image_ops.h"
+#include "ops/upsample_utils.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
 #include "mindapi/base/types.h"
@@ -49,134 +49,26 @@
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr int64_t kUpsample3DMinInputNum = 2;
-constexpr int64_t kUpsample3DMaxInputNum = 3;
-constexpr int64_t kVALUE_1 = 1;
-constexpr int64_t kVALUE_2 = 2;
-constexpr int64_t kVALUE_3 = 3;
-constexpr int64_t kVALUE_5 = 5;
-
-std::pair<size_t, std::vector<int64_t>> CheckAndGetScalesIdxAndNoneList(const PrimitivePtr &primitive,
-                                                                        const std::vector<AbstractBasePtr> &input_args,
-                                                                        const std::string &prim_name) {
-  size_t scales_idx = kInputIndex2;
-  std::vector<int64_t> none_list{};
-  if (input_args.size() == kVALUE_3) {
-    auto size_type = input_args[kInputIndex1]->GetType();
-    MS_EXCEPTION_IF_NULL(size_type);
-    auto is_output_size_none = size_type->type_id() == kMetaTypeNone;
-    auto scale_type = input_args[kInputIndex2]->GetType();
-    MS_EXCEPTION_IF_NULL(scale_type);
-    auto is_scales_none = scale_type->type_id() == kMetaTypeNone;
-    if (is_output_size_none && is_scales_none) {
-      MS_EXCEPTION(ValueError) << "For " << prim_name << ", only one of 'scales' and 'output_size' can be specified."
-                               << " But get both empty or None.";
-    } else if (!is_output_size_none && !is_scales_none) {
-      MS_EXCEPTION(ValueError) << "For " << prim_name << ", only one of 'scales' and 'output_size' can be specified."
-                               << " But get both.";
-    } else if (is_output_size_none) {
-      none_list.push_back(static_cast<int64_t>(kInputIndex1));
-    } else {
-      none_list.push_back(static_cast<int64_t>(kInputIndex2));
-    }
-  } else {
-    scales_idx = kInputIndex1;
-  }
-
-  return std::make_pair(scales_idx, none_list);
-}
-
-void InferFromSize(const PrimitivePtr &primitive, const AbstractBasePtr &input_arg, const std::string &prim_name,
-                   std::vector<int64_t> *const y_shape) {
-  auto size_value_ptr = input_arg->GetValue();
-  MS_EXCEPTION_IF_NULL(size_value_ptr);
-  auto output_size = GetShapeValue(primitive, input_arg);
-  if (IsValueKnown(size_value_ptr)) {
-    (void)CheckAndConvertUtils::CheckPositiveVector<int64_t>(kOutputSize, output_size, prim_name);
-  }
-  if (!IsDynamicRank(output_size)) {
-    (void)CheckAndConvertUtils::CheckInteger("elements' number of output_size", SizeToLong(output_size.size()), kEqual,
-                                             kVALUE_3, prim_name);
-  } else {
-    output_size = std::vector<int64_t>(kVALUE_3, abstract::Shape::kShapeDimAny);
-  }
-  (void)y_shape->insert(y_shape->end(), output_size.begin(), output_size.end());
-}
-
-void InferFromScales(const AbstractBasePtr &input_arg, const std::string &prim_name,
-                     const std::vector<int64_t> &x_shape, std::vector<int64_t> *const y_shape) {
-  auto scales_value_ptr = input_arg->GetValue();
-  MS_EXCEPTION_IF_NULL(scales_value_ptr);
-  auto scales_opt = GetArrayValue<pyfloat>(scales_value_ptr);
-  if (scales_opt.has_value() && !scales_opt.value().HasUnknownValue()) {
-    const auto &scales = scales_opt.value().ToVector();
-    (void)CheckAndConvertUtils::CheckPositiveVector<pyfloat>(kScales, scales, prim_name);
-    (void)CheckAndConvertUtils::CheckInteger("elements' number of scales", SizeToLong(scales.size()), kEqual, kVALUE_3,
-                                             prim_name);
-    for (int64_t idx = 0; idx < kVALUE_3; ++idx) {
-      (void)y_shape->emplace_back(
-        x_shape[LongToSize(idx + kVALUE_2)] != abstract::Shape::kShapeDimAny
-          ? static_cast<int64_t>(floor(x_shape[LongToSize(idx + kVALUE_2)] * scales[LongToSize(idx)]))
-          : abstract::Shape::kShapeDimAny);
-    }
-  } else {
-    for (int64_t idx = 0; idx < kVALUE_3; ++idx) {
-      (void)y_shape->emplace_back(abstract::Shape::kShapeDimAny);
-    }
-  }
-}
-
-void GetOutputShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
-                    const std::vector<int64_t> &x_shape, std::vector<int64_t> *const y_shape) {
-  auto prim_name = primitive->name();
-  // none_list and idx
-  auto [scales_idx, none_list] = CheckAndGetScalesIdxAndNoneList(primitive, input_args, prim_name);
-  if (none_list.empty()) {
-    return;
-  }
-
-  (void)CheckAndConvertUtils::CheckInteger("the length of non_list", SizeToLong(none_list.size()), kEqual, kVALUE_1,
-                                           prim_name);
-  // infer output shape
-  if (none_list[kInputIndex0] != kVALUE_1) {
-    InferFromSize(primitive, input_args[kInputIndex1], prim_name, y_shape);
-  } else if (none_list[kInputIndex0] != kVALUE_2) {
-    InferFromScales(input_args[scales_idx], prim_name, x_shape, y_shape);
-  } else {
-    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', something unexpected happened.";
-  }
-}
+constexpr int64_t kUpsample3DInputNum = 3;
+constexpr int64_t kUpsample3DExpectedRank = 5;
 
 abstract::ShapePtr UpsampleInterpolating3DInferShape(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto prim_name = primitive->name();
-  CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kUpsample3DMinInputNum, prim_name);
+  const auto &prim_name = primitive->name();
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kUpsample3DInputNum, prim_name);
   for (auto &item : input_args) {
     MS_EXCEPTION_IF_NULL(item);
   }
-  auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShape())[kShape];
+
+  const auto &x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
   if (!IsDynamicRank(x_shape)) {
-    (void)CheckAndConvertUtils::CheckInteger("dimension of x", SizeToLong(x_shape.size()), kEqual, kVALUE_5, prim_name);
+    (void)CheckAndConvertUtils::CheckInteger("dimension of x", SizeToLong(x_shape.size()), kEqual,
+                                             kUpsample3DExpectedRank, prim_name);
   }
+  auto out_shape = InferShapeFromSizeOrScales(primitive, input_args, std::make_pair(1, 2), x_shape);
 
-  ShapeVector y_shape;
-  if (IsDynamicRank(x_shape)) {
-    (void)y_shape.emplace_back(abstract::Shape::kShapeDimAny);
-    (void)y_shape.emplace_back(abstract::Shape::kShapeDimAny);
-  } else {
-    (void)y_shape.emplace_back(x_shape[kInputIndex0]);
-    (void)y_shape.emplace_back(x_shape[kInputIndex1]);
-  }
-  GetOutputShape(primitive, input_args, x_shape, &y_shape);
-
-  if (!IsDynamic(y_shape)) {
-    for (size_t i = 0; i < y_shape.size(); i++) {
-      (void)CheckAndConvertUtils::CheckInteger("output shape", y_shape[i], kGreaterThan, 0, prim_name);
-    }
-  }
-
-  return std::make_shared<abstract::Shape>(y_shape);
+  return std::make_shared<abstract::TensorShape>(std::move(out_shape));
 }
 
 TypePtr UpsampleInterpolatingInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
@@ -228,8 +120,6 @@ class MIND_API AGUpsampleInterpolating3DInfer : public abstract::OpInferBase {
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     return UpsampleInterpolating3DInfer(engine, primitive, input_args);
   }
-
-  std::set<int64_t> GetValueDependArgIndices() const override { return {1, 2}; }
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(UpsampleTrilinear3D, prim::kPrimUpsampleTrilinear3D, AGUpsampleInterpolating3DInfer,

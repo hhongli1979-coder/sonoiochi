@@ -18,7 +18,6 @@
 #include <string>
 #include <utility>
 #include "kernel/ops_utils.h"
-#include "ops/upsample_nearest_3d.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
@@ -69,7 +68,6 @@ int UpsampleNearest3DCpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
   workspace_size_list_.push_back(unit_size_ * LongToSize(y_shape_[kIndex3]));
   workspace_size_list_.push_back(unit_size_ * LongToSize(y_shape_[kIndex4]));
 
-  // none_list
   auto type_idx1 = inputs[kIndex1]->GetType();
   MS_EXCEPTION_IF_NULL(type_idx1);
   auto output_size_none = type_idx1->isa<TypeNone>();
@@ -79,11 +77,9 @@ int UpsampleNearest3DCpuKernelMod::Resize(const std::vector<KernelTensor *> &inp
     MS_LOG(ERROR) << "For '" << kernel_name_ << "', only one of output_size or scales should be specified.";
     return KRET_RESIZE_FAILED;
   }
-  if (scales_none) {
-    scales_ = std::vector<float>(kIndex3, kValueZero);
-  } else {
-    scales_ = scales_opt.value();
-  }
+  // fetch scales
+  scales_ = scales_opt.value_or(std::vector<float>(kIndex3, kValueZero));
+
   return KRET_OK;
 }
 
@@ -148,19 +144,13 @@ bool UpsampleNearest3DCpuKernelMod::LaunchKernel(const std::vector<KernelTensor 
 
   return true;
 }
-#define UpsampleNearest3D_CPU_KERNEL_REG(M_S, T)                   \
-  std::make_pair(KernelAttr()                                      \
-                   .AddInputAttr(M_S)                              \
-                   .AddOptionalInputAttr(kNumberTypeInt32)         \
-                   .AddOptionalInputAttr(kNumberTypeFloat32)       \
-                   .AddOutputAttr(M_S),                            \
-                 &UpsampleNearest3DCpuKernelMod::LaunchKernel<T>), \
-    std::make_pair(KernelAttr()                                    \
-                     .AddInputAttr(M_S)                            \
-                     .AddOptionalInputAttr(kNumberTypeInt64)       \
-                     .AddOptionalInputAttr(kNumberTypeFloat32)     \
-                     .AddOutputAttr(M_S),                          \
-                   &UpsampleNearest3DCpuKernelMod::LaunchKernel<T>)
+#define UpsampleNearest3D_CPU_KERNEL_REG(M_S, T)                               \
+  std::make_pair(KernelAttr()                                                  \
+                   .AddInputAttr(M_S)                                          \
+                   .AddOptionalInputAttr(kObjectTypeTuple, kNumberTypeInt64)   \
+                   .AddOptionalInputAttr(kObjectTypeTuple, kNumberTypeFloat32) \
+                   .AddOutputAttr(M_S),                                        \
+                 &UpsampleNearest3DCpuKernelMod::LaunchKernel<T>)
 
 std::vector<std::pair<KernelAttr, UpsampleNearest3DCpuKernelMod::KernelRunFunc>>
   UpsampleNearest3DCpuKernelMod::func_list_ = {UpsampleNearest3D_CPU_KERNEL_REG(kNumberTypeUInt8, uint8_t),

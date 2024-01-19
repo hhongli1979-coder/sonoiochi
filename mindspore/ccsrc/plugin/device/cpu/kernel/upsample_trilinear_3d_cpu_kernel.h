@@ -45,8 +45,6 @@ class UpsampleTrilinear3DCpuKernelMod : public NativeCpuKernelMod {
 
   std::vector<KernelAttr> GetOpSupport() override;
 
-  std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const override { return {kIndex1}; }
-
  private:
   template <typename T>
   struct WeightsAndIndices {
