@@ -113,6 +113,7 @@ void AclAdapter::InitPlugin() {
   dvpp_contrast_fun_obj_ = DlsymFuncObj(DvppAdjustContrast, plugin_handle_);
   dvpp_hue_fun_obj_ = DlsymFuncObj(DvppAdjustHue, plugin_handle_);
   dvpp_saturation_fun_obj_ = DlsymFuncObj(DvppAdjustSaturation, plugin_handle_);
+  dvpp_horizontal_flip_fun_obj_ = DlsymFuncObj(DvppHorizontalFlip, plugin_handle_);
 
   // acl
   get_soc_name_fun_obj_ = DlsymFuncObj(GetSocName, plugin_handle_);
@@ -174,6 +175,7 @@ void AclAdapter::FinalizePlugin() {
   dvpp_contrast_fun_obj_ = nullptr;
   dvpp_hue_fun_obj_ = nullptr;
   dvpp_saturation_fun_obj_ = nullptr;
+  dvpp_horizontal_flip_fun_obj_ = nullptr;
   // acl
   get_soc_name_fun_obj_ = nullptr;
   create_acl_tensor_fun_obj_ = nullptr;
@@ -523,6 +525,14 @@ APP_ERROR AclAdapter::DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAsc
     return APP_ERR_ACL_FAILURE;
   }
   return dvpp_saturation_fun_obj_(input, output, factor);
+}
+
+APP_ERROR AclAdapter::DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                                         std::shared_ptr<DeviceTensorAscend910B> *output) {
+  if (!HasAclPlugin() || dvpp_horizontal_flip_fun_obj_ == nullptr) {
+    return APP_ERR_ACL_FAILURE;
+  }
+  return dvpp_horizontal_flip_fun_obj_(input, output);
 }
 
 // acl

@@ -106,6 +106,9 @@ class AclAdapter {
   APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAscend910B> &input,
                                  std::shared_ptr<DeviceTensorAscend910B> *output, float factor);
 
+  APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                               std::shared_ptr<DeviceTensorAscend910B> *output);
+
   // acl
   APP_ERROR GetSocName(std::string *soc_name);
 
@@ -171,6 +174,7 @@ class AclAdapter {
   DvppAdjustContrastFunObj dvpp_contrast_fun_obj_;
   DvppAdjustHueFunObj dvpp_hue_fun_obj_;
   DvppAdjustSaturationFunObj dvpp_saturation_fun_obj_;
+  DvppHorizontalFlipFunObj dvpp_horizontal_flip_fun_obj_;
 
   // acl interface
   GetSocNameFunObj get_soc_name_fun_obj_;
