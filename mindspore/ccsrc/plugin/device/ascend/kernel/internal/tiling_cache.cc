@@ -55,7 +55,7 @@ std::string GenCacheKey(const std::string &name, PrimitivePtr prim, const std::v
   return str;
 }
 
-void AppendToCache(const std::string &key, TilingCacheElement tiling_cache_elem) {
+void AppendToCache(const std::string &key, TilingCacheElement &tiling_cache_elem) {
   if (cache_buf_.size() >= MAXSIZE) {
     // TODO(sl): Need free the dev mem after launch when the cache is full.
     MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf.";
@@ -78,7 +78,7 @@ TilingCacheElement GetOrCreateDevBuf(const std::string &key,
   host_tiling_buf.addr_ = malloc(tiling_size);
   host_tiling_buf.size_ = tiling_size;
 
-  bool ret = tiling_func(host_tiling_buf, tiling_cache_elem.run_info_);
+  auto ret = tiling_func(host_tiling_buf, tiling_cache_elem.run_info_);
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Tiling failed!";
   }

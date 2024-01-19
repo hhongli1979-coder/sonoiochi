@@ -111,8 +111,8 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   };
   tiling_cache_elem_ = GetOrCreateDevBuf(key, f, tiling_size);
   MS_LOG(ERROR) << "get tiling_cache addr " << tiling_cache_elem_.device_buf_.addr_;
-  impl_->SetDeviceTilingBuf(tiling_cache_elem_.device_buf_);
   impl_->SetRunInfo(tiling_cache_elem_.run_info_);
+  impl_->SetDeviceTilingBuf(tiling_cache_elem_.device_buf_);
   current_cache_key_ = key;
 
   // update workspace_size list
