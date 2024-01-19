@@ -36,13 +36,20 @@ KernelModPtr KernelModCache::GetKernelMod(const std::string &key) {
 
 std::string KernelModCache::GetKernelModKey(const std::string &op_name, const std::string &device_name,
                                             const std::vector<KernelTensor *> &inputs) {
+  MS_LOG(DEBUG) << "Try get kernel cache key";
   std::string key = op_name;
   key += "_";
   key += device_name;
   for (const auto &input : inputs) {
     key += "_";
     key += std::to_string(input->dtype_id());
+    if (input->type_id() == kObjectTypeNumber && input->dtype_id() == kNumberTypeInt64) {
+      int64_t value = input->GetValueWithCheck<int64_t>();
+      key += "_";
+      key += std::to_string(value);
+    }
   }
+  MS_LOG(DEBUG) << "Got kernel cache key " << key;
   return key;
 }
 void KernelModCache::ClearAllCache() { kernel_mod_cache_.clear(); }
