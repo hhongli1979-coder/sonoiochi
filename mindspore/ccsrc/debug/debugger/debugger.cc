@@ -246,6 +246,15 @@ bool Debugger::CheckDebuggerEnabled() const {
   return false;
 }
 
+bool Debugger::CheckACLDebuggerEnabled() const {
+  // get env variables to configure debugger
+  std::string env_enable_str = common::GetEnv("MS_GRAPH_DUMP_CFG_PATH");
+  if (!env_enable_str.empty()) {
+    return true;
+  }
+  return false;
+}
+
 void Debugger::CheckDebuggerEnabledParam() const {
   // check the value of env variable ENABLE_MS_DEBUGGER
   std::string env_enable_str = common::GetEnv("ENABLE_MS_DEBUGGER");
@@ -275,7 +284,9 @@ bool Debugger::CheckDebuggerPartialMemoryEnabled() const {
  * Runtime category: Old runtime, MindRT
  * Description: Returns true if online debugger or dump is enabled.
  */
-bool Debugger::DebuggerBackendEnabled() const { return CheckDebuggerDumpEnabled() || CheckDebuggerEnabled(); }
+bool Debugger::DebuggerBackendEnabled() const {
+  return CheckDebuggerDumpEnabled() || CheckDebuggerEnabled() || CheckACLDebuggerEnabled();
+}
 
 void Debugger::Reset() {
   // access lock for public method
