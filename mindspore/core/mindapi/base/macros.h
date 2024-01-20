@@ -33,6 +33,7 @@
 #define MIND_API __attribute__((visibility("default")))
 #define MS_CORE_API __attribute__((visibility("default")))
 #define MS_EXPORT __attribute__((visibility("default")))
+#define MS_EXPORT_1 __attribute__((visibility("default")))
 #define GVAR_DEF(type, name, value) MS_CORE_API inline const type name = value;
 #endif
 

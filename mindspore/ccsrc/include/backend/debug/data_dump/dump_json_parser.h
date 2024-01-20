@@ -87,6 +87,7 @@ class BACKEND_EXPORT DumpJsonParser {
   const std::vector<session::KernelGraph *> &graphs() const { return graphs_; }
   enum JsonDumpMode { DUMP_ALL = 0, DUMP_KERNEL = 1, DUMP_KERNELS_WITH_FLAG = 2 };
   enum JsonFileFormat { FORMAT_NPY = 0, FORMAT_BIN = 1 };
+  std::map<std::string, uint32_t> GetKernels() { return kernels_; }
 
  private:
   DumpJsonParser() = default;
