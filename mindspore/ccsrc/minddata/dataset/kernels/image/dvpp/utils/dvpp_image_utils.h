@@ -114,12 +114,17 @@ APP_ERROR DvppAdjustHue(const std::shared_ptr<DeviceTensorAscend910B> &input,
 APP_ERROR DvppAdjustSaturation(const std::shared_ptr<DeviceTensorAscend910B> &input,
                                std::shared_ptr<DeviceTensorAscend910B> *output, float factor);
 
-/// \brief Returns Decoded image
-/// Supported images: JPEG JPG
-/// \param input: input containing the not decoded image 1D bytes
-/// \param output: Decoded image Tensor of shape <H,W,C> and type DE_UINT8. Pixel order is RGB
+/// \brief Returns horizontal flip image
+/// \param input: Tensor of shape <N,H,W,C>, c == 1 or c == 3
+/// \param output: vertical filp image Tensor of same input shape (type DE_FLOAT32 and DE_UINT8)
 APP_ERROR DvppHorizontalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
                              std::shared_ptr<DeviceTensorAscend910B> *output);
+
+/// \brief Returns vertical flip image.
+/// \param input: Tensor of shape <N,H,W,C>, c == 1 or c == 3
+/// \param output: vertical filp image Tensor of same input shape (type DE_FLOAT32 and DE_UINT8)
+APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                           std::shared_ptr<DeviceTensorAscend910B> *output);
 
 APP_ERROR GetSocName(std::string *soc_name);
 

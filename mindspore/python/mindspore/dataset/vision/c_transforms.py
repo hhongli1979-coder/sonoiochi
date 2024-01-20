@@ -2638,4 +2638,4 @@ class VerticalFlip(ImageTensorOperation):
         super().__init__()
 
     def parse(self):
-        return cde.VerticalFlipOperation()
+        return cde.VerticalFlipOperation("CPU")
