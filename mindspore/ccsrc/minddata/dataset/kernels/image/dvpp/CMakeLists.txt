@@ -28,6 +28,7 @@ set(DVPP_IMAGE_SOURCE
         ascend910b/dvpp_resize_op.cc
         ascend910b/dvpp_decode_op.cc
         ascend910b/dvpp_normalize_v2_op.cc
+        ascend910b/dvpp_perspective.cc
         )
 endif()
 

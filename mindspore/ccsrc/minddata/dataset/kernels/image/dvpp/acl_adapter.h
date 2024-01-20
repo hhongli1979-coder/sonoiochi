@@ -112,6 +112,11 @@ class AclAdapter {
   APP_ERROR DvppVerticalFlip(const std::shared_ptr<DeviceTensorAscend910B> &input,
                              std::shared_ptr<DeviceTensorAscend910B> *output);
 
+  APP_ERROR DvppPerspective(const std::shared_ptr<DeviceTensorAscend910B> &input,
+                            std::shared_ptr<DeviceTensorAscend910B> *output,
+                            const std::vector<std::vector<int32_t>> &start_points,
+                            const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation);
+
   // acl
   APP_ERROR GetSocName(std::string *soc_name);
 
@@ -179,6 +184,7 @@ class AclAdapter {
   DvppAdjustSaturationFunObj dvpp_saturation_fun_obj_;
   DvppHorizontalFlipFunObj dvpp_horizontal_flip_fun_obj_;
   DvppVerticalFlipFunObj dvpp_vertical_flip_fun_obj_;
+  DvppPerspectiveFunObj dvpp_perspective_fun_obj_;
 
   // acl interface
   GetSocNameFunObj get_soc_name_fun_obj_;
