@@ -431,8 +431,10 @@ PYBIND_REGISTER(
     (void)py::class_<vision::PerspectiveOperation, TensorOperation, std::shared_ptr<vision::PerspectiveOperation>>(
       *m, "PerspectiveOperation", "Tensor operation to apply perspective transformations on an image.")
       .def(py::init([](const std::vector<std::vector<int32_t>> &start_points,
-                       const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation) {
-        auto perspective = std::make_shared<vision::PerspectiveOperation>(start_points, end_points, interpolation);
+                       const std::vector<std::vector<int32_t>> &end_points, InterpolationMode interpolation,
+                       const std::string device_target) {
+        auto perspective =
+          std::make_shared<vision::PerspectiveOperation>(start_points, end_points, interpolation, device_target);
         THROW_IF_ERROR(perspective->ValidateParams());
         return perspective;
       }));
