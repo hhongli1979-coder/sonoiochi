@@ -156,7 +156,7 @@ void AscendStreamMng::CreateStreamWithFlags(aclrtStream *stream, uint32_t flags,
   std::lock_guard<std::mutex> lock_streams(stream_mutex_);
   auto ret = aclrtCreateStreamWithConfig(stream, IntToUint(priority), flags);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret;
+    MS_LOG(EXCEPTION) << "Create stream failed, ret:" << ret << ".";
   }
   ret = aclrtSetStreamFailureMode(*stream, ACL_STOP_ON_FAILURE);
   if (ret != ACL_ERROR_NONE) {
