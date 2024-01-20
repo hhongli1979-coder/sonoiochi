@@ -25,6 +25,7 @@
 #include "./internal_kernel.h"
 
 #include "plugin/factory/ms_factory.h"
+#include "plugin/device/ascend/kernel/internal/tiling_cache.h"
 
 namespace mindspore {
 namespace kernel {
@@ -52,8 +53,9 @@ class InternalKernelMod : public KernelMod {
   std::unordered_map<size_t, size_t> outputsIdxMap_;
   std::vector<internal::Tensor *> inputs_;
   std::vector<internal::Tensor *> outputs_;
-  internal::DeviceRawBuf device_tiling_buf_;
+  TilingCacheElement tiling_cache_elem_;
   std::string op_type_;
+  std::string current_cache_key_;
 };
 
 using InternalKernelModPtr = std::shared_ptr<InternalKernelMod>;
