@@ -828,9 +828,9 @@ PYBIND_REGISTER(
     (void)py::class_<vision::ResizedCropOperation, TensorOperation, std::shared_ptr<vision::ResizedCropOperation>>(
       *m, "ResizedCropOperation")
       .def(py::init([](int32_t top, int32_t left, int32_t height, int32_t width, const std::vector<int32_t> &size,
-                       InterpolationMode interpolation) {
+                       InterpolationMode interpolation, std::string device_target) {
         auto resized_crop =
-          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation);
+          std::make_shared<vision::ResizedCropOperation>(top, left, height, width, size, interpolation, device_target);
         THROW_IF_ERROR(resized_crop->ValidateParams());
         return resized_crop;
       }));
