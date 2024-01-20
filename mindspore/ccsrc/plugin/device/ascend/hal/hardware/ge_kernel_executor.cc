@@ -382,11 +382,13 @@ void GeKernelExecutor::Destroy() {
 
 void GeKernelExecutor::UnifyMindIR(const KernelGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
-  GEGraphOptimization::GetInstance().UnifyMindIR(graph);
+  std::set<KernelGraphPtr> memo;
+  GEGraphOptimization::GetInstance().UnifyMindIR(graph, &memo);
 }
 
 void GeKernelExecutor::AddMindIRPass(const KernelGraphPtr &graph) const {
-  GEGraphOptimization::GetInstance().GEMindIRPass(graph);
+  std::set<KernelGraphPtr> memo;
+  GEGraphOptimization::GetInstance().GEMindIRPass(graph, &memo);
 }
 
 void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
@@ -399,7 +401,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
     return;
   }
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 0);
-  GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph);
+  std::set<KernelGraphPtr> memo;
+  GEGraphOptimization::GetInstance().OptimizeACLGraph(kernel_graph, &memo);
   // select kernel
   const auto &kernels = kernel_graph->execution_order();
   for (const auto &kernel : kernels) {
@@ -427,7 +430,8 @@ void GeKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
       }
     }
   }
-  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph);
+  memo.clear();
+  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterKernelSelect(kernel_graph, &memo);
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "GeOptimizeGraph", 1, 0, 1);
 }
 

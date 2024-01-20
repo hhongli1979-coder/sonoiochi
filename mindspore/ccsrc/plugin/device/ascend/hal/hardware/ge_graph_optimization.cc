@@ -30,8 +30,13 @@
 namespace mindspore {
 namespace device {
 namespace ascend {
-void GEGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph) {
+void GEGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(graph) != memo->end()) {
+    return;
+  }
+  memo->insert(graph);
   MS_LOG(DEBUG) << "Status record: start optimize ge graph. graph id: " << graph->graph_id();
   // empty graph dont entry to backend
   if (graph->execution_order().empty()) {
@@ -46,11 +51,19 @@ void GEGraphOptimization::OptimizeGEGraph(const KernelGraphPtr &graph) {
     graphkernel::GraphKernelOptimize(graph);
     graph->SetExecOrderByDefault();
   }
+  for (auto &child_graph : graph->child_graph_order()) {
+    OptimizeGEGraph(child_graph.lock(), memo);
+  }
   MS_LOG(DEBUG) << "Status record: end optimize ge graph. graph id: " << graph->graph_id();
 }
 
-void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph) {
+void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(graph) != memo->end()) {
+    return;
+  }
+  memo->insert(graph);
   MS_LOG(DEBUG) << "Status record: start optimize acl graph. graph id: " << graph->graph_id();
   // empty graph dont entry to backend
   if (graph->execution_order().empty()) {
@@ -61,11 +74,20 @@ void GEGraphOptimization::OptimizeACLGraph(const KernelGraphPtr &graph) {
   }
   opt::AscendUnfoldInputsForSpecialNodes(graph);
   opt::GEBackendOptimizeACL(graph);
+  for (auto &child_graph : graph->child_graph_order()) {
+    OptimizeACLGraph(child_graph.lock(), memo);
+  }
   MS_LOG(DEBUG) << "Status record: end optimize acl graph. graph id: " << graph->graph_id();
 }
 
-void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr &graph) {
+void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr &graph,
+                                                            std::set<KernelGraphPtr> *const memo) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(graph) != memo->end()) {
+    return;
+  }
+  memo->insert(graph);
   MS_LOG(DEBUG) << "Status record: start optimize acl graph after kernel select. graph id: " << graph->graph_id();
   // empty graph dont entry to backend
   if (graph->execution_order().empty()) {
@@ -75,11 +97,19 @@ void GEGraphOptimization::OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr
     MS_LOG(DEBUG) << "Status record: end optimize acl graph after kernel select. graph id: " << graph->graph_id();
   }
   opt::GEBackendOptimizeACLAfterKernelSelect(graph);
+  for (auto &child_graph : graph->child_graph_order()) {
+    OptimizeACLGraphAfterKernelSelect(child_graph.lock(), memo);
+  }
   MS_LOG(DEBUG) << "Status record: end optimize acl graph after kernel select. graph id: " << graph->graph_id();
 }
 
-void GEGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
+void GEGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) {
   MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(graph) != memo->end()) {
+    return;
+  }
+  memo->insert(graph);
   MS_LOG(INFO) << "Status record: start unify mindir. graph id: " << graph->graph_id();
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "UnifyMindIR", 0, 0, 0);
   PROF_START(unify_mindir);
@@ -87,10 +117,23 @@ void GEGraphOptimization::UnifyMindIR(const KernelGraphPtr &graph) {
   opt::GEUnifyMindIR(graph);
   PROF_END(unify_mindir);
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "UnifyMindIR", 0, 0, 1);
+  for (auto &child_graph : graph->child_graph_order()) {
+    UnifyMindIR(child_graph.lock(), memo);
+  }
   MS_LOG(INFO) << "Status record: end unify mindir. graph id: " << graph->graph_id();
 }
 
-void GEGraphOptimization::GEMindIRPass(const KernelGraphPtr &graph) const { opt::GEUnifyMindIR(graph); }
+void GEGraphOptimization::GEMindIRPass(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) const {
+  MS_EXCEPTION_IF_NULL(memo);
+  if (memo->find(graph) != memo->end()) {
+    return;
+  }
+  memo->insert(graph);
+  opt::GEUnifyMindIR(graph);
+  for (auto &child_graph : graph->child_graph_order()) {
+    GEMindIRPass(child_graph.lock(), memo);
+  }
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore
