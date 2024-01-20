@@ -164,15 +164,9 @@ void PyBoostUtils::CreateOutputTensor(DeviceContext *device_context, const tenso
   auto output_tensor = std::make_shared<tensor::Tensor>(storage_info->data_type, storage_info->shape);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
   output_tensor->set_device_address(input->device_address());
-  output_tensor->set_contiguous_callback([](const tensor::TensorPtr &tensor, const DeviceSyncPtr &device_address,
-                                            const TensorStorageInfoPtr &storage_info) -> DeviceSyncPtr {
-    if (tensor != nullptr) {
-      ContiguousTensor(tensor);
-      return nullptr;
-    }
-
+  output_tensor->set_contiguous_callback([](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
     auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(device_address);
-    return ContiguousByDeviceAddress(device_addr, storage_info);
+    return ContiguousByDeviceAddress(device_addr, device_addr->GetTensorStorageInfo());
   });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input->device_address());
@@ -232,20 +226,6 @@ AbstractBasePtr PyBoostUtils::InferByOpDef(const PrimitivePtr &prim, const std::
       MS_LOG(EXCEPTION) << "Cannot found infer function for Op " << prim->name();
     }
   }
-}
-
-tensor::TensorPtr PyBoostUtils::ContiguousTensor(const tensor::TensorPtr &input_tensor) {
-  MS_EXCEPTION_IF_NULL(input_tensor);
-  if (input_tensor->storage_info() == nullptr) {
-    return input_tensor;
-  }
-  auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
-  MS_EXCEPTION_IF_NULL(old_device_address);
-  auto old_storage_info = input_tensor->storage_info();
-  auto new_device_address = ContiguousByDeviceAddress(old_device_address, old_storage_info);
-
-  input_tensor->set_device_address(new_device_address);
-  return input_tensor;
 }
 
 DeviceContext *PyBoostUtils::CreateOrGetDeviceContextAndInit(const std::string &target_device) {

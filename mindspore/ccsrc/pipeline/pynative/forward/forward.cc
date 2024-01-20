@@ -1146,18 +1146,8 @@ void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, cons
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
-  output_tensor->set_contiguous_callback([this](const tensor::TensorPtr &tensor, const DeviceSyncPtr &device_address,
-                                                const TensorStorageInfoPtr &storage_info) -> DeviceSyncPtr {
-    if (tensor != nullptr) {
-      GilReleaseWithCheck gil_release;
-      frontend_queue_->Wait();
-
-      auto new_addr = TensorContiguousCallback(tensor->device_address(), tensor->storage_info());
-      tensor->set_device_address(new_addr);
-
-      return nullptr;
-    }
-    return TensorContiguousCallback(device_address, storage_info);
+  output_tensor->set_contiguous_callback([this](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
+    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
   });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());

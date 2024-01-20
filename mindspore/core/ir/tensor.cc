@@ -892,19 +892,11 @@ void Tensor::ExecuteLazyTask() const {
     lazy_callback_();
   }
 
-  if (storage_info() != nullptr && contiguous_callback_ != nullptr) {
-    // TODO 新的storage info要为空
-    device_sync_ = contiguous_callback_(nullptr, device_address(), storage_info());
+  if (contiguous_callback_ != nullptr && storage_info() != nullptr) {
+    device_sync_ = contiguous_callback_(device_address());
     device_sync_->set_original_ref_count(SIZE_MAX);
     device_sync_->ResetRefCount();
     address_future_ = nullptr;
-  }
-}
-
-void Tensor::contiguous() {
-  // TODO 需要删掉
-  if (storage_info() != nullptr) {
-    contiguous_callback_(shared_from_base<Tensor>(), nullptr, nullptr);
   }
 }
 
