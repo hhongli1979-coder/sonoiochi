@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_PYNATIVEI_IR_BUILDER_H_
-#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_PYNATIVE_IR_BUILDER_H_
+#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_PYNATIVEI_FUNCTION_BUILDER_H_
+#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_PYNATIVEI_FUNCTION_BUILDER_H_
+
+#include <utility>
 
 #include "utils/hash_map.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
@@ -27,10 +29,10 @@ using BpropBuilder = expander::bprop::BpropBuilder;
 
 class FuncBuilder : public BpropBuilder {
  public:
-  FuncBuilder(const std::string &name, const std::string &device_target,
-              const expander::ExpanderInferPtr &infer = nullptr)
-      : BpropBuilder(name, infer), device_target_(device_target) {}
+  FuncBuilder(const std::string &name, std::string device_target, const expander::ExpanderInferPtr &infer = nullptr)
+      : BpropBuilder(name, infer), device_target_(std::move(device_target)) {}
   ~FuncBuilder() override = default;
+
   NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) override;
   NodePtr EmitValue(const ValuePtr &value) override;
   NodePtr TupleGetItem(const NodePtr &input, size_t i) override;
@@ -47,4 +49,4 @@ class FuncBuilder : public BpropBuilder {
 };
 }  // namespace mindspore::pynative
 
-#endif  // MINDSPORE_BPROP_IR_BUILDER_H
+#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_PYNATIVEI_FUNCTION_BUILDER_H_

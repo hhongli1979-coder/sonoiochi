@@ -831,6 +831,9 @@ void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position)
   auto make_tuple_param = bprop_graph->NewCNode(make_tuple);
   make_tuple_param->set_abstract(target_abstract);
   auto manager = bprop_graph->manager();
+  if (manager == nullptr) {
+    manager = MakeManager({bprop_graph}, false);
+  }
   MS_EXCEPTION_IF_NULL(manager);
   auto tr = manager->Transact();
   (void)tr.Replace(target_param, make_tuple_param);
@@ -884,6 +887,16 @@ void Common::FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph) {
     cnode->set_forward(nullptr, "");
   }
   func_graph->ClearUsedForwardNodes();
+}
+
+size_t Common::GetValueSize(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (v->isa<tensor::Tensor>()) {
+    return 1;
+  } else if (v->isa<ValueSequence>()) {
+    return v->cast<ValueSequencePtr>()->size();
+  }
+  return 0;
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
@@ -1019,6 +1032,39 @@ std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
   std::stringstream ss;
   ss << obj.get_type();
   return ss.str();
+}
+
+void PyParser::PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &op_inputs, size_t idx) {
+  auto const &op_arg = op_def->args_[idx];
+  bool is_suppport_tensor_cast = std::any_of(op_arg.cast_dtype_.begin(), op_arg.cast_dtype_.end(),
+                                             [](const auto &type) { return type == ops::DT_TENSOR; });
+  if (is_suppport_tensor_cast) {
+    auto tensor = parse::ConvertTensorValue(op_inputs[idx]);
+    auto PrintVectorFunc = [](const ShapeVector &shape) -> std::string {
+      std::stringstream ss;
+      ss << "[";
+      for (size_t i = 0; i < shape.size(); i++) {
+        if (i != 0) {
+          ss << ", " << shape[i];
+        } else {
+          ss << shape[i];
+        }
+      }
+      ss << "]";
+      return ss.str();
+    };
+    if (tensor != nullptr) {
+      MS_EXCEPTION(ValueError) << "For " << op_def->name_ << ", the " << idx << "'th input is a Tensor whose shape is "
+                               << PrintVectorFunc(tensor->shape()) << " and dtype is ["
+                               << TypeIdToString(tensor->data_type()) << "], which can not be converted to "
+                               << ops::EnumToString(op_arg.arg_dtype_) << ".";
+    }
+  }
+  std::vector<std::string> op_type_list;
+  for (size_t index = 0; index < op_inputs.size(); ++index) {
+    (void)op_type_list.emplace_back(PyParser::BuilidPyInputTypeString(op_inputs[index]));
+  }
+  MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
 }
 
 inline ValuePtr ConvertScalarToTensor(const ValuePtr &value) {

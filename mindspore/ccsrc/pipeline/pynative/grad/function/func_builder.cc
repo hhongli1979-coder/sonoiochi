@@ -1,7 +1,5 @@
 /**
- * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
- *
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,7 +19,7 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "pipeline/pynative/grad/func_builder.h"
+#include "pipeline/pynative/grad/function/func_builder.h"
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
 
 namespace mindspore::pynative {
@@ -56,6 +54,7 @@ AbstractBasePtr SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
   return abs;
 }
 }  // namespace
+
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
   std::vector<ValuePtr> op_inputs;
   op_inputs.reserve(inputs.size());
