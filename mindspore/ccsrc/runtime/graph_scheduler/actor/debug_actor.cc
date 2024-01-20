@@ -30,6 +30,8 @@
 #include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
 #endif
+#include "debug/data_dump/data_dumper.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace runtime {
@@ -120,6 +122,33 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                                   const std::vector<AnfNodePtr> &origin_parameters_order,
                                   std::vector<DeviceContext *> device_contexts,
                                   OpContext<DeviceTensor> *const op_context, const AID *) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  std::string backend = context->backend_policy();
+  auto device_context = device_contexts[0];
+  auto step_count_num = 0;
+  if (counter == 1) {
+    step_count_num = 1;
+  } else if (counter > 1) {
+    step_count_num = step_count + 1;
+  }
+  if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
+    dump_flag = 1;
+    if (DumpJsonParser::GetInstance().async_dump_enabled() &&
+        DumpJsonParser::GetInstance().IsDumpIter(step_count_num)) {
+      auto registered_dumper =
+        datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+      if (registered_dumper != nullptr) {
+        registered_dumper->Initialize();
+        registered_dumper->EnableDump();
+      }
+    }
+  }
+  counter += 1;
+  if (backend == "ge") {
+    MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
+    return;
+  }
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
@@ -138,27 +167,6 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
     debugger->PreExecuteGraphDebugger(graphs, origin_parameters_order);
   }
 #endif
-
-#ifndef ENABLE_SECURITY
-  if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
-    DumpJsonParser::GetInstance().ClearGraph();
-    if (graphs.size() != device_contexts.size()) {
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), "Graph num:" + std::to_string(graphs.size()) +
-                                                         " is not equal to device context size:" +
-                                                         std::to_string(device_contexts.size()) + " for debug actor.");
-    }
-    for (size_t i = 0; i < graphs.size(); ++i) {
-      MS_EXCEPTION_IF_NULL(graphs[i]);
-      MS_EXCEPTION_IF_NULL(device_contexts[i]);
-      if (device_contexts[i]->GetDeviceType() == device::DeviceType::kCPU) {
-        DumpJsonParser::GetInstance().SaveGraph(graphs[i].get());
-      }
-    }
-  }
-  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
-    MS_LOG(DEBUG) << "Async dump is not need this function currently.";
-  }
-#endif
 }
 
 /*
@@ -168,11 +176,30 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  * Description: Dump parameters and constants and update dump iter for CPU. Call PostExecuteGraph Debugger for GPU and
  * Ascend and update step number of online debugger GPU.
  */
-void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *) {
+void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *, int total_running_count_) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  std::string backend = context->backend_policy();
+  step_count = total_running_count_;
+  if (dump_flag == 1) {
+    if (DumpJsonParser::GetInstance().async_dump_enabled() && DumpJsonParser::GetInstance().IsDumpIter(step_count)) {
+      auto registered_dumper =
+        datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+      if (registered_dumper != nullptr) {
+        registered_dumper->Finalize();
+      }
+    }
+    dump_flag = 0;
+  }
+
+  if (backend == "ge") {
+    MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
+    return;
+  }
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-  MS_LOG(DEBUG) << "Debug on step end.";
+  MS_LOG(WARNING) << "Debug on step end.";
 #ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
     CPUE2eDump::DumpParametersData();
