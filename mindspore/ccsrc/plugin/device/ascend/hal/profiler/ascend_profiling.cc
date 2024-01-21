@@ -175,9 +175,14 @@ void AscendProfiler::Start() {
   } else if (!common::GetEnv("RANK_ID").empty()) {
     ProfilingFrameworkData::Device_Id = static_cast<int32_t>(std::atoi(common::GetEnv("RANK_ID").c_str()));
   }
-
-  ProfilingDataDumper::GetInstance()->Init(op_range_dir);
-  ProfilingDataDumper::GetInstance()->Start();
+  std::string file_name = "op_range_" + std::to_string(ProfilingFrameworkData::Device_Id);
+  if (remove((op_range_dir + "/" + file_name).c_str()) == 0) {
+    MS_LOG(INFO) << "op range file already exists and will be replaced. file_name: " << file_name;
+  }
+  std::shared_ptr<ProfilingDataDumper> prfiling_dumper = ProfilingDataDumper::GetInstance();
+  MS_EXCEPTION_IF_NULL(prfiling_dumper);
+  prfiling_dumper->Init(op_range_dir);
+  prfiling_dumper->Start();
   StepProfilingEnable(true);
 }
 
@@ -190,7 +195,9 @@ void AscendProfiler::Stop() {
          "before call Profiler.Stop function.";
   }
 
-  ProfilingDataDumper::GetInstance()->Stop();
+  std::shared_ptr<ProfilingDataDumper> prfiling_dumper = ProfilingDataDumper::GetInstance();
+  MS_EXCEPTION_IF_NULL(prfiling_dumper);
+  prfiling_dumper->Stop();
   aclError aclRet = aclprofStop(acl_config_);
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStop function.";
