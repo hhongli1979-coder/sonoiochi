@@ -426,6 +426,7 @@ class TrainOneStepCell(Cell):
 
         if not self._enable_npu_silent_detect:
             self._enable_npu_silent_recovery = False
+            self._silent_check_index = []
             return
 
         self.allreduce = P.AllReduce()
