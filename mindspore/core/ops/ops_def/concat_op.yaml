@@ -1,7 +1,7 @@
 #operator concat
 concat:
     args:
-        x:
+        tensors:
             dtype: tuple[tensor]
             type_cast: list[tensor]
         axis:
@@ -12,6 +12,6 @@ concat:
         output:
             dtype: tensor
     function:
-        name: concat_
+        name: cat
     dispatch:
-      enable: False
+        enable: True
