@@ -429,7 +429,7 @@ static void MarkBreak(Graph *g) {
   } else {
     auto iter = g->GetTracedNodes().begin();
     for (; iter != g->GetTracedNodes().end(); ++iter) {
-      if (break_bci >= (*iter)->bci()) {
+      if ((*iter)->bci() >= break_bci) {
         break;
       }
     }
@@ -455,6 +455,12 @@ static bool GraphCapture(JitCompileResults *jcr) {
   GraphBuilder g(jcr->origin_frame_);
   (void)g.TraceRun();
 
+  if (g.GetGraph()->IsBreakAtLoop() && !g.GetGraph()->RestoreLoopStatus()) {
+    jcr->stat = JitCompileResults::NEVER_COMPILE;
+    AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
+    return false;
+  }
+
   BytecodeInliner inliner(g.GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
   inliner.Run();
 
@@ -463,12 +469,12 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   MarkBreak(g.GetGraph());
 
-  if (g.GetGraph()->IsBreakAtLoop() && !g.GetGraph()->RestoreLoopStatus()) {
-    jcr->stat = JitCompileResults::NEVER_COMPILE;
-    AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
-    return false;
-  }
   if (g.GetGraph()->IsBreakAtLoopAfterUnrolling()) {
+    if (conf.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+      std::string repr = std::regex_replace(g.GetGraph()->ToString(), std::regex("\nbreak bci: [^-]"),
+                                            "\ngraph break after loop unrolling");
+      GRAPH_JIT_LOG_F("%s\n", repr.c_str());
+    }
     // reset guard
     jcr->code->SetGuard(std::make_shared<OptGuard>());
     // disable loop unroll
@@ -928,8 +934,81 @@ static bool CheckTensorInContainer(py::object args) {
   }
 }
 
+static bool CheckAbstract(abstract::AbstractBasePtr abs, bool incontainer);
+
+static bool CheckContainer(abstract::AbstractBasePtr abs) {
+  if (abs->isa<abstract::AbstractTuple>()) {
+    auto elems = abs->cast<abstract::AbstractTuplePtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx], true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractList>()) {
+    auto elems = abs->cast<abstract::AbstractListPtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx], true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto elems = abs->cast<abstract::AbstractSequencePtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx], true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto elems = abs->cast<abstract::AbstractDictionaryPtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx].first, true) || !CheckAbstract(elems[idx].first, true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractSlice>()) {
+    auto slice = abs->cast<abstract::AbstractSlicePtr>();
+    return !CheckAbstract(slice->start(), true) || !CheckAbstract(slice->stop(), true) ||
+           !CheckAbstract(slice->step(), true);
+  }
+  return true;
+}
+
+static bool CheckAbstract(abstract::AbstractBasePtr abs, bool incontainer) {
+  if (incontainer && abs->isa<abstract::AbstractAny>()) {
+    return false;
+  }
+  if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>() ||
+      abs->isa<abstract::AbstractSequence>() || abs->isa<abstract::AbstractDictionary>() ||
+      abs->isa<abstract::AbstractSlice>()) {
+    return CheckContainer(abs);
+  }
+  if (abs->isa<abstract::AbstractNone>() || abs->isa<abstract::AbstractNull>() || abs->isa<abstract::AbstractType>() ||
+      abs->isa<abstract::AbstractFunction>() || abs->isa<abstract::AbstractAny>()) {
+    return false;
+  }
+  if (abs->isa<abstract::AbstractScalar>()) {
+    auto tp = abs->GetTypeTrack()->type_id();
+    return tp != kMetaTypeNone && tp != kMetaTypeNull && tp != kNumberTypeBool;
+  }
+  return true;
+}
+
+static bool CheckValidReturn(const JitCompileResults *c) {
+  auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
+  FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(c->code->GetPhase());
+  auto abs = ms_func_graph->output()->abstract();
+  return CheckAbstract(abs, false);
+}
+
 static bool PreferCallGraph(const JitCompileResults *c, py::object args) {
   if (c->code->GetNativeFunc() == nullptr) {
+    return false;
+  }
+  if (!CheckValidReturn(c)) {
     return false;
   }
   py::tuple t = py::cast<py::tuple>(args);
@@ -1275,5 +1354,54 @@ py::bool_ pi_jit_should_compile(const py::object &func, const py::object &tag) {
 }
 
 #endif
+
+static py::object ConvertCodeExtra(mindspore::jit::graph::CodeExtra *c) {
+  if (c->code == nullptr) {
+    return py::object();
+  }
+  PyCodeObject *compiled_code = c->code->GetPythonCode();
+  auto compiled_func = c->code->GetNativeFunc();
+  auto guard = c->code->GetGuard();
+  if (compiled_func == nullptr && compiled_code == nullptr) {
+    return py::object();
+  }
+  py::dict code;
+  if (compiled_code != nullptr) {
+    PyDict_SetItemString(code.ptr(), "compiled_code_", reinterpret_cast<PyObject *>(compiled_code));
+  }
+  if (compiled_func != nullptr) {
+    PyDict_SetItemString(code.ptr(), "phase_", py::str(c->code->GetPhase()).ptr());
+  }
+  if (guard != nullptr && !guard->IsEmpty()) {
+    PyDict_SetItemString(code.ptr(), "guard_", py::str(guard->ToString()).ptr());
+  }
+  PyDict_SetItemString(code.ptr(), "call_count_", py::int_(c->code->Count()).ptr());
+  return code;
+}
+
+py::object get_code_extra(const py::object &func) {
+  py::object code = mindspore::jit::graph::GetPyCodeObject(func);
+  if (code.ptr() == nullptr) {
+    return py::none();
+  }
+  auto c = mindspore::jit::graph::getJitCompileResults(code.ptr(), false);
+  if (c == nullptr) {
+    return py::none();
+  }
+
+  constexpr const char *stat_str[] = {
+    "NEVER_COMPILE", "GRAPH_CANDIDATE", "GRAPH_CAPTURED", "GRAPH_BUILDING", "GRAPH_CALLABLE",
+  };
+
+  py::dict result;
+  py::object compiled_code = ConvertCodeExtra(c);
+  if (compiled_code.ptr() != nullptr) {
+    PyDict_SetItemString(result.ptr(), "code", compiled_code.ptr());
+  }
+  PyDict_SetItemString(result.ptr(), "stat", py::str(stat_str[c->stat]).ptr());
+  PyDict_SetItemString(result.ptr(), "compile_count_", py::int_(c->compile_count_).ptr());
+  PyDict_SetItemString(result.ptr(), "break_count_", py::int_(c->break_count_).ptr());
+  return result;
+}
 
 }  // namespace mindspore
