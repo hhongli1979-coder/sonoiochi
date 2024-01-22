@@ -86,17 +86,23 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
 inline void *GetOpApiFunc(const char *api_name) {
   static auto cust_paths = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
   static std::vector<std::string> cust_path_vec;
-  if (!cust_paths.empty() && cust_path_vec.empty()) {
+  if (cust_path_vec.empty() && !cust_paths.empty()) {
     std::regex re{":"};
-    cust_path_vec = {std::sregex_token_iterator(cust_paths.begin(), cust_paths.end(), re, -1),
-                     std::sregex_token_iterator()};
+    std::vector<std::string> split_path_vec(std::sregex_token_iterator(cust_paths.begin(), cust_paths.end(), re, -1),
+                                            std::sregex_token_iterator());
+    for (const auto &cust_path : split_path_vec) {
+      if (cust_path.empty()) {
+        continue;
+      }
+      auto lib_path = cust_path + GetCustOpApiLibName();
+      auto ret = access(lib_path.c_str(), F_OK);
+      if (ret == 0) {
+        cust_path_vec.push_back(lib_path);
+      }
+    }
   }
 
-  for (const auto &cust_path : cust_path_vec) {
-    if (cust_path.empty()) {
-      continue;
-    }
-    auto cust_lib_path = cust_path + GetCustOpApiLibName();
+  for (const auto &cust_lib_path : cust_path_vec) {
     static auto cust_handler = GetOpApiLibHandler(cust_lib_path);
     if (cust_handler != nullptr) {
       auto cust_func = GetOpApiFuncFromLib(cust_handler, cust_lib_path.c_str(), api_name);
