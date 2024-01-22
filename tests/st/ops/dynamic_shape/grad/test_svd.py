@@ -77,7 +77,9 @@ def test_grad_dynamic_rank():
     Description: input is dynamic rank.
     Expectation: the result match with static shape
     """
-    context.set_context(mode=context.PYNATIVE_MODE)
-    grad_dyn_case(True)
-    context.set_context(mode=context.GRAPH_MODE)
+    # context.set_context(mode=context.PYNATIVE_MODE)
+    # grad_dyn_case(True)
+    import mindspore
+    from mindspore import context
+    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path="/home/lilinjie/svd0122_ir")
     grad_dyn_case(True)

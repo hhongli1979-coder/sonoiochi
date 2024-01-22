@@ -23,12 +23,18 @@ namespace mindspore::expander::bprop {
 NodePtr MatrixDiag(BpropIRBuilder *ib, const NodePtr &x) {
   auto shape = ib->GetShape(x);
   NodePtr row = nullptr;
+  MS_LOG(ERROR) << "========== :";
   if (IsDynamic(shape)) {
+    MS_LOG(ERROR) << "========== :";
     auto real_shape = ib->Shape(x);
-    row = ib->Emit("Cast", {ib->TupleGetItem(real_shape, ib->Value(static_cast<int64_t>(-1))), ib->EmitValue(kInt32)});
+    row = ib->Cast(ib->TupleGetItem(real_shape, ib->Value(static_cast<int64_t>(-1))), kInt32);
+    MS_LOG(ERROR) << "========== :";
   } else {
+    MS_LOG(ERROR) << "========== :";
     row = ib->Tensor(shape[shape.size() - 1], kInt32);
+    MS_LOG(ERROR) << "========== :";
   }
+  MS_LOG(ERROR) << "========== :";
   auto out = ib->Emit("MatrixDiagV3", {x, ib->Tensor(0, kInt32), row, row, ib->Tensor(0, ib->GetDtype(x))},
                       {{"align", MakeValue("RIGHT_LEFT")}});
   return out;
@@ -55,6 +61,7 @@ NodePtr SafeReciprocal(BpropIRBuilder *ib, const NodePtr &x) {
 
 REG_BPROP_BUILDERS_BEGIN(GradLinalgOps)
 REG_BPROP_BUILDER("Svd").SetBody(BODYFUNC(ib) {
+  MS_LOG(ERROR) << "========== :";
   auto full_matrices = GetValue<bool>(ib->GetAttr("full_matrices"));
   auto compute_uv = GetValue<bool>(ib->GetAttr("compute_uv"));
   auto a = ib->GetInput(kIndex0);
@@ -64,10 +71,27 @@ REG_BPROP_BUILDER("Svd").SetBody(BODYFUNC(ib) {
     auto tmp = ib->Emit("Svd", {a}, {{"compute_uv", MakeValue(true)}, {"full_matrices", MakeValue(false)}});
     auto u = ib->TupleGetItem(tmp, 1);
     auto v = ib->TupleGetItem(tmp, 2);
-    auto da = DoMatMul(
-      ib, u, DoMatMul(ib, MatrixDiag(ib, ib->Cast(ib->TupleGetItem(dout, 0), ib->GetDtype(a))), Adjoint(ib, v)));
-    return {da};
+    MS_LOG(ERROR) << "========== :";
+    auto cast_in = ib->TupleGetItem(dout, 0)->BuildValue();
+    MS_LOG(ERROR) << "========== cast_in:" << cast_in->ToString();
+    if (cast_in->isa<ValueAny>() || cast_in->isa<Scalar>()) {
+      MS_LOG(ERROR) << "========== :";
+      auto da =
+        DoMatMul(ib, u,
+                 DoMatMul(ib, MatrixDiag(ib, ib->Cast(ib->ScalarToTensor(ib->TupleGetItem(dout, 0)), ib->GetDtype(a))),
+                          Adjoint(ib, v)));
+      return {da};
+    } else {
+      MS_LOG(ERROR) << "========== :";
+      auto da = DoMatMul(
+        ib, u, DoMatMul(ib, MatrixDiag(ib, ib->Cast(ib->TupleGetItem(dout, 0), ib->GetDtype(a))), Adjoint(ib, v)));
+      return {da};
+    }
+
+    // MS_LOG(ERROR) << "========== :";
+    // return {da};
   }
+  MS_LOG(ERROR) << "========== :";
   auto a_shape = ib->GetShape(a);
   if (a_shape.size() < 2) {
     MS_LOG_EXCEPTION << "For input a's ndim is not greater or equal to 2, which is invalid.";

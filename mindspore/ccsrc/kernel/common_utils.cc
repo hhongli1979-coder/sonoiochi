@@ -744,9 +744,11 @@ KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
   KernelAttr kernel_attr;
   for (auto tensor : inputs) {
+    // MS_LOG(ERROR) << "==========input tensor->dtype_id():" << tensor->dtype_id();
     (void)kernel_attr.AddInputAttr(tensor->dtype_id(), GetFormatFromEnumToStr(tensor->format()));
   }
   for (auto tensor : outputs) {
+    // MS_LOG(ERROR) << "==========output tensor->dtype_id():" << tensor->dtype_id();
     (void)kernel_attr.AddOutputAttr(tensor->dtype_id(), GetFormatFromEnumToStr(tensor->format()));
   }
   return kernel_attr;

@@ -42,6 +42,7 @@ std::string KernelModCache::GetKernelModKey(const std::string &op_name, const st
   for (const auto &input : inputs) {
     key += "_";
     key += std::to_string(input->dtype_id());
+    MS_LOG(ERROR) << "Type id " << TypeIdToString(input->dtype_id());
   }
   return key;
 }

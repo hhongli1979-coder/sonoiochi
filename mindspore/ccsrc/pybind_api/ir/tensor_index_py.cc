@@ -1265,7 +1265,9 @@ static inline py::object SetitemCopyView(std::vector<pynative::SliceOpInfoPtr> *
                                          const TypePtr &data_type, const py::handle &py_value) {
   auto cast_op_info = std::make_shared<pynative::SliceOpInfo>();
   cast_op_info->slice_op_name = prim::kPrimCast->name();
+  MS_LOG(ERROR) << "==========:";
   (void)cast_op_info->slice_index_inputs.emplace_back(std::make_shared<pynative::FastValue>(data_type->type_id()));
+  MS_LOG(ERROR) << "==========:";
   cast_op_info->data_indexs = {1};
   (void)slice_op_infos->emplace_back(cast_op_info);
 

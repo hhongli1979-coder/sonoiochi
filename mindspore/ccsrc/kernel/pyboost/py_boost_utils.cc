@@ -26,7 +26,7 @@
 #include "runtime/pynative/op_executor.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.h"
-#include "kernel/pyboost/ops/cast.h"
+#include "kernel/pyboost/auto_generate/cast.h"
 #include "mindspore/core/ops/array_ops.h"
 
 namespace mindspore {
@@ -104,7 +104,7 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
   auto &cache_helper = kernel::KernelModCache::GetInstance();
   const auto &key = cache_helper.GetKernelModKey(op_name, device_name, inputs);
   auto kernel_mod = cache_helper.GetKernelMod(key);
-  if (kernel_mod == nullptr) {
+  if (true) {
     kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     if (!kernel_mod->Init(prim, inputs, outputs)) {
@@ -322,6 +322,7 @@ void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, device::DeviceCon
   // KernelMod init
   auto kernel_mod = PyBoostUtils::CreateKernelMod(primitive, real_name, device_context, input_address_info.first,
                                                   output_address_info.first);
+  MS_LOG(ERROR) << "==========kernel_mod:" << kernel_mod;
   MS_EXCEPTION_IF_NULL(kernel_mod);
   // KernelMod resize
   if (kernel_mod->Resize(input_address_info.first, output_address_info.first) == kernel::KRET_RESIZE_FAILED) {
@@ -454,9 +455,10 @@ tensor::TensorPtr PyBoostUtils::CastTensor(const tensor::TensorPtr &tensor, cons
   if (tensor->Dtype()->type_id() == type_id) {
     return tensor;
   }
+  auto TypeId64 = std::make_shared<Int64Imm>(static_cast<int64_t>(type_id));
   const auto &cast_op = CREATE_PYBOOST_OP(Cast, device_target);
   cast_op->set_primitive(prim::kPrimCast);
-  return cast_op->Call(tensor, TypeIdToType(type_id));
+  return cast_op->Call(tensor, TypeId64);
 }
 
 std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor::TensorPtr> &tensors,

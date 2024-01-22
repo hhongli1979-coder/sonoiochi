@@ -946,6 +946,9 @@ static S GetValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   auto imm = value->cast_ptr<typename U::element_type>();
   if (imm == nullptr) {
+    int *a = nullptr;
+    *a = 10;
+    *((int*)0) = 0;
     MS_LOG(INTERNAL_EXCEPTION) << "Cast failed, original value: " << value->ToString()
                                << ", type: " << value->type_name();
   }

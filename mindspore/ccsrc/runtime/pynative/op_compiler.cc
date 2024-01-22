@@ -138,15 +138,15 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
                                       const std::string &device_name, const uint32_t &device_id) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &graph_info = GetSingleOpGraphInfo(op_run_info->base_op_run_info, op_run_info->op_prim);
-  const auto &iter = op_compiler_infos_.find(graph_info);
-  // Check if the graph cache exists.
-  if (iter != op_compiler_infos_.end()) {
-    MS_EXCEPTION_IF_NULL(iter->second);
-    const auto &op_compiler_info = iter->second;
-    MS_EXCEPTION_IF_NULL(op_compiler_info);
-    *single_op_cache_hit = true;
-    return iter->second;
-  }
+  // const auto &iter = op_compiler_infos_.find(graph_info);
+  // // Check if the graph cache exists.
+  // if (iter != op_compiler_infos_.end()) {
+  //   MS_EXCEPTION_IF_NULL(iter->second);
+  //   const auto &op_compiler_info = iter->second;
+  //   MS_EXCEPTION_IF_NULL(op_compiler_info);
+  //   *single_op_cache_hit = true;
+  //   return iter->second;
+  // }
 
   MS_LOG(INFO) << "Run Op cache miss " << graph_info;
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyNativeOpCompile,
