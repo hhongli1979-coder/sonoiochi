@@ -562,6 +562,9 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info->op_grad_info);
   for (size_t i = 0; i < op_run_info->input_size; i++) {
     op_run_info->op_grad_info->input_value[i] = StubNodeToValueInner(op_run_info->op_grad_info->input_value[i]);
+    if (!op_run_info->is_view_op) {
+      op_run_info->op_grad_info->input_value[i] = ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i]);
+    }
   }
 }
 
@@ -576,9 +579,53 @@ TensorPtr Common::StubNodeToTensor(const ValuePtr &v) {
   MS_LOG(EXCEPTION) << "It should be stub tensor, but got " << v->ToString();
 }
 
+ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (v->isa<tensor::Tensor>()) {
+    auto tensor = v->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->storage_info() == nullptr) {
+      return tensor;
+    }
+
+    return ConvertToContiguousTensor(tensor);
+  } else if (utils::isa<ValueSequence>(v)) {
+    const auto &value_seq = utils::cast<ValueSequencePtr>(v);
+    const auto &values = value_seq->value();
+    if (values.empty() || utils::isa<Scalar>(values[0])) {
+      return v;
+    }
+    ValuePtrList value_list;
+    (void)std::transform(values.begin(), values.end(), std::back_inserter(value_list),
+                         [](const ValuePtr &value) { return ConvertToContiguousValue(value); });
+    if (utils::isa<ValueTuple>(v)) {
+      return std::make_shared<ValueTuple>(value_list);
+    } else if (utils::isa<ValueList>(v)) {
+      return std::make_shared<ValueList>(value_list);
+    } else {
+      MS_LOG(EXCEPTION) << "Not support ValueSequence " << v->ToString();
+    }
+  } else {
+    return v;
+  }
+}
+
 tensor::TensorPtr Common::ConvertToContiguousTensor(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->storage_info() == nullptr) {
+  
+  // Tensor with storage info, need covert to contiguous in no-view op.
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  MS_EXCEPTION_IF_NULL(device_address);
+  const auto &device_target = device_address->device_name();
+
+  auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
+  return contiguous_op->Call(tensor);
+}
+
+TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous) {
+  const auto &tensor = StubNodeToTensor(v);
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (!need_contiguous || tensor->storage_info() == nullptr) {
     return tensor;
   }
 
@@ -591,14 +638,6 @@ tensor::TensorPtr Common::ConvertToContiguousTensor(const tensor::TensorPtr &ten
 
   auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
   return contiguous_op->Call(tensor);
-}
-
-TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous) {
-  const auto &tensor = StubNodeToTensor(v);
-  if (!need_contiguous) {
-    return tensor;
-  }
-  return ConvertToContiguousTensor(tensor);
 }
 
 std::optional<tensor::TensorPtr> Common::ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
