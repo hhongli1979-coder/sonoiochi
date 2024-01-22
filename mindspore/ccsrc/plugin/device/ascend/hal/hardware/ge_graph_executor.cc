@@ -810,7 +810,7 @@ void InlineSubGraph(const KernelGraphPtr &graph) {
       (void)mng->Replace(kernel_cnode, out);
     }
   }
-  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterInline(graph);
+  GEGraphOptimization::GetInstance().OptimizeGraphAfterInline(graph);
 #ifdef ENABLE_DUMP_IR
   if (save_graphs) {
     std::string file_name = "hwopt_d_after_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
@@ -895,7 +895,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     auto use_compile_cache = compile_cache_context.UseCompileCache();
     std::set<KernelGraphPtr> memo;
     GEGraphOptimization::GetInstance().OptimizeGEGraph(kg, &memo);
-    InlineSubGraph(graph);
+    InlineSubGraph(kg);
     if (use_compile_cache) {
       MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
       if (!BuildFakeGraph(kg)) {

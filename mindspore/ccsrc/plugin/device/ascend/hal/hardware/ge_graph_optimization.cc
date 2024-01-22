@@ -135,7 +135,7 @@ void GEGraphOptimization::GEMindIRPass(const KernelGraphPtr &graph, std::set<Ker
   }
 }
 
-void GEGraphOptimization::OptimizeACLGraphAfterInline(const KernelGraphPtr &graph) {
+void GEGraphOptimization::OptimizeGraphAfterInline(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Status record: start optimize acl graph after inline. graph id: " << graph->graph_id();
   // empty graph dont entry to backend
