@@ -39,6 +39,7 @@
 #include "runtime/pynative/graph_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "utils/log_adapter.h"
+#include "kernel/pyboost/op_register.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #endif
@@ -965,22 +966,30 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
     stream_id = device_context->device_res_manager_->GetCurrentStreamId();
   }
 
-  auto dispatch_contiguous_task = [stream_id, this](const tensor::TensorPtr &t) {
+  auto dispatch_contiguous_task = [stream_id, this](const tensor::TensorPtr &t) -> std::pair<tensor::TensorPtr, bool> {
     MS_EXCEPTION_IF_NULL(t);
     if (t->storage_info() == nullptr) {
-      return;
+      return std::make_pair(t, false);
     }
 
     GilReleaseWithCheck release_gil;
     MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << t->id();
 
-    RunContiguousTask(t, stream_id, false);
+    // Tensor with storage info, need covert to contiguous in no-view op.
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    MS_EXCEPTION_IF_NULL(device_address);
+    const auto &device_target = device_address->device_name();
+
+    auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
+    return std::make_pair(contiguous_op->Call(tensor), true);
   };
 
-  for (const auto &arg : args) {
+  for (const size_t i = 0; i < args.size(); i++) {
+    const auto &arg = args[i];
     if (utils::isa<tensor::TensorPtr>(arg)) {
       auto value = utils::cast<tensor::TensorPtr>(arg);
-      dispatch_contiguous_task(value);
+      auto [new_tensor, need_refresh_tensor] = dispatch_contiguous_task(value);
+      args[i] = new_tensor;
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -990,13 +999,21 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
       auto value_tuple = value->cast<ValueSequencePtr>();
       MS_EXCEPTION_IF_NULL(value_tuple);
       auto tuple_value = value_tuple->value();
-      for (const auto &v : tuple_value) {
+      bool need_refresh_tuple = false;
+      for (size_t i = 0; i < tuple_value.size(); i++) {
+        const auto &v = tuple_value[i];
         if (!v->isa<tensor::Tensor>()) {
           continue;
         }
-        auto t = v->cast<tensor::TensorPtr>();
-        dispatch_contiguous_task(t);
+        auto [new_tensor, need_refresh_tensor] = dispatch_contiguous_task(v->cast<tensor::TensorPtr>());
+        if (need_refresh_tensor) {
+          need_refresh_tuple = true;
+          tuple_value[i] = new_tensor;
+        }
       }
+
+      args[i] =
+        value->isa<ValueTuple>() ? std::make_shared<ValueTuple>(tuple_value) : std::make_shared<ValueList>(tuple_value);
     }
   }
 }

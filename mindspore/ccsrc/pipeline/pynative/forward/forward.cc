@@ -443,19 +443,19 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
   MS_LOG(DEBUG) << "End";
 }
 
-void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, const size_t &stream_id, bool enable_async) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->storage_info() == nullptr) {
-    return;
-  }
+// void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, const size_t &stream_id, bool enable_async) {
+//   MS_EXCEPTION_IF_NULL(tensor);
+//   if (tensor->storage_info() == nullptr) {
+//     return;
+//   }
 
-  MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << tensor->id();
-  MS_EXCEPTION_IF_NULL(tensor->device_address());
-  auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
-  MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  cur_mind_rt_backend->RunContiguousTask(tensor, stream_id, enable_async);
-}
+//   MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << tensor->id();
+//   MS_EXCEPTION_IF_NULL(tensor->device_address());
+//   auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+//   const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
+//   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
+//   cur_mind_rt_backend->RunContiguousTask(tensor, stream_id, enable_async);
+// }
 
 TypePtr InferTypeForViewComplex(const tensor::TensorPtr &tensor) {
   if (tensor->data_type() == kNumberTypeComplex64) {
@@ -540,7 +540,6 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
     return false;
   }
 
-  op_run_info->is_view_op = true;
   // Reuse SetInputAbstract, abs of inputs is need when requires_grad is true.
   InferOutputAbstract(op_run_info);
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
@@ -632,21 +631,31 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
 void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_LOG(DEBUG) << "RunOp name: " << op_run_info->base_op_run_info.op_name;
+#ifndef ENABLE_TEST
+  auto strides_calc_info =
+    ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
+  op_run_info->is_view_op = strides_calc_info.first.has_value();
+#endif
+
   // Convert StubNode to Tensor and no need to concern about input StubNode anymore in this thread.
   PyNativeAlgo::Common::StubNodeToValue(op_run_info);
   // 1.Set cast for inputs
   SetCastForInputs(op_run_info);
 
 #ifndef ENABLE_TEST
-  auto strides_calc_info =
-    ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
   // Ascend Op not support, We will remove it next week;
-  if (strides_calc_info.first.has_value() &&
+  if (op_run_info->is_view_op &&
       ProcessViewOp(op_run_info, strides_calc_info.first.value(), strides_calc_info.second)) {
     return;
   }
 #endif
-  op_run_info->is_view_op = false;
+
+  if (op_run_info->is_view_op) {
+    // Some special inputs cannot run view op, so need continuous inputs firstly, and set flag to false.
+    op_run_info->op_grad_info->input_value[i] =
+      PyNativeAlgo::Common::ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i]);
+    op_run_info->is_view_op = false;
+  }
 
   // Infer output abstract
   InferOutputAbstract(op_run_info);
@@ -1080,27 +1089,15 @@ void ForwardExecutor::CreateInputAddressForViewOp(DeviceContext *device_context,
   cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, false);
 }
 
-void ForwardExecutor::RefreshTensorContiguous(const tensor::TensorPtr &tensor, const size_t &stream_id) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->storage_info() == nullptr) {
-    return;
-  }
+// void ForwardExecutor::RunContiguousTaskForTensor(const tensor::TensorPtr &tensor, const size_t &stream_id) {
+//   MS_EXCEPTION_IF_NULL(tensor);
+//   if (tensor->storage_info() == nullptr) {
+//     return;
+//   }
 
-  // Gil might be release  by ACL, so release here to reduce conflict
-  GilReleaseWithCheck release_gil;
-
-  RunContiguousTask(tensor, stream_id, false);
-}
-
-void ForwardExecutor::RunContiguousTaskForTensor(const tensor::TensorPtr &tensor, const size_t &stream_id) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  if (tensor->storage_info() == nullptr) {
-    return;
-  }
-
-  GilReleaseWithCheck release_gil;
-  RunContiguousTask(tensor, stream_id, !ScopedFallbackRunning::on() && enable_async());
-}
+//   GilReleaseWithCheck release_gil;
+//   RunContiguousTask(tensor, stream_id, !ScopedFallbackRunning::on() && enable_async());
+// }
 
 device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceSyncPtr &device_address,
                                                                    const TensorStorageInfoPtr &storage_info) {
@@ -1135,7 +1132,6 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
     if (!value->isa<tensor::Tensor>()) {
       continue;
     }
-    RefreshTensorContiguous(value->cast<tensor::TensorPtr>(), op_run_info->base_op_run_info.stream_id);
   }
 }
 
