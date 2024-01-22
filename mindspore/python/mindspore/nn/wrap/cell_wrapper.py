@@ -28,6 +28,8 @@ from mindspore import _checkparam as validator
 from mindspore import ops, nn
 from mindspore.common import dtype as mstype
 from mindspore.common.parameter import Parameter, ParameterTuple
+from mindspore.common.tensor import Tensor
+from mindspore.common.initializer import initializer
 from mindspore.ops.primitive import _primexpr
 from mindspore.ops import composite as C
 from mindspore.ops import functional as F
@@ -392,15 +394,10 @@ class TrainOneStepCell(Cell):
         self.return_grad = return_grad
         if return_grad:
             self.weights_name = [i.name for i in self.optimizer.parameters]
-        self._enable_npu_silent_detect, self._enable_npu_silent_recovery = self._get_silent_check_level()
-        self._silent_check_index = self._get_silent_check_index()
-        self.allreduce = P.AllReduce()
-
-        self._rank_id = _get_global_rank()
+        self._init_silent_detect()
         self.reducer_flag = False
         self.grad_reducer = nn.Identity()
         self.parallel_mode = _get_parallel_mode()
-        self.is_distributed = (self.parallel_mode != ParallelMode.STAND_ALONE)
         self.reducer_flag = self.parallel_mode in (ParallelMode.DATA_PARALLEL, ParallelMode.HYBRID_PARALLEL) or \
                             _is_pynative_parallel()
         if self.reducer_flag:
@@ -420,8 +417,38 @@ class TrainOneStepCell(Cell):
             self.grad_reducer = DistributedGradReducer(self.weights, self.mean, self.degree, group=group)
         self._get_attr_from_cell(network)
 
+    def _init_silent_detect(self):
+        """
+        Init silent detect.
+        """
+        self._enable_npu_silent_detect = os.environ.get('NPU_DETECT') == "1"
+        self._enable_npu_silent_recovery = os.environ.get('NPU_RECOVERY') == "1"
+
+        if not self._enable_npu_silent_detect:
+            self._enable_npu_silent_recovery = False
+            return
+
+        self.allreduce = P.AllReduce()
+        parallel_mode = _get_parallel_mode()
+        self._is_distributed = (parallel_mode != ParallelMode.STAND_ALONE)
+        self._rank_id = _get_global_rank()
+        self._silent_check_index = self._get_silent_check_index()
+        idx_len = len(self._silent_check_index)
+        _silent_init_minv, _silent_init_maxv = 1.0e30, -1.0e30
+        self._silent_features_min = Parameter(Tensor(
+            [_silent_init_minv] * idx_len, dtype=mstype.float32), requires_grad=False)
+        self._silent_features_max = Parameter(Tensor(
+            [_silent_init_maxv] * idx_len, dtype=mstype.float32), requires_grad=False)
+        self._silent_features_pre = Parameter(initializer(
+            'zeros', idx_len, mstype.float32), requires_grad=False)
+        self._silent_features = Parameter(initializer(
+            'zeros', idx_len, mstype.float32), requires_grad=False)
+        self._silent_sensitivity_thresh = 100000
+        self._silent_sensitivity_coeff = 1000000
+        self._silent_min_sev_step = 6
+        self._silent_check_steps = Parameter(Tensor([0]))
+
     def construct(self, *inputs):
-        print("enter construct ", self._silent_check_level)
         if not self.sense_flag:
             return self._no_sens_impl(*inputs)
         loss = self.network(*inputs)
@@ -449,12 +476,6 @@ class TrainOneStepCell(Cell):
             return loss, self._get_grad_name(grads)
         return loss
 
-    def _get_silent_check_level(self):
-        """Get sdc level"""
-        npu_detect = os.environ.get('NPU_DETECT', 0)
-        npu_recovery = os.environ.get('NPU_RECOVERY', 0)
-        return npu_detect, npu_recovery
-
     def _get_silent_check_index(self):
         """
         Get silent check index
@@ -480,20 +501,32 @@ class TrainOneStepCell(Cell):
         """
         if not self._enable_npu_silent_detect:
             return False
-        features = [ops.max(grads[idx]) for idx in index]
+        feature_list = []
+        for i in index:
+            feature = ops.reshape(ops.norm(grads[i]), (1,))
+            feature_list.append(feature)
+        features = ops.concat(feature_list)
         status = self._silent_check(features)
-        if status != 0:
+        if status:
             print(f"[Silent Fault]: A silent fault occurs on rank {self._rank_id}.")
-        if self.is_distributed:
-            status = self.allreduce(status.int())
-        if status != 0:
-            print("[Silent Fault]: A silent fault occurs in the current step, and the update is automatically skipped.")
-        return status.bool()
+        if self._is_distributed:
+            status = self.allreduce(status.int()).bool()
+        if status:
+            print(
+                "[Silent Fault]: A silent fault occurs in the current step, and the update is automatically skipped.")
+        return status
 
-    def _silent_check(self, features):
-        for feature in features:
-            print(feature)
-        return ops.randn((1,)) > 0.5
+    def _update_silent_params(self, features):
+        """
+        Update silent params
+        """
+        self._silent_check_steps = ops.add(
+            self._silent_check_steps, Tensor([1]))
+        self._silent_features_max = ops.maximum(
+            self._silent_features_max, features)
+        self._silent_features_min = ops.minimum(
+            self._silent_features_min, features)
+        self._silent_features_pre = features
 
     def _get_grad_name(self, grads):
         """
@@ -504,6 +537,24 @@ class TrainOneStepCell(Cell):
             grad_with_param_name[self.weights_name[index]] = value
         return grad_with_param_name
 
+    def _silent_check(self, features):
+        x = ops.any(ops.isinf(features))
+        y = ops.any(ops.isnan(features))
+        ret = ops.logical_or(x, y)
+        x = ops.any(ops.greater(features, self._silent_sensitivity_thresh))
+        ret = ops.logical_or(ret, x)
+
+        y = ops.greater(self._silent_check_steps, self._silent_min_sev_step)
+        coeff = (self._silent_features_max - self._silent_features_min) / 2
+        thresh = self._silent_sensitivity_coeff * coeff
+        x = features - self._silent_features_pre
+        x = ops.any(ops.greater(x, thresh))
+        x = ops.logical_and(y, x)
+        ret = ops.logical_or(ret, x)
+        if not ret:
+            self._update_silent_params(features)
+
+        return ret
 
 class GetNextSingleOp(Cell):
     """
