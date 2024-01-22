@@ -249,12 +249,13 @@ bool PipelineTransformer::NeedGrad(const CNodePtr &cnode) {
 }
 
 bool PipelineTransformer::LabelParameterStart(const FuncGraphPtr &graph) {
+  MS_LOG(WARNING) << "lable parameter start graph: " << graph->ToString();
   auto orders = graph->GetOrderedCnodes();
   for (auto node = orders.cbegin(); node != orders.cend(); ++node) {
     auto cnode = (*node)->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     auto stage_info = cnode->user_data<NodeStageInfo>();
-    if (stage_info != nullptr && stage_info->stage() > 0) {
+    if (stage_info == nullptr || stage_info->stage() != 0) {
       continue;
     }
     if (IsValueNode<FuncGraph>(cnode->input(0))) {
@@ -265,6 +266,7 @@ bool PipelineTransformer::LabelParameterStart(const FuncGraphPtr &graph) {
         continue;
       }
     }
+    MS_LOG(WARNING) << "lable parameter start node: " << cnode->DebugString();
     if (!IsPipelineCareNode(cnode)) {
       continue;
     }
@@ -272,12 +274,15 @@ bool PipelineTransformer::LabelParameterStart(const FuncGraphPtr &graph) {
       auto prim = GetCNodePrimitive(cnode);
       if (enable_share_cell_) {
         (void)prim->AddAttr(PARAMETER_START_SHARE_CELL, MakeValue(0));
+        MS_LOG(WARNING) << "lable parameter start node: " << cnode->DebugString() << ", fullname: " << cnode->fullname_with_scope();
       } else {
         (void)prim->AddAttr(PARAMETER_START, MakeValue(0));
+        MS_LOG(WARNING) << "lable parameter start node: " << cnode->DebugString() << ", fullname: " << cnode->fullname_with_scope();
       }
       return true;
     }
   }
+  MS_LOG(WARNING) << "lable parameter start graph: " << graph->ToString() << ", return false";
   return false;
 }
 
@@ -330,11 +335,13 @@ size_t MicroSize(const AnfNodeIndexSet &input_node_users) {
 }
 
 void PipelineTransformer::LabelMicroBatch() {
+  MS_LOG(WARNING) << "Label micro batch begin. ";
   if (!is_train_) {
     return;
   }
   auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
   MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(WARNING) << "Lable micro batch Label parameter start. ";
   if (!LabelParameterStart(graph)) {
     MS_LOG(EXCEPTION) << "Stage 0 should has at least 1 parameter. but got none. "
                       << "One possible cause is that the @lazy_inline decorator is misplaced.";
@@ -368,6 +375,7 @@ void PipelineTransformer::LabelMicroBatch() {
       }
     }
   }
+  MS_LOG(WARNING) << "Label micro batch end. ";
 }
 
 void PipelineTransformer::CreateForwardGroup() {
@@ -440,9 +448,11 @@ void PipelineTransformer::Coloring() {
         for (auto &user_pair : node_users) {
           auto user_node = user_pair.first->cast<CNodePtr>();
           user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(graph->stage()));
+          MS_LOG(WARNING) << "The node: " << user_node->DebugString() << ", stage is " << graph->stage();
           auto user_node_graph = user_node->func_graph();
           if (graph->stage() == stage_ && user_node_graph->stage() == -1) {
             user_node_graph->set_stage(graph->stage());
+            MS_LOG(WARNING) << "The graph: " << user_node_graph->ToString() << ", stage is " << graph->stage();
             need_coloring = true;
           }
         }
@@ -474,6 +484,7 @@ void PipelineTransformer::BroadCastColoring() {
         auto user_stage_info = user_node->user_data<NodeStageInfo>();
         if (user_stage_info == nullptr) {
           user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(stage));
+          MS_LOG(WARNING) << "The node: " << user_node->DebugString() << ", stage is " << stage;
           need_coloring = true;
           continue;
         }
@@ -484,9 +495,27 @@ void PipelineTransformer::BroadCastColoring() {
                               << " is larger than NextNode's stage:" << user_node_stage;
           }
           user_node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(stage));
+          MS_LOG(WARNING) << "The node: " << user_node->DebugString() << ", stage is " << stage;
           need_coloring = true;
         }
       }
+    }
+  }
+  for (auto &fg : manager_->func_graphs()) {
+    auto stage = fg->stage();
+    if (stage < 0) {
+      continue;
+    }
+    if (fg == root_ || fg == main_graph_ || fg == shared_cell_)  {
+      continue;
+    }
+    auto all_nodes = fg->nodes();
+    for (auto node : all_nodes) {
+      if (node->user_data<NodeStageInfo>() != nullptr) {
+        continue;
+      }
+      node->set_user_data<NodeStageInfo>(std::make_shared<NodeStageInfo>(stage));
+      MS_LOG(WARNING) << "The node: " << node->DebugString() << ", stage is " << stage;
     }
   }
 }

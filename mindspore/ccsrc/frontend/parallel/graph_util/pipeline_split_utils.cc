@@ -206,7 +206,7 @@ static FuncGraphPtr FindGradGraph(const FuncGraphPtr &root) {
       return grad_graph;
     }
   }
-  MS_LOG(EXCEPTION) << "Stage0: The grad graph has not been found in lazy inline mode.";
+  MS_LOG(EXCEPTION) << "Stage0: The grad graph has not been found in lazy inline mode. the func graph is " << root->ToString();
   return nullptr;
 }
 
