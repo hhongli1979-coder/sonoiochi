@@ -57,18 +57,33 @@ int InternalKernelMod::Build(const std::vector<KernelTensor *> &inputs, const st
   return 0;
 }
 
+std::string InternalKernelMod::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
+                                                 const std::vector<KernelTensor *> &outputs) {
+  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, primitive_, inputs);
+}
+
+void InternalKernelMod::SetTilingInfo(const std::string &key) {
+  size_t tiling_size = impl_->GetTilingBufSize();
+  auto tiling_func = [this](internal::HostRawBuf &host_buf, internal::RunInfo &run_info) {
+    auto ret = this->impl_->Tiling(host_buf);
+    this->impl_->GetRunInfo().CopyTo(run_info);
+    return ret;
+  };
+  tiling_info_ = TilingCacheMgr::GetInstance().GetOrCreateTilingInfo(key, tiling_func, tiling_size);
+  impl_->SetRunInfo(tiling_info_.run_info_);
+  impl_->SetDeviceTilingBuf(tiling_info_.device_buf_);
+}
+
 bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   SetInOutIdx();
   inputs_.resize(inputsIdxMap_.size());
-  for (size_t i = 0; i < inputs_.size(); ++i) {
-    inputs_[i] = new internal::Tensor();
-  }
-  // std::fill(inputs_.begin(), inputs_.end(), new internal::Tensor());
+  std::generate(inputs_.begin(), inputs_.end(), []() { return new internal::Tensor(); });
+
   outputs_.resize(outputsIdxMap_.size());
-  for (size_t i = 0; i < outputs_.size(); ++i) {
-    outputs_[i] = new internal::Tensor();
-  }
-  // std::fill(outputs_.begin(), outputs_.end(), new internal::Tensor());
+  std::generate(outputs_.begin(), outputs_.end(), []() { return new internal::Tensor(); });
+
+  tiling_info_.device_buf_.size_ = 0;
+  tiling_info_.device_buf_.addr_ = nullptr;
   return true;
 }
 
@@ -90,29 +105,13 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   for (size_t i = 0; i < inputs_.size(); ++i) {
     input_shapes[i] = inputs_[i]->desc.dims;
   }
-  impl_->InferShape(input_shapes, output_shapes);
-
-  auto tiling_size = impl_->GetTilingBufSize();
-  internal::HostRawBuf host_tiling_buf;
-  host_tiling_buf.addr_ = malloc(tiling_size);
-  host_tiling_buf.size_ = tiling_size;
-
-  ret = impl_->Tiling(host_tiling_buf);
+  ret = impl_->InferShape(input_shapes, output_shapes);
   if (ret != 0) {
-    MS_LOG(ERROR) << "op " << op_type_ << " tiling failed";
+    MS_LOG(ERROR) << "op " << op_type_ << " infer shape failed";
     return KRET_RESIZE_FAILED;
   }
-
-  // allocate device tiling buf
-  device_tiling_buf_.size_ = tiling_size;
-  ret = aclrtMalloc(&device_tiling_buf_.addr_, tiling_size, ACL_MEM_MALLOC_HUGE_FIRST);
-  if (ret != 0) {
-    MS_LOG(ERROR) << "op " << op_type_ << " alloc device tiling buf failed";
-    return KRET_RESIZE_FAILED;
-  }
-  ret = aclrtMemcpy(device_tiling_buf_.addr_, device_tiling_buf_.size_, host_tiling_buf.addr_, host_tiling_buf.size_,
-                    ACL_MEMCPY_HOST_TO_DEVICE);
-
+  std::string key = GenTilingCacheKey(inputs, outputs);
+  SetTilingInfo(key);
   // update workspace_size list
   auto workspace_size_list = impl_->GetWorkSpaceSize();
   workspace_size_list_.resize(workspace_size_list.size());
@@ -130,7 +129,6 @@ bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
   }
   impl_->SetInputs(inputs_);
   impl_->SetStream(stream_ptr);
-  impl_->SetDeviceTilingBuf(device_tiling_buf_);
   std::vector<internal::DeviceRawBuf> ws_raw_bufs(workspace.size());
   for (size_t i = 0; i < workspace.size(); ++i) {
     ws_raw_bufs[i] = InternalKernelUtils::ToDeviceRawBuf(workspace[i]);
