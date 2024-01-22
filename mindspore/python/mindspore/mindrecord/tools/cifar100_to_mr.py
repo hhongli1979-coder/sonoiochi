@@ -26,10 +26,6 @@ from ..common.exceptions import PathNotExistsError
 from ..filewriter import FileWriter
 from ..shardutils import check_filename, ExceptionThread, SUCCESS, FAILED
 
-try:
-    cv_import = import_module("cv2")
-except ModuleNotFoundError:
-    cv_import = None
 
 __all__ = ['Cifar100ToMR']
 
@@ -57,6 +53,11 @@ class Cifar100ToMR:
     """
 
     def __init__(self, source, destination):
+        try:
+            self.cv_import = import_module("cv2")
+        except ModuleNotFoundError:
+            raise ModuleNotFoundError("opencv-python module not found, please use pip install it.")
+
         check_filename(source)
         self.source = source
 
@@ -100,8 +101,8 @@ class Cifar100ToMR:
         test_coarse_labels = cifar100_data.Test.coarse_labels
         logger.info("test images coarse label: {}".format(coarse_labels.shape))
 
-        data_list = _construct_raw_data(images, fine_labels, coarse_labels)
-        test_data_list = _construct_raw_data(test_images, test_fine_labels, test_coarse_labels)
+        data_list = _construct_raw_data(self.cv_import, images, fine_labels, coarse_labels)
+        test_data_list = _construct_raw_data(self.cv_import, test_images, test_fine_labels, test_coarse_labels)
 
         if _generate_mindrecord(self.destination, data_list, fields, "img_train") != SUCCESS:
             return FAILED
@@ -143,7 +144,7 @@ class Cifar100ToMR:
         return t.res
 
 
-def _construct_raw_data(images, fine_labels, coarse_labels):
+def _construct_raw_data(cv_import, images, fine_labels, coarse_labels):
     """
     Construct raw data from cifar100 data.
 
