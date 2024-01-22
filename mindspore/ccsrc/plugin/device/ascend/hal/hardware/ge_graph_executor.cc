@@ -22,6 +22,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include "mindspore/core/ops/framework_ops.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
 #include "include/common/utils/utils.h"
@@ -778,6 +779,47 @@ void GeGraphExecutor::PreprocessBeforeRun(const KernelGraphPtr &graph) {
   }
 }
 
+namespace {
+void InlineSubGraph(const KernelGraphPtr &graph) {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+#ifdef ENABLE_DUMP_IR
+  bool save_graphs = context_ptr->CanDump(kIntroductory);
+  if (save_graphs) {
+    std::string file_name = "hwopt_d_before_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph, true, kWholeStack);
+  }
+#endif
+  auto kernel_cnodes = graph->execution_order();
+  for (auto &kernel_cnode : kernel_cnodes) {
+    MS_EXCEPTION_IF_NULL(kernel_cnode);
+    if (common::AnfAlgo::CheckPrimitiveType(kernel_cnode, prim::kPrimCallInline)) {
+      auto sub_graph = common::AnfAlgo::GetNodeAttr<KernelGraphPtr>(kernel_cnode, kAttrKernelGraph);
+      MS_EXCEPTION_IF_NULL(sub_graph);
+      MS_LOG(INFO) << "InlineSubGraph: " << kernel_cnode->fullname_with_scope()
+                   << ", sub graph: " << sub_graph->graph_id() << ", need inline: " << sub_graph->need_inline();
+      auto main_graph = kernel_cnode->func_graph();
+      MS_EXCEPTION_IF_NULL(main_graph);
+      auto mng = main_graph->manager();
+      auto kernel_info = dynamic_cast<device::KernelInfo *>(kernel_cnode->kernel_info());
+      MS_EXCEPTION_IF_NULL(kernel_info);
+      AnfNodePtrList inp(kernel_cnode->inputs().begin() + 1, kernel_cnode->inputs().end());
+      const auto &ref_map = sub_graph->GetRefMap();
+      auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(),
+                                                   kernel_info->graph_id(), ref_map, graph);
+      (void)mng->Replace(kernel_cnode, out);
+    }
+  }
+  GEGraphOptimization::GetInstance().OptimizeACLGraphAfterInline(graph);
+#ifdef ENABLE_DUMP_IR
+  if (save_graphs) {
+    std::string file_name = "hwopt_d_after_inline_graph_" + std::to_string(graph->graph_id()) + ".ir";
+    DumpIR(file_name, graph, true, kWholeStack);
+  }
+#endif
+}
+}
+
 bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
                                    const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
@@ -788,6 +830,7 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
   const auto &tensor_order_map = GetParams(graph, &origin_shape);
   std::set<KernelGraphPtr> memo;
   GEGraphOptimization::GetInstance().OptimizeGEGraph(graph, &memo);
+  InlineSubGraph(graph);
   if (use_compile_cache) {
     MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
     if (!BuildFakeGraph(graph)) {
@@ -852,6 +895,7 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     auto use_compile_cache = compile_cache_context.UseCompileCache();
     std::set<KernelGraphPtr> memo;
     GEGraphOptimization::GetInstance().OptimizeGEGraph(kg, &memo);
+    InlineSubGraph(graph);
     if (use_compile_cache) {
       MS_LOG(INFO) << "Use ge compile cache, and skip specific optimization and ge_adapter execution";
       if (!BuildFakeGraph(kg)) {

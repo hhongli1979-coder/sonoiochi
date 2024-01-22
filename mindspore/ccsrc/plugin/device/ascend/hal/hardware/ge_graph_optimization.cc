@@ -134,6 +134,20 @@ void GEGraphOptimization::GEMindIRPass(const KernelGraphPtr &graph, std::set<Ker
     GEMindIRPass(child_graph.lock(), memo);
   }
 }
+
+void GEGraphOptimization::OptimizeACLGraphAfterInline(const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_LOG(DEBUG) << "Status record: start optimize acl graph after inline. graph id: " << graph->graph_id();
+  // empty graph dont entry to backend
+  if (graph->execution_order().empty()) {
+    MS_LOG(DEBUG) << graph->ToString() << " is empty graph.";
+    AnfAlgo::InsertMakeTupleForOutput(NOT_NULL(graph));
+    graph->set_executable(false);
+    MS_LOG(DEBUG) << "Status record: end optimize acl graph after inline. graph id: " << graph->graph_id();
+  }
+  opt::GEAfterInlineOptimize(graph);
+  MS_LOG(DEBUG) << "Status record: end optimize acl graph after inline. graph id: " << graph->graph_id();
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

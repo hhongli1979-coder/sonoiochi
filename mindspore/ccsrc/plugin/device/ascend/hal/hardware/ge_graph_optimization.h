@@ -35,6 +35,7 @@ class GEGraphOptimization {
   void OptimizeACLGraphAfterKernelSelect(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo);
   void UnifyMindIR(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo);
   void GEMindIRPass(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) const;
+  void OptimizeACLGraphAfterInline(const KernelGraphPtr &graph);
 
  private:
   GEGraphOptimization() {}

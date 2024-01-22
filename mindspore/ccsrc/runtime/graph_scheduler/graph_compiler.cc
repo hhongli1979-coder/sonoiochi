@@ -628,6 +628,8 @@ KernelGraphPtr GraphCompiler::ConstructKernelGraphForGraphRunMode(const FuncGrap
   auto device_target = device_context->GetDeviceType();
   KernelGraphPtr root_graph = session_->ConstructKernelGraph(func_graph, all_graphs, device_target);
   MS_EXCEPTION_IF_NULL(root_graph);
+  root_graph->SetExecOrderByDefault();
+  root_graph->UpdateChildGraphOrder();
   for (const auto &graph : *all_graphs) {
     MS_EXCEPTION_IF_NULL(graph);
     MS_LOG(INFO) << "Set root graph for graph: " << graph->graph_id() << " to: " << root_graph->graph_id() << ".";
