@@ -175,6 +175,26 @@ AnfNodePtr EliminateUpdateStateWithDepend(const CNodePtr &update_state) {
     MS_LOG(EXCEPTION) << "The Depend node has wrong inputs. " << depend->DebugString();
   }
   auto depend_input = depend->input(kInputIndex);
+  // Convert:
+  //    x1 = Depend(x, u0)    // if the first input of Depend only has one user (the depend node), can not eliminate.
+  //    u1 = UpdateState(u', x1)
+  //    out = x_user(x1)      // x_user does not exist
+  //    u2 = u_user(u1)
+  // To:
+  //    out = x_user(x)
+  //    u2 = u_user(u0)
+  auto &node_users = mgr->node_users();
+  auto depend_iter = node_users.find(depend);
+  if (depend_iter == node_users.end()) {
+    return nullptr;
+  }
+  auto &depend_users = depend_iter->second;
+  // If the input of depend is MakeTuple, and the user of MakeTuple only has the depend node,
+  // the MakeTuple node can be eliminate.
+  if (depend_users.size() <= 1 && !IsPrimitiveCNode(depend_input, prim::kPrimMakeTuple)) {
+    return nullptr;
+  }
+
   (void)mgr->Replace(depend, depend_input);
   // Replace UpdateState node with the input monad of Depend.
   return input_monad;
