@@ -79,6 +79,7 @@ def test_concat_forward(mode):
     assert np.allclose(out.asnumpy(), expect)
 
 
+
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
