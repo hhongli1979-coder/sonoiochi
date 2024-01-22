@@ -82,10 +82,30 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
   return handler;
 }
 
+inline std::vector<std::string> GetCustomOppPaths() {
+  static std::vector<std::string> paths;
+  static bool custom_paths_initialized = false;
+
+  if (!custom_paths_initialized) {
+    std::string cust_paths = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
+    std::istringstream path_stream(cust_paths);
+    std::string path;
+    while (std::getline(path_stream, path, ':')) {
+      if (!path.empty()) {
+        paths.push_back(path);
+      }
+    }
+    custom_paths_initialized = true;
+  }
+
+  return paths;
+}
+
 inline void *GetOpApiFunc(const char *api_name) {
-  static auto cust_path = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
-  if (!cust_path.empty()) {
-    auto cust_lib_path = cust_path + GetCustOpApiLibName();
+  auto cust_paths = GetCustomOppPaths();
+
+  for (const auto &path : cust_paths) {
+    auto cust_lib_path = path + GetCustOpApiLibName();
     static auto cust_handler = GetOpApiLibHandler(cust_lib_path);
     if (cust_handler != nullptr) {
       auto cust_func = GetOpApiFuncFromLib(cust_handler, cust_lib_path.c_str(), api_name);
