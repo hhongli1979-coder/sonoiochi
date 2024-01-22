@@ -241,6 +241,7 @@ class DfGraphConvertor {
   void ConvertHcclNode(const CNodePtr &node);
   void ConvertAllToAllv(const CNodePtr &node);
   void ConvertUniformReal(const CNodePtr &node);
+  void ConvertUpdateState(const CNodePtr &node);
   void AddCommAttrForHcclNode(const CNodePtr &node, const OperatorPtr &converted_op) const;
   void ConvertOCRRecPreHandle(const CNodePtr &node);
   void ConvertConv2D(const CNodePtr &node);
@@ -320,6 +321,7 @@ class DfGraphConvertor {
   void BuildInitDataGraph(const std::string &name);
   bool IsConstantOp(const OperatorPtr &op) const;
   void JudgeParamTransType(const bool &node_will_update, bool *as_ref_data, bool *as_constant) const;
+  void AddInputAttrsForESNode(const CNodePtr &node, const AnfNodePtr &input);
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   FuncGraphManagerPtr graph_manager_{nullptr};
