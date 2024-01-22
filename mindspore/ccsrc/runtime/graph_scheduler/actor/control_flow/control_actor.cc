@@ -558,6 +558,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
     const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
       tuple_shape, tuple_type, nullptr, nullptr, 0, kOpFormat_DEFAULT, TypeId::kNumberTypeInt64, ShapeVector(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    MS_LOG(ERROR) << "Create device address without setting stream id.";
     const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->set_dynamic_ref_count(0);

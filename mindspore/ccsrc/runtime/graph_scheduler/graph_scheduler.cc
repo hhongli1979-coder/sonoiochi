@@ -1574,7 +1574,7 @@ void GraphScheduler::LinkDataArrowInNonSinkMode(const KernelGraphPtr &graph,
   }
 
   // Link the control arrows for allreduce kernel by the send/recv nodes in the kernel graph.
-  LinkControlArrowBySendRecvNodes(graph);
+  // LinkControlArrowBySendRecvNodes(graph);
 }
 
 void GraphScheduler::LinkDataArrow(AbstractActor *const to_actor, const GraphCompilerInfo &graph_compiler_info,
