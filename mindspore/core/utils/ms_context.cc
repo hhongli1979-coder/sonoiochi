@@ -489,7 +489,7 @@ bool MsContext::CheckIsKByK() const {
   if (iter != jit_config.end()) {
     jit_level = iter->second;
   }
-  MS_LOG(INFO) << "The jit level is: " << jit_level;
+  // MS_LOG(INFO) << "The jit level is: " << jit_level;
 
   if (get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
     MS_LOG(INFO) << "Enable kbyk executor mode by mem offload.";
@@ -508,7 +508,7 @@ bool MsContext::CheckIsKByK() const {
 
   if (mode == kGraphMode) {
     if (common::GetEnv("GRAPH_OP_RUN") == "1" || jit_level == "O0") {
-      MS_LOG(INFO) << "The graph mode enable kbyk executor mode by GRAPH_OP_RUN or JitLevelO0.";
+      // MS_LOG(INFO) << "The graph mode enable kbyk executor mode by GRAPH_OP_RUN or JitLevelO0.";
       return true;
     }
     MS_LOG(INFO) << "The graph mode enable ge executor mode.";

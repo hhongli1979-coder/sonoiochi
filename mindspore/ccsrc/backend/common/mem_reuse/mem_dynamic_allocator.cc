@@ -62,7 +62,10 @@ DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
                                                    uint32_t stream_id) {
   if (stream_id == UINT32_MAX) {
-    MS_LOG(DEBUG) << "Rewrite stream id from INT32 MAX to 0.";
+    MS_LOG(INFO) << "Rewrite stream id from INT32 MAX to 0.";
+    stream_id = kDefaultStreamIndex;
+  }
+  if (common::GetEnv("ms_enable_single_stream") == "1") {
     stream_id = kDefaultStreamIndex;
   }
   size_t align_size = AlignMemorySize(size);
@@ -90,16 +93,17 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   if (IsMemoryPoolRecycle()) {
     (void)mem_bufs_.insert(device_addr);
   }
-  MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
-                << ", stream id: " << stream_id << ", address:" << device_addr << ", size:" << size
-                << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
-                << "B, in used mem:" << TotalUsedMemStatistics()
-                << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
+  MS_LOG(INFO) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
+               << ", stream id: " << stream_id << ", address:" << device_addr << ", size:" << size
+               << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
+               << "B, in used mem:" << TotalUsedMemStatistics()
+               << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
   return device_addr;
 }
 
 std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const std::vector<size_t> &size_list,
                                                                           uint32_t stream_id) {
+  MS_LOG(INFO) << "Alloc continuous tensor mem, stream id : " << stream_id;
   std::vector<DeviceMemPtr> device_addr_list;
   size_t total_size = std::accumulate(size_list.begin(), size_list.end(), IntToSize(0));
   // Pre-alloc the one whole piece memory.

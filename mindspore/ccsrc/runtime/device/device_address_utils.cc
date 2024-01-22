@@ -641,8 +641,8 @@ vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateGraphOutputDeviceAddr
       address_size, output_format, output_type, shape, device_context->device_context_key().device_name_,
       device_context->device_context_key().device_id_, cache_output_address->user_data());
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-    MS_LOG(DEBUG) << "Create addr for node:" << common::AnfAlgo::GetNodeDebugString(output_node)
-                  << " addr:" << device_address;
+    MS_LOG(INFO) << "[multi stream] Create addr for node:" << common::AnfAlgo::GetNodeDebugString(output_node)
+                 << " addr:" << device_address;
     output_address_list.push_back(device_address);
     edge->address_ = device_address;
   }
