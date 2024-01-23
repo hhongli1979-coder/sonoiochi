@@ -243,6 +243,13 @@ bool MsContext::set_ascend_soc_version(const std::string &soc_version) {
 
 std::string MsContext::ascend_soc_version() const { return ascend_soc_version_; }
 
+void MsContext::set_ascend_detail_soc_version(const std::string &soc_version) {
+  ascend_detail_soc_version_ = soc_version;
+}
+
+std::string MsContext::ascend_detail_soc_version() const { return ascend_detail_soc_version_; }
+
+
 bool MsContext::enable_dump_ir() const {
 #ifdef ENABLE_DUMP_IR
   return true;

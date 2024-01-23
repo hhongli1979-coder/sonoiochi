@@ -486,6 +486,8 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
   }
   auto builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
   MS_EXCEPTION_IF_NULL(builder);
+  auto processor = kernel_type == AICPU_KERNEL ? kernel::Processor::AICPU : kernel::Processor::AICORE;
+  builder->SetProcessor(processor);
   builder->SetKernelType(kernel_type);
   builder->SetInputsFormat(input_formats);
   builder->SetInputsDeviceType(input_types);
