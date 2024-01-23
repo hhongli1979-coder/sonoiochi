@@ -105,6 +105,7 @@ kernel::KernelModPtr PyBoostUtils::CreateKernelMod(const PrimitivePtr &prim, con
   const auto &key = cache_helper.GetKernelModKey(op_name, device_name, inputs);
   auto kernel_mod = cache_helper.GetKernelMod(key);
   if (kernel_mod == nullptr) {
+    MS_LOG(INFO) << "Kernel cache miss, key " << key;
     kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     if (!kernel_mod->Init(prim, inputs, outputs)) {
