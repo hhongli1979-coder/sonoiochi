@@ -137,6 +137,8 @@ DeviceSyncPtr PyBoostUtils::ContiguousByDeviceAddress(const DeviceSyncPtr &devic
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, Format::DEFAULT_FORMAT, old_device_address->type_id(), storage_info->shape,
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
+  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(storage_info->shape));
   auto new_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   new_device_address->set_device_shape(storage_info->shape);
   new_device_address->set_original_ref_count(SIZE_MAX);
@@ -160,7 +162,7 @@ void PyBoostUtils::CreateOutputTensor(DeviceContext *device_context, const tenso
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative,
                                      runtime::ProfilerEvent::kPyBoostCreateOutputTensor,
                                      runtime::ProfilerRecorder::kNoName, false);
-  auto output_tensor = std::make_shared<tensor::Tensor>(storage_info->data_type, storage_info->shape);
+  auto output_tensor = std::make_shared<tensor::Tensor>(input->data_type(), storage_info->shape);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
   output_tensor->set_device_address(input->device_address());
   output_tensor->set_contiguous_callback(
@@ -175,6 +177,8 @@ void PyBoostUtils::CreateOutputTensor(DeviceContext *device_context, const tenso
     nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
     output_tensor->shape(), device_context->device_context_key().device_name_,
     device_context->device_context_key().device_id_);
+  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));
+  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(output_tensor->shape()));
   kernel_tensor->set_tensor_storage_info(storage_info);
 
   auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);

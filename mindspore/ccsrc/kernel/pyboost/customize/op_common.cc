@@ -48,7 +48,7 @@ tensor::TensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, const T
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-    const auto &input_device_sync = tensor->device_address();
+    const auto &input_device_sync = input_tensor->device_address();
     MS_EXCEPTION_IF_NULL(input_device_sync);
     if (input_device_sync->GetTensorStorageInfo() == nullptr) {
       op->set_primitive(prim::kPrimTensorMove);

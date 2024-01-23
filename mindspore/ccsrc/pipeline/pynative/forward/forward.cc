@@ -443,7 +443,6 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
   MS_LOG(DEBUG) << "End";
 }
 
-
 void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
                                           const tensor::TensorPtr &view_input_tensor,
                                           const TensorStorageInfoPtrList &storage_infos, bool is_tuple_output) {
@@ -592,6 +591,7 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
       if (!strides_calc_info.first.has_value()) {
         MS_LOG(EXCEPTION) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
       }
+      op_run_info->is_view_op = true;
       if (!ProcessViewOp(op_run_info, strides_calc_info.first.value(), strides_calc_info.second)) {
         MS_EXCEPTION(ValueError) << "op:" << op_run_info->base_op_run_info.op_name << " inputs is not for view.";
       }
@@ -627,8 +627,10 @@ void ForwardExecutor::RunOpFrontend(const FrontendOpRunInfoPtr &op_run_info) {
 
   if (op_run_info->is_view_op) {
     // Some special inputs cannot run view op, so need continuous inputs firstly, and set flag to false.
-    op_run_info->op_grad_info->input_value[i] =
-      PyNativeAlgo::Common::ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i]);
+    for (size_t i = 0; i < op_run_info->op_grad_info->input_value.size(); i++) {
+      op_run_info->op_grad_info->input_value[i] = PyNativeAlgo::Common::ConvertToContiguousValue(
+        op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
+    }
     op_run_info->is_view_op = false;
   }
 
@@ -1053,6 +1055,8 @@ void ForwardExecutor::CreateInputAddressForViewOp(DeviceContext *device_context,
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
+  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
 
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   device_address->set_is_view(true);
@@ -1084,7 +1088,7 @@ device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceS
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 
   // as_numpy sync promise contiguous run_sync
-  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, stream_id, storage_info, false);
+  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, storage_info, stream_id, false);
   runtime::OpExecutor::GetInstance().WaitAll();
   return ret;
 }
@@ -1119,6 +1123,8 @@ void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, cons
     nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
     output_tensor->shape(), device_context->device_context_key().device_name_,
     device_context->device_context_key().device_id_);
+  kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));
+  kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(output_tensor->shape()));
   kernel_tensor->set_tensor_storage_info(storage_info);
 
   auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -1127,6 +1133,7 @@ void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, cons
   // The pointer_ref_count of view output device address shared with input address.
   input_device_address->IncreaseOriginalRefCount();
   input_device_address->ResetRefCount();
+  // TODO是不是会有一些场景直接set_pointer_ref_count 导致这个view失效
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
   output_tensor->set_device_address(output_device_address);
 
