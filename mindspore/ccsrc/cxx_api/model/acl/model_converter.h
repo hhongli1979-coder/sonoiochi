@@ -26,7 +26,7 @@
 #include "external/ge/ge_ir_build.h"
 #include "cxx_api/model/acl/acl_model_options.h"
 
-int SaveModel(const ge::ModelBufferData &model) const;
+int SaveModel(const ge::ModelBufferData &model);
 
 namespace mindspore {
 
