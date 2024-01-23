@@ -270,19 +270,9 @@ Buffer ModelConverter::LoadAscendIRInner(const Buffer &model_data) {
 }  // namespace mindspore
 
 int SaveModel(const ge::ModelBufferData &model) {
-  std::string file_path;
-  auto option = options_.lock();
-  if (option != nullptr) {
-    file_path = option->GetOmFilePath();
-  }
-  if (file_path.empty()) {
-    MS_LOG(INFO) << "File path is empty, there is no need to save model";
-    return 0;
-  }
-  MS_LOG(INFO) << "Om file path: " << file_path;
+  std::string file_path = "ascend_test_saving_model.om";
   auto ret = ge::aclgrphSaveModel(file_path, model);
   if (ret != ge::SUCCESS) {
-    MS_LOG(ERROR) << "Call aclgrphSaveModel fail.";
     return 1;
   }
   return 0;
