@@ -210,7 +210,12 @@ void GetInputBuildInfo(const AnfNodePtr &node, const size_t input_num, const Acl
       continue;
     }
     // Get reshape type.
-    auto ge_idx = ge_info->GetGeInputByMsInputIndex(i).index;
+    auto ge_idx_opt = ge_info->GetOptGeInputByMsInputIndex(i);
+    if (!ge_idx_opt.has_value()) {
+      MS_LOG(DEBUG) << "Unsupported op prototype input idx:" << i << " of node:" << node->fullname_with_scope();
+      continue;
+    }
+    auto ge_idx = ge_idx_opt.value().index;
     if (ge_idx >= input_info.size()) {
       continue;
     }
@@ -561,7 +566,12 @@ void AclHelper::PaddingOriShape(const std::string &name, size_t idx, const std::
   if (info_list.empty() || idx >= info_list.size()) {
     return;
   }
-  auto ge_idx = info->GetGeInputByMsInputIndex(idx).index;
+  auto ge_idx_opt = info->GetOptGeInputByMsInputIndex(idx);
+  if (!ge_idx_opt.has_value()) {
+    MS_LOG(DEBUG) << "Unsupported op prototype input idx:" << idx;
+    return;
+  }
+  auto ge_idx = ge_idx_opt.value().index;
   auto special_iter = info_list.find(ge_idx);
   if (special_iter == info_list.end() || special_iter->second.ori_format.empty()) {
     return;
@@ -595,7 +605,12 @@ std::string AclHelper::ConvertOriginShapeAndFormat(const std::string &name, size
   if (info_list.empty() || idx >= info_list.size()) {
     return ret_format;
   }
-  auto ge_idx = info->GetGeInputByMsInputIndex(idx).index;
+  auto ge_idx_opt = info->GetOptGeInputByMsInputIndex(idx);
+  if (!ge_idx_opt.has_value()) {
+    MS_LOG(DEBUG) << "Unsupported op prototype input idx:" << idx;
+    return ret_format;
+  }
+  auto ge_idx = ge_idx_opt.value().index;
   auto special_iter = info_list.find(ge_idx);
   if (special_iter == info_list.end() || special_iter->second.ori_format.empty()) {
     return ret_format;

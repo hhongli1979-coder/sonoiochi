@@ -30,12 +30,12 @@
 
 namespace mindspore {
 namespace parallel {
-class Conv2DInfo : public OperatorInfo {
+class Conv2DBaseInfo : public OperatorInfo {
  public:
-  Conv2DInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-             const PrimitiveAttrs &attrs)
+  Conv2DBaseInfo(const std::string &operator_name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                 const PrimitiveAttrs &attrs)
       : OperatorInfo(operator_name, inputs_shape, outputs_shape, attrs, std::make_shared<BatchParallelCost>()) {}
-  ~Conv2DInfo() override = default;
+  ~Conv2DBaseInfo() override = default;
 
   std::vector<StrategyPtr> GenerateOpStrategies(int64_t stage_id) override;
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override;
@@ -67,7 +67,7 @@ class Conv2DInfo : public OperatorInfo {
   void InferRecvRankIds();
   void InferCommunicationAttrs();
   virtual std::string ReplaceNodeName() const;
-  AnfNodePtr GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode);
+  virtual AnfNodePtr GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode);
   OperatorAttrs CreateNeighborExchangeV2Attrs();
   OperatorAttrs CreateConv2DAttrs();
   virtual void ComputeReplaceGraph(const CNodePtr &cnode);
@@ -156,11 +156,27 @@ class Conv2DInfo : public OperatorInfo {
   bool pad_list_adjusted_ = false;
 };
 
-class Conv2DBackpropInputInfo : public Conv2DInfo {
+class Conv2DInfo : public Conv2DBaseInfo {
+ public:
+  Conv2DInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+             const PrimitiveAttrs &attrs)
+      : Conv2DBaseInfo(name, inputs_shape, outputs_shape, attrs) {}
+  ~Conv2DInfo() override = default;
+
+ protected:
+  Status GetAttrs() override;
+  AnfNodePtr GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode) override;
+
+ private:
+  std::vector<int64_t> pad_;  // four integers
+  int64_t data_format_;
+};
+
+class Conv2DBackpropInputInfo : public Conv2DBaseInfo {
  public:
   Conv2DBackpropInputInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
                           const PrimitiveAttrs &attrs)
-      : Conv2DInfo(name, inputs_shape, outputs_shape, attrs) {}
+      : Conv2DBaseInfo(name, inputs_shape, outputs_shape, attrs) {}
   ~Conv2DBackpropInputInfo() override = default;
   void UpdateOutShape();
   void ReplaceNodeInputOrAttrs() override;
