@@ -29,23 +29,61 @@ class AbstractNode;
 class ValueNode;
 class CallNode;
 
+class GraphParameterBuilder {
+ public:
+  static std::string Key(int, ValueNode *n);
+
+  void Init(const std::vector<ValueNode *> &graph_inputs, ValueNode *vargs, ValueNode *kwargs);
+  void Build(const std::unordered_map<ValueNode *, int> &locals);
+
+  std::vector<ValueNode *> args_;
+  std::vector<ValueNode *> globals_;
+  std::vector<std::unique_ptr<Instr>> load_;  // load parameters and store parameters to global, for caller
+  std::vector<std::unique_ptr<Instr>> dele_;  // delete global parameters, for caller
+  std::vector<std::unique_ptr<Instr>> sort_;  // load global parameter and store to locals, for callee
+  ValueNode *vargs_;
+  ValueNode *kwargs_;
+
+ private:
+  void BuildVargs(const std::unordered_map<ValueNode *, int> &locals);
+  void BuildKwVargs(const std::unordered_map<ValueNode *, int> &locals);
+};
+
 class GraphAnalyzer {
  public:
   // escaped_locals and captured.values do not intersect
   struct CapturedInfo {
-    struct {
-      std::set<ValueNode *> inputs;
+    struct Info {
+      // contains inputs and operations, used to find
       std::set<ValueNode *> values;
-      std::vector<ValueNode *> order;
-    } captured_locals;
-    std::set<ValueNode *> escaped_locals;
-    std::vector<ValueNode *> ordered_escaped_locals;
+      // the inputs of operations
+      std::vector<ValueNode *> inputs;
+      // bytecode operations
+      std::vector<ValueNode *> operations;
+      // ordered outputs, used to restore stack and locals
+      std::vector<ValueNode *> outputs;
+    };
+
+    /**
+     * for captured inputs, it's parameters, maybe unordered.
+     * for captured outputs, it's ordered by stack values and alive locals.
+     */
+    Info captured_;
+
+    /**
+     * for interpret inputs, it's ordered and same as original function.
+     * if not break graph, outputs is return value, else outputs is ordered by stack values and alive locals.
+     */
+    Info interpret_;
     bool has_grad_ = false;
   };
 
   explicit GraphAnalyzer(Graph *g) : graph_(g) {}
   auto &GetCaptureInfo() { return info_; }
   const auto &GetCaptureInfo() const { return info_; }
+  const auto &alive_locals() const { return alive_locals_; }
+  const auto &param_info() const { return param_info_; }
+
   void Analyze();
   bool HasTensorOperation() const;
   bool NeedInterpret() const { return need_interpret_; }
@@ -65,9 +103,37 @@ class GraphAnalyzer {
   std::vector<ValueNode *> GetAliveLocals(Graph *g);
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes);
   void ClearCapturedInfo();
+  void CheckNeedInterpret();
+
+  /**
+   * collect inputs outputs for code generator
+   * TODO:
+   * do this when UD analyze
+   */
+  void InitNodeSet();
+
+  /**
+   * used to exclude unsupported parameter for graph.
+   * generate rebuild operations for code generator.
+   */
+  void InitGraphInputs();
 
   Graph *graph_;
   CapturedInfo info_;
+
+  /**
+   * interpret outputs is stack values and alive local values.
+   * alive_local use to restore local status if break graph, else unused.
+   */
+  std::vector<int> alive_locals_;
+
+  /**
+   * rebuild captured inputs. if input is unsupported as a parameter but can be accept as an AnfNode by graph.
+   * such as dict of mixed mindspore.Tensor, mindspore.Parameters or other user-defined object, expand dict by interpret
+   * operations, and rebuild by graph operations
+   */
+  std::unique_ptr<GraphParameterBuilder> param_info_;
+
   bool need_interpret_;
 };
 
