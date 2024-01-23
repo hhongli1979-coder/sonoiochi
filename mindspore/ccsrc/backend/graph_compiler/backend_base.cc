@@ -958,7 +958,7 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
   }
 }
 
-void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
+VectorRef MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
   auto stream_id = kDefaultStreamIndex;
   if (!graph_compiler_info.device_contexts_.empty()) {
     auto device_context = graph_compiler_info.device_contexts_[0];
@@ -976,20 +976,21 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
     MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << t->id();
 
     // Tensor with storage info, need covert to contiguous in no-view op.
-    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(t->device_address());
     MS_EXCEPTION_IF_NULL(device_address);
     const auto &device_target = device_address->device_name();
 
-    auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
+    auto contiguous_op = kernel::pyboost::CREATE_PYBOOST_OP(Contiguous, device_target);
     return std::make_pair(contiguous_op->Call(tensor), true);
   };
 
-  for (const size_t i = 0; i < args.size(); i++) {
-    const auto &arg = args[i];
+  VectorRef contiguous_args = args;
+  for (size_t i = 0; i < contiguous_args.size(); i++) {
+    const auto &arg = contiguous_args[i];
     if (utils::isa<tensor::TensorPtr>(arg)) {
       auto value = utils::cast<tensor::TensorPtr>(arg);
       auto [new_tensor, need_refresh_tensor] = dispatch_contiguous_task(value);
-      args[i] = new_tensor;
+      contiguous_args[i] = new_tensor;
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -1012,9 +1013,12 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
         }
       }
 
-      args[i] =
-        value->isa<ValueTuple>() ? std::make_shared<ValueTuple>(tuple_value) : std::make_shared<ValueList>(tuple_value);
+      if (need_refresh_tuple) {
+        contiguous_args[i] = value->isa<ValueTuple>() ? std::make_shared<ValueTuple>(tuple_value)
+                                                      : std::make_shared<ValueList>(tuple_value);
+      }
     }
+    return contiguous_args;
   }
 }
 
@@ -1051,7 +1055,7 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
   // For pynative and graph mix execution.
-  ContiguousArgs(args, graph_compiler_info);
+  const auto &contiguous_args = ContiguousArgs(args, graph_compiler_info);
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
 
@@ -1059,14 +1063,14 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
   if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
-    RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
+    RunGraphByCondition(actor_info, graph_compiler_info, contiguous_args, outputs);
     return;
   }
 
   MS_LOG(INFO) << "Status record: start run actor: " << actor_info;
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageRunGraph, 1, 0, 0);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageGetInputs, 1, 0, 0);
-  auto input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+  auto input_tensors = GetRunGraphInputs(graph_compiler_info, contiguous_args);
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageGetInputs, 1, 0, 1);
   // Release python gil.
   mindspore::ScopedLongRunning long_running;

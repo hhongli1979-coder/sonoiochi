@@ -1207,20 +1207,18 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
   }
 }
 
-void MindRTBackend::RunContiguousTask(const tensor::TensorPtr &tensor, size_t stream_id, bool enable_async) {
-  MS_EXCEPTION_IF_NULL(tensor);
-
-  auto old_storage_info = tensor->storage_info();
-  auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  auto new_device_address = RunContiguousTaskByAddress(old_device_address, stream_id, enable_async);
-  MS_EXCEPTION_IF_NULL(new_device_address);
-
-  tensor->set_device_address(new_device_address);
-}
+// void MindRTBackend::RunContiguousTask(const tensor::TensorPtr &tensor, size_t stream_id, bool enable_async) {
+//   MS_EXCEPTION_IF_NULL(tensor);
+//   auto old_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+//   auto new_device_address = RunContiguousTaskByAddress(old_device_address, old_device_address->, stream_id,
+//   enable_async); MS_EXCEPTION_IF_NULL(new_device_address); tensor->set_device_address(new_device_address);
+// }
 
 device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device::DeviceAddressPtr &old_device_address,
+                                                                   const TensorStorageInfoPtr &old_storage_info,
                                                                    size_t stream_id, bool enable_async) {
   MS_EXCEPTION_IF_NULL(old_device_address);
+  MS_EXCEPTION_IF_NULL(old_storage_info);
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
     {old_device_address->device_name(), old_device_address->device_id()});
