@@ -33,7 +33,7 @@
 
 namespace mindspore {
 namespace parallel {
-Status Conv2DInfo::CheckAttrsBase() {
+Status Conv2DBaseInfo::CheckAttrsBase() {
   if (format_ != NCHW) {
     MS_LOG(ERROR) << name_ << ": The format must be 'NCHW', but got " << format_;
     return FAILED;
@@ -71,11 +71,11 @@ Status Conv2DInfo::CheckAttrsBase() {
   return SUCCESS;
 }
 
-std::vector<int64_t> Conv2DInfo::GetStrideAttr() { return GetTupleIntAttr(STRIDE); }
+std::vector<int64_t> Conv2DBaseInfo::GetStrideAttr() { return GetTupleIntAttr(STRIDE); }
 
-std::vector<int64_t> Conv2DInfo::GetDilationAttr() { return GetTupleIntAttr(DILATION); }
+std::vector<int64_t> Conv2DBaseInfo::GetDilationAttr() { return GetTupleIntAttr(DILATION); }
 
-Status Conv2DInfo::GetAttrsBase() {
+Status Conv2DBaseInfo::GetAttrsBase() {
   // format
   format_ = GetStringAttr(FORMAT);
 
@@ -137,7 +137,7 @@ Status Conv2DInfo::GetAttrsBase() {
   return SUCCESS;
 }
 
-void Conv2DInfo::AdjustPadList() {
+void Conv2DBaseInfo::AdjustPadList() {
   // adjust the pad list for 'pad' mode
   // because the output_len = (in_len + pad_all - k) / s, so the useless_len = (in_len + pad_all - k) % s
   // and need to adjust the bottom_pad/right_pad if useless_len != 0
@@ -170,7 +170,7 @@ void Conv2DInfo::AdjustPadList() {
   MS_LOG(INFO) << name_ << ": After adjusting, the pad_list is " << pad_list_;
 }
 
-Status Conv2DInfo::GetAttrs() {
+Status Conv2DBaseInfo::GetAttrs() {
   if (GetAttrsBase() != SUCCESS || CheckAttrsBase() != SUCCESS) {
     return FAILED;
   }
@@ -178,7 +178,7 @@ Status Conv2DInfo::GetAttrs() {
   return SUCCESS;
 }
 
-Status Conv2DInfo::CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy) const {
+Status Conv2DBaseInfo::CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy) const {
   MS_EXCEPTION_IF_ZERO("h_strategy", h_strategy);
   MS_EXCEPTION_IF_ZERO("w_strategy", w_strategy);
   if (outputs_shape_[0][2] % h_strategy != 0) {
@@ -198,7 +198,7 @@ Status Conv2DInfo::CheckHWStrategyBase(int64_t h_strategy, int64_t w_strategy) c
   return SUCCESS;
 }
 
-Status Conv2DInfo::CheckHWStrategyValidMode(int64_t h_strategy, int64_t w_strategy) {
+Status Conv2DBaseInfo::CheckHWStrategyValidMode(int64_t h_strategy, int64_t w_strategy) {
   MS_EXCEPTION_IF_ZERO("h_strategy", h_strategy);
   MS_EXCEPTION_IF_ZERO("h_strategy", w_strategy);
   MS_EXCEPTION_IF_ZERO("stride_[2]", stride_[2]);
@@ -233,7 +233,7 @@ Status Conv2DInfo::CheckHWStrategyValidMode(int64_t h_strategy, int64_t w_strate
   return SUCCESS;
 }
 
-Status Conv2DInfo::CheckHWStrategyPadModeByDimension(int64_t strategy, int64_t dimension_id) {
+Status Conv2DBaseInfo::CheckHWStrategyPadModeByDimension(int64_t strategy, int64_t dimension_id) {
   if (strategy == 1) {
     return SUCCESS;
   }
@@ -298,7 +298,7 @@ Status Conv2DInfo::CheckHWStrategyPadModeByDimension(int64_t strategy, int64_t d
   return SUCCESS;
 }
 
-Status Conv2DInfo::CheckHWStrategyPadMode(int64_t h_strategy, int64_t w_strategy) {
+Status Conv2DBaseInfo::CheckHWStrategyPadMode(int64_t h_strategy, int64_t w_strategy) {
   AdjustPadList();
   if (CheckHWStrategyPadModeByDimension(h_strategy, 2) != SUCCESS) {
     return FAILED;
@@ -310,7 +310,7 @@ Status Conv2DInfo::CheckHWStrategyPadMode(int64_t h_strategy, int64_t w_strategy
   return SUCCESS;
 }
 
-Status Conv2DInfo::CheckHWStrategy(int64_t h_strategy, int64_t w_strategy) {
+Status Conv2DBaseInfo::CheckHWStrategy(int64_t h_strategy, int64_t w_strategy) {
   if (CheckHWStrategyBase(h_strategy, w_strategy) != SUCCESS) {
     return FAILED;
   }
@@ -326,7 +326,7 @@ Status Conv2DInfo::CheckHWStrategy(int64_t h_strategy, int64_t w_strategy) {
   return SUCCESS;
 }
 
-Status Conv2DInfo::CheckStrategyBase(const StrategyPtr &strategy) {
+Status Conv2DBaseInfo::CheckStrategyBase(const StrategyPtr &strategy) {
   MS_EXCEPTION_IF_NULL(strategy);
   if (CheckStrategyValue(strategy, inputs_shape_) != SUCCESS) {
     MS_LOG(ERROR) << name_ << ": Invalid strategy";
@@ -357,7 +357,7 @@ Status Conv2DInfo::CheckStrategyBase(const StrategyPtr &strategy) {
   return SUCCESS;
 }
 
-Status Conv2DInfo::CheckStrategy(const StrategyPtr &strategy) {
+Status Conv2DBaseInfo::CheckStrategy(const StrategyPtr &strategy) {
   h_dim_need_exchange_overlap_ = false;
   w_dim_need_exchange_overlap_ = false;
   if (CheckStrategyBase(strategy) != SUCCESS) {
@@ -395,7 +395,7 @@ Status Conv2DInfo::CheckStrategy(const StrategyPtr &strategy) {
   return SUCCESS;
 }
 
-Status Conv2DInfo::InferDevMatrixShape() {
+Status Conv2DBaseInfo::InferDevMatrixShape() {
   // conv2d: the strategy is ((n, i, a, b), (o, i, 1, 1))
   // conv3d: the strategy is ((n, i, a, b, 1), (o, i, 1, 1, 1))
   // the dev matrix is (n, i, a, b, o)
@@ -414,7 +414,7 @@ Status Conv2DInfo::InferDevMatrixShape() {
   return SUCCESS;
 }
 
-std::vector<int64_t> Conv2DInfo::GetAdjacentRankIdsAndBiases(int64_t rank_id, int64_t dimension) {
+std::vector<int64_t> Conv2DBaseInfo::GetAdjacentRankIdsAndBiases(int64_t rank_id, int64_t dimension) {
   std::vector<int64_t> ret;
   if (rank_id < 0) {
     ret = {-1, -1, -1, -1, -1};
@@ -492,7 +492,7 @@ std::vector<int64_t> Conv2DInfo::GetAdjacentRankIdsAndBiases(int64_t rank_id, in
   return ret;
 }
 
-void Conv2DInfo::InferAdjacentRankInfo() {
+void Conv2DBaseInfo::InferAdjacentRankInfo() {
   // the Conv2D operator:
   // the origin dev_matrix is [n, i, h, w, o]
   // if repeated calculation and repeated num in the left of dev matrix, the dev_matrix is [repeated_num, n, i, h, w, o]
@@ -538,7 +538,7 @@ void Conv2DInfo::InferAdjacentRankInfo() {
                << h_rank_bias_ << ", the w dim rank bias is " << w_rank_bias_;
 }
 
-int64_t Conv2DInfo::ComputeOverlapTopSizeByRankBias(int64_t rank_bias) {
+int64_t Conv2DBaseInfo::ComputeOverlapTopSizeByRankBias(int64_t rank_bias) {
   int64_t top_pad = pad_list_[0];
   int64_t h_dimension_input_shape = inputs_shape_[0][2];
   int64_t h_dimension_output_shape = outputs_shape_[0][2];
@@ -547,7 +547,7 @@ int64_t Conv2DInfo::ComputeOverlapTopSizeByRankBias(int64_t rank_bias) {
   return top_pad + (h_dimension_input_shape - h_dimension_output_shape * h_stride) * rank_bias / h_dimension_shard_num_;
 }
 
-int64_t Conv2DInfo::ComputeOverlapBottomSizeByRankBias(int64_t rank_bias) {
+int64_t Conv2DBaseInfo::ComputeOverlapBottomSizeByRankBias(int64_t rank_bias) {
   int64_t top_pad = pad_list_[0];
   int64_t h_dimension_input_shape = inputs_shape_[0][2];
   int64_t h_dimension_output_shape = outputs_shape_[0][2];
@@ -558,7 +558,7 @@ int64_t Conv2DInfo::ComputeOverlapBottomSizeByRankBias(int64_t rank_bias) {
          h_kernel_size - h_stride - top_pad;
 }
 
-int64_t Conv2DInfo::ComputeOverlapLeftSizeByRankBias(int64_t rank_bias) {
+int64_t Conv2DBaseInfo::ComputeOverlapLeftSizeByRankBias(int64_t rank_bias) {
   int64_t left_pad = pad_list_[2];
   int64_t w_dimension_input_shape = inputs_shape_[0][3];
   int64_t w_dimension_output_shape = outputs_shape_[0][3];
@@ -568,7 +568,7 @@ int64_t Conv2DInfo::ComputeOverlapLeftSizeByRankBias(int64_t rank_bias) {
          (w_dimension_input_shape - w_dimension_output_shape * w_stride) * rank_bias / w_dimension_shard_num_;
 }
 
-int64_t Conv2DInfo::ComputeOverlapRightSizeByRankBias(int64_t rank_bias) {
+int64_t Conv2DBaseInfo::ComputeOverlapRightSizeByRankBias(int64_t rank_bias) {
   int64_t left_pad = pad_list_[2];
   int64_t w_dimension_input_shape = inputs_shape_[0][3];
   int64_t w_dimension_output_shape = outputs_shape_[0][3];
@@ -579,7 +579,7 @@ int64_t Conv2DInfo::ComputeOverlapRightSizeByRankBias(int64_t rank_bias) {
          w_kernel_size - w_stride - left_pad;
 }
 
-void Conv2DInfo::InferOverlapSizeForHDim() {
+void Conv2DBaseInfo::InferOverlapSizeForHDim() {
   if (!h_dim_need_exchange_overlap_) {
     overlap_top_size_ = 0;
     overlap_bottom_size_ = 0;
@@ -609,7 +609,7 @@ void Conv2DInfo::InferOverlapSizeForHDim() {
   }
 }
 
-void Conv2DInfo::InferOverlapSizeForWDim() {
+void Conv2DBaseInfo::InferOverlapSizeForWDim() {
   if (!w_dim_need_exchange_overlap_) {
     overlap_left_size_ = 0;
     overlap_right_size_ = 0;
@@ -639,7 +639,7 @@ void Conv2DInfo::InferOverlapSizeForWDim() {
   }
 }
 
-void Conv2DInfo::CheckHDimensionOverlapSizeNonNegative() {
+void Conv2DBaseInfo::CheckHDimensionOverlapSizeNonNegative() {
   if (h_dimension_shard_num_ == 1) {
     MS_LOG(INFO) << name_ << ": The 2th dimension is not shard";
     return;
@@ -668,7 +668,7 @@ void Conv2DInfo::CheckHDimensionOverlapSizeNonNegative() {
   }
 }
 
-void Conv2DInfo::CheckWDimensionOverlapSizeNonNegative() {
+void Conv2DBaseInfo::CheckWDimensionOverlapSizeNonNegative() {
   if (w_dimension_shard_num_ == 1) {
     MS_LOG(INFO) << name_ << ": The 3th dimension is not shard";
     return;
@@ -696,12 +696,12 @@ void Conv2DInfo::CheckWDimensionOverlapSizeNonNegative() {
   }
 }
 
-void Conv2DInfo::CheckOverlapSizeNonNegative() {
+void Conv2DBaseInfo::CheckOverlapSizeNonNegative() {
   CheckHDimensionOverlapSizeNonNegative();
   CheckWDimensionOverlapSizeNonNegative();
 }
 
-void Conv2DInfo::InferOverlapSize() {
+void Conv2DBaseInfo::InferOverlapSize() {
   InferOverlapSizeForHDim();
   InferOverlapSizeForWDim();
 
@@ -717,7 +717,7 @@ void Conv2DInfo::InferOverlapSize() {
   CheckOverlapSizeNonNegative();
 }
 
-Status Conv2DInfo::InferTensorMap() {
+Status Conv2DBaseInfo::InferTensorMap() {
   // input_strategy: ((n, i, h, w), (o, i, 1, 1))
   // output_strategy: ((n, o, h, w),)
   // dev_matrix: (n, i, h, w, o)
@@ -733,7 +733,7 @@ Status Conv2DInfo::InferTensorMap() {
 
 // Conv2d/Conv3d: dev_matrix is (n, i, h, w, o), if in channel is split, it need to insert all reduce
 // Conv2DBackpropInputInfo: dev_matrix is (n, o, h, w, i), if out channel is split, it need to insert all reduce
-Status Conv2DInfo::InferForwardCommunication() {
+Status Conv2DBaseInfo::InferForwardCommunication() {
   forward_op_.clear();
   size_t relevant_dim_index = IN_CHANNEL_INDEX;
   if (repeated_calc_num_ > 1 && !repeated_num_in_dev_matrix_right_) {
@@ -764,7 +764,7 @@ Status Conv2DInfo::InferForwardCommunication() {
   return SUCCESS;
 }
 
-void Conv2DInfo::InferNewPadList() {
+void Conv2DBaseInfo::InferNewPadList() {
   new_pad_list_ = pad_list_;
   if (h_dim_need_exchange_overlap_) {
     if (h_rank_bias_ == 0) {                                  // the first rank
@@ -791,7 +791,7 @@ void Conv2DInfo::InferNewPadList() {
   MS_LOG(INFO) << name_ << ": the new pad list is " << new_pad_list_;
 }
 
-void Conv2DInfo::InferSendRankIds() {
+void Conv2DBaseInfo::InferSendRankIds() {
   int64_t send_top_rank = top_rank_overlap_bottom_size_ > 0 ? top_rank_id_ : -1;
   int64_t send_bottom_rank = bottom_rank_overlap_top_size_ > 0 ? bottom_rank_id_ : -1;
   int64_t send_left_rank = left_rank_overlap_right_size_ > 0 ? left_rank_id_ : -1;
@@ -807,7 +807,7 @@ void Conv2DInfo::InferSendRankIds() {
                     send_bottom_rank, send_bottom_left_rank, send_left_rank,  send_top_left_rank};
 }
 
-void Conv2DInfo::InferRecvRankIds() {
+void Conv2DBaseInfo::InferRecvRankIds() {
   int64_t recv_top_rank = overlap_top_size_ > 0 ? top_rank_id_ : -1;
   int64_t recv_bottom_rank = overlap_bottom_size_ > 0 ? bottom_rank_id_ : -1;
   int64_t recv_left_rank = overlap_left_size_ > 0 ? left_rank_id_ : -1;
@@ -823,7 +823,7 @@ void Conv2DInfo::InferRecvRankIds() {
                     recv_bottom_rank, recv_bottom_left_rank, recv_left_rank,  recv_top_left_rank};
 }
 
-void Conv2DInfo::InferCommunicationAttrs() {
+void Conv2DBaseInfo::InferCommunicationAttrs() {
   // send ranks
   InferSendRankIds();
 
@@ -875,13 +875,13 @@ void Conv2DInfo::InferCommunicationAttrs() {
   }
 }
 
-void Conv2DInfo::InferNewOperatorAttrs() {
+void Conv2DBaseInfo::InferNewOperatorAttrs() {
   InferNewPadList();
 
   InferCommunicationAttrs();
 }
 
-OperatorAttrs Conv2DInfo::CreateNeighborExchangeV2Attrs() {
+OperatorAttrs Conv2DBaseInfo::CreateNeighborExchangeV2Attrs() {
   // the type of send_rank_ids, recv_rank_ids, send_lens, recv_lens is list, is not tuple, can not use MakeValue
   // the MakeValue(vector) return a tuple
   Attr send_rank_ids = {SEND_RANK_IDS, MakeListValue(send_rank_ids_)};
@@ -895,7 +895,7 @@ OperatorAttrs Conv2DInfo::CreateNeighborExchangeV2Attrs() {
   return attrs;
 }
 
-OperatorAttrs Conv2DInfo::CreateConv2DAttrs() {
+OperatorAttrs Conv2DBaseInfo::CreateConv2DAttrs() {
   Attr out_channel = {OUT_CHANNEL, MakeValue(new_out_channel_)};
   Attr kernel_size = {KERNEL_SIZE, MakeValue(kernel_size_)};
   Attr mode = {MODE, MakeValue(mode_)};
@@ -916,7 +916,7 @@ OperatorAttrs Conv2DInfo::CreateConv2DAttrs() {
   return attrs;
 }
 
-std::string Conv2DInfo::ReplaceNodeName() const {
+std::string Conv2DBaseInfo::ReplaceNodeName() const {
   if (name_.find(CONV2D_INFO) != std::string::npos) {
     return CONV2D;
   }
@@ -932,7 +932,7 @@ std::string Conv2DInfo::ReplaceNodeName() const {
   MS_LOG(EXCEPTION) << "Invalid name: " << name_;
 }
 
-AnfNodePtr Conv2DInfo::GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode) {
+AnfNodePtr Conv2DBaseInfo::GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode) {
   auto conv2d_attrs = CreateConv2DAttrs();
   auto node_name = ReplaceNodeName();
 
@@ -951,7 +951,7 @@ AnfNodePtr Conv2DInfo::GenerateConv2DNode(const AnfNodePtr &new_input, const CNo
   return gen_g_.PushBack({gen_g_.NewOpInst(node_name, conv2d_attrs), new_input, cnode->input(2), cnode->input(3)});
 }
 
-void Conv2DInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
+void Conv2DBaseInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
   auto graph = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(graph);
 
@@ -970,14 +970,16 @@ void Conv2DInfo::ComputeReplaceGraph(const CNodePtr &cnode) {
     std::make_pair(input_nodes, conv2d));
 }
 
-ReplaceGraphPtr Conv2DInfo::replace_graph(const CNodePtr &cnode) {
+ReplaceGraphPtr Conv2DBaseInfo::replace_graph(const CNodePtr &cnode) {
   if (!w_dim_need_exchange_overlap_ && !h_dim_need_exchange_overlap_) {
     if (!out_channel_shard_) {
       return nullptr;
     }
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     prim->set_attr(OUT_CHANNEL, MakeValue(new_out_channel_));
-    return nullptr;
+    if (name_.find(CONV2D_INFO) == std::string::npos) {
+      return nullptr;
+    }
   }
 
   InferAdjacentRankInfo();
@@ -995,21 +997,23 @@ ReplaceGraphPtr Conv2DInfo::replace_graph(const CNodePtr &cnode) {
     prim->set_attr(PAD_MODE, MakeValue(pad_mode));  // need to use int64_t to define pad_mode
     prim->set_attr(PAD, MakeValue(new_pad_list_));
     MS_LOG(INFO) << name_ << ": the send lens and recv lens is 0, no need exchange data";
-    return nullptr;
+    if (name_.find(CONV2D_INFO) == std::string::npos) {
+      return nullptr;
+    }
   }
 
   ComputeReplaceGraph(cnode);
   return replace_graph_;
 }
 
-void Conv2DInfo::ReComputeBatchSplitFlagList() {
+void Conv2DBaseInfo::ReComputeBatchSplitFlagList() {
   split_flag_list_[0] = true;
   split_flag_list_[1] = false;
 }
 
-Status Conv2DInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
+Status Conv2DBaseInfo::SetCostUnderStrategy(const StrategyPtr &strategy) { return SetCostUnderStrategyBase(strategy); }
 
-std::vector<StrategyPtr> Conv2DInfo::GenerateOpStrategies(int64_t stage_id) {
+std::vector<StrategyPtr> Conv2DBaseInfo::GenerateOpStrategies(int64_t stage_id) {
   std::vector<StrategyPtr> sp_vector;
   auto parallel_context = ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
@@ -1074,6 +1078,129 @@ std::vector<StrategyPtr> Conv2DInfo::GenerateOpStrategies(int64_t stage_id) {
     sp->ResetInputs(replace_strategy);
   }
   return sp_vector;
+}
+
+Status Conv2DInfo::GetAttrs() {
+  // out_channel
+  auto out_channel_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, OUT_CHANNEL);
+  if (!out_channel_value.has_value()) {
+    return FAILED;
+  }
+  out_channel_ = out_channel_value.value();
+  if (out_channel_ <= 0) {
+    MS_LOG(ERROR) << name_ << ": The attr of out_channel is invalid";
+    return FAILED;
+  }
+
+  // kernel_size
+  auto kernel_size_value = GetArrayValueFromInputsWithCheck<int64_t>(input_value_, name_, KERNEL_SIZE);
+  if (!kernel_size_value.has_value()) {
+    return FAILED;
+  }
+  kernel_size_ = kernel_size_value.value();
+
+  // mode
+  auto mode_opt_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, MODE);
+  if (!mode_opt_value.has_value()) {
+    return FAILED;
+  }
+  mode_ = mode_opt_value.value();
+  if (mode_ != 1) {
+    MS_LOG(ERROR) << name_ << ": The mode must be 1, but got " << mode_;
+    return FAILED;
+  }
+
+  // pad_mode
+  auto pad_mode_opt_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, PAD_MODE);
+  if (!pad_mode_opt_value.has_value()) {
+    return FAILED;
+  }
+  pad_mode_ = pad_mode_opt_value.value();
+
+  // pad
+  auto pad_value = GetArrayValueFromInputsWithCheck<int64_t>(input_value_, name_, PAD);
+  if (!pad_value.has_value()) {
+    return FAILED;
+  }
+  pad_ = pad_value.value();
+
+  // stride
+  auto stride_value = GetArrayValueFromInputsWithCheck<int64_t>(input_value_, name_, STRIDE);
+  if (!stride_value.has_value()) {
+    return FAILED;
+  }
+  stride_ = stride_value.value();
+  stride_.insert(stride_.begin(), 2, 1);
+
+  // dilation
+  auto dilation_value = GetArrayValueFromInputsWithCheck<int64_t>(input_value_, name_, DILATION);
+  if (!dilation_value.has_value()) {
+    return FAILED;
+  }
+  dilation_ = dilation_value.value();
+  dilation_.insert(dilation_.begin(), 2, 1);
+  for (size_t i = 0; i < kernel_size_.size(); ++i) {
+    kernel_size_use_dilation_.push_back(dilation_[i + 2] * (kernel_size_[i] - 1) + 1);
+  }
+
+  // group
+  auto group_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, GROUP);
+  if (!group_value.has_value()) {
+    return FAILED;
+  }
+  group_ = group_value.value();
+
+  // data_format
+  auto data_format_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, DATA_FORMAT);
+  if (!data_format_value.has_value()) {
+    return FAILED;
+  }
+  data_format_ = data_format_value.value();
+  if (static_cast<Format>(data_format_) == Format::NCHW) {
+    format_ = NCHW;
+  } else {
+    MS_LOG(ERROR) << name_ << ": The format must be 'NCHW', but got "
+                  << FormatEnumToString(static_cast<Format>(data_format_));
+    return FAILED;
+  }
+  // pad_list
+  pad_list_ = GetTupleIntAttr(PAD_LIST);
+
+  if (CheckAttrsBase() != SUCCESS) {
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+AnfNodePtr Conv2DInfo::GenerateConv2DNode(const AnfNodePtr &new_input, const CNodePtr &cnode) {
+  auto out_channel = CreatInt64Imm(new_out_channel_);
+  auto kernel_size = CreateTuple(kernel_size_);
+  auto mode = CreatInt64Imm(mode_);
+  auto pad_mode = CreatInt64Imm(PadMode::PAD);
+  auto pad = CreateTuple(new_pad_list_);
+  auto stride = CreateTuple({stride_[2], stride_[3]});
+  auto dilation = CreateTuple({dilation_[2], dilation_[3]});
+  auto group = CreatInt64Imm(group_);
+  auto data_format = CreatInt64Imm(data_format_);
+  Attr pad_list = {PAD_LIST, MakeValue(new_pad_list_)};
+
+  // conv2d
+  if (cnode->size() < 3) {
+    MS_LOG(EXCEPTION) << name_ << ": The size of cnode is invalid: " << cnode->size();
+  }
+  const std::vector<AnfNodePtr> conv2d_inputs = {gen_g_.NewOpInst(CONV2D, {pad_list}),
+                                                 new_input,
+                                                 cnode->input(2),
+                                                 out_channel,
+                                                 kernel_size,
+                                                 mode,
+                                                 pad_mode,
+                                                 pad,
+                                                 stride,
+                                                 dilation,
+                                                 group,
+                                                 data_format};
+  return gen_g_.PushBack(conv2d_inputs);
 }
 
 Status Conv2DBackpropInputInfo::GetOutShape() {
