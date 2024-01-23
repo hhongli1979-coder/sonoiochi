@@ -452,14 +452,12 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   if (is_single_tensor_output) {
     op_run_info->base_op_run_info.abstract = abstract::MakeAbstractTensor(
       std::make_shared<abstract::Shape>(storage_infos[0]->shape), view_input_tensor->Dtype());
-    storage_infos[0]->data_type = view_input_tensor->data_type();
   } else {
     AbstractBasePtrList abs_list;
     for (const auto &storage_info : storage_infos) {
       auto abs = abstract::MakeAbstractTensor(std::make_shared<abstract::Shape>(storage_info->shape),
                                               view_input_tensor->Dtype());
       (void)abs_list.emplace_back(abs);
-      storage_info->data_type = view_input_tensor->data_type();
     }
     op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(abs_list);
   }
@@ -1086,7 +1084,7 @@ device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceS
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 
   // as_numpy sync promise contiguous run_sync
-  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, stream_id, false);
+  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, stream_id, storage_info, false);
   runtime::OpExecutor::GetInstance().WaitAll();
   return ret;
 }
