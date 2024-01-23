@@ -156,7 +156,7 @@ Buffer ModelConverter::BuildAirModel(const transform::DfGraphPtr &graph,
     ge::aclgrphBuildFinalize();
     return Buffer();
   }
-  if (SaveModel(model) != kSuccess) {
+  if (SaveModel(model) != 0) {
     MS_LOG(ERROR) << "SaveModel failed.";
     ge::aclgrphBuildFinalize();
     return Buffer();
@@ -269,7 +269,7 @@ Buffer ModelConverter::LoadAscendIRInner(const Buffer &model_data) {
 }
 }  // namespace mindspore
 
-Status SaveModel(const ge::ModelBufferData &model) const {
+int SaveModel(const ge::ModelBufferData &model) const {
   std::string file_path;
   auto option = options_.lock();
   if (option != nullptr) {
@@ -277,13 +277,13 @@ Status SaveModel(const ge::ModelBufferData &model) const {
   }
   if (file_path.empty()) {
     MS_LOG(INFO) << "File path is empty, there is no need to save model";
-    return kSuccess;
+    return 0;
   }
   MS_LOG(INFO) << "Om file path: " << file_path;
   auto ret = ge::aclgrphSaveModel(file_path, model);
   if (ret != ge::SUCCESS) {
     MS_LOG(ERROR) << "Call aclgrphSaveModel fail.";
-    return kMCFailed;
+    return 1;
   }
-  return kSuccess;
+  return 0;
 }
