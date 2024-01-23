@@ -24,7 +24,6 @@
 #include "mindspore/core/ops/nn_ops.h"
 #include "mindspore/core/ops/lite_ops.h"
 #include "mindspore/lite/include/errorcode.h"
-#include "ops/conv2d.h"
 #include "ops/squeeze.h"
 #include "ops/unsqueeze.h"
 #include "ops/auto_generate/gen_lite_ops.h"

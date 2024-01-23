@@ -30,15 +30,17 @@ OUTPUT_MAP(BiasAddGrad) = {{kIndex0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(BiasAddGrad, prim::kPrimBiasAddGrad->name(), ADPT_DESC(BiasAddGrad))
 
 // Conv2D
-INPUT_MAP(Conv2D) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(filter)}, {3, INPUT_DESC(bias)}};
-ATTR_MAP(Conv2D) = {
-  {"stride", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"dilation", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
-  {"group", ATTR_DESC(groups, AnyTraits<int64_t>())},
+INPUT_MAP(Conv2D) = {{kIndex1, INPUT_DESC(x)}, {kIndex2, INPUT_DESC(filter)}};
+INPUT_ATTR_MAP(Conv2D) = {
+  {kIndex8, ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), 4L, 1L)},
+  {kIndex9, ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), 4L, 1L)},
+  {kIndex10, ATTR_DESC(groups, AnyTraits<int64_t>())},
+  {kIndex11, ATTR_DESC(data_format, AnyTraits<GEDataFormat>())},
 };
-OUTPUT_MAP(Conv2D) = {{0, OUTPUT_DESC(y)}};
+ATTR_MAP(Conv2D) = {
+  {"pad_list", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
+};
+OUTPUT_MAP(Conv2D) = {{kIndex0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Conv2D, prim::kPrimConv2D->name(), ADPT_DESC(Conv2D))
 
 // Conv2DBackpropInput
