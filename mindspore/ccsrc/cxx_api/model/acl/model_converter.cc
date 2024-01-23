@@ -269,7 +269,6 @@ Buffer ModelConverter::LoadAscendIRInner(const Buffer &model_data) {
 }
 }  // namespace mindspore
 
-
 Status SaveModel(const ge::ModelBufferData &model) const {
   std::string file_path;
   auto option = options_.lock();
