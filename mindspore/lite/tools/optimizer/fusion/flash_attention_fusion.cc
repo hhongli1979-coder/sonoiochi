@@ -36,6 +36,7 @@ constexpr auto kNameFlashAttentionPatternForPanGu = "FlashAttentionPatternForPan
 constexpr auto kNameFlashAttentionPatternForLLAMAPatternV1 = "FlashAttentionPatternForLLAMAPatternV1";
 constexpr auto kNameFlashAttentionPatternForLLAMAPatternV2 = "FlashAttentionPatternForLLAMAPatternV2";
 constexpr auto kNameFlashAttentionPatternForBaiChuan = "FlashAttentionPatternForBaiChuan";
+constexpr auto kSocVersionAscend310P = "Ascend310P3";
 constexpr size_t kNumIndex0 = 0;
 constexpr size_t kNumIndex1 = 1;
 constexpr size_t kNumIndex2 = 2;
@@ -111,6 +112,10 @@ bool PFACheckShape(float scale_value, const std::vector<int64_t> &q_shape, const
     }
     if (q_seq_len != k_seq_len || q_seq_len != v_seq_len) {
       // for not equal seq len
+      if (FlashAttentionFusion::GetSocVersion() == kSocVersionAscend310P) {
+        MS_LOG(INFO) << "Ascend310P does not support unequal sequence length of QK or QV";
+        return false;
+      }
       if (static_cast<int>(d_value) % kNumMultiple32 != 0) {
         MS_LOG(INFO) << "for dynamic shape: now D value must be an integer multiple of 16, d value: " << d_value;
         return false;
@@ -186,6 +191,8 @@ std::vector<int64_t> GetTensorShape(CNodePtr cnode, size_t input_index) {
   return shape;
 }
 }  // namespace
+
+std::string FlashAttentionFusion::soc_version_;
 
 std::unordered_map<std::string, VectorRef> FlashAttentionFusion::DefinePatterns() const {
   MS_LOG(INFO) << "start define flash attention fusion patterns.";
