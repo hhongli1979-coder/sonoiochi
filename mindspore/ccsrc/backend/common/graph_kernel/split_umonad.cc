@@ -47,7 +47,8 @@ AnfNodePtr ProcessNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node, s
   AnfNodePtrList depend_inputs = {NewValueNode(prim::kPrimDepend), original_inputs[input_idx], original_inputs.back()};
   auto depend_cnode = func_graph->NewCNode(depend_inputs);
   depend_cnode->set_abstract(original_inputs[input_idx]->abstract());
-  depend_cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
+  // In meta-op expander, we get format from input's kernel info directly. So we copy old kernel info into Depend Node
+  depend_cnode->set_kernel_info(original_inputs[input_idx]->kernel_info_ptr());
   // Create new node, delete U from inputs.
   AnfNodePtrList new_inputs = {cnode->input(0)};
   for (size_t i = 1; i + 1 < cnode->size(); i++) {
