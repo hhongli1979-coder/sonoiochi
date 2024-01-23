@@ -54,7 +54,7 @@
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
-
+#include "backend/common/session/kernel_build_client.h"
 #include "transform/acl_ir/op_api_exec.h"
 #include "kernel/framework_utils.h"
 using std::vector;
@@ -65,6 +65,7 @@ namespace mindspore::device::ascend {
 static thread_local aclrtContext thread_local_rt_context{nullptr};
 namespace {
 void IntHandler(int, siginfo_t *, void *) {
+  mindspore::kernel::AscendKernelBuildClient::Instance().Close();
   int this_pid = getpid();
   MS_LOG(WARNING) << "Process " << this_pid << " receive KeyboardInterrupt signal.";
   (void)kill(this_pid, SIGTERM);

@@ -17,10 +17,7 @@ import sys
 import warnings
 import json
 
-from mindspore._extends.parallel_compile.tbe_compiler.tbe_job_manager import TbeJobManager
 from mindspore._extends.remote.kernel_build_server import Messager, get_logger, AkgBuilder
-
-
 class AscendMessager(Messager):
     """
     Ascend Messager
@@ -30,7 +27,6 @@ class AscendMessager(Messager):
     def __init__(self, fdin, fdout):
         super().__init__(fdin, fdout)
         get_logger().info("[TRACE] Ascend Messager init...")
-        self.tbe_builder = TbeJobManager()
         self.akg_builder = AkgBuilder("ASCEND")
 
     def handle(self):
@@ -42,26 +38,11 @@ class AscendMessager(Messager):
         if arg.startswith('AKG'):
             self.akg_builder.handle(self, arg)
         else:
-            job_json = dict()
-            try:
-                job_json = json.loads(arg)
-            except json.decoder.JSONDecodeError:
-                get_logger().error("[TRACE] Request is not a json message: {}".format(arg))
-                self.send_ack(False)
-                self.exit()
-            finally:
-                pass
-
-            if "job_type" in job_json:
-                res = self.tbe_builder.job_handler(arg)
-                self.send_res(res)
-            else:
-                get_logger().error("[TRACE] Request is not a TBE Job message: {}".format(arg))
-                self.send_ack(False)
-                self.exit()
+            get_logger().error("[TRACE] Request is not a json message: {}".format(arg))
+            self.send_ack(False)
+            self.exit()
 
     def exit(self):
-        self.tbe_builder.reset()
         get_logger().info("[TRACE] Ascend Messager Exit...")
         exit()
 
