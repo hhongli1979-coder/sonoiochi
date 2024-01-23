@@ -2384,9 +2384,12 @@ REG_BPROP_BUILDER("FFTShift").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   return {ib->Emit("FFTShift", {dout, axes, ib->Value(!forward_value)}), ib->OutZeros(axes), ib->OutZeros(forward)};
 });
 
-// calculate size of a, v, dout
 DEF_PURE_SHAPE_CALC(g_correlate)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
+    constexpr int64_t input_num = 4;
+    if(inputs.size() != input_num) {
+      MS_LOG_EXCEPTION << "ShapeCalc[g_correlate] expect 4 inputs, but got " << inputs.size() << "inputs";
+    }
     auto a_size = inputs.at(0)[0];
     auto v_size = inputs.at(1)[0];
     auto dout_size = inputs.at(2)[0];
@@ -2416,7 +2419,7 @@ REG_BPROP_BUILDER("Correlate").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto mode = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
 
-  // step1: if dtype of a/v is not float or complex, cast a, v, dout to float32
+  // step1: if dtype of a/v is not float or complex, cast a, v dtyte as to dout dtype
   if (ib->GetDtypeId(a) < kNumberTypeFloat32) {
     a = ib->Cast(a, ib->GetDtype(dout));
     v = ib->Cast(v, ib->GetDtype(dout));
