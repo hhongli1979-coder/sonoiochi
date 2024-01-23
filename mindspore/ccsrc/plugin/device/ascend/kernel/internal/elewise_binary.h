@@ -28,9 +28,8 @@ class ElewiseBinary : public InternalKernelMod {
   explicit ElewiseBinary(std::string &&op_type) : InternalKernelMod(std::move(op_type)) {}
   ~ElewiseBinary() = default;
 
-  virtual void SetComputeType(internal::OpParamPtr param_ptr) = 0;
-
  protected:
+  virtual void SetComputeType(internal::OpParamPtr param_ptr) = 0;
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
   void SetInOutIdx();
