@@ -77,7 +77,6 @@ struct TensorStorageInfo {
   std::vector<int64_t> ori_shape;
   std::vector<int64_t> ori_strides;
   bool is_contiguous{false};
-  TypeId data_type{kTypeUnknown};
 };
 using TensorStorageInfoPtr = std::shared_ptr<TensorStorageInfo>;
 using TensorStorageInfoPtrList = std::vector<TensorStorageInfoPtr>;

@@ -139,7 +139,7 @@ class ForwardExecutor {
   void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const;
   void OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const;
   void CreateInputAddressForViewOp(DeviceContext *device_context, const tensor::TensorPtr &input_tensor,
-                                   const FrontendOpRunInfoPtr &op_run_info, const size_t &input_idx);
+                                   const FrontendOpRunInfoPtr &op_run_info);
   void DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type);
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                 bool enable_async);
