@@ -94,18 +94,6 @@ bool GraphWithNoRealKernel(const KernelGraphPtr &kernel_graph) {
   return true;
 }
 
-pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_type,
-                                          const std::shared_ptr<pynative::KernelTaskContext> &context) {
-  switch (task_type) {
-    case pynative::KernelTaskType::kCONTIGUOUS_TASK:
-      return std::make_shared<AscendContiguousKernelTask>(context);
-    case pynative::KernelTaskType::kCOPY_TASK:
-      return std::make_shared<AscendCopyWithSliceKernelTask>(context);
-    default:
-      MS_LOG(EXCEPTION) << "KernelTaskType is invalid, task_type:" << task_type;
-  }
-}
-
 void SetAclOpPrecisionMode() {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -518,14 +506,14 @@ bool GeKernelExecutor::ExecuteKernelTask(const pynative::KernelTaskType &task_ty
     if (input_addr_list.size() != kCopyTaskInputsNum) {
       MS_LOG(EXCEPTION) << "input_addr_list.size() is invalid, input_addr_list.size():" << input_addr_list.size();
     }
-    CustomizeCopyAscend(device_context_, input_addr_list[1], input_addr_list[0], stream_id);
+    kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[1], input_addr_list[0], stream_id);
   } else {
     // For contiguous task, there must be at least one input and one output.
     if (input_addr_list.empty() || output_addr_list.empty()) {
       MS_LOG(EXCEPTION) << "input_addr_list.size() or output_addr_list.size() is invalid, input_addr_list.size():"
                         << input_addr_list.size() << ", output_addr_list.size():" << output_addr_list.size();
     }
-    CustomizeCopyAscend(device_context_, input_addr_list[0], output_addr_list[0], stream_id);
+    kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[0], output_addr_list[0], stream_id);
   }
 
   return true;

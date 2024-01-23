@@ -25,6 +25,9 @@ namespace pyboost {
 void CustomizeCopyAscend(device::DeviceContext *device_context, const device::DeviceAddressPtr &input_addr,
                          const device::DeviceAddressPtr &output_addr, const size_t &stream_id) {
   MS_LOG(DEBUG) << "Call start";
+  MS_EXCEPTION_IF_NULL(input_addr);
+  MS_EXCEPTION_IF_NULL(output_addr);
+
   // Async
   PyBoostUtils::DispatchRun(
     std::make_shared<pynative::PyBoostDeviceTask>([device_context, input_addr, output_addr, stream_id]() {
@@ -36,10 +39,14 @@ void CustomizeCopyAscend(device::DeviceContext *device_context, const device::De
         }
       }
 
+      const auto &output_kernel_tensor = output_addr->kernel_tensor();
+      const auto &input_kernel_tensor = input_addr->kernel_tensor();
+      MS_EXCEPTION_IF_NULL(output_kernel_tensor);
+      MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+
       auto stream_ptr = device::ascend::AscendStreamMng::GetInstance().GetStream(stream_id);
       // Inplace output need be front
-      LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_ptr, output_addr->kernel_tensor(),
-                   input_addr->kernel_tensor());
+      LAUNCH_ACLNN(aclnnInplaceCopy, device_context, stream_ptr, output_kernel_tensor.get(), input_kernel_tensor.get());
       MS_LOG(DEBUG) << "Launch end";
     }));
 }
