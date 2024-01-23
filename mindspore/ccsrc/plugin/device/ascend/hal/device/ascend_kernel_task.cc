@@ -556,8 +556,8 @@ bool AscendContiguousKernelTask::RunWithRet() {
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
 
-  auto input_addr_info =
-    std::make_shared<AddressAndStorageInfo>(context_->GetInputAddr(0), context_->GetInputStorage(0));
+  auto input_addr_info = std::make_shared<AddressAndStorageInfo>(context_->GetInputAddr(0),
+                                                                 context_->GetInputAddr(0)->GetTensorStorageInfo());
   auto output_addr_info = std::make_shared<AddressAndStorageInfo>(context_->GetOutputAddr(0), nullptr);
   MS_EXCEPTION_IF_NULL(input_addr_info);
   MS_EXCEPTION_IF_NULL(output_addr_info);
@@ -631,8 +631,10 @@ bool AscendCopyWithSliceKernelTask::RunWithRet() {
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
 
-  auto dst_addr_info = std::make_shared<AddressAndStorageInfo>(context_->GetInputAddr(0), context_->GetInputStorage(0));
-  auto src_addr_info = std::make_shared<AddressAndStorageInfo>(context_->GetInputAddr(1), context_->GetInputStorage(1));
+  auto dst_addr_info = std::make_shared<AddressAndStorageInfo>(context_->GetInputAddr(0),
+                                                               context_->GetInputAddr(0)->GetTensorStorageInfo());
+  auto src_addr_info = std::make_shared<AddressAndStorageInfo>(context_->GetInputAddr(1),
+                                                               context_->GetInputAddr(1)->GetTensorStorageInfo());
 
   auto stream = context_->stream();
   MS_EXCEPTION_IF_NULL(stream);

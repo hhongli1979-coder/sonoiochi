@@ -443,29 +443,6 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
   MS_LOG(DEBUG) << "End";
 }
 
-// void ForwardExecutor::RunContiguousTask(const tensor::TensorPtr &tensor, const size_t &stream_id, bool enable_async) {
-//   MS_EXCEPTION_IF_NULL(tensor);
-//   if (tensor->storage_info() == nullptr) {
-//     return;
-//   }
-
-//   MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << tensor->id();
-//   MS_EXCEPTION_IF_NULL(tensor->device_address());
-//   auto device_addr = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-//   const auto &cur_mind_rt_backend = GetMindRtBackend(device_addr->device_name());
-//   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-//   cur_mind_rt_backend->RunContiguousTask(tensor, stream_id, enable_async);
-// }
-
-TypePtr InferTypeForViewComplex(const tensor::TensorPtr &tensor) {
-  if (tensor->data_type() == kNumberTypeComplex64) {
-    return TypeIdToType(kNumberTypeFloat32);
-  } else if (tensor->data_type() == kNumberTypeComplex128) {
-    return TypeIdToType(kNumberTypeFloat64);
-  } else {
-    return tensor->Dtype();
-  }
-}
 
 void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
                                           const tensor::TensorPtr &view_input_tensor,
@@ -493,7 +470,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   device_ctx->Initialize();
 
   UpdateOutputStubNodeAbs(op_run_info);
-  CreateInputAddressForViewOp(device_ctx, view_input_tensor, op_run_info, 0);
+  CreateInputAddressForViewOp(device_ctx, view_input_tensor, op_run_info);
 
   for (size_t i = 0; i < storage_infos.size(); i++) {
     MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
@@ -1061,7 +1038,7 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
 }
 
 void ForwardExecutor::CreateInputAddressForViewOp(DeviceContext *device_context, const tensor::TensorPtr &input_tensor,
-                                                  const FrontendOpRunInfoPtr &op_run_info, const size_t &input_idx) {
+                                                  const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(device_context);
 
@@ -1085,19 +1062,9 @@ void ForwardExecutor::CreateInputAddressForViewOp(DeviceContext *device_context,
 
   const auto &cur_mind_rt_backend = GetMindRtBackend(op_run_info->base_op_run_info.device_target);
   MS_EXCEPTION_IF_NULL(cur_mind_rt_backend);
-  // TODO Malloc为什么要把异步关了
-  cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, false);
+
+  cur_mind_rt_backend->RunAllocMemTask(device_context, input_tensor, EnablePipeline(""));
 }
-
-// void ForwardExecutor::RunContiguousTaskForTensor(const tensor::TensorPtr &tensor, const size_t &stream_id) {
-//   MS_EXCEPTION_IF_NULL(tensor);
-//   if (tensor->storage_info() == nullptr) {
-//     return;
-//   }
-
-//   GilReleaseWithCheck release_gil;
-//   RunContiguousTask(tensor, stream_id, !ScopedFallbackRunning::on() && enable_async());
-// }
 
 device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceSyncPtr &device_address,
                                                                    const TensorStorageInfoPtr &storage_info) {
@@ -1119,7 +1086,7 @@ device::DeviceAddressPtr ForwardExecutor::TensorContiguousCallback(const DeviceS
   auto stream_id = device_context->device_res_manager_->GetCurrentStreamId();
 
   // as_numpy sync promise contiguous run_sync
-  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, storage_info, stream_id, false);
+  auto ret = cur_mind_rt_backend->RunContiguousTaskByAddress(device_addr, stream_id, false);
   runtime::OpExecutor::GetInstance().WaitAll();
   return ret;
 }

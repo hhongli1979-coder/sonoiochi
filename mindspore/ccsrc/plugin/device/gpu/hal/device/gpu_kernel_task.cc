@@ -66,7 +66,7 @@ bool GpuContiguousKernelTask::RunWithRet() {
 
   const auto &input_address = context_->GetInputAddr(0);
   const auto &output_address = context_->GetOutputAddr(0);
-  const auto &input_storage_info = context_->GetInputStorage(0);
+  const auto &input_storage_info = context_->GetInputAddr(0)->GetTensorStorageInfo();
   auto stream = context_->stream();
   MS_EXCEPTION_IF_NULL(stream);
 
@@ -116,8 +116,8 @@ bool GpuCopyWithSliceKernelTask::RunWithRet() {
   const auto &dst_device_address = context_->GetInputAddr(0);
   const auto &src_device_address = context_->GetInputAddr(1);
 
-  const auto &dst_storage_info = context_->GetInputStorage(0);
-  const auto &src_storage_info = context_->GetInputStorage(1);
+  const auto &dst_storage_info = context_->GetInputAddr(0)->GetTensorStorageInfo();
+  const auto &src_storage_info = context_->GetInputAddr(1)->GetTensorStorageInfo();
   auto stream = context_->stream();
   MS_EXCEPTION_IF_NULL(stream);
 
