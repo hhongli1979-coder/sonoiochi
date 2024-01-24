@@ -41,7 +41,7 @@ def test_add_inputs_and_outputs(tag):
 
     @fns
     def graph(x, y):
-        return make_tuple(y)
+        return y
 
     return fns[tag]
 
@@ -56,8 +56,60 @@ def test_add_node(tag):
     scalar_add = _scalar_ops.ScalarAdd()
 
     @fns
+    def graph_single_output(x, y):
+        return scalar_add(x, y)
+
+    @fns
+    def graph_multi_output(x, y):
+        out = scalar_add(x, y)
+        return make_tuple(out, out)
+
+    return fns[tag]
+
+
+def test_add_node_with_constant(tag):
+    """
+    Feature: Build graph in pi_jit.
+    Description: Use the func_graph_builder api to add cnode.
+    Expectation: The expected graph is constructed.
+    """
+    fns = FnDict()
+    scalar_add = _scalar_ops.ScalarAdd()
+
+    @fns
+    def graph(x):
+        return scalar_add(x, 2)
+
+    return fns[tag]
+
+
+def test_add_binary_node(tag):
+    """
+    Feature: Build graph in pi_jit.
+    Description: Use the func_graph_builder api to add cnode.
+    Expectation: The expected graph is constructed.
+    """
+    fns = FnDict()
+
+    @fns
     def graph(x, y):
-        return make_tuple(scalar_add(x, y))
+        return x + y
+
+    return fns[tag]
+
+
+def test_remove_output(tag):
+    """
+    Feature: Build graph in pi_jit.
+    Description: Use the func_graph_builder api to remove an output.
+    Expectation: The expected graph is constructed.
+    """
+    fns = FnDict()
+    scalar_add = _scalar_ops.ScalarAdd()
+
+    @fns
+    def graph(x, y, z):
+        return scalar_add(y, z)
 
     return fns[tag]
 
@@ -72,10 +124,17 @@ def test_add_fg_call_node(tag):
     scalar_add = _scalar_ops.ScalarAdd()
 
     def graph1(x, y):
-        return make_tuple(scalar_add(x, y))
+        return scalar_add(x, y)
+
+    def graph2(x, y):
+        return make_tuple(scalar_add(x, y), scalar_add(x, y))
 
     @fns
-    def graph(x, y):
-        return make_tuple(graph1(x, y))
+    def graph_single_output(x, y):
+        return graph1(x, y)
+
+    @fns
+    def graph_multi_output(x, y):
+        return graph2(x, y)
 
     return fns[tag]

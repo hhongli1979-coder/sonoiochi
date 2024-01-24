@@ -27,10 +27,8 @@
 namespace mindspore {
 class FuncGraphBuilder {
  public:
-  FuncGraphBuilder() : graph_(std::make_shared<FuncGraph>()) {
-    (void)output_nodes_.emplace_back(NewValueNode(prim::kPrimMakeTuple));
-  }
-  virtual ~FuncGraphBuilder() { converted_py_obj_.clear(); }
+  FuncGraphBuilder() : graph_(std::make_shared<FuncGraph>()) {}
+  virtual ~FuncGraphBuilder() { py_obj_to_node_.clear(); }
 
   /// \brief Add an input parameter to the graph.
   ///
@@ -55,6 +53,14 @@ class FuncGraphBuilder {
   /// \return The python object of the infer result.
   py::object AddNode(const ValuePtr &callable_value, const std::vector<py::object> &inputs_obj);
 
+  /// \brief Add a binary operation cnode to the graph.
+  ///
+  /// \param[in] opcode The binary operation code.
+  /// \param[in] inputs_obj The input python objects.
+  ///
+  /// \return The python object of the infer result.
+  py::object AddBinaryNode(const std::string &opcode, const std::vector<py::object> &inputs_obj);
+
   /// \brief Add an output node to the graph.
   ///
   /// \param[in] output_obj The output python object.
@@ -62,12 +68,30 @@ class FuncGraphBuilder {
   /// \return Return true if the output object can be used as the output of the graph.
   bool AddOutput(const py::object &output_obj);
 
+  /// \brief Update key value for converted_py_obj_ map.
+  ///
+  /// \param[in] new_obj The new python object as key.
+  /// \param[in] old_obj The old python object as key.
+  void UpdatePyObject(const py::object &new_obj, const py::object &old_obj);
+
+  /// \brief Remove an output node of the graph.
+  ///
+  /// \param[in] output_obj The output python object.
+  void RemoveOutput(const py::object &output_obj);
+
   /// \brief Get the callable python primitive or function.
   ///
   /// \param[in] obj The method of a python object.
   ///
   /// \return Return the corresponding primitive of function of the func.
-  static Any ConvertMethod(const py::object &obj);
+  static py::object ConvertMethod(const py::object &obj);
+
+  /// \brief Get the callable python primitive, meta_func_graph or function.
+  ///
+  /// \param[in] obj The python object of a function.
+  ///
+  /// \return Return the corresponding primitive of function of the func.
+  static py::object ConvertFunction(const py::object &obj);
 
   /// \brief Check if the python object can be converted to a cnode directly.
   ///
@@ -75,6 +99,13 @@ class FuncGraphBuilder {
   ///
   /// \return Return true if the python object can be converted to a cnode directly.
   static bool CheckCallable(const py::object &obj);
+
+  /// \brief Check if the python object is a function which can be constantly folded.
+  ///
+  /// \param[in] obj A python object.
+  ///
+  /// \return Return true if the python object is a function which can be constantly folded.
+  static bool CanConstantFoldFunc(const py::object &obj);
 
   /// \brief Set the final outputs and get the graph.
   ///
@@ -84,8 +115,6 @@ class FuncGraphBuilder {
   static ValuePtr ConvertPyObjToValue(const py::object &obj);
 
   static AbstractBasePtr EvalValue(const ValuePtr &value, const AbstractBasePtrList &inputs_abs_list);
-
-  static py::object GetStandardMethod(const std::string &func_name);
 
  private:
   static py::object ConvertToPyObj(const AbstractBasePtr &abs);
@@ -105,7 +134,7 @@ class FuncGraphBuilder {
 
   FuncGraphPtr graph_{nullptr};
   bool has_set_output_{false};
-  HashMap<PyObject *, AnfNodePtr> converted_py_obj_;
+  HashMap<PyObject *, AnfNodePtr> py_obj_to_node_;
   std::vector<AnfNodePtr> output_nodes_;
 };
 }  // namespace mindspore
