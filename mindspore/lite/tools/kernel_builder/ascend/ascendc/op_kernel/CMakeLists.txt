@@ -1,4 +1,4 @@
-include_directories(${TOP_DIR}/graphengine/910/inc/external)
+include_directories(${ASCEND_PATH}/latest/include)
 
 foreach(compute_unit ${ASCEND_COMPUTE_UNIT})
 

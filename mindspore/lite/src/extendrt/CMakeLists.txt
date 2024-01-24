@@ -119,17 +119,12 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
                 endif()
                 target_link_libraries(ascend_native_plugin ${ASCEND_NATIVE_KERNELS_IMPL} ascend_native_mid)
                 set(ASCEND_TOOLKIT_PLUGIN_PATH ${ASCEND_TOOLKIT_RUNTIME_PATH}/plugin/opskernel)
-                include_directories(${TOP_DIR}/graphengine/910/inc
-                ${TOP_DIR}/graphengine/910/metadef/inc
-                ${TOP_DIR}/graphengine/910/inc/framework
-                ${TOP_DIR}/graphengine/910/inc
-                ${TOP_DIR}/graphengine/910/base
-                ${TOP_DIR}/graphengine/910/metadef/inc/external
-                ${TOP_DIR}/graphengine/910/metadef
-                ${TOP_DIR}/graphengine/910/third_party/fwkacllib
-                ${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc
-                ${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc/aoe
-                ${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter)
+                include_directories(
+                    ${ASCEND_PATH}/latest/runtime/include
+                    ${ASCEND_PATH}/latest/runtime/include/ge
+                    ${ASCEND_PATH}/latest/opp/built-in
+                    ${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter
+                )
                 add_subdirectory(${CCSRC_DIR}/plugin/device/ascend/hal/hccl_adapter/plugin build)
         endif()
     endif()
@@ -193,7 +188,7 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     endif()
 
     if(MSLITE_ENABLE_ACL)
-        include_directories(${TOP_DIR}/graphengine/910/inc/external)
+        include_directories(${ASCEND_PATH}/latest/include)
         add_subdirectory(kernel/ascend)
         add_subdirectory(delegate/ascend_ge)
     endif()

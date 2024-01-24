@@ -1,9 +1,10 @@
-include_directories(${TOP_DIR}/graphengine/910/metadef/inc/external)
 include_directories(${TOP_DIR}/graphengine/910/metadef/inc)
 include_directories(${TOP_DIR}/graphengine/910/inc)
-include_directories(${TOP_DIR}/graphengine/910/inc/external)
-include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib)
 include_directories(${TOP_DIR}/graphengine/910/third_party/fwkacllib/inc)
+include_directories(${ASCEND_PATH}/latest/runtime/include)
+include_directories(${ASCEND_PATH}/latest/opp/built-in)
+include_directories(${ASCEND_PATH}/latest/include)
+include_directories(${ASCEND_PATH}/latest/include/ge)
 include_directories(${CCSRC_DIR})
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/plugin/device/ascend)
 
