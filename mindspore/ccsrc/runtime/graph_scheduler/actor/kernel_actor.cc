@@ -870,7 +870,7 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
       continue;
     }
     auto now_count = callback_counter_->Increase();
-    MS_LOG(DEBUG) << "Callback counter : " << now_count << ".";
+    MS_LOG(INFO) << "Callback counter : " << now_count << ".";
     auto actor_manager = ActorMgr::GetActorMgrRef();
     auto base_actor = actor_manager->GetActor(memory_manager_aid_);
     MemoryManagerActor *memory_manager_actor = static_cast<MemoryManagerActor *>(base_actor.get());
@@ -894,13 +894,13 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
       int64_t cost_microseconds =
         std::chrono::duration_cast<std::chrono::microseconds>(end_time.time_since_epoch()).count() -
         start_time_microseconds;
-      MS_LOG(DEBUG) << "Callback is called, device tensor : " << device_tensor_ptr
-                    << ", device_tensor_ptr ptr : " << device_tensor_ptr->GetMutablePtr()
-                    << ", device_tensor_ptr ref count : " << device_tensor_ptr->ref_count()
-                    << ", device_tensor_ptr dynamic ref count : " << device_tensor_ptr->dynamic_ref_count()
-                    << ", device tensor ptr : " << device_tensor_ptr->GetMutablePtr()
-                    << ", callback counter : " << ref_counter << ", stream id : " << device_tensor_ptr->stream_id()
-                    << ", cost : " << cost_microseconds << "us.";
+      MS_LOG(INFO) << "Callback is called, device tensor : " << device_tensor_ptr
+                   << ", device_tensor_ptr ptr : " << device_tensor_ptr->GetMutablePtr()
+                   << ", device_tensor_ptr ref count : " << device_tensor_ptr->ref_count()
+                   << ", device_tensor_ptr dynamic ref count : " << device_tensor_ptr->dynamic_ref_count()
+                   << ", device tensor ptr : " << device_tensor_ptr->GetMutablePtr()
+                   << ", callback counter : " << ref_counter << ", stream id : " << device_tensor_ptr->stream_id()
+                   << ", cost : " << cost_microseconds << "us.";
     };
     (void)callback_funcs.emplace_back(release_ref_callback);
   }
