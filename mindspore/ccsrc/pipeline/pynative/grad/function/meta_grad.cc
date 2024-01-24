@@ -26,8 +26,6 @@
 #include "ops/framework_ops.h"
 #include "ops/math_ops.h"
 #include "ops/other_ops.h"
-#include "ops/sequence_ops.h"
-#include "ops/structure_ops.h"
 
 namespace mindspore::pynative::autograd {
 namespace {
@@ -60,8 +58,9 @@ std::vector<TensorPtr> SetAlign(const tensor::TensorPtr &grad, size_t output_siz
     if (input_index == i) {
       gradients.emplace_back(grad);
     } else {
-      // to do
-      gradients.emplace_back(std::make_shared<tensor::Tensor>(0));
+      // If gradient is not, we just set nullptr, then we lazy update zero gradient by
+      // LazeUpdateZeroGradient method
+      gradients.emplace_back(nullptr);
     }
   }
   return gradients;
@@ -182,6 +181,23 @@ ValuePtrList VectorRefToValueList(const VectorRef &vec_ref) {
   }
   return value_ptr_list;
 }
+
+void SetGradMetaData(const ValuePtrList &flatten_outs, const VariablePtr &variable) {
+  for (size_t i = 0; i < flatten_outs.size(); ++i) {
+    const auto &out = flatten_outs[i];
+    if (out->isa<tensor::Tensor>()) {
+      auto tensor = out->cast<tensor::TensorPtr>();
+      auto auto_grad_meta_data = tensor->auto_grad_meta_data();
+      if (auto_grad_meta_data == nullptr) {
+        MS_LOG(DEBUG) << "tensor has no auto_grad_meta_data";
+        auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
+        tensor->set_auto_grad_meta_data(auto_grad_meta_data);
+      }
+      auto_grad_meta_data->set_variable(variable);
+      auto_grad_meta_data->set_output_index(i);
+    }
+  }
+}
 }  // namespace
 
 TensorPtrList FuncBackwardNode::CallBackward(const TensorPtrList &gradients_in) {
@@ -199,7 +215,8 @@ TensorPtrList FuncBackwardNode::CallBackward(const TensorPtrList &gradients_in) 
   return gradients;
 }
 
-NodePtrList FuncBackwardNode::PreProcess(const TensorPtrList &dout, expander::Emitter *emitter) {
+NodePtrList FuncBackwardNode::PreProcess(const TensorPtrList &dout, FuncBuilder *emitter) {
+  auto real_dout = LazeUpdateZeroGradient(dout, emitter);
   NodePtrList node_inputs;
   node_inputs.reserve(op_inputs_.size() + kSizeFive);
   for (size_t i = 0; i < op_inputs_.size(); ++i) {
@@ -207,16 +224,42 @@ NodePtrList FuncBackwardNode::PreProcess(const TensorPtrList &dout, expander::Em
   }
 
   (void)node_inputs.emplace_back(emitter->NewFuncNode(op_output_, InputType::kOpOutput));
-  if (dout.size() == kSizeOne) {
-    (void)node_inputs.emplace_back(emitter->NewFuncNode(dout[kIndex0], InputType::kOpOutput));
+  if (real_dout.size() == kSizeOne) {
+    (void)node_inputs.emplace_back(emitter->NewFuncNode(real_dout[kIndex0], InputType::kOpOutput));
   } else {
     ValuePtrList value_dout;
-    value_dout.reserve(dout.size());
-    std::transform(dout.begin(), dout.end(), std::back_inserter(value_dout), [](const auto &val) { return val; });
+    value_dout.reserve(real_dout.size());
+    std::transform(real_dout.begin(), real_dout.end(), std::back_inserter(value_dout),
+                   [](const auto &val) { return val; });
     (void)node_inputs.emplace_back(
       emitter->NewFuncNode(std::make_shared<ValueTuple>(value_dout), InputType::kOpOutput));
   }
   return node_inputs;
+}
+
+TensorPtrList FuncBackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter) {
+  if (dout.size() == kSizeOne) {
+    return dout;
+  }
+  auto outputs = FlattenArgs({op_output_});
+  if (outputs.size() != dout.size()) {
+    MS_LOG(EXCEPTION) << "gradients size should be same as output size! but got output size: " << outputs.size()
+                      << ", gradients size: " << dout.size();
+  }
+  TensorPtrList real_dout(dout.size());
+  for (size_t i = 0; i < dout.size(); ++i) {
+    if (dout[i] == nullptr) {
+      MS_LOG(DEBUG) << "Op " << name() << "has multi outputs, and exist null dout";
+      auto zero_value = emitter->Zeros(outputs[i]);
+      MS_EXCEPTION_IF_NULL(zero_value);
+      auto zero_tensor = zero_value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(zero_tensor);
+      real_dout[i] = zero_tensor;
+    } else {
+      real_dout[i] = dout[i];
+    }
+  }
+  return real_dout;
 }
 
 TensorPtrList HookBackwardNode::CallBackward(const TensorPtrList &grads) {
@@ -242,17 +285,42 @@ TensorPtrList GraphBackwardNode::CallBackward(const TensorPtrList &grads) {
   MS_LOG(DEBUG) << "Begin GraphBackwardNode CallBackward ";
   auto graph_call_back = CreateGraphCallBack(func_graph_, cache_key_, is_control_flow_);
   // Add graph din
-  for (const auto &arg : grads) {
+  const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto ir_builder = FuncBuilder(name_, device_target, nullptr);
+  auto real_dout = LazeUpdateZeroGradient(grads, &ir_builder);
+  for (const auto &arg : real_dout) {
     (void)args_.emplace_back(arg);
   }
   auto gradient_vec_ref = graph_call_back(args_);
-  if (gradient_vec_ref.empty()) {
-    MS_LOG(EXCEPTION) << "Hook fn output is not <PyObjectRef> type!";
-  }
   auto gradient_values = VectorRefToValueList(gradient_vec_ref);
   auto gradient_tensors = PostProcess(gradient_values);
   MS_LOG(DEBUG) << "End GraphBackwardNode CallBackward";
   return gradient_tensors;
+}
+
+TensorPtrList GraphBackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter) {
+  if (dout.size() == kSizeOne) {
+    return dout;
+  }
+  auto outputs = FlattenArgs({op_output_});
+  if (outputs.size() != dout.size()) {
+    MS_LOG(EXCEPTION) << "gradients size should be same as output size! but got output size: " << outputs.size()
+                      << ", gradients size: " << dout.size();
+  }
+  TensorPtrList real_dout(dout.size());
+  for (size_t i = 0; i < dout.size(); ++i) {
+    if (dout[i] == nullptr) {
+      MS_LOG(DEBUG) << "Op " << name() << "has multi outputs, and exist null dout";
+      auto zero_value = emitter->Zeros(outputs[i]);
+      MS_EXCEPTION_IF_NULL(zero_value);
+      auto zero_tensor = zero_value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(zero_tensor);
+      real_dout[i] = zero_tensor;
+    } else {
+      real_dout[i] = dout[i];
+    }
+  }
+  return real_dout;
 }
 
 TensorPtrList GraphRoot::BuildFlattenSensGradient(const ValuePtrList &sens_gradient) const {
@@ -320,7 +388,7 @@ bool AutoGradCell::KPynativeOp(const GradParamPtr &grad_param) {
     variable->set_fake_prim_name(prim->name());
   }
   variable_set_.insert(variable);
-  SetGradMetaData(grad_param->op_grad_info->out_value, variable);
+  SetGradMetaData(FlattenArgs({grad_param->op_grad_info->out_value}), variable);
   MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
   return true;
 }
@@ -361,7 +429,7 @@ bool AutoGradCell::KPynativeWithFProp(const GradParamPtr &grad_param) {
   auto fn = BuildGraphBackwardNode(grad_param);
   auto variable = std::make_shared<FuncVariable>(fn, false);
   variable_set_.insert(variable);
-  SetGradMetaData(grad_param->op_grad_info->out_value, variable);
+  SetGradMetaData(FlattenArgs({grad_param->op_grad_info->out_value}), variable);
   return true;
 }
 
@@ -383,6 +451,7 @@ FuncNodePtr AutoGradCell::BuildGraphBackwardNode(const GradParamPtr &grad_param)
   auto fn = std::make_shared<GraphBackwardNode>(bprop_graph->ToString(), grad_param->op_grad_info->output_size,
                                                 grad_param->is_control_flow, grad_param->graph_cache_key, bprop_graph,
                                                 input_args);
+  fn->op_output_ = grad_param->op_grad_info->out_value;
   auto flatten_inputs = FlattenArgs(grad_param->op_grad_info->input_value);
   ConstructParameterNodes(flatten_inputs);
   fn->UpdateNextEdges(flatten_inputs);
@@ -424,7 +493,7 @@ void AutoGradCell::BackPropagate() {
       const auto &last_variable = next_edge.variable;
       const auto &last_fn = last_variable->func_node();
       const auto &last_gradient = gradient_out[i];
-      // If last_gradient is nullptr, It represent that this tensor grad is zeros.
+      // If last_gradient is nullptr, It represents that this tensor grad is zeros.
       if (last_gradient == nullptr) {
         MS_LOG(DEBUG) << last_variable->ToString() << ", its gradient is nullptr!";
         continue;
@@ -550,7 +619,7 @@ ValuePtr AutoGradCell::GetGrads(const tensor::TensorPtrList &weights, const std:
     if (IsOutputBothEmpty(inputs_grad_ret, weights_grad_ret)) {
       return GenerateEmptyTupleValue();
     } else {
-      ValuePtrList gradients{inputs_grad_ret, inputs_grad_ret};
+      ValuePtrList gradients{inputs_grad_ret, weights_grad_ret};
       return std::make_shared<ValueTuple>(gradients);
     }
   }
@@ -644,15 +713,15 @@ ValuePtr AutoGradCell::GetWeightGrad(const tensor::TensorPtr &weight) {
     return func_impl_->Zeros(weight);
   }
   auto variable = auto_grad_meta_data->variable();
+  const auto &func_variable = std::dynamic_pointer_cast<FuncVariable>(variable);
   if (variable != nullptr && variable->is_need_grad()) {
     // If weight used in the forward network, but requires_grad is false, return zero like.
-    if (weight->param_info() != nullptr && !weight->param_info()->requires_grad()) {
+    if (func_variable->grad() == nullptr ||
+        (weight->param_info() != nullptr && !weight->param_info()->requires_grad())) {
       MS_LOG(INFO) << "weight participate in forward calculation, but requires_grad is false";
       return func_impl_->Zeros(weight);
     }
-    const auto &func_variable = std::dynamic_pointer_cast<FuncVariable>(variable);
     auto weight_grad = func_variable->grad();
-    MS_EXCEPTION_IF_NULL(weight_grad);
     return weight_grad;
   }
   MS_LOG(INFO) << "parameter does not need grad, tensor: " << PyNativeAlgo::Common::GetIdByValue(weight);
@@ -685,8 +754,37 @@ ValuePtrList AutoGradCell::OnsLike(const ValuePtr &sens) {
   return flatten_sens;
 }
 
+void AutoGradCell::CheckSensShapeAndType(const ValuePtr &sens_gradient) {
+  if (sens_gradient == nullptr) {
+    return;
+  }
+  const auto sens_gradient_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_gradient->ToAbstract());
+  const auto out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(sens_value_->ToAbstract());
+  const auto &sens_gradient_shape = sens_gradient_abs->BuildShape()->ToString();
+  const auto &out_shape = out_abs->BuildShape()->ToString();
+  if (sens_gradient_shape != "()" && out_shape != "()") {
+    if (sens_gradient_shape != out_shape) {
+      // Sens shape in ir graph is determined by graph output, so it can be dynamic shape; But input shape is
+      // determined by user input, which could not be dynamic shape.
+      if (!sens_gradient_abs->BuildShape()->IsDynamic()) {
+        MS_EXCEPTION(ValueError) << "The shape should be " << out_shape << ", but got " << sens_gradient_shape << ", "
+                                 << ", sens gradient abs " << sens_gradient_abs->ToString() << ", out abs"
+                                 << out_abs->ToString();
+      }
+    }
+    const auto &sens_gradient_dtype = sens_gradient_abs->BuildType()->ToString();
+    const auto &out_dtype = out_abs->BuildType()->ToString();
+    if (sens_gradient_dtype != out_dtype) {
+      MS_EXCEPTION(TypeError) << "The dtype should be " << out_dtype << ", but got " << sens_gradient_dtype << ", "
+                              << ", sens gradient abs " << sens_gradient_abs->ToString() << ", out abs"
+                              << out_abs->ToString();
+    }
+  }
+}
+
 ValuePtr AutoGradCell::Finish(const TensorPtrList &weights, const std::vector<size_t> &grad_position,
                               const GradAttr &grad_attr, const ValuePtr &sens) {
+  CheckSensShapeAndType(sens);
   BuildForwardLastNode(sens);
   if (last_variable_->is_need_grad()) {
     BackPropagate();
