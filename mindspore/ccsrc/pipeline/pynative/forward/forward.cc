@@ -826,6 +826,8 @@ compile::MindRTBackendPtr ForwardExecutor::GetMindRtBackend(const string &cur_de
     auto backend = std::make_shared<compile::MindRTBackend>("ms", cur_device_target, device_id);
     MS_EXCEPTION_IF_NULL(backend);
     mindrt_backends_[cur_device_target] = backend;
+    // Device is initialized after backend is created.
+    runtime::Pipeline::Get().SetAffinity();
     return backend;
   }
 }

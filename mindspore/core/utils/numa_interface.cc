@@ -49,7 +49,7 @@ inline void *LoadLibrary(const char *name) {
   return handle;
 }
 
-inline void *GetNumaAdapterFunc(void *handle, const char *name) {
+void *GetNumaAdapterFunc(void *handle, const char *name) {
   if (handle == nullptr) {
     MS_LOG(ERROR) << "The pointer[handle] is null.";
     return nullptr;

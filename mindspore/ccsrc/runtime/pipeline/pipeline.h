@@ -16,15 +16,19 @@
 #ifndef MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PIPELINE_PIPELINE_H_
 #define MINDSPORE_MINDSPORE_CCSRC_RUNTIME_PIPELINE_PIPELINE_H_
 
+#include <memory>
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 #include "runtime/pipeline/async_rqueue.h"
+#include "runtime/pipeline/affinity_tools.h"
 
 namespace mindspore {
 namespace runtime {
 class BACKEND_EXPORT Pipeline {
  public:
   static Pipeline &Get();
+
+  void SetAffinity();
 
   const AsyncRQueuePtr &frontend_stage() const { return frontend_stage_; }
   const AsyncRQueuePtr &backend_stage() const { return backend_stage_; }
@@ -38,6 +42,10 @@ class BACKEND_EXPORT Pipeline {
   AsyncRQueuePtr frontend_stage_;
   // Malloc and launch kernels.
   AsyncRQueuePtr backend_stage_;
+
+  std::unique_ptr<MemoryAffinityTool> numa_binder_;
+  std::unique_ptr<CpuAffinityTool> affinity_setter_;
+  std::once_flag once_flag_;
 };
 }  // namespace runtime
 }  // namespace mindspore

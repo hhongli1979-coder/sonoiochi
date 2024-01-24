@@ -71,6 +71,8 @@ class DeviceContext {
   // Initialize the device context.
   virtual void Initialize() = 0;
 
+  virtual uint32_t GetDeviceCount() const { return 0; }
+
   // Destroy device context and release device resource.
   virtual void Destroy() {}
 
