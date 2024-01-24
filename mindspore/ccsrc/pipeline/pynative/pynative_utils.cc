@@ -396,6 +396,23 @@ bool Common::IsTensor(const ValuePtr &v, bool include_sequence) {
   return v->isa<tensor::Tensor>() || v->isa<tensor::MetaSparseTensor>();
 }
 
+bool Common::ExistTensor(const ValuePtr &value) {
+  if (value->isa<tensor::Tensor>()) {
+    return true;
+  } else if (value->isa<ValueSequence>()) {
+    bool is_exist = false;
+    auto seq = value->cast<ValueSequencePtr>();
+    for (const auto &val : seq->value()) {
+      is_exist = is_exist || ExistTensor(val);
+      if (is_exist) {
+        return true;
+      }
+    }
+    return is_exist;
+  }
+  return false;
+}
+
 bool Common::IsControlFlowGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   return !func_graph->func_graphs_used_total().empty();
@@ -661,6 +678,14 @@ tensor::TensorPtr Common::CreateFakeTensorWithoutDeviceAddress(const tensor::Ten
   return t;
 }
 
+void Common::ClearDeviceAddress(const ValuePtr &value) {
+  std::vector<tensor::TensorPtr> tensors;
+  TensorValueToTensor(value, &tensors);
+  for (const auto &tensor : tensors) {
+    tensor->set_device_address(nullptr);
+  }
+}
+
 ValuePtr Common::CreateFakeValueWithoutDeviceAddress(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::Tensor>()) {
@@ -806,6 +831,9 @@ void Common::ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position)
   auto make_tuple_param = bprop_graph->NewCNode(make_tuple);
   make_tuple_param->set_abstract(target_abstract);
   auto manager = bprop_graph->manager();
+  if (manager == nullptr) {
+    manager = MakeManager({bprop_graph}, false);
+  }
   MS_EXCEPTION_IF_NULL(manager);
   auto tr = manager->Transact();
   (void)tr.Replace(target_param, make_tuple_param);
@@ -859,6 +887,16 @@ void Common::FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph) {
     cnode->set_forward(nullptr, "");
   }
   func_graph->ClearUsedForwardNodes();
+}
+
+size_t Common::GetValueSize(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  if (v->isa<tensor::Tensor>()) {
+    return 1;
+  } else if (v->isa<ValueSequence>()) {
+    return v->cast<ValueSequencePtr>()->size();
+  }
+  return 0;
 }
 
 std::string PyParser::GetIdByPyObj(const py::object &obj) {
@@ -994,6 +1032,39 @@ std::string PyParser::BuilidPyInputTypeString(const py::object &obj) {
   std::stringstream ss;
   ss << obj.get_type();
   return ss.str();
+}
+
+void PyParser::PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &op_inputs, size_t idx) {
+  auto const &op_arg = op_def->args_[idx];
+  bool is_suppport_tensor_cast = std::any_of(op_arg.cast_dtype_.begin(), op_arg.cast_dtype_.end(),
+                                             [](const auto &type) { return type == ops::DT_TENSOR; });
+  if (is_suppport_tensor_cast) {
+    auto tensor = parse::ConvertTensorValue(op_inputs[idx]);
+    auto PrintVectorFunc = [](const ShapeVector &shape) -> std::string {
+      std::stringstream ss;
+      ss << "[";
+      for (size_t i = 0; i < shape.size(); i++) {
+        if (i != 0) {
+          ss << ", " << shape[i];
+        } else {
+          ss << shape[i];
+        }
+      }
+      ss << "]";
+      return ss.str();
+    };
+    if (tensor != nullptr) {
+      MS_EXCEPTION(ValueError) << "For " << op_def->name_ << ", the " << idx << "'th input is a Tensor whose shape is "
+                               << PrintVectorFunc(tensor->shape()) << " and dtype is ["
+                               << TypeIdToString(tensor->data_type()) << "], which can not be converted to "
+                               << ops::EnumToString(op_arg.arg_dtype_) << ".";
+    }
+  }
+  std::vector<std::string> op_type_list;
+  for (size_t index = 0; index < op_inputs.size(); ++index) {
+    (void)op_type_list.emplace_back(PyParser::BuilidPyInputTypeString(op_inputs[index]));
+  }
+  MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
 }
 
 inline ValuePtr ConvertScalarToTensor(const ValuePtr &value) {
@@ -1235,6 +1306,41 @@ bool DataConvert::RunOpConvertConstInputToAttr(const FrontendOpRunInfoPtr &op_ru
   return true;
 }
 
+void ConvertPyObjectToTensor(const py::object &input_object, std::vector<ValuePtr> *tensors) {
+  MS_EXCEPTION_IF_NULL(tensors);
+  ValuePtr tensor_ptr = nullptr;
+  if (py::isinstance<tensor::Tensor>(input_object)) {
+    tensor_ptr = py::cast<tensor::TensorPtr>(input_object);
+  } else if (IsStubTensor(input_object)) {
+    tensor_ptr = ConvertStubTensor(input_object);
+  } else if (py::isinstance<py::float_>(input_object)) {
+    double input_value = py::cast<py::float_>(input_object);
+    tensor_ptr = std::make_shared<tensor::Tensor>(input_value, kFloat32);
+  } else if (py::isinstance<py::int_>(input_object)) {
+    tensor_ptr = std::make_shared<tensor::Tensor>(py::cast<int64_t>(input_object), kInt64);
+  } else if (py::isinstance<py::list>(input_object)) {
+    auto list_inputs = py::cast<py::list>(input_object);
+    for (size_t i = 0; i < list_inputs.size(); ++i) {
+      ConvertPyObjectToTensor(list_inputs[i], tensors);
+    }
+    return;
+  } else if (py::isinstance<py::tuple>(input_object)) {
+    auto tuple_inputs = py::cast<py::tuple>(input_object);
+    for (size_t i = 0; i < tuple_inputs.size(); ++i) {
+      ConvertPyObjectToTensor(tuple_inputs[i], tensors);
+    }
+    return;
+  } else if (py::isinstance<tensor::CSRTensor>(input_object)) {
+    tensor_ptr = py::cast<tensor::CSRTensorPtr>(input_object);
+  } else if (py::isinstance<tensor::COOTensor>(input_object)) {
+    tensor_ptr = py::cast<tensor::COOTensorPtr>(input_object);
+  } else {
+    MS_EXCEPTION(TypeError) << "Unreasonable data type: " << input_object.get_type() << ".";
+  }
+  MS_EXCEPTION_IF_NULL(tensor_ptr);
+  (void)tensors->emplace_back(tensor_ptr);
+}
+
 FrontendOpRunInfoPtr PyBoost::Init(const PrimitivePtr &prim, const py::list &args) {
   const auto &pynative_executor = PyNativeAlgo::Common::GetPyNativeExecutor();
   const auto &forward_executor = pynative_executor->forward_executor();
@@ -1307,6 +1413,7 @@ void PyBoost::UpdateOpRunInfo(const kernel::pyboost::OpPtr &op, const vector<Val
     op_run_info->op_grad_info->input_abs = op->input_abs();
     op_run_info->op_grad_info->out_value = op_run_info->real_out;
     op_run_info->op_grad_info->out_abs = op->output_abs();
+    op_run_info->op_grad_info->output_size = op->outputs().size();
     UpdateOutputTensorGradInfo(op->outputs());
   }
 }

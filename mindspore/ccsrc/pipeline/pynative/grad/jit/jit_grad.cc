@@ -325,6 +325,7 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   op_grad_info->input_value = op_run_info->op_grad_info->input_value;
   op_grad_info->input_abs = op_run_info->op_grad_info->input_abs;
   op_grad_info->out_value = op_run_info->real_out;
+  op_grad_info->output_size = PyNativeAlgo::Common::GetValueSize(op_grad_info->out_value);
   op_grad_info->input_value_grad_type = op_run_info->op_grad_info->input_value_grad_type;
   if (jit_forward_graph->output()->abstract()->isa<abstract::AbstractAny>()) {
     op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
@@ -351,7 +352,7 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   top_cell->set_jit_out_has_dict(JitOutputHasDict(op_grad_info->out_abs));
 }
 
-void Jit::KPynativeWithFProp(const GradExecutor *grad_executor, const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
+void Jit::KPynativeWithFProp(const GradExecutor *grad_executor, const autograd::AutoGradPtr &auto_grad_cell_ptr,
                              const GradParamPtr &grad_param) const {
   grad_executor->WaitBpropTask();
   MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);

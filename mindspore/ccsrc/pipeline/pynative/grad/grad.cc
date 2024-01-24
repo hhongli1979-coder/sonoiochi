@@ -22,6 +22,8 @@
 #include "ops/sequence_ops.h"
 #include "ops/framework_ops.h"
 #include "pipeline/pynative/grad/top_cell.h"
+#include "pipeline/pynative/grad/function/meta_grad.h"
+#include "pipeline/pynative/grad/ir/auto_grad.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/pynative_cache.h"
 #include "pipeline/jit/ps/pipeline.h"
@@ -413,7 +415,7 @@ void RunReplace(const expander::GraphGradInfoPtr &graph_grad_info, const ValuePt
   MS_LOG_DEBUG << "end RunReplace";
 }
 
-void KPynativeGraph(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr, const GradParamPtr &grad_param,
+void KPynativeGraph(const autograd::AutoGradPtr &auto_grad_cell_ptr, const GradParamPtr &grad_param,
                     const expander::GraphGradInfoPtr &graph_grad_info, const ValuePtrList &forward_vnodes_values) {
   // Replace vnode in ad_graph by current output value
   RunReplace(graph_grad_info, forward_vnodes_values);
@@ -437,6 +439,7 @@ void KPynativeGraph(const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr, con
   grad_param->fg = graph_grad_info->graph_set_forward;
   grad_param->source_fg = graph_grad_info->ori_graph;
   grad_param->graph_cache_key = std::to_string(graph_grad_info->graph_id);
+  MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
   auto_grad_cell_ptr->KPynativeWithFProp(grad_param);
 }
 
@@ -562,9 +565,14 @@ void GradExecutor::HandleInputArgsForTopCell(const InputArgsInfoPtr &input_args_
     (void)abs_list.emplace_back(param_i_abs);
     RecordForwardGraphForInput(v, input_args_info->input_arg_id_vec[i], param_i_abs);
   }
-  top_cell()->set_auto_grad_cell_ptr(std::make_shared<autograd::AutoGradCellImpl>(
-    input_param_values, abs_list, op_num_in_bprop_graph_ * kContainerRatio, assist_queue_, forward()->enable_async(),
-    !top_cell()->is_high_order_top_cell()));
+  if (top_cell()->is_ir_grad()) {
+    top_cell()->set_auto_grad_cell_ptr(std::make_shared<autograd::AutoGradCellImpl>(
+      input_param_values, abs_list, op_num_in_bprop_graph_ * kContainerRatio, assist_queue_, forward()->enable_async(),
+      !top_cell()->is_high_order_top_cell()));
+  } else {
+    top_cell()->set_auto_grad_cell_ptr(std::make_shared<autograd::AutoGradCell>(
+      input_param_values, op_num_in_bprop_graph_ * kContainerRatio, !top_cell()->is_high_order_top_cell()));
+  }
 }
 
 void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_info) {
@@ -590,10 +598,12 @@ void GradExecutor::InitResourceAndDfBuilder(const InputArgsInfoPtr &input_args_i
     SaveInputTensorGradInfo(input_args_info);
     MakeNewTopGraph(input_args_info);
     bprop_grad_stack_.push(std::make_pair(input_args_info->cell_id, true));
+    top_cell()->set_is_ir_grad(true);
   } else if (input_args_info->is_high_order_top_cell) {
     MS_LOG(DEBUG) << "Nested grad graph existed in construct";
     SaveInputTensorGradInfo(input_args_info);
     MakeNewTopGraph(input_args_info);
+    top_cell()->set_is_ir_grad(true);
   }
 
   // Init kPynativeCellPtr with input parameters of top cell
@@ -681,7 +691,7 @@ void GradExecutor::MakeNewTopGraph(const InputArgsInfoPtr &input_args_info) {
                                             op_num_in_bprop_graph_ * kContainerRatio);
   top_cell_->set_forward_already_run(true);
   top_cell_->set_input_args_id(input_args_info->input_args_id);
-  auto use_dynamic_shape_process = GetTopCellDynamicFlag(input_args_info, obj_id_with_grad_order);
+  auto use_dynamic_shape_process = true || GetTopCellDynamicFlag(input_args_info, obj_id_with_grad_order);
   top_cell_->set_use_dynamic_shape_process(use_dynamic_shape_process);
   top_cell_->set_need_save_dynamic_detect_nodes(
     dynamic_shape()->IsNeedSaveDynamicDetectNodes(top_cell_, use_dynamic_shape_process));
@@ -959,12 +969,12 @@ TopCellInfoPtr GradExecutor::GetAlreadyRunTopCell(const std::string &already_run
   return nullptr;
 }
 
-void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
-                                const py::object &grad_position, const py::args &args) {
+py::object GradExecutor::RunGrad(const prim::GradOperationPtr &grad, const py::object &obj, const py::object &weights,
+                                 const py::object &grad_position, const py::args &args) {
   GetPreRunTopCell(grad, obj, args);
   SetSensValue(grad, top_input_args_info_, args, !top_cell()->jit_out_has_dict());
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
-  MS_LOG(DEBUG) << "GradNetInner start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
+  MS_LOG(DEBUG) << "RunGrad start " << args.size() << ", cell_id " << top_input_args_info_->cell_id
                 << ", input args info ptr " << top_input_args_info_.get();
 
   // For async, top can not be change when run SetForwardLastNodeInfo; Change top cell after sync
@@ -978,7 +988,7 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
     AsyncClearTopCell();
     set_top_cell(already_run_top_cell);
     top_cell()->UpdateTopCellInfo(false, false, false);
-    return;
+    return RunGradGraph();
   }
   MS_LOG(DEBUG) << "Need compile graph";
   WaitBpropTask();
@@ -994,8 +1004,16 @@ void GradExecutor::GradNetInner(const prim::GradOperationPtr &grad, const py::ob
   auto p_args = GetGradPositionArgs(grad_position, grad->get_by_position_);
   autograd::GradAttr grad_attr(grad->get_all_, grad->get_by_list_, grad->sens_param_, grad->get_by_position_,
                                weight_param_is_tuple);
-  GetGradGraph(grad_attr, w_args, p_args);
-  top_cell()->ClearParamGradInfo();
+  if (top_cell()->is_ir_grad()) {
+    GetGradGraph(grad_attr, w_args, p_args);
+    top_cell()->ClearParamGradInfo();
+    return RunGradGraph();
+  } else {
+    auto grads = RunBackward(grad_attr, w_args, p_args);
+    top_cell()->ClearParamGradInfo();
+    ClearGradRes();
+    return grads;
+  }
 }
 
 std::string GradExecutor::GetAlreadyRunCellId(const std::string &obj_id) const {
@@ -1204,8 +1222,9 @@ FuncGraphPtr GradExecutor::GetBpropGraph(const autograd::GradAttr &grad_attr,
                                          const std::vector<tensor::TensorPtr> &w_args,
                                          const std::vector<size_t> &p_args) {
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
-  FuncGraphPtr bprop_graph = top_cell()->auto_grad_cell_ptr()->Finish(w_args, p_args, grad_attr);
-
+  const auto &auto_grad_cell = std::dynamic_pointer_cast<autograd::AutoGradCellImpl>(top_cell()->auto_grad_cell_ptr());
+  MS_EXCEPTION_IF_NULL(auto_grad_cell);
+  FuncGraphPtr bprop_graph = auto_grad_cell->Finish(w_args, p_args, grad_attr);
   MS_LOG(DEBUG) << "Top graph input params size " << top_input_args_info_->input_arg_value_vec.size();
   UpdateParamAbsByArgs(top_input_args_info_->input_arg_value_vec, bprop_graph);
   if (top_cell()->need_do_final_opt()) {
@@ -1319,6 +1338,22 @@ py::object GradExecutor::CheckAlreadyRun(const prim::GradOperationPtr &grad, con
   return BaseRefToPyData(forward_run);
 }
 
+py::object GradExecutor::RunBackward(const autograd::GradAttr &grad_attr, const std::vector<tensor::TensorPtr> &w_args,
+                                     const std::vector<size_t> &p_args) {
+  MS_EXCEPTION_IF_NULL(top_input_args_info_);
+  grad_is_running_ = true;
+  ValuePtr sens = nullptr;
+  if (grad_attr.has_sens) {
+    sens = top_input_args_info_->input_arg_value_vec.back();
+  }
+  const auto &auto_grad_cell = std::dynamic_pointer_cast<autograd::AutoGradCell>(top_cell()->auto_grad_cell_ptr());
+  MS_EXCEPTION_IF_NULL(auto_grad_cell);
+  auto grads = auto_grad_cell->Finish(w_args, p_args, grad_attr, sens);
+  grad_is_running_ = false;
+  MS_EXCEPTION_IF_NULL(grads);
+  return BaseRefToPyData(grads);
+}
+
 py::object GradExecutor::RunGradGraph() {
   MS_EXCEPTION_IF_NULL(top_input_args_info_);
   const auto &resource = top_cell()->resource();
@@ -1405,6 +1440,7 @@ void GradExecutor::MakeNestedCnode(bool has_custom_bprop, const std::vector<Valu
   op_grad_info->input_value = op_run_info->op_grad_info->input_value;
   op_grad_info->input_abs = op_run_info->op_grad_info->input_abs;
   op_grad_info->out_value = out_value;
+  op_grad_info->output_size = PyNativeAlgo::Common::GetValueSize(op_grad_info->out_value);
   op_grad_info->out_abs = first_grad_fg->output()->abstract();
   op_grad_info->input_value_grad_type = op_run_info->op_grad_info->input_value_grad_type;
   auto grad_param = std::make_shared<GradParam>(op_grad_info, use_dynamic_shape_process);

@@ -1,0 +1,261 @@
+/**
+ * Copyright 2024 Huawei Technologies Co., Ltd
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ * http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_VARIABLE_H_
+#define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_VARIABLE_H_
+
+#include <utility>
+#include <vector>
+#include <string>
+#include "ir/anf.h"
+#include "include/backend/kernel_graph.h"
+
+namespace mindspore::pynative::autograd {
+using TensorPtrList = tensor::TensorPtrList;
+
+ValuePtrList FlattenArgs(const ValuePtrList &args);
+
+struct GradAttr {
+  GradAttr(bool get_all, bool get_by_list, bool sens_param, bool get_by_position, bool weight_param_is_tuple)
+      : grad_all_inputs(get_all),
+        grad_weights(get_by_list),
+        has_sens(sens_param),
+        get_by_position(get_by_position),
+        weight_param_is_tuple(weight_param_is_tuple) {}
+
+  bool grad_all_inputs;
+  bool grad_weights;
+  bool has_sens;
+  bool get_by_position;
+  bool weight_param_is_tuple;
+};
+
+class Variable;
+struct Edge {
+  /// \brief Constructor.
+  ///
+  /// \param[in] variable The variable represents object need gradient.
+  /// \param[in] input_index The input index is variable output index.
+  explicit Edge(std::shared_ptr<Variable> variable, size_t input_index)
+      : variable(std::move(variable)), input_index(input_index) {}
+  std::shared_ptr<Variable> variable;
+  size_t input_index;
+};
+
+class FuncNode {
+ public:
+  /// \brief Constructor.
+  ///
+  /// \param[in] name The name represents op name.
+  /// \param[in] output_size The output_size is output size for op.
+  FuncNode(string name, size_t output_size = 1) : name_(std::move(name)), output_size_(output_size) {}
+
+  /// \brief Destructor.
+  virtual ~FuncNode() = default;
+
+  /// \brief CallBackward function is used to calculate gradient of this node.
+  ///
+  /// \param[in] grads Grads is this node output's gradients.
+  virtual TensorPtrList CallBackward(const TensorPtrList &grads) { return {}; }
+
+  /// \brief Collect next edges of this node. The inputs should be flatten.
+  /// \param[in] inputs Inputs is op input.
+  virtual void UpdateNextEdges(const std::vector<ValuePtr> &inputs);
+
+  /// \brief Postprocess gradients from func to align with next_edges.
+  /// \param[in] gradient_value Gradients value is gradients result from func
+  /// which need postprocess.
+  virtual TensorPtrList PostProcess(const ValuePtrList &gradient_value);
+
+  /// \brief The PostProcess function is used to represent this node's inputs, which can
+  /// backpropagation gradients.
+  ///
+  const std::vector<Edge> &next_edges() const { return next_edges_; }
+
+  /// \brief The gradient_index function is used to represent index of inputs,
+  /// which need calculate gradient.
+  ///
+  const std::vector<size_t> &gradient_index() const { return gradient_index_; }
+
+  /// \brief name of this Node.
+  ///
+  const std::string &name() { return name_; }
+
+  /// \brief The size of node output.
+  ///
+  size_t output_size() const { return output_size_; }
+
+ protected:
+  std::vector<Edge> next_edges_;
+  std::vector<size_t> gradient_index_;
+  std::string name_;
+  size_t output_size_;
+};
+using FuncNodePtr = std::shared_ptr<FuncNode>;
+
+class IrFunctionNode {
+ public:
+  IrFunctionNode(KernelGraphPtr tape, const AnfNodePtr &dout)
+      : tape_(std::move(tape)), accumulate_dout_(dout), fake_dout_(dout) {}
+  void AddNextEdge(const std::shared_ptr<Variable> &next_variable, const AnfNodePtr &din);
+  void UpdateAccumulativeDout(const AnfNodePtr &new_dout);
+  const std::vector<std::pair<std::shared_ptr<Variable>, AnfNodePtr>> &next_edges() const { return next_edges_; }
+  const KernelGraphPtr &tape() { return tape_; }
+  const AnfNodePtr &accumulate_dout() const { return accumulate_dout_; }
+  void set_accumulate_dout(const AnfNodePtr &accumulate_dout) { accumulate_dout_ = accumulate_dout; }
+  void ReplaceEdges();
+  const AnfNodePtr &fake_dout() const { return fake_dout_; }
+
+ private:
+  AnfNodePtr HyperAdd(const AnfNodePtr &left_node, const AnfNodePtr &right_node);
+  // Bprop func graph
+  const KernelGraphPtr tape_;
+  // Input of dout for this bprop function
+  AnfNodePtr accumulate_dout_;
+  // First we generate a fake dout
+  const AnfNodePtr fake_dout_;
+  // The pair.first is a variable, pair.second is dout of variable
+  std::vector<std::pair<std::shared_ptr<Variable>, AnfNodePtr>> next_edges_;
+  // Replace next_edges where din == dout in brprop function
+  std::vector<int> need_replace_edges_;
+};
+using IrFunctionNodePtr = std::shared_ptr<IrFunctionNode>;
+
+// Variable represent a tensor need grad
+class Variable {
+ public:
+  /// \brief Constructor.
+  ///
+  Variable() = default;
+  virtual ~Variable() = default;
+
+  Variable(bool is_leaf, FuncNodePtr fn) : is_leaf_(is_leaf), func_node_(std::move(fn)) {}
+  Variable(bool is_leaf, IrFunctionNodePtr fn, ValuePtr &&out_value)
+      : is_leaf_(is_leaf), out_value_(out_value), ir_function_node_(std::move(fn)) {}
+
+  /// \brief Name of fake op.
+  ///
+  const string &fake_prim_name() const { return fake_prim_name_; }
+
+  /// \brief Set name of fake op.
+  ///
+  void set_fake_prim_name(const string &fake_prim_name) { fake_prim_name_ = fake_prim_name; }
+
+  /// \brief Flag to judge whether the op is fake op.
+  ///
+  bool is_fake_bprop() const { return is_fake_bprop_; }
+
+  /// \brief Set fake bprop.
+  ///
+  void set_is_fake_bprop(bool is_fake_bprop) { is_fake_bprop_ = is_fake_bprop; }
+
+  /// \brief Flag to judge whether the variable is need propagate.
+  ///
+  bool is_need_propagate() const { return is_need_propagate_; }
+
+  /// \brief Set need propagate.
+  ///
+  void set_is_need_propagate(bool is_need_grad) { is_need_propagate_ = is_need_grad; }
+
+  /// \brief Flag to judge whether the variable is need grad.
+  ///
+  bool is_need_grad() const { return is_need_grad_; }
+
+  /// \brief Set need grad.
+  ///
+  void set_is_need_grad(bool is_need_grad) { is_need_grad_ = is_need_grad; }
+
+  /// \brief Judge whether the variable is left node.
+  ///
+  bool is_leaf() const { return is_leaf_; }
+
+  ValuePtr out_value() const { return out_value_; }
+
+  /// \brief Debug info.
+  ///
+  virtual std::string ToString() const { return ""; }
+
+  FuncNodePtr func_node() const { return func_node_; }
+
+  IrFunctionNodePtr ir_function_node() const { return ir_function_node_; }
+
+ private:
+  // If node has not bprop, we record its prim name
+  std::string fake_prim_name_;
+  // Record this node is a fake bprop
+  bool is_fake_bprop_{false};
+  // Flag to judge need to propagrate
+  bool is_need_propagate_{false};
+  // Flag to judge variable whether need grad
+  bool is_need_grad_{true};
+  // Flag the variable is a leaf in bprop.
+  bool is_leaf_{false};
+  ValuePtr out_value_{nullptr};
+  // Abstract bprop function
+  FuncNodePtr func_node_{nullptr};
+  // Abstract bprop function
+  IrFunctionNodePtr ir_function_node_{nullptr};
+};
+using VariablePtr = std::shared_ptr<Variable>;
+
+// Variable represent a parameter or output object of an op.
+class FuncVariable : public Variable {
+ public:
+  /// \brief Constructor.
+  ///
+  FuncVariable() = default;
+  ~FuncVariable() = default;
+  /// \brief Constructor.
+  ///
+  /// \param fn, Backward function.
+  /// \param is_leaf, The variable is leaf or not.
+  FuncVariable(FuncNodePtr fn, bool is_leaf = false) : Variable(is_leaf, fn) {}
+
+  /// \brief Gradients of the variable if variable is left node, nullptr if not left node.
+  ///
+  const tensor::TensorPtr &grad() const { return grad_; }
+
+  /// \brief Set gradients of the leaf variable.
+  ///
+  void set_grad(const tensor::TensorPtr &grad) { grad_ = grad; }
+
+  std::string ToString() const override;
+
+ private:
+  // Grad for this variable, only leaf node has grad.
+  tensor::TensorPtr grad_;
+};
+using FuncVariablePtr = std::shared_ptr<FuncVariable>;
+
+// Variable represent a parameter or output of a middle cnode
+class IrVariable : public Variable {
+ public:
+  IrVariable() = default;
+  IrVariable(IrFunctionNodePtr fn, ValuePtr out_value, bool is_leaf = false)
+      : Variable(is_leaf, std::move(fn), std::move(out_value)) {}
+
+  AnfNodePtr k_node() const { return k_node_; }
+  void set_k_node(const AnfNodePtr &k_node) { k_node_ = k_node; }
+  AnfNodePtr RealDout();
+  std::string ToString() const override;
+
+ private:
+  AnfNodePtr k_node_{nullptr};
+};
+using IrVariablePtr = std::shared_ptr<IrVariable>;
+}  // namespace mindspore::pynative::autograd
+
+#endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_VARIABLE_H_
