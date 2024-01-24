@@ -8,3 +8,8 @@ sigmoid_grad:
     returns:
         output:
             dtype: tensor
+    function:
+        name: _sigmoid_grad
+    dispatch:
+        enable: True
+        Ascend: SigmoidGradAscend

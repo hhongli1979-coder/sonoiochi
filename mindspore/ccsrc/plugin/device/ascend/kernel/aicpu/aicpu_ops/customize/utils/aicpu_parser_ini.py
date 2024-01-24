@@ -123,6 +123,7 @@ cust_op_lists = [
     "mvlgammagrad",
     "nextafter",
     "nondeterministicints",
+    "gamma",
     "gatherdgradv2",
     "isnan",
     "maskedselectgrad",
@@ -139,6 +140,11 @@ cust_op_lists = [
     "qr",
     "raggedrange",
     "randompoisson",
+    "randperm",
+    "randomcategorical",
+    "randomshuffle",
+    "randomchoicewithmask",
+    "randomuniformint",
     "reciprocal",
     "reciprocalgrad",
     "reducemean",
@@ -171,6 +177,7 @@ cust_op_lists = [
     "sqrt",
     "sqrtgrad",
     "stack",
+    "standardlaplace",
     "tanh",
     "tensorscatterupdate",
     "tile",
@@ -196,7 +203,9 @@ cust_op_lists = [
     "environdestroyall",
     "environget",
     "environset",
-    "layernormgradgrad"
+    "layernormgradgrad",
+    "fftshift",
+    "batchnormgradgrad"
 ]
 
 

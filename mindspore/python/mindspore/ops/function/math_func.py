@@ -22,6 +22,7 @@ import math
 import numbers
 import numpy as np
 
+import mindspore as ms
 from mindspore import log as logger
 import mindspore.ops as ops
 from mindspore.common import dtype as mstype
@@ -216,7 +217,6 @@ rsqrt_ = P.Rsqrt()
 select_ = P.Select()
 slice_ = P.Slice()
 size_ = P.Size()
-scalar_cast_ = P.ScalarCast()
 scalar_to_tensor_ = P.ScalarToTensor()
 shape_ = P.Shape()
 sign_ = P.Sign()
@@ -5846,7 +5846,6 @@ def outer(input, vec2):
 
     Raises:
         TypeError: If `input` or `vec2` is not a Tensor.
-        ValueError: If `input` or `vec2` is not an 1-D Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -6075,8 +6074,8 @@ def addmv(input, mat, vec, *, beta=1, alpha=1):
     _check_attr_dtype("alpha", alpha, [int, float, bool], "Addmv")
     _check_attr_dtype("beta", beta, [int, float, bool], "Addmv")
     if input_dtype in (mstype.int16, mstype.int32, mstype.int64):
-        alpha = scalar_cast_(alpha, mstype.int32)
-        beta = scalar_cast_(beta, mstype.int32)
+        alpha = ops.scalar_cast(alpha, mstype.int64)
+        beta = ops.scalar_cast(beta, mstype.int64)
     out = beta * input + alpha * mv(mat, vec)
     return out
 
@@ -6172,8 +6171,8 @@ def addr(x, vec1, vec2, *, beta=1, alpha=1):
     _check_attr_dtype("alpha", alpha, [int, float, bool], "Addr")
     _check_attr_dtype("beta", beta, [int, float, bool], "Addr")
     if input_dtype in (mstype.int16, mstype.int32, mstype.int64):
-        alpha = scalar_cast_(alpha, mstype.int32)
-        beta = scalar_cast_(beta, mstype.int32)
+        alpha = ops.scalar_cast(alpha, mstype.int64)
+        beta = ops.scalar_cast(beta, mstype.int64)
 
     length_vec1 = get_x_shape(vec1.shape)
     vec1 = reshape_(vec1, (length_vec1[0], 1))
@@ -7718,7 +7717,7 @@ def hann_window(window_length, periodic=True, *, dtype=None):
     w = 0.5 - 0.5 * np.cos(2 * math.pi / (window_length - 1) * n)
 
     if dtype is not None:
-        w = cast_(w, dtype)
+        w = cast_(ms.tensor(w), dtype)
     return Tensor(w[:-1]) if periodic else Tensor(w)
 
 
@@ -9036,7 +9035,7 @@ def kaiser_window(window_length, periodic=True, beta=12.0, *, dtype=None):
         beta * np.sqrt(1 - ((n - alpha) / alpha) ** 2.0)
     ) / np.i0(float(beta))
     if dtype is not None:
-        w = cast_(w, dtype)
+        w = cast_(ms.tensor(w), dtype)
     out = Tensor(w[:-1]) if periodic else Tensor(w)
     return out
 
