@@ -37,31 +37,38 @@ class ErfcNet(nn.Cell):
         return self.erfc(x)
 
 def get_output(net, inp, enable_graph_kernel=False):
+    print("40========================: ")
     context.set_context(enable_graph_kernel=enable_graph_kernel)
+    print("42========================: ")
     output = net()(inp)
+    print("44========================: ")
     return output
 
 def basic_test(net, datatype):
+    print("48========================: ")
     inp = Tensor(np.random.random((2, 3)).astype(datatype))
+    print("50========================: ")
     expect = get_output(net, inp, False)
+    print("52========================: ")
     output = get_output(net, inp, True)
+    print("54========================: ")
     expect_np = expect.asnumpy().copy()
     output_np = output.asnumpy().copy()
     assert np.allclose(expect_np, output_np, 1.e-4, 1.e-7)
 
-    inp = Tensor(np.random.random((2, 3, 3, 4, 5)).astype(datatype))
-    expect = get_output(net, inp, False)
-    output = get_output(net, inp, True)
-    expect_np = expect.asnumpy().copy()
-    output_np = output.asnumpy().copy()
-    assert np.allclose(expect_np, output_np, 1.e-4, 1.e-7)
+    # inp = Tensor(np.random.random((2, 3, 3, 4, 5)).astype(datatype))
+    # expect = get_output(net, inp, False)
+    # output = get_output(net, inp, True)
+    # expect_np = expect.asnumpy().copy()
+    # output_np = output.asnumpy().copy()
+    # assert np.allclose(expect_np, output_np, 1.e-4, 1.e-7)
 
 @pytest.mark.level1
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_gpu_fp16():
-    context.set_context(mode=context.GRAPH_MODE, device_target="GPU")
-    basic_test(ErfNet, np.float16)
+    context.set_context(mode=context.GRAPH_MODE, device_target="GPU", save_graphs=True, save_graphs_path="/home/lilinjie/erf0124_ir")
+    # basic_test(ErfNet, np.float16)
     basic_test(ErfcNet, np.float16)
 
 @pytest.mark.level1

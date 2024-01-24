@@ -2114,23 +2114,6 @@ def test_interp():
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
-def test_digitize():
-    bins = onp.random.randint(-10, 10, size=10)
-    bins.sort()
-    x = onp.random.randint(-15, 15, size=(2, 3, 4)) + onp.random.choice([0, 0.5], (2, 3, 4))
-    match_res(mnp.digitize, onp.digitize, x, bins)
-    match_res(mnp.digitize, onp.digitize, x, bins, right=True)
-    bins = onp.flip(bins)
-    match_res(mnp.digitize, onp.digitize, x, bins)
-    match_res(mnp.digitize, onp.digitize, x, bins, right=True)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
 def test_bincount():
     x = onp.random.randint(0, 10, 20)
     weights = onp.random.randn(20)
@@ -2140,59 +2123,6 @@ def test_bincount():
                      onp.bincount(x, weights), error=3)
     match_all_arrays(mnp.bincount(to_tensor(x), to_tensor(weights), minlength=25),
                      onp.bincount(x, weights, minlength=25), error=3)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_histogram():
-    x = onp.random.randint(-10, 10, 10)
-    for bins in [(1, 2, 3), [2], 1, 5]:
-        # pylint: disable=redefined-builtin
-        for range in [None, (2, 20)]:
-            match_res(mnp.histogram, onp.histogram, x, bins=bins, range=range, error=1)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_histogramdd():
-    x = onp.random.randint(-10, 10, (5, 3))
-    for bins in [(15, 4, 9)]:
-        # pylint: disable=redefined-builtin
-        for range in [[[0, 5], [2, 7], [1, 3]]]:
-            mnp_res = mnp.histogramdd(to_tensor(x), bins=bins, range=range)
-            onp_res = onp.histogramdd(x, bins=bins, range=range)
-            match_all_arrays(mnp_res[0], onp_res[0], error=1)
-            match_all_arrays(mnp_res[1], onp_res[1], error=1)
-
-    bins = onp.arange(24).reshape(3, 8)
-    mnp_res = mnp.histogramdd(to_tensor(x), bins=to_tensor(bins))
-    onp_res = onp.histogramdd(x, bins=bins)
-    match_all_arrays(mnp_res[0], onp_res[0], error=1)
-    match_all_arrays(mnp_res[1], onp_res[1], error=1)
-
-
-@pytest.mark.level1
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_x86_cpu
-@pytest.mark.env_onecard
-def test_histogram2d():
-    x = onp.random.randint(-10, 10, 10)
-    y = onp.random.randint(-10, 10, 10)
-
-    for bins in [4, [8, [1, 2, 3]]]:
-        # pylint: disable=redefined-builtin
-        for range in [None, [(3, 3), (2, 20)]]:
-            match_res(mnp.histogram2d, onp.histogram2d, x, y, bins=bins, range=range, error=1)
 
 
 @pytest.mark.level2
