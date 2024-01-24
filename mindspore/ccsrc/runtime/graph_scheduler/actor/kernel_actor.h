@@ -76,7 +76,7 @@ class KernelActor : public DebugAwareActor {
         somas_info_(nullptr) {
     (void)device_contexts_.emplace_back(device_context);
     is_dynamic_shape_ = common::AnfAlgo::IsDynamicShape(kernel_) || common::AnfAlgo::IsDynamicSequence(kernel_);
-    enable_callback_ = common::GetEnv("GRAPH_OP_RUN") == "1";
+    enable_callback_ = common::GetEnv("GRAPH_OP_RUN") == "1" && common::GetEnv("ms_enable_single_stream") != "1";
   }
   ~KernelActor() override = default;
 

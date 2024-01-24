@@ -106,6 +106,15 @@ pynative::KernelTaskPtr GetTaskByTaskType(const pynative::KernelTaskType &task_t
 }
 
 void SetAclOpPrecisionMode() {
+  aclError err = aclSetCompileopt(aclCompileOpt::ACL_OP_DETERMINISTIC, "1");
+  if (err != 0) {
+    MS_LOG(ERROR) << "Set aclCompileOpt::ACL_OP_DETERMINISTIC failed : " << err;
+  }
+  err = aclrtCtxSetSysParamOpt(aclSysParamOpt::ACL_OPT_DETERMINISTIC, 1);
+  if (err != 0) {
+    MS_LOG(ERROR) << "Set aclSysParamOpt::ACL_OP_DETERMINISTIC failed : " << err;
+  }
+
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
 
@@ -321,7 +330,10 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  DoStreamAssign(kernel_graph);
+  if (common::GetEnv("ms_enable_single_stream") != "1") {
+    MS_LOG(INFO) << "Enable multi stream.";
+    DoStreamAssign(kernel_graph);
+  }
   // somas
   MS_LOG(DEBUG) << "Status record: start do somas.";
   if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {

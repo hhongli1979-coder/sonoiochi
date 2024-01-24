@@ -67,7 +67,7 @@ class CallbackCounter {
 
   void Wait() {
     std::unique_lock<std::mutex> locker(lock_);
-    MS_LOG(DEBUG) << "Wait for callback execution start.";
+    MS_LOG(INFO) << "Wait for callback execution start.";
     auto start_time = std::chrono::steady_clock::now();
     int64_t start_time_microseconds =
       std::chrono::duration_cast<std::chrono::microseconds>(start_time.time_since_epoch()).count();
@@ -78,7 +78,7 @@ class CallbackCounter {
     int64_t cost_microseconds =
       std::chrono::duration_cast<std::chrono::microseconds>(end_time.time_since_epoch()).count() -
       start_time_microseconds;
-    MS_LOG(DEBUG) << "Wait for callback execution cost : " << cost_microseconds << " us.";
+    MS_LOG(INFO) << "Wait for callback execution cost : " << cost_microseconds << " us.";
   }
 
   void Notify() {
