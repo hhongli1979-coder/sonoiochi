@@ -47,7 +47,7 @@ static const std::map<ProfilerStage, std::string> kProfilerStageString = {
   {ProfilerStage::kDefault, "Default"},
   {ProfilerStage::kPython, "Python"},
   {ProfilerStage::kRunGraph, "RunGraph"},
-  {ProfilerStage::kRunGradGraph, "RunGradGraph"},
+  {ProfilerStage::kRunGrad, "RunGrad"},
   {ProfilerStage::kRunOp, "RunOp"},
   {ProfilerStage::kAsnumpy, "Asnumpy"},
   {ProfilerStage::kCompileGradGraph, "CompileGradGraph"},
