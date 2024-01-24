@@ -16,6 +16,7 @@
 #include "pipeline/jit/pi/common.h"
 #include <algorithm>
 #include <iomanip>
+#include <iterator>
 #include <regex>
 #include <list>
 #include <map>
@@ -24,6 +25,7 @@
 #include <vector>
 #include "pybind11/pybind11.h"
 #include "include/common/utils/convert_utils_py.h"
+#include "pipeline/jit/pi/auto_grad/function_node.h"
 #include "pipeline/jit/pi/external.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
 #include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
@@ -429,7 +431,7 @@ static void MarkBreak(Graph *g) {
   } else {
     auto iter = g->GetTracedNodes().begin();
     for (; iter != g->GetTracedNodes().end(); ++iter) {
-      if (break_bci >= (*iter)->bci()) {
+      if ((*iter)->bci() >= break_bci) {
         break;
       }
     }
@@ -452,23 +454,31 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   GraphJitConfig &conf = *jcr->conf;
 
-  GraphBuilder g(jcr->origin_frame_);
-  (void)g.TraceRun();
+  auto g = GraphBuilder::Creator(jcr->origin_frame_, conf.GetBoolConfig(GraphJitConfig::kTraceFlag));
 
-  BytecodeInliner inliner(g.GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
-  inliner.Run();
+  (void)g->TraceRun(py::cast<py::list>(PackArgs(jcr->origin_frame_)[0]).cast<std::vector<py::object>>());
 
-  GraphAnalyzer analyzer(g.GetGraph());
-  analyzer.Analyze();
-
-  MarkBreak(g.GetGraph());
-
-  if (g.GetGraph()->IsBreakAtLoop() && !g.GetGraph()->RestoreLoopStatus()) {
+  if (g->GetGraph()->IsBreakAtLoop() && !g->GetGraph()->RestoreLoopStatus()) {
     jcr->stat = JitCompileResults::NEVER_COMPILE;
     AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
     return false;
   }
-  if (g.GetGraph()->IsBreakAtLoopAfterUnrolling()) {
+
+  BytecodeInliner inliner(g->GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
+  inliner.Run();
+
+  auto analyzer = GraphAnalyzer::Creator(g);
+  analyzer->Analyze();
+
+  MarkBreak(g->GetGraph());
+
+  // one stage need adapter
+  if (g->GetGraph()->IsBreakAtLoopAfterUnrolling()) {
+    if (conf.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+      std::string repr = std::regex_replace(g->GetGraph()->ToString(), std::regex("\nbreak bci: [^-]"),
+                                            "\ngraph break after loop unrolling");
+      GRAPH_JIT_LOG_F("%s\n", repr.c_str());
+    }
     // reset guard
     jcr->code->SetGuard(std::make_shared<OptGuard>());
     // disable loop unroll
@@ -482,10 +492,10 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   // dump DFG
   if (conf.GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {
-    g.DumpDFG();
+    g->DumpDFG();
   }
 
-  py::object new_code = MakeCodeFromCodeGen(g.GetGraph(), analyzer, jcr->origin_frame_->f_globals);
+  py::object new_code = MakeCodeFromCodeGen(g, analyzer, jcr->origin_frame_->f_globals);
   jcr->code->SetPythonCode(new_code);
   jcr->stat = JitCompileResults::GRAPH_CALLABLE;
 
@@ -495,10 +505,10 @@ static bool GraphCapture(JitCompileResults *jcr) {
   }
 
   // collect stop trace reason to traceback
-  jcr->tbs->PushStopTraceRes(g.GetGraph()->GetCodeName(), g.GetGraph()->GetStopTraceReason());
+  jcr->tbs->PushStopTraceRes(g->GetGraph()->GetCodeName(), g->GetGraph()->GetStopTraceReason());
   AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
 
-  bool captured = !analyzer.NeedInterpret() && !conf.GetBoolConfig(GraphJitConfig::kInterpretCapturedCode);
+  bool captured = !analyzer->NeedInterpret() && !conf.GetBoolConfig(GraphJitConfig::kInterpretCapturedCode);
   if (captured) {
     jcr->stat = JitCompileResults::GRAPH_CAPTURED;
   }
@@ -663,7 +673,6 @@ static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) 
 static std::string CallGraphCompiler(JitCompileResults *jcr, PyFunctionObject *func, const PyFrameObject *frame) {
   std::string phase = GetFuncGraphPhase(*frame, jcr->code);
   MS_LOG(DEBUG) << "Phase is " << phase << "!";
-
   CallableGraph callable = mindspore::jit::graph::Compiler::Compile(*func, *frame, phase);
 
   ReleaseFunc rFunc = nullptr;
@@ -812,7 +821,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
   return true;
 }
 
-static std::vector<py::object> PackArgs(const PyFrameObject *frame) {
+std::vector<py::object> PackArgs(const PyFrameObject *frame) {
   const Py_ssize_t argc = frame->f_code->co_argcount + frame->f_code->co_kwonlyargcount;
   bool has_varg = frame->f_code->co_flags & CO_VARARGS;
   py::list args(argc);
@@ -928,8 +937,81 @@ static bool CheckTensorInContainer(py::object args) {
   }
 }
 
+static bool CheckAbstract(abstract::AbstractBasePtr abs, bool incontainer);
+
+static bool CheckContainer(abstract::AbstractBasePtr abs) {
+  if (abs->isa<abstract::AbstractTuple>()) {
+    auto elems = abs->cast<abstract::AbstractTuplePtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx], true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractList>()) {
+    auto elems = abs->cast<abstract::AbstractListPtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx], true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto elems = abs->cast<abstract::AbstractSequencePtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx], true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractDictionary>()) {
+    auto elems = abs->cast<abstract::AbstractDictionaryPtr>()->elements();
+    for (size_t idx = 0; idx < elems.size(); ++idx) {
+      if (!CheckAbstract(elems[idx].first, true) || !CheckAbstract(elems[idx].first, true)) {
+        return false;
+      }
+    }
+  }
+  if (abs->isa<abstract::AbstractSlice>()) {
+    auto slice = abs->cast<abstract::AbstractSlicePtr>();
+    return !CheckAbstract(slice->start(), true) || !CheckAbstract(slice->stop(), true) ||
+           !CheckAbstract(slice->step(), true);
+  }
+  return true;
+}
+
+static bool CheckAbstract(abstract::AbstractBasePtr abs, bool incontainer) {
+  if (incontainer && abs->isa<abstract::AbstractAny>()) {
+    return false;
+  }
+  if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>() ||
+      abs->isa<abstract::AbstractSequence>() || abs->isa<abstract::AbstractDictionary>() ||
+      abs->isa<abstract::AbstractSlice>()) {
+    return CheckContainer(abs);
+  }
+  if (abs->isa<abstract::AbstractNone>() || abs->isa<abstract::AbstractNull>() || abs->isa<abstract::AbstractType>() ||
+      abs->isa<abstract::AbstractFunction>() || abs->isa<abstract::AbstractAny>()) {
+    return false;
+  }
+  if (abs->isa<abstract::AbstractScalar>()) {
+    auto tp = abs->GetTypeTrack()->type_id();
+    return tp != kMetaTypeNone && tp != kMetaTypeNull && tp != kNumberTypeBool;
+  }
+  return true;
+}
+
+static bool CheckValidReturn(const JitCompileResults *c) {
+  auto graph_executor = mindspore::pipeline::GraphExecutorPy::GetInstance();
+  FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(c->code->GetPhase());
+  auto abs = ms_func_graph->output()->abstract();
+  return CheckAbstract(abs, false);
+}
+
 static bool PreferCallGraph(const JitCompileResults *c, py::object args) {
   if (c->code->GetNativeFunc() == nullptr) {
+    return false;
+  }
+  if (!CheckValidReturn(c)) {
     return false;
   }
   py::tuple t = py::cast<py::tuple>(args);
@@ -1162,6 +1244,64 @@ static void ApplyAutoJit(PyFrameObject *f) {
   (void)pi_jit_should_compile(py::cast<py::object>(code), py::dict());
 }
 
+py::list CollectGradientArguments(const PyFrameObject &frame) {
+  py::list arguments;
+
+  // Collect Positional Arguments
+  for (int index = 1; index < frame.f_code->co_argcount; index++) {
+    arguments.append(py::cast<py::object>(frame.f_localsplus[index]));
+  }
+
+  // Collect Variable Arguments
+  if ((frame.f_code->co_flags & CO_VARARGS) != 0x0) {
+    auto var_args = py::cast<py::tuple>(frame.f_localsplus[frame.f_code->co_argcount]);
+    std::for_each(var_args.begin(), var_args.end(), [&arguments](const auto &arg) { arguments.append(arg); });
+  }
+
+  // Collect Variable Arguments
+  if ((frame.f_code->co_flags & CO_VARKEYWORDS) != 0x0) {
+    auto kw_args = py::cast<py::dict>(frame.f_localsplus[frame.f_code->co_argcount + 1]);
+    std::for_each(kw_args.begin(), kw_args.end(), [&arguments](const auto &item) { arguments.append(item.second); });
+  }
+
+  return arguments;
+}
+
+void AddFunctionNodeInput(const py::object &prim, const py::tuple &inputs, const py::object &out) {
+  std::vector<bool> require_grad_flags;
+  std::transform(inputs.begin(), inputs.end(), std::back_inserter(require_grad_flags), [](const auto &arg) {
+    auto obj = py::cast<py::object>(arg);
+    if (!IsStubTensor(obj)) {
+      return false;
+    }
+    auto requires_grad = obj.attr("requires_grad");
+    return !py::isinstance<py::none>(requires_grad) && PyObject_IsTrue(requires_grad.ptr());
+  });
+  if (!std::any_of(require_grad_flags.begin(), require_grad_flags.end(), [](bool flag) { return flag; })) {
+    return;
+  }
+  auto func_node = grad::FunctionNode::GetInstance(prim);
+  for (size_t index = 0; index < inputs.size(); index++) {
+    auto input = py::cast<py::object>(inputs[index]);
+    func_node->AddInput(input);
+    if (IsStubTensor(input) && require_grad_flags[index]) {
+      auto grad_fn = input.attr("grad_fn");
+      if (py::isinstance<py::none>(grad_fn)) {
+        auto fn = grad::FunctionNode::GetInstance(input);
+        fn->GenBropFunction();
+        fn->SetOutput(input);
+        func_node->AddNextEdge(fn, index);
+      } else {
+        func_node->AddNextEdge(grad_fn.cast<grad::FunctionNodePtr>(), index);
+      }
+    }
+  }
+  func_node->SetOutput(out);
+  func_node->GenBropFunction();
+  py::setattr(out, "grad_fn", py::cast(func_node));
+  py::setattr(out, "requires_grad", py::bool_(True));
+}
+
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
 PyObject *EvalFrame(PyFrameObject *f, int exc) {
   PyThreadState *tstate = PyThreadState_Get();
@@ -1180,7 +1320,17 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
   PyObject *code = reinterpret_cast<PyObject *>(f->f_code);
   JitCompileResults *c = getJitCompileResults(code, false);
   if (c == nullptr) {
-    return _PyEval_EvalFrameDefault(tstate, f, exc);
+    auto ret = _PyEval_EvalFrameDefault(tstate, f, exc);
+    if (ret == nullptr || !IsStubTensor(ret)) {
+      return ret;
+    }
+    if (py::cast<py::object>(f->f_code->co_name).cast<std::string>() == "__call__" && f->f_code->co_argcount > 0 &&
+        f->f_localsplus[0] != nullptr && py::isinstance<PrimitivePyAdapter>(f->f_localsplus[0])) {
+      MS_EXCEPTION_IF_CHECK_FAIL(f->f_code->co_kwonlyargcount == 0, "Must not have kw only args.");
+      auto inputs = CollectGradientArguments(*f);
+      AddFunctionNodeInput(py::cast<py::object>(f->f_localsplus[0]), inputs, py::cast<py::object>(ret));
+    }
+    return ret;
   }
   py::object res;
   try {
@@ -1275,5 +1425,54 @@ py::bool_ pi_jit_should_compile(const py::object &func, const py::object &tag) {
 }
 
 #endif
+
+static py::object ConvertCodeExtra(mindspore::jit::graph::CodeExtra *c) {
+  if (c->code == nullptr) {
+    return py::object();
+  }
+  PyCodeObject *compiled_code = c->code->GetPythonCode();
+  auto compiled_func = c->code->GetNativeFunc();
+  auto guard = c->code->GetGuard();
+  if (compiled_func == nullptr && compiled_code == nullptr) {
+    return py::object();
+  }
+  py::dict code;
+  if (compiled_code != nullptr) {
+    PyDict_SetItemString(code.ptr(), "compiled_code_", reinterpret_cast<PyObject *>(compiled_code));
+  }
+  if (compiled_func != nullptr) {
+    PyDict_SetItemString(code.ptr(), "phase_", py::str(c->code->GetPhase()).ptr());
+  }
+  if (guard != nullptr && !guard->IsEmpty()) {
+    PyDict_SetItemString(code.ptr(), "guard_", py::str(guard->ToString()).ptr());
+  }
+  PyDict_SetItemString(code.ptr(), "call_count_", py::int_(c->code->Count()).ptr());
+  return code;
+}
+
+py::object get_code_extra(const py::object &func) {
+  py::object code = mindspore::jit::graph::GetPyCodeObject(func);
+  if (code.ptr() == nullptr) {
+    return py::none();
+  }
+  auto c = mindspore::jit::graph::getJitCompileResults(code.ptr(), false);
+  if (c == nullptr) {
+    return py::none();
+  }
+
+  constexpr const char *stat_str[] = {
+    "NEVER_COMPILE", "GRAPH_CANDIDATE", "GRAPH_CAPTURED", "GRAPH_BUILDING", "GRAPH_CALLABLE",
+  };
+
+  py::dict result;
+  py::object compiled_code = ConvertCodeExtra(c);
+  if (compiled_code.ptr() != nullptr) {
+    PyDict_SetItemString(result.ptr(), "code", compiled_code.ptr());
+  }
+  PyDict_SetItemString(result.ptr(), "stat", py::str(stat_str[c->stat]).ptr());
+  PyDict_SetItemString(result.ptr(), "compile_count_", py::int_(c->compile_count_).ptr());
+  PyDict_SetItemString(result.ptr(), "break_count_", py::int_(c->break_count_).ptr());
+  return result;
+}
 
 }  // namespace mindspore

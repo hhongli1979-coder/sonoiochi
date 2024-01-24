@@ -15,11 +15,12 @@
  */
 #include "pipeline/jit/pi/graph_guard/trace.h"
 #include <map>
-#include <set>
 #include <vector>
+#include <set>
 #include <unordered_map>
 #include <functional>
 #include <utility>
+#include <regex>
 #include "pipeline/jit/pi/graph_guard/guard_utils.h"
 #include "pybind11/pybind11.h"
 #include "pybind_api/ir/primitive_py.h"
@@ -650,6 +651,9 @@ static bool SupportCall(PyObject *func, const std::string &name) {
     &PySet_Type,     &PyFrozenSet_Type, &PyDict_Type,       &PyUnicode_Type, &PyEnum_Type,
   };
   if (PyType_CheckExact(func)) {
+    if (IsMsClass(func)) {
+      return true;
+    }
     return support_create_instance_type.find(reinterpret_cast<PyTypeObject *>(func)) !=
            support_create_instance_type.end();
   }
@@ -1167,7 +1171,6 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
   {DELETE_FAST, {ByteCodeUnsupported, nullptr}},
   {RAISE_VARARGS, {ByteCodeUnsupported, nullptr}},
   {CALL_FUNCTION, {ByteCodeSupported, nullptr}},
-  {MAKE_FUNCTION, {ByteCodeUnsupported, nullptr}},
   {MAKE_FUNCTION,
    {ByteCodeSupported,
     [](int opargs, const PyObjectArray &objs,
@@ -1175,33 +1178,33 @@ static std::unordered_map<int, PythonBytecodeFuncSet> kBytecodeExecuter = {
                             * {
                               int cnt =
                                 !!(opargs & 0x08) + !!(opargs & 0x04) + !!(opargs & 0x02) + !!(opargs & 0x01) + 2;
-                              PyObject *qualname = objs[cnt--];
-                              PyObject *codeobj = objs[cnt--];
+                              PyObject *qualname = objs[--cnt];
+                              PyObject *codeobj = objs[--cnt];
                               PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(
                                 PyFunction_NewWithQualName(codeobj, ctx->f_globals, qualname));
                               if (opargs & 0x08) {
-                                if (!PyTuple_CheckExact(objs[cnt])) {
+                                if (!PyTuple_CheckExact(objs[--cnt])) {
                                   return nullptr;
                                 }
-                                func->func_closure = objs[cnt--];
+                                func->func_closure = objs[cnt];
                               }
                               if (opargs & 0x04) {
-                                if (!PyDict_CheckExact(objs[cnt])) {
+                                if (!PyDict_CheckExact(objs[--cnt])) {
                                   return nullptr;
                                 }
-                                func->func_annotations = objs[cnt--];
+                                func->func_annotations = objs[cnt];
                               }
                               if (opargs & 0x02) {
-                                if (!PyDict_CheckExact(objs[cnt])) {
+                                if (!PyDict_CheckExact(objs[--cnt])) {
                                   return nullptr;
                                 }
-                                func->func_kwdefaults = objs[cnt--];
+                                func->func_kwdefaults = objs[cnt];
                               }
                               if (opargs & 0x01) {
-                                if (!PyTuple_CheckExact(objs[cnt])) {
+                                if (!PyTuple_CheckExact(objs[--cnt])) {
                                   return nullptr;
                                 }
-                                func->func_defaults = objs[cnt--];
+                                func->func_defaults = objs[cnt];
                               }
                               return reinterpret_cast<PyObject *>(func);
                             }}},
@@ -1493,6 +1496,9 @@ PyObject *OpTrace::Retrieve(PTraceContext context) {
   for (auto p : params) {
     Py_DECREF(p);
   }
+  if (PyErr_Occurred()) {
+    PyErr_Clear();
+  }
   Cache(context, ret);
   return ret;
 }
@@ -1524,6 +1530,21 @@ std::string OpTrace::ToString() {
   return ret;
 }
 
+std::string OpTrace::FormatString() {
+  std::stringstream s;
+  s << "operation" << Utils::GetOpName(opcode_) << " " << opargs_;
+  if (!name_.empty()) {
+    s << ",name: " << name_;
+  }
+  s << ":\n";
+  for (auto i : params_) {
+    s << "| " << std::regex_replace(i->FormatString(), std::regex("\n"), "\n| ") << "\n";
+  }
+  s.seekp(-1, s.cur);
+  s << " ";
+  return s.str();
+}
+
 bool OpTrace::operator==(const Trace &trace) {
   bool ret = false;
   if (Trace::operator==(trace)) {
@@ -1548,6 +1569,30 @@ static std::map<int, TraceType> kMapBytecodeToTraceType = {
   {LOAD_NAME, TraceType::Name},       {LOAD_CLASSDEREF, TraceType::ClassDeref},
 };
 
+static void DumpUnsupportedTraceInfo(PyObject *param) {
+  GRAPH_JIT_LOG_F("UnsupportedTraceInfo begin");
+  PyObject *f = param;
+  GRAPH_JIT_LOG_F(std::string(py::str(f)).c_str());
+  if (PyMethod_Check(f)) {
+    f = PyMethod_GET_FUNCTION(f);
+    GRAPH_JIT_LOG_F(std::string(py::str(f)).c_str());
+  }
+  if (PyFunction_Check(f)) {
+    _PyObject_Dump(f);
+    f = PyFunction_GET_CODE(f);
+  }
+  fflush(stdout);
+  fflush(stderr);
+  if (PyCode_Check(f)) {
+    Utils::DisFuncObject(reinterpret_cast<PyObject *>(f));
+  } else {
+    _PyObject_Dump(f);
+  }
+  fflush(stdout);
+  fflush(stderr);
+  GRAPH_JIT_LOG_F("UnsupportedTraceInfo end");
+}
+
 TracePtr CreateOpTraceByBytecode(PyObject *obj, int opcode, int opargs, TraceVector params, std::string module_name,
                                  std::string name, bool strict) {
   switch (opcode) {
@@ -1566,6 +1611,7 @@ TracePtr CreateOpTraceByBytecode(PyObject *obj, int opcode, int opargs, TraceVec
         if (strict) {
           return nullptr;
         } else {
+          DumpUnsupportedTraceInfo(params[0]->GetObject());
           return std::make_shared<UnsupportedTrace>(obj, params, opcode, opargs);
         }
       }
@@ -1683,6 +1729,17 @@ std::string UnsupportedTrace::ToString() {
   ret = ret + ")";
   strTrace_ = ret;
   return ret;
+}
+
+std::string UnsupportedTrace::FormatString() {
+  std::stringstream s;
+  s << "unsupported " << Utils::GetOpName(op_) << " " << arg_ << ":\n";
+  for (auto i : params_) {
+    s << "| " << std::regex_replace(i->FormatString(), std::regex("\n"), "\n| ") << "\n";
+  }
+  s.seekp(-1, s.cur);
+  s << " ";
+  return s.str();
 }
 
 TraceVector UnsupportedTrace::GetParams() { return params_; }

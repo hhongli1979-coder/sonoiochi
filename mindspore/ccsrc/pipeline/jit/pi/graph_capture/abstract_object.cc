@@ -66,14 +66,25 @@ MemPool<AbstractObjectBase> AbstractObjectBase::aobject_mem_pool_(__FILE__, __LI
 
 // exact equal check
 static const std::unordered_map<PyTypeObject *, AObject::Type> exact_type_map = {
-  {&PyFunction_Type, AObject::kTypeFunction}, {&PyMethod_Type, AObject::kTypeBoundMethod},
-  {&PyCode_Type, AObject::kTypeCodeObject},   {&PySlice_Type, AObject::kTypeSlice},
-  {&PySet_Type, AObject::kTypeSet},           {&PyFrozenSet_Type, AObject::kTypeSet},
-  {&PyBool_Type, AObject::kTypeBool},         {&PyFloat_Type, AObject::kTypeFloat},
-  {&PyLong_Type, AObject::kTypeInt},          {&PyList_Type, AObject::kTypeList},
-  {&PyTuple_Type, AObject::kTypeTuple},       {&PyDict_Type, AObject::kTypeDict},
-  {&PyType_Type, AObject::kTypeType},         {&PyUnicode_Type, AObject::kTypeString},
-  {&PyModule_Type, AObject::kTypeModule},     {&PyCFunction_Type, AObject::kTypeCFunction},
+  {&PyFunction_Type, AObject::kTypeFunction},
+  {&PyMethod_Type, AObject::kTypeBoundMethod},
+  {&PyCode_Type, AObject::kTypeCodeObject},
+  {&PySlice_Type, AObject::kTypeSlice},
+  {&PySet_Type, AObject::kTypeSet},
+  {&PyFrozenSet_Type, AObject::kTypeSet},
+  {&PyBool_Type, AObject::kTypeBool},
+  {&PyFloat_Type, AObject::kTypeFloat},
+  {&PyLong_Type, AObject::kTypeInt},
+  {&PyList_Type, AObject::kTypeList},
+  {&PyTuple_Type, AObject::kTypeTuple},
+  {&PyDict_Type, AObject::kTypeDict},
+  {&PyDictValues_Type, AObject::kTypeDictValues},
+  {&PyDictKeys_Type, AObject::kTypeDictKeys},
+  {&PyDictItems_Type, AObject::kTypeDictItems},
+  {&PyType_Type, AObject::kTypeType},
+  {&PyUnicode_Type, AObject::kTypeString},
+  {&PyModule_Type, AObject::kTypeModule},
+  {&PyCFunction_Type, AObject::kTypeCFunction},
   {nullptr, AObject::kTypeAnyValue},
 };
 
@@ -104,6 +115,65 @@ const char *AbstractObjectBase::GetTypeDesc(AObject::Type type) {
 
 bool AbstractObjectBase::IsMindSporeSupportedType() {
   return kMsSupportedType.find(GetType()) != kMsSupportedType.end();
+}
+
+std::string AbstractObjectBase::ToString(PyObject *op) {
+  if (op == nullptr) {
+    return "<NULL>";
+  }
+  ReprRecursionScope scope(op);
+  if (scope.ReEnter()) {
+    return "...";
+  }
+
+  py::object obj = py::cast<py::object>(op);
+  AObject::Type t = AObject::GetPyType(op);
+  std::stringstream s;
+  s << std::string(py::str(reinterpret_cast<PyObject *>(Py_TYPE(op)))) << "{ ";
+  switch (t) {
+    case AObject::kTypeTensor:
+    case AObject::kTypeStubTensor: {
+      s << std::string(py::str(obj.attr("shape"))) << ", " << std::string(py::str(obj.attr("dtype")));
+      break;
+    }
+    case AObject::kTypeBoundMethod: {
+      s << std::string(py::str(PyMethod_GET_FUNCTION(op))) << " at " << ToString(PyMethod_GET_SELF(op));
+      break;
+    }
+    case AObject::kTypeNNCellList:
+    case AObject::kTypeList:
+    case AObject::kTypeTuple: {
+      s << (t == AObject::kTypeTuple ? "( " : "[ ");
+      for (auto i : py::iter(obj)) {
+        s << ToString(i.ptr()) << ", ";
+      }
+      s.seekp(-2, s.cur);
+      s << (t == AObject::kTypeTuple ? " )" : " ]");
+      break;
+    }
+    case AObject::kTypeDict: {
+      PyObject *key;
+      PyObject *val;
+      Py_ssize_t pos = 0;
+      s << "{ ";
+      while (PyDict_Next(op, &pos, &key, &val)) {
+        s << ToString(key) << ":" << ToString(val) << ", ";
+      }
+      s.seekp(-2, s.cur);
+      s << " }";
+      break;
+    }
+    case AObject::kTypeAnyValue:
+    case AObject::kTypeCell: {
+      s << " at " << op;
+      break;
+    }
+    default:
+      s << std::string(py::str(obj));
+      break;
+  }
+  s << " }";
+  return s.str();
 }
 
 std::string AbstractObjectBase::ToString() const {
@@ -647,7 +717,7 @@ static AObject *BinaryIs(AObject *l, AObject *r) {
 static AObject *BinaryContains(AObject *l, AObject *r) {
   PyObject *o = l->GetPyObject().ptr();
   PyObject *c = r->GetPyObject().ptr();
-  if (c == nullptr || o == nullptr || l->GetType() == AObject::kTypeAnyValue) {
+  if (c == nullptr || o == nullptr || r->GetType() == AObject::kTypeAnyValue) {
     return AObject::MakeAObject(AObject::kTypeBool);
   }
   int res = PySequence_Contains(c, o);
