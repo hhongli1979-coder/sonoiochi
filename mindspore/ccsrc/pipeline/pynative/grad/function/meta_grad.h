@@ -49,7 +49,8 @@ class FuncBackwardNode : public FuncNode {
         grad_type_(std::move(grad_type)) {}
   ~FuncBackwardNode() override = default;
   TensorPtrList CallBackward(const TensorPtrList &grads) override;
-  NodePtrList PreProcess(const TensorPtrList &dout, expander::Emitter *emitter);
+  NodePtrList PreProcess(const TensorPtrList &dout, FuncBuilder *emitter);
+  TensorPtrList LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter);
   const expander::bprop::BpropBuilderFunc &func() { return func_; }
   void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) { attrs_ = attrs; }
 
@@ -132,7 +133,9 @@ class AutoGradCell : public AutoGrad {
   ValuePtr GetWeightGrads(bool grad_weights, const TensorPtrList &weights, bool weight_param_is_tuple);
   ValuePtr GetWeightGrad(const tensor::TensorPtr &weight);
   void ClearGrads(const TensorPtrList &weights);
-  ValuePtrList OnsLike(const ValuePtr &sens);
+  ValuePtrList OnsLike(const ValuePtr &value);
+  // To do, combin code.
+  void CheckSensShapeAndType(const ValuePtr &sens_gradient);
   std::unique_ptr<FuncBuilder> func_impl_;
   OrderedSet<FuncVariablePtr> variable_set_;
   std::vector<std::pair<ValuePtr, FuncVariablePtr>> cell_inputs_;
