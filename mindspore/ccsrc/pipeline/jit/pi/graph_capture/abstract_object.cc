@@ -1289,6 +1289,8 @@ bool AbstractTuple::Update() {
   this->element_type_ = kTypeAnyValue;
   // copy it
   PyObject *c = (this->type_ == kTypeTuple) ? PyTuple_New(items_.size()) : PyList_New(items_.size());
+  modify_ = false;
+  type_object_ = Py_TYPE(c);
   value_ = py::reinterpret_steal<py::object>(c);
   for (size_t i = 0; i < items_.size(); i++) {
     py::object item = (items_[i] != nullptr) ? items_[i]->GetPyObject() : py::object();
@@ -1308,8 +1310,6 @@ bool AbstractTuple::Update() {
       this->element_type_ = this->element_type_ == items_[i]->GetType() ? this->element_type_ : kTypeAnyValue;
     }
   }
-  modify_ = false;
-  type_object_ = Py_TYPE(c);
   return true;
 }
 
