@@ -238,7 +238,10 @@ class COMMON_EXPORT Emitter {
   NodePtr GatherD(const NodePtr &x, const NodePtr &dim, const NodePtr &index) {
     return Emit("GatherD", {x, dim, index});
   }
-
+  virtual NodePtr BatchNormGrad(const NodePtrList &inputs) { return Emit("BatchNormGrad", inputs); }
+  virtual NodePtr SparseSoftmaxCrossEntropyWithLogits(const NodePtr &logits, const NodePtr &labels, bool is_grad) {
+    return Emit("SparseSoftmaxCrossEntropyWithLogits", {logits, labels}, {{kAttrIsGrad, MakeValue(is_grad)}});
+  }
   /// \brief Emit a value node
   template <typename T>
   NodePtr Value(const T &value) {
