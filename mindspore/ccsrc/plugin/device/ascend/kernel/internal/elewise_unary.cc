@@ -31,32 +31,5 @@ void ElewiseUnary::SetInOutIdx() {
   inputsIdxMap_[0] = 0;
   outputsIdxMap_[0] = 0;
 }
-
-class InternalCast : public ElewiseUnary {
- public:
-  InternalCast() : ElewiseUnary("Cast") {}
-  ~InternalCast() = default;
-
- protected:
-  void SetComputeType(internal::OpParamPtr param_ptr) override { return; }
-
-  internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
-                                     const std::vector<KernelTensor *> &outputs) override {
-    internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
-    param_ptr->opId = internal::OpId::Cast;
-    internal::ElewiseParam op_param;
-    op_param.elewiseType = internal::ElewiseParam::ELEWISE_CAST;
-    if ((inputs[0]->dtype_id() == TypeId::kNumberTypeFloat16 || inputs[0]->dtype_id() == TypeId::kNumberTypeFloat32) &&
-        outputs[0]->dtype_id() == TypeId::kNumberTypeBFloat16) {
-      op_param.outTensorType = internal::TensorDType::TENSOR_DTYPE_UNDEFINED;
-    } else {
-      op_param.outTensorType = InternalKernelUtils::ToInternalDType(outputs[0]->dtype_id());
-    }
-    param_ptr->specificParam = op_param;
-    return param_ptr;
-  }
-};
-
-MS_INTERNAL_KERNEL_FACTORY_REG(Cast, InternalCast);
 }  // namespace kernel
 }  // namespace mindspore
