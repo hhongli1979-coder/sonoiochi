@@ -27,6 +27,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::TensorPtr IdentityAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor);
+
+void IdentityAddress(const device::DeviceAddressPtr &input_address, const device::DeviceAddressPtr &output_address);
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

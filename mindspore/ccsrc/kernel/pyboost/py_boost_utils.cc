@@ -38,7 +38,7 @@ using DeviceAddressPromisePtr = pynative::DeviceAddressPromisePtr;
 using DeviceAddressPromise = pynative::DeviceAddressPromise;
 using DeviceAddressFutureDataPtr = pynative::DeviceAddressFutureDataPtr;
 using DeviceAddressFuture = pynative::DeviceAddressFuture;
-bool CheckDefaultSupportFormat(const string &format) {
+bool PyBoostUtils::CheckDefaultSupportFormat(const string &format) {
   static std::set<std::string> default_support = {kOpFormat_DEFAULT, kOpFormat_ND,    kOpFormat_NCHW,
                                                   kOpFormat_NHWC,    kOpFormat_NDHWC, kOpFormat_NCDHW};
   return default_support.find(format) != default_support.end();

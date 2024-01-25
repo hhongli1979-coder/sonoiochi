@@ -41,59 +41,114 @@ tensor::TensorPtr IdentityAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     PyBoostUtils::MallocOpInputs(device_context, x_tensor);
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
-
-    auto identity_kernel = std::make_shared<kernel::AclKernelMod>();
     auto input_x_address = std::dynamic_pointer_cast<device::DeviceAddress>(x_tensor->device_address());
     auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(outputs[0]->device_address());
-    if (!input_x_address->kernel_tensor()->host_info_exist()) {
-      input_x_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(x_tensor->shape()),
-                                                    std::make_shared<TensorType>(x_tensor->Dtype()), nullptr);
-    }
-    if (!output_address->kernel_tensor()->host_info_exist()) {
-      output_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(outputs[0]->shape()),
-                                                   std::make_shared<TensorType>(outputs[0]->Dtype()), nullptr);
-    }
-    auto input_kernel_tensors = {input_x_address->kernel_tensor().get()};
-    auto output_kernel_tensors = {output_address->kernel_tensor().get()};
+    /*
+        auto identity_kernel = std::make_shared<kernel::AclKernelMod>();
+        auto input_x_address = std::dynamic_pointer_cast<device::DeviceAddress>(x_tensor->device_address());
+        auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(outputs[0]->device_address());
+        if (!input_x_address->kernel_tensor()->host_info_exist()) {
+          input_x_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(x_tensor->shape()),
+                                                        std::make_shared<TensorType>(x_tensor->Dtype()), nullptr);
+        }
+        if (!output_address->kernel_tensor()->host_info_exist()) {
+          output_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(outputs[0]->shape()),
+                                                       std::make_shared<TensorType>(outputs[0]->Dtype()), nullptr);
+        }
+        auto input_kernel_tensors = {input_x_address->kernel_tensor().get()};
+        auto output_kernel_tensors = {output_address->kernel_tensor().get()};
 
-    if (!std::static_pointer_cast<KernelMod>(identity_kernel)
-           ->Init(prim::kPrimIdentity, input_kernel_tensors, output_kernel_tensors)) {
-      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[Identity] failed.";
-    }
-    identity_kernel->CreateAclConverter();
-    identity_kernel->SetDeviceInfo({input_x_address->format()}, {output_address->format()},
-                                   {input_x_address->type_id()}, {output_address->type_id()});
-    auto input_shape = x_tensor->shape();
+        if (!std::static_pointer_cast<KernelMod>(identity_kernel)
+               ->Init(prim::kPrimIdentity, input_kernel_tensors, output_kernel_tensors)) {
+          MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[Identity] failed.";
+        }
+        identity_kernel->CreateAclConverter();
+        identity_kernel->SetDeviceInfo({input_x_address->format()}, {output_address->format()},
+                                       {input_x_address->type_id()}, {output_address->type_id()});
+        auto input_shape = x_tensor->shape();
 
-    identity_kernel->PackageInput(kIndex0, input_x_address->format(), &input_shape);
-    identity_kernel->PackageOutput(kIndex0, outputs[0]->shape());
-    identity_kernel->SetNeedConvertHostTensor(true);
+        identity_kernel->PackageInput(kIndex0, input_x_address->format(), &input_shape);
+        identity_kernel->PackageOutput(kIndex0, outputs[0]->shape());
+        identity_kernel->SetNeedConvertHostTensor(true);
 
-    identity_kernel->Resize(input_kernel_tensors, output_kernel_tensors);
-    auto stream_ptr = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+        identity_kernel->Resize(input_kernel_tensors, output_kernel_tensors);
+        auto stream_ptr = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
 
-    auto workspace_sizes = identity_kernel->GetWorkspaceSizeList();
-    std::vector<kernel::KernelTensor *> workspaces;
-    workspaces.reserve(workspace_sizes.size());
-    for (size_t i = 0; i < workspace_sizes.size(); ++i) {
-      auto kernel_tensor = std::make_shared<KernelTensor>(
-        nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
-        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-      auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
-      MS_EXCEPTION_IF_NULL(device_address);
-      if (device_address->GetPtr() == nullptr &&
-          !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
-        MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
-      }
-      (void)workspaces.emplace_back(device_address->kernel_tensor().get());
-      MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->device_ptr()
-                    << " size:" << workspaces.back()->size();
-    }
+        auto workspace_sizes = identity_kernel->GetWorkspaceSizeList();
+        std::vector<kernel::KernelTensor *> workspaces;
+        workspaces.reserve(workspace_sizes.size());
+        for (size_t i = 0; i < workspace_sizes.size(); ++i) {
+          auto kernel_tensor = std::make_shared<KernelTensor>(
+            nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
+            device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+          auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+          MS_EXCEPTION_IF_NULL(device_address);
+          if (device_address->GetPtr() == nullptr &&
+              !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+            MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
+          }
+          (void)workspaces.emplace_back(device_address->kernel_tensor().get());
+          MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->device_ptr()
+                        << " size:" << workspaces.back()->size();
+        }
 
-    identity_kernel->Launch(input_kernel_tensors, workspaces, output_kernel_tensors, stream_ptr);
-    MS_LOG(DEBUG) << "Run device task Identity end";
+        identity_kernel->Launch(input_kernel_tensors, workspaces, output_kernel_tensors, stream_ptr);
+        MS_LOG(DEBUG) << "Run device task Identity end";
+        */
+    IdentityAddress(input_x_address, output_address);
   }));
   return op->output(0);
+}
+
+void IdentityAddress(const device::DeviceAddressPtr &input_x_address, const device::DeviceAddressPtr &output_address) {
+  auto identity_kernel = std::make_shared<kernel::AclKernelMod>();
+  if (!input_x_address->kernel_tensor()->host_info_exist()) {
+    input_x_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(x_tensor->shape()),
+                                                  std::make_shared<TensorType>(x_tensor->Dtype()), nullptr);
+  }
+  if (!output_address->kernel_tensor()->host_info_exist()) {
+    output_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(outputs[0]->shape()),
+                                                 std::make_shared<TensorType>(outputs[0]->Dtype()), nullptr);
+  }
+  auto input_kernel_tensors = {input_x_address->kernel_tensor().get()};
+  auto output_kernel_tensors = {output_address->kernel_tensor().get()};
+
+  if (!std::static_pointer_cast<KernelMod>(identity_kernel)
+         ->Init(prim::kPrimIdentity, input_kernel_tensors, output_kernel_tensors)) {
+    MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[Identity] failed.";
+  }
+  identity_kernel->CreateAclConverter();
+  identity_kernel->SetDeviceInfo({input_x_address->format()}, {output_address->format()}, {input_x_address->type_id()},
+                                 {output_address->type_id()});
+  auto input_shape = input_kernel_tensors[0]->GetShapeVector();
+
+  identity_kernel->PackageInput(kIndex0, input_x_address->format(), &input_shape);
+  identity_kernel->PackageOutput(kIndex0, outputs[0]->shape());
+  identity_kernel->SetNeedConvertHostTensor(true);
+
+  identity_kernel->Resize(input_kernel_tensors, output_kernel_tensors);
+  auto stream_ptr = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
+
+  auto workspace_sizes = identity_kernel->GetWorkspaceSizeList();
+  std::vector<kernel::KernelTensor *> workspaces;
+  workspaces.reserve(workspace_sizes.size());
+  for (size_t i = 0; i < workspace_sizes.size(); ++i) {
+    auto kernel_tensor = std::make_shared<KernelTensor>(
+      nullptr, workspace_sizes[i], Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
+      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+    MS_EXCEPTION_IF_NULL(device_address);
+    if (device_address->GetPtr() == nullptr &&
+        !device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(EXCEPTION) << "Allocate dynamic workspace memory failed";
+    }
+    (void)workspaces.emplace_back(device_address->kernel_tensor().get());
+    MS_LOG(DEBUG) << "workspace[" << i << "]:" << workspaces.back()->device_ptr()
+                  << " size:" << workspaces.back()->size();
+  }
+
+  identity_kernel->Launch(input_kernel_tensors, workspaces, output_kernel_tensors, stream_ptr);
+  MS_LOG(DEBUG) << "Run device task Identity end";
 }
 }  // namespace pyboost
 }  // namespace kernel

@@ -37,6 +37,7 @@ class BACKEND_EXPORT PyBoostUtils {
   static DeviceContext *CreateOrGetDeviceContextAndInit(const std::string &target_device);
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
   static void DispatchRun(const std::shared_ptr<pynative::PyBoostDeviceTask> &task);
+  static bool CheckDefaultSupportFormat(const string &format);
 
   static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);
 
