@@ -118,6 +118,21 @@ TypeId GetInputDeviceType(const AnfNodePtr &kernel_node, size_t input_idx) {
   return type;
 }
 
+void ProcessInconsistentDtype(const AnfNodePtr &node, size_t input_num) {
+  MS_EXCEPTION_IF_NULL(node);
+  std::vector<size_t> inconsistent_dtype_inputs;
+  for (size_t i = 0; i < input_num; ++i) {
+    TypeId input_dtype = AnfAlgo::GetInputDeviceDataType(node, i);
+    TypeId prev_dtype = common::AnfAlgo::GetPrevNodeOutputInferDataType(node, i);
+    if (input_dtype != prev_dtype) {
+      (void)inconsistent_dtype_inputs.emplace_back(i);
+    }
+  }
+  if (!inconsistent_dtype_inputs.empty()) {
+    common::AnfAlgo::SetNodeAttr(kAttrAclInconsistentInputDtype, MakeValue(inconsistent_dtype_inputs), node);
+  }
+}
+
 void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> output_format, const CNodePtr &kernel_node,
                      size_t input_index, bool force_fresh = false) {
   MS_EXCEPTION_IF_NULL(real_input_node);
@@ -493,6 +508,7 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
                       << ", output_object_types size: " << output_object_types.size();
   }
   AnfAlgo::SetSelectKernelBuildInfo(builder->Build(), kernel.get());
+  ProcessInconsistentDtype(kernel, input_num);
 }
 
 void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node,
@@ -553,6 +569,28 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const CNode
   return {false, msg, etype};
 }
 
+bool IsEnableAclNN(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  if (kernel_graph->is_from_single_op()) {
+    return false;
+  }
+  static bool special_format = common::GetEnv("MS_FORMAT_MODE") == "0";
+  if (special_format && !kernel_graph->is_dynamic_shape()) {
+    return false;
+  }
+
+  if (node != nullptr && kernel::IsEnabledAclnnDispatch(node)) {
+    return true;
+  }
+
+  static bool enable_aclnn_env = common::GetEnv("MS_ENABLE_ACLNN") == "1";
+  if (enable_aclnn_env) {
+    return true;
+  }
+
+  return false;
+}
+
 void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
@@ -561,10 +599,9 @@ void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
       continue;
     }
 
-    // Kernel selection process.
     const auto &kernel_graph = AnfAlgo::FetchKernelGraph(node.get());
-    bool aclnn_can_used = ((kernel_graph != nullptr) && !kernel_graph->is_from_single_op());
-    auto [select_res, msg, etype] = SelectKernelInfoWithMsg(node, aclnn_can_used && kernel::IsEnabledAclnn(node));
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    auto [select_res, msg, etype] = SelectKernelInfoWithMsg(node, IsEnableAclNN(kernel_graph, node));
     if (!select_res) {
       MS_LOG(INFO) << "node is " << node->fullname_with_scope() << " should backoff";
       std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);

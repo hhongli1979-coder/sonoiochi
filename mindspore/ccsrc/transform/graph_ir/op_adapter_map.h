@@ -308,6 +308,7 @@ constexpr const char kNameMaxPoolWithArgmax[] = "MaxPoolWithArgmax";
 constexpr const char kNameMaxPoolWithArgmaxV2[] = "MaxPoolWithArgmaxV2";
 constexpr const char kNameBatchNorm[] = "BatchNorm";
 constexpr const char kNameBatchNormGrad[] = "BatchNormGrad";
+constexpr const char kNameBatchNormGradGrad[] = "BatchNormGradGrad";
 constexpr const char kNameROIAlign[] = "ROIAlign";
 constexpr const char kNameROIAlignGrad[] = "ROIAlignGrad";
 constexpr const char kNameRandomChoiceWithMask[] = "RandomChoiceWithMask";
@@ -507,6 +508,9 @@ constexpr const char kNameSwinTransformerLnQKV[] = "SwinTransformerLnQKV";
 constexpr const char kNameSwinAttentionScore[] = "SwinAttentionScore";
 constexpr const char kNameComputeAccidentalHits[] = "ComputeAccidentalHits";
 constexpr const char kNameMatMulAllReduce[] = "MatMulAllReduce";
+constexpr const char kNameGamma[] = "Gamma";
+constexpr const char kNameIgamma[] = "Igamma";
+constexpr const char kNamePoisson[] = "Poisson";
 
 class OpAdapterDesc;
 

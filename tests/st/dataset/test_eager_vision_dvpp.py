@@ -22,6 +22,7 @@ import pytest
 from mindspore import log as logger
 import mindspore as ms
 import mindspore.dataset.vision as vision
+import mindspore.dataset.transforms as transforms
 
 # pylint: disable=W0212
 # W0212: protected-access
@@ -646,6 +647,35 @@ def test_eager_multi_dvpp_op_cpu_dvpp_dvpp():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
+def test_eager_horizontal_flip_dvpp():
+    """
+    Feature: Horizontal Flip op when Ascend910B
+    Description: Test eager support for Horizontal Filp with Dvpp
+    Expectation: Output image info from op is correct
+    """
+    ms.set_context(device_target="Ascend")
+
+    print("Run testcase: " + sys._getframe().f_code.co_name)
+
+    # HWC
+    img = cv2.imread(input_apple_jpg)
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    img_horizontal_flip = vision.HorizontalFlip().device("Ascend")(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img_horizontal_flip), img_horizontal_flip.shape))
+
+    assert img_horizontal_flip.shape == (2268, 4032, 3)
+
+    # check the result
+    check_img = cv2.imread(os.path.join(result_data_dir, "dvpp_horizontal_flip.png"))
+    check_img = cv2.cvtColor(check_img, cv2.COLOR_BGR2RGB)
+    assert (img_horizontal_flip == check_img).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_eager_horizontal_flip_dvpp_exception():
     """
     Feature: Horizontal Flip op when Ascend910B
@@ -722,6 +752,35 @@ def test_eager_horizontal_flip_dvpp_exception():
     assert "Input device_target is not within the valid set of ['CPU', 'Ascend']" in str(error_info.value)
 
     os.environ['MS_ENABLE_REF_MODE'] = "0"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_eager_vertical_flip_dvpp():
+    """
+    Feature: Vertical Flip op when Ascend910B
+    Description: Test eager support for Vertical Filp with Dvpp
+    Expectation: Output image info from op is correct
+    """
+    ms.set_context(device_target="Ascend")
+
+    print("Run testcase: " + sys._getframe().f_code.co_name)
+
+    # HWC
+    img = cv2.imread(input_apple_jpg)
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    img_vertical_flip = vision.VerticalFlip().device("Ascend")(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img_vertical_flip), img_vertical_flip.shape))
+
+    assert img_vertical_flip.shape == (2268, 4032, 3)
+
+    # check the result
+    check_img = cv2.imread(os.path.join(result_data_dir, "dvpp_vertical_flip.png"))
+    check_img = cv2.cvtColor(check_img, cv2.COLOR_BGR2RGB)
+    assert (img_vertical_flip == check_img).all()
 
 
 @pytest.mark.level0
@@ -808,6 +867,35 @@ def test_eager_vertical_flip_dvpp_exception():
 @pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
+def test_eager_resize_crop_dvpp():
+    """
+    Feature: Resize crop op when Ascend910B
+    Description: Test eager support for Resize crop with Dvpp
+    Expectation: Output image info from op is correct
+    """
+    ms.set_context(device_target="Ascend")
+
+    print("Run testcase: " + sys._getframe().f_code.co_name)
+
+    # HWC
+    img = cv2.imread(input_apple_jpg)
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    img_resize_crop = vision.ResizedCrop(0, 0, 2000, 3000, (500, 500)).device("Ascend")(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img_resize_crop), img_resize_crop.shape))
+
+    assert img_resize_crop.shape == (500, 500, 3)
+
+    # check the result
+    check_img = cv2.imread(os.path.join(result_data_dir, "dvpp_crop_resize.png"))
+    check_img = cv2.cvtColor(check_img, cv2.COLOR_BGR2RGB)
+    assert (img_resize_crop == check_img).all()
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_eager_resize_crop_dvpp_exception():
     """
     Feature: Resize crop op when Ascend910B
@@ -878,6 +966,38 @@ def test_eager_resize_crop_dvpp_exception():
     assert "Input device_target is not within the valid set of ['CPU', 'Ascend']" in str(error_info.value)
 
     os.environ['MS_ENABLE_REF_MODE'] = "0"
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_eager_perspective_dvpp():
+    """
+    Feature: Perspective op when Ascend910B
+    Description: Test eager support for Perspective with Dvpp
+    Expectation: Output image info from op is correct
+    """
+    ms.set_context(device_target="Ascend")
+
+    print("Run testcase: " + sys._getframe().f_code.co_name)
+
+    start_points = [[0, 63], [63, 63], [63, 0], [0, 0]]
+    end_points = [[0, 32], [32, 32], [32, 0], [0, 0]]
+
+    # HWC
+    img = cv2.imread(input_apple_jpg)
+    img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img), img.shape))
+
+    img_perspective = vision.Perspective(start_points, end_points).device("Ascend")(img)
+    logger.info("Image.type: {}, Image.shape: {}".format(type(img_perspective), img_perspective.shape))
+
+    assert img_perspective.shape == (2268, 4032, 3)
+
+    # check the result
+    check_img = cv2.imread(os.path.join(result_data_dir, "dvpp_perspective.png"))
+    check_img = cv2.cvtColor(check_img, cv2.COLOR_BGR2RGB)
+    assert (img_perspective == check_img).all()
 
 
 @pytest.mark.level0
@@ -964,6 +1084,40 @@ def test_eager_perspective_dvpp_exception():
     os.environ['MS_ENABLE_REF_MODE'] = "0"
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_eager_compose_dvpp_ops():
+    """
+    Feature: Compose multi dvpp ops on Ascend910B
+    Description: Test composing multi DVPP ops in eager mode
+    Expectation: Output image info from op is correct
+    """
+    os.environ['MS_ENABLE_REF_MODE'] = "1"
+    ms.set_context(device_target="Ascend")
+
+    # dvpp decode + resize + normaize eager
+    img_bytes = np.fromfile(input_apple_jpg, dtype=np.uint8)
+    mean_vec = [0.475 * 255, 0.451 * 255, 0.392 * 255]
+    std_vec = [0.275 * 255, 0.267 * 255, 0.278 * 255]
+    decode_resize_normalize_compose_dvpp = \
+        transforms.Compose([vision.Decode().device("Ascend"),
+                            vision.Resize(224).device("Ascend"),
+                            vision.Normalize(mean=mean_vec, std=std_vec).device("Ascend")])
+    image_normalize = decode_resize_normalize_compose_dvpp(img_bytes)
+    assert image_normalize.shape == (224, 398, 3)
+    assert image_normalize.dtype == np.float32
+
+    # don't support mix usage
+    with pytest.raises(RuntimeError) as error_info:
+        decode_resize_normalize_compose_dvpp_mixed = \
+            transforms.Compose([vision.Decode(),
+                                vision.Resize(224).device("Ascend"),
+                                vision.Normalize(mean=mean_vec, std=std_vec).device("Ascend")])
+        image_normalize = decode_resize_normalize_compose_dvpp_mixed(img_bytes)
+    assert "Building Transform ops failed!" in str(error_info.value)
+
+
 if __name__ == '__main__':
     test_eager_resize_dvpp()
     test_eager_resize_dvpp_exception()
@@ -974,7 +1128,12 @@ if __name__ == '__main__':
     test_eager_multi_dvpp_op_dvpp_cpu_dvpp()
     test_eager_multi_dvpp_op_dvpp_dvpp_cpu()
     test_eager_multi_dvpp_op_cpu_dvpp_dvpp()
+    test_eager_compose_dvpp_ops()
+    test_eager_horizontal_flip_dvpp()
     test_eager_horizontal_flip_dvpp_exception()
+    test_eager_vertical_flip_dvpp()
     test_eager_vertical_flip_dvpp_exception()
+    test_eager_resize_crop_dvpp()
     test_eager_resize_crop_dvpp_exception()
+    test_eager_perspective_dvpp()
     test_eager_perspective_dvpp_exception()

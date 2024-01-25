@@ -72,6 +72,7 @@ const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 constexpr auto kAscendVersion910 = "ascend910";
 constexpr auto kAscendVersion910b = "ascend910b";
+constexpr auto kAscendVersion910c = "ascend910c";
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
@@ -175,6 +176,7 @@ enum MsCtxParam : unsigned {
   MS_CTX_CONV_DGRAD_ALGO,
   MS_CTX_CONV_WGRAD_ALGO,
   MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD,
+  MS_CTX_ENABLE_EXCEPTION_DUMP,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -197,6 +199,7 @@ class MS_CORE_API MsContext {
   using EnvFunc = std::function<void(const std::string &, const std::string &)>;  // device name, library path
   static std::shared_ptr<MsContext> GetInstance();
 
+  void SetDeviceId();
   void Refresh();
 
   bool enable_dump_ir() const;
@@ -261,9 +264,6 @@ class MS_CORE_API MsContext {
 
   bool IsKByKExecutorMode() const;
 
-  void EnableCellRecompute() { cell_recompute_ = true; }
-  bool cell_recompute() { return cell_recompute_; }
-
   std::string GetLoadPluginErrorStr() const { return load_plugin_error_(); }
 
   void set_not_convert_jit(bool not_convert_jit) { not_convert_jit_ = not_convert_jit; }
@@ -276,6 +276,7 @@ class MS_CORE_API MsContext {
   void MarkReadStatus(MsCtxParam param) const;  // record status to mutable member params_read_status_
   template <typename T>
   void CheckReadStatus(MsCtxParam param, const T &value) const;
+  bool CheckIsKByK() const;
   void SetAscendConfig();
 
   static DeviceSeter seter_;
@@ -299,7 +300,6 @@ class MS_CORE_API MsContext {
   static std::map<std::string, InitDeviceTargetAndPolicy> &InitFuncMap();
   static std::map<std::string, std::string> &PluginPathMap();
   enum CellReuseLevel cell_reuse_level_ = CellReuseLevel::kNoCellReuse;
-  bool cell_recompute_{false};
   bool not_convert_jit_{false};
 };
 
