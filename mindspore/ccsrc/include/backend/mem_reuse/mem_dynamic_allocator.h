@@ -80,7 +80,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
                               uint32_t stream_id = kDefaultStreamIndex);
   // The main program entry of continuous memory alloc.
   std::vector<DeviceMemPtr> AllocContinuousTensorMem(const std::vector<size_t> &size_list,
-                                                     uint32_t stream_id = kWorldGroupStreamIndex);
+                                                     uint32_t stream_id = kDefaultStreamIndex);
   // The main program entry of memory free.
   void FreeTensorMem(const DeviceMemPtr &device_addr);
   // The main program entry of part memorys free and part memorys keep.
