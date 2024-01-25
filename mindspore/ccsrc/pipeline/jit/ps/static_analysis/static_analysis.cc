@@ -673,7 +673,7 @@ EvalResultPtr AnalysisEngine::InterpretedNodeCall(const CNodePtr &cnode, const A
   MS_EXCEPTION_IF_NULL(func_node);
   constexpr auto recursive_level = 2;
   MS_LOG(DEBUG) << "Current CNode: " << cnode->DebugString(recursive_level)
-                << ", func_node: " << func_node->DebugString(recursive_level);
+                << ", fn: " << func_node->DebugString(recursive_level);
   auto prim = GetCNodePrimitiveWithoutDoSignature(func_node);
   if (!IsPrimitiveEquals(prim, prim::kPrimGetAttr) && !IsPrimitiveEquals(prim, prim::kPrimPyExecute) &&
       !IsPrimitiveEquals(prim, prim::kPrimPyInterpret)) {
