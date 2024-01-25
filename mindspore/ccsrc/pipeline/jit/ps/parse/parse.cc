@@ -46,6 +46,16 @@
 
 namespace mindspore {
 namespace parse {
+std::map<std::string, std::string> parseConfig;
+void SetConfig(const std::string &key, const std::string &value) { parseConfig[key] = value; }
+std::string GetConfig(const std::string &key) {
+  auto it = parseConfig.find(key);
+  if (it != parseConfig.end()) {
+    return it->second;
+  }
+  return "";
+}
+
 FuncGraphPtr ParsePythonCode(const py::object &obj, const std::string &python_mod_get_parse_method,
                              const ValuePtrList &args_value_list) {
   (void)python_adapter::set_python_scoped();
@@ -2844,6 +2854,10 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     MS_EXCEPTION_IF_NULL(bool_node);
     auto switch_app = block->ConditionalJump(bool_node, true_block, false_block);
 
+    if (parse::GetConfig(FUNC_GRAPH_FLAG_IF_DEFER_RESOLVE) == "1") {
+      true_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_IF_DEFER_RESOLVE, true);
+      false_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_IF_DEFER_RESOLVE, true);
+    }
     // Record the former, middle, latter graphs info.
     static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") != "0");
     if (transform_tail_call_to_parallel_call && true_branch_graphs.second != nullptr &&
