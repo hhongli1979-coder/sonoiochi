@@ -2856,6 +2856,10 @@ FunctionBlockPtr Parser::ParseIf(const FunctionBlockPtr &block, const py::object
     MS_EXCEPTION_IF_NULL(bool_node);
     auto switch_app = block->ConditionalJump(bool_node, true_block, false_block);
 
+    if (common::GetEnv("MS_DEV_IF_LAZY_RESOLVE") == "1") {
+      true_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_IF_LAZY_RESOLVE, true);
+      false_block->func_graph()->set_flag(FUNC_GRAPH_FLAG_IF_LAZY_RESOLVE, true);
+    }
     // Record the former, middle, latter graphs info.
     static const auto transform_tail_call_to_parallel_call = (common::GetEnv("MS_DEV_IF_PARALLEL_CALL") != "0");
     if (transform_tail_call_to_parallel_call && true_branch_graphs.second != nullptr &&
