@@ -244,6 +244,7 @@ inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   auto strides = shape;
   auto storage_info = tensor->tensor_storage_info();
   auto storage_shape = shape;
+  int64_t offset = 0;
   if (storage_info == nullptr) {
     strides = shape;
     if (!strides.empty()) {
@@ -256,8 +257,9 @@ inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   } else {
     strides = storage_info->strides;
     storage_shape = storage_info->ori_shape;
+    offset = SizeToLong(storage_info->storage_offset);
   }
-  auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format,
+  auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), offset, format,
                                     storage_shape.data(), storage_shape.size(), tensor->device_ptr());
   return acl_tensor;
 }
