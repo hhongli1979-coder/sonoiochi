@@ -66,8 +66,6 @@ static const std::unordered_set<std::string> kAICpuOpNames = {kDropoutGenMaskOpN
                                                               kStandardLaplaceOpName,
                                                               kUniformIntOpName,
                                                               kUniformRealOpName,
-                                                              kQuantDTypeCastOpName,
-                                                              kFSEDecodeOpName,
                                                               kReshapeOpName,
                                                               kFlattenOpName,
                                                               kSqueezeOpName,

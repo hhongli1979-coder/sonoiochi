@@ -318,9 +318,7 @@ from .smooth_l1_loss import _smooth_l1_loss_aicpu
 from .cumulative_logsumexp import _cumulative_logsumexp_aicpu
 from .sparse_segment_sqrt_n import _sparse_segment_sqrt_n_aicpu
 from .scale_and_translate import _scale_and_translate_aicpu
-from .quant_dtype_cast import _quant_dtype_cast_aicpu
 from .quantile import _quantile_aicpu
-from .fse_decode import _fse_decode_aicpu
 from .dense_to_csr_sparse_matrix import _dense_to_csr_sparse_matrix_aicpu
 from .dense_to_sparse_set_operation import _dense_to_sparse_set_operation_aicpu
 from .diag import _diag_aicpu

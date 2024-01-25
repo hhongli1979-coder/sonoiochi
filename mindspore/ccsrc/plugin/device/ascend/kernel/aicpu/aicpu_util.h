@@ -227,8 +227,6 @@ constexpr auto kSmoothL1Loss = "SmoothL1Loss";
 constexpr auto kSmoothL1LossGrad = "SmoothL1LossGrad";
 constexpr auto kSparseCross = "SparseCross";
 constexpr auto kChannelShuffle = "ChannelShuffle";
-constexpr auto kQuantDTypeCast = "QuantDTypeCast";
-constexpr auto kFSEDecode = "FSEDecode";
 constexpr auto kSparseSegmentSum = "SparseSegmentSum";
 constexpr auto kRealDiv = "RealDiv";
 constexpr auto kMaskedFill = "MaskedFill";
@@ -350,8 +348,6 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kSequenceStack,
                                               kRandomShuffle,
                                               kRange,
-                                              kQuantDTypeCast,
-                                              kFSEDecode,
                                               kReshape,
                                               kFlatten,
                                               kSqueeze,
