@@ -47,28 +47,16 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
       continue;
     }
 
-    try {
-      // Allocate memory through the device context.
-      device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
-      if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
-        SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
-        return;
-      }
-    } catch (const std::exception &e) {
+    // Allocate memory through the device context.
+    device::DynamicMemAllocatorDebugInfo::SetDebugInfo(from_aid.Name(), device::AllocatorType::kKernelOutput);
+    if (!device_context->device_res_manager_->AllocateMemory(device_tensor)) {
       SetOpContextMemoryAllocFail(from_aid.Name(), device_context, device_tensor->GetSize(), op_context);
       return;
-    }
-
-    if (common::IsNeedProfileMemory()) {
-      auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
-      MS_LOG(WARNING) << "Need Profile Memory, alloc type: MemoryManagerActor, device address class ptr: "
-                      << output_address << ", device address size: " << device_tensor->GetSize()
-                      << ", device address addr: " << device_tensor->GetPtr();
     }
   }
 
   // Call back to the from actor to process after memory allocation finished.
-  OnMemoryAllocFinish(from_aid, op_context);
+  // OnMemoryAllocFinish(from_aid, op_context);
 
   PROFILER_END(start_time, ProfilerModule::kRuntime, ProfilerEvent::kMemoryAlloc, from_aid.Name(), false);
 }
