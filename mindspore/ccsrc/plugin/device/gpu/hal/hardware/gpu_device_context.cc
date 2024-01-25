@@ -250,7 +250,7 @@ void *GPUDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const
     return nullptr;
   }
   if (swap_manager_ != nullptr) {
-    return swap_manager_->AllocDeviceMemory(size);
+    return swap_manager_->AllocDeviceMemory(size, stream_id);
   }
   return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }
@@ -284,7 +284,7 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   }
   void *device_ptr;
   if (swap_manager_ != nullptr) {
-    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize());
+    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), address->stream_id());
   } else {
     device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(), false,
                                                     address->stream_id());
@@ -312,9 +312,9 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
     (void)align_size_list.emplace_back(align_size);
   }
   if (swap_manager_ != nullptr) {
-    return swap_manager_->AllocDeviceContinuousMem(align_size_list);
+    return swap_manager_->AllocDeviceContinuousMem(align_size_list, stream_id);
   }
-  return mem_manager_->MallocContinuousMemFromMemPool(align_size_list);
+  return mem_manager_->MallocContinuousMemFromMemPool(align_size_list, stream_id);
 }
 
 namespace {
