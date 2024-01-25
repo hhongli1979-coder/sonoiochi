@@ -591,9 +591,6 @@ ValuePtr Common::ConvertToContiguousValue(const ValuePtr &v, bool requires_grad)
     }
 
     auto contiguous_tensor = ConvertToContiguousTensor(tensor, requires_grad);
-    if (requires_grad) {
-      contiguous_tensor->set_auto_grad_meta_data(tensor->auto_grad_meta_data());
-    }
     MS_LOG(DEBUG) << "ConvertToContiguousValue, old tensor id:" << tensor->id()
                   << ", new tensor id:" << contiguous_tensor->id();
     return contiguous_tensor;

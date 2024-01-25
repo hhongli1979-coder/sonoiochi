@@ -180,6 +180,7 @@ void PyBoostUtils::CreateOutputTensor(DeviceContext *device_context, const tenso
   kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(output_tensor->shape()));
   kernel_tensor->set_tensor_storage_info(storage_info);
+  kernel_tensor->set_size(input_device_address->GetSize());
 
   auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(output_device_address);

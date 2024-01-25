@@ -150,7 +150,8 @@ class ForwardExecutor {
                                                     const TensorStorageInfoPtr &storage_info);
 
   void CreateViewOutputTensor(DeviceContext *device_context, const FrontendOpRunInfoPtr &op_run_info,
-                              const tensor::TensorPtr &input_tensor, const TensorStorageInfoPtr &storage_info);
+                              const tensor::TensorPtr &input_tensor, const TensorStorageInfoPtr &storage_info,
+                              KernelTaskType task_type);
 
   void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                const size_t &input_idx, bool need_wait = false);
@@ -158,7 +159,8 @@ class ForwardExecutor {
   FrontendOpRunInfoPtr GenerateSliceOpRunInfo(const std::string &op_name, bool requires_grad,
                                               const stub::StubNodePtr &stub_output);
   void CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &view_input_tensor,
-                           const TensorStorageInfoPtrList &storage_infos, bool is_tuple_output);
+                           KernelTaskType task_type, const TensorStorageInfoPtrList &storage_infos,
+                           bool is_tuple_output);
 
  private:
   bool init_{false};

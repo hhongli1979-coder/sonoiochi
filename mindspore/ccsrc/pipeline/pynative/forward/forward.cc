@@ -444,7 +444,7 @@ void ForwardExecutor::ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_ru
 }
 
 void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_info,
-                                          const tensor::TensorPtr &view_input_tensor,
+                                          const tensor::TensorPtr &view_input_tensor, KernelTaskType task_type,
                                           const TensorStorageInfoPtrList &storage_infos, bool is_tuple_output) {
   const bool is_single_tensor_output = storage_infos.size() == 1 && !is_tuple_output;
   // Generate output abs by storage_info.
@@ -472,7 +472,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
   for (size_t i = 0; i < storage_infos.size(); i++) {
     MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
                  << ", storage_info:" << storage_infos[i]->ToString();
-    CreateViewOutputTensor(device_ctx, op_run_info, view_input_tensor, storage_infos[i]);
+    CreateViewOutputTensor(device_ctx, op_run_info, view_input_tensor, storage_infos[i], task_type);
   }
 
   if (is_single_tensor_output) {
@@ -517,11 +517,11 @@ bool ForwardExecutor::ProcessViewOp(const FrontendOpRunInfoPtr &op_run_info,
   // Reuse SetInputAbstract, abs of inputs is need when requires_grad is true.
   InferOutputAbstract(op_run_info);
   CheckIfNeedSyncForHeterogeneous(op_run_info->base_op_run_info.device_target);
+  KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
 
   // Create view output tensor
-  CreateViewOpOutputs(op_run_info, view_input_tensor, storage_infos, is_tuple_output);
+  CreateViewOpOutputs(op_run_info, view_input_tensor, task_type, storage_infos, is_tuple_output);
 
-  KernelTaskType task_type = GetViewOpTaskType(op_run_info->base_op_run_info.op_name);
   if (op_run_info->requires_grad || task_type != KernelTaskType::kNORMAL_VIEW_TASK) {
     const auto &top_cell = op_run_info->requires_grad ? grad()->top_cell() : nullptr;
     for (size_t index = 0; index < op_run_info->input_size; ++index) {
@@ -1106,7 +1106,7 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
 
 void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, const FrontendOpRunInfoPtr &op_run_info,
                                              const tensor::TensorPtr &input_tensor,
-                                             const TensorStorageInfoPtr &storage_info) {
+                                             const TensorStorageInfoPtr &storage_info, KernelTaskType task_type) {
   MS_EXCEPTION_IF_NULL(input_tensor);
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
@@ -1117,6 +1117,9 @@ void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, cons
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
+  if (task_type == KernelTaskType::kCOPY_TASK) {
+    input_device_address->kernel_tensor()->set_tensor_storage_info(storage_info);
+  }
 
   // Create view output address
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
@@ -1126,6 +1129,7 @@ void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, cons
   kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(output_tensor->shape()));
   kernel_tensor->set_tensor_storage_info(storage_info);
+  kernel_tensor->set_size(input_device_address->GetSize());
 
   auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(output_device_address);
