@@ -33,7 +33,7 @@ class Net(nn.Cell):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
 def test_dropout():
-    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU")
+    context.set_context(mode=context.GRAPH_MODE, enable_graph_kernel=True, device_target="GPU", save_graphs=True, save_graphs_path="/home/lilinjie/dropout0124_ir")
     x_shape = [4096, 768]
     x = np.ones(x_shape).astype(np.float32)
     keep_prob = 0.9

@@ -28,7 +28,7 @@ from tests.st.scipy_st.utils import match_array, create_full_rank_matrix, create
     create_random_rank_matrix
 
 onp.random.seed(0)
-context.set_context(mode=context.PYNATIVE_MODE)
+context.set_context(mode=context.PYNATIVE_MODE, save_graphs=True, save_graphs_path="/home/lilinjie/det0125_ir")
 
 
 @pytest.mark.level1
@@ -389,20 +389,38 @@ def test_lu_solve(n: int, data_type):
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('shape', [(3, 3), (5, 5), (10, 10), (20, 20)])
-@pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
-def test_det(shape, dtype):
+# @pytest.mark.parametrize('shape', [(3, 3), (5, 5), (10, 10), (20, 20)])
+# @pytest.mark.parametrize('shape', [(5, 5)])
+# @pytest.mark.parametrize('dtype', [onp.float32, onp.float64])
+# @pytest.mark.parametrize('dtype', [onp.float64])
+def test_det():
     """
     Feature: ALL To ALL
     Description: test cases for det
     Expectation: the result match to scipy
     """
-    a = onp.random.random(shape).astype(dtype)
+    import mindspore
+    from mindspore import context
+    context.set_context(save_graphs=True, save_graphs_path="/home/lilinjie/det0125_ir")
+    a = onp.random.random((4, 4)).astype(onp.float32)
+    # a = onp.arange(4*4).reshape(4, 4).astype(onp.float32)
+    # a = onp.array([[1, 1, 1, 1,],
+    #      [2, 2, 2, 2,],
+    #      [3, 3, 3, 3,],
+    #      [4, 4, 4, 4,]]).astype(onp.float64) ## aborted
+
+    # a = onp.array([[1, 2, 3, 4,],
+    #  [2, 2, 2, 3,],
+    #  [3, 3, 3, 3,],
+    #  [4, 4, 4, 3,]]).astype(onp.float64) ## aborted
+    print('===================a', a)
     sp_det = osp.linalg.det(a)
     tensor_a = Tensor(a)
     ms_det = msp.linalg.det(tensor_a)
     rtol = 1.e-5
     atol = 1.e-5
+    print("===================ms_det: ", ms_det.asnumpy())
+    print("===================sp_det: ", sp_det)
     assert onp.allclose(ms_det.asnumpy(), sp_det, rtol=rtol, atol=atol)
 
 

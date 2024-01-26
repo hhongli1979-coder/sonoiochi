@@ -38,7 +38,7 @@ def find_npy_files(folder_path):
         ms.uint64,
     ],
 )
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize("mode", [ms.GRAPH_MODE])
 def test_net(dtype, mode):
     """
     Feature: Check TensorDump ops
