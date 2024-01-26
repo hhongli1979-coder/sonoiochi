@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,9 +36,20 @@ ATTR_MAP(AscendDequant) = {{"sqrt_mode", ATTR_DESC(sqrt_mode, AnyTraits<bool>())
 OUTPUT_MAP(AscendDequant) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AscendDequant, kNameAscendDequant, ADPT_DESC(AscendDequant))
 
+// AscendAntiQuantV2
 INPUT_MAP(AscendAntiQuantV2) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(scale)}, {3, INPUT_DESC(offset)}};
 ATTR_MAP(AscendAntiQuantV2) = {{"sqrt_mode", ATTR_DESC(sqrt_mode, AnyTraits<bool>())},
                                {"dtype", ATTR_DESC(dst_type, AnyTraits<GEType>())}};
 OUTPUT_MAP(AscendAntiQuantV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(AscendAntiQuantV2, kNameAscendAntiQuant, ADPT_DESC(AscendAntiQuantV2))
+
+// QuantBatchMatmulV3
+INPUT_MAP(QuantBatchMatmulV3) = {
+  {1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(scale)}, {4, INPUT_DESC(offset)}, {5, INPUT_DESC(bias)}};
+ATTR_MAP(QuantBatchMatmulV3) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(QuantBatchMatmulV3) = {{6, ATTR_DESC(transpose_x1, AnyTraits<bool>())},
+                                      {7, ATTR_DESC(transpose_x2, AnyTraits<bool>())},
+                                      {8, ATTR_DESC(dtype, AnyTraits<GEType>())}};
+OUTPUT_MAP(QuantBatchMatmulV3) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(QuantBatchMatmulV3, kNameQuantBatchMatmul, ADPT_DESC(QuantBatchMatmulV3))
 }  // namespace mindspore::transform
