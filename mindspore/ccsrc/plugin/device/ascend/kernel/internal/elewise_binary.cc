@@ -59,7 +59,67 @@ class InternalSub : public ElewiseBinary {
   }
 };
 
+class InternalEqual : public ElewiseBinary {
+ public:
+  InternalEqual() : ElewiseBinary("Equal") {}
+  ~InternalEqual() = default;
+
+ protected:
+  void SetComputeType(internal::OpParamPtr param_ptr) override {
+    param_ptr->opId = internal::OpId::Equal;
+    internal::ElewiseParam op_param;
+    op_param.elewiseType = internal::ElewiseParam::ELEWISE_EQUAL;
+    param_ptr->specificParam = op_param;
+  }
+};
+
+class InternalLess : public ElewiseBinary {
+ public:
+  InternalLess() : ElewiseBinary("Less") {}
+  ~InternalLess() = default;
+
+ protected:
+  void SetComputeType(internal::OpParamPtr param_ptr) override {
+    param_ptr->opId = internal::OpId::Less;
+    internal::ElewiseParam op_param;
+    op_param.elewiseType = internal::ElewiseParam::ELEWISE_LESS;
+    param_ptr->specificParam = op_param;
+  }
+};
+
+class InternalMul : public ElewiseBinary {
+ public:
+  InternalMul() : ElewiseBinary("Mul") {}
+  ~InternalMul() = default;
+
+ protected:
+  void SetComputeType(internal::OpParamPtr param_ptr) override {
+    param_ptr->opId = internal::OpId::Mul;
+    internal::ElewiseParam op_param;
+    op_param.elewiseType = internal::ElewiseParam::ELEWISE_MUL;
+    param_ptr->specificParam = op_param;
+  }
+};
+
+class InternalRealDiv : public ElewiseBinary {
+ public:
+  InternalRealDiv() : ElewiseBinary("RealDiv") {}
+  ~InternalRealDiv() = default;
+
+ protected:
+  void SetComputeType(internal::OpParamPtr param_ptr) override {
+    param_ptr->opId = internal::OpId::RealDiv;
+    internal::ElewiseParam op_param;
+    op_param.elewiseType = internal::ElewiseParam::ELEWISE_REALDIV;
+    param_ptr->specificParam = op_param;
+  }
+};
+
 MS_INTERNAL_KERNEL_FACTORY_REG(Add, InternalAdd);
 MS_INTERNAL_KERNEL_FACTORY_REG(Sub, InternalSub);
+MS_INTERNAL_KERNEL_FACTORY_REG(Equal, InternalEqual);
+MS_INTERNAL_KERNEL_FACTORY_REG(Less, InternalLess);
+MS_INTERNAL_KERNEL_FACTORY_REG(Mul, InternalMul);
+MS_INTERNAL_KERNEL_FACTORY_REG(RealDiv, InternalRealDiv);
 }  // namespace kernel
 }  // namespace mindspore
