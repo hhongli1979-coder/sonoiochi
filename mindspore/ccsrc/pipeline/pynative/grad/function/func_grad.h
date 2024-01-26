@@ -25,7 +25,6 @@
 #include <tuple>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
-#include "frontend/expander/bprop/bprop.h"
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/pynative/grad/ir/ir_bprop.h"
@@ -50,7 +49,6 @@ class FuncBackwardNode : public BackwardNode {
   ~FuncBackwardNode() override = default;
   TensorPtrList CallBackward(const TensorPtrList &grads) override;
   NodePtrList PreProcess(const TensorPtrList &dout, FuncBuilder *emitter);
-  TensorPtrList LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter);
   const expander::bprop::BpropBuilderFunc &func() { return func_; }
   void set_attrs(const mindspore::HashMap<std::string, ValuePtr> &attrs) { attrs_ = attrs; }
 
@@ -83,7 +81,6 @@ class GraphBackwardNode : public BackwardNode {
         func_graph_(std::move(func_graph)),
         args_(args) {}
   TensorPtrList CallBackward(const TensorPtrList &grads) override;
-  TensorPtrList LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter);
   ValuePtr op_output_;
 
  private:

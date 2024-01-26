@@ -55,6 +55,33 @@ TensorPtrList BackwardNode::PostProcess(const ValuePtrList &gradient_value) {
   return gradients;
 }
 
+TensorPtrList BackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter,
+                                                   const ValuePtr &output) {
+  if (dout.size() == kSizeOne) {
+    return dout;
+  }
+  ValuePtrList outputs;
+  PyNativeAlgo::DataConvert::FlattenValueSeqArg(output, true, &outputs);
+  if (outputs.size() != dout.size()) {
+    MS_LOG(EXCEPTION) << "gradients size should be same as output size! but got output size: " << outputs.size()
+                      << ", gradients size: " << dout.size();
+  }
+  TensorPtrList real_dout(dout.size());
+  for (size_t i = 0; i < dout.size(); ++i) {
+    if (dout[i] == nullptr) {
+      MS_LOG(DEBUG) << "Op " << name() << "has multi outputs, and exist null dout";
+      auto zero_value = emitter->Zeros(outputs[i]);
+      MS_EXCEPTION_IF_NULL(zero_value);
+      auto zero_tensor = zero_value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(zero_tensor);
+      real_dout[i] = zero_tensor;
+    } else {
+      real_dout[i] = dout[i];
+    }
+  }
+  return real_dout;
+}
+
 std::string FuncVariable::ToString() const {
   std::ostringstream buf;
   buf << "Variable name: " << func_node()->name() << ", is_need_grad: " << is_need_grad()
@@ -82,10 +109,10 @@ std::string IrVariable::ToString() const {
 }
 
 AnfNodePtr IrVariable::RealDout() {
-  if (static_cast<bool>(MS_UNLIKELY(IsZerosLikeNode(ir_function_node()->accumulate_dout())))) {
-    ir_function_node()->set_accumulate_dout(BuildSpecialNode(ir_function_node()->tape(), out_value(),
-                                                             ir_function_node()->accumulate_dout()->abstract(),
-                                                             SpecialType::kZerosLikeType));
+  if (static_cast<bool>(MS_UNLIKELY(PyNativeAlgo::AutoGrad::IsZerosLikeNode(ir_function_node()->accumulate_dout())))) {
+    ir_function_node()->set_accumulate_dout(PyNativeAlgo::AutoGrad::BuildSpecialNode(
+      ir_function_node()->tape(), out_value(), ir_function_node()->accumulate_dout()->abstract(),
+      SpecialType::kZerosLikeType));
   }
   const auto &accumulate_dout = ir_function_node()->accumulate_dout();
   const auto &dout_abs = accumulate_dout->abstract();
@@ -94,7 +121,7 @@ AnfNodePtr IrVariable::RealDout() {
   if (out_value()->isa<tensor::Tensor>() || dout_abs->isa<abstract::AbstractSparseTensor>()) {
     return accumulate_dout;
   } else if (out_value()->isa<tensor::MetaSparseTensor>()) {
-    return BuildSparseTensorNode(ir_function_node()->tape(), out_value(), accumulate_dout);
+    return PyNativeAlgo::AutoGrad::BuildSparseTensorNode(ir_function_node()->tape(), out_value(), accumulate_dout);
   }
   return accumulate_dout;
 }

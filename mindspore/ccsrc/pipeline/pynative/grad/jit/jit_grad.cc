@@ -25,7 +25,6 @@
 #include "ops/sequence_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/jit/jit_dfunctor.h"
-#include "include/common/utils/anfalgo.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/pynative/grad/bprop_task.h"
 #include "pipeline/jit/ps/pass.h"

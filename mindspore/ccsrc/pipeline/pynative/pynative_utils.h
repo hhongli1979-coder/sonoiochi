@@ -41,6 +41,9 @@
 namespace mindspore {
 namespace pynative {
 class PyNativeExecutor;
+using CallBackFn = std::function<VectorRef(const VectorRef &arg_list)>;
+enum class SpecialType { kZerosLikeType = 0, kOnesLikeType = 1 };
+
 namespace PyNativeAlgo {
 // Common function
 struct Common {
@@ -177,6 +180,23 @@ struct PyBoost {
     }
     return ret;
   }
+};
+
+struct AutoGrad {
+  static bool IsPrimNeedGrad(const PrimitivePtr &prim);
+  static bool NeedGrad(const std::vector<ValuePtr> &input_values);
+  static bool IsZerosLikeNode(const AnfNodePtr &node);
+  static ValuePtr GetFakeZeroTensor();
+  static AnfNodePtr BuildSpecialNode(const KernelGraphPtr &tape, const ValuePtr &value,
+                                     const abstract::AbstractBasePtr &abs, const SpecialType &type);
+  static AnfNodePtr BuildSparseTensorNode(const KernelGraphPtr &tape, const ValuePtr &sparse_value,
+                                          const AnfNodePtr &dout_value_node);
+  static void SetGradMetaData(const ValuePtr &value, const VariablePtr &variable, const ParameterPtr &param = nullptr);
+  // Create fake bprop
+  static void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
+  static CallBackFn CreateGraphCallBack(const FuncGraphPtr &call_graph, const std::string &cache_key,
+                                        bool is_control_flow);
+  static void ClearAutoGradStaticCache();
 };
 
 // Some common functions used in both jit and PackFunc grad

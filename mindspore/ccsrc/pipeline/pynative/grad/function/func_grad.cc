@@ -15,7 +15,6 @@
  */
 
 #include "pipeline/pynative/grad/function/func_grad.h"
-#include "pipeline/pynative/grad/ir/ir_utils.h"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -79,7 +78,7 @@ VectorRef GeneratePythonArgs(const ValuePtrList &inputs, const ValuePtr &output)
   return args;
 }
 
-ValuePtr TensorToValue(const std::vector<TensorPtr> tensors) {
+ValuePtr TensorToValue(const std::vector<TensorPtr> &tensors) {
   if (tensors.size() == kSizeZero) {
     MS_LOG(EXCEPTION) << "tensors size should not be empty!";
   }
@@ -174,20 +173,9 @@ std::string PrintGradients(const tensor::TensorPtrList &gradients) {
   return "";
 }
 
-void SetGradMetaData(const ValuePtrList &flatten_outs, const VariablePtr &variable) {
-  for (size_t i = 0; i < flatten_outs.size(); ++i) {
-    const auto &out = flatten_outs[i];
-    if (out->isa<tensor::Tensor>()) {
-      auto tensor = out->cast<tensor::TensorPtr>();
-      auto auto_grad_meta_data = tensor->auto_grad_meta_data();
-      if (auto_grad_meta_data == nullptr) {
-        MS_LOG(DEBUG) << "tensor has no auto_grad_meta_data";
-        auto_grad_meta_data = std::make_shared<AutoGradMetaData>();
-        tensor->set_auto_grad_meta_data(auto_grad_meta_data);
-      }
-      auto_grad_meta_data->set_variable(variable);
-      auto_grad_meta_data->set_output_index(i);
-    }
+void SetFlattenTensorGradMetaData(const ValuePtrList &flatten_outs, const VariablePtr &variable) {
+  for (const auto &v : flatten_outs) {
+    PyNativeAlgo::AutoGrad::SetGradMetaData(v, variable);
   }
 }
 }  // namespace
@@ -208,7 +196,7 @@ TensorPtrList FuncBackwardNode::CallBackward(const TensorPtrList &gradients_in) 
 }
 
 NodePtrList FuncBackwardNode::PreProcess(const TensorPtrList &dout, FuncBuilder *emitter) {
-  auto real_dout = LazeUpdateZeroGradient(dout, emitter);
+  auto real_dout = LazeUpdateZeroGradient(dout, emitter, op_output_);
   NodePtrList node_inputs;
   node_inputs.reserve(op_inputs_.size() + kSizeFive);
   for (size_t i = 0; i < op_inputs_.size(); ++i) {
@@ -227,32 +215,6 @@ NodePtrList FuncBackwardNode::PreProcess(const TensorPtrList &dout, FuncBuilder 
       emitter->NewFuncNode(std::make_shared<ValueTuple>(value_dout), InputType::kOpOutput));
   }
   return node_inputs;
-}
-
-TensorPtrList FuncBackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter) {
-  if (dout.size() == kSizeOne) {
-    return dout;
-  }
-  ValuePtrList outputs;
-  PyNativeAlgo::DataConvert::FlattenValueSeqArg(op_output_, true, &outputs);
-  if (outputs.size() != dout.size()) {
-    MS_LOG(EXCEPTION) << "gradients size should be same as output size! but got output size: " << outputs.size()
-                      << ", gradients size: " << dout.size();
-  }
-  TensorPtrList real_dout(dout.size());
-  for (size_t i = 0; i < dout.size(); ++i) {
-    if (dout[i] == nullptr) {
-      MS_LOG(DEBUG) << "Op " << name() << "has multi outputs, and exist null dout";
-      auto zero_value = emitter->Zeros(outputs[i]);
-      MS_EXCEPTION_IF_NULL(zero_value);
-      auto zero_tensor = zero_value->cast<tensor::TensorPtr>();
-      MS_EXCEPTION_IF_NULL(zero_tensor);
-      real_dout[i] = zero_tensor;
-    } else {
-      real_dout[i] = dout[i];
-    }
-  }
-  return real_dout;
 }
 
 TensorPtrList HookBackwardNode::CallBackward(const TensorPtrList &grads) {
@@ -276,11 +238,11 @@ TensorPtrList HookBackwardNode::CallBackward(const TensorPtrList &grads) {
 
 TensorPtrList GraphBackwardNode::CallBackward(const TensorPtrList &grads) {
   MS_LOG(DEBUG) << "Begin GraphBackwardNode CallBackward ";
-  auto graph_call_back = CreateGraphCallBack(func_graph_, cache_key_, is_control_flow_);
+  auto graph_call_back = PyNativeAlgo::AutoGrad::CreateGraphCallBack(func_graph_, cache_key_, is_control_flow_);
   // Add graph din
   const auto &device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   auto ir_builder = FuncBuilder(name_, device_target, nullptr);
-  auto real_dout = LazeUpdateZeroGradient(grads, &ir_builder);
+  auto real_dout = LazeUpdateZeroGradient(grads, &ir_builder, op_output_);
   for (const auto &arg : real_dout) {
     (void)args_.emplace_back(arg);
   }
@@ -289,31 +251,6 @@ TensorPtrList GraphBackwardNode::CallBackward(const TensorPtrList &grads) {
   auto gradient_tensors = PostProcess(gradient_values);
   MS_LOG(DEBUG) << "End GraphBackwardNode CallBackward";
   return gradient_tensors;
-}
-
-TensorPtrList GraphBackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter) {
-  if (dout.size() == kSizeOne) {
-    return dout;
-  }
-  auto outputs = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(op_output_);
-  if (outputs.size() != dout.size()) {
-    MS_LOG(EXCEPTION) << "gradients size should be same as output size! but got output size: " << outputs.size()
-                      << ", gradients size: " << dout.size();
-  }
-  TensorPtrList real_dout(dout.size());
-  for (size_t i = 0; i < dout.size(); ++i) {
-    if (dout[i] == nullptr) {
-      MS_LOG(DEBUG) << "Op " << name() << "has multi outputs, and exist null dout";
-      auto zero_value = emitter->Zeros(outputs[i]);
-      MS_EXCEPTION_IF_NULL(zero_value);
-      auto zero_tensor = zero_value->cast<tensor::TensorPtr>();
-      MS_EXCEPTION_IF_NULL(zero_tensor);
-      real_dout[i] = zero_tensor;
-    } else {
-      real_dout[i] = dout[i];
-    }
-  }
-  return real_dout;
 }
 
 TensorPtrList GraphRoot::BuildFlattenSensGradient(const ValuePtrList &sens_gradient) const {
@@ -351,7 +288,8 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
   MS_EXCEPTION_IF_NULL(grad_param);
 
   auto &prim = grad_param->op_grad_info->op_prim;
-  if (!IsPrimNeedGrad(prim) || (grad_by_value_ && !NeedGrad(grad_param->op_grad_info->input_value))) {
+  if (!PyNativeAlgo::AutoGrad::IsPrimNeedGrad(prim) ||
+      (grad_by_value_ && !PyNativeAlgo::AutoGrad::NeedGrad(grad_param->op_grad_info->input_value))) {
     MS_LOG(DEBUG) << "Prim " << prim->name() << " does not need to do op grad.";
     return true;
   }
@@ -381,7 +319,8 @@ bool FuncGrad::KPynativeOp(const GradParamPtr &grad_param) {
     variable->set_fake_prim_name(prim->name());
   }
   variable_set_.insert(variable);
-  SetGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value), variable);
+  SetFlattenTensorGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value),
+                               variable);
   MS_LOG(DEBUG) << "End update next edge for " << variable->ToString();
   return true;
 }
@@ -422,7 +361,8 @@ bool FuncGrad::KPynativeWithFProp(const GradParamPtr &grad_param) {
   auto fn = BuildGraphBackwardNode(grad_param);
   auto variable = std::make_shared<FuncVariable>(fn, false);
   variable_set_.insert(variable);
-  SetGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value), variable);
+  SetFlattenTensorGradMetaData(PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(grad_param->op_grad_info->out_value),
+                               variable);
   return true;
 }
 

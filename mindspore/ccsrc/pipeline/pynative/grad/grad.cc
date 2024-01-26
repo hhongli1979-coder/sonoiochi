@@ -37,7 +37,6 @@
 #include "frontend/optimizer/environ_conversion.h"
 #include "frontend/expander/utils.h"
 #include "pipeline/jit/ps/pass.h"
-#include "frontend/expander/bprop/bprop.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "frontend/expander/pack/packfunc_grad.h"
 #include "frontend/optimizer/fallback_rewriter.h"

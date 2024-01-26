@@ -22,6 +22,7 @@
 #include <string>
 #include "ir/anf.h"
 #include "include/backend/kernel_graph.h"
+#include "pipeline/pynative/grad/function/func_builder.h"
 
 namespace mindspore::pynative::autograd {
 using TensorPtrList = tensor::TensorPtrList;
@@ -78,6 +79,9 @@ class BackwardNode {
   /// which need postprocess.
   /// \return Real gradients after postprocess, the size is same as next edges size.
   virtual TensorPtrList PostProcess(const ValuePtrList &gradient_value);
+
+  // Update nullptr grad.
+  TensorPtrList LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter, const ValuePtr &output);
 
   /// \brief The PostProcess function is used to represent this node's inputs, which can
   /// backpropagation gradients.

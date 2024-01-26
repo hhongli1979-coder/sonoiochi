@@ -22,11 +22,10 @@
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/pynative/grad/ir/bprop_pass.h"
-#include "pipeline/pynative/grad/ir/ir_utils.h"
+#include "frontend/expander/bprop/bprop.h"
 
 namespace mindspore::pynative::autograd {
 void ClearAutoGradCache();
-
 using KernelGraph = session::KernelGraph;
 struct AdParam {
   AdParam() : tape_(std::make_shared<KernelGraph>()), fg_(std::make_shared<FuncGraph>()) {}
