@@ -361,6 +361,16 @@ void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractA
     return;
   }
 
+  if (from_actor->type() == KernelTransformType::kKernelActor &&
+      to_actor->type() == KernelTransformType::kKernelActor) {
+    const auto &input_data_arrows = to_actor->input_data_arrow_aids();
+    for (const std::pair<AID, DataArrow *> &input_data_arrow_pair : input_data_arrows) {
+      if (input_data_arrow_pair.first.Name() == from_actor->GetAID().Name()) {
+        return;
+      }
+    }
+  }
+
   auto control_arrow = std::make_shared<ControlArrow>(to_actor->GetAID());
   (void)from_actor->output_control_arrows_.emplace_back(control_arrow);
   to_actor->input_controls_num_++;
