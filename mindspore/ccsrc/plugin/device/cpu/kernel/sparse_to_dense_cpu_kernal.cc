@@ -108,78 +108,80 @@ bool SparseToDenseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTen
 }
 
 std::vector<std::pair<KernelAttr, SparseToDenseCpuKernelMod::SparseToDenseFunc>> SparseToDenseCpuKernelMod::func_list_ =
-  {{KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeBool)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeBool),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, bool>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeInt8)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeInt8),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int8_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeInt16)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeInt16),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int16_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeInt32),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int32_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeInt64)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeInt64),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int64_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeUInt8)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeUInt8),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint8_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeUInt16)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeUInt16),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint16_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeUInt32)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeUInt32),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint32_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeUInt64)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeUInt64),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint64_t>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeFloat16)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeFloat16),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, float16>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeFloat32)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeFloat32),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, float>},
-   {KernelAttr()
-      .AddInputAttr(kNumberTypeInt32)
-      .AddInputAttr(kNumberTypeFloat64)
-      .AddInputAttr(kNumberTypeInt32)
-      .AddOutputAttr(kNumberTypeFloat64),
-    &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, double>}};
+  {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeBool),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, bool>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt8),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int8_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt16),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int16_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt32),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeInt64),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, int64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt8),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint8_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeUInt16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt16),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint16_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeUInt32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt32),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint32_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeUInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeUInt64),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, uint64_t>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeFloat16)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat16),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, float16>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat32),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, float>},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat64),
+     &SparseToDenseCpuKernelMod::LaunchKernel<int32_t, double>},
+};
 
 std::vector<KernelAttr> SparseToDenseCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;

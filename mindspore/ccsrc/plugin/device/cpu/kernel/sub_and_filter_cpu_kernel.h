@@ -46,6 +46,12 @@ class SubAndFilterCpuKernelMod : public NativeCpuKernelMod {
                                                            .AddOutputAttr(kNumberTypeInt32)
                                                            .AddOutputAttr(kNumberTypeInt32),
                                                          KernelAttr()
+                                                           .AddInputAttr(kNumberTypeInt32)
+                                                           .AddInputAttr(kNumberTypeInt64)
+                                                           .AddInputAttr(kNumberTypeInt64)
+                                                           .AddOutputAttr(kNumberTypeInt32)
+                                                           .AddOutputAttr(kNumberTypeInt32),
+                                                         KernelAttr()
                                                            .AddInputAttr(kNumberTypeInt64)
                                                            .AddInputAttr(kNumberTypeInt64)
                                                            .AddInputAttr(kNumberTypeInt64)

@@ -144,7 +144,21 @@ std::vector<std::pair<KernelAttr, GatherCpuKernelMod::GatherFunc>> GatherCpuKern
   {GATHER_CPU_REG(kNumberTypeFloat64, kNumberTypeInt32, double, int32_t)},
   {GATHER_CPU_REG(kNumberTypeBool, kNumberTypeInt32, bool, int32_t)},
   {GATHER_CPU_REG(kNumberTypeComplex64, kNumberTypeInt32, complex64, int32_t)},
-  {GATHER_CPU_REG(kNumberTypeComplex128, kNumberTypeInt32, complex128, int32_t)}};
+  {GATHER_CPU_REG(kNumberTypeComplex128, kNumberTypeInt32, complex128, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeUInt8, kNumberTypeInt64, uint8_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeUInt16, kNumberTypeInt64, uint16_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeUInt32, kNumberTypeInt64, uint32_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeUInt64, kNumberTypeInt64, uint64_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeInt8, kNumberTypeInt64, int8_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeInt16, kNumberTypeInt64, int16_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeInt32, kNumberTypeInt64, int32_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeInt64, kNumberTypeInt64, int64_t, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeFloat16, kNumberTypeInt64, float16, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeFloat32, kNumberTypeInt64, float, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeFloat64, kNumberTypeInt64, double, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeBool, kNumberTypeInt64, bool, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeComplex64, kNumberTypeInt64, complex64, int32_t)},
+  {GATHER_CPU_REG(kNumberTypeComplex128, kNumberTypeInt64, complex128, int32_t)}};
 
 std::vector<KernelAttr> GatherCpuKernelMod::GetOpSupport() {
   std::vector<KernelAttr> support_list;
