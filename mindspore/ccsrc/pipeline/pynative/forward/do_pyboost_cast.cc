@@ -47,6 +47,7 @@ tensor::TensorPtr PyBoostCastOperation::DoAutoCast(const FrontendOpRunInfoPtr &o
     (void)cast_run_info->op_grad_info->input_value.emplace_back(new_type);
     cast_run_info->op_grad_info->op_prim = cast_prim;
     cast_run_info->requires_grad = true;
+    cast_op->set_grad_func([cast_run_info]() { PyNativeAlgo::PyBoost::DoGrad(cast_run_info); });
     cast_op->DoGrad();
   }
   return cast_run_info->real_out->cast<tensor::TensorPtr>();
