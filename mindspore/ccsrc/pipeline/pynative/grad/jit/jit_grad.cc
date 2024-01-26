@@ -25,7 +25,6 @@
 #include "ops/sequence_ops.h"
 #include "pipeline/pynative/pynative_utils.h"
 #include "pipeline/pynative/grad/jit/jit_dfunctor.h"
-#include "include/common/utils/anfalgo.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/pynative/grad/bprop_task.h"
 #include "pipeline/jit/ps/pass.h"
@@ -325,6 +324,7 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   op_grad_info->input_value = op_run_info->op_grad_info->input_value;
   op_grad_info->input_abs = op_run_info->op_grad_info->input_abs;
   op_grad_info->out_value = op_run_info->real_out;
+  op_grad_info->output_size = PyNativeAlgo::Common::GetValueSize(op_grad_info->out_value);
   op_grad_info->input_value_grad_type = op_run_info->op_grad_info->input_value_grad_type;
   if (jit_forward_graph->output()->abstract()->isa<abstract::AbstractAny>()) {
     op_grad_info->out_abs = PyNativeAlgo::Common::SetAbstractValueToAnyValue(op_grad_info->out_value->ToAbstract());
@@ -351,13 +351,13 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   top_cell->set_jit_out_has_dict(JitOutputHasDict(op_grad_info->out_abs));
 }
 
-void Jit::KPynativeWithFProp(const GradExecutor *grad_executor, const autograd::AutoGradCellPtr &auto_grad_cell_ptr,
+void Jit::KPynativeWithFProp(const GradExecutor *grad_executor, const autograd::AutoGradPtr &auto_grad_cell_ptr,
                              const GradParamPtr &grad_param) const {
   grad_executor->WaitBpropTask();
-  //  MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
-  //  if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
-  //    MS_LOG(EXCEPTION) << "Failed to make adjoint for jit cnode";
-  //  }
+  MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
+  if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
+    MS_LOG(EXCEPTION) << "Failed to make adjoint for jit cnode";
+  }
 }
 
 void Jit::RecordForwardGraphForJit(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,
@@ -383,7 +383,7 @@ void Jit::GradJitInner(const FrontendOpRunInfoPtr &op_run_info, const GradExecut
   bool added_v_is_empty = true;
   if (added_out_v != nullptr) {
     ValuePtrList total_output_tensors;
-    PyNativeAlgo::DataConvert::FlattenValueSeqArg(added_out_v, &total_output_tensors);
+    PyNativeAlgo::DataConvert::FlattenValueSeqArg(added_out_v, false, &total_output_tensors);
     flatten_v = std::make_shared<ValueTuple>(total_output_tensors);
     added_v_is_empty = total_output_tensors.empty();
     ReplaceAddedCnodeActualOutput(added_node, total_output_tensors);

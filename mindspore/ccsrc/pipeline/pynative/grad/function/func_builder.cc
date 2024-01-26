@@ -23,44 +23,15 @@
 #include <utility>
 #include <vector>
 #include "runtime/pynative/op_function/pyboost_grad_functions.h"
-#include "pipeline/pynative/grad/function/function_utils.h"
+#include "pipeline/pynative/pynative_utils.h"
 
-namespace mindspore::pynative {
+namespace mindspore::pynative::autograd {
 namespace {
-ValuePtrList VectorRefToValuePtrList(const VectorRef &outputs) {
-  ValuePtrList real_outputs;
-  real_outputs.reserve(outputs.size());
-  (void)std::transform(outputs.begin(), outputs.end(), std::back_inserter(real_outputs), [](const BaseRef &val) {
-    auto value = utils::cast<ValuePtr>(val);
-    MS_EXCEPTION_IF_NULL(value);
-    return value;
-  });
-  return real_outputs;
-}
-
-AbstractBasePtr SetAbstractValueToAnyValue(const AbstractBasePtr &abs) {
-  MS_EXCEPTION_IF_NULL(abs);
-  if (abs->isa<abstract::AbstractTensor>()) {
-    abs->set_value(kValueAny);
-  } else if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>()) {
-    const auto &abs_seq = abs->cast<abstract::AbstractSequencePtr>();
-    for (const auto &elem : abs_seq->elements()) {
-      (void)SetAbstractValueToAnyValue(elem);
-    }
-  } else if (abs->isa<abstract::AbstractDictionary>()) {
-    const auto &abs_dic = abs->cast<abstract::AbstractDictionaryPtr>();
-    for (const auto &elem : abs_dic->elements()) {
-      (void)SetAbstractValueToAnyValue(elem.first);
-      (void)SetAbstractValueToAnyValue(elem.second);
-    }
-  }
-  return abs;
-}
-
 // NodePtrList ConvertConstInputToAttr(const PrimitivePtr &prim, const NodePtrList &inputs) {
 //
 // }
 }  // namespace
+
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
   std::vector<ValuePtr> op_inputs;
   op_inputs.reserve(inputs.size());
@@ -72,7 +43,7 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
     (void)op_inputs.emplace_back(input->Value());
     auto abs = input->abstract();
     if (input->input_type() != InputType::kConstant) {
-      (void)SetAbstractValueToAnyValue(abs);
+      (void)PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs);
     }
     (void)input_abs.emplace_back(abs);
     (void)input_mask.emplace_back(input->input_type());
@@ -86,7 +57,7 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
                                                .output_abs = nullptr};
 
   runtime::PyBoostOpExecute::GetInstance().Execute(&op_runner_info, &outputs);
-  auto real_outputs = VectorRefToValuePtrList(outputs);
+  auto real_outputs = PyNativeAlgo::DataConvert::VectorRefToValuePtrList(outputs);
   ValuePtr value_result;
   if (real_outputs.size() != 1) {
     value_result = std::make_shared<ValueTuple>(std::move(real_outputs));
@@ -205,4 +176,4 @@ NodePtrList FuncBuilder::FlattenNode(const NodePtr &input) {
   }
   return flattenNodes;
 }
-}  // namespace mindspore::pynative
+}  // namespace mindspore::pynative::autograd
