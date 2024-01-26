@@ -52,7 +52,6 @@ struct Common {
   static void SplitString(const std::string &str, std::vector<std::string> *id_vec);
   static bool ValueHasDynamicShape(const ValuePtr &value);
   static bool IsTensor(const ValuePtr &v, bool include_sequence = false);
-  static bool ExistTensor(const ValuePtr &seq);
   static bool IsControlFlowGraph(const FuncGraphPtr &func_graph);
   static ValuePtr FilterSensValues(const ValuePtr &value, bool dict_convert_to_tuple);
   static tensor::TensorPtr GetTensorFromParam(const AnfNodePtr &param_node);
@@ -64,10 +63,12 @@ struct Common {
   static const std::shared_ptr<PyNativeExecutor> &GetPyNativeExecutor();
   static void StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info);
   static TensorPtr StubNodeToTensor(const ValuePtr &value);
-  static TensorPtr ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguous);
+  static TensorPtr ConvertStubNodeToTensor(const ValuePtr &v, const std::string &device_target, bool need_contiguous);
   static std::optional<tensor::TensorPtr> ConvertStubNodeToTensor(const std::optional<ValuePtr> &v,
+                                                                  const std::string &device_target,
                                                                   bool need_contiguous);
-  static ValueTuplePtr ConvertStubNodeToValueTuple(const ValuePtr &v, bool need_contiguous);
+  static ValueTuplePtr ConvertStubNodeToValueTuple(const ValuePtr &v, const std::string &device_target,
+                                                   bool need_contiguous);
   static void GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string &op_name,
                                   const std::string &device_target, bool is_dynamic_shape,
                                   mindspore::HashSet<size_t> *input_to_attr_index);
@@ -86,7 +87,8 @@ struct Common {
   static void ProcessTupleParam(const FuncGraphPtr &bprop_graph, size_t position);
   static void ProcessDictParam(const FuncGraphPtr &bprop_graph, size_t position);
   static void FreeFuncGraphForwardNodes(const FuncGraphPtr &func_graph);
-  static tensor::TensorPtr ConvertToContiguousTensor(const tensor::TensorPtr &tensor);
+  static tensor::TensorPtr ConvertToContiguousTensor(const tensor::TensorPtr &tensor, const std::string &device_target);
+  static size_t GetValueSize(const ValuePtr &v);
 };
 
 // Parser python
@@ -98,57 +100,20 @@ struct PyParser {
                                       bool stub = false);
   static void PrepareOpGradInfo(const FrontendOpRunInfoPtr &op_run_info);
   static std::string BuilidPyInputTypeString(const py::object &obj);
-
-  static inline bool IsSupportTensorCast(const std::vector<ops::OP_DTYPE> &cast_types) {
-    for (const auto &type : cast_types) {
-      if (type == ops::DT_TENSOR) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  static inline void PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &op_inputs, size_t idx) {
-    auto const &op_arg = op_def->args_[idx];
-    if (IsSupportTensorCast(op_arg.cast_dtype_)) {
-      auto tensor = parse::ConvertTensorValue(op_inputs[idx]);
-      auto PrintVectorFunc = [](const ShapeVector &shape) -> std::string {
-        std::stringstream ss;
-        ss << "[";
-        for (size_t i = 0; i < shape.size(); i++) {
-          if (i != 0) {
-            ss << ", " << shape[i];
-          } else {
-            ss << shape[i];
-          }
-        }
-        ss << "]";
-        return ss.str();
-      };
-      if (tensor != nullptr) {
-        MS_EXCEPTION(ValueError) << "For " << op_def->name_ << ", the " << idx
-                                 << "'th input is a Tensor whose shape is " << PrintVectorFunc(tensor->shape())
-                                 << " and dtype is [" << TypeIdToString(tensor->data_type())
-                                 << "], which can not be converted to " << ops::EnumToString(op_arg.arg_dtype_) << ".";
-      }
-    }
-    std::vector<std::string> op_type_list;
-    for (size_t index = 0; index < op_inputs.size(); ++index) {
-      (void)op_type_list.emplace_back(PyParser::BuilidPyInputTypeString(op_inputs[index]));
-    }
-    MS_EXCEPTION(TypeError) << ops::BuildOpErrorMsg(op_def, op_type_list);
-  }
+  static void PrintTypeCastError(const ops::OpDefPtr &op_def, const py::list &op_inputs, size_t idx);
 };
 
 // Data convert
 struct DataConvert {
   static py::object ValueToPyObj(const ValuePtr &v);
-  static ValuePtr TensorToValue(const std::vector<TensorPtr> tensors);
   static ValuePtr PyObjToValue(const py::object &obj, bool stub = false);
   static ValuePtr BaseRefToValue(const BaseRef &value, bool requires_grad, bool is_out_sequence);
   static ValuePtr VectorRefToValue(const VectorRef &vec_ref, bool requires_grad, bool is_out_sequence);
-  static void FlattenValueSeqArg(const ValuePtr &v, std::vector<ValuePtr> *flatten_v);
+  static void FlattenValueSeqArg(const ValuePtr &v, bool is_only_flatten_tensor_seq, std::vector<ValuePtr> *flatten_v);
   static void FlattenArgs(const std::vector<ValuePtr> &v_vec, std::vector<ValuePtr> *flatten_v, bool has_sens);
+  static ValuePtrList FlattenTensorSeqInValue(const ValuePtr &v);
+  static ValuePtrList FlattenTensorSeqInValueSeq(const ValuePtrList &v);
+  static ValuePtrList VectorRefToValuePtrList(const VectorRef &vec_ref);
   static void GetInputTensor(const FrontendOpRunInfoPtr &op_run_info, const TopCellInfoPtr &top_cell);
   static void ConvertCSRTensorToTensorList(const FrontendOpRunInfoPtr &op_run_info,
                                            const tensor::CSRTensorPtr &csr_tensor, const TopCellInfoPtr &top_cell,
