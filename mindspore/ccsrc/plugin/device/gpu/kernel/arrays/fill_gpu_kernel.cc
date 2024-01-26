@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,6 +14,9 @@
  * limitations under the License.
  */
 
+#include "plugin/device/gpu/kernel/arrays/fill_gpu_kernel.h"
+
+#include <cuda_runtime.h>
 #include <limits>
 #include <memory>
 #include <functional>
@@ -22,7 +25,6 @@
 #include "abstract/utils.h"
 #include "mindspore/core/ops/fill.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "plugin/device/gpu/kernel/arrays/fill_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/fill_impl.cuh"
 #include "include/common/utils/utils.h"
 
