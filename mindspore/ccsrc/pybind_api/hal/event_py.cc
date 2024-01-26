@@ -31,9 +31,20 @@ std::mutex EventCnt::unrecorded_cnt_mtx_;
 EventPy::~EventPy() {
   if (creator_stream_ != nullptr && event_ != nullptr) {
     const auto &device_ctx = creator_stream_->device_ctx();
-    if (device_ctx != nullptr && device_ctx->initialized()) {
-      device_ctx->device_res_manager_->DestroyEvent(event_);
-    }
+    pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>([device_ctx, event = event_]() {
+      auto destroy_fn = [device_ctx, event]() {
+        MS_LOG(DEBUG) << "DestroyEvent, event:" << event;
+        if (device_ctx != nullptr && device_ctx->initialized()) {
+          device_ctx->device_res_manager_->DestroyEvent(event);
+        }
+      };
+      if (!runtime::OpExecutor::NeedSync()) {
+        runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
+        std::make_shared<pynative::PassthroughDeviceTask>(destroy_fn));
+      } else {
+        destroy_fn();
+      }
+    }));
   }
   creator_stream_ = nullptr;
   event_ = nullptr;
