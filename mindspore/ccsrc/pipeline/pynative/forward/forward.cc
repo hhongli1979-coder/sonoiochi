@@ -461,18 +461,13 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
     op_run_info->base_op_run_info.abstract = std::make_shared<abstract::AbstractTuple>(abs_list);
   }
 
-  const auto &device_ctx = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {op_run_info->base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
-  MS_EXCEPTION_IF_NULL(device_ctx);
-  device_ctx->Initialize();
-
   UpdateOutputStubNodeAbs(op_run_info);
-  CreateInputAddressForViewOp(device_ctx, view_input_tensor, op_run_info);
+  CreateInputAddressForViewOp(view_input_tensor, op_run_info);
 
   for (size_t i = 0; i < storage_infos.size(); i++) {
     MS_LOG(INFO) << "View op " << op_run_info->base_op_run_info.op_name << ", i:" << i
                  << ", storage_info:" << storage_infos[i]->ToString();
-    CreateViewOutputTensor(device_ctx, op_run_info, view_input_tensor, storage_infos[i], task_type);
+    CreateViewOutputTensor(op_run_info, view_input_tensor, storage_infos[i], task_type);
   }
 
   if (is_single_tensor_output) {
@@ -1037,10 +1032,9 @@ ValuePtr ForwardExecutor::RunOpInMs(const FrontendOpRunInfoPtr &op_run_info,
   return RunOpInMsInner(op_run_info, backend_op_run_info);
 }
 
-void ForwardExecutor::CreateInputAddressForViewOp(DeviceContext *device_context, const tensor::TensorPtr &input_tensor,
+void ForwardExecutor::CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor,
                                                   const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(input_tensor);
-  MS_EXCEPTION_IF_NULL(device_context);
 
   auto device_sync = input_tensor->device_address();
   if (device_sync != nullptr) {
@@ -1049,6 +1043,11 @@ void ForwardExecutor::CreateInputAddressForViewOp(DeviceContext *device_context,
     tensor_address->set_is_view(true);
     return;
   }
+
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {op_run_info->base_op_run_info.device_target, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
 
   MS_LOG(DEBUG) << "Input_tensor address is nullptr, need create address.";
   auto address_size = GetTypeByte(input_tensor->Dtype()) * input_tensor->ElementsNum();
@@ -1104,7 +1103,7 @@ void ForwardExecutor::PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
-void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, const FrontendOpRunInfoPtr &op_run_info,
+void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info,
                                              const tensor::TensorPtr &input_tensor,
                                              const TensorStorageInfoPtr &storage_info, KernelTaskType task_type) {
   MS_EXCEPTION_IF_NULL(input_tensor);
@@ -1124,12 +1123,16 @@ void ForwardExecutor::CreateViewOutputTensor(DeviceContext *device_context, cons
   // Create view output address
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
-    output_tensor->shape(), device_context->device_context_key().device_name_,
-    device_context->device_context_key().device_id_);
+    output_tensor->shape(), input_device_address->device_name(), input_device_address->device_id());
   kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(output_tensor->shape()));
   kernel_tensor->set_tensor_storage_info(storage_info);
   kernel_tensor->set_size(input_device_address->GetSize());
+
+  const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
+    {input_device_address->device_name(), input_device_address->device_id()});
+  MS_EXCEPTION_IF_NULL(device_context);
+  device_context->Initialize();
 
   auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(output_device_address);

@@ -138,8 +138,7 @@ class ForwardExecutor {
   void PrepareOpInputs(const FrontendOpRunInfoPtr &op_run_info);
   void PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const;
   void OpRunInfoUsePrimC(const FrontendOpRunInfoPtr &op_run_info) const;
-  void CreateInputAddressForViewOp(DeviceContext *device_context, const tensor::TensorPtr &input_tensor,
-                                   const FrontendOpRunInfoPtr &op_run_info);
+  void CreateInputAddressForViewOp(const tensor::TensorPtr &input_tensor, const FrontendOpRunInfoPtr &op_run_info);
   void DispatchViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type);
   void ForwardRunViewKernelTask(const FrontendOpRunInfoPtr &op_run_info, const KernelTaskType &task_type,
                                 bool enable_async);
@@ -149,9 +148,8 @@ class ForwardExecutor {
   device::DeviceAddressPtr TensorContiguousCallback(const DeviceSyncPtr &device_address,
                                                     const TensorStorageInfoPtr &storage_info);
 
-  void CreateViewOutputTensor(DeviceContext *device_context, const FrontendOpRunInfoPtr &op_run_info,
-                              const tensor::TensorPtr &input_tensor, const TensorStorageInfoPtr &storage_info,
-                              KernelTaskType task_type);
+  void CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
+                              const TensorStorageInfoPtr &storage_info, KernelTaskType task_type);
 
   void DispatchAllocateMemTask(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &input_tensor,
                                const size_t &input_idx, bool need_wait = false);
