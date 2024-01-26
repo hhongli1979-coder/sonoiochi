@@ -101,7 +101,6 @@ ATTR_MAP(FlashAttentionScoreGrad) = {
   {"input_layout", ATTR_DESC(input_layout, AnyTraits<std::string>())},
   {"sparse_mode", ATTR_DESC(sparse_mode, AnyTraits<int64_t>())},
 };
-OUTPUT_MAP(FlashAttentionScoreGrad) = {
-  {0, OUTPUT_DESC(dq)}, {1, OUTPUT_DESC(dk)}, {2, OUTPUT_DESC(dv)}, {3, OUTPUT_DESC(dpse)}};
+OUTPUT_MAP(FlashAttentionScoreGrad) = {{0, OUTPUT_DESC(dq)}, {1, OUTPUT_DESC(dk)}, {2, OUTPUT_DESC(dv)}};
 REG_ADPT_DESC(FlashAttentionScoreGrad, kNameFlashAttentionScoreGrad, ADPT_DESC(FlashAttentionScoreGrad))
 }  // namespace mindspore::transform

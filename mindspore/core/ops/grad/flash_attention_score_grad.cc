@@ -47,7 +47,7 @@ enum FlashAttentionScoreOutputIndex : size_t {
   kFlashAttentionScoreGradOutputDqIndex = 0,
   kFlashAttentionScoreGradOutputDkIndex,
   kFlashAttentionScoreGradOutputDvIndex,
-  kFlashAttentionScoreGradOutputDpseIndex,
+  //  kFlashAttentionScoreGradOutputDpseIndex,
   kFlashAttentionScoreGradOutputsNum,
 };
 constexpr size_t kSoftmaxLastDim = 8;
@@ -185,9 +185,9 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
   auto value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
     input_args[kFlashAttentionScoreGradInputValueIndex]->BuildShape())[kShape];
   output_shape_ptr_list[kFlashAttentionScoreGradOutputDvIndex] = std::make_shared<abstract::Shape>(value_shape);
-  auto pse_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->BuildShape())[kShape];
-  output_shape_ptr_list[kFlashAttentionScoreGradOutputDpseIndex] = std::make_shared<abstract::Shape>(pse_shape);
+  //  auto pse_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
+  //    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->BuildShape())[kShape];
+  //  output_shape_ptr_list[kFlashAttentionScoreGradOutputDpseIndex] = std::make_shared<abstract::Shape>(pse_shape);
   return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
 }
 
@@ -242,8 +242,8 @@ TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::v
   output_type_ptr_list[kFlashAttentionScoreGradOutputDqIndex] = type;
   output_type_ptr_list[kFlashAttentionScoreGradOutputDkIndex] = type;
   output_type_ptr_list[kFlashAttentionScoreGradOutputDvIndex] = type;
-  output_type_ptr_list[kFlashAttentionScoreGradOutputDpseIndex] =
-    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->BuildType();
+  //  output_type_ptr_list[kFlashAttentionScoreGradOutputDpseIndex] =
+  //    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->BuildType();
   return std::make_shared<Tuple>(output_type_ptr_list);
 }
 }  // namespace
