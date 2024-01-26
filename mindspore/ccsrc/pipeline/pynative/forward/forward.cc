@@ -584,7 +584,6 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
       cast_operation()->DoNormalCast(op_run_info, intermediate_tensor[first_data_idx], type_id);
     } else {
       EmplaceSliceInputs(op_run_info, intermediate_tensor, slice_op_info);
-      PyNativeAlgo::Common::StubNodeToValue(op_run_info);
 
       auto strides_calc_info =
         ops::ViewStridesCalcFactory::GetInstance().GetStridesCalcFunc(op_run_info->base_op_run_info.op_name);
@@ -592,6 +591,7 @@ ValuePtr ForwardExecutor::RunSliceOpFrontend(const std::vector<ValuePtr> &input_
         MS_LOG(EXCEPTION) << "op:" << op_run_info->base_op_run_info.op_name << " is not view.";
       }
       op_run_info->is_view_op = true;
+      PyNativeAlgo::Common::StubNodeToValue(op_run_info);
       if (!ProcessViewOp(op_run_info, strides_calc_info.first.value(), strides_calc_info.second)) {
         MS_EXCEPTION(ValueError) << "op:" << op_run_info->base_op_run_info.op_name << " inputs is not for view.";
       }
