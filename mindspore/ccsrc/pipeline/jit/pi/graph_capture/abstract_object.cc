@@ -921,7 +921,12 @@ AObject *AbstractTuple::Unary(int op) const {
   }
 
 AbstractTuple::AbstractTuple(Type type, py::object seq, RecMap *rec)
-    : AbstractSequence(type, seq), items_(), element_type_(kTypeAnyValue), element_valid_(false), modify_(false) {
+    : AbstractSequence(type, seq),
+      items_(),
+      element_type_(kTypeAnyValue),
+      ms_support_(-1),
+      element_valid_(false),
+      modify_(false) {
   if (!seq.ptr()) {
     return;
   }
@@ -976,21 +981,27 @@ AbstractDict::AbstractDict(Type type, py::object seq, RecMap *rec)
 #undef RECURSION_CONVERT
 
 bool AbstractTuple::IsMindSporeSupportedType() {
+  if (ms_support_ != -1) {
+    return ms_support_;
+  }
+  ms_support_ = false;
   if (kMsSupportedType.find(element_type_) != kMsSupportedType.end()) {
+    ms_support_ = true;
     return true;
   }
-  if (this->IsElementValid()) {
-    for (auto i : *this) {
-      if (!i) {
-        return false;
-      }
-      if (!i->IsMindSporeSupportedType()) {
-        return false;
-      }
+  if (!this->IsElementValid()) {
+    return false;
+  }
+  for (auto i : *this) {
+    if (!i) {
+      return false;
     }
-    return true;
+    if (!i->IsMindSporeSupportedType()) {
+      return false;
+    }
   }
-  return false;
+  ms_support_ = true;
+  return true;
 }
 
 bool AbstractDict::IsMindSporeSupportedType() {
@@ -1005,6 +1016,7 @@ bool AbstractDict::IsMindSporeSupportedType() {
       }
       Type t = i->GetType();
       if (t == kTypeList || t == kTypeTuple || t == kTypeDict) {
+        // check self reference object
         return false;
       }
       if (!i->IsMindSporeSupportedType()) {

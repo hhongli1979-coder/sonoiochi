@@ -200,6 +200,7 @@ class AbstractTuple : public AbstractSequence {
   AbstractTuple(Type type, py::object list, RecMap *m);
   std::vector<AObject *> items_;
   Type element_type_;
+  int ms_support_;
   bool element_valid_;
   bool modify_;
 };

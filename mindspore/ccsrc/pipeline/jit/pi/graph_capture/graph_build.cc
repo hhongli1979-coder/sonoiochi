@@ -757,13 +757,7 @@ bool GraphBuilder::DoItemAccess(const Instr &instr) {
       auto k = pop();
       auto m = pop();
       auto v = pop();
-      if (DoSetItem(m, k, v)) {
-        break;
-      }
-
-      m->store_subscr(k, v);
-      NewValueNode(nullptr, instr, {v, m, k});
-      current_block_->SetTrackResult(Block::kHasAttrSideEffect);
+      return DoSetItem(m, k, v);
       break;
     }
     case DELETE_SUBSCR: {
