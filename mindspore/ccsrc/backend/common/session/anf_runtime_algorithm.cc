@@ -1382,8 +1382,8 @@ std::vector<KernelGraphPtr> AnfRuntimeAlgorithm::GetCallSwitchKernelGraph(const 
     MS_LOG(EXCEPTION) << "Node: " << cnode->DebugString() << "is not a call or switch or switch_layer node."
                       << trace::DumpSourceLines(cnode);
   }
-  auto get_switch_kernel_graph = [cnode](size_t input_index) -> KernelGraphPtr {
-    auto partial = cnode->input(input_index);
+  auto get_switch_kernel_graph = [](const CNodePtr &branch_cnode, size_t input_index) -> KernelGraphPtr {
+    auto partial = branch_cnode->input(input_index);
     MS_EXCEPTION_IF_NULL(partial);
     if (IsValueNode<KernelGraph>(partial)) {
       return GetValueNode<KernelGraphPtr>(partial);
@@ -1408,12 +1408,23 @@ std::vector<KernelGraphPtr> AnfRuntimeAlgorithm::GetCallSwitchKernelGraph(const 
     MS_EXCEPTION_IF_NULL(kernel_graph);
     return {kernel_graph->cast<KernelGraphPtr>()};
   } else if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitch)) {
-    return {get_switch_kernel_graph(kSwitchTrueBranchIndex), get_switch_kernel_graph(kSwitchFalseBranchIndex)};
+    return {get_switch_kernel_graph(cnode, kSwitchTrueBranchIndex),
+            get_switch_kernel_graph(cnode, kSwitchFalseBranchIndex)};
   } else if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitchLayer)) {
     std::vector<KernelGraphPtr> child_graphs;
-    for (size_t idx = kSwitchLayerBranchesIndex; idx < cnode->size(); idx++) {
-      auto child_graph = get_switch_kernel_graph(idx);
-      child_graphs.emplace_back(child_graph);
+    auto branch_node = cnode->input(kSwitchLayerBranchesIndex);
+    MS_EXCEPTION_IF_NULL(branch_node);
+    if (IsPrimitiveCNode(branch_node, prim::kPrimMakeTuple)) {
+      auto branch_cnode = branch_node->cast<CNodePtr>();
+      for (size_t idx = 1; idx < branch_cnode->size(); idx++) {
+        auto child_graph = get_switch_kernel_graph(branch_cnode, idx);
+        child_graphs.emplace_back(child_graph);
+      }
+    } else {
+      for (size_t idx = kSwitchLayerBranchesIndex; idx < cnode->size(); idx++) {
+        auto child_graph = get_switch_kernel_graph(cnode, idx);
+        child_graphs.emplace_back(child_graph);
+      }
     }
     return child_graphs;
   }
