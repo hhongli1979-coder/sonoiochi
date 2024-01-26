@@ -125,11 +125,6 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
     PyBoostUtils::CreateOutputTensor(op->output_abs_, &op->outputs_);
   }
 
-  // Some operators do not support non-continuous tensors as inputs.
-  tensor::TensorPtr Contiguous(const tensor::TensorPtr &input_tensor) {
-    return PyBoostUtils::ContiguousTensor(input_tensor);
-  }
-
  protected:
   // Op primitive, may delete latter.
   PrimitivePtr primitive_{nullptr};

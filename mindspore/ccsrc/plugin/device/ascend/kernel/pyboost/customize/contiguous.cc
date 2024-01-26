@@ -27,15 +27,29 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
   MS_EXCEPTION_IF_NULL(input_tensor);
 
   auto old_storage_info = input_tensor->storage_info();
-  if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
+  if (old_storage_info == nullptr) {
     // tensor is contiguous, no need contiguous
+    auto input_abs = input_tensor->ToAbstract();
+    op->set_input_abs({input_abs});
     op->set_outputs({input_tensor});
-    op->set_output_abs(input_tensor->ToAbstract());
+    op->set_output_abs(input_abs);
     return input_tensor;
   }
 
+  auto base_format_tensor = input_tensor;
+  // identity
+  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+  const auto &format = device_address->format();
+  if (!PyBoostUtils::CheckDefaultSupportFormat(format)) {
+    MS_LOG(DEBUG) << "Set " << input_tensor->id() << " device_address format " << format << " to ND";
+    const auto &op = CREATE_PYBOOST_OP(Identity, kAscendDevice);
+    op->set_primitive(prim::kPrimIdentity);
+    base_format_tensor = op->Call(input_x);
+  }
+
   auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
-  auto output_tensor = copy_op->Call(input_tensor);
+  auto output_tensor = copy_op->Call(base_format_tensor);
+  op->set_input_abs(copy_op->input_abs());
   op->set_outputs(copy_op->outputs());
   op->set_output_abs(copy_op->output_abs());
   return output_tensor;

@@ -37,10 +37,9 @@ class BACKEND_EXPORT PyBoostUtils {
   static DeviceContext *CreateOrGetDeviceContextAndInit(const std::string &target_device);
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
   static void DispatchRun(const std::shared_ptr<pynative::PyBoostDeviceTask> &task);
+  static bool CheckDefaultSupportFormat(const string &format);
 
-  static tensor::TensorPtr ContiguousTensor(const tensor::TensorPtr &input_tensor);
-  static device::DeviceAddressPtr ContiguousByDeviceAddress(const device::DeviceAddressPtr &old_device_address,
-                                                            const TensorStorageInfoPtr &old_storage_info);
+  static DeviceSyncPtr ContiguousByDeviceAddress(const DeviceSyncPtr &device_sync);
 
   // Create device address
   static device::DeviceAddressPtrList CreateWorkSpaceDeviceAddress(const KernelModPtr &kernel_mod,
@@ -49,8 +48,8 @@ class BACKEND_EXPORT PyBoostUtils {
 
   // Create output tensors
   static void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs);
-  static void CreateOutputTensor(const tensor::TensorPtr &input, const TensorStorageInfoPtr &storage_info,
-                                 std::vector<tensor::TensorPtr> *outputs);
+  static void CreateOutputTensor(DeviceContext *device_context, const tensor::TensorPtr &input,
+                                 const TensorStorageInfoPtr &storage_info, std::vector<tensor::TensorPtr> *outputs);
 
   // Create input device address without kernel tensor
   template <typename... Args>
@@ -167,6 +166,26 @@ class BACKEND_EXPORT PyBoostUtils {
     auto result = std::make_shared<ValueTuple>(value_vector);
     MS_LOG(DEBUG) << "Convert TensorList to ValueTuple " << result->ToString();
     return result;
+  }
+
+  static tensor::TensorPtr SpecialFormatToNDCast(const tensor::TensorPtr &tensor);
+  static bool BaseFormatToNDCast(const tensor::TensorPtr &tensor);
+
+  static tensor::TensorPtr PyboostNPUFormatCastImpl(const tensor::TensorPtr &tensor);
+  static ValueTuplePtr PyboostNPUFormatCastImpl(const ValueTuplePtr &tensor_tuple);
+  template <typename T>
+  static T PyboostNPUFormatCastImpl(const T &t) {
+    MS_EXCEPTION_IF_NULL(t);
+    return t;
+  }
+
+  template <typename... T>
+  static auto PyboostNPUFormatCast(const std::string &device_target, const T &... args) {
+    if (device_target == "Ascend") {
+      return std::make_tuple(PyboostNPUFormatCastImpl(args)...);
+    } else {
+      return std::make_tuple(args...);
+    }
   }
 };
 
