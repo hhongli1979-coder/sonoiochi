@@ -39,7 +39,6 @@ SomasTensor::SomasTensor(size_t id, size_t source_node_id, size_t source_stream_
       contiguous_(false),
       type_(kUnknown),
       offset_(0),
-      num_constraints_(0),
       id_(id),
       source_node_id_(source_node_id),
       source_stream_id_(source_stream_id),
@@ -49,9 +48,9 @@ SomasTensor::SomasTensor(size_t id, size_t source_node_id, size_t source_stream_
 
 SomasSolverTensorDescPtr SomasTensor::GetSolverTensorDesc() {
   if (contiguous_) {
-    solver_tensor_desc_->Update(id_, aligned_size_, offset_, false, num_constraints_);
+    solver_tensor_desc_->Update(id_, aligned_size_, offset_, false);
   } else {
-    solver_tensor_desc_->Update(id_, aligned_size_, offset_, lifelong_value_ == kLifeLongGraphAll, num_constraints_);
+    solver_tensor_desc_->Update(id_, aligned_size_, offset_, lifelong_value_ == kLifeLongGraphAll);
   }
   if (aligned_size_ == 0) {  // ignore zero-size tensors for solver
     return nullptr;

@@ -122,7 +122,7 @@ class BACKEND_EXPORT Somas {
   std::map<std::string, UnReuseType> un_reuse_node_name_;
   // end
 
-  std::vector<DynamicBitSet> reuse_matrix_;
+  std::vector<VectorBitSet> reuse_matrix_;
   // hash id
   std::string hash_id_;
 
@@ -184,19 +184,19 @@ class BACKEND_EXPORT Somas {
   static void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &target_tensor,
                                         const std::vector<TensorConflictInfo> &tensor_conflict_info,
                                         const std::vector<size_t> &destination_node_list,
-                                        const vector<DynamicBitSet> &nodes_dependency,
-                                        std::vector<DynamicBitSet> *tensor_relation);
+                                        const vector<VectorBitSet> &nodes_dependency,
+                                        std::vector<VectorBitSet> *tensor_relation);
   void ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &target_tensors_list,
                                    const std::vector<TensorConflictInfo> &tensor_conflict_info,
                                    const std::vector<size_t> &destination_node_list,
-                                   const vector<DynamicBitSet> &nodes_dependency,
-                                   std::vector<DynamicBitSet> *tensor_relation) const;
+                                   const vector<VectorBitSet> &nodes_dependency,
+                                   std::vector<VectorBitSet> *tensor_relation) const;
   void UpdateTensorDestinations();
   void UpdateUnionTensorsConflict();
   static void BuildConflictInfo(const std::shared_ptr<SomasTensor> &tensor, TensorConflictInfo *tensor_conflict_info,
                                 std::vector<size_t> *destination_node_list);
   static bool CheckIsDependency(const TensorConflictInfo &tensor_conflict_info, const size_t &src_node_id,
-                                const vector<DynamicBitSet> &nodes_dependency,
+                                const vector<VectorBitSet> &nodes_dependency,
                                 const std::vector<size_t> &destination_node_list);
   void ProcessSemiLifeLongTensor();
 
