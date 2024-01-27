@@ -867,6 +867,7 @@ static bool InferTensorAsType(CallNode *call_node) {
   sub_graph->SetRetVal(ret_node);
 
   call_node->SetSubGraph(sub_graph);
+  call_node->SetVobj(ret_node->GetVobj());
   call_node->SetInlineReason(InlineReason::kInline);
   return true;
 }
