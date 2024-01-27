@@ -125,7 +125,34 @@ class Net(nn.Cell):
         ret = self.square(query)
         out = self.fa_op(ret, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv, padding_mask,
                          deq_scale1, quant_scale1, deq_scale2, quant_scale2, quant_offset2)
-        return self.square(out[0])
+        return self.square(out)
+
+
+class NetWithoutNone(nn.Cell):
+    def __init__(self, num_heads, scale_value=1.0, pre_tokens=2147483547, next_tokens=0, input_layout='BSH',
+                 num_key_value_heads=0, dp=None, mp=None, strategy=None, sparse_mode=0):
+        super(NetWithoutNone, self).__init__()
+        self.fa_op = P.PromptFlashAttention(num_heads=num_heads, scale_value=scale_value, pre_tokens=pre_tokens,
+                                            next_tokens=next_tokens, input_layout=input_layout,
+                                            num_key_value_heads=num_key_value_heads, sparse_mode=sparse_mode)
+        stra = strategy
+        stra_q = None
+        if stra:
+            stra_q = (stra[0],)
+        self.square = OPS.Square().shard(stra_q)
+        self.fa_op.shard(stra)
+
+    def construct(self, query, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv):
+        ret = self.square(query)
+        if actual_seq_lengths_kv is not None:
+            out = self.fa_op(ret, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv)
+        elif actual_seq_lengths is not None:
+            out = self.fa_op(ret, key, value, attn_mask, actual_seq_lengths)
+        elif attn_mask is not None:
+            out = self.fa_op(ret, key, value, attn_mask)
+        else:
+            out = self.fa_op(ret, key, value)
+        return self.square(out)
 
 
 @pytest.mark.parametrize('input_layout', ['BSH', 'BNSD'])
@@ -148,6 +175,46 @@ def test_self_attention_standalone(input_layout):
 
 
 @pytest.mark.parametrize('input_layout', ['BSH', 'BNSD'])
+def test_self_attention_standalone_without_none(input_layout):
+    """
+    Feature: test PromptFlashAttention standalone
+    Description: standalone
+    Expectation: compile success
+    """
+    context.reset_auto_parallel_context()
+
+    set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="stand_alone")
+    B, N, S, D = 8, 16, 1024, 128
+    dims = [B, N, S, D]
+    optinal_inputs = [True, False, False, False, False, False, False, False, False]
+    inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
+    inputs = inputs[:4]
+    net = NetWithoutNone(N, input_layout=input_layout)
+    compile_net(net, *inputs)
+
+
+@pytest.mark.parametrize('input_layout', ['BSH', 'BNSD'])
+def test_self_attention_standalone_without_attention(input_layout):
+    """
+    Feature: test PromptFlashAttention standalone
+    Description: standalone
+    Expectation: compile success
+    """
+    context.reset_auto_parallel_context()
+
+    set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="stand_alone")
+    B, N, S, D = 8, 16, 1024, 128
+    dims = [B, N, S, D]
+    optinal_inputs = [False, False, False, False, False, False, False, False, False]
+    inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
+    inputs = inputs[:3]
+    net = NetWithoutNone(N, input_layout=input_layout)
+    compile_net(net, *inputs)
+
+
+@pytest.mark.parametrize('input_layout', ['BSH', 'BNSD'])
 @pytest.mark.parametrize('strategys', [(4, 2), (2, 2)])
 def test_prompt_flash_attention_semi_auto_parallel(input_layout, strategys):
     """
@@ -165,6 +232,28 @@ def test_prompt_flash_attention_semi_auto_parallel(input_layout, strategys):
     inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
     strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout)
     net = Net(N, input_layout=input_layout, strategy=strategies)
+    compile_net(net, *inputs)
+
+
+@pytest.mark.parametrize('input_layout', ['BSH', 'BNSD'])
+@pytest.mark.parametrize('strategys', [(4, 2), (2, 2)])
+def test_prompt_flash_attention_semi_auto_parallel_without_none(input_layout, strategys):
+    """
+    Feature: test PromptFlashAttention semi parallel
+    Description: semi parallel
+    Expectation: compile success
+    """
+    set_auto_parallel_context(device_num=8, global_rank=0)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    B, N, S, D = 8, 16, 1024, 128
+    dp = strategys[0]
+    mp = strategys[1]
+    optinal_inputs = [True, False, False, False, False, False, False, False, False]
+    dims = [B, N, S, D]
+    inputs = generate_inputs(dims, optinal_inputs, input_layout=input_layout)
+    inputs = inputs[:4]
+    strategies = generate_strategy(dp, mp, optinal_inputs, input_layout=input_layout)
+    net = NetWithoutNone(N, input_layout=input_layout, strategy=strategies)
     compile_net(net, *inputs)
 
 

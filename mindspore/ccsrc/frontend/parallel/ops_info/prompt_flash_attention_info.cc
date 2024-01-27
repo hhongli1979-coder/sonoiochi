@@ -74,6 +74,9 @@ void PromptFlashAttentionInfo::SetOptinalInputs() {
       }
     }
   }
+  for (size_t index = input_value_.size(); index < ops::kPromptFlashAttentionInputsNum; index++) {
+    optinal_inputs[index] = false;
+  }
   if (atten_mask_rank == rank_2) {
     optinal_tensor_map[ops::kPromptFlashAttentionInputAttnMaskIndex] = {-1, -1};
     optinal_op_strategies[ops::kPromptFlashAttentionInputAttnMaskIndex] = {0, 0};
@@ -243,22 +246,28 @@ void PromptFlashAttentionInfo::ReComputeBatchSplitFlagList() {
   if (optinal_inputs.empty()) {
     SetOptinalInputs();
   }
+  auto set_flag = [this](size_t index, bool value) {
+    if (index < split_flag_list_.size()) {
+      split_flag_list_[index] = value;
+    }
+  };
   split_flag_list_[ops::kPromptFlashAttentionInputQueryIndex] = true;
   split_flag_list_[ops::kPromptFlashAttentionInputKeyIndex] = true;
   split_flag_list_[ops::kPromptFlashAttentionInputValueIndex] = true;
-  split_flag_list_[ops::kPromptFlashAttentionInputAttnMaskIndex] =
-    (optinal_inputs[ops::kPromptFlashAttentionInputAttnMaskIndex] && atten_mask_rank > rank_2);
-  split_flag_list_[ops::kPromptFlashAttentionInputPaddingMaskIndex] =
-    (optinal_inputs[ops::kPromptFlashAttentionInputPaddingMaskIndex] && padding_mask_rank > rank_2);
-  split_flag_list_[ops::kPromptFlashAttentionInputActualSeqLengthsIndex] =
-    optinal_inputs[ops::kPromptFlashAttentionInputActualSeqLengthsIndex];
-  split_flag_list_[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex] =
-    optinal_inputs[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex];
-  split_flag_list_[ops::kPromptFlashAttentionInputDeqScale1Index] = false;
-  split_flag_list_[ops::kPromptFlashAttentionInputQuantScale1Index] = false;
-  split_flag_list_[ops::kPromptFlashAttentionInputDeqScale2Index] = false;
-  split_flag_list_[ops::kPromptFlashAttentionInputQuantScale2Index] = false;
-  split_flag_list_[ops::kPromptFlashAttentionInputQuantOffset2Index] = false;
+
+  set_flag(ops::kPromptFlashAttentionInputAttnMaskIndex,
+           optinal_inputs[ops::kPromptFlashAttentionInputAttnMaskIndex] && atten_mask_rank > rank_2);
+  set_flag(ops::kPromptFlashAttentionInputPaddingMaskIndex,
+           optinal_inputs[ops::kPromptFlashAttentionInputPaddingMaskIndex] && padding_mask_rank > rank_2);
+  set_flag(ops::kPromptFlashAttentionInputActualSeqLengthsIndex,
+           optinal_inputs[ops::kPromptFlashAttentionInputActualSeqLengthsIndex]);
+  set_flag(ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex,
+           optinal_inputs[ops::kPromptFlashAttentionInputActualSeqLengthsKvIndex]);
+  set_flag(ops::kPromptFlashAttentionInputDeqScale1Index, false);
+  set_flag(ops::kPromptFlashAttentionInputQuantScale1Index, false);
+  set_flag(ops::kPromptFlashAttentionInputDeqScale2Index, false);
+  set_flag(ops::kPromptFlashAttentionInputQuantScale2Index, false);
+  set_flag(ops::kPromptFlashAttentionInputQuantOffset2Index, false);
 }
 
 Status PromptFlashAttentionInfo::InferMirrorOps() {
