@@ -151,6 +151,9 @@ REG_STRING_TO_ENUM(grid_sampler_padding_mode, StrToGridSamplerPaddingMode)
 REG_STRING_TO_ENUM(k_v_cache_align_mode,
                    StrToEnumMap{{"LEFT", KVCacheAlignMode::LEFT}, {"RIGHT", KVCacheAlignMode::RIGHT}})
 
+// PromptFlashAttention input layout
+REG_STRING_TO_ENUM(pfa_input_layout_mode,
+                   StrToEnumMap{{"BSH", PFAInputLayoutMode::BSH}, {"BNSD", PFAInputLayoutMode::BNSD}})
 }  // namespace
 
 int64_t StringToEnumImpl(const std::string &op_name, const std::string &arg_name, const std::string &enum_string) {

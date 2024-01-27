@@ -540,6 +540,7 @@ from .nn_func import (
     msort,
     channel_shuffle,
     hardsigmoid,
+    prompt_flash_attention,
 )
 from .linalg_func import (
     cond,
