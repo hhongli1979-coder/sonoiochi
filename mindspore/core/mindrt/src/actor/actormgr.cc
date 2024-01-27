@@ -21,6 +21,7 @@
 
 #include "actor/actormgr.h"
 #include "actor/iomgr.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 ActorMgr ActorMgr::actorMgr;
@@ -169,6 +170,8 @@ void ActorMgr::Finalize() {
 }
 
 ActorReference ActorMgr::GetActor(const AID &id) {
+  runtime::ProfilerRecorder profiler_recorder(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kActorGet,
+                                              id.Name());
 #ifndef MS_COMPILE_IOS
   actorsMutex.lock_shared();
 #else
@@ -199,6 +202,8 @@ int ActorMgr::EnqueueMessage(const mindspore::ActorReference actor, std::unique_
 }
 
 int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteLink, bool isExactNotRemote) {
+  runtime::ProfilerRecorder profiler_recorder(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kActorSend,
+                                              "");
   // The destination is local
   if (IsLocalAddres(to)) {
     auto actor = GetActor(to);

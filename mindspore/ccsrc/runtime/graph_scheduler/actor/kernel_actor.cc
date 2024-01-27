@@ -889,7 +889,6 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
       memory_manager_actor->FreeMemory(&free_list, device_context_ptr, context, aid);
       auto ref_counter = callback_counter->Decrease();
       callback_counter->Notify();
-      std::this_thread::sleep_for(std::chrono::milliseconds(1));
       auto end_time = std::chrono::steady_clock::now();
       int64_t cost_microseconds =
         std::chrono::duration_cast<std::chrono::microseconds>(end_time.time_since_epoch()).count() -

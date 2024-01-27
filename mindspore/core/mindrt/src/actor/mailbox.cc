@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "actor/mailbox.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 int BlockingMailBox::EnqueueMessage(std::unique_ptr<mindspore::MessageBase> msg) {
@@ -40,6 +41,8 @@ std::list<std::unique_ptr<MessageBase>> *BlockingMailBox::GetMsgs() {
 }
 
 int NonblockingMailBox::EnqueueMessage(std::unique_ptr<mindspore::MessageBase> msg) {
+  // uint64_t start_time = 0;
+  // PROFILER_START(start_time);
   bool empty = false;
   bool released = false;
   {
@@ -51,15 +54,19 @@ int NonblockingMailBox::EnqueueMessage(std::unique_ptr<mindspore::MessageBase> m
   if (empty && released && notifyHook) {
     (*notifyHook.get())();
   }
+  // PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMailEnqueue, "mail", false);
   return 0;
 }
 
 std::list<std::unique_ptr<MessageBase>> *NonblockingMailBox::GetMsgs() {
+  // uint64_t start_time = 0;
+  // PROFILER_START(start_time);
   std::list<std::unique_ptr<MessageBase>> *ret;
   {
     std::unique_lock<std::mutex> ulk(lock);
     if (enqueMailBox->empty()) {
       released_ = true;
+      // PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMailGet, "mail", false);
       return nullptr;
     }
     dequeMailBox->swap(*enqueMailBox);
@@ -67,6 +74,7 @@ std::list<std::unique_ptr<MessageBase>> *NonblockingMailBox::GetMsgs() {
     released_ = false;
   }
 
+  // PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMailGet, "mail", false);
   return ret;
 }
 

@@ -148,10 +148,10 @@ void AscendStreamMng::UnRegCallback(aclrtStream stream) {
   auto callback_thread = stream_call_backs_.at(stream);
   callback_thread->cancel();
   // UnSubscribe callback process.
-  aclError ret = aclrtUnSubscribeReport(callback_thread->thread_, stream);
-  if (ret) {
-    MS_LOG(INFO) << "aclrtUnSubscribeReport failed, ret : " << ret << ".";
-  }
+  // aclError ret = aclrtUnSubscribeReport(callback_thread->thread_, stream);
+  // if (ret) {
+  //   MS_LOG(INFO) << "aclrtUnSubscribeReport failed, ret : " << ret << ".";
+  // }
   stream_call_backs_.erase(stream);
   MS_LOG(INFO) << "Unregister callback thread, stream : " << stream << " success.";
 #endif

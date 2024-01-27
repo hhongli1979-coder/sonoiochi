@@ -71,6 +71,10 @@ enum class ProfilerEvent {
   kMemoryFree,
   kCopyData,
   kStreamSync,
+  kMailGet,
+  kMailEnqueue,
+  kActorSend,
+  kActorGet,
 
   // Inner event is not counted in the total time.
   kKernelInferInner,
