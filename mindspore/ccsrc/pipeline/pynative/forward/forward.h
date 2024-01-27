@@ -104,7 +104,6 @@ class ForwardExecutor {
   std::string GetCurrentCellObjId() const;
   std::string GetCurrentDeviceTarget(const PrimitivePtr &op_prim) const;
   void ReInit();
-  // void RunContiguousTaskForTensor(const tensor::TensorPtr &tensor, const size_t &stream_id);
   void ForwardOpGradImpl(const FrontendOpRunInfoPtr &op_run_info);
   GradExecutorPtr grad() const;
   void InitOpRunInfo(const FrontendOpRunInfoPtr &op_run_info);

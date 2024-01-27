@@ -36,17 +36,7 @@ TensorStorageInfoPtrList CopyWithSliceCalc(const PrimitivePtr &prim, const std::
     const auto &old_strides = GetOriStrides(old_shape);
     storage_info = std::make_shared<TensorStorageInfo>(old_shape, old_strides, old_shape, old_strides,
                                                        IsContiguous(old_shape, old_strides));
-    // TODO Copy需要好好修改一下 有点草率
-    // self_tensor->set_storage_info(storage_info);
   }
-
-  // if (src_tensor->storage_info() == nullptr) {
-  //   const auto &old_shape = src_tensor->shape();
-  //   const auto &old_strides = GetOriStrides(old_shape);
-  //   auto src_storage_info = std::make_shared<TensorStorageInfo>(old_shape, old_strides, old_shape, old_strides,
-  //                                                               IsContiguous(old_shape, old_strides));
-  //   src_tensor->set_storage_info(src_storage_info);
-  // }
 
   MS_EXCEPTION_IF_NULL(storage_info);
   if (storage_info->shape != src_tensor->shape()) {

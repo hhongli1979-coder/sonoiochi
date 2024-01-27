@@ -1140,7 +1140,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   // The pointer_ref_count of view output device address shared with input address.
   input_device_address->IncreaseOriginalRefCount();
   input_device_address->ResetRefCount();
-  // TODO是不是会有一些场景直接set_pointer_ref_count 导致这个view失效
+  // TODO(WCH) 是不是会有一些场景直接set_pointer_ref_count 导致这个view失效
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
   output_tensor->set_device_address(output_device_address);
 

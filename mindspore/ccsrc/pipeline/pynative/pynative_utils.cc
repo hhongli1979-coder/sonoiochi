@@ -658,7 +658,7 @@ TensorPtr Common::ConvertStubNodeToTensor(const ValuePtr &v, bool need_contiguou
   auto contiguous_op = CREATE_PYBOOST_OP(Contiguous, device_target);
   auto contiguous_tensor = contiguous_op->Call(tensor);
 
-  // TODO repeat code
+  // TODO(WCH) repeat code
   if (requires_grad) {
     const auto &contiguous_run_info = std::make_shared<FrontendOpRunInfo>();
     contiguous_run_info->requires_grad = true;

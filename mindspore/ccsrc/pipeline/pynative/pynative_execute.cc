@@ -107,7 +107,7 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   if (!forward_executor()->EnablePipeline(op_name)) {
     // Wait for async task finish
     forward_executor()->WaitForwardTask();
-    // TODO 这句是不是重复了
+    // TODO(WCH) 这句是不是重复了
     // PyNativeAlgo::Common::StubNodeToValue(op_run_info);
     // RunOp sync
     PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
