@@ -758,7 +758,6 @@ bool GraphBuilder::DoItemAccess(const Instr &instr) {
       auto m = pop();
       auto v = pop();
       return DoSetItem(m, k, v);
-      break;
     }
     case DELETE_SUBSCR: {
       auto sub = pop();  // sub
