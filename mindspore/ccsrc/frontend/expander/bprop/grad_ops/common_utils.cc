@@ -599,9 +599,9 @@ NodePtr ArgminOrArgmaxGrad(BpropIRBuilder *ib, const NodePtr &x, const int64_t &
   if (keep_dims) {
     dout_expand = ib->TupleGetItem(dout, 1);
     if (is_max) {
-      new_out = ib->Emit("ArgMaxWithValue", {x}, {{"axis", MakeValue(axis)}, {"keep_dims", MakeValue(false)}});
+      new_out = ib->Emit("ArgMaxWithValue", {x, ib->Value<int64_t>(axis), ib->Value<bool>(false)});
     } else {
-      new_out = ib->Emit("ArgMinWithValue", {x}, {{"axis", MakeValue(axis)}, {"keep_dims", MakeValue(false)}});
+      new_out = ib->Emit("ArgMinWithValue", {x, ib->Value<int64_t>(axis), ib->Value<bool>(false)});
     }
   } else {
     dout_expand = ib->Emit("ExpandDims", {ib->TupleGetItem(dout, 1), ib->Value<int64_t>(x_axis)});

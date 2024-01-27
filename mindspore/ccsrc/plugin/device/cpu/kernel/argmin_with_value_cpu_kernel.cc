@@ -16,14 +16,13 @@
 
 #include <string>
 
-#include "ops/argmin_with_value.h"
 #include "plugin/device/cpu/kernel/argmin_with_value_cpu_kernel.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kArgMinWithValueInputsNum = 1;
+constexpr size_t kArgMinWithValueInputsNum = 3;
 constexpr size_t kArgMinWithValueOutputsNum = 2;
 constexpr char kKernelName[] = "ArgMinWithValue";
 
@@ -150,7 +149,8 @@ int ArgMinWithValueCpuKernelMod::Resize(const std::vector<KernelTensor *> &input
   }
   shape_ = Convert2SizeTClipNeg(inputs.at(kIndex0)->GetDeviceShapeVector());
   size_t shape_len = shape_.size();
-  int64_t axis = GetValue<int64_t>(primitive_->GetAttr(ops::kAxis));
+  constexpr auto kSizeIndex = 1;
+  int64_t axis = inputs[kSizeIndex]->GetValueWithCheck<int64_t>();
   auto input_shape = inputs.at(kIndex0)->GetShapeVector();
   if (CheckNullInput(input_shape)) {
     MS_LOG(EXCEPTION) << kernel_name_ << " cannot deal with empty input. Please try other inputs.";
@@ -181,20 +181,22 @@ int ArgMinWithValueCpuKernelMod::Resize(const std::vector<KernelTensor *> &input
   return KRET_OK;
 }
 
+#define ARGMIN_WITH_VALUE_CPU_REG(MS_T)                \
+  KernelAttr()                                         \
+    .AddInputAttr(MS_T)                                \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+    .AddInputAttr(kObjectTypeNumber, kNumberTypeBool)  \
+    .AddOutputAttr(kNumberTypeInt32)                   \
+    .AddOutputAttr(MS_T)
+
 std::vector<KernelAttr> ArgMinWithValueCpuKernelMod::GetOpSupport() {
   static std::vector<KernelAttr> kernel_attr_list = {
-    KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat64),
-    KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
-    KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat16),
-    KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt64),
-    KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-    KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt16),
-    KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt8),
-    KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt64),
-    KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt32),
-    KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt16),
-    KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeUInt8),
-  };
+    ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeFloat64), ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeFloat32),
+    ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeFloat16), ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeInt64),
+    ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeInt32),   ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeInt16),
+    ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeInt8),    ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeUInt64),
+    ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeUInt32),  ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeUInt16),
+    ARGMIN_WITH_VALUE_CPU_REG(kNumberTypeUInt8)};
   return kernel_attr_list;
 }
 

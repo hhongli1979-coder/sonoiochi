@@ -1,0 +1,21 @@
+#operator arg_min_with_value
+arg_min_with_value:
+  args:
+    x:
+      dtype: tensor
+    axis:
+      dtype: int
+      default: 0
+      prim_init: True
+    keep_dims:
+      dtype: bool
+      default: False
+      prim_init: True
+  returns:
+    index:
+      dtype: tensor
+    values:
+      dtype: tensor
+  function:
+    disable: True
+
