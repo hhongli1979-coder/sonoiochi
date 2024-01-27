@@ -627,6 +627,34 @@ REG_BPROP_BUILDER("MaxPoolWithArgmaxV2").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("GroupNorm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto num_groups = ib->GetInput(kIndex1);
+  auto gamma = ib->GetInput(kIndex2);
+  auto beta = ib->GetInput(kIndex3);
+  auto epsilon = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  auto x_shape = ib->GetShape(x);
+  auto N = x_shape[0];
+  auto C = x_shape[1];
+  auto HxW = x_shape[2] * x_shape[3];
+  std::vector<int64_t> output_mask = {1, 1, 1};
+
+  DAttr attrs;
+  attrs.push_back(std::make_pair("epsilon", epsilon->BuildValue()));
+  auto result = ib->Emit("GroupNormBackward",
+                         {ib->TupleGetItem(dout, 0), x, ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2), gamma,
+                          ib->Value<int64_t>(N), ib->Value<int64_t>(C),ib->Value<int64_t>(HxW), num_groups,
+                          ib->EmitValue(MakeValue(output_mask))},attrs);
+  auto d_x = ib->TupleGetItem(result, 0);
+  auto d_gamma = ib->TupleGetItem(result, 1);
+  auto d_beta = ib->TupleGetItem(result, 2);
+  auto grad_group = ib->OutZeros(num_groups);
+  auto grad_epsilon = ib->OutZeros(epsilon);
+  return {d_x, grad_group, d_gamma, d_beta, grad_epsilon};
+});
+
 REG_BPROP_BUILDER("LayerNorm").SetUnusedInputs({i2, i5}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto gamma = ib->GetInput(kIndex1);

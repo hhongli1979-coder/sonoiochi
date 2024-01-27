@@ -153,6 +153,8 @@ class BACKEND_EXPORT PyBoostUtils {
                                                   const std::string &op_name);
   static tensor::TensorPtr CastTensor(const tensor::TensorPtr &tensor, const TypeId &type_id,
                                       const std::string &device_target);
+  static tensor::TensorPtr CastTensor(const std::optional<tensor::TensorPtr> &tensor, const TypeId &type_id,
+                                      const std::string &device_target);
   static std::vector<tensor::TensorPtr> CastTensor(const std::vector<tensor::TensorPtr> &tensors,
                                                    const std::vector<TypeId> &type_id_list,
                                                    const std::string &device_target);

@@ -1,0 +1,35 @@
+#operator group_norm
+group_norm_backward:
+  args:
+    dy:
+      dtype: tensor
+    x:
+      dtype: tensor
+    mean:
+      dtype: tensor
+    rstd:
+      dtype: tensor
+    gamma_opt:
+      dtype: tensor
+    N:
+      dtype: int
+    C:
+      dtype: int
+    HxW:
+      dtype: int
+    num_groups:
+      dtype: int
+    output_mask:
+      dtype: tuple[int]
+  returns:
+    pd_x:
+      dtype: tensor
+    pd_gamma:
+      dtype: tensor
+    pd_beta:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
+    ascend: GroupNormBackwardAscend
