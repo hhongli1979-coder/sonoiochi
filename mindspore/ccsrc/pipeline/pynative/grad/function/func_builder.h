@@ -41,6 +41,8 @@ class FuncBuilder : public BpropBuilder {
   NodePtr Stack(const NodePtrList &x, int64_t axis) override;
   // const input to attr
   NodePtr Cast(const NodePtr &node, const TypePtr &type) override;
+  NodePtr BatchNormGrad(const NodePtrList &inputs) override;
+  NodePtr SparseSoftmaxCrossEntropyWithLogits(const NodePtr &logits, const NodePtr &labels, bool is_grad) override;
   NodePtr TupleGetItem(const NodePtr &input, size_t i) override;
   NodePtr TupleGetItem(const NodePtr &input, const NodePtr &index) override;
   NodePtr MakeTuple(const NodePtrList &inputs) override;
@@ -55,6 +57,7 @@ class FuncBuilder : public BpropBuilder {
   NodePtrList FlattenNode(const NodePtr &input);
   std::string device_target_;
 };
+using FuncBuilderPtr = std::shared_ptr<FuncBuilder>;
 }  // namespace mindspore::pynative
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_FUNCTION_FUNC_BUILDER_H_
