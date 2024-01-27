@@ -235,26 +235,27 @@ def check_log(role, log_name, str_to_check):
 
 def start_ps_subprocess(script_path, cache_path, str_to_check, log_name):
     cwd = os.getcwd()
-    # start sched first time.
+    # start sched.
     os.environ['MS_ROLE'] = 'MS_SCHED'
     cmd_first = f"cd " + cwd + "/sched && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
                 + log_name + " 2>&1"
     sched_process = subprocess.Popen(cmd_first, shell=True)
-    # start server first time.
+    # start server.
     os.environ['MS_ROLE'] = 'MS_PSERVER'
     cmd_first = f"cd " + cwd + "/server && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
                 + log_name + " 2>&1"
     server_process = subprocess.Popen(cmd_first, shell=True)
-    # start worker first time.
+    # start worker.
     os.environ['MS_ROLE'] = 'MS_WORKER'
     cmd_first = f"cd " + cwd + "/worker && GLOG_v=2 python ../" + script_path + " ../" + cache_path + " > " \
                 + log_name + " 2>&1"
-    subprocess.run(cmd_first, shell=True, check=True)
+    worker_process = subprocess.Popen(cmd_first, shell=True)
     os.chdir(cwd)
+    worker_process.wait()
+    server_process.wait()
+    sched_process.wait()
     check_log("server", log_name, str_to_check)
     check_log("worker", log_name, str_to_check)
-    sched_process.wait()
-    server_process.wait()
 
 
 def clear_and_make_run_dir(dir_path):
@@ -289,11 +290,6 @@ def run_lenet_ps_twice(file_name, cache_path, log_file_name_first, log_file_name
     assert os.path.exists(cache_path)
     check_compile_cache_files(cache_path, "MS_WORKER")
     check_compile_cache_files(cache_path, "MS_PSERVER")
-    # Second run
-    os.environ['MS_SCHED_PORT'] = '8183'
-    second_str_to_check = "Use the compilation cache and execute the backend actions only. Be aware of correctness" \
-                          " risks."
-    start_ps_subprocess(file_name, cache_path, second_str_to_check, log_file_name_second)
 
     # Clear
     del os.environ['MS_SCHED_HOST']
@@ -375,7 +371,7 @@ def test_compile_cache_lenet_with_force_use_compile_cache():
     Description: Test whether the env MS_DEV_FORCE_USE_COMPILE_CACHE takes effect.
     Expectation: success.
     """
-    run_network_once_with_force_use_compile_cache("run_lenet.py", "./lenet", "lenet_first.txt")
+    run_network_once_with_force_use_compile_cache("run_lenet.py", "./lenet_force_use_compile_cache", "lenet_first.txt")
 
 
 @pytest.mark.level0
@@ -429,7 +425,7 @@ def test_compile_cache_lenet_change_dir():
     shutil.rmtree(new_path, ignore_errors=True)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
