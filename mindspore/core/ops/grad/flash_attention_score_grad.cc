@@ -153,8 +153,10 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
   CheckInputShape(input_args[kFlashAttentionScoreGradInputDyIndex], query_shape, op_name, "dy");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputAttentionInIndex], query_shape, op_name, "attention_in");
   CheckInputShape(input_args[kFlashAttentionScoreGradInputPseShiftIndex],
-                  {{batch_size, q_head_num, q_seq_len, kv_seq_len}, {batch_size, q_head_num, 1, kv_seq_len}}, op_name,
-                  "pse_shift", true);
+                  {{batch_size, q_head_num, q_seq_len, kv_seq_len},
+                   {batch_size, q_head_num, 1, kv_seq_len},
+                   {batch_size, q_head_num, 1024, kv_seq_len}},
+                  op_name, "pse_shift", true);
   CheckInputShape(input_args[kFlashAttentionScoreGradInputDropMaskIndex],
                   {batch_size, q_head_num, q_seq_len, kv_seq_len / 8}, op_name, "drop_mask", true);
   CheckInputShape(

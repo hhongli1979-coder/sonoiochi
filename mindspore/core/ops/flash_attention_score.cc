@@ -121,8 +121,10 @@ abstract::TupleShapePtr FlashAttentionScoreInferShape(const PrimitivePtr &primit
   }
   CheckInputShape(input_args[kFlashAttentionScoreInputValueIndex], key_shape, op_name, "value");
   CheckInputShape(input_args[kFlashAttentionScoreInputRealShiftIndex],
-                  {{batch_size, q_head_num, q_seq_len, kv_seq_len}, {batch_size, q_head_num, 1, kv_seq_len}}, op_name,
-                  "real_shift", true);
+                  {{batch_size, q_head_num, q_seq_len, kv_seq_len},
+                   {batch_size, q_head_num, 1, kv_seq_len},
+                   {batch_size, q_head_num, 1024, kv_seq_len}},
+                  op_name, "real_shift", true);
   CheckInputShape(input_args[kFlashAttentionScoreInputDropMaskIndex],
                   {batch_size, q_head_num, q_seq_len, kv_seq_len / 8}, op_name, "drop_mask", true);
   CheckInputShape(
