@@ -649,6 +649,12 @@ Status OpAdapterImpl::UpdateMultiOutputDesc(const OperatorPtr &op, const abstrac
 
 std::shared_ptr<GeTensorDesc> OpAdapterImpl::CreateNodeDesc(const AnfNodePtr &node, const std::string &format) const {
   MS_EXCEPTION_IF_NULL(node);
+  if (node->isa<ValueNode>()) {
+    auto const_value = GetValueNode(node);
+    if (const_value->isa<None>()) {
+      return nullptr;
+    }
+  }
   TypeId me_type = node->Type()->type_id();
   if (kObjectTypeTensorType == me_type) {
     me_type = dyn_cast<TensorType>(node->Type())->element()->type_id();

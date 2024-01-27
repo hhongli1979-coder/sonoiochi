@@ -2612,6 +2612,9 @@ void DfGraphConvertor::SetNodeControlInput(const AnfNodePtr &node, const AnfNode
   if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem) && input->isa<ValueNode>()) {
     return;
   }
+  if (IsValueNode<None>(input)) {
+    return;
+  }
   if (input->isa<Parameter>() && HasAbstractMonad(input)) {
     MS_LOG(DEBUG) << "Node input is monad node, do not add control edge. node:" << node->fullname_with_scope()
                   << ", input: " << input->ToString();

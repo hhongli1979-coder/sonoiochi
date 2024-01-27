@@ -25,8 +25,9 @@
 #include "frontend/parallel/device_matrix.h"
 #include "frontend/parallel/dynamic_creator.h"
 #include "frontend/parallel/step_parallel_utils.h"
-#include "mindspore/core/ops/prompt_flash_attention.h"
 #include "mindspore/core/ops/array_ops.h"
+#include "mindspore/core/ops/op_enum.h"
+#include "mindspore/core/ops/ops_func_impl/prompt_flash_attention.h"
 
 namespace mindspore {
 namespace parallel {
@@ -37,10 +38,10 @@ constexpr size_t kInputBatchDim = 0;
 constexpr size_t kInputQueryNDimBNSD = 1;
 constexpr size_t kInputQuerySeqDimBNSD = 2;
 constexpr size_t kInputQueryHiddenDimBNSD = 3;
-constexpr char kAttrHeadNum[] = "num_heads";
-constexpr char kAttrSparseMode[] = "sparse_mode";
-constexpr char kAttrKVHeadNum[] = "num_key_value_heads";
-constexpr char kAttrInputLayout[] = "input_layout";
+constexpr char kHeadNum[] = "num_heads";
+constexpr char kSparseMode[] = "sparse_mode";
+constexpr char kKVHeadNum[] = "num_key_value_heads";
+constexpr char kInputLayout[] = "input_layout";
 constexpr size_t kRank2 = 2;
 constexpr size_t kRank3 = 3;
 constexpr size_t kSparseMode0 = 0;
@@ -73,7 +74,7 @@ void PromptFlashAttentionInfo::SetOptinalInputs() {
       }
       valid_input_index++;
     } else {
-      if (optinal_input_ptr->isa<None>()) {
+      if (optinal_input_ptr->isa<None>() || optinal_input_ptr->isa<Scalar>()) {
         optinal_inputs_[index] = False;
       }
     }
@@ -103,10 +104,26 @@ void PromptFlashAttentionInfo::SetOptinalInputs() {
 }
 
 Status PromptFlashAttentionInfo::GetAttrs() {
-  head_num_ = GetIntAttr(kAttrHeadNum);
-  kv_head_num_ = GetIntAttr(kAttrKVHeadNum);
-  input_layout_ = GetStringAttr(kAttrInputLayout);
-  sparse_mode_ = GetIntAttr(kAttrSparseMode);
+  auto head_num_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kHeadNum);
+  if (!head_num_value.has_value()) {
+    return FAILED;
+  }
+  head_num_ = head_num_value.value();
+  auto kv_head_num_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kKVHeadNum);
+  if (!kv_head_num_value.has_value()) {
+    return FAILED;
+  }
+  kv_head_num_ = kv_head_num_value.value();
+  auto input_layout_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kInputLayout);
+  if (!input_layout_value.has_value()) {
+    return FAILED;
+  }
+  input_layout_ = input_layout_value.value();
+  auto sparse_mode_value = GetScalarValueFromInputsWithCheck<int64_t>(input_value_, name_, kSparseMode);
+  if (!sparse_mode_value.has_value()) {
+    return FAILED;
+  }
+  sparse_mode_ = sparse_mode_value.value();
   SetOptinalInputs();
   return SUCCESS;
 }
@@ -125,7 +142,7 @@ Status PromptFlashAttentionInfo::CheckStrategy(const StrategyPtr &strategy) {
     return FAILED;
   }
 
-  if (input_layout_ == "BSH") {
+  if (input_layout_ == ops::PFAInputLayoutMode::BSH) {
     if (!CheckStrategy(query_strategy[kInputQuerySeqDimBSH], 1, "S-Dimention", "query")) {
       return FAILED;
     }
@@ -136,7 +153,7 @@ Status PromptFlashAttentionInfo::CheckStrategy(const StrategyPtr &strategy) {
     }
     dp_ = query_strategy[kInputBatchDim];
     mp_ = query_strategy[kInputQueryHiddenDimBSH];
-  } else if (input_layout_ == "BNSD") {
+  } else if (input_layout_ == ops::PFAInputLayoutMode::BNSD) {
     if (!CheckStrategy(query_strategy[kInputQuerySeqDimBNSD], 1, "S-Dimention", "query") ||
         !CheckStrategy(query_strategy[kInputQueryHiddenDimBNSD], 1, "D-Dimention", "query")) {
       return FAILED;
@@ -175,12 +192,12 @@ Status PromptFlashAttentionInfo::InferTensorMap() {
   if (optinal_inputs_.empty()) {
     SetOptinalInputs();
   }
-  if (input_layout_ == "BSH") {
+  if (input_layout_ == ops::PFAInputLayoutMode::BSH) {
     (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // query
     (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // key
     (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // value
     outputs_tensor_map_.push_back({1, -1, 0});               // attention_out
-  } else if (input_layout_ == "BNSD") {
+  } else if (input_layout_ == ops::PFAInputLayoutMode::BNSD) {
     (void)inputs_tensor_map_.emplace_back(Shape{1, 0, -1, -1});  // query
     (void)inputs_tensor_map_.emplace_back(Shape{1, 0, -1, -1});  // key
     (void)inputs_tensor_map_.emplace_back(Shape{1, 0, -1, -1});  // value
@@ -203,12 +220,12 @@ std::vector<StrategyPtr> PromptFlashAttentionInfo::GenerateOpStrategies(int64_t 
     SetOptinalInputs();
   }
   Shapes splitable_inputs;
-  if (input_layout_ == "BSH") {
+  if (input_layout_ == ops::PFAInputLayoutMode::BSH) {
     Shape splitable_query{1, 0, 2};
     Shape splitable_key{1, 0, 2};
     Shape splitable_value{1, 0, 2};
     splitable_inputs = {splitable_query, splitable_key, splitable_value};
-  } else if (input_layout_ == "BNSD") {
+  } else if (input_layout_ == ops::PFAInputLayoutMode::BNSD) {
     Shape splitable_query{1, 2, 0, 0};
     Shape splitable_key{1, 2, 0, 0};
     Shape splitable_value{1, 2, 0, 0};
@@ -273,12 +290,14 @@ Status PromptFlashAttentionInfo::InferMirrorOps() {
 
 void PromptFlashAttentionInfo::ReplaceNodeInputOrAttrs() {
   for (auto &cnode : cnodes_) {
-    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-    MS_EXCEPTION_IF_NULL(prim);
-    auto clone_prim = prim->Clone();
-    clone_prim->set_attr(kAttrHeadNum, MakeValue(head_num_ / mp_));
-    clone_prim->set_attr(kAttrKVHeadNum, MakeValue(kv_head_num_ / mp_));
-    cnode->set_input(0, NewValueNode(clone_prim)->cast<AnfNodePtr>());
+    auto func_graph = cnode->func_graph();
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto manager = func_graph->manager();
+    MS_EXCEPTION_IF_NULL(manager);
+    auto head_num_node = NewValueNode(MakeValue(head_num_ / mp_));
+    auto kv_head_num_node = NewValueNode(MakeValue(kv_head_num_ / mp_));
+    cnode->set_input(ops::kPromptFlashAttentionInputNumHeads + 1, head_num_node);
+    cnode->set_input(ops::kPromptFlashAttentionInputNumKeyValueHeads + 1, kv_head_num_node);
   }
 }
 
