@@ -1893,21 +1893,26 @@ ParameterMap NodeParameterName(const CNodePtr &node, int64_t index, size_t curr_
     auto input = node_inputs[LongToSize(i)];
     if (input->isa<Parameter>()) {
       auto input_parameter = input->cast<ParameterPtr>();
+      MS_LOG(WARNING) << "#######NodeParameterNameadding parameter, name:"<< input_parameter->name();
       if (input_parameter->has_default() && (!only_trainable_params || ParameterRequireGrad(input_parameter))) {
         (void)param_names.emplace_back(std::make_pair(input_parameter->name(), input_parameter));
+        MS_LOG(WARNING) << "#######NodeParameterNameadding parameter, has_default added";
         continue;
       }
       auto actual_param_node = RefParameterToActualParameter(input_parameter);
       if (!actual_param_node) {
+        MS_LOG(WARNING) << "#######NodeParameterNameadding parameter, !actual_param_node skipped";
         continue;
       }
       auto actual_param = actual_param_node->cast<ParameterPtr>();
       if (!only_trainable_params || ParameterRequireGrad(actual_param)) {
         (void)param_names.emplace_back(std::make_pair(actual_param->name(), actual_param));
+        MS_LOG(WARNING) << "#######NodeParameterNameadding parameter, !only_trainable_params added";
       }
     } else if (input->isa<CNode>()) {
       CNodePtr cnode = input->cast<CNodePtr>();
       if (!IsValueNode<Primitive>(cnode->input(0))) {
+        MS_LOG(WARNING) << "#######NodeParameterNameadding CNode, debug_string: "<< cnode->DebugString();
         continue;
       }
       if (IsCohesiveNode(cnode) && cnode->inputs().size() >= 1) {

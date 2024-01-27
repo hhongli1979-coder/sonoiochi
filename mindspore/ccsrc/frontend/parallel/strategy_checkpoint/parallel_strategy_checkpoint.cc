@@ -158,6 +158,7 @@ Status StrategyCheckpoint::Save(const StrategyMap &strategy_map, const TensorInf
   }
 
   ChangeFileMode(save_file_, S_IRUSR | S_IWUSR);
+  MS_LOG(WARNING)<< "StrategyCheckpoint::Save, path: " << save_file_;
   return SUCCESS;
 }
 
