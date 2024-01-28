@@ -65,7 +65,7 @@ bool Utils::CreateDir(const std::string &path) {
     return IsDir(path) ? true : false;
   }
   size_t pos = 0;
-  static const int DEFAULT_MKDIR_MODE = S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH;
+  static const int DEFAULT_MKDIR_MODE = S_IRUSR | S_IWUSR | S_IXUSR | S_IRGRP | S_IROTH;
   while ((pos = path.find_first_of('/', pos)) != std::string::npos) {
     std::string base_dir = path.substr(0, ++pos);
     if (IsFileExist(base_dir)) {

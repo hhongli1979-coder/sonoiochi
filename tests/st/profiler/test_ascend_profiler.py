@@ -125,8 +125,8 @@ def test_ascend_pynative_profiling():
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     with tempfile.TemporaryDirectory() as tmpdir:
         profiler = Profiler(output_path=tmpdir)
-        add = Net()
-        add(Tensor(x), Tensor(y))
+        net = Net1()
+        net(Tensor(np.random.random((6,)), mstype.float64))
         profiler.analyse()
         assert len(glob.glob(f"{tmpdir}/profiler*/ascend_timeline_display_*.json")) == 1
 
