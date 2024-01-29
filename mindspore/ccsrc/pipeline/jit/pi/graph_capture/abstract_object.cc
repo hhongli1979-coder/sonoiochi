@@ -923,8 +923,8 @@ AObject *AbstractTuple::Unary(int op) const {
 AbstractTuple::AbstractTuple(Type type, py::object seq, RecMap *rec)
     : AbstractSequence(type, seq),
       items_(),
+      ms_support_(kBoolUnknown),
       element_type_(kTypeAnyValue),
-      ms_support_(-1),
       element_valid_(false),
       modify_(false) {
   if (!seq.ptr()) {
@@ -981,12 +981,12 @@ AbstractDict::AbstractDict(Type type, py::object seq, RecMap *rec)
 #undef RECURSION_CONVERT
 
 bool AbstractTuple::IsMindSporeSupportedType() {
-  if (ms_support_ != -1) {
-    return ms_support_;
+  if (ms_support_ != kBoolUnknown) {
+    return ms_support_ == kBoolTrue;
   }
-  ms_support_ = false;
+  ms_support_ = kBoolFalse;
   if (kMsSupportedType.find(element_type_) != kMsSupportedType.end()) {
-    ms_support_ = true;
+    ms_support_ = kBoolTrue;
     return true;
   }
   if (!this->IsElementValid()) {
@@ -1000,7 +1000,7 @@ bool AbstractTuple::IsMindSporeSupportedType() {
       return false;
     }
   }
-  ms_support_ = true;
+  ms_support_ = kBoolTrue;
   return true;
 }
 
