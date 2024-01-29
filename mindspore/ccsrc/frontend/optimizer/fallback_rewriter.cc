@@ -460,6 +460,26 @@ class BeforeOptARewriter : public BaseRewriter {
     return false;
   }
 
+  bool CheckDictUserHasFuncGraph(const AnfNodePtr &node, const FuncGraphPtr &func) const {
+    MS_EXCEPTION_IF_NULL(node);
+    MS_EXCEPTION_IF_NULL(func);
+    if (!IsValueNode<ValueDictionary>(node)) {
+      return false;
+    }
+    auto mng = func->manager();
+    auto &users = mng->node_users()[node];
+    for (auto &user : users) {
+      if (user.first->isa<CNode>()) {
+        auto cnode = user.first->cast<CNodePtr>();
+        auto input = cnode->input(0);
+        if (IsValueNode<FuncGraph>(input)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   AnfNodePtr ConvertMakeDict(const CNodePtr &node) const {
     const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
     if (!allow_fallback_runtime || ConvertDictToTuple(node, node->func_graph())) {
@@ -723,7 +743,8 @@ class BeforeOptARewriter : public BaseRewriter {
   }
 
   bool ConvertDictToTuple(const AnfNodePtr &node, const FuncGraphPtr &fg) const {
-    return !is_dict_output_ && !has_dict_inplace_ && !CheckUserHasPyExecute(node, fg);
+    return !is_dict_output_ && !has_dict_inplace_ && !CheckUserHasPyExecute(node, fg) &&
+           !CheckDictUserHasFuncGraph(node, fg);
   }
 
  private:
