@@ -22,6 +22,7 @@
 #endif
 #include <set>
 #include <string>
+#include "include/common/utils/parallel_context.h"
 #include "ops/array_op_name.h"
 #include "ops/ascend_op_name.h"
 #include "ops/conv_pool_op_name.h"
@@ -256,10 +257,18 @@ bool IsOneOfDynRankNeedPadShape(const std::string &format) {
 }
 
 bool IsEnableRefMode() {
-  if (common::GetEnv("MS_DISABLE_REF_MODE") == "1") {
-    return false;
-  }
-  return true;
+  static bool ret = !(common::GetEnv("MS_DISABLE_REF_MODE") == "1");
+  return ret;
+}
+
+bool IsMemoryPoolRecycle() {
+  auto context_ptr = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context_ptr);
+  bool optimize_mem = context_ptr->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0;
+  bool enable_ref_mode = IsEnableRefMode();
+  auto mode = context_ptr->get_param<int>(MS_CTX_EXECUTION_MODE);
+  auto task_sink = context_ptr->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  return optimize_mem && enable_ref_mode && mode == kGraphMode && task_sink;
 }
 
 size_t GetSystemMemorySize(const std::string &key) {

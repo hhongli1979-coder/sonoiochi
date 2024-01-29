@@ -968,7 +968,7 @@ void KernelGraphMgr::InitInternalOutputParameter(const AnfNodePtr &out_node, con
 
     // If the flag is enable, it means the graph would run in subgraph sink mode, the internal parameter cannot share
     // the same device address.
-    auto address = AnfAlgo::GetMutableOutputAddr(ref_real_node, ref_real_node_index);
+    auto address = AnfAlgo::GetMutableOutputAddr(ref_real_node, ref_real_node_index, false);
     if (!node_graph->has_flag(kFlagEnableZeroCopyInGraph)) {
       AnfAlgo::SetOutputAddr(address, 0, parameter.get());
     }
@@ -1805,7 +1805,12 @@ bool KernelGraphMgr::CreateCNodeOfKernelGraph(const AnfNodePtr &node, KernelGrap
   }
   new_cnode->set_abstract(cnode->abstract());
   std::string fullname = cnode->fullname_with_scope();
-  new_cnode->set_fullname_with_scope(fullname);
+  auto prim_input = cnode->input(kAnfPrimitiveIndex);
+  // cnode is a call (partial/switch/switch_layer), full scope name is "1_2".
+  // it is hard to analysis bug when it used as ge node name.
+  if (!prim_input->isa<CNode>()) {
+    new_cnode->set_fullname_with_scope(fullname);
+  }
   new_cnode->set_scope(cnode->scope());
   graph->FrontBackendMapAdd(node, new_cnode);
   SetReturnNode(new_cnode, graph);

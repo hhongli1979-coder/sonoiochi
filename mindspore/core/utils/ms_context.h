@@ -72,6 +72,7 @@ const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 constexpr auto kAscendVersion910 = "ascend910";
 constexpr auto kAscendVersion910b = "ascend910b";
+constexpr auto kAscendVersion910c = "ascend910c";
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
@@ -275,7 +276,6 @@ class MS_CORE_API MsContext {
   void MarkReadStatus(MsCtxParam param) const;  // record status to mutable member params_read_status_
   template <typename T>
   void CheckReadStatus(MsCtxParam param, const T &value) const;
-  bool CheckIsKByK() const;
   void SetAscendConfig();
 
   static DeviceSeter seter_;

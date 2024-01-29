@@ -25,6 +25,7 @@
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "include/transform/graph_ir/utils.h"
+#include "graph/def_types.h"
 
 namespace mindspore {
 namespace device {
@@ -60,6 +61,7 @@ void GeDeviceResManager::Initialize() {
 }
 
 void GeDeviceResManager::Destroy() {
+  (void)DestroyAllEvents();
   // Release memory.
   if (mem_manager_ != nullptr) {
     mem_manager_->Finalize();
@@ -131,7 +133,8 @@ void GeDeviceResManager::SwapOut(const void *device_ptr, void *host_ptr, size_t 
   (void)mem_manager_->SwapOut(device_ptr, host_ptr, mem_size, stream);
 }
 
-std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list) const {
+std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,
+                                                                 uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(runtime_instance_);
   runtime_instance_->SetContext();
   MS_EXCEPTION_IF_NULL(mem_manager_);
@@ -143,7 +146,7 @@ std::vector<void *> GeDeviceResManager::AllocateContinuousMemory(const std::vect
   if (swap_manager_ != nullptr) {
     return swap_manager_->AllocDeviceContinuousMem(aligned_size_list);
   }
-  return mem_manager_->MallocContinuousMemFromMemPool(aligned_size_list);
+  return mem_manager_->MallocContinuousMemFromMemPool(aligned_size_list, stream_id);
 }
 
 DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
@@ -325,10 +328,11 @@ size_t GeDeviceResManager::DefaultStream() const {
   return AscendStreamMng::GetInstance().default_stream_id();
 }
 
-DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) const {
+DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
   auto flag = enable_timing ? ACL_EVENT_TIME_LINE : ACL_EVENT_DEFAULT;
   auto event = std::make_shared<AscendEvent>(flag);
   MS_EXCEPTION_IF_NULL(event);
+  device_events_.push_back(event);
   return event;
 }
 }  // namespace ascend

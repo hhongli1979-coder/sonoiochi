@@ -236,7 +236,7 @@ NodePtr CalcNumSegment(BpropIRBuilder *ib, const NodePtr &x, const NodePtr &axis
                                "The num_segment should be a int for gradient of Gather.");
     num_segment = ib->Value(num_segment_value[0]);
   } else {
-    num_segment = ib->Reshape(ib->SequenceToTensor(num_segment), ShapeVector{});
+    num_segment = ib->TupleGetItem(num_segment, 0);
   }
   return num_segment;
 }
@@ -2058,20 +2058,12 @@ REG_BPROP_BUILDER("MaskedScatter").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto dx = ib->Emit("MaskedFill", {dout, mask, ib->Tensor(0, kFloat32)});
   auto dupdates = ib->Cast(ib->Reshape(ib->ZerosLike(updates), {-1}), kFloat32);
   auto dupdates_val = ib->Cast(ib->Emit("MaskedSelect", {dout, mask}), kFloat32);
-  auto dupdates_val_shape = ib->Shape(dupdates_val, true);
-  // length = dupdates_val_shape[0]
-  auto length = ib->Emit(
-    "StridedSlice",
-    {dupdates_val_shape, ib->Value<ShapeVector>({0}), ib->Value<ShapeVector>({1}), ib->Value<ShapeVector>({1})},
-    {{"begin_mask", MakeValue<int64_t>(0)},
-     {"end_mask", MakeValue<int64_t>(0)},
-     {"ellipsis_mask", MakeValue<int64_t>(0)},
-     {"new_axis_mask", MakeValue<int64_t>(0)},
-     {"shrink_axis_mask", MakeValue<int64_t>(0)}});
-  length = ib->Cast(length, kInt64);
-  auto scatter_indices = ib->Range(ib->TensorToScalar(length));
+  auto length = ib->TupleGetItem(ib->Shape(dupdates_val), LongToSize(0));
+  auto scatter_indices = ib->Range(length);
   dupdates = ib->Emit("TensorScatterElements", {dupdates, scatter_indices, dupdates_val},
                       {{"reduction", MakeValue<string>("none")}, {"axis", MakeValue<int64_t>(0)}});
+  // The operator test case pass on cpu or ascend backend. But it may fail once enabled on gpu backend for pynative
+  // mode. Now it is not supported on gpu backend.
   dupdates = ib->Reshape(dupdates, ib->Shape(updates));
   return {ib->Cast(dx, ib->GetDtype(x)), ib->OutZeros(mask), ib->Cast(dupdates, ib->GetDtype(updates))};
 });
