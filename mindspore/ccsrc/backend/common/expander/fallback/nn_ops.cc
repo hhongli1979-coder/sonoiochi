@@ -53,6 +53,32 @@ std::vector<int64_t> GetTransposeAxis(const std::vector<int64_t> &x_shape, int64
   return reverse_axis;
 }
 }  // namespace
+
+constexpr double m_sqrt2 = 1.41421356237309504880; /* sqrt(2) */
+
+REG_FALLBACK_BUILDER("GeLU").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto approximate = ib->GetInput(kIndex1)->get<ValueNodePtr>();
+  MS_EXCEPTION_IF_NULL(approximate);
+  auto approximate_imm = GetValue<string>(approximate->value());
+  const auto dtype = input_x->dtype();
+
+  if (approximate_imm == "tanh") {
+    auto ret = ib->Emit("GeLU", {input_x});
+    return {ret};
+  } else {
+    auto sqrt2_tensor = ib->Tensor(m_sqrt2, dtype);
+    auto one_tensor = ib->Tensor(1, dtype);
+    auto half_tensor = ib->Tensor(0.5, dtype);
+    auto div_result = ib->Div(input_x, sqrt2_tensor);
+    auto erf_result = ib->Emit("Erf", {div_result});
+    auto add_result = ib->Add(erf_result, one_tensor);
+    auto mul_a_result = ib->Mul(input_x, add_result);
+    auto result = ib->Mul(mul_a_result, half_tensor);
+    return {result};
+  }
+});
+
 REG_FALLBACK_BUILDER("SiLU").SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto s = ib->Emit("Sigmoid", {ib->GetInput(kIndex0)});

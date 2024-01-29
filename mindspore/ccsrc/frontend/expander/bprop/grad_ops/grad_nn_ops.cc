@@ -47,10 +47,32 @@ NodePtrList Dropout2DBpropExpander(BpropIRBuilder *ib) {
 
 NodePtrList GeLUBpropExpander(BpropIRBuilder *ib) {
   auto x = ib->GetInput(kIndex0);
-  auto out = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex2);
-  auto dx = ib->Emit("GeLUGrad", {dout, x, out});
-  return {dx};
+  const auto dtype = x->dtype();
+
+  const NodePtr &approximate = ib->GetInput(kIndex1);
+  auto approximate_value = approximate->BuildValue();
+  MS_EXCEPTION_IF_NULL(approximate);
+  auto approximate_imm = GetValue<string>(approximate_value);
+
+  auto out = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex3);
+  if (approximate_imm == "none") {
+    auto sqrt2 = ib->Tensor(1.4142135623730951, dtype);
+    auto xOverSqrt2 = ib->Div(x, sqrt2);
+
+    auto erfPart = ib->Emit("Erf", {xOverSqrt2});
+    auto onePlusErf = ib->Add(ib->Tensor(1.0, dtype), erfPart);
+
+    auto coeff = ib->Tensor(0.5641898218231843, dtype);
+    auto expPart = ib->Exp(ib->Neg(ib->Square(xOverSqrt2)));
+    auto complexTerm = ib->Div(ib->Mul(ib->Mul(x, coeff), expPart), sqrt2);
+
+    auto ret = ib->Add(ib->Mul(onePlusErf, ib->Tensor(0.5, dtype)), complexTerm);
+    return {ret, approximate};
+  } else {
+    auto dx = ib->Emit("GeLUGrad", {dout, x, out});
+    return {dx, approximate};
+  }
 }
 
 NodePtrList FastGeLUBpropExpander(BpropIRBuilder *ib) {
