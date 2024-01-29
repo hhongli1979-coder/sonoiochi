@@ -1,0 +1,20 @@
+#operator linear
+linear:
+  args:
+    input:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+  args_signature:
+    dtype_group: (input, weight, bias)
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: LinearAscend
+    CPU: LinearCPU
+    GPU: LinearGPU

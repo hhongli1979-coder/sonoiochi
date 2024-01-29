@@ -159,6 +159,33 @@ DEF_PURE_SHAPE_CALC(g_matmulext_shapecalc)
     return {(long)target_shape.size()};
   });
 
+REG_FALLBACK_BUILDER("Linear").SetBody(BODYFUNC(ib) {
+  constexpr const size_t kRank2 = 2;
+  auto x = ib->GetInput(kIndex0);
+  auto w = ib->GetInput(kIndex1);
+  NodePtrList reshape_shapes;
+  auto x_shape = x->shape();
+  auto w_shape = w->shape();
+  bool is_empty_tensor = x_shape.size() == 1 && w_shape.size() == 1 && x_shape[0] == 0 && w_shape[0] == 0;
+  if (is_empty_tensor) {
+    return {ib->GetInput(kIndex2)};
+  }
+  bool is_dynamic_rank = IsDynamicRank(x_shape) || IsDynamicRank(w_shape);
+  bool need_reshape = (is_dynamic_rank || x_shape.size() != kRank2 || w_shape.size() != kRank2);
+  if (need_reshape) {
+    reshape_shapes = ib->ShapeCalc(g_dense_shapecalc, {x, w});
+    x = ib->Reshape(x, reshape_shapes[kIndex0]);
+    w = ib->Reshape(w, reshape_shapes[kIndex1]);
+  }
+  auto ret = ib->MatMul(x, w, false, true);
+  auto b = ib->GetInput(kIndex2);
+  ret = ib->Add(ret, b);
+  if (need_reshape) {
+    ret = ib->Reshape(ret, reshape_shapes[kIndex2]);
+  }
+  return {ret};
+});
+
 REG_FALLBACK_BUILDER("Dense").SetBody(BODYFUNC(ib) {
   constexpr const size_t kRank2 = 2;
   auto x = ib->GetInput(kIndex0);
