@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -198,6 +198,8 @@ class Parser {
                                       const py::object &getattr_obj, const FuncGraphPtr &cur_fg);
   // Process class type define.
   AnfNodePtr ParseAttribute(const FunctionBlockPtr &block, const py::object &node);
+  // Process Attribute which the current Attribute is decorated by @property.
+  AnfNodePtr ParsePropertyAttribute(const FunctionBlockPtr &block, const py::object &node);
   // Process ms Tensor.
   AnfNodePtr ParseMsTensor(const FunctionBlockPtr &block, const py::object &node, const py::object &value_body,
                            const AnfNodePtr &value_node);

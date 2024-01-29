@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -1927,6 +1927,26 @@ AnfNodePtr Parser::MakeGetAttrWithInterpret(const std::string &obj_name, const s
   return ret_node;
 }
 
+AnfNodePtr Parser::ParsePropertyAttribute(const FunctionBlockPtr &block, const py::object &node) {
+  py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+  // self.xxx   value.attr
+  auto attr_str = python_adapter::GetPyObjAttr(node, "attr").cast<std::string>();
+  py::object value_body = python_adapter::GetPyObjAttr(node, "value");
+  bool is_property =
+    (python_adapter::CallPyModFn(mod, PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, ast()->obj(), attr_str)).cast<bool>();
+  MS_LOG(DEBUG) << "is_property: " << is_property;
+  if (is_property) {
+    AnfNodePtr op_node = NewValueNode(prim::kPrimGetAttr);
+    AnfNodePtr value_node = ParseExprNode(block, value_body);
+    AnfNodePtr attr_node = NewValueNode(attr_str);
+    CNodePtr attr_cnode = block->func_graph()->NewCNodeInOrder({op_node, value_node, attr_node});
+    auto getattr_node = fallback::ConvertCNodeToPyExecuteForPrim(attr_cnode, "getattr");
+    MS_LOG(DEBUG) << "getattr_node: " << getattr_node->DebugString();
+    return getattr_node;
+  }
+  return nullptr;
+}
+
 // Process call attributes of class type define, eg: x.y()
 AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Attribute";
@@ -1951,6 +1971,11 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   py::object getattr_obj;
   const bool &is_self = ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast()->IsClassMemberOfSelf(node);
   if (is_self) {
+    // Check if the current Attribute is decorated by @property.
+    auto property_attr = ParsePropertyAttribute(block, node);
+    if (property_attr != nullptr) {
+      return property_attr;
+    }
     obj_name = "self";
     getattr_obj = ast()->obj();
     AnfNodePtr ret_node;
