@@ -20,7 +20,6 @@
 #include <utility>
 #include <memory>
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
-#include "ops/batch_matmul.h"
 #include "ops/math_op_name.h"
 #include "utils/ms_context.h"
 #include "plugin/device/gpu/kernel/math/matmul/matmul_wrapper.h"
@@ -61,8 +60,8 @@ bool MatMulGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const s
     algo_ = CUBLAS_GEMM_DEFAULT_TENSOR_OP;
   }
 
-  transpose_x1_ = GetValue<bool>(primitive_->GetAttr("transpose_a")) ? CUBLAS_OP_T : CUBLAS_OP_N;
-  transpose_x2_ = GetValue<bool>(primitive_->GetAttr("transpose_b")) ? CUBLAS_OP_T : CUBLAS_OP_N;
+  transpose_x1_ = inputs[2]->GetValue<bool>().value_or(false) ? CUBLAS_OP_T : CUBLAS_OP_N;
+  transpose_x2_ = inputs[3]->GetValue<bool>().value_or(false) ? CUBLAS_OP_T : CUBLAS_OP_N;
   if (transpose_x1_ != CUBLAS_OP_N && IsComplex(dtype_a_)) {
     if (kernel_name_ == kBatchMatMulOpName) {
       transpose_x1_ = CUBLAS_OP_C;
@@ -171,62 +170,146 @@ bool MatMulGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inputs,
 template <typename T>
 using Complex = mindspore::utils::Complex<T>;
 std::map<std::string, std::vector<std::pair<KernelAttr, MatMulGpuKernelMod::MatMulFunc>>>
-  MatMulGpuKernelMod::kernel_attr_map_ = {
-    {kMatMulOpName,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeComplex64)
-         .AddInputAttr(kNumberTypeComplex64)
-         .AddOutputAttr(kNumberTypeComplex64),
-       &MatMulGpuKernelMod::LaunchKernel<Complex<float>, Complex<float>>},
-      {KernelAttr()
-         .AddInputAttr(kNumberTypeComplex128)
-         .AddInputAttr(kNumberTypeComplex128)
-         .AddOutputAttr(kNumberTypeComplex128),
-       &MatMulGpuKernelMod::LaunchKernel<Complex<double>, Complex<double>>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-       &MatMulGpuKernelMod::LaunchKernel<double, double>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-       &MatMulGpuKernelMod::LaunchKernel<float, float>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-       &MatMulGpuKernelMod::LaunchKernel<half, float>}}},
-    {kBatchMatMulOpName,
-     {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-       &MatMulGpuKernelMod::LaunchKernel<double, double>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-       &MatMulGpuKernelMod::LaunchKernel<float, float>},
-      {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-       &MatMulGpuKernelMod::LaunchKernel<half, float>},
-      {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt32),
-       &MatMulGpuKernelMod::LaunchKernel<int8_t, int32_t>},
-      {KernelAttr()
-         .AddInputAttr(kNumberTypeComplex64)
-         .AddInputAttr(kNumberTypeComplex64)
-         .AddOutputAttr(kNumberTypeComplex64),
-       &MatMulGpuKernelMod::LaunchKernel<Complex<float>, Complex<float>>},
-      {KernelAttr()
-         .AddInputAttr(kNumberTypeComplex128)
-         .AddInputAttr(kNumberTypeComplex128)
-         .AddOutputAttr(kNumberTypeComplex128),
-       &MatMulGpuKernelMod::LaunchKernel<Complex<double>, Complex<double>>}}},
-    {kFusedMatMulBiasAddOpName,
-     {{KernelAttr()
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddInputAttr(kNumberTypeFloat64)
-         .AddOutputAttr(kNumberTypeFloat64),
-       &MatMulGpuKernelMod::LaunchKernel<double, double>},
-      {KernelAttr()
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddInputAttr(kNumberTypeFloat32)
-         .AddOutputAttr(kNumberTypeFloat32),
-       &MatMulGpuKernelMod::LaunchKernel<float, float>},
-      {KernelAttr()
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddInputAttr(kNumberTypeFloat16)
-         .AddOutputAttr(kNumberTypeFloat16),
-       &MatMulGpuKernelMod::LaunchKernel<half, float>}}}};
+  MatMulGpuKernelMod::kernel_attr_map_ = {{kMatMulOpName,
+                                           {{KernelAttr()
+                                               .AddInputAttr(kNumberTypeComplex64)
+                                               .AddInputAttr(kNumberTypeComplex64)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeComplex64),
+                                             &MatMulGpuKernelMod::LaunchKernel<Complex<float>, Complex<float>>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeComplex128)
+                                               .AddInputAttr(kNumberTypeComplex128)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeComplex128),
+                                             &MatMulGpuKernelMod::LaunchKernel<Complex<double>, Complex<double>>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat64),
+                                             &MatMulGpuKernelMod::LaunchKernel<double, double>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat32),
+                                             &MatMulGpuKernelMod::LaunchKernel<float, float>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat16),
+                                             &MatMulGpuKernelMod::LaunchKernel<half, float>}}},
+                                          {kMatMulExtOpName,
+                                           {{KernelAttr()
+                                               .AddInputAttr(kNumberTypeComplex64)
+                                               .AddInputAttr(kNumberTypeComplex64)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeComplex64),
+                                             &MatMulGpuKernelMod::LaunchKernel<Complex<float>, Complex<float>>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeComplex128)
+                                               .AddInputAttr(kNumberTypeComplex128)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeComplex128),
+                                             &MatMulGpuKernelMod::LaunchKernel<Complex<double>, Complex<double>>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat64),
+                                             &MatMulGpuKernelMod::LaunchKernel<double, double>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat32),
+                                             &MatMulGpuKernelMod::LaunchKernel<float, float>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat16),
+                                             &MatMulGpuKernelMod::LaunchKernel<half, float>}}},
+                                          {kBatchMatMulOpName,
+                                           {{KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat64),
+                                             &MatMulGpuKernelMod::LaunchKernel<double, double>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat32),
+                                             &MatMulGpuKernelMod::LaunchKernel<float, float>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat16),
+                                             &MatMulGpuKernelMod::LaunchKernel<half, float>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeInt8)
+                                               .AddInputAttr(kNumberTypeInt8)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeInt32),
+                                             &MatMulGpuKernelMod::LaunchKernel<int8_t, int32_t>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeComplex64)
+                                               .AddInputAttr(kNumberTypeComplex64)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeComplex64),
+                                             &MatMulGpuKernelMod::LaunchKernel<Complex<float>, Complex<float>>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeComplex128)
+                                               .AddInputAttr(kNumberTypeComplex128)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeComplex128),
+                                             &MatMulGpuKernelMod::LaunchKernel<Complex<double>, Complex<double>>}}},
+                                          {kFusedMatMulBiasAddOpName,
+                                           {{KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeFloat64)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat64),
+                                             &MatMulGpuKernelMod::LaunchKernel<double, double>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeFloat32)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat32),
+                                             &MatMulGpuKernelMod::LaunchKernel<float, float>},
+                                            {KernelAttr()
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeFloat16)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddInputAttr(kNumberTypeBool)
+                                               .AddOutputAttr(kNumberTypeFloat16),
+                                             &MatMulGpuKernelMod::LaunchKernel<half, float>}}}};
 
 std::vector<KernelAttr> MatMulGpuKernelMod::GetOpSupport() {
   auto iter = kernel_attr_map_.find(kernel_name_);
@@ -245,6 +328,8 @@ std::vector<KernelAttr> MatMulGpuKernelMod::GetOpSupport() {
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, MatMul,
                                  []() { return std::make_shared<MatMulGpuKernelMod>(kMatMulOpName); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, MatMulExt,
+                                 []() { return std::make_shared<MatMulGpuKernelMod>(kMatMulExtOpName); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, BatchMatMul,
                                  []() { return std::make_shared<MatMulGpuKernelMod>(kBatchMatMulOpName); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeGpuKernelMod, FusedMatMulBiasAdd,

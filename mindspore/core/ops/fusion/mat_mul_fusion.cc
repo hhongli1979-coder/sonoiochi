@@ -25,10 +25,10 @@
 
 namespace mindspore {
 namespace ops {
-MIND_API_OPERATOR_IMPL(MatMulFusion, MatMul);
+MIND_API_OPERATOR_IMPL(MatMulFusion, BaseOperator);
 void MatMulFusion::Init(bool transpose_a, bool transpose_b, const ActivationType &activation_type) {
-  set_transpose_a(transpose_a);
-  set_transpose_b(transpose_b);
+  (void)AddAttr(kTransposeA, api::MakeValue(transpose_a));
+  (void)AddAttr(kTransposeB, api::MakeValue(transpose_b));
   set_activation_type(activation_type);
 }
 

@@ -26,6 +26,7 @@ namespace mindspore {
 namespace kernel {
 namespace {
 constexpr auto kMatMul = "MatMul";
+constexpr auto kMatMulExt = "MatMulExt";
 constexpr auto kBatchMatMul = "BatchMatMul";
 constexpr auto kMatMulBiasAdd = "FusedMatMulBiasAdd";
 constexpr auto kMatMulBiasAddRelu = "MatMulBiasAddReluFusion";
@@ -33,34 +34,147 @@ constexpr auto kMatMulBiasAddRelu = "MatMulBiasAddReluFusion";
 using MatMulFuncCreator = std::function<std::shared_ptr<CpuKernelFunc>()>;
 static std::map<std::string, std::vector<std::pair<KernelAttr, MatMulFuncCreator>>> support_list_map = {
   {kMatMul,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-     []() { return std::make_shared<MatMulCpuKernelFunc>(); }},
-    {KernelAttr()
+   {{KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
-       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
        .AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<MatMulCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat32),
+     []() { return std::make_shared<MatMulCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat64),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt8),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt16),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt32),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt64),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeUInt8),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
     {KernelAttr()
        .AddInputAttr(kNumberTypeComplex64)
        .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
        .AddOutputAttr(kNumberTypeComplex64),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
     {KernelAttr()
        .AddInputAttr(kNumberTypeComplex128)
        .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeComplex128),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }}}},
+  {kMatMulExt,
+   {{KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat32),
+     []() { return std::make_shared<MatMulCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat32),
+     []() { return std::make_shared<MatMulCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat64),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt8),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt16),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt32),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt64),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeUInt8),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeComplex64),
+     []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
        .AddOutputAttr(kNumberTypeComplex128),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }}}},
   {kMatMulBiasAdd,
@@ -68,6 +182,8 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, MatMulFuncCreator
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
        .AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<MatMulCpuKernelFunc>(); }}}},
   {kMatMulBiasAddRelu,
@@ -75,37 +191,93 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, MatMulFuncCreator
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
        .AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<MatMulCpuKernelFunc>(); }}}},
   {kBatchMatMul,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+   {{KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat32),
      []() { return std::make_shared<MatMulCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeFloat64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeFloat64),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeInt8)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt8),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeInt16)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt16),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeInt32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt32),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeInt64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeInt64),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeUInt8)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeUInt8),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeUInt16)
+       .AddInputAttr(kNumberTypeUInt16)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeUInt16),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeUInt32)
+       .AddInputAttr(kNumberTypeUInt32)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeUInt32),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
-    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeUInt64)
+       .AddInputAttr(kNumberTypeUInt64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
+       .AddOutputAttr(kNumberTypeUInt64),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
     {KernelAttr()
        .AddInputAttr(kNumberTypeComplex64)
        .AddInputAttr(kNumberTypeComplex64)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
        .AddOutputAttr(kNumberTypeComplex64),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }},
     {KernelAttr()
        .AddInputAttr(kNumberTypeComplex128)
        .AddInputAttr(kNumberTypeComplex128)
+       .AddInputAttr(kNumberTypeBool)
+       .AddInputAttr(kNumberTypeBool)
        .AddOutputAttr(kNumberTypeComplex128),
      []() { return std::make_shared<MatmulDoubleCpuKernelFunc>(); }}}}};
 
@@ -174,6 +346,8 @@ int MatMulCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const 
 
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, MatMul,
                                  []() { return std::make_shared<MatMulCpuKernelMod>(kMatMul); });
+MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, MatMulExt,
+                                 []() { return std::make_shared<MatMulCpuKernelMod>(kMatMulExt); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, BatchMatMul,
                                  []() { return std::make_shared<MatMulCpuKernelMod>(kBatchMatMul); });
 MS_KERNEL_FACTORY_REG_BY_CREATOR(NativeCpuKernelMod, FusedMatMulBiasAdd,

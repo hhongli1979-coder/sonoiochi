@@ -40,6 +40,7 @@ from mindspore.ops.operations.math_ops import Ormqr
 from mindspore.ops.operations.array_ops import MatrixSetDiagV3, Transpose
 from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh, cummax, real, conj, add, cos, cosh,
                                          matrix_exp, sqrt, rsqrt, square, trace)
+from mindspore.ops.auto_generate import gen_pyboost_func
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore import _checkparam as validator
@@ -8981,8 +8982,9 @@ def matmul(input, other):
         raise TypeError("For matmul op, inputs must be all tensors.")
 
     input_rank, other_rank = rank_(input), rank_(other)
+    _matmul = gen_pyboost_func.matmul
+    _batch_matmul = gen_pyboost_func.batch_matmul
     if input_rank == 2 and other_rank == 2:
-        _matmul = _get_cache_prim(P.MatMul)(False, False)
         return _matmul(input, other)
 
     ndim1_orig, ndim2_orig = rank_(input), rank_(other)
@@ -8993,15 +8995,12 @@ def matmul(input, other):
     shape_out = shape_backbone + _infer_shape_rem(shape1_orig, shape2_orig,
                                                   ndim1_orig, ndim2_orig, transpose_b)
 
-    _matmul = _get_cache_prim(P.MatMul)(False, transpose_b)
-    _batch_matmul = _get_cache_prim(P.BatchMatMul)(False, transpose_b)
-
     input = _expand(input, 2)
     other = _expand(other, 2)
     if rank_(other) == 2:
         if rank_(input) > 2:
             input = reshape_(input, (-1, shape1_orig[-1]))
-        res = _matmul(input, other)
+        res = _matmul(input, other, False, transpose_b)
     else:
         # broadcasts input.shape[:-2] with other.shape[:-2]
         ndim_aligned = _max(ndim1_orig, ndim2_orig)
@@ -9010,7 +9009,7 @@ def matmul(input, other):
         shape1_aligned, shape2_aligned = shape_(input), shape_(other)
         input = _broadcast_to(input, shape1_aligned[:-2], shape_backbone, ndim_aligned)
         other = _broadcast_to(other, shape2_aligned[:-2], shape_backbone, ndim_aligned)
-        res = _batch_matmul(input, other)
+        res = _batch_matmul(input, other, False, transpose_b)
 
     return reshape_(res, shape_out)
 

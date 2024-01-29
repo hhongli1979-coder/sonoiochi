@@ -38,6 +38,7 @@ enum class MetaOp : int {
   LogicalAnd,
   LogicalOr,
   MatMul,
+  MatMulExt,
   Mul,
   Neg,
   ReduceMax,
@@ -77,6 +78,7 @@ inline static std::string MetaOpStr[static_cast<int>(MetaOp::MetaOpNum)] = {
   "LogicalAnd",        // MetaOp::LogicalAnd
   "LogicalOr",         // MetaOp::LogicalOr
   "MatMul",            // MetaOp::MatMul
+  "MatMulExt",         // MetaOp::MatMulExt
   "Mul",               // MetaOp::Mul
   "Neg",               // MetaOp::Neg
   "ReduceMax",         // MetaOp::ReduceMax
