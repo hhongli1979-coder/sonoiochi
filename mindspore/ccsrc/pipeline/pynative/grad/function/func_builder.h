@@ -17,19 +17,22 @@
 #ifndef MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_FUNCTION_FUNC_BUILDER_H_
 #define MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_FUNCTION_FUNC_BUILDER_H_
 
+#include <utility>
+#include <vector>
+#include <string>
+#include <memory>
 #include "utils/hash_map.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 
-namespace mindspore::pynative {
+namespace mindspore::pynative::autograd {
 using NodePtr = expander::NodePtr;
 using NodePtrList = expander::NodePtrList;
 using BpropBuilder = expander::bprop::BpropBuilder;
 
 class FuncBuilder : public BpropBuilder {
  public:
-  FuncBuilder(const std::string &name, const std::string &device_target,
-              const expander::ExpanderInferPtr &infer = nullptr)
-      : BpropBuilder(name, infer), device_target_(device_target) {}
+  FuncBuilder(const std::string &name, std::string device_target, const expander::ExpanderInferPtr &infer = nullptr)
+      : BpropBuilder(name, infer), device_target_(std::move(device_target)) {}
   ~FuncBuilder() override = default;
   NodePtr EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) override;
   NodePtr EmitValue(const ValuePtr &value) override;
@@ -58,6 +61,6 @@ class FuncBuilder : public BpropBuilder {
   std::string device_target_;
 };
 using FuncBuilderPtr = std::shared_ptr<FuncBuilder>;
-}  // namespace mindspore::pynative
+}  // namespace mindspore::pynative::autograd
 
 #endif  // MINDSPORE_CCSRC_PIPELINE_PYNATIVE_GRAD_FUNCTION_FUNC_BUILDER_H_
