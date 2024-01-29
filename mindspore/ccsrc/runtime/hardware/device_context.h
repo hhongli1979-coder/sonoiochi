@@ -202,6 +202,8 @@ class BACKEND_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
+  virtual DeviceStoragePtr CreateDeviceStorage(size_t) const { MS_LOG(EXCEPTION) << "Not impl"; }
+
   // Create a stream with assigning a stream id, the assigned stream id will be written to the parameter '*stream_id'.
   virtual bool CreateStream(size_t *stream_id) const {
     MS_LOG(WARNING) << "Unimplemented interface: 'CreateStream'.";

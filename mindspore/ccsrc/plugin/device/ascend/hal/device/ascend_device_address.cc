@@ -1089,6 +1089,27 @@ bool AscendDeviceAddress::LoadMemToHost(const std::string &tensor_name, int exec
   return ret;
 }
 #endif
+
+AscendDeviceStorage::~AscendDeviceStorage() { AscendMemoryPool::GetInstance().FreeTensorMem(static_cast<uint8_t *>(ptr_)); }
+
+void AscendDeviceStorage::AllocateMemory() {
+  MS_EXCEPTION_IF_NULL(device_context_);
+  ptr_ = device_context_->device_res_manager_->AllocateMemory(size_);
+}
+
+void AscendDeviceStorage::SyncHostToDevice(size_t size, const void *host_ptr) {
+  auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
+  if (rtMemcpyAsync(ptr_, size, host_ptr, size, RT_MEMCPY_HOST_TO_DEVICE_EX, stream) != RT_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "copy failed";
+  }
+}
+
+void AscendDeviceStorage::SyncDeviceToHost(size_t size, void *host_ptr) {
+  AscendStreamMng::GetInstance().SyncStream(kDefaultStreamIndex);
+  if (aclrtMemcpy(host_ptr, size, ptr_, size, ACL_MEMCPY_DEVICE_TO_HOST) != ACL_ERROR_NONE) {
+    MS_LOG(EXCEPTION) << "copy failed";
+  }
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

@@ -67,6 +67,8 @@ class GeDeviceResManager : public DeviceResManager {
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
 
+  DeviceStoragePtr CreateDeviceStorage(size_t size) const override;
+
   static void CreateSessionAndGraphRunner();
 
   bool LoadCollectiveCommLib() override {

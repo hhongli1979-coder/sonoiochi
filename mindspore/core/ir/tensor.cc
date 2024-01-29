@@ -1066,6 +1066,16 @@ std::string Tensor::ToStringRepr() const {
 }
 
 void Tensor::data_sync(bool need_wait) const {
+  // TEST
+  if (device_storage_ != nullptr) {
+    std::vector<size_t> shape_tmp;
+    (void)std::transform(shape().begin(), shape().end(), std::back_inserter(shape_tmp), LongToSize);
+    auto size = abstract::ShapeSize(shape_tmp) * abstract::TypeIdSize(data_type());
+
+    device_storage_->SyncDeviceToHost(size, data_c());
+    return;
+  }
+
   if (need_wait) {
     device_sync_ = device_address();
     ExecuteLazyTask();

@@ -804,6 +804,9 @@ class MS_CORE_API Tensor : public MetaTensor {
 
   const int64_t storage_offset() const;
 
+  void set_device_storage(const DeviceStoragePtr &device_storage) { device_storage_ = device_storage; }
+  const DeviceStoragePtr &device_storage() const { return device_storage_; }
+
  private:
   void ExecuteLazyTask() const;
 
@@ -821,6 +824,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   bool graph_output_{false};
   bool updated_by_device_{false};
   mutable DeviceSyncPtr device_sync_{nullptr};
+  DeviceStoragePtr device_storage_{nullptr};
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};

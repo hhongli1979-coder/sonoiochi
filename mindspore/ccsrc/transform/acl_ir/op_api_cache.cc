@@ -117,7 +117,7 @@ void GatherInfo(const mindspore::tensor::TensorPtr &tensor) {
 
   // storage shape(current hasn't special format)
 
-  add_tensor_addr_to_cached_list_func(tensor->device_address()->GetMutablePtr());
+  add_tensor_addr_to_cached_list_func(tensor->device_storage()->ptr());
 }
 
 void GatherInfo(const std::optional<TensorPtr> &tensor) {

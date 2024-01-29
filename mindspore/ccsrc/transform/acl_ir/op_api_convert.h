@@ -331,6 +331,38 @@ inline std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vect
   }
 }
 
+inline std::tuple<std::vector<int64_t>, std::vector<int64_t>, int64_t, std::vector<int64_t>> GetViewShapeAndStride(
+  const tensor::TensorPtr &tensor, const DeviceStoragePtr &device_storage) {
+  MS_EXCEPTION_IF_NULL(tensor);
+
+  const auto &storage_info = tensor->storage_info();
+  // Get dev shape
+  auto get_dev_shape = [device_storage, tensor](const std::string &tensor_format, const auto &tensor_shape) {
+    if (transform::AclHelper::CheckDefaultSupportFormat(tensor_format)) {
+      return tensor_shape;
+    }
+    int64_t groups = 1;
+    return trans::TransShapeToDevice(tensor_shape, tensor_format, tensor->data_type(), groups);
+  };
+
+  const auto &tensor_shape = tensor->shape();
+  const auto &tensor_format = kOpFormat_DEFAULT;
+  if (storage_info == nullptr) {
+    const auto &dev_shape = get_dev_shape(tensor_format, tensor_shape);
+
+    // Get contiguous strides
+    std::vector<int64_t> strides(tensor_shape.size(), 1);
+    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
+      strides[i] = tensor_shape[i + 1] * strides[i + 1];
+    }
+
+    return std::make_tuple(tensor_shape, strides, 0, dev_shape);
+  } else {
+    const auto &dev_shape = get_dev_shape(tensor_format, storage_info->ori_shape);
+    return std::make_tuple(tensor_shape, storage_info->strides, storage_info->storage_offset, dev_shape);
+  }
+}
+
 inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
@@ -354,14 +386,11 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
       format = ACL_FORMAT_ND;
   }
   auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
-  auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-  if (device_address->GetMutablePtr() == nullptr) {
-    MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
-                      << tensor->ToString();
-  }
-  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
+  const auto &device_storage = tensor->device_storage();
+
+  auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_storage);
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
-                                    ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
+                                    ori_dev_shape.data(), ori_dev_shape.size(), device_storage->ptr());
   return acl_tensor;
 }
 
