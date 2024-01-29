@@ -65,6 +65,10 @@ int AnfTransformForGe::RunGeFusionPass(const FuncGraphPtr &old_graph, const std:
       find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttention") != plugin_custom_ops.end()) {
     MS_LOG(INFO) << "using FlashAttention";
     fusions.push_back(std::make_shared<opt::FlashAttentionFusion>());
+  }
+  if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+      find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttentionAntiquant") != plugin_custom_ops.end()) {
+    MS_LOG(INFO) << "using FlashAttentionAntiquant";
     fusions.push_back(std::make_shared<opt::FlashAttentionAntiquantFusion>());
   }
   if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
