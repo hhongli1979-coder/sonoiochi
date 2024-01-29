@@ -418,7 +418,6 @@ bool IsObjectTypeStrictlyMatched(const std::vector<TypeId> &object_dtypes,
 std::pair<bool, KernelAttr> PyBoostUtils::SelectKernel(const std::vector<AbstractBasePtr> &inputs_abs,
                                                        const AbstractBasePtr &outputs_abs,
                                                        DeviceContext *device_context, const std::string &op_name) {
-  // only support CPU
   const auto &kernel_mod = device_context->GetKernelExecutor(false)->CreateKernelMod(op_name);
   const auto &support_list = kernel_mod->GetOpSupport();
   const auto &inputs_object_dtypes = GetTypeFromAbstractBase(inputs_abs);
@@ -430,9 +429,10 @@ std::pair<bool, KernelAttr> PyBoostUtils::SelectKernel(const std::vector<Abstrac
         IsObjectTypeStrictlyMatched(output_object_dtypes, output_data_types)) {
       return std::make_pair(true, cur_kernel_attr);
     }
-
+    // only support CPU
     if (IsObjectTypeWeaklyMatched(inputs_object_dtypes, input_data_types) &&
-        IsObjectTypeWeaklyMatched(output_object_dtypes, output_data_types)) {
+        IsObjectTypeWeaklyMatched(output_object_dtypes, output_data_types) &&
+        device_context->device_context_key().device_name_ == "CPU") {
       return std::make_pair(false, cur_kernel_attr);
     }
   }
