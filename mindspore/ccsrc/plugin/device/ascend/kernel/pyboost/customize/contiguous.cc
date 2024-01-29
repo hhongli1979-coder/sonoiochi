@@ -27,15 +27,18 @@ tensor::TensorPtr ContiguousAscendCustomize(const std::shared_ptr<OpRunner> &op,
   MS_EXCEPTION_IF_NULL(input_tensor);
 
   auto old_storage_info = input_tensor->storage_info();
-  if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
+  if (old_storage_info == nullptr) {
     // tensor is contiguous, no need contiguous
+    auto input_abs = input_tensor->ToAbstract();
+    op->set_input_abs({input_abs});
     op->set_outputs({input_tensor});
-    op->set_output_abs(input_tensor->ToAbstract());
+    op->set_output_abs(input_abs);
     return input_tensor;
   }
 
   auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
   auto output_tensor = copy_op->Call(input_tensor);
+  op->set_input_abs(copy_op->input_abs());
   op->set_outputs(copy_op->outputs());
   op->set_output_abs(copy_op->output_abs());
   return output_tensor;

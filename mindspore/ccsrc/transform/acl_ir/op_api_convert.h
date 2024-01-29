@@ -242,15 +242,25 @@ inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
 
   // Create strides.
   auto strides = shape;
-  if (!strides.empty()) {
-    strides.erase(strides.begin());
+  auto storage_info = tensor->tensor_storage_info();
+  auto storage_shape = shape;
+  int64_t offset = 0;
+  if (storage_info == nullptr) {
+    strides = shape;
+    if (!strides.empty()) {
+      strides.erase(strides.begin());
+    }
+    strides.push_back(1);
+    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
+      strides[i] = strides[i] * strides[i + 1];
+    }
+  } else {
+    strides = storage_info->strides;
+    storage_shape = storage_info->ori_shape;
+    offset = SizeToLong(storage_info->storage_offset);
   }
-  strides.push_back(1);
-  for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-    strides[i] = strides[i] * strides[i + 1];
-  }
-  auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                    shape_size, tensor->device_ptr());
+  auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), offset, format,
+                                    storage_shape.data(), storage_shape.size(), tensor->device_ptr());
   return acl_tensor;
 }
 

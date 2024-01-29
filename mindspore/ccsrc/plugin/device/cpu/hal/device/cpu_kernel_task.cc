@@ -40,7 +40,7 @@ bool CpuContiguousKernelTask::RunWithRet() {
 
   const auto &input_address = context_->GetInputAddr(0);
   const auto &output_address = context_->GetOutputAddr(0);
-  const auto &input_storage_info = context_->GetInputStorage(0);
+  const auto &input_storage_info = context_->GetInputAddr(0)->GetTensorStorageInfo();
 
   auto input = MallocMemoryForDeviceAddress(input_address, device_context);
   auto output = MallocMemoryForDeviceAddress(output_address, device_context);
@@ -64,8 +64,8 @@ bool CpuCopyWithSliceKernelTask::RunWithRet() {
   const auto &dst_device_address = context_->GetInputAddr(0);
   const auto &src_device_address = context_->GetInputAddr(1);
 
-  const auto &dst_storage_info = context_->GetInputStorage(0);
-  const auto &src_storage_info = context_->GetInputStorage(1);
+  const auto &dst_storage_info = context_->GetInputAddr(0)->GetTensorStorageInfo();
+  const auto &src_storage_info = context_->GetInputAddr(1)->GetTensorStorageInfo();
 
   auto dst_addr = MallocMemoryForDeviceAddress(dst_device_address, device_context);
   auto src_addr = MallocMemoryForDeviceAddress(src_device_address, device_context);

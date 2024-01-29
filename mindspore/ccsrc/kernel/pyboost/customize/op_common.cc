@@ -29,7 +29,6 @@ tensor::TensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, const T
   op->set_input_abs({input_abs});
   op->set_output_abs(output_abs);
 
-  auto input_storage_info = input_tensor->storage_info();
   std::vector<tensor::TensorPtr> outputs;
   PyBoostUtils::CreateOutputTensor(output_abs, &outputs);
   op->set_outputs(outputs);
@@ -40,37 +39,37 @@ tensor::TensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, const T
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->outputs());
 
   // Async
-  PyBoostUtils::DispatchRun(
-    std::make_shared<pynative::PyBoostDeviceTask>([op, input_tensor, input_storage_info, stream]() {
-      auto device_context = op->device_context();
-      const auto &outputs = op->outputs();
+  PyBoostUtils::DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>([op, input_tensor, stream]() {
+    auto device_context = op->device_context();
+    const auto &outputs = op->outputs();
 
-      // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    // Malloc for input tensors
+    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+    // Malloc for output tensors
+    PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
-      if (input_storage_info == nullptr) {
-        op->set_primitive(prim::kPrimTensorMove);
-        // Get inputs kernel tensors, the not-tensor value will malloc here
-        const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->input_abs(), input_tensor);
-        // Get outputs kernel tensors
-        const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, {op->output_abs()}, outputs);
+    const auto &input_device_sync = input_tensor->device_address();
+    MS_EXCEPTION_IF_NULL(input_device_sync);
+    if (input_device_sync->GetTensorStorageInfo() == nullptr) {
+      op->set_primitive(prim::kPrimTensorMove);
+      // Get inputs kernel tensors, the not-tensor value will malloc here
+      const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op->input_abs(), input_tensor);
+      // Get outputs kernel tensors
+      const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, {op->output_abs()}, outputs);
 
-        PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info,
-                                   stream);
-      } else {
-        const auto &input_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
-        const auto &output_address = std::dynamic_pointer_cast<device::DeviceAddress>(op->output(0)->device_address());
-        if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(pynative::KernelTaskType::kCONTIGUOUS_TASK,
-                                                                         {input_address}, {input_storage_info},
-                                                                         {output_address}, op->stream_id())) {
-          MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << pynative::KernelTaskType::kCONTIGUOUS_TASK;
-        }
+      PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info,
+                                 stream);
+    } else {
+      const auto &input_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
+      const auto &output_address = std::dynamic_pointer_cast<device::DeviceAddress>(op->output(0)->device_address());
+      if (!device_context->GetKernelExecutor(false)->ExecuteKernelTask(
+            pynative::KernelTaskType::kCONTIGUOUS_TASK, {input_address}, {output_address}, op->stream_id())) {
+        MS_LOG(EXCEPTION) << "ExecuteKernelTask failed, task_type:" << pynative::KernelTaskType::kCONTIGUOUS_TASK;
       }
+    }
 
-      MS_LOG(DEBUG) << "Launch end";
-    }));
+    MS_LOG(DEBUG) << "Launch end";
+  }));
   return op->output(0);
 }  // namespace pyboost
 }  // namespace pyboost
