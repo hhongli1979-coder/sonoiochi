@@ -127,7 +127,7 @@ def equal_net(x_shape, y_shape, dtype):
     x = np.random.randn(*x_shape).astype(dtype)
     y = np.random.randn(*y_shape).astype(dtype)
 
-    net = EuqalNet()
+    net = equal_net()
     output = net(Tensor(x), Tensor(y))
     expected = x == y
 
