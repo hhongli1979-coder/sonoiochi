@@ -208,6 +208,10 @@ std::unique_ptr<ITensorSummary> GetSummaryPtr(const std::shared_ptr<TensorData> 
       return std::make_unique<TensorSummary<bool>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements,
                                                    prev_num_elements);
     }
+    case DbgDataType::DT_BFLOAT16: {
+      return std::make_unique<TensorSummary<bfloat16>>(tensor->GetDataPtr(), previous_tensor_ptr, num_elements,
+                                                       prev_num_elements);
+    }
     default:
       MS_LOG(INFO) << "Unsupported tensor type";
       // return a null pointer

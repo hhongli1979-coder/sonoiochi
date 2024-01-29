@@ -438,4 +438,5 @@ template class TensorSummary<float16>;
 template class TensorSummary<float>;
 template class TensorSummary<double>;
 template class TensorSummary<bool>;
+template class TensorSummary<bfloat16>;
 }  // namespace mindspore
