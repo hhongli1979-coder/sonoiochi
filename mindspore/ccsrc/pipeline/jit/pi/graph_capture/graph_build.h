@@ -220,18 +220,18 @@ class GraphBuilder {
   bool DoCellAccess(const Instr &instr);
   bool DoGlobalAccess(const Instr &instr);
   bool DoAttrAccess(const Instr &instr);
-  bool DoGetItem(const Instr &instr);
+  virtual bool DoGetItem(const Instr &instr);
   bool DoItemAccess(const Instr &instr);
   bool DoStackOp(const Instr &instr);
   bool DoLoadConst(const Instr &instr);
   bool DoListToTuple(const Instr &instr);
   bool DoGetIter(const Instr &instr);
   bool DoMakeFunction(const Instr &instr);
-  bool DoUnary(const Instr &instr);
-  bool DoBinary(const Instr &instr);
-  bool DoBinaryMul(const Instr &instr);
-  bool DoCompare(const Instr &instr);
-  bool DoBuildOp(const Instr &instr);
+  virtual bool DoUnary(const Instr &instr);
+  virtual bool DoBinary(const Instr &instr);
+  virtual bool DoBinaryMul(const Instr &instr);
+  virtual bool DoCompare(const Instr &instr);
+  virtual bool DoBuildOp(const Instr &instr);
   bool DoMergeOp(const Instr &instr);
   bool DoFormatValue(const Instr &instr);
   bool DoImport(const Instr &instr);
@@ -260,6 +260,18 @@ class MindGraphBuilder : public GraphBuilder {
   StopTraceReason BuildSubGraph(CallNode *call_node, int depth, const py::object &func,
                                 const GraphBuilderPtr &subgraph);
   py::object ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason);
+
+ protected:
+  bool DoGetItem(const Instr &instr) override;
+  bool DoUnary(const Instr &instr) override;
+  bool DoBinary(const Instr &instr) override;
+  bool DoBinaryMul(const Instr &instr) override;
+  bool DoCompare(const Instr &instr) override;
+  bool DoBuildOp(const Instr &instr) override;
+
+ private:
+  AObject *HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p, bool is_compare);
+  AObject *HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p);
 };
 }  // namespace pijit
 }  // namespace mindspore
