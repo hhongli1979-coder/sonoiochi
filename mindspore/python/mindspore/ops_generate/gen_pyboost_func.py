@@ -182,10 +182,6 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
         get_cube_math_type = ''
         real_output = ', ' + converter.op_outputs
         proto_operator_name = op_proto.operator_name
-        if op_name_str.endswith('Ext'):
-            op_name_str = op_name_str[:-3]
-        if operator_name.endswith('ext'):
-            operator_name = operator_name[:-4]
         if is_ascend and op_proto.ascend != 'default':
             call_impl = cus_tpl.replace(call_args=converter.call_args,
                                         return_values=converter.call_func_outputs,
@@ -387,11 +383,7 @@ def convert_op_name(op_proto):
     Convert operator_name and op_name.
     """
     operator_name = op_proto.operator_name
-    if operator_name.endswith('ext'):
-        operator_name = operator_name[:-4]
     op_name_str = op_proto.class_name
-    if op_proto.class_name.endswith('Ext'):
-        op_name_str = op_proto.class_name[:-3]
     return operator_name, op_name_str
 
 
@@ -540,11 +532,7 @@ def generate_pyboost_grad_functions(work_path, yaml_data):
         if not op_proto.is_pyboost:
             continue
         operator_name = op_proto.operator_name
-        if operator_name.endswith('ext'):
-            operator_name = operator_name[:-4]
         op_name_str = op_proto.class_name
-        if op_proto.class_name.endswith('Ext'):
-            op_name_str = op_proto.class_name[:-3]
         op_args_str = [op_arg.arg_name for op_arg in op_proto.op_args]
         convert_value_type_str = convert_value_type(op_proto)
 
@@ -667,8 +655,6 @@ class OpTemplateConverter:
         :return: functional_name
         """
         functional_name = name
-        if functional_name.endswith('ext'):
-            functional_name = functional_name[:-4]
         return functional_name
 
     @staticmethod
@@ -701,8 +687,6 @@ class OpTemplateConverter:
         :return: op_name
         """
         op_name = name
-        if op_name.endswith('Ext'):
-            op_name = op_name[:-3]
         return op_name
 
     @staticmethod
@@ -821,8 +805,6 @@ def gen_pyboost_inner_prim(work_path, op_yaml_data):
             item = func_def.get("name")
             if item is not None:
                 func_impl_name = item
-        if func_impl_name.endswith("_ext"):
-            func_impl_name = func_impl_name[:-4]
         if func_impl_name.endswith("_"):
             func_impl_name = func_impl_name[:-1]
         gen_header += template.PYBOOST_PY_FUNC_IMPORT_HEADEAR.replace(class_name=op_proto.class_name)
@@ -871,8 +853,6 @@ def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
             item = func_def.get("name")
             if item is not None:
                 func_name = item
-        if func_name.endswith("_ext"):
-            func_name = func_name[:-4]
         func_impl_name = func_name
         if func_name.endswith("_"):
             func_impl_name = func_name[:-1]

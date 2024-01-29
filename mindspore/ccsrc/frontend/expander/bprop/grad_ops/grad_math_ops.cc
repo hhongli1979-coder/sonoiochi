@@ -402,6 +402,30 @@ REG_BPROP_BUILDER("Add").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   return BinopGradCommon(ib, x, y, dout, dout);
 });
 
+REG_BPROP_BUILDER("AddExt").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto alpha_tensor = ib->ScalarToTensor(alpha);
+  auto dout = ib->GetInput(kIndex4);
+  std::vector<NodePtr> vector = BinopGradCommon(ib, x, y, dout, dout);
+  vector.emplace_back(alpha);
+  vector[1] = ib->Mul(vector[1], alpha_tensor);
+  return vector;
+});
+
+REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto alpha_tensor = ib->ScalarToTensor(alpha);
+  auto dout = ib->GetInput(kIndex4);
+  std::vector<NodePtr> vector = BinopGradCommon(ib, x, y, dout, ib->Emit(kNegOpName, {dout}));
+  vector.emplace_back(alpha);
+  vector[1] = ib->Mul(vector[1], alpha_tensor);
+  return vector;
+});
+
 REG_BPROP_BUILDER("Mul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);

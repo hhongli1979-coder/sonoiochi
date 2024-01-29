@@ -258,13 +258,23 @@ void Invert(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, siz
 template <typename T, typename S>
 void Gelu(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
-    auto factor_a = static_cast<T>(0.7978845608);
-    auto factor_b = static_cast<T>(0.044715);
-    for (size_t i = start; i < end; i++) {
-      T x = in[i];
-      auto double_x = static_cast<T>(x);
-      T tanh_res = static_cast<T>(std::tanh(factor_a * (double_x + factor_b * double_x * double_x * double_x)));
-      out[i] = x * (static_cast<T>(1.0) + tanh_res) / static_cast<T>(2.0);
+    if constexpr (std::is_same_v<T, float16>) {
+      auto factor_a = static_cast<float>(0.7978845608);
+      auto factor_b = static_cast<float>(0.044715);
+      for (size_t i = start; i < end; i++) {
+        float x = static_cast<float>(in[i]);
+        float tanh_res = std::tanh(factor_a * (x + factor_b * x * x * x));
+        out[i] = static_cast<T>(x * (1.0 + tanh_res) / 2.0);
+      }
+    } else {
+      auto factor_a = static_cast<T>(0.7978845608);
+      auto factor_b = static_cast<T>(0.044715);
+      for (size_t i = start; i < end; i++) {
+        T x = in[i];
+        auto double_x = static_cast<T>(x);
+        T tanh_res = static_cast<T>(std::tanh(factor_a * (double_x + factor_b * double_x * double_x * double_x)));
+        out[i] = x * (static_cast<T>(1.0) + tanh_res) / static_cast<T>(2.0);
+      }
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -893,6 +903,7 @@ void ArithmeticSelfCpuKernelFuncFloat16<T, S>::LaunchKernel(const std::vector<Ke
       {prim::kPrimSign->name(), Sign<T, S>},       {prim::kPrimRint->name(), Rint<T, S>},
       {prim::kPrimAtan->name(), Atan<T, S>},       {prim::kPrimSqrt->name(), Sqrt<T, S>},
       {prim::kPrimSigmoid->name(), Sigmoid<T, S>}, {prim::kPrimLog->name(), Log<T, S>},
+      {prim::kPrimGeLU->name(), Gelu<T, S>},
     };
   const auto func_pair = arithmeticSelfFuncMap.find(this->kernel_name_);
   if (arithmeticSelfFuncMap.find(this->kernel_name_) == arithmeticSelfFuncMap.end()) {
@@ -1073,7 +1084,9 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
      &CreateArithSelfFuncCommon<uint64_t, uint64_t>}}},
   {kGeLU,
-   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &CreateArithSelfFuncFloat16<float16, float16>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &CreateArithSelfFuncCommon<float, float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
      &CreateArithSelfFuncCommon<double, double>}}},

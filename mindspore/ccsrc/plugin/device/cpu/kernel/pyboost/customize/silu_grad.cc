@@ -20,7 +20,7 @@
 #include "plugin/device/cpu/kernel/pyboost/auto_generate/sigmoid.h"
 #include "plugin/device/cpu/kernel/pyboost/auto_generate/sigmoid_grad.h"
 #include "plugin/device/cpu/kernel/pyboost/auto_generate/mul.h"
-#include "plugin/device/cpu/kernel/pyboost/auto_generate/add.h"
+#include "plugin/device/cpu/kernel/pyboost/auto_generate/add_ext.h"
 #include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
@@ -38,14 +38,15 @@ OpPtr SiLUGradCPUCall(const device::DeviceContext *device_context, const TensorP
   mul_b->set_primitive(prim::kPrimMul);
   const auto &sigmoid_grad = CREATE_PYBOOST_OP(SigmoidGrad, device_context->device_context_key_.device_name_);
   sigmoid_grad->set_primitive(prim::kPrimSigmoidGrad);
-  const auto &add = CREATE_PYBOOST_OP(Add, device_context->device_context_key_.device_name_);
-  add->set_primitive(prim::kPrimAdd);
+  const auto &add = CREATE_PYBOOST_OP(AddExt, device_context->device_context_key_.device_name_);
+  add->set_primitive(prim::kPrimAddExt);
+  auto alpha = std::make_shared<FP32Imm>(1.0);
 
   const auto &sigmoid_tensor = sigmoid->Call(x_tensor);
   const auto &bc_dx = mul_a->Call(x_tensor, dout_tensor);
   const auto &bc_dy = mul_b->Call(sigmoid_tensor, dout_tensor);
   const auto &dx = sigmoid_grad->Call(sigmoid_tensor, bc_dx);
-  add->Call(dx, bc_dy);
+  add->Call(dx, bc_dy, alpha);
   MS_LOG(DEBUG) << "Launch end";
   return add;
 }
