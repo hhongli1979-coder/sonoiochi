@@ -74,6 +74,7 @@ uint32_t GammaKernel::DoCompute() {
   // get random generator seed
   if (seed_ == nullptr || seed2_ == nullptr) {
     KERNEL_LOG_ERROR("seed and seed2 cannot be null.");
+    free(tmp_out);
     return kAicpuKernelStateFailed;
   }
   uint64_t rng_seed = random::GetRNG(seed_, seed2_);
