@@ -26,6 +26,7 @@
 #include "kernel/pyboost/op_runner.h"
 #include "kernel/pyboost/op_register.h"
 #include "pipeline/pynative/forward/forward_task.h"
+#include "pipeline/pynative/grad/function/func_builder.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "include/common/utils/primfunc_utils.h"
 
@@ -186,6 +187,8 @@ struct AutoGrad {
   static bool NeedGrad(const std::vector<ValuePtr> &input_values);
   static bool IsZerosLikeNode(const AnfNodePtr &node);
   static ValuePtr GetFakeZeroTensor();
+  static ValuePtr BuildSpecialValueGrad(const ValuePtr &value, const tensor::TensorPtr &grad,
+                                        autograd::FuncBuilder *func_builder, const SpecialType &type);
   static AnfNodePtr BuildSpecialNode(const KernelGraphPtr &tape, const ValuePtr &value,
                                      const abstract::AbstractBasePtr &abs, const SpecialType &type);
   static AnfNodePtr BuildSparseTensorNode(const KernelGraphPtr &tape, const ValuePtr &sparse_value,

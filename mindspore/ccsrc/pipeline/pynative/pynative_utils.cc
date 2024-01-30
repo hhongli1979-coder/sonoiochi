@@ -1774,6 +1774,29 @@ ValueNodePtr GetSparseTensorShapeNode(const ShapeVector &shape) {
   value_shape->set_abstract(abs_shape);
   return value_shape;
 }
+
+ValuePtr WrapCOOTensor(const ValuePtr &coo_out, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(coo_out);
+  auto coo_tensor = coo_out->cast<tensor::COOTensorPtr>();
+  MS_EXCEPTION_IF_NULL(coo_tensor);
+  auto value_tensor = value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(value_tensor);
+  auto indices_tensor = coo_tensor->GetIndices();
+  auto shape_vector = coo_tensor->shape();
+  return std::make_shared<tensor::COOTensor>(indices_tensor, value_tensor, shape_vector);
+}
+
+ValuePtr WrapCSRTensor(const ValuePtr &csr_out, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(csr_out);
+  auto csr_tensor = csr_out->cast<tensor::CSRTensorPtr>();
+  MS_EXCEPTION_IF_NULL(csr_tensor);
+  auto value_tensor = value->cast<tensor::TensorPtr>();
+  MS_EXCEPTION_IF_NULL(value_tensor);
+  auto indptr_tensor = csr_tensor->GetIndptr();
+  auto indices_tensor = csr_tensor->GetIndices();
+  auto shape_vector = csr_tensor->shape();
+  return std::make_shared<tensor::CSRTensor>(indptr_tensor, indices_tensor, value_tensor, shape_vector);
+}
 }  // namespace
 
 bool AutoGrad::IsPrimNeedGrad(const PrimitivePtr &prim) {
@@ -1828,6 +1851,38 @@ bool AutoGrad::IsZerosLikeNode(const AnfNodePtr &node) {
 ValuePtr AutoGrad::GetFakeZeroTensor() {
   static ValuePtr fake_v = std::make_shared<tensor::Tensor>(0);
   return fake_v;
+}
+
+ValuePtr AutoGrad::BuildSpecialValueGrad(const ValuePtr &value, const tensor::TensorPtr &grad,
+                                         autograd::FuncBuilder *func_builder, const SpecialType &type) {
+  MS_EXCEPTION_IF_NULL(value);
+  if (grad != nullptr) {
+    return grad;
+  }
+  if (value->isa<tensor::Tensor>()) {
+    return (type == SpecialType::kZerosLikeType ? func_builder->Zeros(value) : func_builder->Ones(value));
+  } else if (value->isa<ValueSequence>()) {
+    ValuePtr zero_value = nullptr;
+    auto v_seq = value->cast<ValueSequencePtr>();
+    ValuePtrList v_list;
+    for (const auto &item : v_seq->value()) {
+      (void)v_list.emplace_back(BuildSpecialValueGrad(item, grad, func_builder, type));
+    }
+    return std::make_shared<ValueTuple>(v_list);
+  } else if (value->isa<Scalar>()) {
+    auto fake_tensor = std::make_shared<tensor::Tensor>(0, value->type());
+    return BuildSpecialValueGrad(fake_tensor, grad, func_builder, type);
+  } else if (value->isa<tensor::CSRTensor>()) {
+    auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
+    return WrapCSRTensor(csr_tensor, BuildSpecialValueGrad(csr_tensor->GetValues(), grad, func_builder, type));
+  } else if (value->isa<tensor::COOTensor>()) {
+    auto coo_tensor = value->cast<tensor::COOTensorPtr>();
+    return WrapCOOTensor(coo_tensor, BuildSpecialValueGrad(coo_tensor->GetValues(), grad, func_builder, type));
+  } else {
+    MS_LOG(INFO) << "For value " << value->ToString() << ", the type is not tensor or scalar";
+    auto fake_tensor = std::make_shared<tensor::Tensor>(0, value->type());
+    return BuildSpecialValueGrad(fake_tensor, grad, func_builder, type);
+  }
 }
 
 AnfNodePtr AutoGrad::BuildSpecialNode(const KernelGraphPtr &tape, const ValuePtr &value,

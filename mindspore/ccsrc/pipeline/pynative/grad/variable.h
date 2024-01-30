@@ -82,7 +82,7 @@ class BackwardNode {
   virtual TensorPtrList PostProcess(const ValuePtrList &gradient_value);
 
   // Update nullptr grad.
-  TensorPtrList LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter, const ValuePtr &output);
+  TensorPtrList LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *func_builder, const ValuePtr &output);
 
   /// \brief The PostProcess function is used to represent this node's inputs, which can
   /// backpropagation gradients.
