@@ -157,46 +157,6 @@ std::string PrintGradients(const tensor::TensorPtrList &gradients) {
   return "";
 }
 
-ValuePtr WrapCOOTensor(const ValuePtr &coo_out, const ValuePtr &value) {
-  MS_EXCEPTION_IF_NULL(coo_out);
-  auto coo_tensor = coo_out->cast<tensor::COOTensorPtr>();
-  MS_EXCEPTION_IF_NULL(coo_tensor);
-  auto value_tensor = value->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(value_tensor);
-  auto indices_tensor = coo_tensor->GetIndices();
-  auto shape_vector = coo_tensor->shape();
-  return std::make_shared<tensor::COOTensor>(indices_tensor, value_tensor, shape_vector);
-}
-
-ValuePtr WrapCSRTensor(const ValuePtr &csr_out, const ValuePtr &value) {
-  MS_EXCEPTION_IF_NULL(csr_out);
-  auto csr_tensor = csr_out->cast<tensor::CSRTensorPtr>();
-  MS_EXCEPTION_IF_NULL(csr_tensor);
-  auto value_tensor = value->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(value_tensor);
-  auto indptr_tensor = csr_tensor->GetIndptr();
-  auto indices_tensor = csr_tensor->GetIndices();
-  auto shape_vector = csr_tensor->shape();
-  return std::make_shared<tensor::CSRTensor>(indptr_tensor, indices_tensor, value_tensor, shape_vector);
-}
-
-ValuePtr BuildSpecialGrad(const ValuePtr &value, const tensor::TensorPtr &grad, const FuncBuilderPtr &func_impl) {
-  if (value->isa<tensor::Tensor>()) {
-    if (grad != nullptr) {
-      return grad;
-    }
-    return func_impl->Zeros(value);
-  } else if (value->isa<tensor::CSRTensor>()) {
-    auto csr_tensor = value->cast<tensor::CSRTensorPtr>();
-    return WrapCSRTensor(csr_tensor, BuildSpecialGrad(csr_tensor->GetValues(), grad, func_impl));
-  } else if (value->isa<tensor::COOTensor>()) {
-    auto coo_tensor = value->cast<tensor::COOTensorPtr>();
-    return WrapCOOTensor(coo_tensor, BuildSpecialGrad(coo_tensor->GetValues(), grad, func_impl));
-  } else {
-    MS_LOG(EXCEPTION) << "The value type not support grad: " << value->ToString();
-  }
-}
-
 void SetFlattenTensorGradMetaData(const ValuePtrList &flatten_outs, const VariablePtr &variable) {
   for (size_t i = 0; i < flatten_outs.size(); ++i) {
     if (flatten_outs[i]->isa<tensor::Tensor>()) {
@@ -211,6 +171,11 @@ void SetFlattenTensorGradMetaData(const ValuePtrList &flatten_outs, const Variab
       auto_grad_meta_data->set_output_index(i);
     }
   }
+}
+
+bool IsValidTensorInput(const ValuePtr &v) {
+  MS_EXCEPTION_IF_NULL(v);
+  return v->isa<tensor::Tensor>() || v->isa<tensor::MetaSparseTensor>();
 }
 }  // namespace
 
@@ -391,7 +356,6 @@ void FuncGrad::UpdateOutputNodeOfTopCell(const ValuePtr &sens_out) {
 }
 
 void FuncGrad::BuildForwardLastNode(const ValuePtr &sens_gradient) {
-  MS_LOG(DEBUG) << "Process last node info " << PyNativeAlgo::Common::GetIdByValue(sens_value_);
   ValuePtrList root_gradient_value;
   if (sens_gradient == nullptr) {
     root_gradient_value = OnsLike(sens_value_);
@@ -635,9 +599,10 @@ ValuePtr FuncGrad::GetGrads(const tensor::TensorPtrList &weights, const std::vec
   } else {
     // If there are input nodes, return gradient of first input node.
     // Tuple, List, scalar will be ignore
-    if (cell_inputs_[kIndex0].second->is_need_grad()) {
-      auto grad = BuildSpecialGrad(cell_inputs_[kIndex0].first, cell_inputs_[kIndex0].second->grad(), func_impl_);
-      return grad;
+    if (IsValidTensorInput(cell_inputs_[kIndex0].first)) {
+      return PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(cell_inputs_[kIndex0].first,
+                                                           cell_inputs_[kIndex0].second->grad(), func_impl_.get(),
+                                                           SpecialType::kZerosLikeType);
     } else {
       MS_LOG(DEBUG) << "Get first input node is not tensor " << cell_inputs_[0].first->ToString();
       return kNull;
@@ -663,11 +628,12 @@ ValuePtr FuncGrad::GetInputGrads(bool grad_all_inputs, bool get_by_position, con
         MS_LOG(EXCEPTION) << "Position index " << index << " is exceed input size.";
       }
       // Tuple, List, scalar will be ignore
-      if (!cell_inputs_[index].second->is_need_grad()) {
-        MS_LOG(DEBUG) << cell_inputs_[index].first->ToString() << "is not need grad!";
+      if (!IsValidTensorInput(cell_inputs_[kIndex0].first)) {
+        MS_LOG(DEBUG) << cell_inputs_[index].first->ToString() << "is no tensor";
         continue;
       }
-      ValuePtr real_dout = BuildSpecialGrad(cell_inputs_[index].first, cell_inputs_[index].second->grad(), func_impl_);
+      ValuePtr real_dout = PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(
+        cell_inputs_[index].first, cell_inputs_[index].second->grad(), func_impl_.get(), SpecialType::kZerosLikeType);
       (void)input_grads.emplace_back(real_dout);
     }
     if (get_by_position && input_grads.size() == kSizeOne) {
@@ -730,17 +696,11 @@ void FuncGrad::ClearGrads(const TensorPtrList &weights) {
 
 ValuePtrList FuncGrad::OnsLike(const ValuePtr &sens) {
   MS_EXCEPTION_IF_NULL(sens);
-  ValuePtrList flatten_sens;
   auto flatten_values = PyNativeAlgo::DataConvert::FlattenTensorSeqInValue(sens);
-  flatten_sens.reserve(flatten_values.size());
-  for (const auto &flatten_value : flatten_values) {
-    if (flatten_value->isa<tensor::Tensor>()) {
-      (void)flatten_sens.emplace_back(func_impl_->Ones(flatten_value));
-    } else {
-      (void)flatten_sens.emplace_back();
-    }
-  }
-  return flatten_sens;
+  const auto &v = PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(std::make_shared<ValueTuple>(flatten_values), nullptr,
+                                                                func_impl_.get(), SpecialType::kOnesLikeType);
+  auto v_seq = v->cast<ValueTuplePtr>();
+  return v_seq->value();
 }
 
 void FuncGrad::CheckSensShapeAndType(const ValuePtr &sens_gradient) {

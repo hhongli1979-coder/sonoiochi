@@ -17,7 +17,6 @@
 #include <memory>
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/pynative/pynative_utils.h"
-#include "include/backend/optimizer/helper.h"
 
 namespace mindspore::pynative::autograd {
 void BackwardNode::UpdateNextEdges(const ValuePtrList &inputs) {
@@ -57,7 +56,7 @@ TensorPtrList BackwardNode::PostProcess(const ValuePtrList &gradient_value) {
   return gradients;
 }
 
-TensorPtrList BackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *emitter,
+TensorPtrList BackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, FuncBuilder *func_builder,
                                                    const ValuePtr &output) {
   if (dout.size() == kSizeOne) {
     return dout;
@@ -72,27 +71,8 @@ TensorPtrList BackwardNode::LazeUpdateZeroGradient(const TensorPtrList &dout, Fu
   for (size_t i = 0; i < dout.size(); ++i) {
     if (dout[i] == nullptr) {
       MS_LOG(DEBUG) << "Op " << name() << " has multi outputs, and exist null dout, now do emit zeros";
-      ValuePtr zero_value = nullptr;
-      if (outputs[i]->isa<tensor::Tensor>()) {
-        zero_value = emitter->Zeros(outputs[i]);
-      } else {
-        if (outputs[i]->isa<ValueSequence>()) {
-          auto v_seq = outputs[i]->cast<ValueSequencePtr>();
-          if (v_seq->value().front()->isa<tensor::Tensor>()) {
-            zero_value = emitter->Zeros(outputs[i]);
-          } else {
-            ValueTuplePtr v_tuple;
-            if (v_seq->isa<ValueList>()) {
-              v_tuple = std::make_shared<ValueTuple>(v_seq->value());
-            } else {
-              v_tuple = v_seq->cast<ValueTuplePtr>();
-            }
-            zero_value = opt::CreateTupleTensor(v_tuple);
-          }
-        } else {
-          zero_value = std::make_shared<tensor::Tensor>(0, outputs[i]->type());
-        }
-      }
+      auto zero_value =
+        PyNativeAlgo::AutoGrad::BuildSpecialValueGrad(outputs[i], nullptr, func_builder, SpecialType::kZerosLikeType);
       MS_EXCEPTION_IF_NULL(zero_value);
       auto zero_tensor = zero_value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(zero_tensor);

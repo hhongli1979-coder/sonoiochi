@@ -90,9 +90,19 @@ NodePtrList ConvertConstInputToAttr(const PrimitivePtr &prim, const NodePtrList 
   }
   return real_inputs;
 }
+
+template <typename T>
+std::string DebugInput(std::vector<T> items) {
+  std::ostringstream buf;
+  for (size_t i = 0; i < items.size(); ++i) {
+    buf << i << ": " << items[i]->ToString() << ", ";
+  }
+  return buf.str().erase(buf.str().size() - 2);
+}
 }  // namespace
 
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
+  MS_LOG(DEBUG) << "Emit op " << prim->name();
   auto real_inputs = ConvertConstInputToAttr(prim, inputs, device_target_);
   std::vector<ValuePtr> op_inputs;
   op_inputs.reserve(real_inputs.size());
@@ -109,6 +119,8 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
     (void)input_abs.emplace_back(abs);
     (void)input_mask.emplace_back(input->input_type());
   }
+  MS_LOG(DEBUG) << "Get input value, " << DebugInput<ValuePtr>(op_inputs);
+  MS_LOG(DEBUG) << "Get input abs, " << DebugInput<abstract::AbstractBasePtr>(input_abs);
   VectorRef outputs;
   kernel::pyboost::OpRunnerInfo op_runner_info{.prim = prim,
                                                .device_target = device_target_,
@@ -116,7 +128,6 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
                                                .inputs_abs = input_abs,
                                                .inputs_mask = input_mask,
                                                .output_abs = nullptr};
-
   runtime::PyBoostOpExecute::GetInstance().Execute(&op_runner_info, &outputs);
   auto real_outputs = PyNativeAlgo::DataConvert::VectorRefToValuePtrList(outputs);
   ValuePtr value_result;
@@ -227,7 +238,7 @@ ValuePtr FuncBuilder::Ones(const ValuePtr &value) {
 }
 
 ValuePtr FuncBuilder::Zeros(const ValuePtr &value) {
-  auto input = NewFuncNode(value, InputType::kInput);
+  auto input = NewFuncNode(value, InputType::kOpOutput);
   return ZerosLike(input)->Value();
 }
 
