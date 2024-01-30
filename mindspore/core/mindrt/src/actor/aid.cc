@@ -16,10 +16,15 @@
 
 #include "actor/aid.h"
 
+#include <atomic>
+
 namespace mindspore {
 constexpr int PORTMINNUMBER = 0;
 constexpr int PORTMAXNUMBER = 65535;
 constexpr int PROCOLLEN = 3;  // strlen("://");
+
+// kAIDActorId used for generation of default AID actor id, starts from UINT32_MAX.
+static std::atomic<int64_t> kAIDActorId = UINT32_MAX;
 
 void AID::SetUnfixUrl() {
   size_t index = url.find("://");
@@ -41,6 +46,7 @@ AID::AID(const char *tmpName) {
     url = sName.substr(index + 1);
     SetUnfixUrl();
   }
+  actor_id_ = kAIDActorId.fetch_add(1);
 }
 
 AID::AID(const std::string &tmpName) {
@@ -53,6 +59,14 @@ AID::AID(const std::string &tmpName) {
     url = tmpName.substr(index + 1);
     SetUnfixUrl();
   }
+  actor_id_ = kAIDActorId.fetch_add(1);
+}
+
+AID::AID(const std::string &tmpName, const std::string &sUrl) {
+  name = tmpName;
+  url = sUrl;
+  SetUnfixUrl();
+  actor_id_ = kAIDActorId.fetch_add(1);
 }
 
 bool AID::OK() const {
@@ -66,10 +80,12 @@ bool AID::OK() const {
   bool portOK = port > PORTMINNUMBER && port < PORTMAXNUMBER;
   return protoOK && portOK && name != "";
 }
+
 AID &AID::operator=(const AID &id) {
   if (&id != this) {
     name = id.name;
     url = id.url;
+    actor_id_ = id.actor_id_;
   }
   return *this;
 }

@@ -112,10 +112,7 @@ class AbstractActor : public OpActor<DeviceTensor> {
         running_dependent_msg_num_(0),
         parent_fusion_actor_{nullptr},
         memory_alloc_insert_position_{nullptr},
-        memory_free_insert_position_{nullptr} {
-    static std::atomic<int64_t> gActorId;
-    actor_id_ = ++gActorId;
-  }
+        memory_free_insert_position_{nullptr} {}
   ~AbstractActor() override = default;
 
   bool IsActive(int msg_num) override { return msg_num >= running_dependent_msg_num_ ? true : false; }
@@ -133,7 +130,6 @@ class AbstractActor : public OpActor<DeviceTensor> {
 
   // Get the member.
   KernelTransformType type() const { return type_; }
-  int64_t actor_id() const { return actor_id_; }
   const std::vector<const DeviceContext *> &device_contexts() const { return device_contexts_; }
   const std::vector<AnfNodePtr> &output_data_nodes() const { return output_data_nodes_; }
   const std::vector<std::pair<size_t, AnfNodePtr>> &device_tensor_store_keys() const {
@@ -204,9 +200,6 @@ class AbstractActor : public OpActor<DeviceTensor> {
 
   // The id of recorder actor. Send message to it for recording info.
   const AID *recorder_aid_;
-
-  // Auto increment id for actor.
-  int64_t actor_id_;
 
   // The output_data_nodes_ and output_data_ corresponds to the output_data_arrows_ one by one.
   std::vector<AnfNodePtr> output_data_nodes_;

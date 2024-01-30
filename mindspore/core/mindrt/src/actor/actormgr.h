@@ -27,6 +27,7 @@
 #include <shared_mutex>
 #endif
 #include <vector>
+
 #include "actor/actor.h"
 #include "thread/actor_threadpool.h"
 #include "thread/hqueue.h"
@@ -57,8 +58,10 @@ class MS_CORE_API ActorMgr {
   int Initialize(bool use_inner_pool = false, size_t actor_thread_num = 1, size_t max_thread_num = 1,
                  size_t actor_queue_size = kMaxHqueueSize, const std::vector<int> &core_list = {});
 
-  void RemoveActor(const std::string &name);
-  ActorReference GetActor(const AID &id);
+  void RemoveActor(int64_t actor_id);
+  inline ActorReference GetActor(const AID &id) {
+    return static_cast<size_t>(id.actor_id()) < actors_index_.size() ? actors_index_[id.actor_id()] : actors_index_[0];
+  }
   const std::string GetUrl(const std::string &protocol = "tcp");
   void AddUrl(const std::string &protocol, const std::string &url);
   void AddIOMgr(const std::string &protocol, const std::shared_ptr<IOMgr> &ioMgr);
@@ -90,8 +93,7 @@ class MS_CORE_API ActorMgr {
   // or running on other thread pool created independently externally
   ActorThreadPool *inner_pool_{nullptr};
 
-  // Map of all local spawned and running processes.
-  std::map<std::string, ActorReference> actors;
+  std::vector<ActorReference> actors_index_{decltype(actors_index_)(128)};
 #ifndef MS_COMPILE_IOS
   std::shared_mutex actorsMutex;
 #else
