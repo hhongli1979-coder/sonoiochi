@@ -54,7 +54,8 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
                                                           prim::kPrimMeshgrid,
                                                           prim::kPrimTensorSummary,
                                                           prim::kPrimDynamicStitch,
-                                                          prim::kPrimIncreFlashAttention};
+                                                          prim::kPrimIncreFlashAttention,
+                                                          prim::kPrimFusedInferAttentionScore};
 
   static const PrimitiveSet need_unfold_control_node = {prim::kPrimSwitchLayer, prim::kPrimCall, prim::kPrimSwitch,
                                                         prim::kPrimCallInline};
