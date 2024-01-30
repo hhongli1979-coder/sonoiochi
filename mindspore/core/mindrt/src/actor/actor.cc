@@ -19,13 +19,20 @@
 #include "actor/iomgr.h"
 
 namespace mindspore {
-ActorBase::ActorBase() : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
+// Default value is 1, 0 is sentinel value.
+std::atomic<int64_t> actor_id_generator_ = 1;
+
+ActorBase::ActorBase()
+    : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl(), actor_id_generator_++), actionFunctions() {}
 
 ActorBase::ActorBase(const std::string &name)
-    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions() {}
+    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl(), actor_id_generator_++), actionFunctions() {}
 
 ActorBase::ActorBase(const std::string &name, ActorThreadPool *pool)
-    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl()), actionFunctions(), pool_(pool) {}
+    : mailbox(nullptr),
+      id(name, ActorMgr::GetActorMgrRef()->GetUrl(), actor_id_generator_++),
+      actionFunctions(),
+      pool_(pool) {}
 
 ActorBase::~ActorBase() {}
 

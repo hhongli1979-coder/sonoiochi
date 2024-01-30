@@ -96,7 +96,7 @@ void Await(const ActorReference &actor) { ActorMgr::GetActorMgrRef()->Wait(actor
 void Await(const AID &actor) { ActorMgr::GetActorMgrRef()->Wait(actor); }
 
 // brief get actor with aid
-ActorReference GetActor(const AID &actor) { return ActorMgr::GetActorMgrRef()->GetActor(actor); }
+ActorReference &GetActor(const AID &actor) { return ActorMgr::GetActorMgrRef()->GetActor(actor); }
 
 void Terminate(const AID &actor, const std::shared_ptr<ActorMgr> &actor_mgr) {
   if (actor_mgr != nullptr) {
