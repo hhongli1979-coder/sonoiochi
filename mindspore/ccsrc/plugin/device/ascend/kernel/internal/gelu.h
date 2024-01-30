@@ -29,7 +29,8 @@ class InternalGelu : public InternalKernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  protected:
-  int Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
+  int Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+            const bool is_init = false) override;
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
   void SetInOutIdx();

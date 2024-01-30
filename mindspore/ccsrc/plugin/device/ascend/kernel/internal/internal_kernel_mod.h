@@ -43,7 +43,8 @@ class InternalKernelMod : public KernelMod {
   }
 
  protected:
-  virtual int Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+  virtual int Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+                    const bool is_init = false);
   virtual void SetInOutIdx() = 0;
   virtual internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) = 0;
