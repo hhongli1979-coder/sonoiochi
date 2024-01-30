@@ -35,10 +35,10 @@ uint64_t TilingCacheMgr::GenTilingCacheKey(const std::string &name, PrimitivePtr
   std::set<int64_t> value_depend_list = ops::GetInputDependValueList(prim);
   for (size_t i = 0; i < inputs.size(); i++) {
     GenCache(inputs[i]);
-    if (value_depend_list.find(i) != value_depend_list.end()) {
+//    if (value_depend_list.find(i) != value_depend_list.end()) {
       // Currently, do not cache for value depend case.
-      return 0;
-    }
+//      return 0;
+//    }
   }
   uint64_t id = calc_hash_id();
   return id;
@@ -49,7 +49,7 @@ TilingInfo TilingCacheMgr::GetOrCreateTilingInfo(
   size_t tiling_size) {
   // Check in cache_buf_
   auto iter = cache_buf_.find(key);
-  if (iter != cache_buf_.end()) {
+  if (iter != cache_buf_.end() && key != 0) {
     return iter->second;
   }
   // Need free the dev mem after launch when the cache is full.
@@ -65,8 +65,16 @@ TilingInfo TilingCacheMgr::GetOrCreateTilingInfo(
   if (ret != 0) {
     MS_LOG(EXCEPTION) << "Tiling failed!";
   }
-  // Allocate device tiling buf_
-  SetDevAddr(&tiling_cache_elem, tiling_size);
+  if (iter != cache_buf_.end()) {
+    tiling_cache_elem = iter->second;
+  } else {
+    if (key == 0) {
+      dev_offset_ = kMaxDevBlockSize;
+      tiling_size = kMaxDevBlockSize;
+    }
+    // Allocate device tiling buf_
+    SetDevAddr(&tiling_cache_elem, tiling_size);
+  }
 
   ret = aclrtMemcpy(tiling_cache_elem.device_buf_.addr_, tiling_cache_elem.device_buf_.size_, host_tiling_buf_.addr_,
                     host_tiling_buf_.size_, ACL_MEMCPY_HOST_TO_DEVICE);

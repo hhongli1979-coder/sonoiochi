@@ -220,10 +220,6 @@ class TilingCacheMgr {
       MS_LOG(WARNING) << "Cache buffer is full, stop cache tiling buf_.";
       return;
     }
-    if (key == 0) {
-      // Invalid cache key.
-      return;
-    }
     cache_buf_[key] = device_tiling_buf;
   }
 };

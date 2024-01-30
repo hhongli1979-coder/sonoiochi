@@ -26,6 +26,8 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "mindspore/ccsrc/runtime/hardware/device_context.h"
+#include "mindspore/ccsrc/runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 namespace runtime {
@@ -806,6 +808,13 @@ void KernelActor::InferShape() {
 }
 
 void KernelActor::ResizeKernelMod() {
+  device::DeviceContext *device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({
+  input_kernel_tensors_[0]->device_name(),
+  input_kernel_tensors_[0]->device_id()
+  });
+
+  device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+
   MS_LOG(DEBUG) << "Begin Resize kernel mod for kernel: " << kernel_->fullname_with_scope();
   int ret = kernel_mod_->Resize(input_kernel_tensors_, output_kernel_tensors_);
   MS_LOG(DEBUG) << "End Resize kernel mod for kernel: " << kernel_->fullname_with_scope()
