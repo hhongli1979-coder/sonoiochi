@@ -2,6 +2,7 @@ MS_LOG(DEBUG) << op_name() << " call start";
 InferOutput(${call_args});
 
 ${tensor_list_convert}
+(void)PyBoostUtils::SelectKernel(input_abs(), output_abs(), device_context(), primitive()->name());
 
 // Create device address for input tensors
 ${create_input_address}
