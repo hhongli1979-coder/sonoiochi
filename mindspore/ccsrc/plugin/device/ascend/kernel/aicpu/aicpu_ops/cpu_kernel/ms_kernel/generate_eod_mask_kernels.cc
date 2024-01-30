@@ -95,5 +95,5 @@ uint32_t GenerateEodMaskCpuKernel::ComputeKernel(CpuKernelContext &ctx, const in
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kGenerateEodMask, GenerateEodMaskCpuKernel);
+REGISTER_MS_CPU_KERNEL(kGenerateEodMask, GenerateEodMaskCpuKernel);
 }  // namespace aicpu
