@@ -370,14 +370,16 @@ void AclConverter::ConvertInputsMutiDynParams(const PrimitivePtr &prim, const st
   size_t ge_start_idx = 0;
   size_t ge_index_cnt = 0;
   for (auto &[ge_idx, ms_info] : ge2ms_real_input_map) {
-    if (ge_idx != ge_index_cnt++) {
-      MS_LOG(EXCEPTION) << "There is no mindspore input corresponded to ge input index " << ge_index_cnt
-                        << " of primitive " << prim->name();
+    if (ge_idx != ge_index_cnt) {
+      MS_LOG(DEBUG) << "There is no mindspore input corresponded to ge input index " << ge_index_cnt << " of primitive "
+                    << prim->name() << ", it will be filled with placeholder.";
+      ge_index_cnt += 1;
     }
 
     auto &ge_input_info = info->GetGeInputByMsInputIndex(ms_info.proto_index);
     convert_one_input(ms_info, ge_start_idx, ge_input_info);
     ge_start_idx += ms_info.folded_size;
+    ge_index_cnt += 1;
   }
 }
 
