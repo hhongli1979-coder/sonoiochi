@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_GPU_GPU_DEVICE_CONTEXT_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_GPU_GPU_DEVICE_CONTEXT_H_
 
+#include <tuple>
 #include <vector>
 #include <memory>
 #include <string>
@@ -45,7 +46,8 @@ class GPUDeviceResManager : public DeviceResManager {
 
   std::shared_ptr<void> AllocateHostMemory(size_t size) const override;
 
-  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
+  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list,
+                                               uint32_t stream_id = kDefaultStreamIndex) const override;
 
   size_t GetAvailableMemSize() const override { return mem_manager_->GetAvailableMemSize(); }
 
@@ -63,7 +65,7 @@ class GPUDeviceResManager : public DeviceResManager {
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
 
-  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) const override;
+  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
 
   bool LoadCollectiveCommLib() override;
 
@@ -163,7 +165,7 @@ class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResM
 
   static uint32_t GetDeviceCount();
   static std::string GetDeviceName(uint32_t device_id);
-  static std::vector<int> GetDeviceCapability(uint32_t device_id);
+  static std::tuple<int, int> GetDeviceCapability(uint32_t device_id);
   static cudaDeviceProp GetDeviceProperties(uint32_t device_id);
   static std::string GetArchList();
 

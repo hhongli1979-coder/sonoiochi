@@ -56,16 +56,19 @@ cust_op_lists = [
     "complexabs",
     "concat",
     "conj",
+    "correlate",
     "cos",
     "cumprod",
     "cumulativelogsumexp",
     "dataformatvecpermute",
     "depthtospace",
+    "dct",
     "diag",
     "diagonal",
     "diagpart",
     "div",
     "divnonan",
+    "dropout2d",
     "eig",
     "eps",
     "exp",
@@ -87,6 +90,7 @@ cust_op_lists = [
     "histogram",
     "hypot",
     "identityn",
+    "igamma",
     "im2col",
     "indexfill",
     "isinf",
@@ -137,9 +141,15 @@ cust_op_lists = [
     "padv3",
     "padv3grad",
     "parameterizedtruncatednormal",
+    "poisson",
     "qr",
     "raggedrange",
     "randompoisson",
+    "randperm",
+    "randomcategorical",
+    "randomshuffle",
+    "randomchoicewithmask",
+    "randomuniformint",
     "reciprocal",
     "reciprocalgrad",
     "reducemean",
@@ -172,6 +182,7 @@ cust_op_lists = [
     "sqrt",
     "sqrtgrad",
     "stack",
+    "standardlaplace",
     "tanh",
     "tensorscatterupdate",
     "tile",
@@ -198,7 +209,9 @@ cust_op_lists = [
     "environget",
     "environset",
     "layernormgradgrad",
-    "fftshift"
+    "fftshift",
+    "batchnormgradgrad",
+    "fftbase"
 ]
 
 
@@ -224,7 +237,7 @@ def parse_ini_to_obj(ini_file, aicpu_ops_info):
             if not line:
                 continue
             if line.startswith("["):
-                if op_name and info: # set info for the last op
+                if op_name and info:  # set info for the last op
                     aicpu_ops_info["Cust"+op_name] = info
                 info = {}
                 op_name = line[1:-1]

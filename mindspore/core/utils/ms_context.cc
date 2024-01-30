@@ -72,6 +72,8 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<std::string>(MS_CTX_AOE_TUNE_MODE, "");
   set_param<std::string>(MS_CTX_AOE_JOB_TYPE, "2");
   set_param<std::string>(MS_CTX_GRAPH_KERNEL_FLAGS, "");
+  set_param<std::string>(MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD, "");
+  set_param<std::string>(MS_CTX_ENABLE_EXCEPTION_DUMP, "2");
 
   set_param<uint32_t>(MS_CTX_TSD_REF, 0);
   set_param<uint32_t>(MS_CTX_GE_REF, 0);
@@ -79,18 +81,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
   set_param<bool>(MS_CTX_IS_PYNATIVE_GE_INIT, false);
   set_param<bool>(MS_CTX_ENABLE_REDUCE_PRECISION, true);
-  auto env_device = common::GetEnv("DEVICE_ID");
-  if (!env_device.empty()) {
-    try {
-      uint32_t device_id = UlongToUint(std::stoul(env_device));
-      set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
-    } catch (std::invalid_argument &e) {
-      MS_LOG(WARNING) << "Invalid DEVICE_ID env:" << env_device << ". Please set DEVICE_ID to 0-7";
-      set_param<uint32_t>(MS_CTX_DEVICE_ID, 0);
-    }
-  } else {
-    set_param<uint32_t>(MS_CTX_DEVICE_ID, 0);
-  }
+  MsContext::SetDeviceId();
 
   set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = target;
@@ -129,12 +120,6 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_GRAD_COMM_OPT, false);
   set_param<bool>(MS_CTX_INTERLEAVED_MATMUL_COMM, false);
   set_param<bool>(MS_CTX_INTERLEAVED_LAYERNORM_COMM, false);
-  if (target == kAscendDevice || target == kDavinciDevice) {
-    // enable somas by default on ascend
-    set_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL, kOptimizeO1);
-  } else {
-    set_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL, kOptimizeO0);
-  }
   set_param<uint32_t>(MS_CTX_OP_TIMEOUT, kOpTimeout);
   set_param<int>(MS_CTX_JIT_SYNTAX_LEVEL, kLax);
   set_param<std::string>(MS_CTX_CONV_FPROP_ALGO, "normal");
@@ -158,6 +143,10 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
                         MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
     false);
+  params_write_status_ = std::vector<bool>(
+    static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
+                        MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
+    false);
 
   SetAscendConfig();
 }
@@ -172,6 +161,21 @@ std::shared_ptr<MsContext> MsContext::GetInstance() {
   });
   MS_EXCEPTION_IF_NULL(inst_context_);
   return inst_context_;
+}
+
+void MsContext::SetDeviceId() {
+  auto env_device = common::GetEnv("DEVICE_ID");
+  if (!env_device.empty()) {
+    try {
+      uint32_t device_id = UlongToUint(std::stoul(env_device));
+      set_param<uint32_t>(MS_CTX_DEVICE_ID, device_id);
+    } catch (std::invalid_argument &e) {
+      MS_LOG(WARNING) << "Invalid DEVICE_ID env:" << env_device << ". Please set DEVICE_ID to 0-7";
+      set_param<uint32_t>(MS_CTX_DEVICE_ID, 0);
+    }
+  } else {
+    set_param<uint32_t>(MS_CTX_DEVICE_ID, 0);
+  }
 }
 
 void MsContext::Refresh() {
@@ -362,6 +366,13 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     MS_LOG(INFO) << "ms set context device target:" << device_target;
     seter_(device_target);
   }
+  if (device_target == "Ascend" && !CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+    MS_LOG(INFO) << "Set memory_optimize_level to O1 as default on ascend";
+    int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO1;
+  } else if (!CheckWriteStatus(MS_CTX_MEMORY_OPTIMIZE_LEVEL)) {
+    MS_LOG(INFO) << "Set memory_optimize_level to O0 as default on other device";
+    int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
+  }
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
 }
 
@@ -433,6 +444,12 @@ void MsContext::MarkReadStatus(MsCtxParam param) const {
 #endif
 }
 
+void MsContext::MarkWriteStatus(MsCtxParam param) const {
+  if (static_cast<size_t>(param) < params_write_status_.size()) {
+    params_write_status_[static_cast<size_t>(param)] = true;
+  }
+}
+
 template <typename T>
 void MsContext::CheckReadStatus(MsCtxParam param, const T &value) const {
 #if !(defined(ENABLE_TEST) || defined(ENABLE_TESTCASES) || defined(BUILD_LITE))
@@ -455,11 +472,22 @@ void MsContext::CheckReadStatus(MsCtxParam param, const T &value) const {
 #endif
 }
 
+bool MsContext::CheckWriteStatus(MsCtxParam param) const {
+  if (static_cast<size_t>(param) >= params_write_status_.size()) {
+    return false;
+  }
+  return params_write_status_[static_cast<size_t>(param)];
+}
+
 // Reset ms context. Only called in child process after fork occurs.
 void MsContext::ChildAfterFork() {
   MS_LOG(DEBUG) << "Reset context after fork.";
   // configs can be modified again.
   params_read_status_ = std::vector<bool>(
+    static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
+                        MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
+    false);
+  params_write_status_ = std::vector<bool>(
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
                         MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
     false);
@@ -481,7 +509,7 @@ bool MsContext::EnableAoeOffline() const {
   return aoe_tune_mode == "offline";
 }
 
-bool MsContext::CheckIsKByK() const {
+bool MsContext::IsKByKExecutorMode() const {
   // Get jit level.
   const auto &jit_config = PhaseManager::GetInstance().jit_config();
   std::string jit_level = "O1";
@@ -517,11 +545,6 @@ bool MsContext::CheckIsKByK() const {
 
   MS_LOG(ERROR) << "No valid executor mode.";
   return false;
-}
-
-bool MsContext::IsKByKExecutorMode() const {
-  static bool is_kbyk = CheckIsKByK();
-  return is_kbyk;
 }
 
 void MsContext::SetAscendConfig() {

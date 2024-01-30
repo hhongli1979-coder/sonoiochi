@@ -46,7 +46,7 @@
 #include "include/backend/debug/profiler/profiling.h"
 #include "ge/ge_graph_compile_summary.h"
 #include "kernel/kernel_build_info.h"
-#include "inc/ops/array_ops.h"
+#include "op_proto/inc/array_ops.h"
 #include "ops/nn_op_name.h"
 #include "ops/array_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -286,46 +286,38 @@ struct GraphSummary {
   GraphSummary() = default;
   explicit GraphSummary(const ::ge::CompiledGraphSummaryPtr &graph_summary) {
     MS_EXCEPTION_IF_NULL(graph_summary);
-    ::ge::graphStatus status;
-    status = graph_summary->GetConstMemorySize(const_memory_size);
-    if (status != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(WARNING) << "GetConstMemorySize failed, status = " << status
-                      << ", const_memory_size: " << const_memory_size
-                      << ", maybe the execution mode is not as expected.";
-    }
-    status = graph_summary->GetFeatureMemorySize(feature_memory_size);
-    if (status != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(WARNING) << "GetFeatureMemorySize failed, status = " << status
-                      << ", feature_memory_size: " << feature_memory_size
-                      << ", maybe the execution mode is not as expected.";
-    }
-    status = graph_summary->GetFeatureMemoryBaseRefreshable(is_feature_memory_refreshable);
-    if (status != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(WARNING) << "GetFeatureMemoryBaseRefreshable failed, status = " << status
-                      << ", is_feature_memory_refreshable: " << is_feature_memory_refreshable
-                      << ", maybe the execution mode is not as expected.";
-    }
-    status = graph_summary->GetStreamNum(stream_num);
-    if (status != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(WARNING) << "GetStreamNum failed, status = " << status << ", stream_num: " << stream_num
-                      << ", maybe the execution mode is not as expected.";
-    }
-    status = graph_summary->GetEventNum(event_num);
-    if (status != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(WARNING) << "GetEventNum failed, status = " << status << ", event_num: " << event_num
-                      << ", maybe the execution mode is not as expected.";
-    }
-    std::vector<::ge::Shape> ge_shapes;
-    status = graph_summary->GetOutputShapes(ge_shapes);
-    if (status != ::ge::GRAPH_SUCCESS) {
-      MS_LOG(WARNING) << "GetOutputShapes failed, status = " << status
-                      << ", maybe the execution mode is not as expected.";
-      for (const auto &shape : ge_shapes) {
-        MS_LOG(WARNING) << "output shape size: " << shape.GetShapeSize();
+    if (graph_summary->IsStatic()) {
+      ::ge::graphStatus status;
+      status = graph_summary->GetConstMemorySize(const_memory_size);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetConstMemorySize failed, status = " << status;
       }
+      status = graph_summary->GetFeatureMemorySize(feature_memory_size);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetFeatureMemorySize failed, status = " << status;
+      }
+      status = graph_summary->GetFeatureMemoryBaseRefreshable(is_feature_memory_refreshable);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetFeatureMemoryBaseRefreshable failed, status = " << status;
+      }
+      status = graph_summary->GetStreamNum(stream_num);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetStreamNum failed, status = " << status;
+      }
+      status = graph_summary->GetEventNum(event_num);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetEventNum failed, status = " << status;
+      }
+      std::vector<::ge::Shape> ge_shapes;
+      status = graph_summary->GetOutputShapes(ge_shapes);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetOutputShapes failed, status = " << status;
+      }
+      (void)std::transform(ge_shapes.begin(), ge_shapes.end(), std::back_inserter(output_shapes),
+                           [](const ::ge::Shape &ge_shape) -> ShapeVector { return ge_shape.GetDims(); });
+    } else {
+      MS_LOG(WARNING) << "Graph is not static, maybe the execution mode is not as expected.";
     }
-    (void)std::transform(ge_shapes.begin(), ge_shapes.end(), std::back_inserter(output_shapes),
-                         [](const ::ge::Shape &ge_shape) -> ShapeVector { return ge_shape.GetDims(); });
   }
 
   std::string ToString() const {
@@ -599,6 +591,7 @@ void GeGraphExecutor::AllocFeatureMemory(const transform::RunOptions &options, s
 
 void GeGraphExecutor::AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo) const {
   // Set Device Type to be same as Host Type, AssignStaticMemoryInput will ignore parameters without DeviceType
+  MS_EXCEPTION_IF_NULL(kernel_graph);
   if (memo == nullptr) {
     MS_LOG(INFO) << "Start AllocParameterMemory, kernel graph: " << kernel_graph->ToString();
     std::set<KernelGraphPtr> memo_set;
@@ -608,7 +601,6 @@ void GeGraphExecutor::AllocParameterMemory(const KernelGraphPtr &kernel_graph, s
   } else if (memo->find(kernel_graph) != memo->end()) {
     return;
   }
-  MS_EXCEPTION_IF_NULL(kernel_graph);
   (void)memo->insert(kernel_graph);
   auto parameters = FilterAllParameters(kernel_graph);
   for (const auto &iter : parameters) {
@@ -798,7 +790,7 @@ void GeGraphExecutor::AllocOutputMemory(const KernelGraphPtr &kernel_graph) cons
     auto output_device_addr = std::make_shared<AscendDeviceAddress>(kernel_tensor);
     output_device_addr->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
     output_device_addr->set_is_ptr_persisted(true);
-    if (AscendMemAdapter::GetInstance().IsMemoryPoolRecycle() && need_alloc_output_cnt <= kNeedRecycleOutput) {
+    if (IsMemoryPoolRecycle() && need_alloc_output_cnt <= kNeedRecycleOutput) {
       MS_LOG(INFO) << "Set Memory Pool Recycle, graph: " << kernel_graph->ToString()
                    << ", node: " << output_node->fullname_with_scope();
       output_device_addr->set_from_persistent_mem(true);
@@ -892,6 +884,9 @@ bool GeGraphExecutor::CompileGraph(const FuncGraphPtr &graph, const std::map<str
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     return CompileGraph(kg, compile_options);
   } else {
+    // delete SetCPUMemManager when delete env MS_DISABLE_REF_MODE
+    ResManager()->SetCPUMemManager();
+
     KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
     MS_EXCEPTION_IF_NULL(kg);
     std::map<std::string, ShapeVector> m_origin_shape;
@@ -1061,7 +1056,7 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
   std::vector<GeTensor> ge_inputs = GenerateInputGeTensor(kg);
   std::vector<GeTensor> ge_outputs = GenerateOutputGeTensor(kg);
 
-  if (AscendMemAdapter::GetInstance().IsMemoryPoolRecycle()) {
+  if (IsMemoryPoolRecycle()) {
     auto max_static_memory_size = ResManager()->GetMaxUsedMemorySize();
     auto iter = feature_memorys.find(graph_name);
     if (iter == feature_memorys.end()) {
@@ -1135,13 +1130,14 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
                                const std::map<string, string> & /* compile_options */) {
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
+  profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 0);
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
+      profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 1);
       return false;
     }
   } else {
     MS_LOG(INFO) << "GE run graph start, graph: " << graph_name << ".";
-    profiler::CollectHostInfo("Ascend", "RunGraph", "GeRunGraph_" + graph_name, 1, 0, 0);
     // copy input from device to host
     const auto &cur_inputs = graph->get_inputs();
     std::vector<tensor::TensorPtr> input_tensors;

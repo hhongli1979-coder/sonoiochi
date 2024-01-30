@@ -72,6 +72,7 @@ const int kOptimizeO0 = 0;
 const int kOptimizeO1 = 1;
 constexpr auto kAscendVersion910 = "ascend910";
 constexpr auto kAscendVersion910b = "ascend910b";
+constexpr auto kAscendVersion910c = "ascend910c";
 
 const std::set<std::string> kTargetSet = {kCPUDevice, kGPUDevice, kAscendDevice, kDavinciDevice};
 // The default max available device memory is 1024GB.
@@ -175,6 +176,8 @@ enum MsCtxParam : unsigned {
   MS_CTX_CONV_DGRAD_ALGO,
   MS_CTX_CONV_WGRAD_ALGO,
   MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD,
+  MS_CTX_ENABLE_EXCEPTION_DUMP,
+  MS_CTX_TOPO_ORDER,
   MS_CTX_TYPE_STRING_END,
 
   // parameter numbers of each type
@@ -197,6 +200,7 @@ class MS_CORE_API MsContext {
   using EnvFunc = std::function<void(const std::string &, const std::string &)>;  // device name, library path
   static std::shared_ptr<MsContext> GetInstance();
 
+  void SetDeviceId();
   void Refresh();
 
   bool enable_dump_ir() const;
@@ -234,6 +238,7 @@ class MS_CORE_API MsContext {
   template <typename T>
   void set_param(MsCtxParam param, const T &value) {
     CheckReadStatus<T>(param, value);
+    MarkWriteStatus(param);
     set_param_inner<T>(param, value);
   }
 
@@ -270,10 +275,11 @@ class MS_CORE_API MsContext {
   void RefreshExecutionMode();
   void RefreshMemoryOffload();
 
-  void MarkReadStatus(MsCtxParam param) const;  // record status to mutable member params_read_status_
+  void MarkReadStatus(MsCtxParam param) const;   // record status to mutable member params_read_status_
+  void MarkWriteStatus(MsCtxParam param) const;  // record status to mutable member params_write_status_
   template <typename T>
   void CheckReadStatus(MsCtxParam param, const T &value) const;
-  bool CheckIsKByK() const;
+  bool CheckWriteStatus(MsCtxParam param) const;
   void SetAscendConfig();
 
   static DeviceSeter seter_;
@@ -287,6 +293,7 @@ class MS_CORE_API MsContext {
   std::string string_params_[MsCtxParam::NUM_STRING_PARAMS];
 
   mutable std::vector<bool> params_read_status_;
+  mutable std::vector<bool> params_write_status_;
   MsBackendPolicy backend_policy_;
   std::string ascend_soc_version_;
   bool default_device_target_ = true;
