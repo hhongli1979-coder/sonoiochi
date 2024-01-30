@@ -872,7 +872,7 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
     auto now_count = callback_counter_->Increase();
     MS_LOG(INFO) << "Callback counter : " << now_count << ".";
     auto actor_manager = ActorMgr::GetActorMgrRef();
-    auto base_actor = actor_manager->GetActor(memory_manager_aid_);
+    auto &base_actor = actor_manager->GetActor(memory_manager_aid_);
     MemoryManagerActor *memory_manager_actor = static_cast<MemoryManagerActor *>(base_actor.get());
     auto release_ref_callback = [device_tensor_ptr, memory_manager_actor, device_context_ptr = device_contexts_[0],
                                  context, &aid = GetAID(), callback_counter = callback_counter_]() {

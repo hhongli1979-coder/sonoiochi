@@ -39,6 +39,7 @@ constexpr uint32_t MAX_ACTOR_RECORD_SIZE = 3;
 class MS_CORE_API ActorBase {
  public:
   inline const AID &GetAID() const { return id; }
+  inline const int64_t actor_id() const { return id.actor_id(); }
 
   inline void AddMsgRecord(const std::string &msgName) {
     recordNextPoint++;
@@ -157,6 +158,8 @@ class MS_CORE_API ActorBase {
   friend class ActorMgr;
   friend class ActorWorker;
   friend class ParallelWorker;
+
+  static std::atomic<int64_t> actor_id_generator_;
 
   // KMSG Msg Handler
   virtual void HandlekMsg(const std::unique_ptr<MessageBase> &msg);

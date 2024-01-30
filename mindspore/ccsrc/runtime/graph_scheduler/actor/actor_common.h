@@ -173,7 +173,7 @@ class ActorDispatcher {
       // The single thread execution doesn't need to switch threads and calls function directly.
       auto actor_manager = ActorMgr::GetActorMgrRef();
       MS_EXCEPTION_IF_NULL(actor_manager);
-      auto base_actor = actor_manager->GetActor(aid);
+      auto &base_actor = actor_manager->GetActor(aid);
       T *actor = static_cast<T *>(base_actor.get());
       MS_EXCEPTION_IF_NULL(actor);
       (actor->*method)(arg);
@@ -189,7 +189,7 @@ class ActorDispatcher {
       // The single thread execution doesn't need to switch threads and calls function directly.
       auto actor_manager = ActorMgr::GetActorMgrRef();
       MS_EXCEPTION_IF_NULL(actor_manager);
-      auto base_actor = actor_manager->GetActor(aid);
+      auto &base_actor = actor_manager->GetActor(aid);
       T *actor = static_cast<T *>(base_actor.get());
       MS_EXCEPTION_IF_NULL(actor);
       (actor->*method)(std::forward<Args1>(args)...);
@@ -200,7 +200,7 @@ class ActorDispatcher {
   static void SendSync(const AID &aid, void (T::*method)(Arg0), Arg1 &&arg) {
     auto actor_manager = ActorMgr::GetActorMgrRef();
     MS_EXCEPTION_IF_NULL(actor_manager);
-    auto base_actor = actor_manager->GetActor(aid);
+    auto &base_actor = actor_manager->GetActor(aid);
     T *actor = static_cast<T *>(base_actor.get());
     MS_EXCEPTION_IF_NULL(actor);
     (actor->*method)(arg);
@@ -209,7 +209,7 @@ class ActorDispatcher {
   template <typename T, typename... Args0, typename... Args1>
   static void SendSync(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
     auto actor_manager = ActorMgr::GetActorMgrRef();
-    auto base_actor = actor_manager->GetActor(aid);
+    auto &base_actor = actor_manager->GetActor(aid);
     T *actor = static_cast<T *>(base_actor.get());
     MS_EXCEPTION_IF_NULL(actor);
     (actor->*method)(std::forward<Args1>(args)...);

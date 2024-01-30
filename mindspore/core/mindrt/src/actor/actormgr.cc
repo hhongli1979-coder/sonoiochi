@@ -37,8 +37,7 @@ std::shared_ptr<IOMgr> &ActorMgr::GetIOMgrRef(const std::string &protocol) {
     return nullIOMgr;
   }
 }
-ActorMgr::ActorMgr() : actors(), procotols(), urls() {
-  actors.clear();
+ActorMgr::ActorMgr() : procotols(), urls() {
   procotols.clear();
   urls.clear();
 }
@@ -120,33 +119,32 @@ void ActorMgr::AddUrl(const std::string &protocol, const std::string &url) {
 
 void ActorMgr::AddIOMgr(const std::string &protocol, const std::shared_ptr<IOMgr> &ioMgr) { ioMgrs[protocol] = ioMgr; }
 
-void ActorMgr::RemoveActor(const std::string &name) {
+void ActorMgr::RemoveActor(int64_t actor_id) {
   actorsMutex.lock();
-  (void)actors.erase(name);
+  actors_index_[actor_id] = nullptr;
   actorsMutex.unlock();
 }
 
 void ActorMgr::TerminateAll() {
-  if (actors.empty()) {
+  if (actors_index_.empty()) {
     return;
   }
-  // copy all the actors
-  std::list<ActorReference> actorsWaiting;
-  actorsMutex.lock();
-  for (auto actorIt = actors.begin(); actorIt != actors.end(); ++actorIt) {
-    actorsWaiting.push_back(actorIt->second);
-  }
-  actorsMutex.unlock();
 
   // send terminal msg to all actors.
-  for (auto actorIt = actorsWaiting.begin(); actorIt != actorsWaiting.end(); ++actorIt) {
-    (*actorIt)->Terminate();
+  for (auto actorIt = actors_index_.begin(); actorIt != actors_index_.end(); ++actorIt) {
+    auto actor = *actorIt;
+    if (actor != nullptr) {
+      actor->Terminate();
+    }
   }
 
   // wait actor's thread to finish and remove actor.
-  for (auto actorIt = actorsWaiting.begin(); actorIt != actorsWaiting.end(); ++actorIt) {
-    (*actorIt)->Await();
-    RemoveActor((*actorIt)->GetAID().Name());
+  for (auto actorIt = actors_index_.begin(); actorIt != actors_index_.end(); ++actorIt) {
+    auto actor = *actorIt;
+    if (actor != nullptr) {
+      actor->Await();
+      RemoveActor(actor->actor_id());
+    }
   }
 }
 
@@ -169,34 +167,6 @@ void ActorMgr::Finalize() {
   MS_LOG(INFO) << "mindrt IOMGRS finish exiting.";
 }
 
-ActorReference ActorMgr::GetActor(const AID &id) {
-  runtime::ProfilerRecorder profiler_recorder(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kActorGet,
-                                              id.Name());
-#ifndef MS_COMPILE_IOS
-  actorsMutex.lock_shared();
-#else
-  actorsMutex.lock();
-#endif
-  const auto &actorIt = actors.find(id.Name());
-  if (actorIt != actors.end()) {
-    auto &result = actorIt->second;
-#ifndef MS_COMPILE_IOS
-    actorsMutex.unlock_shared();
-#else
-    actorsMutex.unlock();
-#endif
-    return result;
-  } else {
-#ifndef MS_COMPILE_IOS
-    actorsMutex.unlock_shared();
-#else
-    actorsMutex.unlock();
-#endif
-    MS_LOG(DEBUG) << "can't find ACTOR with name=" << id.Name().c_str();
-    return nullptr;
-  }
-}
-
 int ActorMgr::EnqueueMessage(const mindspore::ActorReference actor, std::unique_ptr<mindspore::MessageBase> msg) {
   return actor->EnqueMessage(std::move(msg));
 }
@@ -206,7 +176,7 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteL
                                               "");
   // The destination is local
   if (IsLocalAddres(to)) {
-    auto actor = GetActor(to);
+    auto &actor = GetActor(to);
     if (actor != nullptr) {
       if (to.GetProtocol() == MINDRT_UDP && msg->GetType() == MessageBase::Type::KMSG) {
         msg->type = MessageBase::Type::KUDP;
@@ -238,7 +208,8 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteL
 
 AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
   actorsMutex.lock();
-  if (actors.find(actor->GetAID().Name()) != actors.end()) {
+  size_t actor_id = static_cast<size_t>(actor->GetAID().actor_id());
+  if (actors_index_.size() > actor_id && actors_index_[actor_id] != nullptr) {
     actorsMutex.unlock();
     MS_LOG(ERROR) << "The actor's name conflicts,name:" << actor->GetAID().Name().c_str();
     MINDRT_EXIT("Actor name conflicts.");
@@ -265,7 +236,12 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
     actor->Spawn(actor, std::move(mailbox));
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
   }
-  (void)this->actors.emplace(actor->GetAID().Name(), actor);
+  size_t capacity = actor_id + 1;
+  if (capacity > actors_index_.size()) {
+    capacity <<= 1;
+    actors_index_.resize(capacity);
+  }
+  actors_index_[actor_id] = actor;
   actorsMutex.unlock();
   // long time
   actor->Init();
@@ -273,17 +249,17 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
 }
 
 void ActorMgr::Terminate(const AID &id) {
-  auto actor = GetActor(id);
+  auto &actor = GetActor(id);
   if (actor != nullptr) {
     actor->Terminate();
     // Wait actor's thread to finish.
     actor->Await();
-    RemoveActor(id.Name());
+    RemoveActor(id.actor_id());
   }
 }
 
 void ActorMgr::Wait(const AID &id) {
-  auto actor = GetActor(id);
+  auto &actor = GetActor(id);
   if (actor != nullptr) {
     actor->Await();
   }

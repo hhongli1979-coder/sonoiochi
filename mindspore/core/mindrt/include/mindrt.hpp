@@ -40,7 +40,7 @@ MS_CORE_API AID Spawn(const ActorReference actor, bool sharedThread = true);
 void Await(const ActorReference &actor);
 
 // brief get actor with aid
-ActorReference GetActor(const AID &actor);
+ActorReference &GetActor(const AID &actor);
 
 // brief wait for the actor process to exit
 void Await(const AID &actor);
