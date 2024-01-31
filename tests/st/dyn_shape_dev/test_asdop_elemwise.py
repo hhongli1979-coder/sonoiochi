@@ -33,7 +33,7 @@ def mul_func(x1, x2):
     return ops.auto_generate.mul(x1, x2)
 
 def real_div_func(x1, x2):
-    return ops.auto_generate.RealDiv(x1, x2)
+    return ops.auto_generate.real_div(x1, x2)
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
