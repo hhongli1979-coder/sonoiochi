@@ -28,7 +28,7 @@
 #include "ir/func_graph.h"
 #include "pipeline/pynative/grad/variable.h"
 #include "pipeline/pynative/grad/auto_grad.h"
-#include "pipeline/pynative/grad/ir/bprop_pass.h"
+#include "pipeline/pynative/grad/ir/ir_pass.h"
 #include "include/backend/kernel_graph.h"
 #include "runtime/pynative/async/async_hqueue.h"
 

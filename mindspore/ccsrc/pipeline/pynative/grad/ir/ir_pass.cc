@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "pipeline/pynative/grad/ir/bprop_pass.h"
+#include "pipeline/pynative/grad/ir/ir_pass.h"
 #include <memory>
 #include <vector>
 #include <functional>
@@ -462,7 +462,7 @@ AnfNodePtr GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR(const AnfNodePtr &
 }
 }  // namespace
 
-void PyNativePassForward::ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &node, SeenNum seen) {
+void IrPassForward::ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &node, SeenNum seen) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return;
@@ -513,7 +513,7 @@ void PyNativePassForward::ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &
   }
 }
 
-CNodePtr PyNativePassForward::ConvertConstInputToAttr(const CNodePtr &cnode, bool is_dynamic_shape) {
+CNodePtr IrPassForward::ConvertConstInputToAttr(const CNodePtr &cnode, bool is_dynamic_shape) {
   MS_EXCEPTION_IF_NULL(cnode);
   const auto &prim = GetCNodePrimitive(cnode);
   if (prim == nullptr) {
@@ -548,7 +548,7 @@ CNodePtr PyNativePassForward::ConvertConstInputToAttr(const CNodePtr &cnode, boo
   return cnode;
 }
 
-AnfNodePtr PyNativePassForward::BatchNormGradToBNInferGrad(const AnfNodePtr &node, const std::string &op_name) {
+AnfNodePtr IrPassForward::BatchNormGradToBNInferGrad(const AnfNodePtr &node, const std::string &op_name) {
   if (op_name != kBatchNormOpName) {
     return node;
   }
@@ -592,8 +592,8 @@ AnfNodePtr PyNativePassForward::BatchNormGradToBNInferGrad(const AnfNodePtr &nod
   return new_cnode;
 }
 
-void PyNativePassForward::ReverseConstantToAttrNode(const CNodePtr &cnode, ValuePtrList *inputs_value,
-                                                    AnfNodePtrList *cnode_inputs) {
+void IrPassForward::ReverseConstantToAttrNode(const CNodePtr &cnode, ValuePtrList *inputs_value,
+                                              AnfNodePtrList *cnode_inputs) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!cnode->HasAttr(kAttrConvertAttrNode)) {
     return;
@@ -601,8 +601,8 @@ void PyNativePassForward::ReverseConstantToAttrNode(const CNodePtr &cnode, Value
   ReverseCNodeInputs(cnode, cnode_inputs, inputs_value);
 }
 
-void PyNativePassForward::ReverseMakeTupleNode(const CNodePtr &cnode, ValuePtrList *inputs_value,
-                                               AnfNodePtrList *cnode_inputs) {
+void IrPassForward::ReverseMakeTupleNode(const CNodePtr &cnode, ValuePtrList *inputs_value,
+                                         AnfNodePtrList *cnode_inputs) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(inputs_value);
   MS_EXCEPTION_IF_NULL(cnode_inputs);
@@ -653,7 +653,7 @@ void PyNativePassForward::ReverseMakeTupleNode(const CNodePtr &cnode, ValuePtrLi
   cnode->EraseAttr(kTupleToMakeTuple);
 }
 
-void PyNativePassForward::ReverseBNInfer(const CNodePtr &cnode) {
+void IrPassForward::ReverseBNInfer(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   if (!IsPrimitiveCNode(cnode, prim::kPrimBNInferGrad)) {
     return;
@@ -678,8 +678,8 @@ void PyNativePassForward::ReverseBNInfer(const CNodePtr &cnode) {
   node_attr_value_.erase(item);
 }
 
-void PyNativePassForward::ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrList *cnode_inputs,
-                                             ValuePtrList *inputs_value) {
+void IrPassForward::ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrList *cnode_inputs,
+                                       ValuePtrList *inputs_value) {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(inputs_value);
   MS_EXCEPTION_IF_NULL(cnode_inputs);
@@ -708,7 +708,7 @@ void PyNativePassForward::ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrLi
   node_attr_value_.erase(item);
 }
 
-void PyNativePassForward::ReversePassFuncGraph(const FuncGraphPtr &func_graph) {
+void IrPassForward::ReversePassFuncGraph(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   const auto &order = TopoSort(func_graph->output());
   for (const auto &node : order) {
@@ -726,8 +726,7 @@ void PyNativePassForward::ReversePassFuncGraph(const FuncGraphPtr &func_graph) {
   PyNativeAlgo::Common::DumpGraphIR("reverse_cnode_graph.ir", func_graph);
 }
 
-void PyNativePassForward::ReversePassCNode(const CNodePtr &cnode, ValuePtrList *inputs_value,
-                                           AnfNodePtrList *cnode_inputs) {
+void IrPassForward::ReversePassCNode(const CNodePtr &cnode, ValuePtrList *inputs_value, AnfNodePtrList *cnode_inputs) {
   // Notice, The reverser step is opposite to the positive pass
   auto tape_graph = ir_bprop_->ad_param()->tape_;
   MS_EXCEPTION_IF_NULL(tape_graph);
@@ -736,7 +735,7 @@ void PyNativePassForward::ReversePassCNode(const CNodePtr &cnode, ValuePtrList *
   ReverseConstantToAttrNode(cnode, inputs_value, cnode_inputs);
 }
 
-CNodePtr PyNativePassForward::PassForDin(const CNodePtr &cnode, const std::string &op_name, bool is_dynamic_shape) {
+CNodePtr IrPassForward::PassForDin(const CNodePtr &cnode, const std::string &op_name, bool is_dynamic_shape) {
   // If you want add a pass here, please take care of high grad
   MS_EXCEPTION_IF_NULL(ir_bprop_);
   AnfNodePtr new_din = ConvertConstInputToAttr(cnode, is_dynamic_shape);
@@ -749,7 +748,7 @@ CNodePtr PyNativePassForward::PassForDin(const CNodePtr &cnode, const std::strin
   return new_din->cast<CNodePtr>();
 }
 
-bool PyNativePassForward::need_reverse_graph_ = false;
+bool IrPassForward::need_reverse_graph_ = false;
 
 void ClearCache() { node_attr_value_.clear(); }
 }  // namespace bprop_pass

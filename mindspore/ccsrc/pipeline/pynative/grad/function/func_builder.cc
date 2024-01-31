@@ -29,74 +29,12 @@
 
 namespace mindspore::pynative::autograd {
 namespace {
-void GetConstInputToAttr(const PrimitivePtr &op_prim, const std::string &op_name, const std::string &device_target,
-                         bool is_dynamic_shape, mindspore::HashSet<size_t> *input_to_attr_index) {
-  if (op_name == prim::kPrimCustom->name()) {
-    // Custom op needs to set reg dynamically
-    mindspore::HashSet<size_t> attr_indexes;
-    PrimitiveReadLock read_lock(op_prim->shared_mutex());
-    opt::GetCustomOpAttrIndex(op_prim, input_to_attr_index);
-    return;
-  }
-
-  // Ascend const input to attr move to AscendVmOpAdapter
-  if (device_target == kAscendDevice) {
-    return;
-  }
-
-  auto reg_info =
-    opt::OpAdaptationInfoRegister::GetInstance().GetOpAdaptationInfo(op_name, device_target, is_dynamic_shape);
-  if (reg_info == nullptr) {
-    return;
-  } else {
-    MS_EXCEPTION_IF_NULL(input_to_attr_index);
-    for (auto &iter : reg_info->input_attr_map()) {
-      (void)input_to_attr_index->insert(iter.first);
-    }
-  }
-}
-
-NodePtrList ConvertConstInputToAttr(const PrimitivePtr &prim, const NodePtrList &inputs,
-                                    const std::string &device_target) {
-  mindspore::HashSet<size_t> input_to_attr;
-  GetConstInputToAttr(prim, prim->name(), device_target, false, &input_to_attr);
-  if (input_to_attr.empty()) {
-    return inputs;
-  }
-  const auto &input_names = prim->GetAttr(kAttrInputNames);
-  if (input_names == nullptr) {
-    MS_LOG(DEBUG) << "input_names are nullptr";
-    return inputs;
-  }
-  NodePtrList real_inputs;
-  real_inputs.reserve(inputs.size());
-  const auto &input_names_vec = GetValue<std::vector<std::string>>(input_names);
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    const auto &value = inputs[i]->Value();
-    if (input_to_attr.find(i) != input_to_attr.end()) {
-      if (i >= input_names_vec.size()) {
-        MS_LOG(EXCEPTION) << "Index " << i << " is larger than input names size [" << input_names_vec.size() << "]";
-      }
-      if (value->isa<tensor::Tensor>()) {
-        auto tensor = value->cast<tensor::TensorPtr>();
-        if (tensor->data().const_data() == nullptr && !tensor->has_user_data(kTensorValueIsEmpty)) {
-          return inputs;
-        }
-      }
-      prim->set_attr(input_names_vec[i], value);
-    } else {
-      (void)real_inputs.emplace_back(inputs[i]);
-    }
-  }
-  return real_inputs;
-}
-
 template <typename T>
 std::string DebugInput(std::vector<T> items) {
   std::ostringstream buf;
   for (size_t i = 0; i < items.size(); ++i) {
-    buf << i << ": "
-        << " ptr " << items[i] << ", " << items[i]->ToString() << ", ";
+    buf << i << "th: "
+        << "ptr " << items[i].get() << ", " << items[i]->ToString() << ", ";
   }
   return buf.str().erase(buf.str().size() - 2);
 }
@@ -104,7 +42,7 @@ std::string DebugInput(std::vector<T> items) {
 
 NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs) {
   MS_LOG(DEBUG) << "Emit op " << prim->name();
-  auto real_inputs = ConvertConstInputToAttr(prim, inputs, device_target_);
+  auto real_inputs = pass_forward_->PassForOpInput(prim, inputs);
   std::vector<ValuePtr> op_inputs;
   op_inputs.reserve(real_inputs.size());
   abstract::AbstractBasePtrList input_abs;
@@ -113,15 +51,12 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
   input_mask.reserve(real_inputs.size());
   for (const auto &input : real_inputs) {
     (void)op_inputs.emplace_back(input->Value());
-    auto abs = input->abstract();
-    if (input->input_type() != InputType::kConstant) {
-      (void)PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs);
-    }
-    (void)input_abs.emplace_back(abs);
+    (void)input_abs.emplace_back(input->abstract());
     (void)input_mask.emplace_back(input->input_type());
   }
-  MS_LOG(DEBUG) << "Get input value, " << DebugInput<ValuePtr>(op_inputs);
-  MS_LOG(DEBUG) << "Get input abs, " << DebugInput<abstract::AbstractBasePtr>(input_abs);
+  MS_LOG(DEBUG) << "Get input value size " << op_inputs.size() << ", " << DebugInput<ValuePtr>(op_inputs);
+  MS_LOG(DEBUG) << "Get input abs size " << input_abs.size() << ", "
+                << DebugInput<abstract::AbstractBasePtr>(input_abs);
   VectorRef outputs;
   kernel::pyboost::OpRunnerInfo op_runner_info{.prim = prim,
                                                .device_target = device_target_,
@@ -131,7 +66,7 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
                                                .output_abs = nullptr};
   runtime::PyBoostOpExecute::GetInstance().Execute(&op_runner_info, &outputs);
   auto real_outputs = PyNativeAlgo::DataConvert::VectorRefToValuePtrList(outputs);
-  MS_LOG(DEBUG) << "Get output value, " << DebugInput<ValuePtr>(real_outputs);
+  MS_LOG(DEBUG) << "Get output value size " << real_outputs.size() << ", " << DebugInput<ValuePtr>(real_outputs);
   ValuePtr value_result;
   if (real_outputs.size() != 1) {
     value_result = std::make_shared<ValueTuple>(std::move(real_outputs));
@@ -191,32 +126,12 @@ NodePtr FuncBuilder::Cast(const NodePtr &node, const TypePtr &type) {
 }
 
 NodePtr FuncBuilder::BatchNormGrad(const NodePtrList &inputs) {
-  if (device_target_ != kAscendDevice) {
-    return Emitter::BatchNormGrad(inputs);
-  }
-  auto prim = NewPrimitive("BNInferGrad");
-  NodePtrList real_inputs;
-  real_inputs.reserve(kSizeFour);
-  constexpr size_t kIdxGrads = 0;
-  constexpr size_t kIdxScale = 2;
-  constexpr size_t kIdxVariance = 4;
-  constexpr size_t kIdxIsTraining = 6;
-  constexpr size_t kIdxEpsilon = 7;
-  prim->set_attr(kAttrIsTraining, inputs[kIdxIsTraining]->Value());
-  prim->set_attr(kAttrEpsilon, inputs[kIdxEpsilon]->Value());
-  real_inputs.emplace_back(inputs[kIdxGrads]);
-  real_inputs.emplace_back(inputs[kIdxScale]);
-  real_inputs.emplace_back(inputs[kIdxVariance]);
-  real_inputs.emplace_back(inputs[kIdxEpsilon]);
-  return Emit("BNInferGrad", real_inputs);
+  return pass_forward_->BatchNormGradToBNInferGrad(inputs);
 }
 
-NodePtr FuncBuilder::SparseSoftmaxCrossEntropyWithLogits(const NodePtr &logits, const NodePtr &labels, bool is_grad) {
-  return Emitter::SparseSoftmaxCrossEntropyWithLogits(logits, labels, is_grad);
-  //  if (device_target_ != kAscendDevice || !is_grad) {
-  //  }
-  //  Reshape();
-  //  auto onehot = Emit("OneHot", {out_0, depth, on_value, off_value, ib->Value<int64_t>(onehot_axis)})
+NodePtr FuncBuilder::SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const expander::DAttr &attrs,
+                                                         const NodePtr &out, const NodePtr &dout, bool is_graph_mode) {
+  return pass_forward_->GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR(inputs, attrs, out, dout, is_graph_mode);
 }
 
 NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, size_t i) {

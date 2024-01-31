@@ -32,8 +32,8 @@ class IrBprop;
 namespace bprop_pass {
 constexpr auto kIsKNode = "is_knode";
 
-struct PyNativePassForward {
-  explicit PyNativePassForward(autograd::IrBprop *ir_bprop, std::string &&device_target, bool grad_by_value)
+struct IrPassForward {
+  explicit IrPassForward(autograd::IrBprop *ir_bprop, std::string &&device_target, bool grad_by_value)
       : ir_bprop_(ir_bprop), device_target_(std::move(device_target)), grad_by_value_(grad_by_value) {}
 
   // Pass for expander outputs
@@ -58,7 +58,7 @@ struct PyNativePassForward {
   bool grad_by_value_{false};
   static bool need_reverse_graph_;
 };
-using PyNativePassForwardPtr = std::shared_ptr<PyNativePassForward>;
+using PyNativePassForwardPtr = std::shared_ptr<IrPassForward>;
 
 void ClearCache();
 }  // namespace bprop_pass

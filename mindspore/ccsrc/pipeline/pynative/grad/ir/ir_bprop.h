@@ -25,7 +25,7 @@
 #include "ir/anf.h"
 #include "pipeline/pynative/base.h"
 #include "pipeline/pynative/grad/variable.h"
-#include "pipeline/pynative/grad/ir/bprop_pass.h"
+#include "pipeline/pynative/grad/ir/ir_pass.h"
 #include "frontend/expander/bprop/bprop.h"
 
 namespace mindspore::pynative::autograd {
@@ -55,7 +55,7 @@ class IrBprop {
  public:
   IrBprop(AdParamPtr ad_param, std::string device_target, bool grad_by_value)
       : ad_param_(std::move(ad_param)), grad_by_value_(grad_by_value) {
-    pass_forward_ = std::make_shared<bprop_pass::PyNativePassForward>(this, std::move(device_target), grad_by_value_);
+    pass_forward_ = std::make_shared<bprop_pass::IrPassForward>(this, std::move(device_target), grad_by_value_);
   }
 
   // Get graph bporp graph by ad::grad or by expander
