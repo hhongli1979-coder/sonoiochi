@@ -312,7 +312,7 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   PyNativeAlgo::Common::SetGraphInputAndWeightsInfo(op_run_info, jit_forward_graph, top_cell);
   RecordForwardGraphForJit(op_run_info, grad_executor, jit_forward_graph);
   // Connect grad graph of jit to context.
-  (void)PyNativeAlgo::Common::SetValueGradInfo(op_run_info->real_out, top_cell, TensorGradType::kOpOutput);
+  (void)PyNativeAlgo::Common::SetValueGradInfo(op_run_info->real_out, top_cell, InputType::kOpOutput);
   MS_EXCEPTION_IF_NULL(jit_forward_graph);
   MS_EXCEPTION_IF_NULL(jit_forward_graph->output()->abstract());
   if (grad_executor->dynamic_shape()->enable_unknown_shape() &&
@@ -351,13 +351,13 @@ void Jit::MakeAdjointForJit(const FrontendOpRunInfoPtr &op_run_info, const GradE
   top_cell->set_jit_out_has_dict(JitOutputHasDict(op_grad_info->out_abs));
 }
 
-void Jit::KPynativeWithFProp(const GradExecutor *grad_executor, const autograd::AutoGradCellImplPtr &auto_grad_cell_ptr,
+void Jit::KPynativeWithFProp(const GradExecutor *grad_executor, const autograd::AutoGradCellPtr &auto_grad_cell_ptr,
                              const GradParamPtr &grad_param) const {
   grad_executor->WaitBpropTask();
-  MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
-  if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
-    MS_LOG(EXCEPTION) << "Failed to make adjoint for jit cnode";
-  }
+  //  MS_EXCEPTION_IF_NULL(auto_grad_cell_ptr);
+  //  if (!auto_grad_cell_ptr->KPynativeWithFProp(grad_param)) {
+  //    MS_LOG(EXCEPTION) << "Failed to make adjoint for jit cnode";
+  //  }
 }
 
 void Jit::RecordForwardGraphForJit(const FrontendOpRunInfoPtr &op_run_info, const GradExecutor *grad_executor,

@@ -198,7 +198,7 @@ void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
 
     if (op_run_info->requires_grad) {
       output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
-      output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
+      output_tensor->auto_grad_meta_data()->set_input_type(InputType::kOpOutput);
     }
     (void)output_values.emplace_back(output_tensor);
   }
@@ -755,6 +755,7 @@ void ForwardExecutor::RunOpBackendSync(const FrontendOpRunInfoPtr &op_run_info) 
     UpdateStubTensor(op_run_info);
     return;
   }
+  op_run_info->op_grad_info->output_size = backend_op_run_info->base_op_run_info.output_tensors.size();
   // 4. Do op grad and record op info
   ForwardOpGradImpl(op_run_info);
   // output is dynamic shape. Need to update abstract and value.
@@ -956,7 +957,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   if (op_run_info->requires_grad) {
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       op_run_info->op_grad_info->input_value_grad_type[i] = PyNativeAlgo::Common::SetValueGradInfo(
-        op_run_info->op_grad_info->input_value[i], nullptr, TensorGradType::kConstant);
+        op_run_info->op_grad_info->input_value[i], nullptr, InputType::kConstant);
       (void)op_run_info->base_op_run_info.expanded_input_values.emplace_back(op_run_info->op_grad_info->input_value[i]);
     }
   }
@@ -967,7 +968,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     }
     auto result_v = ConstructOutputInVM(op_run_info, result);
     if (op_run_info->requires_grad) {
-      (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, TensorGradType::kOpOutput);
+      (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, InputType::kOpOutput);
     }
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
@@ -991,7 +992,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     result_v = std::make_shared<ValueTuple>(std::vector{result_v});
   }
   if (op_run_info->requires_grad) {
-    (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, TensorGradType::kOpOutput);
+    (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, InputType::kOpOutput);
   }
   MS_LOG(DEBUG) << "RunOpInVM end";
   return result_v;
@@ -1251,7 +1252,7 @@ void ForwardExecutor::CreateViewOutputTensor(
   }
   if (op_run_info->requires_grad) {
     output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
-    output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
+    output_tensor->auto_grad_meta_data()->set_input_type(InputType::kOpOutput);
   }
   (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
 }
