@@ -56,7 +56,7 @@ class MS_CORE_API ActorMgr {
   void Finalize();
   // initialize actor manager resource, do not create inner thread pool by default
   int Initialize(bool use_inner_pool = false, size_t actor_thread_num = 1, size_t max_thread_num = 1,
-                 size_t actor_queue_size = kMaxHqueueSize);
+                 size_t actor_queue_size = kMaxHqueueSize, const std::vector<int> &core_list = {});
 
   void RemoveActor(int64_t actor_id);
   inline ActorReference &GetActor(const AID &id) { return actors_index_[id.actor_id()]; }

@@ -183,7 +183,12 @@ int ActorThreadPool::CreateThreads(size_t actor_thread_num, size_t all_thread_nu
   }
 
   if (kernel_thread_num > 0) {
-    return ThreadPool::CreateThreads<Worker>(kernel_thread_num, core_list);
+    std::vector<int> kernel_thread_core_list;
+    // Skip actor core list to make sure that actor thread occupy core exclusively.
+    for (size_t i = actor_thread_num_; i < core_list.size(); i++) {
+      (void)kernel_thread_core_list.emplace_back(core_list[i]);
+    }
+    return ThreadPool::CreateThreads<Worker>(kernel_thread_num, kernel_thread_core_list);
   }
   return THREAD_OK;
 }

@@ -17,6 +17,7 @@
 #include <sched.h>
 #include <unistd.h>
 #endif
+#include <sstream>
 #include "thread/threadpool.h"
 #include "thread/core_affinity.h"
 #if !defined(_WIN32) && !defined(BUILD_LITE)
@@ -64,6 +65,20 @@ void Worker::ChildAfterFork() {
   }
 }
 
+#if defined(BIND_CORE) && !defined(_WIN32)
+std::string MaskToStr(cpu_set_t *mask) {
+  uint8_t *mask_ptr = reinterpret_cast<uint8_t *>(mask);
+  std::stringstream ss;
+  for (size_t i = 0; i < sizeof(cpu_set_t); i++) {
+    uint8_t data = *(mask_ptr + i);
+    for (size_t j = 0; j < sizeof(data); j++) {
+      ss << ((data & (1 << j)) != 0 ? "1" : "0");
+    }
+  }
+  return ss.str();
+}
+#endif
+
 void Worker::SetAffinity() {
 #ifdef _WIN32
   SetWindowsSelfAffinity(core_id_);
@@ -76,6 +91,8 @@ void Worker::SetAffinity() {
   return;
 #else
 #if !defined(__APPLE__) && !defined(_MSC_VER)
+
+  THREAD_INFO("Worker pthread_setaffinity_np, mask %s", MaskToStr(&mask_));
   int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
   if (ret != THREAD_OK) {
     THREAD_ERROR("bind thread %lu to cpu failed. ERROR %d", pthread_self(), errno);
