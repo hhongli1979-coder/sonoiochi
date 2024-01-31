@@ -117,7 +117,8 @@ from .nn_ops import (LSTM, SGD, Adam, AdamWeightDecay, FusedSparseAdam, FusedSpa
                      Dilation2D, DataFormatVecPermute, DeformableOffsets, Dense, FractionalAvgPool,
                      FractionalMaxPool, FractionalMaxPool3DWithFixedKsize, FractionalMaxPoolWithFixedKsize,
                      GridSampler2D, TripletMarginLoss, UpsampleNearest3D, UpsampleTrilinear3D, PadV3, ChannelShuffle,
-                     GLU, MaxUnpool3D, Pdist, RmsNorm)
+                     GLU, MaxUnpool3D, Pdist, RmsNorm, EmbeddingTableFindAndInit, EmbeddingApplyAdaGrad, EmbeddingApplyAdam,
+                     EmbeddingApplyAdamW, EmbeddingTableFind)
 from .other_ops import (Assign, IOU, BoundingBoxDecode, BoundingBoxEncode,
                         ConfusionMatrix, UpdateState, Load, StopGradient,
                         CheckValid, Partial, Depend, Push, Pull, PyExecute, PyFunc, _DynamicLossScale,
@@ -135,6 +136,7 @@ from ..deprecated import (identity, DropoutDoMask, MaxPoolWithArgmax, DropoutGen
                           TensorAdd, InplaceUpdate, ScatterNonAliasingAdd,
                           BatchToSpaceND, Unpack, GatherV2, DynamicShape, ScalarToArray, Pack)
 from .manually_defined._inner import ScalarCast
+from .manually_defined.ops_def import EmbeddingTableExport, EmbeddingTableImport, EmbeddingComputeVarImport, EmbeddingComputeVarExport
 
 __all__ = [
     'HSVToRGB',
@@ -688,7 +690,16 @@ __all__ = [
     "MaskedScatter",
     "Ormqr",
     "RandpermV2",
-    "RmsNorm"
+    "RmsNorm",
+    "EmbeddingTableExport",
+    "EmbeddingTableImport",
+    "EmbeddingComputeVarImport",
+    "EmbeddingComputeVarExport",
+    "EmbeddingTableFindAndInit",
+    "EmbeddingApplyAdaGrad",
+    "EmbeddingApplyAdam",
+    "EmbeddingApplyAdamW",
+    "EmbeddingTableFind"
 ]
 
 __custom__ = [

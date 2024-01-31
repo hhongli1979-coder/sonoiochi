@@ -524,6 +524,19 @@ constexpr const char kNameLogUniformCandidateSampler[] = "LogUniformCandidateSam
 constexpr const char kNameCoalesce[] = "Coalesce";
 constexpr const char kNameFFTWithSize[] = "FFTWithSize";
 constexpr const char kNameCumulativeLogsumexp[] = "CumulativeLogsumexp";
+constexpr const char kNameRfeal[] = "Real";
+constexpr const char kNameInitPartitionMap[] = "InitPartitionMap";
+constexpr const char kNameInitEmbeddingHashmap[] = "InitEmbeddingHashmap";
+constexpr const char kNameEmbeddingTableImport[] = "EmbeddingTableImport";
+constexpr const char kNameEmbeddingTableFind[] = "EmbeddingTableFind";
+constexpr const char kNameEmbeddingTableFindAndInit[] = "EmbeddingTableFindAndInit";
+constexpr const char kNameEmbeddingApplyAdam[] = "EmbeddingApplyAdam";
+constexpr const char kNameEmbeddingApplyAdamW[] = "EmbeddingApplyAdamW";
+constexpr const char kNameEmbeddingApplyAdaGrad[] = "EmbeddingApplyAdaGrad";
+constexpr const char kNameEmbeddingComputeVarExport[] = "EmbeddingComputeVarExport";
+constexpr const char kNameEmbeddingComputeVarImport[] = "EmbeddingComputeVarImport";
+constexpr const char kNameEmbeddingTableExport[] = "EmbeddingTableExport";
+constexpr const char kNameFakeRemoteLookupUniqued[] = "FakeRemoteLookupUniqued";
 
 class OpAdapterDesc;
 

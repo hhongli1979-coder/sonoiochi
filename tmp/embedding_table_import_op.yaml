@@ -1,0 +1,33 @@
+#operator EmbeddingTableImport
+embedding_table_import:
+    args:
+        file_path:
+            dtype: str
+        ps_id:
+            dtype: tensor
+        table_id:
+            dtype: tensor
+        embedding_dim:
+            dtype: tuple[int]
+            type_cast: list[int]
+            prim_init: True
+        value_total_len:
+            dtype: tuple[int]
+            type_cast: list[int]
+            prim_init: True
+        only_var_flag:
+            dtype: bool
+            default: False
+            prim_init: True
+        file_type:
+            dtype: str
+            default: "'bin'"
+            prim_init: True
+        table_name:
+            dtype: tuple[str]
+            type_cast: list[str]
+            default: ()
+            prim_init: True
+    returns:
+        output:
+            dtype: tensor

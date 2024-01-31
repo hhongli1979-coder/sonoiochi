@@ -1,0 +1,16 @@
+#operator InitPartitionMap
+init_partition_map:
+    args:
+        ps_num:
+            dtype: tensor
+        ps_ids:
+            dtype: tensor
+        partition_num:
+            dtype: int
+            default: 65537
+            prim_init: True
+    labels:
+        _process_node_engine_id: "'PS'"
+    returns:
+        fake_output:
+            dtype: tensor

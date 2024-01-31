@@ -1,0 +1,19 @@
+#operator EmbeddingTableFind
+embedding_table_find:
+    args:
+        table_id:
+            dtype: tensor
+        keys:
+            dtype: tensor
+        embedding_dim:
+            dtype: int
+            prim_init: True
+        default_value:
+            dtype: float
+            default: -1.0
+            prim_init: True
+    labels:
+        _process_node_engine_id: "'PS'"
+    returns:
+        values:
+            dtype: tensor

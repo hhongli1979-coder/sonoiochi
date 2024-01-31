@@ -47,6 +47,7 @@
 #include "ops/sequence_ops.h"
 #include "ops/structure_ops.h"
 #include "ops/lite_ops.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
@@ -379,6 +380,16 @@ bool IsNeedToUpdateTensorDesc(const std::string &op_type, const AnfNodePtr &node
     return false;
   }
   return true;
+}
+
+bool IsESNodeWithNoOutput(const AnfNodePtr &node) {
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> no_output_prims = {
+    prim::kPrimInitPartitionMap,          prim::kPrimInitEmbeddingHashmap,      prim::kPrimEmbeddingTableImport,
+    prim::kPrimEmbeddingComputeVarExport, prim::kPrimEmbeddingComputeVarImport, prim::kPrimEmbeddingTableExport};
+  if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
+    return true;
+  }
+  return false;
 }
 }  // namespace
 
@@ -2451,6 +2462,10 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
     return false;
   }
 
+  if (IsESNodeWithNoOutput(input)) {
+    return false;
+  }
+
   return true;
 }
 
@@ -4194,5 +4209,5 @@ std::map<int, std::string> GeOpConvertor::GetAclDynamicOutputNames(const AnfNode
   }
   return dyn_output_names;
 }
+}  // namespace
 }  // namespace transform
-}  // namespace mindspore

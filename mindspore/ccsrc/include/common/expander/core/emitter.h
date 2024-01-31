@@ -198,7 +198,7 @@ class COMMON_EXPORT Emitter {
     return CumSum(x, axis, Value(exclusive), Value(reverse));
   }
   NodePtr CSR2COO(const NodePtr &indptr, const NodePtr &nnz) { return Emit("CSR2COO", {indptr, nnz}); }
-  NodePtr ScalarToTensor(const NodePtr &node);
+
   std::pair<bool, ShapeVector> NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis, bool keep_dim,
                                           bool skip_mode = false) const;
   std::pair<bool, NodePtr> NeedReduce(const NodePtr &shape, const NodePtr &axis, bool keep_dim, bool skip_mode = false);
@@ -259,6 +259,13 @@ class COMMON_EXPORT Emitter {
     auto tensor_ptr = std::make_shared<tensor::Tensor>(data_type, shape, data, src_data_type);
     return EmitValue(tensor_ptr);
   }
+
+  /// \brief Emit a scalar tensor node
+  NodePtr ScalarToTensor(const NodePtr &node);
+
+  /// \brief Emit a scalar tensor node with target dtype.
+  template <typename T>
+  NodePtr ScalarToTensor(const NodePtr &node, const TypePtr &type);
 
   /// \brief get the ExpanderInferPtr
   const ExpanderInferPtr &infer() const { return infer_; }

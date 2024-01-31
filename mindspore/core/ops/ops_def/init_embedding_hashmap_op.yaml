@@ -1,0 +1,70 @@
+#operator InitEmbeddingHashmap
+init_embedding_hashmap:
+    args:
+        table_id:
+            dtype: tensor
+        value_total_len:
+            dtype: int
+            prim_init: True
+        embedding_dim:
+            dtype: int
+            prim_init: True
+        bucket_size:
+            dtype: int
+            default: 0
+            prim_init: True
+        dtype:
+            dtype: TypeId
+            default: mstype.float32
+            prim_init: True
+            arg_handler: dtype_to_type_id
+        initializer_mode:
+            dtype: str
+            default: "''"
+            prim_init: True
+        constant_value:
+            dtype: float
+            default: 0.0
+            prim_init: True
+        min:
+            dtype: float
+            default: -2.0
+            prim_init: True
+        max:
+            dtype: float
+            default: 2.0
+            prim_init: True
+        mu:
+            dtype: float
+            default: 0.0
+            prim_init: True
+        sigma:
+            dtype: float
+            default: 1.0
+            prim_init: True
+        seed:
+            dtype: int
+            default: 0
+            prim_init: True
+        seed2:
+            dtype: int
+            default: 0
+            prim_init: True
+        filter_mode:
+            dtype: str
+            default: "'no_filter'"
+            prim_init: True
+        optimizer_mode:
+            dtype: str
+            default: "''"
+            prim_init: True
+        optimizer_params:
+            dtype: tuple[float]
+            type_cast: list[float]
+            default: ()
+            prim_init: True
+    labels:
+        _process_node_engine_id: "'PS'"
+    returns:
+        fake_output:
+            dtype: tensor
