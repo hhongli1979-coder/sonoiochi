@@ -24,13 +24,13 @@ import mindspore.ops.functional as F
 import test_utils
 
 def transpose_func(x1, perm):
-    return ops.Transpose(x1, perm)
+    return ops.auto_generate.transpose(x1, perm)
 
 
 def forward_datas_prepare(shape, perm, need_expect=True):
     np_input = np.random.rand(*shape).astype(np.float32)
     tensor_input = ms.Tensor(np_input)
-    np_expect = np.transpose(np_inpus, perm) if need_expect else None
+    np_expect = np.transpose(np_input, perm) if need_expect else None
     return tensor_input, np_expect
 
 

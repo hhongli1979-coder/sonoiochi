@@ -24,16 +24,16 @@ import mindspore.ops.functional as F
 import test_utils
 
 def equal_func(x1, x2):
-    return ops.Equal(x1, x2)
+    return ops.auto_generate.equal(x1, x2)
 
 def less_func(x1, x2):
-    return ops.Less(x1, x2)
+    return ops.auto_generate.less(x1, x2)
 
 def mul_func(x1, x2):
-    return ops.Mul(x1, x2)
+    return ops.auto_generate.mul(x1, x2)
 
 def real_div_func(x1, x2):
-    return ops.RealDiv(x1, x2)
+    return ops.auto_generate.RealDiv(x1, x2)
 
 @pytest.mark.level1
 @pytest.mark.env_onecard
