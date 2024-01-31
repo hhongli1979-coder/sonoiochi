@@ -100,15 +100,23 @@ BaseShapePtr EmbeddingApplyAdamWFuncImpl::InferShape(const PrimitivePtr &primiti
 TypePtr EmbeddingApplyAdamWFuncImpl::InferType(const PrimitivePtr &primitive,
                                                const std::vector<AbstractBasePtr> &input_args) const {
   CheckInputTypes(primitive, input_args);
-  return kInt32;
+  return std::make_shared<TensorType>(kInt32);
 }
 
 int32_t EmbeddingApplyAdamWFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                      const std::vector<AbstractBasePtr> &input_args) const {
-  auto ret = CheckEmbeddingOptimizerArgsValidation(primitive, input_args,
-                                                   std::make_tuple(kEmbeddingDimIndex, kKeysIndex, kGradIndex), true,
-                                                   std::make_tuple(kAmsgradIndex, kMaxGradNormIndex));
-  return ret;
+  auto ret_normal = CheckEmbeddingOptimizerArgsValidation(primitive, input_args,
+                                                          std::make_tuple(kEmbeddingDimIndex, kKeysIndex, kGradIndex),
+                                                          true, std::make_tuple(kAmsgradIndex, kMaxGradNormIndex));
+  const size_t _embedding_dim_idx = 15;
+  const size_t _max_key_num_idx = 16;
+  auto ret_extra =
+    CheckEmbeddingOpsExtraArgs(primitive, {input_args[kEmbeddingDimIndex], input_args[_embedding_dim_idx],
+                                           input_args[kKeysIndex], input_args[_max_key_num_idx]});
+  if (ret_normal == OP_CHECK_RETRY || ret_extra == OP_CHECK_RETRY) {
+    return OP_CHECK_RETRY;
+  }
+  return OP_CHECK_SUCCESS;
 }
 }  // namespace ops
 }  // namespace mindspore

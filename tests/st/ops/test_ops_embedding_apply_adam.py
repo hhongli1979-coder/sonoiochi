@@ -19,7 +19,6 @@ from tests.st.dyn_shape_dev import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
-from tests.st.ops.test_ops_embedding_init_net import init_es_net_func
 
 
 def embedding_apply_adam_func(
@@ -33,7 +32,7 @@ def embedding_apply_adam_func(
     grad,
     keys,
     global_step,
-    embedding_dim=0,
+    embedding_dim,
     mask_zero=False,
 ):
     return ops.auto_generate.embedding_apply_adam(
@@ -49,6 +48,8 @@ def embedding_apply_adam_func(
         global_step,
         embedding_dim,
         mask_zero,
+        embedding_dim,
+        2,
     )
 
 
@@ -95,7 +96,6 @@ def test_embedding_apply_adam_forward(mode):
     Expectation: expect correct result.
     """
     context.set_context(mode=mode)
-    init_es_net_func()
     var_handle = Tensor(1, ms.int32)
     beta1_power = Tensor(0.9, ms.float32)
     beta2_power = Tensor(0.9, ms.float32)

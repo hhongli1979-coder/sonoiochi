@@ -21,16 +21,8 @@ from mindspore import Tensor, context
 from mindspore import ops
 
 
-def init_partition_map_func(
-    ps_num,
-    ps_ids,
-    partition_num=65537
-):
-    return ops.auto_generate.init_partition_map(
-        ps_num,
-        ps_ids,
-        partition_num
-    )
+def init_partition_map_func(ps_num, ps_ids):
+    return ops.auto_generate.init_partition_map(ps_num, ps_ids, 65537, 1, 2)
 
 
 @test_utils.run_with_cell

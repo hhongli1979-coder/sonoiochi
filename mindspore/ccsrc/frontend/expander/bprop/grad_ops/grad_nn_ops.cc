@@ -2136,9 +2136,10 @@ REG_BPROP_BUILDER("RmsNorm").SetBody((BODYFUNC(ib) {
 namespace {
 NodePtr FakeRemoteAndTableFindInitBackwardFunc(
   BpropIRBuilder *ib, const std::tuple<NodePtr, NodePtr, NodePtr, NodePtr, NodePtr, NodePtr, NodePtr, NodePtr> &nodes,
-  const std::string &prim_name) {
+  const std::pair<NodePtr, NodePtr> &extra_nodes, const std::string &prim_name) {
   auto &[backward_mode, table_id, dout, keys, max_grad_norm, embedding_dim, backward_float_params,
          backward_bool_params] = nodes;
+  auto &[_embedding_dim, _max_key_num] = extra_nodes;
 
   auto backward_mode_ptr = backward_mode->BuildValue();
   MS_EXCEPTION_IF_NULL(backward_mode_ptr);
@@ -2159,7 +2160,7 @@ NodePtr FakeRemoteAndTableFindInitBackwardFunc(
     auto mask_zero = ib->TupleGetItem(backward_bool_params, 0);
     auto dx = ib->Emit("EmbeddingApplyAdam",
                        {table_id, beta1_power, beta2_power, lr, beta1, beta2, epsilon, dout, keys, global_step,
-                        embedding_dim, mask_zero},
+                        embedding_dim, mask_zero, _embedding_dim, _max_key_num},
                        {
                          {"_process_node_engine_id", MakeValue("PS")},
                        });
@@ -2179,7 +2180,7 @@ NodePtr FakeRemoteAndTableFindInitBackwardFunc(
     auto mask_zero = ib->TupleGetItem(backward_bool_params, 2);
     auto dx = ib->Emit("EmbeddingApplyAdamW",
                        {table_id, beta1_power, beta2_power, lr, weight_decay, beta1, beta2, epsilon, dout, keys,
-                        max_grad_norm, embedding_dim, amsgrad, maximize, mask_zero},
+                        max_grad_norm, embedding_dim, amsgrad, maximize, mask_zero, _embedding_dim, _max_key_num},
                        {
                          {"_process_node_engine_id", MakeValue("PS")},
                        });
@@ -2190,7 +2191,8 @@ NodePtr FakeRemoteAndTableFindInitBackwardFunc(
     auto lr = ib->ScalarToTensor<pyfloat>(ib->TupleGetItem(backward_float_params, 0), grad_dtype);
     auto mask_zero = ib->TupleGetItem(backward_bool_params, 0);
     auto global_step = ib->Tensor(1, kInt32);
-    auto dx = ib->Emit("EmbeddingApplyAdaGrad", {table_id, lr, dout, keys, global_step, embedding_dim, mask_zero},
+    auto dx = ib->Emit("EmbeddingApplyAdaGrad",
+                       {table_id, lr, dout, keys, global_step, embedding_dim, mask_zero, _embedding_dim, _max_key_num},
                        {
                          {"_process_node_engine_id", MakeValue("PS")},
                        });
@@ -2236,6 +2238,9 @@ REG_BPROP_BUILDER("EmbeddingTableFindAndInit").SetBody(BODYFUNC(ib) {
   auto default_value = ib->GetInput(indexes.default_value);
   auto optimizer_mode = ib->GetInput(indexes.optimizer_mode);
   auto optimizer_params = ib->GetInput(indexes.optimizer_params);
+  auto _embedding_dim = ib->GetInput(indexes._embedding_dim);
+  auto _max_key_num = ib->GetInput(indexes._max_key_num);
+  auto _use_counter_filter = ib->GetInput(indexes._use_counter_filter);
   auto backward_mode = ib->GetInput(indexes.backward_mode);
   auto backward_float_params = ib->GetInput(indexes.backward_float_params);
   auto backward_bool_params = ib->GetInput(indexes.backward_bool_params);
@@ -2245,7 +2250,7 @@ REG_BPROP_BUILDER("EmbeddingTableFindAndInit").SetBody(BODYFUNC(ib) {
     FakeRemoteAndTableFindInitBackwardFunc(ib,
                                            std::make_tuple(backward_mode, table_id, dout, keys, max_grad_norm,
                                                            embedding_dim, backward_float_params, backward_bool_params),
-                                           prim_name);
+                                           std::make_pair(_embedding_dim, _max_key_num), prim_name);
 
   return {dx,
           ib->Mul(dx, keys),
@@ -2267,6 +2272,9 @@ REG_BPROP_BUILDER("EmbeddingTableFindAndInit").SetBody(BODYFUNC(ib) {
           ib->OutZeros(default_value),
           ib->OutZeros(optimizer_mode),
           ib->OutZeros(optimizer_params),
+          ib->OutZeros(_embedding_dim),
+          ib->OutZeros(_max_key_num),
+          ib->OutZeros(_use_counter_filter),
           ib->OutZeros(backward_mode),
           ib->OutZeros(backward_float_params),
           ib->OutZeros(backward_bool_params)};
@@ -2298,6 +2306,9 @@ REG_BPROP_BUILDER("FakeRemoteLookupUniqued").SetBody(BODYFUNC(ib) {
   auto default_value = ib->GetInput(indexes.default_value);
   auto optimizer_mode = ib->GetInput(indexes.optimizer_mode);
   auto optimizer_params = ib->GetInput(indexes.optimizer_params);
+  auto _embedding_dim = ib->GetInput(indexes._embedding_dim);
+  auto _max_key_num = ib->GetInput(indexes._max_key_num);
+  auto _use_counter_filter = ib->GetInput(indexes._use_counter_filter);
   auto backward_mode = ib->GetInput(indexes.backward_mode);
   auto backward_float_params = ib->GetInput(indexes.backward_float_params);
   auto backward_bool_params = ib->GetInput(indexes.backward_bool_params);
@@ -2307,7 +2318,7 @@ REG_BPROP_BUILDER("FakeRemoteLookupUniqued").SetBody(BODYFUNC(ib) {
     FakeRemoteAndTableFindInitBackwardFunc(ib,
                                            std::make_tuple(backward_mode, table_id, dout, keys, max_grad_norm,
                                                            embedding_dim, backward_float_params, backward_bool_params),
-                                           prim_name);
+                                           std::make_pair(_embedding_dim, _max_key_num), prim_name);
 
   return {dx,
           ib->Mul(dx, keys),
@@ -2332,6 +2343,9 @@ REG_BPROP_BUILDER("FakeRemoteLookupUniqued").SetBody(BODYFUNC(ib) {
           ib->OutZeros(default_value),
           ib->OutZeros(optimizer_mode),
           ib->OutZeros(optimizer_params),
+          ib->OutZeros(_embedding_dim),
+          ib->OutZeros(_max_key_num),
+          ib->OutZeros(_use_counter_filter),
           ib->OutZeros(backward_mode),
           ib->OutZeros(backward_float_params),
           ib->OutZeros(backward_bool_params)};

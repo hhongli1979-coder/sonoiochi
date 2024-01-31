@@ -25,37 +25,9 @@ def init_embedding_hashmap_func(
     table_id,
     value_total_len,
     embedding_dim,
-    bucket_size=0,
-    dtype=ms.int32,
-    initializer_mode="",
-    constant_value=0.0,
-    min=-2.0,
-    max=2.0,
-    mu=0.0,
-    sigma=1.0,
-    seed=0,
-    seed2=0,
-    filter_mode="no_filter",
-    optimizer_mode="",
-    optimizer_params=()
 ):
     return ops.auto_generate.init_embedding_hashmap(
-        table_id,
-        value_total_len,
-        embedding_dim,
-        bucket_size,
-        dtype,
-        initializer_mode,
-        constant_value,
-        min,
-        max,
-        mu,
-        sigma,
-        seed,
-        seed2,
-        filter_mode,
-        optimizer_mode,
-        optimizer_params
+        table_id, value_total_len, embedding_dim, _table_id=2
     )
 
 

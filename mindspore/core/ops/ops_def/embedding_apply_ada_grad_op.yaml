@@ -13,11 +13,15 @@ embedding_apply_ada_grad:
             dtype: tensor
         embedding_dim:
             dtype: int
-            prim_init: True
         mask_zero:
             dtype: bool
             default: False
-            prim_init: True
+        _embedding_dim:
+            dtype: int
+            default: 1
+        _max_key_num:
+            dtype: int
+            default: 1
     labels:
         _process_node_engine_id: "'PS'"
     returns:

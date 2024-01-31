@@ -18,7 +18,6 @@ from tests.st.dyn_shape_dev import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
-from tests.st.ops.test_ops_embedding_init_net import init_es_net_func
 
 
 def embedding_table_import_func(
@@ -50,7 +49,6 @@ def test_embedding_table_import_forward(mode):
     Expectation: expect correct result.
     """
     context.set_context(mode=mode)
-    init_es_net_func()
     file_path = "./xxx.bin"
     ps_id = Tensor(1, ms.int32)
     table_id = Tensor([1, 2], ms.int32)

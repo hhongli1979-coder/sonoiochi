@@ -19,14 +19,20 @@ from tests.st.dyn_shape_dev import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
-from tests.st.ops.test_ops_embedding_init_net import init_es_net_func
 
 
 def embedding_apply_ada_grad_func(
     var_handle, lr, grad, keys, global_step, embedding_dim=0
 ):
     return ops.auto_generate.embedding_apply_ada_grad(
-        var_handle, lr, grad, keys, global_step, embedding_dim
+        var_handle,
+        lr,
+        grad,
+        keys,
+        global_step,
+        embedding_dim,
+        _embedding_dim=embedding_dim,
+        _max_key_num=2,
     )
 
 
@@ -51,7 +57,6 @@ def test_embedding_apply_ada_grad_forward(mode):
     Expectation: expect correct result.
     """
     context.set_context(mode=mode)
-    init_es_net_func()
     var_handle = Tensor(1, ms.int32)
     lr = Tensor(0.1, ms.float32)
     grad = Tensor([10, 2, 3, 4], ms.float32)

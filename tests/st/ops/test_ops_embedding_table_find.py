@@ -18,12 +18,10 @@ from tests.st.dyn_shape_dev import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
-from tests.st.ops.test_ops_embedding_init_net import init_es_net_func
-
 
 def embedding_table_find_func(table_id, keys, embedding_dim=1, default_value=-1.0):
     return ops.auto_generate.embedding_table_find(
-        table_id, keys, embedding_dim, default_value
+        table_id, keys, embedding_dim, default_value, embedding_dim, 2, 0
     )
 
 
@@ -44,7 +42,6 @@ def test_embedding_table_find_forward(mode):
     Expectation: expect correct result.
     """
     context.set_context(mode=mode)
-    init_es_net_func()
     table_id = Tensor(1, ms.int32)
     keys = Tensor([1, 2], ms.int64)
     out = embedding_table_find_forward_func(table_id, keys)

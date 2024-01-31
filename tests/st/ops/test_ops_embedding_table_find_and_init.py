@@ -17,32 +17,73 @@ from tests.st.dyn_shape_dev import test_utils
 
 import mindspore as ms
 from mindspore import Tensor, context
-from mindspore import ops
-from tests.st.ops.test_ops_embedding_init_net import init_es_net_func
+from mindspore import ops, nn
+from mindspore.communication import init
+
+init()
+table_id = 5
 
 
-def embedding_table_find_and_init_func(table_id, keys, embedding_dim, value_total_len):
-    return ops.auto_generate.embedding_table_find_and_init(
-        table_id, keys, None, embedding_dim, value_total_len
-    )
+class InitNet(nn.Cell):
+    def __init__(self):
+        super(InitNet, self).__init__()
+        self.ps_num_tensor = Tensor(1, ms.int32)
+        self.ps_ids_tensor = Tensor([0], ms.int32)
+        self.table_id_tensor = Tensor(table_id, ms.int32)
+        self.es_op1 = ops.auto_generate.init_partition_map
+        self.es_op2 = ops.auto_generate.init_embedding_hashmap
+        self.depend = ops.Depend()
+
+    def construct(self):
+        es_op1 = self.es_op1(
+            self.ps_num_tensor,
+            self.ps_ids_tensor,
+            _embedding_dim=1,
+            _max_key_num=2,
+            _ps_num=1,
+        )
+        z = self.depend(self.table_id_tensor, es_op1)
+        es_op2 = self.es_op2(
+            z,
+            value_total_len=30,
+            embedding_dim=1,
+            bucket_size=100,
+            initializer_mode="random_uniform",
+            seed=1024,
+            seed2=1024,
+            _table_id=5,
+        )
+        return es_op2
 
 
-@test_utils.run_with_cell
-def embedding_table_find_and_init_forward_func(
-    table_id, keys, embedding_dim=1, value_total_len=1
-):
-    return embedding_table_find_and_init_func(
-        table_id, keys, embedding_dim, value_total_len
-    )
+def init_es_net_func():
+    init_net = InitNet()
+    _ = init_net()
 
 
-@test_utils.run_with_cell
-def embedding_table_find_and_init_backward_func(
-    table_id, keys, embedding_dim=1, value_total_len=1
-):
-    return ops.grad(embedding_table_find_and_init_func, (0,))(
-        table_id, keys, embedding_dim, value_total_len
-    )
+class EmbeddingTableFindAndInit(nn.Cell):
+    def __init__(self):
+        super(EmbeddingTableFindAndInit, self).__init__()
+        self.table_id = Tensor(table_id, ms.int32)
+        self.embedding_dim = 1
+        self.value_total_len = 30
+
+    def construct(self, keys):
+        return ops.auto_generate.embedding_table_find_and_init(
+            self.table_id,
+            keys,
+            embedding_dim=self.embedding_dim,
+            value_total_len=self.value_total_len,
+            _embedding_dim=self.embedding_dim,
+            _max_key_num=2,
+        )
+
+
+def embedding_table_find_and_init():
+    net = EmbeddingTableFindAndInit()
+    keys = Tensor([1, 2], ms.int64)
+    out = net(keys)
+    print(out)
 
 
 @pytest.mark.level0
@@ -58,9 +99,4 @@ def test_embedding_table_find_and_init_forward_and_backward(mode):
     """
     context.set_context(mode=mode)
     init_es_net_func()
-    table_id = Tensor(1, ms.int32)
-    keys = Tensor([1, 2], ms.int64)
-    out = embedding_table_find_and_init_forward_func(table_id, keys)
-    print(out)
-    grad = embedding_table_find_and_init_backward_func(table_id, keys)
-    print(grad)
+    embedding_table_find_and_init()

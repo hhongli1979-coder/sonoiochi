@@ -8,7 +8,15 @@ init_partition_map:
         partition_num:
             dtype: int
             default: 65537
-            prim_init: True
+        _embedding_dim:
+            dtype: int
+            default: None
+        _max_key_num:
+            dtype: int
+            default: None
+        _ps_num:
+            dtype: int
+            default: 1
     labels:
         _process_node_engine_id: "'PS'"
     returns:

@@ -17,6 +17,7 @@
 #include <vector>
 #include <memory>
 #include "utils/check_convert_utils.h"
+#include "ops/ops_func_impl/embedding_utils.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"
 
@@ -61,6 +62,13 @@ TypePtr EmbeddingTableFindFuncImpl::InferType(const PrimitivePtr &primitive,
   (void)CheckAndConvertUtils::CheckTensorTypeValid("keys", keys_type, {kInt64}, prim_name);
 
   return kFloat32;
+}
+
+int32_t EmbeddingTableFindFuncImpl::CheckValidation(const PrimitivePtr &primitive,
+                                                    const std::vector<AbstractBasePtr> &input_args) const {
+  auto ret = CheckEmbeddingOpsExtraArgs(primitive, {input_args[kInputIndex2], input_args[kInputIndex4],
+                                                    input_args[kInputIndex1], input_args[kInputIndex5]});
+  return ret;
 }
 }  // namespace ops
 }  // namespace mindspore

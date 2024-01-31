@@ -18,90 +18,79 @@ fake_remote_lookup_uniqued:
         embedding_dim:
             dtype: int
             default: 0
-            prim_init: True
         value_total_len:
             dtype: int
             default: 0
-            prim_init: True
         initializer_mode:
             dtype: int
             default: "'random_uniform'"
             arg_handler: str_to_enum
-            prim_init: True
         constant_value:
             dtype: float
             default: 0.0
-            prim_init: True
         min:
             dtype: float
             default: -2.0
-            prim_init: True
         max:
             dtype: float
             default: 2.0
-            prim_init: True
         mu:
             dtype: float
             default: 0.0
-            prim_init: True
         sigma:
             dtype: float
             default: 1.0
-            prim_init: True
         seed:
             dtype: int
             default: 0
-            prim_init: True
         seed2:
             dtype: int
             default: 0
-            prim_init: True
         filter_mode:
             dtype: int
             default: "'no_filter'"
-            prim_init: True
             arg_handler: str_to_enum
         filter_freq:
             dtype: int
             default: 0
-            prim_init: True
         default_key_or_value:
             dtype: bool
             default: False
-            prim_init: True
         default_key:
             dtype: int
             default: 0
-            prim_init: True
         default_value:
             dtype: float
             default: 0.0
-            prim_init: True
         optimizer_mode:
             dtype: int
             default: "''"
-            prim_init: True
             arg_handler: str_to_enum
         optimizer_params:
             dtype: tuple[float]
             default: []
             type_cast: list[float]
-            prim_init: True
+        _embedding_dim:
+            dtype: int
+            default: 0
+        _max_key_num:
+            dtype: int
+            default: 0
+        _use_counter_filter:
+            dtype: int
+            default: 0
         backward_mode:
             dtype: int
             default: "'adam'"
-            prim_init: True
             arg_handler: str_to_enum
         backward_float_params:
             dtype: tuple[float]
             default: [0.9, 0.99, 0.001, 0.9, 0.999, 0.00000001]
             type_cast: list[float]
-            prim_init: True
         backward_bool_params:
             dtype: tuple[bool]
             default: [False]
             type_cast: list[bool]
-            prim_init: True
     labels:
         _process_node_engine_id: "'PS'"
     returns:

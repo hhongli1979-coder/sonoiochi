@@ -18,6 +18,7 @@
 #include "ops/ops_func_impl/embedding_utils.h"
 #include "ops/op_utils.h"
 #include "ops/op_enum.h"
+#include "ops/op_name.h"
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/op_func_impl.h"
@@ -93,6 +94,42 @@ int32_t CheckEmbeddingOptimizerArgsValidation(const PrimitivePtr &primitive,
         << ", Num of max_grad_norm should be equal to embedding_dim * keys_num, but got max_grad_norm_num: "
         << max_grad_norm_num << ", embedding_dim: " << embedding_dim << ", keys_num: " << keys_num << ".";
     }
+  }
+
+  return OP_CHECK_SUCCESS;
+}
+
+int32_t CheckEmbeddingOpsExtraArgs(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  const auto &embedding_dim_arg = input_args[kInputIndex0];
+  const auto &_embedding_dim_arg = input_args[kInputIndex1];
+  const auto &keys_arg = input_args[kInputIndex2];
+  const auto &_max_key_num_arg = input_args[kInputIndex3];
+
+  auto embdding_dim_opt = GetScalarValue<int64_t>(embedding_dim_arg->GetValue());
+  auto _embedding_dim_opt = GetScalarValue<int64_t>(_embedding_dim_arg->GetValue());
+  if (MS_UNLIKELY(!embdding_dim_opt.has_value() || !_embedding_dim_opt.has_value())) {
+    return OP_CHECK_RETRY;
+  }
+
+  auto embedding_dim = embdding_dim_opt.value();
+  auto _embedding_dim = _embedding_dim_opt.value();
+  if (MS_UNLIKELY(embedding_dim != _embedding_dim)) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name()
+                             << ", embedding_dim should be equal to _embedding_dimm, but got " << embedding_dim
+                             << " and " << _embedding_dim << ".";
+  }
+
+  const auto &keys_shape = keys_arg->GetShape()->GetShapeVector();
+  auto _max_key_num_opt = GetScalarValue<int64_t>(_max_key_num_arg->GetValue());
+  if (MS_UNLIKELY(IsDynamic(keys_shape) || !_max_key_num_opt.has_value())) {
+    return OP_CHECK_RETRY;
+  }
+
+  auto _max_key_num = _max_key_num_opt.value();
+  auto keys_num = std::accumulate(keys_shape.begin(), keys_shape.end(), int64_t(1), std::multiplies<int64_t>());
+  if (MS_UNLIKELY(keys_num != _max_key_num)) {
+    MS_EXCEPTION(ValueError) << "For " << primitive->name() << ", _max_key_num should be equal to keys' num, but got "
+                             << _max_key_num << " and " << keys_num << ".";
   }
 
   return OP_CHECK_SUCCESS;

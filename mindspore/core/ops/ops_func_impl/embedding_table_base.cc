@@ -44,14 +44,14 @@ BaseShapePtr EmbeddingTableBaseFuncImpl::InferShape(const PrimitivePtr &primitiv
                                                     const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   CommonCheckShape(primitive, input_args);
-  return std::make_shared<abstract::TensorShape>(ShapeVector{1});
+  return std::make_shared<abstract::TensorShape>(ShapeVector{});
 }
 
 TypePtr EmbeddingTableBaseFuncImpl::InferType(const PrimitivePtr &primitive,
                                               const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   CommonCheckType(primitive, input_args);
-  return kInt32;
+  return std::make_shared<TensorType>(kInt32);
 }
 
 int32_t EmbeddingTableBaseFuncImpl::CommonCheckValidation(const PrimitivePtr &primitive,

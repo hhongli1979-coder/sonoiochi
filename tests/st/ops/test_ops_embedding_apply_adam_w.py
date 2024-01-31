@@ -19,7 +19,7 @@ from tests.st.dyn_shape_dev import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
-from tests.st.ops.test_ops_embedding_init_net import init_es_net_func
+
 
 def embedding_apply_adam_w_func(
     var_handle,
@@ -46,6 +46,7 @@ def embedding_apply_adam_w_func(
         grad,
         keys,
         max_grad_norm,
+        _max_key_num=4,
     )
 
 
@@ -88,7 +89,6 @@ def test_embedding_apply_adam_w_forward(mode):
     Expectation: expect correct result.
     """
     context.set_context(mode=mode)
-    init_es_net_func()
     var_handle = Tensor(1, ms.int32)
     beta1_power = Tensor(0.9, ms.float32)
     beta2_power = Tensor(0.9, ms.float32)

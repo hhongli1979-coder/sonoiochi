@@ -64,8 +64,7 @@ BaseShapePtr InitEmbeddingHashmapFuncImpl::InferShape(const PrimitivePtr &primit
 
 TypePtr InitEmbeddingHashmapFuncImpl::InferType(const PrimitivePtr &primitive,
                                                 const std::vector<AbstractBasePtr> &input_args) const {
-  MS_EXCEPTION_IF_NULL(primitive);
-  return kInt32;
+  return std::make_shared<TensorType>(kInt32);
 }
 }  // namespace ops
 }  // namespace mindspore

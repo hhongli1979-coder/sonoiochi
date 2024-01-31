@@ -17,6 +17,7 @@
 
 #include "ops/ops_func_impl/embedding_table_find_and_init.h"
 #include "ops/ops_func_impl/fake_remote_lookup_uniqued.h"
+#include "ops/ops_func_impl/embedding_utils.h"
 #include "ops/op_utils.h"
 #include "ops/op_enum.h"
 #include "mindapi/base/types.h"
@@ -180,12 +181,18 @@ TypePtr EmbeddingTableFindAndInitFuncImpl::InferType(const PrimitivePtr &primiti
 
 int32_t EmbeddingTableFindAndInitFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                            const std::vector<AbstractBasePtr> &input_args) const {
-  auto ret =
+  auto ret_normal =
     CommonCheckValidation(primitive, input_args,
                           std::make_tuple(indexes_.initializer_mode, indexes_.filter_mode, indexes_.optimizer_mode,
                                           indexes_.embedding_dim, indexes_.value_total_len, indexes_.backward_mode,
                                           indexes_.backward_float_params, indexes_.backward_bool_params));
-  return ret;
+  auto ret_extra =
+    CheckEmbeddingOpsExtraArgs(primitive, {input_args[indexes_.embedding_dim], input_args[indexes_._embedding_dim],
+                                           input_args[indexes_.keys], input_args[indexes_._max_key_num]});
+  if (ret_normal == OP_CHECK_RETRY || ret_extra == OP_CHECK_RETRY) {
+    return OP_CHECK_RETRY;
+  }
+  return OP_CHECK_SUCCESS;
 }
 
 BaseShapePtr FakeRemoteLookupUniquedFuncImpl::InferShape(const PrimitivePtr &primitive,
@@ -201,12 +208,18 @@ TypePtr FakeRemoteLookupUniquedFuncImpl::InferType(const PrimitivePtr &primitive
 
 int32_t FakeRemoteLookupUniquedFuncImpl::CheckValidation(const PrimitivePtr &primitive,
                                                          const std::vector<AbstractBasePtr> &input_args) const {
-  auto ret =
+  auto ret_normal =
     CommonCheckValidation(primitive, input_args,
                           std::make_tuple(indexes_.initializer_mode, indexes_.filter_mode, indexes_.optimizer_mode,
                                           indexes_.embedding_dim, indexes_.value_total_len, indexes_.backward_mode,
                                           indexes_.backward_float_params, indexes_.backward_bool_params));
-  return ret;
+  auto ret_extra =
+    CheckEmbeddingOpsExtraArgs(primitive, {input_args[indexes_.embedding_dim], input_args[indexes_._embedding_dim],
+                                           input_args[indexes_.keys], input_args[indexes_._max_key_num]});
+  if (ret_normal == OP_CHECK_RETRY || ret_extra == OP_CHECK_RETRY) {
+    return OP_CHECK_RETRY;
+  }
+  return OP_CHECK_SUCCESS;
 }
 }  // namespace ops
 }  // namespace mindspore

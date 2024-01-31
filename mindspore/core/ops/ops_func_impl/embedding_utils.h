@@ -32,6 +32,8 @@ int32_t CheckEmbeddingOptimizerArgsValidation(const PrimitivePtr &primitive,
                                               bool check_max_grad_norm = false,
                                               const std::tuple<size_t, size_t> &other_indexs = std::make_tuple(0, 0));
 
+// for EmbeddingOps, check embedding_dim, _embedding_dim, _max_key_num and keys' shape
+int32_t CheckEmbeddingOpsExtraArgs(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args);
 }  // namespace ops
 }  // namespace mindspore
 
