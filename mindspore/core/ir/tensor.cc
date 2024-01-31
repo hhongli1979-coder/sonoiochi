@@ -684,7 +684,6 @@ Tensor::Tensor(const Tensor &tensor)
       base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
-      device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
       contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
@@ -712,7 +711,6 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
-      device_event_(tensor.device_event_),
       lazy_callback_(tensor.lazy_callback_),
       contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
@@ -742,7 +740,6 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   base_shape_ptr_ = tensor.base_shape_ptr_;
   cache_tensor_ptr_ = tensor.cache_tensor_ptr_;
   hashmap_tensor_ptr_ = tensor.hashmap_tensor_ptr_;
-  device_event_ = tensor.device_event_;
   lazy_callback_ = tensor.lazy_callback_;
   pin_mem_register_ = tensor.pin_mem_register_;
   contiguous_callback_ = tensor.contiguous_callback_;
@@ -751,7 +748,6 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   compression_type_ = tensor.compression_type_;
   tensor_name_ = tensor.tensor_name_;
   adapter_flag_ = tensor.adapter_flag_;
-  cast_dtype_ = tensor.cast_dtype_;
   graph_output_ = tensor.graph_output_;
   quant_params_ = tensor.quant_params_;
   updated_by_device_ = tensor.updated_by_device_;
@@ -981,7 +977,6 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     event_ = tensor.event_;
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;
-    device_event_ = tensor.device_event_;
   }
   return *this;
 }

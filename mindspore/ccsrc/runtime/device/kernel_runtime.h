@@ -23,6 +23,7 @@
 #include <utility>
 #include <unordered_set>
 #include "include/backend/device_address.h"
+#include "ir/device_event.h"
 #include "ir/tensor.h"
 #include "include/common/utils/convert_utils.h"
 #ifdef ENABLE_DEBUGGER
