@@ -147,6 +147,7 @@ constexpr auto kLuSolveOpName = "LuSolve";
 constexpr auto kLuUnpackOpName = "LuUnpack";
 constexpr auto kLuUnpackGradOpName = "LuUnpackGrad";
 constexpr auto kMatMulOpName = "MatMul";
+constexpr auto kMatMulExtOpName = "MatMulExt";
 constexpr auto kMatMulV2OpName = "MatMulV2";
 constexpr auto kMatrixDiagOpName = "MatrixDiag";
 constexpr auto kMatrixDiagDOpName = "MatrixDiagD";

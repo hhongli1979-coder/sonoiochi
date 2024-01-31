@@ -19,12 +19,11 @@
 #include <vector>
 #include <map>
 #include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/mat_mul.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kMatMulInputsNum = 2;
+constexpr size_t kMatMulInputsNum = 4;
 constexpr size_t kMatMulOutputsNum = 1;
 constexpr auto kAMatrixDimNum = 2;
 const size_t kIndexOffset = 2;
@@ -41,7 +40,7 @@ void MatmulDoubleCpuKernelFunc::ComputeMatMulOutput(T *a_addr, T *b_addr, T *out
   MatrixMap input0(a_addr, a_row_, a_col_);
   MatrixMap input1(b_addr, b_row_, b_col_);
   MatrixMap output(output_addr, out_row_, out_col_);
-  if (kernel_name_ == prim::kPrimMatMul->name()) {
+  if (kernel_name_ == prim::kPrimMatMul->name() || kernel_name_ == prim::kPrimMatMulExt->name()) {
     if (trans_a_) {
       if (trans_b_) {
         output.noalias() = input0.transpose() * input1.transpose();
@@ -97,14 +96,16 @@ void MatmulDoubleCpuKernelFunc::MatMul(const std::vector<kernel::KernelTensor *>
 void MatmulDoubleCpuKernelFunc::InitFunc(const PrimitivePtr &primitive, const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
   kernel_name_ = primitive->name();
-  trans_a_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeA));
-  trans_b_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeB));
 }
 
 int MatmulDoubleCpuKernelFunc::Resize(const std::vector<KernelTensor *> &inputs,
                                       const std::vector<KernelTensor *> &outputs) {
   const auto &a_shape = inputs[kIndex0]->GetShapeVector();
   const auto &b_shape = inputs[kIndex1]->GetShapeVector();
+
+  trans_a_ = inputs[2]->GetValue<bool>().value_or(false);
+  trans_b_ = inputs[3]->GetValue<bool>().value_or(false);
+
   auto out_shape = outputs[kIndex0]->GetShapeVector();
   if (a_shape.size() < kAMatrixDimNum || b_shape.size() < kAMatrixDimNum || out_shape.size() < kAMatrixDimNum) {
     MS_LOG(EXCEPTION) << "The tensor rank of MatMul must be greater than or equal to " << kAMatrixDimNum;

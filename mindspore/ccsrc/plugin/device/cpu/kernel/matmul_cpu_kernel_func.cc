@@ -23,7 +23,6 @@
 #include "plugin/device/cpu/kernel/nnacl/fp32/matmul_fp32.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "utils/ms_utils.h"
-#include "mindspore/core/ops/mat_mul.h"
 #include "plugin/device/cpu/kernel/matmul_cpu_kernel_func.h"
 #include "nnacl/tensor_c.h"
 #include "nnacl/kernel/init_exec_env.h"

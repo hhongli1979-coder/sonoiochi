@@ -23,7 +23,6 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quantize_util.h"
-#include "ops/mat_mul.h"
 #include "ops/batch_matmul.h"
 #include "ops/op_name.h"
 #include "ops/op_utils.h"

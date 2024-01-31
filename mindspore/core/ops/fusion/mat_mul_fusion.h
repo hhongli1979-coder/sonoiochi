@@ -19,17 +19,16 @@
 #include <memory>
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
-#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNameMatMulFusion = "MatMulFusion";
 /// \brief Multiplies matrix a and matrix b. Refer to Python API @ref mindspore.ops.MatMul for more details.
-class MIND_API MatMulFusion : public MatMul {
+class MIND_API MatMulFusion : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MatMulFusion);
   /// \brief Constructor.
-  MatMulFusion() : MatMul(kNameMatMulFusion) {}
+  MatMulFusion() : BaseOperator(kNameMatMulFusion) {}
   /// \brief Init. Refer to the parameters of Python API @ref mindspore.ops.MatMulFusion for the inputs.
   void Init(bool transpose_a = false, bool transpose_b = false, const ActivationType &activation_type = NO_ACTIVATION);
   /// \brief Method to set activation type.

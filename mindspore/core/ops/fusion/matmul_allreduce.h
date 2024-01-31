@@ -17,16 +17,15 @@
 #ifndef MINDSPORE_CORE_OPS_FUSION_MATMUL_ALLREDUCE_H_
 #define MINDSPORE_CORE_OPS_FUSION_MATMUL_ALLREDUCE_H_
 #include "ops/base_operator.h"
-#include "ops/mat_mul.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kMatMulAllReduce = "MatMulAllReduce";
-class MIND_API MatMulAllReduce : public MatMul {
+class MIND_API MatMulAllReduce : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(MatMulAllReduce);
   /// \brief Constructor.
-  MatMulAllReduce() : MatMul(kMatMulAllReduce) {}
+  MatMulAllReduce() : BaseOperator(kMatMulAllReduce) {}
   void Init() const {}
 };
 }  // namespace ops

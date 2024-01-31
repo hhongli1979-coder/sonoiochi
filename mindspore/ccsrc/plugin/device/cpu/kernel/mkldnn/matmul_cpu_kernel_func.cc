@@ -20,7 +20,6 @@
 #include <memory>
 #include <string>
 
-#include "mindspore/core/ops/mat_mul.h"
 #include "include/common/utils/utils.h"
 #include "kernel/common_utils.h"
 #include "mkldnn/mkl_cpu_kernel.h"
@@ -32,8 +31,8 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kMatMulInputsNum = 2;
-constexpr size_t kMatMulWithBiasAddInputsNum = 3;
+constexpr size_t kMatMulInputsNum = 4;
+constexpr size_t kMatMulWithBiasAddInputsNum = 5;
 constexpr size_t kBiasAddInputIndex = kMatMulWithBiasAddInputsNum - 1;
 constexpr size_t kMatMulOutputsNum = 1;
 constexpr size_t kIndexOffset = 2;
@@ -44,13 +43,14 @@ using dims = dnnl::memory::dims;
 void MatMulCpuKernelFunc::InitFunc(const PrimitivePtr &primitive, const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
   prim_ = primitive;
-  trans_a_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeA));
-  trans_b_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeB));
 }
 
 int MatMulCpuKernelFunc::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto a_shape = inputs[kIndex0]->GetShapeVector();
   auto b_shape = inputs[kIndex1]->GetShapeVector();
+  trans_a_ = inputs[2]->GetValue<bool>().value_or(false);
+  trans_b_ = inputs[3]->GetValue<bool>().value_or(false);
+
   if (prim_->GetAttr(kAttrWithBiasAdd) != nullptr) {
     with_bias_add_ = GetValue<bool>(prim_->GetAttr(kAttrWithBiasAdd));
   }

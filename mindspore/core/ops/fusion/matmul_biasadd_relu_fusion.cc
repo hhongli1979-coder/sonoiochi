@@ -21,7 +21,7 @@
 
 namespace mindspore {
 namespace ops {
-MIND_API_OPERATOR_IMPL(MatMulBiasAddReluFusion, MatMul);
+MIND_API_OPERATOR_IMPL(MatMulBiasAddReluFusion, BaseOperator);
 REGISTER_PRIMITIVE_C(kNameMatMulBiasAddReluFusion, MatMulBiasAddReluFusion);
 }  // namespace ops
 }  // namespace mindspore

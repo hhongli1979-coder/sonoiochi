@@ -34,7 +34,6 @@
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/math_ops.h"
 #include "ops/base_operator.h"
-#include "ops/mat_mul.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
@@ -43,7 +42,7 @@
 
 namespace mindspore {
 namespace ops {
-MIND_API_OPERATOR_IMPL(FusedMatMulBiasAdd, MatMul);
+MIND_API_OPERATOR_IMPL(FusedMatMulBiasAdd, BaseOperator);
 class FusedMatMulBiasAddInfer : public abstract::OpInferBase {
  public:
   BaseShapePtr InferShape(const PrimitivePtr &primitive,

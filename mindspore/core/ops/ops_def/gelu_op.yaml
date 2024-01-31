@@ -3,10 +3,18 @@ gelu:
     args:
         x:
             dtype: tensor
+        approximate:
+            dtype: str
+            default: "'none'"
     returns:
         output: 
             dtype: tensor
     class:
         name: GeLU
     function:
-        disable: True
+        name: gelu_
+    dispatch:
+        enable: True
+        Ascend: GeLuAscend
+        GPU: GeLuGPU
+        CPU: GeLuCPU
