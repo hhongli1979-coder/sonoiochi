@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -5857,6 +5857,8 @@ def correlate(a, v, mode='valid'):
         >>> print(output)
         [ 2.  5.  8. 11. 14.  5.]
     """
+    a = _to_tensor_origin_dtype(a)
+    v = _to_tensor_origin_dtype(v)
     correlate_op = _get_cache_prim(Correlate)(mode=mode)
     return correlate_op(a, v)
 
