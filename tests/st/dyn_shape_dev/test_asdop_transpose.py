@@ -24,7 +24,7 @@ import mindspore.ops.functional as F
 import test_utils
 
 def transpose_func(x1, perm):
-    return F.transpose(x1, perm)
+    return ops.Transpose(x1, perm)
 
 
 def forward_datas_prepare(shape, perm, need_expect=True):
@@ -47,20 +47,18 @@ def test_transpose_forward_dynamic(mode):
     Expectation: expect correct result.
     """
     ms.set_context(mode=mode)
-    dyn_tensor_shape = [None, None]
+    dyn_tensor_shape = [None, None, None]
     x1_dyn = ms.Tensor(shape=dyn_tensor_shape, dtype=ms.float32)
-    perm = ()
+    perm = (0,2,1)
     fwd_cell = test_utils.to_cell_obj(transpose_func)
     fwd_cell.set_inputs(x1_dyn, perm)
     
-    shape1 = (2, 4)
-    perm = (1,0)
+    shape1 = (2, 3, 4)
     tensor_inputs1, expect1 = forward_datas_prepare(shape1, perm)
     out1 = fwd_cell(tensor_inputs1, perm)
     assert np.allclose(out1.asnumpy(), expect1)
 
     shape2 = (3, 3, 4)
-    perm = (1,0,2)
     tensor_inputs2, expect2 = forward_datas_prepare(shape2, perm)
     out2 = fwd_cell(tensor_inputs2, perm)
     assert np.allclose(out2.asnumpy(), expect2)
