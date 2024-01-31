@@ -32,28 +32,31 @@ InternalKernelMod::~InternalKernelMod() {
   outputs_.clear();
 }
 
-int InternalKernelMod::Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  auto param = CreateOpParam(inputs, outputs);
-  impl_ = internal::CreateInternalKernelImpl(param);
+int InternalKernelMod::Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs,
+                             const bool is_init) {
+  if (is_init) {
+    auto param = CreateOpParam(inputs, outputs);
+    impl_ = internal::CreateInternalKernelImpl(param);
 
-  // abstract validation info from inputs
-  internal::ValidateInfo info;
-  info.input_num_ = inputsIdxMap_.size();
-  info.output_num_ = outputsIdxMap_.size();
-  for (auto iter = inputsIdxMap_.begin(); iter != inputsIdxMap_.end(); iter++) {
-    info.input_dtype_.emplace_back(InternalKernelUtils::ToInternalDType(inputs[iter->first]->dtype_id()));
-    info.input_format_.emplace_back(InternalKernelUtils::ToInternalFormat(inputs[iter->first]->format()));
+    // abstract validation info from inputs
+    internal::ValidateInfo info;
+    info.input_num_ = inputsIdxMap_.size();
+    info.output_num_ = outputsIdxMap_.size();
+    for (auto iter = inputsIdxMap_.begin(); iter != inputsIdxMap_.end(); iter++) {
+      info.input_dtype_.emplace_back(InternalKernelUtils::ToInternalDType(inputs[iter->first]->dtype_id()));
+      info.input_format_.emplace_back(InternalKernelUtils::ToInternalFormat(inputs[iter->first]->format()));
+    }
+    for (auto iter = outputsIdxMap_.begin(); iter != outputsIdxMap_.end(); iter++) {
+      info.output_dtype_.emplace_back(InternalKernelUtils::ToInternalDType(outputs[iter->first]->dtype_id()));
+      info.output_format_.emplace_back(InternalKernelUtils::ToInternalFormat(outputs[iter->first]->format()));
+    }
+    impl_->Init(info);
+  } else {
+    for (auto iter = inputsIdxMap_.begin(); iter != inputsIdxMap_.end(); iter++) {
+      InternalKernelUtils::ToInternalTensor(inputs_[iter->second], inputs[iter->first]);
+    }
+    impl_->SetInputs(inputs_);
   }
-  for (auto iter = outputsIdxMap_.begin(); iter != outputsIdxMap_.end(); iter++) {
-    info.output_dtype_.emplace_back(InternalKernelUtils::ToInternalDType(outputs[iter->first]->dtype_id()));
-    info.output_format_.emplace_back(InternalKernelUtils::ToInternalFormat(outputs[iter->first]->format()));
-  }
-  impl_->Init(info);
-  for (auto iter = inputsIdxMap_.begin(); iter != inputsIdxMap_.end(); iter++) {
-    InternalKernelUtils::ToInternalTensor(inputs_[iter->second], inputs[iter->first]);
-  }
-  impl_->SetInputs(inputs_);
-
   return 0;
 }
 
@@ -67,6 +70,12 @@ bool InternalKernelMod::Init(const std::vector<KernelTensor *> &inputs, const st
 
   device_tiling_buf_.size_ = 0;
   device_tiling_buf_.addr_ = nullptr;
+
+  auto ret = Build(inputs, outputs, true);
+  if (ret != 0) {
+    MS_LOG(ERROR) << "op " << op_type_ << " initialize kernel failed";
+    return false;
+  }
   return true;
 }
 
@@ -77,7 +86,7 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     return KRET_RESIZE_FAILED;
   }
 
-  ret = Build(inputs, outputs);
+  ret = Build(inputs, outputs, false);
   if (ret != 0) {
     MS_LOG(ERROR) << "op " << op_type_ << " build kernel failed";
     return KRET_RESIZE_FAILED;
