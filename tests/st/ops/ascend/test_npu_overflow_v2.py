@@ -75,11 +75,11 @@ class OverflowCheckNet(nn.Cell):
 class OverFlowNetV2GetStatusAfterClear(OverflowCheckNet):
     def __init__(self):
         super(OverFlowNetV2GetStatusAfterClear, self).__init__()
-        self.mul = ops.Mul()
+        self.add = ops.Add()
         self.sub = ops.Sub()
 
     def construct(self, x1, x2):
-        y1 = self.mul(x1, x1)
+        y1 = self.add(x1, x1)
         status, compute_input = self.start_overflow_check_v2(y1, x2)
         y2 = self.sub(y1, compute_input)
         cond = self.get_overflow_status_v2(status, y2)
