@@ -273,6 +273,7 @@ class GraphBuilder {
   virtual bool DoUnary(const Instr &instr);
   AObject *InferBinary(ValueNode *, ValueNode *, const Instr &instr);
   virtual bool DoBinary(const Instr &instr);
+  virtual bool DoIsOp(const Instr &instr);
   virtual bool DoBinaryMul(const Instr &instr);
   bool DoBinaryAdd(const Instr &instr);
   bool DoInplaceAdd(const Instr &instr);
@@ -319,6 +320,7 @@ class MindGraphBuilder : public GraphBuilder {
   bool DoGetItem(const Instr &instr) override;
   bool DoUnary(const Instr &instr) override;
   bool DoBinary(const Instr &instr) override;
+  bool DoIsOp(const Instr &instr) override;
   bool DoBinaryMul(const Instr &instr) override;
   bool DoCompare(const Instr &instr) override;
   bool DoBuildOp(const Instr &instr) override;
