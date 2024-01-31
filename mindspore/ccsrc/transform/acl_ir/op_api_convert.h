@@ -70,7 +70,7 @@ inline void *GetOpApiFuncFromLib(void *handler, const char *lib_name, const char
   MS_EXCEPTION_IF_NULL(handler);
   auto func = dlsym(handler, api_name);
   if (func == nullptr) {
-    MS_LOG(INFO) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
+    MS_LOG(DEBUG) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
   }
   return func;
 }
@@ -83,39 +83,16 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
   return handler;
 }
 
+extern HashMap<void *, std::string> opapi_lib_handle;
 inline void *GetOpApiFunc(const char *api_name) {
-  static auto cust_paths = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
-  static std::vector<std::string> cust_path_vec;
-  if (!cust_paths.empty() && cust_path_vec.empty()) {
-    std::regex re{":"};
-    cust_path_vec = {std::sregex_token_iterator(cust_paths.begin(), cust_paths.end(), re, -1),
-                     std::sregex_token_iterator()};
-  }
-
-  for (const auto &cust_path : cust_path_vec) {
-    if (cust_path.empty()) {
-      continue;
-    }
-    auto cust_lib_path = cust_path + GetCustOpApiLibName();
-    static auto cust_handler = GetOpApiLibHandler(cust_lib_path);
-    if (cust_handler != nullptr) {
-      auto cust_func = GetOpApiFuncFromLib(cust_handler, cust_lib_path.c_str(), api_name);
-      if (cust_func != nullptr) {
-        return cust_func;
-      }
+  for(auto const &lib_handle: opapi_lib_handle) {
+    auto func_ = GetOpApiFuncFromLib(lib_handle.first, lib_handle.second, api_name);
+    if (func_ != nullptr ){
+      return func_;
     }
   }
-  static auto ascend_path = device::ascend::GetAscendPath();
-  static const std::vector<std::string> depend_libs = {"libdummy_tls.so", "libnnopbase.so"};
-  for (const auto &dep_lib : depend_libs) {
-    (void)GetOpApiLibHandler(ascend_path + "lib64/" + dep_lib);
-  }
-  auto lib_path = ascend_path + GetOpApiLibName();
-  static auto handle = GetOpApiLibHandler(lib_path);
-  if (handle == nullptr) {
-    return nullptr;
-  }
-  return GetOpApiFuncFromLib(handle, lib_path.c_str(), api_name);
+  MS_LOG(WARNING) << "Dlsym " << api_name << " from " << lib_name;
+  return nullptr;
 }
 
 #define GET_OP_API_FUNC(func_name) reinterpret_cast<_##func_name>(GetOpApiFunc(#func_name))
