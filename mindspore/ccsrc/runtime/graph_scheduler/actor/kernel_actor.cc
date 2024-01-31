@@ -26,6 +26,7 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 #include "kernel/framework_utils.h"
 #include "mindspore/core/ops/framework_ops.h"
+#include "ir/functor.h"
 
 namespace mindspore {
 namespace runtime {
@@ -794,7 +795,13 @@ void KernelActor::InferShape() {
   MS_LOG(DEBUG) << "Begin InferShape for kernel: " << kernel_->fullname_with_scope()
                 << ", inputs: " << input_kernel_tensors_for_infer_;
   // 1. Infer operator's output's Shape.
-  auto base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
+  BaseShapePtr base_shape;
+  if (common::AnfAlgo::HasNodeAttr("infer_shape_functor", kernel_)) {
+    auto functor = common::AnfAlgo::GetNodeAttr<InferShapeFunctorPtr>(kernel_, "infer_shape_functor");
+    base_shape = functor->InferShape(kernel_, input_kernel_tensors_for_infer_);
+  } else {
+    base_shape = opt::dynamic_shape::InferShape(kernel_mod_->primitive(), input_kernel_tensors_for_infer_);
+  }
   MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel_->fullname_with_scope()
                 << ", shape: " << base_shape->ToString();
   MS_EXCEPTION_IF_NULL(base_shape);
