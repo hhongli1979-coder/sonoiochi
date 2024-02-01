@@ -204,7 +204,6 @@ void KernelActor::InitWorkspaceInfo() {
 
 void KernelActor::Run(OpContext<DeviceTensor> *const context) {
   try {
-    device_contexts_[0]->device_res_manager_->SetDeviceIdToCurrentThread();
     FetchInputDeviceTensor(context);
 
     if (has_dynamic_) {
@@ -219,8 +218,10 @@ void KernelActor::Run(OpContext<DeviceTensor> *const context) {
     // Set the memory address for the tensors which use the somas.
     SetSomasMemory(context);
 
-    // Allocate the memory address for other tensors which don't use the somas.
-    if (!memory_alloc_list_.empty()) {
+    if (enable_async_launch_) {
+      Async(kernel_launch_aid_, &KernelLaunchActor::LaunchKernel, context, this);
+    } else if (!memory_alloc_list_.empty()) {
+      // Allocate the memory address for other tensors which don't use the somas.
       SendMemoryAllocReq(context);
     }
     OnMemoryAllocFinish(context);
@@ -375,11 +376,14 @@ void KernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   if (IsRunningFailed(context)) {
     return;
   }
-  PreLaunchKernel(context);
 
-  bool skip_launch = CollectiveManager::instance()->need_reinit() || IsSkippedLaunch(kernel_, nullptr);
-  if (!skip_launch && !LaunchKernel(context)) {
-    MS_LOG(EXCEPTION) << "#umsg#Kernel error:#umsg#Launch kernel failed: " + kernel_->fullname_with_scope();
+  if (!enable_async_launch_) {
+    PreLaunchKernel(context);
+
+    bool skip_launch = CollectiveManager::instance()->need_reinit() || IsSkippedLaunch(kernel_, nullptr);
+    if (!skip_launch && !LaunchKernel(context)) {
+      MS_LOG(EXCEPTION) << "#umsg#Kernel error:#umsg#Launch kernel failed: " + kernel_->fullname_with_scope();
+    }
   }
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
@@ -471,6 +475,7 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
                << ", type:" << input_data->data_->GetDeviceType() << ", format:" << input_data->data_->format()
                << " to device address:" << new_device_tensor.get() << " ptr:" << new_device_tensor->GetPtr()
                << ", type:" << new_device_tensor->GetDeviceType() << ", format:" << new_device_tensor->format();
+  KernelLaunchActor::GetInstance()->Wait();
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
   if (!Copy(new_device_tensor.get(), input_data->data_)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
@@ -711,6 +716,7 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   LaunchCallback(context);
 
   if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
+    KernelLaunchActor::GetInstance()->Wait();
     kernel_mod_->UpdateOutputShapeAndSize(input_kernel_tensors_, output_kernel_tensors_);
   }
 
@@ -719,23 +725,51 @@ void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
              [](auto &device_tensor) { device_tensor->set_need_sync_user_data(true); });
   }
 
-  if ((modifiable_ref_input_indexes_.size() != 0) || (modifiable_ref_output_indexes_.size() != 0)) {
-    RefreshDeviceTensorCopyStore(context);
+  if (!enable_async_launch_) {
+    if ((modifiable_ref_input_indexes_.size() != 0) || (modifiable_ref_output_indexes_.size() != 0)) {
+      RefreshDeviceTensorCopyStore(context);
+    }
+
+    // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq of
+    // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of
+    // the current actor is in front of SendMemoryAllocReq of the next actor. One is to reuse the memory more fully, the
+    // other is to ensure the execution order and avoid the illegal memory timing problem.
+    if (memory_free_list_.size() > 0) {
+      SendMemoryFreeReq(context);
+    }
   }
 
   // The input is invalid and needs to be erased when finish kernel launch.
   EraseInput(context);
 
-  // Note that SendMemoryFreeReq must be in front of SendOutput, because SendOutput will trigger SendMemoryAllocReq of
-  // the next actor and the actor is asynchronous execution. So it is necessary to ensure that SendMemoryFreeReq of the
-  // current actor is in front of SendMemoryAllocReq of the next actor. One is to reuse the memory more fully, the
-  // other is to ensure the execution order and avoid the illegal memory timing problem.
-  if (memory_free_list_.size() > 0) {
-    SendMemoryFreeReq(context);
-  }
-
   if (strategy_ == GraphExecutionStrategy::kPipeline) {
     SendOutput(context);
+  }
+}
+
+void KernelActor::LaunchKernelWithMemManage(OpContext<DeviceTensor> *const context) {
+  // 1. Allocate memory.
+  if (!memory_alloc_list_.empty()) {
+    SendMemoryAllocReq(context);
+  }
+
+  if (IsRunningFailed(context)) {
+    return;
+  }
+
+  // 2. Launch kernel if need.
+  bool skip_launch = CollectiveManager::instance()->need_reinit() || IsSkippedLaunch(kernel_, nullptr);
+  if (!skip_launch && !LaunchKernel(context)) {
+    MS_LOG(EXCEPTION) << "#umsg#Kernel error:#umsg#Launch kernel failed: " + kernel_->fullname_with_scope();
+  }
+
+  if ((modifiable_ref_input_indexes_.size() != 0) || (modifiable_ref_output_indexes_.size() != 0)) {
+    RefreshDeviceTensorCopyStore(context);
+  }
+
+  // 3. Free memory.
+  if (memory_free_list_.size() > 0) {
+    SendMemoryFreeReq(context);
   }
 }
 
