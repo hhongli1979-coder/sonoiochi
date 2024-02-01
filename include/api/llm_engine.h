@@ -56,11 +56,11 @@ enum LLMRole {
 class LLMEnginePluginBase;
 class MS_API LLMEngine {
  public:
-  LLMEngine();
+  LLMEngine(LLMRole role, uint64_t cluster_id, const std::string &batch_mode = "auto")
+      : LLMEngine(role, cluster_id, StringToChar(batch_mode)) {}
   ~LLMEngine() = default;
-  Status Init(const std::vector<std::string> &model_paths, LLMRole role, uint64_t cluster_id,
-              const std::map<std::string, std::string> &options, const std::string &batch_mode,
-              const std::string &postprocess_model_path);
+  Status Init(const std::vector<std::string> &model_paths, const std::map<std::string, std::string> &options,
+              const std::string &postprocess_model_path = "");
   void Finalize();
   Status Predict(const LLMReq &req, const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs);
   Status Predict(const std::vector<LLMReq> &req, const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs);
@@ -75,7 +75,19 @@ class MS_API LLMEngine {
   Status UnlinkClusters(const std::vector<LLMClusterInfo> &clusters, std::vector<Status> *rets, int32_t timeout = -1);
 
  private:
+  LLMRole role_;
+  uint64_t cluster_id_;
+  VecChar batch_mode_;
   std::shared_ptr<LLMEnginePluginBase> plugin_ = nullptr;
+
+  LLMEngine(LLMRole role, uint64_t cluster_id, const std::vector<char> &batch_mode);
+  Status Init(const std::vector<VecChar> &model_paths, const std::map<VecChar, VecChar> &options,
+              const VecChar &postprocess_model_path);
 };
+
+Status LLMEngine::Init(const std::vector<std::string> &model_paths, const std::map<std::string, std::string> &options,
+                       const std::string &postprocess_model_path) {
+  return Init(VectorStringToChar(model_paths), MapStringToVectorChar(options), StringToChar(postprocess_model_path));
+}
 }  // namespace mindspore
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_LLM_ENGINE_H_

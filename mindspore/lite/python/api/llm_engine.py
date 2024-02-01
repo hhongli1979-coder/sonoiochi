@@ -390,10 +390,9 @@ class LLMEngine:
         else:
             postprocess_model_path = ""
 
-        self.engine_ = LLMEngine_()
         role_inner = LLMRole_.Prompt if self.role == LLMRole.Prompt else LLMRole_.Decoder
-        ret = self.engine_.init(model_paths, role_inner, self.cluster_id, options, self.batch_mode,
-                                postprocess_model_path)
+        self.engine_ = LLMEngine_(role_inner, self.cluster_id, self.batch_mode)
+        ret = self.engine_.init(model_paths, options, postprocess_model_path)
         status_code = ret.StatusCode()
         if status_code == StatusCode.kLiteParamInvalid:
             raise LLMParamInvalid("Parameters invalid")
