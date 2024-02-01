@@ -234,7 +234,7 @@ TensorPtrList HookBackwardNode::CallBackward(const TensorPtrList &grads) {
     MS_LOG(EXCEPTION) << "Hook fn output is not <PyObjectRef> type!";
   }
   auto gradient_tensors = PostProcess(gradient_values);
-  MS_LOG(DEBUG) << "End HookBackwardNode CallBackward";
+  MS_LOG(DEBUG) << "End HookBackwardNode CallBackward.";
   return gradient_tensors;
 }
 
