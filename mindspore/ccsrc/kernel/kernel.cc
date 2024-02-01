@@ -23,6 +23,7 @@
 #include <set>
 
 #include "kernel/format_utils.h"
+#include "include/backend/device_synchronizer_utils.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
 
@@ -530,6 +531,7 @@ const void *KernelTensor::GetValuePtr() {
 }
 
 bool KernelTensor::SyncDataFromDeviceToHost() const {
+  runtime::WaitRuntimeFinishLaunch();
   void *device_ptr = this->device_ptr();
   if (device_ptr == nullptr) {
     MS_LOG(ERROR) << "Not malloc device memory yet, sync data from device to host side failed, size: "
