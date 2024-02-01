@@ -37,14 +37,23 @@ tensor::TensorPtr IdentityAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     MS_LOG(DEBUG) << "Run device task Identity start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
+    auto input_x_address = std::dynamic_pointer_cast<device::DeviceAddress>(x_tensor->device_address());
+    auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(outputs[0]->device_address());
+    auto input_shape = x_tensor->shape();
+    auto output_shape = outputs[0]->shape();
+    if (x_tensor->storage_info() != nullptr) {
+      const auto &real_shape = x_tensor->storage_info()->ori_shape;
+      input_shape = real_shape;
+      output_shape = real_shape;
+      output_address->set_host_shape(real_shape);
+      output_address->SetSize(GetTypeByte(TypeIdToType(output_address->type_id())) * SizeOf(real_shape));
+    }
     // Malloc for input tensors
     PyBoostUtils::MallocOpInputs(device_context, x_tensor);
     // Malloc for output tensors
     PyBoostUtils::MallocOpOutputs(device_context, outputs);
 
     auto identity_kernel = std::make_shared<kernel::AclKernelMod>();
-    auto input_x_address = std::dynamic_pointer_cast<device::DeviceAddress>(x_tensor->device_address());
-    auto output_address = std::dynamic_pointer_cast<device::DeviceAddress>(outputs[0]->device_address());
     if (!input_x_address->kernel_tensor()->host_info_exist()) {
       input_x_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(x_tensor->shape()),
                                                     std::make_shared<TensorType>(x_tensor->Dtype()), nullptr);
@@ -63,10 +72,9 @@ tensor::TensorPtr IdentityAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     identity_kernel->CreateAclConverter();
     identity_kernel->SetDeviceInfo({input_x_address->format()}, {output_address->format()},
                                    {input_x_address->type_id()}, {output_address->type_id()});
-    auto input_shape = x_tensor->shape();
 
     identity_kernel->PackageInput(kIndex0, input_x_address->format(), &input_shape);
-    identity_kernel->PackageOutput(kIndex0, outputs[0]->shape());
+    identity_kernel->PackageOutput(kIndex0, output_shape);
     identity_kernel->SetNeedConvertHostTensor(true);
 
     if (identity_kernel->Resize(input_kernel_tensors, output_kernel_tensors) != KRET_OK) {
