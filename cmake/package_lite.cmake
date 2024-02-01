@@ -149,7 +149,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/make_tuple.h
             ${TOP_DIR}/mindspore/core/ops/base_operator.h
             ${TOP_DIR}/mindspore/core/ops/return.h
-            ${TOP_DIR}/mindspore/core/ops/pad.h
             DESTINATION ${CONVERTER_ROOT_DIR}/include/ops
             COMPONENT ${RUNTIME_COMPONENT_NAME}
             )

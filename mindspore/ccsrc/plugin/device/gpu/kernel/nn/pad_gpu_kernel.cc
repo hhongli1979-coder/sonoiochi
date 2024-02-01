@@ -27,7 +27,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kPadInputsNum = 1;
+constexpr size_t kPadInputsNum = 2;
 constexpr size_t kPadOutputsNum = 1;
 constexpr size_t kPadElemSize = 2;
 }  // namespace
@@ -63,23 +63,22 @@ int PadFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const 
     return static_cast<int>(KRET_OK);
   }
 
-  auto paddings_v = primitive_->GetAttr(kAttrPaddings);
-  MS_EXCEPTION_IF_NULL(paddings_v);
-  std::vector<std::vector<int64_t>> paddings = GetValue<std::vector<std::vector<int64_t>>>(paddings_v);
+  auto paddings_opt = inputs[kIndex1]->GetOptionalValueWithCheck<std::vector<int64_t>>();
+  if (!paddings_opt.has_value()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', paddings should be specified.";
+    return KRET_RESIZE_FAILED;
+  }
+  auto paddings = paddings_opt.value();
 
-  if (paddings.size() != input_rank_) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'paddings' must be equal to the dimension of "
+  if (paddings.size() != kPadElemSize * input_rank_) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'paddings' must be double to the dimension of "
                       << "input, but got the length of 'paddings': " << paddings.size()
                       << " the dimension of input: " << input_rank_;
   }
 
   for (size_t i = 0; i < paddings.size(); i++) {
-    if (paddings[i].size() != kPadElemSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the size of element of 'paddings' must be equal to 2, "
-                        << "but got the size of paddings[" << i << "]: " << paddings[i].size();
-    }
-    flattened_paddings_.push_back(static_cast<int>(paddings[i][0]));
-    flattened_paddings_.push_back(static_cast<int>(paddings[i][1]));
+    flattened_paddings_.push_back(static_cast<int>(paddings[kPadElemSize * i]));
+    flattened_paddings_.push_back(static_cast<int>(paddings[kPadElemSize * i + 1]));
   }
 
   input_size_ = 1;

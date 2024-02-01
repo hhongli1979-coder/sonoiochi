@@ -1,0 +1,12 @@
+pad:
+    args:
+        input_x: 
+            dtype: tensor
+        paddings: 
+            dtype: tuple[any]
+            prim_init: True
+    returns:
+        output: 
+            dtype: tensor
+    function:
+        disable: True

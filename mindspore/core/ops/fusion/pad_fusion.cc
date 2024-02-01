@@ -26,7 +26,7 @@
 
 namespace mindspore {
 namespace ops {
-MIND_API_OPERATOR_IMPL(PadFusion, Pad);
+MIND_API_OPERATOR_IMPL(PadFusion, BaseOperator);
 void PadFusion::Init(const PaddingMode &padding_mode, const float constant_value) {
   this->set_padding_mode(padding_mode);
   this->set_constant_value(constant_value);
@@ -50,6 +50,14 @@ float PadFusion::get_constant_value() const {
   auto value_ptr = GetAttr(kConstantValue);
   MS_EXCEPTION_IF_NULL(value_ptr);
   return GetValue<float>(value_ptr);
+}
+
+void PadFusion::set_paddings(const std::vector<std::vector<int64_t>> &paddings) {
+  (void)this->AddAttr(kPaddings, api::MakeValue(paddings));
+}
+
+std::vector<std::vector<int64_t>> PadFusion::get_paddings() const {
+  return GetValue<std::vector<std::vector<int64_t>>>(GetAttr(kPaddings));
 }
 
 REGISTER_PRIMITIVE_C(kNamePadFusion, PadFusion);

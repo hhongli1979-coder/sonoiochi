@@ -53,7 +53,7 @@ class PadCpuKernelMod : public NativeCpuKernelMod, public MatchKernelHelper<PadC
   bool LaunchKernel(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                     const std::vector<KernelTensor *> &outputs);
 
-  std::vector<std::vector<int64_t>> paddings_;
+  std::vector<int64_t> paddings_;
   size_t input_rank_;
   std::vector<size_t> flattened_paddings_;
   std::vector<size_t> input_shape_;
