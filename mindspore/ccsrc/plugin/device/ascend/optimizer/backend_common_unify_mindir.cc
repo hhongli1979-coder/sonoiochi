@@ -40,8 +40,6 @@
 #include "plugin/device/ascend/optimizer/mindir/bn_grad_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/all_to_all_unify_mindir.h"
 #include "plugin/device/ascend/optimizer/mindir/neighbor_exchange_v2_unify_mindir.h"
-#include "plugin/device/ascend/optimizer/mindir/quant_dtype_cast_adjust.h"
-#include "plugin/device/ascend/optimizer/mindir/fse_decode_adjust.h"
 #include "plugin/device/ascend/optimizer/mindir/reduce_axis_update.h"
 #include "plugin/device/ascend/optimizer/mindir/clip_by_norm_fission.h"
 #include "plugin/device/ascend/optimizer/mindir/specialized_prepare.h"
@@ -102,8 +100,6 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::NeighborExchangeV2UnifyMindIR>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::NeighborExchangeV2GradUnifyMindIR>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AllToAllUnifyMindIR>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::QuantDTypeCastAdjust>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::FSEDecodeAdjust>());
   // batchnorm
   (*unify_mindir_pm)->AddPass(std::make_shared<BnSplit>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::BatchNormGradUnifyMindIR>());
