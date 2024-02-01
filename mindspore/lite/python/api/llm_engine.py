@@ -549,11 +549,13 @@ class LLMEngine:
         status = self.engine_.pull_kv(llm_req.llm_request_)
         LLMEngine._handle_llm_status(status, "pull_kv", "llm_req " + LLMEngine._llm_req_str(llm_req))
 
-    def merge_kv(self, llm_req: LLMReq, batch_index: int):
+    def merge_kv(self, llm_req: LLMReq, batch_index: int, batch_id: int = 0):
         """
         For Decoder LLMEngine, merge KVCache of LLMReq specified by `llm_req.req_id` into `batch_index` slot.
         Args:
             llm_req (LLMReq): Request of LLMEngine.
+            batch_index (int): Request for merge kv.
+            batch_id (int): Pipeline index for batching.
 
         Raises:
             TypeError: `llm_req` is not a LLMReq.
@@ -567,8 +569,9 @@ class LLMEngine:
             raise RuntimeError(f"LLMEngine.pull_kv is only support when batch_mode is \"manual\"")
         check_isinstance("llm_req", llm_req, LLMReq)
         check_isinstance("batch_index", batch_index, int)
+        check_isinstance("batch_id", batch_id, int)
         # pylint: disable=protected-access
-        status = self.engine_.merge_kv(llm_req.llm_request_, batch_index)
+        status = self.engine_.merge_kv(llm_req.llm_request_, batch_index, batch_id)
         LLMEngine._handle_llm_status(status, "merge_kv", "llm_req " + LLMEngine._llm_req_str(llm_req))
 
     def fetch_status(self):
