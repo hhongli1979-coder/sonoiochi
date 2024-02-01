@@ -22,11 +22,24 @@ namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalCast::CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
-  auto param_ptr = std::make_shared<internal::CastParam>();
-  param_ptr->in_dtype_ = InternalKernelUtils::ToInternalDType(inputs[0]->dtype_id());
-  param_ptr->out_dtype_ = InternalKernelUtils::ToInternalDType(outputs[0]->dtype_id());
-  param_ptr->opId = internal::OpId::Cast;
-  return std::static_pointer_cast<internal::OpParam>(param_ptr);
+  auto in_dtype = InternalKernelUtils::ToInternalDType(inputs[0]->dtype_id());
+  auto out_dtype = InternalKernelUtils::ToInternalDType(outputs[0]->dtype_id());
+
+  if (in_dtype == AsdOps::TensorDType::TENSOR_DTYPE_BF16 || out_dtype == AsdOps::TensorDType::TENSOR_DTYPE_BF16) {
+    auto internal_cast_param = std::make_shared<internal::CastParam>();
+    internal_cast_param->in_dtype_ = in_dtype;
+    internal_cast_param->out_dtype_ = out_dtype;
+    internal_cast_param->opId = internal::OpId::Cast;
+    return std::static_pointer_cast<internal::OpParam>(internal_cast_param);
+  }
+
+  internal::OpParamPtr asd_cast_param = std::make_shared<internal::OpParam>();
+  asd_cast_param->opId = internal::OpId::Cast;
+  internal::ElewiseParam op_param;
+  op_param.elewiseType = internal::ElewiseParam::ELEWISE_CAST;
+  op_param.outTensorType = out_dtype;
+  asd_cast_param->specificParam = op_param;
+  return std::static_pointer_cast<internal::OpParam>(asd_cast_param);
 }
 
 void InternalCast::SetInOutIdx() {
