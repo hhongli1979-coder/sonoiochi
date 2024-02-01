@@ -1408,6 +1408,11 @@ int InsertQuantNodeManager::AdjustTransposeNodeForSingleMatMulNode(const FuncGra
       ParameterPtr param_node;
       tensor::TensorPtr tensor_info;
       GetParameterAndTensor(weight_input, &param_node, &tensor_info);
+      if (tensor_info->shape_c().size() == DIMENSION_3D) {
+        MS_LOG(INFO) << weight_input->fullname_with_scope() << " shape is " << tensor_info->shape_c()
+                     << " will not do transpose";
+        return RET_OK;
+      }
       if (tensor_info->shape_c().size() != DIMENSION_2D) {
         MS_LOG(ERROR) << weight_input->fullname_with_scope() << " shape is " << tensor_info->shape_c()
                       << " is large than 2.";
