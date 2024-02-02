@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -294,7 +294,8 @@ void DFunctor::BackPropagate(const CNodePtr &cnode_morph, const CNodePtr &k_app,
     bprop_app = tape_->NewCNodeInFront({bprop, node_adjoint->dout()});
     tape_->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   } else {
-    bprop_app = tape_->NewCNode({bprop, node_adjoint->dout()});
+    bprop_app = tape_->NewCNodeInOrder({bprop, node_adjoint->dout()});
+    tape_->set_flag(mindspore::kFuncGraphFlagReAutoMonad, true);
   }
   node_adjoint->RegisterDoutUser(bprop_app, 1);
   // Special case for switch_layer
