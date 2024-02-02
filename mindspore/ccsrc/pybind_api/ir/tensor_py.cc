@@ -475,7 +475,9 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
     }
   }
-  return AsNumpy(tensor);
+  auto ret = AsNumpy(tensor);
+  MS_LOG(ERROR) << "sync as numpy";
+  return ret;
 }
 
 py::array TensorPy::AsNumpy(const Tensor &tensor) {

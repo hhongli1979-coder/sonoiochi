@@ -36,7 +36,7 @@ void DataSourceActor::Init() {
 }
 
 void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
-  MS_LOG(INFO) << "Data source actor(" << GetAID().Name() << ") fetches data.";
+  MS_LOG(ERROR) << "Data source actor(" << GetAID().Name() << ") fetches data start.";
   MS_EXCEPTION_IF_NULL(context);
   // Pop the data of last time.
   if (!buffers_.empty()) {
@@ -51,6 +51,7 @@ void DataSourceActor::FetchData(OpContext<DeviceTensor> *const context) {
 
   // Allocate memory for device tensors.
   SendMemoryAllocReq(context);
+  MS_LOG(ERROR) << "Data source actor(" << GetAID().Name() << ") fetches data end.";
 }
 
 void DataSourceActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, const DataArrowPtr &data_arrow,
