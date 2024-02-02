@@ -39,6 +39,10 @@ class CheckProfilerFiles:
         self.rank_id = rank_id
         self.profiler_path = profiler_path
         self.device_target = device_target
+
+        self.ascend_ms_path = os.path.join(self.profiler_path, fr'rank-{self.rank_id}', 'ASCEND_OUTPUT_PATH')
+        self.ascend_ms_path = glob.glob(self.ascend_ms_path)[0]
+
         if device_target == "Ascend":
             self._check_d_profiling_file()
         elif device_target == "GPU":
@@ -76,6 +80,10 @@ class CheckProfilerFiles:
                             minddata_pipeline_file, queue_profiling_file, memory_file)
         for file in d_profiler_files:
             assert os.path.isfile(file)
+
+        assert os.path.isdir(self.ascend_ms_path)
+        step_trace_time_file = os.path.join(self.ascend_ms_path, 'step_trace_time.csv')
+        assert os.path.isfile(step_trace_time_file)
 
     def _check_cpu_profiling_file(self):
         """Check cpu profiling file."""
