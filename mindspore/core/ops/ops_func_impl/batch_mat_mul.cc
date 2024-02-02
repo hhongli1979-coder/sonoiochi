@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -8,17 +8,18 @@
  * http://www.apache.org/licenses/LICENSE-2.0
  *
  * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "ASF IS" BASIS,
+ * distributed under the License is distributed on an "AS IS" BASIS,
  * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
 
-#include "ops/batch_matmul.h"
+#include "ops/ops_func_impl/batch_mat_mul.h"
 
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <vector>
 #include <set>
 #include <string>
 
@@ -36,43 +37,40 @@
 #include "mindapi/base/type_id.h"
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/math_ops.h"
-#include "ops/mat_mul.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
+#include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/shape_utils.h"
-
 namespace mindspore {
 namespace ops {
-// batchmatmul
-namespace {
 constexpr size_t kMatSize = 2;
-
-void BatchMatMulMakeShape(ShapeVector *output, const ShapeVector xshp, const ShapeVector yshp, bool transpose_a,
-                          bool transpose_b, size_t offset) {
+ShapeVector BatchMatMulMakeShape(const ShapeVector xshp, const ShapeVector yshp, bool transpose_a, bool transpose_b,
+                                 size_t offset) {
+  ShapeVector output;
   if (xshp.empty() || yshp.empty()) {
-    return;
+    return output;
   }
   ShapeVector long_input = xshp.size() > yshp.size() ? xshp : yshp;
   ShapeVector short_input = xshp.size() > yshp.size() ? yshp : xshp;
   size_t size_diff = long_input.size() - short_input.size();
   for (size_t i = 0; i < long_input.size() - offset; i++) {
     if (long_input[i] < 0) {
-      output->push_back(abstract::Shape::kShapeDimAny);
+      output.push_back(abstract::Shape::kShapeDimAny);
     } else if (i >= size_diff) {
-      output->push_back(long_input[i] > short_input[i - size_diff] ? long_input[i] : short_input[i - size_diff]);
+      output.push_back(long_input[i] > short_input[i - size_diff] ? long_input[i] : short_input[i - size_diff]);
     } else {
-      output->push_back(long_input[i]);
+      output.push_back(long_input[i]);
     }
   }
   size_t x_offset = xshp.size() - offset;
   size_t y_offset = yshp.size() - offset;
-  output->push_back(xshp[x_offset + (transpose_a ? 1 : 0)]);
-  output->push_back(yshp[y_offset + (transpose_b ? 0 : 1)]);
-  return;
+  output.push_back(xshp[x_offset + (transpose_a ? 1 : 0)]);
+  output.push_back(yshp[y_offset + (transpose_b ? 0 : 1)]);
+  return output;
 }
 
 void CheckBatchMatmulInputSize(const std::string &op_name, const std::string &input_name, const ShapeVector &shape) {
@@ -141,15 +139,15 @@ void CheckBatchMatmulInputWhetherCanBeBroadcast(const std::string &name, const S
   }
 }
 
-abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
-                                         const std::vector<AbstractBasePtr> &input_args) {
+BaseShapePtr BatchMatMulFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
-  auto constexpr kBatchMatmulInputNum = 2;
+  auto constexpr kBatchMatmulInputNum = 4;
   (void)CheckAndConvertUtils::CheckInteger("input num", SizeToLong(input_args.size()), kEqual, kBatchMatmulInputNum,
                                            primitive->name());
   auto prim_name = primitive->name();
-  auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[0]->GetShape());
-  auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[1]->GetShape());
+  auto x_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->BuildShape());
+  auto y_shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex1]->BuildShape());
   if (x_shape_map.empty()) {
     MS_LOG(EXCEPTION) << "For '" << prim_name
                       << "', input 'x' must be a Tensor type, but got:" << input_args[0]->ToString();
@@ -159,16 +157,23 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
                       << "', input 'y' must be a Tensor type, but got:" << input_args[1]->ToString();
   }
 
-  ValuePtr transpose_a_ptr = primitive->GetAttr("transpose_a");
-  ValuePtr transpose_b_ptr = primitive->GetAttr("transpose_b");
-  bool transpose_a = GetValue<bool>(transpose_a_ptr);
-  bool transpose_b = GetValue<bool>(transpose_b_ptr);
-
   auto x_shp = x_shape_map[kShape];
   auto y_shp = y_shape_map[kShape];
   if (IsDynamicRank(x_shp) || IsDynamicRank(y_shp)) {
     return std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
   }
+
+  auto transpose_a_value = input_args[kInputIndex2]->GetValue();
+  auto transpose_b_value = input_args[kInputIndex3]->GetValue();
+  auto transpose_a_opt = GetScalarValue<bool>(transpose_a_value);
+  auto transpose_b_opt = GetScalarValue<bool>(transpose_b_value);
+
+  if (!transpose_a_opt.has_value() || !transpose_b_opt.has_value()) {
+    ShapeVector ret_shape(x_shp.size(), abstract::Shape::kShapeDimAny);
+    return std::make_shared<abstract::Shape>(ret_shape);
+  }
+  bool transpose_a = transpose_a_opt.value();
+  bool transpose_b = transpose_b_opt.value();
 
   bool dynamic_shape = IsDynamic(x_shp) || IsDynamic(y_shp);
   if (!dynamic_shape) {
@@ -178,12 +183,11 @@ abstract::ShapePtr BatchMatmulInferShape(const PrimitivePtr &primitive,
     CheckBatchMatmulInputWhetherCanBeBroadcast(prim_name, x_shp, y_shp);
   }
 
-  ShapeVector ret_shape;
-  BatchMatMulMakeShape(&ret_shape, x_shp, y_shp, transpose_a, transpose_b, kMatSize);
+  ShapeVector ret_shape = BatchMatMulMakeShape(x_shp, y_shp, transpose_a, transpose_b, kMatSize);
   return std::make_shared<abstract::Shape>(ret_shape);
 }
 
-TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
+TypePtr BatchMatMulFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(prim);
   const std::set<TypePtr> valid_types = {kInt8,   kInt16,   kInt32,   kInt64,   kUInt8,     kUInt16,     kUInt32,
                                          kUInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128, kBFloat16};
@@ -206,41 +210,5 @@ TypePtr BatchMatmulInferType(const PrimitivePtr &prim, const std::vector<Abstrac
   }
   return x_type;
 }
-}  // namespace
-
-MIND_API_OPERATOR_IMPL(BatchMatMul, MatMul);
-
-AbstractBasePtr BatchMatmulInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
-                                 const std::vector<AbstractBasePtr> &input_args) {
-  MS_EXCEPTION_IF_NULL(primitive);
-  for (auto item : input_args) {
-    MS_EXCEPTION_IF_NULL(item);
-  }
-  const int64_t input_num = 2;
-  (void)CheckAndConvertUtils::CheckInteger("BatchMatmul infer", SizeToLong(input_args.size()), kGreaterEqual, input_num,
-                                           primitive->name());
-  auto infer_type = BatchMatmulInferType(primitive, input_args);
-  auto infer_shape = BatchMatmulInferShape(primitive, input_args);
-  return abstract::MakeAbstract(infer_shape, infer_type);
-}
-
-// AG means auto generated
-class MIND_API AGBatchMatmulInfer : public abstract::OpInferBase {
- public:
-  BaseShapePtr InferShape(const PrimitivePtr &primitive,
-                          const std::vector<AbstractBasePtr> &input_args) const override {
-    return BatchMatmulInferShape(primitive, input_args);
-  }
-
-  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
-    return BatchMatmulInferType(primitive, input_args);
-  }
-  AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
-                                    const std::vector<AbstractBasePtr> &input_args) const override {
-    return BatchMatmulInfer(engine, primitive, input_args);
-  }
-};
-
-REGISTER_PRIMITIVE_OP_INFER_IMPL(BatchMatMul, prim::kPrimBatchMatMul, AGBatchMatmulInfer, false);
 }  // namespace ops
 }  // namespace mindspore

@@ -149,6 +149,16 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "axis",
    }},
+  {"MatMul",
+   {
+     "transpose_a",
+     "transpose_b",
+   }},
+  {"BatchMatMul",
+   {
+     "transpose_a",
+     "transpose_b",
+   }},
   {"Softmax",
    {
      "axis",
