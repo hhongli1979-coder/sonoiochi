@@ -21,6 +21,7 @@
 #include <vector>
 #include <atomic>
 #include <map>
+#include <mutex>
 #include "ge/ge_ir_build.h"
 #include "ge/ge_api_types.h"
 
@@ -90,14 +91,19 @@ class LLMEngine {
   ge::Status LLMEngineInitialize(const std::vector<ge::ModelBufferData> &,
                                  const std::map<ge::AscendString, ge::AscendString> &);
 
+  ge::Status AddLLMModel(const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &,
+                         const std::map<ge::AscendString, ge::AscendString> &, uint64_t &);
+
   ge::Status LLMEngineInitializeV2(const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &,
                                    const std::map<ge::AscendString, ge::AscendString> &);
 
   static LLMEngineStatus FetchLLMEngineStatus();
   int64_t FetchLlmEngineQueueStatus();
   // API2：execute prompt
-  ge::Status RunPromptAsync(const LLMReq &, const std::vector<ge::Tensor> &, ge::RunAsyncCallback);
-  ge::Status RunPrompt(const LLMReq &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &);
+  ge::Status RunPromptAsync(const LLMReq &, const std::vector<ge::Tensor> &, ge::RunAsyncCallback,
+                            uint64_t model_id = 0UL);
+  ge::Status RunPrompt(const LLMReq &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &,
+                       uint64_t model_id = 0UL);
 
   // API3: Execute the Decoder calculation
   // a. Assign an idle index for the request
@@ -113,20 +119,25 @@ class LLMEngine {
   ge::Status LLMEngineFinalize();
 
   // Preload prompt prefix model to generate kv cache
-  ge::Status PreloadPromptPrefix(const LLMReq &, const std::vector<ge::Tensor> &);
+  ge::Status PreloadPromptPrefix(const LLMReq &, const std::vector<ge::Tensor> &, uint64_t model_id = 0UL);
 
   // Release kv cache of prompt prefix model
-  ge::Status ReleasePromptPrefix(const LLMReq &);
+  ge::Status ReleasePromptPrefix(const LLMReq &, uint64_t model_id = 0UL);
 
-  ge::Status PullKv(const LLMReq &);
-  ge::Status MergeKv(const uint64_t req_id, const int32_t batch_index);
+  ge::Status PullKv(const LLMReq &, uint64_t model_id = 0UL);
+  ge::Status MergeKv(const uint64_t req_id, const int32_t batch_index, const int32_t batch_id = 0,
+                     uint64_t model_id = 0UL);
 
   ge::Status RunDecoder(const std::vector<uint64_t> &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &);
+  ge::Status RunDecoder(const std::vector<LLMReq> &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &,
+                        uint64_t model_id = 0UL);
 
   ge::Status LinkClusters(const std::vector<ClusterInfo> &, std::vector<ge::Status> &, const int32_t timeout = -1);
   ge::Status UnlinkClusters(const std::vector<ClusterInfo> &, std::vector<ge::Status> &, const int32_t timeout = -1);
 
  private:
+  ge::Status CheckValidityOfRequest(const LLMReq &req, uint64_t cluster_id, const std::string &role,
+                                    uint64_t model_id = 0UL);
   std::shared_ptr<PromptManager> prompt_manager_;
   std::shared_ptr<DecoderManager> decoder_manager_;
   std::shared_ptr<PriorityScheduleManager> priority_schedule_manager_;
@@ -135,6 +146,10 @@ class LLMEngine {
   std::atomic<bool> is_initialized_{false};
   std::atomic<bool> is_finalized_{false};
   RunMode run_mode_{RunMode::kSeparateSchedule};
+  std::vector <std::map<ge::AscendString, std::vector<ge::ModelBufferData>>> model_defines;
+  std::vector<std::map<ge::AscendString, ge::AscendString>> model_options;
+  uint64_t model_id_ = 0U;
+  std::mutex mutex_;
 };
 }  // namespace llm
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_CXX_API_LLM_ENGINE_MOCK_H_
