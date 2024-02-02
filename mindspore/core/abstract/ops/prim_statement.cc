@@ -239,5 +239,27 @@ AbstractBasePtr InferImplIsConstant(const AnalysisEnginePtr &, const PrimitivePt
   ValuePtr v = args_abs_list[0]->BuildValue();
   return std::make_shared<AbstractScalar>(!v->ContainsValueAny());
 }
+
+bool CheckHasAny(const AbstractBasePtrList &args_abs_list) {
+  for (size_t i = 0; i < args_abs_list.size(); i++) {
+    if (args_abs_list[i]->isa<abstract::AbstractAny>()) {
+      return true;
+    } else if (args_abs_list[i]->isa<abstract::AbstractSequence>()) {
+      auto abs_seq = args_abs_list[i]->cast<abstract::AbstractSequencePtr>();
+      const auto &elements = abs_seq->elements();
+      if (CheckHasAny(elements)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+AbstractBasePtr InferImplContainAny(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                    const AbstractBasePtrList &args_abs_list) {
+  // Statement: ContainAny(x)
+  // Inputs: x
+  return std::make_shared<AbstractScalar>(std::make_shared<BoolImm>(CheckHasAny(args_abs_list)), kBool);
+}
 }  // namespace abstract
 }  // namespace mindspore

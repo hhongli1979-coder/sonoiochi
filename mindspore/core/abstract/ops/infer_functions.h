@@ -41,6 +41,8 @@ MIND_API AbstractBasePtr InferImplNotInDict(const AnalysisEnginePtr &, const Pri
                                             const AbstractBasePtrList &args_abs_list);
 MIND_API AbstractBasePtr InferImplIsConstant(const AnalysisEnginePtr &, const PrimitivePtr &,
                                              const AbstractBasePtrList &args_abs_list);
+MIND_API AbstractBasePtr InferImplContainAny(const AnalysisEnginePtr &, const PrimitivePtr &,
+                                             const AbstractBasePtrList &args_abs_list);
 MIND_API AbstractBasePtr InferImplBatchNorm(const AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                             const AbstractBasePtrList &args_abs_list);
 MIND_API AbstractBasePtr InferImplBpropCut(const AnalysisEnginePtr &, const PrimitivePtr &,
