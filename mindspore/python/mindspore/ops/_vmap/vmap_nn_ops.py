@@ -2053,7 +2053,7 @@ def get_dense_vmap_rule(prim, axis_size):
     if isinstance(prim, str):
         prim = Primitive(prim)
 
-    batch_matmul = P.BatchMatMul(transpose_b=True)
+    batch_matmul = P.BatchMatMul()
 
     @_primexpr
     def get_start_mid_end(x_shape):
@@ -2082,7 +2082,7 @@ def get_dense_vmap_rule(prim, axis_size):
 
         x = x.reshape(start, mid, end)
 
-        out = batch_matmul(x, w)
+        out = batch_matmul(x, w, False, True)
         out_shape = tuple(x_shape[:-1]) + (out.shape[-1],)
         out = out.reshape(out_shape)
 
