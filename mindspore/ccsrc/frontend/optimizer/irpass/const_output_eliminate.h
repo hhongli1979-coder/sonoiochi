@@ -35,7 +35,7 @@ class ConstOutputEliminater : public AnfVisitor {
       return nullptr;
     }
 
-    MS_LOG(INFO) << "const output eliminater process";
+    MS_LOG(ERROR) << "const output eliminater process";
 
     auto fg = GetValueNode<FuncGraphPtr>(node);
     auto output = fg->output();
@@ -81,7 +81,7 @@ class ConstOutputEliminater : public AnfVisitor {
     }
     fg->return_node()->set_abstract(new_out_abstract_);
 
-    (void)Level1UserMatch(fg, true);
+    (void)DoProcess(fg, true);
 
     return nullptr;
   }
@@ -100,20 +100,11 @@ class ConstOutputEliminater : public AnfVisitor {
     return std::make_shared<abstract::AbstractTuple>(new_sep_abstracts);
   }
 
-  bool IsEliminate(const AnfNodePtr &node) {
-    auto fg = GetValueNode<FuncGraphPtr>(node);
-    auto output = fg->output();
-
-    if (!IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
-      return false;
-    }
-
-    auto tuple = output->abstract()->cast<abstract::AbstractTuplePtr>();
+  bool IsTupleAllZero(const AnfNodePtr &node) {
+    auto tuple = node->abstract()->cast<abstract::AbstractTuplePtr>();
     if (!tuple) {
       return false;
     }
-
-    // check whether the output is 0
     size_t element_cnt = 0;
     for (const auto &element : tuple->elements()) {
       element_cnt++;
@@ -135,29 +126,57 @@ class ConstOutputEliminater : public AnfVisitor {
         if (!dim_zero) {
           return false;
         }
-      } else if (element->isa<abstract::AbstractScalar>()) {
-        const auto &scalar_abstract = element->cast<abstract::AbstractScalarPtr>();
-        MS_EXCEPTION_IF_NULL(scalar_abstract);
-        auto abs_value = scalar_abstract->BuildValue();
-        MS_EXCEPTION_IF_NULL(abs_value);
-        auto abs_int32 = dyn_cast<Int32Imm>(abs_value);
-        if (abs_int32 == nullptr) {
-          return false;
-        }
+
+        continue;
+      }
+
+      if (!element->isa<abstract::AbstractScalar>()) {
+        return false;
+      }
+      const auto &scalar_abstract = element->cast<abstract::AbstractScalarPtr>();
+      MS_EXCEPTION_IF_NULL(scalar_abstract);
+      auto abs_value = scalar_abstract->BuildValue();
+      MS_EXCEPTION_IF_NULL(abs_value);
+      auto abs_int32 = dyn_cast<Int32Imm>(abs_value);
+      if (abs_int32 != nullptr) {
         if (abs_int32->value() != 0) {
           return false;
         }
-      } else {
-        // not supported case
+        continue;
+      }
+
+      auto abs_int64 = dyn_cast<Int64Imm>(abs_value);
+      if (abs_int64 == nullptr) {
+        return false;
+      }
+
+      if (abs_int64->value() != 0) {
         return false;
       }
     }
 
-    // check output users
-    return Level1UserMatch(fg);
+    MS_LOG(ERROR) << "element_cnt=" << element_cnt;
+    return true;
   }
 
-  bool Level1UserMatch(const FuncGraphPtr &func, bool is_replace = false) const {
+  bool IsEliminate(const AnfNodePtr &node) {
+    auto fg = GetValueNode<FuncGraphPtr>(node);
+    auto output = fg->output();
+
+    if (!IsPrimitiveCNode(output, prim::kPrimMakeTuple)) {
+      return false;
+    }
+
+    // check whether the output is 0
+    if (!IsTupleAllZero(output)) {
+      return false;
+    }
+
+    // check output users
+    return DoProcess(fg);
+  }
+
+  bool DoProcess(const FuncGraphPtr &func, bool is_replace = false) const {
     MS_EXCEPTION_IF_NULL(func);
     auto &fg_use_map = func->func_graph_cnodes_index();
     if (fg_use_map.empty()) {
@@ -169,50 +188,17 @@ class ConstOutputEliminater : public AnfVisitor {
       if (!IsPrimitiveCNode(use_node, prim::kPrimMakeTuple)) {
         return false;
       }
-
       auto use_node_graph = use_node->func_graph();
-      // level2 user check
-      auto ret = Level2UserMatch(use_node_graph, is_replace);
-      if (!ret) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  bool Level2UserMatch(const FuncGraphPtr &func, bool is_replace) const {
-    MS_EXCEPTION_IF_NULL(func);
-    auto &fg_use_map = func->func_graph_cnodes_index();
-    auto mng = func->manager();
-
-    if (fg_use_map.empty()) {
-      return false;
-    }
-
-    for (auto &fg_use : fg_use_map) {
-      auto fg_use_node = fg_use.first->first->cast<CNodePtr>();
-      if (fg_use_node == nullptr) {
-        return false;
-      }
-
-      auto users = mng->node_users()[fg_use_node];
-      for (auto &user : users) {
-        if (IsPrimitiveCNode(user.first, prim::kPrimDepend) && user.second == kDependAttachNodeIndex) {
-          continue;
-        }
-
-        if (!IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem)) {
+      auto &fg_use_map_sub = use_node_graph->func_graph_cnodes_index();
+      auto mng_sub = use_node_graph->manager();
+      for (auto &fg_use_sub : fg_use_map_sub) {
+        auto fg_use_node = fg_use_sub.first->first->cast<CNodePtr>();
+        if (fg_use_node == nullptr) {
           return false;
         }
+        auto users_sub = mng_sub->node_users()[fg_use_node];
 
-        auto index = common::AnfAlgo::GetTupleGetItemOutIndex(user.first->cast<CNodePtr>());
-        if (index != kIndex1) {
-          continue;
-        }
-
-        // level3 user check
-        auto ret = Level3UserMatch(user.first, user.first->func_graph(), is_replace);
+        auto ret = SubUsersProcess(users_sub, is_replace);
         if (!ret) {
           return false;
         }
@@ -222,35 +208,39 @@ class ConstOutputEliminater : public AnfVisitor {
     return true;
   }
 
-  tensor::TensorPtr Tensor0Builder() const { return std::make_shared<tensor::Tensor>(0.0); }
-
-  bool Level3UserMatch(const AnfNodePtr &node, const FuncGraphPtr &func, bool is_replace) const {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(func);
-
-    auto mng = func->manager();
-    auto users = mng->node_users()[node];
-
-    if (users.empty()) {
-      return false;
-    }
-
+  bool SubUsersProcess(AnfNodeIndexSet &users, bool is_replace) const {
     for (auto &user : users) {
-      if (is_replace) {
-        user.first->set_abstract(new_out_abstract_);
+      if (IsPrimitiveCNode(user.first, prim::kPrimDepend) && user.second == kDependAttachNodeIndex) {
+        continue;
       }
 
-      // level4 user check
-      auto ret = Level4UserMatch(user.first, user.first->func_graph(), is_replace);
-      if (!ret) {
+      if (!IsPrimitiveCNode(user.first, prim::kPrimTupleGetItem)) {
         return false;
+      }
+
+      auto index = common::AnfAlgo::GetTupleGetItemOutIndex(user.first->cast<CNodePtr>());
+      if (index != kIndex1) {
+        continue;
+      }
+
+      auto mng_sub = user.first->func_graph()->manager();
+      auto users_sub = mng_sub->node_users()[user.first];
+      for (auto &user_sub : users_sub) {
+        if (is_replace) {
+          user_sub.first->set_abstract(new_out_abstract_);
+        }
+
+        auto ret = ConstNodeRealUserProcess(user_sub.first, user_sub.first->func_graph(), is_replace);
+        if (!ret) {
+          return false;
+        }
       }
     }
 
     return true;
   }
 
-  bool Level4UserMatch(const AnfNodePtr &node, const FuncGraphPtr &func, bool is_replace) const {
+  bool ConstNodeRealUserProcess(const AnfNodePtr &node, const FuncGraphPtr &func, bool is_replace) const {
     MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(func);
 
@@ -271,8 +261,8 @@ class ConstOutputEliminater : public AnfVisitor {
       }
 
       if (!is_replace) {
-        // level 5 check
-        auto ret = Level5UserMatch(user.first, user.first->func_graph());
+        // check
+        auto ret = RealUserCallerCheck(user.first, user.first->func_graph());
         if (!ret) {
           return false;
         }
@@ -297,7 +287,9 @@ class ConstOutputEliminater : public AnfVisitor {
     return true;
   }
 
-  bool Level5UserMatch(const AnfNodePtr &node, const FuncGraphPtr &func) const {
+  tensor::TensorPtr Tensor0Builder() const { return std::make_shared<tensor::Tensor>(0.0); }
+
+  bool RealUserCallerCheck(const AnfNodePtr &node, const FuncGraphPtr &func) const {
     MS_EXCEPTION_IF_NULL(node);
     MS_EXCEPTION_IF_NULL(func);
 
@@ -325,33 +317,22 @@ class ConstOutputEliminater : public AnfVisitor {
         return false;
       }
 
-      auto ret = Level6UserMatch(user.first, user.first->func_graph());
-      if (!ret) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  bool Level6UserMatch(const AnfNodePtr &node, const FuncGraphPtr &func) const {
-    MS_EXCEPTION_IF_NULL(node);
-    MS_EXCEPTION_IF_NULL(func);
-    auto tuple = node->abstract()->cast<abstract::AbstractTuplePtr>();
-    if (!tuple) {
-      return false;
-    }
-
-    // check whether the element of tuple is empty tensor
-    for (const auto &element : tuple->elements()) {
-      if (!element->isa<abstract::AbstractTensor>()) {
+      auto tuple = user.first->abstract()->cast<abstract::AbstractTuplePtr>();
+      if (!tuple) {
         return false;
       }
 
-      const auto &tensor_abstract = element->cast<abstract::AbstractTensorPtr>();
-      MS_EXCEPTION_IF_NULL(tensor_abstract);
-      if (!(tensor_abstract->BuildShape()->IsDimZero() && tensor_abstract->BuildValue()->isa<ValueAny>())) {
-        return false;
+      // check whether the element of tuple is empty tensor
+      for (const auto &element : tuple->elements()) {
+        if (!element->isa<abstract::AbstractTensor>()) {
+          return false;
+        }
+
+        const auto &tensor_abstract = element->cast<abstract::AbstractTensorPtr>();
+        MS_EXCEPTION_IF_NULL(tensor_abstract);
+        if (!(tensor_abstract->BuildShape()->IsDimZero() && tensor_abstract->BuildValue()->isa<ValueAny>())) {
+          return false;
+        }
       }
     }
 
