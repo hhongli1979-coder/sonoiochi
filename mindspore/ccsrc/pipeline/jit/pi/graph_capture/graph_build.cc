@@ -752,6 +752,25 @@ bool GraphBuilder::DoSetItem(ValueNode *map, ValueNode *key, ValueNode *val) {
   return true;
 }
 
+void GraphBuilder::DoStoreSubscrSideEffect(const Instr &instr, const std::vector<ValueNode *> &p) {
+  // only handle list dict
+  // after mark sideeffect, erase value node
+  auto v = p[0];
+  auto m = p[1];
+  auto k = p[2];
+  auto storeNode = NewValueNode(nullptr, instr, {v, m, k});
+  graph_->GetSideEffect()->setVariableMaps(storeNode, v);
+  current_block_->SetTrackResult(Block::kHasAttrSideEffect);
+  std::vector<ValueNode *>::iterator iter = graph_->GetTracedNodes().begin();
+  while (iter != graph_->GetTracedNodes().end()) {
+    if (*iter == storeNode) {
+      iter = graph_->GetTracedNodes().erase(iter);
+    } else {
+      ++iter;
+    }
+  }
+}
+
 bool GraphBuilder::DoItemAccess(const Instr &instr) {
   int opcode = instr.op();
   switch (opcode) {
@@ -763,7 +782,17 @@ bool GraphBuilder::DoItemAccess(const Instr &instr) {
       auto k = pop();
       auto m = pop();
       auto v = pop();
-      return DoSetItem(m, k, v);
+      if (DoSetItem(m, k, v) == true) {
+        return true;
+      }
+      if (v->GetVobj()->GetType() == AObject::kTypeDict || v->GetVobj()->GetType() == AObject::kTypeList) {
+        DoStoreSubscrSideEffect(instr, {v, m, k});
+        break;
+      } else {
+        NewValueNode(nullptr, instr, {v, m, k});
+        current_block_->SetTrackResult(Block::kHasAttrSideEffect);
+        break;
+      }
     }
     case DELETE_SUBSCR: {
       auto sub = pop();  // sub

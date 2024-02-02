@@ -63,6 +63,7 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       GRAPH_JIT_LOG_F("%s", DumpLoops().c_str());
     }
   }
+  sideEffect_ = std::make_unique<SideEffect>();
 }
 
 static const std::set<int> support_constant_op = {
