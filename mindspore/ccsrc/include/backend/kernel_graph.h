@@ -160,6 +160,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   const AnfNodePtrList &inputs() const;
   AnfNodePtrList *MutableInputs() const { return inputs_.get(); }
   void SetGraphInputs(const AnfNodePtrList &inputs) { inputs_ = std::make_shared<AnfNodePtrList>(inputs); }
+  void print();
+
   void ReplaceGraphInput(const AnfNodePtr &old_parameter, const AnfNodePtr &new_parameter);
   AnfNodePtrList outputs() const;
   CNodePtr NewCNodeWeak(AnfNodeWeakPtrList &&weak_inputs) override;
@@ -458,12 +460,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     }
   }
 
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_inputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_inputs() const {
     return send_recv_pairs_for_parallel_op_inputs_;
   }
-  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>>
-    &send_recv_pairs_for_parallel_op_outputs() const {
+  const mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> &
+  send_recv_pairs_for_parallel_op_outputs() const {
     return send_recv_pairs_for_parallel_op_outputs_;
   }
 
@@ -537,6 +539,18 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void PostNewCNode(const CNodePtr &cnode) const;
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
 
+  FuncGraphPtr func_graph_ref_;
+  int segment_id_;
+
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> &tuple_parameter_to_make_tuple_map() {
+    return tuple_parameter_to_make_tuple_map_;
+  };
+
+  void set_tuple_parameter_to_make_tuple_map(
+    mindspore::HashMap<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map) {
+    tuple_parameter_to_make_tuple_map_ = tuple_parameter_to_make_tuple_map;
+  }
+
  private:
   AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
 
@@ -582,7 +596,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   bool need_inline_;
 
   // child graph execute order in parent graph
-  std::vector<std::weak_ptr<KernelGraph>> child_graph_order_;
+  std::vector<std::weak_ptr<KernelGraph>> child_graph_order_;  // 存储kernel graph id
 
   // device loop control frontend tensors
   std::map<std::string, tensor::TensorPtr> device_loop_ctrl_tensors_;

@@ -447,7 +447,7 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope() << ", stream id : " << stream_id << ".";
     bool ret = kernel_mod->Launch(inputs, workspace, outputs, stream);
-    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+    MS_LOG(INFO) << "End launch kernel: " << kernel->fullname_with_scope();
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       res_manager_->ResetStreamAndCtx();
