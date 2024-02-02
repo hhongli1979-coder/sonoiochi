@@ -155,7 +155,7 @@ void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGra
     new_cast->abstract()->set_shape(merged_matmul->abstract()->GetShapeTrack());
     replace_node = new_cast;
   }
-  std::vector<AnfNodePtr> assign_add_inputs{NewValueNode(prim::kPrimAssignAdd), pair.first, replace_node};
+  std::vector<AnfNodePtr> assign_add_inputs{NewValueNode(prim::kPrimAssignAdd->Clone()), pair.first, replace_node};
   auto assign_add_cnode = each_graph->NewCNode(assign_add_inputs);
   assign_add_cnode->set_abstract(merged_matmul->abstract()->Clone());
   for (const auto &assgin_add_origin_node : pair.second) {
