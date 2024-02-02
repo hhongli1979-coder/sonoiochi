@@ -2176,6 +2176,26 @@ Shape mirror_group_list(const TensorLayoutPtr &layout) {
   return group_devices;
 }
 
+bool NeedSilentCheck(const CNodePtr &cnode) {
+  static const std::set<std::string> check_list = {LAYERNORM};
+  if (!IsSomePrimitiveList(cnode, check_list)) {
+    return false;
+  }
+  return (common::GetEnv("NPU_DETECT") == "1");
+}
+
+void AddSilentCheckFlag(const CNodePtr &cnode, bool need_check, bool only_check) {
+  constexpr char NEED_CHECK[] = "need_check";
+  constexpr char ONLY_CHECK[] = "only_check";
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  if (need_check) {
+    prim->set_attr(NEED_CHECK, MakeValue(true));
+  }
+  if (only_check) {
+    prim->set_attr(ONLY_CHECK, MakeValue(true));
+  }
+}
+
 std::string GetSerialNumberString(size_t number) {
   std::string suffix = "th";
   if (number == kSizeOne) {

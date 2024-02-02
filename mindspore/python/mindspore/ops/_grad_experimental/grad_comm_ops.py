@@ -185,6 +185,9 @@ def get_bprop_mirror_micro_step_operator(self):
     scale = 1 / dev_num
 
     all_reduce = AllReduce(group=group)
+    need_check = "need_check" in self.get_attr_dict()
+    only_check = "only_check" in self.get_attr_dict()
+    silent_check = SilentCheck()
     if "segment" in self.get_attr_dict():
         all_reduce.add_prim_attr("segment", self.get_attr_dict()["segment"])
     fusion = self.get_attr_dict()["fusion"]
@@ -207,8 +210,13 @@ def get_bprop_mirror_micro_step_operator(self):
     def bprop(x, z, out, dout):
         real_grad = z
         assign_out = dout
+        if only_check:
+            dout = F.depend(dout, silent_check(real_grad))
+            return (dout, cast(out_tensor, dtype(z)))
         if mean_flag:
             if issubclass_(F.typeof(dout), mstype.tensor_type):
+                if need_check:
+                    z = F.depend(z, silent_check(z))
                 z = F.depend(z, dout)
                 real_grad = all_reduce(z)
                 real_grad = F.tensor_mul(real_grad, scale)
@@ -217,6 +225,8 @@ def get_bprop_mirror_micro_step_operator(self):
                 return F.depend((cast(out_tensor, dtype(x)), cast(out_tensor, dtype(z))), assign(z, real_grad))
         else:
             if issubclass_(F.typeof(dout), mstype.tensor_type):
+                if need_check:
+                    z = F.depend(z, silent_check(z))
                 z = F.depend(z, dout)
                 real_grad = all_reduce(z)
                 if opt_shard:
@@ -472,6 +482,9 @@ def get_bprop_mirror_operator(self):
     group = self.get_attr_dict()['group']
     dev_num = self.get_attr_dict()['dev_num']
     mean_flag = self.get_attr_dict()['mean_flag']
+    need_check = "need_check" in self.get_attr_dict()
+    only_check = "only_check" in self.get_attr_dict()
+    silent_check = SilentCheck()
     dev_num_r = 1.0
     if dev_num > 1:
         dev_num_r = 1.0 / dev_num
@@ -491,8 +504,13 @@ def get_bprop_mirror_operator(self):
             all_reduce.set_prim_instance_name(instance_name)
 
     def bprop(x, out, dout):
+        if only_check:
+            dout = F.depend(dout, silent_check(dout))
+            return (dout,)
         if dev_num == 1:
             return (dout,)
+        if need_check:
+            dout = F.depend(dout, silent_check(dout))
         if mean_flag:
             if issubclass_(F.typeof(dout), mstype.tensor_type):
                 dx = all_reduce(dout)

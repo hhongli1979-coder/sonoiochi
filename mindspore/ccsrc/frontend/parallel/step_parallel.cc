@@ -1026,10 +1026,6 @@ static bool CheckInsertMirrorOps(const MirrorOps &mirror_ops, const CNodePtr &no
     return false;
   }
 
-  if (mirror_ops.size() != node_size - 1) {
-    MS_LOG(EXCEPTION) << "For " << node->fullname_with_scope() << ", the Mirrorops's size is wrong! mirror_ops size is "
-                      << mirror_ops.size() << ", node_size is " << (node_size - 1);
-  }
   return true;
 }
 
@@ -1058,15 +1054,28 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
   MS_EXCEPTION_IF_NULL(func_graph);
   FuncGraphManagerPtr manager = func_graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  // Silent Check related
+  bool only_check = false;
+  bool need_check = IsSilentCheck(node);
+  if (mirror_ops.empty()) {
+    only_check = true;
+  }
 
   for (size_t index = 1; index < node_size; ++index) {
-    OperatorVector backward_op = mirror_ops[index - 1];
+    OperatorVector backward_op;
+    if (!mirror_ops.empty()) {
+      backward_op = mirror_ops[index - 1]
+    }
     if (IsPrimitiveCNode(node, prim::kPrimSend)) {
       auto param_index = GetValue<int>(node->GetPrimalAttr(PARAM_INDEX));
       backward_op = mirror_ops[IntToSize(param_index)];
     }
     if (backward_op.empty()) {
-      continue;
+      if (!need_check) {
+        continue;
+      }
+      auto world_group = g_device_manager->world_group();
+      backward_op = CreateMirrorOps(world_group, 1);
     }
     std::pair<AnfNodePtr, bool> param_node_pair = FindParameter(node->input(index), func_graph);
     if (!param_node_pair.first) {
@@ -1087,7 +1096,7 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
         opt_shard_mirror_group = param_ptr->user_data<TensorLayout>()->opt_shard_mirror_group();
         is_shared_param = param_ptr->user_data<TensorLayout>()->is_shared_param();
       }
-      if (!opt_shard_mirror_group.empty()) {
+      if (!opt_shard_mirror_group.empty() && !only_check) {
         // mirror ops is covered in not fully use opt shard case
         uint32_t group_rank_size = 0;
         if (!CommManager::GetInstance().GetRankSize(opt_shard_mirror_group, &group_rank_size)) {
@@ -1133,6 +1142,7 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
       auto fusion_id = AddCommOpFusionType(comm_op, param_node_pair.first);
       MS_LOG(INFO) << "Find parameter " << param_name << " for node " << GetPrimName(node->cast<CNodePtr>())
                    << " and insert mirror before Load";
+      AddSilentCheckFlag(comm_op, need_check, only_check);
       AddCommOpParamFlag(comm_op);
       AddNodeFusionInfo(node, comm_op, "all_reduce", fusion_id);
       continue;
@@ -1144,6 +1154,7 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
     // add fusion flag
     // pipeline mirror would not be set, which should be supported later
     auto fusion_id = AddCommOpFusionType(comm_op, param_node_pair.first);
+    AddSilentCheckFlag(comm_op, need_check, only_check);
     AddCommOpParamFlag(comm_op);
     AddNodeFusionInfo(node, comm_op, "all_reduce", fusion_id);
   }
@@ -1151,6 +1162,9 @@ static void DoInsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_
 
 static void InsertMirrorOps(const FuncGraphPtr &root, const MirrorOps &mirror_ops, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  if (mirror_ops.empty() && !IsSilentCheck(node)) {
+    return;
+  }
   size_t node_size = node->inputs().size();
   for (auto input : node->inputs()) {
     if (HasAbstractMonad(input)) {
@@ -1181,10 +1195,8 @@ static void BackwardCommunication(const FuncGraphPtr &root, const OperatorInfoPt
   MirrorOps mirror_ops = distribute_operator->mirror_ops();
   VirtualDivOp virtual_div_op = distribute_operator->virtual_div_op();
   // insert mirror op
-  if (!mirror_ops.empty()) {
-    MS_LOG(INFO) << "insert mirror op for " << distribute_operator->name();
-    InsertMirrorOps(root, mirror_ops, node);
-  }
+  MS_LOG(INFO) << "insert mirror op for " << distribute_operator->name();
+  InsertMirrorOps(root, mirror_ops, node);
   // insert virtual div op
   if (!virtual_div_op.empty() && is_loss_cnode && IsLastStage()) {
     MS_LOG(INFO) << "insert virtual div op for " << distribute_operator->name();
