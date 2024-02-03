@@ -71,7 +71,9 @@ std::string MaskToStr(cpu_set_t *mask) {
   std::stringstream ss;
   int64_t cpu_num = sysconf(_SC_NPROCESSORS_ONLN);
   for (auto i = 0; i < cpu_num; i++) {
-    ss << (CPU_ISSET(i, mask) != 0 ? "1" : "0");
+    bool is_set = CPU_ISSET(i, mask);
+    ss << (is_set ? "1" : "0");
+    MS_LOG(ERROR) << "cpu : " << i << "is set.";
   }
   return ss.str();
 }
