@@ -23,6 +23,7 @@
 #if !defined(_WIN32) && !defined(BUILD_LITE)
 #include "include/fork_utils.h"
 #endif
+#include "utils/log_adapter.h"
 
 namespace mindspore {
 std::mutex ThreadPool::create_thread_pool_muntex_;
@@ -67,13 +68,10 @@ void Worker::ChildAfterFork() {
 
 #if defined(BIND_CORE) && !defined(_WIN32)
 std::string MaskToStr(cpu_set_t *mask) {
-  uint8_t *mask_ptr = reinterpret_cast<uint8_t *>(mask);
   std::stringstream ss;
-  for (size_t i = 0; i < sizeof(cpu_set_t); i++) {
-    uint8_t data = *(mask_ptr + i);
-    for (size_t j = 0; j < sizeof(data); j++) {
-      ss << ((data & (1 << j)) != 0 ? "1" : "0");
-    }
+  int64_t cpu_num = sysconf(_SC_NPROCESSORS_ONLN);
+  for (auto i = 0; i < cpu_num; i++) {
+    ss << (CPU_ISSET(i, mask) != 0 ? "1" : "0");
   }
   return ss.str();
 }
@@ -92,6 +90,7 @@ void Worker::SetAffinity() {
 #else
 #if !defined(__APPLE__) && !defined(_MSC_VER)
 
+  MS_LOG(ERROR) << "Worker pthread_setaffinity_np, mask " << MaskToStr(&mask_);
   THREAD_INFO("Worker pthread_setaffinity_np, mask %s", MaskToStr(&mask_));
   int ret = pthread_setaffinity_np(pthread_self(), sizeof(cpu_set_t), &mask_);
   if (ret != THREAD_OK) {
@@ -135,6 +134,7 @@ void Worker::Run() {
   _MM_SET_FLUSH_ZERO_MODE(_MM_FLUSH_ZERO_ON);
   _MM_SET_DENORMALS_ZERO_MODE(_MM_DENORMALS_ZERO_ON);
 #endif
+  MS_LOG(ERROR) << "max_spin_count_ : " << max_spin_count_;
   while (alive_) {
     if (RunLocalKernelTask()) {
       spin_count_ = 0;
