@@ -26,6 +26,7 @@
 #include "actor/actormgr.h"
 #include "async/apply.h"
 #include "async/future.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 using MessageHandler = std::function<void(ActorBase *)>;
@@ -34,7 +35,10 @@ class MessageAsync : public MessageBase {
  public:
   explicit MessageAsync(MessageHandler &&h) : MessageBase("Async", Type::KASYNC), handler(h) {}
   virtual ~MessageAsync() = default;
-  void Run(ActorBase *actor) override { (handler)(actor); }
+  void Run(ActorBase *actor) override {
+    PROFILER_END(created_at_, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMsgTrans, "", false);
+    (handler)(actor);
+  }
 
  private:
   MessageHandler handler;
@@ -133,7 +137,7 @@ void Async(const AID &aid, void (T::*method)(Args0...), std::tuple<Args1...> &&t
 }
 
 template <typename T, typename... Args0, typename... Args1>
-void Async(const AID &aid, void (T::*method)(Args0...), Args1 &&... args) {
+void Async(const AID &aid, void (T::*method)(Args0...), Args1 &&...args) {
   auto tuple = std::make_tuple(std::forward<Args1>(args)...);
   Async(aid, method, std::move(tuple));
 }
@@ -153,7 +157,7 @@ void Async(const AID &aid, const std::shared_ptr<ActorMgr> &mgr, void (T::*metho
 }
 
 template <typename T, typename... Args0, typename... Args1>
-void Async(const AID &aid, const std::shared_ptr<ActorMgr> &mgr, void (T::*method)(Args0...), Args1 &&... args) {
+void Async(const AID &aid, const std::shared_ptr<ActorMgr> &mgr, void (T::*method)(Args0...), Args1 &&...args) {
   auto tuple = std::make_tuple(std::forward<Args1>(args)...);
   Async(aid, mgr, method, std::move(tuple));
 }
@@ -217,7 +221,7 @@ Future<R> Async(const AID &aid, Future<R> (T::*method)(Args0...), std::tuple<Arg
 }
 
 template <typename R, typename T, typename... Args0, typename... Args1>
-Future<R> Async(const AID &aid, Future<R> (T::*method)(Args0...), Args1 &&... args) {
+Future<R> Async(const AID &aid, Future<R> (T::*method)(Args0...), Args1 &&...args) {
   auto tuple = std::make_tuple(std::forward<Args1>(args)...);
   return Async(aid, method, std::move(tuple));
 }
@@ -286,7 +290,7 @@ Future<R> Async(const AID &aid, R (T::*method)(Args0...), std::tuple<Args1...> &
 template <typename R, typename std::enable_if<!std::is_same<R, void>::value, int>::type = 0,
           typename std::enable_if<!internal::IsFuture<R>::value, int>::type = 0, typename T, typename... Args0,
           typename... Args1>
-Future<R> Async(const AID &aid, R (T::*method)(Args0...), Args1 &&... args) {
+Future<R> Async(const AID &aid, R (T::*method)(Args0...), Args1 &&...args) {
   auto tuple = std::make_tuple(std::forward<Args1>(args)...);
   return Async(aid, method, std::move(tuple));
 }

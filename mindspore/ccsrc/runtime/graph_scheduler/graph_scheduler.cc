@@ -666,7 +666,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   // Get the run result.
   auto result_future = result[0].GetFuture();
   result_future.Wait();
-  MS_LOG(ERROR) << "graph scheduler set spin count min value.";
+  // MS_LOG(ERROR) << "graph scheduler set spin count min value.";
   thread_pool->SetSpinCountMinValue();
   thread_pool->SetActorThreadMaxSpinCount(16);
   if (!result_future.IsOK()) {

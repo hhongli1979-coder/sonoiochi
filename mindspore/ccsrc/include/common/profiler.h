@@ -77,6 +77,7 @@ enum class ProfilerEvent {
   kActorGet,
   kMemAlloc,
   kMemFree,
+  kMsgTrans,
 
   // Inner event is not counted in the total time.
   kKernelInferInner,

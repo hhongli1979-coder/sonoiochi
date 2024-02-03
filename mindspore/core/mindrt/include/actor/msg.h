@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_MSG_H
 #define MINDSPORE_CORE_MINDRT_INCLUDE_ACTOR_MSG_H
 
+#include <chrono>
 #include <utility>
 #include <string>
 
@@ -36,20 +37,30 @@ class MessageBase {
     KTERMINATE,
   };
 
-  explicit MessageBase(Type eType = Type::KMSG) : from(), name(), data(nullptr), size(0), type(eType), func_id_(0) {}
+  explicit MessageBase(Type eType = Type::KMSG) : from(), name(), data(nullptr), size(0), type(eType), func_id_(0) {
+    created_at_ = GetTime();
+  }
 
   explicit MessageBase(const std::string &sName, Type eType = Type::KMSG)
-      : from(), name(sName), data(nullptr), size(0), type(eType), func_id_(0) {}
+      : from(), name(sName), data(nullptr), size(0), type(eType), func_id_(0) {
+    created_at_ = GetTime();
+  }
 
   explicit MessageBase(const AID &aFrom, const AID &aTo, Type eType = Type::KMSG)
-      : from(aFrom), to(aTo), name(), body(), data(nullptr), size(0), type(eType), func_id_(0) {}
+      : from(aFrom), to(aTo), name(), body(), data(nullptr), size(0), type(eType), func_id_(0) {
+    created_at_ = GetTime();
+  }
 
   explicit MessageBase(const AID &aFrom, const AID &aTo, const std::string &sName, Type eType = Type::KMSG)
-      : from(aFrom), to(aTo), name(sName), body(), data(nullptr), size(0), type(eType), func_id_(0) {}
+      : from(aFrom), to(aTo), name(sName), body(), data(nullptr), size(0), type(eType), func_id_(0) {
+    created_at_ = GetTime();
+  }
 
   explicit MessageBase(const AID &aFrom, const AID &aTo, const std::string &sName, std::string &&sBody,
                        Type eType = Type::KMSG)
-      : from(aFrom), to(aTo), name(sName), body(std::move(sBody)), data(nullptr), size(0), type(eType), func_id_(0) {}
+      : from(aFrom), to(aTo), name(sName), body(std::move(sBody)), data(nullptr), size(0), type(eType), func_id_(0) {
+    created_at_ = GetTime();
+  }
 
   virtual ~MessageBase() {}
 
@@ -71,6 +82,11 @@ class MessageBase {
 
   inline void SetType(Type eType) { type = eType; }
 
+  inline int64_t GetTime() {
+    auto now_time = std::chrono::steady_clock::now();
+    return std::chrono::duration_cast<std::chrono::microseconds>(now_time.time_since_epoch()).count();
+  }
+
   virtual void Run(ActorBase *actor) {}
 
   friend class ActorBase;
@@ -88,6 +104,7 @@ class MessageBase {
 
   // The id of remote function to call.
   uint32_t func_id_;
+  int64_t created_at_;
 };
 }  // namespace mindspore
 

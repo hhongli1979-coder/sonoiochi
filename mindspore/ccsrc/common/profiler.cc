@@ -89,6 +89,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kActorGet, "ActorGet"},
   {ProfilerEvent::kMemAlloc, "MemAlloc"},
   {ProfilerEvent::kMemFree, "MemFree"},
+  {ProfilerEvent::kMsgTrans, "MsgTrans"},
   // Inner event.
   {ProfilerEvent::kKernelInferInner, "KernelInferInner"},
   {ProfilerEvent::kKernelInferDataSync, "KernelInferDataSync"},
