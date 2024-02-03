@@ -52,7 +52,7 @@ ActorMgr::~ActorMgr() {
 
 int ActorMgr::Initialize(bool use_inner_pool, size_t actor_thread_num, size_t max_thread_num, size_t actor_queue_size,
                          const std::vector<int> &core_list) {
-  MS_LOG(DEBUG) << "ActorMgr Initialize, use_inner_pool : " << use_inner_pool
+  MS_LOG(ERROR) << "ActorMgr Initialize, use_inner_pool : " << use_inner_pool
                 << ", actor_thread_num : " << actor_thread_num << ", max_thread_num : " << max_thread_num
                 << ", actor_queue_size : " << actor_queue_size << ", core_list size : " << core_list.size();
   std::unique_lock lock(actorsMutex);
