@@ -188,7 +188,7 @@ void AscendMemoryPool::ResetIdleMemBuf() const {
       return;
     }
     for (const auto &idle_mem_buf : mem_mng->idle_mem_bufs_) {
-      for (const auto &it : idle_mem_buf.second) {
+      for (const auto &it : idle_mem_buf) {
         MS_EXCEPTION_IF_NULL(it.second);
         (void)aclrtMemset(it.second->device_addr_, it.first, 0, it.first);
       }
