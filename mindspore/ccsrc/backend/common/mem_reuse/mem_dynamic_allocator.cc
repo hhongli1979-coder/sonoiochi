@@ -61,6 +61,7 @@ DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
                                                    uint32_t stream_id) {
+  runtime::ProfilerRecorder profiler_recorder(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMemAlloc, "");
   if (stream_id == UINT32_MAX) {
     MS_LOG(INFO) << "Rewrite stream id from INT32 MAX to 0.";
     stream_id = kDefaultStreamIndex;
@@ -469,6 +470,7 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
 }
 
 void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
+  runtime::ProfilerRecorder profiler_recorder(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kMemFree, "");
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
