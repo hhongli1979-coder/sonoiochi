@@ -528,6 +528,7 @@ void ThreadPool::SetMaxSpinCount(int spin_count) {
   if (spin_count <= 0) {
     return;
   }
+  MS_LOG(ERROR) << "SetMaxSpinCount : " << max_spin_count_;
   max_spin_count_ = spin_count;
 }
 

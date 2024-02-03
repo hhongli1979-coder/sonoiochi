@@ -38,6 +38,7 @@
 #endif
 #include "mindapi/base/macros.h"
 #include "thread/hqueue.h"
+#include "utils/log_adapter.h"
 
 #define USE_HQUEUE
 namespace mindspore {
@@ -97,7 +98,10 @@ class Worker {
   // try to run a single task
   bool TryRunTask(TaskSplit *task_split);
   // set max spin count before running
-  void SetMaxSpinCount(int max_spin_count) { max_spin_count_ = max_spin_count; }
+  void SetMaxSpinCount(int max_spin_count) {
+    MS_LOG(ERROR) << "SetMaxSpinCount : " << max_spin_count;
+    max_spin_count_ = max_spin_count;
+  }
   void InitWorkerMask(const std::vector<int> &core_list, const size_t workers_size);
   void InitLocalTaskQueue(HQueue<TaskSplit> *task_queue) { local_task_queue_ = task_queue; }
 
