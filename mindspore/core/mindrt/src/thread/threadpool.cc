@@ -73,7 +73,9 @@ std::string MaskToStr(cpu_set_t *mask) {
   for (auto i = 0; i < cpu_num; i++) {
     bool is_set = CPU_ISSET(i, mask);
     ss << (is_set ? "1" : "0");
-    MS_LOG(ERROR) << "cpu : " << i << "is set.";
+    if (is_set) {
+      MS_LOG(ERROR) << "cpu : " << i << " is set.";
+    }
   }
   return ss.str();
 }

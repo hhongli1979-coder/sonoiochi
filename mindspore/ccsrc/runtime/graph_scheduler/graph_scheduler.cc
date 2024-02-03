@@ -655,6 +655,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   auto thread_pool = ActorMgr::GetActorMgrRef()->GetActorThreadPool();
   MS_EXCEPTION_IF_NULL(thread_pool);
   if (actor_set->is_multi_thread_execution_) {
+    MS_LOG(ERROR) << "graph scheduler set spin count max value.";
     thread_pool->SetSpinCountMaxValue();
   }
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
@@ -665,7 +666,8 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   // Get the run result.
   auto result_future = result[0].GetFuture();
   result_future.Wait();
-  thread_pool->SetSpinCountMinValue();
+  MS_LOG(ERROR) << "graph scheduler set spin count min value.";
+  // thread_pool->SetSpinCountMinValue();
   if (!result_future.IsOK()) {
     actor_set->is_execution_failed_ = true;
 #ifdef ENABLE_DUMP_IR
