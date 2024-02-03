@@ -72,7 +72,8 @@ int ActorMgr::Initialize(bool use_inner_pool, size_t actor_thread_num, size_t ma
       }
     } else {
       inner_pool_ =
-        ActorThreadPool::CreateThreadPool(actor_thread_num, max_thread_num, core_list, BindMode::Power_Higher);
+        ActorThreadPool::CreateThreadPool(actor_thread_num, max_thread_num, core_list,
+                                          !core_list.empty() ? BindMode::Power_Higher : BindMode::Power_NoBind);
       if (inner_pool_ == nullptr) {
         MS_LOG(ERROR) << "ActorMgr CreateThreadPool failed";
         return MINDRT_ERROR;

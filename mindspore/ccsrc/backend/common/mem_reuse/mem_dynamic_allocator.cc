@@ -23,6 +23,7 @@
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
+#include "include/common/profiler.h"
 
 namespace mindspore {
 namespace device {
