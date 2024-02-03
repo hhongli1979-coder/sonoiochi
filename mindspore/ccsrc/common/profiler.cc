@@ -90,6 +90,12 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kMemAlloc, "MemAlloc"},
   {ProfilerEvent::kMemFree, "MemFree"},
   {ProfilerEvent::kMsgTrans, "MsgTrans"},
+  {ProfilerEvent::kMemFind, "MemFind"},
+  {ProfilerEvent::kMemSplit, "MemSplit"},
+  {ProfilerEvent::kMemSplit1, "MemSplit1"},
+  {ProfilerEvent::kMemSplit2, "MemSplit2"},
+  {ProfilerEvent::kMemCreate, "MemCreate"},
+  {ProfilerEvent::kMemMerge, "MemMerge"},
   // Inner event.
   {ProfilerEvent::kKernelInferInner, "KernelInferInner"},
   {ProfilerEvent::kKernelInferDataSync, "KernelInferDataSync"},

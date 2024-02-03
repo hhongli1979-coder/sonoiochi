@@ -78,6 +78,12 @@ enum class ProfilerEvent {
   kMemAlloc,
   kMemFree,
   kMsgTrans,
+  kMemFind,
+  kMemSplit,
+  kMemSplit1,
+  kMemSplit2,
+  kMemCreate,
+  kMemMerge,
 
   // Inner event is not counted in the total time.
   kKernelInferInner,
