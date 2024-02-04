@@ -85,8 +85,8 @@ bool HcomUtil::GetHcomTypeSize(const HcclDataType &data_type, uint32_t *size) {
 }
 
 bool HcomUtil::GetHcomCount(const PrimitivePtr &primitive, const vector<HcclDataType> &data_type_list,
-                            const vector<ShapeVector> &shape_list, const size_t input_tensor_num,
-                            uint64_t *total_count) {
+                            const vector<ShapeVector> &shape_list, const size_t input_tensor_num, uint64_t *total_count,
+                            vector<int64_t> *count_list) {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(total_count);
 
@@ -98,6 +98,10 @@ bool HcomUtil::GetHcomCount(const PrimitivePtr &primitive, const vector<HcclData
 
   MS_EXCEPTION_IF_CHECK_FAIL(data_type_list.size() == shape_list.size(),
                              "Size of data_type_list must be equal to size of shape_list");
+  if (count_list != nullptr) {
+    count_list->clear();
+    count_list->resize(data_type_list.size());
+  }
 
   for (size_t i = 0; i < data_type_list.size(); ++i) {
     if (!GetHcomTypeSize(data_type_list[i], &type_size)) {
@@ -126,7 +130,11 @@ bool HcomUtil::GetHcomCount(const PrimitivePtr &primitive, const vector<HcclData
       MS_LOG(ERROR) << "Input_size[" << input_size << "],Type_size[" << type_size << "] != 0, fail!";
       return false;
     }
-    total_size += input_size / type_size;
+    auto cur_size = input_size / type_size;
+    if (count_list != nullptr) {
+      count_list->at(i) = cur_size;
+    }
+    total_size += cur_size;
   }
   *total_count = total_size;
   return true;

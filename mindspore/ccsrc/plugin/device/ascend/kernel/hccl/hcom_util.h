@@ -59,7 +59,8 @@ class HcomUtil {
   static bool GetHcclOpSize(const HcclDataType &data_type, const ShapeVector &shape, size_t *size);
   static bool GetHcomTypeSize(const HcclDataType &data_type, uint32_t *size);
   static bool GetHcomCount(const PrimitivePtr &primitive, const vector<HcclDataType> &data_type_list,
-                           const vector<ShapeVector> &shape_list, const size_t input_tensor_num, uint64_t *total_count);
+                           const vector<ShapeVector> &shape_list, const size_t input_tensor_num, uint64_t *total_count,
+                           vector<int64_t> *count_list = nullptr);
   static bool GetHcomOperationType(const PrimitivePtr &primitive, HcclReduceOp *op_type);
   static void GetHcomGroup(NotNull<const AnfNodePtr &> anf_node, NotNull<std::string *> group);
   static bool GetHcomReceiveType(const AnfNodePtr &anf_node, TypeId *receive_type);
