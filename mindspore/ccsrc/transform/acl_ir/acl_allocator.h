@@ -19,8 +19,7 @@
 
 #include <memory>
 #include <unordered_set>
-#include "runtime/device/memory_manager.h"
-#include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
+#include "runtime/hardware/device_context.h"
 #include "acl/acl_rt_allocator.h"
 
 namespace mindspore {
@@ -31,7 +30,6 @@ class AclAllocator {
   ~AclAllocator() = default;
 
   void Initialize();
-  void Finalize();
 
   // Acl register func.
   static void *AllocFunc(void *obj, size_t size);
@@ -40,7 +38,7 @@ class AclAllocator {
   static void *GetAddrFromBlock(void *block);
 
  private:
-  std::shared_ptr<device::ascend::AscendMemoryManager> mem_manager_{nullptr};
+  mindspore::device::DeviceContext *device_context_{nullptr};
 };
 
 class AclAllocatorRegister {
