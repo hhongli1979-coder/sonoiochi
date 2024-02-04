@@ -158,6 +158,27 @@ std::vector<AnfNodePtr> ReorderVirtualNode(const std::vector<AnfNodePtr> &nodes,
   return result;
 }
 
+std::vector<AnfNodePtr> ReorderNodeInput(std::vector<AnfNodePtr> nodes) {
+  auto res = std::find_if(nodes.begin(), nodes.end(),
+                          [](const AnfNodePtr node) { return IsPrimitiveCNode(node, prim::kPrimPartial); });
+  if (res == nodes.end()) {
+    std::reverse(nodes.begin(), nodes.end());
+    return nodes;
+  }
+  std::vector<AnfNodePtr> new_nodes;
+  new_nodes.resize(nodes.size());
+  size_t start = 0;
+  size_t end = nodes.size() - 1;
+  for (const auto &node : nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimPartial)) {
+      new_nodes[start++] = node;
+    } else {
+      new_nodes[end--] = node;
+    }
+  }
+  return new_nodes;
+}
+
 std::vector<AnfNodePtr> GetNextNodes(const AnfNodePtr &node, std::map<AnfNodePtr, size_t> *nodes_ref,
                                      std::vector<AnfNodePtr> *result) {
   MS_EXCEPTION_IF_NULL(node);
@@ -167,8 +188,7 @@ std::vector<AnfNodePtr> GetNextNodes(const AnfNodePtr &node, std::map<AnfNodePtr
   MS_EXCEPTION_IF_NULL(cnode);
   auto node_inputs = cnode->inputs();
   if (!IsPrimitiveCNode(node, prim::kPrimSwitch)) {
-    std::reverse(node_inputs.begin(), node_inputs.end());
-    return node_inputs;
+    return ReorderNodeInput(node_inputs);
   }
   std::vector<AnfNodePtr> extend_inputs;
   for (auto &input : node_inputs) {
