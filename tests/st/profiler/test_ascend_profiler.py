@@ -18,6 +18,7 @@ import tempfile
 import numpy as np
 import pytest
 import csv
+import os
 
 import mindspore
 import mindspore.context as context
@@ -122,6 +123,7 @@ def test_ascend_pynative_profiling():
     Description: Generate the Net op timeline
     Expectation: Timeline generated successfully
     """
+    os.environ['GLOG_v'] = str(1)
     context.set_context(mode=context.PYNATIVE_MODE, device_target="Ascend")
     with tempfile.TemporaryDirectory() as tmpdir:
         profiler = Profiler(output_path=tmpdir)
