@@ -98,6 +98,7 @@ constexpr auto kTypeIf = "If";
 constexpr auto kTypeVariable = "Variable";
 constexpr auto kParallelGroup = "_parallel_group";
 constexpr auto kTypeRefData = "RefData";
+constexpr auto kProcessNodeEngineID = "_process_node_engine_id";
 
 namespace {
 const std::map<TypeId, TypeId> kReduceRaiseMap = {{kNumberTypeInt64, kNumberTypeInt32}};
@@ -2803,6 +2804,19 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
   return;
 }
 
+void DfGraphConvertor::AddInputAttrsForESNode(const CNodePtr &node, const AnfNodePtr &input) {
+  const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> es_need_add_attr = {
+    prim::kPrimInitPartitionMap, prim::kPrimInitEmbeddingHashmap};
+  if (!IsOneOfPrimitiveCNode(node, es_need_add_attr)) {
+    return;
+  }
+  auto real = GetRealInputNode(node, input);
+  MS_EXCEPTION_IF_NULL(real);
+  auto op = Convert(real);
+  MS_EXCEPTION_IF_NULL(real);
+  (void)op->SetAttr(kProcessNodeEngineID, "PS");
+}
+
 void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(adpt);
   MS_EXCEPTION_IF_NULL(node);
@@ -2896,6 +2910,7 @@ void DfGraphConvertor::SetOpInput(const OpAdapterPtr &adpt, const CNodePtr &node
       DrawOpInput(node, pred, real_input_idx);
       AddGraphConstInput(handles[0].op);
     }
+    AddInputAttrsForESNode(node, pred);
     real_input_idx += 1;
   }
   // Set input from attr.

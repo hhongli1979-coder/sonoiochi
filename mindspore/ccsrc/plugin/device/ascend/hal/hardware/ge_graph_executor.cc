@@ -1074,6 +1074,9 @@ void SetOutputs(const std::vector<KernelWithIndex> &graph_outputs,
                 const std::vector<transform::GeTensorPtr> &ge_outputs, const std::vector<TypeId> &me_types) {
   for (size_t i = 0; i < graph_outputs.size(); ++i) {
     const auto &[output_node, idx] = common::AnfAlgo::FetchRealNodeSkipMonadControl(graph_outputs[i]);
+    if (common::AnfAlgo::IsNoOuputNode(output_node)) {
+      continue;
+    }
     const auto &tensor = ge_outputs[i];
     auto output_addr = AnfAlgo::GetMutableOutputAddr(output_node, idx);
     ::ge::Placement dp = tensor->GetTensorDesc().GetPlacement();
@@ -1317,16 +1320,16 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
         MS_LOG(EXCEPTION) << "Exec graph failed";
       }
     }
-    if (me_types.size() != ge_outputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output size, me_type's size " << me_types.size() << " tensor size "
-                        << ge_outputs.size();
-    }
+    // if (me_types.size() != ge_outputs.size()) {
+    //   MS_LOG(EXCEPTION) << "Invalid output size, me_type's size " << me_types.size() << " tensor size "
+    //                     << ge_outputs.size();
+    // }
     // copy output from host to device
     auto graph_outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
-    if (graph_outputs.size() != ge_outputs.size()) {
-      MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << graph_outputs.size() << " tensor size "
-                        << ge_outputs.size();
-    }
+    // if (graph_outputs.size() != ge_outputs.size()) {
+    //   MS_LOG(EXCEPTION) << "Invalid output size, graph's size " << graph_outputs.size() << " tensor size "
+    //                     << ge_outputs.size();
+    // }
     SetOutputs(graph_outputs, ge_outputs, me_types);
   }
   if (graph->has_flag(transform::kGraphFlagHasGetNext)) {
