@@ -100,7 +100,7 @@ class Cell(Cell_):
     """
 
     IGNORE_LIST = ['_scope', '_cell_init_args', '_auto_prefix', '_cells', '_params', '_create_time',
-                   '_func_graph_flags', '_parameter_layout_dict', '_params_list', '_phase',
+                   '_func_graph_flags', '_parameter_layout_dict', '_phase',
                    '_forward_pre_hook', '_forward_hook', '_enable_forward_pre_hook', '_enable_forward_hook',
                    '_bprop_debug', '_enable_backward_hook', '_cell_backward_hook', '_is_run', '_param_prefix',
                    '_attr_synced', 'pynative', 'requires_grad', 'cell_type']
@@ -109,7 +109,6 @@ class Cell(Cell_):
         Cell_.__init__(self, self._cell_tag)
         self._params = OrderedDict()
         self._cells = OrderedDict()
-        self._params_list = OrderedDict()
         self._primitives = OrderedDict()
         self.training = False
         self.requires_grad = False
@@ -368,10 +367,6 @@ class Cell(Cell_):
             cells = self.__dict__['_cells']
             if name in cells:
                 return cells[name]
-        if '_params_list' in self.__dict__:
-            params_list = self.__dict__['_params_list']
-            if name in params_list:
-                return params_list[name]
         raise AttributeError("The '{}' object has no attribute '{}'.".format(type(self).__name__, name))
 
     def __del__(self):
@@ -391,8 +386,6 @@ class Cell(Cell_):
             del self._params[name]
         elif name in self._cells:
             del self._cells[name]
-        elif '_params_list' in self.__dict__ and name in self._params_list:
-            del self._params_list[name]
         else:
             object.__delattr__(self, name)
         self._attr_synced = False
@@ -724,10 +717,6 @@ class Cell(Cell_):
                 continue
             param = params[key]
             self._add_attr(key, param)
-        params_list = self.__dict__.get('_params_list')
-        for key in params_list:
-            params_list_item = params_list[key]
-            self._add_attr(key, params_list_item)
         for key in self.__dict__:
             value = self.__dict__[key]
             self._add_attr(key, value)
@@ -749,10 +738,6 @@ class Cell(Cell_):
 
     def _set_attr_for_parameter_tuple(self, name, value):
         """Set attr for parameter in ParameterTuple."""
-        params = self.__dict__.get('_params')
-        params_list = self.__dict__.get('_params_list')
-        if params is None:
-            raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
         exist_names = set("")
         exist_objs = set()
         for item in value:
@@ -770,15 +755,7 @@ class Cell(Cell_):
                 raise ValueError("The value {} , its name '{}' already exists. "
                                  "Please set a unique name for the parameter.".format(value, item.name))
             exist_names.add(item.name)
-
-        if context._get_mode() == context.PYNATIVE_MODE:
-            if name in self.__dict__:
-                del self.__dict__[name]
-            if name in params:
-                del params[name]
-            params_list[name] = value
-        else:
-            object.__setattr__(self, name, value)
+        object.__setattr__(self, name, value)
 
     def _set_attr_for_parameter_in_list_or_tuple(self, name, value):
         """Set attr for parameter in list or tuple."""
