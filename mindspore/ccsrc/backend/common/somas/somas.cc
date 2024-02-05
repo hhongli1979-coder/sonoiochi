@@ -47,11 +47,10 @@ using mindspore::profiler::ascend::TensorMemory;
 namespace mindspore {
 namespace somas {
 constexpr auto kRefNodeTensorNum = 2;
-constexpr auto kOnlyOneDestinationNode = 1;
-constexpr auto kOnlyTwoDestinationNode = 2;
 constexpr auto kNopNodeRealInputIndex = 1;
 constexpr auto kZeroAlignSize = 1;
 constexpr auto kBias = 5;
+constexpr auto kProcessNum = 16;
 
 constexpr auto kGraphId = "graph_id";
 constexpr auto kHashId = "hash_id";
@@ -322,6 +321,16 @@ void Somas::SaveSomasResult(const session::KernelGraph &graph) {
 }
 
 void Somas::UpdateSomasResultToGraph(const session::KernelGraph &graph) {
+  MS_LOG(INFO) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
+               << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
+               << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
+               << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
+               << "Total Communication Output Tensor Size:\t" << comm_output_total_size_ << "\n"
+               << "Total LifeLong All Tensor Size:\t" << lifelong_all_total_size_ << "\n"
+               << "Total LifeLong Start Tensor Size:\t" << lifelong_start_total_size_ << "\n"
+               << "Total LifeLong End Tensor Size:\t" << lifelong_end_total_size_ << "\n"
+               << "Reused Size(Allocate Size):\t" << reused_memory_size_ << "\n\n\n";
+
   auto &execution_nodes = graph.execution_order();
   std::vector<Block> block_list;
   for (const auto &tensor : tensors_list_) {
@@ -1250,28 +1259,6 @@ void Somas::CommunicationNodeProcess() {
 
 bool Somas::NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2) { return node1->GetId() < node2->GetId(); }
 
-void Somas::BuildConflictInfo(const std::shared_ptr<SomasTensor> &tensor, TensorConflictInfo *tensor_conflict_info,
-                              std::vector<size_t> *destination_node_list) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  MS_EXCEPTION_IF_NULL(tensor_conflict_info);
-  const auto &consumer_list = tensor->consumer_list_;
-  tensor_conflict_info->destination_num = consumer_list.size();
-
-  //  the destination_node size of most nodes is small.
-  //  in order to have better spatial locality in the loop, when the destination_num is 1 or 2,
-  //  the destination node is directly stored in the structure.
-  if (tensor_conflict_info->destination_num == kOnlyOneDestinationNode) {
-    tensor_conflict_info->l.id = consumer_list.back();
-  } else if (tensor_conflict_info->destination_num == kOnlyTwoDestinationNode) {
-    tensor_conflict_info->l.id = consumer_list.at(0);
-    tensor_conflict_info->r.id = consumer_list.at(1);
-  } else {
-    tensor_conflict_info->l.index = destination_node_list->size();
-    destination_node_list->insert(destination_node_list->cend(), consumer_list.cbegin(), consumer_list.cend());
-    tensor_conflict_info->r.index = destination_node_list->size();
-  }
-}
-
 void Somas::ComputeBasicMatrix() {
   MS_LOG(INFO) << "Start Conflict Computing (Bitset Model)";
   auto start_conflict = std::chrono::system_clock::now();
@@ -1282,90 +1269,97 @@ void Somas::ComputeBasicMatrix() {
   size_t count = nodes_list_.back()->GetId() + 1;
   std::vector<DynamicBitSet> nodes_dependency(count, DynamicBitSet(count));
 
-  MS_LOG(INFO) << "Start Path Computing";
+  MS_LOG(WARNING) << "Start Path Computing";
   // Loop to compute ancestor paths via bitset for time dependence
   for (const auto &node : nodes_list_) {
     for (const auto &ancestor : node->ancestor_nodes_) {
+      MS_EXCEPTION_IF_NULL(ancestor);
       nodes_dependency[node->GetId()].SetBitTrue(ancestor->GetId());
       Union(&nodes_dependency[node->GetId()], &nodes_dependency[ancestor->GetId()]);
+      ancestor->user_nodes_.push_back(node);
     }
   }
-  MS_LOG(INFO) << "End Path Computing";
+  MS_LOG(WARNING) << "End Path Computing";
 
-  std::vector<VectorBitSet> vector_nodes_dependency(count, VectorBitSet(count));
-  {
-    std::vector<common::Task> tasks;
-    for (size_t i = 0; i < vector_nodes_dependency.size(); i++) {
-      auto task = [i, count, &vector_nodes_dependency, &nodes_dependency]() {
-        for (size_t j = 0; j < count; j++) {
-          vector_nodes_dependency[i].SetBit(j, nodes_dependency[i].IsBitTrue(j));
-        }
-        return common::SUCCESS;
-      };
-      (void)tasks.emplace_back(task);
+  MS_LOG(WARNING) << "Start Reverse Dependency Computing";
+  std::vector<DynamicBitSet> nodes_reverse_dependency(count, DynamicBitSet(count));
+  for (auto nir = nodes_list_.rbegin(); nir != nodes_list_.rend(); nir++) {
+    auto node = *nir;
+    MS_EXCEPTION_IF_NULL(node);
+    for (const auto &user : node->user_nodes_) {
+      auto user_node = user.lock();
+      MS_EXCEPTION_IF_NULL(user_node);
+      if (nodes_dependency[user_node->GetId()].IsBitTrue(node->GetId())) {
+        nodes_reverse_dependency[node->GetId()].SetBitTrue(user_node->GetId());
+        Union(&nodes_reverse_dependency[node->GetId()], &nodes_reverse_dependency[user_node->GetId()]);
+      }
     }
-    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
-    common::ThreadPool::GetInstance().ClearThreadPool();
   }
+  MS_LOG(WARNING) << "End Reverse Dependency Computing";
 
-  MS_LOG(INFO) << "Start Tensor Relation Computing";
-  count = tensors_list_.back()->GetId() + 1;
-  reuse_matrix_.assign(count, VectorBitSet(count));
+  MS_LOG(WARNING) << "Start Tensor To Node Dependency Computing";
+  auto tensor_count = tensors_list_.back()->GetId() + 1;
+  std::vector<DynamicBitSet> tensor_to_node_dependency(tensor_count, DynamicBitSet(count));
+  for (const auto &tensor : tensors_list_) {
+    auto id = tensor->GetId();
+    if (tensor->consumer_list_.empty()) {
+      continue;
+    }
+    tensor_to_node_dependency[id] = nodes_reverse_dependency[tensor->consumer_list_[0]];
+    for (size_t i = 1; i < tensor->consumer_list_.size(); i++) {
+      And(&tensor_to_node_dependency[id], &nodes_reverse_dependency[tensor->consumer_list_[i]]);
+    }
+  }
+  MS_LOG(WARNING) << "End Tensor To Node Dependency Computing";
+
+  MS_LOG(WARNING) << "Start Tensor Relation Computing";
+  reuse_matrix_.assign(tensor_count, VectorBitSet(tensor_count));
 
   std::vector<TensorConflictInfo> tensor_conflict_info_list;
-  std::vector<size_t> destination_node_list;
-  std::vector<SomasTensorPtr> candidate_tensor_list;
+  std::vector<TensorConflictInfo> candidate_tensor_list;
   for (const auto &calc_tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(calc_tensor);
     // If the life cycle of the tensor is global, or the tensor does not need to allocate memory, it is not reused
     if (calc_tensor->IsLifelong() || calc_tensor->GetAlignedSize() == 0) {
       continue;
     }
-    candidate_tensor_list.emplace_back(calc_tensor);
+    candidate_tensor_list.emplace_back(calc_tensor->GetId(), calc_tensor->GetSourceNodeId());
     tensor_conflict_info_list.emplace_back(calc_tensor->GetId(), calc_tensor->GetSourceNodeId());
-    BuildConflictInfo(calc_tensor, &tensor_conflict_info_list.back(), &destination_node_list);
   }
+  std::shuffle(candidate_tensor_list.begin(), candidate_tensor_list.end(), std::mt19937(std::random_device()()));
+  sort(tensor_conflict_info_list.begin(), tensor_conflict_info_list.end(),
+       [](const TensorConflictInfo &a, const TensorConflictInfo &b) { return a.tensor_id < b.tensor_id; });
 
-  if (candidate_tensor_list.size() < kParallelComputeSizeThreshold) {
-    ComputeMultiTensorConflicts(candidate_tensor_list, tensor_conflict_info_list, destination_node_list,
-                                vector_nodes_dependency, &reuse_matrix_);
-  } else {
-    MS_LOG(INFO) << "Candidate Tensor Num " << candidate_tensor_list.size() << " is larger than "
-                 << kParallelComputeSizeThreshold;
-    MS_LOG(INFO) << "Enter Multi-Thread Mode...";
-    size_t process_num = common::ThreadPool::GetInstance().GetSyncRunThreadNum();
-    if (process_num == IntToSize(0)) {
-      MS_LOG(EXCEPTION) << "Threads Num is Zero !!!!!";
-    }
-    MS_LOG(INFO) << "Threads Num is " << process_num;
-
+  {
     int64_t start_index = 0;
     int64_t total_size = SizeToLong(candidate_tensor_list.size());
-    int64_t job_size = total_size / SizeToLong(process_num);
+    int64_t job_size = total_size / SizeToLong(kProcessNum);
     if (job_size == 0) {
       job_size = total_size;
     }
     std::vector<common::Task> tasks;
     while (start_index < total_size) {
       int64_t end_index = (start_index + job_size) > total_size ? total_size : start_index + job_size;
-      auto jobs = std::vector<SomasTensorPtr>(candidate_tensor_list.begin() + start_index,
-                                              candidate_tensor_list.begin() + end_index);
-      auto task = [this, jobs, &tensor_conflict_info_list, &destination_node_list, &vector_nodes_dependency]() {
-        this->ComputeMultiTensorConflicts(jobs, tensor_conflict_info_list, destination_node_list,
-                                          vector_nodes_dependency, &reuse_matrix_);
+      auto jobs = std::vector<TensorConflictInfo>(candidate_tensor_list.begin() + start_index,
+                                                  candidate_tensor_list.begin() + end_index);
+      auto task = [this, jobs, &tensor_conflict_info_list, &tensor_to_node_dependency]() {
+        for (const auto &target_tensor : jobs) {
+          ComputeOneTensorConflicts(target_tensor, tensor_conflict_info_list, tensor_to_node_dependency,
+                                    &reuse_matrix_);
+        }
         return common::SUCCESS;
       };
       (void)tasks.emplace_back(task);
       start_index += job_size;
     }
-
     (void)common::ThreadPool::GetInstance().SyncRun(tasks);
     common::ThreadPool::GetInstance().ClearThreadPool();
   }
 
   auto end_conflict = std::chrono::system_clock::now();
-  MS_LOG(INFO) << "End Basic Conflict Computing (Bitset Model)(time taken "
-               << std::chrono::duration_cast<std::chrono::milliseconds>(end_conflict - start_conflict).count() << "ms)";
+  MS_LOG(WARNING) << "End Basic Conflict Computing (Bitset Model)(time taken "
+                  << std::chrono::duration_cast<std::chrono::milliseconds>(end_conflict - start_conflict).count()
+                  << "ms)";
 }
 
 void Somas::ProcessSemiLifeLongTensor() {
@@ -1453,76 +1447,24 @@ void Somas::UpdateTensorDestinations() {
   }
 }
 
-void Somas::ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &target_tensors_list,
-                                        const std::vector<TensorConflictInfo> &tensor_conflict_info_list,
-                                        const std::vector<size_t> &destination_node_list,
-                                        const vector<VectorBitSet> &nodes_dependency,
-                                        std::vector<VectorBitSet> *tensor_relation) const {
-  auto start = std::chrono::system_clock::now();
-  MS_LOG(INFO) << "Start Computing Conflicts Pairs, tensors list size is " << target_tensors_list.size();
-  for (const auto &target_tensor : target_tensors_list) {
-    MS_EXCEPTION_IF_NULL(target_tensor);
-    ComputeOneTensorConflicts(target_tensor, tensor_conflict_info_list, destination_node_list, nodes_dependency,
-                              tensor_relation);
-  }
-  auto end = std::chrono::system_clock::now();
-  MS_LOG(INFO) << "End Computing Conflicts Pairs (time taken "
-               << std::chrono::duration_cast<std::chrono::milliseconds>(end - start).count() << "ms)";
-}
-
-bool Somas::CheckIsDependency(const TensorConflictInfo &tensor_conflict_info, const size_t &src_node_id,
-                              const vector<VectorBitSet> &nodes_dependency,
-                              const std::vector<size_t> &destination_node_list) {
-  // check calc_tensor's all consumers is target_tensor's source node's dependency or not
-  if (tensor_conflict_info.destination_num == kOnlyOneDestinationNode) {
-    // calc_tensor's consumer is not in target_tensor's source node's dependency, not sure this consumer is done or
-    // not when target_tensor produced
-    // calc_tensor is target_tensor's source node's input, can't reuse
-    if (!nodes_dependency[src_node_id].IsBitTrue(tensor_conflict_info.l.id) ||
-        src_node_id == tensor_conflict_info.l.id) {
-      return false;
-    }
-  } else if (tensor_conflict_info.destination_num == kOnlyTwoDestinationNode) {
-    if (!nodes_dependency[src_node_id].IsBitTrue(tensor_conflict_info.l.id) ||
-        !nodes_dependency[src_node_id].IsBitTrue(tensor_conflict_info.r.id) ||
-        src_node_id == tensor_conflict_info.l.id || src_node_id == tensor_conflict_info.r.id) {
-      return false;
-    }
-  } else {
-    for (size_t i = tensor_conflict_info.l.index; i < tensor_conflict_info.r.index; i++) {
-      const auto &dst_node_id = destination_node_list[i];
-      if (!nodes_dependency[src_node_id].IsBitTrue(dst_node_id) || src_node_id == dst_node_id) {
-        return false;
-      }
-    }
-  }
-  // calc_tensor's consumer is in target_tensor's source node's dependency, this consumer is done when
-  // target_tensor produced
-  return true;
-}
-
-void Somas::ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &target_tensor,
+void Somas::ComputeOneTensorConflicts(const TensorConflictInfo &target_tensor,
                                       const std::vector<TensorConflictInfo> &tensor_conflict_info_list,
-                                      const std::vector<size_t> &destination_node_list,
-                                      const vector<VectorBitSet> &nodes_dependency,
+                                      const vector<DynamicBitSet> &nodes_dependency,
                                       std::vector<VectorBitSet> *tensor_relation) {
-  MS_EXCEPTION_IF_NULL(target_tensor);
-  auto target_tensor_id = target_tensor->GetId();
-  auto target_src_node_id = target_tensor->GetSourceNodeId();
-
-  std::vector<size_t> target_destination_node_list;
-  TensorConflictInfo target_info(target_tensor->GetId(), target_tensor->GetSourceNodeId());
-  BuildConflictInfo(target_tensor, &target_info, &target_destination_node_list);
+  auto target_tensor_id = target_tensor.tensor_id;
+  auto target_src_node_id = target_tensor.src_node_id;
 
   //  the conflict info of per calc_tensor
   for (const auto &tensor_conflict_info : tensor_conflict_info_list) {
-    if (tensor_conflict_info.tensor_id == target_tensor_id || tensor_conflict_info.src_node_id == target_src_node_id) {
+    if (tensor_conflict_info.src_node_id == target_src_node_id) {
+      continue;
+    }
+    if (tensor_conflict_info.tensor_id == target_tensor_id) {
       continue;
     }
 
-    if (CheckIsDependency(tensor_conflict_info, target_src_node_id, nodes_dependency, destination_node_list) ||
-        CheckIsDependency(target_info, tensor_conflict_info.src_node_id, nodes_dependency,
-                          target_destination_node_list)) {
+    if (nodes_dependency[target_tensor_id].IsBitTrue(tensor_conflict_info.src_node_id) ||
+        nodes_dependency[tensor_conflict_info.tensor_id].IsBitTrue(target_src_node_id)) {
       // calc_tensor and target_tensor have dependencies so they can reuse each other
       (*tensor_relation)[target_tensor_id].SetBitTrue(tensor_conflict_info.tensor_id);
     }
@@ -1535,6 +1477,8 @@ void Somas::Solve(const session::KernelGraph &graph) {
     MS_LOG(INFO) << "No Tensor for Assigner";
     return;
   }
+
+  GenGraphStatisticInfo();
 
   // Prepare solver info
   for (const auto &tensor : tensors_list_) {
@@ -1555,8 +1499,6 @@ void Somas::Solve(const session::KernelGraph &graph) {
   auto status =
     somas_solver_->Solving(graph, &solver_tensor_desc_map_, &reuse_matrix_, processed_contiguous_tensors_list_, false);
   MS_LOG(INFO) << "End Solving";
-
-  GenGraphStatisticInfo();
 
   if (status != SUCCESS) {
     MS_LOG(INTERNAL_EXCEPTION) << "SOMAS Solving Failed.";
@@ -2048,6 +1990,7 @@ size_t Somas::CalcLowerBound() const {
     return std::max(max_id, tensor->lifetime_.end_);
   });
   std::vector<size_t> lifetime_lb(max_node_id + kBias, 0);
+  std::vector<std::tuple<SomasTensorPtr, size_t, size_t>> need_update_peak;
 
   for (const auto &tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
@@ -2064,21 +2007,77 @@ size_t Somas::CalcLowerBound() const {
 
     lifetime_lb[lower] += tensor->aligned_size_;
     lifetime_lb[upper + 1] -= tensor->aligned_size_;
+    need_update_peak.emplace_back(tensor, lower, upper);
   }
 
   size_t max_lifetime = 0;
   size_t now_lifetime = 0;
+  size_t max_time = 0;
   for (size_t time = 0; time <= max_node_id; time++) {
     now_lifetime += lifetime_lb[time];
     if (max_lifetime < now_lifetime) {
       max_lifetime = now_lifetime;
+      max_time = time;
     }
   }
+  for (const auto &update_tuple : need_update_peak) {
+    auto [tensor, lower, upper] = update_tuple;
+    if (max_time >= lower && max_time <= upper) {
+      tensor->is_peak_ = true;
+    }
+  }
+  for (const auto &ref_node_list : union_tensors_list_) {
+    bool is_peak = false;
+    for (size_t tensor_id : ref_node_list) {
+      is_peak |= tensors_list_[tensor_id]->is_peak_;
+    }
+    for (size_t tensor_id : ref_node_list) {
+      tensors_list_[tensor_id]->is_peak_ = is_peak;
+    }
+  }
+
+  std::vector<SomasTensorPtr> peak_tensors;
+  for (const auto &tensor : tensors_list_) {
+    if (!tensor->is_peak_) {
+      continue;
+    }
+    peak_tensors.emplace_back(tensor);
+  }
+
+  // update can reuse peak mem
+  int64_t start_index = 0;
+  int64_t total_size = SizeToLong(tensors_list_.size());
+  int64_t job_size = total_size / SizeToLong(kProcessNum);
+  if (job_size == 0) {
+    job_size = total_size;
+  }
+  std::vector<common::Task> tasks;
+  while (start_index < total_size) {
+    int64_t end_index = (start_index + job_size) > total_size ? total_size : start_index + job_size;
+    auto jobs = std::vector<SomasTensorPtr>(tensors_list_.begin() + start_index, tensors_list_.begin() + end_index);
+    auto task = [this, jobs, &peak_tensors]() {
+      for (const auto &tensor : jobs) {
+        for (const auto &ptensor : peak_tensors) {
+          if (reuse_matrix_[tensor->GetId()].IsBitTrue(ptensor->GetId())) {
+            tensor->can_reuse_peak_mem_ += ptensor->aligned_size_;
+          }
+        }
+      }
+      return common::SUCCESS;
+    };
+    (void)tasks.emplace_back(task);
+    start_index += job_size;
+  }
+  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+  common::ThreadPool::GetInstance().ClearThreadPool();
+
   return max_lifetime;
 }
 
 void Somas::GenGraphStatisticInfo() {
+  MS_LOG(INFO) << "Start Calc lower bound";
   lower_bound_ = CalcLowerBound();
+  MS_LOG(INFO) << "End Calc lower bound";
   for (const auto &tensor : tensors_list_) {
     MS_EXCEPTION_IF_NULL(tensor);
     upper_bound_ += tensor->aligned_size_;
@@ -2097,16 +2096,6 @@ void Somas::GenGraphStatisticInfo() {
   const double giga = 1024. * 1024. * 1024.;
   MS_LOG(INFO) << "Lower Bound: " << lower_bound_ << " (" << static_cast<double>(lower_bound_) / giga
                << " GB), Upper Bound: " << upper_bound_ << " (" << static_cast<double>(upper_bound_) / giga << " GB)";
-
-  MS_LOG(INFO) << "\nTotal Dynamic Size (Upper Bound):\t" << upper_bound_ << "\n"
-               << "Theoretical Optimal Size (Lower Bound):\t" << lower_bound_ << "\n"
-               << "Total Workspace Size:\t" << workspace_total_size_ << "\n"
-               << "Total Communication Input Tensor Size:\t" << comm_input_total_size_ << "\n"
-               << "Total Communication Output Tensor Size:\t" << comm_output_total_size_ << "\n"
-               << "Total LifeLong All Tensor Size:\t" << lifelong_all_total_size_ << "\n"
-               << "Total LifeLong Start Tensor Size:\t" << lifelong_start_total_size_ << "\n"
-               << "Total LifeLong End Tensor Size:\t" << lifelong_end_total_size_ << "\n"
-               << "Reused Size(Allocate Size):\t" << reused_memory_size_ << "\n\n\n";
 }
 
 std::vector<std::pair<size_t, size_t>> Somas::GetNodeOutputSomasResult(const AnfNodePtr &node) const {
