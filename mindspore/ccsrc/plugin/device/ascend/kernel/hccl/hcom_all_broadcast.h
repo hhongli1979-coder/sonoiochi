@@ -34,6 +34,9 @@ class HcomAllBroadCastKernel : public HcclKernel {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  private:
+  bool CalcTypeShapeAndCount(const std::vector<KernelTensor *> &inputs,
+                             const std::vector<KernelTensor *> &outputs) override;
+  std::vector<int64_t> count_list_;
 };
 MS_HCCL_REG_KERNEL(Broadcast, HcomAllBroadCastKernel);
 }  // namespace kernel
