@@ -88,6 +88,7 @@ from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore._c_expression import Tensor as Tensor_
 import mindspore.ops.function as F
 from mindspore.ops.operations._sequence_ops import TupleToTensor
+from mindspore.ops.auto_generate.gen_pyboost_func import greater as tensor_gt
 
 
 @constexpr
@@ -118,7 +119,6 @@ tensor_expm1 = P.Expm1()
 tensor_floordiv = P.FloorDiv()
 floordiv = tensor_floordiv
 tensor_ge = P.GreaterEqual()
-tensor_gt = P.Greater()
 tensor_le = P.LessEqual()
 tensor_lt = P.Less()
 tensor_mod = P.FloorMod()

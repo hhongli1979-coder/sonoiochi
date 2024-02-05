@@ -89,6 +89,8 @@ class BroadcastOptGpuKernelMod : public NativeGpuKernelMod {
     return kernel_func_(this, inputs, outputs);
   }
 
+  bool TypeReCalc(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+
   bool Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
   int Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
