@@ -15,7 +15,7 @@
  */
 
 #include "backend/common/graph_kernel/adapter/graph_kernel_expander_cloud.h"
-
+#include <unordered_map>
 #include "mindspore/core/ops/random_ops.h"
 #include "mindspore/core/ops/nn_optimizer_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
@@ -29,100 +29,123 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 namespace mindspore::graphkernel {
-std::vector<PrimitivePtr> GraphKernelExpanderCloud::GetExpanderOps() {
-  std::vector<OpWithLevel> expand_ops_with_level = {
-    {kAllTarget, OpLevel_0, prim::kPrimAddN},
-    {kAllTarget, OpLevel_0, prim::kPrimAssignAdd},
-    {kAllTarget, OpLevel_1, prim::kPrimExpandDims},
-    {kAllTarget, OpLevel_0, prim::kPrimGeLU},
-    {kAllTarget, OpLevel_0, prim::kPrimGelu},
-    {kAllTarget, OpLevel_0, prim::kPrimGeLUGrad},
-    {kAllTarget, OpLevel_0, prim::kPrimSqrtGrad},
-    {kAllTarget, OpLevel_0, prim::kPrimSquare},
-    {kAllTarget, OpLevel_0, prim::kPrimTile},
-    {kAscendDevice, OpLevel_0, prim::kLambApplyOptimizerAssign},
-    {kAscendDevice, OpLevel_0, prim::kLambApplyWeightAssign},
-    {kAscendDevice, OpLevel_0, prim::kPrimClipByNormNoDivSum},
-    {kAscendDevice, OpLevel_1, prim::kSoftmaxGradExt},
-    {kAscendDevice, OpLevel_0, prim::kFusedMulAdd},
-    {kGPUDevice, OpLevel_0, prim::kPrimErfc},
-    {kGPUDevice, OpLevel_1, prim::kPrimAdamWeightDecay},
-    {kGPUDevice, OpLevel_1, prim::kPrimBatchMatMul},
-    {kGPUDevice, OpLevel_0, prim::kPrimBiasAdd},
-    {kGPUDevice, OpLevel_1, prim::kPrimBiasAddGrad},
-    {kGPUDevice, OpLevel_0, prim::kPrimDropout},
-    {kGPUDevice, OpLevel_0, prim::kPrimDropoutGrad},
-    {kGPUDevice, OpLevel_1, prim::kPrimMaximumGrad},
-    {kGPUDevice, OpLevel_1, prim::kPrimMinimumGrad},
-    {kGPUDevice, OpLevel_1, prim::kPrimLayerNorm},
-    {kGPUDevice, OpLevel_1, prim::kPrimLayerNormGrad},
-    {kGPUDevice, OpLevel_0, prim::kPrimLogSoftmax},
-    {kGPUDevice, OpLevel_0, prim::kPrimLogSoftmaxGrad},
-    {kGPUDevice, OpLevel_1, prim::kPrimMatMul},
-    {kGPUDevice, OpLevel_1, prim::kPrimReduceMean},
-    {kGPUDevice, OpLevel_1, prim::kPrimArgMaxWithValue},
-    {kGPUDevice, OpLevel_1, prim::kPrimArgMinWithValue},
-    {kGPUDevice, OpLevel_0, prim::kPrimReLU},
-    {kGPUDevice, OpLevel_0, prim::kPrimReluGrad},
-    {kGPUDevice, OpLevel_0, prim::kPrimSigmoid},
-    {kGPUDevice, OpLevel_0, prim::kPrimSigmoidGrad},
-    {kGPUDevice, OpLevel_0, prim::kPrimSigmoidCrossEntropyWithLogits},
-    {kGPUDevice, OpLevel_0, prim::kPrimSigmoidCrossEntropyWithLogitsGrad},
-    {kGPUDevice, OpLevel_0, prim::kPrimSlice},
-    {kGPUDevice, OpLevel_1, prim::kPrimSoftmax},
-    {kGPUDevice, OpLevel_1, prim::kPrimSoftmaxCrossEntropyWithLogits},
-    {kGPUDevice, OpLevel_0, prim::kPrimSquaredDifference},
-    {kGPUDevice, OpLevel_0, prim::kPrimSqueeze},
-    {kGPUDevice, OpLevel_0, prim::kPrimEqualCount},
-    {kGPUDevice, OpLevel_0, prim::kPrimSquareSumAll},
-    {kGPUDevice, OpLevel_0, prim::kPrimIdentityMath},
-    {kGPUDevice, OpLevel_0, prim::kPrimOnesLike},
-    {kGPUDevice, OpLevel_0, prim::kPrimStandardNormal},
-    {kCPUDevice, OpLevel_0, prim::kPrimOnesLike},
-    {kCPUDevice, OpLevel_0, prim::kPrimBiasAdd},
-    {kCPUDevice, OpLevel_1, prim::kPrimBiasAddGrad},
-    {kCPUDevice, OpLevel_0, prim::kPrimReLU},
-    {kCPUDevice, OpLevel_1, prim::kPrimMaximumGrad},
-    {kCPUDevice, OpLevel_1, prim::kPrimMinimumGrad},
-    {kCPUDevice, OpLevel_1, prim::kPrimAdam},
-    {kCPUDevice, OpLevel_1, prim::kPrimTanhGrad},
-    {kCPUDevice, OpLevel_1, prim::kPrimSoftplus},
-    {kCPUDevice, OpLevel_1, prim::kPrimSoftplusGrad},
-  };
-  std::vector<OpWithLevel> expand_ops_with_level_dvm = {
-    {kAscendDevice, OpLevel_0, prim::kPrimAddN},
-    {kAscendDevice, OpLevel_0, prim::kPrimGeLU},
-    {kAscendDevice, OpLevel_0, prim::kPrimGelu},
-    {kAscendDevice, OpLevel_0, prim::kPrimGeLUGrad},
-    {kAscendDevice, OpLevel_0, prim::kPrimRsqrtGrad},
-    {kAscendDevice, OpLevel_0, prim::kPrimSqrtGrad},
-    {kAscendDevice, OpLevel_0, prim::kPrimSquare},
-    {kAscendDevice, OpLevel_0, prim::kPrimTile},
-    {kAscendDevice, OpLevel_0, prim::kPrimClipByNormNoDivSum},
-    {kAscendDevice, OpLevel_0, prim::kFusedMulAdd},
-    {kAscendDevice, OpLevel_0, prim::kPrimSigmoid},
-    {kAscendDevice, OpLevel_0, prim::kPrimSigmoidGrad},
-    {kAscendDevice, OpLevel_1, prim::kPrimAssignAdd},
-    {kAscendDevice, OpLevel_1, prim::kPrimExpandDims},
-    {kAscendDevice, OpLevel_1, prim::kLambApplyOptimizerAssign},
-    {kAscendDevice, OpLevel_1, prim::kLambApplyWeightAssign},
-    {kAscendDevice, OpLevel_1, prim::kSoftmaxGradExt},
-  };
+namespace {
+// node name: (static shape flag, dynamic shape flag)
+// the flag specifies the scenarios in which a node can be expanded
+static std::unordered_map<std::string, OpFlag> expand_ops = {
+  {"Adam", {kCpu, kDisable}},
+  {"AdamWeightDecay", {kGpu, kDisable}},
+  {"AddN", {kAll, kDvm}},
+  {"ArgMaxWithValue", {kGpu, kDisable}},
+  {"ArgMinWithValue", {kGpu, kDisable}},
+  {"AssignAdd", {(kAll ^ kDvm), kDisable}},
+  {"BatchMatMul", {kGpu, kDisable}},
+  {"BiasAddGrad", {kGpu | kCpu, kDisable}},
+  {"BiasAdd", {kGpu | kCpu, kDisable}},
+  {"ClipByNormNoDivSum", {kAscend, kDvm}},
+  {"DropoutGrad", {kGpu, kDisable}},
+  {"Dropout", {kGpu, kDisable}},
+  {"EqualCount", {kGpu, kDisable}},
+  {"Erfc", {kGpu, kDisable}},
+  {"ExpandDims", {kGpu | kCpu, kDisable}},
+  {"FusedMulAdd", {kAscend, kDvm}},
+  {"GeLUGrad", {kAll, kDvm}},
+  {"Gelu", {kAll, kDvm}},
+  {"GeLU", {kAll, kDvm}},
+  {"Identity", {kGpu, kDisable}},
+  {"LambApplyOptimizerAssign", {kAkgAscend, kDisable}},
+  {"LambApplyWeightAssign", {kAkgAscend, kDisable}},
+  {"LayerNormGrad", {kGpu, kDisable}},
+  {"LayerNorm", {kGpu, kDisable}},
+  {"LogSoftmaxGrad", {kGpu, kDisable}},
+  {"LogSoftmax", {kGpu, kDisable}},
+  {"MatMul", {kGpu, kDisable}},
+  {"MaximumGrad", {kGpu | kCpu, kDisable}},
+  {"MinimumGrad", {kGpu | kCpu, kDisable}},
+  {"OnesLike", {kGpu | kCpu, kDisable}},
+  {"ReduceMean", {kGpu, kDisable}},
+  {"ReluGrad", {kGpu, kDisable}},
+  {"ReLU", {kGpu | kCpu, kDisable}},
+  {"RsqrtGrad", {kDvm, kDvm}},
+  {"SigmoidCrossEntropyWithLogitsGrad", {kGpu, kDisable}},
+  {"SigmoidCrossEntropyWithLogits", {kGpu, kDisable}},
+  {"SigmoidGrad", {kGpu | kDvm, kDvm}},
+  {"Sigmoid", {kGpu | kDvm, kDvm}},
+  {"Slice", {kGpu, kDisable}},
+  {"SoftmaxCrossEntropyWithLogits", {kGpu, kDisable}},
+  {"Softmax", {kGpu, kDisable}},
+  {"SoftplusGrad", {kCpu, kDisable}},
+  {"Softplus", {kCpu, kDisable}},
+  {"SqrtGrad", {kAll, kDvm}},
+  {"SquaredDifference", {kGpu, kDisable}},
+  {"Square", {kAll, kDvm}},
+  {"SquareSumAll", {kGpu, kDisable}},
+  {"Squeeze", {kGpu, kDisable}},
+  {"StandardNormal", {kGpu, kDisable}},
+  {"TanhGrad", {kCpu, kDisable}},
+  {"Tile", {kAll, kDvm}},
+};
+
+bool DvmSupported(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimAddN)) {
+    constexpr auto max_input_num = 10;
+    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+    if (input_num > max_input_num) {
+      return false;
+    }
+  }
+  auto cb = Callback::Instance();
+  MS_EXCEPTION_IF_NULL(cb);
+  auto node_output_type = cb->GetOutputType(node, 0);
+  return (node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32);
+}
+}  // namespace
+
+GraphKernelExpanderCloud::GraphKernelExpanderCloud() {
   const auto &flags = GraphKernelFlags::GetInstance();
-  auto ops_with_level = GraphKernelFlags::GetInstance().kernel_generator == "DVM" ? std::move(expand_ops_with_level_dvm)
-                                                                                  : std::move(expand_ops_with_level);
-  auto ops = GkUtils::GetValidOps(ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
-                                  flags.enable_expand_ops, flags.disable_expand_ops);
-  return GkUtils::FilterExcludedOps(ops);
+  for (const auto &op : flags.enable_expand_ops_only) {
+    (void)enable_expand_ops_only_.insert(op);
+  }
+  for (const auto &op : flags.enable_expand_ops) {
+    (void)enable_expand_ops_.insert(op);
+  }
+  for (const auto &op : flags.disable_expand_ops) {
+    (void)disable_expand_ops_.insert(op);
+  }
 }
 
-std::vector<PrimitivePtr> GraphKernelExpanderCloud::InitOpList() { return GraphKernelExpanderCloud::GetExpanderOps(); }
+uint64_t GraphKernelExpanderCloud::GetFlag(const AnfNodePtr &node) const {
+  auto node_name = common::AnfAlgo::GetCNodeName(node);
+  if (!enable_expand_ops_only_.empty()) {
+    if (enable_expand_ops_only_.find(node_name) != enable_expand_ops_only_.end()) {
+      return kAll;
+    }
+    return kDisable;
+  }
+  if (enable_expand_ops_.find(node_name) != enable_expand_ops_.end()) {
+    return kAll;
+  }
+  if (disable_expand_ops_.find(node_name) != disable_expand_ops_.end()) {
+    return kDisable;
+  }
+  auto iter = expand_ops.find(node_name);
+  if (iter == expand_ops.end()) {
+    return kDisable;
+  }
+  return (common::AnfAlgo::IsDynamicShape(node) ? iter->second.second : iter->second.first);
+}
 
 bool GraphKernelExpanderCloud::CanExpand(const CNodePtr &node) const {
-  if (IsComplexOp(node)) {
+  bool is_dvm = (GraphKernelFlags::GetInstance().kernel_generator == "DVM");
+  if (IsComplexOp(node) && !is_dvm) {
     return true;
   }
-  if (!GraphKernelExpander::CanExpand(node)) {
+  // nodes not in list can not be expanded
+  auto flag = GetFlag(node);
+  if (GkUtils::IsKeepBasic(flag)) {
+    return false;
+  }
+  if (is_dvm && !DvmSupported(node)) {
     return false;
   }
   bool enable_dynshape_expander = GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion;

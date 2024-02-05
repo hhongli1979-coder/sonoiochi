@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_GRAPH_KERNEL_EXPANDER_WITH_PY_H_
 #include <memory>
 #include <vector>
+#include <unordered_set>
 #include <string>
 #include <nlohmann/json.hpp>
 #include "backend/common/graph_kernel/core/graph_kernel_expander.h"
@@ -26,15 +27,19 @@
 namespace mindspore::graphkernel {
 class GraphKernelExpanderCloud : public GraphKernelExpander {
  public:
-  GraphKernelExpanderCloud() : GraphKernelExpander() {}
+  GraphKernelExpanderCloud();
   explicit GraphKernelExpanderCloud(const std::string &name) : GraphKernelExpander(name) {}
   ~GraphKernelExpanderCloud() override = default;
-  static std::vector<PrimitivePtr> GetExpanderOps();
 
  protected:
-  std::vector<PrimitivePtr> InitOpList() override;
+  std::vector<PrimitivePtr> InitOpList() override { return {}; }
   ExpanderPtr InitExpander(const AnfNodePtr &node) override;
+  uint64_t GetFlag(const AnfNodePtr &node) const;
   bool CanExpand(const CNodePtr &node) const override;
+
+  std::unordered_set<std::string> enable_expand_ops_only_;
+  std::unordered_set<std::string> enable_expand_ops_;
+  std::unordered_set<std::string> disable_expand_ops_;
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_GRAPH_KERNEL_EXPANDER_WITH_PY_H_
