@@ -925,11 +925,7 @@ bool GeGraphExecutor::InitRefDataDeviceTensor() {
     auto &item = ref_data_infos_[i];
     auto tensor = item.host_data;
     item.host_data = nullptr;  // release host memory
-    if (auto ref_it = session_ref_data_map.find(item.name); ref_it != session_ref_data_map.end()) {
-      item.ge_tensor = ref_it->second.ge_tensor;
-      MS_LOG(INFO) << "Find ref data tensor : " << item.name;
-      continue;
-    }
+    void *device_data = nullptr;
     ShapeVector ref_data_shape = tensor->shape_c();
     SetRefShape(&ref_data_shape, true, item.name);
     auto desc = transform::TransformUtil::GetGeTensorDesc(ref_data_shape, tensor->data_type(), kOpFormat_NCHW);
@@ -944,6 +940,22 @@ bool GeGraphExecutor::InitRefDataDeviceTensor() {
       return false;
     }
     item.size = tensor->Size();
+    if (auto ref_it = session_ref_data_map.find(item.name); ref_it != session_ref_data_map.end()) {
+      auto org_size = ref_it->second.ge_tensor.GetSize();
+      if (item.size != org_size) {
+        MS_LOG(ERROR) << "RefData " << item.name << " data size not equal, original size " << org_size
+                      << ", current size " << item.size;
+        return false;
+      }
+      device_data = ref_it->second.ge_tensor.GetData();
+      MS_LOG(INFO) << "Find ref data tensor : " << item.name;
+      ret = item.ge_tensor.SetData(device_data, item.size, [](uint8_t *) -> void {});
+      if (ret != ge::GRAPH_SUCCESS) {
+        MS_LOG(ERROR) << "Failed to call ge::Tensor SetData(uint8_t*, size, DeleteFunc), data size " << item.size;
+        return false;
+      }
+      continue;
+    }
     item.offset = ref_data_total_size;
     ref_data_total_size += ALIGN_UP_REF_DATA(tensor->Size());
     new_param_tensor_map[item.name] = tensor;
