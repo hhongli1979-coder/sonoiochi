@@ -34,7 +34,8 @@ using std::vector;
 
 namespace mindspore {
 namespace somas {
-constexpr char const *sortingNames[6] = {"size(>), index(<)",
+constexpr char const *sortingNames[7] = {"size(>), index(<)",
+                                         "can_reuse_mem(<), size(>), index(>)",
                                          "size(>), index(>)",
                                          "size(>), constraints(<), index(<)",
                                          "size(>), constraints(<), index(>)",
@@ -48,6 +49,7 @@ enum Status { FAILED, SUCCESS };
 enum AlgorithmType { kManyObjects = 0, kSingleObject, kNumAlgorithmTypes };
 enum SortingType {
   kGreaterSizeSmallerIndex = 0,
+  kSmallerReusePeakMemGreaterSizeSmallerIndex,
 #ifdef SOMAS_DEBUG
   kGreaterSizeGreaterIndex,
   kGreaterSizeSmallerConstraintsSmallerIndex,
@@ -138,11 +140,17 @@ class DynamicBitSet {
       (*a).bit_[i] |= (*b).bit_[i];
     }
   }
+
+  friend void And(DynamicBitSet *a, DynamicBitSet *b) {
+    for (size_t i = 0; i < (*a).bit_size_; i++) {
+      (*a).bit_[i] &= (*b).bit_[i];
+    }
+  }
 };
 
 class VectorBitSet {
  public:
-  explicit VectorBitSet(size_t count) : bit_size_(count), bit_(count, false) {}
+  explicit VectorBitSet(size_t count) : bit_(count, false), bit_size_(count)  {}
   ~VectorBitSet() = default;
 
   VectorBitSet(const VectorBitSet &) = default;
@@ -156,25 +164,8 @@ class VectorBitSet {
 
   bool IsBitTrue(size_t index) const { return bit_[index]; }
 
-  void Log() {
-    std::cout << "Start Print Bitset ";
-    for (size_t i = 0; i < bit_size_; i++) {
-      std::cout << " bit [" << std::dec << i << "] = " << std::hex << bit_[i] << std::dec;
-    }
-    std::cout << std::endl;
-  }
-
-  size_t CountOnesNum() const {
-    size_t ret = 0;
-    for (size_t i = 0; i < bit_size_; i++) {
-      if (bit_[i]) {
-        ret++;
-      }
-    }
-    return ret;
-  }
-  size_t bit_size_;
   std::vector<bool> bit_;
+  size_t bit_size_;
 };
 
 
@@ -183,6 +174,7 @@ struct SomasSolverTensorDesc {
   size_t size_;
   size_t offset_;
   bool lifelong_;
+  size_t can_reuse_peak_mem_;
   using SomasSolverTensorDescPtr = std::shared_ptr<SomasSolverTensorDesc>;
   SomasSolverTensorDescPtr right_;
   SomasSolverTensorDescPtr left_;
@@ -195,15 +187,17 @@ struct SomasSolverTensorDesc {
         size_(size),
         offset_(offset),
         lifelong_(blifelong),
+        can_reuse_peak_mem_(0),
         right_(nullptr),
         left_(nullptr),
         blocked_(false) {}
 
-  void Update(size_t index, size_t size, size_t offset, bool blifelong) {
+  void Update(size_t index, size_t size, size_t offset, size_t can_reuse_peak_mem, bool blifelong) {
     index_ = index;
     size_ = size;
     offset_ = offset;
     lifelong_ = blifelong;
+    can_reuse_peak_mem_ = can_reuse_peak_mem;
   }
 
   friend std::ostream &operator<<(std::ostream &out, const SomasSolverTensorDescPtr n) {
