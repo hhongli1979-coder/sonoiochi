@@ -268,21 +268,6 @@ class ConstOutputEliminater : public AnfVisitor {
           return false;
         }
       }
-
-      if (is_replace) {
-        // Real caller
-        if (!grad_mode_) {
-          mng->Replace(user.first, node);
-        } else {
-          auto index = common::AnfAlgo::GetTupleGetItemOutIndex(user.first->cast<CNodePtr>());
-          auto real_input = common::AnfAlgo::GetTupleGetItemRealInput(user.first->cast<CNodePtr>());
-          size_t new_index = index == grad_index_ ? 1 : 0;
-          auto new_index_value = NewValueNode(MakeValue(SizeToLong(new_index)));
-          auto new_node = func->NewCNode({NewValueNode(prim::kPrimTupleGetItem), real_input, new_index_value});
-          new_node->set_abstract(user.first->abstract());
-          mng->Replace(user.first, new_node);
-        }
-      }
     }
 
     return true;
