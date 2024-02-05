@@ -87,10 +87,6 @@ int PadV3CpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
       MS_LOG(ERROR) << "For '" << kernel_name_ << "', const value(" << inputs[kIndex2]->ToString()
                     << ") is not valid for constant mode!";
       return KRET_RESIZE_FAILED;
-    } else if (mode_ != ops::kConstant && !type->isa<TypeNone>()) {
-      MS_LOG(ERROR) << "For '" << kernel_name_ << "', const value(" << inputs[kIndex2]->ToString()
-                    << ") should be None for " << mode_ << " mode!";
-      return KRET_RESIZE_FAILED;
     }
   }
 
