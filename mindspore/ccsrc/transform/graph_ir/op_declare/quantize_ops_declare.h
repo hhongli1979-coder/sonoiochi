@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_QUANTIZE_OPS_DECLARE_H_
 
 #include "inc/ops/quantize_ops.h"
+#include "inc/ops/matrix_calculation_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
 
@@ -32,4 +33,7 @@ DECLARE_OP_USE_OUTPUT(AscendAntiQuant)
 
 DECLARE_OP_ADAPTER(AscendAntiQuantV2)
 DECLARE_OP_USE_OUTPUT(AscendAntiQuantV2)
+
+DECLARE_OP_ADAPTER(QuantBatchMatmulV3)
+DECLARE_OP_USE_OUTPUT(QuantBatchMatmulV3)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_QUANTIZE_OPS_DECLARE_H_
