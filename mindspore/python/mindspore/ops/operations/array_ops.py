@@ -583,6 +583,7 @@ class Col2Im(Primitive):
         self.add_prim_attr('stride', self.stride)
 
 
+
 class Reshape(PrimitiveWithCheck):
     """
     Rearranges the input Tensor based on the given shape.
