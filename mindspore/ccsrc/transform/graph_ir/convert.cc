@@ -97,6 +97,8 @@ constexpr auto kTypeVariable = "Variable";
 constexpr auto kParallelGroup = "_parallel_group";
 constexpr auto kParallelGroupId = "_parallel_group_id";
 constexpr auto kTypeRefData = "RefData";
+constexpr auto kBroadcast = "broadcast";
+constexpr auto kInit = "init";
 
 namespace {
 const std::map<TypeId, TypeId> kReduceRaiseMap = {{kNumberTypeInt64, kNumberTypeInt32}};
@@ -578,7 +580,7 @@ void DfGraphConvertor::SetupParamInitSubGraph(const TensorOrderMap &tensors,
 }
 
 void DfGraphConvertor::SetupParamInitSubGraph() {
-  DfGraphPtr init_graph = std::make_shared<DfGraph>("init");
+  DfGraphPtr init_graph = std::make_shared<DfGraph>(kInit);
   std::vector<AnfNodePtr> nodes = GetOrderedCNodes(anf_graph_);
 
   for (auto &it : nodes) {
@@ -855,7 +857,7 @@ DfGraphConvertor &DfGraphConvertor::GenerateBroadcastGraph(const TensorOrderMap 
     return *this;
   }
 
-  DfGraphPtr broadcast_graph = std::make_shared<DfGraph>("broadcast");
+  DfGraphPtr broadcast_graph = std::make_shared<DfGraph>(kBroadcast);
   // collect the operators create for broadcast sub graph, in order to avoid auto release
   std::vector<Operator> broadcast_input;
   std::vector<GeTensorDesc> broadcast_desc;
@@ -1998,6 +2000,15 @@ void DfGraphConvertor::GenFakeGraph(const std::string &name) {
     MS_EXCEPTION_IF_NULL(anf_graph_);
     anf_graph_->set_flag(kGraphFlagHasGetNext, true);
   }
+  const auto &params = anf_graph_->parameters();
+  bool has_weight = std::any_of(params.begin(), params.end(), [](const auto &para) {
+    auto parameter = para->template cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(parameter);
+    return parameter->has_default();
+  });
+  if (distribute_ && has_weight) {
+    this->broadcast_graph_ = GenExampleGraph(kBroadcast);
+  }
   if (!ref_mode_) {
     return;
   }
@@ -2023,7 +2034,7 @@ void DfGraphConvertor::GenFakeGraph(const std::string &name) {
   auto input_name_list = std::make_shared<InputNameList>();
   input_name_list->input_names = input_names;
   anf_graph_->set_user_data(input_name_list);
-  for (auto &anf_node : anf_graph_->parameters()) {
+  for (auto &anf_node : params) {
     MS_EXCEPTION_IF_NULL(anf_node);
     auto para = anf_node->cast<ParameterPtr>();
     MS_EXCEPTION_IF_NULL(para);
@@ -2048,10 +2059,9 @@ void DfGraphConvertor::GenFakeGraph(const std::string &name) {
   static bool is_inited = false;
   init_graph_ = nullptr;
   if (training_ && sink_mode && ms_context->get_param<bool>(MS_CTX_ENABLE_LOOP_SINK) && !is_inited) {
-    init_graph_ = GenExampleGraph("init");
+    init_graph_ = GenExampleGraph(kInit);
     is_inited = true;
   }
-  return;
 }
 
 DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
