@@ -2020,12 +2020,14 @@ size_t Somas::CalcLowerBound() const {
       max_time = time;
     }
   }
+
   for (const auto &update_tuple : need_update_peak) {
     auto [tensor, lower, upper] = update_tuple;
     if (max_time >= lower && max_time <= upper) {
       tensor->is_peak_ = true;
     }
   }
+
   for (const auto &ref_node_list : union_tensors_list_) {
     bool is_peak = false;
     for (size_t tensor_id : ref_node_list) {
@@ -2042,6 +2044,11 @@ size_t Somas::CalcLowerBound() const {
       continue;
     }
     peak_tensors.emplace_back(tensor);
+  }
+
+  if (reuse_matrix_.empty()) {
+    MS_LOG(INFO) << "No Tensor for Conflict computing, maybe cache is loaded";
+    return max_lifetime;
   }
 
   // update can reuse peak mem
