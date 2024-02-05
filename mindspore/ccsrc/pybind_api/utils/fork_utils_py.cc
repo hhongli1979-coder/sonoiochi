@@ -28,6 +28,7 @@
 #include "pipeline/jit/ps/pipeline.h"
 #include "include/common/thread_pool.h"
 #include "include/common/pybind_api/api_register.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 
@@ -101,7 +102,7 @@ void ChildAtFork() {
     MS_LOG(DEBUG) << "Release GIL lock acquired manually before fork.";
     PyGILState_Release(static_cast<PyGILState_STATE>(ForkUtils::GetInstance().GetGilState()));
   }
-
+  device::DeviceContextManager::GetInstance().ChildAfterFork();
   // Trigger ChildAfterFork callbacks in child process.
   ForkUtils::GetInstance().ChildAtFork();
 }

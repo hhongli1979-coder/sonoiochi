@@ -64,6 +64,8 @@ class BACKEND_EXPORT DeviceContextManager {
   DeviceContextPtr GetDeviceContext(const std::string &device_target);
   void UpdateDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key);
   void ClearDeviceContexts();
+  // when fork anthor process, we need clear device context.
+  void ChildAfterFork();
   void WaitTaskFinishOnDevice() const;
   void UnloadPlugin();
   std::string GetErrorMsg() const;
