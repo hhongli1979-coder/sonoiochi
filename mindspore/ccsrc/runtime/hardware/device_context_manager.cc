@@ -480,6 +480,8 @@ void DeviceContextManager::ClearDeviceContexts() {
   device_contexts_.clear();
 }
 
+void DeviceContextManager::ChildAfterFork() { device_contexts_.clear(); }
+
 void DeviceContextManager::BindDeviceCtx() const {
   for (auto &iter : device_contexts_) {
     MS_EXCEPTION_IF_NULL(iter.second);
