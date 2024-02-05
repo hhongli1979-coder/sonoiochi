@@ -61,6 +61,8 @@ class BACKEND_EXPORT SomasTensor {
   LifeLongType lifelong_value_;
 
   bool contiguous_;
+  bool is_peak_;
+  size_t can_reuse_peak_mem_;
 
   lifetime_t lifetime_;
   TensorType type_;

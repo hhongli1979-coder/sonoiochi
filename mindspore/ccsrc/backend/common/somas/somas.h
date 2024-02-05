@@ -44,20 +44,11 @@ struct EventPair {
   CNodePtr recv_;
 };
 
-union DestinationUnion {
-  size_t id;
-  size_t index;
-  DestinationUnion() : index(0) {}
-};
-
 struct TensorConflictInfo {
   size_t tensor_id;
   size_t src_node_id;
-  size_t destination_num;
-  DestinationUnion l;
-  DestinationUnion r;
   TensorConflictInfo(size_t tensor_id, size_t src_node_id)
-      : tensor_id(tensor_id), src_node_id(src_node_id), destination_num(0) {}
+      : tensor_id(tensor_id), src_node_id(src_node_id) {}
 };
 
 struct Block {
@@ -181,23 +172,12 @@ class BACKEND_EXPORT Somas {
   static bool NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2);
   void ComputeConflictMatrix();
   void ComputeBasicMatrix();
-  static void ComputeOneTensorConflicts(const std::shared_ptr<SomasTensor> &target_tensor,
+  static void ComputeOneTensorConflicts(const TensorConflictInfo &target_tensor,
                                         const std::vector<TensorConflictInfo> &tensor_conflict_info,
-                                        const std::vector<size_t> &destination_node_list,
-                                        const vector<VectorBitSet> &nodes_dependency,
+                                        const vector<DynamicBitSet> &nodes_dependency,
                                         std::vector<VectorBitSet> *tensor_relation);
-  void ComputeMultiTensorConflicts(const std::vector<SomasTensorPtr> &target_tensors_list,
-                                   const std::vector<TensorConflictInfo> &tensor_conflict_info,
-                                   const std::vector<size_t> &destination_node_list,
-                                   const vector<VectorBitSet> &nodes_dependency,
-                                   std::vector<VectorBitSet> *tensor_relation) const;
   void UpdateTensorDestinations();
   void UpdateUnionTensorsConflict();
-  static void BuildConflictInfo(const std::shared_ptr<SomasTensor> &tensor, TensorConflictInfo *tensor_conflict_info,
-                                std::vector<size_t> *destination_node_list);
-  static bool CheckIsDependency(const TensorConflictInfo &tensor_conflict_info, const size_t &src_node_id,
-                                const vector<VectorBitSet> &nodes_dependency,
-                                const std::vector<size_t> &destination_node_list);
   void ProcessSemiLifeLongTensor();
 
   // solver
