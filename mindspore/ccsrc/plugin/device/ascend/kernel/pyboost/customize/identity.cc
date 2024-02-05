@@ -26,8 +26,13 @@
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
-tensor::TensorPtr IdentityAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor) {
-  OpRunner::InferOpOutput(op, x_tensor);
+tensor::TensorPtr IdentityAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &x_tensor,
+                                          OpRunnerInfo *op_runner_info) {
+  if (op_runner_info != nullptr) {
+    OpRunner::InferOpOutput(op, op_runner_info);
+  } else {
+    OpRunner::InferOpOutput(op, x_tensor);
+  }
 
   PyBoostUtils::PrepareOpInputs(op->device_context(), x_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->outputs());
