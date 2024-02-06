@@ -47,6 +47,10 @@ update_submodule()
   if [[ "X$ASCEND_VERSION" = "X910b" ]]; then
     GRAPHENGINE_SUBMODULE="910b/metadef"
   fi
+  echo "jiaorui debug"
+  sed -i '81i\Status GetIOIndexesWithSameAddr(std::vector<std::pair<uint32_t, uint32_t>> &io_indexes) const;' "${BASEPATH}/graphengine/910b/inc/external/ge/ge_graph_compile_summary.h"
+  sed -i '82i\Status GetInputShardMethod(std::map<std::string, std::map<int32_t, std::vector<std::pair<int64_t, int64_t>>>> &device_id_to_tensor_deployment) const;' "${BASEPATH}/graphengine/910b/inc/external/ge/ge_graph_compile_summary.h"
+
   git submodule update --init ${GRAPHENGINE_SUBMODULE}
   cd "${BASEPATH}"
   if [[ "X$ENABLE_AKG" = "Xon" ]]; then
