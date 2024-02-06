@@ -91,4 +91,36 @@ IMPLEMT_COMMON_INFERFUNC(Dropout2DInferShape) {
 
 CUST_COMMON_INFER_FUNC_REG(Dropout2D, Dropout2DInferShape);
 // ----------------Dropout2D END-------------------
+
+IMPLEMT_COMMON_INFERFUNC(BatchSizeAndNumSampleInferShape) {
+  auto logits_desc = op.GetInputDescByName("logits");
+  auto num_samples_desc = op.GetInputDescByName("num_samples");
+  auto output_desc = op.GetOutputDescByName("y");
+
+  DataType logits_dtype = logits_desc.GetDataType();
+  ge::Shape logits_shape = logits_desc.GetShape();
+  ge::Shape output_shape({logits_shape.GetDim(0), UNKNOWN_DIM});
+
+  std::vector<std::string> input_infer_depends = {"num_samples"};
+  PREPARE_DYNAMIC_SHAPE(input_infer_depends);
+  Tensor num_samples_tensor;
+  if (op.GetInputConstData("num_samples", num_samples_tensor) == GRAPH_SUCCESS) {
+    int64_t num_samples;
+    if (MakeDimForScalarInput(num_samples_tensor, num_samples, op) != GRAPH_SUCCESS) {
+      return GRAPH_FAILED;
+    }
+    output_shape.SetDim(1, num_samples);
+  }
+
+  DataType output_dtype;
+  if (op.GetAttr("dtype", output_dtype) != GRAPH_SUCCESS) {
+    output_dtype = logits_dtype;
+  }
+  output_desc.SetShape(output_shape);
+  output_desc.SetDataType(output_dtype);
+
+  return op.UpdateOutputDesc("y", output_desc);
+}
+
+COMMON_INFER_FUNC_REG(Multinomial, BatchSizeAndNumSampleInferShape);
 }  // namespace ge

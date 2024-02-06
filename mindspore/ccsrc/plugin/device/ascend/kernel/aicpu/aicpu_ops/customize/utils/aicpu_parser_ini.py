@@ -115,6 +115,7 @@ cust_op_lists = [
     "meshgrid",
     "mul",
     "mulnonan",
+    "multinomial",
     "multimarginloss",
     "multimarginlossgrad",
     "mvlgamma",
