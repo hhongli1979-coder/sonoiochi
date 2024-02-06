@@ -273,18 +273,21 @@ std::pair<py::object, py::object> Utils::PackCallStackArgs(const std::vector<py:
 }
 
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
-static PyObject *RetFrame(PyFrameObject *f, int) {
+PyObject *RetFrame(PyFrameObject *f, int) {
   Py_INCREF(f);
   return reinterpret_cast<PyObject *>(f);
 }
 #else
-static PyObject *RetFrame(PyThreadState *, PyFrameObject *f, int) {
+PyObject *RetFrame(PyThreadState *, PyFrameObject *f, int) {
   Py_INCREF(f);
   return reinterpret_cast<PyObject *>(f);
 }
 #endif
 
 PyFrameObject *Utils::PrepareFrame(PyObject *callable, PyObject *args, PyObject *kwargs) {
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 8)
+  return nullptr;
+#else
   if (callable == nullptr || args == nullptr) {
     return nullptr;
   }
@@ -299,6 +302,7 @@ PyFrameObject *Utils::PrepareFrame(PyObject *callable, PyObject *args, PyObject 
   MS_LOG(DEBUG) << "prepare frame for " << std::string(py::str(callable)) << " failed because "
                 << Utils::ReportPythonException();
   return nullptr;
+#endif
 }
 
 bool HasMutableOrConstAttr(PyObject *obj) {
