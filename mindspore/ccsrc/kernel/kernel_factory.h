@@ -34,6 +34,7 @@ class BACKEND_EXPORT FactoryBase {
   static FactoryBase *GetInstance(const std::string &name);
   static void CreateFactory(const std::string &name, std::unique_ptr<FactoryBase> &&factory);
 
+
  private:
   static std::map<std::string, std::unique_ptr<FactoryBase>> &Map();
 };
