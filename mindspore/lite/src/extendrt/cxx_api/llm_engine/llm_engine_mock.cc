@@ -22,13 +22,23 @@ ge::Status LLMEngine::LLMEngineInitialize(const std::vector<ge::ModelBufferData>
   return ge::GRAPH_SUCCESS;
 }
 
-ge::Status LLMEngine::LLMEngineFinalize() { return ge::GRAPH_SUCCESS; }
-
-ge::Status LLMEngine::RunPromptAsync(const LLMReq &, const std::vector<ge::Tensor> &, ge::RunAsyncCallback) {
+ge::Status LLMEngine::LLMEngineInitializeV2(const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &,
+                                            const std::map<ge::AscendString, ge::AscendString> &) {
   return ge::GRAPH_SUCCESS;
 }
 
-ge::Status LLMEngine::RunPrompt(const LLMReq &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &) {
+ge::Status LLMEngine::AddLLMModel(const std::map<ge::AscendString, std::vector<ge::ModelBufferData>> &,
+                                  const std::map<ge::AscendString, ge::AscendString> &, uint64_t &) {
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::Status LLMEngine::LLMEngineFinalize() { return ge::GRAPH_SUCCESS; }
+
+ge::Status LLMEngine::RunPromptAsync(const LLMReq &, const std::vector<ge::Tensor> &, ge::RunAsyncCallback, uint64_t) {
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::Status LLMEngine::RunPrompt(const LLMReq &, const std::vector<ge::Tensor> &, std::vector<ge::Tensor> &, uint64_t) {
   return ge::GRAPH_SUCCESS;
 }
 
@@ -41,14 +51,23 @@ ge::Status LLMEngine::RunDecoder(const LLMReq &, const std::vector<ge::Tensor> &
 }
 
 ge::Status LLMEngine::LLMReqComplete(const LLMReq &) { return ge::GRAPH_SUCCESS; }
-ge::Status LLMEngine::PreloadPromptPrefix(const LLMReq &, const std::vector<ge::Tensor> &) { return ge::GRAPH_SUCCESS; }
-ge::Status LLMEngine::ReleasePromptPrefix(const LLMReq &) { return ge::GRAPH_SUCCESS; }
+ge::Status LLMEngine::PreloadPromptPrefix(const LLMReq &, const std::vector<ge::Tensor> &, uint64_t) {
+  return ge::GRAPH_SUCCESS;
+}
+ge::Status LLMEngine::ReleasePromptPrefix(const LLMReq &, uint64_t) { return ge::GRAPH_SUCCESS; }
 
-ge::Status LLMEngine::PullKv(const LLMReq &) { return ge::GRAPH_SUCCESS; }
-ge::Status LLMEngine::MergeKv(const uint64_t req_id, const int32_t batch_index) { return ge::GRAPH_SUCCESS; }
+ge::Status LLMEngine::PullKv(const LLMReq &, uint64_t) { return ge::GRAPH_SUCCESS; }
+ge::Status LLMEngine::MergeKv(const uint64_t req_id, const int32_t batch_index, const int32_t, uint64_t) {
+  return ge::GRAPH_SUCCESS;
+}
 
 ge::Status LLMEngine::RunDecoder(const std::vector<uint64_t> &, const std::vector<ge::Tensor> &,
                                  std::vector<ge::Tensor> &) {
+  return ge::GRAPH_SUCCESS;
+}
+
+ge::Status LLMEngine::RunDecoder(const std::vector<LLMReq> &, const std::vector<ge::Tensor> &,
+                                 std::vector<ge::Tensor> &, uint64_t) {
   return ge::GRAPH_SUCCESS;
 }
 
