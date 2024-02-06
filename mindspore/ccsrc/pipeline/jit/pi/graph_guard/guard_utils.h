@@ -22,7 +22,7 @@
 #include <string>
 #include <utility>
 #include <tuple>
-#include <Python.h>
+#include "pipeline/jit/pi/pydef.h"
 #include "include/common/utils/python_adapter.h"
 #include "pipeline/jit/pi/graph_guard/trace.h"
 
