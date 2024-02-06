@@ -171,6 +171,38 @@ bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
   return false;
 }
 
+bool GkUtils::IsKeepBasic(uint64_t node_flag) {
+  if (node_flag == kDisable) {
+    return false;
+  }
+  if (node_flag == kAll) {
+    return true;
+  }
+  // check device_target
+  std::unordered_map<std::string, uint64_t> devices{{kAscendDevice, kAscend}, {kGPUDevice, kGpu}, {kCPUDevice, kCpu}};
+  auto cb = Callback::Instance();
+  MS_EXCEPTION_IF_NULL(cb);
+  auto target = cb->GetTargetFromContext();
+  auto iter = devices.find(target);
+  if (iter == devices.end()) {
+    MS_LOG(EXCEPTION) << "Unsupported target: " << target;
+  }
+  if ((node_flag & iter->second) == 0) {
+    return true;
+  }
+  // check kernel_generator
+  std::unordered_map<std::string, uint64_t> kernels{{"AKG", kAkg}, {"MLIR", kMlir}, {"DVM", kDvm}};
+  auto kernel_generator = GraphKernelFlags::GetInstance().kernel_generator;
+  auto k_iter = kernels.find(kernel_generator);
+  if (k_iter == kernels.end()) {
+    MS_LOG(EXCEPTION) << "Unsupported kernel_generator: " << kernel_generator;
+  }
+  if ((node_flag & k_iter->second) == 0) {
+    return true;
+  }
+  return false;
+}
+
 CNodePtr GkUtils::NewRealCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph,
                                const std::vector<inner::NodeBase> &out_info_list, const CallbackPtr &cb) {
   auto cnode = func_graph->NewCNode(inputs);

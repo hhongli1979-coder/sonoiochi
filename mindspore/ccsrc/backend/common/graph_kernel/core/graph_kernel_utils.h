@@ -21,6 +21,7 @@
 #include <tuple>
 #include <vector>
 #include <memory>
+#include <utility>
 #include "ir/anf.h"
 #include "ir/func_graph.h"
 #include "utils/hash_map.h"
@@ -32,6 +33,27 @@ constexpr auto kGraphKernelDumpPath = "graph_kernel_dump";
 constexpr auto kAllTarget = "ALL";
 constexpr auto kOutputsFormat = "outputs_format";
 
+// basic flag: kernel_generator, device_target
+constexpr uint64_t kAkgAscend = 1;
+constexpr uint64_t kAkgGpu = 1 << 1;
+constexpr uint64_t kAkgCpu = 1 << 2;
+constexpr uint64_t kMlirGpu = 1 << 3;
+constexpr uint64_t kMlirCpu = 1 << 4;
+constexpr uint64_t kDvmAscend = 1 << 5;
+// combine of above flags
+// only care about kernel_generator
+constexpr uint64_t kAkg = kAkgAscend | kAkgGpu | kAkgCpu;
+constexpr uint64_t kMlir = kMlirGpu | kMlirCpu;
+constexpr uint64_t kDvm = kDvmAscend;
+// only care about device_target
+constexpr uint64_t kAscend = kAkgAscend | kDvmAscend;
+constexpr uint64_t kGpu = kAkgGpu | kMlirGpu;
+constexpr uint64_t kCpu = kAkgCpu | kMlirCpu;
+// none, all
+constexpr uint64_t kDisable = 0;
+constexpr uint64_t kAll = 0xffffffffffffffff;
+
+using OpFlag = std::pair<uint64_t, uint64_t>;
 using OpWithLevel = std::tuple<std::string, unsigned int, PrimitivePtr>;
 
 class GkUtils {
@@ -85,6 +107,13 @@ class GkUtils {
    * @brief Check whether graphkernel supports the node
    */
   static bool IsKeepBasicNode(const AnfNodePtr &node);
+
+  /**
+   * @brief Check whether graphkernel supports the node
+   * @param[in] node_flag specifies the scenarios in which the node can be supported
+   * @return The true if the node can not be supported by graphkernel
+   */
+  static bool IsKeepBasic(uint64_t node_flag);
 
   /**
    * @brief Create CNode.

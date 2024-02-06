@@ -16,18 +16,23 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_GRAPH_KERNEL_CLUSTER_CLOUD_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_ADAPTER_GRAPH_KERNEL_CLUSTER_CLOUD_H_
 #include <vector>
+#include <unordered_set>
+#include <string>
 #include "backend/common/graph_kernel/core/graph_kernel_cluster.h"
 
 namespace mindspore::graphkernel {
 class StaticShapeCluster : public GraphKernelCluster {
  public:
-  StaticShapeCluster() = default;
+  StaticShapeCluster();
   ~StaticShapeCluster() override = default;
-  static std::vector<PrimitivePtr> GetClusterOps();
 
  protected:
-  std::vector<PrimitivePtr> GetClusterableOpList() override;
+  uint64_t GetFlag(const AnfNodePtr &node) const;
   bool IsClusterableOp(const AnfNodePtr &node) override;
+
+  std::unordered_set<std::string> enable_cluster_ops_only_;
+  std::unordered_set<std::string> enable_cluster_ops_;
+  std::unordered_set<std::string> disable_cluster_ops_;
 };
 
 class DynamicShapeCluster : public GraphKernelCluster {
