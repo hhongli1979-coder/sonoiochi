@@ -71,6 +71,7 @@
 #include "tools/optimizer/fusion/ffn_antiquant_fusion.h"
 #include "tools/optimizer/common/pass_manager_extends.h"
 #include "tools/optimizer/fusion/matmul_allreduce_fusion.h"
+#include "tools/optimizer/graph/quant_fusion_x_offset_to_bias_pass.h"
 
 namespace mindspore {
 namespace lite {
@@ -359,7 +360,8 @@ STATUS ConverterFuncGraph::QuantizationOptimizeForGE(const std::shared_ptr<Conve
   }
 
   std::vector<opt::PassPtr> quant_fusions{std::make_shared<opt::FFNAntiquantFusion>(),
-                                          std::make_shared<opt::MatMulAllReduceFusion>()};
+                                          std::make_shared<opt::MatMulAllReduceFusion>(),
+                                          std::make_shared<opt::QuantFusionXOffsetToBias>()};
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   CHECK_NULL_RETURN(optimizer);
   auto fusion_pm = std::make_shared<opt::LitePassManager>("anf fusion pass manager", false);
