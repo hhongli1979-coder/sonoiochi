@@ -41,6 +41,8 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override { return SetCostUnderStrategyBase(strategy); }
   void ReplaceNodeInputOrAttrs() override;
   void ReComputeBatchSplitFlagList() override;
+  std::string InputLayout() { return input_layout_; } 
+  bool KvSplit() { return kv_split_; } 
 
  protected:
   Status InferForwardCommunication() override { return SUCCESS; }
