@@ -22,6 +22,7 @@
 #include <map>
 #include <chrono>
 #include "pybind11/pybind11.h"
+#include "pipeline/jit/pi/pydef.h"
 
 namespace mindspore {
 namespace pijit {
