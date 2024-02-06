@@ -49,3 +49,26 @@ def test_sigmod_bfloat16(mode):
     output = net(x).float().asnumpy()
     expect_output = np.array([0.73046875, 0.87890625, 0.953125, 0.98046875, 0.9921875]).astype(np.float32)
     np.testing.assert_allclose(output, expect_output, 1e-3, 1e-3)
+
+
+@pytest.mark.level2
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.PYNATIVE_MODE, context.GRAPH_MODE])
+def test_sigmod_3x4_bfloat16(mode):
+    """
+    Feature: test Sigmoid forward.
+    Description: test bfloat16 inputs.
+    Expectation: compare the result with exception value.
+    """
+    context.set_context(mode=mode)
+    net = Net()
+    x = Tensor([np.array([1.0, 2.0, 3.0, 4.0]),
+                np.array([5.0, 6.0, 7.0, 8.0]),
+                np.array([9.0, 10.0, 11.0, 12.0])]).astype(mstype.bfloat16)
+    output = net(x).float().asnumpy()
+    expect_output = np.array([np.array([0.73046875, 0.87890625, 0.953125, 0.98046875]),
+                              np.array([0.9921875, 0.99609375, 1.0, 1.0]),
+                              np.array([1.0, 1.0, 1.0, 1.0])]).astype(np.float32)
+    np.testing.assert_allclose(output, expect_output, 1e-3, 1e-3)
+    
