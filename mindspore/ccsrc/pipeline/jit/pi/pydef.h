@@ -48,7 +48,6 @@ inline PyObject *PyObject_CallOneArg(PyObject *func, PyObject *arg) {
 #define WITH_EXCEPT_START (NO_IMPL_OPCODE + 10)
 #define RERAISE (NO_IMPL_OPCODE + 12)
 #define JUMP_IF_NOT_EXC_MATCH (NO_IMPL_OPCODE + 13)
-#define JUMP_IF_NOT_EXC_MATCH (NO_IMPL_OPCODE + 13)
 
 #if (PY_MINOR_VERSION == 7)
 
