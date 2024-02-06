@@ -24,6 +24,32 @@
 #define NO_IMPL_OPCODE 257
 
 #if (PY_MAJOR_VERSION == 3)
+
+#if (PY_MINOR_VERSION == 8)
+
+#define Py_IS_TYPE(ob, type) Py_TYPE(ob) == type
+#define _PyEval_EvalFrameDefault(state, f, exc) _PyEval_EvalFrameDefault(f, exc)
+
+inline PyObject *PyObject_CallOneArg(PyObject *func, PyObject *arg) {
+  return _PyObject_Vectorcall(func, &arg, 1, nullptr);
+}
+
+#define PyObject_Vectorcall _PyObject_Vectorcall
+#endif
+
+#define LIST_TO_TUPLE (NO_IMPL_OPCODE + 2)
+#define LIST_EXTEND (NO_IMPL_OPCODE + 3)
+#define DICT_MERGE (NO_IMPL_OPCODE + 4)
+#define DICT_UPDATE (NO_IMPL_OPCODE + 5)
+#define SET_UPDATE (NO_IMPL_OPCODE + 6)
+#define IS_OP (NO_IMPL_OPCODE + 7)
+#define CONTAINS_OP (NO_IMPL_OPCODE + 8)
+#define LOAD_ASSERTION_ERROR (NO_IMPL_OPCODE + 9)
+#define WITH_EXCEPT_START (NO_IMPL_OPCODE + 10)
+#define RERAISE (NO_IMPL_OPCODE + 12)
+#define JUMP_IF_NOT_EXC_MATCH (NO_IMPL_OPCODE + 13)
+#define JUMP_IF_NOT_EXC_MATCH (NO_IMPL_OPCODE + 13)
+
 #if (PY_MINOR_VERSION == 7)
 
 inline _PyFrameEvalFunction _PyInterpreterState_GetEvalFrameFunc(PyInterpreterState *interp) {
