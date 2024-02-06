@@ -2678,3 +2678,39 @@ class FFN(Primitive):
         cls_name = self.name
         validator.check_value_type("activation", activation, [str], cls_name)
         validator.check_value_type("inner_precise", inner_precise, [int], cls_name)
+
+class WeightQuant(PrimitiveWithInfer):
+    r"""
+    Returns the quantized value of input_x.
+
+    Note:
+        This operation only support Ascend inference environment.
+
+    Args:
+        - **dst_type** (mstype) : The outputs dtype.
+
+    Inputs:
+        - **input_x** (Tensor) : Input tensor. Its data type must be mindspore.int8
+        - **offset** (Tensor): Specifies the offset.
+
+    Outputs:
+        - Tensor: The quantized output tensor of type mindspore.int8 or mindspore.int4.
+
+    Examples:
+        >>> input_x = Tensor([100.0, 150.0], mstype.int8)
+        >>> offset = Tensor([0, 1], mstype.int8)
+        >>> weightquant = ops.WeightQuant(mstype.int8)
+        >>> y = weightquant(input_x)
+    """
+
+    @prim_attr_register
+    def __init__(self, dst_type):
+        self.add_prim_attr("dst_type", dst_type)
+
+    def infer_shape(self, x_shape, offset_shape):
+        return x_shape
+
+    def infer_dtype(self, x_type, offset_type):
+        validator.check_type_name("input_x", x_type, [mstype.int8], self.name)
+        validator.check_type_name("offset_type", offset_type, [mstype.int8], self.name)
+        return mstype.int8
