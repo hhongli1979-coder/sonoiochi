@@ -123,6 +123,7 @@ class Cell(Cell_):
         self._parameter_layout_dict = {}
         self._parallel_parameter_name_list = ()
         self._parallel_parameter_merge_net_dict = {}
+        self._parallel_shared_parameter_sync_net_dict = {}
         self._create_time = int(time.time() * 1e9)
         self.arguments_key = ""
         self.compile_cache = set()
@@ -350,6 +351,17 @@ class Cell(Cell_):
             raise TypeError(f"For 'Cell', the property 'parallel_parameter_merge_net_dict' must be dict type, "
                             f"but got type {type(value)}.")
         self._parallel_parameter_merge_net_dict = value
+
+    @property
+    def parallel_shared_parameter_sync_net_dict(self):
+        return self._parallel_shared_parameter_sync_net_dict
+
+    @parallel_shared_parameter_sync_net_dict.setter
+    def parallel_shared_parameter_sync_net_dict(self, value):
+        if not isinstance(value, dict):
+            raise TypeError(f"For 'Cell', the property 'parallel_shared_parameter_sync_net_dict' must be dict type, "
+                            f"but got type {type(value)}.")
+        self.parallel_shared_parameter_sync_net_dict = value
 
     @property
     def jit_config_dict(self):
