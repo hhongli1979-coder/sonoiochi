@@ -178,6 +178,11 @@ Status LoadNumaCpuInfo(void *handle, const int32_t rank_id, std::vector<int> *nu
     // Here we do not care return value.
     return Status::OK();
   }
+  static std::map<size_t, std::vector<int>> numa_cpu_cache;
+  if (numa_cpu_cache.find(rank_id) != numa_cpu_cache.end()) {
+    numa_cpus->insert(numa_cpus->end(), numa_cpu_cache[rank_id].begin(), numa_cpu_cache[rank_id].end());
+    return Status::OK();
+  }
   auto numa_node_max_id = numa_max_node();
   uint32_t numa_bind_id = static_cast<uint32_t>(rank_id % (numa_node_max_id + 1));
   MS_LOG(DEBUG) << "rank id : " << rank_id << ", numa bind id : " << numa_bind_id
@@ -188,13 +193,16 @@ Status LoadNumaCpuInfo(void *handle, const int32_t rank_id, std::vector<int> *nu
   numa_node_to_cpus(numa_bind_id, numa_cpu_mask);
   MS_LOG(DEBUG) << "Numa numa_available call return : " << flag << ", numa_cpu_mask size : " << numa_cpu_mask->size
                 << ".";
+  std::vector<int> numa_cpu_list;
   for (size_t i = 0; i < numa_cpu_mask->size; i++) {
     if (numa_bitmask_isbitset(numa_cpu_mask, i)) {
-      (void)numa_cpus->emplace_back(i);
+      (void)numa_cpu_list.emplace_back(i);
       MS_LOG(DEBUG) << "Numa cpus put : " << i << ".";
     }
   }
   numa_bitmask_free(numa_cpu_mask);
+  numa_cpu_cache[rank_id] = numa_cpu_list;
+  numa_cpus->insert(numa_cpus->end(), numa_cpu_list.begin(), numa_cpu_list.end());
   return Status::OK();
 }
 }  // namespace mindspore
