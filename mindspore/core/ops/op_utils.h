@@ -312,5 +312,8 @@ inline int64_t PadModeStringToInt(const std::string &pad) {
     MS_LOG(EXCEPTION) << "Got an invalid pad_mode string: " << pad_mode << ".";
   }
 }
+
+// Infer placeholder index
+std::vector<int64_t> InferPlaceHolderIndex(const std::vector<AbstractBasePtr> &input_args);
 }  // namespace mindspore::ops
 #endif  // MINDSPORE_CORE_OPS_OP_UTILS_H
