@@ -20,8 +20,7 @@ namespace mindspore {
 namespace kernel {
 void BroadcastToAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
-  const auto &attrs = primitive()->attrs();
-  shape_ = std::move(GetValue<std::vector<int64_t>>(attrs.at("shape")));
+  shape_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex1]);
   auto return_value = GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[0], shape_, outputs[kIndex0]);
   UpdateWorkspace(return_value);
 }
@@ -35,6 +34,6 @@ bool BroadcastToAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs
   return true;
 }
 
-MS_ACLLNN_KERNEL_FACTORY_REG(BroadcastTo, BroadcastToAclnnKernelMod);
+MS_ACLNN_KERNEL_FACTORY_REG(BroadcastTo, BroadcastToAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

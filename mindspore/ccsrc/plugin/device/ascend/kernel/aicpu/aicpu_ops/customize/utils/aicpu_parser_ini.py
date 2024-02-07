@@ -51,6 +51,7 @@ cust_op_lists = [
     "choleskygrad",
     "choleskyinverse",
     "choleskysolve",
+    "coalesce",
     "combinednonmaxsuppression",
     "complex",
     "complexabs",
@@ -76,6 +77,7 @@ cust_op_lists = [
     "expm1",
     "extractglimpse",
     "eye",
+    "fft",
     "fftshift",
     "filldiagonal",
     "floordiv",
@@ -91,6 +93,7 @@ cust_op_lists = [
     "histogram",
     "hypot",
     "identityn",
+    "ifft",
     "ifftshift",
     "igamma",
     "im2col",
@@ -108,6 +111,7 @@ cust_op_lists = [
     "log1p",
     "lognormalreverse",
     "logspace",
+    "loguniformcandidatesampler",
     "lowerbound",
     "lusolve",
     "luunpack",
@@ -215,7 +219,6 @@ cust_op_lists = [
     "environset",
     "layernormgradgrad",
     "batchnormgradgrad",
-    "fftbase"
 ]
 
 
