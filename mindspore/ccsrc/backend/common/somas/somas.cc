@@ -39,6 +39,9 @@
 #include "include/common/thread_pool.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__)
+#include "utils/numa_interface.h"
+#endif
 
 using mindspore::profiler::ascend::MemoryProfiling;
 using mindspore::profiler::ascend::NodeMemory;
@@ -1259,6 +1262,30 @@ void Somas::CommunicationNodeProcess() {
 
 bool Somas::NodeSort(const SomasNodePtr &node1, const SomasNodePtr &node2) { return node1->GetId() < node2->GetId(); }
 
+namespace {
+std::vector<int> InnerGetCoreList() {
+  std::vector<int> core_list;
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__APPLE__) && !defined(ENABLE_ANDROID)
+  uint32_t rank_id = CommManager::GetInstance().GetRank();
+  MS_LOG(INFO) << "somas bind numa node for rank " << rank_id;
+  auto numa_handle = GetNumaAdapterHandle();
+  if (numa_handle) {
+    (void)LoadNumaCpuInfo(numa_handle.get(), rank_id + 1, &core_list);
+  } else {
+    MS_LOG(EXCEPTION) << "Load numa library failed.";
+  }
+  for (auto core_id : core_list) {
+    MS_LOG(INFO) << "somas bind core " << core_id;
+  }
+#endif
+  return core_list;
+}
+std::vector<int> GetCoreList() {
+  static std::vector<int> core_list = InnerGetCoreList();
+  return core_list;
+}
+}  // namespace
+
 void Somas::ComputeBasicMatrix() {
   MS_LOG(INFO) << "Start Conflict Computing (Bitset Model)";
   auto start_conflict = std::chrono::system_clock::now();
@@ -1352,7 +1379,8 @@ void Somas::ComputeBasicMatrix() {
       (void)tasks.emplace_back(task);
       start_index += job_size;
     }
-    (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+    auto core_list = GetCoreList();
+    (void)common::ThreadPool::GetInstance().SyncRun(tasks, core_list);
     common::ThreadPool::GetInstance().ClearThreadPool();
   }
 
@@ -1496,8 +1524,9 @@ void Somas::Solve(const session::KernelGraph &graph) {
   }
 
   somas_solver_ = std::make_shared<SomasSolverPre>();
-  auto status =
-    somas_solver_->Solving(graph, &solver_tensor_desc_map_, &reuse_matrix_, processed_contiguous_tensors_list_, false);
+  auto core_list = GetCoreList();
+  auto status = somas_solver_->Solving(graph, &solver_tensor_desc_map_, &reuse_matrix_,
+                                       processed_contiguous_tensors_list_, core_list, false);
   MS_LOG(INFO) << "End Solving";
 
   if (status != SUCCESS) {
@@ -1610,7 +1639,7 @@ std::map<size_t, size_t> Somas::GetRefTensorsInContiguousList() {
                                                 [this](size_t tid) { return tensors_list_[tid]->contiguous_; });
     // Keep info about contiguous and check for errors
     if (ref_node_list.size() > kRefNodeTensorNum && contiguous_in_ref_list > 0) {
-      MS_LOG(WARNING) << "Ref node of size greater than two with at least one contiguous tensor in";
+      MS_LOG(INFO) << "Ref node of size greater than two with at least one contiguous tensor in";
     }
     if (ref_node_list.size() == kRefNodeTensorNum && contiguous_in_ref_list == 1) {
       MS_LOG(INFO) << "Ref node of size two with only one contiguous tensor" << ref_node_list[0] << ":"
@@ -2075,7 +2104,8 @@ size_t Somas::CalcLowerBound() const {
     (void)tasks.emplace_back(task);
     start_index += job_size;
   }
-  (void)common::ThreadPool::GetInstance().SyncRun(tasks);
+  auto core_list = GetCoreList();
+  (void)common::ThreadPool::GetInstance().SyncRun(tasks, core_list);
   common::ThreadPool::GetInstance().ClearThreadPool();
 
   return max_lifetime;
