@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 #include "pipeline/jit/pi/graph_guard/strategy.h"
-#include <opcode.h>
-#include <Python.h>
 #include <algorithm>
 #include <limits>
 #include <string>
@@ -23,9 +21,10 @@
 #include <map>
 #include "pybind11/pybind11.h"
 #include "pybind_api/ir/primitive_py.h"
-#include "pipeline/jit/pi/utils/utils.h"
 #include "include/common/utils/convert_utils_py.h"
 #include "pipeline/jit/ps/pipeline.h"
+#include "pipeline/jit/pi/utils/utils.h"
+#include "pipeline/jit/pi/pydef.h"
 
 namespace mindspore {
 namespace pijit {

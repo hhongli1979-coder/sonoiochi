@@ -17,11 +17,11 @@
 #ifndef MINDSPORE_PI_JIT_BYTECODE_PARSER_H_
 #define MINDSPORE_PI_JIT_BYTECODE_PARSER_H_
 
-#include <Python.h>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
+#include "pybind11/pybind11.h"
 #include "pipeline/jit/pi/graph_compiler/pi_ir/ctrl_flow.h"
 #include "pipeline/jit/pi/graph_compiler/pi_ir/custom_nodes.h"
 #include "pipeline/jit/pi/graph_compiler/pi_ir/debug_info.h"
