@@ -53,7 +53,7 @@ class COMMON_EXPORT ThreadPool {
   ThreadPool(const ThreadPool &) = delete;
   ThreadPool &operator=(const ThreadPool &) = delete;
   static ThreadPool &GetInstance();
-  bool SyncRun(const std::vector<Task> &tasks);
+  bool SyncRun(const std::vector<Task> &tasks, const std::vector<int> &core_list = {});
   size_t GetSyncRunThreadNum() const { return max_thread_num_; }
   void ClearThreadPool();
   void ChildAfterFork();
@@ -61,6 +61,9 @@ class COMMON_EXPORT ThreadPool {
  private:
   ThreadPool();
   void SyncRunLoop(const std::shared_ptr<ThreadContext> &context);
+  bool SetCpuAffinity(const std::vector<int> &core_list);
+  bool FreeScheduleThreads(const std::vector<int> &core_list);
+  bool SetAffinity(const pthread_t &thread_id, cpu_set_t *cpu_set);
 
   size_t max_thread_num_{1};
   std::mutex pool_mtx_;

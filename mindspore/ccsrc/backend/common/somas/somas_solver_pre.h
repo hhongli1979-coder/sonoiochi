@@ -150,7 +150,7 @@ class DynamicBitSet {
 
 class VectorBitSet {
  public:
-  explicit VectorBitSet(size_t count) : bit_(count, false), bit_size_(count)  {}
+  explicit VectorBitSet(size_t count) : bit_(count, false), bit_size_(count) {}
   ~VectorBitSet() = default;
 
   VectorBitSet(const VectorBitSet &) = default;
@@ -167,7 +167,6 @@ class VectorBitSet {
   std::vector<bool> bit_;
   size_t bit_size_;
 };
-
 
 struct SomasSolverTensorDesc {
   size_t index_;
@@ -223,6 +222,7 @@ class SomasSolverPre {
 
   Status Solving(const session::KernelGraph &graph, TensorsDescMap *ptensors,
                  const std::vector<VectorBitSet> *pConstraints, const vector<vector<size_t>> &continuous_v,
+                 const std::vector<int> &core_list,
                  bool bVerifySolution,  // true -> Check continuous and non overlapping constraints solution
                  bool ball = true,      // true -> run full set of heuristics, false -> run single heuristic specified
                  SortingType sorting = kGreaterSizeSmallerIndex, FittingType fitting = kBest,
