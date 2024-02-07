@@ -103,7 +103,6 @@ async_dump_dict_3 = {
     }
 }
 
-
 def generate_dump_json(dump_path, json_file_name, test_key, net_name='Net'):
     """
     Util function to generate dump configuration json file.
