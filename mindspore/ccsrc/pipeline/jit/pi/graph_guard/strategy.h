@@ -16,8 +16,8 @@
 #ifndef MINDSPORE_PI_JIT_STRATEGY_H
 #define MINDSPORE_PI_JIT_STRATEGY_H
 
-#include <Python.h>
 #include <vector>
+#include "pybind11/pybind11.h"
 #include "pipeline/jit/pi/graph_guard/perf.h"
 #include "pipeline/jit/pi/graph_guard/cache.h"
 #include "mindapi/base/shape_vector.h"
