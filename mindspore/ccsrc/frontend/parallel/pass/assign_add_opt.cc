@@ -37,7 +37,6 @@ void MergeMultiMatmulAssingAdd(const FuncGraphManagerPtr &manager, const FuncGra
                                const std::vector<CNodePtr> &matmul_dw_nodes,
                                const std::pair<AnfNodePtr, std::vector<AnfNodePtr>> &pair) {
   auto matmul_dw_nodes_front = matmul_dw_nodes.front();
-  // concat all matmul nodes inputs
   std::vector<AnfNodePtr> maketuple1_inputs{NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> maketuple2_inputs{NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AbstractBasePtr> maketuple1_abs_inputs;
@@ -105,7 +104,6 @@ void MergeMultiMatmulAssingAdd(const FuncGraphManagerPtr &manager, const FuncGra
   merged_matmul->set_attrs(matmul_dw_node_front->attrs());
   merged_matmul->set_primal_attrs(matmul_dw_node_front->primal_attrs());
   // concat1 -> merged_matmul -> assign_add
-  // concat2
   std::vector<AnfNodePtr> assign_add_inputs{NewValueNode(prim::kPrimAssignAdd->Clone()), pair.first, merged_matmul};
   auto assign_add_cnode = each_graph->NewCNode(assign_add_inputs);
   assign_add_cnode->set_abstract(merged_matmul->abstract()->Clone());
