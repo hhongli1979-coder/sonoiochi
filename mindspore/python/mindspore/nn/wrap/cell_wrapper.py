@@ -451,7 +451,7 @@ class TrainOneStepCell(Cell):
         loss = self.network(*inputs)
         sens = F.fill(loss.dtype, loss.shape, self.sens)
         grads = self.grad(self.network, self.weights)(*inputs, sens)
-        is_silent_fault = self._get_silent_check_status()
+        is_silent_fault = self._get_silent_check_status(grads)
         grads = self.grad_reducer(grads)
         if not self._enable_npu_silent_recovery or not is_silent_fault:
             loss = F.depend(loss, self.optimizer(grads))
@@ -463,7 +463,7 @@ class TrainOneStepCell(Cell):
         """construct implementation when the 'sens' parameter is passed in."""
         loss = self.network(*inputs)
         grads = self.grad_no_sens(self.network, self.weights)(*inputs)
-        is_silent_fault = self._get_silent_check_status()
+        is_silent_fault = self._get_silent_check_status(grads)
         grads = F.depend(grads, is_silent_fault)
         grads = self.grad_reducer(grads)
         if not self._enable_npu_silent_recovery or not is_silent_fault:
@@ -483,17 +483,18 @@ class TrainOneStepCell(Cell):
                 _sdc_result_list.append(sdc_result)
         return ParameterTuple(_sdc_result_list)
 
-    def _get_silent_check_status(self):
+    def _get_silent_check_status(self, grads):
         """
         Get silent check status.
         """
         status = False
         if not self._enable_npu_silent_detect:
             return status
-        if not self._silent_check_list:
+        silent_check_list = F.depend(self._silent_check_list, grads)
+        if not silent_check_list:
             status = False
         else:
-            result_list = [res.unsqueeze(0) for res in self._silent_check_list]
+            result_list = [res.unsqueeze(0) for res in silent_check_list]
             status = ops.concat(result_list).any()
 
         if status:
