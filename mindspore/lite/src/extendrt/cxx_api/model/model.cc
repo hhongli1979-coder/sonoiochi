@@ -93,10 +93,13 @@ Status Model::Build(const std::vector<char> &model_path, ModelType model_type,
     return kLiteNullptr;
   }
   try {
+    auto start_build_time = lite::GetTimeUs();
     Status ret = impl_->Build(CharToString(model_path), model_type, model_context);
     if (ret != kSuccess) {
       return ret;
     }
+    auto end_build_time = lite::GetTimeUs();
+    MS_LOG(DEBUG) << "model build by path, cost time: " << end_build_time - start_build_time << " us";
     return kSuccess;
   } catch (const std::exception &exe) {
     MS_LOG_ERROR << "Catch exception: " << exe.what();
