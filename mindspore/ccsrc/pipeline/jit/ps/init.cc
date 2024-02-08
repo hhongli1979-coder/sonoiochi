@@ -124,8 +124,8 @@ void RegFrameworkProfiler(py::module *m) {
 void RegFrameworkPythonProfileRecorder(py::module *m) {
   (void)py::class_<runtime::PythonProfilerRecorder, std::shared_ptr<runtime::PythonProfilerRecorder>>(
     *m, "PythonProfilerRecorder")
-    .def(py::init<const std::string &>())
     .def("record_start", &runtime::PythonProfilerRecorder::record_start, "record_start")
+    .def(py::init<const std::string &>())
     .def("record_end", &runtime::PythonProfilerRecorder::record_end, "record_end");
 }
 
