@@ -476,6 +476,7 @@ const InfoPack &ItemTrace::Info() {
     InfoPack info;
     info << size_t(curType_);
     info.Begin();
+    info << (origin_ != nullptr && item_ != nullptr);
     if (origin_ != nullptr && item_ != nullptr) {
       auto ori = origin_->Info();
       auto itm = item_->Info();
@@ -558,6 +559,7 @@ const InfoPack &AttrTrace::Info() {
     InfoPack info;
     info << size_t(curType_);
     info.Begin();
+    info << (origin_ != nullptr);
     if (origin_ != nullptr) {
       auto ori = origin_->Info();
       info << ori;
@@ -704,6 +706,7 @@ const InfoPack &TypeTrace::Info() {
     info << size_t(curType_);
     info.Begin();
     info << reinterpret_cast<PyObject *>(pType_);
+    info << (origin_ != nullptr);
     if (origin_ != nullptr) {
       info << origin_->Info();
     }
@@ -1897,6 +1900,7 @@ const InfoPack &UnsupportedTrace::Info() {
     info.Begin();
     info << op_;
     info << arg_;
+    info << params_.size();
     for (auto i : params_) {
       info << i->Info();
     }

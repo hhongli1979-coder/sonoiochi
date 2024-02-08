@@ -387,6 +387,7 @@ class ListData : public ItemData {
  protected:
   virtual void SubInfo(InfoPack *info) {
     (*info) << size_t(tp_);
+    (*info) << listVar_.size();
     for (auto v : listVar_) {
       (*info) << v->Info();
     }
@@ -569,9 +570,11 @@ class DictData : public ItemData {
  protected:
   virtual void SubInfo(InfoPack *info) {
     (*info) << dt_;
+    (*info) << listK_.size();
     for (auto i : listK_) {
       (*info) << i->Info();
     }
+    (*info) << listV_.size();
     for (auto i : listV_) {
       (*info) << i->Info();
     }
@@ -1243,6 +1246,7 @@ class TensorData : public MetaTensorData {
     MetaTensorData::SubInfo(info);
     (*info) << is_forward_output_ << init_flag_ << graph_output_ << cast_dtype_ << base_shape_ptr_
             << size_t(compression_type_) << tensor_name_;
+    (*info) << quant_params_.size();
     for (auto qp : quant_params_) {
       (*info) << qp;
     }
@@ -1583,9 +1587,11 @@ class PrimitiveData : public ItemData {
 
  protected:
   virtual void SubInfo(InfoPack *info) {
+    (*info) << listK_.size();
     for (auto item : listK_) {
       (*info) << item->Info();
     }
+    (*info) << listV_.size();
     for (auto item : listV_) {
       (*info) << item->Info();
     }
@@ -1661,9 +1667,11 @@ class CellData : public ItemData {
 
  protected:
   virtual void SubInfo(InfoPack *info) {
+    (*info) << listK_.size();
     for (auto item : listK_) {
       (*info) << item->Info();
     }
+    (*info) << listV_.size();
     for (auto item : listV_) {
       (*info) << item->Info();
     }

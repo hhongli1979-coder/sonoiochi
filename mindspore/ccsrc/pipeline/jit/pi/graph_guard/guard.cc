@@ -186,7 +186,7 @@ void OptGuard::UpdateGuardList(GuardItemPtr item) {
 bool OptGuard::Check(const PyFrameObject *frame, bool print, std::map<size_t, PyObject *> *cache,
                      std::map<size_t, bool> *success, std::map<size_t, bool> *fail, bool perf) {
   // filter failure case
-  if (fail != nullptr) {
+  if (fail != nullptr && fail->size() > 0) {
     for (auto item : guardMap_) {
       if (fail->find(item.first) != fail->end()) {
         return false;
@@ -196,7 +196,7 @@ bool OptGuard::Check(const PyFrameObject *frame, bool print, std::map<size_t, Py
   std::vector<GuardItemPtr> list;
   list.reserve(guardList_.size());
   // filter success case
-  if (success != nullptr) {
+  if (success != nullptr && success->size() > 0) {
     for (auto item : guardList_) {
       if (success->find(item->Info().Id()) == success->end()) {
         list.push_back(item);
@@ -283,6 +283,7 @@ const InfoPack &OptGuard::Info() {
   if (info_ == nullptr) {
     InfoPack info;
     info.Begin();
+    info << guardList_.size();
     for (auto &item : guardList_) {
       info << item->Info();
     }

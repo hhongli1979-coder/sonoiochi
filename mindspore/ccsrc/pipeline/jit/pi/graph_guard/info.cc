@@ -340,9 +340,9 @@ InfoPack &InfoPack::operator<<(const std::vector<PyObject *> &vv) {
 }
 
 InfoPack &InfoPack::operator<<(const InfoPack &v) {
-  AllocIfNeed(v.ptr_ + sizeof(kSepFlag));
-  memcpy(buf_.get() + ptr_, v.buf_.get(), v.ptr_);
-  ptr_ += v.ptr_;
+  size_t id = v.Id();
+  ALLOC2_IF_NEED(id, kSepFlag);
+  ASSIGN_VALUE(id);
   ASSIGN_BYTE(kSepFlag);
   return *this;
 }
