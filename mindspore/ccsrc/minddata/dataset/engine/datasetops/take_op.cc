@@ -52,6 +52,7 @@ Status TakeOp::CommonGetNextRow(TensorRow *row, bool is_pull_mode) {
       eoe_received = true;
     } else {
       take_count_++;
+      MS_LOG(ERROR) << "take_count_ " << take_count_;
       return Status::OK();
     }
   }
@@ -63,10 +64,12 @@ Status TakeOp::CommonGetNextRow(TensorRow *row, bool is_pull_mode) {
       } else {
         RETURN_IF_NOT_OK(child_[0]->GetNextRowPullMode(row));
       }
+      MS_LOG(ERROR) << "exhaust take_count_ " << take_count_;
     }
     eoe_received = true;
   }
   if (eoe_received) {
+    MS_LOG(ERROR) << "eoe_received " << eoe_received;
     UpdateRepeatAndEpochCounter();
     take_count_ = 0;
   }

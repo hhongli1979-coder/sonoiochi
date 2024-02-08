@@ -70,6 +70,9 @@ class AGNewsNode : public NonMappableSourceNode {
   int32_t NumShards() const { return num_shards_; }
   int32_t ShardId() const { return shard_id_; }
 
+  /// \brief Sample setter
+  void SetNumSamples(int64_t num_samples) override { num_samples_ = num_samples; }
+
   /// \brief Base-class override for GetDatasetSize.
   /// \param[in] size_getter Shared pointer to DatasetSizeGetter.
   /// \param[in] estimate This is only supported by some of the ops and it's used to speed up the process of getting

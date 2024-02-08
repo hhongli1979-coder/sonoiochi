@@ -202,7 +202,9 @@ Status GeneratorOp::operator()() {
   // Handshake with TaskManager to synchronize thread creation
   TaskManager::FindMe()->Post();
   RETURN_IF_NOT_OK(wp_.Register(tree_->AllTasks()));
+  MS_LOG(ERROR) << "num_rows_ " << num_rows_;
   num_rows_sampled_ = sampler_ ? sampler_->CalculateNumSamples(num_rows_) : num_rows_;
+  MS_LOG(ERROR) << "num_rows_sampled_ " << num_rows_sampled_;
   RETURN_IF_NOT_OK(Init());
 
   bool eof = false;
@@ -219,6 +221,11 @@ Status GeneratorOp::operator()() {
                             "[Internal ERROR] Python Interpreter is finalized");
       }
       try {
+        // early stop
+        if (generator_counter_ == num_rows_) {
+          PyErr_SetString(PyExc_StopIteration, "early stop");
+          throw(py::error_already_set());
+        }
 #ifndef ENABLE_SECURITY
         auto start = ProfilingTime::GetCurMilliSecond();
 #endif

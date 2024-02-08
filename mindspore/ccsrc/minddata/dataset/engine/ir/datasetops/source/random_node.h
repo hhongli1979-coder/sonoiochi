@@ -98,6 +98,9 @@ class RandomNode : public NonMappableSourceNode {
   const std::mt19937 &RandGen() const { return rand_gen_; }
   const std::unique_ptr<DataSchema> &GetDataSchema() const { return data_schema_; }
 
+  /// \brief Sample setter
+  void SetNumSamples(int64_t num_samples) override { total_rows_ = num_samples; }
+
   /// \brief RandomDataset by itself is a non-mappable dataset that does not support sampling.
   ///     However, if a cache operator is injected at some other place higher in the tree, that cache can
   ///     inherit this sampler from the leaf, providing sampling support from the caching layer.

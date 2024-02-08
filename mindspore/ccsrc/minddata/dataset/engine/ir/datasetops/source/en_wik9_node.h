@@ -85,6 +85,9 @@ class EnWik9Node : public NonMappableSourceNode {
   /// \return The number of samples.
   int32_t NumSamples() const { return num_samples_; }
 
+  /// \brief Sample setter
+  void SetNumSamples(int64_t num_samples) override { num_samples_ = num_samples; }
+
   // \brief Getter functions.
   /// \return The number of shards.
   int32_t NumShards() const { return num_shards_; }

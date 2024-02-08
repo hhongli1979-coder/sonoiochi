@@ -53,6 +53,10 @@ class PreBuiltSamplerObj : public SamplerObj {
 
   Status to_json(nlohmann::json *const out_json) override;
 
+  std::shared_ptr<mindrecord::ShardOperator> MRSampler() { return sp_minddataset_; }
+
+  std::shared_ptr<SamplerRT> Sampler() { return sp_; }
+
  private:
   std::shared_ptr<SamplerRT> sp_;
 #ifndef ENABLE_ANDROID

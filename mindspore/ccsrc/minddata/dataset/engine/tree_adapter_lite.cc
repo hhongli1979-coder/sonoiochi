@@ -27,6 +27,7 @@
 #include "minddata/dataset/engine/opt/pre/getter_pass.h"
 #include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
 #include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
+#include "minddata/dataset/engine/opt/pre/take_pass.h"
 
 namespace mindspore {
 namespace dataset {
@@ -98,6 +99,7 @@ Status TreeAdapterLite::PrePass(std::shared_ptr<DatasetNode> ir) {
   MS_LOG(INFO) << "Prepare PrePass loops.";
   (void)actions.emplace_back(std::make_unique<InputValidationPass>());
   (void)actions.emplace_back(std::make_unique<NodeRemovalPass>());
+  (void)actions.emplace_back(std::make_unique<TakePass>());
   (void)actions.emplace_back(std::make_unique<EpochCtrlPass>());
   if (usage_ == kDeGetter) {
     (void)actions.emplace_back(std::make_unique<GetterPass>());

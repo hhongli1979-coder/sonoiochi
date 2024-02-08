@@ -82,6 +82,9 @@ class WikiTextNode : public NonMappableSourceNode {
   /// \return NumSamples of the node.
   int32_t NumShards() const { return num_shards_; }
 
+  /// \brief Sample setter
+  void SetNumSamples(int64_t num_samples) override { num_samples_ = num_samples; }
+
   /// \brief Get the shard id of node.
   /// \return Shard_id of the node.
   int32_t ShardId() const { return shard_id_; }

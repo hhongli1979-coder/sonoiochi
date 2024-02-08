@@ -37,6 +37,7 @@
 #include "minddata/dataset/engine/opt/pre/input_validation_pass.h"
 #include "minddata/dataset/engine/opt/pre/node_removal_pass.h"
 #include "minddata/dataset/engine/opt/pre/skip_pushdown_pass.h"
+#include "minddata/dataset/engine/opt/pre/take_pass.h"
 #include "minddata/dataset/engine/perf/info_collector.h"
 
 namespace mindspore {
@@ -67,6 +68,7 @@ Status TreeAdapter::PrePass(const std::shared_ptr<DatasetNode> &ir) {
     }
   }
   (void)actions.emplace_back(std::make_unique<NodeRemovalPass>());
+  (void)actions.emplace_back(std::make_unique<TakePass>());
   (void)actions.emplace_back(std::make_unique<EpochCtrlPass>());
   if (usage_ == kDeGetter) {
     (void)actions.emplace_back(std::make_unique<GetterPass>());
