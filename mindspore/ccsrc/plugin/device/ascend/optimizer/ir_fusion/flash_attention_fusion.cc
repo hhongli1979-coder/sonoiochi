@@ -15,6 +15,8 @@
  */
 #define USE_DEPRECATED_API
 #include "plugin/device/ascend/optimizer/ir_fusion/flash_attention_fusion.h"
+#include <cstdlib>
+#include <string>
 #include <memory>
 #include "plugin/device/ascend/optimizer/common/gllo_utils.h"
 #include "ops/op_utils.h"
@@ -297,6 +299,12 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNode(const FuncGraphPtr &func
 
 const AnfNodePtr FlashAttentionFusion::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                const EquivPtr &equiv) const {
+  const char *isInference = getenv("ASCEND_ATTENTION_MODEL_MODE");
+  if ((isInference == nullptr) || (strcmp(isInference, "inference_mode") != RET_OK)) {
+    MS_LOG(ERROR) << "Currently, model not running in inference mode, can't do FlashAttention fusion.";
+    return nullptr;
+  }
+
   MS_LOG(INFO) << "Do FlashAttention fusion.";
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     MS_LOG(ERROR) << "Function graph, node or equiv is nullptr.";
