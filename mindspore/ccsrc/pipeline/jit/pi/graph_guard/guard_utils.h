@@ -52,11 +52,14 @@ class GuardItem {
   virtual GIType GetType() { return type_; }
   virtual bool MatchDynamicShape(std::shared_ptr<GuardItem> other) { return false; }
   virtual PyObject *ApplyDynamicShape(PyObject *obj) { return nullptr; }
+  virtual void GetCheckInfo(int *match, int *mismatch);
 
  protected:
   TracePtr var_;
   GIType type_;
   InfoPackPtr info_;
+  int match_;
+  int mismatch_;
 };
 using GuardItemPtr = std::shared_ptr<GuardItem>;
 

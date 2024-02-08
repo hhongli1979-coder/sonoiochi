@@ -205,7 +205,12 @@ bool OptGuard::Check(const PyFrameObject *frame, bool print, std::map<size_t, Py
   } else {
     list = guardList_;
   }
-  list = OptStrategy::MakeGuardItemListStrategyByFrame(frame, list);
+  if (list.size() > 2) {
+    auto first = list[0];
+    list.erase(list.begin());
+    list = OptStrategy::MakeGuardItemListStrategyByFrame(frame, list);
+    list.insert(list.begin(), first);
+  }
   for (size_t i = 0; i < list.size(); ++i) {
     GuardItemPtr item = list[i];
     if (perf) {
@@ -286,6 +291,35 @@ const InfoPack &OptGuard::Info() {
     info_->Update();
   }
   return *info_;
+}
+
+void OptGuard::AddParameterTypeCheck(const PyFrameObject *f) {
+  int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
+  params_type_.clear();
+  for (int i = 0; i < argc; ++i) {
+    params_type_.push_back(Py_TYPE(f->f_localsplus[i]));
+  }
+}
+
+void OptGuard::CheckParameterType(const PyFrameObject *f, int *match, int *mismatch) {
+  int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount, im = 0, imm = 0;
+  for (int i = 0; i < argc; ++i) {
+    if (params_type_.size() > (size_t)i) {
+      if (params_type_[i] == Py_TYPE(f->f_localsplus[i])) {
+        im++;
+      } else {
+        imm++;
+      }
+    } else {
+      imm++;
+    }
+  }
+  if (match != nullptr) {
+    *match = im;
+  }
+  if (mismatch != nullptr) {
+    *mismatch = imm;
+  }
 }
 
 static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<std::string, bool> &config) {

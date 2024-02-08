@@ -85,6 +85,8 @@ class OptGuard {
 
   std::string ToString() const;
   virtual const InfoPack &Info();
+  virtual void AddParameterTypeCheck(const PyFrameObject *f);
+  virtual void CheckParameterType(const PyFrameObject *f, int *match, int *mismatch);
 
  protected:
   void UpdateGuardList(GuardItemPtr item);
@@ -93,6 +95,7 @@ class OptGuard {
   std::stack<GuardCheckPoint> guardStack_;
   std::map<std::string, bool> config_;
   InfoPackPtr info_;
+  std::vector<PyTypeObject *> params_type_;
 };
 using OptGuardPtr = std::shared_ptr<OptGuard>;
 
