@@ -67,6 +67,7 @@ class CodeTraceAnalyzer:
                 raise ValueError(f"{fn} must be a Function")
             self.extra_fns.append(fn)
 
+
     def analyze(self):
         """Start to analyze the code trace accuracy and return the accuracy."""
         if self.analyzed:
