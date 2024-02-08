@@ -86,10 +86,16 @@ IMPLEMT_COMMON_INFERFUNC(CoalesceInferShape) {
   new_dims.push_back(x_indices_shape.GetDim(0));
   new_dims.push_back(ge::UNKNOWN_DIM);
   y_indices_desc.SetShape(Shape(new_dims));
+  std::vector<std::pair<int64_t, int64_t>> y_indices_range;
+  y_indices_desc.GetShapeRange(y_indices_range);
+  y_indices_desc.SetShapeRange(y_indices_range);
   y_indices_desc.SetDataType(x_indices_type);
   (void)op.UpdateOutputDesc("y_indices", y_indices_desc);
   new_dims.clear();
   new_dims.push_back(ge::UNKNOWN_DIM);
+  std::vector<std::pair<int64_t, int64_t>> y_values_range;
+  y_values_desc.GetShapeRange(y_values_range);
+  y_values_desc.SetShapeRange(y_values_range);
   y_values_desc.SetShape(Shape(new_dims));
   y_values_desc.SetDataType(x_values_type);
   (void)op.UpdateOutputDesc("y_values", y_values_desc);
