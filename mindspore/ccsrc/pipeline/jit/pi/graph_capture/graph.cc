@@ -193,6 +193,10 @@ static bool PrepareTraceParam(ValueNode *node, TraceVector *tv, int depth, int m
 static bool CheckDepth(int depth, int max_depth) { return depth < max_depth || max_depth == -1; }
 
 TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth) {
+  auto t = node->GetTrace();
+  if (t != nullptr) {
+    return t;
+  }
   if (!CheckDepth(depth, max_depth)) {
     MS_LOG(DEBUG) << "too deep trace for guard";
     return nullptr;
@@ -229,17 +233,21 @@ TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_d
       }
       break;
     case AbstractNode::Type::Param:
-      return std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
+      ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
+      break;
     case AbstractNode::Type::CellVar: /* fall-through */
     case AbstractNode::Type::FreeVar:
-      return std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
-    case AbstractNode::Type::Unbound:
+      ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
       break;
+    case AbstractNode::Type::Unbound:
     default:
       break;
   }
   if (ret == nullptr && !strict) {
     ret = std::make_shared<UnsupportedTrace>(obj, tv, opcode, oparg);
+  }
+  if (ret != nullptr) {
+    node->SetTrace(ret);
   }
   return ret;
 }
