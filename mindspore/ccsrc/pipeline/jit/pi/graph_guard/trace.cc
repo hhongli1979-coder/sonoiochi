@@ -820,6 +820,86 @@ static bool SupportCall(PyObject *func, const std::string &name) {
          (name.size() != 0 && PyDict_GetItemString(PyEval_GetBuiltins(), name.c_str()) == func);
 }
 
+ShapeVector GetShapeForStubTensor(PyObject *stubtensor);
+TypePtr GetDTypeForStubTensor(PyObject *stubtensor);
+
+static PyObject *CastToMsTensor(PyObject *input) {
+  if (py::isinstance<mindspore::tensor::Tensor>(input)) {
+    auto ptr = py::cast<mindspore::tensor::TensorPtr>(input);
+    if (ptr->is_adapter()) {
+      // convert adapter to mstensor
+      return py::cast(std::make_shared<mindspore::tensor::Tensor>(ptr->data_type(), ptr->shape())).inc_ref().ptr();
+    }
+  } else if (IsStubTensor(input)) {
+    auto tensor = py::cast<py::object>(input);
+    if (py::hasattr(tensor, "adapter_flag") && py::cast<bool>(py::getattr(tensor, "adapter_flag"))) {
+      // convert adapter to mstensor
+      return py::cast(std::make_shared<mindspore::tensor::Tensor>(GetDTypeForStubTensor(tensor.ptr())->type_id(),
+                                                                  GetShapeForStubTensor(tensor.ptr())))
+        .inc_ref()
+        .ptr();
+    }
+  } else if (PyList_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyList_Size(input); ++i) {
+      PyObject *item = PyList_GetItem(input, i);
+      PyList_SetItem(input, i, CastToMsTensor(item));
+    }
+  } else if (PyTuple_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(input); ++i) {
+      PyObject *item = PyTuple_GET_ITEM(input, i);
+      PyTuple_SET_ITEM(input, i, CastToMsTensor(item));
+      Py_XDECREF(item);
+    }
+  } else if (PyDict_CheckExact(input)) {
+    Py_ssize_t pos = 0;
+    PyObject *key, *val;
+    while (PyDict_Next(input, &pos, &key, &val)) {
+      PyDict_SetItem(input, key, CastToMsTensor(val));
+    }
+  }
+  Py_XINCREF(input);
+  return input;
+}
+
+static PyObject *CastToAdapterTensor(PyObject *input) {
+  if (py::isinstance<mindspore::tensor::Tensor>(input)) {
+    auto ptr = py::cast<mindspore::tensor::TensorPtr>(input);
+    if (!ptr->is_adapter()) {
+      // convert to adaptor tensor
+      auto tensor = std::make_shared<mindspore::tensor::Tensor>(ptr->data_type(), ptr->shape());
+      tensor->set_adapter_flag(true);
+      return py::cast(tensor).inc_ref().ptr();
+    }
+  } else if (IsStubTensor(input)) {
+    auto tensor = py::cast<py::object>(input);
+    if (!(py::hasattr(tensor, "adapter_flag") && py::cast<bool>(py::getattr(tensor, "adapter_flag")))) {
+      // convert to adapter tensor
+      auto ptr = std::make_shared<mindspore::tensor::Tensor>(GetDTypeForStubTensor(tensor.ptr())->type_id(),
+                                                             GetShapeForStubTensor(tensor.ptr()));
+      return py::cast(ptr).inc_ref().ptr();
+    }
+  } else if (PyList_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyList_Size(input); ++i) {
+      PyObject *item = PyList_GetItem(input, i);
+      PyList_SetItem(input, i, CastToAdapterTensor(item));
+    }
+  } else if (PyTuple_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(input); ++i) {
+      PyObject *item = PyTuple_GET_ITEM(input, i);
+      PyTuple_SET_ITEM(input, i, CastToAdapterTensor(item));
+      Py_XDECREF(item);
+    }
+  } else if (PyDict_CheckExact(input)) {
+    Py_ssize_t pos = 0;
+    PyObject *key, *val;
+    while (PyDict_Next(input, &pos, &key, &val)) {
+      PyDict_SetItem(input, key, CastToAdapterTensor(val));
+    }
+  }
+  Py_XINCREF(input);
+  return input;
+}
+
 static PyObject *DoCall(const std::vector<PyObject *> &params, int op, const std::string &name) {
   if (!Utils::IsCallOp(op) || params.size() < 1) {
     return nullptr;
@@ -831,7 +911,14 @@ static PyObject *DoCall(const std::vector<PyObject *> &params, int op, const std
     bool is_abstract = false;
     return inst->InferPrimitive(params[0], list, &is_abstract);
   }
-
+  std::string func_name = std::string(py::str(params[0]));
+  if (params.size() == 2) {
+    if (func_name.find("cast_to_ms_tensor") != std::string::npos) {
+      return CastToMsTensor(params[1]);
+    } else if (func_name.find("cast_to_adapter_tensor") != std::string::npos) {
+      return CastToAdapterTensor(params[1]);
+    }
+  }
   size_t nargs = (params.size() - 1);
   size_t kw_cnt = 0;
   switch (op) {

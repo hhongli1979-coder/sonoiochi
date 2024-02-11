@@ -398,7 +398,7 @@ PyObject *InferEngine::InferPrimitive(PyObject *primitive, const std::vector<PyO
   return nullptr;
 }
 
-static ShapeVector GetShapeForStubTensor(PyObject *stubtensor) {
+ShapeVector GetShapeForStubTensor(PyObject *stubtensor) {
   ShapeVector shape;
   auto stub = PyObject_GetAttrString(stubtensor, "stub");
   if (stub != nullptr && stub != Py_None) {
@@ -418,7 +418,7 @@ static ShapeVector GetShapeForStubTensor(PyObject *stubtensor) {
   return shape;
 }
 
-static TypePtr GetDTypeForStubTensor(PyObject *stubtensor) {
+TypePtr GetDTypeForStubTensor(PyObject *stubtensor) {
   TypePtr dtype;
   auto stub = PyObject_GetAttrString(stubtensor, "stub");
   if (stub != nullptr && stub != Py_None) {
