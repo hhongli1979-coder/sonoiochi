@@ -24,7 +24,6 @@
 #include <utility>
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pi/graph_capture/abstract_object.h"
-#include "pipeline/jit/pi/graph_guard/trace.h"
 #include "pipeline/jit/pi/utils/utils.h"
 
 namespace mindspore {
@@ -103,8 +102,7 @@ class ValueNode : public InstrNode {
         inputs_(inputs),
         attr_(false),
         subscr_(false),
-        is_constant_(false),
-        trace_(nullptr) {}
+        is_constant_(false) {}
   virtual ~ValueNode() {}
 
   std::vector<ValueNode *> &getInputs() { return inputs_; }
@@ -133,9 +131,6 @@ class ValueNode : public InstrNode {
   bool is_constant() const { return is_constant_; }
   void set_is_constant(bool constant) { is_constant_ = constant; }
 
-  void SetTrace(TracePtr trace) { trace_ = trace; }
-  TracePtr GetTrace() { return trace_; }
-
  protected:
   ValueNode(Type type, AObject *vobj, int opcode, int oparg, const std::vector<ValueNode *> &inputs = {})
       : InstrNode(type, opcode, oparg),
@@ -153,7 +148,6 @@ class ValueNode : public InstrNode {
   bool subscr_;                               // track store subscr not implement, marked as modified
   bool is_constant_;                          // constant results, maybe not const object
   std::optional<ValueNode *> parent_;         // recode relationship between local and CallNode
-  TracePtr trace_;                            // trace info for current node
 };
 
 // simulate PyCellObject, oparg is index

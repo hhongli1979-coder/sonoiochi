@@ -509,12 +509,13 @@ void OptGuard::UpdateConfig(const std::map<std::string, bool> &config) {
   }
 }
 
-void OptGuard::Backup() { guardStack_.push(std::make_pair(guardList_, guardMap_)); }
+void OptGuard::Backup() { guardStack_.push(std::make_shared<OptCheckPoint>(guardList_, guardMap_, traceMap_)); }
 
 void OptGuard::Rollback() {
-  GuardCheckPoint point = guardStack_.top();
-  guardList_.swap(point.first);
-  guardMap_.swap(point.second);
+  OptCheckPointPtr point = guardStack_.top();
+  guardList_.swap(point->GetGuardList());
+  guardMap_.swap(point->GetGuardMap());
+  traceMap_.swap(point->GetTraceMap());
   guardStack_.pop();
 }
 
@@ -659,6 +660,17 @@ std::string OptGuard::ToString() const {
   }
   return s.str();
 }
+
+void OptGuard::CacheTrace(void *ptr, TracePtr trace) { traceMap_[ptr] = trace; }
+
+TracePtr OptGuard::GetTraceCache(void *ptr) {
+  auto iter = traceMap_.find(ptr);
+  if (iter != traceMap_.end()) {
+    return iter->second;
+  }
+  return nullptr;
+}
+void OptGuard::ClearTraceCache() { traceMap_.clear(); }
 
 }  // namespace pijit
 }  // namespace mindspore

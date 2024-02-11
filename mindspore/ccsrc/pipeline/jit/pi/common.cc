@@ -474,6 +474,8 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   (void)g->TraceRun(py::cast<py::list>(PackArgs(jcr->origin_frame_)[0]).cast<std::vector<py::object>>());
 
+  jcr->code->GetGuard()->ClearTraceCache();
+
   if (g->GetGraph()->IsBreakAtLoop() && !g->GetGraph()->RestoreLoopStatus()) {
     jcr->stat = JitCompileResults::NEVER_COMPILE;
     AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
