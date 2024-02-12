@@ -625,5 +625,25 @@ std::string OptGuard::ToString() const {
   return s.str();
 }
 
+OptGuardPtr OptGuard::Optimize() {
+  bool need_update = false;
+  for (size_t i = 0; i < guardList_.size(); ++i) {
+    auto old_item = guardList_[i];
+    auto new_item = old_item->Optimize();
+    if (new_item != nullptr) {
+      guardList_[i] = new_item;
+      guardMap_.erase(old_item->Info().Id());
+      guardMap_[new_item->Info().Id()] = new_item;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
+}
 }  // namespace pijit
 }  // namespace mindspore

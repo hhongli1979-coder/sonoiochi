@@ -43,7 +43,7 @@ using GuardItemVector = std::vector<GuardItemPtr>;
 using GuardItemMap = std::map<size_t, GuardItemPtr>;
 using GuardCheckPoint = std::pair<GuardItemVector, GuardItemMap>;
 
-class OptGuard {
+class OptGuard : public std::enable_shared_from_this<OptGuard> {
  public:
   OptGuard();
   explicit OptGuard(const std::map<std::string, bool> &config);
@@ -85,6 +85,8 @@ class OptGuard {
 
   std::string ToString() const;
   virtual const InfoPack &Info();
+
+  virtual std::shared_ptr<OptGuard> Optimize();
 
  protected:
   void UpdateGuardList(GuardItemPtr item);
