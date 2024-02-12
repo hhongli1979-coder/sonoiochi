@@ -38,7 +38,7 @@ typedef enum _GIType {
   GTRepr,
 } GIType;
 
-class GuardItem {
+class GuardItem : public std::enable_shared_from_this<GuardItem> {
  public:
   explicit GuardItem(TracePtr var);
   virtual ~GuardItem() = default;
@@ -53,6 +53,7 @@ class GuardItem {
   virtual bool MatchDynamicShape(std::shared_ptr<GuardItem> other) { return false; }
   virtual PyObject *ApplyDynamicShape(PyObject *obj) { return nullptr; }
   virtual void GetCheckInfo(int *match, int *mismatch);
+  virtual std::shared_ptr<GuardItem> Optimize();
 
  protected:
   TracePtr var_;

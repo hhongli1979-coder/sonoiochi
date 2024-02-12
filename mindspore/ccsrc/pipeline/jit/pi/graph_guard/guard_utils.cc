@@ -1819,6 +1819,18 @@ void GuardItem::GetCheckInfo(int *match, int *mismatch) {
   }
 }
 
+GuardItemPtr GuardItem::Optimize() {
+  auto trace = var_->Optimize();
+  if (trace != nullptr) {
+    var_ = trace;
+    info_ = nullptr;
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
+}
+
 TracePtr GuardItem::GetTrace() { return var_; }
 
 bool GuardItem::operator==(const GuardItem &obj) const { return type_ == obj.type_ && *var_ == *(obj.var_); }

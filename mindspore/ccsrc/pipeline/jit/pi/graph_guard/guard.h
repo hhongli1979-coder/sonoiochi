@@ -57,7 +57,7 @@ class OptCheckPoint {
 };
 using OptCheckPointPtr = std::shared_ptr<OptCheckPoint>;
 
-class OptGuard {
+class OptGuard : public std::enable_shared_from_this<OptGuard> {
  public:
   OptGuard();
   explicit OptGuard(const std::map<std::string, bool> &config);
@@ -105,6 +105,8 @@ class OptGuard {
   virtual void CacheTrace(void *ptr, TracePtr trace);
   virtual TracePtr GetTraceCache(void *ptr);
   virtual void ClearTraceCache();
+
+  virtual std::shared_ptr<OptGuard> Optimize();
 
  protected:
   void UpdateGuardList(GuardItemPtr item);

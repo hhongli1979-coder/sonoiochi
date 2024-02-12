@@ -826,6 +826,11 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     GraphCompile(c, f);
   }
 
+  auto guard = c->code->GetGuard()->Optimize();
+  if (guard != nullptr) {
+    c->code->SetGuard(guard);
+  }
+
   CollectTraceBack(c, c->code->GetPythonCode(), c->code->GetNativeFunc() != nullptr);
 
   if (c->conf->GetBoolConfig(GraphJitConfig::kPrintAfterAll)) {

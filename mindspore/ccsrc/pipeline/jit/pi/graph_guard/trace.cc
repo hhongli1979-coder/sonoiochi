@@ -401,6 +401,8 @@ const InfoPack &RootTrace::Info() {
   return *info_;
 }
 
+TracePtr RootTrace::Optimize() { return nullptr; }
+
 bool RootTrace::operator==(const Trace &trace) {
   bool ret = false;
   if (Trace::operator==(trace)) {
@@ -489,6 +491,32 @@ const InfoPack &ItemTrace::Info() {
   return *info_;
 }
 
+TracePtr ItemTrace::Optimize() {
+  bool need_update = false;
+  if (origin_ != nullptr) {
+    auto new_origin = origin_->Optimize();
+    if (new_origin != nullptr) {
+      need_update = true;
+      origin_ = new_origin;
+    }
+  }
+  if (item_ != nullptr) {
+    auto new_item = item_->Optimize();
+    if (new_item != nullptr) {
+      need_update = true;
+      item_ = new_item;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
+}
+
 bool ItemTrace::operator==(const Trace &trace) {
   if (Trace::operator==(trace)) {
     const ItemTrace &t = (const ItemTrace &)trace;
@@ -572,6 +600,25 @@ const InfoPack &AttrTrace::Info() {
   return *info_;
 }
 
+TracePtr AttrTrace::Optimize() {
+  bool need_update = false;
+  if (origin_ != nullptr) {
+    auto new_origin = origin_->Optimize();
+    if (new_origin != nullptr) {
+      origin_ = new_origin;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
+}
+
 bool AttrTrace::operator==(const Trace &trace) {
   if (Trace::operator==(trace)) {
     const AttrTrace &t = (const AttrTrace &)trace;
@@ -641,6 +688,8 @@ const InfoPack &ConstTrace::Info() {
   }
   return *info_;
 }
+
+TracePtr ConstTrace::Optimize() { return nullptr; }
 
 bool ConstTrace::operator==(const Trace &trace) {
   if (Trace::operator==(trace)) {
@@ -715,6 +764,25 @@ const InfoPack &TypeTrace::Info() {
     info_->Update();
   }
   return *info_;
+}
+
+TracePtr TypeTrace::Optimize() {
+  bool need_update = false;
+  if (origin_ != nullptr) {
+    auto new_origin = origin_->Optimize();
+    if (new_origin != nullptr) {
+      origin_ = new_origin;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
 }
 
 bool TypeTrace::operator==(const Trace &trace) {
@@ -1772,6 +1840,38 @@ const InfoPack &OpTrace::Info() {
   return *info_;
 }
 
+TracePtr OpTrace::Optimize() {
+  bool need_update = false;
+  if (opcode_ == CALL_FUNCTION && params_.size() > 1 && params_[1]->GetTraceType() == TraceType::Operation &&
+      ((OpTrace *)(params_[1].get()))->params_.size() > 1) {
+    if ((name_ == "cast_to_ms_tensor" && ((OpTrace *)(params_[1].get()))->name_ == "cast_to_adapter_tensor") ||
+        (name_ == "cast_to_adapter_tensor" && ((OpTrace *)(params_[1].get()))->name_ == "cast_to_ms_tensor")) {
+      auto ret = ((OpTrace *)(params_[1].get()))->params_[1];
+      auto new_ret = ret->Optimize();
+      if (new_ret != nullptr) {
+        return new_ret;
+      } else {
+        return ret;
+      }
+    }
+  }
+  for (size_t i = 0; i < params_.size(); ++i) {
+    auto item = params_[i]->Optimize();
+    if (item != nullptr) {
+      params_[i] = item;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
+}
+
 bool OpTrace::operator==(const Trace &trace) {
   bool ret = false;
   if (Trace::operator==(trace)) {
@@ -1906,6 +2006,8 @@ const InfoPack &CustomizedTrace::Info() {
   return *info_;
 }
 
+TracePtr CustomizedTrace::Optimize() { return nullptr; }
+
 UnsupportedTrace::UnsupportedTrace(PyObject *obj, TraceVector params, int op, int arg)
     : Trace(obj, nullptr), params_(params), op_(op), arg_(arg) {
   curType_ = TraceType::Unsupported;
@@ -1997,6 +2099,8 @@ const InfoPack &UnsupportedTrace::Info() {
   }
   return *info_;
 }
+
+TracePtr UnsupportedTrace::Optimize() { return nullptr; }
 
 TraceVector UnsupportedTrace::GetParams() { return params_; }
 
