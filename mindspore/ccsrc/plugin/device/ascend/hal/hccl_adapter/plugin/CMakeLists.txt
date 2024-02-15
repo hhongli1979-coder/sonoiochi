@@ -5,8 +5,7 @@ add_dependencies(hccl_plugin graph)
 set(HCCL_RPATH ${ASCEND_RPATH})
 set(HCCL_RPATH ${HCCL_RPATH}:/usr/local/Ascend/nnae/latest/lib64/plugin/opskernel)
 set(HCCL_RPATH ${HCCL_RPATH}:/usr/local/Ascend/ascend-toolkit/latest/lib64/plugin/opskernel)
-set(HCCL_RPATH ${HCCL_RPATH}:/usr/local/Ascend/latest_c63/x86_64-linux/lib64/plugin/opskernel)
-set(HCCL_RPATH ${HCCL_RPATH}:/usr/local/Ascend/latest_c63/x86_64-linux/lib64)
+set(HCCL_RPATH ${HCCL_RPATH}:/usr/local/Ascend/latest/lib64/plugin/opskernel)
 
 set_target_properties(hccl_plugin PROPERTIES INSTALL_RPATH ${HCCL_RPATH})
 

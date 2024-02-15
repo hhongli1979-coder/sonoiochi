@@ -1,4 +1,5 @@
 include(CMakePackageConfigHelpers)
+
 set(RUNTIME_PKG_NAME ${PKG_NAME_PREFIX}-${RUNTIME_COMPONENT_NAME})
 
 set(CONVERTER_ROOT_DIR ${RUNTIME_PKG_NAME}/tools/converter)
@@ -397,7 +398,7 @@ else()
 endif()
 
 if(PLATFORM_ARM64)
-        if(SUPPORT_NPU)
+    if(SUPPORT_NPU)
         install(FILES ${DDK_LIB_PATH}/libhiai.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${DDK_LIB_PATH}/libhiai_ir.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
