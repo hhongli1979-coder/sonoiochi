@@ -95,7 +95,10 @@ else()
         "ASCEND_RUN_MODE must be one of the following: ONBOARD or SIMULATOR"
     )
 endif()
-target_link_libraries(${ASCEND_TARGET} PUBLIC ascendcl)
+target_link_libraries(${ASCEND_TARGET} PUBLIC ascendcl ascend_native_impl_mid)
+#if (TARGET hccl_adapter_mid)
+#    target_link_libraries(${ASCEND_TARGET} PUBLIC hccl_adapter_mid)
+#endif()
 
 target_include_directories(${ASCEND_TARGET} PRIVATE
     ${_CMAKE_ASCEND_INSTALL_PATH}/acllib/include

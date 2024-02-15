@@ -1,5 +1,4 @@
 include(CMakePackageConfigHelpers)
-
 set(RUNTIME_PKG_NAME ${PKG_NAME_PREFIX}-${RUNTIME_COMPONENT_NAME})
 
 set(CONVERTER_ROOT_DIR ${RUNTIME_PKG_NAME}/tools/converter)
@@ -220,6 +219,38 @@ function(__install_ascend_ascendc)
             ${ASCENDC_OPP_DST_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
 endfunction()
 
+function(__install_ascend_native)
+        install(TARGETS ascend_native_plugin
+        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(TARGET ascend_native_kernels_impl)
+                install(TARGETS ascend_native_kernels_impl
+                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
+        if(TARGET ascend_native_mix)
+                install(TARGETS ascend_native_mix
+                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
+        if(TARGET ascend_native_vector)
+                install(TARGETS ascend_native_vector
+                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
+        if(TARGET ascend_native_ai)
+                install(TARGETS ascend_native_ai
+                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
+        if(TARGET tilingx)
+                install(TARGETS tilingx
+                DESTINATION ${RUNTIME_DESTINATION} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
+        if(TARGET hccl_adapter_mid)
+                install(FILES ${ompi_LIBPATH}/libmpi.so ${ompi_LIBPATH}/libmpi.so.40 ${ompi_LIBPATH}/libmpi.so.40.30.4
+                DESTINATION ${RUNTIME_LIB_DIR}
+                COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
+endfunction()
+
+
+
 # full mode will also package the files of lite_cv mode.
 if(MSLITE_MINDDATA_IMPLEMENT STREQUAL "full")
     # full header files
@@ -366,7 +397,7 @@ else()
 endif()
 
 if(PLATFORM_ARM64)
-    if(SUPPORT_NPU)
+        if(SUPPORT_NPU)
         install(FILES ${DDK_LIB_PATH}/libhiai.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
                 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${DDK_LIB_PATH}/libhiai_ir.so DESTINATION ${RUNTIME_DIR}/third_party/hiai_ddk/lib
@@ -417,34 +448,7 @@ if(PLATFORM_ARM64)
             __install_ascend_tbe_and_aicpu()
             __install_ascend_ascendc()
             if(MSLITE_ASCEND_TARGET)
-                install(TARGETS ascend_native_plugin
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                if(TARGET ascend_native_kernels_impl)
-                        install(TARGETS ascend_native_kernels_impl
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_native_mix)
-                        install(TARGETS ascend_native_mix
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_native_vector)
-                        install(TARGETS ascend_native_vector
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_native_ai)
-                        install(TARGETS ascend_native_ai
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_c_ai)
-                        install(TARGETS ascend_c_ai
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET tilingx)
-                        install(TARGETS tilingx
-                        DESTINATION ${RUNTIME_DESTINATION} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                install(TARGETS hccl_plugin
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                __install_ascend_native()
             endif()
         endif()
         if(MSLITE_GPU_BACKEND STREQUAL tensorrt)
@@ -900,34 +904,7 @@ else()
             __install_ascend_tbe_and_aicpu()
             __install_ascend_ascendc()
             if(MSLITE_ASCEND_TARGET)
-                install(TARGETS ascend_native_plugin
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                if(TARGET ascend_native_kernels_impl)
-                        install(TARGETS ascend_native_kernels_impl
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_native_mix)
-                        install(TARGETS ascend_native_mix
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_native_vector)
-                        install(TARGETS ascend_native_vector
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_native_ai)
-                        install(TARGETS ascend_native_ai
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET ascend_c_ai)
-                        install(TARGETS ascend_c_ai
-                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                if(TARGET tilingx)
-                        install(TARGETS tilingx
-                        DESTINATION ${RUNTIME_DESTINATION} COMPONENT ${RUNTIME_COMPONENT_NAME})
-                endif()
-                install(TARGETS hccl_plugin
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+                __install_ascend_native()
             endif()
         endif()
         if(MSLITE_GPU_BACKEND STREQUAL tensorrt)
