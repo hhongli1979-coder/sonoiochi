@@ -96,9 +96,6 @@ else()
     )
 endif()
 target_link_libraries(${ASCEND_TARGET} PUBLIC ascendcl ascend_native_impl_mid)
-#if (TARGET hccl_adapter_mid)
-#    target_link_libraries(${ASCEND_TARGET} PUBLIC hccl_adapter_mid)
-#endif()
 
 target_include_directories(${ASCEND_TARGET} PRIVATE
     ${_CMAKE_ASCEND_INSTALL_PATH}/acllib/include
