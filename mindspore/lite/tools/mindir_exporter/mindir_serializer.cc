@@ -20,6 +20,7 @@
 #include <fstream>
 #include <set>
 #include <algorithm>
+#include <map>
 #include "utils/crypto.h"
 #include "mindspore/ccsrc/include/common/debug/dump_proto.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
@@ -505,6 +506,52 @@ std::string MindIRSerializer::CreateExternalPath(const std::string &external_fil
   return external_local_path;
 }
 
+int MindIRSerializer::SplitParameter(mind_ir::TensorProto param_proto, int64_t *offset, int *index,
+                                     int64_t *parameter_size) {
+  std::string proto_name = param_proto.name();
+  auto para = GetFgParaAccordingToProtoName(proto_name);
+  if (para == nullptr) {
+    return RET_ERROR;
+  }
+  if (!para->has_default()) {
+    return RET_OK;
+  }
+  auto data = para->default_param()->cast<tensor::TensorPtr>();
+  int64_t data_length = static_cast<int64_t>(data->data().nbytes());
+  int64_t append_size = 0;
+  if (data_length % OFFSET != 0) {
+    append_size = OFFSET - (data_length % OFFSET);
+  }
+  std::string external_local = "data_" + std::to_string(*index);
+  *parameter_size += ((append_size + data_length) / PARA_ROUND);
+  // split individual weights exceeding 1G
+  if (*parameter_size > static_cast<int64_t>(TOTAL_SAVE)) {
+    (*index)++;
+    external_local = "data_" + std::to_string(*index);
+    data_fs_->close();
+    delete data_fs_;
+    auto ret = ChangeParaDataFile(external_local);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "change parameter data file failed.";
+      return ret;
+    }
+    *parameter_size = OFFSET / PARA_ROUND;
+  }
+  std::string external_local_data = model_name_ + "_variables/" + external_local;
+  *(param_proto.mutable_external_data()->mutable_location()) = external_local_data;
+  param_proto.mutable_external_data()->set_length(data_length);
+  param_proto.mutable_external_data()->set_offset(*offset);
+  MS_LOG(INFO) << proto_name << " data_length:" << data_length << " offset:" << *offset;
+  data_fs_->write(static_cast<const char *>(data->data_c()), data_length);
+  auto append_data = new char[append_size];
+  if (append_data == nullptr) {
+    return RET_NULL_PTR;
+  }
+  data_fs_->write(append_data, append_size);
+  *offset += (data_length + append_size);
+  delete[] append_data;
+  return RET_OK;
+}
 int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
   MS_LOG(DEBUG) << "Parameters in the net capacity exceeds 1G, save MindIR model and parameters separately.";
   int ret = CreateParameterDir();
@@ -535,47 +582,17 @@ int MindIRSerializer::SplitSave(const std::shared_ptr<ConverterPara> &param) {
     MS_LOG(ERROR) << "change parameter data file failed.";
     return ret;
   }
-
+  std::map<std::string, mind_ir::TensorProto> proto_map;
   for (auto &param_proto : *(model_proto_.mutable_graph()->mutable_parameter())) {
     std::string proto_name = param_proto.name();
-    auto para = GetFgParaAccordingToProtoName(proto_name);
-    if (para == nullptr) {
-      return RET_ERROR;
+    proto_map.insert({proto_name, param_proto});
+  }
+  for (const auto &proto : proto_map) {
+    ret = SplitParameter(proto.second, &offset, &index, &parameter_size);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << proto.first << " split failed";
+      return ret;
     }
-    if (!para->has_default()) {
-      continue;
-    }
-    auto data = para->default_param()->cast<tensor::TensorPtr>();
-    int64_t data_length = static_cast<int64_t>(data->data().nbytes());
-    int64_t append_size = 0;
-    if (data_length % OFFSET != 0) {
-      append_size = OFFSET - (data_length % OFFSET);
-    }
-    parameter_size += ((append_size + data_length) / PARA_ROUND);
-    if (parameter_size > static_cast<int64_t>(TOTAL_SAVE)) {
-      index++;
-      external_local = "data_" + std::to_string(index);
-      data_fs_->close();
-      delete data_fs_;
-      ret = ChangeParaDataFile(external_local);
-      if (ret != RET_OK) {
-        MS_LOG(ERROR) << "change parameter data file failed.";
-        return ret;
-      }
-      parameter_size = OFFSET / PARA_ROUND;
-    }
-    std::string external_local_data = model_name_ + "_variables/" + external_local;
-    *(param_proto.mutable_external_data()->mutable_location()) = external_local_data;
-    param_proto.mutable_external_data()->set_length(data_length);
-    param_proto.mutable_external_data()->set_offset(offset);
-    data_fs_->write(static_cast<const char *>(data->data_c()), data_length);
-    auto append_data = new char[append_size];
-    if (append_data == nullptr) {
-      return RET_NULL_PTR;
-    }
-    data_fs_->write(append_data, append_size);
-    offset += (data_length + append_size);
-    delete[] append_data;
   }
   std::string split_model_file_name = "";
 #ifdef _WIN32

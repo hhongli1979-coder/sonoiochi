@@ -71,6 +71,7 @@ class MindIRSerializer {
   int GetDataFile(const std::string &data_file_name, std::ofstream *fout, int64_t *parameter_size, int64_t *offset);
   std::string CreateExternalPath(const std::string &external_file);
   int HandlePrimAttr(FuncGraphPtr func_graph);
+  int SplitParameter(mind_ir::TensorProto param_proto, int64_t *offset, int *index, int64_t *parameter_size);
 
  private:
   std::string model_name_;
