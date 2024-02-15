@@ -34,7 +34,7 @@ using matmul_tiling::TPosition;
 
 namespace mindspore::ascend_native {
 void PrepareMatmul(void **tile_data_d, void **tile_data_h, int m, int n, int k, bool ta, bool tb, bool bias, bool bmm,
-                   void *stream, void *ctx) {
+                   void *stream) {
   int tile_size = tiling_size();
   *tile_data_h = malloc(tile_size);
   int row = m;
@@ -42,14 +42,14 @@ void PrepareMatmul(void **tile_data_d, void **tile_data_h, int m, int n, int k, 
   int deep = k;
   int core_num = (bmm) ? 1 : CUBE_CORE_NUM;
   buildTiling(core_num, row, col, deep, ta, tb, bias, *tile_data_h, tile_size);
-  *tile_data_d = ascend_native::MallocCopy(*tile_data_h, tile_size, ctx);
+  *tile_data_d = ascend_native::MallocCopy(*tile_data_h, tile_size);
 }
 
-void PrepareMatmulExtra(void **tile_data_d, MMExtra *tile_data_h, void *stream, void *ctx, uint32_t bmm_num,
-                        uint32_t lda, uint32_t ldb, uint32_t ldc) {
+void PrepareMatmulExtra(void **tile_data_d, MMExtra *tile_data_h, void *stream, uint32_t bmm_num, uint32_t lda,
+                        uint32_t ldb, uint32_t ldc) {
   int tile_size = sizeof(MMExtra);
   buildMMExtra(tile_data_h, bmm_num, lda, ldb, ldc);
-  *tile_data_d = ascend_native::MallocCopy(reinterpret_cast<void *>(tile_data_h), tile_size, ctx);
+  *tile_data_d = ascend_native::MallocCopy(reinterpret_cast<void *>(tile_data_h), tile_size);
 }
 
 int buildTiling(int blockDim, int M, int N, int K, bool transposeA, bool transposeB, bool isBias, void *tilingPtr) {

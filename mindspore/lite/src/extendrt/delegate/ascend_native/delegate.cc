@@ -28,6 +28,7 @@
 #include "extendrt/kernel/ascend_native/ascend_native_composite_kernel.h"
 #include "extendrt/delegate/ascend_native/ascend_native_impl/vector_core/copy_cast.h"
 #include "extendrt/delegate/ascend_native/ops/ascend_native_stub.h"
+#include "extendrt/delegate/ascend_native/ops/ascend_native_vsl.h"
 #include "extendrt/delegate/factory.h"
 #include "include/common/utils/convert_utils.h"
 #include "ops/encoder_layer.h"
@@ -39,6 +40,10 @@
 #include "ops/cast.h"
 #include "ops/tuple_get_item.h"
 #include "acl/acl.h"
+#include "src/common/common.h"
+#ifdef MS_ENABLE_ASCEND_DISTRIBUTION
+#include "extendrt/delegate/ascend_native/ascend_native_impl/hccl_adapter.h"
+#endif
 
 namespace mindspore {
 
@@ -100,11 +105,35 @@ static inline BaseOperatorPtr CreateOperatorByCNode(const CNodePtr &cnode) {
   return base_operator;
 }
 }  // namespace
+int AscendNativeDelegate::ParseTransformerProfile() {
+  auto transformer_context_it = config_infos_.find(lite::kTransformerSection);
+  if (transformer_context_it == config_infos_.end()) {
+    MS_LOG(INFO) << "do not have input ranges config.";
+    return RET_OK;
+  }
+  auto &transformer_context = transformer_context_it->second;
+  std::string optimize_transformer = ProfileParser::GetOption(transformer_context, lite::kOptimizeTransformer, "");
+  std::string pangu_sigma("pangu_sigma");
+  pangu_sigma_ = (optimize_transformer == pangu_sigma) ? true : false;
+  return RET_OK;
+}
+
+int AscendNativeDelegate::ParseMaskTensorName() {
+  auto mask_tensor_it = config_infos_.find(lite::kCopySection);
+  if (mask_tensor_it == config_infos_.end()) {
+    MS_LOG(INFO) << "do not have copy context config.";
+    return RET_OK;
+  }
+  auto &mask_tensor_context = mask_tensor_it->second;
+  mask_tensor_name_ = ProfileParser::GetOption(mask_tensor_context, lite::kMaskTensorName, "");
+  return RET_OK;
+}
 
 bool AscendNativeDelegate::IsSupport(const CNodePtr &cnode) {
   bool ret = false;
   auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
-  std::set<std::string> ops = {ops::kNameEncoderLayer, ops::kNameMatMulFusion};
+  std::set<std::string> ops = {ops::kNameEncoderLayer, ops::kNameMatMulFusion, ops::kNameAscendNativeVsl,
+                               ops::kNameTupleGetItem};
 
   if (ops.find(prim->name()) != ops.end()) {
     if (prim->name() == ops::kNameMatMulFusion) {
@@ -134,15 +163,88 @@ bool AscendNativeDelegate::IsSupport(const CNodePtr &cnode) {
 void AscendNativeDelegate::Init() {
   if (!init_delegate_) {
     ascend_native::InitAcl();
+#ifdef MS_ENABLE_ASCEND_DISTRIBUTION
+    auto &hccl = HcclAdapter::GetInstance();
+    auto res = hccl.HcclInit();
+    if (res != HCCL_SUCCESS) {
+      MS_LOG(ERROR) << " hccl init failed";
+      return;
+    }
+    auto device_info = context_->MutableDeviceInfo().front();
+    auto ascend_info = reinterpret_cast<AscendDeviceInfo *>(device_info.get());
+    ascend_info->SetRankID(hccl.get_rank());
+    ascend_info->SetDeviceID(hccl.get_device());
+#endif
     init_delegate_ = true;
+    auto ret = ParseTransformerProfile();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Parse transformer failed.";
+    }
+    ret = ParseMaskTensorName();
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Parse mask tensor name failed.";
+    }
   }
 }
 
+int AscendNativeDelegate::AddVsl(const std::shared_ptr<FuncGraph> &graph) {
+  auto kernel_name = std::string("vsl_compress_kernel");
+  auto prim = std::make_shared<ops::AscendNativeVsl>();
+  if (prim == nullptr) {
+    MS_LOG(ERROR) << "NewValueNode is nullptr";
+    return lite::RET_ERROR;
+  }
+  PrimitivePtr prim_c = prim->GetPrim();
+  MS_ASSERT(prim_c != nullptr);
+  int pos_ids_idx = graph->get_inputs().size() - Num3;
+  int batch_valid_len_idx = graph->get_inputs().size() - Num1;
+  auto vsl_node = graph->NewCNode(prim_c, {graph->get_inputs()[batch_valid_len_idx], graph->get_inputs()[pos_ids_idx]});
+  MS_ASSERT(vsl_node != nullptr);
+  AbstractBasePtrList abstract_list;
+  auto input_shape = mindspore::BaseShapeToShape(graph->get_inputs()[0]->Shape());
+  MS_ASSERT(input_shape != nullptr);
+  int batch = input_shape[0];
+  int seq = input_shape[1];
+  ShapeArray shape = {{batch}, {batch}, {batch, seq}, {batch, seq}, {batch}, {2}};
+  auto type_ptr = TypeIdToType(kNumberTypeInt32);
+  for (int i = 0; i < out_num_vsl_; i++) {
+    auto abstract_tensor = std::make_shared<abstract::AbstractTensor>(type_ptr, shape[i]);
+    abstract_list.emplace_back(abstract_tensor);
+  }
+  auto abstract_tuple = std::make_shared<abstract::AbstractTuple>(abstract_list);
+  if (abstract_tuple == nullptr) {
+    MS_LOG(ERROR) << "create abstract_tuple failed";
+    return lite::RET_ERROR;
+  }
+  vsl_node->set_abstract(abstract_tuple);
+  vsl_node->set_fullname_with_scope(kernel_name);
+  for (int i = 0; i < out_num_vsl_; i++) {
+    auto encoder = graph->get_return()->inputs()[1]->cast<CNodePtr>();
+    auto get_item = helper_->CreateGetItem(vsl_node, i, encoder);
+    MS_ASSERT(get_item != nullptr);
+    while (encoder != nullptr) {
+      encoder->add_input(get_item);
+      auto encoder_node = encoder->inputs()[1];
+      if (encoder_node->isa<CNode>() && GetCNodePrimitive(encoder_node)->name() == ops::kNameEncoderLayer) {
+        encoder = encoder_node->cast<CNodePtr>();
+      } else {
+        encoder = nullptr;
+      }
+    }
+  }
+  return lite::RET_OK;
+}
 void AscendNativeDelegate::ReplaceNodes(const std::shared_ptr<FuncGraph> &graph) {
   Init();
+  helper_ = std::make_shared<SubGraphHelper>(graph);
+  if (pangu_sigma_) {
+    auto ret = AddVsl(graph);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "AddVsl failed";
+    }
+  }
   auto nodes = TopoSort(graph->get_return());
   // for all the nodes in the graph, call the delegate isDelegateNode and CreateKernel interface to create kernels
-  helper_ = std::make_shared<SubGraphHelper>(graph);
   for (auto &node : nodes) {
     if (!node->isa<CNode>()) {
       continue;
@@ -241,22 +343,18 @@ void AscendNativeDelegate::CopyTensors(InferTensor *t_src, InferTensor *t_dst, c
   auto elem = t_src->Size();
   bool t_is_float = (t_src->data_type() == kNumberTypeFloat || t_src->data_type() == kNumberTypeFloat32);
   if (t_is_float) {
-    ascend_native::CopyHostFp32ToDeviceFp16(t_src->data(), &dst, elem, const_cast<void *>(stream),
-                                            const_cast<void *>(acl_ctx));
+    ascend_native::CopyHostFp32ToDeviceFp16(t_src->data(), &dst, elem, const_cast<void *>(stream));
   } else {
     int elem_size = mindspore::lite::DataTypeSize(t_src->data_type());
     switch (elem_size) {
       case Num4:
-        ascend_native::CopyHostFp32ToDeviceFp32(t_src->data(), &dst, elem, const_cast<void *>(stream),
-                                                const_cast<void *>(acl_ctx));
+        ascend_native::CopyHostFp32ToDeviceFp32(t_src->data(), &dst, elem, const_cast<void *>(stream));
         break;
       case Num2:
-        ascend_native::CopyHostFp16ToDeviceFp16(t_src->data(), &dst, elem, const_cast<void *>(stream),
-                                                const_cast<void *>(acl_ctx));
+        ascend_native::CopyHostFp16ToDeviceFp16(t_src->data(), &dst, elem, const_cast<void *>(stream));
         break;
       case Num1:
-        ascend_native::CopyHostFp16ToDeviceFp16(t_src->data(), &dst, elem / 2, const_cast<void *>(stream),
-                                                const_cast<void *>(acl_ctx));
+        ascend_native::CopyHostFp16ToDeviceFp16(t_src->data(), &dst, elem / 2, const_cast<void *>(stream));
         break;
       default:
         MS_LOG(ERROR) << "no supported size " << elem_size;
@@ -281,10 +379,20 @@ std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const ker
   }
   // step II - Prepare kernel attributes
   auto kernel_name = cnode->fullname_with_scope();
+#ifdef MS_ENABLE_ASCEND_DISTRIBUTION
+  auto &hccl = HcclAdapter::GetInstance();
+  auto device_id = hccl.get_device();
+#else
   auto device_id = ctx->GetDeviceInfo(mindspore::lite::DeviceType::DT_ASCEND).ascend_device_info_.device_id_;
-  auto acl_ctx = ascend_native::CreateContext(device_id);
+#endif
+  acl_ctx_ = ascend_native::CreateContext(device_id);
   auto stream = ascend_native::CreateStream(acl_ctx_);
   if (stream == nullptr) {
+    MS_LOG(ERROR) << "fail to create stream for kernel " << kernel_name;
+    return nullptr;
+  }
+  auto alt_stream = ascend_native::CreateStream(acl_ctx_);
+  if (alt_stream == nullptr) {
     MS_LOG(ERROR) << "fail to create stream for kernel " << kernel_name;
     return nullptr;
   }
@@ -294,18 +402,19 @@ std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const ker
   auto node_type = primitive.base_operator->name();
   if (node_type == ops::kNameAscendNativeComposite) {
     auto kernel = std::make_shared<kernel::AscendNativeCompositeKernel>(
-      inputs, outputs, primitive, ascend_native_ctx_.get(), stream, kernel_name, acl_ctx);
+      inputs, outputs, primitive, ascend_native_ctx_.get(), stream, kernel_name, acl_ctx_);
     int idx = static_cast<int>(GetValue<int64_t>(primitive.base_operator->GetAttr("group")));
     auto func_graph = helper_->GetSbg(idx)->func_graph();
     kernel->set_func_graph(func_graph);
     kernel->set_stream(stream);
+    kernel->set_alt_stream(alt_stream);
     return kernel;
   } else {
     // step III - Create Ascend native Kernel
     auto &plugin_factory = kernel::AscendNativeRegistrationFactory::Get();
     if (plugin_factory.HasKey(node_type)) {
       kernel::AscendNativeBaseKernel *ascend_native_op = plugin_factory.GetCreator(node_type)(
-        inputs, outputs, primitive, ascend_native_ctx_.get(), stream, node_type, acl_ctx);
+        inputs, outputs, primitive, ascend_native_ctx_.get(), stream, node_type, acl_ctx_);
       if (ascend_native_op == nullptr) {
         return nullptr;
       }
@@ -314,12 +423,13 @@ std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const ker
         auto in_tensors = ker->in_tensors();
         for (auto &t : in_tensors) {
           if (t->IsConst() && t->device_data() != nullptr) {
-            CopyTensors(t, t, stream, acl_ctx);
+            CopyTensors(t, t, stream, acl_ctx_);
           }
         }
       }
       ker->set_name(kernel_name);
       ker->set_stream(stream);
+      ker->set_mask_tensor_name(mask_tensor_name_);
       return ker;
     } else {
       MS_LOG(ERROR) << "Unsupported op type for ascend native. kernel name:" << kernel_name << " type:" << node_type;
@@ -328,8 +438,8 @@ std::shared_ptr<kernel::BaseKernel> AscendNativeDelegate::CreateKernel(const ker
   }
 }
 
-ExtendDelegate *AscendDelegateCreator(const std::shared_ptr<Context> &, const ConfigInfos &) {
-  return &AscendNativeDelegate::Instance();
+ExtendDelegate *AscendDelegateCreator(const std::shared_ptr<Context> &ctx, const ConfigInfos &config_infos) {
+  return &AscendNativeDelegate::Instance(ctx, config_infos);
 }
 REG_DELEGATE(kAscend, kAscendNativeProvider, AscendDelegateCreator);
 

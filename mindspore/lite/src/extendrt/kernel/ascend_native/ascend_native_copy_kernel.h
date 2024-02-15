@@ -31,10 +31,15 @@ class AscendNativeCopyKernel : public AscendNativeBaseKernel {
                          const void *acl_ctx_)
       : AscendNativeBaseKernel(inputs, outputs, prim, ctx, stream, name, acl_ctx_) {}
   ~AscendNativeCopyKernel() {
-    ascend_native::DestroyStream(const_cast<void *>(stream_), const_cast<void *>(acl_ctx_));
-    stream_ = nullptr;
-    ascend_native::DestroyCtx(const_cast<void *>(acl_ctx_));
-    acl_ctx_ = nullptr;
+    ascend_native::SetContext(const_cast<void *>(acl_ctx_));
+    if (stream_ != nullptr) {
+      ascend_native::DestroyStream(const_cast<void *>(stream_));
+      stream_ = nullptr;
+    }
+    if (acl_ctx_ != nullptr) {
+      ascend_native::DestroyCtx(const_cast<void *>(acl_ctx_));
+      acl_ctx_ = nullptr;
+    }
   }
   int InferShape() override;
 

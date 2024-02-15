@@ -23,6 +23,11 @@ add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/ai_core)
 set(TILING_FILES
 ${CMAKE_CURRENT_SOURCE_DIR}/tiling_if.cc
 ${CMAKE_CURRENT_SOURCE_DIR}/tiling.cc
+)
+
+set(HOST_FILES
+${CMAKE_CURRENT_SOURCE_DIR}/encoder_ps.cc
+${CMAKE_CURRENT_SOURCE_DIR}/gemm.cc
 ${CMAKE_CURRENT_SOURCE_DIR}/utils.cc
 )
 
@@ -48,7 +53,6 @@ ${ASCEND_INSTALL_PATH}/lib64
 target_link_libraries(${TILING_OBJ} PRIVATE
 tiling_api
 )
-
 if(ASCEND_RUN_MODE STREQUAL "SIMULATOR")
 target_link_libraries(${TILING_OBJ} PRIVATE
 -Wl,--no-as-needed
@@ -59,3 +63,21 @@ register
 -Wl,--as-needed
 )
 endif()
+
+add_library(ascend_native_impl_mid OBJECT ${HOST_FILES})
+if(ASCEND_RUN_MODE STREQUAL "ONBOARD")
+    target_link_libraries(ascend_native_impl_mid PUBLIC tiling_mid)
+endif()
+
+if(MS_ENABLE_ASCEND_DISTRIBUTION STREQUAL "on")
+    target_compile_definitions(ascend_native_impl_mid PUBLIC MS_ENABLE_ASCEND_DISTRIBUTION)
+    include(${TOP_DIR}/cmake/external_libs/ompi.cmake)
+    add_library(mindspore::ompi ALIAS ompi::mpi)
+    add_library(hccl_adapter_mid OBJECT ${CMAKE_CURRENT_SOURCE_DIR}/hccl_adapter.cc)
+    target_link_libraries(ascend_native_impl_mid PUBLIC hccl_adapter_mid)
+endif()
+
+target_include_directories(ascend_native_impl_mid PRIVATE
+${ASCEND_INSTALL_PATH}/include
+${ASCEND_INSTALL_PATH}/runtime/include
+)

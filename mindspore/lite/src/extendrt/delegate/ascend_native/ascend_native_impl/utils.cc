@@ -13,31 +13,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <string>
 #include <utility>
 #include <vector>
 #include <iostream>
+#include <fstream>
+#include <limits>
+#include <cmath>
+#include <string>
 #include "extendrt/delegate/ascend_native/ascend_native_impl/utils.h"
 #include "extendrt/delegate/ascend_native/ascend_native_impl/vector_core/copy_cast.h"
-
+#include "src/common/log.h"
+#include "include/errorcode.h"
+#include "extendrt/delegate/ascend_native/ascend_native_impl/hccl_adapter.h"
+#include "src/common/common.h"
 namespace mindspore::ascend_native {
 
-void PrintFp16Host(void *x, size_t elem_num, void *stream, void *ctx) {
+void PrintFp16Host(void *x, size_t elem_num, void *stream) {
   float *dst_h = reinterpret_cast<float *>(malloc(sizeof(float) * elem_num));
-  void *dst_d = MallocDevice(sizeof(float) * elem_num, ctx);
-  ascend_native::CopyHostFp16ToDeviceFp32(x, &dst_d, elem_num, stream, ctx);
-  ascend_native::CopyDeviceFp32ToHostFp32(dst_d, reinterpret_cast<void *>(dst_h), elem_num, stream, ctx);
+  void *dst_d = MallocDevice(sizeof(float) * elem_num);
+  ascend_native::CopyHostFp16ToDeviceFp32(x, &dst_d, elem_num, stream);
+  ascend_native::CopyDeviceFp32ToHostFp32(dst_d, reinterpret_cast<void *>(dst_h), elem_num, stream);
   for (size_t i = 0; i < elem_num; i++) {
     std::cout << dst_h[i] << " ";
   }
   std::cout << std::endl;
   free(dst_h);
-  ascend_native::FreeDevice(dst_d, ctx);
+  ascend_native::FreeDevice(dst_d);
 }
 
-void PrintFp16(void *x, size_t elem_num, void *stream, void *ctx) {
+void PrintFp16(void *x, size_t elem_num, void *stream) {
   float *ptr = reinterpret_cast<float *>(malloc(sizeof(float) * elem_num));
-  ascend_native::CopyDeviceFp16ToHostFp32(x, reinterpret_cast<void *>(ptr), elem_num, stream, ctx);
+  ascend_native::CopyDeviceFp16ToHostFp32(x, reinterpret_cast<void *>(ptr), elem_num, stream);
   for (size_t i = 0; i < elem_num; i++) {
     std::cout << ptr[i] << " ";
   }
@@ -45,18 +51,18 @@ void PrintFp16(void *x, size_t elem_num, void *stream, void *ctx) {
   free(ptr);
 }
 
-void PrintFp32(void *x, size_t elem_num, void *stream, void *ctx) {
+void PrintFp32(void *x, size_t elem_num, void *stream) {
   std::vector<float> ptr(elem_num);
-  ascend_native::CopyDeviceFp32ToHostFp32(x, ptr.data(), elem_num, stream, ctx);
+  ascend_native::CopyDeviceFp32ToHostFp32(x, ptr.data(), elem_num, stream);
   for (size_t i = 0; i < elem_num; i++) {
     std::cout << ptr[i] << " ";
   }
   std::cout << std::endl;
 }
 
-void PrintInt32(void *x, size_t elem_num, void *stream, void *ctx) {
+void PrintInt32(void *x, size_t elem_num, void *stream) {
   std::vector<int> ptr(elem_num);
-  ascend_native::CopyDeviceFp32ToHostFp32(x, ptr.data(), elem_num, stream, ctx);
+  ascend_native::CopyDeviceFp32ToHostFp32(x, ptr.data(), elem_num, stream);
   for (size_t i = 0; i < elem_num; i++) {
     std::cout << ptr[i] << " ";
   }
@@ -64,34 +70,55 @@ void PrintInt32(void *x, size_t elem_num, void *stream, void *ctx) {
 }
 
 template <typename T>
-void printVectorChecksum(void *x, int elem_num, void *q, void *ctx) {
+void printVectorChecksum(void *x, int elem_num, void *q) {
   auto ptr = std::vector<float>(elem_num);
   float sum = 0;
-  ascend_native::CopyDeviceFp16ToHostFp32(x, ptr.data(), elem_num, q, ctx);
-  ascend_native::SyncDevice(q, ctx);
+  ascend_native::CopyDeviceFp16ToHostFp32(x, ptr.data(), elem_num, q);
+  ascend_native::SyncDevice(q);
   for (auto &item : ptr) {
     sum += item;
   }
   std::cout << "checksum: " << static_cast<float>(sum) << std::endl;
 }
 
-void *MallocDevice(size_t size, void *ctx) {
-  SetContext(ctx);
+bool IsNaN(float *val) {
+  uint32_t temp;
+  std::memcpy(&temp, val, sizeof(float));
+  return (temp & 0x7FFFFFFF) > 0x7F800000;
+}
+
+void vectorCheckNanOrInf(void *x, int elem_num, char *tensor_name, void *stream) {
+  float *ptr = reinterpret_cast<float *>(malloc(sizeof(float) * elem_num));
+  ascend_native::CopyDeviceFp16ToHostFp32(x, reinterpret_cast<void *>(ptr), elem_num, stream);
+  bool is_nan_or_inf = false;
+  for (int i = 0; i < elem_num; i++) {
+    if (IsNaN(&ptr[i])) {
+      std::cout << "value in index: " << i << " in tensor: " << tensor_name << " is nan" << std::endl;
+      is_nan_or_inf = true;
+    }
+    if (std::isinf(ptr[i])) {
+      std::cout << "value in index: " << i << " in tensor: " << tensor_name << " is inf" << std::endl;
+      is_nan_or_inf = true;
+    }
+  }
+  if (!is_nan_or_inf)
+    std::cout << "tensor: " << tensor_name << ", size = " << elem_num << " does not contain nan or inf value"
+              << std::endl;
+  free(ptr);
+}
+void *MallocDevice(size_t size) {
   void *device_data = nullptr;
   CHECK_ACL(aclrtMalloc(reinterpret_cast<void **>(&device_data), ALIGN32(size), ACL_MEM_MALLOC_HUGE_FIRST));
   return device_data;
 }
 
-void FreeDevice(void *ptr, void *ctx) {
+void FreeDevice(void *ptr) {
   if (ptr != nullptr) {
     CHECK_ACL(aclrtFree(ptr));
   }
 }
 
-void SyncDevice(void *stream, void *ctx) {
-  SetContext(ctx);
-  CHECK_ACL(aclrtSynchronizeStream(stream));
-}
+void SyncDevice(void *stream) { CHECK_ACL(aclrtSynchronizeStream(stream)); }
 
 int InitAcl() {
   aclError ret = aclInit(nullptr);
@@ -111,13 +138,15 @@ int FinalizeAcl() {
 
 void DestroyCtx(void *context) { CHECK_ACL(aclrtDestroyContext(context)); }
 
-void DestroyStream(void *stream, void *ctx) {
-  SetContext(ctx);
-  CHECK_ACL(aclrtDestroyStream(stream));
+void DestroyStream(void *stream) { CHECK_ACL(aclrtDestroyStream(stream)); }
+
+void SetContext(void *ctx) {
+  if (ctx != nullptr) CHECK_ACL(aclrtSetCurrentContext(ctx));
 }
 
 void *CreateStream(void *context) {
   aclrtStream stream = nullptr;
+  aclrtSetCurrentContext(context);
   CHECK_ACL(aclrtCreateStream(&stream));
   return stream;
 }
@@ -129,22 +158,19 @@ void *CreateContext(int32_t deviceId) {
   return context;
 }
 
-void SetContext(void *ctx) { CHECK_ACL(aclrtSetCurrentContext(ctx)); }
-
 // host to device
-void *MallocCopy(void *src, size_t size, void *ctx) {
-  void *ptr = MallocDevice(size, ctx);
-  SetContext(ctx);
-  ascend_native::CopyHTD(ptr, src, size, ctx);
+void *MallocCopy(void *src, size_t size) {
+  void *ptr = MallocDevice(size);
+  ascend_native::CopyHTD(ptr, src, size);
   return ptr;
 }
 // copy host to device
-void CopyHTD(void *dst, void *src, size_t size, void *ctx) {
+void CopyHTD(void *dst, void *src, size_t size) {
   CHECK_ACL(aclrtMemcpy(dst, size, src, size, ACL_MEMCPY_HOST_TO_DEVICE));
 }
 
 // copy device to host
-void CopyDTH(void *dst, void *src, size_t size, void *ctx) {
+void CopyDTH(void *dst, void *src, size_t size) {
   CHECK_ACL(aclrtMemcpy(dst, size, src, size, ACL_MEMCPY_DEVICE_TO_HOST));
 }
 
@@ -155,5 +181,31 @@ uint64_t GetTimeUs() {
   }
   auto ret_val = static_cast<uint64_t>((ts.tv_sec * USEC) + (ts.tv_nsec / MSEC));
   return ret_val;
+}
+
+int MemGetInfo(size_t *free, size_t *total) {
+  aclError ret = aclrtGetMemInfo(ACL_HBM_MEM_HUGE, free, total);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "aclError MemGetInfo" << ret;
+    return mindspore::lite::RET_ERROR;
+  }
+  return mindspore::lite::RET_OK;
+}
+
+std::vector<int64_t> calcStride(const std::vector<int64_t> &shape) {
+  std::vector<int64_t> strides(shape.size(), 1);
+  for (int64_t i = shape.size() - Num2; i >= 0; i--) {
+    strides[i] = shape[i + 1] * strides[i + 1];
+  }
+  return strides;
+}
+
+void saveTensor(const std::string &name, int cnt, void *tensor, int size) {
+  void *ptr = malloc(size);
+  char c = '0' + cnt;
+  CopyDTH(ptr, tensor, size);
+  std::ofstream wf(name + c + ".bin", std::ofstream::out | std::ofstream::binary);
+  wf.write(reinterpret_cast<char *>(ptr), size);
+  wf.close();
 }
 }  // namespace mindspore::ascend_native

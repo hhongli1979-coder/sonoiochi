@@ -67,7 +67,9 @@ class AscendNativeBaseKernel : public BaseKernel {
   }
 
   void set_stream(const void *stream) { stream_ = stream; }
+  void set_alt_stream(const void *stream) { alt_stream_ = stream; }
   const void *get_stream() { return stream_; }
+  const void *get_alt_stream() { return alt_stream_; }
   void set_acl_ctx(const void *acl_ctx) { acl_ctx_ = acl_ctx; }
   const void *get_acl_ctx() { return acl_ctx_; }
   const std::string get_name() const { return name_; }
@@ -83,12 +85,15 @@ class AscendNativeBaseKernel : public BaseKernel {
   void set_workspace(void *ws_ptr) { ws_ptr_ = ws_ptr; }
   void *get_sys_workspace() const { return sys_ws_ptr_; }
   void set_sys_workspace(void *ws_ptr) { sys_ws_ptr_ = ws_ptr; }
+  void set_mask_tensor_name(std::string mask_name) { mask_tensor_name_ = mask_name; }
 
  protected:
   const void *stream_ = nullptr;
+  const void *alt_stream_ = nullptr;
   std::string name_;
   const void *acl_ctx_ = nullptr;
   FuncGraphPtr func_graph_;
+  std::string mask_tensor_name_ = "";
 
  private:
   void *ws_ptr_ = nullptr;

@@ -21,11 +21,9 @@
 #include <string>
 #include <memory>
 #include <map>
-
 #include "extendrt/infer_session.h"
 #include "extendrt/delegate/type.h"
 #include "extendrt/delegate/ascend_native/delegate.h"
-#include "extendrt/delegate/ascend_native/ascend_native_impl/utils.h"
 #include "extendrt/delegate/factory.h"
 #include "infer/kernel.h"
 #include "infer/tensor.h"
