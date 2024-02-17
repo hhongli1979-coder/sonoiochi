@@ -29,6 +29,10 @@ const char *SafeCStr(const std::string &&str) {
   STR_HOLDER[cur_index] = str;
   return STR_HOLDER[cur_index].c_str();
 }
-
 }  // namespace common
+
+int64_t GenerateActorId() {
+  static std::atomic<int64_t> actor_id = 1;
+  return actor_id++;
+}
 }  // namespace mindspore
