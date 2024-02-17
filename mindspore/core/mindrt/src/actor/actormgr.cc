@@ -119,9 +119,9 @@ void ActorMgr::AddUrl(const std::string &protocol, const std::string &url) {
 
 void ActorMgr::AddIOMgr(const std::string &protocol, const std::shared_ptr<IOMgr> &ioMgr) { ioMgrs[protocol] = ioMgr; }
 
-void ActorMgr::RemoveActor(const std::string &name) {
+void ActorMgr::RemoveActor(int64_t actor_id) {
   actorsMutex.lock();
-  (void)actors.erase(name);
+  (void)actors.erase(actor_id);
   actorsMutex.unlock();
 }
 
@@ -145,7 +145,7 @@ void ActorMgr::TerminateAll() {
   // wait actor's thread to finish and remove actor.
   for (auto actorIt = actorsWaiting.begin(); actorIt != actorsWaiting.end(); ++actorIt) {
     (*actorIt)->Await();
-    RemoveActor((*actorIt)->GetAID().Name());
+    RemoveActor((*actorIt)->GetAID().actor_id());
   }
 }
 
@@ -174,7 +174,7 @@ ActorReference ActorMgr::GetActor(const AID &id) {
 #else
   actorsMutex.lock();
 #endif
-  const auto &actorIt = actors.find(id.Name());
+  const auto &actorIt = actors.find(id.actor_id());
   if (actorIt != actors.end()) {
     auto &result = actorIt->second;
 #ifndef MS_COMPILE_IOS
@@ -233,7 +233,7 @@ int ActorMgr::Send(const AID &to, std::unique_ptr<MessageBase> msg, bool remoteL
 
 AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
   actorsMutex.lock();
-  if (actors.find(actor->GetAID().Name()) != actors.end()) {
+  if (actors.find(actor->GetAID().actor_id()) != actors.end()) {
     actorsMutex.unlock();
     MS_LOG(ERROR) << "The actor's name conflicts,name:" << actor->GetAID().Name().c_str();
     MINDRT_EXIT("Actor name conflicts.");
@@ -260,7 +260,7 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
     actor->Spawn(actor, std::move(mailbox));
     ActorMgr::GetActorMgrRef()->SetActorReady(actor);
   }
-  (void)this->actors.emplace(actor->GetAID().Name(), actor);
+  (void)this->actors.emplace(actor->GetAID().actor_id(), actor);
   actorsMutex.unlock();
   // long time
   actor->Init();
@@ -273,7 +273,7 @@ void ActorMgr::Terminate(const AID &id) {
     actor->Terminate();
     // Wait actor's thread to finish.
     actor->Await();
-    RemoveActor(id.Name());
+    RemoveActor(id.actor_id());
   }
 }
 
