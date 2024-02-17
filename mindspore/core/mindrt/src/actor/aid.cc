@@ -66,10 +66,12 @@ bool AID::OK() const {
   bool portOK = port > PORTMINNUMBER && port < PORTMAXNUMBER;
   return protoOK && portOK && name != "";
 }
+
 AID &AID::operator=(const AID &id) {
   if (&id != this) {
     name = id.name;
     url = id.url;
+    actor_id_ = id.actor_id_;
   }
   return *this;
 }
