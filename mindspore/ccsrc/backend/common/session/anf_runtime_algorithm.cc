@@ -40,7 +40,9 @@
 #include "kernel/kernel.h"
 #include "kernel/kernel_build_info.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
+#endif
 #include "abstract/ops/primitive_infer_map.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"

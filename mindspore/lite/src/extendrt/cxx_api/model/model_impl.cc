@@ -20,7 +20,9 @@
 #include <cstring>
 #include <memory>
 #include <unordered_map>
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pybind_api/ir/primitive_py.h"
+#endif
 #include "ops/primitive_c.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "src/common/utils.h"
@@ -142,6 +144,7 @@ Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
     auto cnode = node->cast<CNodePtr>();
     MS_ASSERT(cnode != nullptr);
 
+#ifndef MSLITE_DISABLE_PYBIND11
     // judge if primitive is PrimitivePy
     auto primpy_ptr = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(primpy_ptr);
@@ -182,6 +185,7 @@ Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
     auto new_value_node = NewValueNode(new_prim);
     new_value_node->set_abstract(new_prim->ToAbstract());
     cnode->set_input(0, new_value_node);
+#endif
   }
   return kSuccess;
 }
