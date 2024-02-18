@@ -227,6 +227,7 @@ bool CollectiveManager::CreateCommunicationGroup(const std::string &group_name,
   if (!need_host_collective_) {
     RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->CreateDeviceCommunicationGroup(group_name, group_ranks),
                              "Failed to create device communication group " + group_name);
+    group_map_[group_name] = group_ranks;
     return true;
   }
   uint32_t local_group_rank = 0;
