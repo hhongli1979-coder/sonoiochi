@@ -18,6 +18,7 @@
 #include "extendrt/delegate/ascend_ge/ge_plugin_impl.h"
 #include "extendrt/delegate/ascend_ge/ge_device_context.h"
 #include "extendrt/delegate/ascend_ge/ge_utils.h"
+#include "mindspore/lite/src/common/common.h"
 
 namespace mindspore {
 Status AscendGeExecutorPluginImpl::AdaptGraph(FuncGraphPtr graph) const { return GeUtils::AdaptGraph(graph); }
@@ -57,6 +58,14 @@ std::shared_ptr<GeGraphExecutor> AscendGeExecutorPluginImpl::InitGeGraphExecutor
   if (!ge_graph_executor->Init()) {
     MS_LOG(ERROR) << "Failed to init ge graph executor";
     return nullptr;
+  }
+  auto config_it = config_infos.find(lite::kLiteInnerGroupSection);
+  if (config_it != config_infos.end()) {
+    auto &options = config_it->second;
+    auto option_it = options.find(lite::kLiteInnerGroupId);
+    if (option_it != options.end()) {
+      executors_in_one_session_.push_back(ge_graph_executor);
+    }
   }
   return ge_graph_executor;
 }
