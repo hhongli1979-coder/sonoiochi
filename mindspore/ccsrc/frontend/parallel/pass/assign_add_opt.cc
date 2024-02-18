@@ -28,6 +28,7 @@
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/pass/pass_utils.h"
+#include "mindspore/core/ops/framework_ops.h"
 
 namespace mindspore {
 namespace parallel {
@@ -51,40 +52,26 @@ CNodePtr GetMatmulDwNodeFront(const std::vector<CNodePtr> &matmul_dw_nodes,
   return matmul_dw_node_front;
 }
 
-void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGraphPtr &each_graph,
-                               const std::vector<CNodePtr> &matmul_dw_nodes,
-                               const std::pair<AnfNodePtr, std::vector<AnfNodePtr>> &pair,
-                               const std::unordered_map<CNodePtr, CNodePtr> &backward_matmul_dx_dw_map) {
-  auto matmul_dw_node_front = GetMatmulDwNodeFront(matmul_dw_nodes, backward_matmul_dx_dw_map);
-  // concat all matmul nodes inputs
-  std::vector<AnfNodePtr> maketuple1_inputs{NewValueNode(prim::kPrimMakeTuple)};
-  std::vector<AnfNodePtr> maketuple2_inputs{NewValueNode(prim::kPrimMakeTuple)};
-  std::vector<AbstractBasePtr> maketuple1_abs_inputs;
-  std::vector<AbstractBasePtr> maketuple2_abs_inputs;
-  std::transform(matmul_dw_nodes.begin(), matmul_dw_nodes.end(), std::back_inserter(maketuple1_inputs),
-                 [](CNodePtr anfnode) { return anfnode->input(1); });
-  std::transform(matmul_dw_nodes.begin(), matmul_dw_nodes.end(), std::back_inserter(maketuple2_inputs),
-                 [](CNodePtr anfnode) { return anfnode->input(2); });
-  std::transform(matmul_dw_nodes.begin(), matmul_dw_nodes.end(), std::back_inserter(maketuple1_abs_inputs),
-                 [](CNodePtr anfnode) { return anfnode->input(1)->abstract()->Clone(); });
-  std::transform(matmul_dw_nodes.begin(), matmul_dw_nodes.end(), std::back_inserter(maketuple2_abs_inputs),
-                 [](CNodePtr anfnode) { return anfnode->input(2)->abstract()->Clone(); });
-  auto maketuple1 = each_graph->NewCNode(maketuple1_inputs);
-  auto maketuple2 = each_graph->NewCNode(maketuple2_inputs);
-  maketuple1->set_abstract(std::make_shared<abstract::AbstractTuple>(maketuple1_abs_inputs));
-  maketuple2->set_abstract(std::make_shared<abstract::AbstractTuple>(maketuple2_abs_inputs));
-  std::vector<AnfNodePtr> concat1_inputs{NewValueNode(prim::kPrimConcat), maketuple1};
-  std::vector<AnfNodePtr> concat2_inputs{NewValueNode(prim::kPrimConcat), maketuple2};
-  auto concat1 = each_graph->NewCNode(concat1_inputs);
-  auto concat2 = each_graph->NewCNode(concat2_inputs);
-  std::vector<AnfNodePtr> merged_matmul_inputs{NewValueNode(prim::kPrimMatMul), concat1, concat2};
-  auto merged_matmul = each_graph->NewCNode(merged_matmul_inputs);
+CNodePtr InsertConcat(const std::vector<CNodePtr> &matmul_dw_nodes, const FuncGraphPtr &graph, size_t para_index,
+                      const std::vector<AnfNodePtr> &concat_inputs,
+                      const std::unordered_map<CNodePtr, CNodePtr> &backward_matmul_dx_dw_map) {
+  std::vector<AnfNodePtr> maketuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
+  std::vector<AbstractBasePtr> maketuple_abs_inputs;
+  std::transform(concat_inputs.begin(), concat_inputs.end(), std::back_inserter(maketuple_inputs),
+                 [](AnfNodePtr anf_node) { return anf_node; });
+  std::transform(concat_inputs.begin(), concat_inputs.end(), std::back_inserter(maketuple_abs_inputs),
+                 [](AnfNodePtr anf_node) { return anf_node->abstract()->Clone(); });
+  auto maketuple = graph->NewCNode(maketuple_inputs);
+  maketuple->set_abstract(std::make_shared<abstract::AbstractTuple>(maketuple_abs_inputs));
+  std::vector<AnfNodePtr> concat1_inputs{NewValueNode(prim::kPrimConcat->Clone()), maketuple};
+  auto concat = graph->NewCNode(concat1_inputs);
   // set abstract and attr
-  auto mat1_prim = GetCNodePrimitive(matmul_dw_node_front);
-  auto transpose_a1 = GetValue<bool>(mat1_prim->GetAttr(TRANSPOSE_A));
-  auto transpose_b1 = GetValue<bool>(mat1_prim->GetAttr(TRANSPOSE_B));
+  auto matmul_dw_node_front = GetMatmulDwNodeFront(matmul_dw_nodes, backward_matmul_dx_dw_map);
+  auto mat_prim = GetCNodePrimitive(matmul_dw_node_front);
+  auto transpose_a1 = GetValue<bool>(mat_prim->GetAttr(TRANSPOSE_A));
+  auto transpose_b1 = GetValue<bool>(mat_prim->GetAttr(TRANSPOSE_B));
   auto matmul_dw_node_front_input_node1_abstract = matmul_dw_node_front->input(1)->abstract();
-  auto matmul_dw_node_front_input_node2_abstract = matmul_dw_node_front->input(2)->abstract();
+  auto matmul_dw_node_front_input_node2_abstract = matmul_dw_node_front->input(kIndex2)->abstract();
   MS_EXCEPTION_IF_NULL(matmul_dw_node_front_input_node1_abstract);
   MS_EXCEPTION_IF_NULL(matmul_dw_node_front_input_node2_abstract);
   auto matmul_dw_node_front_input_node1_input_shape =
@@ -99,25 +86,58 @@ void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGra
   if (transpose_b1) {
     axis2 += 1;
   }
-  concat1->set_abstract(matmul_dw_node_front_input_node1_abstract->Clone());
-  concat2->set_abstract(matmul_dw_node_front_input_node2_abstract->Clone());
+
   matmul_dw_node_front_input_node1_input_shape[axis1] *= matmul_dw_nodes.size();
   matmul_dw_node_front_input_node2_input_shape[axis2] *= matmul_dw_nodes.size();
   auto concat1_shape_value = std::make_shared<abstract::Shape>(matmul_dw_node_front_input_node1_input_shape);
-  concat1->abstract()->set_shape(concat1_shape_value);
   auto concat2_shape_value = std::make_shared<abstract::Shape>(matmul_dw_node_front_input_node2_input_shape);
-  concat2->abstract()->set_shape(concat2_shape_value);
-  auto concat1_prim = GetCNodePrimitive(concat1);
-  concat1_prim->set_attr(AXIS, MakeValue<int64_t>(axis1));
-  concat1_prim->set_attr(kAttrInputNums, MakeValue<int64_t>(maketuple1_abs_inputs.size()));
-  concat1_prim->set_attr(kAttrConcatN, MakeValue<int64_t>(maketuple1_abs_inputs.size()));
-  auto concat2_prim = GetCNodePrimitive(concat2);
-  concat2_prim->set_attr(AXIS, MakeValue<int64_t>(axis2));
-  concat2_prim->set_attr(kAttrInputNums, MakeValue<int64_t>(maketuple2_abs_inputs.size()));
-  concat2_prim->set_attr(kAttrConcatN, MakeValue<int64_t>(maketuple2_abs_inputs.size()));
+  if (para_index == 1) {
+    concat->set_abstract(matmul_dw_node_front_input_node1_abstract->Clone());
+    concat->abstract()->set_shape(concat1_shape_value);
+    auto concat1_prim = GetCNodePrimitive(concat);
+    concat1_prim->set_attr(AXIS, MakeValue<int64_t>(axis1));
+    concat1_prim->set_attr(kAttrInputNums, MakeValue<int64_t>(maketuple_abs_inputs.size()));
+    concat1_prim->set_attr(kAttrConcatN, MakeValue<int64_t>(maketuple_abs_inputs.size()));
+  } else {
+    concat->set_abstract(matmul_dw_node_front_input_node2_abstract->Clone());
+    concat->abstract()->set_shape(concat2_shape_value);
+    auto concat2_prim = GetCNodePrimitive(concat);
+    concat2_prim->set_attr(AXIS, MakeValue<int64_t>(axis2));
+    concat2_prim->set_attr(kAttrInputNums, MakeValue<int64_t>(maketuple_abs_inputs.size()));
+    concat2_prim->set_attr(kAttrConcatN, MakeValue<int64_t>(maketuple_abs_inputs.size()));
+  }
+  return concat;
+}
+
+void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGraphPtr &each_graph,
+                               const std::vector<CNodePtr> &matmul_dw_nodes,
+                               const std::pair<AnfNodePtr, std::vector<AnfNodePtr>> &pair,
+                               const std::unordered_map<CNodePtr, CNodePtr> &backward_matmul_dx_dw_map,
+                               const AnfNodePtr &forward_concat, size_t para_index) {
+  auto concat1 = forward_concat;
+  if (forward_concat == nullptr) {
+    std::vector<AnfNodePtr> concat_inputs;
+    std::transform(matmul_dw_nodes.begin(), matmul_dw_nodes.end(), std::back_inserter(concat_inputs),
+                   [](CNodePtr anf_node) { return anf_node->input(1); });
+    concat1 = InsertConcat(matmul_dw_nodes, each_graph, 1, concat_inputs, backward_matmul_dx_dw_map);
+    para_index = 1;
+  }
+  auto matmul_dw_node_front = GetMatmulDwNodeFront(matmul_dw_nodes, backward_matmul_dx_dw_map);
+  std::vector<AnfNodePtr> concat_inputs;
+  const size_t para_index_sum = 3;
+  std::transform(matmul_dw_nodes.begin(), matmul_dw_nodes.end(), std::back_inserter(concat_inputs),
+                 [para_index](CNodePtr anf_node) { return anf_node->input(para_index_sum - para_index); });
+  auto concat =
+    InsertConcat(matmul_dw_nodes, each_graph, para_index_sum - para_index, concat_inputs, backward_matmul_dx_dw_map);
+  std::vector<AnfNodePtr> merged_matmul_inputs{NewValueNode(prim::kPrimMatMul), concat1, concat};
+  if (para_index == kIndex2) {
+    merged_matmul_inputs = {NewValueNode(prim::kPrimMatMul), concat, concat1};
+  }
+  auto merged_matmul = each_graph->NewCNode(merged_matmul_inputs);
   merged_matmul->set_abstract(matmul_dw_node_front->abstract()->Clone());
   auto merged_matmul_prim = GetCNodePrimitive(merged_matmul);
-  merged_matmul_prim->SetAttrs(mat1_prim->attrs());
+  auto mat_prim = GetCNodePrimitive(matmul_dw_node_front);
+  merged_matmul_prim->SetAttrs(mat_prim->attrs());
   merged_matmul->set_attrs(matmul_dw_node_front->attrs());
   merged_matmul->set_primal_attrs(matmul_dw_node_front->primal_attrs());
   std::vector<std::string> unique_ids;
@@ -141,7 +161,7 @@ void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGra
     if (!cast_node) {
       return;
     }
-    std::vector<AnfNodePtr> cast_inputs{cast_node->input(0), merged_matmul, cast_node->input(2)};
+    std::vector<AnfNodePtr> cast_inputs{cast_node->input(0), merged_matmul, cast_node->input(kIndex2)};
     auto new_cast = each_graph->NewCNode(cast_inputs);
     new_cast->set_abstract(cast_node->abstract()->Clone());
     new_cast->abstract()->set_shape(merged_matmul->abstract()->GetShapeTrack());
@@ -186,11 +206,11 @@ void AssignAddOpt(const FuncGraphPtr &graph) {
       std::vector<CNodePtr> matmul_dw_nodes;
       // Check all input of assignadd node is matmul
       for (const auto &assign_add_node : pair.second) {
-        if (IsPrimitiveCNode(assign_add_node->cast<CNodePtr>()->input(2), prim::kPrimMatMul)) {
-          auto matmul_node = assign_add_node->cast<CNodePtr>()->input(2)->cast<CNodePtr>();
+        if (IsPrimitiveCNode(assign_add_node->cast<CNodePtr>()->input(kIndex2), prim::kPrimMatMul)) {
+          auto matmul_node = assign_add_node->cast<CNodePtr>()->input(kIndex2)->cast<CNodePtr>();
           matmul_dw_nodes.push_back(matmul_node);
-        } else if (IsPrimitiveCNode(assign_add_node->cast<CNodePtr>()->input(2), prim::kPrimCast)) {
-          auto cast_node = assign_add_node->cast<CNodePtr>()->input(2)->cast<CNodePtr>();
+        } else if (IsPrimitiveCNode(assign_add_node->cast<CNodePtr>()->input(kIndex2), prim::kPrimCast)) {
+          auto cast_node = assign_add_node->cast<CNodePtr>()->input(kIndex2)->cast<CNodePtr>();
           if (IsPrimitiveCNode(cast_node->input(1), prim::kPrimMatMul)) {
             auto matmul_node = cast_node->input(1)->cast<CNodePtr>();
             matmul_dw_nodes.push_back(matmul_node);
@@ -202,7 +222,8 @@ void AssignAddOpt(const FuncGraphPtr &graph) {
           break;
         }
       }
-      if (matmul_dw_nodes.size() < 2) {
+      const size_t min_matmul_size = 2;
+      if (matmul_dw_nodes.size() < min_matmul_size) {
         continue;
       }
       auto matmul_dw_nodes_front = matmul_dw_nodes.front();
@@ -234,8 +255,8 @@ void AssignAddOpt(const FuncGraphPtr &graph) {
           if (input_node_a1_shape_element != input_node_a2_shape_element) {
             return false;
           }
-          auto input_node_b1 = matmul_dw_nodes_front->input(2);
-          auto input_node_b2 = matmul_dw_node->input(2);
+          auto input_node_b1 = matmul_dw_nodes_front->input(kIndex2);
+          auto input_node_b2 = matmul_dw_node->input(kIndex2);
           auto input_node_b1_shape = input_node_b1->abstract()->BuildShape();
           MS_EXCEPTION_IF_NULL(input_node_b1_shape);
           MS_EXCEPTION_IF_NULL(input_node_b1_shape->cast<abstract::ShapePtr>());
@@ -252,9 +273,87 @@ void AssignAddOpt(const FuncGraphPtr &graph) {
       if (!is_same_matmul) {
         return;
       }
-      MergeMultiMatmulAssignAdd(manager, each_graph, matmul_dw_nodes, pair, backward_matmul_dx_dw_map);
+      // 1. fine forward graph
+      FuncGraphPtr fg;
+      CNodePtr cnode;
+      for (auto &entry : each_graph->func_graph_cnodes_index()) {
+        cnode = entry.first->first->cast<CNodePtr>();
+        auto index = entry.first->second;
+        if (index == 1 && IsPrimitive(cnode->inputs().at(0), prim::kPrimPartial)) {
+          // To find real calling.
+          fg = cnode->func_graph();
+          MS_EXCEPTION_IF_NULL(fg);
+        } else {
+          return;
+        }
+      }
+      // 2. insert concat in forward
+      // 2.1 find concat index of backward graph
+      std::vector<size_t> bg_concat_input_index;
+      std::vector<AnfNodePtr> fg_concat_inputs;
+      size_t para_index = 0;
+      bool match = true;
+      
+      for (auto matmul_dw_node:matmul_dw_nodes){
+        for (size_t i = 0; i < each_graph->get_inputs().size(); i++) {
+          if(each_graph->get_inputs()[i] == matmul_dw_node->input(1)) {
+            auto user_param_size = manager->node_users()[each_graph->get_inputs()[i]].size();
+            if (user_param_size != 1 || para_index == kIndex2) {
+              MS_LOG(INFO) << "Param is not only use by fusing concat,"
+                           << "user node size of param is " << user_param_size;
+              match = false;
+              break;
+            }
+            (void)bg_concat_input_index.emplace_back(i);
+            (void)fg_concat_inputs.emplace_back(GetInputs(cnode)[i + kIndex2]);
+            para_index = 1;
+          } else if(each_graph->get_inputs()[i] == matmul_dw_node->input(kIndex2)) {
+            auto user_param_size = manager->node_users()[each_graph->get_inputs()[i]].size();
+            if (user_param_size != 1 || para_index == 1) {
+              MS_LOG(INFO) << "Param is not only use by fusing concat,"
+                           << "user node size of param is " << user_param_size;
+              match = false;
+              break;
+            }
+            (void)bg_concat_input_index.emplace_back(i);
+            (void)fg_concat_inputs.emplace_back(GetInputs(cnode)[i + kIndex2]);
+            para_index = kIndex2;
+          }
+        }
+      }
+
+      if (bg_concat_input_index.size() != matmul_dw_nodes.size() || !match) {
+        // input of matmul is not param.
+        MergeMultiMatmulAssignAdd(manager, each_graph, matmul_dw_nodes, pair, backward_matmul_dx_dw_map, nullptr,
+                                  para_index);
+        continue;
+      }
+      // 2.2 insert concat1 in forward
+      auto concat = InsertConcat(matmul_dw_nodes, fg, para_index, fg_concat_inputs, backward_matmul_dx_dw_map);
+      // 3. remove output edges from forward graph and input edge from backward graph
+      auto partial_cnode_inputs(cnode->inputs());
+      auto backward_parameters = each_graph->parameters();
+      auto new_backward_parameters(backward_parameters);
+      sort(bg_concat_input_index.begin(), bg_concat_input_index.end(), std::greater<size_t>());
+      for (size_t i = 0; i<bg_concat_input_index.size();i++) {
+        (void)partial_cnode_inputs.erase(partial_cnode_inputs.begin() + bg_concat_input_index[i] + kIndex2);
+        (void)new_backward_parameters.erase(new_backward_parameters.begin() + bg_concat_input_index[i]);
+      }
+      (void)partial_cnode_inputs.insert(partial_cnode_inputs.begin() + bg_concat_input_index[0] + kIndex2, concat);
+      auto new_partial_cnode = fg->NewCNode(partial_cnode_inputs);
+      new_partial_cnode->set_abstract(cnode->abstract()->Clone());
+      manager->Replace(cnode, new_partial_cnode);
+
+      auto new_parameter = each_graph->add_parameter();
+      new_parameter->set_abstract(concat->abstract()->Clone());
+      (void)new_backward_parameters.insert(new_backward_parameters.begin() + bg_concat_input_index[0], new_parameter);
+      each_graph->set_parameters(new_backward_parameters);
+      // 4. insert concat2 in backward graph
+      MergeMultiMatmulAssignAdd(manager, each_graph, matmul_dw_nodes, pair, backward_matmul_dx_dw_map, new_parameter,
+                                para_index);
     }
   }
 }
 }  // namespace parallel
 }  // namespace mindspore
+
