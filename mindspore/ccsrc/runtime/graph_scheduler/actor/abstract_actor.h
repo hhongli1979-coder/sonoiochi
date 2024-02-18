@@ -266,6 +266,7 @@ class AbstractActor : public OpActor<DeviceTensor> {
   // The information used for integration of dynamic and static memory.
   AbstractActor *memory_alloc_insert_position_;
   AbstractActor *memory_free_insert_position_;
+  bool enable_async_launch_{false};
 };
 
 using AbstractActorPtr = std::shared_ptr<AbstractActor>;

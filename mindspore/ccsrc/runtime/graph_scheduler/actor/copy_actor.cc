@@ -16,6 +16,7 @@
 
 #include "runtime/graph_scheduler/actor/copy_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
+#include "include/backend/device_synchronizer_utils.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
 
@@ -90,6 +91,7 @@ void CopyActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   }
 
   {
+    WaitRuntimeFinishLaunch();
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kCopyData, GetAID().Name());
     if (!Copy(output_device_tensor_[0], input_device_tensor_[0])) {
       std::string error_info = "Copy device tensor failed: " + GetAID().Name();

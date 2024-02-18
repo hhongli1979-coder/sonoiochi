@@ -79,7 +79,7 @@ class KernelActor : public DebugAwareActor {
     (void)device_contexts_.emplace_back(device_context);
     is_dynamic_shape_ = common::AnfAlgo::IsDynamicShape(kernel_) || common::AnfAlgo::IsDynamicSequence(kernel_);
     enable_callback_ = common::GetEnv("GRAPH_OP_RUN") == "1";
-    enable_async_launch_ = EnableAsyncLaunch() && device_context->device_context_key().device_name_ != kCPUDevice;
+    enable_async_launch_ = EnableAsyncLaunch();
     if (enable_async_launch_) {
       KernelLaunchActor::GetInstance()->set_enable_async_launch(enable_async_launch_);
       kernel_launch_aid_ = KernelLaunchActor::GetInstance()->GetAID();
@@ -87,9 +87,11 @@ class KernelActor : public DebugAwareActor {
   }
   ~KernelActor() override = default;
 
-  void RunOpData(OpData<DeviceTensor> *const input_data, OpContext<DeviceTensor> *const context) override;
-  // The actor run when receive the input control.
-  void RunOpControl(AID *const input_control, OpContext<DeviceTensor> *const context) override;
+  // The memory related operation interface.
+  void SendMemoryAllocReq(OpContext<DeviceTensor> *const context) override;
+  void SendMemoryFreeReq(OpContext<DeviceTensor> *const context) override;
+  // The callback after memory alloc finished.
+  void OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) override;
 
   const CNodePtr &kernel() const { return kernel_; }
   const std::set<size_t> &modifiable_ref_input_indexes() const { return modifiable_ref_input_indexes_; }
@@ -138,7 +140,6 @@ class KernelActor : public DebugAwareActor {
   bool has_dynamic_;
   // Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
   bool enable_async_infer_;
-  bool enable_async_launch_;
   AID kernel_launch_aid_;
   KernelInfo *kernel_info_;
   KernelMod *kernel_mod_;
@@ -191,9 +192,15 @@ class KernelActor : public DebugAwareActor {
   // Need copy when the data type or format between real parameters and formal parameters are inconsistent.
   void CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
 
+  // The processing before kernel launch: update the info of kernel launch.
+  void PreLaunchKernel(OpContext<DeviceTensor> *const context);
+  // The processing after kernel launch: 1.erase input, 2.free memory, 3.send output.
+  void PostLaunchKernel(OpContext<DeviceTensor> *const context);
   // Back refresh the dynamic device tensor stores that have been triggered copy.
   void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
 
+  // Set the memory address for the tensors which use the somas.
+  void SetSomasMemory(OpContext<DeviceTensor> *const context) const;
   void *GetSomasDevicePtr(size_t offset) const;
 
   // The real input number of kernel launch.
