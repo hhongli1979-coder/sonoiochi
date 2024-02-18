@@ -79,7 +79,7 @@ class KernelActor : public DebugAwareActor {
     (void)device_contexts_.emplace_back(device_context);
     is_dynamic_shape_ = common::AnfAlgo::IsDynamicShape(kernel_) || common::AnfAlgo::IsDynamicSequence(kernel_);
     enable_callback_ = common::GetEnv("GRAPH_OP_RUN") == "1";
-    enable_async_launch_ = EnableAsyncLaunch() && device_context->device_context_key().device_name_ != kCPUDevice;
+    enable_async_launch_ = EnableAsyncLaunch();
     if (enable_async_launch_) {
       KernelLaunchActor::GetInstance()->set_enable_async_launch(enable_async_launch_);
       kernel_launch_aid_ = KernelLaunchActor::GetInstance()->GetAID();

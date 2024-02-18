@@ -71,6 +71,7 @@ enum class ProfilerEvent {
   kMemoryFree,
   kCopyData,
   kStreamSync,
+  kWaitKernelsLaunchFinish,
 
   // Inner event is not counted in the total time.
   kKernelInferInner,

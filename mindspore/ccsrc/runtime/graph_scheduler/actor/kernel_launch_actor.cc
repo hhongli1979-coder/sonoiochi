@@ -30,6 +30,7 @@ void KernelLaunchActor::LaunchKernel(OpContext<DeviceTensor> *const context, Ker
 
 void KernelLaunchActor::Wait() {
   if (enable_async_launch_) {
+    ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kWaitKernelsLaunchFinish, GetAID().Name());
     Future<bool> f = Async(this->GetAID(), &KernelLaunchActor::OnTaskFinish);
     f.Wait();
   }

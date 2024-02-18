@@ -578,6 +578,7 @@ void KernelActor::CopyInputDeviceTensor(const OpData<DeviceTensor> *input_data,
                << ", type:" << input_data->data_->GetDeviceType() << ", format:" << input_data->data_->format()
                << " to device address:" << new_device_tensor.get() << " ptr:" << new_device_tensor->GetPtr()
                << ", type:" << new_device_tensor->GetDeviceType() << ", format:" << new_device_tensor->format();
+  KernelLaunchActor::GetInstance()->Wait();
   // Copy from the real parameter to formal parameter and insert the device tensor copy store.
   if (!Copy(new_device_tensor.get(), input_data->data_)) {
     std::string error_info = "Copy device tensor failed: " + GetAID().Name();
