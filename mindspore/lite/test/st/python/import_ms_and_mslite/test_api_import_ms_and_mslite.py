@@ -15,10 +15,10 @@
 """
 Test lite python API.
 """
-import pytest
-import numpy as np
 import mindspore
 import mindspore_lite as mslite
+import numpy as np
+import pytest
 
 
 # ============================ ut testcases ============================
@@ -185,7 +185,9 @@ def test_context_cpu_inter_op_parallel_num_negative_error():
     with pytest.raises(ValueError) as raise_info:
         context = mslite.Context()
         context.cpu.inter_op_parallel_num = -1
-    assert "cpu_inter_op_parallel_num must be a non-negative int" in str(raise_info.value)
+    assert "cpu_inter_op_parallel_num must be a non-negative int" in str(
+        raise_info.value
+    )
 
 
 def test_context_cpu_inter_op_parallel_num():
@@ -332,7 +334,9 @@ def test_model_build_from_file_model_path_type_error():
 def test_model_build_from_file_model_path_not_exist_error():
     with pytest.raises(RuntimeError) as raise_info:
         model = mslite.Model()
-        model.build_from_file(model_path="test.mindir", model_type=mslite.ModelType.MINDIR)
+        model.build_from_file(
+            model_path="test.mindir", model_type=mslite.ModelType.MINDIR
+        )
     assert "model_path does not exist" in str(raise_info.value)
 
 
@@ -347,23 +351,33 @@ def test_model_build_from_file_context_type_error():
     with pytest.raises(TypeError) as raise_info:
         cpu_device_info = mslite.Context().cpu
         model = mslite.Model()
-        model.build_from_file(model_path="test.mindir", model_type=mslite.ModelType.MINDIR, context=cpu_device_info)
+        model.build_from_file(
+            model_path="test.mindir",
+            model_type=mslite.ModelType.MINDIR,
+            context=cpu_device_info,
+        )
     assert "context must be Context" in str(raise_info.value)
 
 
 def test_model_build_from_file_config_path_type_error():
     with pytest.raises(TypeError) as raise_info:
         model = mslite.Model()
-        model.build_from_file(model_path="mobilenetv2.mindir", model_type=mslite.ModelType.MINDIR,
-                              config_path=1)
+        model.build_from_file(
+            model_path="mobilenetv2.mindir",
+            model_type=mslite.ModelType.MINDIR,
+            config_path=1,
+        )
     assert "config_path must be str" in str(raise_info.value)
 
 
 def test_model_build_from_file_config_path_not_exist_error():
     with pytest.raises(RuntimeError) as raise_info:
         model = mslite.Model()
-        model.build_from_file(model_path="mobilenetv2.mindir", model_type=mslite.ModelType.MINDIR,
-                              config_path="test.cfg")
+        model.build_from_file(
+            model_path="mobilenetv2.mindir",
+            model_type=mslite.ModelType.MINDIR,
+            config_path="test.cfg",
+        )
     assert "config_path does not exist" in str(raise_info.value)
 
 
@@ -372,7 +386,11 @@ def get_model():
     context.target = ["cpu"]
     context.cpu.thread_num = 2
     model = mslite.Model()
-    model.build_from_file(model_path="mobilenetv2.mindir", model_type=mslite.ModelType.MINDIR, context=context)
+    model.build_from_file(
+        model_path="mobilenetv2.mindir",
+        model_type=mslite.ModelType.MINDIR,
+        context=context,
+    )
     return model
 
 
@@ -481,6 +499,9 @@ def test_model_parallel_runner_build_from_file_model_path_type_error():
 
 
 def test_model_parallel_runner_build_from_file_model_path_not_exist_error():
+    import os
+
+    os.environ["GLOG_v"] = "1"
     with pytest.raises(RuntimeError) as raise_info:
         model_parallel_runner = mslite.ModelParallelRunner()
         model_parallel_runner.build_from_file(model_path="test.mindir")
@@ -488,6 +509,9 @@ def test_model_parallel_runner_build_from_file_model_path_not_exist_error():
 
 
 def test_model_parallel_runner_build_from_file_01():
+    import os
+
+    os.environ["GLOG_v"] = "1"
     model_parallel_runner = mslite.model.ModelParallelRunner()
     model_parallel_runner.build_from_file(model_path="mobilenetv2.mindir")
     assert "model_path:" in str(model_parallel_runner)
@@ -498,7 +522,9 @@ def test_model_parallel_runner_build_from_file_02():
     context.target = ["cpu"]
     context.parallel.workers_num = 4
     model_parallel_runner = mslite.model.ModelParallelRunner()
-    model_parallel_runner.build_from_file(model_path="mobilenetv2.mindir", context=context)
+    model_parallel_runner.build_from_file(
+        model_path="mobilenetv2.mindir", context=context
+    )
     assert "model_path:" in str(model_parallel_runner)
 
 
@@ -507,7 +533,9 @@ def get_model_parallel_runner():
     context.target = ["cpu"]
     context.parallel.workers_num = 4
     model_parallel_runner = mslite.ModelParallelRunner()
-    model_parallel_runner.build_from_file(model_path="mobilenetv2.mindir", context=context)
+    model_parallel_runner.build_from_file(
+        model_path="mobilenetv2.mindir", context=context
+    )
     return model_parallel_runner
 
 
