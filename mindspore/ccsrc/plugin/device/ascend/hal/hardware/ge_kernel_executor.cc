@@ -188,6 +188,7 @@ void InlineSubGraph(const KernelGraphPtr &graph) {
           MS_EXCEPTION_IF_NULL(depend);
           depend->set_abstract(call_input[i]->abstract());
           inp.push_back(depend);
+          last_call = depend;
         } else {
           inp.push_back(call_input[i]);
         }
