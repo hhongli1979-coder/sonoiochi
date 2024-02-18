@@ -320,6 +320,9 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
     kernel_tensor->SetType(output_kernel_tensor->GetType());
     kernel_tensor->SetShape(output_kernel_tensor->GetShape());
     kernel_tensor->set_stream_id(device_tensor->stream_id());
+    if (kernel::IsDataNotPrepared(output_kernel_tensor.get()) && output_kernel_tensor->GetValueTrack()) {
+      kernel_tensor->SetValue(output_kernel_tensor->GetValueTrack());
+    }
     auto tensor_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(tensor_device_address);
     MS_LOG(DEBUG) << "Create device tensor:" << tensor_device_address << " type:" << tensor_device_address->type_id()
@@ -363,6 +366,10 @@ void OutputActor::UpdateOutputDeviceAddress() {
     tensor_device_address->SetNodeIndex(node_with_index.first, node_with_index.second);
     tensor_device_address->set_from_persistent_mem(device_tensor->from_persistent_mem());
     tensor_device_address->set_host_shape(tensor->shape());
+    if (kernel::IsDataNotPrepared((device_tensor->kernel_tensor()).get()) &&
+        device_tensor->kernel_tensor()->GetValueTrack()) {
+      tensor_device_address->kernel_tensor()->SetValue(device_tensor->kernel_tensor()->GetValueTrack());
+    }
     // The outputs may have the same output node, so need skip when the node has been done.
     if (tensor_device_address->GetPtr() != nullptr) {
       continue;

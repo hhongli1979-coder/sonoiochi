@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/hal/device/gpu_kernel_task.h"
 #include "plugin/device/gpu/kernel/arrays/contiguous_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/arrays/copy_with_slice_gpu_kernel.h"
+#include "kernel/common_utils.h"
 
 namespace {
 // dim will be 9, when op is pixel shuffle
@@ -29,7 +30,7 @@ kernel::KernelTensorPtr MallocMemoryForDeviceAddress(const device::DeviceAddress
   if (!device_address) {
     return std::make_shared<kernel::KernelTensor>();
   }
-  if (device_address->GetPtr() == nullptr) {
+  if (!kernel::IsDataNotPrepared((device_address->kernel_tensor()).get()) && device_address->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
     }
