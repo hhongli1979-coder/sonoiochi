@@ -188,7 +188,6 @@ void InlineSubGraph(const KernelGraphPtr &graph) {
           MS_EXCEPTION_IF_NULL(depend);
           depend->set_abstract(call_input[i]->abstract());
           inp.push_back(depend);
-          last_call = depend;
         } else {
           inp.push_back(call_input[i]);
         }
@@ -196,8 +195,22 @@ void InlineSubGraph(const KernelGraphPtr &graph) {
       const auto &ref_map = sub_graph->GetRefMap();
       auto out = session::KernelGraphMgr::DoInline(sub_graph, main_graph, inp, kernel_cnode->input(0)->scope(),
                                                    kernel_info->graph_id(), ref_map, graph);
-      last_call = out;
       (void)mng->Replace(kernel_cnode, out);
+      // Inline graph boundary: MakeTuple---->Depend---->Tensormove
+      // Avoid long link times at runtime
+      auto value_node = NewValueNode(MakeValue(std::make_shared<tensor::Tensor>(1)));
+      MS_EXCEPTION_IF_NULL(value_node);
+      MS_EXCEPTION_IF_NULL(value_node->value());
+      auto value_abs = value_node->value()->ToAbstract();
+      MS_EXCEPTION_IF_NULL(value_abs);
+      value_node->set_abstract(value_abs);
+      auto depend = graph->NewCNode({NewValueNode(prim::kPrimDepend), value_node, out});
+      MS_EXCEPTION_IF_NULL(depend);
+      depend->set_abstract(value_abs);
+      auto tensor_move = graph->NewCNode({NewValueNode(prim::kPrimTensorMove), depend});
+      tensor_move->set_abstract(value_abs);
+      common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph), tensor_move);
+      last_call = tensor_move;
     }
   }
   GEGraphOptimization::GetInstance().OptimizeACLGraphAfterInline(graph);
