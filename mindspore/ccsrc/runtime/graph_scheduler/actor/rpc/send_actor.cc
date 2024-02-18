@@ -106,10 +106,9 @@ bool SendActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
     MS_LOG(ERROR) << "Send kernel has no output tensor.";
     return false;
   }
-  auto send_output = launch_info_.inputs_;
   for (const auto &peer : peer_actor_urls_) {
     std::string peer_server_url = peer.second;
-    auto message = BuildRpcMessage(send_output, peer_server_url);
+    auto message = BuildRpcMessage(peer_server_url);
     MS_ERROR_IF_NULL_W_RET_VAL(message, false);
     MS_ERROR_IF_NULL_W_RET_VAL(client_, false);
     MS_LOG(INFO) << "Rpc actor send message for inter-process edge: " << peer.first;
@@ -127,8 +126,7 @@ void SendActor::EraseInput(const OpContext<DeviceTensor> *context) {
   }
 }
 
-std::unique_ptr<MessageBase> SendActor::BuildRpcMessage(const kernel::AddressPtrList &data_list,
-                                                        const std::string &server_url) {
+std::unique_ptr<MessageBase> SendActor::BuildRpcMessage(const std::string &server_url) {
   std::unique_ptr<MessageBase> message = std::make_unique<MessageBase>();
   MS_ERROR_IF_NULL_W_RET_VAL(message, nullptr);
   message->to = AID("", server_url);
@@ -144,9 +142,9 @@ std::unique_ptr<MessageBase> SendActor::BuildRpcMessage(const kernel::AddressPtr
   auto workspace_addr = send_workspace[kIndex0];
   if (is_dynamic_shape_) {
     MS_LOG(INFO) << "This send actor builds message with dynamic shape.";
-    SerializeDynamicShapeMessage(message.get(), data_list, workspace_addr);
+    SerializeDynamicShapeMessage(message.get(), workspace_addr);
   } else {
-    SerializeCommonMessage(message.get(), data_list, workspace_addr);
+    SerializeCommonMessage(message.get(), workspace_addr);
   }
 
   MS_LOG(DEBUG) << "RpcSend message size is " << message->size;
@@ -183,7 +181,7 @@ std::vector<DeviceTensor *> SendActor::FindDeviceTensorNeedsFree(const void *dat
 }
 
 size_t SendActor::SerializeSingleDynamicShapeInput(RpcDataPtr rpc_data, const ShapeVector &shape_vec,
-                                                   const TypeId &data_type, const kernel::AddressPtr &addr) const {
+                                                   const TypeId &data_type, kernel::KernelTensor *addr) const {
   MS_EXCEPTION_IF_NULL(rpc_data);
   MS_EXCEPTION_IF_NULL(addr);
 
@@ -217,23 +215,23 @@ size_t SendActor::SerializeSingleDynamicShapeInput(RpcDataPtr rpc_data, const Sh
   serialized_data_size += pb_msg_str.size();
 
   // Part 4. The real data buffer of the input.
-  if (!CopyRpcDataWithOffset(&rpc_data, addr->addr, addr->size)) {
+  if (!CopyRpcDataWithOffset(&rpc_data, addr->device_ptr(), addr->size())) {
     MS_LOG(EXCEPTION) << "Failed to copy data for real input data.";
   }
-  serialized_data_size += addr->size;
+  serialized_data_size += addr->size();
 
   return serialized_data_size;
 }
 
-void SendActor::SerializeDynamicShapeMessage(MessageBase *message, const kernel::AddressPtrList &data_list,
-                                             const kernel::AddressPtr &workspace_addr) const {
+void SendActor::SerializeDynamicShapeMessage(MessageBase *message, const kernel::AddressPtr &workspace_addr) const {
   MS_EXCEPTION_IF_NULL(workspace_addr);
   size_t offset = 0;
   RpcDataPtr rpc_data = static_cast<RpcDataPtr>(workspace_addr->addr);
   for (size_t i = 0; i < input_kernel_tensors_.size(); i++) {
     auto shapes = input_kernel_tensors_[i]->GetShapeVector();
     TypeId data_type = input_kernel_tensors_[i]->dtype_id();
-    size_t serialized_data_size = SerializeSingleDynamicShapeInput(rpc_data + offset, shapes, data_type, data_list[i]);
+    size_t serialized_data_size =
+      SerializeSingleDynamicShapeInput(rpc_data + offset, shapes, data_type, input_kernel_tensors_[i]);
     offset += serialized_data_size;
   }
 
@@ -245,15 +243,14 @@ void SendActor::SerializeDynamicShapeMessage(MessageBase *message, const kernel:
   message->size = workspace_addr->size;
 }
 
-void SendActor::SerializeCommonMessage(MessageBase *message, const kernel::AddressPtrList &data_list,
-                                       const kernel::AddressPtr &workspace_addr) const {
+void SendActor::SerializeCommonMessage(MessageBase *message, const kernel::AddressPtr &workspace_addr) const {
   MS_EXCEPTION_IF_NULL(message);
   MS_EXCEPTION_IF_NULL(workspace_addr);
   MS_EXCEPTION_IF_NULL(workspace_addr->addr);
   size_t total_size = 0;
   total_size =
-    std::accumulate(data_list.begin(), data_list.end(), total_size,
-                    [](size_t total_size, const kernel::AddressPtr &output) { return total_size + output->size; });
+    std::accumulate(input_kernel_tensors_.begin(), input_kernel_tensors_.end(), total_size,
+                    [](size_t total_size, kernel::KernelTensor *output) { return total_size + output->size(); });
   if (workspace_addr->size != total_size) {
     MS_LOG(EXCEPTION) << "Workspace size should be the same as inputs size. But got " << workspace_addr->size << " and "
                       << total_size;
@@ -261,9 +258,9 @@ void SendActor::SerializeCommonMessage(MessageBase *message, const kernel::Addre
 
   RpcDataPtr rpc_data = static_cast<RpcDataPtr>(workspace_addr->addr);
   MS_EXCEPTION_IF_NULL(rpc_data);
-  for (size_t i = 0; i < data_list.size(); i++) {
-    MS_EXCEPTION_IF_NULL(data_list[i]);
-    if (!CopyRpcDataWithOffset(&rpc_data, data_list[i]->addr, data_list[i]->size)) {
+  for (size_t i = 0; i < input_kernel_tensors_.size(); i++) {
+    MS_EXCEPTION_IF_NULL(input_kernel_tensors_[i]);
+    if (!CopyRpcDataWithOffset(&rpc_data, input_kernel_tensors_[i]->device_ptr(), input_kernel_tensors_[i]->size())) {
       MS_LOG(EXCEPTION) << "Failed to copy data for rpc send input " << i;
     }
   }
