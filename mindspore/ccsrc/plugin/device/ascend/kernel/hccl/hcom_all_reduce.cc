@@ -16,9 +16,15 @@
 
 #include "plugin/device/ascend/kernel/hccl/hcom_all_reduce.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "runtime/rt.h"
 
 namespace mindspore {
 namespace kernel {
+#define CURRENT_TIMESTAMP_MILLI \
+  (std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::system_clock::now().time_since_epoch()))
+// static size_t count = 0;
+// static size_t total_cost = 0;
 bool HcomAllReduceKernel::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                                  const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_LOG(DEBUG) << "HcclAllReduce launch";
@@ -30,12 +36,53 @@ bool HcomAllReduceKernel::Launch(const std::vector<KernelTensor *> &inputs, cons
   MS_EXCEPTION_IF_NULL(inputs[0]);
   MS_EXCEPTION_IF_NULL(outputs[0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto hccl_result =
-    hccl::HcclAdapter::GetInstance().HcclAllReduce(inputs[0]->device_ptr(), outputs[0]->device_ptr(), hccl_count_,
-                                                   hccl_data_type_list_[0], op_type_, stream_ptr, comm_);
-  if (hccl_result != HCCL_SUCCESS) {
-    MS_LOG(ERROR) << "HcclAllReduce failed, ret:" << hccl_result;
-    return false;
+
+  void *send_buff;
+  if (!common::GetEnv("ALLOC").empty()) {
+    aclrtMalloc(&send_buff, inputs[0]->size(), ACL_MEM_MALLOC_HUGE_FIRST);
+  } else {
+    send_buff = inputs[0]->device_ptr();
+  }
+
+  if (!common::GetEnv("ASSIGN").empty()) {
+    aclrtMemcpy(send_buff, inputs[0]->size(), inputs[0]->device_ptr(), inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE);
+  }
+
+  if (!common::GetEnv("ENABLE_LCCL").empty()) {
+    if (!common::GetEnv("PERF").empty()) {
+      MS_LOG(ERROR) << "start AllReduce" << hccl_count_;
+      device::ascend::AscendStreamMng::GetInstance().SyncStream(stream_ptr);
+      auto start_tick = CURRENT_TIMESTAMP_MILLI.count();
+      for (size_t i = 0; i < 1000; i++) {
+        lccl_comm_->AllReduce(send_buff, outputs[0]->device_ptr(), hccl_count_, hccl_data_type_list_[0], op_type_,
+                              stream_ptr);
+      }
+      device::ascend::AscendStreamMng::GetInstance().SyncStream(stream_ptr);
+      MS_LOG(ERROR) << "end AllReduce";
+      auto end_tick = CURRENT_TIMESTAMP_MILLI.count();
+      MS_LOG(ERROR) << "Time cost AllReduce " << end_tick - start_tick;
+      MS_LOG(ERROR) << "Avg cost is " << (end_tick - start_tick) / 1000;
+    } else {
+      lccl_comm_->AllReduce(send_buff, outputs[0]->device_ptr(), hccl_count_, hccl_data_type_list_[0], op_type_,
+                            stream_ptr);
+    }
+  } else {
+    if (!common::GetEnv("PERF").empty()) {
+      MS_LOG(ERROR) << "start AllReduce " << hccl_count_;
+      auto start_tick = CURRENT_TIMESTAMP_MILLI.count();
+      for (size_t i = 0; i < 1000; i++) {
+        hccl::HcclAdapter::GetInstance().HcclAllReduce(send_buff, outputs[0]->device_ptr(), hccl_count_,
+                                                       hccl_data_type_list_[0], op_type_, stream_ptr, comm_);
+      }
+      device::ascend::AscendStreamMng::GetInstance().SyncStream(stream_ptr);
+      MS_LOG(ERROR) << "end AllReduce";
+      auto end_tick = CURRENT_TIMESTAMP_MILLI.count();
+      MS_LOG(ERROR) << "Time cost AllReduce " << end_tick - start_tick;
+      MS_LOG(ERROR) << "Avg cost is " << (end_tick - start_tick) / 1000;
+    } else {
+      hccl::HcclAdapter::GetInstance().HcclAllReduce(send_buff, outputs[0]->device_ptr(), hccl_count_,
+                                                     hccl_data_type_list_[0], op_type_, stream_ptr, comm_);
+    }
   }
   return true;
 }
