@@ -19,6 +19,7 @@
 #include "include/common/utils/utils.h"
 #include "acl/acl_rt.h"
 #include "utils/log_adapter.h"
+#include "graph/def_types.h"
 
 namespace mindspore {
 namespace device {
@@ -57,7 +58,7 @@ bool AscendDeviceSynchronizer::SyncDeviceToHost(void *host_ptr, const void *devi
 bool AscendDeviceSynchronizer::SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size,
                                                 const std::string &device_name, uint32_t device_id,
                                                 mindspore::Format format, const ShapeVector &shape, size_t stream_id,
-                                                const UserDataPtr &user_data) const {
+                                                const TypeId &type_id, const UserDataPtr &user_data) const {
   MS_EXCEPTION_IF_NULL(device_ptr);
   MS_EXCEPTION_IF_NULL(host_ptr);
   auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
@@ -72,7 +73,23 @@ bool AscendDeviceSynchronizer::SyncHostToDevice(void *device_ptr, const void *ho
     MS_LOG(WARNING) << "Bind device to current thread failed.";
   }
 
-  auto ret = aclrtMemcpyAsync(device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  aclError ret;
+  if (type_id == kObjectTypeString) {
+    size -= 1;
+    ge::StringHead head{.addr = sizeof(ge::StringHead), static_cast<int64_t>(size)};
+    // sync string head info from device to host
+    ret = aclrtMemcpyAsync(device_ptr, sizeof(ge::StringHead), &head, sizeof(ge::StringHead), ACL_MEMCPY_HOST_TO_DEVICE,
+                           stream);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed when sync stringhead, the error num[" << ret << "]";
+      return false;
+    }
+    // sync string body (real contents) from device to host
+    ret = aclrtMemcpyAsync(static_cast<void *>(static_cast<char *>(device_ptr) + sizeof(ge::StringHead)), size,
+                           host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  } else {
+    ret = aclrtMemcpyAsync(device_ptr, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  }
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";
     return false;

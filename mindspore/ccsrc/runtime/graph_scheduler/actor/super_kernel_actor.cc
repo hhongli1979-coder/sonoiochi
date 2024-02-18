@@ -22,6 +22,7 @@
 #include "runtime/graph_scheduler/actor/debug_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -390,6 +391,12 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
           input_device_tensor->GetValidPtr(input_device_tensor->stream_id()) != nullptr) {
         MS_LOG(DEBUG) << "Actor:" << GetAID() << " input device tensor " << i << ":" << input_device_tensor
                       << " no need copy.";
+      }
+      if (input_device_tensor && input_device_tensor->kernel_tensor() &&
+          kernel::IsDataNotPrepared((input_device_tensor->kernel_tensor()).get())) {
+        const auto node_kernel_tensor = node_device_tensor->kernel_tensor();
+        MS_EXCEPTION_IF_NULL(node_kernel_tensor);
+        node_kernel_tensor->SetValue(input_device_tensor->kernel_tensor()->GetValueTrack());
       }
       continue;
     }

@@ -19,6 +19,7 @@
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
 #include "mindrt/include/async/async.h"
 #include "utils/log_adapter.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -36,7 +37,8 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
   for (auto &device_tensor : *alloc_list) {
     MS_EXCEPTION_IF_NULL(device_tensor);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsPtrValid() || TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+    if (kernel::IsDataNotPrepared(device_tensor->kernel_tensor().get()) || device_tensor->IsPtrValid() ||
+        TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
       continue;
     }
 
@@ -160,7 +162,8 @@ void MemoryManagerActor::AllocateBatchMemory(const std::vector<DeviceTensor *> *
     MS_EXCEPTION_IF_NULL(device_tensor);
     MS_EXCEPTION_IF_NULL(device_context);
     // Unused device address need skip to reduce memory use.
-    if (device_tensor->IsPtrValid() || TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
+    if (kernel::IsDataNotPrepared(device_tensor->kernel_tensor().get()) || device_tensor->IsPtrValid() ||
+        TEST_FLAG(device_tensor->flag(), device::kDeviceAddressFlagNotUsed)) {
       continue;
     }
 
