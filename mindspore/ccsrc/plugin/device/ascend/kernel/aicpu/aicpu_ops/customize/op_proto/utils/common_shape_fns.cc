@@ -29,6 +29,7 @@
 namespace ge {
 const std::map<std::string, DataType> dtype_maps{{"DT_FLOAT", DT_FLOAT},
                                                  {"DT_FLOAT16", DT_FLOAT16},
+                                                 {"DT_BF16", DT_BF16},
                                                  {"DT_INT8", DT_INT8},
                                                  {"DT_INT16", DT_INT16},
                                                  {"DT_UINT16", DT_UINT16},
