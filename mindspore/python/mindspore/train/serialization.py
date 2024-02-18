@@ -951,6 +951,9 @@ def obfuscate_model(obf_config, **kwargs):
         model_inputs += [append_y_tensor,]
     export(obf_net, *model_inputs, file_name=saved_path, file_format="MINDIR", **kwargs)
 
+ckpt_read_cost_time = 0
+param_init_cost_time = 0
+ckpt_api_cost_time = 0
 
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
                     dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None):
@@ -1034,7 +1037,17 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     dec_key = Validator.check_isinstance('dec_key', dec_key, (type(None), bytes))
     dec_mode = Validator.check_isinstance('dec_mode', dec_mode, str)
     logger.info("Execute the process of loading checkpoint files.")
+
+    global ckpt_read_cost_time
+    global param_init_cost_time
+    global ckpt_api_cost_time
+    ts = time.time()
+
+    s = time.time()
     checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode)
+    e = time.time()
+    ckpt_read_cost_time += (e - s)
+
 
     parameter_dict = {}
     try:
@@ -1085,12 +1098,20 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                         param_data = int(param_data[0])
                     if dims not in ([0], [1]):
                         param_data = param_data.reshape(list(dims))
+                    s = time.time()
                     parameter = Parameter(Tensor(param_data, ms_type), name=element.tag)
+                    e = time.time()
+                    param_init_cost_time += (e - s)
                     parameter_dict[element.tag] = parameter
                     _offload_if_config(parameter)
 
         logger.info("Loading checkpoint files process is finished.")
+    te = time.time()
 
+    ckpt_api_cost_time += (te - ts)
+    print(f"load_checkpint cost time: read cost {ckpt_read_cost_time}s, \
+          param init time cost {param_init_cost_time}s \
+          ckpt api total cost {ckpt_api_cost_time}s", flush=True)
     except BaseException as e:
         logger.critical("Failed to load the checkpoint file '%s'.", ckpt_file_name)
         raise ValueError(e.__str__() + "\nFor 'load_checkpoint', "
