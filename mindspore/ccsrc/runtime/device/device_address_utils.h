@@ -108,9 +108,10 @@ class BACKEND_EXPORT DeviceAddressUtils {
     return device_address;
   }
 
-  static void CreateOutputTensorAddress(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
+  static void CreateOutputTensorAddress(const DeviceContext *device_context,
+                                        const std::vector<tensor::TensorPtr> &outputs);
 
-  static void MallocForOutputs(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
+  static void MallocForOutputs(const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
 
   static device::DeviceAddressPtr CreateWorkspaceAddress(const DeviceContext *device_context,
                                                          const size_t &workspace_size);
