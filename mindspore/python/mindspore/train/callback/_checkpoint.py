@@ -18,6 +18,7 @@ from __future__ import absolute_import
 import os
 import stat
 import time
+import types
 
 import threading
 import mindspore.context as context
@@ -200,6 +201,7 @@ class CheckpointConfig:
         self._enc_key = Validator.check_isinstance('enc_key', enc_key, (type(None), bytes))
         self._enc_mode = Validator.check_isinstance('enc_mode', enc_mode, str)
         self._map_param_inc = kwargs.get('incremental', False)
+        self._file_name_func = kwargs.get('file_name_func', None)
 
     @property
     def save_checkpoint_steps(self):
@@ -309,6 +311,16 @@ class CheckpointConfig:
             Bool, whether to save map Parameter incrementally.
         """
         return self._map_param_inc
+
+    @property
+    def get_file_name_func(self):
+        """
+        Get the file name func.
+
+        Returns:
+            Func, the file name func.
+        """
+        return self._file_name_func
 
     def get_checkpoint_policy(self):
         """
@@ -564,6 +576,15 @@ class ModelCheckpoint(Callback):
             global SAVE_DIR
             SAVE_DIR = self._directory
             cur_file = os.path.join(self._directory, cur_ckpoint_file)
+            if self._config.get_file_name_func is not None:
+                file_name_func = self._config.get_file_name_func
+                if not isinstance(file_name_func, types.FunctionType):
+                    raise TypeError(f"For 'CheckpointConfig', the type of 'file_name_func' must be func,"
+                                    f"but got {str(type(file_name_func))}.")
+                cur_file = file_name_func(cb_params)
+                dir_path = os.path.dirname(cur_file)
+                if not os.path.exists(dir_path):
+                    os.makedirs(dir_path)
             self._last_time_for_keep = time.time()
             self._last_triggered_step = cb_params.cur_step_num
 
