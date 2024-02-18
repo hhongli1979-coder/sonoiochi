@@ -1417,17 +1417,23 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
     if (output_addr->GetMutablePtr() == nullptr) {
       // alloc static memory for unused inputs
       // error in ge when set nullptr into ge tensor
-      std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
-      size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(input_node, 0)));
-      size_t memory_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>{});
-      MS_EXCEPTION_IF_NULL(ResManager());
-      auto memory = ResManager()->AllocateMemory(memory_size);
-      output_addr->set_ptr(memory);
-      output_addr->SetSize(memory_size);
-      if (common::IsNeedProfileMemory()) {
-        MS_LOG(WARNING) << "Need Profile Memory, alloc type: UnusedInput, size:" << memory_size
-                        << ", graph: " << kernel_graph->ToString() << ", node: " << input_node->fullname_with_scope()
-                        << ", device address addr: " << memory;
+      if (kernel::IsDataNotPrepared((output_addr->kernel_tensor()).get())) {
+        auto device_ptr = output_addr->kernel_tensor()->device_ptr();
+        MS_EXCEPTION_IF_NULL(device_ptr);
+        MS_LOG(DEBUG) << "Alloc memory and synchronize for const value, device ptr: " << device_ptr;
+      } else {
+        std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
+        size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(input_node, 0)));
+        size_t memory_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>{});
+        MS_EXCEPTION_IF_NULL(ResManager());
+        auto memory = ResManager()->AllocateMemory(memory_size);
+        output_addr->set_ptr(memory);
+        output_addr->SetSize(memory_size);
+        if (common::IsNeedProfileMemory()) {
+          MS_LOG(WARNING) << "Need Profile Memory, alloc type: UnusedInput, size:" << memory_size
+                          << ", graph: " << kernel_graph->ToString() << ", node: " << input_node->fullname_with_scope()
+                          << ", device address addr: " << memory;
+        }
       }
     }
     if (kv.second >= ge_inputs.size()) {
