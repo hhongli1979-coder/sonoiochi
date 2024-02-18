@@ -33,12 +33,14 @@
 #include "debug/data_dump/data_dumper.h"
 #include "include/common/debug/common.h"
 #include "utils/file_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id) {
-  std::string env_enable_str = common::GetEnv("GRAPH_OP_RUN");
-  if (env_enable_str == "1") {
+  auto ms_context = MsContext::GetInstance();
+  auto kbk_enable = ms_context->IsKByKExecutorMode();
+  if (kbk_enable == true) {
     auto step_count_num = 0;
     step_count_num = step_count + 1;
     if (DumpJsonParser::GetInstance().async_dump_enabled() &&

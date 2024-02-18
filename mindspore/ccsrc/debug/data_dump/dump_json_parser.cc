@@ -920,11 +920,8 @@ bool DumpJsonParser::IsHCCLKernelInput(const std::string &kernel_name) const {
   return false;
 }
 bool DumpJsonParser::IsKernelByKernel() {
-  bool is_kbk = false;
-  auto env_enable_kbk = common::GetEnv("GRAPH_OP_RUN");
-  if (!env_enable_kbk.empty() && env_enable_kbk == "1") {
-    is_kbk = true;
-  }
-  return is_kbk;
+  auto ms_context = MsContext::GetInstance();
+  auto env_enable_kbk = ms_context->IsKByKExecutorMode();
+  return env_enable_kbk;
 }
 }  // namespace mindspore
