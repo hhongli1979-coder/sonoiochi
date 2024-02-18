@@ -17,6 +17,7 @@
 #include "runtime/graph_scheduler/actor/control_flow/control_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/profile.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace runtime {
@@ -381,7 +382,8 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
   MS_EXCEPTION_IF_NULL(context);
   const auto &data = output_data->data_;
   MS_EXCEPTION_IF_NULL(data);
-  if ((!data->IsPtrValid()) || (data->ref_count() != SIZE_MAX) || (data->dynamic_ref_count() != INT32_MAX)) {
+  if ((!kernel::IsDataNotPrepared(data->kernel_tensor().get()) && !data->IsPtrValid()) || (data->ref_count() != SIZE_MAX) ||
+      (data->dynamic_ref_count() != INT32_MAX)) {
     std::string error_info = "The address of the " + std::to_string(formal_parameter_position) +
                              " position real parameter is nullptr or ref count is wrong.";
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);

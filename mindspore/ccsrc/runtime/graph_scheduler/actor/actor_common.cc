@@ -230,9 +230,20 @@ bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_
   if (dst_device_tensor->GetDeviceType() == src_device_tensor->GetDeviceType()) {
     return dst_device_tensor->SyncDeviceToDevice(src_device_tensor);
   } else if (src_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+    // Use host data for const value.
+    if (kernel::IsDataNotPrepared((src_device_tensor->kernel_tensor()).get()) &&
+        src_device_tensor->GetPtr() == nullptr) {
+      return dst_device_tensor->SyncHostToDevice(copy_size,
+                                                 const_cast<void *>(src_device_tensor->kernel_tensor()->GetValuePtr()));
+    }
     // CPU device tensor copy to other device tensor.
     return dst_device_tensor->SyncHostToDevice(copy_size, src_device_tensor->GetPtr());
   } else if (dst_device_tensor->GetDeviceType() == device::DeviceType::kCPU) {
+    if (kernel::IsDataNotPrepared((dst_device_tensor->kernel_tensor()).get()) &&
+        dst_device_tensor->GetPtr() == nullptr) {
+      return src_device_tensor->SyncDeviceToHost(copy_size,
+                                                 const_cast<void *>(dst_device_tensor->kernel_tensor()->GetValuePtr()));
+    }
     // Other device tensor copy to CPU device tensor.
     return src_device_tensor->SyncDeviceToHost(copy_size, dst_device_tensor->GetMutablePtr());
   } else {
