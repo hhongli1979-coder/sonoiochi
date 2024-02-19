@@ -149,12 +149,12 @@ static bool CheckObjPtr(ValueNode *node) {
   return node->GetVobj() == nullptr || node->GetVobj()->GetPyObject().ptr() == nullptr;
 }
 
-TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
-static bool PrepareTraceParam(ValueNode *node, TraceVector *tv, int depth, int max_depth, bool *has_unsupported,
-                              bool strict, bool print) {
+TracePtr GetTrace(ValueNode *node, Graph *graph, bool strict, bool print, int depth, int max_depth);
+static bool PrepareTraceParam(ValueNode *node, Graph *graph, TraceVector *tv, int depth, int max_depth,
+                              bool *has_unsupported, bool strict, bool print) {
   const std::vector<ValueNode *> &inputs = node->getInputs();
   for (auto it : inputs) {
-    auto t = GetTrace(it, strict, print, depth + 1, max_depth);
+    auto t = GetTrace(it, graph, strict, print, depth + 1, max_depth);
     if (t == nullptr) {
       return false;
     } else if (t->GetTraceType() == TraceType::Unsupported) {
@@ -167,15 +167,23 @@ static bool PrepareTraceParam(ValueNode *node, TraceVector *tv, int depth, int m
 
 static bool CheckDepth(int depth, int max_depth) { return depth < max_depth || max_depth == -1; }
 
-TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth) {
+TracePtr GetTrace(ValueNode *node, Graph *graph, bool strict, bool print, int depth, int max_depth) {
   if (!CheckDepth(depth, max_depth)) {
     MS_LOG(DEBUG) << "too deep trace for guard";
     return nullptr;
   }
+  if (graph == nullptr || graph->GetGuard() == nullptr) {
+    return nullptr;
+  }
+  auto guard = graph->GetGuard()->GetGuard();
+  auto cache = guard->GetTraceCache(node);
+  if (cache != nullptr) {
+    return cache;
+  }
   if (node->GetType() == AbstractNode::Type::Call) {
     Graph *sub_graph = static_cast<CallNode *>(node)->GetSubGraph();
     if (sub_graph && sub_graph->GetRetVal() != nullptr) {
-      return GetTrace(sub_graph->GetRetVal(), strict, print, depth, max_depth);
+      return GetTrace(sub_graph->GetRetVal(), graph, strict, print, depth, max_depth);
     }
   }
 
@@ -187,7 +195,7 @@ TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_d
 
   TraceVector tv;
   bool has_unsupported = false;
-  if (!PrepareTraceParam(node, &tv, depth, max_depth, &has_unsupported, strict, print)) {
+  if (!PrepareTraceParam(node, graph, &tv, depth, max_depth, &has_unsupported, strict, print)) {
     return strict ? nullptr : std::make_shared<UnsupportedTrace>(nullptr, tv, opcode, oparg);
   }
   TracePtr ret = nullptr;
@@ -204,17 +212,21 @@ TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_d
       }
       break;
     case AbstractNode::Type::Param:
-      return std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
+      ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
+      break;
     case AbstractNode::Type::CellVar: /* fall-through */
     case AbstractNode::Type::FreeVar:
-      return std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
-    case AbstractNode::Type::Unbound:
+      ret = std::make_shared<RootTrace>(obj, mindspore::pijit::TraceType::Param, oparg, name);
       break;
+    case AbstractNode::Type::Unbound:
     default:
       break;
   }
   if (ret == nullptr && !strict) {
     ret = std::make_shared<UnsupportedTrace>(obj, tv, opcode, oparg);
+  }
+  if (ret != nullptr) {
+    guard->CacheTrace(node, ret);
   }
   return ret;
 }
@@ -227,7 +239,7 @@ bool Graph::GuardValueNode(ValueNode *node) {
   if (node->IsConstantValue()) {
     return true;
   }
-  TracePtr t = GetTrace(node, Config().GetBoolConfig(GraphJitConfig::kStrictTrace),
+  TracePtr t = GetTrace(node, this, Config().GetBoolConfig(GraphJitConfig::kStrictTrace),
                         Config().GetBoolConfig(GraphJitConfig::kPrintGuard), 0,
                         Config().getIntConfig(GraphJitConfig::GraphJitConfig::kMaxTraceDepth));
   if (t != nullptr) {
@@ -249,7 +261,7 @@ TracePtr Graph::TraceValueNode(ValueNode *node, int max_trace_depth) {
   if (max_trace_depth < 0) {
     max_trace_depth = Config().getIntConfig(GraphJitConfig::GraphJitConfig::kMaxTraceDepth);
   }
-  return GetTrace(node, Config().GetBoolConfig(GraphJitConfig::kStrictTrace),
+  return GetTrace(node, this, Config().GetBoolConfig(GraphJitConfig::kStrictTrace),
                   Config().GetBoolConfig(GraphJitConfig::kPrintGuard), 0, max_trace_depth);
 }
 

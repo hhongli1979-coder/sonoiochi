@@ -41,9 +41,23 @@ typedef enum _GuardLevel {
 
 using GuardItemVector = std::vector<GuardItemPtr>;
 using GuardItemMap = std::map<size_t, GuardItemPtr>;
-using GuardCheckPoint = std::pair<GuardItemVector, GuardItemMap>;
+using TraceItemMap = std::map<void *, TracePtr>;
+class OptCheckPoint {
+ public:
+  OptCheckPoint(GuardItemVector guardList, GuardItemMap guardMap, TraceItemMap traceMap)
+      : guardList_(guardList), guardMap_(guardMap), traceMap_(traceMap) {}
+  GuardItemVector &GetGuardList() { return guardList_; }
+  GuardItemMap &GetGuardMap() { return guardMap_; }
+  TraceItemMap &GetTraceMap() { return traceMap_; }
 
-class OptGuard {
+ protected:
+  GuardItemVector guardList_;
+  GuardItemMap guardMap_;
+  TraceItemMap traceMap_;
+};
+using OptCheckPointPtr = std::shared_ptr<OptCheckPoint>;
+
+class OptGuard : public std::enable_shared_from_this<OptGuard> {
  public:
   OptGuard();
   explicit OptGuard(const std::map<std::string, bool> &config);
@@ -85,14 +99,24 @@ class OptGuard {
 
   std::string ToString() const;
   virtual const InfoPack &Info();
+  virtual void AddParameterTypeCheck(const PyFrameObject *f);
+  virtual void CheckParameterType(const PyFrameObject *f, int *match, int *mismatch);
+
+  virtual void CacheTrace(void *ptr, TracePtr trace);
+  virtual TracePtr GetTraceCache(void *ptr);
+  virtual void ClearTraceCache();
+
+  virtual std::shared_ptr<OptGuard> Optimize();
 
  protected:
   void UpdateGuardList(GuardItemPtr item);
-  std::vector<GuardItemPtr> guardList_;
-  std::map<size_t, GuardItemPtr> guardMap_;
-  std::stack<GuardCheckPoint> guardStack_;
+  GuardItemVector guardList_;
+  GuardItemMap guardMap_;
+  TraceItemMap traceMap_;
+  std::stack<OptCheckPointPtr> guardStack_;
   std::map<std::string, bool> config_;
   InfoPackPtr info_;
+  std::vector<PyTypeObject *> params_type_;
 };
 using OptGuardPtr = std::shared_ptr<OptGuard>;
 

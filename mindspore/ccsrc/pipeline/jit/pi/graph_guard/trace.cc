@@ -401,6 +401,8 @@ const InfoPack &RootTrace::Info() {
   return *info_;
 }
 
+TracePtr RootTrace::Optimize() { return nullptr; }
+
 bool RootTrace::operator==(const Trace &trace) {
   bool ret = false;
   if (Trace::operator==(trace)) {
@@ -476,6 +478,7 @@ const InfoPack &ItemTrace::Info() {
     InfoPack info;
     info << size_t(curType_);
     info.Begin();
+    info << (origin_ != nullptr && item_ != nullptr);
     if (origin_ != nullptr && item_ != nullptr) {
       auto ori = origin_->Info();
       auto itm = item_->Info();
@@ -486,6 +489,32 @@ const InfoPack &ItemTrace::Info() {
     info_->Update();
   }
   return *info_;
+}
+
+TracePtr ItemTrace::Optimize() {
+  bool need_update = false;
+  if (origin_ != nullptr) {
+    auto new_origin = origin_->Optimize();
+    if (new_origin != nullptr) {
+      need_update = true;
+      origin_ = new_origin;
+    }
+  }
+  if (item_ != nullptr) {
+    auto new_item = item_->Optimize();
+    if (new_item != nullptr) {
+      need_update = true;
+      item_ = new_item;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
 }
 
 bool ItemTrace::operator==(const Trace &trace) {
@@ -558,6 +587,7 @@ const InfoPack &AttrTrace::Info() {
     InfoPack info;
     info << size_t(curType_);
     info.Begin();
+    info << (origin_ != nullptr);
     if (origin_ != nullptr) {
       auto ori = origin_->Info();
       info << ori;
@@ -568,6 +598,25 @@ const InfoPack &AttrTrace::Info() {
     info_->Update();
   }
   return *info_;
+}
+
+TracePtr AttrTrace::Optimize() {
+  bool need_update = false;
+  if (origin_ != nullptr) {
+    auto new_origin = origin_->Optimize();
+    if (new_origin != nullptr) {
+      origin_ = new_origin;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
 }
 
 bool AttrTrace::operator==(const Trace &trace) {
@@ -640,6 +689,8 @@ const InfoPack &ConstTrace::Info() {
   return *info_;
 }
 
+TracePtr ConstTrace::Optimize() { return nullptr; }
+
 bool ConstTrace::operator==(const Trace &trace) {
   if (Trace::operator==(trace)) {
     const ConstTrace &t = (const ConstTrace &)trace;
@@ -704,6 +755,7 @@ const InfoPack &TypeTrace::Info() {
     info << size_t(curType_);
     info.Begin();
     info << reinterpret_cast<PyObject *>(pType_);
+    info << (origin_ != nullptr);
     if (origin_ != nullptr) {
       info << origin_->Info();
     }
@@ -712,6 +764,25 @@ const InfoPack &TypeTrace::Info() {
     info_->Update();
   }
   return *info_;
+}
+
+TracePtr TypeTrace::Optimize() {
+  bool need_update = false;
+  if (origin_ != nullptr) {
+    auto new_origin = origin_->Optimize();
+    if (new_origin != nullptr) {
+      origin_ = new_origin;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
 }
 
 bool TypeTrace::operator==(const Trace &trace) {
@@ -817,6 +888,86 @@ static bool SupportCall(PyObject *func, const std::string &name) {
          (name.size() != 0 && PyDict_GetItemString(PyEval_GetBuiltins(), name.c_str()) == func);
 }
 
+ShapeVector GetShapeForStubTensor(PyObject *stubtensor);
+TypePtr GetDTypeForStubTensor(PyObject *stubtensor);
+
+static PyObject *CastToMsTensor(PyObject *input) {
+  if (py::isinstance<mindspore::tensor::Tensor>(input)) {
+    auto ptr = py::cast<mindspore::tensor::TensorPtr>(input);
+    if (ptr->is_adapter()) {
+      // convert adapter to mstensor
+      return py::cast(std::make_shared<mindspore::tensor::Tensor>(ptr->data_type(), ptr->shape())).inc_ref().ptr();
+    }
+  } else if (IsStubTensor(input)) {
+    auto tensor = py::cast<py::object>(input);
+    if (py::hasattr(tensor, "adapter_flag") && py::cast<bool>(py::getattr(tensor, "adapter_flag"))) {
+      // convert adapter to mstensor
+      return py::cast(std::make_shared<mindspore::tensor::Tensor>(GetDTypeForStubTensor(tensor.ptr())->type_id(),
+                                                                  GetShapeForStubTensor(tensor.ptr())))
+        .inc_ref()
+        .ptr();
+    }
+  } else if (PyList_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyList_Size(input); ++i) {
+      PyObject *item = PyList_GetItem(input, i);
+      PyList_SetItem(input, i, CastToMsTensor(item));
+    }
+  } else if (PyTuple_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(input); ++i) {
+      PyObject *item = PyTuple_GET_ITEM(input, i);
+      PyTuple_SET_ITEM(input, i, CastToMsTensor(item));
+      Py_XDECREF(item);
+    }
+  } else if (PyDict_CheckExact(input)) {
+    Py_ssize_t pos = 0;
+    PyObject *key, *val;
+    while (PyDict_Next(input, &pos, &key, &val)) {
+      PyDict_SetItem(input, key, CastToMsTensor(val));
+    }
+  }
+  Py_XINCREF(input);
+  return input;
+}
+
+static PyObject *CastToAdapterTensor(PyObject *input) {
+  if (py::isinstance<mindspore::tensor::Tensor>(input)) {
+    auto ptr = py::cast<mindspore::tensor::TensorPtr>(input);
+    if (!ptr->is_adapter()) {
+      // convert to adaptor tensor
+      auto tensor = std::make_shared<mindspore::tensor::Tensor>(ptr->data_type(), ptr->shape());
+      tensor->set_adapter_flag(true);
+      return py::cast(tensor).inc_ref().ptr();
+    }
+  } else if (IsStubTensor(input)) {
+    auto tensor = py::cast<py::object>(input);
+    if (!(py::hasattr(tensor, "adapter_flag") && py::cast<bool>(py::getattr(tensor, "adapter_flag")))) {
+      // convert to adapter tensor
+      auto ptr = std::make_shared<mindspore::tensor::Tensor>(GetDTypeForStubTensor(tensor.ptr())->type_id(),
+                                                             GetShapeForStubTensor(tensor.ptr()));
+      return py::cast(ptr).inc_ref().ptr();
+    }
+  } else if (PyList_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyList_Size(input); ++i) {
+      PyObject *item = PyList_GetItem(input, i);
+      PyList_SetItem(input, i, CastToAdapterTensor(item));
+    }
+  } else if (PyTuple_Check(input)) {
+    for (Py_ssize_t i = 0; i < PyTuple_GET_SIZE(input); ++i) {
+      PyObject *item = PyTuple_GET_ITEM(input, i);
+      PyTuple_SET_ITEM(input, i, CastToAdapterTensor(item));
+      Py_XDECREF(item);
+    }
+  } else if (PyDict_CheckExact(input)) {
+    Py_ssize_t pos = 0;
+    PyObject *key, *val;
+    while (PyDict_Next(input, &pos, &key, &val)) {
+      PyDict_SetItem(input, key, CastToAdapterTensor(val));
+    }
+  }
+  Py_XINCREF(input);
+  return input;
+}
+
 static PyObject *DoCall(const std::vector<PyObject *> &params, int op, const std::string &name) {
   if (!Utils::IsCallOp(op) || params.size() < 1) {
     return nullptr;
@@ -828,7 +979,14 @@ static PyObject *DoCall(const std::vector<PyObject *> &params, int op, const std
     bool is_abstract = false;
     return inst->InferPrimitive(params[0], list, &is_abstract);
   }
-
+  std::string func_name = std::string(py::str(params[0]));
+  if (params.size() == 2) {
+    if (func_name.find("cast_to_ms_tensor") != std::string::npos) {
+      return CastToMsTensor(params[1]);
+    } else if (func_name.find("cast_to_adapter_tensor") != std::string::npos) {
+      return CastToAdapterTensor(params[1]);
+    }
+  }
   size_t nargs = (params.size() - 1);
   size_t kw_cnt = 0;
   switch (op) {
@@ -1682,6 +1840,38 @@ const InfoPack &OpTrace::Info() {
   return *info_;
 }
 
+TracePtr OpTrace::Optimize() {
+  bool need_update = false;
+  if (opcode_ == CALL_FUNCTION && params_.size() > 1 && params_[1]->GetTraceType() == TraceType::Operation &&
+      ((OpTrace *)(params_[1].get()))->params_.size() > 1) {
+    if ((name_ == "cast_to_ms_tensor" && ((OpTrace *)(params_[1].get()))->name_ == "cast_to_adapter_tensor") ||
+        (name_ == "cast_to_adapter_tensor" && ((OpTrace *)(params_[1].get()))->name_ == "cast_to_ms_tensor")) {
+      auto ret = ((OpTrace *)(params_[1].get()))->params_[1];
+      auto new_ret = ret->Optimize();
+      if (new_ret != nullptr) {
+        return new_ret;
+      } else {
+        return ret;
+      }
+    }
+  }
+  for (size_t i = 0; i < params_.size(); ++i) {
+    auto item = params_[i]->Optimize();
+    if (item != nullptr) {
+      params_[i] = item;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    strTrace_ = "";
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
+}
+
 bool OpTrace::operator==(const Trace &trace) {
   bool ret = false;
   if (Trace::operator==(trace)) {
@@ -1816,6 +2006,8 @@ const InfoPack &CustomizedTrace::Info() {
   return *info_;
 }
 
+TracePtr CustomizedTrace::Optimize() { return nullptr; }
+
 UnsupportedTrace::UnsupportedTrace(PyObject *obj, TraceVector params, int op, int arg)
     : Trace(obj, nullptr), params_(params), op_(op), arg_(arg) {
   curType_ = TraceType::Unsupported;
@@ -1897,6 +2089,7 @@ const InfoPack &UnsupportedTrace::Info() {
     info.Begin();
     info << op_;
     info << arg_;
+    info << params_.size();
     for (auto i : params_) {
       info << i->Info();
     }
@@ -1906,6 +2099,8 @@ const InfoPack &UnsupportedTrace::Info() {
   }
   return *info_;
 }
+
+TracePtr UnsupportedTrace::Optimize() { return nullptr; }
 
 TraceVector UnsupportedTrace::GetParams() { return params_; }
 

@@ -387,6 +387,7 @@ class ListData : public ItemData {
  protected:
   virtual void SubInfo(InfoPack *info) {
     (*info) << size_t(tp_);
+    (*info) << listVar_.size();
     for (auto v : listVar_) {
       (*info) << v->Info();
     }
@@ -569,9 +570,11 @@ class DictData : public ItemData {
  protected:
   virtual void SubInfo(InfoPack *info) {
     (*info) << dt_;
+    (*info) << listK_.size();
     for (auto i : listK_) {
       (*info) << i->Info();
     }
+    (*info) << listV_.size();
     for (auto i : listV_) {
       (*info) << i->Info();
     }
@@ -1243,6 +1246,7 @@ class TensorData : public MetaTensorData {
     MetaTensorData::SubInfo(info);
     (*info) << is_forward_output_ << init_flag_ << graph_output_ << cast_dtype_ << base_shape_ptr_
             << size_t(compression_type_) << tensor_name_;
+    (*info) << quant_params_.size();
     for (auto qp : quant_params_) {
       (*info) << qp;
     }
@@ -1583,9 +1587,11 @@ class PrimitiveData : public ItemData {
 
  protected:
   virtual void SubInfo(InfoPack *info) {
+    (*info) << listK_.size();
     for (auto item : listK_) {
       (*info) << item->Info();
     }
+    (*info) << listV_.size();
     for (auto item : listV_) {
       (*info) << item->Info();
     }
@@ -1661,9 +1667,11 @@ class CellData : public ItemData {
 
  protected:
   virtual void SubInfo(InfoPack *info) {
+    (*info) << listK_.size();
     for (auto item : listK_) {
       (*info) << item->Info();
     }
+    (*info) << listV_.size();
     for (auto item : listV_) {
       (*info) << item->Info();
     }
@@ -1789,7 +1797,7 @@ static ItemDataPtr CreateItem(PyObject *obj, bool need_specialize, int recurse_d
   return dp;
 }
 
-GuardItem::GuardItem(TracePtr tt) : var_(tt), type_(GIType::GTUnknown), info_(nullptr) {}
+GuardItem::GuardItem(TracePtr tt) : var_(tt), type_(GIType::GTUnknown), info_(nullptr), match_(0), mismatch_(0) {}
 
 void GuardItem::Replace(TracePtr dst, TracePtr src) {
   if (!var_) {
@@ -1799,6 +1807,27 @@ void GuardItem::Replace(TracePtr dst, TracePtr src) {
     var_ = dst;
   } else {
     var_->Replace(dst, src);
+  }
+}
+
+void GuardItem::GetCheckInfo(int *match, int *mismatch) {
+  if (match != nullptr) {
+    *match = match_;
+  }
+  if (mismatch != nullptr) {
+    *mismatch = mismatch_;
+  }
+}
+
+GuardItemPtr GuardItem::Optimize() {
+  auto trace = var_->Optimize();
+  if (trace != nullptr) {
+    var_ = trace;
+    info_ = nullptr;
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
   }
 }
 
@@ -1818,12 +1847,18 @@ class EqGuard : public GuardItem {
 
   virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
     if (var_->IsConst()) {
+      match_++;
       return true;
     }
     PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
     bool ret = Check(obj);
     if (obj != NULL) {
       Py_DECREF(obj);
+    }
+    if (ret) {
+      match_++;
+    } else {
+      mismatch_++;
     }
     return ret;
   }
@@ -1899,12 +1934,18 @@ class TypeGuard : public GuardItem {
 
   virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
     if (var_->IsConst()) {
+      match_++;
       return true;
     }
     PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
     bool ret = Check(obj);
     if (var_->GetTraceType() != TraceType::Type && obj != NULL) {
       Py_DECREF(obj);
+    }
+    if (ret) {
+      match_++;
+    } else {
+      mismatch_++;
     }
     return ret;
   }
@@ -1967,12 +2008,18 @@ class IdGuard : public GuardItem {
 
   virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
     if (var_->IsConst()) {
+      match_++;
       return true;
     }
     PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
     bool ret = Check(obj);
     if (obj != NULL) {
       Py_DECREF(obj);
+    }
+    if (ret) {
+      match_++;
+    } else {
+      mismatch_++;
     }
     return ret;
   }
@@ -2029,12 +2076,18 @@ class ReprGuard : public GuardItem {
 
   virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
     if (var_->IsConst()) {
+      match_++;
       return true;
     }
     PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
     bool ret = Check(obj);
     if (obj != nullptr) {
       Py_DECREF(obj);
+    }
+    if (ret) {
+      match_++;
+    } else {
+      mismatch_++;
     }
     return ret;
   }
@@ -2114,12 +2167,18 @@ class AttrGuard : public GuardItem {
 
   virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
     if (var_->IsConst()) {
+      match_++;
       return true;
     }
     PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
     bool ret = CheckIntern(obj);
     if (obj != NULL) {
       Py_DECREF(obj);
+    }
+    if (ret) {
+      match_++;
+    } else {
+      mismatch_++;
     }
     return ret;
   }

@@ -31,7 +31,7 @@
 namespace mindspore {
 namespace pijit {
 extern ValueNode *GetBoundSelf(CallNode *call_node);
-extern void LogGuardFailed(ValueNode *node, const GraphJitConfig &conf, const std::string &msg);
+extern void LogGuardFailed(ValueNode *node, Graph *graph, const std::string &msg);
 extern AObject *InferFuncResult(const py::object &func, const std::vector<AObject *> &stack_args, int opcode,
                                 const GraphJitConfig &conf, bool clear_guard);
 extern AObject *InferFuncResult(const py::object &func, const py::object &args, const py::object &kwargs,
@@ -171,7 +171,7 @@ bool GuardConstCallNodeParam(CallNode *call_node, Graph *sub_graph, int max_guar
     TracePtr tr = sub_graph->TraceValueNode(i, max_guard_depth);
     if (tr == nullptr) {
       if (static_cast<size_t>(max_guard_depth) >= INT_MAX) {
-        LogGuardFailed(i, sub_graph->Config(), "GuardConstCannNodeParm failed");
+        LogGuardFailed(i, sub_graph, "GuardConstCannNodeParm failed");
       }
       return false;
     }

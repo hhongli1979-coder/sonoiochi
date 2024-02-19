@@ -186,7 +186,7 @@ void OptGuard::UpdateGuardList(GuardItemPtr item) {
 bool OptGuard::Check(const PyFrameObject *frame, bool print, std::map<size_t, PyObject *> *cache,
                      std::map<size_t, bool> *success, std::map<size_t, bool> *fail, bool perf) {
   // filter failure case
-  if (fail != nullptr) {
+  if (fail != nullptr && fail->size() > 0) {
     for (auto item : guardMap_) {
       if (fail->find(item.first) != fail->end()) {
         return false;
@@ -196,7 +196,7 @@ bool OptGuard::Check(const PyFrameObject *frame, bool print, std::map<size_t, Py
   std::vector<GuardItemPtr> list;
   list.reserve(guardList_.size());
   // filter success case
-  if (success != nullptr) {
+  if (success != nullptr && success->size() > 0) {
     for (auto item : guardList_) {
       if (success->find(item->Info().Id()) == success->end()) {
         list.push_back(item);
@@ -205,7 +205,12 @@ bool OptGuard::Check(const PyFrameObject *frame, bool print, std::map<size_t, Py
   } else {
     list = guardList_;
   }
-  list = OptStrategy::MakeGuardItemListStrategyByFrame(frame, list);
+  if (list.size() > 2) {
+    auto first = list[0];
+    list.erase(list.begin());
+    list = OptStrategy::MakeGuardItemListStrategyByFrame(frame, list);
+    list.insert(list.begin(), first);
+  }
   for (size_t i = 0; i < list.size(); ++i) {
     GuardItemPtr item = list[i];
     if (perf) {
@@ -278,6 +283,7 @@ const InfoPack &OptGuard::Info() {
   if (info_ == nullptr) {
     InfoPack info;
     info.Begin();
+    info << guardList_.size();
     for (auto &item : guardList_) {
       info << item->Info();
     }
@@ -286,6 +292,35 @@ const InfoPack &OptGuard::Info() {
     info_->Update();
   }
   return *info_;
+}
+
+void OptGuard::AddParameterTypeCheck(const PyFrameObject *f) {
+  int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
+  params_type_.clear();
+  for (int i = 0; i < argc; ++i) {
+    params_type_.push_back(Py_TYPE(f->f_localsplus[i]));
+  }
+}
+
+void OptGuard::CheckParameterType(const PyFrameObject *f, int *match, int *mismatch) {
+  int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount, im = 0, imm = 0;
+  for (int i = 0; i < argc; ++i) {
+    if (params_type_.size() > (size_t)i) {
+      if (params_type_[i] == Py_TYPE(f->f_localsplus[i])) {
+        im++;
+      } else {
+        imm++;
+      }
+    } else {
+      imm++;
+    }
+  }
+  if (match != nullptr) {
+    *match = im;
+  }
+  if (mismatch != nullptr) {
+    *mismatch = imm;
+  }
 }
 
 static GuardItemPtr GuardOnGDeduce(TracePtr var, PyObject *obj, const std::map<std::string, bool> &config) {
@@ -474,12 +509,13 @@ void OptGuard::UpdateConfig(const std::map<std::string, bool> &config) {
   }
 }
 
-void OptGuard::Backup() { guardStack_.push(std::make_pair(guardList_, guardMap_)); }
+void OptGuard::Backup() { guardStack_.push(std::make_shared<OptCheckPoint>(guardList_, guardMap_, traceMap_)); }
 
 void OptGuard::Rollback() {
-  GuardCheckPoint point = guardStack_.top();
-  guardList_.swap(point.first);
-  guardMap_.swap(point.second);
+  OptCheckPointPtr point = guardStack_.top();
+  guardList_.swap(point->GetGuardList());
+  guardMap_.swap(point->GetGuardMap());
+  traceMap_.swap(point->GetTraceMap());
   guardStack_.pop();
 }
 
@@ -623,6 +659,38 @@ std::string OptGuard::ToString() const {
     s << "  guard [ " << i.first << " ] at [" << i.second.get() << "]\n";
   }
   return s.str();
+}
+
+void OptGuard::CacheTrace(void *ptr, TracePtr trace) { traceMap_[ptr] = trace; }
+
+TracePtr OptGuard::GetTraceCache(void *ptr) {
+  auto iter = traceMap_.find(ptr);
+  if (iter != traceMap_.end()) {
+    return iter->second;
+  }
+  return nullptr;
+}
+void OptGuard::ClearTraceCache() { traceMap_.clear(); }
+
+OptGuardPtr OptGuard::Optimize() {
+  bool need_update = false;
+  for (size_t i = 0; i < guardList_.size(); ++i) {
+    auto old_item = guardList_[i];
+    auto new_item = old_item->Optimize();
+    if (new_item != nullptr) {
+      guardList_[i] = new_item;
+      guardMap_.erase(old_item->Info().Id());
+      guardMap_[new_item->Info().Id()] = new_item;
+      need_update = true;
+    }
+  }
+  if (need_update) {
+    info_ = nullptr;
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
 }
 
 }  // namespace pijit

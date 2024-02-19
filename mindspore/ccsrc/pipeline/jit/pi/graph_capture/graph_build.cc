@@ -33,7 +33,7 @@
 
 namespace mindspore {
 namespace pijit {
-extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
+extern TracePtr GetTrace(ValueNode *node, Graph *graph, bool strict, bool print, int depth, int max_depth);
 
 const char *GraphBuilder::ID___self__ = "__self__";
 const char *GraphBuilder::ID___globals__ = "__globals__";
@@ -1558,11 +1558,11 @@ bool GraphBuilder::ClassInstantiationFold(CallNode *call_node, AObject::Type typ
   return true;
 }
 
-void LogGuardFailed(ValueNode *node, const GraphJitConfig &conf, const std::string &msg) {
-  if (!conf.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+void LogGuardFailed(ValueNode *node, Graph *graph, const std::string &msg) {
+  if (!graph->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
     return;
   }
-  auto tr = GetTrace(node, false, true, 0, -1);
+  auto tr = GetTrace(node, graph, false, true, 0, -1);
   std::stringstream s;
   s << "trace:\n" << (tr ? tr->FormatString().c_str() : "trace failed") << "\n";
   s << msg << " [" << node->ToString() << "]";
@@ -2522,7 +2522,7 @@ static bool GuardLoopSequence(Graph *graph, ValueNode *seq_node) {
   // guard type and length
   TracePtr tr = graph->TraceValueNode(seq_node);
   if (tr == nullptr) {
-    LogGuardFailed(seq_node, graph->Config(), "FOR_ITER guard failed");
+    LogGuardFailed(seq_node, graph, "FOR_ITER guard failed");
     return false;
   }
   return graph->GetGuard()->GetGuard()->GuardOn(tr, GuardLevel::GDeduce, false);
@@ -2774,7 +2774,8 @@ bool IsSatisfyPruneLimit(int cond, Graph *graph_, ValueNode *cond_node) {
   return true;
 }
 
-static void LogPrunBranch(ValueNode *cond, const Instr &instr, const GraphJitConfig &conf) {
+static void LogPrunBranch(ValueNode *cond, const Instr &instr, Graph *graph) {
+  const auto &conf = graph->Config();
   MS_LOG(DEBUG) << "trace run prune branch failed [" << cond->ToString() << "]";
   if (conf.GetBoolConfig(GraphJitConfig::kPrintGuard)) {
     GRAPH_JIT_LOG_F("Fail to prune bytecode [%s]!\n", instr.ToString().c_str());
@@ -2783,7 +2784,7 @@ static void LogPrunBranch(ValueNode *cond, const Instr &instr, const GraphJitCon
   }
 
   if (conf.GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
-    auto tr = GetTrace(cond, false, true, 0, conf.getIntConfig(GraphJitConfig::kMaxTraceDepth));
+    auto tr = GetTrace(cond, graph, false, true, 0, conf.getIntConfig(GraphJitConfig::kMaxTraceDepth));
     GRAPH_JIT_LOG_F("trace:\n %s\n", tr ? tr->FormatString().c_str() : "trace failed");
     GRAPH_JIT_LOG_F("if branch prune failed, condition [%s] at [%U : %d]", cond->ToString().c_str(),
                     cond->GetGraph()->GetCodeObj()->co_filename, cond->GetLineNo());
@@ -2819,7 +2820,7 @@ bool GraphBuilder::TraceRunControl(const Instr &instr) {
   ValueNode *top = seek(0);
   int cond = CondIsTrue(top);
   if (!IsSatisfyPruneLimit(cond, graph_, top)) {
-    LogPrunBranch(top, instr, graph_->Config());
+    LogPrunBranch(top, instr, graph_);
     graph_->StopTraceAt(cur_bci_, StopTraceReason::kStopTraceIf_Unsupported);
     return false;
   }

@@ -292,17 +292,42 @@ OptStrategy::CalcKind OptStrategy::MakeCalcStrategyByShape(const ShapeVector &sh
 
 OptCodeSet OptStrategy::MakeGuardListStrategyByFrame(const PyFrameObject *frame, const OptCodeSet &codes) {
   OptCodeSet ret;
-  for (auto code : codes) {
-    ret.push_back(code);
+  size_t sz = codes.size();
+  std::vector<int> match_array(sz), freq_array(sz), index_array(sz);
+  for (size_t i = 0; i < sz; i++) {
+    auto code = codes[i];
+    int match = 0, mismatch = 0;
+    code->GetGuard()->CheckParameterType(frame, &match, &mismatch);
+    match_array[i] = match;
+    freq_array[i] = code->Count();
+    index_array[i] = i;
   }
+  std::sort(index_array.begin(), index_array.end(), [match_array, freq_array](int a, int b) -> bool {
+    int ma = match_array[a], mb = match_array[b], fa = freq_array[a], fb = freq_array[b];
+    if (ma == mb) {
+      return fa < fb;
+    } else {
+      return ma < mb;
+    }
+  });
+  std::transform(index_array.begin(), index_array.end(), std::back_inserter(ret),
+                 [codes](const auto &idx) { return codes[idx]; });
   return ret;
 }
 
 GuardItemVector OptStrategy::MakeGuardItemListStrategyByFrame(const PyFrameObject *frame, const GuardItemVector &list) {
   GuardItemVector ret;
-  for (auto item : list) {
-    ret.push_back(item);
+  size_t sz = list.size();
+  std::vector<int> mismatch_array(sz), index_array(sz);
+  for (size_t i = 0; i < sz; i++) {
+    int match = 0, mismatch = 0;
+    list[i]->GetCheckInfo(&match, &mismatch);
+    index_array[i] = i;
   }
+  std::sort(index_array.begin(), index_array.end(),
+            [mismatch_array](int a, int b) -> bool { return mismatch_array[a] > mismatch_array[b]; });
+  std::transform(index_array.begin(), index_array.end(), std::back_inserter(ret),
+                 [list](const auto &idx) { return list[idx]; });
   return ret;
 }
 }  // namespace pijit

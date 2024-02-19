@@ -474,6 +474,8 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   (void)g->TraceRun(py::cast<py::list>(PackArgs(jcr->origin_frame_)[0]).cast<std::vector<py::object>>());
 
+  jcr->code->GetGuard()->ClearTraceCache();
+
   if (g->GetGraph()->IsBreakAtLoop() && !g->GetGraph()->RestoreLoopStatus()) {
     jcr->stat = JitCompileResults::NEVER_COMPILE;
     AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
@@ -576,6 +578,7 @@ void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
   if (f->f_code->co_flags & CO_VARKEYWORDS) {
     kwargs = reinterpret_cast<PyDictObject *>(f->f_localsplus[argc + (vargs ? 1 : 0)]);
   }
+  guard->AddParameterTypeCheck(f);
   for (int i = 0; i < argc; ++i) {
     RootTracePtr ptr = std::make_shared<RootTrace>(f->f_localsplus[i], mindspore::pijit::TraceType::Param, i);
     guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
@@ -821,6 +824,11 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     PyFrameObject *f = reinterpret_cast<PyFrameObject *>(frame.ptr());
     PyFrame_FastToLocals(f);
     GraphCompile(c, f);
+  }
+
+  auto guard = c->code->GetGuard()->Optimize();
+  if (guard != nullptr) {
+    c->code->SetGuard(guard);
   }
 
   CollectTraceBack(c, c->code->GetPythonCode(), c->code->GetNativeFunc() != nullptr);
@@ -1105,7 +1113,12 @@ static bool CheckGuard(JitCompileResults *c, const PyFrameObject *f) {
   std::map<size_t, bool> fail;
   OptOptionPtr opt = OptOption::CreateOptionByPoint(c);
   auto set = c->codehub->GetOptTarget(opt);
-  set = OptStrategy::MakeGuardListStrategyByFrame(f, set);
+  if (set.size() > 2) {
+    auto last = set[set.size() - 1];
+    set.pop_back();
+    set = OptStrategy::MakeGuardListStrategyByFrame(f, set);
+    set.push_back(last);
+  }
   for (size_t i = set.size(); i != 0; i--) {
     auto oc = set[i - 1];
     OptGuardPtr guard = oc->GetGuard();
