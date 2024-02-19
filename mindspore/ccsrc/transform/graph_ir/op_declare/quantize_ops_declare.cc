@@ -56,4 +56,10 @@ INPUT_ATTR_MAP(WeightQuantBatchMatmulV2) = {{8, ATTR_DESC(transpose_x, AnyTraits
                                             {10, ATTR_DESC(antiquant_group_size, AnyTraits<int64_t>())}};
 OUTPUT_MAP(WeightQuantBatchMatmulV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(WeightQuantBatchMatmulV2, kNameWeightQuantBatchMatmul, ADPT_DESC(WeightQuantBatchMatmulV2))
+
+// AscendWeightQuant
+INPUT_MAP(AscendWeightQuant) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(offset)}};
+ATTR_MAP(AscendWeightQuant) = {{"dst_type", ATTR_DESC(dst_type, AnyTraits<GEType>())}};
+OUTPUT_MAP(AscendWeightQuant) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(AscendWeightQuant, kNameAscendWeightQuant, ADPT_DESC(AscendWeightQuant))
 }  // namespace mindspore::transform

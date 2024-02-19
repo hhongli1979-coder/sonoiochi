@@ -138,6 +138,14 @@ class DequantInfo : public ArithmeticBase {
       : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<identityCost>()) {}
   ~DequantInfo() override = default;
 };
+
+class WeightQuantInfo : public QuantInfoBase {
+ public:
+  WeightQuantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                  const PrimitiveAttrs &attrs)
+      : QuantInfoBase(name, inputs_shape, outputs_shape, attrs) {}
+  ~WeightQuantInfo() override = default;
+};
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_QUANT_INFO_H_
