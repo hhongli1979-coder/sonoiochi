@@ -352,7 +352,7 @@ def _transform_parallel_checkpoint(rank_id, param_total_dict, param_attr_dict, s
         from_tensor_map = [-1] * len(tensor_shape)
         from_opt_shard_step = 0
         from_opt_shard_size = 0
-        t = time.time()
+        s = time.time()
         if src_strategy_list is not None:
             if param_name not in src_strategy_list:
                 ms.log.warning("The parameter {} is not in src_strategy.".format(param_name))
@@ -402,7 +402,7 @@ def _transform_parallel_checkpoint(rank_id, param_total_dict, param_attr_dict, s
         transform_operator_stack = _generate_transform_operator_stack(param_rank_map, rank_id)
         _apply_tensor_transform_operators(transform_operator_stack, param_total_dict[param_name], device_num)
         e = time.time()
-        tranfer_time += (e -s)
+        tranfer_time += (e - s)
         s = time.time()
         transform_tensor = ms.Tensor(param_total_dict[param_name][rank_id % device_num])
         requires_grad = param_attr_dict[param_name][rank_id % device_num][0]

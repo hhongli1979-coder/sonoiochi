@@ -1125,12 +1125,12 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
                     _offload_if_config(parameter)
 
         logger.info("Loading checkpoint files process is finished.")
-    te = time.time()
+        te = time.time()
 
-    ckpt_api_cost_time += (te - ts)
-    print(f"load_checkpint cost time: read cost {ckpt_read_cost_time}s, \
-          param init time cost {param_init_cost_time}s \
-          ckpt api total cost {ckpt_api_cost_time}s", flush=True)
+        ckpt_api_cost_time += (te - ts)
+        print(f"load_checkpint cost time: read cost {ckpt_read_cost_time}s, \
+            param init time cost {param_init_cost_time}s \
+            ckpt api total cost {ckpt_api_cost_time}s", flush=True)
     except BaseException as e:
         logger.critical("Failed to load the checkpoint file '%s'.", ckpt_file_name)
         raise ValueError(e.__str__() + "\nFor 'load_checkpoint', "
