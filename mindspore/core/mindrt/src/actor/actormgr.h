@@ -57,7 +57,7 @@ class MS_CORE_API ActorMgr {
   int Initialize(bool use_inner_pool = false, size_t actor_thread_num = 1, size_t max_thread_num = 1,
                  size_t actor_queue_size = kMaxHqueueSize, const std::vector<int> &core_list = {});
 
-  void RemoveActor(const std::string &name);
+  void RemoveActor(int64_t actor_id);
   ActorReference GetActor(const AID &id);
   const std::string GetUrl(const std::string &protocol = "tcp");
   void AddUrl(const std::string &protocol, const std::string &url);
@@ -91,7 +91,7 @@ class MS_CORE_API ActorMgr {
   ActorThreadPool *inner_pool_{nullptr};
 
   // Map of all local spawned and running processes.
-  std::map<std::string, ActorReference> actors;
+  std::map<int64_t, ActorReference> actors;
 #ifndef MS_COMPILE_IOS
   std::shared_mutex actorsMutex;
 #else
