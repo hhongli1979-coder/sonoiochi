@@ -196,9 +196,7 @@ void InlineSubGraph(const KernelGraphPtr &graph) {
       common::AnfAlgo::SetNodeAttr(kAttrKernelGraphBoundary, MakeValue(sub_graph), tensor_move);
 
       // select kernel
-      bool aclnn_can_used = !graph->is_from_single_op();
-      auto [select_res, msg, etype] =
-        device::ascend::SelectKernelInfoWithMsg(tensor_move, aclnn_can_used && kernel::IsEnabledAclnn(tensor_move));
+      auto [select_res, msg, etype] = device::ascend::SelectKernelInfoWithMsg(graph, tensor_move);
       if (!select_res) {
         MS_LOG(INFO) << "node is " << tensor_move->fullname_with_scope() << " should backoff";
         std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
