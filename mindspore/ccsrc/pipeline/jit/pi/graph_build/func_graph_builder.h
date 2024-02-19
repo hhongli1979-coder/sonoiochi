@@ -117,6 +117,8 @@ class FuncGraphBuilder {
 
   void EraseUnusedParameter();
 
+  size_t GetOutputsSize() { return output_nodes_.size(); }
+
  private:
   static py::object ConvertToPyObj(const AbstractBasePtr &abs);
 

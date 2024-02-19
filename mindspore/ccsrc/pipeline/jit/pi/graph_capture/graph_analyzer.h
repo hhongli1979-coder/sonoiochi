@@ -60,6 +60,7 @@ class GraphAnalyzer {
   virtual bool NeedInterpret() const { return need_interpret_; }
 
  protected:
+  void AddToEscaped(ValueNode *value);
   // UD analyze
   void UseDefAnalyze();
   void CollectInputs();
@@ -73,7 +74,6 @@ class GraphAnalyzer {
   bool TryToCapture(AbstractNode *value);
   bool AddToCaptured(ValueNode *value);
   bool HandleCallableToGraph(AObject *f);
-  void AddToEscaped(ValueNode *value);
   bool ProduceInterpretValue(ValueNode *v);
   void CleanCapturedValue();
   std::vector<ValueNode *> GetAliveLocals(Graph *g);

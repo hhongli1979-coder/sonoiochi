@@ -331,8 +331,28 @@ void GraphAnalyzer::Analyze() {
 }
 
 void MindGraphAnalyzer::Analyze() {
+  MS_LOG(ERROR) << "origin stop trace bci: " << graph_->GetStopTraceBci();
+  auto origin_stop_bci = graph_->GetStopTraceBci();
   UseDefAnalyze();
   CollectInputs();
+
+  auto mind_graph_builder = std::static_pointer_cast<MindGraphBuilder>(graph_builder_);
+  MS_EXCEPTION_IF_NULL(mind_graph_builder);
+  auto func_graph_builder = mind_graph_builder->FGBuilder();
+  size_t output_size = func_graph_builder->GetOutputsSize();
+  if (output_size == 0) {
+    // When the previous
+    GetCaptureInfo().escaped_locals.clear();
+    GetCaptureInfo().ordered_escaped_locals.clear();
+    for (const auto &traced_node : graph_->GetTracedNodes()) {
+      if (origin_stop_bci != -1 && traced_node->bci() >= origin_stop_bci) {
+        break;
+      }
+      AddToEscaped(traced_node);
+    }
+    need_interpret_ = true;
+    return;
+  }
 
   need_interpret_ = true;
   if (graph_->GetStopTraceBci() != -1 || !GetCaptureInfo().ordered_escaped_locals.empty()) {
@@ -353,6 +373,10 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
       MS_LOG(DEBUG) << "Skip non local value used as graph return.";
       continue;
     }
+    auto capturedLocals = info_.captured_locals.order;
+    if (std::find(capturedLocals.begin(), capturedLocals.end(), node) == capturedLocals.end()) {
+      continue;
+    }
     AObject *o = node->GetVobj();
     auto out_py_obj = o->GetPyObject();
     auto mind_graph_builder = std::static_pointer_cast<MindGraphBuilder>(graph_builder_);
@@ -367,7 +391,11 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
     isAllNodesSupportOutput = false;
     int new_break_point = node->bci();
     auto curNode = node;
-    MS_EXCEPTION_IF_CHECK_FAIL(new_break_point != -1, "break point cannot be -1");
+    if (new_break_point == -1) {
+      isAllNodesSupportOutput = true;
+      break;
+    }
+    //MS_EXCEPTION_IF_CHECK_FAIL(new_break_point != -1, "break point cannot be -1");
     MS_EXCEPTION_IF_NULL(curNode->GetGraph());
     if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
       GRAPH_JIT_LOG_F("reset break point: %d", new_break_point);
