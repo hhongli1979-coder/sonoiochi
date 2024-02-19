@@ -953,7 +953,7 @@ def test_construct_get_grad_by_weight():
         def __init__(self, net):
             super(GradNet, self).__init__()
             self.net = net
-            self.weights = net.trainable_params()
+            self.weights = tuple(net.trainable_params())
 
         def construct(self, x, y):
             res = grad(self.net, 0, self.weights, return_ids=True)(x, y)
@@ -1201,7 +1201,7 @@ def test_value_and_grad_nest_with_weights_graph_return_ids():
         def __init__(self, net):
             super(GradNet, self).__init__()
             self.net = net
-            self.weights = net.trainable_params()
+            self.weights = tuple(net.trainable_params())
 
         def construct(self, x):
             value, gradient = value_and_grad(net, 0, self.weights, False, True)(x)
@@ -1257,7 +1257,7 @@ def test_value_and_grad_nest_with_weights_graph_get_grad():
         def __init__(self, net):
             super(GradNet, self).__init__()
             self.net = net
-            self.weights = net.trainable_params()
+            self.weights = tuple(net.trainable_params())
 
         def construct(self, x):
             value, gradient = value_and_grad(

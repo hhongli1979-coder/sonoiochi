@@ -105,10 +105,10 @@ def funcs(in_dim, hidden_dim, out_dim):
     def train_one_step(x, y):
         loss, grads = grad_net(x, y)
         if enable_opt_shard:
-            opt(grads)
+            opt(tuple(grads))
         else:
-            opt(accu_grads)
-        status = hyper_map(pipeline_clear_grad, accu_grads, grads)
+            opt(tuple(accu_grads))
+        status = hyper_map(pipeline_clear_grad, tuple(accu_grads), tuple(grads))
         return F.depend(loss, status)
 
     return train_one_step

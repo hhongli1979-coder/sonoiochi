@@ -52,7 +52,7 @@ def test_oneslike_fallback_with_tensor():
         def __init__(self, net):
             super(GradNet, self).__init__()
             self.net = net
-            self.weights = net.trainable_params()
+            self.weights = tuple(net.trainable_params())
 
         def construct(self, x, y):
             res = grad(self.net, 0, self.weights, return_ids=True)(x, y)

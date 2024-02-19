@@ -314,7 +314,7 @@ def test_train_lenet_with_new_interface_list(num_classes=10, epoch=20, batch_siz
     net_with_criterion = WithLossCell(network, criterion)
     net_with_criterion.set_train()
 
-    weights = list(network.trainable_params())
+    weights = tuple(network.trainable_params())
     optimizer = nn.Momentum(weights, 0.1, 0.9)
 
     train_network = ForwardValueAndGrad(network=net_with_criterion, weights=weights, get_by_list=True, sens_param=True)
