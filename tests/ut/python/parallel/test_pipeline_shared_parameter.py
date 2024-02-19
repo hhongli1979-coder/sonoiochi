@@ -12,6 +12,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
+import subprocess
 import numpy as np
 import mindspore as ms
 import mindspore.nn as nn
@@ -221,3 +223,37 @@ def test_pipeline_auto_parallel_lazy_inline_stage1():
     optim = nn.Lamb(params, learning_rate=0.01)
     model = Model(net, optimizer=optim)
     model.train(2, dataset, dataset_sink_mode=False)
+
+
+def test_dump_parallel_info():
+    """
+    Feature: dump parallel info to json
+    Description: dump parallel info with pipeline lazy inline mode
+    Expectation: success
+    """
+    context.set_auto_parallel_context(
+        device_num=32, global_rank=0, pipeline_stages=2)
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    os.environ["DUMP_PARALLEL_INFO"] = "1"
+    os.environ["MA_LOG_DIR"] = os.getcwd()
+    data = Tensor(np.ones([32, 64]), dtype=ms.float32)
+    label = Tensor(np.ones([64, 64]), dtype=ms.float32)
+    stra1 = ((16, 1), (1, 1))
+    stra2 = ((8, 1), (1, 1))
+    net = PipelineCell(LazyInlineNet(stra1, stra2), 4)
+    params = net.network.cell1.trainable_params()
+    dataset = DatasetLenet(data, label, 3)
+    optim = nn.Lamb(params, learning_rate=0.01)
+    model = Model(net, optimizer=optim)
+    model.train(2, dataset, dataset_sink_mode=False)
+    file = "./dump_parallel_info_0.json"
+    para = "\"comm_group_rank_ids\": \"(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15)\""
+    output = subprocess.check_output(
+        ["grep '%s' %s | wc -l" % (para, file)],
+        shell=True)
+    out = str(output, 'utf-8').strip()
+    assert out == "4"
+    if os.path.exists(file):
+        os.remove(file)
+    os.environ["DUMP_PARALLEL_INFO"] = ""
+    os.environ["MA_LOG_DIR"] = ""
