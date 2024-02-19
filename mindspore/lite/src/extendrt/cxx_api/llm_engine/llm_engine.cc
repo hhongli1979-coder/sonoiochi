@@ -34,8 +34,9 @@ Status GetModelInfo(const FuncGraphPtr &func_graph, LLMEngineModelInfo *model_in
   }
   std::map<std::string, ValuePtr> attr_map;
   std::vector<std::pair<std::string, tensor::TensorPtr>> ref_datas;
-  auto ret =
-    CustomAscendUtils::ParseCustomFuncGraph(func_graph, &model_info->om_data, &model_info->name, &attr_map, &ref_datas);
+  DynKVCacheSaveInfo kv_info;
+  auto ret = CustomAscendUtils::ParseCustomFuncGraph(func_graph, &model_info->om_data, &model_info->name, &attr_map,
+                                                     &ref_datas, &kv_info);
   if (!ret) {
     MS_LOG(ERROR) << "Failed to parse custom func graph";
     return kLiteError;
@@ -48,7 +49,9 @@ Status GetModelInfo(const FuncGraphPtr &func_graph, LLMEngineModelInfo *model_in
   }
   for (auto &item : ref_datas) {
     auto &tensor = item.second;
-    model_info->ref_input_shapes.push_back(tensor->shape_c());
+    auto ref_shape =
+      SetKVCacheShape(kv_info.batch_size_dyn, kv_info.seq_length_dyn, kv_info.kv_cache_layout, tensor->shape_c());
+    model_info->ref_input_shapes.push_back(ref_shape);
     model_info->ref_input_dtypes.push_back(static_cast<TypeId>(tensor->data_type()));
   }
   auto get_string_attr = [&attr_map](const std::string &attr_name, std::string *val) {
