@@ -579,6 +579,20 @@ Operator CreateDivOp(float scale) {
   return op;
 }
 
+Operator CreateScalarMulOp(int64_t scalar) {
+  OperatorName operator_name = SCALAR_MUL;
+  OperatorAttrs operator_attrs;
+  OperatorParams operator_param;
+  constexpr size_t parameter_pos = 2;
+  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(scalar);
+  ValuePtr scale_value = MakeValue(tensor_ptr);
+  (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
+  OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
+
+  Operator op = std::make_pair(operator_name, operator_arg);
+  return op;
+}
+
 static OperatorArgs CreateReduceCommunicationOpArgs(const std::string &reduce_op, const std::string &group) {
   ValuePtr attr0_value = MakeValue(reduce_op);
   ValuePtr attr1_value = MakeValue(group);
