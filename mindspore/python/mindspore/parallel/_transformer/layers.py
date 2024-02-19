@@ -280,7 +280,7 @@ class _LayerNorm(Cell):
                             "but got the type : {}.".format(type(param_init_type)))
         self.is_self_defined = is_self_defined
         if not self.is_self_defined:
-            self.layer_norm = P.LayerNorm(begin_norm_axis=-1,
+            self.layer_norm = P.LayerNormV3(begin_norm_axis=-1,
                                           begin_params_axis=-1,
                                           epsilon=eps)
         self.gamma = Parameter(initializer('ones', normalized_shape, param_init_type), name="gamma",
