@@ -29,7 +29,7 @@ from ._thor_ops import (CusBatchMatMul, CusCholeskyTrsm, CusFusedAbsMax1, CusImg
                         LoadIm2Col, UpdateThorGradient, CholeskyTrsm,
                         DetTriangle, ProdForceSeA)
 from ._ms_kernel import (ms_kernel, kernel)
-from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, Argmin, BatchToSpace,
+from .array_ops import (ArgMaxWithValue, ArgMinWithValue, Argmax, ArgMaxExt, Argmin, BatchToSpace,
                         BatchToSpaceNDV2, BroadcastTo, Cast, Coalesce, Concat, Cummax, DType, DepthToSpace, Diag,
                         DiagPart, EditDistance, EmbeddingLookup, ExpandDims, ExtractVolumePatches,
                         Eye, Fill, Gather, GatherD, GatherNd, Im2Col, InvertPermutation,
@@ -148,6 +148,7 @@ __all__ = [
     'Add',
     'TensorAdd',
     'Argmax',
+    'ArgMaxExt',
     'Argmin',
     'MaxPool3D',
     'AvgPool3D',
