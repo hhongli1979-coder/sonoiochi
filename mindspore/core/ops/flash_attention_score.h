@@ -32,30 +32,18 @@ enum FlashAttentionScoreInputIndex : size_t {
   kFlashAttentionScoreInputQueryIndex = 0,
   kFlashAttentionScoreInputKeyIndex,
   kFlashAttentionScoreInputValueIndex,
-  kFlashAttentionScoreInputRealShiftIndex,
-  kFlashAttentionScoreInputDropMaskIndex,
-  kFlashAttentionScoreInputPaddingMaskIndex,
   kFlashAttentionScoreInputAttnMaskIndex,
-  kFlashAttentionScoreInputPrefixIndex,
+  kFlashAttentionScoreInputDropMaskIndex,
+  kFlashAttentionScoreInputRealShiftIndex,
+  kFlashAttentionScoreInputPaddingMaskIndex,
+  kFlashAttentionScoreInputPrefix,
   kFlashAttentionScoreInputsNum,
 };
 enum FlashAttentionScoreOutputIndex : size_t {
-  kFlashAttentionScoreOutputSoftmaxMaxIndex = 0,
+  kFlashAttentionScoreOutputAttentionOutIndex = 0,
+  kFlashAttentionScoreOutputSoftmaxMaxIndex,
   kFlashAttentionScoreOutputSoftmaxSumIndex,
-  kFlashAttentionScoreOutputSoftmaxOutIndex,
-  kFlashAttentionScoreOutputAttentionOutIndex,
   kFlashAttentionScoreOutputsNum,
-};
-enum FlashAttentionScoreSparseMode : int64_t {
-  kSparseDefaultMask = 0,
-  kSparseAllMask,
-  kSparseLeftDownCausal,
-  kSparseRightDownCausal,
-  kSparseBand,
-  kSparsePrefix,
-  kSparseGlobal,
-  kSparseDilated,
-  kSparseBlockLocal,
 };
 /// \brief FlashAttentionScore.
 /// Refer to Python API @ref mindspore.ops.FlashAttentionScore for more details.
@@ -64,8 +52,8 @@ class MIND_API FlashAttentionScore : public BaseOperator {
   MIND_API_BASE_MEMBER(FlashAttentionScore);
   /// \brief Constructor.
   FlashAttentionScore() : BaseOperator(kNameFlashAttentionScore) {
-    InitIOName({"query", "key", "value", "real_shift", "drop_mask", "padding_mask", "attn_mask", "prefix"},
-               {"softmax_max", "softmax_sum", "softmax_out", "attention_out"});
+    InitIOName({"query", "key", "value", "attn_mask", "drop_mask", "real_shift", "padding_mask", "prefix"},
+               {"attention_out", "softmax_max", "softmax_sum"});
   }
 };
 AbstractBasePtr FlashAttentionScoreInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
