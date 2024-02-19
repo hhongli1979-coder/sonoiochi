@@ -20,7 +20,7 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import nn
-from mindspore import Tensor, tensor
+from mindspore import Tensor, tensor, CSRTensor, COOTensor
 from mindspore import ops
 from mindspore import mutable, jit
 
@@ -793,3 +793,22 @@ def test_fallback_map_with_variable_input():
 
     ret = foo(Tensor([1, 2, 3]), Tensor([4, 5, 6]))
     assert ret == (5, 7, 9)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_fallback_isinstance_with_CSRTensor():
+    """
+    Feature: JIT Fallback
+    Description: check csrtensor in isinstance with fallback.
+    Expectation: No exception
+    """
+
+    @jit
+    def foo(x):
+        x = np.array(x)
+        return isinstance(x, (CSRTensor, COOTensor))
+
+    ret = foo(Tensor([1, 2, 3]))
+    assert not ret

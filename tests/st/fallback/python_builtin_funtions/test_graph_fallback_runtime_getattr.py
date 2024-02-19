@@ -206,3 +206,32 @@ def test_attr_in_control_flow_no_check():
     x = Tensor([4])
     out = net(x)
     assert out == 4
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
+def test_attr_in_variable_condition():
+    """
+    Feature: test getattr in variable condition.
+    Description: make sure graph gennerated by getattr can be corrected recognized as variable condition.
+    Expectation: success
+    """
+    class Inner():
+        def tensor_to_tuple(self, data):
+            return data.dtype
+
+    class InnerClass(nn.Cell):
+        def __init__(self):
+            super(InnerClass, self).__init__()
+            self.cls = Inner()
+
+        def construct(self, a):
+            a = np.array(a)
+            a = a.tolist()
+            if isinstance(a, Tensor):
+                return self.cls.tensor_to_tuple(a)
+            return True
+
+    net = InnerClass()
+    assert net(Tensor([1, 2, 3]))
