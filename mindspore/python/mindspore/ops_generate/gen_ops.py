@@ -693,7 +693,7 @@ namespace mindspore::ops {
         lite_ops_h_gen += f"""class MIND_API {op_name} : public BaseOperator {{
  public:
   MIND_API_BASE_MEMBER({op_name});
-  {op_name}() : BaseOperator(kName{op_name}) {{}}\n"""
+  {op_name}() : BaseOperator(kName{op_name}) {{ InitIOName(kName{op_name}); }}\n"""
         args = operator_data.get('args')
         for _, (arg_name, arg_info) in enumerate(args.items()):
             is_prim_init = arg_info.get('prim_init')
