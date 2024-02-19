@@ -50,6 +50,10 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
 
   AnfNodePtr Process(const std::string &, const FuncGraphPtr &, const AnfNodePtr &, const EquivPtr &) const override;
 
+  static void SetSocVersion(const std::string &soc_version) { soc_version_ = soc_version; }
+
+  static std::string GetSocVersion() { return soc_version_; }
+
  private:
   CNodePtr CreatePromptFlashAttentionCnodeForBNSD(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                                   const AnfNodePtr &q, const AnfNodePtr &k, const AnfNodePtr &v,
@@ -114,6 +118,9 @@ class FlashAttentionFusion : public MultiplePatternProcessPass {
   const VectorRef DefineFlashAttentionPatternForLLAMAPatternV1() const;
   const VectorRef DefineFlashAttentionPatternForLLAMAPatternV2() const;
   const VectorRef DefineFlashAttentionPatternForBaiChuan() const;
+
+ private:
+  static std::string soc_version_;
 };
 }  // namespace opt
 }  // namespace mindspore
