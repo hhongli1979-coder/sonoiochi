@@ -35,17 +35,19 @@
 namespace mindspore {
 namespace parallel {
 namespace {
-const size_t loop_count = 500;
+const size_t loop_count = 1000;
 
 std::vector<CNodePtr> GetDwRelyNodes(const CNodePtr &dw_matmul) {
   // second input is the recompute node
   std::vector<CNodePtr> rely_nodes;
   std::queue<CNodePtr> cnode_queue;
   std::set<AnfNodePtr> visited;
-  if (!dw_matmul->input(kIndex2)->isa<CNode>()) {
-    return {};
+  if (dw_matmul->input(kIndex2)->isa<CNode>()) {
+    cnode_queue.push(dw_matmul->input(kIndex2)->cast<CNodePtr>());
   }
-  cnode_queue.push(dw_matmul->input(kIndex2)->cast<CNodePtr>());
+  if (dw_matmul->input(kIndex1)->isa<CNode>()) {
+    cnode_queue.push(dw_matmul->input(kIndex1)->cast<CNodePtr>());
+  }
   while (!cnode_queue.empty()) {
     auto queue_front = cnode_queue.front();
     cnode_queue.pop();
@@ -71,6 +73,23 @@ std::vector<CNodePtr> GetDwRelyNodes(const CNodePtr &dw_matmul) {
   return rely_nodes;
 }
 
+void InsertDwMatmulDepend(const FuncGraphPtr &backward_graph, const std::vector<CNodePtr> &dw_matmul_list) {
+  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP)) {
+    return;
+  }
+  auto manager = backward_graph->manager();
+  for (size_t i = 0; i + 1 < dw_matmul_list.size(); ++i) {
+    auto cur_dw_matmul = dw_matmul_list[i];
+    auto next_dw_matmul = dw_matmul_list[i + 1];
+    std::vector<AnfNodePtr> depend4_inputs{NewValueNode(prim::kPrimDepend), next_dw_matmul->input(kIndex1),
+                                           cur_dw_matmul};
+    auto depend_node4 = backward_graph->NewCNode(depend4_inputs);
+    depend_node4->set_abstract(next_dw_matmul->input(kIndex1)->abstract()->Clone());
+    depend_node4->AddAttr("grad_comm_depend4", MakeValue(true));
+    manager->SetEdge(next_dw_matmul, kIndex1, depend_node4);
+  }
+}
+
 void InsertDependForDxAndGradComm(const FuncGraphPtr &backward_graph, const std::vector<CNodePtr> &dx_matmul_list,
                                   const std::unordered_map<CNodePtr, CNodePtr> &backward_matmul_dx_dw_map,
                                   const std::unordered_map<CNodePtr, std::vector<CNodePtr>> &dx_grad_comm_map) {
@@ -78,13 +97,14 @@ void InsertDependForDxAndGradComm(const FuncGraphPtr &backward_graph, const std:
   std::vector<CNodePtr> matched_dx_list;
   // there are two comm node when opt sharding not fully
   std::vector<std::vector<CNodePtr>> grad_comm_list;
+  std::vector<CNodePtr> dw_matmul_list;
   for (size_t i = 0; i < dx_matmul_list.size(); ++i) {
     auto cur_dx_matmul = dx_matmul_list[i];
     auto dw_matmul = backward_matmul_dx_dw_map.at(cur_dx_matmul);
     auto grad_comm = dx_grad_comm_map.at(cur_dx_matmul);
     // Check dw_matmul inputs contains cur_dx_matmul or not, if contains, dx_matmul ++
     auto dw_rely_nodes = GetDwRelyNodes(dw_matmul);
-    auto dx_matmul = cur_dx_matmul;
+    CNodePtr dx_matmul = nullptr;
     for (size_t j = i; j < dx_matmul_list.size(); ++j) {
       if (std::find(matched_dx_list.begin(), matched_dx_list.end(), dx_matmul_list[j]) != matched_dx_list.end()) {
         continue;
@@ -96,7 +116,9 @@ void InsertDependForDxAndGradComm(const FuncGraphPtr &backward_graph, const std:
       matched_dx_list.push_back(dx_matmul_list[j]);
       break;
     }
-
+    if (!dx_matmul) {
+      continue;
+    }
     if (grad_comm.size() > SIZE_TWO) {
       continue;
     }
@@ -137,17 +159,24 @@ void InsertDependForDxAndGradComm(const FuncGraphPtr &backward_graph, const std:
       manager->SetEdge(comm_output_pair.first, comm_output_pair.second, depend_node2);
     }
     grad_comm_list.push_back(grad_comm);
+    dw_matmul_list.push_back(dw_matmul);
   }
   for (size_t i = 0; i + 1 < grad_comm_list.size(); ++i) {
     auto grad_comm_node = grad_comm_list[i].back();
     auto next_grad_comm_node = grad_comm_list[i + 1].front();
+    auto grad_comm_node_users = manager->node_users()[grad_comm_node];
+    if (grad_comm_node_users.empty()) {
+      continue;
+    }
+    auto grad_comm_node_user = grad_comm_node_users.front().first;
     std::vector<AnfNodePtr> depend3_inputs{NewValueNode(prim::kPrimDepend), next_grad_comm_node->input(kIndex1),
-                                           grad_comm_node};
+                                           grad_comm_node_user};
     auto depend_node3 = backward_graph->NewCNode(depend3_inputs);
     depend_node3->set_abstract(next_grad_comm_node->input(kIndex1)->abstract()->Clone());
     depend_node3->AddAttr("grad_comm_depend3", MakeValue(true));
     manager->SetEdge(next_grad_comm_node, kIndex1, depend_node3);
   }
+  InsertDwMatmulDepend(backward_graph, dw_matmul_list);
 }
 
 std::unordered_map<CNodePtr, std::vector<CNodePtr>> ExtractDxGradCommMap(
@@ -159,13 +188,13 @@ std::unordered_map<CNodePtr, std::vector<CNodePtr>> ExtractDxGradCommMap(
     if (!node->HasPrimalAttr(kPrimalAttrMirrorUserId) || !IsSomePrimitiveList(node, {ALL_REDUCE, REDUCE_SCATTER})) {
       continue;
     }
-    auto user_id = GetValue<int64_t>(node->GetPrimalAttr(kPrimalAttrMirrorUserId));
+    auto user_id = GetValue<std::string>(node->GetPrimalAttr(kPrimalAttrMirrorUserId));
     auto pos =
       std::find_if(backward_matmul_dx_dw_map.begin(), backward_matmul_dx_dw_map.end(), [&](const auto &key_node) {
         if (!key_node.first->HasPrimalAttr(kPrimalAttrMirrorUserId)) {
           return false;
         }
-        return GetValue<int64_t>(key_node.first->GetPrimalAttr(kPrimalAttrMirrorUserId)) == user_id;
+        return GetValue<std::string>(key_node.first->GetPrimalAttr(kPrimalAttrMirrorUserId)) == user_id;
       });
     if (pos == backward_matmul_dx_dw_map.end()) {
       MS_LOG(INFO) << "cannot match comm node:" << node->fullname_with_scope() << ", id:" << AnfNodeInfo(node);

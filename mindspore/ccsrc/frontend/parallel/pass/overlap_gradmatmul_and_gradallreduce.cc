@@ -208,12 +208,12 @@ void ExtractBackwardNodes(const std::vector<CNodePtr> &origin_nodes_topological,
         forward_matmul_unique_id_list.end()) {
       continue;
     }
-    auto pre_cnode = RealInputNode(matmul_cnode, 1)->cast<CNodePtr>();
-    if (pre_cnode == nullptr || !pre_cnode->HasPrimalAttr(kPrimalAttrForwardCommNodeUniqueId)) {
+
+    if (IsDwMatMul(matmul_cnode)) {
       (*backward_matmul_list).push_back(matmul_cnode);
       continue;
     }
-
+    auto pre_cnode = RealInputNode(matmul_cnode, 1)->cast<CNodePtr>();
     auto pre_cnode_forward_comm_unique_id =
       GetValue<std::string>(pre_cnode->GetPrimalAttr(kPrimalAttrForwardCommNodeUniqueId));
     if (std::find(forward_comm_node_unique_id_list.begin(), forward_comm_node_unique_id_list.end(),
@@ -323,7 +323,8 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
       break;
     }
   }
-  if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved()) {
+  if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved() &&
+      ms_context->CellReuseLevel() != CellReuseLevel::kNoCellReuse) {
     DoOverLap(manager, forward_graph, backward_graph);
     return;
   }

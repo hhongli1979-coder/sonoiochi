@@ -64,7 +64,8 @@ bool IsDxMatMul(const CNodePtr &matmul_node) {
       return true;
     }
     if (IsPrimitiveCNode(node, prim::kPrimAllGather)) {
-      return true;
+      auto prim = GetCNodePrimitive(node->cast<CNodePtr>());
+      return prim->instance_name().find("parallel_optimizer") != std::string::npos;
     }
   }
   return false;
