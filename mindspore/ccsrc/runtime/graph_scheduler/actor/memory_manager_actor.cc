@@ -58,6 +58,13 @@ void MemoryManagerActor::AllocateMemory(const std::vector<DeviceTensor *> *alloc
                       << output_address << ", device address size: " << device_tensor->GetSize()
                       << ", device address addr: " << device_tensor->GetPtr();
     }
+
+    if (common::IsNeedProfileMemory()) {
+      auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
+      MS_LOG(WARNING) << "Need Profile Memory, alloc type: MemoryManagerActor, device address class ptr: "
+                      << output_address << ", device address size: " << device_tensor->GetSize()
+                      << ", device address addr: " << device_tensor->GetPtr();
+    }
   }
 }
 
