@@ -24,14 +24,17 @@
 #include "include/api/graph.h"
 #include "cxx_api/graph/graph_data.h"
 #include "include/common/utils/utils.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "mindspore/core/base/base_ref_utils.h"
 #include "include/backend/kernel_graph.h"
 #include "backend/common/session/session_basic.h"
 #include "backend/graph_compiler/backend.h"
+#endif
 
 namespace mindspore {
 class GraphCell::GraphImpl {
  public:
+#ifndef MSLITE_DISABLE_PYBIND11
   GraphImpl()
       : graph_(nullptr),
         graph_context_(nullptr),
@@ -44,11 +47,15 @@ class GraphCell::GraphImpl {
         input_names_(),
         output_names_(),
         load_flag_(false) {}
+#else
+  GraphImpl() : graph_(nullptr), graph_context_(nullptr) {}
+#endif
   virtual ~GraphImpl() = default;
 
   std::shared_ptr<Graph::GraphData> &MutableGraphData() const { return graph_->graph_data_; }
   void SetGraph(const std::shared_ptr<Graph> &graph) { graph_ = graph; }
   void SetContext(const std::shared_ptr<Context> &context) { graph_context_ = context; }
+#ifndef MSLITE_DISABLE_PYBIND11
   VectorRef GenerateInputsRef(const std::vector<tensor::TensorPtr> &inputs, const FuncGraphPtr &func_graph) {
     VectorRef results;
     std::size_t size = inputs.size();
@@ -147,6 +154,7 @@ class GraphCell::GraphImpl {
       output_names->push_back("output" + std::to_string(i));
     }
   }
+#endif
 
   virtual Status Run(const std::vector<MSTensor> &inputs, std::vector<MSTensor> *outputs) = 0;
   virtual Status Load(uint32_t device_id) = 0;
@@ -160,6 +168,7 @@ class GraphCell::GraphImpl {
   std::shared_ptr<Graph> graph_;
   std::shared_ptr<Context> graph_context_;
 
+#ifndef MSLITE_DISABLE_PYBIND11
   std::shared_ptr<compile::MindRTBackend> backend_;
   std::string actor_info_;
   std::weak_ptr<KernelGraph> kernel_graph_;
@@ -172,6 +181,7 @@ class GraphCell::GraphImpl {
   std::vector<std::string> input_names_;
   std::vector<std::string> output_names_;
   bool load_flag_;
+#endif
 };
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_CXX_API_GRAPH_GRAPH_IMPL_H
