@@ -16,6 +16,7 @@
 from __future__ import absolute_import
 
 import os
+import time
 import json
 import numpy as np
 import mindspore as ms
@@ -335,10 +336,15 @@ def _rank_list_for_transform_parallel_checkpoint(rank_id, src_strategy_list, dst
     return list(result_list)
 
 
+tranfer_time = 0
+param_init_time = 0
+
 def _transform_parallel_checkpoint(rank_id, param_total_dict, param_attr_dict, src_strategy_list, dst_strategy_list):
     """
     Transform model parallel dimension for distributed checkpoint files.
     """
+    global tranfer_time
+    global param_init_time
     transform_param_dict = {}
     for param_name, _ in param_total_dict.items():
         tensor_shape = list(param_total_dict[param_name].values())[0].shape
@@ -346,6 +352,7 @@ def _transform_parallel_checkpoint(rank_id, param_total_dict, param_attr_dict, s
         from_tensor_map = [-1] * len(tensor_shape)
         from_opt_shard_step = 0
         from_opt_shard_size = 0
+        s = time.time()
         if src_strategy_list is not None:
             if param_name not in src_strategy_list:
                 ms.log.warning("The parameter {} is not in src_strategy.".format(param_name))
@@ -394,10 +401,15 @@ def _transform_parallel_checkpoint(rank_id, param_total_dict, param_attr_dict, s
         _insert_opt_shard_reshape(param_rank_map, from_info_tuple, to_info_tuple)
         transform_operator_stack = _generate_transform_operator_stack(param_rank_map, rank_id)
         _apply_tensor_transform_operators(transform_operator_stack, param_total_dict[param_name], device_num)
+        e = time.time()
+        tranfer_time += (e - s)
+        s = time.time()
         transform_tensor = ms.Tensor(param_total_dict[param_name][rank_id % device_num])
         requires_grad = param_attr_dict[param_name][rank_id % device_num][0]
         layerwise_parallel = param_attr_dict[param_name][rank_id % device_num][1]
         transform_param_dict[param_name] = ms.Parameter(transform_tensor, param_name, requires_grad, layerwise_parallel)
+        e = time.time()
+        param_init_time += (e -s)
 
     # Handle those parameter like learning_rate, global_step which not in strategy_file.
     for param_name, _ in param_total_dict.items():
@@ -409,6 +421,8 @@ def _transform_parallel_checkpoint(rank_id, param_total_dict, param_attr_dict, s
 
     transform_param_list = [{"name": param_name, "data": param_data}
                             for param_name, param_data in transform_param_dict.items()]
+    print(f"transform_parallel_checkpoint cost time is {tranfer_time}, \
+          and param_init_time is {param_init_time}", flush=True)
     return transform_param_list
 
 

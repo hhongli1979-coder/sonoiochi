@@ -14,7 +14,7 @@
 # ============================================================================
 """Transform distributed checkpoint"""
 from __future__ import absolute_import
-
+import time
 import os
 import glob
 import copy
@@ -131,6 +131,10 @@ def rank_list_for_transform(rank_id, src_strategy_file=None, dst_strategy_file=N
             handled_pipeline_stage.append(src_pipeline_stage_id)
     return list(result_set)
 
+ckpt_save_time = 0
+param_transfer_time = 0
+total_transformer_by_rank_cost_time = 0
+
 
 def transform_checkpoint_by_rank(rank_id, checkpoint_files_map, save_checkpoint_file_name,
                                  src_strategy_file=None, dst_strategy_file=None):
@@ -190,8 +194,12 @@ def transform_checkpoint_by_rank(rank_id, checkpoint_files_map, save_checkpoint_
     for rank, local_file in checkpoint_files_map.items():
         if not os.path.exists(local_file):
             raise ValueError("Checkpoint file {} in rank {} not exits: ".format(local_file, rank))
+    global ckpt_save_time
+    global param_transfer_time
+    global total_transformer_by_rank_cost_time
     param_total_dict = defaultdict(dict)
     param_attr_dict = defaultdict(dict)
+    ts = time.time()
     src_strategy_list, dst_strategy_list = _extract_src_dst_layout_map(rank_id, src_strategy_file, dst_strategy_file)
     # src rank => local rank inside pipeline stage
     src_stage_device_num = np.prod(src_strategy_list.get(list(src_strategy_list.keys())[0])[0]) if src_strategy_list \
@@ -211,9 +219,20 @@ def transform_checkpoint_by_rank(rank_id, checkpoint_files_map, save_checkpoint_
             param_total_dict[param_name][src_rank] = param.data.asnumpy()
             param_attr_dict[param_name][src_rank] = (param.requires_grad, param.layerwise_parallel)
     local_rank_id = rank_id % dst_stage_device_num
+    s = time.time()
     transform_param_list = _transform_parallel_checkpoint(local_rank_id, param_total_dict,
                                                           param_attr_dict, src_strategy_list, dst_strategy_list)
+    e = time.time()
+    param_transfer_time += (e - s)
+    s = time.time()
     ms.save_checkpoint(transform_param_list, save_checkpoint_file_name)
+    e = time.time()
+    ckpt_save_time += (e - s)
+    te = time.time()
+    total_transformer_by_rank_cost_time += (te - ts)
+    print(f"checkpoint_transformer.py:transform_checkpoint_by_rank, total_transformer_by_rank_cost_time is {total_transformer_by_rank_cost_time}, \
+          ckpt_save_time is {ckpt_save_time} \
+           param_transfer_time is {param_transfer_time}.", flush=True)
 
 
 def transform_checkpoints(src_checkpoints_dir, dst_checkpoints_dir, ckpt_prefix, src_strategy_file=None,
