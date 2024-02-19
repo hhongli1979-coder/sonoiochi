@@ -20,6 +20,7 @@
 #include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/graph_capture/graph.h"
+#include "pipeline/jit/pi/graph_capture/side_effect.h"
 
 namespace mindspore {
 namespace pijit {
@@ -299,6 +300,7 @@ void GraphAnalyzer::UseDefAnalyze() {
       aliveLocals = GetAliveLocals(graph_);
     }
   }
+  graph_->SetOldBreakBci(graph_->GetStopTraceBci());
 }
 
 void GraphAnalyzer::Analyze() {
@@ -309,6 +311,11 @@ void GraphAnalyzer::Analyze() {
     CleanCapturedValue();
   }
   UseDefAnalyze();
+  for (auto item : graph_->GetSideEffect()->GetSideEffectInstrs()) {
+    if (item.first->bci() > graph_->GetStopTraceBci() && (item.first->bci() < graph_->GetOldBreakBci())) {
+      graph_->GetSideEffect()->GetSideEffectInstrs().erase(item.first);
+    }
+  }
   CollectInputs();
 
   need_interpret_ = true;
@@ -327,6 +334,9 @@ void GraphAnalyzer::Analyze() {
   auto iter = std::find_if(args.begin(), end, [](ValueNode *i) { return !ValidateGraphParameters(i); });
   if (iter == end) {
     need_interpret_ = false;
+  }
+  if (!graph_->GetSideEffect()->GetSideEffectInstrs().empty()) {
+    need_interpret_ = true;
   }
 }
 

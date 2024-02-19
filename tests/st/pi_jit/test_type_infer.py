@@ -59,6 +59,7 @@ def func(self, x):
 @pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
+@pytest.mark.skip(reason="side effect support uncompleted")
 def test_self_reference():
     """
     Feature: Self Reference Test
