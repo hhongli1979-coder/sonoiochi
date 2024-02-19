@@ -16,17 +16,33 @@
 #include "runtime/pipeline/pipeline.h"
 #include <memory>
 #include "runtime/pipeline/async_rqueue.h"
+#include "runtime/pipeline/affinity_tools.h"
 
 namespace mindspore {
 namespace runtime {
+namespace {
+constexpr auto kThreadFrontendQueue = "frontend_queue";
+constexpr auto kThreadBackendQueue = "backend_queue";
+}  // namespace
+
 Pipeline &Pipeline::Get() {
   static Pipeline instance;
   return instance;
 }
 
+void Pipeline::SetAffinity() {
+  std::call_once(once_flag_, [this]() {
+    numa_binder_->BindNuma();
+    affinity_setter_->SetAffinity();
+  });
+}
+
 Pipeline::Pipeline()
     : frontend_stage_(
-        std::make_shared<runtime::AsyncRQueue>("frontend_queue", runtime::kThreadWaitLevel::kLevelFrontend)),
-      backend_stage_(std::make_shared<runtime::AsyncRQueue>("backend_device", kThreadWaitLevel::kLevelDevice)) {}
+        std::make_shared<runtime::AsyncRQueue>(kThreadFrontendQueue, runtime::kThreadWaitLevel::kLevelFrontend)),
+      backend_stage_(std::make_shared<runtime::AsyncRQueue>(kThreadBackendQueue, kThreadWaitLevel::kLevelBackend)),
+      numa_binder_(std::make_unique<MemoryAffinityTool>()),
+      affinity_setter_(std::make_unique<CpuAffinityTool>()) {}
+
 }  // namespace runtime
 }  // namespace mindspore

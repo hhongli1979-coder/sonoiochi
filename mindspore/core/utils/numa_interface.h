@@ -23,6 +23,7 @@
 #include "mindapi/base/macros.h"
 
 namespace mindspore {
+MS_CORE_API void *GetNumaAdapterFunc(void *handle, const char *name);
 // Now we separate the link from mindspore binary with numa,
 // and we use dlopen("libnuma") instead. This function will
 // return a handle which you can do NumaBind and ReleaseLibrary.

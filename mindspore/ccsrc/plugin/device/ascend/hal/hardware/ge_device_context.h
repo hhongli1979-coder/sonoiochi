@@ -56,7 +56,7 @@ class GeDeviceContext : public DeviceInterface<GeGraphExecutor, GeKernelExecutor
 
   DeprecatedInterface *GetDeprecatedInterface() override;
 
-  static uint32_t GetDeviceCount();
+  uint32_t GetDeviceCount() const override;
   static std::string GetDeviceName(uint32_t);
   static AscendDeviceProperties GetDeviceProperties(uint32_t);
 

@@ -25,6 +25,7 @@
 #include "ops/ops_frontend_func_impl.h"
 #include "ops/op_def.h"
 #include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/pipeline.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/pyboost/auto_generate/cast.h"
@@ -91,6 +92,7 @@ DeviceContext *PyBoostUtils::GetDeviceContext(const std::string &device_type) {
   device_context->device_res_manager_->BindDeviceToCurrentThread(false);
   device_contexts[device_type] = device_context;
   MS_LOG(DEBUG) << "Get device context of " << device_type << " id " << device_id;
+  runtime::Pipeline::Get().SetAffinity();
   return device_context;
 }
 

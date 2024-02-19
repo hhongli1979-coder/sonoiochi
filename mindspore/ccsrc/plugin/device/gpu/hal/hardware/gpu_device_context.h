@@ -162,7 +162,7 @@ class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResM
 
   DeprecatedInterface *GetDeprecatedInterface() override;
 
-  static uint32_t GetDeviceCount();
+  uint32_t GetDeviceCount() const override;
   static std::string GetDeviceName(uint32_t device_id);
   static std::tuple<int, int> GetDeviceCapability(uint32_t device_id);
   static cudaDeviceProp GetDeviceProperties(uint32_t device_id);

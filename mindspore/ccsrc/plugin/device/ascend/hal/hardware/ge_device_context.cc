@@ -62,6 +62,15 @@ bool IsDynamicShapeFuncGraph(const FuncGraphPtr &func_graph) {
            common::AnfAlgo::IsNodeMutableScalar(node);
   });
 }
+
+uint32_t GetAscendDeviceCount() {
+  uint32_t device_count = 0;
+  auto ret = aclrtGetDeviceCount(&device_count);
+  if (ret != ACL_ERROR_NONE) {
+    MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount, ret[" << static_cast<int>(ret) << "]";
+  }
+  return device_count;
+}
 }  // namespace
 
 bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
@@ -506,14 +515,7 @@ DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
   return deprecated_interface_.get();
 }
 
-uint32_t GeDeviceContext::GetDeviceCount() {
-  uint32_t device_count = 0;
-  auto ret = aclrtGetDeviceCount(&device_count);
-  if (ret != ACL_ERROR_NONE) {
-    MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount, ret[" << static_cast<int>(ret) << "]";
-  }
-  return device_count;
-}
+uint32_t GeDeviceContext::GetDeviceCount() const { return GetAscendDeviceCount(); }
 
 std::string GeDeviceContext::GetDeviceName(uint32_t) {
   const char *name = aclrtGetSocName();
@@ -598,7 +600,7 @@ void PybindAscendStatelessFunc(py::module *m) {
         << "MB, free_memory=" << p.free_memory / (1024 * 1024) << "MB)";
       return s.str();
     });
-  (void)m->def("ascend_get_device_count", &GeDeviceContext::GetDeviceCount, "Get Ascend device count.");
+  (void)m->def("ascend_get_device_count", &GetAscendDeviceCount, "Get Ascend device count.");
   (void)m->def("ascend_get_device_name", &GeDeviceContext::GetDeviceName,
                "Get Ascend device name of specified device id.");
   (void)m->def("ascend_get_device_properties", &GeDeviceContext::GetDeviceProperties,

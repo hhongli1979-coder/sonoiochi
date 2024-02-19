@@ -1064,7 +1064,7 @@ DeprecatedInterface *GPUDeviceContext::GetDeprecatedInterface() {
   return deprecated_interface_.get();
 }
 
-uint32_t GPUDeviceContext::GetDeviceCount() { return IntToUint(CudaDriver::device_count()); }
+uint32_t GPUDeviceContext::GetDeviceCount() const { return IntToUint(CudaDriver::device_count()); }
 
 std::string GPUDeviceContext::GetDeviceName(uint32_t device_id) {
   return GPUdeviceInfo::GetInstance(device_id)->name();
@@ -1096,6 +1096,8 @@ std::shared_ptr<void> GPUDeviceResManager::AllocateHostMemory(size_t size) const
   });
 }
 
+uint32_t GetGPUDeviceCount() { return IntToUint(CudaDriver::device_count()); }
+
 MS_REGISTER_DEVICE(kGPUDevice, GPUDeviceContext);
 #ifdef WITH_BACKEND
 MSCONTEXT_REGISTER_INIT_FUNC(kGPUDevice, [](MsContext *ctx) -> void {
@@ -1126,7 +1128,7 @@ void PybindGPUStatelessFunc(py::module *m) {
         << "MB, warp_size=" << p.warpSize << ")";
       return s.str();
     });
-  (void)m->def("gpu_get_device_count", &GPUDeviceContext::GetDeviceCount, "Get GPU device count.");
+  (void)m->def("gpu_get_device_count", &GetGPUDeviceCount, "Get GPU device count.");
   (void)m->def("gpu_get_device_name", &GPUDeviceContext::GetDeviceName, "Get GPU device name of specified device id.");
   (void)m->def("gpu_get_device_capability", &GPUDeviceContext::GetDeviceCapability,
                "Get GPU major and minor capability of specified device id.");
