@@ -39,6 +39,7 @@
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
+#include "frontend/parallel/tensor_layout/shared_parameter.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "include/common/utils/comm_manager.h"
@@ -68,6 +69,45 @@ static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
     return input->abstract();
   }
   return node->abstract();
+}
+
+void PipelineTransformer::UpdateParameterSharedInfo(const AnfNodePtr &node, const AnfNodePtr &communcate_op,
+                                                    bool is_send) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(communcate_op);
+
+  if (!node->isa<Parameter>()) {
+    return;
+  }
+  auto root_param = node;
+  if (node->func_graph() != root_) {
+    root_param = GetArgumentsByParameter(node);
+    MS_EXCEPTION_IF_NULL(root_param);
+  }
+
+  // get communication info from cnode.
+  auto prim = GetCNodePrimitive(communcate_op);
+  MS_EXCEPTION_IF_NULL(prim);
+
+  auto sr_tag_attr = prim->GetAttr(SR_TAG);
+  MS_EXCEPTION_IF_NULL(sr_tag_attr);
+  auto sr_tag = GetValue<int64_t>(sr_tag_attr);
+  auto peer_rank_attr = is_send ? prim->GetAttr(DEST_RANK) : prim->GetAttr(SRC_RANK);
+  MS_EXCEPTION_IF_NULL(peer_rank_attr);
+  auto peer_rank = GetValue<int64_t>(peer_rank_attr);
+  auto group_attr = prim->GetAttr(GROUP);
+  MS_EXCEPTION_IF_NULL(group_attr);
+  auto group = GetValue<std::string>(group_attr);
+
+  // Use global rank since local group may not exist after loading checkpoint.
+  auto rank_list = g_device_manager->FindRankListByHashName(group);
+  peer_rank = rank_list.at(peer_rank);
+
+  // update tensor layout.
+  auto param = root_param->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param);
+  auto shared_parameters = std::make_shared<SharedParameter>(true, is_send, peer_rank, sr_tag);
+  param->set_user_data<SharedParameter>(shared_parameters);
 }
 
 TensorInfo PipelineTransformer::GetTensorInfo(const std::pair<OperatorInfoPtr, int> &op_info_pair, bool is_param) {
@@ -951,7 +991,7 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   }
   depend->set_abstract(abstract);
   send->set_abstract(abstract);
-  SendAttr send_out = {shape_type_pair.first, shape_type_pair.second, depend};
+  SendAttr send_out = {shape_type_pair.first, shape_type_pair.second, depend, send};
 
   // for FetchSends
   send->set_user_data<int64_t>(DEST_RANK, std::make_shared<int64_t>(dest_rank));
@@ -1106,7 +1146,9 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
     }
     (void)parameter_color_map_[root_param].insert(user_stage);
     auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
-    return InsertReceive(graph, argument, use_node, SizeToInt(pos), user_stage, stage, micro, parameter);
+    auto recv_node = InsertReceive(graph, argument, use_node, SizeToInt(pos), user_stage, stage, micro, parameter);
+    UpdateParameterSharedInfo(root_param, recv_node, false);
+    return recv_node;
   }
   // insert send
   if (Reuse(argument, user_stage, ops, DEST_RANK)) {
@@ -1115,6 +1157,7 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
   auto send_out = InsertSend(argument, user_stage, stage_, micro);
   send_out.depend->set_user_data<Type>(DTYPE, send_out.type);
   send_out.depend->set_user_data<ValueList>(SHAPE, send_out.shape);
+  UpdateParameterSharedInfo(argument, send_out.send, true);
   return send_out.depend;
 }
 
@@ -1409,7 +1452,9 @@ void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &node
   }
   for (auto &node : pipeline_params) {
     auto params = FetchSend(node, true, false, 0);
-    (void)std::copy(params.begin(), params.end(), std::back_inserter(sends));
+    if (is_train_) {
+      (void)std::copy(params.begin(), params.end(), std::back_inserter(sends));
+    }
   }
   for (size_t i = 0; i < ends_size; i++) {
     auto node = pipeline_ends[i];
@@ -1487,7 +1532,11 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchRecv(const AnfNodePtr &node, b
       recv_input = user->input(input_pos);
       recv = GenNewRecvFromOld(node, recv_input, value);
       for (auto &share_user : shared_cell_users_) {
-        manager_->SetEdge(share_user, input_pos, recv);
+        if (is_train_) {
+          manager_->SetEdge(share_user, input_pos, recv);
+        } else {
+          manager_->SetEdge(share_user, input_pos, recv_input);
+        }
       }
       node->set_user_data<bool>(ORIGIN_INPUT_IS_PARAM, std::make_shared<bool>(true));
     } else {

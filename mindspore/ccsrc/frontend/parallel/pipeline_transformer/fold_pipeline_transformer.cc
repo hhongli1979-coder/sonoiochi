@@ -295,7 +295,7 @@ SendAttr FoldPipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_
   }
   depend->set_abstract(abstract);
   send->set_abstract(abstract);
-  SendAttr send_out = {shape_type_pair.first, shape_type_pair.second, depend};
+  SendAttr send_out = {shape_type_pair.first, shape_type_pair.second, depend, send};
 
   send->set_user_data<int64_t>(DEST_RANK, std::make_shared<int64_t>(dest_rank));
   send->set_user_data<int64_t>(USER_NODE_STAGE, std::make_shared<int64_t>(user_node_stage));
