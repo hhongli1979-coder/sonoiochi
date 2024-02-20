@@ -541,6 +541,7 @@ Status AntiQuantInfo::InferTensorMap() {
 REGISTER(AntiQuantInfo);
 REGISTER(QuantInfo);
 REGISTER(DequantInfo);
+REGISTER(WeightQuantInfo);
 REGISTER(FakeQuantPerLayerInfo);
 REGISTER(FakeQuantPerChannelInfo);
 REGISTER(MinMaxUpdatePerLayerInfo);
