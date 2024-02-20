@@ -1856,15 +1856,33 @@ EvalResultPtr GenerateFuncGraphForOverriddenMethod(AnfNodePtr node, const ValueP
   return eng->ForwardConfig(out_conf, fn_conf);
 }
 
-EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf,
-                                            const bool check_override = false) {
-  // args_abs_list: same as StaticGetter
-  constexpr size_t args_min_size = 2;
-  if (args_abs_list.size() < args_min_size) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Size of args_abs_list is less than 2";
+EvalResultPtr TransPropertyToFunc(const AnfNodeConfigPtr &out_conf, py::object property_net_obj,
+                                  std::string item_name) {
+  py::object property_func = py::none();
+  try {
+    property_func = property_net_obj.attr("__class__").attr(py::str(item_name));
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << property_net_obj << " has no attribute " << item_name;
   }
-  MS_EXCEPTION_IF_NULL(out_conf);
-  // An external type.
+  auto inner_fg = parse::ParsePythonCode(property_func);
+  auto eng = out_conf->engine();
+  MS_EXCEPTION_IF_NULL(eng);
+  AddToManager(eng, inner_fg);
+  auto node = out_conf->node();
+  auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  FuncGraphPtr func_graph = node->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  const auto &inputs = cnode->inputs();
+  std::vector<AnfNodePtr> new_inputs = {NewValueNode(inner_fg)};
+  new_inputs.push_back(inputs[1]);
+  CNodePtr new_cnode = func_graph->NewCNode(new_inputs);
+  MS_LOG(DEBUG) << "new_cnode:" << new_cnode->DebugString();
+  auto fn_conf = eng->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
+  return eng->ForwardConfig(out_conf, fn_conf);
+}
+
+EvalResultPtr GetEvaluatedDataValue(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf) {
   constexpr auto data_index = 0;
   constexpr auto item_index = 1;
   auto data = args_abs_list[data_index];
@@ -1878,10 +1896,6 @@ EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_
   MS_EXCEPTION_IF_NULL(data_type);
   auto item_value = item->BuildValue();
   std::string data_id_str = TypeIdToString(data_type->type_id());
-  if (check_override) {
-    auto inner_fg_res = GenerateFuncGraphForOverriddenMethod(out_conf->node(), item_value, out_conf);
-    if (inner_fg_res != nullptr) return inner_fg_res;
-  }
   py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
   if (data_value->isa<parse::ClassType>()) {
     auto class_val = dyn_cast_ptr<parse::ClassType>(data_value);
@@ -1909,6 +1923,49 @@ EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_
     return res;
   }
   return GetEvaluatedValueForNameSpaceString(args_abs_list, data_value, out_conf, data_id_str);
+}
+
+EvalResultPtr GetEvaluatedValueForNameSpace(const AbstractBasePtrList &args_abs_list, const AnfNodeConfigPtr &out_conf,
+                                            const bool check_override = false) {
+  // args_abs_list: same as StaticGetter
+  constexpr size_t args_min_size = 2;
+  if (args_abs_list.size() < args_min_size) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Size of args_abs_list is less than 2";
+  }
+  MS_EXCEPTION_IF_NULL(out_conf);
+  // An external type.
+  constexpr auto data_index = 0;
+  constexpr auto item_index = 1;
+  auto data = args_abs_list[data_index];
+  auto item = args_abs_list[item_index];
+  MS_EXCEPTION_IF_NULL(data);
+  MS_EXCEPTION_IF_NULL(item);
+  MS_EXCEPTION_IF_NULL(out_conf->node());
+  auto item_value = item->BuildValue();
+  bool has_property_net_obj = out_conf->node()->has_user_data("__property_object__");
+  if (has_property_net_obj) {
+    auto node = out_conf->node();
+    py::object property_net_obj = *node->user_data<py::object>("__property_object__");
+    std::string item_name;
+    if (item_value->isa<StringImm>()) {
+      const auto &item_str = item_value->cast_ptr<StringImm>();
+      item_name = item_str->value();
+    } else if (item_value->isa<parse::Symbol>()) {
+      item_name = item_value->ToString();
+    }
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    bool is_property =
+      (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, property_net_obj, item_name))
+        .cast<bool>();
+    if (is_property) {
+      return TransPropertyToFunc(out_conf, property_net_obj, item_name);
+    }
+  }
+  if (check_override) {
+    auto inner_fg_res = GenerateFuncGraphForOverriddenMethod(out_conf->node(), item_value, out_conf);
+    if (inner_fg_res != nullptr) return inner_fg_res;
+  }
+  return GetEvaluatedDataValue(args_abs_list, out_conf);
 }
 
 EvalResultPtr GetEvaluatedValueForPrimitiveAttr(const AbstractBasePtrList &args_abs_list,
@@ -2130,8 +2187,11 @@ EvalResultPtr GetClassAttrFromPyObject(const py::object &cls_obj, const std::str
   bool is_property =
     (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, cls_obj, attr_name)).cast<bool>();
   if (is_property) {
-    MS_LOG(INFO) << "The property decorator is not supported in graph mode.\n"
-                    "You can remove the property decorator and call the function as a method.\n";
+    ValuePtr item_value = item_arg->BuildValue();
+    MS_EXCEPTION_IF_NULL(item_value);
+    const auto &item_str = item_value->cast_ptr<StringImm>();
+    const std::string &item_name = item_str->value();
+    return TransPropertyToFunc(out_conf, cls_obj, item_name);
   }
   py::object ns_obj = python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_GET_MEMBER_NAMESPACE_SYMBOL, cls_obj);
   auto ns = std::make_shared<parse::NameSpace>(parse::RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, ns_obj);

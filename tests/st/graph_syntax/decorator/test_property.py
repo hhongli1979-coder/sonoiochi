@@ -41,7 +41,9 @@ class PropertyNet(nn.Cell):
         return self.get_parameter * x
 
 
-@pytest.mark.skip(reason='Not support yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_param_property():
     """
     Feature: Support property decorator in graph mode.
@@ -49,17 +51,17 @@ def test_param_property():
     Expectation: No exception.
     """
 
-    with pytest.raises(RuntimeError) as info:
-        b = PropertyNet(10)
-        res1 = b(1)
-        assert res1 == 10
-        b.set_parameter(20)
-        res2 = b(1)
-        assert res2 == 20
-    assert "The property decorator is not supported in graph mode." in str(info.value)
+    b = PropertyNet(10)
+    res1 = b(1)
+    assert res1 == 10
+    b.set_parameter(20)
+    res2 = b(1)
+    assert res2 == 20
 
 
-@pytest.mark.skip(reason='Not support yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_param_property_in_graph_jit():
     """
     Feature: Support property decorator in graph mode.
@@ -72,14 +74,13 @@ def test_param_property_in_graph_jit():
         b = PropertyNet(10)
         return b.get_parameter + 2
 
-    with pytest.raises(RuntimeError) as info:
-        out = test_property()
-        print("out:", out)
-        assert out == 12
-    assert "The property decorator is not supported in graph mode." in str(info.value)
+    out = test_property()
+    assert out == 12
 
 
-@pytest.mark.skip(reason='Not support yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_param_property_in_pynative_jit():
     """
     Feature: Support property decorator in graph mode.
@@ -92,15 +93,14 @@ def test_param_property_in_pynative_jit():
         b = PropertyNet(10)
         return b.get_parameter + 2
 
-    with pytest.raises(RuntimeError) as info:
-        out = test_property()
-        print("out:", out)
-        assert out == 12
-    assert "The property decorator is not supported in graph mode." in str(info.value)
+    out = test_property()
+    assert out == 12
     ms.set_context(mode=ms.GRAPH_MODE)
 
 
-@pytest.mark.skip(reason='Not support yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_param_property_in_outer_net():
     """
     Feature: Support property decorator in graph mode.
@@ -113,15 +113,14 @@ def test_param_property_in_outer_net():
             b.set_parameter(2)
             return b.get_parameter + x
 
-    with pytest.raises(RuntimeError) as info:
-        net = OuterNet()
-        out = net(1)
-        print("out:", out)
-        assert out == 3
-    assert "The property decorator is not supported in graph mode." in str(info.value)
+    net = OuterNet()
+    out = net(1)
+    assert out == 3
 
 
-@pytest.mark.skip(reason='Not support yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_param_property_in_construct_init():
     """
     Feature: Support property decorator in graph mode.
@@ -132,19 +131,19 @@ def test_param_property_in_construct_init():
         def __init__(self):
             super().__init__()
             self.b = PropertyNet(10)
+
         def construct(self, x):
             self.b.set_parameter(2)
             return self.b.get_parameter + x
 
-    with pytest.raises(RuntimeError) as info:
-        net = OuterNet()
-        out = net(1)
-        print("out:", out)
-        assert out == 3
-    assert "The property decorator is not supported in graph mode." in str(info.value)
+    net = OuterNet()
+    out = net(1)
+    assert out == 3
 
 
-@pytest.mark.skip(reason='Not support yet')
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.env_onecard
 def test_param_property_outer():
     """
     Feature: Support property decorator in graph mode.
@@ -156,10 +155,7 @@ def test_param_property_outer():
             x.set_parameter(2)
             return x.get_parameter + 1
 
-    with pytest.raises(RuntimeError) as info:
-        x = PropertyNet(10)
-        net = OuterNet()
-        out = net(x)
-        print("out:", out)
-        assert out == 3
-    assert "The property decorator is not supported in graph mode." in str(info.value)
+    x = PropertyNet(10)
+    net = OuterNet()
+    out = net(x)
+    assert out == 3

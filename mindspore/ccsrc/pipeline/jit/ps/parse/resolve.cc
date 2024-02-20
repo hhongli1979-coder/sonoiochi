@@ -565,6 +565,13 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
   MS_EXCEPTION_IF_NULL(attr);
   MS_EXCEPTION_IF_NULL(manager);
   MS_LOG(DEBUG) << "obj: " << py::str(obj) << ", attr: " << attr->ToString();
+  bool is_property = false;
+  if (IsValueNode<StringImm>(attr)) {
+    const auto &attr_name = GetValue<std::string>(GetValueNode(attr));
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    is_property =
+      (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, obj, attr_name)).cast<bool>();
+  }
   TraceGuard trace_guard(std::make_shared<TraceResolve>(get_attr_node->debug_info()));
   if (!data_converter::IsCellInstance(obj)) {
     AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, resolve_node);
@@ -574,19 +581,10 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
     AnfNodePtr res_node = cur_func->NewCNode(std::move(inputs));
     res_node->set_debug_info(get_attr_node->debug_info());
     cur_func->ReplaceInOrder(get_attr_node, res_node);
-    return res_node;
-  }
-
-  if (IsValueNode<StringImm>(attr)) {
-    const auto &attr_name = GetValue<std::string>(GetValueNode(attr));
-    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-    bool is_property =
-      (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, obj, attr_name)).cast<bool>();
-    MS_LOG(DEBUG) << "is_property: " << is_property;
     if (is_property) {
-      MS_LOG(INFO) << "The property decorator is not supported in graph mode.\n"
-                      "You can remove the property decorator and call the function as a method.\n";
+      res_node->set_user_data<py::object>("__property_object__", std::make_shared<py::object>(obj));
     }
+    return res_node;
   }
 
   constexpr auto tensors_queue_attr = "__is_tensors_queue__";
@@ -596,10 +594,18 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
     if (attr_name == pop_attr) {
       constexpr auto graph_pop_attr = "__graph_pop__";
       MS_LOG(DEBUG) << "Replace " << pop_attr << " to " << graph_pop_attr << " for " << py::str(obj);
-      return CreateResolveNode(obj, NewValueNode(graph_pop_attr), get_attr_node);
+      auto pop_res = CreateResolveNode(obj, NewValueNode(graph_pop_attr), get_attr_node);
+      if (pop_res != nullptr && is_property) {
+        pop_res->set_user_data<py::object>("__property_object__", std::make_shared<py::object>(obj));
+      }
+      return pop_res;
     }
   }
-  return CreateResolveNode(obj, attr, get_attr_node);
+  auto res = CreateResolveNode(obj, attr, get_attr_node);
+  if (res != nullptr && is_property) {
+    res->set_user_data<py::object>("__property_object__", std::make_shared<py::object>(obj));
+  }
+  return res;
 }
 
 // Get attribute or method from ms_class obj or cell obj.

@@ -362,7 +362,7 @@ def get_obj_type(obj):
     obj_type = RESOLVE_TYPE_INVALID
     if obj is None:
         obj_type = RESOLVE_TYPE_NONE
-    elif isinstance(obj, types.FunctionType) or type(obj).__name__ == 'cython_function_or_method':
+    elif isinstance(obj, (types.FunctionType, property)) or type(obj).__name__ == 'cython_function_or_method':
         obj_type = RESOLVE_TYPE_FUNCTION
     elif isinstance(obj, types.MethodType):
         obj_type = RESOLVE_TYPE_METHOD
@@ -1068,7 +1068,9 @@ class Parser:
     """
     ast_cache = {}
 
-    def __init__(self, fn: (types.FunctionType, types.MethodType), parse_method=None) -> None:
+    def __init__(self, fn: (types.FunctionType, types.MethodType, property), parse_method=None) -> None:
+        if isinstance(fn, property):
+            fn = fn.fget
         self.fn = inspect.unwrap(fn.__func__ if isinstance(fn, types.MethodType) else fn)
         self.pack_builder = _PackSourceBuilder(fn) if hasattr(fn, "pack_fn") else None
         self.parse_method = parse_method
