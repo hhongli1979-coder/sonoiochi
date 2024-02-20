@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,15 +36,15 @@ std::pair<std::vector<KernelTensor *>, int64_t> GetConcatRealInputs(const std::v
 }  // namespace
 void ConcatAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
-  auto [tensor, axis] = GetConcatRealInputs(inputs);
-  GetWorkspaceForResize(tensor, axis, outputs[kIndex0]);
+  auto [tensors, axis] = GetConcatRealInputs(inputs);
+  GetWorkspaceForResize(tensors, axis, outputs[kIndex0]);
 }
 
 bool ConcatAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto [tensor, axis] = GetConcatRealInputs(inputs);
-  ParseGenExecutor(GEN_EXECUTOR(op_type_, tensor, axis, outputs[kIndex0]));
+  auto [tensors, axis] = GetConcatRealInputs(inputs);
+  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, tensors, axis, outputs[kIndex0]));
   RunOp(stream_ptr, workspace);
   return true;
 }
