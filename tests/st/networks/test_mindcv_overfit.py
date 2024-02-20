@@ -247,7 +247,7 @@ def compute_process(q, device_id, device_num, args):
     q.put(loss_end)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_resnet_50_1p():
@@ -266,7 +266,7 @@ def test_resnet_50_1p():
     # assert average_step_time < 122.97, f"Average step time should shorter than 122.97"
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_single
 def test_resnet_50_8p():
@@ -294,20 +294,22 @@ def test_resnet_50_8p():
     res0 = q.get()
     assert 0.97 <= res0 <= 1.07, f"Loss start should in [7.25, 7.35], but got {res0}"
 
-
-def test_mobilenetv3_small_1p():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_single
+def test_mobilenetv3_large_1p():
     """
     Feature: MindCV mobilenetv3 1p test
     Description: Test mobilenetv3 1p overfit training, check the start loss and end loss after 200 steps.
     Expectation: No exception.
     """
-    args = parse_args([f"--config={workspace}/mindcv/configs/mobilenetv3/mobilenet_v3_small_ascend.yaml"])
+    args = parse_args([f"--config={workspace}/mindcv/configs/mobilenetv3/mobilenet_v3_large_ascend.yaml"])
 
     device_id = int(os.environ.get("DEVICE_ID", "0"))
     loss_start, loss_end, _, _ = train(args, device_id=device_id)
 
     assert 6.86 <= loss_start <= 6.96, f"Loss start should in [6.86, 6.96], but got {loss_start}"
-    assert 1.02 <= loss_end <= 1.12, f"Loss start should in [1.02, 1.12], but got {loss_end}"
+    assert 1.00 <= loss_end <= 1.10, f"Loss start should in [1.00, 1.10 ], but got {loss_end}"
     # assert average_step_time < 117.26, f"Average step time should shorter than 117.26ms"
 
 
