@@ -545,11 +545,11 @@ void SetOutputDeviceAddressFlag(const pynative::OpCompilerInfoPtr &op_compiler_i
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   MS_EXCEPTION_IF_NULL(op_run_info);
   const auto &simple_graph = op_compiler_info->simple_graph_;
-  size_t output_size = simple_graph->outputs_.size();
+  size_t output_size = simple_graph->data_->outputs_.size();
   // Reset grad output flag.
-  const auto &outputs = simple_graph->outputs_;
+  const auto &outputs = simple_graph->data_->outputs_;
   for (const auto &output : outputs) {
-    output->is_grad_ = false;
+    simple_graph->GetEdge(output)->is_grad_ = false;
   }
 
   if (op_run_info->is_gradient_out) {
@@ -559,8 +559,7 @@ void SetOutputDeviceAddressFlag(const pynative::OpCompilerInfoPtr &op_compiler_i
         MS_LOG(EXCEPTION) << "Gradient output index " << index << " >= graph output size " << output_size;
       }
       const auto &output = outputs[index];
-      MS_EXCEPTION_IF_NULL(output);
-      output->is_grad_ = true;
+      simple_graph->GetEdge(output)->is_grad_ = true;
       MS_LOG(DEBUG) << "Set grad flag for op " << op_run_info->base_op_run_info.op_name << " index " << index;
     }
   }
@@ -568,13 +567,14 @@ void SetOutputDeviceAddressFlag(const pynative::OpCompilerInfoPtr &op_compiler_i
 
 void MallocForConstValue(const pynative::OpCompilerInfoPtr &op_compiler_info) {
   MS_EXCEPTION_IF_NULL(op_compiler_info);
-  const auto &device_context = op_compiler_info->device_context_;
-  const auto &graph = op_compiler_info->graph_;
+  const auto &device_context = op_compiler_info->data_->device_context_;
+  const auto &graph = op_compiler_info->data_->graph_;
   CopyValueNodeDataToDevice(graph, device_context);
 }
 
-void UpdateOutputShape(const std::vector<EdgePtr> &output_edges) {
-  for (const auto &edge : output_edges) {
+void UpdateOutputShape(const pynative::SimpleGraphPtr &simple_graph, const std::vector<size_t> &edge_indexes) {
+  for (const auto &index : edge_indexes) {
+    const auto &edge = simple_graph->GetEdge(index);
     MS_EXCEPTION_IF_NULL(edge);
     const auto &device_address = edge->address_;
     MS_EXCEPTION_IF_NULL(device_address);
@@ -638,9 +638,11 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
   MS_LOG(DEBUG) << "End";
 }
 
-void AllocateOutputMemory(const std::vector<EdgePtr> &output_edges, const device::DeviceContext *device_context) {
+void AllocateOutputMemory(const pynative::SimpleGraphPtr &simple_graph, const std::vector<size_t> &edge_indexes,
+                          const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_context);
-  for (const auto &edge : output_edges) {
+  for (const auto &index : edge_indexes) {
+    const auto &edge = simple_graph->GetEdge(index);
     MS_EXCEPTION_IF_NULL(edge);
     const auto &device_address = edge->address_;
     MS_EXCEPTION_IF_NULL(device_address);
@@ -656,19 +658,20 @@ void AllocateOutputMemory(const std::vector<EdgePtr> &output_edges, const device
   }
 }
 
-void UpdateOutputDeviceInfo(const std::vector<EdgePtr> &edges, const CNodePtr &kernel) {
+void UpdateOutputDeviceInfo(const pynative::SimpleGraphPtr &simple_graph, const std::vector<size_t> &edge_indexes,
+                            const CNodePtr &kernel) {
   MS_EXCEPTION_IF_NULL(kernel);
   auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
   MS_EXCEPTION_IF_NULL(kernel_mod);
   auto output_size_list = kernel_mod->GetOutputSizeList();
-  if (edges.size() != output_size_list.size()) {
-    MS_LOG(EXCEPTION) << "Output device address's size " << edges.size() << " is not equal output_size_list's size "
-                      << output_size_list.size();
+  if (edge_indexes.size() != output_size_list.size()) {
+    MS_LOG(EXCEPTION) << "Output device address's size " << edge_indexes.size()
+                      << " is not equal output_size_list's size " << output_size_list.size();
   }
 
-  auto output_num = edges.size();
+  auto output_num = edge_indexes.size();
   for (size_t i = 0; i < output_num; ++i) {
-    const auto &edge = edges[i];
+    const auto &edge = simple_graph->GetEdge(edge_indexes[i]);
     MS_EXCEPTION_IF_NULL(edge);
     const auto &device_address = edge->address_;
     MS_EXCEPTION_IF_NULL(device_address);
@@ -704,7 +707,7 @@ void UpdateAddressInfoByInputTensor(const OpCompilerInfoPtr &op_compiler_info, c
                                     const EdgePtr &edge, const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(node);
-  auto &device_context = op_compiler_info->device_context_;
+  auto &device_context = op_compiler_info->data_->device_context_;
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -734,31 +737,37 @@ void UpdateAddressInfoByInputTensor(const OpCompilerInfoPtr &op_compiler_info, c
   edge->address_ = new_device_address;
 }
 
-std::vector<kernel::KernelTensor *> GetInputKernelTensors(const std::vector<EdgePtr> &edges) {
+std::vector<kernel::KernelTensor *> GetInputKernelTensors(const pynative::SimpleGraphPtr &simple_graph,
+                                                          const std::vector<size_t> &edges) {
   std::vector<kernel::KernelTensor *> input_kernel_tensors;
   input_kernel_tensors.reserve(edges.size());
-  std::transform(edges.begin(), edges.end(), std::back_inserter(input_kernel_tensors), [](const EdgePtr &edge) {
-    MS_EXCEPTION_IF_NULL(edge->address_);
-    return edge->address_->kernel_tensor().get();
+  std::transform(edges.begin(), edges.end(), std::back_inserter(input_kernel_tensors), [&simple_graph](size_t edge) {
+    const auto &address = simple_graph->GetEdge(edge)->address_;
+    MS_EXCEPTION_IF_NULL(address);
+    return address->kernel_tensor().get();
   });
   return input_kernel_tensors;
 }
 
-std::vector<abstract::AbstractBasePtr> GetInputInferAbstract(const std::vector<EdgePtr> &edges) {
+std::vector<abstract::AbstractBasePtr> GetInputInferAbstract(const pynative::SimpleGraphPtr &simple_graph,
+                                                             const std::vector<size_t> &edges) {
   std::vector<abstract::AbstractBasePtr> input_abstracts;
   input_abstracts.reserve(edges.size());
-  std::transform(edges.begin(), edges.end(), std::back_inserter(input_abstracts), [](const EdgePtr &edge) {
-    MS_EXCEPTION_IF_NULL(edge->address_);
-    return edge->address_->kernel_tensor();
+  std::transform(edges.begin(), edges.end(), std::back_inserter(input_abstracts), [&simple_graph](size_t edge) {
+    const auto &address = simple_graph->GetEdge(edge)->address_;
+    MS_EXCEPTION_IF_NULL(address);
+    return address->kernel_tensor();
   });
   return input_abstracts;
 }
 
-std::vector<kernel::KernelTensor *> GetOutputKernelTensors(const std::vector<EdgePtr> &edges,
+std::vector<kernel::KernelTensor *> GetOutputKernelTensors(const pynative::SimpleGraphPtr &simple_graph,
+                                                           const std::vector<size_t> &edge_indexes,
                                                            const DeviceContext *device_context) {
   std::vector<kernel::KernelTensor *> output_kernel_tensors;
-  output_kernel_tensors.reserve(edges.size());
-  for (const auto &edge : edges) {
+  output_kernel_tensors.reserve(edge_indexes.size());
+  for (const auto &index : edge_indexes) {
+    const auto &edge = simple_graph->GetEdge(index);
     // For example, output is dynamic or the output is between two ops.
     if (edge->address_ == nullptr) {
       edge->address_ = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(edge->origin_address_, device_context);
@@ -808,8 +817,8 @@ void OpRunner::UpdateDeviceAddress(const KernelGraphPtr &graph,
 void OpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                 const OpCompilerInfoPtr &op_compiler_info,
                                 const std::vector<tensor::TensorPtr> &input_tensors) {
-  CopyDataToDevice(op_compiler_info->graph_, input_tensors, op_compiler_info->device_context_);
-  LaunchKernels(op_compiler_info->graph_, op_compiler_info->device_context_, op_run_info);
+  CopyDataToDevice(op_compiler_info->data_->graph_, input_tensors, op_compiler_info->data_->device_context_);
+  LaunchKernels(op_compiler_info->data_->graph_, op_compiler_info->data_->device_context_, op_run_info);
 }
 
 void OpRunner::LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
@@ -831,7 +840,7 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
   MallocForConstValue(op_compiler_info);
 
   const auto &simple_graph = op_compiler_info->simple_graph_;
-  const auto &single_ops = simple_graph->single_ops_;
+  const auto &single_ops = simple_graph->data_->single_ops_;
   bool is_need_infer = false;
   auto op_num = single_ops.size();
   MS_EXCEPTION_IF_NULL(op_run_info->base_op_run_info.abstract);
@@ -841,7 +850,7 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
 
   SetOutputDeviceAddressFlag(op_compiler_info, op_run_info);
 
-  const auto *device_context = op_compiler_info->device_context_;
+  const auto *device_context = op_compiler_info->data_->device_context_;
   // Execute all kernels
   for (size_t i = 0; i < op_num; ++i) {
     const auto &single_op = single_ops[i];
@@ -852,9 +861,9 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     const auto &input_edges = single_op->inputs_;
     const auto &output_edges = single_op->outputs_;
 
-    const auto &input_kernel_tensors = GetInputKernelTensors(input_edges);
-    const auto &input_abstracts = GetInputInferAbstract(input_edges);
-    const auto &output_kernel_tensors = GetOutputKernelTensors(output_edges, device_context);
+    const auto &input_kernel_tensors = GetInputKernelTensors(simple_graph, input_edges);
+    const auto &input_abstracts = GetInputInferAbstract(simple_graph, input_edges);
+    const auto &output_kernel_tensors = GetOutputKernelTensors(simple_graph, output_edges, device_context);
 
     BaseShapePtr out_shape;
     if (is_need_infer) {
@@ -874,10 +883,10 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     auto workspace_kernel_tensors = GetWorkspaceKernelTensorsDynamic(device_context, kernel, &workspace_device_address);
 
     // Update output tensor shape
-    UpdateOutputDeviceInfo(output_edges, kernel);
+    UpdateOutputDeviceInfo(simple_graph, output_edges, kernel);
 
     // Malloc output tensor memory
-    AllocateOutputMemory(output_edges, device_context);
+    AllocateOutputMemory(simple_graph, output_edges, device_context);
 
     // Launch kernel
     MS_EXCEPTION_IF_NULL(device_context);
@@ -894,7 +903,7 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
     if (is_need_infer) {
       if (kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
         kernel_mod->UpdateOutputShapeAndSize(input_kernel_tensors, output_kernel_tensors);
-        UpdateOutputShape(output_edges);
+        UpdateOutputShape(simple_graph, output_edges);
       }
     }
   }
@@ -902,20 +911,20 @@ void DynamicOpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_ru
 
 void DynamicOpRunner::UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compiler_info,
                                                const std::vector<tensor::TensorPtr> &input_tensors) {
-  MS_LOG(DEBUG) << "Start update input device address for " << op_compiler_info->graph_info_;
+  MS_LOG(DEBUG) << "Start update input device address for " << op_compiler_info->data_->graph_info_;
   const auto &simple_graph = op_compiler_info->simple_graph_;
   auto input_tensors_num = input_tensors.size();
-  auto op_input_num = simple_graph->inputs_.size();
+  auto op_input_num = simple_graph->data_->inputs_.size();
   if (input_tensors_num != op_input_num) {
     MS_LOG(EXCEPTION) << "Real input tensor's num " << input_tensors_num << " is not equal to op input num"
                       << op_input_num << " !";
   }
-  const auto &device_context = op_compiler_info->device_context_;
-  const auto &inputs = simple_graph->inputs_;
+  const auto &device_context = op_compiler_info->data_->device_context_;
+  const auto &inputs = simple_graph->data_->inputs_;
   for (size_t i = 0; i < input_tensors_num; ++i) {
     const auto &input_tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(input_tensor);
-    const auto &input_edge = inputs[i];
+    const auto &input_edge = simple_graph->GetEdge(inputs[i]);
     // input_edge->address_ is null.
     UpdateInputTensorForHeterogeneous(device_context, input_tensor, input_edge->origin_address_);
     const auto &device_sync = input_tensor->device_address();
@@ -936,33 +945,34 @@ void DynamicOpRunner::UpdateInputDeviceAddress(const OpCompilerInfoPtr &op_compi
       UpdateAddressInfoByInputTensor(op_compiler_info, input_tensor, input_edge, input_node);
       if (input_edge->ignore_h2d_) {
         input_edge->address_->kernel_tensor()->SetValue(input_tensor);
-        MS_LOG(DEBUG) << "Ignore host to device for " << op_compiler_info->graph_info_;
+        MS_LOG(DEBUG) << "Ignore host to device for " << op_compiler_info->data_->graph_info_;
       } else {
         input_tensor->set_device_address(input_edge->address_);
       }
     }
   }
-  MS_LOG(DEBUG) << "End update input device address for " << op_compiler_info->graph_info_;
+  MS_LOG(DEBUG) << "End update input device address for " << op_compiler_info->data_->graph_info_;
 }
 
 void DynamicOpRunner::CopyHostToDevice(const OpCompilerInfoPtr &op_compiler_info,
                                        const std::vector<tensor::TensorPtr> &input_tensors) {
-  const auto &input_edges = op_compiler_info->simple_graph_->inputs_;
+  const auto &simple_graph = op_compiler_info->simple_graph_;
+  const auto &edge_indexes = simple_graph->data_->inputs_;
   auto input_tensors_num = input_tensors.size();
-  auto input_edge_num = input_edges.size();
+  auto input_edge_num = edge_indexes.size();
   if (input_tensors_num != input_edge_num) {
     MS_LOG(EXCEPTION) << "Real input tensor's number " << input_tensors_num << " is not equal to input edges number "
                       << input_edge_num << " !";
   }
 
-  const auto &device_context = op_compiler_info->device_context_;
+  const auto &device_context = op_compiler_info->data_->device_context_;
   for (size_t i = 0; i < input_tensors_num; ++i) {
     const auto &input_tensor = input_tensors[i];
     MS_EXCEPTION_IF_NULL(input_tensor);
     const auto &device_sync = input_tensor->device_address();
     const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
 
-    const auto &input_edge = input_edges[i];
+    const auto &input_edge = simple_graph->GetEdge(edge_indexes[i]);
     if (input_edge->ignore_h2d_) {
       continue;
     }
@@ -973,7 +983,7 @@ void DynamicOpRunner::CopyHostToDevice(const OpCompilerInfoPtr &op_compiler_info
 
     if (device_address == nullptr) {
       MS_LOG(EXCEPTION) << "Input DeviceAddress cannot be null before copy host to device, op name "
-                        << op_compiler_info->graph_info_;
+                        << op_compiler_info->data_->graph_info_;
     }
 
     if (device_address->GetMutablePtr() != nullptr) {
@@ -990,7 +1000,7 @@ void DynamicOpRunner::CopyHostToDevice(const OpCompilerInfoPtr &op_compiler_info
                                           input_tensor->device_info().host_format_)) {
       MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
     }
-    MS_LOG(DEBUG) << "Copy host tensor to device for op " << op_compiler_info->graph_info_ << " input " << i;
+    MS_LOG(DEBUG) << "Copy host tensor to device for op " << op_compiler_info->data_->graph_info_ << " input " << i;
   }
 }
 }  // namespace mindspore::runtime

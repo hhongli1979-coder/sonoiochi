@@ -71,10 +71,10 @@ void CreateDeviceAddressWithoutWorkspace(const KernelGraphPtr &graph, const Devi
 }
 
 void SetIgnoreSyncHostToDeviceList(const SimpleGraphPtr &simple_graph) {
-  const auto &single_ops = simple_graph->single_ops_;
+  const auto &single_ops = simple_graph->data_->single_ops_;
   for (const auto &single_op : single_ops) {
     const auto &kernel = single_op->kernel_;
-    const auto &edges = single_op->inputs_;
+    const auto &edge_indexes = single_op->inputs_;
 
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
@@ -83,13 +83,13 @@ void SetIgnoreSyncHostToDeviceList(const SimpleGraphPtr &simple_graph) {
       // Some input may be converted to attribute or input size is wrong.
       // This behavior is incorrect, but it does exist in the current kernel
       // and needs to be rectified by the operators who develop this kernel.
-      if (index >= edges.size()) {
-        MS_LOG(INFO) << simple_graph->name_ << " ignore input index is " << index << ", but total input num is "
-                     << edges.size();
+      if (index >= edge_indexes.size()) {
+        MS_LOG(INFO) << simple_graph->data_->name_ << " ignore input index is " << index << ", but total input num is "
+                     << edge_indexes.size();
         continue;
       }
-      edges[index]->ignore_h2d_ = true;
-      MS_LOG(INFO) << "For graph " << simple_graph->name_ << " ignore input host to device " << index;
+      simple_graph->GetEdge(edge_indexes[index])->ignore_h2d_ = true;
+      MS_LOG(INFO) << "For graph " << simple_graph->data_->name_ << " ignore input host to device " << index;
     }
   }
 }
@@ -109,12 +109,18 @@ OpCompiler &OpCompiler::GetInstance() {
 
 void OpCompilerInfo::UpdateStatus(bool ready) { ready_.store(ready, std::memory_order_release); }
 
+bool OpCompilerInfo::ReadStatus() const { return ready_.load(std::memory_order_acquire); }
+
 void OpCompilerInfo::WaitReady() const {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kWaitTaskFinish,
-                                     graph_info_, true);
+                                     data_->graph_info_, true);
   while (!ready_.load(std::memory_order_acquire)) {
     std::this_thread::yield();
   }
+}
+
+std::shared_ptr<OpCompilerInfo> OpCompilerInfo::Clone() const {
+  return std::make_shared<OpCompilerInfo>(data_, simple_graph_->Clone());
 }
 
 bool OpCompiler::IsInvalidInferResultOp(const std::string &op_name) const {
@@ -219,9 +225,10 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   auto simple_graph = IrConverter::Convert(op_run_info->base_op_run_info.op_name, graph, device_context);
   MS_LOG(DEBUG) << "DEBUG generate new IR " << simple_graph->DebugInfo().dump();
 
-  auto op_compiler_info = std::make_shared<OpCompilerInfo>(
-    graph_info, graph->graph_id(), graph, device_context, op_run_info->base_op_run_info.need_earse_cache,
-    need_refresh_abstract, outputs_with_index, outputs_tensor_num, outputs_padding_type, std::move(simple_graph));
+  auto data = std::make_shared<StaticCompileInfo>(graph_info, graph->graph_id(), graph, device_context,
+                                                  op_run_info->base_op_run_info.need_earse_cache, need_refresh_abstract,
+                                                  outputs_with_index, outputs_tensor_num, outputs_padding_type);
+  auto op_compiler_info = std::make_shared<OpCompilerInfo>(data, std::move(simple_graph));
 
   graph->set_graph_info(graph_info);
   op_compiler_infos_[graph_info] = op_compiler_info;
@@ -238,7 +245,7 @@ void OpCompiler::KernelBuild(const OpCompilerInfoPtr &op_compiler_info, const De
     MS_LOG(EXCEPTION) << "Bind device failed";
   }
   std::vector<CNodePtr> node_to_build;
-  const auto &graph = op_compiler_info->graph_;
+  const auto &graph = op_compiler_info->data_->graph_;
   MS_EXCEPTION_IF_NULL(graph);
   const auto &nodes = graph->execution_order();
   (void)std::copy(nodes.begin(), nodes.end(), std::back_inserter(node_to_build));

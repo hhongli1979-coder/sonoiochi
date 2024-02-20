@@ -33,11 +33,10 @@ namespace mindspore {
 using device::DeviceContext;
 using session::KernelWithIndex;
 namespace pynative {
-struct OpCompilerInfo {
-  OpCompilerInfo(GraphInfo graph_info, GraphId graph_id, KernelGraphPtr graph, DeviceContext *device_context,
-                 bool need_erase, bool need_refresh_abstract, std::vector<KernelWithIndex> graph_output_nodes,
-                 std::vector<size_t> graph_outputs_tensor_num, std::vector<std::string> graph_outputs_padding_type,
-                 SimpleGraphPtr simple_graph)
+struct StaticCompileInfo {
+  StaticCompileInfo(GraphInfo graph_info, GraphId graph_id, KernelGraphPtr graph, DeviceContext *device_context,
+                    bool need_erase, bool need_refresh_abstract, std::vector<KernelWithIndex> graph_output_nodes,
+                    std::vector<size_t> graph_outputs_tensor_num, std::vector<std::string> graph_outputs_padding_type)
       : graph_info_(std::move(graph_info)),
         graph_id_(graph_id),
         graph_(std::move(graph)),
@@ -46,11 +45,7 @@ struct OpCompilerInfo {
         need_refresh_abstract_(need_refresh_abstract),
         graph_output_nodes_(std::move(graph_output_nodes)),
         graph_outputs_tensor_num_(std::move(graph_outputs_tensor_num)),
-        graph_outputs_padding_type_(std::move(graph_outputs_padding_type)),
-        simple_graph_(std::move(simple_graph)) {}
-  ~OpCompilerInfo() = default;
-  void UpdateStatus(bool ready);
-  void WaitReady() const;
+        graph_outputs_padding_type_(std::move(graph_outputs_padding_type)) {}
   const mindspore::GraphInfo graph_info_;
   const GraphId graph_id_;
   const KernelGraphPtr graph_;
@@ -60,7 +55,20 @@ struct OpCompilerInfo {
   const std::vector<KernelWithIndex> graph_output_nodes_;
   const std::vector<size_t> graph_outputs_tensor_num_;
   const std::vector<std::string> graph_outputs_padding_type_;
-  const SimpleGraphPtr simple_graph_;
+};
+using StaticCompileInfoPtr = std::shared_ptr<StaticCompileInfo>;
+
+struct OpCompilerInfo {
+  OpCompilerInfo(StaticCompileInfoPtr data, SimpleGraphPtr simple_graph)
+      : data_(std::move(data)), simple_graph_(std::move(simple_graph)) {}
+
+  void UpdateStatus(bool ready);
+  bool ReadStatus() const;
+  void WaitReady() const;
+  std::shared_ptr<OpCompilerInfo> Clone() const;
+
+  StaticCompileInfoPtr data_;
+  SimpleGraphPtr simple_graph_;
   alignas(64) std::atomic<bool> ready_{true};
 };
 using OpCompilerInfoPtr = std::shared_ptr<OpCompilerInfo>;

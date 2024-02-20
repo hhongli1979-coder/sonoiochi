@@ -73,7 +73,7 @@ std::vector<session::KernelWithIndex> GetGraphOutputs(const KernelGraphPtr &grap
 }
 
 void ConvertValueNodes(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
-                       std::map<device::DeviceAddress *, EdgePtr> *address_to_edge) {
+                       std::map<device::DeviceAddress *, size_t> *address_to_edge, std::vector<EdgePtr> *edges) {
   const auto &value_nodes = graph->graph_value_nodes();
   for (const auto &value_node : value_nodes) {
     MS_EXCEPTION_IF_NULL(value_node);
@@ -89,16 +89,17 @@ void ConvertValueNodes(const KernelGraphPtr &graph, const device::DeviceContext 
     }
     auto node_address = AnfAlgo::GetMutableOutputAddr(value_node, 0, false);
     auto cloned_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
-    auto edge =
-      std::make_shared<Edge>(EdgeType::kValueNodeEdge, node_address, cloned_address, std::make_pair(value_node, 0));
-    (*address_to_edge)[node_address.get()] = edge;
+    address_to_edge->insert({node_address.get(), edges->size()});
+    (void)edges->emplace_back(
+      std::make_shared<Edge>(EdgeType::kValueNodeEdge, node_address, cloned_address, std::make_pair(value_node, 0)));
   }
 }
 
-std::vector<EdgePtr> ConvertGraphInputs(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
-                                        std::map<device::DeviceAddress *, EdgePtr> *address_to_edge) {
+std::vector<size_t> ConvertGraphInputs(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
+                                       std::map<device::DeviceAddress *, size_t> *address_to_edge,
+                                       std::vector<EdgePtr> *edges) {
   const auto &inputs = graph->inputs();
-  std::vector<EdgePtr> graph_inputs_edges;
+  std::vector<size_t> graph_inputs_edges;
   graph_inputs_edges.reserve(inputs.size());
   for (size_t i = 0; i < inputs.size(); ++i) {
     const auto &input = inputs[i];
@@ -107,17 +108,18 @@ std::vector<EdgePtr> ConvertGraphInputs(const KernelGraphPtr &graph, const devic
     MS_EXCEPTION_IF_NULL(node_address);
 
     auto cloned_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
-    auto edge = std::make_shared<Edge>(EdgeType::kParameterEdge, nullptr, cloned_address, std::make_pair(input, 0));
-    (*address_to_edge)[node_address.get()] = edge;
-    graph_inputs_edges.push_back(edge);
+    address_to_edge->insert({node_address.get(), edges->size()});
+    graph_inputs_edges.push_back(edges->size());
+    (void)edges->emplace_back(
+      std::make_shared<Edge>(EdgeType::kParameterEdge, nullptr, cloned_address, std::make_pair(input, 0)));
   }
   return graph_inputs_edges;
 }
 
-std::vector<EdgePtr> ConvertGraphOutputs(const KernelGraphPtr &graph,
-                                         const std::map<device::DeviceAddress *, EdgePtr> &address_to_edge) {
+std::vector<size_t> ConvertGraphOutputs(const KernelGraphPtr &graph,
+                                        const std::map<device::DeviceAddress *, size_t> &address_to_edge) {
   const auto &graph_outputs = GetGraphOutputs(graph);
-  std::vector<EdgePtr> graph_outputs_edges;
+  std::vector<size_t> graph_outputs_edges;
   graph_outputs_edges.reserve(graph_outputs.size());
   for (const auto &[output, index] : graph_outputs) {
     auto output_address = AnfAlgo::GetMutableOutputAddr(output, index, false);
@@ -130,11 +132,11 @@ std::vector<EdgePtr> ConvertGraphOutputs(const KernelGraphPtr &graph,
   return graph_outputs_edges;
 }
 
-std::vector<EdgePtr> ConvertSingleOpInputEdges(const CNodePtr &node,
-                                               const std::map<device::DeviceAddress *, EdgePtr> &address_to_edge) {
+std::vector<size_t> ConvertSingleOpInputEdges(const CNodePtr &node,
+                                              const std::map<device::DeviceAddress *, size_t> &address_to_edge) {
   // Get SingleOp inputs
   auto input_num = common::AnfAlgo::GetInputTensorNum(node);
-  std::vector<EdgePtr> input_edges;
+  std::vector<size_t> input_edges;
   input_edges.reserve(input_num);
   for (size_t i = 0; i < input_num; ++i) {
     const auto &device_address = AnfAlgo::GetPrevNodeMutableOutputAddr(node, i, false);
@@ -150,10 +152,11 @@ std::vector<EdgePtr> ConvertSingleOpInputEdges(const CNodePtr &node,
   return input_edges;
 }
 
-std::vector<EdgePtr> ConvertSingleOpOutputEdges(const CNodePtr &node, const device::DeviceContext *device_context,
-                                                std::map<device::DeviceAddress *, EdgePtr> *address_to_edge) {
+std::vector<size_t> ConvertSingleOpOutputEdges(const CNodePtr &node, const device::DeviceContext *device_context,
+                                               std::map<device::DeviceAddress *, size_t> *address_to_edge,
+                                               std::vector<EdgePtr> *edges) {
   auto output_num = AnfAlgo::GetOutputTensorNum(node);
-  std::vector<EdgePtr> output_edges;
+  std::vector<size_t> output_edges;
   output_edges.reserve(output_num);
 
   for (size_t i = 0; i < output_num; ++i) {
@@ -167,9 +170,11 @@ std::vector<EdgePtr> ConvertSingleOpOutputEdges(const CNodePtr &node, const devi
     }
 
     auto clone_address = runtime::DeviceAddressUtils::CloneEmptyDeviceAddress(node_address, device_context);
-    auto edge = std::make_shared<Edge>(EdgeType::kOpOutputEdge, nullptr, clone_address, std::make_pair(node, i));
-    output_edges.push_back(edge);
-    (*address_to_edge)[node_address.get()] = edge;
+
+    address_to_edge->insert({node_address.get(), edges->size()});
+    output_edges.push_back(edges->size());
+    (void)edges->emplace_back(
+      std::make_shared<Edge>(EdgeType::kOpOutputEdge, nullptr, clone_address, std::make_pair(node, i)));
   }
   return output_edges;
 }
@@ -178,10 +183,11 @@ std::vector<EdgePtr> ConvertSingleOpOutputEdges(const CNodePtr &node, const devi
 SimpleGraphPtr IrConverter::Convert(const std::string &name, const KernelGraphPtr &graph,
                                     const device::DeviceContext *device_context) {
   // Same DeviceAddress, same EdgePtr. Such RefNode input/output DeviceAddress.
-  std::map<device::DeviceAddress *, EdgePtr> address_to_edge;
+  std::map<device::DeviceAddress *, size_t> address_to_edge;
+  std::vector<EdgePtr> edges;
 
-  ConvertValueNodes(graph, device_context, &address_to_edge);
-  std::vector<EdgePtr> graph_inputs_edges = ConvertGraphInputs(graph, device_context, &address_to_edge);
+  ConvertValueNodes(graph, device_context, &address_to_edge, &edges);
+  std::vector<size_t> graph_inputs_edges = ConvertGraphInputs(graph, device_context, &address_to_edge, &edges);
 
   // Convert for kernel outputs. (include graph outputs)
   const auto &nodes = graph->execution_order();
@@ -190,23 +196,20 @@ SimpleGraphPtr IrConverter::Convert(const std::string &name, const KernelGraphPt
   for (auto const &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
 
-    std::vector<EdgePtr> input_edges = ConvertSingleOpInputEdges(node, address_to_edge);
-    std::vector<EdgePtr> output_edges = ConvertSingleOpOutputEdges(node, device_context, &address_to_edge);
+    std::vector<size_t> input_edges = ConvertSingleOpInputEdges(node, address_to_edge);
+    std::vector<size_t> output_edges = ConvertSingleOpOutputEdges(node, device_context, &address_to_edge, &edges);
 
     const auto &prim = common::AnfAlgo::GetCNodePrimitive(node);
     auto single_op = std::make_unique<SingleOp>(prim, node, input_edges, output_edges);
     single_ops.push_back(std::move(single_op));
   }
 
-  std::vector<EdgePtr> graph_outputs_edges = ConvertGraphOutputs(graph, address_to_edge);
+  std::vector<size_t> graph_outputs_edges = ConvertGraphOutputs(graph, address_to_edge);
 
-  std::vector<EdgePtr> all_edges;
-  all_edges.reserve(address_to_edge.size());
-  std::transform(address_to_edge.begin(), address_to_edge.end(), std::back_inserter(all_edges),
-                 [](const auto &pair) { return pair.second; });
+  auto graph_topo_info = std::make_shared<GraphTopoInfo>(name, std::move(single_ops), std::move(graph_inputs_edges),
+                                                         std::move(graph_outputs_edges));
 
-  return std::make_unique<SimpleGraph>(name, std::move(single_ops), std::move(graph_inputs_edges),
-                                       std::move(graph_outputs_edges), std::move(all_edges));
+  return std::make_unique<SimpleGraph>(graph_topo_info, edges);
 }
 
 Edge::Edge(mindspore::pynative::EdgeType type, device::DeviceAddressPtr address,
@@ -219,20 +222,39 @@ Edge::Edge(mindspore::pynative::EdgeType type, device::DeviceAddressPtr address,
       origin_address_(std::move(origin_address)),
       node_with_index_(std::move(node_with_index)) {}
 
-SingleOp::SingleOp(PrimitivePtr primitive, CNodePtr kernel, std::vector<EdgePtr> inputs, std::vector<EdgePtr> outputs)
+Edge::Edge(const Edge &edge)
+    : type_(edge.type_),
+      id_(edge.id_),
+      ignore_h2d_(false),
+      is_grad_(false),
+      address_(nullptr),
+      origin_address_(edge.origin_address_),
+      node_with_index_(edge.node_with_index_) {}
+
+std::shared_ptr<Edge> Edge::Clone() const { return std::make_shared<Edge>(*this); }
+
+SingleOp::SingleOp(PrimitivePtr primitive, CNodePtr kernel, std::vector<size_t> inputs, std::vector<size_t> outputs)
     : id_(MakeOpId()),
       primitive_(std::move(primitive)),
       kernel_(std::move(kernel)),
       inputs_(std::move(inputs)),
       outputs_(std::move(outputs)) {}
 
-SimpleGraph::SimpleGraph(std::string name, std::vector<SingleOpPtr> single_ops, std::vector<EdgePtr> inputs,
-                         std::vector<EdgePtr> outputs, std::vector<EdgePtr> all_edges)
+GraphTopoInfo::GraphTopoInfo(std::string name, std::vector<SingleOpPtr> single_ops, std::vector<size_t> inputs,
+                             std::vector<size_t> outputs)
     : name_(std::move(name)),
       single_ops_(std::move(single_ops)),
       inputs_(std::move(inputs)),
-      outputs_(std::move(outputs)),
-      all_edges_(std::move(all_edges)) {}
+      outputs_(std::move(outputs)) {}
+
+std::unique_ptr<SimpleGraph> SimpleGraph::Clone() const {
+  std::vector<EdgePtr> all_edges;
+  all_edges.reserve(all_edges_.size());
+  for (const auto &edge : all_edges_) {
+    (void)all_edges.emplace_back(edge->type_ == EdgeType::kValueNodeEdge ? edge : edge->Clone());
+  }
+  return std::make_unique<SimpleGraph>(data_, all_edges);
+}
 
 nlohmann::json Edge::DebugInfo() const {
   nlohmann::json result;
@@ -249,40 +271,40 @@ nlohmann::json SingleOp::DebugInfo() const {
   std::vector<nlohmann::json> inputs;
   inputs.reserve(inputs_.size());
   for (const auto &input : inputs_) {
-    (void)inputs.emplace_back(input->DebugInfo());
+    (void)inputs.emplace_back(std::to_string(input));
   }
   result[kInputs] = inputs;
 
   std::vector<nlohmann::json> outputs;
   outputs.reserve(outputs_.size());
   for (const auto &output : outputs_) {
-    (void)outputs.emplace_back(output->DebugInfo());
+    (void)outputs.emplace_back(std::to_string(output));
   }
   return result;
 }
 
 nlohmann::json SimpleGraph::DebugInfo() const {
   nlohmann::json result;
-  result[kName] = name_;
+  result[kName] = data_->name_;
 
   std::vector<nlohmann::json> inputs;
-  inputs.reserve(inputs_.size());
-  for (const auto &input : inputs_) {
-    (void)inputs.emplace_back(input->DebugInfo());
+  inputs.reserve(data_->inputs_.size());
+  for (const auto &input : data_->inputs_) {
+    (void)inputs.emplace_back(std::to_string(input));
   }
   result[kInputs] = inputs;
 
   std::vector<nlohmann::json> single_ops;
-  single_ops.reserve(single_ops_.size());
-  for (const auto &single_op : single_ops_) {
+  single_ops.reserve(data_->single_ops_.size());
+  for (const auto &single_op : data_->single_ops_) {
     (void)single_ops.emplace_back(single_op->DebugInfo());
   }
   result[kSingleOp] = single_ops;
 
   std::vector<nlohmann::json> outputs;
-  outputs.reserve(outputs_.size());
-  for (const auto &output : outputs_) {
-    (void)outputs.emplace_back(output->DebugInfo());
+  outputs.reserve(data_->outputs_.size());
+  for (const auto &output : data_->outputs_) {
+    (void)outputs.emplace_back(std::to_string(output));
   }
   result[kOutputs] = outputs;
 
