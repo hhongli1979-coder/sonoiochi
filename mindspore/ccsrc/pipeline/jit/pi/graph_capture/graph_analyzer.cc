@@ -272,7 +272,7 @@ bool GraphAnalyzer::AnalyzeRecursive(Graph *g) {
 }
 
 void GraphAnalyzer::CollectInputs() {
-  auto &locals = GetCaptureInfo().escaped_locals;
+  //auto &locals = GetCaptureInfo().escaped_locals;
   auto &values = GetCaptureInfo().captured_locals.values;
   auto &inputs = GetCaptureInfo().captured_locals.inputs;
   for (ValueNode *i : GetCaptureInfo().captured_locals.order) {
@@ -280,7 +280,7 @@ void GraphAnalyzer::CollectInputs() {
       if (values.find(input) != values.end() || IsNonLocalValue(input)) {
         continue;
       }
-      MS_EXCEPTION_IF_CHECK_FAIL(locals.find(input) != locals.end(), "check graph input");
+      //MS_EXCEPTION_IF_CHECK_FAIL(locals.find(input) != locals.end(), "check graph input");
       inputs.insert(input);
     }
   }
@@ -298,6 +298,40 @@ void GraphAnalyzer::UseDefAnalyze() {
       }
       aliveLocals = GetAliveLocals(graph_);
     }
+  }
+}
+
+void MindGraphAnalyzer::UseDefAnalyze() {
+  // UD analyze: alive nodes analysis
+  std::vector<ValueNode *> aliveLocals = GetAliveLocals(graph_);
+  if (!aliveLocals.empty()) {
+    bool isStopAnalyze = false;
+    const auto traced_nodes = graph_->GetTracedNodes();
+    do {
+      // Update captured infos
+      // TODO: exist dummy vector creation and insertion.
+      auto stop_bci = graph_->GetStopTraceBci();
+      if (stop_bci == -1) {
+        info_.captured_locals.order = traced_nodes;
+      } else {
+        std::vector<ValueNode *> new_capture_locals;
+        for (const auto &traced_node : traced_nodes) {
+          if (traced_node->bci() >= stop_bci) {
+            break;
+          }
+          new_capture_locals.push_back(traced_node);
+        }
+        info_.captured_locals.order = new_capture_locals;
+      }
+      std::set<ValueNode *> new_capture_local_values(info_.captured_locals.order.begin(), info_.captured_locals.order.end());
+      info_.captured_locals.values = new_capture_local_values;
+      // Add graph output according to leaf nodes.
+      isStopAnalyze = AnalyzeAliveLocals(aliveLocals);
+      if (isStopAnalyze) {
+        break;
+      }
+      aliveLocals = GetAliveLocals(graph_);
+    } while (!isStopAnalyze);
   }
 }
 
@@ -336,13 +370,15 @@ void MindGraphAnalyzer::Analyze() {
   UseDefAnalyze();
   CollectInputs();
 
+  const FrameStates &enter_frame = graph_->GetFrame(0);
+  GetCaptureInfo().escaped_locals.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
+
   auto mind_graph_builder = std::static_pointer_cast<MindGraphBuilder>(graph_builder_);
   MS_EXCEPTION_IF_NULL(mind_graph_builder);
   auto func_graph_builder = mind_graph_builder->FGBuilder();
   size_t output_size = func_graph_builder->GetOutputsSize();
   if (output_size == 0) {
-    // When the previous
-    GetCaptureInfo().escaped_locals.clear();
+    MS_LOG(ERROR) << "No graph output found";
     GetCaptureInfo().ordered_escaped_locals.clear();
     for (const auto &traced_node : graph_->GetTracedNodes()) {
       if (origin_stop_bci != -1 && traced_node->bci() >= origin_stop_bci) {

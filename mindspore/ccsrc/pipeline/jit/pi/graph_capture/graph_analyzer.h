@@ -62,7 +62,9 @@ class GraphAnalyzer {
  protected:
   void AddToEscaped(ValueNode *value);
   // UD analyze
-  void UseDefAnalyze();
+  virtual void UseDefAnalyze();
+  std::vector<ValueNode *> GetAliveLocals(Graph *g);
+  virtual bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes);
   void CollectInputs();
   bool need_interpret_;
   Graph *graph_;
@@ -76,8 +78,6 @@ class GraphAnalyzer {
   bool HandleCallableToGraph(AObject *f);
   bool ProduceInterpretValue(ValueNode *v);
   void CleanCapturedValue();
-  std::vector<ValueNode *> GetAliveLocals(Graph *g);
-  virtual bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes);
   void ClearCapturedInfo();
 };
 
@@ -88,6 +88,8 @@ class MindGraphAnalyzer : public GraphAnalyzer {
 
  protected:
   bool AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) override;
+  // UD analyze
+  void UseDefAnalyze();
   GraphBuilderPtr graph_builder_ = nullptr;
 };
 
