@@ -68,7 +68,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   int64_t dev_matrix_n1_dim_;
   int64_t dev_matrix_s1_dim_;
   bool real_shift_have_s1_dim_ = false;  // true if pass real_shift and have s1 dim.
-  std::string input_layout_;
+  int64_t input_layout_; // "BSH": 0; "BNSD": 1;
   int64_t sparse_mode_;
   bool kv_split_ = false;
   std::vector<bool> is_input_passed_;
