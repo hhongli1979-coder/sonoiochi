@@ -32,11 +32,10 @@ namespace {
 // insert tensormove for some cnode even if not a Ref cnode
 const std::set<std::string> kNeedInsertTensorMoveOpSet = {kLambNextMVOpName, kLambNextMVWithDecayOpName,
                                                           kLambUpdateWithLROpName, kGetNextOpName};
-static const PrimitiveSet virtual_prims = {
-  prim::kPrimStateSetItem, prim::kPrimReturn, prim::kPrimPartial,
-  prim::kPrimUpdateState, prim::kPrimDynamicLossScale};
+static const PrimitiveSet virtual_prims = {prim::kPrimStateSetItem, prim::kPrimReturn, prim::kPrimPartial,
+                                           prim::kPrimUpdateState, prim::kPrimDynamicLossScale};
 
-bool IsCareNode(const AnfNodePtr& node, const FuncGraphManagerPtr& manager, size_t idx) {
+bool IsCareNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager, size_t idx) {
   if (!IsPrimitiveCNode(node)) {
     return true;
   }
@@ -44,13 +43,13 @@ bool IsCareNode(const AnfNodePtr& node, const FuncGraphManagerPtr& manager, size
   if (IsOneOfPrimitive(cnode->input(kAnfPrimitiveIndex), virtual_prims)) {
     return false;
   }
-  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
-      IsPrimitiveCNode(cnode, prim::kPrimLoad) || IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimDepend) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
+      IsPrimitiveCNode(cnode, prim::kPrimMakeTuple)) {
     if (idx == kIndex2 && IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
       return false;
     }
     auto node_users = manager->node_users()[cnode];
-    for (const auto& node_pair : node_users) {
+    for (const auto &node_pair : node_users) {
       if (IsCareNode(node_pair.first, manager, node_pair.second)) {
         return true;
       }
