@@ -132,6 +132,13 @@ bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg
         AddNewPrimalNode(manager, fg, user, new_primal_getitem, recompute_cell, origin_to_new_primal) || changed;
       continue;
     }
+    if (IsPrimitiveCNode(user, prim::kPrimDepend) && (!IsGradNode(user) || recompute_cell)) {
+      // Make new depend node to get corresponding output.
+      auto new_depend = fg->NewCNode(user->cast_ptr<CNode>()->inputs());
+      new_depend->set_input(IntToSize(node_and_idx.second), new_primal);
+      changed = AddNewPrimalNode(manager, fg, user, new_depend, recompute_cell, origin_to_new_primal) || changed;
+      continue;
+    }
     // The op like concat will have a make_tuple input.
     if (IsPrimitiveCNode(user, prim::kPrimMakeTuple) && !IsFpropReturn(user) && (!IsGradNode(user) || recompute_cell)) {
       auto user_cnode = user->cast<CNodePtr>();
