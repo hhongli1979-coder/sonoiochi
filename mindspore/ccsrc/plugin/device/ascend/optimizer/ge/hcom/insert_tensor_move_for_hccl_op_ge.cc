@@ -32,8 +32,9 @@ namespace {
 // insert tensormove for some cnode even if not a Ref cnode
 const std::set<std::string> kNeedInsertTensorMoveOpSet = {kLambNextMVOpName, kLambNextMVWithDecayOpName,
                                                           kLambUpdateWithLROpName, kGetNextOpName};
-static const PrimitiveSet virtual_prims = {prim::kPrimStateSetItem, prim::kPrimTupleGetItem, prim::kPrimReturn,
-                                           prim::kPrimPartial, prim::kPrimUpdateState, prim::kPrimDynamicLossScale};
+static const PrimitiveSet virtual_prims = {prim::kPrimStateSetItem, prim::kPrimTupleGetItem,
+                                           prim::kPrimReturn,       prim::kPrimPartial,
+                                           prim::kPrimUpdateState,  prim::kPrimDynamicLossScale};
 
 bool IsCareNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager, size_t idx) {
   if (!IsPrimitiveCNode(node)) {
