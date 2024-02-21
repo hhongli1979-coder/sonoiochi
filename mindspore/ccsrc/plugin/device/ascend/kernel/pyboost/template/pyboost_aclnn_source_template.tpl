@@ -26,7 +26,7 @@ namespace pyboost {
 ${return_type} ${op_name}Ascend::Call(${call_args_with_type}) {
   ${call_impl}
 }
-MS_REG_PYBOOST_OP(Ascend, ${op_name});
+MS_REG_PYBOOST_OP(Ascend, device::DeviceType::kAscend, ${op_name});
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

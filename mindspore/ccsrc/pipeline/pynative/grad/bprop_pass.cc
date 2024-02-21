@@ -731,7 +731,7 @@ void PyNativePassForward::ReversePassFuncGraph(const FuncGraphPtr &func_graph) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
     // Bn Ascend only
-    if (device_target_ == kAscendDevice) {
+    if (device_target_ == device::DeviceType::kAscend) {
       ReverseBNInfer(cnode);
     }
   }
@@ -755,7 +755,7 @@ CNodePtr PyNativePassForward::PassForDin(const CNodePtr &cnode, const std::strin
   AnfNodePtr new_din = ConvertConstInputToAttr(cnode, is_dynamic_shape);
 
   // Ascend only
-  if (device_target_ == kAscendDevice) {
+  if (device_target_ == device::DeviceType::kAscend) {
     new_din = BatchNormGradToBNInferGrad(new_din, op_name);
     new_din = GradSparseSoftmaxCrossEntropyWithLogitsUnifyMindIR(new_din, op_name, auto_grad_cell_ptr_);
   }

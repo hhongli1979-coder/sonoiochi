@@ -30,7 +30,7 @@
 #include "utils/shape_utils.h"
 #include "utils/check_convert_utils.h"
 #include "include/common/utils/utils.h"
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "kernel/kernel.h"
 
 namespace mindspore {
@@ -123,32 +123,32 @@ class DeviceAddress : public mindspore::DeviceSync {
     kernel_tensor_->set_dtype_id(type_id);
   }
 
-  explicit DeviceAddress(void *ptr, size_t size, const std::string &device_name, uint32_t device_id) {
+  explicit DeviceAddress(void *ptr, size_t size, const device::DeviceType &device_type, uint32_t device_id) {
     kernel_tensor_ = std::make_shared<KernelTensor>();
     kernel_tensor_->set_device_ptr(ptr);
     kernel_tensor_->set_size(size);
-    kernel_tensor_->set_device_name(device_name);
+    kernel_tensor_->set_device_type(device_type);
     kernel_tensor_->set_device_id(device_id);
   }
-  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name,
-                         uint32_t device_id) {
+  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id,
+                         const device::DeviceType &device_type, uint32_t device_id) {
     kernel_tensor_ = std::make_shared<KernelTensor>();
     kernel_tensor_->set_device_ptr(ptr);
     kernel_tensor_->set_size(size);
     kernel_tensor_->SetStringFormat(format);
     kernel_tensor_->set_dtype_id(type_id);
-    kernel_tensor_->set_device_name(device_name);
+    kernel_tensor_->set_device_type(device_type);
     kernel_tensor_->set_device_id(device_id);
   }
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
-                         const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
+                         const KernelWithIndex &node_index, const device::DeviceType &device_type, uint32_t device_id)
       : node_index_(node_index) {
     kernel_tensor_ = std::make_shared<KernelTensor>();
     kernel_tensor_->set_device_ptr(ptr);
     kernel_tensor_->set_size(size);
     kernel_tensor_->SetStringFormat(format);
     kernel_tensor_->set_dtype_id(type_id);
-    kernel_tensor_->set_device_name(device_name);
+    kernel_tensor_->set_device_type(device_type);
     kernel_tensor_->set_device_id(device_id);
   }
 
@@ -238,7 +238,6 @@ class DeviceAddress : public mindspore::DeviceSync {
     return kernel_tensor_->tensor_storage_info();
   }
 
-  const std::string &device_name() const { return kernel_tensor_->device_name(); }
   uint32_t device_id() const { return kernel_tensor_->device_id(); }
 
   void set_stream_id(uint32_t stream_id) { kernel_tensor_->set_stream_id(stream_id); }

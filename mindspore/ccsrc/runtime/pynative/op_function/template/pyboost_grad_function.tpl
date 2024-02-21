@@ -1,7 +1,7 @@
-void ${func_name}(const PrimitivePtr &primitive, const std::string& device_target,
+void ${func_name}(const PrimitivePtr &primitive, const device::DeviceType &device_type,
                        const std::vector<ValuePtr> &inputs, VectorRef *op_outputs) {
   // Create op
-  auto op = CREATE_PYBOOST_OP(${op_name}, device_target);
+  auto op = CREATE_PYBOOST_OP(${op_name}, device_type);
   op->set_primitive(primitive);
 
   // Run op

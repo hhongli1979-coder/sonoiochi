@@ -88,9 +88,9 @@ Status ResizeBilinearV2Info::CheckStrategy(const StrategyPtr &strategy) {
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto backend = ms_context->GetDeviceType();
   if (input_strategy[3] != 1) {
-    if (backend == kGPUDevice) {
+    if (backend == device::DeviceType::kGPU) {
       MS_LOG(ERROR) << name_ << ": Do not support split W dimension in GPU platform";
       return FAILED;
     }

@@ -141,8 +141,8 @@ bool IsClosed() {
 AscendDataQueueDynamic::AscendDataQueueDynamic(const std::string &channel_name, const size_t capacity)
     : DataQueue(channel_name, capacity), stream_(nullptr), node_info_(nullptr) {
   auto context_key = device_context_->device_context_key();
-  auto runtime_instance =
-    device::KernelRuntimeManager::Instance().GetKernelRuntime(context_key.device_name_, context_key.device_id_);
+  auto runtime_instance = device::KernelRuntimeManager::Instance().GetKernelRuntime(
+    device::GetDeviceNameByType(context_key.device_type_), context_key.device_id_);
   node_info_ = std::make_unique<NodeInfo[]>(capacity);
   stream_ = runtime_instance->compute_stream();
 }

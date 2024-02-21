@@ -1036,7 +1036,8 @@ std::vector<KernelTensor *> AnfRuntimeAlgorithm::GetOrCreateAllOutputKernelTenso
 
 KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
   const AnfWithOutIndex &node_with_index, void *const device_ptr, size_t size, const string &format, TypeId dtype_id,
-  const ShapeVector &host_shape, const std::string &device_name, uint32_t device_id, const UserDataPtr &user_data) {
+  const ShapeVector &host_shape, const device::DeviceType &device_type, uint32_t device_id,
+  const UserDataPtr &user_data) {
   abstract::BaseShapePtr shape;
   TypePtr type;
   ValuePtr value;
@@ -1060,7 +1061,7 @@ KernelTensorPtr AnfRuntimeAlgorithm::CreateOutputKernelTensorWithDeviceInfo(
                 << ", host shape: " << host_shape;
 
   return std::make_shared<kernel::KernelTensor>(shape, type, value, device_ptr, size, format, dtype_id, host_shape,
-                                                device_name, device_id, user_data);
+                                                device_type, device_id, user_data);
 }
 
 std::vector<size_t> AnfRuntimeAlgorithm::GetNodeInputSizeList(const AnfNodePtr &node) {

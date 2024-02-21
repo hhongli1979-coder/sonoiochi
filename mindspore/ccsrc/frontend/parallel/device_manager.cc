@@ -216,8 +216,7 @@ Status IsFeasibleDeiveList(const RankList &rank_list) {
 Status DeviceManager::CheckDeviceList(const RankList &rank_list) const {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == kAscendDevice || backend == kDavinciDevice) {
+  if (ms_context->GetDeviceType() == device::DeviceType::kAscend) {
     return IsFeasibleDeiveList(rank_list);
   }
   return SUCCESS;

@@ -106,7 +106,7 @@ std::vector<PrimitivePtr> GkUtils::FilterExcludedOps(const std::vector<Primitive
   }
   std::vector<PrimitivePtr> dst_ops;
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {kGPUDevice, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+    {device::DeviceType::kGPU, MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
   MS_EXCEPTION_IF_NULL(device_context);
   auto deprecated_ptr = device_context->GetDeprecatedInterface();
   MS_EXCEPTION_IF_NULL(deprecated_ptr);

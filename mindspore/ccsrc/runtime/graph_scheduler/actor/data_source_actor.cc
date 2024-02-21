@@ -386,7 +386,7 @@ void HostQueueDataSourceActor::ReleaseData() {
     // If the address from input tensor and the address is not used by runtime.
     if (old_address->original_ref_count() == SIZE_MAX && !old_address->is_ptr_persisted()) {
       auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {old_address->device_name(), old_address->device_id()});
+        {old_address->GetDeviceType(), old_address->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       const auto &kernel_tensor = old_address->kernel_tensor();
       MS_EXCEPTION_IF_NULL(kernel_tensor);

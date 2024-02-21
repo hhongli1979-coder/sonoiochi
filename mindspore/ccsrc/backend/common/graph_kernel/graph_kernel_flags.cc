@@ -213,7 +213,7 @@ std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelConfig() {
   auto jit_level_iter = jit_config.find(kAttrJitLevel);
   auto jit_level = (jit_level_iter != jit_config.end() ? jit_level_iter->second : "");
   bool enable_gk = context->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL);
-  if (!enable_gk && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  if (!enable_gk && context->GetDeviceType() == device::DeviceType::kGPU) {
     enable_gk = (jit_level == kAttrJitLevelO2);
   }
   // use environ flags in priority
@@ -243,7 +243,7 @@ void GraphKernelFlags::CheckSupport() const {
 #ifndef USE_LLVM
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    auto is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+    auto is_cpu = (context->GetDeviceType() == device::DeviceType::kCPU);
     if (is_cpu && !(const_cast<GraphKernelFlags *>(this)->enable_dynamic_shape_fusion)) {
       MS_LOG(WARNING)
         << "Graph Kernel Fusion is not supported without LLVM on cpu platform, and it will be turned off now. Please "
@@ -273,7 +273,7 @@ void GraphKernelFlags::Refresh() {
     CheckSupport();
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    auto is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    auto is_ascend = (context->GetDeviceType() == device::DeviceType::kAscend);
     if (is_ascend) {
       MS_LOG(WARNING)
         << "Graph Kernel Fusion on Ascend is recommended to turned off if getting some compiling or running error. For "
@@ -295,7 +295,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   if (context_ptr != nullptr) {
     auto const &soc_version = context_ptr->ascend_soc_version();
     is_910bc = (soc_version == "ascend910b") || (soc_version == "ascend910c");
-    is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
+    is_ascend = (context_ptr->GetDeviceType() == device::DeviceType::kAscend);
   }
 
   // Set opt_level first, some flags' default value depends on it.

@@ -37,8 +37,7 @@ abstract::ShapePtr AddV2InferShape(const PrimitivePtr &primitive, const std::vec
   MS_EXCEPTION_IF_NULL(primitive);
   const int64_t kInputNum = 2;
   CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kInputNum, primitive->name());
-  auto is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  if (!is_gpu) {
+  if (context_ptr->GetDeviceType() != device::DeviceType::kGPU) {
     auto x_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex0]->GetShape())[kShape];
     auto y_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kIndex1]->GetShape())[kShape];
     MS_CHECK_VALUE(x_shape == y_shape,

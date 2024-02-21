@@ -331,7 +331,7 @@ void WriteHostDataToFile(const HostProfileData &host_profile_data, const std::st
   std::string rank_id = common::GetEnv("RANK_ID");
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  if (context->GetDeviceType() == device::DeviceType::kGPU) {
     rank_id = std::to_string(context->get_param<uint32_t>(MS_CTX_DEVICE_ID));
   }
   if (!rank_id.empty()) {

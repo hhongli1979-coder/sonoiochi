@@ -34,7 +34,7 @@ void CpuDataSaver::WriteFile(const std::string out_path_dir) {
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  if (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  if (context_ptr->GetDeviceType() == device::DeviceType::kGPU) {
     auto device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     device_id_ = std::to_string(device_id);
   } else {

@@ -82,8 +82,8 @@ class GeLU : public OpDesc {
 
  protected:
   NodePtrList Expand(const NodePtrList &inputs) override {
-    auto device_target = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (device_target == kAscendDevice) {
+    auto device_target = MsContext::GetInstance()->GetDeviceType();
+    if (device_target == device::DeviceType::kAscend) {
       return {GeLUAscend(gb, inputs[0], inputs[0]->type)};
     } else {
       return {GeLUByTanh(gb, inputs[0], inputs[0]->type)};

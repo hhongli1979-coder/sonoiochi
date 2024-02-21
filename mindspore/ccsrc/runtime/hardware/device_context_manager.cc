@@ -362,12 +362,12 @@ const DeviceContext *FetchRealDeviceContext(const AnfNodePtr &node, const Device
     }
   }
 
-  if (target.empty() || (target == device_context->device_context_key().device_name_)) {
+  if (target.empty() || (target == GetDeviceNameByType(device_context->device_context_key().device_type_))) {
     return device_context;
   }
 
   const auto &real_device_context = DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {target, device_context->device_context_key().device_id_});
+    {device::GetDeviceTypeByName(target), device_context->device_context_key().device_id_});
   MS_EXCEPTION_IF_NULL(real_device_context);
   real_device_context->Initialize();
   return real_device_context;
@@ -381,7 +381,8 @@ DeviceContextManager &DeviceContextManager::GetInstance() {
   return instance;
 }
 
-void DeviceContextManager::Register(const std::string &device_name, DeviceContextCreator &&device_context_creator) {
+void DeviceContextManager::Register(const device::DeviceType &device_name,
+                                    DeviceContextCreator &&device_context_creator) {
   if (device_context_creators_.find(device_name) == device_context_creators_.end()) {
     (void)device_context_creators_.emplace(device_name, device_context_creator);
   }
@@ -512,23 +513,24 @@ void DeviceContextManager::RegisterDeviceStatelessFunc(py::module *m) {
 }
 
 DeviceContext *DeviceContextManager::GetOrCreateDeviceContext(const DeviceContextKey &device_context_key) {
-  std::string device_context_key_str = device_context_key.ToString();
-  std::string name = device_context_key.device_name_;
+  uint32_t key = device_context_key.GenKey();
+  device::DeviceType device_type = device_context_key.device_type_;
 
-  auto device_context_iter = device_contexts_.find(device_context_key_str);
+  auto device_context_iter = device_contexts_.find(key);
   if (device_context_iter != device_contexts_.end()) {
     return device_context_iter->second.get();
   }
 
   std::shared_ptr<DeviceContext> device_context;
-  auto creator_iter = device_context_creators_.find(name);
+  auto creator_iter = device_context_creators_.find(device_type);
   if (creator_iter != device_context_creators_.end()) {
     device_context = (creator_iter->second)(device_context_key);
     MS_EXCEPTION_IF_NULL(device_context);
-    device_contexts_[device_context_key_str] = device_context;
-    backend_to_device_context_[name] = device_context;
+    backend_to_device_context_[device::GetDeviceNameByType(device_type)] = device_context;
+    device_contexts_[key] = device_context;
   } else {
-    MS_LOG(EXCEPTION) << "Create device context failed, please make sure target device:" << name
+    MS_LOG(EXCEPTION) << "Create device context failed, please make sure target device:"
+                      << device::GetDeviceNameByType(device_type)
                       << " is available, error message of loading plugins: " << std::endl
                       << GetErrorMsg();
   }
@@ -544,15 +546,15 @@ DeviceContextPtr DeviceContextManager::GetDeviceContext(const std::string &devic
 }
 
 void DeviceContextManager::UpdateDeviceContextKey(const DeviceContextKey &old_key, const DeviceContextKey &new_key) {
-  std::string old_key_str = old_key.ToString();
-  std::string new_key_str = new_key.ToString();
+  auto old_gen_key = old_key.GenKey();
+  auto new_gen_key = new_key.GenKey();
 
-  auto handle = device_contexts_.extract(old_key_str);
+  auto handle = device_contexts_.extract(old_gen_key);
   if (handle.empty()) {
-    MS_LOG(EXCEPTION) << "Can not find device context for: " << old_key_str;
+    MS_LOG(EXCEPTION) << "Can not find device context for: " << old_gen_key << ", old_key info:" << old_key.ToString();
   }
 
-  handle.key() = new_key_str;
+  handle.key() = new_gen_key;
   (void)device_contexts_.insert(std::move(handle));
 }
 

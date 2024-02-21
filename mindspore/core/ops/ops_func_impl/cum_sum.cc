@@ -49,9 +49,8 @@ TypePtr CumSumFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
   auto prim_name = primitive->name();
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
   std::set<TypePtr> valid_x_types;
-  if (is_ascend) {
+  if (context->GetDeviceType() == device::DeviceType::kAscend) {
     valid_x_types = {kInt8, kUInt8, kInt32, kFloat16, kFloat32, kFloat64};
   } else {
     valid_x_types = common_valid_types_with_complex;

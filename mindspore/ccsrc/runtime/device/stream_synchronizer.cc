@@ -48,14 +48,14 @@ void StreamSynchronizer::Finalize() {
   device_context_ = nullptr;
 }
 
-bool StreamSynchronizer::SyncStream(const std::string &device_name, uint32_t timeout) {
+bool StreamSynchronizer::SyncStream(const device::DeviceType &device_type, uint32_t timeout) {
   std::unique_lock<std::mutex> reentrant_lock(reentrant_mutex_);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type, device_id});
   MS_EXCEPTION_IF_NULL(device_context);
 
   // If disable recovery or timeout==0, sync stream directly to improve performance.

@@ -47,8 +47,7 @@ void TopCellInfo::ClearDeviceMemory() const {
   MS_LOG(DEBUG) << "Clear device memory in value nodes of bprop graph, top cell: " << cell_id_;
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  const auto &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kCPUDevice) {
+  if (ms_context->GetDeviceType() == device::DeviceType::kCPU) {
     MS_LOG(DEBUG) << "No need to clear device address when run in CPU device.";
     return;
   }

@@ -148,11 +148,11 @@ class MatMulInfer : public abstract::OpInferBase {
 
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
-    std::string device_target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    auto device_target = context_ptr->GetDeviceType();
     std::set<TypePtr> valid_types;
-    if (device_target == kCPUDevice) {
+    if (device_target == device::DeviceType::kCPU) {
       valid_types = {kUInt8, kInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
-    } else if (device_target == kGPUDevice) {
+    } else if (device_target == device::DeviceType::kGPU) {
       valid_types = {kInt32, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
     } else {
       valid_types = {kUInt8, kInt32, kInt64, kFloat16, kFloat32, kBFloat16};

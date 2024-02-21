@@ -271,9 +271,10 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
 void GraphKernelOptimizer::Run(const KernelGraphPtr &kernel_graph) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  is_gpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  is_cpu = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  auto device_type = context_ptr->GetDeviceType();
+  is_gpu = (device_type == device::DeviceType::kGPU);
+  is_ascend = (device_type == device::DeviceType::kAscend);
+  is_cpu = (device_type == device::DeviceType::kCPU);
   is_ge = (is_ascend && (context_ptr->backend_policy() == "ge"));
   auto cb = Callback::Instance();
   if (is_ge) {

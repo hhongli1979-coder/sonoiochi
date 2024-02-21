@@ -38,6 +38,8 @@ std::map<std::string, MsBackendPolicy> kPolicyMap = {{"ge", kMsBackendGePrior}, 
                                                      {"ge_only", kMsBackendGeOnly}, {"vm_prior", kMsBackendVmPrior}};
 
 constexpr auto kDeviceTargetSize2 = 2;
+constexpr uint32_t kDefaultInterOpParallelThreads = 0;
+constexpr uint32_t kDefaultRuntimeNumThreads = 30;
 }  // namespace
 std::atomic<bool> thread_1_must_end(false);
 
@@ -85,6 +87,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
 
   set_param<uint32_t>(MS_CTX_MAX_CALL_DEPTH, MAX_CALL_DEPTH_DEFAULT);
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = target;
+  set_param<int>(MS_CTX_DEVICE_TARGET_ENUM, static_cast<int>(device::GetDeviceTypeByName(target)));
   set_param<int>(MS_CTX_EXECUTION_MODE, kPynativeMode);
   set_param<bool>(MS_CTX_ENABLE_TASK_SINK, true);
   set_param<bool>(MS_CTX_IR_FUSION_FLAG, true);
@@ -96,7 +99,7 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_ENABLE_DYNAMIC_MEM_POOL, true);
   set_param<std::string>(MS_CTX_GRAPH_MEMORY_MAX_SIZE, "0");
   set_param<std::string>(MS_CTX_VARIABLE_MEMORY_MAX_SIZE, "0");
-  set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, target == kAscendDevice || target == kDavinciDevice);
+  set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, target == kAscendDevice);
   set_param<bool>(MS_CTX_ENABLE_PROFILING, false);
   set_param<std::string>(MS_CTX_PROFILING_OPTIONS, "training_trace");
   set_param<bool>(MS_CTX_CHECK_BPROP_FLAG, false);
@@ -129,8 +132,6 @@ MsContext::MsContext(const std::string &policy, const std::string &target) {
   set_param<bool>(MS_CTX_CONV_ALLOW_TF32, true);
   set_param<bool>(MS_CTX_MATMUL_ALLOW_TF32, false);
 
-  uint32_t kDefaultInterOpParallelThreads = 0;
-  uint32_t kDefaultRuntimeNumThreads = 30;
   uint32_t cpu_core_num = std::thread::hardware_concurrency();
   uint32_t runtime_num_threads_default = std::min(cpu_core_num, kDefaultRuntimeNumThreads);
   uint32_t inter_op_parallel_num_default = std::min(cpu_core_num, kDefaultInterOpParallelThreads);
@@ -375,11 +376,17 @@ void MsContext::SetDeviceTargetFromInner(const std::string &device_target) {
     int_params_[MS_CTX_MEMORY_OPTIMIZE_LEVEL - MS_CTX_TYPE_INT_BEGIN] = kOptimizeO0;
   }
   string_params_[MS_CTX_DEVICE_TARGET - MS_CTX_TYPE_STRING_BEGIN] = device_target;
+  set_param<int>(MS_CTX_DEVICE_TARGET_ENUM, static_cast<int>(device::GetDeviceTypeByName(device_target)));
 }
 
 void MsContext::SetDeviceTargetFromUser(const std::string &device_target) {
   SetDeviceTargetFromInner(device_target);
   default_device_target_ = false;
+}
+
+device::DeviceType MsContext::GetDeviceType() const {
+  auto device_type = int_params_[MS_CTX_DEVICE_TARGET_ENUM - MS_CTX_TYPE_INT_BEGIN];
+  return static_cast<device::DeviceType>(device_type);
 }
 
 bool MsContext::IsDefaultDeviceTarget() const { return default_device_target_; }
@@ -492,8 +499,7 @@ void MsContext::ChildAfterFork() {
     static_cast<size_t>(MsCtxParam::NUM_BOOL_PARAMS + MsCtxParam::NUM_UINT32_PARAMS + MsCtxParam::NUM_INT_PARAMS +
                         MsCtxParam::NUM_FLOAT_PARAMS + MsCtxParam::NUM_STRING_PARAMS),
     false);
-  std::string device_target_ = get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target_ != kCPUDevice) {
+  if (GetDeviceType() != device::DeviceType::kCPU) {
     // set device_target to 'CPU' as default.
     MS_LOG(INFO) << "Process " << getpid() << " config changed: 'device_target' is reset to 'CPU'.";
     SetDeviceTargetFromUser("CPU");

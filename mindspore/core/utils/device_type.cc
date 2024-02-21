@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "utils/log_adapter.h"
 
 namespace mindspore {
 namespace device {
-std::string GetDeviceNameByType(const DeviceType &type) {
+const std::string &GetDeviceNameByType(const DeviceType &type) {
   auto iter = device_type_to_name_map.find(type);
   if (iter == device_type_to_name_map.end()) {
     MS_LOG(EXCEPTION) << "Illegal device type: " << type;

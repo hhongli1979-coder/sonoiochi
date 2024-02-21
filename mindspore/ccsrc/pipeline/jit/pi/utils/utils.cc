@@ -425,7 +425,7 @@ bool CheckConstPyObject(PyObject *cnst) {
 size_t DeviceAvailableMemSize() {
   const auto &context = MsContext::GetInstance();
   uint32_t device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-  const std::string &device_target = context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  const auto &device_target = context->GetDeviceType();
   const auto &m = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
   MS_EXCEPTION_IF_NULL(m);
   MS_EXCEPTION_IF_NULL(m->device_res_manager_);

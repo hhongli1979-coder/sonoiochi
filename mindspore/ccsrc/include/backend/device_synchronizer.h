@@ -24,6 +24,7 @@
 #include "base/user_data.h"
 #include "include/backend/visible.h"
 #include "mindapi/base/shape_vector.h"
+#include "utils/device_type.h"
 
 namespace mindspore {
 namespace device {
@@ -34,14 +35,16 @@ class BACKEND_EXPORT DeviceSynchronizer {
   virtual ~DeviceSynchronizer() = default;
 
   // Copy device memory to host side synchronously.
-  virtual bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size, const std::string &device_name,
-                                uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
-                                size_t stream_id, const UserDataPtr &user_data = nullptr) const = 0;
+  virtual bool SyncDeviceToHost(void *host_ptr, const void *device_ptr, size_t size,
+                                const device::DeviceType &device_type, uint32_t device_id, mindspore::Format format,
+                                const ShapeVector &shape, size_t stream_id,
+                                const UserDataPtr &user_data = nullptr) const = 0;
 
   // Copy host memory to device side synchronously.
-  virtual bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size, const std::string &device_name,
-                                uint32_t device_id, mindspore::Format format, const ShapeVector &shape,
-                                size_t stream_id, const UserDataPtr &user_data = nullptr) const = 0;
+  virtual bool SyncHostToDevice(void *device_ptr, const void *host_ptr, size_t size,
+                                const device::DeviceType &device_type, uint32_t device_id, mindspore::Format format,
+                                const ShapeVector &shape, size_t stream_id,
+                                const UserDataPtr &user_data = nullptr) const = 0;
 };
 using DeviceSynchronizerPtr = std::shared_ptr<DeviceSynchronizer>;
 }  // namespace device

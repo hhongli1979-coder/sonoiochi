@@ -44,9 +44,9 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
       : LoadableDeviceAddress(ptr, size, format, type_id, node_index) {
     SetDevicePtrDeleter();
   }
-  GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
-                   uint32_t device_id)
-      : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
+  GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
+                   const device::DeviceType &device_type, uint32_t device_id)
+      : LoadableDeviceAddress(ptr, size, format, type_id, device_type, device_id) {
     SetDevicePtrDeleter();
   }
   ~GPUDeviceAddress() override;

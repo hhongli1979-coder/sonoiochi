@@ -44,7 +44,7 @@ bool MsCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_rank_
   }
 
   // Only use AllReduceLauncher when this is CPU backend.
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  if (MsContext::GetInstance()->GetDeviceType() == device::DeviceType::kCPU) {
     launcher_ = std::make_unique<AllReduceLauncher>();
     CHECK_IF_NULL(launcher_);
     if (!launcher_->Initialize()) {

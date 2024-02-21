@@ -171,8 +171,8 @@ uint32_t MsModel::GetDeviceID() const {
 bool MsModel::CheckDeviceSupport(enum DeviceType device_type) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (device_target == kAscendDevice) {
+  auto device_target = ms_context->GetDeviceType();
+  if (device_target == device::DeviceType::kAscend) {
     if (device_type != kAscend && device_type != kAscend910) {
       return false;
     }

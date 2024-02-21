@@ -69,10 +69,9 @@ TypePtr InvGradInferType(const PrimitivePtr &prim, const std::vector<AbstractBas
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool is_gpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice);
-  bool is_cpu = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice);
+  auto device_type = context->GetDeviceType();
   std::set<TypePtr> valid_types{};
-  if (is_gpu || is_cpu) {
+  if (device_type == device::DeviceType::kCPU || device_type == device::DeviceType::kGPU) {
     valid_types = {kInt8, kInt32, kInt64, kFloat16, kFloat32, kFloat64, kComplex64, kComplex128};
   } else {
     valid_types = {kFloat16, kFloat32, kInt32, kInt8};

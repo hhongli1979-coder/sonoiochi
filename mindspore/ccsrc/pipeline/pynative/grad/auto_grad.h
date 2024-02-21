@@ -266,7 +266,6 @@ class AutoGradCellImpl {
   bool bprop_graph_run_by_single_op_{false};
   bool need_do_manager_replace_{false};
   runtime::AsyncHqueuePtr assist_queue_{nullptr};
-  std::string device_target_;
 };
 using AutoGradCellImplPtr = std::shared_ptr<AutoGradCellImpl>;
 

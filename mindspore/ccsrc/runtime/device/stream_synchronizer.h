@@ -48,7 +48,7 @@ class BACKEND_EXPORT StreamSynchronizer {
   ~StreamSynchronizer() = default;
 
   // Execute synchronization stream with timeout mechanism.
-  bool SyncStream(const std::string &device_name, uint32_t timeout = kTimeoutInSeconds);
+  bool SyncStream(const device::DeviceType &device_type, uint32_t timeout = kTimeoutInSeconds);
 
   // Initialize stream synchronizer, Create a thread to actually execute the synchronization stream task.
   void Initialize();

@@ -102,7 +102,7 @@ device::DeviceAddressPtr CreateValueNodeAddress(const ValueNodePtr &value_node,
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {value_node, 0}, nullptr, tensor_size, output_format, data_type, trans::GetRuntimePaddingShape(value_node, 0),
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   return device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
 }
 
@@ -276,7 +276,7 @@ void GraphAdapter::HandleBackoffValueNode(const ValueNodePtr &value_node, const 
 
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
       nullptr, device_tensor->GetSize(), device_tensor->kernel_tensor()->format(), device_tensor->type_id(),
-      device_tensor->host_shape(), device_context->device_context_key().device_name_,
+      device_tensor->host_shape(), device_context->device_context_key().device_type_,
       device_context->device_context_key().device_id_);
 
     kernel_tensor->SetHostInfo(

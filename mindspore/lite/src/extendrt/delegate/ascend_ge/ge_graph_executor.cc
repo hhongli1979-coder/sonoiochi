@@ -24,7 +24,7 @@
 #include "include/api/context.h"
 #include "include/api/status.h"
 #include "include/transform/graph_ir/utils.h"
-#include "include/backend/device_type.h"
+#include "utils/device_type.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "src/common/common.h"
 #include "src/common/file_utils.h"

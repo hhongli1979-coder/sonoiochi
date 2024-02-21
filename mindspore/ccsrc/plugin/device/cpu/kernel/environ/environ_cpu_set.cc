@@ -78,7 +78,7 @@ bool EnvironSetCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, c
   if (env == nullptr) {
     MS_LOG(EXCEPTION) << "Get the env failed, handle: " << host_handle << ", key: " << host_key;
   }
-  auto env_value = std::make_shared<EnvironValue>(value_ptr, value_size_, value_type_attr_, kCPUDevice);
+  auto env_value = std::make_shared<EnvironValue>(value_ptr, value_size_, value_type_attr_, device::DeviceType::kCPU);
   env->Set(host_key, env_value);
 
   // Set output handle.

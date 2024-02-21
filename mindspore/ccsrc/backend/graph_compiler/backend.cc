@@ -830,7 +830,7 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
     bool has_bprop_cut = root_graph_->has_flag(kFlagPyNativeBpropGraphWithBpropCut);
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    const std::string &device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+    const auto device_type = ms_context->GetDeviceType();
     for (const auto &kernel : graph->execution_order()) {
       MS_LOG(DEBUG) << "Split and run op " << kernel->fullname_with_scope();
       InputInfo input_info;
@@ -855,11 +855,11 @@ void MindRTBackend::RunGraphBySingleOp(const GraphCompilerInfo &graph_compiler_i
         const auto &primitive = common::AnfAlgo::GetCNodePrimitive(kernel);
         MS_EXCEPTION_IF_NULL(primitive);
         if (runtime::PyBoostOpExecute::GetInstance().IsPyBoostOpRegistered(primitive->name()) &&
-            kernel::pyboost::PyBoostUtils::IsKernelModRegistered(device_target, primitive->name())) {
+            kernel::pyboost::PyBoostUtils::IsKernelModRegistered(device_type, primitive->name())) {
           MS_LOG(DEBUG) << "Run " << primitive->name() << " by pyboost";
           graph_compiler_->GetSingleOpInputTensors(kernel, op_output_map, parameter_index, inputs[graph_index], true,
                                                    &input_info);
-          runtime::PyBoostOpExecute::GetInstance().RunPyBoostCall(primitive, device_target, input_info.input_values,
+          runtime::PyBoostOpExecute::GetInstance().RunPyBoostCall(primitive, device_type, input_info.input_values,
                                                                   &op_outputs);
         } else {
           session::BackendOpRunInfoPtr op_run_info;
@@ -910,7 +910,7 @@ void MindRTBackend::ClearOpExecutorResource() const { runtime::OpExecutor::GetIn
 
 void MindRTBackend::SyncStream() {
   const auto &device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name_, device_id_});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_type_, device_id_});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -1129,7 +1129,7 @@ void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, Vecto
 
   bool single_op_cache_hit = true;
   auto op_compiler_info =
-    pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_name_, device_id_);
+    pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_type_, device_id_);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   op_compiler_info->WaitReady();
   RunOpImpl(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
@@ -1143,7 +1143,7 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
   // Single op graph compile
   bool single_op_cache_hit = true;
   auto op_compiler_info =
-    pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_name_, device_id_);
+    pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_type_, device_id_);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   op_compiler_info->WaitReady();
   RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
@@ -1181,7 +1181,7 @@ void MindRTBackend::RunViewKernelTask(const pynative::BaseOpRunInfo &base_op_run
 
       auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
         nullptr, address_size, Format::DEFAULT_FORMAT, input_tensor->data_type(), input_tensor->shape(),
-        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+        device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
       kernel_tensor->SetType(std::make_shared<TensorType>(input_tensor->Dtype()));
       kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(input_tensor->shape()));
       auto input_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -1227,13 +1227,13 @@ device::DeviceAddressPtr MindRTBackend::RunContiguousTaskByAddress(const device:
   MS_EXCEPTION_IF_NULL(old_storage_info);
 
   const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {old_device_address->device_name(), old_device_address->device_id()});
+    {old_device_address->GetDeviceType(), old_device_address->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
 
   auto address_size = GetTypeByte(TypeIdToType(old_device_address->type_id())) * SizeOf(old_storage_info->shape);
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
     nullptr, address_size, Format::DEFAULT_FORMAT, old_device_address->type_id(), old_storage_info->shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(old_device_address->type_id())));
   kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(old_storage_info->shape));
 

@@ -124,7 +124,7 @@ DataQueueOp::DataQueueOp(const std::string channel_name, DeviceType device_type,
   // must limit to avoid memory overload
 #ifdef WITH_BACKEND
   MS_EXCEPTION_IF_NULL(MsContext::GetInstance());
-  if (MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (MsContext::GetInstance()->GetDeviceType() == device::DeviceType::kAscend) {
     ascend_data_queue_ =
       device::DataQueueMgr::GetInstance().CreateDataQueue(kAscendDevice, channel_name, dynamic_shape_, 0, {});
   }
@@ -790,9 +790,9 @@ Status DataQueueOp::LaunchParallelCopyThread() {
   for (int i = 0; i < num_workers_; i++) {
     std::shared_ptr<MemoryPool> pool;
     RETURN_UNEXPECTED_IF_NULL(MsContext::GetInstance());
-    RETURN_IF_NOT_OK(CircularPool::CreateCircularPool(
-      &pool, -1, kDeviceQueGpuThreadMemory, false,
-      MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice));
+    RETURN_IF_NOT_OK(
+      CircularPool::CreateCircularPool(&pool, -1, kDeviceQueGpuThreadMemory, false,
+                                       MsContext::GetInstance()->GetDeviceType() == device::DeviceType::kGPU));
     pool_.push_back(pool);
   }
   gpu_connector_ = std::make_unique<GpuConnector>(num_workers_, 1, queue_capacity_);

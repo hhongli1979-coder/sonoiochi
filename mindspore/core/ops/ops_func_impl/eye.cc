@@ -65,8 +65,7 @@ int32_t EyeFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   // Ascend GE Eye unsupported float64/uint16/uint32/uint64/complex64/complex128
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  if (is_ascend) {
+  if (context->GetDeviceType() == device::DeviceType::kAscend) {
     auto dtype_value = TypeIdToType(static_cast<TypeId>(dtype_ptr.value()));
     std::set<TypePtr> valid_types = {{kInt8, kUInt8, kInt16, kInt32, kInt64, kFloat16, kFloat32, kBool}};
     (void)CheckAndConvertUtils::CheckSubClass("dtype", dtype_value, valid_types, prim_name);

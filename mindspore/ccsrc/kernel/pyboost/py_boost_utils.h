@@ -33,7 +33,7 @@ namespace pyboost {
 using AddressInfoPair = std::pair<std::vector<kernel::KernelTensor *>, device::DeviceAddressPtrList>;
 class BACKEND_EXPORT PyBoostUtils {
  public:
-  static DeviceContext *GetDeviceContext(const std::string &device_type);
+  static DeviceContext *GetDeviceContext(const device::DeviceType &device_type);
   static void ChildAfterFork();
   static AbstractBasePtr InferByOpDef(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_abs);
   static void DispatchRun(const std::shared_ptr<runtime::PyBoostDeviceTask> &task);
@@ -101,7 +101,7 @@ class BACKEND_EXPORT PyBoostUtils {
 
       const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
         std::make_shared<abstract::TensorShape>(ShapeVector()), kTypeNone, kNone, nullptr, 0, kOpFormat_DEFAULT,
-        kTypeNone->type_id(), ShapeVector(), device_context->device_context_key().device_name_,
+        kTypeNone->type_id(), ShapeVector(), device_context->device_context_key().device_type_,
         device_context->device_context_key().device_id_);
       (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
       auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
@@ -143,7 +143,7 @@ class BACKEND_EXPORT PyBoostUtils {
     const device::DeviceAddressPtrList &input_device_address);
 
   // Check kernel mod is reg
-  static bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name);
+  static bool IsKernelModRegistered(const device::DeviceType &device_type, const std::string &op_name);
 
   static kernel::KernelModPtr CreateKernelMod(const PrimitivePtr &prim, const std::string &op_name,
                                               DeviceContext *device_context, const std::vector<KernelTensor *> &inputs,
@@ -153,13 +153,13 @@ class BACKEND_EXPORT PyBoostUtils {
                                                   const AbstractBasePtr &outputs_abs, DeviceContext *device_context,
                                                   const std::string &op_name);
   static tensor::TensorPtr CastTensor(const tensor::TensorPtr &tensor, const TypeId &type_id,
-                                      const std::string &device_target);
+                                      const device::DeviceType &device_target);
   static std::vector<tensor::TensorPtr> CastTensor(const std::vector<tensor::TensorPtr> &tensors,
                                                    const std::vector<TypeId> &type_id_list,
-                                                   const std::string &device_target);
+                                                   const device::DeviceType &device_target);
   // ValueTuple input
   static std::vector<tensor::TensorPtr> CastTensor(const std::vector<tensor::TensorPtr> &tensors, TypeId type_id,
-                                                   const std::string &device_target);
+                                                   const device::DeviceType &device_target);
   static ValueTuplePtr ConvertTensorVectorToTuple(const std::vector<TensorPtr> &tensor_list) {
     vector<ValuePtr> value_vector;
     for (const auto &tensor : tensor_list) {
@@ -189,20 +189,20 @@ class BACKEND_EXPORT PyboostKernelExtraFuncFactory {
   static PyboostKernelExtraFuncFactory &GetInstance();
   PyboostKernelExtraFuncFactory() = default;
   ~PyboostKernelExtraFuncFactory() = default;
-  void AddPyboostKernelExtraFunc(const std::string &op_name, const PyboostKernelExtraFuncPtr &func) {
-    kernel_func_map_[op_name] = func;
+  void AddPyboostKernelExtraFunc(const device::DeviceType &device_type, const PyboostKernelExtraFuncPtr &func) {
+    kernel_func_map_[device_type] = func;
   }
 
-  void SetThreadPool(const std::string &device_name, const kernel::KernelModPtr &kernel) {
-    auto iter = kernel_func_map_.find(device_name);
+  void SetThreadPool(const device::DeviceType &device_type, const kernel::KernelModPtr &kernel) {
+    auto iter = kernel_func_map_.find(device_type);
     if (iter == kernel_func_map_.end()) {
       return;
     }
     iter->second->SetThreadPool(kernel);
   }
 
-  bool IsKernelModRegistered(const std::string &device_name, const std::string &op_name) {
-    auto iter = kernel_func_map_.find(device_name);
+  bool IsKernelModRegistered(const device::DeviceType &device_type, const std::string &op_name) {
+    auto iter = kernel_func_map_.find(device_type);
     if (iter == kernel_func_map_.end()) {
       return true;
     }
@@ -210,20 +210,22 @@ class BACKEND_EXPORT PyboostKernelExtraFuncFactory {
   }
 
  private:
-  mindspore::HashMap<std::string, PyboostKernelExtraFuncPtr> kernel_func_map_;
+  mindspore::HashMap<device::DeviceType, PyboostKernelExtraFuncPtr> kernel_func_map_;
 };
 
 class PyboostKernelExtraFuncRegistrar {
  public:
-  PyboostKernelExtraFuncRegistrar(const std::string &op_name, const PyboostKernelExtraFuncPtr &func) {
-    PyboostKernelExtraFuncFactory::GetInstance().AddPyboostKernelExtraFunc(op_name, func);
+  PyboostKernelExtraFuncRegistrar(const std::string &device_name, const PyboostKernelExtraFuncPtr &func) {
+    auto device_type = device::GetDeviceTypeByName(device_name);
+    PyboostKernelExtraFuncFactory::GetInstance().AddPyboostKernelExtraFunc(device_type, func);
   }
 
   ~PyboostKernelExtraFuncRegistrar() = default;
 };
 
-#define REG_PYBOOST_KERNEL_EXTRA_FUN(op_name, func) \
-  static PyboostKernelExtraFuncRegistrar g_##op_name##PyboostKernelExtraFunc(#op_name, std::make_shared<func>());
+#define REG_PYBOOST_KERNEL_EXTRA_FUN(device_name, func)                                        \
+  static PyboostKernelExtraFuncRegistrar g_##device_name##PyboostKernelExtraFunc(#device_name, \
+                                                                                 std::make_shared<func>());
 
 }  // namespace pyboost
 }  // namespace kernel

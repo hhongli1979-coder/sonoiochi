@@ -53,7 +53,7 @@ void InitHccl() {
     runtime_instance->PreInit();
 #endif
     const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {device::DeviceType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
     (void)device_context->GetDeprecatedInterface()->OpenTsd(ms_context);
@@ -76,7 +76,7 @@ Status AscendGraphImpl::InitEnv() {
     return kMCDeviceError;
   }
 
-  backend_ = std::make_shared<compile::MindRTBackend>(kMsConvert, kAscendDevice, device_id_);
+  backend_ = std::make_shared<compile::MindRTBackend>(kMsConvert, device::DeviceType::kAscend, device_id_);
   if (backend_ == nullptr) {
     MS_LOG(ERROR) << "DeviceContext create failed!, please make sure target device:" << kAscendDevice
                   << " is available.";
@@ -374,7 +374,7 @@ AscendGraphImpl::MsEnvGuard::~MsEnvGuard() {
     if (ms_context->get_param<bool>(MS_CTX_ENABLE_HCCL)) {
       PythonEnvGuard guard;
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {kAscendDevice, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+        {device::DeviceType::kAscend, ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
       MS_EXCEPTION_IF_NULL(device_context);
       MS_EXCEPTION_IF_NULL(device_context->GetDeprecatedInterface());
       if (!device_context->GetDeprecatedInterface()->CloseTsd(ms_context, false)) {

@@ -34,11 +34,11 @@ KernelModPtr KernelModCache::GetKernelMod(const std::string &key) {
   return nullptr;
 }
 
-std::string KernelModCache::GetKernelModKey(const std::string &op_name, const std::string &device_name,
+std::string KernelModCache::GetKernelModKey(const std::string &op_name, const device::DeviceType &device_type,
                                             const std::vector<KernelTensor *> &inputs) {
   std::string key = op_name;
   key += "_";
-  key += device_name;
+  key += std::to_string(static_cast<int>(device_type));
   for (const auto &input : inputs) {
     key += "_";
     key += std::to_string(input->dtype_id());

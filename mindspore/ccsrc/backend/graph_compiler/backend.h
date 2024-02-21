@@ -69,8 +69,8 @@ class BACKEND_EXPORT MsBackend : public Backend {
 
 class BACKEND_EXPORT MindRTBackend : public MindRTBackendBase {
  public:
-  MindRTBackend(const std::string &backend_name, const std::string &device_name, uint32_t device_id)
-      : MindRTBackendBase(backend_name, device_name, device_id) {}
+  MindRTBackend(const std::string &backend_name, const device::DeviceType &device_type, uint32_t device_id)
+      : MindRTBackendBase(backend_name, device_type, device_id) {}
   ~MindRTBackend() override = default;
 
   // Run single op in the PyNative mode.

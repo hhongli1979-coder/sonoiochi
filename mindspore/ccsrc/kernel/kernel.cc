@@ -66,12 +66,12 @@ void TransposeNHWCShape(const ShapeVector *host_shape_vector, ShapeVector *devic
 
 KernelDeviceInfo::KernelDeviceInfo() { ptr_ref_cnt_ = std::make_shared<PointerRefCount>(); }
 KernelDeviceInfo::KernelDeviceInfo(void *device_ptr, size_t size, Format format, TypeId dtype_id,
-                                   const string &device_name, uint32_t device_id)
+                                   const device::DeviceType &device_type, uint32_t device_id)
     : ptr_ref_cnt_(std::make_shared<PointerRefCount>(device_ptr)),
       size_(size),
       format_(format),
       dtype_id_(dtype_id),
-      device_name_(device_name),
+      device_type_(device_type),
       device_id_(device_id) {}
 
 KernelDeviceInfo::KernelDeviceInfo(const KernelDeviceInfo &other) {
@@ -83,7 +83,7 @@ KernelDeviceInfo::KernelDeviceInfo(const KernelDeviceInfo &other) {
   size_ = other.size_;
   format_ = other.format_;
   dtype_id_ = other.dtype_id_;
-  device_name_ = other.device_name_;
+  device_type_ = other.device_type_;
   device_id_ = other.device_id_;
   stream_id_ = other.stream_id_;
 }
@@ -114,21 +114,21 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
 }
 
 KernelTensor::KernelTensor(void *device_ptr, size_t size, Format format, TypeId dtype_id, const ShapeVector &host_shape,
-                           const string &device_name, uint32_t device_id, const UserDataPtr &user_data)
-    : device_info_(std::make_unique<KernelDeviceInfo>(device_ptr, size, format, dtype_id, device_name, device_id)),
+                           const device::DeviceType &device_type, uint32_t device_id, const UserDataPtr &user_data)
+    : device_info_(std::make_unique<KernelDeviceInfo>(device_ptr, size, format, dtype_id, device_type, device_id)),
       host_shape_(host_shape),
       user_data_(user_data) {}
 
 KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &type, const ValuePtr &value,
                            void *device_ptr, size_t size, const std::string &format, TypeId dtype_id,
-                           const ShapeVector &host_shape, const string &device_name, uint32_t device_id,
+                           const ShapeVector &host_shape, const device::DeviceType &device_type, uint32_t device_id,
                            const UserDataPtr &user_data)
     : KernelTensor(shape, type, value) {
   device_info_->ptr_ref_cnt_->set_ptr(device_ptr);
   device_info_->size_ = size;
   device_info_->format_ = GetFormatFromStrToEnum(format);
   device_info_->dtype_id_ = dtype_id;
-  device_info_->device_name_ = device_name;
+  device_info_->device_type_ = device_type;
   device_info_->device_id_ = device_id;
   host_shape_ = host_shape;
   user_data_ = user_data;
@@ -540,7 +540,7 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   MS_EXCEPTION_IF_NULL(host_info_);
   // For performance, the CPU back-end does not need to copy the device to host, and directly uses the
   // device pointer in the kernel Tensor.
-  if (device_info_->device_name_ == kCPUDevice) {
+  if (device_info_->device_type_ == device::DeviceType::kCPU) {
     if (!host_info_->kernel_tensor_value_) {
       host_info_->kernel_tensor_value_ = std::make_shared<KernelTensorValue>(device_ptr, device_info_->size_, type_);
     } else {
@@ -564,7 +564,7 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   MS_EXCEPTION_IF_NULL(host_ptr);
 
   MS_EXCEPTION_IF_NULL(device_synchronizer_);
-  if (!device_synchronizer_->SyncDeviceToHost(host_ptr, device_ptr, device_info_->size_, device_info_->device_name_,
+  if (!device_synchronizer_->SyncDeviceToHost(host_ptr, device_ptr, device_info_->size_, device_info_->device_type_,
                                               device_info_->device_id_, device_info_->format_,
                                               host_info_->shape_vector_, device_info_->stream_id_, user_data_)) {
     MS_LOG(EXCEPTION) << "Sync data from device to host side failed";

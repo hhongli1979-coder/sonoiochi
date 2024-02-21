@@ -253,7 +253,7 @@ Status MapOp::WorkerEntry(int32_t worker_id) {
       RETURN_STATUS_UNEXPECTED("Get ms context failed by MsContext::GetInstance()");
     }
     device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {ms_context->GetDeviceType(), ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     if (device_context == nullptr) {
       RETURN_STATUS_UNEXPECTED("Get device context failed by ms context");
     }

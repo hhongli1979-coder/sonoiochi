@@ -100,7 +100,7 @@ struct TbeLaunchKernelModRegister {
         MS_EXCEPTION_IF_NULL(runtime_instance);
         for (auto size : workspace_size_list) {
           auto device_address_ptr =
-            std::make_shared<ascend::AscendDeviceAddress>(nullptr, size, kAscendDevice, device_id);
+            std::make_shared<ascend::AscendDeviceAddress>(nullptr, size, device::DeviceType::kAscend, device_id);
           device_address_ptr->set_is_ptr_persisted(true);
           auto ret = runtime_instance->GetMemoryManager()->MallocMemFromMemPool(device_address_ptr, size);
           if (!ret) {
@@ -206,8 +206,7 @@ void AsyncDataDumpUninit() {
   if (DumpJsonParser::GetInstance().async_dump_enabled()) {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
-    auto device_type = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-    if (device_type == kAscendDevice) {
+    if (ms_context->GetDeviceType() == device::DeviceType::kAscend) {
       // When it is A+M dump mode, wait until file save is finished.
       if (DumpJsonParser::GetInstance().FileFormatIsNpy()) {
         mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
@@ -379,7 +378,7 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   auto ascend_device_address_ptr =
-    std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, kAscendDevice, device_id);
+    std::make_shared<AscendDeviceAddress>(device_ptr, device_size, format, type_id, DeviceType::kAscend, device_id);
   MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   ascend_device_address_ptr->set_is_ptr_persisted(true);
   return ascend_device_address_ptr;
@@ -391,8 +390,9 @@ DeviceAddressPtr AscendKernelRuntime::CreateDeviceAddress(void *device_ptr, size
   MS_EXCEPTION_IF_NULL(ms_context);
   auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
 
-  const auto kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
-    {node_index.first, node_index.second}, device_ptr, device_size, format, type_id, {}, kAscendDevice, device_id);
+  const auto kernel_tensor =
+    AnfAlgo::CreateOutputKernelTensorWithDeviceInfo({node_index.first, node_index.second}, device_ptr, device_size,
+                                                    format, type_id, {}, DeviceType::kAscend, device_id);
   auto ascend_device_address_ptr = std::make_shared<AscendDeviceAddress>(kernel_tensor);
   MS_EXCEPTION_IF_NULL(ascend_device_address_ptr);
   kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(node_index.first));
@@ -522,7 +522,8 @@ bool AscendKernelRuntime::RunDynamicKernelAsync(const session::KernelGraph &grap
       MS_EXCEPTION_IF_NULL(runtime_instance);
 
       for (auto size : workspace_size_list) {
-        auto device_address_ptr = std::make_shared<AscendDeviceAddress>(nullptr, size, kAscendDevice, device_id);
+        auto device_address_ptr =
+          std::make_shared<AscendDeviceAddress>(nullptr, size, device::DeviceType::kAscend, device_id);
         MS_EXCEPTION_IF_NULL(device_address_ptr);
         device_address_ptr->set_is_ptr_persisted(true);
         auto device_ptr = runtime_instance->MallocMem(MemType::kDynamicMem, size, device_address_ptr);

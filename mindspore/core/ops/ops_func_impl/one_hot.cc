@@ -76,8 +76,8 @@ TypePtr OneHotFuncImpl::InferType(const PrimitivePtr &primitive, const std::vect
 
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
-  auto is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-  if (is_ascend && on_value_type->isa<TensorType>() && indices_type->isa<TensorType>()) {
+  if (context_ptr->GetDeviceType() == device::DeviceType::kAscend && on_value_type->isa<TensorType>() &&
+      indices_type->isa<TensorType>()) {
     auto on_value_tensor_type = on_value_type->cast<TensorTypePtr>()->element();
     auto indices_tensor_type = indices_type->cast<TensorTypePtr>()->element();
     if (IsIdentidityOrSubclass(on_value_tensor_type, kInt64) && !IsIdentidityOrSubclass(indices_tensor_type, kInt64)) {

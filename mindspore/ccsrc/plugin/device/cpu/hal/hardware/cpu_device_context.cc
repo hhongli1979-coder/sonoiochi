@@ -115,7 +115,7 @@ void CPUDeviceContext::Initialize() {
 #ifdef __linux__
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->IsDefaultDeviceTarget() && ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  if (ms_context->IsDefaultDeviceTarget() && ms_context->GetDeviceType() == device::DeviceType::kCPU) {
     MS_LOG(INFO)
       << "No device_target set, set CPU as default. You can call mindspore.set_context(device_target=\"XXX\")";
   }
@@ -198,8 +198,8 @@ void FillUserData(const UserDataPtr &user_data, DeviceAddress *device_address) {
 
 DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const {
   MS_EXCEPTION_IF_NULL(kernel_tensor);
-  if (kernel_tensor->device_name().empty()) {
-    kernel_tensor->set_device_name(device_context_->device_context_key().device_name_);
+  if (kernel_tensor->device_type() == device::DeviceType::kUnknown) {
+    kernel_tensor->set_device_type(device_context_->device_context_key().device_type_);
     kernel_tensor->set_device_id(device_context_->device_context_key().device_id_);
   }
   auto device_address = std::make_shared<CPUDeviceAddress>(kernel_tensor);

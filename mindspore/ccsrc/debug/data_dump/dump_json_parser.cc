@@ -78,11 +78,11 @@ bool DumpJsonParser::IsDumpEnabled() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-      context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice) {
+      context->GetDeviceType() != device::DeviceType::kAscend) {
     MS_LOG(EXCEPTION) << "In GPU or CPU, Dump is disabled in PyNative mode. Please set mode to GRAPH_MODE in context.";
   }
   if (context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode &&
-      context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && e2e_dump_enabled_) {
+      context->GetDeviceType() == device::DeviceType::kAscend && e2e_dump_enabled_) {
     MS_LOG(EXCEPTION) << "Dump is only support asynchronous for Ascend in PyNative mode.";
   }
   return true;
@@ -357,7 +357,7 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   // async_dump is enabled by default, if e2e dump is enabled it will override this
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (context->GetDeviceType() == device::DeviceType::kAscend) {
     async_dump_enabled_ = true;
   } else if (!e2e_dump_enabled_) {
     e2e_dump_enabled_ = true;
@@ -405,7 +405,7 @@ void DumpJsonParser::ParseE2eDumpSetting(const nlohmann::json &content) {
   auto trans_flag = CheckJsonKeyExist(*e2e_dump_setting, kTransFlag);
 
   e2e_dump_enabled_ = ParseEnable(*e2e_dump_enable);
-  if (e2e_dump_enabled_ && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (e2e_dump_enabled_ && context->GetDeviceType() == device::DeviceType::kAscend) {
     MS_LOG(WARNING) << "Deprecated: Synchronous dump mode is deprecated and will be removed in a future release";
   }
   trans_flag_ = ParseEnable(*trans_flag);
@@ -438,7 +438,7 @@ void DumpJsonParser::ParseDumpMode(const nlohmann::json &content) {
     MS_LOG(EXCEPTION) << "Dump config parse failed, dump_mode should be 0, 1 or 2, but got " << dump_mode_;
   }
   if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
-    if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kAscendDevice || e2e_dump_enabled_) {
+    if (context->GetDeviceType() != device::DeviceType::kAscend || e2e_dump_enabled_) {
       MS_LOG(EXCEPTION) << "Cell dump is only supported in Ascend async dump. Please set dump_mode to 0 or 1.";
     }
   }
@@ -494,11 +494,11 @@ void DumpJsonParser::ParseSavedData(const nlohmann::json &content) {
                       << saved_data_ << ". Please set saved_data to either statistic, tensor, or full";
   }
   auto context = MsContext::GetInstance();
-  if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  if (IsStatisticDump() && context->GetDeviceType() == device::DeviceType::kCPU) {
     MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on GPU and Ascend, please "
                          "set saved_data to tensor or use a GPU or Ascend device";
   }
-  if (IsStatisticDump() && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (IsStatisticDump() && context->GetDeviceType() == device::DeviceType::kAscend) {
     if (!IsNpyFormat()) {
       MS_LOG(EXCEPTION) << "Dump Json parse failed, storing statistic dump is only supported on Ascend when "
                            "file_format is set to 'npy'.";
@@ -521,7 +521,7 @@ void DumpJsonParser::ParseIteration(const nlohmann::json &content) {
         }) && iteration_ != "all")) {
       MS_LOG(EXCEPTION) << "iteration only supports digits, {'-', '|'}, or just \"all\" but got: " << iteration_;
     }
-  } else if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kCPUDevice) {
+  } else if (context->GetDeviceType() == device::DeviceType::kCPU) {
     MS_LOG(WARNING) << "Dump is not enabled. ";
   } else {
     MS_LOG(EXCEPTION) << "Dump Json Parse Failed. Async or E2E should be enabled. ";
@@ -721,11 +721,11 @@ void DumpJsonParser::JsonConfigToString() {
 void DumpJsonParser::JudgeDumpEnabled() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
+  if (context->GetDeviceType() == device::DeviceType::kGPU) {
     async_dump_enabled_ = false;
   }
 
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+  if (context->GetDeviceType() == device::DeviceType::kAscend) {
     if (async_dump_enabled_ && e2e_dump_enabled_) {
       async_dump_enabled_ = false;
       MS_LOG(INFO) << "Disable async dump";
@@ -735,7 +735,7 @@ void DumpJsonParser::JudgeDumpEnabled() {
   if (!async_dump_enabled_ && !e2e_dump_enabled_) {
     MS_LOG(WARNING) << "Dump json parse failed. Dump is not enabled";
   }
-  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) != kCPUDevice) {
+  if (context->GetDeviceType() != device::DeviceType::kCPU) {
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     if (support_devices_.find(device_id) == support_devices_.end()) {
       async_dump_enabled_ = false;

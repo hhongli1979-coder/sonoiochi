@@ -29,6 +29,7 @@
 #include "utils/ms_context.h"
 #include "backend/graph_compiler/backend_base.h"
 #include "c_api/src/dynamic_op_info.h"
+#include "utils/device_type.h"
 
 static const size_t maxOpPoolSize = 500;
 class ResourceManager {
@@ -62,12 +63,12 @@ class ResourceManager {
     return iter->second;
   }
 
-  void CacheBackend(const std::string &device_target, const MindRTBackendPtr &backend) {
-    backends_[device_target] = backend;
+  void CacheBackend(const mindspore::device::DeviceType &device_type, const MindRTBackendPtr &backend) {
+    backends_[device_type] = backend;
   }
 
-  MindRTBackendPtr GetBackendFromCache(const std::string &device_target) {
-    auto iter = backends_.find(device_target);
+  MindRTBackendPtr GetBackendFromCache(const mindspore::device::DeviceType &device_type) {
+    auto iter = backends_.find(device_type);
     if (iter == backends_.end()) {
       MS_LOG(INFO) << "Current backend has not been cached in backends pool.";
       return nullptr;
@@ -120,7 +121,7 @@ class ResourceManager {
  private:
   std::unordered_map<ConstHandle, BasePtr> ptr_res_pool_{};
   std::unordered_map<InnerOpInfo, FrontendOpRunInfoPtr> dynamic_op_pool_{};
-  std::unordered_map<std::string, MindRTBackendPtr> backends_{};
+  std::unordered_map<mindspore::device::DeviceType, MindRTBackendPtr> backends_{};
   mindspore::HashMap<std::string, mindspore::Any> results_{};
   std::shared_ptr<mindspore::MsContext> context_ = nullptr;
   bool auto_infer_ = true;

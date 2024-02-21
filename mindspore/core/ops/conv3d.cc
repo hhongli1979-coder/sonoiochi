@@ -406,8 +406,7 @@ class Conv3DInfer : public abstract::OpInferBase {
     }
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
-    bool is_ascend = (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-    if (is_ascend) {
+    if (context->GetDeviceType() == device::DeviceType::kAscend) {
       CheckPadList(kernel_size, dilation, pad_list);
     }
   }

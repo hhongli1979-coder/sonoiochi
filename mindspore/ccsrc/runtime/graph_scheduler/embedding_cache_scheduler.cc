@@ -245,10 +245,9 @@ void EmbeddingCacheScheduler::Initialize() {
   // Get or Create device context.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   DeviceContext *device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({ms_context->GetDeviceType(), device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
 
@@ -479,10 +478,9 @@ void EmbeddingCacheScheduler::Finalize(bool sync_embedding_table) {
   // Get or Create device context.
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string device_name = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   uint32_t device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
   DeviceContext *device_context =
-    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_name, device_id});
+    device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({ms_context->GetDeviceType(), device_id});
   MS_EXCEPTION_IF_NULL(device_context);
   device_context->Initialize();
   embedding_cache_table_manager.Finalize(device_context);

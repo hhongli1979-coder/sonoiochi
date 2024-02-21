@@ -30,7 +30,7 @@ tensor::TensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   MS_LOG(DEBUG) << "Call start";
   MS_EXCEPTION_IF_NULL(input_tensor);
 
-  auto view_op = CREATE_PYBOOST_OP(View, kAscendDevice);
+  auto view_op = CREATE_PYBOOST_OP(View, device::DeviceType::kAscend);
   auto old_storage_info = input_tensor->storage_info();
   if (old_storage_info == nullptr || old_storage_info->is_contiguous) {
     // Tensor is contiguous, reshape by view
@@ -41,7 +41,7 @@ tensor::TensorPtr ReshapeAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   }
 
   // Tensor is not contiguous, need call copy first
-  auto copy_op = CREATE_PYBOOST_OP(Copy, kAscendDevice);
+  auto copy_op = CREATE_PYBOOST_OP(Copy, device::DeviceType::kAscend);
   const auto copy_tensor = copy_op->Call(input_tensor);
   auto output_tensor = view_op->Call(copy_tensor, shape);
   op->set_output_abs(view_op->output_abs());

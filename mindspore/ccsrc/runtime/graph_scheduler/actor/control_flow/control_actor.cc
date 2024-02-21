@@ -413,7 +413,7 @@ void ControlActor::UpdateOutputData(OpData<DeviceTensor> *const output_data, con
                    << ", type:" << device_tensor->GetDeviceType() << ", format:" << device_tensor->format()
                    << ", formal parameter name:" << formal_parameter.first->DebugString();
       const auto &device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-        {device_tensor->device_name(), device_tensor->device_id()});
+        {device_tensor->GetDeviceType(), device_tensor->device_id()});
       MS_EXCEPTION_IF_NULL(device_context);
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther, 0);
       auto data_stream_id = data->stream_id();
@@ -520,15 +520,16 @@ void CheckDeviceAddressConsist(OpContext<DeviceTensor> *const context, const std
   const auto &shape = addr_list[0]->host_shape();
   const auto &size = addr_list[0]->GetSize();
   const auto &type = addr_list[0]->type_id();
-  const auto &device_name = addr_list[0]->device_name();
+  const auto &device_type = addr_list[0]->GetDeviceType();
   for (size_t i = 1; i < addr_list.size(); ++i) {
     MS_EXCEPTION_IF_NULL(addr_list[i]);
-    if (size != addr_list[i]->GetSize() || device_name != addr_list[i]->device_name() ||
+    if (size != addr_list[i]->GetSize() || device_type != addr_list[i]->GetDeviceType() ||
         type != addr_list[i]->type_id()) {
       MS_LOG(ERROR) << "Failed to merge two device address, addr1 size:" << size << " shape:" << shape
-                    << " device name:" << device_name << " type:" << type << " addr2 size:" << addr_list[i]->GetSize()
-                    << " shape:" << addr_list[i]->host_shape() << " device name:" << addr_list[i]->device_name()
-                    << " type" << addr_list[i]->type_id() << " for actor:" << actor_name;
+                    << " device name:" << GetDeviceNameByType(device_type) << " type:" << type
+                    << " addr2 size:" << addr_list[i]->GetSize() << " shape:" << addr_list[i]->host_shape()
+                    << " device name:" << GetDeviceNameByType(addr_list[i]->GetDeviceType()) << " type"
+                    << addr_list[i]->type_id() << " for actor:" << actor_name;
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Failed to merge two device address");
     }
     if (shape != addr_list[i]->host_shape()) {
@@ -549,7 +550,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
     auto context_ptr = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context_ptr);
     auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-      {context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
+      {context_ptr->GetDeviceType(), context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID)});
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -557,7 +558,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
     auto tuple_type = std::make_shared<Tuple>();
     const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
       tuple_shape, tuple_type, nullptr, nullptr, 0, kOpFormat_DEFAULT, TypeId::kNumberTypeInt64, ShapeVector(),
-      device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
     const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     MS_EXCEPTION_IF_NULL(new_device_tensor);
     new_device_tensor->set_dynamic_ref_count(0);
@@ -581,7 +582,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   const auto &shape = addr_list[0]->host_shape();
   total_shape.insert(total_shape.end(), shape.begin(), shape.end());
   auto device_context = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(
-    {addr_list[0]->device_name(), addr_list[0]->device_id()});
+    {addr_list[0]->GetDeviceType(), addr_list[0]->device_id()});
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
 
@@ -593,7 +594,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
                   << " in device address:" << addr_list[0];
   const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
     tuple_shape, tuple_type, nullptr, nullptr, total_size, addr_list[0]->format(), addr_list[0]->type_id(), total_shape,
-    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+    device_context->device_context_key().device_type_, device_context->device_context_key().device_id_);
   kernel_tensor->set_stream_id(addr_list[0]->stream_id());
   const auto &new_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(new_device_tensor);
@@ -618,7 +619,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
   // Merge device address list into a single device address.
   auto tmp_kernel_tensor = std::make_shared<kernel::KernelTensor>(
     new_device_tensor->GetMutablePtr(), addr_list[0]->GetSize(), kernel::GetFormatFromStrToEnum(addr_list[0]->format()),
-    addr_list[0]->type_id(), shape, device_context->device_context_key().device_name_,
+    addr_list[0]->type_id(), shape, device_context->device_context_key().device_type_,
     device_context->device_context_key().device_id_);
   tmp_kernel_tensor->set_stream_id(addr_list[0]->stream_id());
   const auto &tmp_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(tmp_kernel_tensor);

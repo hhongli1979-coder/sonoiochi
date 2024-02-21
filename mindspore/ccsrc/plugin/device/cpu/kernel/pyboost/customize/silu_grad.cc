@@ -30,15 +30,15 @@ namespace {
 OpPtr SiLUGradCPUCall(const device::DeviceContext *device_context, const TensorPtr &dout_tensor,
                       const TensorPtr &x_tensor) {
   MS_LOG(DEBUG) << "Call start";
-  const auto &sigmoid = CREATE_PYBOOST_OP(Sigmoid, device_context->device_context_key_.device_name_);
+  const auto &sigmoid = CREATE_PYBOOST_OP(Sigmoid, device_context->device_context_key_.device_type_);
   sigmoid->set_primitive(prim::kPrimSigmoid);
-  const auto &mul_a = CREATE_PYBOOST_OP(Mul, device_context->device_context_key_.device_name_);
+  const auto &mul_a = CREATE_PYBOOST_OP(Mul, device_context->device_context_key_.device_type_);
   mul_a->set_primitive(prim::kPrimMul);
-  const auto &mul_b = CREATE_PYBOOST_OP(Mul, device_context->device_context_key_.device_name_);
+  const auto &mul_b = CREATE_PYBOOST_OP(Mul, device_context->device_context_key_.device_type_);
   mul_b->set_primitive(prim::kPrimMul);
-  const auto &sigmoid_grad = CREATE_PYBOOST_OP(SigmoidGrad, device_context->device_context_key_.device_name_);
+  const auto &sigmoid_grad = CREATE_PYBOOST_OP(SigmoidGrad, device_context->device_context_key_.device_type_);
   sigmoid_grad->set_primitive(prim::kPrimSigmoidGrad);
-  const auto &add = CREATE_PYBOOST_OP(Add, device_context->device_context_key_.device_name_);
+  const auto &add = CREATE_PYBOOST_OP(Add, device_context->device_context_key_.device_type_);
   add->set_primitive(prim::kPrimAdd);
 
   const auto &sigmoid_tensor = sigmoid->Call(x_tensor);

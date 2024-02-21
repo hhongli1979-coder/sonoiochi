@@ -183,8 +183,8 @@ void ExecOrderBuilder::FindIndependentNodes() {
   vnode_to_visit.emplace(graph_->get_return());
   bool visit_with_refcount = true;
   auto ms_context = MsContext::GetInstance();
-  auto target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (target == kGPUDevice) {
+  auto target = ms_context->GetDeviceType();
+  if (target == device::DeviceType::kGPU) {
     visit_with_refcount = false;
   }
   auto seen = NewSeenGeneration();

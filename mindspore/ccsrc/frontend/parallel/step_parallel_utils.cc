@@ -1590,17 +1590,17 @@ CommInfo GetCommInfo() {
   int64_t global_rank = ParallelContext::GetInstance()->global_rank();
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  auto backend = ms_context->GetDeviceType();
   std::string world_group;
   std::string communication_backend;
-  if (backend == kAscendDevice || backend == kDavinciDevice) {
+  if (backend == device::DeviceType::kAscend) {
     world_group = HCCL_WORLD_GROUP;
     communication_backend = HCCL_BACKEND;
-  } else if (backend == kGPUDevice) {
+  } else if (backend == device::DeviceType::kGPU) {
     world_group = NCCL_WORLD_GROUP;
     communication_backend = NCCL_BACKEND;
   } else {
-    MS_LOG(EXCEPTION) << "Invalid communication backend: " << backend
+    MS_LOG(EXCEPTION) << "Invalid communication backend: " << device::GetDeviceNameByType(backend)
                       << " for semi_auto_parallel/auto_parallel mode,"
                          " currently only support Ascend/GPU backend.";
   }

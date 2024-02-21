@@ -146,11 +146,11 @@ TEST_F(GraphSchedulerTest, Transform) {
   std::vector<FuncGraphPtr> graphs{func_graph};
   FuncGraphManagerPtr manager = std::make_shared<FuncGraphManager>(graphs);
   manager->AddFuncGraph(func_graph);
-  MS_REGISTER_DEVICE(device_name, TestDeviceContext);
-  DeviceContextKey device_context_key{device_name, device_id};
+  MS_REGISTER_DEVICE(kCPUDevice, TestDeviceContext);
+  DeviceContextKey device_context_key{device::DeviceType::kCPU, device_id};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
 
-  const auto backend = std::make_shared<compile::MindRTBackend>("vm", device_name, 0);
+  const auto backend = std::make_shared<compile::MindRTBackend>("vm", device::DeviceType::kCPU, 0);
   const auto actor_info = backend->CompileGraphs(func_graph);
   ASSERT_EQ(actor_info.find("kernel_graph") != std::string::npos, true);
 
@@ -218,11 +218,11 @@ TEST_F(GraphSchedulerTest, AnyTypeKernelGraphTransform) {
   std::vector<FuncGraphPtr> graphs{func_graph};
   FuncGraphManagerPtr manager = std::make_shared<FuncGraphManager>(graphs);
   manager->AddFuncGraph(func_graph);
-  MS_REGISTER_DEVICE(device_name, TestDeviceContext);
-  DeviceContextKey device_context_key{device_name, device_id};
+  MS_REGISTER_DEVICE(kCPUDevice, TestDeviceContext);
+  DeviceContextKey device_context_key{device::DeviceType::kCPU, device_id};
   auto device_context = std::make_shared<TestDeviceContext>(device_context_key);
 
-  const auto backend = std::make_shared<compile::MindRTBackend>("ms", device_name, 0);
+  const auto backend = std::make_shared<compile::MindRTBackend>("ms", device::DeviceType::kCPU, 0);
   const auto actor_info = backend->CompileGraphs(func_graph);
   ASSERT_EQ(actor_info.find("kernel_graph") != std::string::npos, true);
 

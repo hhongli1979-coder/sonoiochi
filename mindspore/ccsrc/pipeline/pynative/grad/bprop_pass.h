@@ -33,11 +33,9 @@ namespace bprop_pass {
 constexpr auto kIsKNode = "is_knode";
 
 struct PyNativePassForward {
-  explicit PyNativePassForward(autograd::AutoGradCellImpl *auto_grad_cell_ptr, std::string device_target,
+  explicit PyNativePassForward(autograd::AutoGradCellImpl *auto_grad_cell_ptr, device::DeviceType device_target,
                                bool grad_by_value)
-      : auto_grad_cell_ptr_(auto_grad_cell_ptr),
-        device_target_(std::move(device_target)),
-        grad_by_value_(grad_by_value) {}
+      : auto_grad_cell_ptr_(auto_grad_cell_ptr), device_target_(device_target), grad_by_value_(grad_by_value) {}
 
   // Pass for expander outputs
   CNodePtr PassForDin(const CNodePtr &cnode, const std::string &op_name, bool is_dynamic_shape);
@@ -57,7 +55,7 @@ struct PyNativePassForward {
   void ReverseCNodeInputs(const CNodePtr &cnode, AnfNodePtrList *cnode_inputs, ValuePtrList *inputs_value);
 
   autograd::AutoGradCellImpl *auto_grad_cell_ptr_{nullptr};
-  std::string device_target_;
+  device::DeviceType device_target_;
   bool grad_by_value_{false};
   static bool need_reverse_graph_;
 };

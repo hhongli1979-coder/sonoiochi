@@ -24,7 +24,7 @@ namespace pyboost {
 ${return_type} ${op_name}CPU::Call(${call_args_with_type}) {
   ${call_impl}
 }
-MS_REG_PYBOOST_OP(CPU, ${op_name});
+MS_REG_PYBOOST_OP(CPU, device::DeviceType::kCPU, ${op_name});
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore
