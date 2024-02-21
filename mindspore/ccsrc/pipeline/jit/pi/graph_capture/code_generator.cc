@@ -1476,7 +1476,7 @@ py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyz
   GraphAnalyzer::CapturedInfo info = analyzer->GetCaptureInfo();
   auto cg = CodeBreakGenerator::Creator(builder, graph->GetCodeObj());
   if (builder->trace_flag()) {
-    if (analyzer->NeedInterpret()) {
+    /*if (analyzer->NeedInterpret()) {
       std::vector<ValueNode *> new_capture_locals;
       const auto &traced_nodes = graph->GetTracedNodes();
       auto break_bci = graph->GetStopTraceBci();
@@ -1500,7 +1500,7 @@ py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyz
       }
     } else {
       info.captured_locals.order = graph->GetTracedNodes();
-    }
+    }*/
     auto mind_builder = std::dynamic_pointer_cast<MindGraphBuilder>(builder);
     auto mind_fg_builder = mind_builder->FGBuilder();
     MS_EXCEPTION_IF_NULL(mind_fg_builder);
