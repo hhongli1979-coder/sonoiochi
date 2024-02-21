@@ -65,6 +65,7 @@ if(EXISTS ${CMAKE_C_COMPILER} AND EXISTS ${CMAKE_CXX_COMPILER})
         ${CMAKE_CURRENT_SOURCE_DIR}/squeeze_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/standard_normal_kernels.cc
         ${CMAKE_CURRENT_SOURCE_DIR}/uniform_real_kernels.cc
+        ${CMAKE_CURRENT_SOURCE_DIR}/fused_overflow_kernel.cc
     )
 
     string(REGEX REPLACE "-B.*mold" " " CMAKE_CXX_FLAGS ${CMAKE_CXX_FLAGS})

@@ -151,6 +151,7 @@ constexpr auto kHcomOpTypeBarrier = "HcomBarrier";
 
 constexpr auto kEndGraph = "EndGraph";
 constexpr auto kEndOfSequence = "EndOfSequence";
+constexpr auto kFusedOverflowOpName = "FusedOverflow";
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CORE_BASE_ASCEND_OP_NAME_H_

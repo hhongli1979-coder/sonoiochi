@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 #include "op_proto/inc/ragged_math_ops.h"
 #include "op_proto/inc/spectral_ops.h"
 #include "transform/graph_ir/custom_op_proto/cust_math_ops.h"
+#include "transform/graph_ir/custom_op_proto/cust_other_ops.h"
 #include "mindspore/ccsrc/include/common/utils/utils.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
@@ -213,4 +214,7 @@ DECLARE_CUST_OP_USE_OUTPUT(FFTWithSize)
 
 DECLARE_OP_ADAPTER(IgammaGradA)
 DECLARE_OP_USE_OUTPUT(IgammaGradA)
+
+DECLARE_CUST_OP_ADAPTER(FusedOverflow)
+DECLARE_CUST_OP_USE_OUTPUT(FusedOverflow)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_MATH_OPS_DECLARE_H_

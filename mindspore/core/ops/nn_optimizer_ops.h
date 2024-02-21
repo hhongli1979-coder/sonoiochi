@@ -109,6 +109,9 @@ GVAR_DEF(PrimitivePtr, kPrimAdamApplyOneAssign, std::make_shared<Primitive>("Ada
 // AdamApplyOneWithDecay
 GVAR_DEF(PrimitivePtr, kPrimAdamApplyOneWithDecay, std::make_shared<Primitive>("AdamApplyOneWithDecay"));
 GVAR_DEF(PrimitivePtr, kPrimAdamApplyOneWithDecayAssign, std::make_shared<Primitive>("AdamApplyOneWithDecayAssign"));
+
+// FusedOverflow
+GVAR_DEF(PrimitivePtr, kPrimFusedOverflow, std::make_shared<Primitive>("FusedOverflow"));
 }  // namespace prim
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_BASE_NN_OPTIMIZER_OPS_H_
