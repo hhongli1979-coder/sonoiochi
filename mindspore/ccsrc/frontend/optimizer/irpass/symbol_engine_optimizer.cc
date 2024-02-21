@@ -28,11 +28,49 @@
 #include "mindspore/core/symbolic_shape/symbol.h"
 #include "mindspore/core/symbolic_shape/utils.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
+#include "mindspore/core/ir/func_graph_cloner.h"
 
 namespace mindspore {
 namespace opt {
 namespace irpass {
 inline SymbolEnginePtr GetSymbolEngine(const AnfNodePtr &node) { return node->func_graph()->symbol_engine(); }
+
+bool CloneMultiCallGraph::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer) {
+  auto mng = optimizer->manager();
+  MS_EXCEPTION_IF_NULL(mng);
+  auto ret = Process(func_graph, mng);
+  visited_fg_.clear();
+  return ret;
+}
+
+bool CloneMultiCallGraph::Process(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mng) {
+  auto nodes = TopoSort(func_graph->output(), SuccIncoming,
+                        [](const AnfNodePtr &node) { return node->isa<CNode>() ? FOLLOW : EXCLUDE; });
+  bool changed = true;
+  for (auto &node : nodes) {
+    auto cnode = node->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(cnode);
+    auto fg = GetCNodeFuncGraph(cnode);
+    if (fg == nullptr) {
+      continue;
+    }
+    if (visited_fg_.count(fg) != 0) {
+      auto new_fg = BasicClone(fg);
+      MS_LOG(INFO) << "Clone graph " << fg->ToString() << " to " << new_fg->ToString()
+                   << ". cnode: " << cnode->fullname_with_scope();
+      mng->AddFuncGraph(new_fg);
+      auto inputs = cnode->inputs();
+      inputs[0] = NewValueNode(new_fg);
+      auto new_cnode = func_graph->NewCNode(inputs);
+      new_cnode->CloneCNodeInfo(cnode);
+      (void)mng->Replace(cnode, new_cnode);
+      fg = new_fg;
+    }
+    visited_fg_.insert(fg);
+    changed = Process(fg, mng) || changed;
+  }
+  return changed;
+}
 
 bool SymbolEngineBuilder::operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &) {
   try {

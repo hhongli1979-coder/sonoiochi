@@ -417,6 +417,7 @@ void SymbolEngineImpl::BuildSubgraphImpl(const CNodePtr &cnode, const FuncGraphP
   MS_EXCEPTION_IF_NULL(sub_fg);
   if (!visited_graph_.insert(sub_fg.get()).second) {
     // in while-block, the funcgraph is called recursively, only build symbolengine once.
+    MS_LOG(INFO) << "The graph " << sub_fg->ToString() << " is visited yet, skip it.";
     return;
   }
   MS_LOG(DEBUG) << "Build subgraph " << sub_fg->ToString() << " of node " << cnode->fullname_with_scope();
