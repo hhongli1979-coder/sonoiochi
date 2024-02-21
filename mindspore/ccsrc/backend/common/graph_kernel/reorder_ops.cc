@@ -236,7 +236,7 @@ bool ReorderOps::ReorderTypeInsensitiveCastDown(const FuncGraphPtr &func_graph, 
   std::vector<AnfNodePtr> new_cast_nodes;
   for (const auto &index : op_input_indexes) {
     auto new_cast_node = func_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())),
-                                               common::AnfAlgo::GetInputNode(type_insens_node, index)});
+                                               common::AnfAlgo::GetInputNode(type_insens_node, index), node->input(2)});
     NodeIOInfo cast_io_info;
     cast_io_info.inputs_format.push_back(AnfAlgo::GetInputFormat(type_insens_node, index));
     cast_io_info.outputs_format = cast_io_info.inputs_format;
@@ -311,12 +311,14 @@ bool ReorderOps::ReorderCastUpTypeInsensitive(const FuncGraphPtr &func_graph, co
   SetTypeInsensitiveNodeInputsInfo(node, op_input_indexes, cast_nodes, &type_insens_io_info, true);
   SetNodeInfo(node, new_type_insens_node, type_insens_io_info);
 
-  auto new_cast_node =
-    func_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), new_type_insens_node});
+  auto new_cast_node = func_graph->NewCNode(
+    {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), new_type_insens_node, node->input(2)});
   NodeIOInfo cast_io_info;
   cast_io_info.inputs_format.push_back(pattern_output_format);
+  cast_io_info.inputs_format.push_back(kOpFormat_DEFAULT);
   cast_io_info.outputs_format = cast_io_info.inputs_format;
   cast_io_info.inputs_type.push_back(small_type);
+  cast_io_info.inputs_type.push_back(kNumberTypeInt64);
   cast_io_info.outputs_type.push_back(large_type);
   SetNodeInfo(cast_nodes[0]->cast<CNodePtr>(), new_cast_node, cast_io_info);
 

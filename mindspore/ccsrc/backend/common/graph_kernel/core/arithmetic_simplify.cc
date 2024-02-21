@@ -771,6 +771,19 @@ class FloatCheckPatternTree : public PatternTree {
   }
 };
 
+class CastPatternTree : public PatternTree {
+ public:
+  explicit CastPatternTree(const std::string &pattern_str) : PatternTree(pattern_str) {}
+  ~CastPatternTree() = default;
+
+ protected:
+  bool CheckAttributes(const inner::NodePtr &origin_root) const override {
+    auto dst_type_id = origin_root->type;
+    auto src_type_id = origin_root->input(0)->input(0)->type;
+    return dst_type_id == src_type_id;
+  }
+};
+
 /*       A
         /
        Neg
@@ -894,6 +907,7 @@ static std::vector<Expression> expressions = {
   {73, "LogicalNot(Less(A,B))=GreaterEqual(A,B)", EXPR_PATTERN(PatternTree)},
   {74, "LogicalNot(NotEqual(A,B))=Equal(A,B)", EXPR_PATTERN(PatternTree)},
   {75, "LogicalNot(Equal(A,B))=NotEqual(A,B)", EXPR_PATTERN(PatternTree)},
+  {76, "Cast(Cast(A,B),C)=A", EXPR_PATTERN(CastPatternTree)}};
 };
 
 mindspore::HashMap<std::string, std::vector<PatternTreePtr>> GetExpressions() {

@@ -154,16 +154,15 @@ bool DecreaseTransferPrecision::ProcessFather(const FuncGraphPtr &, const AnfNod
 
   // lambda func for cast fp32 to fp16
   auto func_add_cast_fp16 = [&gk_graph](const AnfNodePtr &old_output) {
-    AnfNodePtrList inputs = {NewValueNode(prim::kPrimCast), old_output};
+    AnfNodePtrList inputs = {NewValueNode(prim::kPrimCast), old_output, CreateTypeNode(kNumberTypeFloat16)};
     auto cnode = gk_graph->NewCNode(inputs);
     MS_EXCEPTION_IF_NULL(cnode);
     gk_graph->AddNode(cnode);
     cnode->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat16, GetShape(old_output)));
     cnode->set_scope(old_output->scope());
-    SetNodeAttrSafely(kAttrDstType, kFloat16, cnode);
     cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
-    std::vector<std::string> cnode_input_format = {AnfAlgo::GetOutputFormat(old_output, 0)};
-    std::vector<TypeId> cnode_input_type = {kNumberTypeFloat32};
+    std::vector<std::string> cnode_input_format = {AnfAlgo::GetOutputFormat(old_output, 0), kOpFormat_DEFAULT};
+    std::vector<TypeId> cnode_input_type = {kNumberTypeFloat32, kNumberTypeInt64};
     std::vector<std::string> cnode_output_format = {AnfAlgo::GetOutputFormat(old_output, 0)};
     std::vector<TypeId> cnode_output_type = {kNumberTypeFloat16};
     kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;
@@ -266,17 +265,16 @@ bool DecreaseTransferPrecision::ProcessSon(const FuncGraphPtr &, const AnfNodePt
   }
 
   auto tensor_input = node->cast<CNodePtr>()->input(index);
-  AnfNodePtrList inputs = {NewValueNode(prim::kPrimCast), old_input};
+  AnfNodePtrList inputs = {NewValueNode(prim::kPrimCast), old_input, CreateTypeNode(kNumberTypeFloat32)};
   auto cnode = gk_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(cnode);
   gk_graph->AddNode(cnode);
   cnode->set_abstract(old_input->abstract());
   cnode->set_scope(old_input->scope());
-  SetNodeAttrSafely(kAttrDstType, kFloat32, cnode);
   old_input->set_abstract(std::make_shared<abstract::AbstractTensor>(kFloat16, GetShape(old_input)));
   cnode->set_kernel_info(std::make_shared<device::KernelInfo>());
-  std::vector<std::string> cnode_input_format = {AnfAlgo::GetOutputFormat(tensor_input, 0)};
-  std::vector<TypeId> cnode_input_type = {kNumberTypeFloat16};
+  std::vector<std::string> cnode_input_format = {AnfAlgo::GetOutputFormat(tensor_input, 0), kOpFormat_DEFAULT};
+  std::vector<TypeId> cnode_input_type = {kNumberTypeFloat16, kNumberTypeInt64};
   std::vector<std::string> cnode_output_format = {AnfAlgo::GetOutputFormat(tensor_input, 0)};
   std::vector<TypeId> cnode_output_type = {kNumberTypeFloat32};
   kernel::KernelBuildInfo::KernelBuildInfoBuilder node_info_builder;

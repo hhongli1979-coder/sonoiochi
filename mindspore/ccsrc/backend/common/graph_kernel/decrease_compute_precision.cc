@@ -40,13 +40,14 @@ CNodePtr AddCastCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input, c
                       const TypeId &input_type, const TypeId &output_type, const ShapeVector &origin_shape,
                       const TypeId &origin_type) {
   MS_EXCEPTION_IF_NULL(func_graph);
-  CNodePtr cast = func_graph->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input});
+  CNodePtr cast = func_graph->NewCNode(
+    {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input, CreateTypeNode(output_type)});
   MS_EXCEPTION_IF_NULL(cast);
   // set kernel build info
   kernel::KernelBuildInfo::KernelBuildInfoBuilder builder;
-  builder.SetInputsFormat({format});
+  builder.SetInputsFormat({format, kOpFormat_DEFAULT});
   builder.SetOutputsFormat({format});
-  builder.SetInputsDeviceType({input_type});
+  builder.SetInputsDeviceType({input_type, kNumberTypeInt64});
   builder.SetOutputsDeviceType({output_type});
   builder.SetFusionType(kPatternOpaque);
   builder.SetProcessor(kernel::Processor::AICORE);
@@ -57,7 +58,6 @@ CNodePtr AddCastCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &input, c
   }
   AnfAlgo::SetSelectKernelBuildInfo(builder.Build(), cast.get());
   common::AnfAlgo::SetOutputInferTypeAndShape({origin_type}, {origin_shape}, cast.get());
-  common::AnfAlgo::SetNodeAttr(kAttrDstType, TypeIdToType(output_type), cast);
   common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cast);
   common::AnfAlgo::SetNodeAttr(kAttrDatadumpOriginalNames, MakeValue<std::vector<std::string>>({}), cast);
   return cast;
@@ -171,7 +171,7 @@ bool DecreaseComputePrecision::Process(const FuncGraphPtr &func_graph) const {
   auto old_output = func_graph->output()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(old_output);
   auto add_cast = [&func_graph](const CNodePtr &old_cnode, bool is_output, std::vector<AnfNodePtr> &new_inputs) {
-    AnfNodePtrList inputs1 = {NewValueNode(prim::kPrimCast), old_cnode};
+    AnfNodePtrList inputs1 = {NewValueNode(prim::kPrimCast), old_cnode, CreateTypeNode(kNumberTypeFloat32)};
     auto cnode1 = func_graph->NewCNode(inputs1);
     MS_EXCEPTION_IF_NULL(cnode1);
     func_graph->AddNode(cnode1);
@@ -180,10 +180,9 @@ bool DecreaseComputePrecision::Process(const FuncGraphPtr &func_graph) const {
     auto new_abstract = std::make_shared<abstract::AbstractTensor>(TypeIdToType(TypeId::kNumberTypeFloat32), shape_ptr);
     cnode1->set_abstract(new_abstract);
     cnode1->set_scope(old_cnode->scope());
-    SetNodeAttrSafely(kAttrDstType, kFloat32, cnode1);
     cnode1->set_kernel_info(std::make_shared<device::KernelInfo>());
-    std::vector<std::string> cnode_input_format = {GetFormat(old_cnode)};
-    std::vector<TypeId> cnode_input_type = {kNumberTypeFloat16};
+    std::vector<std::string> cnode_input_format = {GetFormat(old_cnode), kOpFormat_DEFAULT};
+    std::vector<TypeId> cnode_input_type = {kNumberTypeFloat16, kNumberTypeInt64};
     std::vector<std::string> cnode_output_format = {GetFormat(old_cnode)};
     std::vector<TypeId> cnode_output_type = {kNumberTypeFloat32};
     kernel::KernelBuildInfo::KernelBuildInfoBuilder graph_info_builder;

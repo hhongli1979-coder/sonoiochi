@@ -66,6 +66,21 @@ bool GenJson(const AnfNodePtrList &op_nodes, const std::pair<AnfNodePtrList, Anf
 }
 }  // namespace
 
+void SetNodeKernelInfo(const AnfNodePtr &node, const DataInfo &info) {
+  auto kernel_info = std::make_shared<device::KernelInfo>();
+  node->set_kernel_info(kernel_info);
+  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
+  kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{info.format});
+  std::vector<TypeId> types = {info.type->type_id()};
+  kernel_build_info_builder->SetOutputsDeviceType(types);
+  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), node.get());
+}
+
+ValueNodePtr CreateTypeNode(const TypeId type_id) {
+  return CreateValueNode<int64_t>({kOpFormat_DEFAULT, {}, TypeIdToType(kNumberTypeInt64)},
+                                  static_cast<int64_t>(type_id), sizeof(int64_t));
+}
+
 AbstractBasePtr GetOutputAbstract(const AnfNodePtr &node, size_t output_idx) {
   auto out_spec = node->abstract();
   if (out_spec->isa<abstract::AbstractTuple>()) {
