@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_IRPASS_SYMBOL_ENGINE_OPTIMIZER_H_
 
 #include "ir/func_graph.h"
+#include "utils/hash_set.h"
 #include "frontend/optimizer/anf_visitor.h"
 #include "frontend/optimizer/optimizer.h"
 #include "mindspore/core/symbolic_shape/symbol.h"
@@ -25,6 +26,17 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
+class CloneMultiCallGraph {
+ public:
+  CloneMultiCallGraph() = default;
+  ~CloneMultiCallGraph() = default;
+  bool operator()(const FuncGraphPtr &func_graph, const OptimizerPtr &optimizer);
+
+ protected:
+  bool Process(const FuncGraphPtr &func_graph, const FuncGraphManagerPtr &mng);
+  HashSet<FuncGraphPtr> visited_fg_;
+};
+
 class SymbolEngineBuilder {
  public:
   SymbolEngineBuilder() = default;
