@@ -110,7 +110,7 @@ def test_matmul_dtypes():
     x_np.shape = m, k
     y_np.shape = k, n
     matmul = Net()
-    valid_dtypes = (mstype.uint8, mstype.int32, mstype.int64, mstype.float16, mstype.float32)
+    valid_dtypes = (mstype.int32, mstype.float16, mstype.float32)
     all_dtypes = mstype.all_types
     for dtype in all_dtypes:
         # bfloat16 is not supported yet
