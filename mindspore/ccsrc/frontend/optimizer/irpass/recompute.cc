@@ -363,6 +363,9 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
       return node;
     }
     if (!HasRecomputedInput(node)) {
+      if (node->HasAttr(kAddedRecomputeDependAttr)) {
+        return node;
+      }
       (void)std::copy(node->inputs().begin(), node->inputs().end(), std::back_inserter(new_inputs));
       new_inputs[1] = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[1], depend_nodes});
     } else {
@@ -489,9 +492,11 @@ void AddDependNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, 
     return;
   }
   std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimMakeTuple)};
-  (void)std::copy_if(
-    dependencies.begin(), dependencies.end(), std::back_inserter(depend_inputs),
-    [&manager, &final_nodes](const auto &dependency) { return FilterDependency(manager, final_nodes, dependency); });
+  (void)std::copy_if(dependencies.begin(), dependencies.end(), std::back_inserter(depend_inputs),
+                     [&manager, &final_nodes](const auto &dependency) {
+                       return FilterDependency(manager, final_nodes, dependency) &&
+                              !IsPrimitiveCNode(dependency, prim::kPrimMakeTuple);
+                     });
   FuncGraphPtr bprop_fg;
   // Add the dependency nodes to the first recomputed nodes.
   auto bprop_caller = GetBpropCaller(manager, GetBpropGetter(manager, k_fg_caller_cnode));
