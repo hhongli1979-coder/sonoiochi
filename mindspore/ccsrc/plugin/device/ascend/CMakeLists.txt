@@ -80,10 +80,10 @@ endforeach()
 
 if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
     include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
-    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/include)
-    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/ascend-op-common-lib/output/asdops/include)
+    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/include)
+    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/asdops/include)
 
-    link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/build)
+    link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/internal_kernel/lib)
 endif()
 
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
