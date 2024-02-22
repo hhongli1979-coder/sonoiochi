@@ -476,8 +476,12 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   if (g->StackSize() > 0) {
     auto block = g->PeekStack(0);
-    auto flag = block.withOrException;
-    if (flag) {
+    auto type = block.type;
+    if (type == SETUP_WITH || type == SETUP_FINALLY
+#ifdef SETUP_EXCEPT
+        || type == SETUP_EXCEPT
+#endif
+    ) {
       // something happend in with syntax
       jcr->code->SetGuard(std::make_shared<OptGuard>());
       jcr->conf->SetBool<GraphJitConfig::kSkipException>(Py_True);
@@ -485,8 +489,6 @@ static bool GraphCapture(JitCompileResults *jcr) {
       g->GetTryBlockStacks().clear();
       jcr->conf->SetBool<GraphJitConfig::kSkipException>(Py_False);
       return code_change;
-    } else {
-      // TODO : deal with try_exception in exception syntax
     }
   }
 
