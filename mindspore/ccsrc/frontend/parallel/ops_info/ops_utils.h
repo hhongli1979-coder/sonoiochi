@@ -683,6 +683,7 @@ constexpr char TARGET_PARAM[] = "target_param";
 // Batch parallel black list
 constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";
 constexpr char STACK[] = "Stack";
+constexpr char GRIDSAMPLER2D[] = "GridSampler2D";
 
 constexpr size_t LAST_INDEX(size_t s) {
   if (s < 1) {
