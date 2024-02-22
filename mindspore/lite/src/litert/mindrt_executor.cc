@@ -310,15 +310,18 @@ void MindrtExecutor::FreeOutputTensor() {
     if (dst_tensor->data_type() == kNumberTypeGLUInt && src_tensor->data_type() == kNumberTypeGLUInt) {
       continue;
     }
-    if (dst_tensor->allocator() != nullptr) {
+
+    if (dst_tensor->allocator() != nullptr && dst_tensor->own_data()) {
       dst_tensor->FreeData();
-    } else {
-      if (dst_tensor->data_type() == src_tensor->data_type()) {
-        /* user set graph-output-tensor from outside */
-        src_tensor->set_data(dst_tensor->data());
-        src_tensor->set_own_data(false);
-        src_tensor->set_allocator(nullptr);
-      }
+    } else if (dst_tensor->allocator() == nullptr && dst_tensor->data_type() == src_tensor->data_type()) {
+      /* user set graph-output-tensor from outside */
+      src_tensor->set_data(dst_tensor->data());
+      src_tensor->set_own_data(false);
+      src_tensor->set_allocator(nullptr);
+    } else if (dst_tensor->allocator() == src_tensor->allocator()) {
+      /* nnrt npu zero copy scene */
+      src_tensor->set_data(dst_tensor->data());
+      src_tensor->set_own_data(dst_tensor->own_data());
     }
   }
   return;
