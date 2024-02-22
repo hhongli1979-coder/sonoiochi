@@ -682,11 +682,14 @@ void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) 
   }
 }
 
+static pynative::PyNativeExecutor *pynative_exec = nullptr;
 static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) {
   CustomizedTracePtr ptr = std::make_shared<CustomizedTrace>(
     grad_flag ? Py_True : Py_False,
     [](PTraceContext context) -> PyObject * {
-      auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
+      if (pynative_exec == nullptr) {
+        pynative_exec = pynative::PyNativeExecutor::GetInstance().get();
+      }
       PyObject *ret = pynative_exec->grad_flag() ? Py_True : Py_False;
       Py_INCREF(ret);
       return ret;
@@ -837,6 +840,11 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     PyFrameObject *f = reinterpret_cast<PyFrameObject *>(frame.ptr());
     PyFrame_FastToLocals(f);
     GraphCompile(c, f);
+  }
+
+  auto guard = c->code->GetGuard()->Optimize();
+  if (guard != nullptr) {
+    c->code->SetGuard(guard);
   }
 
   CollectTraceBack(c, c->code->GetPythonCode(), c->code->GetNativeFunc() != nullptr);

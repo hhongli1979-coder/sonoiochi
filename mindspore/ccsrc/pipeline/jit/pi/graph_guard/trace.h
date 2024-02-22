@@ -58,7 +58,7 @@ typedef struct _TraceContext {
   std::map<size_t, PyObject *> *cache;
 } TraceContext, *PTraceContext;
 
-class Trace {
+class Trace : public std::enable_shared_from_this<Trace> {
  public:
   Trace(PyObject *obj, std::shared_ptr<Trace> origin);
   virtual ~Trace();
@@ -81,6 +81,7 @@ class Trace {
   virtual const InfoPack &Info() = 0;
   virtual void Cache(PTraceContext context, PyObject *obj);
   virtual bool IsConst() const;
+  virtual std::shared_ptr<Trace> Optimize() = 0;
 
  protected:
   PyObject *obj_;
@@ -104,6 +105,7 @@ class RootTrace : public Trace {
   virtual bool operator==(const Trace &trace);
   std::string FormatString() override { return ToString(); }
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
 
  protected:
   PyObject *RetrieveGlobal(PTraceContext context);
@@ -133,6 +135,7 @@ class ItemTrace : public Trace {
   virtual void Detach();
   std::string FormatString() override { return ToString(); }
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
 
  protected:
   TracePtr item_;
@@ -149,6 +152,7 @@ class AttrTrace : public Trace {
   virtual bool operator==(const Trace &trace);
   std::string FormatString() override { return ToString(); }
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
 
  protected:
   std::string attr_;
@@ -166,6 +170,7 @@ class ConstTrace : public Trace {
   virtual void Detach();
   std::string FormatString() override { return ToString(); }
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
 
  protected:
   int index_;
@@ -182,6 +187,7 @@ class TypeTrace : public Trace {
   virtual bool operator==(const Trace &trace);
   std::string FormatString() override { return ToString(); }
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
   virtual void Detach();
 
  protected:
@@ -200,6 +206,7 @@ class OpTrace : public Trace {
   virtual void Detach();
   std::string FormatString() override;
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
 
  protected:
   int opcode_;
@@ -222,6 +229,7 @@ class CustomizedTrace : public Trace {
   virtual std::string ToString(bool include_param = true);
   std::string FormatString() override { return ToString(); }
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
 
  protected:
   RetrieveFunc retrieve_;
@@ -239,6 +247,7 @@ class UnsupportedTrace : public Trace {
   virtual void Detach();
   std::string FormatString() override;
   virtual const InfoPack &Info();
+  virtual TracePtr Optimize();
 
  protected:
   TraceVector params_;
