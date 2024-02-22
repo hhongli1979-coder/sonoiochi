@@ -220,6 +220,13 @@ endif()
 
 if(MSLITE_TARGET_SITEAI)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/providers/siteai)
+else()
+    set(MSLITE_DEPS_EIGEN on)
+    set(MSLITE_DEPS_CMSIS on)
+endif()
+
+if(MSLITE_DEPS_EIGEN)
+    add_compile_definitions(ENABLE_EIGEN)
 endif()
 
 if(DEFINED ENV{MSLITE_ENABLE_MODEL_ENCRYPTION})
@@ -696,7 +703,7 @@ set(NNACL_DIR ${CCSRC_DIR}/plugin/device/cpu/kernel/nnacl)
 
 if(PLATFORM_MCU)
     set(CMAKE_C_FLAGS  "${CMAKE_C_FLAGS} -Wno-incompatible-pointer-types")
-    set(MSLITE_DEPS_CMSIS on)
+#    set(MSLITE_DEPS_CMSIS on)
     add_subdirectory(${NNACL_DIR} build/nnacl)
     add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/tools/converter/micro/cmake/cortex-m/ build)
     include(${TOP_DIR}/cmake/package_lite.cmake)
@@ -883,9 +890,9 @@ if(MSLITE_ENABLE_CONVERTER OR MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENA
         set(MSLITE_DEPS_OPENCV on)
         add_definitions(-DMSLITE_DEPS_OPENCV)
     endif()
-    if(NOT MSLITE_TARGET_SITEAI)
-        set(MSLITE_DEPS_EIGEN on)
-    endif()
+#    if(NOT MSLITE_TARGET_SITEAI)
+#        set(MSLITE_DEPS_EIGEN on)
+#    endif()
 endif()
 
 if(NOT MSLITE_TARGET_SITEAI)
@@ -906,13 +913,15 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     endif()
 endif()
 
-if(NOT MSLITE_DEPS_PYBIND11)
-    add_compile_definitions(MSLITE_DISABLE_PYBIND11)
-endif()
+## delete
+#if(NOT MSLITE_DEPS_PYBIND11)
+#    add_compile_definitions(MSLITE_DISABLE_PYBIND11)
+#endif()
 
-if(NOT MSLITE_DEPS_EIGEN)
-    add_compile_definitions(MSLITE_DISABLE_EIGEN)
-endif()
+## delete
+#if(NOT MSLITE_DEPS_EIGEN)
+#    add_compile_definitions(MSLITE_DISABLE_EIGEN)
+#endif()
 
 # In core/CMakelists, core link mindspore::crypto, and crypto need the OPENSSL lib,
 # So before enter into core/CMakelists, you need to set MSLITE_DEPS_OPENSSL on to contain the OPENSSL lib,
