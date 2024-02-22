@@ -101,7 +101,7 @@ AnfNodePtr DefaultExpander::CreateCallCNode(const FuncGraphPtr &sub_fg, const CN
   AnfNodeWeakPtrList inputs = {fg};
   // Be consistent with e->inputs(node)
   std::copy_if(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), std::back_inserter(inputs),
-               [](const AnfNodePtr &node) { return !(node.lock()->isa<ValueNode>()); });
+               [](const AnfNodeWeakPtr &node) { return !(node.lock()->isa<ValueNode>()); });
   return cnode->func_graph()->NewCNodeWeak(inputs);
 }
 
