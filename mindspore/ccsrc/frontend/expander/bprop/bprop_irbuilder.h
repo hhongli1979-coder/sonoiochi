@@ -48,7 +48,6 @@ class COMMON_EXPORT BpropBuilder : public Emitter {
   /// \brief Run irbuilder to generate a graph
   NodePtrList Run(const NodePtrList &inputs, const mindspore::HashMap<std::string, ValuePtr> &attrs,
                   const BpropHandle &handle, const std::string &instance_name);
-
   ValuePtr GetAttr(const std::string &attr) const;
   template <typename S>
   S GetAttr(const std::string &attr) const {
@@ -98,12 +97,14 @@ class COMMON_EXPORT BpropBuilder : public Emitter {
   std::string GetInstanceName() const { return instance_name_; }
   NodePtr TanhGrad(const NodePtr &y, const NodePtr &dy) { return Emit("TanhGrad", {y, dy}); }
   virtual NodePtr OutZeros(const NodePtr &node) { return ZerosLike(node); }
+  size_t input_size() const { return input_size_; }
 
  protected:
   std::string name_;
   std::string instance_name_;
   const NodePtrList *inputs_ptr_{nullptr};
   const mindspore::HashMap<std::string, ValuePtr> *attrs_ptr_{nullptr};
+  size_t input_size_;
 };
 
 class IrBuilder : public BpropBuilder {
@@ -182,7 +183,7 @@ class BpropIRBuilderRegHelper {
 #define BPROP_EXPANDER_UNIQUE_NAME(prefix, cnt) BPROP_EXPANDER_JOIN(prefix, cnt)
 #define REG_BPROP_BUILDER(name) \
   const BpropIRBuilderRegHelper BPROP_EXPANDER_UNIQUE_NAME(g_bprop, __COUNTER__) = BpropIRBuilderRegHelper(name)
-#define BODYFUNC(v) [](BpropBuilder * v) -> NodePtrList
+#define BODYFUNC(v) [](BpropBuilder * (v)) -> NodePtrList
 
 #ifdef _MSC_VER
 #define REG_BPROP_BUILDERS_BEGIN(func_name) void Reg##func_name() {
