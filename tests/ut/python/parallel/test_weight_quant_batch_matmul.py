@@ -229,3 +229,93 @@ def test_weight_quant_batch_matmul_case5_batch_transpose_cut_k():
     assert validator.check_parameter_shape("quant_scale", [128])
     assert validator.check_parameter_shape("quant_offset", [128])
     assert validator.check_parameter_shape("bias", [128])
+
+def test_weight_quant_batch_matmul_case5_batch_transpose_cut_k_none1():
+    """
+    Feature: test quant ops
+    Description:
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+
+    strategy = ((1, 1, 2), (1, 1, 2), (1,), (1,), (1,), (1,))
+
+    net = WeightQuantBatchMatmulNet(False, True, strategy)
+
+    x = Parameter(Tensor(np.ones([32, 2048, 1024]), dtype=ms.float16), "x")
+    weight = Parameter(Tensor(np.ones([32, 128, 1024]), dtype=ms.int8), "weight")
+    antiquant_scale = Parameter(Tensor(np.ones([128]), dtype=ms.float16), "antiquant_scale")
+    antiquant_offset = Parameter(Tensor(np.ones([128]), dtype=ms.float16), "antiquant_offset")
+    quant_scale = Parameter(Tensor(np.ones([128]), dtype=ms.uint64), "quant_scale")
+    quant_offset = Parameter(Tensor(np.ones([128]), dtype=ms.float32), "quant_offset")
+    bias = None
+    net.set_inputs(x, weight, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias)
+
+    phase = compile_net(net, x, weight, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias)
+    validator = ParallelValidator(net, phase)
+
+    assert validator.check_parameter_shape("x", [32, 2048, 512])
+    assert validator.check_parameter_shape("weight", [32, 128, 512])
+    assert validator.check_parameter_shape("antiquant_scale", [128])
+    assert validator.check_parameter_shape("antiquant_offset", [128])
+    assert validator.check_parameter_shape("quant_scale", [128])
+    assert validator.check_parameter_shape("quant_offset", [128])
+
+def test_weight_quant_batch_matmul_case5_batch_transpose_cut_k_none2():
+    """
+    Feature: test quant ops
+    Description:
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+
+    strategy = ((1, 1, 2), (1, 1, 2), (1,), (1,), (1,))
+
+    net = WeightQuantBatchMatmulNet(False, True, strategy)
+
+    x = Parameter(Tensor(np.ones([32, 2048, 1024]), dtype=ms.float16), "x")
+    weight = Parameter(Tensor(np.ones([32, 128, 1024]), dtype=ms.int8), "weight")
+    antiquant_scale = Parameter(Tensor(np.ones([128]), dtype=ms.float16), "antiquant_scale")
+    antiquant_offset = Parameter(Tensor(np.ones([128]), dtype=ms.float16), "antiquant_offset")
+    quant_scale = Parameter(Tensor(np.ones([128]), dtype=ms.uint64), "quant_scale")
+    quant_offset = None
+    bias = None
+    net.set_inputs(x, weight, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias)
+
+    phase = compile_net(net, x, weight, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias)
+    validator = ParallelValidator(net, phase)
+
+    assert validator.check_parameter_shape("x", [32, 2048, 512])
+    assert validator.check_parameter_shape("weight", [32, 128, 512])
+    assert validator.check_parameter_shape("antiquant_scale", [128])
+    assert validator.check_parameter_shape("antiquant_offset", [128])
+    assert validator.check_parameter_shape("quant_scale", [128])
+
+def test_weight_quant_batch_matmul_case5_batch_transpose_cut_k_none3():
+    """
+    Feature: test quant ops
+    Description:
+    Expectation: compile success
+    """
+    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=4, global_rank=0)
+
+    strategy = ((1, 1, 2), (1, 1, 2), (1,), (1,))
+
+    net = WeightQuantBatchMatmulNet(False, True, strategy)
+
+    x = Parameter(Tensor(np.ones([32, 2048, 1024]), dtype=ms.float16), "x")
+    weight = Parameter(Tensor(np.ones([32, 128, 1024]), dtype=ms.int8), "weight")
+    antiquant_scale = Parameter(Tensor(np.ones([128]), dtype=ms.float16), "antiquant_scale")
+    antiquant_offset = Parameter(Tensor(np.ones([128]), dtype=ms.float16), "antiquant_offset")
+    quant_scale = None
+    quant_offset = None
+    bias = None
+    net.set_inputs(x, weight, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias)
+
+    phase = compile_net(net, x, weight, antiquant_scale, antiquant_offset, quant_scale, quant_offset, bias)
+    validator = ParallelValidator(net, phase)
+
+    assert validator.check_parameter_shape("x", [32, 2048, 512])
+    assert validator.check_parameter_shape("weight", [32, 128, 512])
+    assert validator.check_parameter_shape("antiquant_scale", [128])
+    assert validator.check_parameter_shape("antiquant_offset", [128])
