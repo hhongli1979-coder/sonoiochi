@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -168,6 +168,7 @@ bool SparseApplyProximalGradientDescentGpuKernelMod::LaunchKernel(const std::vec
   }
 
   std::vector<T> l1host(1);
+  std::vector<T> l1zero(0);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaMemcpyAsync(l1host.data(), l1, sizeof(T) * 1, cudaMemcpyDeviceToHost,
                                                      reinterpret_cast<cudaStream_t>(cuda_stream_)),
                                      "For 'SparseApplyProximalGradientDescent', cudaMemcpy value variable failed.");
@@ -176,7 +177,7 @@ bool SparseApplyProximalGradientDescentGpuKernelMod::LaunchKernel(const std::vec
                                        "For 'SparseApplyProximalGradientDescent', cudaStreamSyncFailed");
   }
 
-  if (l1host[0] > 0) {
+  if (l1host[0] > l1zero[0]) {
     auto status = CalSparseApplyProximalGradientDescent(
       input_elements_, indices_size_, var, alpha, l1, l2, grad, indices, var_out, indices_sort, rows_index, thready_pos,
       thready_pos_shrink, shrink_num, device_id_, reinterpret_cast<cudaStream_t>(cuda_stream_));
