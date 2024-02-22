@@ -64,6 +64,15 @@ const AnfNodePtr AddInputStructuralForPyExecute::Process(const FuncGraphPtr &, c
   if (common::AnfAlgo::HasNodeAttr(kAttrTupleInputStructural, cnode)) {
     return nullptr;
   }
+  auto cnode_abs = cnode->abstract();
+  MS_EXCEPTION_IF_NULL(cnode_abs);
+  auto abs_any = cnode_abs->cast<abstract::AbstractAnyPtr>();
+  if (abs_any != nullptr && abs_any->HasData(kAttrUndefinedName)) {
+    const std::string &undefined_name = *abs_any->GetData<std::string>(kAttrUndefinedName);
+    MS_LOG(DEBUG) << "the undefined_name is:" << undefined_name;
+    common::AnfAlgo::SetNodeAttr(kAttrUndefinedName, MakeValue(undefined_name), cnode);
+  }
+
   std::vector<ValuePtr> input_structurals;
   for (size_t index = 1; index < cnode->size(); ++index) {
     auto input_node = cnode->input(index);

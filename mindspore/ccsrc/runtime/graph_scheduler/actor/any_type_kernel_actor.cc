@@ -381,6 +381,17 @@ void AnyTypeKernelActor::RunForGraphInput(OpContext<DeviceTensor> *const context
   if (real_graphs_.find(current_data_type_) == real_graphs_.end()) {
     try {
       std::lock_guard<std::mutex> lock(instance_lock_);
+      for (auto index : any_type_parameter_indexes_) {
+        auto tensor = input_device_tensors_[index];
+        auto user_data = tensor->kernel_tensor()->user_data();
+        if (user_data != nullptr && user_data->has(kAttrUndefinedName)) {
+          auto undefined_name = user_data->get<std::string>(kAttrUndefinedName);
+          if (undefined_name != nullptr) {
+            MS_EXCEPTION(UnboundLocalError)
+              << "local variable '" << *undefined_name << "' referenced before assignment";
+          }
+        }
+      }
       InferParameterAbstractForModelGraph(graph(), input_device_tensors_, any_type_parameter_indexes_);
       ClearAttrForGraph(graph(), kAttrInputIsDynamicShape);
       ClearAttrForGraph(graph(), kAttrOutputIsDynamicShape);

@@ -1,4 +1,4 @@
-# Copyright 2021 Huawei Technologies Co., Ltd
+# Copyright 2021-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test use undefined name or unsupported builtin function"""
+import os
 import pytest
 
 import mindspore.nn as nn
@@ -22,54 +23,78 @@ from mindspore import dtype as mstype
 
 context.set_context(mode=context.GRAPH_MODE)
 
-
 def test_use_undefined_name():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             ret = x + a
             return ret
-
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'a' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:29" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:34" in \
            str(err.value)
     assert "ret = x + a" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             b
             ret = x + x
             return ret
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'b' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:44" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:55" in \
            str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_compute():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             c + x
             ret = x + x
             return ret
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'c' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:59" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:77" in \
            str(err.value)
     assert "c + x" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_in_if():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             if x > 0:
@@ -77,15 +102,22 @@ def test_insert_undefined_name_in_if():
             ret = x + x
             return ret
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'i' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:76" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:101" in \
            str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_in_while_inner_if():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             while x > 0:
@@ -95,15 +127,22 @@ def test_insert_undefined_name_in_while_inner_if():
             ret = x + x
             return ret
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'j' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:93" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:125" in \
            str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_compute__in_while_inner_if():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             while x > 0:
@@ -113,16 +152,23 @@ def test_insert_undefined_name_compute__in_while_inner_if():
             ret = x + x
             return ret
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'p' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:111" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:150" in \
            str(err.value)
     assert "p + x" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_compute__in_if_in_for():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -136,16 +182,23 @@ def test_insert_undefined_name_compute__in_if_in_for():
             ret = x + x
             return ret
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'w' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:134" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:180" in \
            str(err.value)
     assert "w" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_undefined_name_for_inner_if():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -158,16 +211,23 @@ def test_use_undefined_name_for_inner_if():
             ret = x + x
             return ret
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'y' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:157" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:210" in \
            str(err.value)
     assert "y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_undefined_name_in_for():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -178,16 +238,23 @@ def test_use_undefined_name_in_for():
                 x = x + d + i
             return x
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'd' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:178" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:238" in \
            str(err.value)
     assert "x = x + d + i" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_in_for():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -199,16 +266,23 @@ def test_insert_undefined_name_in_for():
                 x = x + i
             return x
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'e' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:198" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:265" in \
            str(err.value)
     assert "e" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_compute_in_for():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -220,32 +294,46 @@ def test_insert_undefined_name_compute_in_for():
                 x = x + i
             return x
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'f' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:219" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:293" in \
            str(err.value)
     assert "f + i" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_undefined_name_in_while():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             while x < 0:
                 x = x - g
             return x
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'g' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:236" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:317" in \
            str(err.value)
     assert "x = x - g" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_in_while():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             while x < 0:
@@ -253,16 +341,23 @@ def test_insert_undefined_name_in_while():
                 x = x - 1
             return x
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'h' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:252" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:340" in \
            str(err.value)
     assert "h" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_insert_undefined_name_compute_while():
+    """
+    Feature: use undefined variables.
+    Description: use undefined variables.
+    Expectation: Raises NameError.
+    """
     class Net(nn.Cell):
         def construct(self, x):
             while x < 0:
@@ -270,16 +365,23 @@ def test_insert_undefined_name_compute_while():
                 x = x - 1
             return x
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(NameError) as err:
         net(Tensor([1, 2, 3], mstype.float32))
     assert "The name 'i' is not defined" in str(err.value)
-    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:269" in \
+    assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:364" in \
            str(err.value)
     assert "x + i" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_call_none_in_if():
+    """
+    Feature: use undefined attribute.
+    Description: use undefined attribute.
+    Expectation: Raises AttributeError.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -298,6 +400,11 @@ def test_call_none_in_if():
 
 
 def test_insert_defined_var():
+    """
+    Feature: use defined attribute.
+    Description: use defined attribute.
+    Expectation: no expect.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -313,6 +420,11 @@ def test_insert_defined_var():
 
 
 def test_insert_defined_var_compute():
+    """
+    Feature: use defined attribute.
+    Description: use defined attribute.
+    Expectation: no expect.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -329,6 +441,11 @@ def test_insert_defined_var_compute():
 
 @pytest.mark.skip(reason='Not support in graph jit fallback feature yet')
 def test_call_unsupported_builtin_function_in_while():
+    """
+    Feature: divmod.
+    Description: divmod.
+    Expectation: no expect.
+    """
     class Net(nn.Cell):
         def construct(self, x, y):
             ret = 0
@@ -349,6 +466,11 @@ def test_call_unsupported_builtin_function_in_while():
 
 @pytest.mark.skip(reason='Not support in graph jit fallback feature yet')
 def test_call_unsupported_builtin_function_in_if_in_for():
+    """
+    Feature: divmod.
+    Description: divmod.
+    Expectation: no expect.
+    """
     class Net(nn.Cell):
         def __init__(self):
             super(Net, self).__init__()
@@ -368,27 +490,3 @@ def test_call_unsupported_builtin_function_in_if_in_for():
     assert "tests/ut/python/pipeline/parse/test_use_undefined_name_or_unsupported_builtin_function.py:364" in \
            str(err.value)
     assert "x = divmod(x, i)" in str(err.value)
-
-
-@pytest.mark.skip(reason='Not support in graph jit fallback feature yet')
-def test_use_defined_class_obj_in_for():
-    class Test:
-        def __init__(self):
-            self.number = 1
-
-    class Net(nn.Cell):
-        def __init__(self):
-            super(Net, self).__init__()
-            self.value = [1, 2, 3]
-            self.test = Test()
-
-        def construct(self, x):
-            for i in self.value:
-                x = i + self.test.number
-            ret = x + x
-            return ret
-
-    net = Net()
-    with pytest.raises(TypeError) as err:
-        net(Tensor([1, 2, 3], mstype.float32))
-    assert "Not support for this object with type" in str(err.value)

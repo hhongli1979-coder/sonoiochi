@@ -36,6 +36,8 @@
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "utils/hash_set.h"
 #include "utils/info.h"
+#include "include/common/fallback.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace py = pybind11;
@@ -335,6 +337,19 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
     const auto undefined_symbol = std::make_shared<ValueProblem>(ValueProblemType::kUndefined);
     MS_LOG(WARNING) << "Undefined symbol: " << var_name << ", during parsing " << py::str(ast->function()) << " of "
                     << py::str(ast->obj());
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (allow_fallback_runtime) {
+      auto str_value = std::make_shared<StringImm>("None");
+      auto script_node = NewValueNode(str_value);
+      std::vector<ValuePtr> none_value{str_value};
+      const auto none_tuple = std::make_shared<ValueTuple>(none_value);
+      auto none_tuple_node = NewValueNode(none_tuple);
+      AnfNodePtr none_execute_node =
+        func_graph_->NewCNode({NewValueNode(prim::kPrimPyExecute), script_node, none_tuple_node, none_tuple_node});
+      none_execute_node->set_debug_info(none_tuple_node->debug_info());
+      none_execute_node->set_user_data<std::string>(kAttrUndefinedName, std::make_shared<std::string>(var_name));
+      return none_execute_node;
+    }
     return NewValueNode(undefined_symbol);
   }
 

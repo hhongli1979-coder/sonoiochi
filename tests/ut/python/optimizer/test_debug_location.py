@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2023 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import numpy as np
 import pytest
 
@@ -141,6 +142,11 @@ class Net3(nn.Cell):
 
 
 def test_op_forward_infererror():
+    """
+    Feature: test operator infer error.
+    Description: test operator infer error.
+    Expectation: Raises TypeError.
+    """
     input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
     input_me = Tensor(input_np)
     net = Net3()
@@ -159,14 +165,26 @@ class SequenceNet(nn.Cell):
 
 
 def test_sequential_resolve_error():
+    """
+    Feature: test sequential resolve error.
+    Description: test sequential resolve error.
+    Expectation: Raises NameError.
+    """
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     input_np = np.random.randn(2, 3, 4, 5).astype(np.float32)
     input_me = Tensor(input_np)
     net = SequenceNet()
     with pytest.raises(NameError):
         net(input_me)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_compile_grad_error():
+    """
+    Feature: test compile grad error.
+    Description: test compile grad error.
+    Expectation: Raises TypeError.
+    """
     inputs = Tensor(np.ones([16, 16]).astype(np.float32))
     label = Tensor(np.zeros([16, 16]).astype(np.float32))
     lr = Tensor(np.ones([1], np.float32) * 0.1)

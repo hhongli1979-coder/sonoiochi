@@ -13,6 +13,7 @@
 # limitations under the License.
 # ============================================================================
 """ test use undefined variables for error reporting in control flow scenarios"""
+import os
 import pytest
 
 import mindspore as ms
@@ -36,12 +37,14 @@ def test_use_local_variable_in_if_true_branch():
                 y = 0
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' is not defined in false branch, " \
            "but defined in true branch." in str(err.value)
     assert "return y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_in_if_false_branch():
@@ -58,12 +61,14 @@ def test_use_local_variable_in_if_false_branch():
                 y = 0
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' is not defined in true branch, " \
            "but defined in false branch." in str(err.value)
     assert "return y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_in_while_body_branch():
@@ -78,12 +83,14 @@ def test_use_local_variable_in_while_body_branch():
                 y = 0
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' defined in the 'while' loop body " \
            "cannot be used outside of the loop body." in str(err.value)
     assert "return y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_in_def_if():
@@ -101,12 +108,14 @@ def test_use_local_variable_in_def_if():
 
             return func(x)
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' is not defined in false branch, " \
            "but defined in true branch." in str(err.value)
     assert "return y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_in_def_while():
@@ -124,12 +133,14 @@ def test_use_local_variable_in_def_while():
 
             return func(x)
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' defined in the 'while' loop body " \
            "cannot be used outside of the loop body." in str(err.value)
     assert "return y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_in_while_with_nested_for():
@@ -147,12 +158,14 @@ def test_use_local_variable_in_while_with_nested_for():
                             y = 0
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' defined in the 'for' loop body " \
            "cannot be used outside of the loop body." in str(err.value)
     assert "return y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_in_if_with_nested_for():
@@ -170,12 +183,14 @@ def test_use_local_variable_in_if_with_nested_for():
                             y = 0
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' defined in the 'for' loop body " \
            "cannot be used outside of the loop body." in str(err.value)
     assert "return y" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_in_for_if():
@@ -193,12 +208,14 @@ def test_use_local_variable_in_for_if():
                 y += a
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'a' is not defined in false branch, " \
            "but defined in true branch." in str(err.value)
     assert "a = 1" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_by_assigned_parameter():
@@ -213,12 +230,14 @@ def test_use_local_variable_by_assigned_parameter():
                 y = x
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' is not defined in false branch, " \
            "but defined in true branch." in str(err.value)
     assert "def construct(self, x):" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_use_local_variable_by_assigned_parameter_for_if():
@@ -234,12 +253,14 @@ def test_use_local_variable_by_assigned_parameter_for_if():
                     y = x
             return y
 
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '0'
     net = Net()
     with pytest.raises(UnboundLocalError) as err:
         net(Tensor([1], mstype.float32))
     assert "The local variable 'y' defined in the 'for' loop body " \
            "cannot be used outside of the loop body." in str(err.value)
     assert "y = x" in str(err.value)
+    os.environ['MS_DEV_JIT_SYNTAX_LEVEL'] = '2'
 
 
 def test_function_args_same_name():

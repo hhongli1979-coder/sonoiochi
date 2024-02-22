@@ -87,6 +87,11 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, co
   auto out_user_data = outputs[kPyExecuteOutIndex]->user_data();
   MS_EXCEPTION_IF_NULL(out_user_data);
   out_user_data->set(PyExecuteOutputUserData::key, py_output);
+  auto undefined_name = primitive_->GetAttr(kAttrUndefinedName);
+  if (undefined_name != nullptr) {
+    std::string name = GetValue<std::string>(undefined_name);
+    out_user_data->set(kAttrUndefinedName, std::make_shared<std::string>(name));
+  }
   if (is_output_any_) {
     return true;
   }
