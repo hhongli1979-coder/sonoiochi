@@ -70,7 +70,7 @@ class CPUKernelExecutor : public KernelExecutor {
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
-                    KernelMod *kernel_mod, void * /*stream*/) const override;
+                    size_t /* stream_id */) const override;
 
   bool ExecuteKernelTask(const pynative::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
                          const TensorStorageInfoPtrList &input_storage_list,
@@ -88,12 +88,11 @@ class CPUKernelExecutor : public KernelExecutor {
   // Launch a kernel and record the elapsed time end to end.
   bool LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &workspace,
-                                 const std::vector<KernelTensor *> &outputs, KernelMod *kernel_mod) const;
+                                 const std::vector<KernelTensor *> &outputs) const;
 #endif
   // Launch a kernel by 'KernelMod' of the kernel.
   bool DoLaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
-                      const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
-                      KernelMod *kernel_mod) const;
+                      const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs) const;
   void UpdateKernelRefInfo(const KernelGraphPtr &graph) const;
 
   mutable std::mutex launch_mutex_;
