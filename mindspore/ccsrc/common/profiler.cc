@@ -269,7 +269,7 @@ void ProfilerAnalyzer::Clear() noexcept {
 
 uint64_t ProfilerAnalyzer::GetTimeStamp() const noexcept {
   auto now_time = std::chrono::steady_clock::now();
-  int64_t us_time_stamp = std::chrono::duration_cast<std::chrono::microseconds>(now_time.time_since_epoch()).count();
+  int64_t us_time_stamp = std::chrono::duration_cast<std::chrono::nanoseconds>(now_time.time_since_epoch()).count();
   return static_cast<uint64_t>(us_time_stamp);
 }
 
