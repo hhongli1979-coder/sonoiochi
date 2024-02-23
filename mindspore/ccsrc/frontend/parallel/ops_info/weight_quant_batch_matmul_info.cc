@@ -41,18 +41,11 @@ constexpr size_t kMatSize = 2;
 constexpr size_t kInputX = 0;
 constexpr size_t kInputWeight = 1;
 constexpr size_t kInputAntiquantScale = 2;
-constexpr size_t kInputAntiquantOffset = 3;
-constexpr size_t kInputQuantScale = 4;
-constexpr size_t kInputQuantOffset = 5;
-constexpr size_t kInputBias = 6;
 constexpr size_t kInputTransposeX = 7;
 constexpr size_t kInputTransposeWeight = 8;
 constexpr size_t kInputGroupSize = 9;
 constexpr size_t kOutput = 0;
-constexpr size_t kInputNum = 7;
-
-constexpr char TRANSPOSE_X[] = "transpose_x";
-constexpr char TRANSPOSE_WEIGHT[] = "transpose_weight";
+constexpr size_t kInputLeastNum = 3;
 }  // namespace
 
 Shape WeightQuantBatchMatmulInfo::GetCommonShape(const Dimensions &mat_x_strategy,
@@ -141,7 +134,7 @@ Status WeightQuantBatchMatmulInfo::GetAttrs() {
   }
 
   // infer inputs dimension size
-  if ((inputs_shape_.size() != kInputNum) || (outputs_shape_.size() != MATMUL_OUTPUTS_SIZE)) {
+  if ((inputs_shape_.size() < kInputLeastNum) || (outputs_shape_.size() != MATMUL_OUTPUTS_SIZE)) {
     MS_LOG(ERROR) << name_ << ": Inputs shape size or outputs shape size is wrong, inputs_shape_.size() : "
                   << inputs_shape_.size() << ", outputs_shape_.size() : " << outputs_shape_.size();
     return FAILED;
@@ -480,17 +473,9 @@ Status WeightQuantBatchMatmulInfo::InferTensorMap() {
   inputs_tensor_map_.push_back(mat_x_tensor_map);
   inputs_tensor_map_.push_back(mat_weight_tensor_map);
 
-  TensorMap antiquant_scale_tensor_map = {0};
-  TensorMap antiquant_offset_tensor_map = {0};
-  TensorMap quant_scale_tensor_map = {0};
-  TensorMap quant_offset_tensor_map = {0};
-  TensorMap bias_tensor_map = {0};
-
-  inputs_tensor_map_.push_back(antiquant_scale_tensor_map);
-  inputs_tensor_map_.push_back(antiquant_offset_tensor_map);
-  inputs_tensor_map_.push_back(quant_scale_tensor_map);
-  inputs_tensor_map_.push_back(quant_offset_tensor_map);
-  inputs_tensor_map_.push_back(bias_tensor_map);
+  for (size_t i = kInputAntiquantScale; i < inputs_shape_.size(); i++) {
+    inputs_tensor_map_.push_back({0});
+  }
   outputs_tensor_map_.push_back(output_tensor_map);
   MS_LOG(DEBUG) << name_ << ": The mat_x's tensor map is " << mat_x_tensor_map << ", the mat_weight's tensor map is "
                 << mat_weight_tensor_map << ", the output's tensor map is " << output_tensor_map;
@@ -515,47 +500,23 @@ Status WeightQuantBatchMatmulInfo::InferTensorLayout(TensorLayouts *inputs_layou
     }
   }
 
-  TensorLayout mat_x_layout;
-  TensorLayout mat_weight_layout;
-  TensorLayout antiquant_scale_layout;
-  TensorLayout antiquant_offset_layout;
-  TensorLayout quant_scale_layout;
-  TensorLayout quant_offset_layout;
-  TensorLayout bias_layout;
+  for (size_t i = 0; i < inputs_shape_.size(); i++) {
+    TensorLayout tensor_layout;
+    if (tensor_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
+      return FAILED;
+    }
+    inputs_layout->push_back(tensor_layout);
+  }
+
   TensorLayout output_layout;
-  if ((mat_x_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[kInputX], inputs_shape_[kInputX]) !=
-       SUCCESS) ||
-      (mat_weight_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[kInputWeight],
-                                        inputs_shape_[kInputWeight]) != SUCCESS) ||
-      (antiquant_scale_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[kInputAntiquantScale],
-                                             inputs_shape_[kInputAntiquantScale]) != SUCCESS) ||
-      (antiquant_offset_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[kInputQuantOffset],
-                                              inputs_shape_[kInputQuantOffset]) != SUCCESS) ||
-      (quant_scale_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[kInputQuantScale],
-                                         inputs_shape_[kInputQuantScale]) != SUCCESS) ||
-      (quant_offset_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[kInputAntiquantOffset],
-                                          inputs_shape_[kInputAntiquantOffset]) != SUCCESS) ||
-      (bias_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[kInputBias], inputs_shape_[kInputBias]) !=
-       SUCCESS) ||
-      (output_layout.InitFromVector(out_dev_matrix_shape_, outputs_tensor_map_[kOutput], outputs_shape_[kOutput]) !=
+  if ((output_layout.InitFromVector(out_dev_matrix_shape_, outputs_tensor_map_[kOutput], outputs_shape_[kOutput]) !=
        SUCCESS)) {
     return FAILED;
   }
-
-  if (field_size_ != 0) {
-    mat_weight_layout.set_field_size(field_size_);
-  }
-
-  inputs_layout->push_back(mat_x_layout);
-  inputs_layout->push_back(mat_weight_layout);
-  inputs_layout->push_back(antiquant_scale_layout);
-  inputs_layout->push_back(antiquant_offset_layout);
-  inputs_layout->push_back(quant_scale_layout);
-  inputs_layout->push_back(quant_offset_layout);
-  inputs_layout->push_back(bias_layout);
   outputs_layout->push_back(output_layout);
+
   return SUCCESS;
-}
+}  // namespace parallel
 
 Status WeightQuantBatchMatmulInfo::InferTensorInfo() {
   // infer tensor layout
@@ -564,30 +525,14 @@ Status WeightQuantBatchMatmulInfo::InferTensorInfo() {
     return FAILED;
   }
 
-  TensorLayout mat_x_layout = inputs_layout.at(kInputX);
-  TensorLayout mat_weight_layout = inputs_layout.at(kInputWeight);
-  TensorLayout antiquant_scale_layout = inputs_layout.at(kInputAntiquantScale);
-  TensorLayout antiquant_offset_layout = inputs_layout.at(kInputAntiquantOffset);
-  TensorLayout quant_scale_layout = inputs_layout.at(kInputQuantScale);
-  TensorLayout quant_offset_layout = inputs_layout.at(kInputQuantOffset);
-  TensorLayout bias_layout = inputs_layout.at(kInputBias);
-  TensorLayout output_layout = outputs_layout.at(kOutput);
-  TensorInfo mat_x_tensor_info(mat_x_layout);
-  TensorInfo mat_weight_tensor_info(mat_weight_layout);
-  TensorInfo antiquant_scale_layout_tensor_info(antiquant_scale_layout);
-  TensorInfo antiquant_offset_layout_tensor_info(antiquant_offset_layout);
-  TensorInfo quant_scale_layout_tensor_info(quant_scale_layout);
-  TensorInfo quant_offset_layout_tensor_info(quant_offset_layout);
-  TensorInfo bias_layout_tensor_info(bias_layout);
-  TensorInfo output_tensor_info(output_layout);
+  for (size_t i = 0; i < inputs_layout.size(); i++) {
+    TensorLayout tensor_layout = inputs_layout.at(i);
+    TensorInfo tensor_info(tensor_layout);
+    inputs_tensor_info_.push_back(tensor_info);
+  }
 
-  inputs_tensor_info_.push_back(mat_x_tensor_info);
-  inputs_tensor_info_.push_back(mat_weight_tensor_info);
-  inputs_tensor_info_.push_back(antiquant_scale_layout_tensor_info);
-  inputs_tensor_info_.push_back(antiquant_offset_layout_tensor_info);
-  inputs_tensor_info_.push_back(quant_scale_layout_tensor_info);
-  inputs_tensor_info_.push_back(quant_offset_layout_tensor_info);
-  inputs_tensor_info_.push_back(bias_layout_tensor_info);
+  TensorLayout output_layout = outputs_layout.at(kOutput);
+  TensorInfo output_tensor_info(output_layout);
   outputs_tensor_info_.push_back(output_tensor_info);
   return SUCCESS;
 }
@@ -697,13 +642,8 @@ std::shared_ptr<Strategies> WeightQuantBatchMatmulInfo::GenerateBatchStrategies(
   Dimensions batch_strategy_x(inputs_shape_[kInputX].size(), 1);
   Dimensions batch_strategy_weight(inputs_shape_[kInputWeight].size(), 1);
 
-  Dimensions batch_strategy_antiquant_scale(inputs_shape_[kInputAntiquantScale].size(), 1);
-  Dimensions batch_strategy_antiquant_offset(inputs_shape_[kInputAntiquantOffset].size(), 1);
-  Dimensions batch_strategy_quant_scale(inputs_shape_[kInputQuantScale].size(), 1);
-  Dimensions batch_strategy_quant_offset(inputs_shape_[kInputQuantOffset].size(), 1);
-  Dimensions batch_strategy_bias(inputs_shape_[kInputBias].size(), 1);
   MS_EXCEPTION_IF_ZERO("device_num", stage_device_size_);
-  Strategies strategy_v;
+
   // input's shape equals to weight's shape
   if (inputs_shape_[kInputX].size() == inputs_shape_[kInputWeight].size()) {
     batch_strategy_x[0] = stage_device_size_;
@@ -717,13 +657,13 @@ std::shared_ptr<Strategies> WeightQuantBatchMatmulInfo::GenerateBatchStrategies(
   if (inputs_shape_[kInputX].size() < inputs_shape_[kInputWeight].size()) {
     batch_strategy_weight[0] = stage_device_size_;
   }
-  strategy_v = {batch_strategy_x,
-                batch_strategy_weight,
-                batch_strategy_antiquant_scale,
-                batch_strategy_antiquant_offset,
-                batch_strategy_quant_scale,
-                batch_strategy_quant_offset,
-                batch_strategy_bias};
+  Strategies strategy_v;
+  strategy_v.emplace_back(batch_strategy_x);
+  strategy_v.emplace_back(batch_strategy_weight);
+  for (size_t i = 2; i < inputs_shape_.size(); i++) {
+    Dimensions dims(inputs_shape_[i].size(), 1);
+    strategy_v.emplace_back(dims);
+  }
   return std::make_shared<Strategies>(strategy_v);
 }
 
