@@ -369,12 +369,7 @@ bool GraphKernelJsonGenerator::GetInputTensorValue(const AnfNodePtr &anf_node, s
   return false;
 }
 
-void GraphKernelJsonGenerator::SaveSymbolicShape(const AnfNodePtr &node, nlohmann::json *kernel_json) {
-  if (symbol_engine_ != nullptr) {
-    (*kernel_json)[kJsonKeySymbolicShape] = symbol_engine_->QuerySymbolicShape(node);
-    (void)symbol_engine_->QuerySymbolExpr(node, &symbol_calc_exprs_);
-  }
-}
+void GraphKernelJsonGenerator::SaveSymbolicShape(const AnfNodePtr &node, nlohmann::json *kernel_json) {}
 
 bool GraphKernelJsonGenerator::CreateInputDescJson(const AnfNodePtr &anf_node, const OpInfoPtr &op_info,
                                                    nlohmann::json *inputs_json) {
