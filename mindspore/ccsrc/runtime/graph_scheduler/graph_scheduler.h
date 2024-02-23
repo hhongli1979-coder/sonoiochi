@@ -261,8 +261,6 @@ class BACKEND_EXPORT GraphScheduler {
   std::shared_ptr<void> numa_handle_{};
 
   bool init_{false};
-
-  bool multi_pipeline_actors_spawned_{false};
 };
 }  // namespace runtime
 }  // namespace mindspore
