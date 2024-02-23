@@ -50,7 +50,7 @@ enum class ProfilerStage {
   kSyncStream,
 };
 
-enum class ProfilerModule { kDefault, kRuntime, kPynative, kKernel, kPython, kOther };
+enum class ProfilerModule { kDefault, kGraphExecutorPy, kRuntime, kPynative, kKernel, kPython, kOther };
 
 enum class ProfilerEvent {
   kDefault,
@@ -71,11 +71,13 @@ enum class ProfilerEvent {
   kMemoryFree,
   kCopyData,
   kStreamSync,
+  kWaitKernelsLaunchFinish,
 
   // Inner event is not counted in the total time.
   kKernelInferInner,
   kKernelInferDataSync,
   kKernelLaunchInner,
+  kBackendGraphRunInner,
 
   // PyNative Pipeline
   kPyNativeFrontendTask,
