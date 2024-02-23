@@ -67,6 +67,7 @@ const mindspore::HashSet<std::string> kMetaFuncGraphOp{
 static constexpr int kInputNum1 = 0;
 static constexpr int kInputNum2 = 1;
 static constexpr int kInputNum3 = 2;
+
 mindspore::HashMap<std::string, FuncGraphPtr> pass_grad_graph_;
 mindspore::HashMap<std::string, pipeline::ResourcePtr> jit_call_graph_compile_cache_;
 
