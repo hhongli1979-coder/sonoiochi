@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMON_SUBEXPRESSION_ELIMINATION_H_
-#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMON_SUBEXPRESSION_ELIMINATION_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADD_PARALLEL_GROUP_ID_ATTR_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADD_PARALLEL_GROUP_ID_ATTR_H_
 #include <string>
 #include "include/backend/visible.h"
 #include "include/backend/optimizer/pass.h"
@@ -30,4 +30,4 @@ class BACKEND_EXPORT AddParallelGroupIdAttr : public Pass {
 }  // namespace opt
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_COMMON_SUBEXPRESSION_ELIMINATION_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_ADD_PARALLEL_GROUP_ID_ATTR_H_

@@ -610,11 +610,11 @@ bool GraphReusingAction(const ResourcePtr &resource) {
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  const bool enable_ge = context->backend_policy() == "ge";
+  const bool force_no_inline = common::GetEnv("MS_FORCE_NO_INLINE") == "1";
   context->SetCellReuseLevel(CellReuseLevel::kNoCellReuse);
   if (cell_reused) {
     MS_LOG(INFO) << "Cell reuse(@lazy_inline) actually takes effect.";
-    const auto cell_reuse_level = enable_ge ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
+    const auto cell_reuse_level = force_no_inline ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     context->SetCellReuseLevel(cell_reuse_level);
   }
   return true;
@@ -1042,11 +1042,12 @@ bool AcceptableReturnValue(const CNodePtr &cnode, const AnfNodePtr &input0) {
 }
 
 bool HasIncorporateCallNode(const CNodePtr &cnode) {
+  static const bool force_no_inline = common::GetEnv("MS_FORCE_NO_INLINE") == "1";
   if (!IsValueNode<Primitive>(cnode->input(0))) {  // If cnode is a call node.
     auto input0 = cnode->input(0);
     if (IsPrimitiveCNode(input0, prim::kPrimSwitch) || IsPrimitiveCNode(input0, prim::kPrimSwitchLayer) ||
         IsValueNode<FuncGraph>(input0)) {
-      if (IsCellReuse(input0) && IsEnableRefMode()) {
+      if (IsCellReuse(input0) && IsEnableRefMode() && force_no_inline) {
         MS_LOG(INFO) << "Use cell reuse when enable ge mode: " << cnode->DebugString();
         return true;
       }

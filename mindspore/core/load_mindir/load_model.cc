@@ -2031,8 +2031,8 @@ bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &output_graph, const mi
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (output_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
-    const bool enable_ge = context->backend_policy() == "ge";
-    const auto cell_reuse_level = enable_ge ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
+    const bool force_no_inline = common::GetEnv("MS_FORCE_NO_INLINE") == "1";
+    const auto cell_reuse_level = force_no_inline ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     context->SetCellReuseLevel(cell_reuse_level);
   }
   return true;
