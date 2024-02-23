@@ -478,10 +478,10 @@ class AssignAdd(Primitive):
         >>> print(net.variable.asnumpy())
         [101]
     """
-    __mindspore_signature__ = (
-        sig.make_sig('ref', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
-        sig.make_sig('value', dtype=sig.sig_dtype.T)
-    )
+    # __mindspore_signature__ = (
+    #     sig.make_sig('ref', sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T),
+    #     sig.make_sig('value', dtype=sig.sig_dtype.T)
+    # )
 
     @prim_attr_register
     def __init__(self):
