@@ -48,8 +48,7 @@ class DataPrepareActor : public DebugAwareActor {
         real_strategy_(GraphExecutionStrategy::kPipeline),
         host_data_source_actor_(host_data_source_actor),
         host_tensor_queue_(host_tensor_queue),
-        first_step_(true),
-        exist_flatten_concat_(false) {}
+        value_node_prepared_(false) {}
   ~DataPrepareActor() override = default;
 
   // The process entry of data prepare.
@@ -144,8 +143,7 @@ class DataPrepareActor : public DebugAwareActor {
 
   // Record the address modified input nodes to refresh the ref node.
   std::set<AnfNode *> address_modified_input_nodes_;
-  bool first_step_;
-  bool exist_flatten_concat_;
+  bool value_node_prepared_;
 };  // namespace runtime
 
 using DataPrepareActorPtr = std::shared_ptr<DataPrepareActor>;
