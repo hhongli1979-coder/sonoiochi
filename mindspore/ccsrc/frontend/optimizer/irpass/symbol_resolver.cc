@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,31 @@
 namespace mindspore {
 namespace opt {
 namespace irpass {
+bool IsProperty(const AnfNodePtr &node, std::string attr_name) {
+  if (node->has_user_data("__property_object__")) {
+    py::object obj = *node->user_data<py::object>("__property_object__");
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    return (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, obj, py::str(attr_name)))
+      .cast<bool>();
+  }
+  return false;
+}
+
+AnfNodePtr ResolveGetAttrWithFunc(const AnfNodePtr &object_node, const AnfNodePtr &attr_node, const AnfNodePtr &node) {
+  auto func_value = GetValueNode<FuncGraphPtr>(object_node);
+  MS_EXCEPTION_IF_NULL(func_value);
+  auto python_obj = func_value->python_obj();
+  if (python_obj != nullptr) {
+    auto wrapper = dyn_cast_ptr<parse::PyObjectWrapper>(python_obj);
+    MS_EXCEPTION_IF_NULL(wrapper);
+    auto cls_obj = wrapper->obj();
+    if (py::isinstance<Cell>(cls_obj) || py::hasattr(cls_obj, PYTHON_MS_CLASS)) {
+      return parse::ResolveClassObjectWithAttr(cls_obj, attr_node, node);
+    }
+  }
+  return nullptr;
+}
+
 // {prim::kPrimGetAttr, object, attr}
 // {prim::kPrimSetAttr, object, attr, assigned}
 // {prim::kPrimResolve, namespace, symbol}
@@ -44,6 +69,16 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     auto attr_node = attr.GetNode(node);
     MS_LOG(DEBUG) << "Handle getattr, object_node: " << object_node->DebugString()
                   << ", attr_node: " << attr_node->DebugString();
+    std::string attr_name;
+    if (attr_node->isa<ValueNode>()) {
+      auto value_node = GetValueNode(attr_node);
+      const auto &item_str = value_node->cast_ptr<StringImm>();
+      MS_EXCEPTION_IF_NULL(item_str);
+      attr_name = item_str->value();
+      if (IsProperty(node, attr_name)) {
+        return nullptr;
+      }
+    }
     // {prim::kPrimGetAttr, {getitem, {prim::kPrimResolve, namespace, symbol}, index}, attr}
     // {prim::kPrimGetAttr, {getitem, {prim::kPrimGetAttr, ResolveNode, member}, index}, attr}
     if (parse::IsGetItemCNode(object_node)) {
@@ -70,18 +105,7 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     // Handle premature converted Cell or MsClass object.
     // {prim::kPrimGetAttr, ValueNode<FuncGraph>(), attr}
     if (IsValueNode<FuncGraph>(object_node)) {
-      auto func_value = GetValueNode<FuncGraphPtr>(object_node);
-      MS_EXCEPTION_IF_NULL(func_value);
-      auto python_obj = func_value->python_obj();
-      if (python_obj != nullptr) {
-        auto wrapper = dyn_cast_ptr<parse::PyObjectWrapper>(python_obj);
-        MS_EXCEPTION_IF_NULL(wrapper);
-        auto cls_obj = wrapper->obj();
-        if (py::isinstance<Cell>(cls_obj) || py::hasattr(cls_obj, PYTHON_MS_CLASS)) {
-          return parse::ResolveClassObjectWithAttr(cls_obj, attr_node, node);
-        }
-      }
-      return nullptr;
+      return ResolveGetAttrWithFunc(object_node, attr_node, node);
     }
     // {prim::kPrimGetAttr, MsClassObject, attr}
     if (IsValueNode<parse::MsClassObject>(object_node)) {
@@ -117,6 +141,10 @@ AnfNodePtr Resolver::operator()(const OptimizerPtr &optimizer, const AnfNodePtr 
     auto name_space = GetValueNode<parse::NameSpacePtr>(ns_node.GetNode(node));
     auto symbol = GetValueNode<parse::SymbolPtr>(sym_node.GetNode(node));
     auto manager = optimizer->manager();
+    std::string attr_name = symbol->ToString();
+    if (IsProperty(node, attr_name)) {
+      return nullptr;
+    }
     auto res = parse::ResolveSymbol(manager, name_space, symbol, node);
     MS_LOG(DEBUG) << "Finish ResolveSymbol, namespace: " << name_space->ToString() << ", symbol: " << symbol->ToString()
                   << ", result: " << (res != nullptr ? res->ToString() : "null");
