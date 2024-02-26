@@ -2252,8 +2252,8 @@ REG_BPROP_BUILDER("EmbeddingTableFindAndInit").SetBody(BODYFUNC(ib) {
                                                            embedding_dim, backward_float_params, backward_bool_params),
                                            std::make_pair(_embedding_dim, _max_key_num), prim_name);
 
-  return {dx,
-          ib->Mul(dx, keys),
+  return {ib->OutZeros(table_id),
+          ib->Mul(dx, ib->OutZeros(keys)),
           ib->OutZeros(max_grad_norm),
           ib->OutZeros(embedding_dim),
           ib->OutZeros(value_total_len),
@@ -2320,8 +2320,8 @@ REG_BPROP_BUILDER("FakeRemoteLookupUniqued").SetBody(BODYFUNC(ib) {
                                                            embedding_dim, backward_float_params, backward_bool_params),
                                            std::make_pair(_embedding_dim, _max_key_num), prim_name);
 
-  return {dx,
-          ib->Mul(dx, keys),
+  return {ib->OutZeros(table_id),
+          ib->Mul(dx, ib->OutZeros(keys)),
           ib->OutZeros(actual_keys_num),
           ib->OutZeros(unique_indices),
           ib->OutZeros(key_count),

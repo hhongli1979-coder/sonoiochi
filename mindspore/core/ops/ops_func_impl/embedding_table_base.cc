@@ -27,6 +27,12 @@ namespace mindspore::ops {
 namespace {
 void CommonCheckShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   CheckTensorScalarRank(primitive, input_args[1], "ps_id");
+  const auto &table_id_shape = input_args[2]->GetShape()->GetShapeVector();
+  if (MS_LIKELY(!IsDynamicRank(table_id_shape))) {
+    MS_CHECK_VALUE(table_id_shape.size() == 1,
+                   CheckAndConvertUtils::FormatCheckIntegerMsg("rank of table_id", SizeToLong(table_id_shape.size()),
+                                                               kEqual, 1, primitive));
+  }
 }
 
 void CommonCheckType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
