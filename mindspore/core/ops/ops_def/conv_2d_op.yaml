@@ -5,6 +5,8 @@ conv_2d:
       dtype: tensor
     weight:
       dtype: tensor
+    bias:
+      dtype: tensor
     out_channel:
       dtype: int
       prim_init: True
@@ -54,3 +56,8 @@ conv_2d:
     disable: False
   class:
     name: Conv2D
+  dispatch:
+    enable: True
+    Ascend: Conv2DAscend
+    CPU: Conv2DCPU
+    GPU: Conv2DGPU

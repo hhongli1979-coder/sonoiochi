@@ -70,6 +70,33 @@ REG_FALLBACK_BUILDER("SiLUGrad").SetBody(BODYFUNC(ib) {
   return {ib->Add(dx, bc_dy)};
 });
 
+REG_FALLBACK_BUILDER("Conv2D").SetBody(BODYFUNC(ib) {
+  auto x_tensor = ib->GetInput(kIndex0);
+  auto weight_tensor = ib->GetInput(kIndex1);
+  auto out_channel = ib->GetInput(kIndex2);
+  auto kernel_size = ib->GetInput(kIndex3);
+  auto mode = ib->GetInput(kIndex4);
+  auto pad_mode = ib->GetInput(kIndex5);
+  auto pad = ib->GetInput(kIndex6);
+  auto stride = ib->GetInput(kIndex7);
+  auto dilation = ib->GetInput(kIndex8);
+  auto group = ib->GetInput(kIndex9);
+  auto data_format = ib->GetInput(kIndex10);
+  auto bias_tensor = ib->GetInput(kIndex11);
+
+  auto bias_tensor_value = bias_tensor->BuildValue();
+  if (bias_tensor_value->isa<None>()) {
+    // Bias is none, just exec conv2d
+    return {ib->Emit("Conv2D", {x_tensor, weight_tensor, out_channel, kernel_size, mode, pad_mode, pad, stride,
+                                dilation, group, data_format})};
+  } else {
+    // Bias is not none, need to exec bias_add after conv2d
+    auto conv2d_out = ib->Emit("Conv2D", {x_tensor, weight_tensor, out_channel, kernel_size, mode, pad_mode, pad,
+                                          stride, dilation, group, data_format});
+    return {ib->Emit("BiasAdd", {conv2d_out, bias_tensor}, {{"data_format", data_format->BuildValue()}})};
+  }
+});
+
 REG_FALLBACK_BUILDER("Baddbmm").SetBody(BODYFUNC(ib) {
   // baddbmm equation: output = beta * input + alpha * matmul(batch1, batch2)
   auto input = ib->GetInput(kIndex0);

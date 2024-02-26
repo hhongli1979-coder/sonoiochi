@@ -93,6 +93,8 @@ conv_2d:
                 group convolution. Default: ``1`` .
             data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
                 Default: ``"NCHW"``. (NHWC is only supported in GPU now.)
+            bias (Tensor, optional): Bias Tensor with shape :math:`(C_{out})`.
+                When bias is ``None`` , zeros will be used. Default: ``None`` .
 
         Outputs:
             Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`
@@ -103,6 +105,8 @@ conv_2d:
         Raises:
             TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
             TypeError: If `out_channel` or `group` is not an int.
+            TypeError: If `bias` is not a Tensor.
+            ValueError: If  the shape of `bias` is not :math:`C_{out}` .
             ValueError: If `kernel_size`, `stride` or `dilation` is less than 1.
             ValueError: If `pad_mode` is not one of ``'same'``, ``'valid'`` or ``'pad'``.
             ValueError: If `pad` is a tuple whose length is not equal to 4.
