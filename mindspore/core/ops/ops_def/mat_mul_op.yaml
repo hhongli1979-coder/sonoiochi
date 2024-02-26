@@ -1,0 +1,19 @@
+mat_mul:
+    args:
+        a:
+            dtype: tensor
+        b:
+            dtype: tensor
+        transpose_a:
+            dtype: bool
+            default: False
+            prim_init: True
+        transpose_b:
+            dtype: bool
+            default: False
+            prim_init: True
+    returns:
+        output:
+            dtype: tensor
+    function:
+        disable: True

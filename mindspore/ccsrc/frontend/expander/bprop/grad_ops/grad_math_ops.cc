@@ -424,16 +424,24 @@ class DiagonalShapeCalc : public ShapeCalcFunctor {
 REG_FUNCTOR("ShapeCalc_Diagonal", DiagonalShapeCalc);
 
 REG_BPROP_BUILDERS_BEGIN(GradMathOps)
-REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
-  auto ta = ib->GetAttr<bool>("transpose_a");
-  auto tb = ib->GetAttr<bool>("transpose_b");
+REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto ta_value = ib->GetInput(kIndex2)->BuildValue();
+  auto tb_value = ib->GetInput(kIndex3)->BuildValue();
+  auto ta_opt = mindspore::ops::GetScalarValue<bool>(ta_value);
+  auto tb_opt = mindspore::ops::GetScalarValue<bool>(tb_value);
+
+  if (!ta_opt.has_value() || !tb_opt.has_value()) {
+    MS_LOG_EXCEPTION << "For MatMul, got invalid 'transpose_a' or 'transpose_b'.";
+  }
+  auto ta = ta_opt.value();
+  auto tb = tb_opt.value();
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
 
   auto x_type = ib->GetDtype(x);
   auto w_type = ib->GetDtype(w);
 
-  auto dout = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
   NodePtr dx;
   NodePtr dw;
 
@@ -2199,12 +2207,20 @@ REG_BPROP_BUILDER("Einsum").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
-  auto ta = GetValue<bool>(ib->GetAttr("transpose_a"));
-  auto tb = GetValue<bool>(ib->GetAttr("transpose_b"));
+REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
+  auto ta_value = ib->GetInput(kIndex2)->BuildValue();
+  auto tb_value = ib->GetInput(kIndex3)->BuildValue();
+  auto ta_opt = mindspore::ops::GetScalarValue<bool>(ta_value);
+  auto tb_opt = mindspore::ops::GetScalarValue<bool>(tb_value);
+
+  if (!ta_opt.has_value() || !tb_opt.has_value()) {
+    MS_LOG_EXCEPTION << "For BatchMatMul, got invalid 'transpose_a' or 'transpose_b'.";
+  }
+  auto ta = ta_opt.value();
+  auto tb = tb_opt.value();
+  auto dout = ib->GetInput(kIndex5);
 
   NodePtr dx;
   if (ta) {
