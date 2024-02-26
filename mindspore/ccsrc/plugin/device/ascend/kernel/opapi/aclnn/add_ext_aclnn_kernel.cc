@@ -23,9 +23,10 @@ namespace kernel {
 void AddExtAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
   if (inputs.size() == 2) {
-    MAKE_SCALAR(1, inputs[0]->dtype_id(), alpha_);
+    alpha_ = transform::MakeScalar(1, inputs[0]->dtype_id());
   } else {
-    alpha_ = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex2]);
+    ScalarPtr alpha = transform::ConvertKernelTensor<ScalarPtr>(inputs[kIndex2]);
+    alpha_ = transform::ConvertType(alpha);
   }
   GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], alpha_, outputs[kIndex0]);
 }
