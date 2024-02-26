@@ -17,9 +17,14 @@
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace expander {
+namespace {
+const std::set<TypeId> kIntergralSet = {kNumberTypeBool,  kNumberTypeUInt8, kNumberTypeInt8,
+                                        kNumberTypeInt16, kNumberTypeInt32};
+}  // namespace
 REG_FALLBACK_BUILDER("AddExt").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
@@ -34,6 +39,94 @@ REG_FALLBACK_BUILDER("SubExt").SetBody(BODYFUNC(ib) {
   auto alpha = ib->GetInput(kIndex2);
   auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha, x->dtype()), y->dtype());
   return {x - y * alpha_tensor};
+});
+
+REG_FALLBACK_BUILDER("MeanExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto dtype = ib->GetInput(kIndex3);
+
+  MS_LOG(DEBUG) << "Fallback Expander 'MeanExt' start";
+
+  if (!dtype->abstract()->BuildType()->isa<TypeNone>()) {
+    auto dtype_opt = ops::GetScalarValue<int64_t>(dtype->BuildValue());
+    if (!dtype_opt.has_value()) {
+      MS_LOG(EXCEPTION) << "For 'MeanExt', dtype must have vaild value.";
+    }
+    input = ib->Cast(input, TypeIdToType(static_cast<TypeId>(dtype_opt.value())));
+  }
+
+  // ReduceAxisUpdate will expand axis if axis is empty or None when device_target is ascend
+  if (axis->abstract()->BuildType()->isa<TypeNone>()) {
+    axis = ib->Value<std::vector<int64_t>>({});
+  }
+
+  auto out = ib->Emit("ReduceMean", {input, axis, keep_dims});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("SumExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto dtype = ib->GetInput(kIndex3);
+
+  MS_LOG(DEBUG) << "Fallback Expander 'SumExt' start";
+
+  if (dtype->abstract()->BuildType()->isa<TypeNone>()) {
+    auto input_type = input->dtype()->type_id();
+    if (kIntergralSet.find(input_type) != kIntergralSet.end()) {
+      input = ib->Cast(input, kInt64);
+    }
+  } else {
+    auto dtype_opt = ops::GetScalarValue<int64_t>(dtype->BuildValue());
+    if (!dtype_opt.has_value()) {
+      MS_LOG(EXCEPTION) << "For 'SumExt', dtype must have vaild value.";
+    }
+    input = ib->Cast(input, TypeIdToType(static_cast<TypeId>(dtype_opt.value())));
+  }
+
+  // ReduceAxisUpdate will expand axis if axis is empty or None when device_target is ascend
+  if (axis->abstract()->BuildType()->isa<TypeNone>()) {
+    axis = ib->Value<std::vector<int64_t>>({});
+  }
+
+  auto out = ib->Emit("ReduceSum", {input, axis, keep_dims, ib->Value<bool>(false)});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ProdExt").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto axis = ib->GetInput(kIndex1);
+  auto keep_dims = ib->GetInput(kIndex2);
+  auto dtype = ib->GetInput(kIndex3);
+
+  MS_LOG(DEBUG) << "Fallback Expander 'ProdExt' start";
+
+  if (dtype->abstract()->BuildType()->isa<TypeNone>()) {
+    auto input_type = input->dtype()->type_id();
+    if (kIntergralSet.find(input_type) != kIntergralSet.end()) {
+      input = ib->Cast(input, kInt64);
+    }
+  } else {
+    auto dtype_opt = ops::GetScalarValue<int64_t>(dtype->BuildValue());
+    if (!dtype_opt.has_value()) {
+      MS_LOG(EXCEPTION) << "For 'ProdExt', dtype must have vaild value.";
+    }
+    input = ib->Cast(input, TypeIdToType(static_cast<TypeId>(dtype_opt.value())));
+  }
+
+  const auto axis_abs = axis->abstract();
+  // ReduceAxisUpdate will expand axis if axis is empty or None when device_target is ascend
+  if (axis_abs->BuildType()->isa<TypeNone>()) {
+    axis = ib->Value<std::vector<int64_t>>({});
+  } else if (axis_abs->isa<abstract::AbstractScalar>()) {
+    axis = ib->MakeTuple({axis});
+  }
+
+  auto out = ib->Emit("ReduceProd", {input, axis, keep_dims});
+  return {out};
 });
 }  // namespace expander
 }  // namespace mindspore
