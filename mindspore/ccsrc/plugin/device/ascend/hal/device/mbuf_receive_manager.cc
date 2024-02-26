@@ -35,7 +35,7 @@ constexpr std::chrono::milliseconds stop_time_out{100};
 
 MbufDataHandler::MbufDataHandler(MbufFuncType func, uint32_t device_id, string channel_name, size_t capacity,
                                  int32_t timeout)
-  : func_(func), device_id_(device_id), channel_name_(channel_name), capacity_(capacity), timeout_(timeout) {
+    : func_(func), device_id_(device_id), channel_name_(channel_name), capacity_(capacity), timeout_(timeout) {
   MS_LOG(INFO) << "Channel " << channel_name_ << " begins the construction process.";
   acl_handle_ = acltdtCreateChannelWithCapacity(device_id_, channel_name_.c_str(), capacity_);
   if (acl_handle_ == nullptr) {
