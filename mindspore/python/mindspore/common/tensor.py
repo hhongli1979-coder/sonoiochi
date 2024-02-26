@@ -1102,6 +1102,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns:
             Int, the stride of tensor.
 
+        Raises:
+            TypeError: If `dim` is not an int.
+
         Examples:
             >>> import mindspore as ms
             >>> x = ms.Tensor([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]], dtype=ms.float32)
