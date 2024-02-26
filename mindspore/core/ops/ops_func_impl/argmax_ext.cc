@@ -36,21 +36,28 @@ BaseShapePtr ArgMaxExtFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto keepdim_value = keepdim.value();
 
   int64_t axis = 0;
-  ShapeVector output_shape = x_shape_vec;
-  if (!input_args[kInputIndex1]->isa<abstract::AbstractNone>()) {
-    auto axis_value = input_args[kInputIndex1]->GetValue();
-    auto axis_value_scalar = GetScalarValue<int64_t>(axis_value);
-    axis = axis_value_scalar.value();
-    auto x_rank = SizeToLong(x_shape_vec.size());
-    MS_CHECK_VALUE(axis >= -x_rank && axis < x_rank, CheckAndConvertUtils::FormatCheckInRangeMsg(
-                                                       "axis", axis, kIncludeLeft, {-x_rank, x_rank}, primitive));
-    axis = axis < 0 ? axis + x_rank : axis;
-    output_shape = x_shape_vec;
-  }
-  if (keepdim_value) {
-    output_shape[axis] = 1;
+  ShapeVector output_shape;
+  if (!input_args[kInputIndex1]->GetType()->isa<TypeNone>()) {
+    auto axis_value_scalar = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
+    if (axis_value_scalar.has_value()) {
+      axis = axis_value_scalar.value();
+      auto x_rank = SizeToLong(x_shape_vec.size());
+      MS_CHECK_VALUE(axis >= -x_rank && axis < x_rank, CheckAndConvertUtils::FormatCheckInRangeMsg(
+                                                         "axis", axis, kIncludeLeft, {-x_rank, x_rank}, primitive));
+      axis = axis < 0 ? axis + x_rank : axis;
+      output_shape = x_shape_vec;
+      if (keepdim_value) {
+        output_shape[axis] = 1;
+      } else {
+        output_shape.erase(output_shape.cbegin() + axis);
+      }
+    } else {
+      auto output_rank = x_shape_vec.size() - 1;
+      output_shape.assign(output_rank, abstract::Shape::kShapeDimAny);
+    }
   } else {
-    output_shape.erase(output_shape.cbegin() + axis);
+    auto output_rank = x_shape_vec.size() - 1;
+    output_shape.assign(output_rank, abstract::Shape::kShapeDimAny);
   }
   return std::make_shared<abstract::TensorShape>(output_shape);
 }
