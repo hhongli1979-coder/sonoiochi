@@ -192,32 +192,32 @@ class ExtractImagePatchesShapeCalc : public ShapeCalcFunctor {
 REG_FUNCTOR("ShapeCalc_ExtractImagePatches", ExtractImagePatchesShapeCalc);
 
 REG_BPROP_BUILDERS_BEGIN(GradNnOps)
-REG_BPROP_BUILDER("Conv2D").SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Conv2D").SetUnusedInputs({i10}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex11);
+  auto dout = ib->GetInput(kIndex12);
   auto x_shape = ib->Shape(x);
   auto w_shape = ib->Shape(w);
 
-  auto out_channel_value = ib->GetInput(kIndex2)->BuildValue();
-  auto kernel_size_value = ib->GetInput(kIndex3)->BuildValue();
-  auto mode_value = ib->GetInput(kIndex4)->BuildValue();
-  auto pad_mode_value = ib->GetInput(kIndex5)->BuildValue();
-  auto pad_value = ib->GetInput(kIndex6)->BuildValue();
-  auto stride_value = ib->GetInput(kIndex7)->BuildValue();
-  auto dilation_value = ib->GetInput(kIndex8)->BuildValue();
-  auto group_value = ib->GetInput(kIndex9)->BuildValue();
-  auto data_format_value = ib->GetInput(kIndex10)->BuildValue();
+  auto out_channel_value = ib->GetInput(kIndex2);
+  auto kernel_size_value = ib->GetInput(kIndex3);
+  auto mode_value = ib->GetInput(kIndex4);
+  auto pad_mode_value = ib->GetInput(kIndex5);
+  auto pad_value = ib->GetInput(kIndex6);
+  auto stride_value = ib->GetInput(kIndex7);
+  auto dilation_value = ib->GetInput(kIndex8);
+  auto group_value = ib->GetInput(kIndex9);
+  auto data_format_value = ib->GetInput(kIndex10);
 
-  auto out_channel_opt = ops::GetScalarValue<int64_t>(out_channel_value);
-  auto kernel_size_opt = ops::GetArrayValue<int64_t>(kernel_size_value);
-  auto mode_opt = ops::GetScalarValue<int64_t>(mode_value);
-  auto pad_mode_opt = ops::GetScalarValue<int64_t>(pad_mode_value);
-  auto pad_opt = ops::GetArrayValue<int64_t>(pad_value);
-  auto stride_opt = ops::GetArrayValue<int64_t>(stride_value);
-  auto dilation_opt = ops::GetArrayValue<int64_t>(dilation_value);
-  auto group_opt = ops::GetScalarValue<int64_t>(group_value);
-  auto data_format_opt = ops::GetScalarValue<int64_t>(data_format_value);
+  auto out_channel_opt = ops::GetScalarValue<int64_t>(out_channel_value->BuildValue());
+  auto kernel_size_opt = ops::GetArrayValue<int64_t>(kernel_size_value->BuildValue());
+  auto mode_opt = ops::GetScalarValue<int64_t>(mode_value->BuildValue());
+  auto pad_mode_opt = ops::GetScalarValue<int64_t>(pad_mode_value->BuildValue());
+  auto pad_opt = ops::GetArrayValue<int64_t>(pad_value->BuildValue());
+  auto stride_opt = ops::GetArrayValue<int64_t>(stride_value->BuildValue());
+  auto dilation_opt = ops::GetArrayValue<int64_t>(dilation_value->BuildValue());
+  auto group_opt = ops::GetScalarValue<int64_t>(group_value->BuildValue());
+  auto data_format_opt = ops::GetScalarValue<int64_t>(data_format_value->BuildValue());
   if (!out_channel_opt.has_value() || !out_channel_opt.has_value() || !kernel_size_opt.has_value() ||
       !mode_opt.has_value() || !pad_mode_opt.has_value() || !pad_opt.has_value() || !stride_opt.has_value() ||
       !dilation_opt.has_value() || !group_opt.has_value() || !data_format_opt.has_value()) {
@@ -288,7 +288,17 @@ REG_BPROP_BUILDER("Conv2D").SetBody(BODYFUNC(ib) {
                           {"pad", MakeValue(pad)},
                           {"pad_list", ib->GetAttr("pad_list")}})
               : ib->OutZeros(w);
-  return {dx, dw};
+  return {dx,
+          dw,
+          ib->OutZeros(out_channel_value),
+          ib->OutZeros(kernel_size_value),
+          ib->OutZeros(mode_value),
+          ib->OutZeros(pad_mode_value),
+          ib->OutZeros(pad_value),
+          ib->OutZeros(stride_value),
+          ib->OutZeros(dilation_value),
+          ib->OutZeros(group_value),
+          ib->OutZeros(data_format_value)};
 });
 
 REG_BPROP_BUILDER("Convolution").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {

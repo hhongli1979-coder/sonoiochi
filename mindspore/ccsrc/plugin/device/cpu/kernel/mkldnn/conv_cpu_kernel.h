@@ -37,10 +37,8 @@ class ConvCpuKernelMod : public MKLCpuKernelMod {
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs) override;
 
-  std::vector<KernelAttr> GetOpSupport() override;
-
  private:
-  mindspore::Format format_;
+  std::string format_;
   mindspore::PadMode pad_mode_;
   int64_t group_;
 };

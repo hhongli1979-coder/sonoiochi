@@ -18,7 +18,6 @@ import math
 from mindspore.ops.primitive import prim_attr_register, PrimitiveWithInfer
 from mindspore.common import dtype as mstype
 from mindspore import _checkparam as validator
-from mindspore.ops.operations.nn_ops import _check_positive_int_or_tuple
 
 __all__ = ["CusBatchMatMul",
            "CusCholeskyTrsm",
@@ -476,11 +475,11 @@ class ThorIm2Col(PrimitiveWithInfer):
                  dilation=1):
         """Initialize ThorIm2Col"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.kernel_size = validator._check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.add_prim_attr('kernel_size', self.kernel_size)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.stride = validator._check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('stride', self.stride)
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = validator._check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         validator.check_value_type('pad', pad, (int,), self.name)
         self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)

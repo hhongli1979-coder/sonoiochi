@@ -75,22 +75,22 @@ void SetConv2dPadList(const PrimitivePtr &primitive, const std::vector<int64_t> 
   auto dilation =
     CheckAndConvertUtils::CheckIntOrTupleInt("attribute[dilation]", primitive->GetAttr(kDilation), prim_name);
 
-  auto attr_pad_list_prt = primitive->GetAttr(kPadList);
-  MS_EXCEPTION_IF_NULL(attr_pad_list_prt);
+  auto attr_pad_list_ptr = primitive->GetAttr(kPadList);
+  MS_EXCEPTION_IF_NULL(attr_pad_list_ptr);
   int64_t pad_mode_value;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode_value, true);
   PadMode pad_mode{pad_mode_value};
 
   ShapeVector pad_list(kCon2dPadSize, Shape::kShapeDimAny);
-  auto is_valid_pad_attr = [&attr_pad_list_prt]() -> bool {
-    if (attr_pad_list_prt->isa<None>()) {
+  auto is_valid_pad_attr = [&attr_pad_list_ptr]() -> bool {
+    if (attr_pad_list_ptr->isa<None>()) {
       return false;
     }
-    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_ptr);
     return std::all_of(attr_pad_list.begin(), attr_pad_list.end(), [](int64_t val) { return val >= 0; });
   };
   if (is_valid_pad_attr()) {
-    pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    pad_list = GetValue<ShapeVector>(attr_pad_list_ptr);
   } else if (pad_mode == VALID) {
     pad_list.assign(pad_list.size(), 0);
   } else if (pad_mode == SAME) {

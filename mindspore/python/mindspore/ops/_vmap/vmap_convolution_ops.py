@@ -26,12 +26,32 @@ from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.primitive import Primitive
 from mindspore.ops._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, \
     _raise_value_error, _vmap_update_prim_attr, _vmap_clone_prim
+from mindspore._c_expression import FormatEnum as Format
 
 
 @vmap_rules_getters.register(P.Conv2D)
+def get_conv2d_vmap_rule(prim, axis_size):
+    """Vmap rule for `Conv2D` operations."""
+    if isinstance(prim, str):
+        prim = Primitive(prim)
+
+    def vmap_rule(input_bdim, weight_bdim, out_channel_bdim, kernel_size_bdim, mode_bdim, \
+                  pad_mode_bdim, pad_bdim, stride_bdim, dilation_bdim, group_bdim, data_format_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, weight_bdim, out_channel_bdim,\
+                                                      kernel_size_bdim, mode_bdim, pad_mode_bdim, pad_bdim, \
+                                                      stride_bdim, dilation_bdim, group_bdim, data_format_bdim)
+        if is_all_none:
+            return result
+        return _conv2d_vmap_rule(prim, axis_size, input_bdim, weight_bdim, out_channel_bdim, kernel_size_bdim, \
+                                 mode_bdim, pad_mode_bdim, pad_bdim, stride_bdim, dilation_bdim, group_bdim, \
+                                 data_format_bdim)
+
+    return vmap_rule
+
+
 @vmap_rules_getters.register(P.Conv3D)
-def get_conv_vmap_rule(prim, axis_size):
-    """Vmap rule for `Conv2D` and `Conv3D` operations."""
+def get_conv3d_vmap_rule(prim, axis_size):
+    """Vmap rule for `Conv3D` operations."""
     if isinstance(prim, str):
         prim = Primitive(prim)
 
@@ -42,10 +62,9 @@ def get_conv_vmap_rule(prim, axis_size):
         is_all_none, result = vmap_general_preprocess(prim, input_bdim, weight_bdim)
         if is_all_none:
             return result
-        return _conv_vmap_rule(new_prim, axis_size, input_bdim, weight_bdim, attr_list)
+        return _conv3d_vmap_rule(new_prim, axis_size, input_bdim, weight_bdim, attr_list)
 
     return vmap_rule
-
 
 @vmap_rules_getters.register(P.Conv2DTranspose)
 @vmap_rules_getters.register(P.Conv2DBackpropInput)
@@ -220,8 +239,86 @@ def _get_channel_index(data_format, prim_name):
     return index
 
 
-def _conv_vmap_rule(prim, batch_size, input_bdim, weight_bdim, attr_list):
-    """Vmap rule for Convolution operations, such as `Conv2D` and `Conv3D`."""
+@constexpr
+def _get_channel_index_by_format(data_format, prim_name):
+    """Get channel index by data_format, only supports NHWC/NCHW/NCDHW now."""
+    index = 0
+    if data_format == Format.NHWC:
+        index = 3
+    elif data_format in (Format.NCHW, Format.NCDHW):
+        index = 1
+    else:
+        _raise_value_error("'data_format' in {} should be NHWC/NCHW/NCDHW, "
+                           "but got {}.".format(prim_name, data_format))
+    return index
+
+
+def _conv2d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, out_channel_bdim, kernel_size_bdim, \
+                      mode_bdim, pad_mode_bdim, pad_bdim, stride_bdim, dilation_bdim, group_bdim, data_format_bdim):
+    """Vmap rule for Convolution operations, such as `Conv2D`."""
+    input_x, x_dim = input_bdim
+    weight, w_dim = weight_bdim
+    prim_name = "Conv2D"
+    out_channel, _ = out_channel_bdim
+    kernel_size, _ = kernel_size_bdim
+    mode, _ = mode_bdim
+    pad_mode, _ = pad_mode_bdim
+    pad, _ = pad_bdim
+    stride, _ = stride_bdim
+    dilation, _ = dilation_bdim
+    groups, _ = group_bdim
+    data_format, _ = data_format_bdim
+    c_axis = _get_channel_index_by_format(data_format, prim_name)
+
+    def _get_output_for_x_w_vmap():
+        new_input, _ = _reshape_merge_dims(x_dim, c_axis, input_x)
+        new_weight, new_w_shape = _reshape_merge_dims(w_dim, 0, weight)
+
+        group = groups * batch_size
+        out = prim(new_input, new_weight, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
+                   dilation, group, data_format)
+        out = _reshape_expand_dims(c_axis, batch_size, out, prim_name)
+        return out, c_axis
+
+    def _get_output_for_x_vmap():
+        new_input, _ = _reshape_merge_dims(x_dim, 0, input_x)
+        out = prim(new_input, weight, out_channel, kernel_size, mode, pad_mode, pad, stride, \
+                   dilation, groups, data_format)
+        out = _reshape_expand_dims(0, batch_size, out, prim_name)
+        return out, 0
+
+    def _get_output_for_w_vmap():
+        if groups > 1:
+            expand_dim, merge_dim = _get_reshape_src_dim(w_dim, 0)
+            new_weight = _reshape_expand_dims(expand_dim, groups, weight, prim_name)
+            new_weight, _ = _reshape_merge_dims(merge_dim, 1, new_weight)
+            new_weight, new_w_shape = _reshape_merge_dims(0, 0, new_weight)
+
+            out = prim(input_x, new_weight, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
+                       dilation, groups, data_format)
+
+            out = _reshape_expand_dims(c_axis, groups, out, prim_name)
+            out = _reshape_expand_dims(c_axis + 1, batch_size, out, prim_name)
+            out, _ = _reshape_merge_dims(c_axis, c_axis + 1, out)
+            return out, c_axis
+
+        new_weight, new_w_shape = _reshape_merge_dims(w_dim, 0, weight)
+        out = prim(input_x, new_weight, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
+                   dilation, groups, data_format)
+        out = _reshape_expand_dims(c_axis, batch_size, out, prim_name)
+        return out, c_axis
+
+    if x_dim is not None and w_dim is not None:
+        output = _get_output_for_x_w_vmap()
+    elif x_dim is not None:
+        output = _get_output_for_x_vmap()
+    else:
+        output = _get_output_for_w_vmap()
+    return output
+
+
+def _conv3d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, attr_list):
+    """Vmap rule for Convolution operations, such as `Conv3D`."""
     input_x, x_dim = input_bdim
     weight, w_dim = weight_bdim
     prim_name = attr_list[0]

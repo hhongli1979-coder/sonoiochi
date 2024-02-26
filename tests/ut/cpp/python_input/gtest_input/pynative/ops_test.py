@@ -82,11 +82,11 @@ def conv2d(x, weight, bias=None, stride=1, pad=0, dilation=1):
 def vm_impl_conv2d(self):
     """Generate vm_impl function for Conv2D"""
 
-    def vm_impl(x, w):
+    def vm_impl(x, w, out_channel, kernel_size, mode, pad_mode, pad, stride, dilation, group, data_format):
         x = x.asnumpy()
         weight = w.asnumpy()
         bias = None
-        out = conv2d(x, weight, bias, self.stride, self.pad, self.dilation)
+        out = conv2d(x, weight, bias, stride, pad, dilation)
         return Tensor(out)
 
     return vm_impl

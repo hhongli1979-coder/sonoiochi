@@ -1306,6 +1306,41 @@ def _check_data_type_valid(data, valid_type):
     return False
 
 
+def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False,
+                                 ret_four=False, strict_positive=True):
+    """
+    Checks whether an argument is a positive int or tuple with 2 or 4(when allow_four is True) positive int elements.
+    """
+
+    def _raise_message():
+        raise ValueError(f"For '{prim_name}' attr '{arg_name}' must be an positive int number or a tuple of two "
+                         f"{'or four ' if allow_four else ''}positive int numbers, but got {arg_value}")
+
+    def _get_return_value():
+        if isinstance(arg_value, int):
+            ret = (1, 1, arg_value, arg_value) if ret_four else (arg_value, arg_value)
+        elif len(arg_value) == 2:
+            ret = (1, 1, arg_value[0], arg_value[1]) if ret_four else arg_value
+        elif len(arg_value) == 4:
+            if not allow_four:
+                _raise_message()
+            ret = arg_value if ret_four else (arg_value[2], arg_value[3])
+        else:
+            _raise_message()
+        return ret
+
+    check_value_type(arg_name, arg_value, (int, tuple), prim_name)
+    ret_value = _get_return_value()
+    for item in ret_value:
+        if isinstance(item, int) and not isinstance(item, bool):
+            if item > 0:
+                continue
+            if not strict_positive and item == 0:
+                continue
+        _raise_message()
+    return ret_value
+
+
 def check_input_data(*data, data_class):
     """Input data check."""
     for item in data:

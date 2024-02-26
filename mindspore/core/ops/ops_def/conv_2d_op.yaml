@@ -49,8 +49,9 @@ conv_2d:
   returns:
     output:
       dtype: tensor
-  function:
-    name: conv2d
-    disable: False
   class:
-    name: Conv2D
+      name: Conv2D
+  function:
+      disable: True
+  dispatch:
+    enable: True

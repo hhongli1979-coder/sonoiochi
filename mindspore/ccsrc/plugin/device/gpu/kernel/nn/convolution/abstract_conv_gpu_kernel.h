@@ -184,6 +184,74 @@ static bool InitialAttributes(const PrimitivePtr &prim, ConvolutionArgs *conv_ar
   return true;
 }
 
+static bool InitialConvFwdInfo(const PrimitivePtr &prim, ConvolutionArgs *conv_args,
+                               const std::vector<KernelTensor *> &inputs) {
+  MS_EXCEPTION_IF_NULL(prim);
+  auto kernel_name_ = prim->name();
+
+  auto out_channel = static_cast<int>(inputs[kIndex2]->GetValueWithCheck<int64_t>());
+  auto group = static_cast<int>(inputs[kIndex9]->GetValueWithCheck<int64_t>());
+  auto pad_mode = inputs[kIndex5]->GetValueWithCheck<std::string>();
+
+  auto data_type = inputs[0]->dtype_id();
+  auto data_format_attr =
+    mindspore::FormatEnumToString(static_cast<mindspore::Format>(inputs[kIndex10]->GetValueWithCheck<int64_t>()));
+  auto data_format = mindspore::FormatEnumToString(inputs[0]->format());
+  if (data_format == kOpFormat_DEFAULT) {
+    data_format = kOpFormat_NCHW;
+  }
+  if (data_format_attr == kOpFormat_NHWC) {
+    data_format = kOpFormat_NHWC;
+  }
+
+  auto padding_vec = [](const std::vector<int64_t> &old_vec) {
+    if (old_vec.size() > kConv2dInputDimSize) {
+      MS_LOG(EXCEPTION) << "old_vec size is invalid, size:" << old_vec.size();
+    }
+    auto num_to_pad = kConv2dInputDimSize - old_vec.size();
+    if (num_to_pad == 0) {
+      return old_vec;
+    }
+    std::vector<int64_t> new_vec(num_to_pad, 1);
+    (void)new_vec.insert(new_vec.end(), old_vec.begin(), old_vec.end());
+    return new_vec;
+  };
+
+  const auto &stride_attr = padding_vec(inputs[kIndex7]->GetValueWithCheck<std::vector<int64_t>>());
+  if (stride_attr.size() != kConv2dInputDimSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'stride' must be 2, but got "
+                      << stride_attr.size();
+  }
+
+  const auto &dilation_attr = padding_vec(inputs[kIndex8]->GetValueWithCheck<std::vector<int64_t>>());
+  if (dilation_attr.size() != kConv2dInputDimSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'dilation' must be 2, but got "
+                      << dilation_attr.size();
+  }
+  const auto &pad_list_attr = GetValue<std::vector<int64_t>>(prim->GetAttr("pad_list"));
+  if (pad_list_attr.size() != kConv2dInputDimSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad' must be 4, but got "
+                      << pad_list_attr.size();
+  }
+
+  conv_args->kernel_name = kernel_name_;
+  conv_args->out_channel = out_channel;
+  conv_args->group = group;
+  conv_args->pad_mode = pad_mode;
+  conv_args->data_type = TypeIdLabel(data_type);
+  conv_args->type_id_size = abstract::TypeIdSize(data_type);
+  conv_args->data_format_attr = data_format_attr;
+  conv_args->data_format = data_format;
+
+  std::transform(stride_attr.begin(), stride_attr.end(), std::back_inserter(conv_args->stride),
+                 [](const int64_t &value) { return static_cast<int>(value); });
+  std::transform(dilation_attr.begin(), dilation_attr.end(), std::back_inserter(conv_args->dilation),
+                 [](const int64_t &value) { return static_cast<int>(value); });
+  std::transform(pad_list_attr.begin(), pad_list_attr.end(), std::back_inserter(conv_args->pad_list),
+                 [](const int64_t &value) { return static_cast<int>(value); });
+  return true;
+}
+
 static bool MatchDepthWiseGpuKernel(const ConvolutionArgs &conv_args) {
   auto in_channel = conv_args.in_channel;
   auto out_channel = conv_args.out_channel;
