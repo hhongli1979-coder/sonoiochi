@@ -94,8 +94,6 @@ constexpr size_t kDeviceAddressFlagInit = 0;
 constexpr size_t kDeviceAddressFlagRefNode = 1;
 // Indicates that it is the device address of node which has no user.
 constexpr size_t kDeviceAddressFlagNotUsed = 2;
-// Indicates that it is the device address of node has init arg and do not need device address.
-constexpr size_t kDeviceAddressFlagIgnoreDevicePtr = 4;
 
 class DeviceAddress : public mindspore::DeviceSync {
  public:
@@ -405,7 +403,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   KernelTensorPtr kernel_tensor_;
   size_t size() const { return kernel_tensor_->size(); }
 
-  void *GetDevicePtr() const { return kernel_tensor_->device_ptr(); }
+  void *GetDevicePtr() const { return kernel_tensor_->pointer_ref_count()->ptr(); }
   void SetDevicePtr(void *ptr) const { kernel_tensor_->set_device_ptr(ptr); }
 
   void SetTypeId(TypeId type) const { return kernel_tensor_->set_dtype_id(type); }

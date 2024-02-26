@@ -116,7 +116,7 @@ bool AkgGpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const st
   (void)std::transform(std::begin(inputs), std::end(inputs), std::back_inserter(runtimeargs),
                        [](KernelTensor *input) { return reinterpret_cast<void *>(input->device_ptr()); });
   (void)std::transform(std::begin(outputs), std::end(outputs), std::back_inserter(runtimeargs),
-                       [](const KernelTensor *output) { return reinterpret_cast<void *>(output->device_ptr()); });
+                       [](KernelTensor *output) { return reinterpret_cast<void *>(output->device_ptr()); });
   if (!workspace.empty()) {
     (void)std::transform(std::begin(workspace), std::end(workspace), std::back_inserter(runtimeargs),
                          [](KernelTensor *addr) { return reinterpret_cast<void *>(addr->device_ptr()); });

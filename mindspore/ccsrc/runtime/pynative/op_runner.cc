@@ -33,6 +33,7 @@
 #include "runtime/pynative/op_compiler.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "kernel/framework_utils.h"
+#include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
@@ -147,10 +148,10 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_CHECK_FAIL(device_address != nullptr, "Tensor device address is nullptr, id is " + tensor->id());
-  // Break copy data to device address if has the device_address has flag ignore.
-  if (TEST_FLAG(device_address->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+  // Break copy data to device address if has the device_address has value node.
+  if (kernel::IsDataNotPrepared(device_address->kernel_tensor().get())) {
     MS_LOG(DEBUG) << "Node " << node->DebugString() << " with address " << device_address
-                  << " has flag ignore device address, so skip copy tensor to device";
+                  << " has value node, so skip copy tensor to device";
     return;
   }
   if ((device_address->GetPtr() == nullptr) &&
@@ -170,10 +171,10 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
 void CopyNodeValueToDevice(const device::DeviceAddressPtr &device_address, const AnfNodePtr &node,
                            const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(device_address);
-  // Break copy data to device address if has the device_address has flag ignore.
-  if (TEST_FLAG(device_address->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+  // Break copy data to device address if has the device_address has value node.
+  if (kernel::IsDataNotPrepared(device_address->kernel_tensor().get())) {
     MS_LOG(DEBUG) << "Node " << node->DebugString() << " with address " << device_address
-                  << " has flag ignore device address, so skip copy tensor to device";
+                  << " has value node, so skip copy tensor to device";
     return;
   }
 
@@ -309,9 +310,11 @@ bool MallocForKernelInput(const std::shared_ptr<OpRuntimeInfo> &runtime_info,
     auto input_address = runtime_info->GetInputDeviceAddress(i);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     MS_EXCEPTION_IF_NULL(input_address);
-    if (TEST_FLAG(input_address->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
+    const auto &kernel_tensor = input_address->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(kernel_tensor);
+    if (kernel::IsDataNotPrepared(kernel_tensor.get())) {
       MS_LOG(DEBUG) << "Node " << node->DebugString() << " input[" << i << "] with address " << input_address
-                    << " has flag ignore device address, so skip malloc device address";
+                    << " has value node, so skip malloc device address";
       continue;
     }
     if (input_address->GetPtr() == nullptr &&

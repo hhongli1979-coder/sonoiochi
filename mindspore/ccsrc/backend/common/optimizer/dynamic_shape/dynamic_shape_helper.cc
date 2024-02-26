@@ -38,6 +38,7 @@
 #include "include/common/profiler.h"
 #include "backend/common/graph_kernel/symbol_engine/symbol_engine.h"
 #include "backend/operator/ops_backend_infer_function.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt::dynamic_shape {
@@ -235,7 +236,8 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
   auto output_addr =
     AnfAlgo::GetMutableOutputAddr(input_node_with_index.first, input_node_with_index.second, skip_nop_node);
   MS_EXCEPTION_IF_NULL(output_addr);
-  if (output_addr != nullptr && output_addr->IsPtrValid()) {
+  if (output_addr != nullptr &&
+      (!kernel::IsDataNotPrepared(output_addr->kernel_tensor().get()) && output_addr->IsPtrValid())) {
     // The second parameter must be false, otherwise the device address cannot be released and allocated, and the
     // address size will be wrong in the dynamic shape scenario.
     depended_value->set_device_address(output_addr, false);

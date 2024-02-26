@@ -30,6 +30,7 @@
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "ir/graph_utils.h"
+#include "ir/tensor.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/format_utils.h"
 #include "mindapi/base/type_id.h"
@@ -603,6 +604,40 @@ bool CheckAttrForAllSameInput(const size_t input_num, const std::vector<mindspor
     }
   }
   return false;
+}
+
+void *GetSyncSrcPtr(const KernelTensorPtr &kernel_tensor) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  void *src_ptr = kernel_tensor->pointer_ref_count()->ptr();
+  if (src_ptr) {
+    return src_ptr;
+  }
+  // Device ptr of value node may be nullptr
+  if (IsDataNotPrepared(kernel_tensor.get())) {
+    src_ptr = const_cast<void *>(kernel_tensor->GetValuePtr());
+  }
+  return src_ptr;
+}
+
+bool IsDataNotPrepared(const KernelTensor *kernel_tensor) {
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  if (!kernel_tensor->IsConstValue()) {
+    return false;
+  }
+  // Already allocate memory for map tensor and forward output tensor.
+  const auto value = kernel_tensor->GetValueTrack();
+  MS_EXCEPTION_IF_NULL(value);
+  if (value->isa<tensor::MapTensor>()) {
+    return false;
+  }
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    if (tensor->is_forward_output()) {
+      return false;
+    }
+  }
+  return true;
 }
 
 std::pair<bool, size_t> MatchKernelAttr(const KernelAttr &kernel_attr,

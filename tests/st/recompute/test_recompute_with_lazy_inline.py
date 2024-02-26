@@ -128,7 +128,7 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs1():
     Description: Each block is set recompute by both the primitive and cell recompute api and return a tuple.
     Expectation: Run successfully and the memory usage is reduced.
     """
-    run_testcase("test_recompute_cell_and_op_recompute_with_tuple_outputs1", 53)
+    run_testcase("test_recompute_cell_and_op_recompute_with_tuple_outputs1", 47)
 
 
 @pytest.mark.level0
@@ -141,4 +141,4 @@ def test_recompute_cell_and_op_recompute_with_tuple_outputs2():
     Description: Each block is set recompute by both the primitive and cell recompute api and return a tuple.
     Expectation: Run successfully and the memory usage is reduced.
     """
-    run_testcase("test_recompute_cell_and_op_recompute_with_tuple_outputs2", 53)
+    run_testcase("test_recompute_cell_and_op_recompute_with_tuple_outputs2", 47)

@@ -31,6 +31,7 @@
 #include "abstract/utils.h"
 #include "include/common/utils/utils.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "kernel/common_utils.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
 #endif
@@ -370,6 +371,18 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
 
 bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
+  // Use host data for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    auto src_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (src_ptr == host_ptr) {
+      return true;
+    }
+    MS_LOG(DEBUG) << "The data of const value is on the host, sync host to host, from " << src_ptr << " to " << host_ptr
+                  << ".";
+    SyncMemory(host_ptr, src_ptr, size, ACL_MEMCPY_HOST_TO_HOST);
+    return true;
+  }
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
   SyncStream();
@@ -382,6 +395,10 @@ bool AscendDeviceAddress::SyncDeviceToHost(size_t size, void *const host_ptr) co
 
 bool AscendDeviceAddress::SyncHostToDevice(size_t size, const void *host_ptr) const {
   MS_EXCEPTION_IF_NULL(host_ptr);
+  // Return when not allocate memory for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    return true;
+  }
   std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
   BindDevice();
   if (!MoveToDevice(false)) {
@@ -396,6 +413,18 @@ bool AscendDeviceAddress::SyncDeviceToHost(const ShapeVector &shape, size_t size
   MS_LOG(DEBUG) << "SyncDeviceToHost, Device(format:" << format() << ", type_id:" << TypeIdLabel(type_id())
                 << ", size:" << GetSize() << "), Host(type_id:" << TypeIdLabel(type) << ", size:" << size << ")";
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
+    return true;
+  }
+  // Use host data for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    auto src_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (src_ptr == host_ptr) {
+      return true;
+    }
+    MS_LOG(DEBUG) << "The data of const value is on the host, sync host to host, from " << src_ptr << " to " << host_ptr
+                  << ".";
+    SyncMemory(host_ptr, src_ptr, size, ACL_MEMCPY_HOST_TO_HOST);
     return true;
   }
   BindDevice();
@@ -591,6 +620,12 @@ bool AscendDeviceAddress::SyncHostToDeviceImpl(const ShapeVector &shape, size_t 
   if (type_id() > kMonadTypeBegin && type_id() < kMonadTypeEnd) {
     return true;
   }
+
+  // Return when not allocate memory for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    return true;
+  }
+
   BindDevice();
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
@@ -696,6 +731,14 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) 
       device_context->device_res_manager_->FreeMemory(temp_device_ptr);
       return ret;
     }
+    // use host data for const value
+    if (kernel::IsDataNotPrepared((src_device_address->kernel_tensor()).get()) &&
+        src_device_address->GetPtr() == nullptr) {
+      auto src_ptr = const_cast<void *>(src_device_address->kernel_tensor()->GetValuePtr());
+      MS_EXCEPTION_IF_NULL(src_ptr);
+      return SyncHostToDevice(ShapeVector(), src_device_address->GetSize(), src_device_address->type_id(), src_ptr,
+                              src_device_address->format());
+    }
     return SyncDeviceToDevice(ShapeVector(), src_device_address->GetSize(), src_device_address->type_id(),
                               src_device_address->GetPtr(), src_device_address->format());
   } else {
@@ -754,9 +797,17 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
     ret = runtime_instance->MemcpyAsync(offload_ptr_, src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_HOST),
                                         runtime_instance->compute_stream());
   } else {
-    ret =
-      runtime_instance->MemcpyAsync(GetDevicePtr(), src_ptr, size, static_cast<int32_t>(ACL_MEMCPY_DEVICE_TO_DEVICE),
-                                    runtime_instance->compute_stream());
+    // Use host data for const value.
+    if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+      auto host_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+      MS_EXCEPTION_IF_NULL(host_ptr);
+      MS_LOG(DEBUG) << "The data of const value is on the host, sync device to host, from " << src_ptr << " to "
+                    << host_ptr << ".";
+      ret = runtime_instance->MemcpyAsync(host_ptr, src_ptr, size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_HOST));
+    } else {
+      ret =
+        runtime_instance->MemcpyAsync(GetDevicePtr(), src_ptr, size, static_cast<int32_t>(RT_MEMCPY_DEVICE_TO_DEVICE));
+    }
   }
   if (!ret) {
     MS_LOG(ERROR) << "MemcpyAsync failed!";
@@ -767,6 +818,10 @@ bool AscendDeviceAddress::AsyncDeviceToDevice(const ShapeVector & /* shape */, s
 bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector & /* shape */, size_t size, TypeId /* type */,
                                             const void *host_ptr, size_t stream_id) const {
   MS_ERROR_IF_NULL(host_ptr);
+  // Return when not allocate memory for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    return true;
+  }
   BindDevice();
   if (!MoveToDevice(false)) {
     MS_LOG(WARNING) << "Move data to device failed, check previous log for details.";
@@ -794,9 +849,25 @@ bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector & /* shape */, siz
     MS_LOG(ERROR) << "Move data to device failed, check previous log for details.";
     return false;
   }
-  MS_ERROR_IF_NULL(GetDevicePtr());
   const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);
+  // Use host data for const value.
+  if (kernel::IsDataNotPrepared(kernel_tensor().get()) && GetDevicePtr() == nullptr) {
+    auto src_ptr = const_cast<void *>(kernel_tensor()->GetValuePtr());
+    MS_EXCEPTION_IF_NULL(src_ptr);
+    if (src_ptr == host_ptr) {
+      return true;
+    }
+    MS_LOG(DEBUG) << "The data of const value is on the host, sync host to host, from " << src_ptr << " to " << host_ptr
+                  << ".";
+    auto ret = aclrtMemcpyAsync(host_ptr, size, src_ptr, size, ACL_MEMCPY_HOST_TO_HOST, stream);
+    if (ret != ACL_ERROR_NONE) {
+      MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to host failed, the error num[" << ret << "]";
+      return false;
+    }
+    return true;
+  }
+  MS_ERROR_IF_NULL(GetDevicePtr());
   auto ret = aclrtMemcpyAsync(host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";

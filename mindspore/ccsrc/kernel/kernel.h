@@ -309,6 +309,9 @@ struct KernelHostInfo {
 
   // Make GetValue related interfaces thread-safe.
   std::mutex value_mutex_;
+
+  // Make return device_ptr thread-safe.
+  std::mutex ptr_mutex_;
 };
 
 // A template class used to detect whether it is a valid container.
@@ -556,7 +559,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void set_deleter(const Deleter &deleter) { device_info_->ptr_ref_cnt_->set_deleter(deleter); }
 
   // Get pointer to the device side that corresponds to KernelTensor, used in runtime.
-  void *device_ptr() const { return device_info_->ptr_ref_cnt_->ptr(); }
+  void *device_ptr();
+
+  // Get readonly device ptr.
+  const void *device_readonly_ptr() const { return this->pointer_ref_count()->ptr(); }
 
   // Set pointer to the device side that corresponds to KernelTensor, used in runtime.
   void set_device_ptr(void *ptr) { device_info_->ptr_ref_cnt_->set_ptr(ptr); }
@@ -797,7 +803,9 @@ inline T *GetDeviceAddress(const std::vector<KernelTensor *> &addr_list, size_t 
     return nullptr;
   }
 
-  if (addr_list[index]->device_ptr() == nullptr) {
+  auto device_ptr = addr_list[index]->device_ptr();
+
+  if (device_ptr == nullptr) {
     MS_LOG(WARNING) << "The memory of device address is nullptr, address index: " << index
                     << ", and the length of 'addr_list' is " << addr_list.size();
     return nullptr;
@@ -808,7 +816,7 @@ inline T *GetDeviceAddress(const std::vector<KernelTensor *> &addr_list, size_t 
     MS_LOG(INFO) << "The size of device address is zero, address index: " << index
                  << ", and the length of 'addr_list' is " << addr_list.size();
   }
-  return reinterpret_cast<T *>(addr_list[index]->device_ptr());
+  return reinterpret_cast<T *>(device_ptr);
 }
 
 BACKEND_EXPORT std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensor *> &tensors);
