@@ -56,7 +56,8 @@ INPUT_MAP(IncreFlashAttention) = {{1, INPUT_DESC(query)},
                                   {11, INPUT_DESC(quant_offset2)},
                                   {12, INPUT_DESC(antiquant_scale)},
                                   {13, INPUT_DESC(antiquant_offset)},
-                                  {14, INPUT_DESC(block_table)}};
+                                  {14, INPUT_DESC(block_table)},
+                                  {15, INPUT_DESC(kv_padding_size)}};
 DYN_INPUT_MAP(IncreFlashAttention) = {{2, DYN_INPUT_DESC(key)}, {3, DYN_INPUT_DESC(value)}};
 ATTR_MAP(IncreFlashAttention) = {{"num_heads", ATTR_DESC(num_heads, AnyTraits<int64_t>())},
                                  {"input_layout", ATTR_DESC(input_layout, AnyTraits<std::string>())},
