@@ -72,6 +72,10 @@ BaseShapePtr WeightQuantBatchMatmulFuncImpl::InferShape(const PrimitivePtr &prim
 
   ShapeVector ret_shape;
   BatchMatMulMakeShape(&ret_shape, x_shp, weight_shp, transpose_x, transpose_weight, kMatSize);
+  auto intut_type = input_args[kInputWeight]->GetType()->cast<TensorTypePtr>()->element();
+  if (input_type->type_id() == TypeId::kNumberTypeInt4) {
+    ret_shape[ret_shape.size() - 1] *= 2;
+  }
   return std::make_shared<abstract::Shape>(ret_shape);
 }
 
@@ -80,7 +84,7 @@ TypePtr WeightQuantBatchMatmulFuncImpl::InferType(const PrimitivePtr &primitive,
   std::map<std::string, TypePtr> types;
   MS_EXCEPTION_IF_NULL(input_args[kInputWeight]);
   (void)types.emplace("weight", input_args[kInputWeight]->GetType());
-  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt8}, primitive->name());
+  (void)CheckAndConvertUtils::CheckTensorTypeSame(types, {kInt4, kInt8, kInt32}, primitive->name());
 
   types.clear();
   MS_EXCEPTION_IF_NULL(input_args[kInputAntiquantScale]);
