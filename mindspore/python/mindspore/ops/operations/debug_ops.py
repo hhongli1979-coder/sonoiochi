@@ -14,7 +14,9 @@
 # ============================================================================
 """debug_ops"""
 from types import FunctionType, MethodType
-
+import os
+import stat
+import numpy as np
 from mindspore import log as logger
 from mindspore._c_expression import security
 from mindspore._c_expression import Tensor as Tensor_
@@ -24,8 +26,8 @@ from mindspore.common.parameter import Parameter
 from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import prim_attr_register, Primitive, PrimitiveWithInfer
 
-
 SUMMARY_TENSOR_CACHE = []
+TENSORDUMP_ID = 0
 
 
 def _cache_summary_data(op_name, define_name, tensor):
@@ -227,6 +229,34 @@ class TensorSummary(Primitive):
 
     def __call__(self, *args):
         _cache_summary_data(self.name, args[0], args[1])
+
+
+class TensorDump(Primitive):
+    @prim_attr_register
+    def __init__(self):
+        """Initialize TensorDump."""
+        if security.enable_security():
+            raise ValueError('The TensorDump is not supported, please without `-s on` and recompile source.')
+        self.add_prim_attr("side_effect_io", True)
+        self.add_prim_attr("channel_name", "ms_tensor_dump")
+
+    def __call__(self, file, input_x):
+        validator.check_value_type('file', file, [str], self.__class__.__name__)
+        if not file:
+            raise ValueError("For 'TensorDump', the input argument[file] cannot be an empty string.")
+        validator.check_value_type('input_x', input_x, [Tensor], self.__class__.__name__)
+        global TENSORDUMP_ID
+        npy_suffix = ".npy"
+        directory, filename = os.path.split(file)
+        if directory and not os.path.exists(directory):
+            os.makedirs(directory, mode=0o700, exist_ok=True)
+        new_filename = f"{TENSORDUMP_ID}_{filename}"
+        new_file = os.path.join(directory, new_filename)
+        if not new_file.endswith(npy_suffix):
+            new_file += npy_suffix
+        np.save(new_file, input_x.asnumpy())
+        os.chmod(new_file, stat.S_IREAD)
+        TENSORDUMP_ID += 1
 
 
 class HistogramSummary(PrimitiveWithInfer):
