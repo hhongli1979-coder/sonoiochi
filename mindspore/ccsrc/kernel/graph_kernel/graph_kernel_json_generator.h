@@ -26,7 +26,6 @@
 #include "kernel/oplib/opinfo.h"
 #include "backend/common/graph_kernel/core/graph_kernel_callback.h"
 #include "include/common/utils/convert_utils.h"
-#include "backend/common/graph_kernel/symbol_engine/symbol_engine.h"
 
 namespace mindspore::graphkernel {
 using kernel::OpAttrPtr;
@@ -82,8 +81,6 @@ class GraphKernelJsonGenerator {
   const std::vector<size_t> &input_size_list() const { return input_size_list_; }
   const std::vector<size_t> &output_size_list() const { return output_size_list_; }
   std::map<std::string, AnfNodePtr> address_node_map() const { return address_node_map_; }
-  const SymbolEnginePtr &symbol_engine() const { return symbol_engine_; }
-  void set_symbol_engine(const SymbolEnginePtr &symbol_engine) { symbol_engine_ = symbol_engine; }
 
  private:
   bool GenerateSingleKernelJson(const AnfNodePtr &anf_node, nlohmann::json *node_json);
@@ -132,7 +129,6 @@ class GraphKernelJsonGenerator {
   std::vector<size_t> input_size_list_;
   std::vector<size_t> output_size_list_;
   std::map<std::string, AnfNodePtr> address_node_map_;
-  SymbolEnginePtr symbol_engine_;
   std::unordered_map<std::string, std::string> symbol_calc_exprs_;
   bool is_basic_op_{false};
   CallbackPtr cb_;
