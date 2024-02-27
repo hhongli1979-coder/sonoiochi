@@ -377,7 +377,6 @@ target_link_libraries(mindspore_converter
         proto_mid
         ${SECUREC_LIBRARY}
         mindspore::json
-        mindspore_core
         mslite_converter_plugin
         mindspore::glog
         mindspore::protobuf
@@ -386,6 +385,9 @@ target_link_libraries(mindspore_converter
         coder_mid
         mindir_serializer_mid
         )
+if(NOT (CMAKE_SYSTEM_NAME MATCHES "Windows" OR MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE))
+    target_link_libraries(mindspore_converter mindspore_core)
+endif()
 
 if(MSLITE_EXPORT_COMPUTE_IR)
     target_link_libraries(mindspore_converter mindspore_lite_drawer)
