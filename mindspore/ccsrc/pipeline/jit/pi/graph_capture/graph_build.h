@@ -39,7 +39,7 @@ struct TryBlock {
   bool withOrException; /*record this block is in with block or try_exception block*/
 };
 
-bool CheckSupportCreateInstance(CallNode* call_node);
+bool CheckSupportCreateInstance(CallNode *call_node);
 class GraphBuilder {
  public:
   static const char *ID___self__;
@@ -177,6 +177,8 @@ class GraphBuilder {
    */
   bool PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
                     std::vector<ValueNode *> *kwvargs);
+
+  bool DoSideEffect(const Instr &instr, const std::vector<ValueNode *> &p);
 
   bool CheckAndSetDefaultParams(const py::object &func, FrameStates *frame, int pargc);
 
