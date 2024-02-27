@@ -15,6 +15,7 @@
 
 """Defines clip operators with functional form."""
 from __future__ import absolute_import
+import numbers
 
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
@@ -25,6 +26,7 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import _primexpr
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore import _checkparam as Validator
+from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 
 __all__ = [
     'clip_by_value',
@@ -242,7 +244,7 @@ def clamp(input, min=None, max=None):
         - The data type of `input`, `min` and `max` should support implicit type conversion and cannot be bool type.
 
     Args:
-          input (Union(Tensor, list[Tensor], tuple[Tensor])): Input data, which type is Tensor or a list or tuple of
+          input (Tensor): Input data, which type is Tensor or a list or tuple of
             Tensor. Tensors of arbitrary dimensions are supported.
           min (Union(Tensor, float, int), optional): The minimum value. Default: ``None`` .
           max (Union(Tensor, float, int), optional): The maximum value. Default: ``None`` .
@@ -285,8 +287,24 @@ def clamp(input, min=None, max=None):
         [[ 5. 20.  5.  7.]
          [ 5. 11.  6. 20.]]
     """
-    return clip_by_value(input, min, max)
+    if min is None and max is None:
+        raise ValueError("For 'clamp', at least one of 'min' or 'max' must not be None")
+    if not isinstance(input, Tensor):
+        raise TypeError("For 'clamp', the type of argument 'x' must be Tensor")
 
+    if isinstance(min, Tensor) and isinstance(max, Tensor):
+        return clamp_tensor(input, min, max)
+    if isinstance(min, Tensor) and (max is None):
+        return clamp_tensor(input, min, max)
+    if isinstance(max, Tensor) and (min is None):
+        return clamp_tensor(input, min, max)
+    if isinstance(min, numbers.Number) and isinstance(max, numbers.Number):
+        return clamp_scalar(input, min, max)
+    if isinstance(min, numbers.Number) and (max is None):
+        return clamp_scalar(input, min, max)
+    if isinstance(max, numbers.Number) and (min is None):
+        return clamp_scalar(input, min, max)
+    raise TypeError("For 'clamp', the type of argument 'min' and 'max' must be same")
 
 def clip(input, min=None, max=None):
     r"""
