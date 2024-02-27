@@ -25,18 +25,24 @@ static std::atomic<int64_t> kActorIdGenerator_ = 1;
 ActorBase::ActorBase()
     : mailbox(nullptr),
       id("", ActorMgr::GetActorMgrRef()->GetUrl(), kActorIdGenerator_.fetch_add(1)),
-      actionFunctions() {}
+      actionFunctions() {
+  MS_LOG(INFO) << "Construct ActorBase, id : " << id.actor_id();
+}
 
 ActorBase::ActorBase(const std::string &name)
     : mailbox(nullptr),
       id(name, ActorMgr::GetActorMgrRef()->GetUrl(), kActorIdGenerator_.fetch_add(1)),
-      actionFunctions() {}
+      actionFunctions() {
+  MS_LOG(INFO) << "Construct ActorBase, id : " << id.actor_id();
+}
 
 ActorBase::ActorBase(const std::string &name, ActorThreadPool *pool)
     : mailbox(nullptr),
       id(name, ActorMgr::GetActorMgrRef()->GetUrl(), kActorIdGenerator_.fetch_add(1)),
       actionFunctions(),
-      pool_(pool) {}
+      pool_(pool) {
+  MS_LOG(INFO) << "Construct ActorBase, id : " << id.actor_id();
+}
 
 ActorBase::~ActorBase() {}
 

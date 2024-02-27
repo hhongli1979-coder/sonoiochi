@@ -52,7 +52,10 @@ class MS_CORE_API AID {
     SetUnfixUrl();
   }
 
-  inline void SetName(const std::string &tmpName) { name = tmpName; }
+  inline void SetName(const std::string &tmpName) {
+    MS_LOG(ERROR) << "AID SetName, name : " << tmpName;
+    name = tmpName;
+  }
 
   inline const std::string &Name() const { return name; }
 
