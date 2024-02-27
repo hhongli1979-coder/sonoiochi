@@ -59,7 +59,8 @@ CNodePtr CreateDepend(const AnfNodePtr &first_input, const AnfNodePtr &second_in
 }
 
 bool InsertDepend(const FuncGraphPtr &graph, const std::vector<CNodePtr> &allgather_with_output_order,
-                  const std::unordered_map<CNodePtr, CNodePtr> &allgather_output_another_input) {
+                  const std::unordered_map<CNodePtr, CNodePtr> &allgather_output_another_input,
+                  const std::unordered_map<CNodePtr, CNodePtr> &allgather_output) {
   bool changed = false;
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
@@ -75,6 +76,11 @@ bool InsertDepend(const FuncGraphPtr &graph, const std::vector<CNodePtr> &allgat
     auto depend1 = CreateDepend(next_ag_node->input(1), current_ag_node, graph);
     manager->SetEdge(next_ag_node, 1, depend1);
     depend1->AddAttr("opt_shard_depend1", MakeValue(true));
+
+    auto depend5 = CreateDepend(allgather_output.at(next_ag_node)->input(1),
+                                allgather_output.at(current_ag_node), graph);
+    manager->SetEdge(allgather_output.at(next_ag_node), 1, depend5);
+    depend5->AddAttr("opt_shard_depend5", MakeValue(true));
     changed = true;
     // allgather_output_another_input -> allgather
     if (allgather_output_another_input.count(current_ag_node) == 0) {
@@ -113,6 +119,7 @@ bool InsertDependForAllGatherGe::Run(const FuncGraphPtr &graph) {
   std::vector<AnfNodePtr> node_list = TopoSort(graph->get_return());
   std::vector<CNodePtr> allgather_with_output_order;
   std::unordered_map<CNodePtr, CNodePtr> allgather_output_another_input;
+  std::unordered_map<CNodePtr, CNodePtr> allgather_output;
   for (auto &node : node_list) {
     MS_EXCEPTION_IF_NULL(node);
     if (!node->cast<CNodePtr>() || !AnfUtils::IsRealKernel(node)) {
@@ -121,6 +128,9 @@ bool InsertDependForAllGatherGe::Run(const FuncGraphPtr &graph) {
     auto cnode = node->cast<CNodePtr>();
     bool is_recompute = cnode->GetAttr(kAttrDuplicated) != nullptr && GetValue<bool>(cnode->GetAttr(kAttrDuplicated));
     if (is_recompute) {
+      continue;
+    }
+    if (IsPrimitiveCNode(cnode, prim::kPrimLoad) || IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
       continue;
     }
     size_t ag_index = 0;
@@ -142,6 +152,7 @@ bool InsertDependForAllGatherGe::Run(const FuncGraphPtr &graph) {
       allgather_with_output_order.push_back(pre_cnode->cast<CNodePtr>());
       ag_index = i;
       ag_node = pre_cnode->cast<CNodePtr>();
+      allgather_output[ag_node] = cnode;
     }
     for (size_t i = 1; i < cnode->size(); ++i) {
       if (ag_index > 0 && i != ag_index && ag_node && IsPrimitiveCNode(cnode->input(i))) {
@@ -149,7 +160,7 @@ bool InsertDependForAllGatherGe::Run(const FuncGraphPtr &graph) {
       }
     }
   }
-  return InsertDepend(graph, allgather_with_output_order, allgather_output_another_input);
+  return InsertDepend(graph, allgather_with_output_order, allgather_output_another_input, allgather_output);
 }
 }  // namespace opt
 }  // namespace mindspore
