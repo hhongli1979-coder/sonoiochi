@@ -84,8 +84,12 @@ embedding_table_find_and_init:
             dtype: tuple[bool]
             default: [False]
             type_cast: list[bool]
+        parameter:
+            dtype: tensor
+            default: None
     labels:
         _process_node_engine_id: "'PS'"
+        side_effect_bprop_mem: True
     returns:
         values:
             dtype: tensor

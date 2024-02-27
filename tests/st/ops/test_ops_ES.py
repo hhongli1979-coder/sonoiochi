@@ -72,7 +72,9 @@ def init_es_net_func():
 
 
 # FindAndInit
-def embedding_table_find_and_init_forward_func(table_id, keys, max_grad_norm):
+def embedding_table_find_and_init_forward_func(
+    table_id, keys, max_grad_norm, parameter=None
+):
     y = ops.auto_generate.embedding_table_find_and_init(
         table_id,
         keys,
@@ -81,6 +83,7 @@ def embedding_table_find_and_init_forward_func(table_id, keys, max_grad_norm):
         value_total_len,
         _embedding_dim=embedding_dim,
         _max_key_num=max_key_num,
+        parameter=parameter,
     )
     return y
 
@@ -90,10 +93,11 @@ class EmbeddingTableFindAndInit(nn.Cell):
         super(EmbeddingTableFindAndInit, self).__init__()
         self.table_id = Tensor(table_id, ms.int32)
         self.max_grad_norm = Tensor([1.0], ms.float32)
+        self.b = ms.Parameter(Tensor(0, ms.float32), name="b", requires_grad=True)
 
     def construct(self, keys, w, b):
         x = embedding_table_find_and_init_forward_func(
-            self.table_id, keys, self.max_grad_norm
+            self.table_id, keys, self.max_grad_norm, self.b
         )
         y = x * w + b
         return y
@@ -104,12 +108,13 @@ class EmbeddingTableFindAndInitBackward(nn.Cell):
         super(EmbeddingTableFindAndInitBackward, self).__init__()
         self.table_id = Tensor(table_id, ms.int32)
         self.max_grad_norm = Tensor([1.0], ms.float32)
+        self.b = ms.Parameter(Tensor(0, ms.float32), name="b", requires_grad=True)
 
     def construct(self, keys):
-        grad_keys = ops.grad(embedding_table_find_and_init_forward_func, (1,))(
-            self.table_id, keys, self.max_grad_norm
+        grad_parameter = ops.grad(embedding_table_find_and_init_forward_func, (3,))(
+            self.table_id, keys, self.max_grad_norm, self.b
         )
-        return grad_keys
+        return grad_parameter
 
 
 def fake_remote_lookup_uniqued_forward_func(
@@ -290,9 +295,9 @@ class Net(nn.Cell):
         self.b = ms.Parameter(Tensor(0, ms.float32), name="b", requires_grad=True)
 
     def construct(self, keys):
-        x = keys + self.cast(self.b, ms.int64)
+        b = self.cast(self.b, ms.int32)
         y = embedding_table_find_and_init_forward_func(
-            self.table_id, x, self.max_grad_norm
+            self.table_id, keys, self.max_grad_norm, b
         )
         z = y * self.w
         return z
@@ -337,20 +342,20 @@ def train():
 
 
 if __name__ == "__main__":
-    train()
+    # train()
     # context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     # init
     init_es_net_func()
-    # # find and init
-    # net = EmbeddingTableFindAndInit()
-    # keys = Tensor([1, 2], ms.int64)
-    # w = Tensor(1.0, ms.float32)
-    # b = Tensor(10.0, ms.float32)
-    # out = net(keys, w, b)
-    # print(f"TableFindAndInit forward_out = {out}")
-    # # find and init backward
-    # backward_net = EmbeddingTableFindAndInitBackward()
-    # grad_keys = backward_net(keys)
+    # find and init
+    net = EmbeddingTableFindAndInit()
+    keys = Tensor([1, 2], ms.int64)
+    w = Tensor(1.0, ms.float32)
+    b = Tensor(10.0, ms.float32)
+    out = net(keys, w, b)
+    print(f"TableFindAndInit forward_out = {out}")
+    # find and init backward
+    backward_net = EmbeddingTableFindAndInitBackward()
+    grad_keys = backward_net(keys)
     # print(f"TableFindAndInit backward_dx = {grad_keys}")
     # # fake remote
     # actual_keys_num = Tensor([2], ms.int64)

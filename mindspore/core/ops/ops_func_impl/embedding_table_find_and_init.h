@@ -49,6 +49,7 @@ struct EmbeddingTableFindAndInitIndexes {
   size_t backward_mode{23};
   size_t backward_float_params{24};
   size_t backward_bool_params{25};
+  size_t parameter{26};
 };
 
 class MIND_API EmbeddingTableFindAndInitFuncImpl final : public OpFuncImpl {

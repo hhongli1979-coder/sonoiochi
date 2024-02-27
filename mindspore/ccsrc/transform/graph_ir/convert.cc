@@ -2807,7 +2807,9 @@ void DfGraphConvertor::SetDynamicInputBeforeNormalInput(const OpAdapterPtr &adpt
 void DfGraphConvertor::AddInputAttrsForESNode(const CNodePtr &node, const AnfNodePtr &input) {
   const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> es_need_add_attr = {
     prim::kPrimInitPartitionMap,     prim::kPrimInitEmbeddingHashmap,      prim::kPrimEmbeddingTableImport,
-    prim::kPrimEmbeddingTableExport, prim::kPrimEmbeddingComputeVarImport, prim::kPrimEmbeddingComputeVarExport};
+    prim::kPrimEmbeddingTableExport, prim::kPrimEmbeddingComputeVarImport, prim::kPrimEmbeddingComputeVarExport,
+    prim::kPrimEmbeddingApplyAdam,   prim::kPrimEmbeddingApplyAdamW,       prim::kPrimEmbeddingApplyAdaGrad,
+  };
   if (!IsOneOfPrimitiveCNode(node, es_need_add_attr)) {
     return;
   }

@@ -52,6 +52,7 @@ struct FakeRemoteLookupUniquedIndexes {
   size_t backward_mode{26};
   size_t backward_float_params{27};
   size_t backward_bool_params{28};
+  size_t parameter{29};
 };
 
 class MIND_API FakeRemoteLookupUniquedFuncImpl final : public OpFuncImpl {
