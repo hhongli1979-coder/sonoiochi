@@ -1,0 +1,19 @@
+#operator clamp
+clamp:
+    args:
+        input:
+            dtype: tensor
+        min:
+            dtype: number
+            type_cast: tensor
+            default: None
+        max:
+            dtype: number
+            type_cast: tensor
+            default: None
+    returns:
+        output:
+            dtype: tensor
+    dispatch:
+        enable: True
+        Ascend: ClampAscend
