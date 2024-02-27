@@ -342,10 +342,6 @@ target_compile_definitions(quantizer_mid PRIVATE BACKEND_DLL)
 
 add_dependencies(mindspore_converter nnacl_mid)
 
-if(MSLITE_ENABLE_MINDRT)
-    target_link_libraries(mindspore_converter mindrt_mid)
-endif()
-
 if((NOT WIN32) AND MSLITE_ENABLE_DPICO_ATC_ADAPTER)
     add_dependencies(mindspore_converter dpico_atc_adapter)
 endif()
