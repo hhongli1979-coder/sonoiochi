@@ -19,29 +19,27 @@
 #include "actor/iomgr.h"
 
 namespace mindspore {
-// Default value is 1, 0 is sentinel value.
-static std::atomic<int64_t> kActorIdGenerator_ = 1;
+namespace {
+inline int64_t GenerateId() {
+  // Default value is 1, 0 is sentinel value.
+  static std::atomic<int64_t> kActorIdGenerator_ = 1;
+  return kActorIdGenerator_.fetch_add(1);
+}
+}  // namespace
 
 ActorBase::ActorBase()
-    : mailbox(nullptr),
-      id("", ActorMgr::GetActorMgrRef()->GetUrl(), kActorIdGenerator_.fetch_add(1)),
-      actionFunctions() {
-  MS_LOG(INFO) << "Construct ActorBase, id : " << id.actor_id();
+    : mailbox(nullptr), id("", ActorMgr::GetActorMgrRef()->GetUrl(), GenerateId()), actionFunctions() {
+  MS_LOG(DEBUG) << "Construct ActorBase, id : " << id.actor_id();
 }
 
 ActorBase::ActorBase(const std::string &name)
-    : mailbox(nullptr),
-      id(name, ActorMgr::GetActorMgrRef()->GetUrl(), kActorIdGenerator_.fetch_add(1)),
-      actionFunctions() {
-  MS_LOG(INFO) << "Construct ActorBase, id : " << id.actor_id();
+    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl(), GenerateId()), actionFunctions() {
+  MS_LOG(DEBUG) << "Construct ActorBase, id : " << id.actor_id();
 }
 
 ActorBase::ActorBase(const std::string &name, ActorThreadPool *pool)
-    : mailbox(nullptr),
-      id(name, ActorMgr::GetActorMgrRef()->GetUrl(), kActorIdGenerator_.fetch_add(1)),
-      actionFunctions(),
-      pool_(pool) {
-  MS_LOG(INFO) << "Construct ActorBase, id : " << id.actor_id();
+    : mailbox(nullptr), id(name, ActorMgr::GetActorMgrRef()->GetUrl(), GenerateId()), actionFunctions(), pool_(pool) {
+  MS_LOG(DEBUG) << "Construct ActorBase, id : " << id.actor_id();
 }
 
 ActorBase::~ActorBase() {}

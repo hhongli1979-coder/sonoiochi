@@ -126,6 +126,7 @@ void ActorMgr::AddUrl(const std::string &protocol, const std::string &url) {
 void ActorMgr::AddIOMgr(const std::string &protocol, const std::shared_ptr<IOMgr> &ioMgr) { ioMgrs[protocol] = ioMgr; }
 
 void ActorMgr::RemoveActor(int64_t actor_id) {
+  MS_LOG(INFO) << "Remove actor id : " << actor_id << ", actors_index_[actor_id] " << actors_index_[actor_id];
   actorsMutex.lock();
   if (actors_index_[actor_id] != nullptr) {
     actors_index_[actor_id].reset();
@@ -248,6 +249,7 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
     actors_index_.resize(capacity);
   }
   actors_index_[actor_id] = actor;
+  MS_LOG(INFO) << "actors_index_[actor_id], id : " << actor_id << ", val : " << actors_index_[actor_id];
   actorsMutex.unlock();
   // long time
   actor->Init();
@@ -256,6 +258,7 @@ AID ActorMgr::Spawn(const ActorReference &actor, bool shareThread) {
 
 void ActorMgr::Terminate(const AID &id) {
   auto actor = GetActor(id);
+  MS_LOG(INFO) << "Get actor : " << actor << ", id : " << id.actor_id();
   if (actor != nullptr) {
     actor->Terminate();
     // Wait actor's thread to finish.

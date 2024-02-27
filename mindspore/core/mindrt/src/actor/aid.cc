@@ -23,8 +23,13 @@ constexpr int PORTMINNUMBER = 0;
 constexpr int PORTMAXNUMBER = 65535;
 constexpr int PROCOLLEN = 3;  // strlen("://");
 
-// kAIDActorId used for generation of default AID actor id, starts from UINT32_MAX.
-static std::atomic<int64_t> kAIDActorId = UINT32_MAX;
+namespace {
+inline int64_t GenerateId() {
+  // kAIDActorId used for generation of default AID actor id, starts from UINT32_MAX.
+  static std::atomic<int64_t> kAIDActorId = UINT32_MAX;
+  return kAIDActorId.fetch_add(1);
+}
+}  // namespace
 
 void AID::SetUnfixUrl() {
   size_t index = url.find("://");
@@ -46,7 +51,7 @@ AID::AID(const char *tmpName) {
     url = sName.substr(index + 1);
     SetUnfixUrl();
   }
-  actor_id_ = kAIDActorId.fetch_add(1);
+  actor_id_ = GenerateId();
 }
 
 AID::AID(const std::string &tmpName) {
@@ -59,14 +64,14 @@ AID::AID(const std::string &tmpName) {
     url = tmpName.substr(index + 1);
     SetUnfixUrl();
   }
-  actor_id_ = kAIDActorId.fetch_add(1);
+  actor_id_ = GenerateId();
 }
 
 AID::AID(const std::string &tmpName, const std::string &sUrl) {
   name = tmpName;
   url = sUrl;
   SetUnfixUrl();
-  actor_id_ = kAIDActorId.fetch_add(1);
+  actor_id_ = GenerateId();
 }
 
 bool AID::OK() const {
