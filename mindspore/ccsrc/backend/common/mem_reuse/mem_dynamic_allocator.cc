@@ -772,7 +772,8 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
         } else if (mem_buf->status_ == DynamicMemBufStatus::kMemBufEagerFree) {
           total_eager_free_mem += mem_buf->size_;
         }
-        MS_LOG(INFO) << "  MemBuf info: address[" << mem_buf->device_addr_ << "] size[" << mem_buf->size_ << "] status["
+        MS_LOG(INFO) << "  MemBuf info: stream id[" << mem_buf->mem_block_ptr_->stream_id() << "] address["
+                     << mem_buf->device_addr_ << "] size[" << mem_buf->size_ << "] status["
                      << kBufStatusString.at(mem_buf->status_) << "] name["
                      << (mem_buf->allocator_name_.empty() ? "Unknown" : mem_buf->allocator_name_) << "] type["
                      << kAllocatorTypeString.at(mem_buf->allocator_type_) << "].";
@@ -785,8 +786,7 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
       if (idle_mem_buf.empty()) {
         continue;
       }
-      MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[]" << idle_mem_buf.size()
-                      << "].";
+      MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[" << idle_mem_buf.size() << "].";
       for (auto iter_idle = idle_mem_buf.begin(); iter_idle != idle_mem_buf.end(); ++iter_idle) {
         auto mem_buf = iter_idle->second;
         MS_EXCEPTION_IF_NULL(mem_buf);
@@ -801,7 +801,10 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
                     << "].";
     for (size_t stream_id = 0; stream_id < mem_mng->eager_free_mem_bufs_.size(); stream_id++) {
       const auto &eager_free_mem_buf = mem_mng->eager_free_mem_bufs_[stream_id];
-      MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[]" << eager_free_mem_buf.size()
+      if (eager_free_mem_buf.empty()) {
+        continue;
+      }
+      MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[" << eager_free_mem_buf.size()
                       << "].";
       for (auto iter = eager_free_mem_buf.begin(); iter != eager_free_mem_buf.end(); ++iter) {
         auto mem_buf = iter->second;

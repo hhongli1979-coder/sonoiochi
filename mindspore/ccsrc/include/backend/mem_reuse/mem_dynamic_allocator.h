@@ -261,6 +261,7 @@ class DynamicMemBlock {
   }
   const DeviceMemPtr &device_addr() const { return device_addr_base_; }
   size_t size() const { return mem_block_size_; }
+  uint32_t stream_id() const { return stream_id_; }
 #ifdef WITH_BACKEND
 
  private:
