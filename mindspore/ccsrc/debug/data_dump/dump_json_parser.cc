@@ -912,4 +912,12 @@ bool DumpJsonParser::IsHCCLKernelInput(const std::string &kernel_name) const {
   }
   return false;
 }
+bool DumpJsonParser::IsKernelByKernel() {
+  bool is_kbk = false;
+  auto env_enable_kbk = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
+  if (!env_enable_kbk.empty() && env_enable_kbk == "1") {
+    is_kbk = true;
+  }
+  return is_kbk;
+}
 }  // namespace mindspore

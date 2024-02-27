@@ -33,6 +33,43 @@
 
 namespace mindspore {
 namespace runtime {
+void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs) {
+  std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
+  if (env_enable_str == "1") {
+    auto step_count_num = 0;
+    step_count_num = step_count + 1;
+    if (step_count == 1 && is_dataset_sink == 1) {
+      step_count_num = 1;
+    }
+    if (!graphs.empty()) {
+      auto graph = graphs[0];
+      is_dataset_sink = graph->IsDatasetGraph();
+    }
+    if (DumpJsonParser::GetInstance().async_dump_enabled() &&
+        (DumpJsonParser::GetInstance().IsDumpIter(step_count_num) || env_enable_str == "1")) {
+      bool is_init = false;
+      if ((env_enable_str == "1") && !(DumpJsonParser::GetInstance().IsDumpIter(step_count_num))) {
+        is_init = true;
+      }
+      if (is_init == false) {
+        std::string dump_path = DumpJsonParser::GetInstance().path();
+        std::string dump_path_step = dump_path + "/" + std::to_string(step_count_num);
+        auto real_path = FileUtils::CreateNotExistDirs(dump_path_step, false);
+        if (!real_path.has_value()) {
+          MS_LOG(WARNING) << "Fail to create acl dump dir " << real_path.value();
+          return;
+        }
+      }
+      dump_flag = true;
+      auto registered_dumper =
+        datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+      if (registered_dumper != nullptr) {
+        registered_dumper->Initialize();
+        registered_dumper->EnableDump(device_id, step_count_num, is_init);
+      }
+    }
+  }
+}
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend, GPU.
@@ -147,7 +184,13 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                                   OpContext<DeviceTensor> *const op_context, const AID *) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  std::string backend = context->backend_policy();
+  std::string backend = context->backend_policy();=
+  auto device_context = device_contexts[0];
+  device_ctx_ = device_context;
+  if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
+    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+    ACLDump(device_id, graphs);
+  }
   if (backend == "ge") {
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
     return;
@@ -241,6 +284,18 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
+<<<<<<< HEAD
+=======
+  step_count = total_running_count_;
+  if (dump_flag == true) {
+    auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
+    if (registered_dumper != nullptr) {
+      device_ctx_->device_res_manager_->SyncAllStreams();
+      registered_dumper->Finalize();
+    }
+    dump_flag = false;
+  }
+>>>>>>> 84e774524c8... json acl
   if (backend == "ge") {
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
     return;
