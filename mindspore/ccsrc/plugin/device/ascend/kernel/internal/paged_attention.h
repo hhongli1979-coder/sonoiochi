@@ -25,6 +25,7 @@ class InternalPagedAttention : public InternalKernelMod {
   ~InternalPagedAttention() = default;
 
  protected:
+  int Build(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
   internal::OpParamPtr CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                      const std::vector<KernelTensor *> &outputs);
   void SetInOutIdx();
