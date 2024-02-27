@@ -38,7 +38,9 @@
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/common/node_util.h"
 #include "src/common/quant_utils.h"
+#ifdef ENABLE_EIGEN
 #include "tools/converter/quantizer/gptq_quantizer.h"
+#endif
 
 namespace mindspore::lite::quant {
 namespace {
@@ -510,6 +512,7 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
     per_layer_primitive_types = {prim::kPrimAdam, prim::kPrimSGD, prim::kPrimApplyMomentum};
   }
   if (param_->weightQuantParam.quant_strategy == quant::GPTQ_ALGORITHM) {
+#ifdef ENABLE_EIGEN
     std::set<PrimitivePtr> gptq_support_primitive_types = {prim::kPrimMatMulFusion};
     auto GPTQ = std::make_unique<GptqQuantizer>(func_graph, param_, gptq_support_primitive_types);
     CHECK_NULL_RETURN(GPTQ);
@@ -517,6 +520,7 @@ int WeightQuantizer::DoQuantize(FuncGraphPtr func_graph) {
       MS_LOG(ERROR) << "GPTQ weight quant failed.";
       return RET_ERROR;
     }
+#endif
   } else {
     auto ret = WeightQuant(func_graph, support_primitive_types, per_layer_primitive_types, {});
     if (ret != RET_OK) {
