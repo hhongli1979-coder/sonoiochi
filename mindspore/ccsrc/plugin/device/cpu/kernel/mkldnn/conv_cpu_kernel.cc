@@ -22,24 +22,14 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kConvInputsNum = 2;
+constexpr size_t kConvInputsNum = 11;
 constexpr size_t kConvOutputsNum = 1;
 }  // namespace
 
 bool ConvCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  format_ = GetValue<std::string>(KernelMod::primitive_->GetAttr(kAttrFormat));
-  group_ = GetValue<int64_t>(KernelMod::primitive_->GetAttr(kAttrGroup));
-  auto pad_mode_str = GetValue<std::string>(KernelMod::primitive_->GetAttr(kAttrPadMode));
-  std::map<std::string, mindspore::PadMode> str2padmode_map = {
-    {PAD_MODE_LOWER_SAME, PadMode::SAME},   {PAD_MODE_UPPER_SAME, PadMode::SAME},
-    {PAD_MODE_LOWER_VALID, PadMode::VALID}, {PAD_MODE_UPPER_VALID, PadMode::VALID},
-    {PAD_MODE_LOWER_PAD, PadMode::PAD},     {PAD_MODE_UPPER_PAD, PadMode::PAD}};
-  auto iter = str2padmode_map.find(pad_mode_str);
-  if (iter == str2padmode_map.end()) {
-    MS_LOG(EXCEPTION) << "For " << kernel_name_ << ", pad_mode is illegal, got " << pad_mode_str;
-  } else {
-    pad_mode_ = iter->second;
-  }
+  pad_mode_ = static_cast<mindspore::PadMode>(inputs[kIndex5]->GetValueWithCheck<int64_t>());
+  group_ = inputs[kIndex9]->GetValueWithCheck<int64_t>();
+  format_ = static_cast<mindspore::Format>(inputs[kIndex10]->GetValueWithCheck<int64_t>());
   return true;
 }
 
@@ -57,11 +47,11 @@ int ConvCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
                       << "', the rank of input must be euqal to weight's, but got input shape: " << src_shape
                       << ", weight shape: " << weight_shape;
   }
-  if (src_dim == SHAPE_4D && format_ != NCHW) {
+  if (src_dim == SHAPE_4D && format_ != mindspore::Format::NCHW) {
     MS_LOG(ERROR) << kernel_name_ << " only supports 4D input with format NCHW, but got format " << format_;
     return KRET_RESIZE_FAILED;
   }
-  if (src_dim == SHAPE_5D && format_ != NCDHW) {
+  if (src_dim == SHAPE_5D && format_ != mindspore::Format::NCDHW) {
     MS_LOG(ERROR) << kernel_name_ << " only supports 5D input with format NCDHW, but got format " << format_;
     return KRET_RESIZE_FAILED;
   }
@@ -78,22 +68,20 @@ int ConvCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
   const dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
   const dnnl::memory::desc weights_desc = GetDefaultMemDesc(weight_shape);
   const dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
-  const auto stride_attr = src_dim == SHAPE_4D ? STRIDE : STRIDES;
-  const auto dilation_attr = src_dim == SHAPE_4D ? DILATION : DILATIONS;
-  const auto strides_include_nc = GetValue<std::vector<int64_t>>(KernelMod::primitive_->GetAttr(stride_attr));
-  const auto dilation_include_nc = GetValue<std::vector<int64_t>>(KernelMod::primitive_->GetAttr(dilation_attr));
-  if (strides_include_nc.size() != src_dim) {
-    MS_LOG(ERROR) << kernel_name_ << "requires strides must be " << src_dim << "D, but got "
-                  << strides_include_nc.size() << "D!";
+  const auto strides_v = inputs[kIndex7]->GetValueWithCheck<std::vector<int64_t>>();
+  const auto dilation_v = inputs[kIndex8]->GetValueWithCheck<std::vector<int64_t>>();
+  if (strides_v.size() != src_dim - NC_LEN) {
+    MS_LOG(ERROR) << kernel_name_ << "requires strides must be " << src_dim - NC_LEN << "D, but got "
+                  << strides_v.size() << "D!";
     return KRET_RESIZE_FAILED;
   }
-  if (dilation_include_nc.size() != src_dim) {
-    MS_LOG(ERROR) << kernel_name_ << " requires dilation must be " << src_dim << "D, but got "
-                  << dilation_include_nc.size() << "D!";
+  if (dilation_v.size() != src_dim - NC_LEN) {
+    MS_LOG(ERROR) << kernel_name_ << " requires dilation must be " << src_dim - NC_LEN << "D, but got "
+                  << dilation_v.size() << "D!";
     return KRET_RESIZE_FAILED;
   }
-  const dnnl::memory::dims strides(strides_include_nc.begin() + NC_LEN, strides_include_nc.end());
-  const dnnl::memory::dims dilation(dilation_include_nc.begin() + NC_LEN, dilation_include_nc.end());
+  const dnnl::memory::dims strides(strides_v.begin(), strides_v.end());
+  const dnnl::memory::dims dilation(dilation_v.begin(), dilation_v.end());
   dnnl::memory::dims dilates;
   dnnl::memory::dims padding_l;
   dnnl::memory::dims padding_r;
@@ -123,6 +111,25 @@ bool ConvCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
   SetArgumentHandle(DNNL_ARG_DST, outputs[0]->device_ptr());
   ExecutePrimitive();
   return true;
+}
+
+std::vector<KernelAttr> ConvCpuKernelMod::GetOpSupport() {
+  static std::vector<KernelAttr> support_list = {
+    {KernelAttr()
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kNumberTypeFloat32)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
+       .AddOutputAttr(kNumberTypeFloat32)},
+  };
+  return support_list;
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Conv2D, ConvCpuKernelMod);

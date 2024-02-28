@@ -62,6 +62,7 @@ def get_index(index: int):
         8: 'kIndex8',
         9: 'kIndex9',
         10: 'kIndex10',
+        11: 'kIndex11',
     }
     if index in index_map:
         return index_map[index]
