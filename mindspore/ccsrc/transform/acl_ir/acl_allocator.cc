@@ -15,28 +15,29 @@
  */
 #include "transform/acl_ir/acl_allocator.h"
 #include <memory>
+#include <string>
 #include "acl/acl_rt_allocator.h"
+#include "include/backend/device_address.h"
+#include "runtime/hardware/device_context_manager.h"
+#include "utils/ms_utils.h"
 
 namespace mindspore {
 namespace transform {
 void AclAllocator::Initialize() {
-  mem_manager_ = std::make_shared<device::ascend::AscendMemoryManager>();
-  MS_EXCEPTION_IF_NULL(mem_manager_);
-  mem_manager_->Initialize();
-}
-
-void AclAllocator::Finalize() {
-  if (mem_manager_ != nullptr) {
-    mem_manager_->Finalize();
-  }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
+  auto device_target = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  device_context_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext({device_target, device_id});
+  MS_EXCEPTION_IF_NULL(device_context_);
 }
 
 void *AclAllocator::AllocFunc(void *obj, size_t size) {
   MS_EXCEPTION_IF_NULL(obj);
   auto allocator = static_cast<AclAllocator *>(obj);
   MS_EXCEPTION_IF_NULL(allocator);
-  MS_EXCEPTION_IF_NULL(allocator->mem_manager_);
-  auto block = allocator->mem_manager_->MallocMemFromMemPool(size, false);
+  MS_EXCEPTION_IF_NULL(allocator->device_context_);
+  auto block = allocator->device_context_->device_res_manager_->AllocateMemory(size);
   if (block == nullptr) {
     MS_LOG(EXCEPTION) << "Malloc Mem From Mem Pool failed, size:" << size;
   }
@@ -54,8 +55,8 @@ void AclAllocator::FreeFunc(void *obj, void *block) {
   MS_EXCEPTION_IF_NULL(obj);
   auto allocator = static_cast<AclAllocator *>(obj);
   MS_EXCEPTION_IF_NULL(allocator);
-  MS_EXCEPTION_IF_NULL(allocator->mem_manager_);
-  allocator->mem_manager_->FreeMemFromMemPool(block);
+  MS_EXCEPTION_IF_NULL(allocator->device_context_);
+  allocator->device_context_->device_res_manager_->FreeMemory(block);
 }
 
 void *AclAllocator::GetAddrFromBlock(void *block) {
@@ -79,7 +80,6 @@ AclAllocatorRegister::AclAllocatorRegister() {
 
 AclAllocatorRegister::~AclAllocatorRegister() {
   if (allocator_obj_ != nullptr) {
-    allocator_obj_->Finalize();
     delete allocator_obj_;
     allocator_obj_ = nullptr;
   }
