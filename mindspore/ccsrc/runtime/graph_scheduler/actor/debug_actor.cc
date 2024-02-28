@@ -30,6 +30,7 @@
 #include "include/backend/debug/debugger/debugger.h"
 #include "debug/debugger/debugger_utils.h"
 #endif
+#include "include/backend/debug/profiler/profiling.h"
 
 namespace mindspore {
 namespace runtime {
@@ -136,6 +137,49 @@ void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext 
 }
 
 /*
+ * Feature group: ascend step start
+ * Target device group: Ascend.
+ * Description: Add step start timestamp when profiler is started.
+ */
+void DebugActor::AscendStepStart(const std::vector<KernelGraphPtr> &graphs,
+                                 std::vector<DeviceContext *> device_contexts) {
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profiler == nullptr || !profiler->IsInitialized() || graphs.empty()) {
+    return;
+  }
+  if (profiler->GetEnableFlag() && !graphs[0]->IsDatasetGraph()) {
+    profile_started_ = false;
+    MS_LOG(WARNING) << "Dot step start timestamp.";
+    for (size_t i = 0; i < graphs.size(); ++i) {
+      MS_EXCEPTION_IF_NULL(graphs[i]);
+      MS_EXCEPTION_IF_NULL(device_contexts[i]);
+      if (device_contexts[i]->GetDeviceType() == device::DeviceType::kAscend && !profile_started_) {
+        device_ctx_ = device_contexts[i];
+        device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
+        profiler->StepStart(current_step++, device_contexts[i]->device_res_manager_->GetStream());
+        profile_started_ = true;
+      }
+    }
+  }
+}
+
+/*
+ * Feature group: ascend step end
+ * Target device group: Ascend.
+ * Description: Add step end timestamp when profiler is end.
+ */
+void DebugActor::AscendStepEnd() {
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profile_started_ && profiler!= nullptr && profiler->GetEnableFlag()) {
+    MS_LOG(WARNING) << "Dot step end timestamp.";
+    MS_EXCEPTION_IF_NULL(device_ctx_);
+    device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
+    profiler->StepStop();
+    profile_started_ = false;
+  }
+}
+
+/*
  * Feature group: Dump, Online debugger.
  * Target device group: Ascend, GPU.
  * Runtime category: MindRT.
@@ -145,17 +189,18 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                                   const std::vector<AnfNodePtr> &origin_parameters_order,
                                   std::vector<DeviceContext *> device_contexts,
                                   OpContext<DeviceTensor> *const op_context, const AID *) {
+  MS_LOG(WARNING) << "Debug on step begin.";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   if (backend == "ge") {
+    AscendStepStart(graphs, device_contexts);
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
     return;
   }
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-  MS_LOG(DEBUG) << "Debug on step begin.";
 #ifdef ENABLE_DEBUGGER
   if (!graphs.empty()) {
     // First graph is the dataset graph when dataset_sink_mode = True
@@ -238,17 +283,18 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  * Ascend and update step number of online debugger GPU.
  */
 void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *) {
+  MS_LOG(WARNING) << "Debug on step end.";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   if (backend == "ge") {
+    AscendStepEnd();
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
     return;
   }
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-  MS_LOG(DEBUG) << "Debug on step end.";
 #ifndef ENABLE_SECURITY
   if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
     CPUE2eDump::DumpParametersData();

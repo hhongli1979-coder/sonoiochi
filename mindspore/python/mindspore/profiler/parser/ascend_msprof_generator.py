@@ -28,6 +28,7 @@ class AscendMsprofDataGenerator:
         self.op_summary = None
         self.op_statistic = None
         self.steptrace = []
+        self.steptrace_model = []
 
         self.op_summary_type = [
             ('Model ID', int),
@@ -86,7 +87,10 @@ class AscendMsprofDataGenerator:
 
         self._read_steptrace()
 
-        return self.op_summary, self.op_statistic, self.steptrace
+        self.steptrace_model = self.steptrace[self.steptrace['Model ID'] == 4294967295]
+        self.steptrace = self.steptrace[self.steptrace['Model ID'] != 4294967295]
+
+        return self.op_summary, self.op_statistic, self.steptrace, self.steptrace_model
 
     def _read_op_summary(self):
         """read op summary to memory"""

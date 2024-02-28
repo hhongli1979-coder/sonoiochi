@@ -81,7 +81,6 @@ def test_flash_attention_score_fwd_bwd(input_layout):
     padding_mask = None
     prefix = None
     net_with_grad = Grad(FlashAttentionScoreCell(N, input_layout))
-
     dq, dk, dv, _ = net_with_grad(query, key, value, attn_mask, drop_mask, real_shift, padding_mask, prefix)
 
     assert dq.shape == query.shape

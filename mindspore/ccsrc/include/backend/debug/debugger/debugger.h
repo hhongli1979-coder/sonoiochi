@@ -182,6 +182,8 @@ class BACKEND_EXPORT Debugger : public std::enable_shared_from_this<Debugger> {
   // check if debugger is enabled
   bool CheckDebuggerEnabled() const;
 
+  bool CheckProfilerInit() const;
+
   std::map<uint32_t, int32_t> GetGraphIterMap() { return graph_iter_num_map_; }
 
   void UpdateGraphIterMap(uint32_t graph_id, int32_t iter_num);

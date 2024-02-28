@@ -55,12 +55,17 @@ class DebugActor : public ActorBase {
 
   // The debug on step end.
   void DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *from_aid);
-  static inline uint64_t current_step{0};
+
+  void AscendStepStart(const std::vector<KernelGraphPtr> &graphs, std::vector<DeviceContext *> device_contexts);
+  void AscendStepEnd();
+
+  static inline uint64_t current_step{1};
 
  private:
   // class members
   uint32_t exec_order_ = 0;
-
+  bool profile_started_ = false;
+  DeviceContext *device_ctx_ = nullptr;
   // Support multi-thread.
   std::mutex debug_mutex_;
 };
