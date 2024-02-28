@@ -63,6 +63,7 @@ Graph::Graph(PyCodeObject *co, PyObject *globals, const GraphJitConfig &conf)
       GRAPH_JIT_LOG_F("%s", DumpLoops().c_str());
     }
   }
+  sideEffect_ = std::make_unique<SideEffect>();
 }
 
 ValueNode *Graph::NewValueNode(AObject *obj_info, int op, int arg, const std::vector<ValueNode *> &inputs,
@@ -341,6 +342,14 @@ std::string Graph::ToString(int depth) const {
   return s.str();
 }
 
+void Graph::DumpSetUpInfo(std::stringstream &s, int op, int arg) const {
+  if (op == SETUP_WITH) {
+    s << Utils::GetOpName(op) << " " << arg << " is skipped in break_graph or a exception happened.\n";
+  } else {
+    s << Utils::GetOpName(op) << " " << arg << " is not support.\n";
+  }
+}
+
 std::string Graph::DumpBreakInfo() const {
   if (GetStopTraceBci() == -1) {
     return std::string();
@@ -357,11 +366,7 @@ std::string Graph::DumpBreakInfo() const {
     // break at unsupported bytecode
     int op = instrs[break_bci]->op();
     int arg = instrs[break_bci]->arg();
-    if (op == SETUP_WITH) {
-      s << Utils::GetOpName(op) << " " << arg << " is skipped in break_graph or a exception happened.\n";
-    } else {
-      s << Utils::GetOpName(op) << " " << arg << " is not support.\n";
-    }
+    DumpSetUpInfo(s, op, arg);
     switch (op) {
       case POP_JUMP_IF_FALSE:
       case POP_JUMP_IF_TRUE:
