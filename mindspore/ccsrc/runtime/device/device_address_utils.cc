@@ -600,15 +600,16 @@ size_t DeviceAddressUtils::GetTensorDeviceSize(const DeviceContext *device_conte
 
 vector<device::DeviceAddressPtr> DeviceAddressUtils::CreateGraphOutputDeviceAddress(
   const OpCompilerInfoPtr &op_compiler_info, const abstract::AbstractBasePtr &out_abstract) {
-  auto device_context = op_compiler_info->device_context_;
-  const auto &output_edges = op_compiler_info->simple_graph_->outputs_;
-  size_t output_num = output_edges.size();
+  auto device_context = op_compiler_info->data_->device_context_;
+  const auto &simple_graph = op_compiler_info->simple_graph_;
+  const auto &edge_indexes = simple_graph->data_->outputs_;
+  size_t output_num = edge_indexes.size();
 
   std::vector<device::DeviceAddressPtr> output_address_list;
   output_address_list.reserve(output_num);
 
   for (size_t i = 0; i < output_num; ++i) {
-    const auto &edge = output_edges[i];
+    const auto &edge = simple_graph->GetEdge(edge_indexes[i]);
     const auto &address = edge->address_;
     if (address != nullptr) {
       MS_LOG(DEBUG) << "Already have output device address for ref output";

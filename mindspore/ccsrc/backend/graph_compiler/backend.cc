@@ -232,7 +232,7 @@ void UpdateTensorAddressDynamic(const session::BackendOpRunInfoPtr &op_run_info,
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   auto &output_tensors = op_run_info->base_op_run_info.output_tensors;
   auto &output_promises = op_run_info->device_sync_promises;
-  auto &output_nodes = op_compiler_info->graph_output_nodes_;
+  auto &output_nodes = op_compiler_info->data_->graph_output_nodes_;
   if (output_tensors.size() != output_nodes.size() || output_tensors.size() != output_promises.size()) {
     MS_LOG(EXCEPTION) << "Output tensors " << output_tensors.size() << " output promises " << output_promises.size()
                       << " output nodes " << output_nodes.size();
@@ -240,14 +240,14 @@ void UpdateTensorAddressDynamic(const session::BackendOpRunInfoPtr &op_run_info,
 
   auto exec_mode = GetExecutionMode();
   for (size_t i = 0; i < output_nodes.size(); ++i) {
-    if (op_compiler_info->graph_outputs_tensor_num_[i] == 0) {
+    if (op_compiler_info->data_->graph_outputs_tensor_num_[i] == 0) {
       continue;
     }
     auto &output_tensor = output_tensors[i];
     MS_EXCEPTION_IF_NULL(output_tensor);
     auto &output_promise = output_promises[i];
     MS_EXCEPTION_IF_NULL(output_promise);
-    device_address_list[i]->set_padding_type(op_compiler_info->graph_outputs_padding_type_[i]);
+    device_address_list[i]->set_padding_type(op_compiler_info->data_->graph_outputs_padding_type_[i]);
     output_promise->SetValue(std::make_shared<pynative::DeviceAddressFutureData>(device_address_list[i], nullptr));
     (void)outputs->emplace_back(output_tensor);
     if (exec_mode != kPynativeMode) {
@@ -277,11 +277,12 @@ void AllocateMemForTensor(const tensor::TensorPtr &tensor, DeviceContext *device
 }
 
 device::DeviceAddressPtrList GetOutputDeviceAddress(const OpCompilerInfoPtr &op_compiler_info) {
-  const auto &output_edges = op_compiler_info->simple_graph_->outputs_;
+  const auto &simple_graph = op_compiler_info->simple_graph_;
+  const auto &output_edges = simple_graph->data_->outputs_;
   device::DeviceAddressPtrList output_address;
   output_address.reserve(output_edges.size());
   std::transform(output_edges.begin(), output_edges.end(), std::back_inserter(output_address),
-                 [](const pynative::EdgePtr &edge) { return edge->address_; });
+                 [&simple_graph](size_t index) { return simple_graph->GetEdge(index)->address_; });
   return output_address;
 }
 
@@ -635,7 +636,7 @@ TensorPtr CreateOutputTensorDynamicImpl(const OpCompilerInfoPtr &op_compiler_inf
 
   // Put device tensor into host tensor.
   address->SetNodeIndex(output_node, output_index);
-  address->set_padding_type(op_compiler_info->graph_outputs_padding_type_[idx_in_graph_outputs]);
+  address->set_padding_type(op_compiler_info->data_->graph_outputs_padding_type_[idx_in_graph_outputs]);
   tensor->set_device_address(address);
 
   // MindRT is disabled in the multi graphs scenario
@@ -663,8 +664,8 @@ bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session:
   return true;
 #else
   return op_run_info->base_op_run_info.has_dynamic_output ||  // Infer output is dynamic.
-         op_compiler_info->need_refresh_abstract_ ||          // Graph output is dynamic after IR Pass. (e.g. Dropout)
-         op_compiler_info->need_erase_ ||                     // Random op cache need to be erased.
+         op_compiler_info->data_->need_refresh_abstract_ ||   // Graph output is dynamic after IR Pass. (e.g. Dropout)
+         op_compiler_info->data_->need_erase_ ||              // Random op cache need to be erased.
          GetExecutionMode() == kGraphMode ||                  // Cannot find a wait point before compile graph.
          EnablePyNativeSyncRunning();                         // context.set_context(pynative_synchronize=True)
 #endif
@@ -981,13 +982,13 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
                                    const OpCompilerInfoPtr &op_compiler_info,
                                    const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_compiler_info);
-  const auto &graph = op_compiler_info->graph_;
+  const auto &graph = op_compiler_info->data_->graph_;
   MS_EXCEPTION_IF_NULL(graph);
 
   runtime::OpRunner::UpdateDeviceAddress(graph, runtime::OpRunner::GetTensorWithoutValueMask(op_run_info),
-                                         op_compiler_info->device_context_);
+                                         op_compiler_info->data_->device_context_);
   // Create output tensor
-  UpdateOutput(op_run_info, op_compiler_info->graph_output_nodes_, outputs);
+  UpdateOutput(op_run_info, op_compiler_info->data_->graph_output_nodes_, outputs);
 
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -997,14 +998,14 @@ void MindRTBackend::DispatchOpTask(bool single_op_cache_hit, VectorRef *outputs,
 
   auto &op_executor = runtime::OpExecutor::GetInstance();
   if (!single_op_cache_hit) {
-    CompileSingleOpGraph(op_compiler_info, op_compiler_info->device_context_);
+    CompileSingleOpGraph(op_compiler_info, op_compiler_info->data_->device_context_);
   }
 
   op_compiler_info->UpdateStatus(false);
 
   auto run_task = std::make_shared<runtime::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallback(ctx); });
-  run_task->set_task_id(op_compiler_info->graph_id_);
+  run_task->set_task_id(op_compiler_info->data_->graph_id_);
   op_executor.PushOpRunTask(run_task);
 }
 
@@ -1012,7 +1013,7 @@ void MindRTBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerIn
                                           const session::BackendOpRunInfoPtr &op_run_info,
                                           const vector<device::DeviceAddressPtr> &device_address_list) {
   MS_EXCEPTION_IF_NULL(op_compiler_info);
-  const auto &graph = op_compiler_info->graph_;
+  const auto &graph = op_compiler_info->data_->graph_;
   MS_EXCEPTION_IF_NULL(graph);
 
   auto ms_context = MsContext::GetInstance();
@@ -1025,7 +1026,7 @@ void MindRTBackend::DispatchOpTaskDynamic(VectorRef *outputs, const OpCompilerIn
   auto &op_executor = runtime::OpExecutor::GetInstance();
   auto task = std::make_shared<runtime::DeviceOpRunTask>(
     run_op_context, [this](const std::shared_ptr<runtime::OpTaskContext> &ctx) { OpRunCallbackDynamic(ctx); });
-  task->set_task_id(op_compiler_info->graph_id_);
+  task->set_task_id(op_compiler_info->data_->graph_id_);
   op_executor.PushOpRunTask(task);
 }
 
@@ -1034,13 +1035,13 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   MS_EXCEPTION_IF_NULL(op_run_info);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   // Fetch outputs.
-  const auto &graph = op_compiler_info->graph_;
+  const auto &graph = op_compiler_info->data_->graph_;
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
-  const auto &output_nodes = op_compiler_info->graph_output_nodes_;
+  const auto &output_nodes = op_compiler_info->data_->graph_output_nodes_;
   MS_EXCEPTION_IF_NULL(outputs);
 
-  auto device_context = op_compiler_info->device_context_;
+  auto device_context = op_compiler_info->data_->device_context_;
   auto &op_executor = runtime::OpExecutor::GetInstance();
   if (!DisableRunOpAsync(op_compiler_info, op_run_info)) {
     MS_LOG(DEBUG) << "Async exec enabled, op: " << op_run_info->base_op_run_info.op_name;
@@ -1069,11 +1070,11 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   ClearInputDeviceAddress(graph, device_context);
   ClearOpInputOutput(op_compiler_info);
 
-  if (op_run_info->base_op_run_info.has_dynamic_output || op_compiler_info->need_refresh_abstract_) {
+  if (op_run_info->base_op_run_info.has_dynamic_output || op_compiler_info->data_->need_refresh_abstract_) {
     UpdateOutputAbstract(*outputs, op_run_info);
   }
-  if (op_compiler_info->need_erase_) {
-    EraseSingleOpCache(op_compiler_info->graph_info_);
+  if (op_compiler_info->data_->need_erase_) {
+    EraseSingleOpCache(op_compiler_info->data_->graph_info_);
   }
 }
 
@@ -1083,12 +1084,12 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   MS_EXCEPTION_IF_NULL(op_compiler_info);
   MS_LOG(DEBUG) << "RunOpImplDynamic " << op_run_info->base_op_run_info.op_name;
   // Fetch outputs.
-  const auto &graph = op_compiler_info->graph_;
+  const auto &graph = op_compiler_info->data_->graph_;
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(graph_compiler_);
   MS_EXCEPTION_IF_NULL(outputs);
 
-  auto device_context = op_compiler_info->device_context_;
+  auto device_context = op_compiler_info->data_->device_context_;
   if (!single_op_cache_hit) {
     CompileSingleOpGraph(op_compiler_info, device_context, true);
   }
@@ -1146,7 +1147,10 @@ void MindRTBackend::RunOpDynamic(const session::BackendOpRunInfoPtr &op_run_info
   auto op_compiler_info =
     pynative::OpCompiler::GetInstance().Compile(op_run_info, &single_op_cache_hit, device_name_, device_id_);
   MS_EXCEPTION_IF_NULL(op_compiler_info);
-  op_compiler_info->WaitReady();
+
+  if (!op_compiler_info->ReadStatus()) {
+    op_compiler_info = op_compiler_info->Clone();
+  }
   RunOpImplDynamic(single_op_cache_hit, op_compiler_info, op_run_info, outputs);
 }
 
@@ -1307,10 +1311,11 @@ void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_r
   }
   MS_LOG(DEBUG) << "No promise, just create tensor and address, op " << op_run_info->base_op_run_info.op_name;
   MS_EXCEPTION_IF_NULL(op_compiler_info);
-  auto output_nodes = op_compiler_info->graph_output_nodes_;
+  auto output_nodes = op_compiler_info->data_->graph_output_nodes_;
   auto outputs_size = output_nodes.size();
-  if (op_compiler_info->graph_outputs_tensor_num_.size() != outputs_size) {
-    MS_LOG(EXCEPTION) << "The size of graph_outputs_tensor_num_:" << op_compiler_info->graph_outputs_tensor_num_.size()
+  if (op_compiler_info->data_->graph_outputs_tensor_num_.size() != outputs_size) {
+    MS_LOG(EXCEPTION) << "The size of graph_outputs_tensor_num_:"
+                      << op_compiler_info->data_->graph_outputs_tensor_num_.size()
                       << " is not equal to outputs_size:" << outputs_size;
   }
 
@@ -1322,7 +1327,7 @@ void MindRTBackend::UpdateOutputDynamic(const session::BackendOpRunInfoPtr &op_r
   for (size_t i = 0; i < outputs_size; ++i) {
     auto item_with_index = output_nodes[i];
     MS_EXCEPTION_IF_NULL(item_with_index.first);
-    if (op_compiler_info->graph_outputs_tensor_num_[i] == 0) {
+    if (op_compiler_info->data_->graph_outputs_tensor_num_[i] == 0) {
       continue;
     }
     auto output_address = device_address_list[i];

@@ -42,7 +42,7 @@ class BACKEND_EXPORT OpTaskContext {
   GraphId graph_id() const { return graph_id_; }
   const KernelGraphPtr &graph() const { return graph_; }
   const session::BackendOpRunInfoPtr &op_run_info() const { return op_run_info_; }
-  const device::DeviceContext *device_context() const { return op_compiler_info_->device_context_; }
+  const device::DeviceContext *device_context() const { return op_compiler_info_->data_->device_context_; }
   bool is_pynative_infer() const { return is_pyantive_infer_; }
   const OpCompilerInfoPtr &op_compiler_info() const { return op_compiler_info_; }
 

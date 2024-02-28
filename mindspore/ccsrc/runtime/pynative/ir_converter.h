@@ -63,7 +63,10 @@ enum class EdgeType : uint8_t {
 struct Edge {
   Edge(EdgeType type, device::DeviceAddressPtr address, device::DeviceAddressPtr origin_address,
        session::KernelWithIndex node_with_index);
+  explicit Edge(const Edge &edge);
   nlohmann::json DebugInfo() const;
+  std::shared_ptr<Edge> Clone() const;
+
   const EdgeType type_;
   const uint64_t id_;
   bool ignore_h2d_;
@@ -81,13 +84,13 @@ using EdgePtr = std::shared_ptr<Edge>;
 //     |
 //   Edge3
 struct SingleOp {
-  SingleOp(PrimitivePtr primitive, CNodePtr kernel, std::vector<EdgePtr> inputs, std::vector<EdgePtr> outputs);
+  SingleOp(PrimitivePtr primitive, CNodePtr kernel, std::vector<size_t> inputs, std::vector<size_t> outputs);
   nlohmann::json DebugInfo() const;
   const uint64_t id_;
   const PrimitivePtr primitive_;
   const CNodePtr kernel_;
-  const std::vector<EdgePtr> inputs_;
-  const std::vector<EdgePtr> outputs_;
+  const std::vector<size_t> inputs_;
+  const std::vector<size_t> outputs_;
 };
 using SingleOpPtr = std::unique_ptr<SingleOp>;
 
@@ -106,14 +109,27 @@ using SingleOpPtr = std::unique_ptr<SingleOp>;
 //   Edge4
 //
 // outputs: Edge4
-struct SimpleGraph {
-  SimpleGraph(std::string name, std::vector<SingleOpPtr> single_ops, std::vector<EdgePtr> inputs,
-              std::vector<EdgePtr> outputs, std::vector<EdgePtr> all_edges);
-  nlohmann::json DebugInfo() const;
+
+struct GraphTopoInfo {
+  GraphTopoInfo(std::string name, std::vector<SingleOpPtr> single_ops, std::vector<size_t> inputs,
+                std::vector<size_t> outputs);
   const std::string name_;
   const std::vector<SingleOpPtr> single_ops_;
-  const std::vector<EdgePtr> inputs_;
-  const std::vector<EdgePtr> outputs_;
+  const std::vector<size_t> inputs_;
+  const std::vector<size_t> outputs_;
+};
+using GraphTopoInfoPtr = std::shared_ptr<GraphTopoInfo>;
+
+struct SimpleGraph {
+  SimpleGraph(GraphTopoInfoPtr topo_info, std::vector<EdgePtr> all_edges)
+      : data_(std::move(topo_info)), all_edges_(std::move(all_edges)) {}
+  nlohmann::json DebugInfo() const;
+
+  std::unique_ptr<SimpleGraph> Clone() const;
+
+  const EdgePtr &GetEdge(size_t i) { return all_edges_[i]; }
+
+  const GraphTopoInfoPtr data_;
   const std::vector<EdgePtr> all_edges_;
 };
 using SimpleGraphPtr = std::unique_ptr<SimpleGraph>;
