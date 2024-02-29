@@ -20,9 +20,9 @@
 #include "extendrt/delegate/ascend_native/ascend_native_impl/utils.h"
 namespace mindspore::ascend_native {
 void PrepareMatmul(void **tile_data_d, void **tile_data_h, int m, int n, int k, bool ta, bool tb, bool bias, bool bmm,
-                   void *stream, void *ctx);
-void PrepareMatmulExtra(void **tile_data_d, MMExtra *tile_data_h, void *stream, void *ctx, uint32_t bmm_num = 1,
-                        uint32_t lda = -1, uint32_t ldb = -1, uint32_t ldc = -1);
+                   void *stream);
+void PrepareMatmulExtra(void **tile_data_d, MMExtra *tile_data_h, void *stream, uint32_t bmm_num = 1, uint32_t lda = -1,
+                        uint32_t ldb = -1, uint32_t ldc = -1);
 int buildTiling(int blockDim, int M, int N, int K, bool transposeA, bool transposeB, bool isBias, void *tilingPtr);
 int tilingSize();
 }  // namespace mindspore::ascend_native

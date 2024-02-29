@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+#pragma once
 #ifndef MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_UTILS_H_
 #define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_UTILS_H_
-
+#include <vector>
 #include "acl/acl.h"
 #include "acl/acl_rt.h"
-
 #define PIPE_CAST 2
 #define BLOCK_CAST (4 * 1024)
 #define UP_DIV(x, y) (((x) + (y) - (1)) / (y))
@@ -30,22 +30,27 @@
 constexpr float kFloatMSEC = 1000.0f;
 const int USEC = 1000000;
 const int MSEC = 1000;
-#define CUBE_CORE_NUM 1
-#define VEC_CORE_NUM 1
+
+#define CUBE_CORE_NUM_910B1 24
+#define VEC_CORE_NUM_910B1 48
+#define CUBE_CORE_NUM_910B4 20
+#define VEC_CORE_NUM_910B4 40
+#define SYS_WS_RESERVED 1024 * 1024 * 1024
 namespace mindspore::ascend_native {
 
-void *MallocDevice(size_t size, void *ctx);
-void FreeDevice(void *ptr, void *ctx);
-void SyncDevice(void *stream, void *ctx);
-void PrintFp16(void *x, size_t elem_num, void *stream, void *ctx);
-void PrintFp32(void *x, size_t elem_num, void *stream, void *ctx);
-void PrintInt32(void *x, size_t elem_num, void *stream, void *ctx);
+void *MallocDevice(size_t size);
+void FreeDevice(void *ptr);
+void SyncDevice(void *stream);
+void PrintFp16(void *x, size_t elem_num, void *stream);
+void PrintFp32(void *x, size_t elem_num, void *stream);
+void PrintInt32(void *x, size_t elem_num, void *stream);
 void *CreateStream(void *context);
 void *CreateContext(int32_t deviceId = 0);
-void *MallocCopy(void *src, size_t size, void *ctx);
+void *MallocCopy(void *src, size_t size);
 int InitAcl();
+int initCoresNum();
 int FinalizeAcl();
-void DestroyStream(void *stream, void *context);
+void DestroyStream(void *stream);
 void DestroyCtx(void *context);
 void SetContext(void *ctx);
 void printChecksumFp32(void *x, size_t elem_num, void *stream);
@@ -53,12 +58,15 @@ void printChecksumInt32(void *x, size_t elem_num, void *stream);
 void PrintInfo(void *stream);
 template <typename T>
 void printVector(void *x, int elem_num, void *q);
-void printChecksumFp16(void *x, size_t elem_num, void *stream, void *ctx);
-void PrintFp16Host(void *x, size_t elem_num, void *stream, void *ctx);
-void CopyHTD(void *dst, void *src, size_t size, void *ctx);
-void CopyDTH(void *dst, void *src, size_t size, void *ctx);
+void printChecksumFp16(void *x, size_t elem_num, void *stream);
+void PrintFp16Host(void *x, size_t elem_num, void *stream);
+void CopyHTD(void *dst, void *src, size_t size);
+void CopyDTH(void *dst, void *src, size_t size);
+int MemGetInfo(size_t *free, size_t *total);
 uint64_t GetTimeUs();
-
+std::vector<int64_t> calcStride(const std::vector<int64_t> &shape);
+int getVecNum();
+int getCubeNum();
 class MMExtra {
  public:
   uint32_t bmm_num_ = 1;
@@ -67,12 +75,12 @@ class MMExtra {
   uint32_t ldc_ = -1;
 };
 
-#define CHECK_ACL(x)                                                                  \
-  do {                                                                                \
-    aclError __ret = x;                                                               \
-    if (__ret != ACL_ERROR_NONE) {                                                    \
-      std::cerr << __FILE__ << ":" << __LINE__ << " aclError:" << __ret << std::endl; \
-    }                                                                                 \
+#define CHECK_ACL(x)                                                                      \
+  do {                                                                                    \
+    aclError __ret = x;                                                                   \
+    if (__ret != ACL_ERROR_NONE) {                                                        \
+      MS_LOG(ERROR) << " aclError:" << __ret << " " << aclGetRecentErrMsg() << std::endl; \
+    }                                                                                     \
   } while (0);
 }  // namespace mindspore::ascend_native
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_UTILS_H_

@@ -1,5 +1,7 @@
 # npu
-file(GLOB SRC
+set(SRC
+    ${CMAKE_CURRENT_SOURCE_DIR}/encoder_vector_kernels.cc
+    ${CMAKE_CURRENT_SOURCE_DIR}/unary_op.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/copy_cast.cc
 )
 set(ASCEND_CORE_TYPE "VectorCore")

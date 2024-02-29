@@ -46,7 +46,7 @@ void MatmulMix(bool ta, bool tb, void *mat_a, void *mat_b, void *mat_c, void *bi
                void *tiling_data_h, void *ws, bool bmm, void *extra, void *stream, void *ctx) {
   ascend_native::SetContext(ctx);
   auto tiling = reinterpret_cast<TCubeTiling *>(tiling_data_h);
-  int core_num = (bmm) ? CUBE_CORE_NUM : tiling->usedCoreNum;
+  int core_num = (bmm) ? getCubeNum() : tiling->usedCoreNum;
   mmfuse_custom_mix<<<core_num, nullptr, stream>>>(
     ta, tb, reinterpret_cast<GM_ADDR>(mat_a), reinterpret_cast<GM_ADDR>(mat_b), reinterpret_cast<GM_ADDR>(mat_c),
     reinterpret_cast<GM_ADDR>(bias), reinterpret_cast<GM_ADDR>(tiling_data_d), reinterpret_cast<GM_ADDR>(ws),

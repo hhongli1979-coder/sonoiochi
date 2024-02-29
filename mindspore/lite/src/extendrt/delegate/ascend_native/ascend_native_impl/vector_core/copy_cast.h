@@ -18,13 +18,14 @@
 #define MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_COPY_CAST_H_
 
 namespace mindspore::ascend_native {
-void CopyHostFp32ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx);
-void CopyHostFp32ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx);
-void CopyHostFp16ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx);
-void CopyHostFp16ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx);
-void CopyDeviceFp16ToHostFp32(void *src, void *dst, size_t elem_num, void *stream, void *ctx);
-void CopyDeviceFp32ToHostFp32(void *src, void *dst, size_t elem_num, void *stream, void *ctx);
-void CopyDeviceFp16ToHostFp16(void *src, void *dst, size_t elem_num, void *stream, void *ctx);
-void CopyDeviceFp32ToHostFp16(void *src, void *dst, size_t elem_num, void *stream, void *ctx);
+void CopyHostFp32ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream);
+void CopyHostFp32ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream);
+void CopyHostFp16ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream);
+void CopyHostFp16ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream);
+void CopyDeviceFp16ToHostFp32(void *src, void *dst, size_t elem_num, void *stream);
+void CopyDeviceFp32ToHostFp32(void *src, void *dst, size_t elem_num, void *stream);
+void CopyDeviceFp16ToHostFp16(void *src, void *dst, size_t elem_num, void *stream);
+void CopyDeviceFp32ToHostFp16(void *src, void *dst, size_t elem_num, void *stream);
+void CopyDeviceInt32oHostInt64(void *src, void *dst, size_t elem_num, void *stream);
 }  // namespace mindspore::ascend_native
 #endif  // MINDSPORE_LITE_SRC_EXTENDRT_DELEGATE_ASCEND_NATIVE_ASCEND_NATIVE_IMPL_COPY_CAST_H_
