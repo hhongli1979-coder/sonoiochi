@@ -61,6 +61,8 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
 
  private:
   AscendMemoryPool() = default;
+  DeviceEventPtr CreateEvent(uint32_t stream_id) override;
+
   std::mutex mutex_;
   // overflow memory info, key is kernel, val is memory ptr
   mindspore::HashMap<std::string, void *> overflow_memory_info_map_;

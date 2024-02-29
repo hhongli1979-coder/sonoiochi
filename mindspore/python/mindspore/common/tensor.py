@@ -35,6 +35,7 @@ from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
 from mindspore.common.symbol import Symbol
+from mindspore.hal import Stream
 
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
@@ -2129,6 +2130,16 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         validator.check_is_int(axis, 'axis')
         validator.check_int_range(axis, -self.ndim - 1, self.ndim + 1, validator.INC_LEFT, 'axis')
         return tensor_operator_registry.get('expand_dims')(self, axis)
+
+    def record_stream(self, stream):
+        r"""
+        add record_stream api docs later.
+        """
+        if not isinstance(stream, Stream):
+            raise TypeError("stream must be Stream, but got {}.".format(type(stream)))
+    
+        super().record_stream(stream)
+        
 
     def astype(self, dtype, copy=True):
         """

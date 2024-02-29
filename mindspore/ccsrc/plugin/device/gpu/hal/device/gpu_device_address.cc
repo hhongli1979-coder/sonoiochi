@@ -354,6 +354,25 @@ bool GPUDeviceAddress::CopyHostToDevice(void *dst, const void *src, size_t size,
   return CopyBetweenHostDevice(dst, src, size, async, stream_id, true);
 }
 
+void GPUDeviceAddress::RecordStream(uint32_t stream_id) {
+  if (this->stream_id() == stream_id) {
+    MS_LOG(DEBUG) << "Stream_id is same with cur stream id:" << stream_id;
+    return;
+  }
+
+  if (GetDevicePtr() == nullptr) {
+    MS_LOG(WARNING) << "Device ptr is nullptr, please RecordStream later.";
+    return;
+  }
+
+  if (!from_mem_pool()) {
+    MS_LOG(DEBUG) << "Device ptr is not from mem pool, no need to RecordStream.";
+    return;
+  }
+
+  GPUMemoryAllocator::GetInstance().RecordStream(GetDevicePtr(), stream_id);
+}
+
 /*
  * Feature group: Dump, Online debugger.
  * Target device group: GPU.

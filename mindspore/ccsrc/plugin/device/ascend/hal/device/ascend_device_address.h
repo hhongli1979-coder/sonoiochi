@@ -100,6 +100,8 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
     SetDevicePtrDeleter();
   }
 
+  void RecordStream(uint32_t stream_id) override;
+
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;
   bool CopyHostToDevice(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;
