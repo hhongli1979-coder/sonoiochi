@@ -67,13 +67,11 @@ REG_BPROP_BUILDER("Clamp").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto max_type_none = ib->GetDtype(max)->isa<TypeNone>();
 
   if (!min_type_none) {
-    min = ib->ScalarToTensor(min);
     if (ib->GetDtype(x)->type_id() != ib->GetDtype(min)->type_id()) {
       min = ib->Cast(min, ib->GetDtype(x)->type_id());
     }
   }
   if (!max_type_none) {
-    max = ib->ScalarToTensor(max);
     if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
       max = ib->Cast(max, ib->GetDtype(x)->type_id());
     }

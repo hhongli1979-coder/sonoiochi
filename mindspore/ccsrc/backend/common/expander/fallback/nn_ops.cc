@@ -238,7 +238,6 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   return {out};
 });
 
-
 REG_FALLBACK_BUILDER("Clamp").SetBody(BODYFUNC(ib) {
   // clamp equation: output = minimum(maximum(x, min), max)
   auto x = ib->GetInput(kIndex0);
@@ -250,7 +249,6 @@ REG_FALLBACK_BUILDER("Clamp").SetBody(BODYFUNC(ib) {
 
   auto output = x;
   if (!min_type_none) {
-    min = ib->ScalarToTensor(min);
     if (ib->GetDtype(x)->type_id() != ib->GetDtype(min)->type_id()) {
       min = ib->Cast(min, ib->GetDtype(x)->type_id());
     }
@@ -258,7 +256,6 @@ REG_FALLBACK_BUILDER("Clamp").SetBody(BODYFUNC(ib) {
   }
 
   if (!max_type_none) {
-    max = ib->ScalarToTensor(max);
     if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
       min = ib->Cast(max, ib->GetDtype(x)->type_id());
     }

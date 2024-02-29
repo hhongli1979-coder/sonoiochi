@@ -4,16 +4,15 @@ clamp:
         input:
             dtype: tensor
         min:
-            dtype: number
-            type_cast: tensor
+            dtype: tensor
+            type_cast: number
             default: None
         max:
-            dtype: number
-            type_cast: tensor
+            dtype: tensor
+            type_cast: number
             default: None
     returns:
         output:
             dtype: tensor
     dispatch:
         enable: True
-        Ascend: ClampAscend
