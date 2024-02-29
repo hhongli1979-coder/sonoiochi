@@ -20,7 +20,9 @@
 
 namespace mindspore {
 namespace pijit {
-ValueNode ValueNode::UnboundLocal(ValueNode::Unbound, nullptr, 0, 0);
+
+static AbstractObjectBase kNullObject(AObject::kTypeAnyValue);
+ValueNode ValueNode::UnboundLocal(ValueNode::Unbound, &kNullObject, 0, 0);
 
 // these value node not in locals
 bool IsNonLocalValue(ValueNode *i) {
