@@ -319,6 +319,7 @@ void GraphAnalyzer::UseDefAnalyze() {
       aliveLocals = GetAliveLocals(graph_);
     }
   }
+
   graph_->SetOldBreakBci(graph_->GetStopTraceBci());
 }
 
@@ -330,17 +331,25 @@ void GraphAnalyzer::Analyze() {
     CleanCapturedValue();
   }
   UseDefAnalyze();
+
   for (auto item : graph_->GetSideEffect()->GetSideEffectInstrs()) {
     if (item.first->bci() > graph_->GetStopTraceBci() && (item.first->bci() < graph_->GetOldBreakBci())) {
       graph_->GetSideEffect()->GetSideEffectInstrs().erase(item.first);
     }
   }
+  for (auto item : graph_->GetSideEffectNodes()) {
+    if (item->bci() >= graph_->GetStopTraceBci()) {
+      graph_->GetSideEffectNodes().erase(
+        std::remove(graph_->GetSideEffectNodes().begin(), graph_->GetSideEffectNodes().end(), item),
+        graph_->GetSideEffectNodes().end());
+    }
+  }
   CollectInputs();
-
   need_interpret_ = true;
   if (graph_->GetStopTraceBci() != -1 || !GetCaptureInfo().ordered_escaped_locals.empty()) {
     return;
   }
+
   bool support_ret = graph_->GetRetVal()->GetVobj() && graph_->GetRetVal()->GetVobj()->IsMindSporeSupportedType();
   if (!support_ret) {
     return;
@@ -357,6 +366,9 @@ void GraphAnalyzer::Analyze() {
   if (!graph_->GetSideEffect()->GetSideEffectInstrs().empty()) {
     need_interpret_ = true;
   }
+  if (!graph_->GetSideEffect()->GetGlobalList().empty()) {
+    need_interpret_ = true;
+  }
 }
 
 FrameStates buildLastFrame(Graph *g) { return g->GetFrame(g->GetStopTraceBci()); }
@@ -367,6 +379,7 @@ std::vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
     GRAPH_JIT_LOG_F("UD analyze: enter GetAliveLocals bci %d", bci);
   }
   std::vector<ValueNode *> outputs = g->GetCFG()->GetLiveness()->CollectAliveNode(g, bci);
+
   std::set<ValueNode *> uniques(outputs.begin(), outputs.end());
   outputs.assign(uniques.begin(), uniques.end());
   return outputs;

@@ -118,6 +118,25 @@ std::vector<ValueNode *> Liveness::CollectAliveNode(const Graph *graph, int bci,
       outputs.push_back(last_frame.Local(i));
     }
   }
+  for (auto side_effect_node : graph->GetSideEffectNodes()) {
+    if (side_effect_node->GetOpcode() == BUILD_LIST) {
+      outputs.push_back(side_effect_node);
+    } else if (side_effect_node->GetOpcode() == CALL_FUNCTION) {
+      auto input_list = side_effect_node->getInputs();
+      for (auto input_item : input_list) {
+        if (input_item->GetOpcode() == CALL_FUNCTION) {
+          continue;
+        }
+        outputs.push_back(input_item);
+      }
+    }
+  }
+  for (auto replace_map : graph->GetSideEffectReplacedMap()) {
+    outputs.push_back(replace_map.second);
+    for (auto item : replace_map.second->getInputs()) {
+      outputs.push_back(item);
+    }
+  }
   return outputs;
 }
 
