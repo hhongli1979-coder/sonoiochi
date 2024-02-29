@@ -709,6 +709,7 @@ void AclConverter::ConvertToAclAttr(const mindspore::HashMap<std::string, ValueP
 void AclConverter::ConvertToAclOpType(const std::string &prim_name) {
   auto info = GeAdapterManager::GetInstance().GetInfo(prim_name, true);
   MS_EXCEPTION_IF_NULL(info);
+
   auto op_type = info->op_type();
   runner_.SetName(op_type);
 }
