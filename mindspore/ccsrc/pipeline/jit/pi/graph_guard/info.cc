@@ -108,6 +108,11 @@ InfoPack &InfoPack::operator<<(uint64_t v) {
   return *this;
 }
 
+InfoPack &InfoPack::operator<<(size_t v) {
+  APPEND_SCALAR_PACK(v);
+  return *this;
+}
+
 InfoPack &InfoPack::operator<<(float v) {
   APPEND_SCALAR_PACK(v);
   return *this;
@@ -211,6 +216,11 @@ InfoPack &InfoPack::operator<<(const std::vector<int64_t> &v) {
 }
 
 InfoPack &InfoPack::operator<<(const std::vector<uint64_t> &v) {
+  APPEND_ARRAY_PACK(v);
+  return *this;
+}
+
+InfoPack &InfoPack::operator<<(const std::vector<size_t> &v) {
   APPEND_ARRAY_PACK(v);
   return *this;
 }
