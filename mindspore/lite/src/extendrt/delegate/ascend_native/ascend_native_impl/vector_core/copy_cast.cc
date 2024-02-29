@@ -31,7 +31,7 @@ namespace mindspore::ascend_native {
 template <int pipeSize, int blockSize, typename srcType, typename dstType>
 class KernelCopyCast {
  public:
-  __aicore__ inline KernelCopyCast() {}
+  __aicore__ inline KernelCopyCast() = default;
   __aicore__ inline void Init(GM_ADDR src_gm, GM_ADDR dst_gm, uint32_t token_num, uint32_t token_per_core) {
     token_per_core_ = token_per_core;
     token_num_ = token_num;
@@ -123,79 +123,77 @@ __global__ __aicore__ void cast_custom(GM_ADDR src_gm, GM_ADDR dst_gm, uint32_t 
 // src - host memory
 // dst - device memory (allocated if null)
 template <typename t_src, typename t_dst, size_t ub_size>
-void CopyCastHTD(void *src, void **dst_ptr, size_t elem_num, void *q, void *ctx) {
-  void *dst = nullptr;
+void CopyCastHTD(void *src, void **dst_ptr, size_t elem_num, void *q) {
   if (*(dst_ptr) == nullptr) {
-    *(dst_ptr) = ascend_native::MallocDevice(elem_num * sizeof(t_dst), ctx);
+    *(dst_ptr) = ascend_native::MallocDevice(elem_num * sizeof(t_dst));
   }
-  dst = *(dst_ptr);
+  void *dst = *(dst_ptr);
   if constexpr (!std::is_same<t_src, t_dst>::value) {
-    void *g_src = nullptr;
-    g_src = ascend_native::MallocDevice(elem_num * sizeof(t_src), ctx);
-    ascend_native::CopyHTD(g_src, src, elem_num * sizeof(t_src), ctx);
+    void *g_src = ascend_native::MallocDevice(elem_num * sizeof(t_src));
+    ascend_native::CopyHTD(g_src, src, elem_num * sizeof(t_src));
     int core_num = ALIGN(elem_num, BLOCK_CAST) / BLOCK_CAST;
-    if (core_num > VEC_CORE_NUM) core_num = VEC_CORE_NUM;
+    if (core_num > getVecNum()) core_num = ascend_native::getVecNum();
     bool float_to_half = false;
     if (std::is_same<t_src, float>::value && std::is_same<t_dst, half>::value) float_to_half = true;
     cast_custom<<<core_num, nullptr, q>>>(reinterpret_cast<GM_ADDR>(g_src), reinterpret_cast<GM_ADDR>(dst), elem_num,
                                           float_to_half);
-    SyncDevice(q, ctx);
-    FreeDevice(g_src, ctx);
+    SyncDevice(q);
+    FreeDevice(g_src);
   } else {
-    ascend_native::CopyHTD(dst, src, elem_num * sizeof(t_src), ctx);
-    ascend_native::SyncDevice(q, ctx);
+    ascend_native::CopyHTD(dst, src, elem_num * sizeof(t_src));
+    ascend_native::SyncDevice(q);
   }
 }
 
 // src - device memory
 // dst - host memory
 template <typename t_src, typename t_dst, size_t ub_size>
-void CopyCastDTH(void *src, void *dst, size_t elem_num, void *q, void *ctx) {
+void CopyCastDTH(void *src, void *dst, size_t elem_num, void *q) {
   if constexpr (!std::is_same<t_src, t_dst>::value) {
     void *g_dst = nullptr;
-    g_dst = ascend_native::MallocDevice(elem_num * sizeof(t_dst), ctx);
+    g_dst = ascend_native::MallocDevice(elem_num * sizeof(t_dst));
     int core_num = ALIGN(elem_num, BLOCK_CAST) / BLOCK_CAST;
-    if (core_num > VEC_CORE_NUM) core_num = VEC_CORE_NUM;
+    if (core_num > ascend_native::getVecNum()) core_num = ascend_native::getVecNum();
     bool float_to_half = false;
     if (std::is_same<t_src, float>::value && std::is_same<t_dst, half>::value) float_to_half = true;
     cast_custom<<<core_num, nullptr, q>>>(reinterpret_cast<GM_ADDR>(src), reinterpret_cast<GM_ADDR>(g_dst), elem_num,
                                           float_to_half);
-    SyncDevice(q, ctx);
-    ascend_native::CopyDTH(dst, g_dst, elem_num * sizeof(t_src), ctx);
-    FreeDevice(g_dst, ctx);
+    SyncDevice(q);
+    ascend_native::CopyDTH(dst, g_dst, elem_num * sizeof(t_dst));
+    FreeDevice(g_dst);
   } else {
-    ascend_native::CopyDTH(dst, src, elem_num * sizeof(t_src), ctx);
+    ascend_native::CopyDTH(dst, src, elem_num * sizeof(t_src));
   }
 }
-void CopyHostFp32ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx) {
-  CopyCastHTD<float, half, BLOCK_CAST>(src, dst_ptr, elem_num, stream, ctx);
+void CopyHostFp32ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream) {
+  CopyCastHTD<float, half, BLOCK_CAST>(src, dst_ptr, elem_num, stream);
 }
 
-void CopyHostFp32ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx) {
-  CopyCastHTD<float, float, BLOCK_CAST>(src, dst_ptr, elem_num, stream, ctx);
+void CopyHostFp32ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream) {
+  CopyCastHTD<float, float, BLOCK_CAST>(src, dst_ptr, elem_num, stream);
 }
 
-void CopyHostFp16ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx) {
-  CopyCastHTD<half, half, BLOCK_CAST>(src, dst_ptr, elem_num, stream, ctx);
+void CopyHostFp16ToDeviceFp16(void *src, void **dst_ptr, size_t elem_num, void *stream) {
+  CopyCastHTD<half, half, BLOCK_CAST>(src, dst_ptr, elem_num, stream);
 }
 
-void CopyHostFp16ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream, void *ctx) {
-  CopyCastHTD<half, float, BLOCK_CAST>(src, dst_ptr, elem_num, stream, ctx);
+void CopyHostFp16ToDeviceFp32(void *src, void **dst_ptr, size_t elem_num, void *stream) {
+  CopyCastHTD<half, float, BLOCK_CAST>(src, dst_ptr, elem_num, stream);
 }
 
-void CopyDeviceFp16ToHostFp32(void *src, void *dst, size_t elem_num, void *stream, void *ctx) {
-  CopyCastDTH<half, float, BLOCK_CAST>(src, dst, elem_num, stream, ctx);
+void CopyDeviceFp16ToHostFp32(void *src, void *dst, size_t elem_num, void *stream) {
+  CopyCastDTH<half, float, BLOCK_CAST>(src, dst, elem_num, stream);
 }
 
-void CopyDeviceFp32ToHostFp32(void *src, void *dst, size_t elem_num, void *stream, void *ctx) {
-  CopyCastDTH<float, float, BLOCK_CAST>(src, dst, elem_num, stream, ctx);
+void CopyDeviceFp32ToHostFp32(void *src, void *dst, size_t elem_num, void *stream) {
+  CopyCastDTH<float, float, BLOCK_CAST>(src, dst, elem_num, stream);
 }
 
-void CopyDeviceFp16ToHostFp16(void *src, void *dst, size_t elem_num, void *stream, void *ctx) {
-  CopyCastDTH<half, half, BLOCK_CAST>(src, dst, elem_num, stream, ctx);
+void CopyDeviceFp16ToHostFp16(void *src, void *dst, size_t elem_num, void *stream) {
+  CopyCastDTH<half, half, BLOCK_CAST>(src, dst, elem_num, stream);
 }
 
-void CopyDeviceFp32ToHostFp16(void *src, void *dst, size_t elem_num, void *stream, void *ctx) {
-  CopyCastDTH<float, half, BLOCK_CAST>(src, dst, elem_num, stream, ctx);
+void CopyDeviceFp32ToHostFp16(void *src, void *dst, size_t elem_num, void *stream) {
+  CopyCastDTH<float, half, BLOCK_CAST>(src, dst, elem_num, stream);
 }
 }  // namespace mindspore::ascend_native

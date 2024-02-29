@@ -40,6 +40,7 @@ int AscendNativeCopyKernel::InferShape() {
 }
 
 int AscendNativeCopyKernel::Prepare() {
+  ascend_native::SetContext(const_cast<void *>(acl_ctx_));
   auto prim = GetValueNode<PrimitivePtr>(primitive_.cnode->input(0));
   copy_type_ = static_cast<ops::Copy::CopyFormatType>(GetValue<int64_t>(prim->GetAttr(mindspore::ops::kCopyFormat)));
   auto ret = InferShape();
@@ -51,11 +52,15 @@ int AscendNativeCopyKernel::Prepare() {
 }
 
 int AscendNativeCopyKernel::PreProcess() {
+  ascend_native::SetContext(const_cast<void *>(acl_ctx_));
   out_tensors_[0]->ResetRefCount();
+  if ((in_tensors_[0]->tensor_name().compare("attention_mask")) == 0) {
+    return lite::RET_OK;
+  }
   switch (copy_type_) {
     case ops::Copy::CopyFormatType::HOST_DEVICE: {
       if (out_tensors_[0]->device_data() == nullptr) {
-        auto device_data = ascend_native::MallocDevice(out_tensors_[0]->Size(), const_cast<void *>(acl_ctx_));
+        auto device_data = ascend_native::MallocDevice(out_tensors_[0]->Size());
         if (device_data == nullptr) {
           MS_LOG(ERROR) << "fail to allocate " << out_tensors_[0]->Size() << "Bytes for device";
           return lite::RET_NULL_PTR;
@@ -91,13 +96,13 @@ void PrintDeviceTensor(InferTensor *tensor, int max_len, void *stream, void *ctx
   std::cout << "device tensor " << tensor->tensor_name() << "elem " << elem << std::endl;
   switch (tensor->data_type()) {
     case kNumberTypeFloat16:
-      ascend_native::PrintFp16(tensor->device_data(), elem, stream, ctx);
+      ascend_native::PrintFp16(tensor->device_data(), elem, stream);
       break;
     case kNumberTypeFloat32:
-      ascend_native::PrintFp32(tensor->device_data(), elem, stream, ctx);
+      ascend_native::PrintFp32(tensor->device_data(), elem, stream);
       break;
     case kNumberTypeInt32:
-      ascend_native::PrintInt32(tensor->device_data(), elem, stream, ctx);
+      ascend_native::PrintInt32(tensor->device_data(), elem, stream);
       break;
     default:
       std::cout << "not supported type " << tensor->data_type() << std::endl;
@@ -106,12 +111,12 @@ void PrintDeviceTensor(InferTensor *tensor, int max_len, void *stream, void *ctx
 }
 
 // print host tensor
-void PrintHostTensor(InferTensor *tensor, int max_len, void *stream, void *ctx) {
+void PrintHostTensor(InferTensor *tensor, int max_len, void *stream) {
   int elem = std::min(static_cast<int>(tensor->ElementsNum()), max_len);
   std::cout << "host tensor " << tensor->tensor_name() << "elem" << elem << std::endl;
   switch (tensor->data_type()) {
     case kNumberTypeFloat16: {
-      ascend_native::PrintFp16Host(tensor->data(), elem, stream, ctx);
+      ascend_native::PrintFp16Host(tensor->data(), elem, stream);
       break;
     }
     case kNumberTypeFloat32: {
@@ -136,8 +141,13 @@ void PrintHostTensor(InferTensor *tensor, int max_len, void *stream, void *ctx) 
 
 int AscendNativeCopyKernel::Run() {
   MS_LOG(INFO) << "AscendNativeCopyKernel::Execute";
+  ascend_native::SetContext(const_cast<void *>(acl_ctx_));
   auto elem = out_tensors_[0]->ElementsNum();
   // Execute copy
+  if ((in_tensors_[0]->tensor_name().compare(mask_tensor_name_)) == 0) {
+    return lite::RET_OK;
+  }
+
   switch (copy_type_) {
     case ops::Copy::CopyFormatType::HOST_DEVICE: {
       if (in_tensors_[0]->data() == nullptr) {
@@ -152,22 +162,19 @@ int AscendNativeCopyKernel::Run() {
       bool t_is_float =
         (in_tensors_[0]->data_type() == kNumberTypeFloat || in_tensors_[0]->data_type() == kNumberTypeFloat32);
       if (t_is_float) {
-        ascend_native::CopyHostFp32ToDeviceFp16(in_tensors_[0]->data(), &dst, elem, const_cast<void *>(stream_),
-                                                const_cast<void *>(acl_ctx_));
+        ascend_native::CopyHostFp32ToDeviceFp16(in_tensors_[0]->data(), &dst, elem, const_cast<void *>(stream_));
       } else {
         int elem_size = mindspore::lite::DataTypeSize(in_tensors_[0]->data_type());
         switch (elem_size) {
           case Num4:
-            ascend_native::CopyHostFp32ToDeviceFp32(in_tensors_[0]->data(), &dst, elem, const_cast<void *>(stream_),
-                                                    const_cast<void *>(acl_ctx_));
+            ascend_native::CopyHostFp32ToDeviceFp32(in_tensors_[0]->data(), &dst, elem, const_cast<void *>(stream_));
             break;
           case Num2:
-            ascend_native::CopyHostFp16ToDeviceFp16(in_tensors_[0]->data(), &dst, elem, const_cast<void *>(stream_),
-                                                    const_cast<void *>(acl_ctx_));
+            ascend_native::CopyHostFp16ToDeviceFp16(in_tensors_[0]->data(), &dst, elem, const_cast<void *>(stream_));
             break;
           case Num1:
-            ascend_native::CopyHostFp16ToDeviceFp16(in_tensors_[0]->data(), &dst, elem / 2, const_cast<void *>(stream_),
-                                                    const_cast<void *>(acl_ctx_));
+            ascend_native::CopyHostFp16ToDeviceFp16(in_tensors_[0]->data(), &dst, elem / 2,
+                                                    const_cast<void *>(stream_));
             break;
           default:
             MS_LOG(ERROR) << "no supported size " << elem_size;
@@ -185,11 +192,11 @@ int AscendNativeCopyKernel::Run() {
       switch (elem_size) {
         case Num4:
           ascend_native::CopyDeviceFp16ToHostFp32(in_tensors_[0]->device_data(), out_tensors_[0]->data(), elem,
-                                                  const_cast<void *>(stream_), const_cast<void *>(acl_ctx_));
+                                                  const_cast<void *>(stream_));
           break;
         case Num2:
           ascend_native::CopyDeviceFp16ToHostFp16(in_tensors_[0]->device_data(), out_tensors_[0]->data(), elem,
-                                                  const_cast<void *>(stream_), const_cast<void *>(acl_ctx_));
+                                                  const_cast<void *>(stream_));
           break;
       }
       break;
@@ -207,6 +214,9 @@ int AscendNativeCopyKernel::Run() {
 }
 
 int AscendNativeCopyKernel::PostProcess() {
+  if ((in_tensors_[0]->tensor_name().compare("attention_mask")) == 0) {
+    return lite::RET_OK;
+  }
   switch (copy_type_) {
     case ops::Copy::CopyFormatType::HOST_DEVICE: {
       in_tensors_[0]->DecRefCount();

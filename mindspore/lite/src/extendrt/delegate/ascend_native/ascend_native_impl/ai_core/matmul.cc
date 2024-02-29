@@ -41,9 +41,8 @@ __global__ __aicore__ void mmfuse_custom_ai(bool ta, bool tb, GM_ADDR mat_a, GM_
 
 void MatmulAi(bool ta, bool tb, void *mat_a, void *mat_b, void *mat_c, void *bias, void *tiling_data_d,
               void *tiling_data_h, void *ws, bool bmm, void *extra, void *stream, void *ctx) {
-  ascend_native::SetContext(ctx);
   auto tiling = reinterpret_cast<TCubeTiling *>(tiling_data_h);
-  int core_num = (bmm) ? CUBE_CORE_NUM : tiling->usedCoreNum;
+  int core_num = (bmm) ? getCubeNum() : tiling->usedCoreNum;
   mmfuse_custom_ai<<<core_num, nullptr, stream>>>(
     ta, tb, reinterpret_cast<GM_ADDR>(mat_a), reinterpret_cast<GM_ADDR>(mat_b), reinterpret_cast<GM_ADDR>(mat_c),
     reinterpret_cast<GM_ADDR>(bias), reinterpret_cast<GM_ADDR>(tiling_data_d), reinterpret_cast<GM_ADDR>(ws),

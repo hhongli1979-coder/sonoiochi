@@ -38,7 +38,7 @@ using mindspore::ascend_native::MMExtra;
 template <typename T, int pipeSize>
 class KernelFuseNone {
  public:
-  __aicore__ inline KernelFuseNone() {}
+  __aicore__ inline KernelFuseNone() = default;
   __aicore__ inline void Init(TPipe *pipe, int elem_num) { elem_num_ = elem_num; }
   __aicore__ inline void Process(TPipe *pipe, const AscendC::LocalTensor<T> &inTensor) {}
 
@@ -49,7 +49,7 @@ class KernelFuseNone {
 template <typename T, int pipeSize>
 class KernelFuseGelu {
  public:
-  __aicore__ inline KernelFuseGelu() {}
+  __aicore__ inline KernelFuseGelu() = default;
   __aicore__ inline void Init(TPipe *pipe, int elem_num) {
     pipe->InitBuffer(q_, pipeSize, ALIGN32(elem_num * sizeof(T)));
     elem_num_ = elem_num;
@@ -70,7 +70,7 @@ class KernelFuseGelu {
 template <class aT, class bT, class cT, class biasT, class fuseOp, int pipeSize>
 class KernelFuseMatMul {
  public:
-  __aicore__ inline KernelFuseMatMul() {}
+  __aicore__ inline KernelFuseMatMul() = default;
   __aicore__ inline void Init(GM_ADDR aGM, GM_ADDR bGM, GM_ADDR cGM, GM_ADDR biasGM, GM_ADDR tilingGM,
                               GM_ADDR workspaceGM, GM_ADDR extra) {
     set_atomic_none();
@@ -153,7 +153,7 @@ class KernelFuseMatMul {
     matmul_obj_.Init(&tiling_, &que_);
 #endif
     for (uint64_t mmIdx = start_idx; mmIdx < bmm_num_; mmIdx += block_num_) {
-      matmul_obj_.SetWorkspace(GetSysWorkSpacePtr(), 16 * 1024 * 1024);
+      matmul_obj_.SetWorkspace(GetSysWorkSpacePtr(), SYS_WS_RESERVED);
       matmul_obj_.SetTensorA(a_global_[mmIdx * a_stride], (aT::isTrans == true));
       matmul_obj_.SetTensorB(b_global_[mmIdx * b_stride], (bT::isTrans == true));
       if (tiling_.isBias) {
