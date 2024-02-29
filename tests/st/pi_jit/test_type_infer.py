@@ -326,3 +326,38 @@ def test_unpack_call(test_user_defined_dict):
     res2 = unpack_call2()
     assert {**res1} == {**kwargs}
     assert res2 == {1: 1, 2: 2}
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_super_call():
+    """
+    Feature: Test super call.
+    Description: Analyze for super call.
+    Expectation: The results should match for both modes.
+    """
+
+    class SuperTest:
+        def __init__(self) -> None:
+            self.id = Tensor([0])
+
+        def forward(self):
+            return self.id + 1
+
+    class Test(SuperTest):
+        def __init__(self) -> None:
+            super().__init__()
+            self.id = Tensor([1])
+
+        def forward(self):
+            return super().forward() + 1
+
+    def super_call(instance):
+        return instance.forward()
+
+    instance = Test()
+    exceted = super_call(instance)
+    result = jit(fn=super_call, mode="PIJit")(instance)
+
+    assert exceted == result
