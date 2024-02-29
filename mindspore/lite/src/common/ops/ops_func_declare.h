@@ -65,7 +65,6 @@
 #include "ops/mfcc.h"
 #include "ops/mod.h"
 #include "ops/non_max_suppression.h"
-#include "ops/pad.h"
 #include "ops/prior_box.h"
 #include "ops/proposal.h"
 #include "ops/quant_dtype_cast.h"

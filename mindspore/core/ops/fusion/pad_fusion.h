@@ -16,18 +16,21 @@
 
 #ifndef MINDSPORE_CORE_OPS_PAD_FUSION_H_
 #define MINDSPORE_CORE_OPS_PAD_FUSION_H_
+#include <memory>
+#include <vector>
+#include "ops/base_operator.h"
 #include "mindapi/base/types.h"
-#include "ops/pad.h"
+#include "mindapi/base/format.h"
 
 namespace mindspore {
 namespace ops {
 constexpr auto kNamePadFusion = "PadFusion";
 /// \brief PadFusion defined Pad operator prototype of lite.
-class MIND_API PadFusion : public Pad {
+class MIND_API PadFusion : public BaseOperator {
  public:
   MIND_API_BASE_MEMBER(PadFusion);
   /// \brief Constructor.
-  PadFusion() : Pad(kNamePadFusion) { InitIOName({"x"}, {"y"}); }
+  PadFusion() : BaseOperator(kNamePadFusion) { InitIOName({"x"}, {"y"}); }
 
   /// \brief Method to init the op's attributes.
   ///
@@ -54,6 +57,14 @@ class MIND_API PadFusion : public Pad {
   ///
   /// \return a constant value.
   float get_constant_value() const;
+
+  /// \brief Set paddings.
+  void set_paddings(const std::vector<std::vector<int64_t>> &paddings);
+
+  /// \brief Get paddings.
+  ///
+  /// \return paddings.
+  std::vector<std::vector<int64_t>> get_paddings() const;
 };
 }  // namespace ops
 }  // namespace mindspore

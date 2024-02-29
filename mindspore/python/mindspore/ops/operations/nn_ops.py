@@ -3406,58 +3406,6 @@ class BCEWithLogitsLoss(PrimitiveWithInfer):
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
 
 
-class Pad(Primitive):
-    r"""
-    Pads the input tensor according to the paddings.
-
-    Refer to :func:`mindspore.ops.pad` for more details. Use :func:`mindspore.ops.pad` instead if `paddings` has
-    negative values.
-
-    Args:
-        paddings (tuple): The shape of parameter `paddings` is (N, 2). N is the rank of input data. All elements of
-            paddings are int type. For the input in `D` th dimension, paddings[D, 0] indicates how many sizes to be
-            extended ahead of the input tensor in the `D` th dimension, and paddings[D, 1] indicates how many sizes to
-            be extended behind the input tensor in the `D` th dimension.
-
-    Inputs:
-        - **input_x** (Tensor) - Tensor to be padded. It has shape :math:`(N, *)`, where :math:`*` means
-          any number of additional dimensions.
-
-    Outputs:
-        Tensor, the tensor after padding.
-
-    Raises:
-        TypeError: If `paddings` is not a tuple.
-        TypeError: If `input_x` is not a Tensor.
-        ValueError: If shape of `paddings` is not :math:`(N, 2)`.
-        ValueError: If paddings.size is not equal to 2 * len(input_x).
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x = Tensor(np.array([[-0.1, 0.3, 3.6], [0.4, 0.5, -3.2]]), mindspore.float32)
-        >>> pad_op = ops.Pad(((1, 2), (2, 1)))
-        >>> output = pad_op(input_x)
-        >>> print(output)
-        [[ 0.   0.   0.   0.   0.   0. ]
-         [ 0.   0.  -0.1  0.3  3.6  0. ]
-         [ 0.   0.   0.4  0.5 -3.2  0. ]
-         [ 0.   0.   0.   0.   0.   0. ]
-         [ 0.   0.   0.   0.   0.   0. ]]
-    """
-
-    @prim_attr_register
-    def __init__(self, paddings):
-        """Initialize Pad"""
-        self.init_prim_io_names(inputs=['x'], outputs=['y'])
-        validator.check_value_type("paddings", paddings, [tuple], self.name)
-        self.paddings = paddings
-
-
 class PadV3(Primitive):
     """
     Pads the input Tensor according to the `paddings`, `mode` and `paddings_contiguous`.

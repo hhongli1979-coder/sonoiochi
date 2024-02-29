@@ -24,7 +24,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kPadInputsNum = 1;
+constexpr size_t kPadInputsNum = 2;
 constexpr size_t kPadOutputsNum = 1;
 constexpr size_t kPadElemSize = 2;
 }  // namespace
@@ -43,9 +43,12 @@ int PadCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std
     return ret;
   }
 
-  auto paddings = primitive_->GetAttr(kAttrPaddings);
-  MS_EXCEPTION_IF_NULL(paddings);
-  paddings_ = GetValue<std::vector<std::vector<int64_t>>>(paddings);
+  auto paddings_opt = inputs[kIndex1]->GetOptionalValueWithCheck<std::vector<int64_t>>();
+  if (!paddings_opt.has_value()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', paddings should be specified.";
+    return KRET_RESIZE_FAILED;
+  }
+  paddings_ = paddings_opt.value();
   auto output_shape = outputs[kIndex0]->GetShapeVector();
   input_shape_ = Convert2SizeTClipNeg(inputs[kIndex0]->GetShapeVector());
   is_null_input_ =
@@ -55,20 +58,16 @@ int PadCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std
   }
 
   input_rank_ = input_shape_.size();
-  if (paddings_.size() != input_rank_) {
+  if (paddings_.size() != kPadElemSize * input_rank_) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                      << "', the dimension of 'paddings' must be equal to the rank of the input, but got the "
+                      << "', the dimension of 'paddings' must be double to the rank of the input, but got the "
                          "dimension of 'paddings': "
                       << paddings_.size() << ", and the rank of the input: " << input_rank_;
   }
 
   for (size_t i = 0; i < paddings_.size(); i++) {
-    if (paddings_[i].size() != kPadElemSize) {
-      MS_LOG(EXCEPTION) << "For '" << kernel_name_
-                        << "', each element in 'paddings' must have size 2, but got: " << paddings_[i].size();
-    }
-    flattened_paddings_.push_back(LongToSize(paddings_[i][0]));
-    flattened_paddings_.push_back(LongToSize(paddings_[i][1]));
+    flattened_paddings_.push_back(LongToSize(paddings_[kPadElemSize * i]));
+    flattened_paddings_.push_back(LongToSize(paddings_[kPadElemSize * i + 1]));
   }
 
   input_size_ = 1;
