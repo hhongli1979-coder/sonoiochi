@@ -147,7 +147,7 @@ void SetWeightFormat(const AnfNodePtr &real_input_node, std::vector<string> outp
     if (IsValueNode<tensor::Tensor>(real_input_node)) {
       auto host_tensor_ptr = GetValueNode<tensor::TensorPtr>(real_input_node);
       MS_EXCEPTION_IF_NULL(host_tensor_ptr);
-      std::vector<string> format = {host_tensor_ptr->device_info().host_format_};
+      std::vector<string> format = {host_tensor_ptr->device_info()->host_format_};
       output_format = format[0] == kOpFormat_DEFAULT ? output_format : format;
       builder->SetOutputsFormat(output_format);
       auto iter = format_type.find(host_tensor_ptr->id());

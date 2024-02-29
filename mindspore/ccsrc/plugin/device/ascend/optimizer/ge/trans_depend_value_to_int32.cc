@@ -60,8 +60,7 @@ tensor::TensorPtr TransValueToInt32(const AnfNodePtr &input) {
   }
   // add device info
   TensorTypePtr tensor_type = std::make_shared<TensorType>(kInt32);
-  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, tensor_type};
-  new_tensor->set_device_info(device_info);
+  new_tensor->set_device_info(std::make_unique<tensor::DeviceInfo>(kOpFormat_DEFAULT, tensor_type));
   return new_tensor;
 }
 }  // namespace

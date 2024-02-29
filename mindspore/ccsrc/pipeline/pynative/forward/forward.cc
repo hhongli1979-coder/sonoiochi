@@ -178,8 +178,6 @@ void UpdateOutputStubNodeValue(const FrontendOpRunInfoPtr &op_run_info) {
 BackendOpRunInfoPtr CreateBackendOpRunInfo(const FrontendOpRunInfoPtr &op_run_info) {
   auto backend_op_run_info = std::make_shared<BackendOpRunInfo>(
     op_run_info->base_op_run_info, std::make_shared<Primitive>(*op_run_info->op_grad_info->op_prim), true, false);
-  // Need to update promise in backend task.
-  backend_op_run_info->device_sync_promises = std::move(op_run_info->device_sync_promises);
   // Erase RandomOp cache avoid memory leak.
   if (AnfAlgo::NeedEraseCache(backend_op_run_info->op_prim)) {
     backend_op_run_info->base_op_run_info.need_earse_cache = true;
@@ -210,20 +208,12 @@ void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
   }
 }
 
-void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs,
-                        std::vector<DeviceAddressPromisePtr> *device_sync_promises) {
-  auto create_tensor = [&outputs, &device_sync_promises](const TypePtr &type, const ShapeVector &shape_vector) {
+void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::TensorPtr> *outputs) {
+  auto create_tensor = [&outputs](const TypePtr &type, const ShapeVector &shape_vector) {
     auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
     output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
     (void)outputs->emplace_back(output_tensor);
     MS_LOG(DEBUG) << "Create output tensor " << output_tensor->ToString();
-
-    DeviceAddressPromisePtr promise =
-      std::make_shared<DeviceAddressPromise>(std::promise<DeviceAddressFutureDataPtr>());
-    auto future = promise->GetFuture();
-    auto device_address_future = std::make_shared<DeviceAddressFuture>(std::move(future));
-    output_tensor->set_address_future(device_address_future);
-    (void)device_sync_promises->emplace_back(std::move(promise));
   };
 
   MS_EXCEPTION_IF_NULL(abstract);
@@ -231,7 +221,7 @@ void CreateOutputTensor(const AbstractBasePtr &abstract, std::vector<tensor::Ten
     auto seq = abstract->cast<abstract::AbstractSequencePtr>();
     auto elements = seq->elements();
     for (const auto &element : elements) {
-      CreateOutputTensor(element, outputs, device_sync_promises);
+      CreateOutputTensor(element, outputs);
     }
   } else if (abstract->isa<abstract::AbstractTensor>()) {
     auto abstract_tensor = abstract->cast<abstract::AbstractTensorPtr>();
@@ -1107,8 +1097,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
 }
 
 void ForwardExecutor::PrepareOpOutputs(const FrontendOpRunInfoPtr &op_run_info) const {
-  CreateOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->base_op_run_info.output_tensors,
-                     &op_run_info->device_sync_promises);
+  CreateOutputTensor(op_run_info->base_op_run_info.abstract, &op_run_info->base_op_run_info.output_tensors);
   TransformOutputValues(op_run_info);
   UpdateOutputStubNodeValue(op_run_info);
   // Not use GetNext abs

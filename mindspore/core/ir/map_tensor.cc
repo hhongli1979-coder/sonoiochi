@@ -44,9 +44,9 @@ std::size_t MapTensor::hash() const { return static_cast<std::size_t>(tid()); }
 bool MapTensor::operator==(const MapTensor &other) const { return this == &other; }
 
 abstract::AbstractBasePtr MapTensor::ToAbstract() {
-  if (param_info_ != nullptr) {
+  if (param_info() != nullptr) {
     // For parameter, a broaden abstract is created with ref_key set.
-    ValuePtr ref_key = std::make_shared<RefKey>(param_info_->name());
+    ValuePtr ref_key = std::make_shared<RefKey>(param_info()->name());
     return std::make_shared<abstract::AbstractMapTensor>(shared_from_base<MapTensor>(), ref_key);
   } else {
     // For value, an abstract is created with value set.

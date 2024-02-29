@@ -41,10 +41,9 @@ tensor::TensorPtr CreateTensor(T seed) {
   auto type = std::is_same<T, int64_t>::value ? kInt64 : kUInt64;
   TensorTypePtr tensor_type = std::make_shared<TensorType>(kInt64);
   MS_EXCEPTION_IF_NULL(tensor_type);
-  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, tensor_type};
   tensor::TensorPtr indices_tensor = std::make_shared<tensor::Tensor>(type->type_id(), indices_shape);
   MS_EXCEPTION_IF_NULL(indices_tensor);
-  indices_tensor->set_device_info(device_info);
+  indices_tensor->set_device_info(std::make_unique<tensor::DeviceInfo>(kOpFormat_DEFAULT, tensor_type));
   // 2 set value of tensor
   auto data_ptr = indices_tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);

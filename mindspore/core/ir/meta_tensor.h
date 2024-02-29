@@ -48,11 +48,17 @@ struct DeviceInfo {
         data_type_(std::move(data_type)),
         host_format_(std::move(host_format)),
         device_id_(device_id) {}
+  explicit DeviceInfo(const std::unique_ptr<DeviceInfo> &other)
+      : format_(std::move(other->format_)),
+        data_type_(std::move(other->data_type_)),
+        host_format_(std::move(other->host_format_)),
+        device_id_(other->device_id_) {}
   std::string format_ = "DefaultFormat";
   TypePtr data_type_ = nullptr;
   std::string host_format_ = "DefaultFormat";
   int32_t device_id_ = 0;
 };
+using DeviceInfoPtr = std::unique_ptr<DeviceInfo>;
 
 // brief Metadata of Tensor
 //
@@ -150,12 +156,17 @@ class MS_CORE_API MetaTensor : public Value {
   /// \brief Get tensor's device info.
   ///
   /// \return The device info of this tensor.
-  DeviceInfo device_info() const { return device_info_; }
+  const DeviceInfoPtr &device_info() const {
+    if (device_info_ == nullptr) {
+      device_info_ = std::make_unique<DeviceInfo>();
+    }
+    return device_info_;
+  }
 
   /// \brief Set tensor's device info.
   ///
   /// \param[in] device_info The tensor's device info.
-  void set_device_info(const DeviceInfo &device_info) { device_info_ = device_info; }
+  void set_device_info(DeviceInfoPtr &&device_info) { device_info_ = std::move(device_info); }
 
   /// \brief Set tensor's device info.
   ///
@@ -230,7 +241,7 @@ class MS_CORE_API MetaTensor : public Value {
   // brief Device info of Tensor
   //
   // Includes the format and data type of a tensor on device.
-  DeviceInfo device_info_;
+  mutable DeviceInfoPtr device_info_{nullptr};
 
   bool is_parameter_{false};
   ParamInfoPtr param_info_{nullptr};
