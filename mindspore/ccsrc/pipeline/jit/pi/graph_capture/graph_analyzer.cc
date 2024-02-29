@@ -357,6 +357,9 @@ void GraphAnalyzer::Analyze() {
   if (!graph_->GetSideEffect()->GetSideEffectInstrs().empty()) {
     need_interpret_ = true;
   }
+  if (!graph_->GetSideEffect()->GetGlobalList().empty()) {
+    need_interpret_ = true;
+  }
 }
 
 FrameStates buildLastFrame(Graph *g) { return g->GetFrame(g->GetStopTraceBci()); }

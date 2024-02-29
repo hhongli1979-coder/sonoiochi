@@ -146,8 +146,12 @@ void BytecodeInliner::Rebuild() {
   } else {
     ns.outputs.push_back(graph_->GetRetVal());
   }
+  std::cout << "BytecodeInliner::Rebuild()" << std::endl;
+
   if (graph_->Config().GetBoolConfig(GraphJitConfig::kEnableEliminateUnusedOperation)) {
     for (auto side_effect_node : graph_->GetSideEffectNodes()) {
+      std::cout << "---------------------" << std::endl;
+
       for (auto item : side_effect_node->getInputs()) {
         ns.outputs.push_back(item);
       }
@@ -205,6 +209,9 @@ void BytecodeInliner::CollectTracedNodes(Graph *graph) {
     }
     for (auto side_effect_item : graph->GetSideEffect()->GetReplaceMaps()) {
       graph_->SetSideEffectReplacedMap(side_effect_item.first, side_effect_item.second);
+    }
+    for (auto item : graph->GetSideEffect()->GetGlobalList()) {
+      graph_->SetGlobalList(item);
     }
   }
 }

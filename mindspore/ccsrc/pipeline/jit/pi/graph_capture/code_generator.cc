@@ -786,6 +786,8 @@ void CodeBreakGenerator::RestoreLocals(CodeGenerator *code_gen, bool only_load) 
 }
 
 void CodeBreakGenerator::CallSideEffectCode(CodeGenerator *code_gen, Graph *graph) {
+  std::cout << "where is side effect +++++" << std::endl;
+
   for (auto &item : graph->GetSideEffectNodes()) {
     if (item->GetOpcode() == BUILD_LIST) {
       auto iter = graph->GetSideEffectReplacedMap().find(item);
@@ -805,13 +807,23 @@ void CodeBreakGenerator::CallSideEffectCode(CodeGenerator *code_gen, Graph *grap
       code_gen->GetCode().co_code.back()->set_cnst(py::none());
       code_gen->NewInstr(BUILD_SLICE, 0);
       code_gen->NewInstr(STORE_SUBSCR, 0);
-    } else {
+    } else if (item->GetOpcode() == CALL_FUNCTION) {
       for (auto input : item->getInputs()) {
-        code_gen->LoadValue(input, true);
+        code_gen->LoadValue(input, false);
         interpret_.outputs.erase(std::remove(interpret_.outputs.begin(), interpret_.outputs.end(), input),
                                  interpret_.outputs.end());
       }
       code_gen->NewInstr(item->GetOpcode(), item->GetOparg());
+    }
+  }
+
+  for (auto &item : graph->GetGlobalList()) {
+    if (item.getNode() != nullptr) {
+      code_gen->LoadValue(item.getNode(), false);
+      code_gen->GetCode().co_code.back()->set_name(item.getName());
+      code_gen->NewInstr(STORE_GLOBAL, 0);
+    } else {
+      code_gen->NewInstr(DELETE_GLOBAL, 0);
     }
   }
 }
@@ -1178,24 +1190,27 @@ void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer::CapturedI
   auto liveness = graph->GetCFG()->GetLiveness();
   std::vector<ValueNode *> alive_nodes = liveness->CollectAliveNode(graph, break_bci_, &alive_locals_);
   // top_graph_side_effect_vector;
-
   for (auto item : graph->GetSideEffectNodes()) {
-    alive_nodes.push_back(item);
+    if (item->GetOpcode() == BUILD_LIST) {
+      alive_nodes.push_back(item);
+    } else if (item->GetOpcode() == CALL_FUNCTION) {
+      for (auto input : item->getInputs()) {
+        alive_nodes.push_back(input);
+      }
+    }
   }
   for (auto replace_map : graph->GetSideEffectReplacedMap()) {
     alive_nodes.push_back(replace_map.second);
   }
 
-  // std::transform(graph->GetSideEffectNodes().begin(), graph->GetSideEffectNodes().end(),
-  //                std::back_inserter(alive_nodes), [](ValueNode *node) { return node; });
-
-  // std::transform(graph->GetSideEffectReplacedMap().begin(), graph->GetSideEffectReplacedMap().end(),
-  //                std::back_inserter(alive_nodes),
-  //                [](std::pair<ValueNode *, ValueNode *> const &mapNode) { return mapNode.second; });
+  for (auto item : graph->GetGlobalList()) {
+    if (item.getNode() != nullptr) {
+      alive_nodes.push_back(item.getNode());
+    }
+  }
   interpret_.inputs = graph->GetFrame(0).GetLocals();
   interpret_.outputs = std::move(alive_nodes);
   interpret_.operations = info->ordered_escaped_locals;
-
   captured_.inputs = std::vector<ValueNode *>(info->captured_locals.inputs.begin(), info->captured_locals.inputs.end());
   captured_.outputs = CollectGraphOutputs(info->escaped_locals, interpret_.outputs);
   captured_.operations = info->captured_locals.order;

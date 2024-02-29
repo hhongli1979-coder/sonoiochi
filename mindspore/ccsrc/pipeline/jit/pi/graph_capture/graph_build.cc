@@ -629,27 +629,48 @@ bool GraphBuilder::DoGlobalAccess(const Instr &instr) {
   int oparg = instr.arg();
   switch (opcode) {
     case LOAD_GLOBAL: {
-      auto co = graph_->GetCodeObj();
-      PyObject *key = PyTuple_GET_ITEM(co->co_names, oparg);
-      // NOTE: will run __get__, __hash__ function
-      PyObject *obj = PyObject_GetItem(graph_->GetGlobals().ptr(), key);
-      if (obj == nullptr) {
-        PyErr_Clear();
-        obj = PyObject_GetItem(PyEval_GetBuiltins(), key);
+      if (!graph_->GetSideEffect()->GetGlobalList().empty()) {
+        for (auto global_side_effect : graph_->GetSideEffect()->GetGlobalList()) {
+          if (global_side_effect.getModule() == GetGraph()->GetModuleName() &&
+              global_side_effect.getName() == instr.name()) {
+            push(global_side_effect.getNode());
+          }
+        }
+        break;
+      } else {
+        auto co = graph_->GetCodeObj();
+        PyObject *key = PyTuple_GET_ITEM(co->co_names, oparg);
+        // NOTE: will run __get__, __hash__ function
+        PyObject *obj = PyObject_GetItem(graph_->GetGlobals().ptr(), key);
         if (obj == nullptr) {
           PyErr_Clear();
+          obj = PyObject_GetItem(PyEval_GetBuiltins(), key);
+          if (obj == nullptr) {
+            PyErr_Clear();
+          }
         }
+        py::object pyobj = py::reinterpret_steal<py::object>(obj);
+        auto n = NewValueNode(AObject::Convert(pyobj), instr, {});
+        n->SetName(PyUnicode_AsUTF8(key));
+        push(n);
+        break;
       }
-      py::object pyobj = py::reinterpret_steal<py::object>(obj);
-      auto n = NewValueNode(AObject::Convert(pyobj), instr, {});
-      n->SetName(PyUnicode_AsUTF8(key));
-      push(n);
+    }
+    case STORE_GLOBAL: {
+      auto global_node = pop();
+      GlobalSideEffectNode global_side_effect(instr.name(), global_node, GetGraph()->GetModuleName());
+      graph_->GetSideEffect()->setGlobalList(global_side_effect);
+      // graph_->GetSideEffect()->setVariableMaps(global_node, {});
       break;
     }
-    case STORE_GLOBAL:
-    case DELETE_GLOBAL:
-      current_block_->SetTrackResult(Block::kHasGlobalSideEffect);
-      return false;
+    case DELETE_GLOBAL: {
+      // auto global_node = pop();
+      GlobalSideEffectNode global_side_effect(instr.name(), nullptr, GetGraph()->GetModuleName());
+      graph_->GetSideEffect()->setGlobalList(global_side_effect);
+      // graph_->GetSideEffect()->setVariableMaps(global_node, {});
+      break;
+    }
+
     default:
       return false;
   }
@@ -876,11 +897,6 @@ bool GraphBuilder::DoSideEffect(const Instr &instr, const std::vector<ValueNode 
   auto container = p[1];
   auto value = p[2];
   ValueNode *new_node;
-  // mapNode-> pyobject
-  // 然后搞一个vector 遍历pylist 为每个元素生成一个节点
-  // 生成binary subscr节点
-  // 创建新的build list bytecode
-
   PyObject *container_object = container->GetVobj()->GetPyObject().ptr();
   if (container_object == nullptr || !PyList_Check(container_object)) {
     return false;

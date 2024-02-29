@@ -166,7 +166,7 @@ class Graph {
   std::string DumpLoops() const;
   std::string DumpBreakInfo() const;
 
-  void SetParent(Graph *parent) { parent_ = parent; }
+void SetParent(Graph *parent) { parent_ = parent; }
   Graph *GetParent() const { return parent_; }
 
   auto &GetSideEffect() const { return sideEffect_; }
@@ -178,6 +178,8 @@ class Graph {
   void SetSideEffectReplacedMap(ValueNode *newNode, ValueNode *old) { replace_map.insert({newNode, old}); }
   std::map<ValueNode *, ValueNode *> GetSideEffectReplacedMap() { return replace_map; }
   std::map<ValueNode *, ValueNode *> GetSideEffectReplacedMap() const { return replace_map; }
+  void SetGlobalList(GlobalSideEffectNode node) { global_list.push_back(node); }
+  std::vector<GlobalSideEffectNode> GetGlobalList() const { return global_list; }
   void SetOldBreakBci(int bci) { old_break_bci_ = bci; }
   int GetOldBreakBci() { return old_break_bci_; }
 
@@ -218,6 +220,7 @@ class Graph {
   std::unique_ptr<SideEffect> sideEffect_;
   std::vector<ValueNode *> side_effect_nodes_;
   std::map<ValueNode *, ValueNode *> replace_map;
+  std::vector<GlobalSideEffectNode> global_list;
   int old_break_bci_;
 };
 }  // namespace pijit
