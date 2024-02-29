@@ -254,7 +254,7 @@ tensor::TensorPtr CreateTensorWithValueTuple(const ValueTuplePtr &value_tuple_pt
   std::vector<int64_t> tensor_shape = {SizeToLong(values.size())};
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_ptr->type_id(), tensor_shape);
   MS_EXCEPTION_IF_NULL(tensor);
-  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, type_ptr};
+  const auto &device_info = std::make_shared<tensor::DeviceInfo>(kOpFormat_DEFAULT, type_ptr);
   tensor->set_device_info(device_info);
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);
@@ -270,7 +270,7 @@ tensor::TensorPtr CreateEmptyTupleTensor(const ValueTuplePtr &value_tuple) {
   std::vector<int64_t> tensor_shape = {0};
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(kInt64->type_id(), tensor_shape);
   MS_EXCEPTION_IF_NULL(tensor);
-  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, kInt64};
+  const auto &device_info = std::make_shared<tensor::DeviceInfo>(kOpFormat_DEFAULT, kInt64);
   tensor->set_device_info(device_info);
   tensor->set_user_data(kTensorValueIsEmpty, value_tuple);
   return tensor;

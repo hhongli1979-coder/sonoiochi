@@ -39,7 +39,7 @@ tensor::TensorPtr CreateTensor(const std::vector<int64_t> &values) {
   MS_EXCEPTION_IF_NULL(type_ptr);
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(type_ptr->type_id(), tensor_shape);
   MS_EXCEPTION_IF_NULL(tensor);
-  tensor::DeviceInfo device_info{kOpFormat_DEFAULT, type_ptr};
+  const auto &device_info = std::make_shared<tensor::DeviceInfo>(kOpFormat_DEFAULT, type_ptr);
   tensor->set_device_info(device_info);
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);

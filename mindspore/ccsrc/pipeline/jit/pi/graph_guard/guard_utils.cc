@@ -952,9 +952,9 @@ class MetaTensorData : public ItemData {
   void StoreTensor(mindspore::tensor::MetaTensorPtr tensor_ptr) {
     tid_ = tensor_ptr->data_type();
     shape_ = tensor_ptr->shape();
-    mindspore::tensor::DeviceInfo info = tensor_ptr->device_info();
-    format_ = info.format_;
-    host_format_ = info.host_format_;
+    mindspore::tensor::DeviceInfoPtr info = tensor_ptr->device_info();
+    format_ = info->format_;
+    host_format_ = info->host_format_;
     data_type_ = tensor_ptr->Dtype();
     is_parameter_ = tensor_ptr->is_parameter();
     param_ = tensor_ptr->param_info() != nullptr ? tensor_ptr->param_info()->Clone() : nullptr;
@@ -1067,8 +1067,7 @@ class TensorData : public MetaTensorData {
     ret = ret && other.init_flag_ == init_flag_ && other.is_forward_output_ == is_forward_output_ &&
           /*other.id_.compare(id_) == 0 &&*/ other.graph_output_ == graph_output_ &&
           other.specialized_ == specialized_ && IsBaseShapePtr(other) && IsCastDtype(other) &&
-          other.compression_type_ == compression_type_ && other.quant_params_.size() == quant_params_.size() &&
-          other.tensor_name_.compare(tensor_name_) == 0;
+          other.compression_type_ == compression_type_ && other.quant_params_.size() == quant_params_.size();
     if (!ret) {
       return ret;
     }
@@ -1095,8 +1094,7 @@ class TensorData : public MetaTensorData {
   std::string ToStringIntern() override {
     std::string ret = MetaTensorData::ToStringIntern();
     ret += DESC_STRING(is_forward_output_) + DESC_STRING(init_flag_) + DESC_STRING(graph_output_);
-    ret +=
-      DESC_TOSTRING(cast_dtype_) + DESC_TOSTRING(base_shape_ptr_) + DESC_STRING(compression_type_) + DESC(tensor_name_);
+    ret += DESC_TOSTRING(cast_dtype_) + DESC_TOSTRING(base_shape_ptr_) + DESC_STRING(compression_type_);
     for (size_t i = 0; i < quant_params_.size(); ++i) {
       ret += DESC_INDEX(quant_params_, i);
     }
@@ -1129,7 +1127,6 @@ class TensorData : public MetaTensorData {
     cast_dtype_ = (tensor_ptr->cast_dtype() == nullptr) ? nullptr : tensor_ptr->cast_dtype()->Clone();
     compression_type_ = tensor_ptr->compression_type();
     const std::vector<std::shared_ptr<mindspore::QuantizationParam>> &qp = tensor_ptr->quant_params();
-    tensor_name_ = tensor_ptr->name();
     for (auto quant : qp) {
       QuantizationParamPtr qptr = std::make_shared<mindspore::QuantizationParam>(quant->quant_algo_name());
       quant_params_.push_back(qptr);
@@ -1167,7 +1164,6 @@ class TensorData : public MetaTensorData {
   // UserData user_data_;
   mindspore::TensorCompressionType compression_type_;
   std::vector<QuantizationParamPtr> quant_params_;
-  std::string tensor_name_;
 };
 using TensorDataPtr = std::shared_ptr<TensorData>;
 

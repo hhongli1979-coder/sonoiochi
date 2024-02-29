@@ -42,7 +42,6 @@ constexpr size_t kMapTensorNum = 3;
 constexpr size_t kMapTensorKeyIndex = 0;
 constexpr size_t kMapTensorValueIndex = 1;
 constexpr size_t kMapTensorStatusIndex = 2;
-constexpr size_t kPinMemThreshold = 1024 << 10;
 
 bool IsEmptySequenceTensor(const TensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
@@ -76,8 +75,10 @@ device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTen
     const auto &offload_file = host_tensor->GetOffloadFilePath();
     if (!offload_file.empty()) {
       return {nullptr, offload_file};
-    } else if (host_tensor->Size() > kPinMemThreshold) {
-      host_tensor->PinMemory(swap_manager->GetPinMemPool());
+    } else {
+      MS_LOG(EXCEPTION) << "Trans data type for offload ptr failed, src type: "
+                        << TypeIdToString(host_tensor->data_type())
+                        << ", dst type: " << TypeIdToString(device_tensor->type_id());
     }
     return {host_tensor->data_c(), ""};
   }
@@ -159,7 +160,7 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
     if (taken_over_by_swap_manager) {
       device_tensor->SetStorageInfo(GetStorageInfo(real_host_tensor, device_tensor, device_context));
     } else if (!device_tensor->SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type,
-                                                real_host_tensor->device_info().host_format_,
+                                                real_host_tensor->device_info()->host_format_,
                                                 real_host_tensor->data_ptr())) {
       std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope() +
                                ", host tensor size: " + std::to_string(host_tensor_size) +
@@ -929,7 +930,7 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   auto host_tensor_size = LongToSize(tensor->data().nbytes());
   auto host_tensor_type = tensor->data_type();
   auto shape = tensor->shape();
-  if (!device_tensor->SyncHostToDevice(shape, host_tensor_size, host_tensor_type, tensor->device_info().host_format_,
+  if (!device_tensor->SyncHostToDevice(shape, host_tensor_size, host_tensor_type, tensor->device_info()->host_format_,
                                        tensor->data_ptr())) {
     std::string error_info = "Sync host to device failed for node:" + node->DebugString();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);

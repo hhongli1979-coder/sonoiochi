@@ -29,8 +29,8 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
   auto abs_tensor = std::make_shared<abstract::AbstractTensor>(dtype, tensor_shape);
 
   // if is parameter always no value.
-  if (is_parameter_) {
-    auto param_name = param_info_->name();
+  if (is_parameter()) {
+    auto param_name = param_info()->name();
     auto ref_key = std::make_shared<RefKey>(param_name);
     abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
