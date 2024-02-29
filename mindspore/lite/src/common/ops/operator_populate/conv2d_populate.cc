@@ -16,7 +16,7 @@
 #include "src/common/ops/operator_populate/operator_populate_register.h"
 #include "src/common/ops/operator_populate/utils.h"
 #include "nnacl/conv_parameter.h"
-#include "ops/conv2d.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/fusion/conv2d_fusion.h"
 using mindspore::ops::kActivationType;
 using mindspore::ops::kInChannel;
@@ -62,6 +62,7 @@ int SetPadModeAndActType(schema::PadMode pad_mode, schema::ActivationType act_ty
 }
 }  // namespace
 
+template <class T>
 OpParameter *PopulateConv2dOpParameter(const BaseOperatorPtr &base_operator) {
   auto param = reinterpret_cast<ConvParameter *>(PopulateOpParameter<ConvParameter>(base_operator));
   if (param == nullptr) {
@@ -69,7 +70,7 @@ OpParameter *PopulateConv2dOpParameter(const BaseOperatorPtr &base_operator) {
     return nullptr;
   }
 
-  auto op = dynamic_cast<ops::Conv2D *>(base_operator.get());
+  auto op = dynamic_cast<T *>(base_operator.get());
   if (op == nullptr) {
     MS_LOG(ERROR) << "operator is not Adder.";
     free(param);
@@ -154,7 +155,7 @@ OpParameter *PopulateConv2dOpParameter(const BaseOperatorPtr &base_operator) {
   return reinterpret_cast<OpParameter *>(param);
 }
 
-REG_OPERATOR_POPULATE(kNameConv2D, PrimitiveType_Conv2DFusion, PopulateConv2dOpParameter)
-REG_OPERATOR_POPULATE(kNameConv2DFusion, PrimitiveType_Conv2DFusion, PopulateConv2dOpParameter)
+REG_OPERATOR_POPULATE(kNameConv2D, PrimitiveType_Conv2DFusion, PopulateConv2dOpParameter<ops::Conv2D>)
+REG_OPERATOR_POPULATE(kNameConv2DFusion, PrimitiveType_Conv2DFusion, PopulateConv2dOpParameter<ops::Conv2DFusion>)
 }  // namespace lite
 }  // namespace mindspore

@@ -153,6 +153,18 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "axis",
    }},
+  {"Conv2D",
+   {
+     "out_channel",
+     "kernel_size",
+     "mode",
+     "pad_mode",
+     "pad",
+     "stride",
+     "dilation",
+     "group",
+     "data_format",
+   }},
 };
 
 int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {

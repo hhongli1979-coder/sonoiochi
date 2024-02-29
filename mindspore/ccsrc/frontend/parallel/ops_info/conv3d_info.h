@@ -31,11 +31,11 @@
 
 namespace mindspore {
 namespace parallel {
-class Conv3DInfo : public Conv2DInfo {
+class Conv3DInfo : public Conv2DBaseInfo {
  public:
   Conv3DInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
              const PrimitiveAttrs &attrs)
-      : Conv2DInfo(name, inputs_shape, outputs_shape, attrs) {}
+      : Conv2DBaseInfo(name, inputs_shape, outputs_shape, attrs) {}
   ~Conv3DInfo() override = default;
 
  protected:

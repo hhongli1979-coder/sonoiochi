@@ -141,7 +141,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/scale.h
             ${TOP_DIR}/mindspore/core/ops/sub.h
             ${TOP_DIR}/mindspore/core/ops/conv2d_transpose.h
-            ${TOP_DIR}/mindspore/core/ops/conv2d.h
             ${TOP_DIR}/mindspore/core/ops/topk.h
             ${TOP_DIR}/mindspore/core/ops/reduce.h
             ${TOP_DIR}/mindspore/core/ops/max_pool.h
@@ -1047,7 +1046,6 @@ if(MSLITE_ENABLE_KERNEL_EXECUTOR)
             ${TOP_DIR}/mindspore/core/ops/strided_slice.h
             ${TOP_DIR}/mindspore/core/ops/base_operator.h
             ${TOP_DIR}/mindspore/core/ops/custom.h
-            ${TOP_DIR}/mindspore/core/ops/conv2d.h
             ${TOP_DIR}/mindspore/core/ops/conv2d_transpose.h
             ${TOP_DIR}/mindspore/core/ops/mat_mul.h
             ${TOP_DIR}/mindspore/core/ops/max_pool.h
