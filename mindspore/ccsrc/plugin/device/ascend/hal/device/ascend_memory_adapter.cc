@@ -134,7 +134,7 @@ bool AscendMemAdapter::DeInitialize() {
 
   auto ret = FreeToRts(device_mem_base_addr_);
   if (ret) {
-    MS_LOG(INFO) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+    MS_LOG(ERROR) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
     if (common::IsNeedProfileMemory() || common::IsNeedMemoryStatistic()) {
       MS_LOG(WARNING) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
     }
