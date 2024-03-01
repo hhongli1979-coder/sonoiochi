@@ -71,6 +71,7 @@
 #include "tools/optimizer/graph/make_list_pass.h"
 #include "tools/common/custom_ascend_utils.h"
 #include "tools/optimizer/graph/attr_to_args_pass.h"
+#include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 
 namespace mindspore {
 namespace opt {
@@ -89,6 +90,7 @@ constexpr auto kRemoveRedundantOpPass = "RemoveRedundantOpPass";
 constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
+constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
@@ -602,6 +604,10 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
       if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
         if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
           MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
+          return lite::RET_ERROR;
+        }
+        if (!lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion})) {
+          MS_LOG(ERROR) << kCustomOpGroupNormSiluFusion << " op pass failed.";
           return lite::RET_ERROR;
         }
       } else {
