@@ -78,6 +78,23 @@ const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_STRING, mindspore::TypeId::kObjectTypeString},
   {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16}};
 
+const std::map<ProtoDataType, std::string> kDataTypetoStringMap = {
+  {ProtoDataType::DT_UNDEFINED, "DT_UNDEFINED"},
+  {ProtoDataType::DT_FLOAT, "DT_FLOAT"},
+  {ProtoDataType::DT_FLOAT16, "DT_FLOAT16"},
+  {ProtoDataType::DT_INT8,"DT_INT8"},
+  {ProtoDataType::DT_UINT8, "DT_UINT8"},
+  {ProtoDataType::DT_INT16, "DT_INT16"},
+  {ProtoDataType::DT_UINT16, "DT_UINT16"},
+  {ProtoDataType::DT_INT32, "DT_INT32"},
+  {ProtoDataType::DT_INT64, "DT_INT64"},
+  {ProtoDataType::DT_UINT32,"DT_UINT32"},
+  {ProtoDataType::DT_UINT64, "DT_UINT64"},
+  {ProtoDataType::DT_BOOL, "DT_BOOL"},
+  {ProtoDataType::DT_DOUBLE, "DT_DOUBLE"},
+  {ProtoDataType::DT_STRING, "DT_STRING"},
+  {ProtoDataType::DT_BF16, "DT_BF16"}};
+
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
   return *reinterpret_cast<const uint64_t *>(ptr);
@@ -98,7 +115,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   // get data type
   auto iter_dtype = kDataTypetoMSTypeMap.find(tensor.data_type());
   if (iter_dtype == kDataTypetoMSTypeMap.end()) {
-    MS_LOG(INFO) << "Unsupported data type for tensor " << dump_path << ": unknown(" << tensor.data_type() << ")";
+    MS_LOG(ERROR) << "Unsupported data type for tensor " << dump_path << tensor.data.type() << ": unknown Type Id";
     return dump_data_t{};
   }
   auto data_type = iter_dtype->second;
