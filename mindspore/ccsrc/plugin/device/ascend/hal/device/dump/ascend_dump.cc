@@ -98,7 +98,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   // get data type
   auto iter_dtype = kDataTypetoMSTypeMap.find(tensor.data_type());
   if (iter_dtype == kDataTypetoMSTypeMap.end()) {
-    MS_LOG(INFO) << "Unsupported data type for tensor " << dump_path << ": unknown(" << tensor.data_type() << ")";
+    MS_LOG(ERROR) << "Unsupported data type for tensor " << dump_path << ": " << tensor.data_type() << ": " << TypeIdToString(tensor.data_type());
     return dump_data_t{};
   }
   auto data_type = iter_dtype->second;
