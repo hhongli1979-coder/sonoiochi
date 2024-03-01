@@ -660,6 +660,7 @@ constexpr char IDENTITY[] = "identity";
 constexpr char PARTIAL[] = "partial";
 constexpr char ENVIRONSET[] = "EnvironSet";
 constexpr char ENVIRONADD[] = "EnvironAdd";
+constexpr char TENSORDUMP[] = "TensorDump";
 constexpr char STATESETITEM[] = "state_setitem";
 constexpr char SCALARSUMMARY[] = "ScalarSummary";
 constexpr char IMAGESUMMARY[] = "ImageSummary";
