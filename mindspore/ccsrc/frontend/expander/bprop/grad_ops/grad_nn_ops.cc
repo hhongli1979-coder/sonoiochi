@@ -1978,7 +1978,7 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto g_query = ib->TupleGetItem(grad, kIndex0);
   auto g_key = ib->TupleGetItem(grad, kIndex1);
   auto g_value = ib->TupleGetItem(grad, kIndex2);
-  auto g_pse_shift = ib->TupleGetItem(grad, kIndex3);
+  auto g_pse_shift = ib->EmitValue(kNone);
   auto g_drop_mask = ib->ZerosLike(drop_mask);
   auto g_padding_mask = ib->ZerosLike(padding_mask);
   auto g_attn_mask = ib->ZerosLike(attn_mask);
