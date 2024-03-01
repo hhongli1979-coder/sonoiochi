@@ -24,7 +24,6 @@
 
 namespace mindspore::opt {
 inline const std::set<std::string> kRandomNodeWhiteList = {kDropoutGenMaskOpName,
-                                                           kMultinomialOpName,
                                                            kParameterizedTruncatedNormalOpName,
                                                            kRandomCategoricalOpName,
                                                            kRandomChoiceWithMaskOpName,
