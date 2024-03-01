@@ -89,7 +89,6 @@ embedding_table_find_and_init:
             default: None
     labels:
         _process_node_engine_id: "'PS'"
-        side_effect_bprop_mem: True
     returns:
         values:
             dtype: tensor

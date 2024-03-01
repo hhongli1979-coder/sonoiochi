@@ -22,9 +22,6 @@ embedding_apply_ada_grad:
         _max_key_num:
             dtype: int
             default: 1
-        parameter:
-            dtype: tensor
-            default: None
     labels:
         _process_node_engine_id: "'PS'"
     returns:
