@@ -35,6 +35,7 @@
 #include "frontend/parallel/step_parallel.h"
 #include "frontend/parallel/node_check.h"
 #include "frontend/parallel/graph_util/node_info.h"
+#include "frontend/parallel/graph_util/graph_info.h"
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
@@ -361,24 +362,6 @@ void PipelineTransformer::LabelMicroBatch() {
       }
     }
   }
-}
-
-void PipelineTransformer::CreateForwardGroup() {
-  std::vector<int64_t> rank_list = g_device_manager->GetDeviceListBetweenStage();
-  auto dev_list = g_device_manager->CreateDeviceListByRankList(rank_list);
-  Group g;
-  if (g_device_manager->CreateGroup(rank_list, &g) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create forward communication group between all pipeline stages failed, the rank_list is: "
-                      << rank_list;
-  }
-  auto g_back_name = g.name() + BACKWARD;
-  Group g_back;
-  if (g_device_manager->CreateGroup(g_back_name, dev_list, &g_back) != SUCCESS) {
-    MS_LOG(EXCEPTION) << "Create backward communication group between all pipeline stages failed, the rank_list is: "
-                      << rank_list;
-  }
-  group_.push_back(g.name());
-  group_.push_back(g_back.name());
 }
 
 void PipelineTransformer::LabelGenMaskFusion() {
@@ -765,7 +748,8 @@ bool PipelineTransformer::GetStageByArgument(const CNodePtr &node, size_t index,
   auto pos = index - 1;
   const auto &param = parameters.at(pos);
   MS_EXCEPTION_IF_NULL(param);
-  const auto &iter = node_users_map.find(param);
+  auto loads = GetLoadNodeByParam(param);
+  const auto &iter = node_users_map.find(loads.back());
   if (iter == node_users_map.end()) {
     return true;
   }
@@ -915,9 +899,9 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   int64_t send_tag = send_tag_map[dest_rank];
   send_tag_map[dest_rank]++;
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(send_tag));
-  Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(user_node_stage));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(dest_rank));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(world_group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(world_group_));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   auto send_op = CreateOpInstance(attrs, SEND, SEND);
   auto send_node = NewValueNode(send_op);
@@ -972,7 +956,7 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   int64_t recv_tag = recv_tag_map[src_rank];
   recv_tag_map[src_rank]++;
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(recv_tag));
-  Attr attr_rank = std::make_pair(SRC_RANK, MakeValue(node_stage));
+  Attr attr_rank = std::make_pair(SRC_RANK, MakeValue(src_rank));
   bool is_param = true;
   AnfNodePtr care_node;
   auto op_info_pair = GetOpInfoPair(node, graph_param, &care_node, &is_param);
@@ -982,8 +966,8 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
   auto shape_type_pair = GetShapeType(node, slice_shape, 0);
   Attr attr_shape = std::make_pair(SHAPE, shape_type_pair.first);
   Attr attr_dtype = std::make_pair(DTYPE, shape_type_pair.second);
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(world_group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(world_group_));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_shape, attr_dtype, attr_group, attr_group_back};
   auto recv_op = CreateOpInstance(attrs, RECEIVE, RECEIVE);
   std::vector<AnfNodePtr> recv_input;
@@ -991,6 +975,10 @@ AnfNodePtr PipelineTransformer::InsertReceive(const FuncGraphPtr &graph, const A
     recv_input = {NewValueNode(recv_op), node};
   } else {
     recv_input = {NewValueNode(recv_op), virtual_param_};
+    if (enable_share_cell_ || !is_train_) {
+      auto recv_tensor = TensorConstructUtils::CreateZerosTensor(kFloat16, {1});
+      recv_input = {NewValueNode(recv_op), NewValueNode(recv_tensor)};
+    }
   }
   auto recv = graph->NewCNode(recv_input);
   if (is_param) {
@@ -1298,13 +1286,15 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
   const auto &old = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(old);
   auto old_is_pipeline_param = old->HasPrimalAttr(PIPELINE_PARAM);
-  auto dest_rank = old->user_data<int64_t>(DEST_RANK);
-  auto send_tag = send_tag_map[*dest_rank];
-  send_tag_map[*dest_rank]++;
+  auto dest_rank_ptr = old->user_data<int64_t>(DEST_RANK);
+  MS_EXCEPTION_IF_NULL(dest_rank_ptr);
+  auto dest_rank = *dest_rank_ptr;
+  auto send_tag = send_tag_map[dest_rank];
+  send_tag_map[dest_rank]++;
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(send_tag));
-  Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(*(old->user_data<int64_t>(USER_NODE_STAGE))));
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_rank = std::make_pair(DEST_RANK, MakeValue(dest_rank));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(world_group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(world_group_));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_group, attr_group_back};
   auto send_op = CreateOpInstance(attrs, SEND, SEND);
   AnfNodePtr send_node = NewValueNode(send_op);
@@ -1432,18 +1422,20 @@ AnfNodePtr PipelineTransformer::GenNewRecvFromOld(const AnfNodePtr &node, const 
                                                   const ValuePtr &value) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  auto src_rank = *(cnode->user_data<int64_t>(SRC_RANK));
+  auto src_rank_ptr = cnode->user_data<int64_t>(SRC_RANK);
+  MS_EXCEPTION_IF_NULL(src_rank_ptr);
+  auto src_rank = *src_rank_ptr;
   auto recv_tag = recv_tag_map[src_rank];
   recv_tag_map[src_rank]++;
   auto dtype = node->user_data<Type>(SLICE_DTYPE);
   auto slice_shape = *(cnode->user_data<Shape>(SLICE_SHAPE));
   auto shape = GetShapeValue(slice_shape);
   Attr attr_tag = std::make_pair(SR_TAG, MakeValue(recv_tag));
-  Attr attr_rank = std::make_pair(SRC_RANK, MakeValue(*(node->user_data<int64_t>(NODE_STAGE))));
+  Attr attr_rank = std::make_pair(SRC_RANK, MakeValue(src_rank));
   Attr attr_shape = std::make_pair(SHAPE, shape);
   Attr attr_dtype = std::make_pair(DTYPE, dtype);
-  Attr attr_group = std::make_pair(GROUP, MakeValue(group_[0]));
-  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(group_[1]));
+  Attr attr_group = std::make_pair(GROUP, MakeValue(world_group_));
+  Attr attr_group_back = std::make_pair(GROUP_BACK, MakeValue(world_group_));
   OperatorAttrs attrs = {attr_tag, attr_rank, attr_shape, attr_dtype, attr_group, attr_group_back};
 
   auto recv_op = CreateOpInstance(attrs, RECEIVE, RECEIVE);
@@ -1507,7 +1499,12 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchRecv(const AnfNodePtr &node, b
     MS_EXCEPTION_IF_NULL(cuser);
     auto value = cuser->GetPrimalAttr(MICRO);
     MS_EXCEPTION_IF_NULL(value);
-    recv = GenNewRecvFromOld(node, virtual_param_, value);
+    if (enable_share_cell_ || !is_train_) {
+      auto recv_tensor = TensorConstructUtils::CreateZerosTensor(kFloat16, {1});
+      recv = GenNewRecvFromOld(node, NewValueNode(recv_tensor), value);
+    } else {
+      recv = GenNewRecvFromOld(node, virtual_param_, value);
+    }
     (void)(recvs.emplace_back(recv));
   }
   return recvs;
@@ -1655,7 +1652,7 @@ AnfNodePtr PipelineTransformer::CreateTupleZeroTensor(const AnfNodePtr &node, si
 }
 
 void PipelineTransformer::CutGraph() {
-  CreateForwardGroup();
+  world_group_ = GetWorldGroup();
   auto send_recv_shared_param = HandleSharedParameter();
   auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
   MS_EXCEPTION_IF_NULL(graph);
@@ -1753,10 +1750,76 @@ bool PipelineTransformer::IsRedundancyParameter(const AnfNodePtr &parameter,
   return stage_set.count(stage_) == 0;
 }
 
+bool PipelineTransformer::HasNoUpdateParameter() {
+  auto parameters = root_->parameters();
+  for (auto &parameter : parameters) {
+    if (ParameterIsCloned(parameter)) {
+      continue;
+    }
+    auto param_info = parameter->cast<ParameterPtr>()->param_info();
+    if (!param_info) {
+      continue;
+    }
+    auto stage_set = parameter_color_map_.at(parameter);
+    auto requires_grad = param_info->requires_grad();
+    if (requires_grad && stage_set.count(stage_)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+void PipelineTransformer::FreezeGradient() {
+  auto node_users_map = manager_->node_users();
+  if (HasNoUpdateParameter() && is_train_) {
+    root_->set_flag(NO_UPDATE, true);
+    auto nodes = root_->nodes();
+    for (auto &node : nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimJ)) {
+        continue;
+      }
+      auto node_users = node_users_map.at(node);
+      auto grad_users = node_users_map.at(node_users.front().first);
+      for (auto &grad_user : grad_users) {
+        auto user_node = grad_user.first->cast<CNodePtr>();
+        if (!IsPrimitiveCNode(user_node, prim::kPrimTupleGetItem)) {
+          continue;
+        }
+        auto index = GetTupleGetItemIndex(user_node);
+        if (index != 1) {
+          continue;
+        }
+        auto temp = node_users_map.at(user_node).front().first;
+        auto out = root_->output();
+        std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), out, temp};
+        auto new_node = root_->NewCNode(depend_input);
+        manager_->Replace(out, new_node);
+        break;
+      }
+      break;
+    }
+    for (auto &node : nodes) {
+      if (!IsPrimitiveCNode(node, prim::kPrimNPUGetFloatStatusV2)) {
+        continue;
+      }
+      auto cnode = node->cast<CNodePtr>();
+      auto out_cnode = root_->output()->cast<CNodePtr>();
+      auto grads = out_cnode->input(INDEX_TWO);
+      std::vector<AnfNodePtr> depend_input = {NewValueNode(prim::kPrimDepend), cnode->input(1), grads};
+      auto new_node = root_->NewCNode(depend_input);
+      new_node->set_abstract(cnode->input(1)->abstract());
+      manager_->Replace(cnode->input(1), new_node);
+      break;
+    }
+  }
+}
+
 void PipelineTransformer::ElimParameter() {
   auto parameters = root_->parameters();
   mindspore::HashMap<CNodePtr, std::vector<AnfNodePtr>> make_tuple_map;
   std::vector<AnfNodePtr> non_cloned_parameters;
+  FreezeGradient();
+  auto node_users_map = manager_->node_users();
   for (auto &parameter : parameters) {
     if (ParameterIsCloned(parameter)) {
       continue;
@@ -1778,11 +1841,17 @@ void PipelineTransformer::ElimParameter() {
     if (remove_vector.empty()) {
       continue;
     }
+    auto make_tuple_user = node_users_map.at(make_tuple).front().first;
     auto make_tuple_inputs = make_tuple->inputs();
     std::vector<AnfNodePtr> new_inputs;
     for (auto &input : make_tuple_inputs) {
       if (std::find(remove_vector.begin(), remove_vector.end(), input) == remove_vector.end()) {
         new_inputs.push_back(input);
+        continue;
+      }
+      if (root_->has_flag(NO_UPDATE) && IsPrimitiveCNode(make_tuple_user, prim::kPrimAddN)) {
+        auto zeros = CreateZeroseOutput(input, 0);
+        new_inputs.push_back(NewValueNode(zeros));
       }
     }
     auto new_make_tuple = fg->NewCNode(new_inputs);
@@ -1804,6 +1873,137 @@ void PipelineTransformer::ModifyParameterList() {
   auto del_num = parameters.size() - parameter_list.size();
   root_->set_fv_param_count(root_->fv_param_count() - del_num);
   manager_->SetParameters(root_, parameter_list);
+}
+
+static AnfNodePtr GetDout(const AnfNodePtr &node, const NodeUsersMap &node_users_map) {
+  auto node_usrs = node_users_map.at(node);
+  for (auto &node_user_pair : node_usrs) {
+    auto node_usr = node_user_pair.first->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(node_usr, prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    auto index = GetTupleGetItemIndex(node_usr);
+    if (index != 1) {
+      continue;
+    }
+    auto get_item_usrs = node_users_map.at(node_usr);
+    if (get_item_usrs.size() != 1) {
+      MS_LOG(WARNING) << "Get Multi grad usrs. Use first.";
+    }
+    return get_item_usrs.begin()->first;
+  }
+  return nullptr;
+}
+
+static bool NeedAttach(const FuncGraphManagerPtr &manager) {
+  std::string parallel_mode = ParallelContext::GetInstance()->parallel_mode();
+  if (parallel_mode != kAutoParallel && parallel_mode != kSemiAutoParallel) {
+    return false;
+  }
+  bool cell_reuse = false;
+  for (auto &fg : manager->func_graphs()) {
+    if (fg->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
+      cell_reuse = true;
+      break;
+    }
+  }
+  auto stage_num = g_device_manager->stage_num();
+  if (!cell_reuse || stage_num <= 1) {
+    return false;
+  }
+  return true;
+}
+
+bool IsolatedNodeAttach(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) {
+  if (root->has_flag(HAS_ATTACHED)) {
+    return false;
+  }
+  root->set_flag(HAS_ATTACHED, true);
+  auto manager = root->manager();
+  if (!NeedAttach(manager)) {
+    return false;
+  }
+  auto ret_after = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret_after);
+  auto all_nodes = DeepScopedGraphSearch(ret_after);
+  const auto &node_users_map = manager->node_users();
+  std::vector<AnfNodePtr> make_tuple_input = {NewValueNode(prim::kPrimMakeTuple)};
+  FuncGraphPtr main_graph;
+  FuncGraphPtr grad_graph;
+  for (auto &node : all_nodes) {
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!IsValueNode<FuncGraph>(cnode->input(0))) {
+      continue;
+    }
+    auto graph = GetValueNode<FuncGraphPtr>(cnode->input(0));
+    auto sub_graph_output = graph->output();
+    if (!IsPrimitiveCNode(sub_graph_output, prim::kPrimMakeTuple)) {
+      continue;
+    }
+    auto csub_graph_output = sub_graph_output->cast<CNodePtr>();
+    if (!IsPrimitiveCNode(csub_graph_output->input(1), prim::kPrimReceive)) {
+      continue;
+    }
+    auto call_node_input = cnode->input(1);
+    if (!IsValueNode<tensor::Tensor>(call_node_input)) {
+      continue;
+    }
+    auto call_node_users = node_users_map.at(node);
+    if (call_node_users.size() != 1) {
+      continue;
+    }
+    auto usr_node = call_node_users.begin()->first;
+    if (!IsPrimitiveCNode(usr_node, prim::kPrimTupleGetItem)) {
+      continue;
+    }
+    auto get_item_usrs = node_users_map.at(usr_node);
+    std::vector<AnfNodePtr> addn_input = {NewValueNode(prim::kPrimAddN)};
+    main_graph = node->func_graph();
+    for (auto &get_item_usr_pair : get_item_usrs) {
+      auto get_item_usr = get_item_usr_pair.first;
+      auto grad_node = GetDout(get_item_usr, node_users_map);
+      if (grad_graph == nullptr) {
+        grad_graph = grad_node->func_graph();
+      } else {
+        if (grad_graph != grad_node->func_graph()) {
+          MS_LOG(EXCEPTION) << "Got Wrong Grad graph when attached Receive's grad, Maybe don't use lazy inline.";
+        }
+      }
+      std::vector<AnfNodePtr> new_get_item_input = {NewValueNode(prim::kPrimTupleGetItem), grad_node,
+                                                    NewValueNode(MakeValue(SizeToLong(get_item_usr_pair.second)))};
+      auto new_get_item = grad_graph->NewCNode(new_get_item_input);
+      addn_input.emplace_back(new_get_item);
+    }
+    AnfNodePtr temp;
+    if (addn_input.size() > SIZE_TWO) {
+      temp = grad_graph->NewCNode(addn_input);
+    } else {
+      temp = addn_input.at(1);
+    }
+    std::vector<AnfNodePtr> send_grad_fn_input = {NewValueNode(prim::kPrimTupleGetItem), node,
+                                                  NewValueNode(MakeValue(int64_t(1)))};
+    auto send_grad_fn = main_graph->NewCNode(send_grad_fn_input);
+    auto call_grad_node = grad_graph->NewCNode({send_grad_fn, temp});
+    std::vector<AnfNodePtr> call_grad_get_item_input = {NewValueNode(prim::kPrimTupleGetItem), call_grad_node,
+                                                        NewValueNode(MakeValue(int64_t(1)))};
+    auto call_grad_get_item = grad_graph->NewCNode(call_grad_get_item_input);
+    make_tuple_input.emplace_back(call_grad_get_item);
+  }
+  if (make_tuple_input.size() <= 1) {
+    return false;
+  }
+  auto make_tuple = grad_graph->NewCNode(make_tuple_input);
+  if (root->has_flag(NO_UPDATE)) {
+    manager->Replace(grad_graph->output(), make_tuple);
+    return true;
+  }
+  std::vector<AnfNodePtr> attach_node_input = {NewValueNode(prim::kPrimDepend), grad_graph->output(), make_tuple};
+  auto attach_node = grad_graph->NewCNode(attach_node_input);
+  manager->Replace(grad_graph->output(), attach_node);
+  return true;
 }
 }  // namespace parallel
 }  // namespace mindspore

@@ -86,7 +86,7 @@ class ASDBase:
 class RmsNormASD(ASDBase):
     """
     RmsNorm with ASD.
-"""
+    """
 
     def __init__(self, *args, **kwargs):
         super().__init__(OriginRmsNorm, *args, **kwargs)
