@@ -34,7 +34,9 @@
 #include "ops/op_def.h"
 #include "utils/ms_context.h"
 #include "abstract/ops/primitive_infer_map.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#endif
 #include "include/common/profiler.h"
 #include "ir/anf.h"
 #include "ir/functor.h"
@@ -211,6 +213,7 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
       MS_EXCEPTION_IF_NULL(addr);
       auto node_idx = addr->node_index();
       auto user_data = addr->user_data();
+#ifndef MSLITE_DISABLE_PYBIND11
       if (user_data != nullptr && user_data->has(kernel::PyExecuteOutputUserData::key)) {
         auto addr_node = node_idx.first.lock();
         MS_EXCEPTION_IF_NULL(addr_node);
@@ -218,6 +221,7 @@ tensor::TensorPtr GetDependValueTensor(const AnfNodePtr &node, size_t i,
         depended_value->set_device_address(out_addr, false);
         return depended_value;
       }
+#endif
       MS_LOG(DEBUG) << "Get depend value tensor for node:" << node->DebugString() << " input index:" << i
                     << " input node:" << input_node_with_index.first->DebugString() << " index"
                     << input_node_with_index.second << " node addr:" << input_node_with_index.first
@@ -374,6 +378,7 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
   } else {
     MS_LOG(EXCEPTION) << "Unsupported abstract type:" << abs->ToString();
   }
+#ifndef MSLITE_DISABLE_PYBIND11
   // Set user data for PyExecute infer.
   if (input->has_user_data<kernel::PyExecuteOutputUserData>()) {
     const auto &output_data = input->user_data<kernel::PyExecuteOutputUserData>();
@@ -389,6 +394,7 @@ abstract::AbstractBasePtr MakeNewAbstract(const AnfNodePtr &input, const tensor:
         user_data->get<kernel::PyExecuteOutputUserData>(kernel::PyExecuteOutputUserData::key));
     }
   }
+#endif
   return new_abs;
 }
 
@@ -419,7 +425,9 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
   auto input_size = common::AnfAlgo::GetInputTensorNum(cnode);
   bool skip_nop_node = !context->get_param<bool>(MS_CTX_ENABLE_MINDRT);
   bool has_py_execute_data = false;
+#ifndef MSLITE_DISABLE_PYBIND11
   kernel::PyExecuteOutputUserDataPtr list_user_data = nullptr;
+#endif
   std::vector<size_t> list_start_index;
   for (size_t i = 0; i < input_size; i++) {
     auto input_node_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, i, false);
@@ -442,6 +450,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
       MS_EXCEPTION_IF_NULL(updated_abs);
       MS_EXCEPTION_IF_NULL(real_input);
       MS_EXCEPTION_IF_NULL(real_input->abstract());
+#ifndef MSLITE_DISABLE_PYBIND11
       if (updated_abs->has_user_data<kernel::PyExecuteOutputUserData>()) {
         has_py_execute_data = true;
         if (IsPrimitiveCNode(real_input, prim::kPrimPyExecute) &&
@@ -453,6 +462,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
           }
         }
       }
+#endif
       (void)args_spec_list.emplace_back(updated_abs);
     } else {
       auto abs = real_input->abstract();

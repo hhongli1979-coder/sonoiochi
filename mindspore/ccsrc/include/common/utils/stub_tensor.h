@@ -24,8 +24,10 @@
 #include <condition_variable>
 #include <mutex>
 
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pybind11/pytypes.h"
 #include "pybind11/pybind11.h"
+#endif
 #include "base/base.h"
 #include "ir/value.h"
 #include "ir/tensor.h"
@@ -38,7 +40,9 @@ constexpr auto PY_ATTR_STUB = "stub";
 constexpr auto PY_ATTR_TENSOR = "tensor";
 constexpr auto PY_ATTR_SYNC = "stub_sync";
 
+#ifndef MSLITE_DISABLE_PYBIND11
 namespace py = pybind11;
+#endif
 class StubNode;
 using StubNodePtr = std::shared_ptr<StubNode>;
 using abstract::AbstractBasePtr;
@@ -73,9 +77,11 @@ class TensorNode : public StubNode {
   MS_DECLARE_PARENT(TensorNode, StubNode);
   bool SetAbstract(const AbstractBasePtr &abs) override;
 
+#ifndef MSLITE_DISABLE_PYBIND11
   py::object GetValue();
   py::object GetShape();
   py::object GetDtype();
+#endif
 };
 
 class SequenceNode : public StubNode {
@@ -83,7 +89,9 @@ class SequenceNode : public StubNode {
   explicit SequenceNode(size_t size = 0) : elements_(size), is_elements_build_(size > 0) {}
   MS_DECLARE_PARENT(SequenceNode, StubNode);
 
+#ifndef MSLITE_DISABLE_PYBIND11
   py::object GetElements();
+#endif
 
   bool SetAbstract(const AbstractBasePtr &abs) override;
   void SetValue(const ValuePtr &val) override;
@@ -105,7 +113,9 @@ class AnyTypeNode : public StubNode {
   bool SetAbstract(const AbstractBasePtr &abs) override;
   void SetValue(const ValuePtr &val) override;
   void SetException(const std::exception_ptr &e_ptr) override;
+#ifndef MSLITE_DISABLE_PYBIND11
   py::object GetRealNode();
+#endif
 
  private:
   StubNodePtr real_node_;
@@ -115,11 +125,15 @@ class NoneTypeNode : public StubNode {
  public:
   NoneTypeNode() = default;
   MS_DECLARE_PARENT(NoneTypeNode, StubNode);
+#ifndef MSLITE_DISABLE_PYBIND11
   py::object GetRealValue();
+#endif
 };
 
+#ifndef MSLITE_DISABLE_PYBIND11
 COMMON_EXPORT std::pair<py::object, StubNodePtr> MakeTopNode(const TypePtr &type);
 COMMON_EXPORT void RegStubNodes(const py::module *m);
+#endif
 }  // namespace stub
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_UTILS_STUB_TENSOR_PY_H_

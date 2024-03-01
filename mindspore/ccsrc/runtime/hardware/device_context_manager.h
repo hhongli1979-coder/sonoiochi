@@ -28,7 +28,9 @@
 #include <vector>
 #include "runtime/hardware/device_context.h"
 #include "include/backend/visible.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "include/common/pybind_api/api_register.h"
+#endif
 
 namespace mindspore {
 namespace plugin_loader {
@@ -47,8 +49,10 @@ class PluginLoader {
 namespace device {
 using DeviceContextCreator = std::function<std::shared_ptr<DeviceContext>(const DeviceContextKey &)>;
 
+#ifndef MSLITE_DISABLE_PYBIND11
 // This callback registers stateless functions to _c_expression. It is set by different device contexts.
 using RegisterStatelessFuncCb = std::function<void(py::module *m)>;
+#endif
 
 const DeviceContext *FetchRealDeviceContext(const AnfNodePtr &node, const DeviceContext *device_context);
 
@@ -71,9 +75,11 @@ class BACKEND_EXPORT DeviceContextManager {
   std::string GetErrorMsg() const;
   void BindDeviceCtx() const;
 
+#ifndef MSLITE_DISABLE_PYBIND11
   // For different device backends, some methods are stateless. They have to be registered to `DeviceContextManager`.
   void SetRegisterDeviceStatelessFuncCb(const std::string &backend, const RegisterStatelessFuncCb &register_func_cb);
   void RegisterDeviceStatelessFunc(py::module *m);
+#endif
 
  private:
   DeviceContextManager() = default;
@@ -94,8 +100,10 @@ class BACKEND_EXPORT DeviceContextManager {
   // record error message of dlopen, print when create device_context failed.
   std::stringstream dlopen_error_msg_;
 
+#ifndef MSLITE_DISABLE_PYBIND11
   // Backend name->register stateless functions callback.
   std::map<std::string, RegisterStatelessFuncCb> register_func_cbs_;
+#endif
 };
 
 class BACKEND_EXPORT DeviceContextRegister {
@@ -112,6 +120,7 @@ class BACKEND_EXPORT DeviceContextRegister {
       return std::make_shared<DEVICE_CONTEXT_CLASS>(device_context_key); \
     });
 
+#ifndef MSLITE_DISABLE_PYBIND11
 class BACKEND_EXPORT StatelessFuncCbRegister {
  public:
   StatelessFuncCbRegister(const std::string &device_name, const RegisterStatelessFuncCb &func) {
@@ -122,6 +131,7 @@ class BACKEND_EXPORT StatelessFuncCbRegister {
 
 #define REGISTER_DEV_STATELESS_FUNC_CB(DEVICE_NAME, FUNC_OBJ) \
   static const StatelessFuncCbRegister g_##DEVICE_NAME##_stateless_func_cb_reg(DEVICE_NAME, FUNC_OBJ)
+#endif
 }  // namespace device
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_CONTEXT_MANAGER_H_

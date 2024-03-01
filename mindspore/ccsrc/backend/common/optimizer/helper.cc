@@ -42,9 +42,12 @@
 #include "backend/operator/ops_backend_infer_function.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#endif
 #include "include/common/profiler.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/ccsrc/kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -890,11 +893,13 @@ std::pair<AbstractBasePtr, size_t> RectifyAbstractFromStructuralAttr(const Value
         if (!is_nested) {
           const auto &first_abs_in_list = input_abstract[input_index + offset];
           MS_EXCEPTION_IF_NULL(first_abs_in_list);
+#ifndef MSLITE_DISABLE_PYBIND11
           if (!first_abs_in_list->has_user_data<kernel::PyExecuteOutputUserData>()) {
             MS_LOG(INTERNAL_EXCEPTION) << "List input abstract PyExecuteOutputUserData not found.";
           }
           const auto &list_user_data = first_abs_in_list->user_data<kernel::PyExecuteOutputUserData>();
           abs->set_user_data<kernel::PyExecuteOutputUserData>(list_user_data);
+#endif
         }
       }
       (void)abs_list.emplace_back(abs);
