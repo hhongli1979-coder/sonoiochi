@@ -23,15 +23,71 @@
 
 namespace mindspore::ops {
 TypePtr ClampFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
-  auto input_type = input_args[kInputIndex0]->GetType();
-  MS_EXCEPTION_IF_NULL(input_type);
-  return input_type->Clone();
+  auto input1_type = input_args[kInputIndex1]->GetType();
+  auto input2_type = input_args[kInputIndex2]->GetType();
+  MS_EXCEPTION_IF_NULL(input1_type);
+  MS_EXCEPTION_IF_NULL(input2_type);
+  if (input1_type->type_id() == kMetaTypeNone && input2_type->type_id() == kMetaTypeNone) {
+    MS_EXCEPTION(ValueError) << "For Clamp, at least one of 'min' or 'max' must not be None.";
+  }
+  auto input0_type = input_args[kInputIndex0]->GetType();
+  MS_EXCEPTION_IF_NULL(input0_type);
+  return input0_type->Clone();
+}
+
+bool ClampFuncImpl::IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape) const {
+  if (x_shape == y_shape) {
+    return true;
+  }
+
+  if (IsDynamicRank(x_shape) || IsDynamicRank(y_shape)) {
+    return true;
+  }
+
+  if (x_shape.size() < y_shape.size()) {
+    return false;
+  }
+
+  auto miss = x_shape.size() - y_shape.size();
+  for (size_t i = 0; i < y_shape.size(); i++) {
+    if (x_shape[miss + i] == y_shape[i]) {
+      continue;
+    }
+    if (x_shape[miss + i] == -1) {
+      continue;
+    }
+    if (y_shape[i] == -1 || y_shape[i] == 1) {
+      continue;
+    }
+    return false;
+  }
+  return true;
 }
 
 BaseShapePtr ClampFuncImpl::InferShape(const PrimitivePtr &primitive,
                                        const std::vector<AbstractBasePtr> &input_args) const {
-  auto input_shape = input_args[kInputIndex0]->GetShape();
-  MS_EXCEPTION_IF_NULL(input_shape);
-  return input_shape->Clone();
+  auto input0_shape = input_args[kInputIndex0]->GetShape();
+  MS_EXCEPTION_IF_NULL(input0_shape);
+  auto input1_shape = input_args[kInputIndex1]->GetShape();
+  MS_EXCEPTION_IF_NULL(input1_shape);
+  if (!input1_shape->isa<abstract::NoShape>()) {
+    auto x_shape = input0_shape->GetShapeVector();
+    auto min_shape = input1_shape->GetShapeVector();
+    if (!IsBroadcastable(x_shape, min_shape)) {
+      MS_EXCEPTION(ValueError) << "For Clamp, the shape of 'input' " << x_shape << " and the shape of 'min' "
+                               << min_shape << " cannot broadcast.";
+    }
+  }
+  auto input2_shape = input_args[kInputIndex2]->GetShape();
+  MS_EXCEPTION_IF_NULL(input2_shape);
+  if (!input2_shape->isa<abstract::NoShape>()) {
+    auto x_shape = input0_shape->GetShapeVector();
+    auto max_shape = input2_shape->GetShapeVector();
+    if (!IsBroadcastable(x_shape, max_shape)) {
+      MS_EXCEPTION(ValueError) << "For Clamp, the shape of 'input' " << x_shape << " and the shape of 'max' "
+                               << max_shape << " cannot broadcast.";
+    }
+  }
+  return input0_shape->Clone();
 }
 }  // namespace mindspore::ops

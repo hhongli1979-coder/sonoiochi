@@ -257,7 +257,7 @@ REG_FALLBACK_BUILDER("Clamp").SetBody(BODYFUNC(ib) {
 
   if (!max_type_none) {
     if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
-      min = ib->Cast(max, ib->GetDtype(x)->type_id());
+      max = ib->Cast(max, ib->GetDtype(x)->type_id());
     }
     output = ib->Minimum(output, max);
   }
