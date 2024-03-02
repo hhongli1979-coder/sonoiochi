@@ -91,7 +91,7 @@ class GeLUInfo : public ActivationOther {
   Status CheckInputLayout() override;
   Status CheckOutputLayout() override;
   Status InferOutputTensorInfo() override;
-  
+
  private:
   TensorLayout output_infer_tensor_layout_;
 };
