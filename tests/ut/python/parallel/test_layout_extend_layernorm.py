@@ -24,7 +24,6 @@ from mindspore.ops import composite as C
 from mindspore.parallel.shard import Layout
 from tests.ut.python.ops.test_math_ops import VirtualLoss
 from parallel.utils.utils import ParallelValidator
-from mindspore.common.initializer import initializer
 
 def setup_function():
     context.set_auto_parallel_context(dataset_strategy="full_batch")
@@ -59,12 +58,13 @@ def compile_net(net, input_x):
 
 
 class Net(nn.Cell):
-    def __init__(self, gamma, beta, in_layout, out_layout=None, begin_norm_axis=1, begin_params_axis=1):
+    def __init__(self, x_gamma, x_beta, in_layout, out_layout=None, begin_norm_axis=1):
         super().__init__()
         self.relu = P.ReLU()
-        self.layernorm = P.LayerNorm(begin_norm_axis, begin_params_axis).shard(in_strategy=in_layout, out_strategy=out_layout)
-        self.gamma = Parameter(gamma, "gamma")
-        self.beta = Parameter(beta, "beta")
+        self.layernorm = P.LayerNorm(begin_norm_axis).shard(in_strategy=in_layout,
+                                                            out_strategy=out_layout)
+        self.gamma = Parameter(x_gamma, "gamma")
+        self.beta = Parameter(x_beta, "beta")
 
     def construct(self, y):
         out1, _, _ = self.layernorm(y, self.gamma, self.beta)
@@ -130,10 +130,11 @@ def test_layout_layernorm_out_check():
     context.set_auto_parallel_context(parallel_mode="semi_auto_parallel", device_num=16, global_rank=0)
     layout = Layout((2, 2, 2, 2), ("dp", "sp", "vp", "mp"))
     layout1 = (layout(("dp", "mp"), "sp", "None"), layout("sp", "None"), layout("sp", "None"))
-    out_layout = (layout(("dp", "mp"), "sp", "None"), layout(("dp", "mp"), "sp", "None"), layout(("dp", "mp"), "sp", "None"))
+    out_layout = (layout(("dp", "mp"), "sp", "None"), layout(("dp", "mp"), "sp", "None"),
+                  layout(("dp", "mp"), "sp", "None"))
     net = Net(gamma, beta, layout1, out_layout=out_layout, begin_norm_axis=2)
     with pytest.raises(RuntimeError):
-        phase = compile_net(net, x)
+        compile_net(net, x)
 
 
 def test_layout_layernorm_multi_shard_with_grad():
@@ -148,4 +149,5 @@ def test_layout_layernorm_multi_shard_with_grad():
     net = GradWrap(NetWithLoss(Net(gamma, beta, layout1, begin_norm_axis=2)))
     phase = compile_net(net, x)
     validator = ParallelValidator(net, phase)
-    assert validator.check_parameter_layout('network.network.gamma', ([2, 2, 2, 2], [2, -1], [8, 32], 0, True, '', [16, 32], [8, 32]))
+    assert validator.check_parameter_layout('network.network.gamma',
+                                            ([2, 2, 2, 2], [2, -1], [8, 32], 0, True, '', [16, 32], [8, 32]))

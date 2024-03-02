@@ -279,8 +279,8 @@ Status LayerNormInfo::CheckInputLayout() {
   auto beta_layout = inputs_tensor_info_[kIndex2].tensor_layout();
 
   // check input layout
-  // [begin_norm_axis_, -1] shoud not shard after begin_norm_axis
-  const std::vector<long int> np_split_map = {-1};
+  // [begin_norm_axis_, -1] should not shard after begin_norm_axis
+  const std::vector<int64_t> np_split_map = {-1};
   for (size_t i = begin_norm_axis_; i < in_layout.tensor_map_before().size(); ++i) {
     if (in_layout.tensor_map_before()[i] != np_split_map) {
       MS_LOG(ERROR) << "Layernorm Invalid input layout " << in_layout.tensor_map_before();
@@ -344,10 +344,9 @@ Status LayerNormInfo::InferOutputLayout() {
     auto map_dim = input_layout.tensor_map_before()[i];
     auto shp_dim = input_layout.tensor_shape_before().array()[i];
     mean_extended_tensor_map.push_back(map_dim);
-    if (i < begin_norm_axis_){
+    if (i < begin_norm_axis_) {
       mean_tensor_shape.push_back(shp_dim);
-    }
-    else{
+    } else {
       mean_tensor_shape.push_back(1);
     }
   }
