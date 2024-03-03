@@ -36,7 +36,10 @@ int AscendNativeEncoderKernel::InitEncoderParam() { return kSuccess; }
 
 int AscendNativeEncoderKernel::Prepare() { return kSuccess; }
 
-int AscendNativeEncoderKernel::Run() { return kSuccess; }
+int AscendNativeEncoderKernel::Run() { 
+  printf("AscendNativeEncoderKernel::Run\n");
+  return kSuccess; 
+}
 
 size_t AscendNativeEncoderKernel::get_workspace_size() const { return 0; }
 
