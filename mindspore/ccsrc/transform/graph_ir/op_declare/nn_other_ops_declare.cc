@@ -106,7 +106,7 @@ INPUT_ATTR_MAP(EmbeddingApplyAdam) = {{11, ATTR_DESC(embedding_dim, AnyTraits<in
 ATTR_MAP(EmbeddingApplyAdam) = {
   {"_process_node_engine_id", EXTRA_ATTR_DESC(_process_node_engine_id, AnyTraits<std::string>())},
 };
-OUTPUT_MAP(EmbeddingApplyAdam) = {{0, OUTPUT_DESC(var_handle)}};
+OUTPUT_MAP(EmbeddingApplyAdam) = {{0, OUTPUT_DESC(var_handle_output)}};
 REG_ADPT_DESC(EmbeddingApplyAdam, kNameEmbeddingApplyAdam, ADPT_DESC(EmbeddingApplyAdam))
 
 // EmbeddingApplyAdamW

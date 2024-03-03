@@ -289,7 +289,7 @@ std::vector<AnfNodePtr> GetAnfCallInputs(bool is_kernel_graph, const CNodePtr &c
   return inputs;
 }
 
-bool HasSubgraph(const std::shared_ptr<AnfGraph> &func_graph) {
+/*bool HasSubgraph(const std::shared_ptr<AnfGraph> &func_graph) {
   auto node_list = TopoSort(func_graph->get_return());
   for (auto &node : node_list) {
     if (!utils::isa<CNodePtr>(node)) {
@@ -301,7 +301,7 @@ bool HasSubgraph(const std::shared_ptr<AnfGraph> &func_graph) {
     }
   }
   return false;
-}
+}*/
 
 bool IsMakeTupleWithNullValue(const AnfNodePtr &node, const AnfNodePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
@@ -2143,6 +2143,16 @@ DfGraphConvertor &DfGraphConvertor::BuildGraph(const std::string &name) {
   }
   nodes = GetOrderedCNodes(anf_graph_);
   for (auto &it : nodes) {
+    if (it->isa<CNode>() && IsPrimitiveCNode(it, prim::kPrimReturn)) {
+      auto node = it->cast<CNodePtr>();
+      auto input = node->input(1);
+      if (input->isa<CNode>()) {
+        auto input_node = input->cast<CNodePtr>();
+        if (common::AnfAlgo::HasNodeAttr(kAttrNotRemoveNoOp, input_node)) {
+          continue;
+        }
+      }
+    }
     SetNodeInput(it);
     SetSubgraph(it);
     UpdateOpDesc(it);
@@ -2211,7 +2221,21 @@ void DfGraphConvertor::SetGraphOutputs(bool is_main_graph) {
     auto ret_node = anf_graph_->get_return();
     MS_EXCEPTION_IF_NULL(ret_node);
     // replace return node with graph output node.
-    if (!HasSubgraph(anf_graph_) && is_main_graph) {
+    // if (!HasSubgraph(anf_graph_) && is_main_graph) {
+    auto is_es = false;
+    auto inputs = ret_node->inputs();
+    for (size_t i = 1; i < inputs.size(); i++) {
+      auto input = inputs[i];
+      if (input->isa<CNode>()) {
+        auto cnode = input->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        if (common::AnfAlgo::HasNodeAttr(kAttrNotRemoveNoOp, cnode)) {
+          is_es = true;
+          break;
+        }
+      }
+    }
+    if (is_es) {
       auto output_nodes = ret_node->inputs();
       return_nodes.insert(return_nodes.end(), output_nodes.begin() + 1, output_nodes.end());
     } else {
@@ -2460,6 +2484,10 @@ bool DfGraphConvertor::IsDataInput(const AnfNodePtr &node, const AnfNodePtr &inp
   // The NPUClearFloatStatusV2 of GE has no input and output, and the NPUGetFloatStatusV2 has no input.
   // The extra data edges of MindSpore need to be converted to control edges of GE.
   if (IsOverFlowNode(node, input)) {
+    return false;
+  }
+
+  if (IsESNodeWithNoOutput(input)) {
     return false;
   }
 
@@ -2815,6 +2843,9 @@ void DfGraphConvertor::AddInputAttrsForESNode(const CNodePtr &node, const AnfNod
   }
   auto real = GetRealInputNode(node, input);
   MS_EXCEPTION_IF_NULL(real);
+  if (!real->isa<ValueNode>()) {
+    return;
+  }
   auto op = Convert(real);
   MS_EXCEPTION_IF_NULL(real);
   (void)op->SetAttr(kProcessNodeEngineID, "PS");
@@ -3140,7 +3171,9 @@ void DfGraphConvertor::NoOpOptimization() {
   MS_EXCEPTION_IF_NULL(df_graph_);
   auto all_nodes = df_graph_->GetDirectNode();
   for (const auto &node : all_nodes) {
-    if (IsNoOpRedundant(node)) {
+    //if (!IsNoOpRedundant(node)) {
+    bool need_remove = false;
+    if (need_remove) {
       RemoveNoOp(node);
     }
   }
@@ -3680,6 +3713,20 @@ void DfGraphConvertor::ConvertUniformReal(const CNodePtr &node) {
   (void)op->SetAttr("dtype", ::ge::DataType::DT_FLOAT);
 }
 
+void DfGraphConvertor::ConvertUpdateState(const CNodePtr &node) {
+  OpAdapterPtr adpt = FindAdapter(node, training_);
+  if (adpt == nullptr) {
+    return;
+  }
+  auto op = adpt->generate(node);
+  MS_EXCEPTION_IF_NULL(op);
+  op_cache_[node.get()] = op;
+  if (common::AnfAlgo::HasNodeAttr(kAttrNotRemoveNoOp, node)) {
+    op->SetAttr("not_remove_noop", true);
+    op->SetAttr(kProcessNodeEngineID, "PS");
+  }
+}
+
 void DfGraphConvertor::ConvertHcclNode(const CNodePtr &node) {
   OpAdapterPtr adpt = FindAdapter(node, training_);
   if (adpt == nullptr) {
@@ -3822,6 +3869,7 @@ bool DfGraphConvertor::CheckCNode(const std::string &name, const CNodePtr node) 
       {prim::kPrimReceive->name(), &DfGraphConvertor::ConvertHcclNode},
       {prim::kPrimAllToAllv->name(), &DfGraphConvertor::ConvertAllToAllv},
       {prim::kPrimUniformReal->name(), &DfGraphConvertor::ConvertUniformReal},
+      {prim::kPrimUpdateState->name(), &DfGraphConvertor::ConvertUpdateState},
     };
 
   if (const auto it = auxiliary_node_converters.find(name); it != auxiliary_node_converters.cend()) {

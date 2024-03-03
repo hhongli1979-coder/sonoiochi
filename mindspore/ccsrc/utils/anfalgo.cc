@@ -2430,7 +2430,8 @@ bool AnfAlgo::IsNoOuputNode(const AnfNodePtr &node) {
     prim::kPrimEmbeddingTableImport,
     prim::kPrimEmbeddingComputeVarExport,
     prim::kPrimEmbeddingComputeVarImport,
-    prim::kPrimEmbeddingTableExport};
+    prim::kPrimEmbeddingTableExport, 
+    prim::kPrimEmbeddingApplyAdam};
   if (IsOneOfPrimitiveCNode(node, no_output_prims)) {
     return true;
   }
