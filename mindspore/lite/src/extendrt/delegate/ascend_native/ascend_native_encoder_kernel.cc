@@ -36,7 +36,7 @@ int AscendNativeEncoderKernel::InitEncoderParam() { return kSuccess; }
 
 int AscendNativeEncoderKernel::Prepare() { return kSuccess; }
 
-int AscendNativeEncoderKernel::Run() { 
+int AscendNativeEncoderKernel::Run() {
   printf("AscendNativeEncoderKernel::Run\n");
   return kSuccess;
 }
