@@ -510,30 +510,12 @@ Status MaskedFillInfo::InferMirrorOps() {
   return SUCCESS;
 }
 
-Shapes ExpandShapes(const Shapes &bigger_size_shapes, Shapes smaller_size_shapes) {
-  size_t insert_num = bigger_size_shapes.size() - smaller_size_shapes.size();
+void ExpandSmallerShapes(const Shapes* bigger_size_shapes, Shapes* smaller_size_shapes) {
+  size_t insert_num = bigger_size_shapes->size() - smaller_size_shapes->size();
   Shape map_none_shape(1, MAP_NONE);
   for (size_t num = 0; num < insert_num; ++num) {
-    (void)smaller_size_shapes.insert(smaller_size_shapes.cbegin(), map_none_shape);
+    (void)smaller_size_shapes->insert(smaller_size_shapes->cbegin(), map_none_shape);
   }
-  return smaller_size_shapes;
-}
-
-std::vector<Shapes> ExpandTensorMap(const Shapes &tensormap0, const Shapes &tensormap1) {
-  size_t tensormap_size0 = tensormap0.size();
-  size_t tensormap_size1 = tensormap1.size();
-  std::vector<Shapes> extended_tensormaps;
-  if (tensormap_size0 > tensormap_size1) {
-    extended_tensormaps.push_back(tensormap0);
-    extended_tensormaps.push_back(ExpandShapes(tensormap0, tensormap1));
-  } else if (tensormap_size0 < tensormap_size1) {
-    extended_tensormaps.push_back(ExpandShapes(tensormap1, tensormap0));
-    extended_tensormaps.push_back(tensormap1);
-  } else {
-    extended_tensormaps.push_back(tensormap0);
-    extended_tensormaps.push_back(tensormap1);
-  }
-  return extended_tensormaps;
 }
 
 Status AddInfo::CheckInputLayout() {
@@ -552,13 +534,19 @@ Status AddInfo::CheckInputLayout() {
   }
 
   Shapes input_shapes = InferExpandShape();
-  std::vector<Shapes> tensormaps = ExpandTensorMap(in_layout0.tensor_map_before(), in_layout1.tensor_map_before());
-  Shapes tensormap0 = tensormaps.at(0);
-  Shapes tensormap1 = tensormaps.at(1);
-  Shape input_a_shape = input_shapes.at(0);
-  Shape input_b_shape = input_shapes.at(1);
-  for (size_t i = 0; i < input_a_shape.size(); ++i) {
-    if (tensormap0[i] != tensormap1[i] && input_a_shape[i] != 1 && input_b_shape[i] != 1) {
+  Shape input_shape_0 = input_shapes.at(0);
+  Shape input_shape_1 = input_shapes.at(1);
+  
+  Shapes tensormap0 = in_layout0.tensor_map_before();
+  Shapes tensormap1 = in_layout1.tensor_map_before();
+  if (tensormap0.size() > tensormap1.size()) {
+    (void)ExpandSmallerShapes(&tensormap0, &tensormap1);
+  } else {
+    (void)ExpandSmallerShapes(&tensormap1, &tensormap0);
+  }
+
+  for (size_t i = 0; i < input_shape_0.size(); ++i) {
+    if (tensormap0[i] != tensormap1[i] && input_shape_0[i] != 1 && input_shape_1[i] != 1) {
       MS_LOG(ERROR) << name_ << " : Invalid strategy.";
       return FAILED;
     }
