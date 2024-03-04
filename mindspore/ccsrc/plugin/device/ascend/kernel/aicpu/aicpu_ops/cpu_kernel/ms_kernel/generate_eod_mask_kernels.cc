@@ -117,7 +117,8 @@ uint32_t GenerateEodMaskCpuKernel::ComputeKernel(CpuKernelContext &ctx, const in
   KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, batch_size, get_per_unit_size(batch_size), shard_generate_tril),
                       "GenerateEodMask kernel compute failed.");
   for (uint32_t i = 0; i < n_step.size(); ++i) {
-    if ((circle >= 1 && compute_count % circle == 0) || compute_count == n_step[i] || n_step[i] == -1) {
+    bool circle_condition = circle >= 1 && compute_count != 0 && compute_count % circle == 0;
+    if (circle_condition || compute_count == n_step[i] || n_step[i] == -1) {
       // cppcheck-suppress *
       auto new_ds = reinterpret_cast<M *>(&input_positionptr[n_pos]);
 
