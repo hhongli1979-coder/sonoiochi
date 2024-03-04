@@ -5428,7 +5428,7 @@ def cumsum(x, axis, dtype=None):
         For the case of dynamic shape, the dtype of `x` only support int32, float16 or float32.
 
     Args:
-        x (Tensor): The input Tensor of shape :math:`(N,*)` where :math:`*` means, any number
+        x (Tensor): The input Tensor of shape :math:`(N, *)` where :math:`*` means, any number
             of additional dimensions.
         axis (int): Axis along which the cumulative sum is computed.
         dtype (:class:`mindspore.dtype`, optional): The desired dtype of returned Tensor. If specified,
@@ -11135,7 +11135,8 @@ def vecdot(x, y, *, axis=-1):
     Calculates the dot product of two batches of vectors across the specified dimension.
 
     The formula of calculation is as follows.
-    :math:`\bar{x_{i}}` represents the conjugate for complex vectors, and it is the raw value for real vectors.
+    :math:`\bar{x_{i}}` represents the conjugate for complex vectors,
+    and :math:`\bar{x_{i}}` is the raw value for real vectors.
 
     .. math::
 
