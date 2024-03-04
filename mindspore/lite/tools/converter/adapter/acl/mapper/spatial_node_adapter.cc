@@ -71,9 +71,9 @@ static STATUS AdapteNodeWithDynamicInput(const CNodePtr &cnode) {
     return lite::RET_OK;
   }
   auto tuple_node = in_node->cast<CNodePtr>();
-  std::vector<AnfNodePtr> new_inputs = {cnode->inputs()[0]};
-  new_inputs.insert(new_inputs.end(), tuple_node->inputs().begin() + 1, tuple_node->inputs().end());
-  cnode->set_inputs(new_inputs);
+  AnfNodeWeakPtrList new_inputs = {cnode->inputs()[0]};
+  new_inputs.insert(new_inputs.end(), tuple_node->weak_inputs().begin() + 1, tuple_node->weak_inputs().end());
+  cnode->set_weak_inputs(new_inputs);
   // add kAttrDynInputSizes for multi-input operator.
   int64_t input_num = tuple_node->size() - 1;
   auto dst_prim = prim->Clone();

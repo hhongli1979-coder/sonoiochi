@@ -187,7 +187,12 @@ class ChoicePartialEliminater : public AnfVisitor {
   // branch2: {{primPartial, Ys}, Zs} -> {{primPartial, Ys, Zs}}
   void MergeArgs(const CNodePtr &call_node) {
     for (auto &args : args_list_) {
-      (void)args.insert(args.end(), call_node->inputs().begin() + 1, call_node->inputs().end());
+      (void)std::transform(call_node->weak_inputs().cbegin() + 1, call_node->weak_inputs().cend(),
+                           std::back_inserter(args), [](const auto &weak_node) {
+                             auto node = weak_node.lock();
+                             MS_EXCEPTION_IF_NULL(node);
+                             return node;
+                           });
     }
   }
 

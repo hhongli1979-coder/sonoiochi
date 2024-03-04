@@ -177,7 +177,12 @@ AnfNodePtr GetPreNode(const AnfNodePtr &node) {
       MS_LOG(INFO) << "Pipeline End node: " << cur_node->DebugString();
       return cur_node;
     }
-    (void)node_queue.insert(node_queue.end(), cur_node->inputs().begin() + 1, cur_node->inputs().end());
+    (void)std::transform(cur_node->weak_inputs().cbegin() + 1, cur_node->weak_inputs().cend(),
+                         std::back_inserter(node_queue), [](const auto &weak_node) {
+                           auto input_node = weak_node.lock();
+                           MS_EXCEPTION_IF_NULL(input_node);
+                           return input_node;
+                         });
   }
   MS_LOG(EXCEPTION) << "Get Pipeline End node failed.";
 }

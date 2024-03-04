@@ -775,7 +775,13 @@ bool TransformOpOptimizer::Run(const FuncGraphPtr &func_graph) {
         MS_EXCEPTION_IF_NULL(new_funcgraph);
         new_funcgraph->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, node_name);
         auto cnode = node->cast<CNodePtr>();
-        AnfNodePtrList inputs(cnode->inputs().begin() + 1, cnode->inputs().end());
+        AnfNodePtrList inputs;
+        (void)std::transform(cnode->weak_inputs().begin() + 1, cnode->weak_inputs().end(), std::back_inserter(inputs),
+                             [](const auto &weak_node) {
+                               auto input_node = weak_node.lock();
+                               MS_EXCEPTION_IF_NULL(input_node);
+                               return input_node;
+                             });
         (void)ConvertTensorToParameter(new_funcgraph, &inputs);
         auto new_node = CreateNewFuseCNode(func_graph, new_funcgraph, inputs);
         (void)mng->Replace(node, new_node);

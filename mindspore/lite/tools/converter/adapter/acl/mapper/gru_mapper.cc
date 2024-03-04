@@ -69,7 +69,12 @@ STATUS MapperGruInputs(const CNodePtr &cnode) {
 
   // Add the first three mandatory parameters.
   std::vector<AnfNodePtr> new_inputs;
-  new_inputs.insert(new_inputs.end(), cnode->inputs().begin(), cnode->inputs().end());
+  (void)std::transform(cnode->weak_inputs().begin(), cnode->weak_inputs().end(), std::back_inserter(new_inputs),
+                       [](const auto &weak_node) {
+                         auto input_node = weak_node.lock();
+                         MS_EXCEPTION_IF_NULL(input_node);
+                         return input_node;
+                       });
 
   auto manager = Manage(func_graph);
   MS_CHECK_TRUE_MSG(manager != nullptr, RET_ERROR, "manager is nullptr.");

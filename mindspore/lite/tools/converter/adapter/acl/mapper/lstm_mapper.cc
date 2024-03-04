@@ -71,9 +71,10 @@ STATUS LSTMMapper::Mapper(const CNodePtr &cnode) {
         dst_prim->SetAttrs({{"direction", MakeValue("bidirectional")}});
       }
     }
-    std::vector<AnfNodePtr> new_inputs;
-    new_inputs.insert(new_inputs.end(), cnode->inputs().begin(), cnode->inputs().begin() + kNumOnnxInputSize);
-    cnode->set_inputs(new_inputs);
+    AnfNodeWeakPtrList new_inputs;
+    new_inputs.insert(new_inputs.end(), cnode->weak_inputs().cbegin(),
+                      cnode->weak_inputs().cbegin() + kNumOnnxInputSize);
+    cnode->set_weak_inputs(new_inputs);
   } else {
     MS_LOG(ERROR) << "not support in lstm mapper.";
     return lite::RET_ERROR;

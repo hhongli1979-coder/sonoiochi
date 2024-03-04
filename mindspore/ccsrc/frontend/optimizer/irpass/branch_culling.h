@@ -115,8 +115,10 @@ class CompareSwitchSimplify : public OptimizerCaller {
       if (!IsPrimitiveCNode(cnode, prim::kPrimLess) && !IsPrimitiveCNode(cnode, prim::kPrimGreater)) {
         return false;
       }
-      bool has_no_value =
-        std::any_of(cnode->inputs().begin() + kIndex1, cnode->inputs().end(), [](const AnfNodePtr &node) {
+      bool has_no_value = std::any_of(
+        cnode->weak_inputs().cbegin() + kIndex1, cnode->weak_inputs().cend(), [](const AnfNodeWeakPtr &weak_node) {
+          auto node = weak_node.lock();
+          MS_EXCEPTION_IF_NULL(node);
           if (!IsValueNode<tensor::Tensor>(node)) {
             return true;
           }

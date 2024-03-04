@@ -104,9 +104,9 @@ STATUS UpsampleMapper::AttrAdjust(const PrimitivePtr &src_prim, const ValueNodeP
 }
 
 STATUS UpsampleMapper::RemoveConstInput(const CNodePtr &cnode) {
-  std::vector<AnfNodePtr> inputs{cnode->inputs().begin(), cnode->inputs().end() - 1};
-  cnode->set_inputs(inputs);
-  auto redundant_input = cnode->inputs()[kInputNum - 1];
+  AnfNodeWeakPtrList inputs{cnode->weak_inputs().begin(), cnode->weak_inputs().end() - 1};
+  cnode->set_weak_inputs(inputs);
+  auto redundant_input = cnode->input(kInputNum - 1);
   auto graph = cnode->func_graph();
   CHECK_NULL_RETURN(graph);
   graph->DropNode(redundant_input);

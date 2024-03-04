@@ -215,8 +215,9 @@ void MindIREngine::EvalCommonPrimitive(const PrimitivePtr &prim, const CNodePtr 
   if (args != nullptr) {
     (void)args_abs_list.insert(args_abs_list.end(), args->begin(), args->end());
   } else {
-    (void)std::transform(node->inputs().begin() + 1, node->inputs().end(), std::back_inserter(args_abs_list),
-                         [this](const AnfNodePtr &arg) { return infer_result_[arg]; });
+    (void)std::transform(node->weak_inputs().cbegin() + 1, node->weak_inputs().cend(),
+                         std::back_inserter(args_abs_list),
+                         [this](const AnfNodeWeakPtr &arg) { return infer_result_[arg.lock()]; });
   }
 
   // Call C++ infer
@@ -287,8 +288,9 @@ void MindIREngine::EvalPartialPrimitive(const CNodePtr &node, const AbstractBase
     MS_LOG(INTERNAL_EXCEPTION) << func->ToString() << " is not a function abstract.";
   }
   AbstractBasePtrList partial_args_list;
-  (void)std::transform(node->inputs().begin() + 2, node->inputs().end(), std::back_inserter(partial_args_list),
-                       [this](const AnfNodePtr &arg) { return infer_result_[arg]; });
+  (void)std::transform(node->weak_inputs().cbegin() + kSizeTwo, node->weak_inputs().cend(),
+                       std::back_inserter(partial_args_list),
+                       [this](const AnfNodeWeakPtr &arg) { return infer_result_[arg.lock()]; });
   auto partial_func = std::make_shared<abstract::PartialAbstractClosure>(real_func, partial_args_list, node);
   SaveNodeInferResult(node, partial_func);
 }
@@ -301,8 +303,9 @@ void MindIREngine::EvalPartialAbastract(const abstract::PartialAbstractClosurePt
   (void)partial_args_list->insert(partial_args_list->end(), func_args.begin(), func_args.end());
   if (args == nullptr) {
     // Not Recursive
-    (void)std::transform(node->inputs().begin() + 1, node->inputs().end(), std::back_inserter(*partial_args_list),
-                         [this](const AnfNodePtr &arg) { return infer_result_[arg]; });
+    (void)std::transform(node->weak_inputs().cbegin() + 1, node->weak_inputs().cend(),
+                         std::back_inserter(*partial_args_list),
+                         [this](const AnfNodeWeakPtr &arg) { return infer_result_[arg.lock()]; });
   } else {
     // Recursive
     (void)partial_args_list->insert(partial_args_list->end(), args->begin(), args->end());

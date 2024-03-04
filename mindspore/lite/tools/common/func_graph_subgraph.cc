@@ -227,31 +227,33 @@ int SubGraph::InitSubGraphInNode() {
     if (node == nullptr) {
       continue;
     }
-    if (std::any_of(node->inputs().begin(), node->inputs().end(), [this, &node_users](const auto &input) {
-          if (input == nullptr) {
-            return false;
-          }
-          if (utils::isa<CNodePtr>(input)) {
-            auto input_cnode = utils::cast<CNodePtr>(input);
-            MS_CHECK_TRUE_MSG(input_cnode != nullptr, false, "cast failed");
-            if (this->nodes_.count(input_cnode) == 0) {
-              return true;
-            }
-          }
-          // graph input or shared weight input // ut
-          if (utils::isa<ParameterPtr>(input)) {
-            auto input_parameter = utils::cast<ParameterPtr>(input);
-            MS_CHECK_TRUE_MSG(input_parameter != nullptr, false, "cast failed");
-            if (!input_parameter->has_default()) {
-              return true;
-            }
-            auto output_pair_iter = node_users.find(input);
-            if (output_pair_iter != node_users.end() && output_pair_iter->second.size() > 1) {
-              return true;
-            }
-          }
-          return false;
-        })) {
+    if (std::any_of(node->weak_inputs().cbegin(), node->weak_inputs().cend(),
+                    [this, &node_users](const auto &weak_input) {
+                      auto input = weak_input.lock();
+                      if (input == nullptr) {
+                        return false;
+                      }
+                      if (utils::isa<CNodePtr>(input)) {
+                        auto input_cnode = utils::cast<CNodePtr>(input);
+                        MS_CHECK_TRUE_MSG(input_cnode != nullptr, false, "cast failed");
+                        if (this->nodes_.count(input_cnode) == 0) {
+                          return true;
+                        }
+                      }
+                      // graph input or shared weight input // ut
+                      if (utils::isa<ParameterPtr>(input)) {
+                        auto input_parameter = utils::cast<ParameterPtr>(input);
+                        MS_CHECK_TRUE_MSG(input_parameter != nullptr, false, "cast failed");
+                        if (!input_parameter->has_default()) {
+                          return true;
+                        }
+                        auto output_pair_iter = node_users.find(input);
+                        if (output_pair_iter != node_users.end() && output_pair_iter->second.size() > 1) {
+                          return true;
+                        }
+                      }
+                      return false;
+                    })) {
       in_nodes_.insert(node);
     }
   }

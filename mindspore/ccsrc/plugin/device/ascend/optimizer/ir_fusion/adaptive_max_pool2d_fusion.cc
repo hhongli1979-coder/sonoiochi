@@ -163,8 +163,12 @@ const AnfNodePtr AdaptiveMaxPool2DFusion::Process(const FuncGraphPtr &func_graph
   }
 
   std::vector<AnfNodePtr> pooling_inputs = {NewValueNode(std::make_shared<Primitive>(kPoolingOpName))};
-  (void)pooling_inputs.insert(pooling_inputs.end(), adaptive_max_pool2d->inputs().begin() + 1,
-                              adaptive_max_pool2d->inputs().end());
+  (void)std::transform(adaptive_max_pool2d->weak_inputs().cbegin() + 1, adaptive_max_pool2d->weak_inputs().cend(),
+                       std::back_inserter(pooling_inputs), [](const auto &weak_node) {
+                         auto input_node = weak_node.lock();
+                         MS_EXCEPTION_IF_NULL(input_node);
+                         return input_node;
+                       });
   auto pooling = NewCNode(pooling_inputs, kernel_graph);
   auto types = {common::AnfAlgo::GetOutputInferDataType(adaptive_max_pool2d, 0)};
   auto shapes = {AnfAlgo::GetOutputDetailShape(adaptive_max_pool2d, 0)};

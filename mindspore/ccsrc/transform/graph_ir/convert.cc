@@ -276,13 +276,28 @@ bool IsBranchNode(const AnfNodePtr &node) { return IsIfNode(node) || IsCaseNode(
 std::vector<AnfNodePtr> GetAnfCallInputs(bool is_kernel_graph, const CNodePtr &c_node) {
   std::vector<AnfNodePtr> inputs;
   if (is_kernel_graph) {
-    (void)std::copy(c_node->inputs().begin() + kInputOffset, c_node->inputs().end(), std::back_inserter(inputs));
+    (void)std::transform(c_node->weak_inputs().cbegin() + kInputOffset, c_node->weak_inputs().cend(),
+                         std::back_inserter(inputs), [](const auto &weak_node) {
+                           auto input_node = weak_node.lock();
+                           MS_EXCEPTION_IF_NULL(input_node);
+                           return input_node;
+                         });
   } else {
     if (c_node->input(0)->isa<CNode>()) {
       auto in0 = c_node->input(0)->cast<CNodePtr>();
-      (void)std::copy(in0->inputs().begin() + kInputOffset, in0->inputs().end(), std::back_inserter(inputs));
+      (void)std::transform(in0->weak_inputs().cbegin() + kInputOffset, in0->weak_inputs().cend(),
+                           std::back_inserter(inputs), [](const auto &weak_node) {
+                             auto input_node = weak_node.lock();
+                             MS_EXCEPTION_IF_NULL(input_node);
+                             return input_node;
+                           });
     }
-    (void)std::copy(c_node->inputs().begin() + 1, c_node->inputs().end(), std::back_inserter(inputs));
+    (void)std::transform(c_node->weak_inputs().cbegin() + kInputOffset, c_node->weak_inputs().cend(),
+                         std::back_inserter(inputs), [](const auto &weak_node) {
+                           auto input_node = weak_node.lock();
+                           MS_EXCEPTION_IF_NULL(input_node);
+                           return input_node;
+                         });
   }
   return inputs;
 }

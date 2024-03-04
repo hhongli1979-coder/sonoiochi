@@ -367,8 +367,14 @@ void InlineExpandFuncGraph(const AnfNodePtr &expanding_node, const FuncGraphPtr 
   }
   auto cnode = expanding_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  AnfNodePtrList inp(cnode->inputs().begin() + 1, cnode->inputs().end());
-  auto out = InlineClone(expanded_graph, main_graph, inp, cnode->input(0)->scope(), cnode->debug_info());
+  AnfNodePtrList inputs;
+  std::transform(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), std::back_inserter(inputs),
+                 [](const auto &weak_node) {
+                   auto input_node = weak_node.lock();
+                   MS_EXCEPTION_IF_NULL(input_node);
+                   return input_node;
+                 });
+  auto out = InlineClone(expanded_graph, main_graph, inputs, cnode->input(0)->scope(), cnode->debug_info());
   (void)mng->Replace(expanding_node, out);
 }
 

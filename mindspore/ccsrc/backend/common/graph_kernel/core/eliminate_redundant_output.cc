@@ -150,7 +150,13 @@ class UnifyRepeatedOutput : public opt::Pass {
     // the output should be a MakeTuple.
     auto maketuple = sub_func_graph->output()->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(maketuple);
-    AnfNodePtrList outputs(maketuple->inputs().begin() + 1, maketuple->inputs().end());
+    AnfNodePtrList outputs;
+    std::transform(maketuple->weak_inputs().cbegin() + 1, maketuple->weak_inputs().cend(), std::back_inserter(outputs),
+                   [](const auto &weak_node) {
+                     auto input_node = weak_node.lock();
+                     MS_EXCEPTION_IF_NULL(input_node);
+                     return input_node;
+                   });
     index_map_.resize(outputs.size());
     bool found = false;
     for (size_t i = 0; i < outputs.size(); ++i) {
@@ -322,7 +328,14 @@ AnfNodePtr EliminateHangingOutput::ReplaceMakeTuple(const AnfNodePtr &node, cons
 
   auto old_cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(old_cnode);
-  AnfNodePtrList inputs(old_cnode->inputs().begin() + 1, old_cnode->inputs().end());
+  AnfNodePtrList inputs;
+  std::transform(old_cnode->weak_inputs().cbegin() + 1, old_cnode->weak_inputs().cend(), std::back_inserter(inputs),
+                 [](const auto &weak_node) {
+                   auto input_node = weak_node.lock();
+                   MS_EXCEPTION_IF_NULL(input_node);
+                   return input_node;
+                 });
+
   auto graph_kernel_node = CreateNewFuseCNode(node->func_graph(), func_graph, inputs);
   return graph_kernel_node;
 }

@@ -66,7 +66,13 @@ bool AdjustMegatronLinearAllGather(const FuncGraphPtr &func_graph, const CNodePt
   matmul_prim->set_transpose_b(static_cast<bool>(true));
   auto matmul_prim_c = matmul_prim->GetPrim();
   MS_CHECK_TRUE_RET(matmul_prim_c != nullptr, false);
-  auto inputs = std::vector<AnfNodePtr>(cnode->inputs().begin() + 1, cnode->inputs().end());
+  auto inputs = AnfNodePtrList();
+  (void)std::transform(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), std::back_inserter(inputs),
+                       [](const auto &weak_node) {
+                         auto input_node = weak_node.lock();
+                         MS_EXCEPTION_IF_NULL(input_node);
+                         return input_node;
+                       });
   auto matmul_cnode = func_graph->NewCNode(matmul_prim_c, inputs);
   MS_CHECK_TRUE_RET(matmul_cnode != nullptr, false);
   manager->Replace(cnode, matmul_cnode);

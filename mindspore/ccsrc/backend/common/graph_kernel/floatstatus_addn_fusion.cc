@@ -83,7 +83,9 @@ void FloatStatusAddNFusion::ProcessFloatStatusAddN(const FuncGraphPtr &main_grap
     auto expand_fg = GetCNodeFuncGraph(graphkernel::GetExpander(floatstatus, false)->Run(floatstatus));
     MS_EXCEPTION_IF_NULL(expand_fg);
     expand_fg->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(AnfUtils::GetCNodeName(floatstatus)));
-    std::vector<AnfNodePtr> inputs(floatstatus->inputs().begin() + 1, floatstatus->inputs().end());
+    AnfNodePtrList inputs;
+    (void)std::transform(floatstatus->weak_inputs().cbegin() + 1, floatstatus->weak_inputs().cend(),
+                         std::back_inserter(inputs), [](const auto &weak_node) { return weak_node.lock(); });
     auto graph_kernel_node = CreateNewFuseCNode(main_graph, expand_fg, inputs);
     (void)mng->Replace(floatstatus, graph_kernel_node);
   }
@@ -104,12 +106,13 @@ void FloatStatusAddNFusion::ProcessFloatStatusAddN(const FuncGraphPtr &main_grap
   }
 
   // Insert MakeTuple
-  AnfNodePtrList maketuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
-  (void)maketuple_inputs.insert(maketuple_inputs.end(), addn->inputs().begin() + 1, addn->inputs().end());
+  auto make_tuple_node = NewValueNode(prim::kPrimMakeTuple);
+  AnfNodeWeakPtrList maketuple_inputs = {make_tuple_node};
+  (void)maketuple_inputs.insert(maketuple_inputs.end(), addn->weak_inputs().begin() + 1, addn->weak_inputs().end());
   AbstractBasePtrList out_abs_list;
-  (void)std::transform(addn->inputs().begin() + 1, addn->inputs().end(), std::back_inserter(out_abs_list),
-                       [](const AnfNodePtr &node) { return node->abstract(); });
-  auto maketuple_node = main_graph->NewCNode(maketuple_inputs);
+  (void)std::transform(addn->weak_inputs().begin() + 1, addn->weak_inputs().end(), std::back_inserter(out_abs_list),
+                       [](const AnfNodeWeakPtr &weak_node) { return weak_node.lock()->abstract(); });
+  auto maketuple_node = main_graph->NewCNodeWeak(maketuple_inputs);
   maketuple_node->set_abstract(std::make_shared<abstract::AbstractTuple>(out_abs_list));
   main_graph->AddNode(maketuple_node);
 
@@ -137,8 +140,10 @@ bool FloatStatusAddNFusion::Run(const FuncGraphPtr &func_graph) {
     }
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    bool pattern_match =
-      std::all_of(cnode->inputs().begin() + 1, cnode->inputs().end(), [](const AnfNodePtr &anf_node) {
+    bool pattern_match = std::all_of(
+      cnode->weak_inputs().begin() + 1, cnode->weak_inputs().end(), [](const AnfNodeWeakPtr &weak_anf_node) {
+        auto anf_node = weak_anf_node.lock();
+        MS_EXCEPTION_IF_NULL(anf_node);
         return IsPrimitiveCNode(anf_node, prim::kPrimFloatStatus) && !common::AnfAlgo::IsDynamicShape(anf_node);
       });
     if (!pattern_match) {

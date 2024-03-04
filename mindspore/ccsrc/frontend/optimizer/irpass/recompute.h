@@ -112,8 +112,12 @@ class RemoveNotRecomputeNode : public AnfVisitor {
     }
     if (!has_bprop_getter) {
       std::vector<AnfNodePtr> new_primal_caller_inputs{NewValueNode(primal_fg_)};
-      (void)new_primal_caller_inputs.insert(new_primal_caller_inputs.cend(), k_fg_caller->inputs().begin() + 1,
-                                            k_fg_caller->inputs().end());
+      (void)std::transform(k_fg_caller->weak_inputs().cbegin() + 1, k_fg_caller->weak_inputs().cend(),
+                           std::back_inserter(new_primal_caller_inputs), [](const auto &weak_node) {
+                             auto input_node = weak_node.lock();
+                             MS_EXCEPTION_IF_NULL(input_node);
+                             return input_node;
+                           });
       auto new_primal_caller = fg->NewCNodeInOrder(new_primal_caller_inputs);
       return new_primal_caller;
     }
@@ -126,8 +130,12 @@ class RemoveNotRecomputeNode : public AnfVisitor {
   static AnfNodePtr CreateNewKGraphCaller(const FuncGraphPtr &fg, const CNodePtr &k_fg_caller,
                                           const CNodePtr &primal_fg_caller, int64_t not_recompute_count) {
     std::vector<AnfNodePtr> new_k_fg_caller_inputs;
-    (void)new_k_fg_caller_inputs.insert(new_k_fg_caller_inputs.cend(), k_fg_caller->inputs().begin(),
-                                        k_fg_caller->inputs().end());
+    (void)std::transform(k_fg_caller->weak_inputs().cbegin() + 1, k_fg_caller->weak_inputs().cend(),
+                         std::back_inserter(new_k_fg_caller_inputs), [](const auto &weak_node) {
+                           auto input_node = weak_node.lock();
+                           MS_EXCEPTION_IF_NULL(input_node);
+                           return input_node;
+                         });
     auto primal_fg_caller_fg = primal_fg_caller->func_graph();
     for (int64_t i = 1; i <= not_recompute_count; ++i) {
       auto extra_forward_result = primal_fg_caller_fg->NewCNodeInOrder(

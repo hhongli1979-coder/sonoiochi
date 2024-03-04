@@ -485,7 +485,9 @@ void PyNativePassForward::ConvertMakeTupleInputToDynamicInput(const AnfNodePtr &
   }
 
   if (!IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) &&
-      std::any_of(cnode->inputs().begin() + 1, cnode->inputs().end(), [](const AnfNodePtr &node) {
+      std::any_of(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), [](const AnfNodeWeakPtr &weak_node) {
+        auto node = weak_node.lock();
+        MS_EXCEPTION_IF_NULL(node);
         MS_EXCEPTION_IF_NULL(node->abstract());
         return node->abstract()->isa<abstract::AbstractSequence>();
       })) {
