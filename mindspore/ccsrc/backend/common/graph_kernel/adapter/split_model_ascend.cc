@@ -83,7 +83,7 @@ class FuseTransdata : public FusePattern {
     }
     auto op_attrs = dom->dom()->attrs();
     if (op_attrs.find(kAttrSrcFormat) == op_attrs.end() || op_attrs.find(kAttrDstFormat) == op_attrs.end()) {
-      MS_LOG(ERROR) << "For '" << dom->dom()->op() << "', can not find the attr '" << kAttrSrcFormat << "' or '"
+      MS_LOG(ERROR) << "For '" << dom->dom()->op() << "', can not   find the attr '" << kAttrSrcFormat << "' or '"
                     << kAttrDstFormat << "'";
       return false;
     }
