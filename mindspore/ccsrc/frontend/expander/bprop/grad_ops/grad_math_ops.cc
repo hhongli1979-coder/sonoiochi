@@ -1344,7 +1344,7 @@ REG_BPROP_BUILDER("ReduceSum").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
   auto skip_mode = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
   auto dx =
-    SumGrad(ib, x, axis, dout, {GetValue<bool>(keep_dims->BuildValue()), GetValue<bool>(skip_mode->BuildValue())});
+    SumGrad(ib, x, axis, dout, {GetValue<bool>(keep_dims->BuildValue()), false});
   return {dx, ib->OutZeros(axis), ib->OutZeros(keep_dims), ib->OutZeros(skip_mode)};
 });
 
