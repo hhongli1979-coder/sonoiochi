@@ -93,7 +93,28 @@ const std::map<ProtoDataType, std::string> kDataTypetoStringMap = {
   {ProtoDataType::DT_BOOL, "DT_BOOL"},
   {ProtoDataType::DT_DOUBLE, "DT_DOUBLE"},
   {ProtoDataType::DT_STRING, "DT_STRING"},
-  {ProtoDataType::DT_BF16, "DT_BF16"}};
+  {ProtoDataType::DT_DUAL_SUB_INT8, "DT_DUAL_SUB_INT8"},
+  {ProtoDataType::DT_DUAL_SUB_UINT8,"DT_DUAL_SUB_UINT8"},
+  {ProtoDataType::DT_COMPLEX64,"DT_COMPLEX64"},
+  {ProtoDataType::DT_COMPLEX128,"DT_COMPLEX128"},
+  {ProtoDataType::DT_QINT8,"DT_QINT8"},
+  {ProtoDataType::DT_QINT16,"DT_QINT16"},
+  {ProtoDataType::DT_QINT32,"DT_QINT32"},
+  {ProtoDataType::DT_QUINT8,"DT_QUINT8"},
+  {ProtoDataType::DT_QUINT16,"DT_QUINT16"},
+  {ProtoDataType::DT_RESOURCE,"DT_RESOURCE"},
+  {ProtoDataType::DT_STRING_REF,"DT_STRING_REF"},
+  {ProtoDataType::DT_DUAL,"DT_DUAL"},
+  {ProtoDataType::DT_VARIANT,"DT_VARIANT"},
+  {ProtoDataType::DT_BF16,"DT_BF16"},
+  {ProtoDataType::DT_INT4,"DT_INT4"},
+  {ProtoDataType::DT_UINT1,"DT_UINT1"},
+  {ProtoDataType::DT_INT2,"DT_INT2"},
+  {ProtoDataType::DT_UINT2,"DT_UINT2"}};
+
+
+
+
 
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
@@ -115,7 +136,12 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   // get data type
   auto iter_dtype = kDataTypetoMSTypeMap.find(tensor.data_type());
   if (iter_dtype == kDataTypetoMSTypeMap.end()) {
-    MS_LOG(ERROR) << "Unsupported data type for tensor " << dump_path << tensor.data.type() << ": unknown Type Id";
+    auto unsupported_type = kDataTypetoStringMap.find(tensor.data_type());
+    if(unsupported_type == kDataTypetoStringMap.end()){
+      MS_LOG(ERROR)<<"Unsupported data type for tensor " << dump_path << tensor.data.type() << ": unknown Type Id";
+    } else {
+      MS_LOG(ERROR) << "Unsupported data type for tensor " << dump_path << tensor.data.type() << unsupported_type->second;
+    }
     return dump_data_t{};
   }
   auto data_type = iter_dtype->second;
