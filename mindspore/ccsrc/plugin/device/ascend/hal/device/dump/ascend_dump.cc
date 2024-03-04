@@ -78,6 +78,44 @@ const std::map<ProtoDataType, mindspore::TypeId> kDataTypetoMSTypeMap = {
   {ProtoDataType::DT_STRING, mindspore::TypeId::kObjectTypeString},
   {ProtoDataType::DT_BF16, mindspore::TypeId::kNumberTypeBFloat16}};
 
+const std::map<ProtoDataType, std::string> kDataTypetoStringMap = {
+  {ProtoDataType::DT_UNDEFINED, "DT_UNDEFINED"},
+  {ProtoDataType::DT_FLOAT, "DT_FLOAT"},
+  {ProtoDataType::DT_FLOAT16, "DT_FLOAT16"},
+  {ProtoDataType::DT_INT8,"DT_INT8"},
+  {ProtoDataType::DT_UINT8, "DT_UINT8"},
+  {ProtoDataType::DT_INT16, "DT_INT16"},
+  {ProtoDataType::DT_UINT16, "DT_UINT16"},
+  {ProtoDataType::DT_INT32, "DT_INT32"},
+  {ProtoDataType::DT_INT64, "DT_INT64"},
+  {ProtoDataType::DT_UINT32,"DT_UINT32"},
+  {ProtoDataType::DT_UINT64, "DT_UINT64"},
+  {ProtoDataType::DT_BOOL, "DT_BOOL"},
+  {ProtoDataType::DT_DOUBLE, "DT_DOUBLE"},
+  {ProtoDataType::DT_STRING, "DT_STRING"},
+  {ProtoDataType::DT_DUAL_SUB_INT8, "DT_DUAL_SUB_INT8"},
+  {ProtoDataType::DT_DUAL_SUB_UINT8,"DT_DUAL_SUB_UINT8"},
+  {ProtoDataType::DT_COMPLEX64,"DT_COMPLEX64"},
+  {ProtoDataType::DT_COMPLEX128,"DT_COMPLEX128"},
+  {ProtoDataType::DT_QINT8,"DT_QINT8"},
+  {ProtoDataType::DT_QINT16,"DT_QINT16"},
+  {ProtoDataType::DT_QINT32,"DT_QINT32"},
+  {ProtoDataType::DT_QUINT8,"DT_QUINT8"},
+  {ProtoDataType::DT_QUINT16,"DT_QUINT16"},
+  {ProtoDataType::DT_RESOURCE,"DT_RESOURCE"},
+  {ProtoDataType::DT_STRING_REF,"DT_STRING_REF"},
+  {ProtoDataType::DT_DUAL,"DT_DUAL"},
+  {ProtoDataType::DT_VARIANT,"DT_VARIANT"},
+  {ProtoDataType::DT_BF16,"DT_BF16"},
+  {ProtoDataType::DT_INT4,"DT_INT4"},
+  {ProtoDataType::DT_UINT1,"DT_UINT1"},
+  {ProtoDataType::DT_INT2,"DT_INT2"},
+  {ProtoDataType::DT_UINT2,"DT_UINT2"}};
+
+
+
+
+
 inline uint64_t UnpackUint64Value(const char *ptr) {
 #if defined(__APPLE__)
   return *reinterpret_cast<const uint64_t *>(ptr);
@@ -98,7 +136,11 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
   // get data type
   auto iter_dtype = kDataTypetoMSTypeMap.find(tensor.data_type());
   if (iter_dtype == kDataTypetoMSTypeMap.end()) {
-    MS_LOG(INFO) << "Unsupported data type for tensor " << dump_path << ": unknown(" << tensor.data_type() << ")";
+    auto unsupported_type = kDataTypetoStringMap.find(tensor.data_type());
+    if(unsupported_type == kDataTypetoStringMap.end()){
+      MS_LOG(ERROR)<<"Unsupported data type for tensor " << dump_path <<", the data type is: "<< tensor.data_type() << ": unknown Type Id";
+    } else {
+      MS_LOG(ERROR) << "Unsupported data type for tensor " << dump_path <<", the data type is: " tensor.data_type() << ": "<<unsupported_type->second;
     return dump_data_t{};
   }
   auto data_type = iter_dtype->second;
