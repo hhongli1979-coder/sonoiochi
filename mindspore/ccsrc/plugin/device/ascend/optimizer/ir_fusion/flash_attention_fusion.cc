@@ -21,7 +21,6 @@
 #include "ops/nn_ops.h"
 #include "mindspore/core/ops/lite_ops.h"
 #include "ops/incre_flash_attention.h"
-#include "ops/prompt_flash_attention.h"
 #include "ops/fusion/pad_fusion.h"
 #include "ops/slice.h"
 
@@ -111,35 +110,56 @@ CNodePtr FlashAttentionFusion::CreatePromptFlashAttentionCnodeForBNSD(
   const int64_t num_key_value_heads) const {
   MS_LOG(INFO) << "CreatePromptFlashAttentionCnodeForBNSD";
   // create op
-  auto prompt_flash_attention_prim = std::make_shared<ops::PromptFlashAttention>();
-  if (prompt_flash_attention_prim == nullptr) {
-    MS_LOG(ERROR) << "Prompt_flash_attention_prim should not be null, but it is null.";
-    return nullptr;
-  }
-
-  // add attr
-  prompt_flash_attention_prim->AddAttr("num_heads", api::MakeValue(num_heads));
-  prompt_flash_attention_prim->AddAttr("input_layout", api::MakeValue("BNSD"));
-  prompt_flash_attention_prim->AddAttr("next_tokens", api::MakeValue(next_token));
-  prompt_flash_attention_prim->AddAttr("scale_value", api::MakeValue(scale_value));
-  prompt_flash_attention_prim->AddAttr("num_key_value_heads", api::MakeValue(num_key_value_heads));
   MS_LOG(INFO) << "q name: " << q->fullname_with_scope() << ", k name: " << k->fullname_with_scope()
                << ", v name: " << v->fullname_with_scope();
   MS_LOG(INFO) << "num heads" << num_heads << ", input layout: BNSD, next tokens: " << next_token
                << ", scale value:" << scale_value;
 
-  auto fa_prim_c = prompt_flash_attention_prim->GetPrim();
-  if (fa_prim_c == nullptr) {
-    MS_LOG(ERROR) << "Fa_prim_c should not be null, but it is null.";
-    return nullptr;
+  auto pfa_prim = std::make_shared<Primitive>(ops::kNamePromptFlashAttention);
+  MS_EXCEPTION_IF_NULL(pfa_prim);
+  AnfNodePtr attn_mask = atten_mask;
+  auto pse_shift = NewValueNode(std::make_shared<None>());
+  auto actual_seq_lengths = NewValueNode(std::make_shared<None>());
+  auto actual_seq_lengths_kv = NewValueNode(std::make_shared<None>());
+  auto deq_scale1 = NewValueNode(std::make_shared<None>());
+  auto quant_scale1 = NewValueNode(std::make_shared<None>());
+  auto deq_scale2 = NewValueNode(std::make_shared<None>());
+  auto quant_scale2 = NewValueNode(std::make_shared<None>());
+  auto quant_offset2 = NewValueNode(std::make_shared<None>());
+  auto num_heads_node = NewValueNode(MakeValue<int64_t>(num_heads));
+  auto scale_value_node = NewValueNode(MakeValue<float>(scale_value));
+  auto pre_tokens = NewValueNode(MakeValue<int64_t>(214748647));
+  auto next_tokens = NewValueNode(MakeValue<int64_t>(next_token));
+  auto input_layout = NewValueNode(MakeValue<int64_t>(1));
+  auto num_key_value_heads_node = NewValueNode(MakeValue<int64_t>(num_key_value_heads));
+  auto sparse_mode = NewValueNode(MakeValue<int64_t>(0));
+  auto inner_precise = NewValueNode(MakeValue<int64_t>(1));
+  if (attn_mask == nullptr) {
+    attn_mask = NewValueNode(std::make_shared<None>());
   }
+  AnfNodePtrList pfa_args = {NewValueNode(pfa_prim),
+                             q,
+                             k,
+                             v,
+                             attn_mask,
+                             actual_seq_lengths,
+                             actual_seq_lengths_kv,
+                             pse_shift,
+                             deq_scale1,
+                             quant_scale1,
+                             deq_scale2,
+                             quant_scale2,
+                             quant_offset2,
+                             num_heads_node,
+                             scale_value_node,
+                             pre_tokens,
+                             next_tokens,
+                             input_layout,
+                             num_key_value_heads_node,
+                             sparse_mode,
+                             inner_precise};
 
-  CNodePtr prompt_flash_attention_cnode = nullptr;
-  if (atten_mask != nullptr) {
-    prompt_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v, atten_mask});
-  } else {
-    prompt_flash_attention_cnode = func_graph->NewCNode(fa_prim_c, {q, k, v});
-  }
+  auto prompt_flash_attention_cnode = func_graph->NewCNode(pfa_args);
   if (prompt_flash_attention_cnode == nullptr) {
     MS_LOG(ERROR) << "New prompt_flash_attention_cnode should not be null, but it is null.";
     return nullptr;

@@ -54,7 +54,7 @@ class PromptFlashAttentionInfo : public OperatorInfo {
  private:
   int64_t head_num_;
   int64_t kv_head_num_;
-  std::string input_layout_;
+  int64_t input_layout_;  // "BSH": 0; "BNSD": 1;
   int64_t dp_;
   int64_t mp_;
   int64_t sparse_mode_;
