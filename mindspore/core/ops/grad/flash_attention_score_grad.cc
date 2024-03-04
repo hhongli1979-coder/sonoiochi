@@ -74,7 +74,7 @@ constexpr char kInputFlashAttentionScoreGradLayoutBNSD[] = "BNSD";
 // None indicates that the optional input is not passed
 bool IsFlashAttentionScoreGradOptionalInputNotPass(const AbstractBasePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
-  return input->BuildType()->type_id() == kMetaTypeNone;
+  return input->GetType()->type_id() == kMetaTypeNone;
 }
 
 void CheckFlashAttentionScoreGradInputShape(const AbstractBasePtr &input, const ShapeVector &expect_shape,
@@ -84,7 +84,7 @@ void CheckFlashAttentionScoreGradInputShape(const AbstractBasePtr &input, const 
   if (IsFlashAttentionScoreGradOptionalInputNotPass(input) && optional) {
     return;
   }
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->BuildShape())[kShape];
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->GetShape())[kShape];
   if (input_shape != expect_shape) {
     MS_LOG(EXCEPTION) << op_name << ": The shape of input `" << input_name << "' must be " << expect_shape
                       << ", but got shape is " << input_shape;
@@ -99,7 +99,7 @@ void CheckFlashAttentionScoreGradInputShape(const AbstractBasePtr &input,
   if (IsFlashAttentionScoreGradOptionalInputNotPass(input) && optional) {
     return;
   }
-  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->BuildShape())[kShape];
+  auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input->GetShape())[kShape];
   if (std::all_of(expect_shape_list.begin(), expect_shape_list.end(),
                   [&input_shape](const ShapeVector &expect_shape) { return input_shape != expect_shape; })) {
     MS_LOG(EXCEPTION) << op_name << ": The shape of input `" << input_name << "' must be one of " << expect_shape_list
@@ -156,9 +156,9 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
   int64_t kv_seq_len;
   int64_t kv_head_num;
   auto query_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-    input_args[kFlashAttentionScoreGradInputQueryIndex]->BuildShape())[kShape];
+    input_args[kFlashAttentionScoreGradInputQueryIndex]->GetShape())[kShape];
   auto key_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-    input_args[kFlashAttentionScoreGradInputKeyIndex]->BuildShape())[kShape];
+    input_args[kFlashAttentionScoreGradInputKeyIndex]->GetShape())[kShape];
   ShapeVector expect_kv_shape;
   if (input_layout == kInputFlashAttentionScoreGradLayoutBSH) {
     if (query_shape.size() != kInputFlashAttentionScoreGradQueryBSHRank) {
@@ -233,10 +233,10 @@ abstract::TupleShapePtr FlashAttentionScoreGradInferShape(const PrimitivePtr &pr
   output_shape_ptr_list[kFlashAttentionScoreGradOutputDqIndex] = std::make_shared<abstract::Shape>(query_shape);
   output_shape_ptr_list[kFlashAttentionScoreGradOutputDkIndex] = std::make_shared<abstract::Shape>(key_shape);
   auto value_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-    input_args[kFlashAttentionScoreGradInputValueIndex]->BuildShape())[kShape];
+    input_args[kFlashAttentionScoreGradInputValueIndex]->GetShape())[kShape];
   output_shape_ptr_list[kFlashAttentionScoreGradOutputDvIndex] = std::make_shared<abstract::Shape>(value_shape);
   auto pse_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->BuildShape())[kShape];
+    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->GetShape())[kShape];
   output_shape_ptr_list[kFlashAttentionScoreGradOutputDpseIndex] = std::make_shared<abstract::Shape>(pse_shape);
   return std::make_shared<abstract::TupleShape>(output_shape_ptr_list);
 }
@@ -246,29 +246,29 @@ TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::v
   std::map<std::string, TypePtr> types1;
   std::map<std::string, TypePtr> types2;
   // "x", "kernel_query", "kernel_key", "kernel_value", "gamma", " beta", "bias_query", "bias_key", "bias_value"
-  (void)types1.emplace("query", input_args[kFlashAttentionScoreGradInputQueryIndex]->BuildType());
-  (void)types1.emplace("key", input_args[kFlashAttentionScoreGradInputKeyIndex]->BuildType());
-  (void)types1.emplace("value", input_args[kFlashAttentionScoreGradInputValueIndex]->BuildType());
+  (void)types1.emplace("query", input_args[kFlashAttentionScoreGradInputQueryIndex]->GetType());
+  (void)types1.emplace("key", input_args[kFlashAttentionScoreGradInputKeyIndex]->GetType());
+  (void)types1.emplace("value", input_args[kFlashAttentionScoreGradInputValueIndex]->GetType());
   if (!IsFlashAttentionScoreGradOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputPseShiftIndex])) {
-    (void)types1.emplace("pse_shift", input_args[kFlashAttentionScoreGradInputPseShiftIndex]->BuildType());
+    (void)types1.emplace("pse_shift", input_args[kFlashAttentionScoreGradInputPseShiftIndex]->GetType());
   }
   if (!IsFlashAttentionScoreGradOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputAttnMaskIndex])) {
-    auto attn_mask_type = input_args[kFlashAttentionScoreGradInputAttnMaskIndex]->BuildType();
+    auto attn_mask_type = input_args[kFlashAttentionScoreGradInputAttnMaskIndex]->GetType();
     CheckAndConvertUtils::CheckTensorTypeValid("attn_mask", attn_mask_type, {kUInt8}, op_name);
   }
   if (!IsFlashAttentionScoreGradOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputPaddingMaskIndex])) {
     MS_LOG(EXCEPTION) << op_name << ": 'padding_mask' must be None currently.";
   }
 
-  (void)types1.emplace("attention_in", input_args[kFlashAttentionScoreGradInputAttentionInIndex]->BuildType());
-  (void)types2.emplace("softmax_max", input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex]->BuildType());
-  (void)types2.emplace("softmax_sum", input_args[kFlashAttentionScoreGradInputSoftmaxSumIndex]->BuildType());
-  (void)types1.emplace("softmax_out", input_args[kFlashAttentionScoreGradInputSoftmaxOutIndex]->BuildType());
+  (void)types1.emplace("attention_in", input_args[kFlashAttentionScoreGradInputAttentionInIndex]->GetType());
+  (void)types2.emplace("softmax_max", input_args[kFlashAttentionScoreGradInputSoftmaxMaxIndex]->GetType());
+  (void)types2.emplace("softmax_sum", input_args[kFlashAttentionScoreGradInputSoftmaxSumIndex]->GetType());
+  (void)types1.emplace("softmax_out", input_args[kFlashAttentionScoreGradInputSoftmaxOutIndex]->GetType());
   if (!IsFlashAttentionScoreGradOptionalInputNotPass(input_args[kFlashAttentionScoreGradInputPrefixIndex])) {
-    auto prefix_type = input_args[kFlashAttentionScoreGradInputPrefixIndex]->BuildType();
+    auto prefix_type = input_args[kFlashAttentionScoreGradInputPrefixIndex]->GetType();
     CheckAndConvertUtils::CheckTensorTypeValid("prefix", prefix_type, {kInt64}, op_name);
   }
-  (void)types1.emplace("dy", input_args[kFlashAttentionScoreGradInputDyIndex]->BuildType());
+  (void)types1.emplace("dy", input_args[kFlashAttentionScoreGradInputDyIndex]->GetType());
   auto type = CheckAndConvertUtils::CheckTensorTypeSame(types1, {kFloat16, kBFloat16}, op_name);
   (void)CheckAndConvertUtils::CheckTensorTypeSame(types2, {kFloat32}, op_name);
 
@@ -284,7 +284,7 @@ TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::v
       MS_LOG(EXCEPTION) << op_name << ": 'drop_mask' must be None when keep_prob is 1.0.";
     }
   } else {
-    auto drop_mask_type = input_args[kFlashAttentionScoreGradInputDropMaskIndex]->BuildType();
+    auto drop_mask_type = input_args[kFlashAttentionScoreGradInputDropMaskIndex]->GetType();
     CheckAndConvertUtils::CheckTensorTypeValid("drop_mask", drop_mask_type, {kUInt8}, op_name);
   }
 
@@ -293,7 +293,7 @@ TuplePtr FlashAttentionScoreGradInferType(const PrimitivePtr &prim, const std::v
   output_type_ptr_list[kFlashAttentionScoreGradOutputDkIndex] = type;
   output_type_ptr_list[kFlashAttentionScoreGradOutputDvIndex] = type;
   output_type_ptr_list[kFlashAttentionScoreGradOutputDpseIndex] =
-    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->BuildType();
+    input_args[kFlashAttentionScoreGradInputPseShiftIndex]->GetType();
   return std::make_shared<Tuple>(output_type_ptr_list);
 }
 }  // namespace
