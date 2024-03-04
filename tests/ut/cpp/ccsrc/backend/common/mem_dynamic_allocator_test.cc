@@ -201,7 +201,6 @@ TEST_F(TestMemDynamicAllocator, test_malloc_with_multi_stream_id) {
   auto addr1 = mem_pool_.AllocTensorMem(kSize1G >> 1, true, true, stream0);
   auto addr2 = mem_pool_.AllocTensorMem(kSize1G >> 1, true, true, stream1);
   EXPECT_EQ(persitent_mem_pool->idle_mem_bufs_.size(), expected_size_two);
-  EXPECT_EQ(persitent_mem_pool->idle_mem_bufs_.count(stream0), expected_size_one);
   EXPECT_EQ(persitent_mem_pool->idle_mem_bufs_[stream0].size(), expected_size_one);
   EXPECT_EQ(persitent_mem_pool->idle_mem_bufs_[stream1].size(), expected_size_one);
   mem_pool_.FreeTensorMem(addr1);

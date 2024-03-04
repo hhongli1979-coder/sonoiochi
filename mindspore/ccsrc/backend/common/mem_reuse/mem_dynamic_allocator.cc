@@ -56,16 +56,8 @@ DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
                                                    uint32_t stream_id) {
-  if (stream_id == UINT32_MAX) {
-    MS_LOG(DEBUG) << "Rewrite stream id from INT32 MAX to 0.";
-    stream_id = kDefaultStreamIndex;
-  }
   size_t align_size = AlignMemorySize(size);
-#ifdef __APPLE__
-  std::lock_guard<SpinLock> spin_lock(spin_lock_);
-#else
-  std::lock_guard<std::mutex> locker(mutex_);
-#endif
+  std::lock_guard<SpinLock> lock(spin_lock_);
   // Find the memory buf by tensor size, if not find, then add new memory block and memory buf.
   DeviceMemPtr device_addr = FindAvailableMemBuf(align_size, from_persistent_mem, stream_id);
   static bool init_recycle_memory = false;
@@ -110,38 +102,33 @@ std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const 
   if (!device_addr) {
     return device_addr_list;
   }
-#ifdef __APPLE__
-  std::lock_guard<SpinLock> spin_lock(spin_lock_);
-#else
-  std::lock_guard<std::mutex> locker(mutex_);
-#endif
+
+  std::lock_guard<SpinLock> lock(spin_lock_);
   // Remove the pre-alloc memory.
   auto mem_block = FindMemBlock(device_addr, common_mem_);
   if (mem_block == nullptr) {
     mem_block = FindMemBlock(device_addr, persistent_mem_);
   }
-  MS_EXCEPTION_IF_NULL(mem_block);
   const auto &iter = mem_block->block_all_mem_buf_map_.find(device_addr);
   if (iter == mem_block->block_all_mem_buf_map_.end()) {
     DumpDynamicMemPoolDebugInfo();
     MS_LOG(INTERNAL_EXCEPTION) << "Can't find the device address[" << device_addr << "].";
   }
   auto mem_buf = iter->second;
-  MS_EXCEPTION_IF_NULL(mem_buf);
   if (mem_buf->size_ < total_size) {
     DumpDynamicMemPoolDebugInfo();
     MS_LOG(EXCEPTION) << "The size of membuf is less than total_size.";
   }
   auto rest_size = mem_buf->size_ - total_size;
   (void)mem_block->block_all_mem_buf_map_.erase(iter);
+  delete mem_buf;
   // Split the pre-alloc memory into continuous memory by the size list.
-  DynamicMemBufPtr continuous_mem_buf;
+  DynamicMemBufRawPtr continuous_mem_buf;
   auto buf_addr = device_addr;
   for (size_t i : size_list) {
-    continuous_mem_buf = std::make_shared<DynamicMemBuf>(buf_addr, DynamicMemBufStatus::kMemBufUsed, i,
-                                                         DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
-                                                         DynamicMemAllocatorDebugInfo::GetDebugInfo().type_);
-    MS_EXCEPTION_IF_NULL(continuous_mem_buf);
+    continuous_mem_buf = new DynamicMemBuf(buf_addr, mem_block, DynamicMemBufStatus::kMemBufUsed, i,
+                                           DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
+                                           DynamicMemAllocatorDebugInfo::GetDebugInfo().type_);
     (void)mem_block->block_all_mem_buf_map_.emplace(buf_addr, continuous_mem_buf);
     device_addr_list.emplace_back(buf_addr);
     buf_addr = AddressOffset(buf_addr, i);
@@ -149,13 +136,6 @@ std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const 
   // Update the size of the last memory buf.
   continuous_mem_buf->size_ += rest_size;
   return device_addr_list;
-}
-
-size_t DynamicMemPoolBestFit::AlignMemorySize(size_t size) const {
-  if (size == 0) {
-    return kDynamicMemAlignSize;
-  }
-  return ((size + kDynamicMemAlignSize - 1) / kDynamicMemAlignSize) * kDynamicMemAlignSize;
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_persistent_mem, uint32_t stream_id) {
@@ -188,8 +168,8 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufByStatus(size_t size, bool from_pe
 DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool from_persistent_mem,
                                                              DynamicMemBufStatus target_status, uint32_t stream_id) {
   auto &mem_mng = from_persistent_mem ? persistent_mem_ : common_mem_;
-  auto &mem_buf_map = (target_status == DynamicMemBufStatus::kMemBufIdle) ? mem_mng->GetIdleMemBufMap(stream_id)
-                                                                          : mem_mng->GetEagerFreeMemBufMap(stream_id);
+  auto &mem_buf_map = (target_status == DynamicMemBufStatus::kMemBufIdle) ? mem_mng->idle_mem_bufs_[stream_id]
+                                                                          : mem_mng->eager_free_mem_bufs_[stream_id];
   auto iter = mem_buf_map.lower_bound(size);
   if (iter != mem_buf_map.end()) {
     if (IsMemoryPoolRecycle()) {
@@ -205,7 +185,6 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool f
       }
     }
     auto mem_buf = iter->second;
-    MS_EXCEPTION_IF_NULL(mem_buf);
     if (mem_buf->status_ != target_status) {
       DumpDynamicMemPoolDebugInfo();
       MS_LOG(EXCEPTION) << "Mem_buf is not " << target_status << ", alloc_size[" << size << "] mem_buf_size["
@@ -255,7 +234,6 @@ void *DynamicMemPoolBestFit::GetMinUsedMemoryAddr() const {
 
 void DynamicMemPoolBestFit::SetMemPoolBlockSize(size_t available_device_mem_size) {
   auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
   float mem_block_size = ms_context->get_param<float>(MS_CTX_MEMPOOL_BLOCK_SIZE);
   if (mem_block_size == kDefaultMempoolBlockSize) {
     return;
@@ -308,7 +286,6 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size, bool from_
     return nullptr;
   }
   // If unit_size is changed by other function(not context), change unit_size back
-  MS_EXCEPTION_IF_NULL(common_mem_);
   common_mem_->unit_size_ = config_unit_size_;
 
   return CreateMemBlockAndMemBuf(size, from_persistent_mem, device_addr, real_alloc_size,
@@ -354,13 +331,13 @@ DeviceMemPtr DynamicMemPoolBestFit::CreateMemBlockAndMemBuf(size_t size, bool fr
   auto mem_mng = from_persistent_mem ? persistent_mem_ : common_mem_;
   mem_mng->AddMemBlock(mem_block, stream_id);
   // Add new memory buf.
-  auto mem_buf = std::make_shared<DynamicMemBuf>(mem_block->device_addr(), mem_buf_status, mem_block->size(),
-                                                 DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
-                                                 DynamicMemAllocatorDebugInfo::GetDebugInfo().type_);
+  auto mem_buf = new DynamicMemBuf(mem_block->device_addr(), mem_block, mem_buf_status, mem_block->size(),
+                                   DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
+                                   DynamicMemAllocatorDebugInfo::GetDebugInfo().type_);
   // Add map of new memory buf in the block
   (void)mem_block->block_all_mem_buf_map_.emplace(mem_block->device_addr(), mem_buf);
   // Split memory buf
-  if (IsSplit(size, mem_buf->size_)) {
+  if (mem_buf->size_ >= (size << 1)) {
     SplitMemBuf(size, mem_buf, mem_mng, stream_id);
   }
   mem_buf->status_ = DynamicMemBufStatus::kMemBufUsed;
@@ -406,7 +383,7 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
     size_t free_size = 0;
     size_t real_free_size = 0;
     for (auto &idle_mem_buf : mem_mng->idle_mem_bufs_) {
-      for (auto &[size, mem_buf] : idle_mem_buf.second) {
+      for (auto &[size, mem_buf] : idle_mem_buf) {
         free_size += size;
         real_free_size += FreeDeviceMemByEagerFree(mem_buf->device_addr_, size);
         CombineMemBuf(mem_buf->device_addr_, DynamicMemBufStatus::kMemBufIdle, DynamicMemBufStatus::kMemBufEagerFree);
@@ -424,16 +401,9 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
   return real_free_size;
 }
 
-bool DynamicMemPoolBestFit::IsSplit(size_t tensor_size, size_t mem_buf_size) const {
-  return mem_buf_size - tensor_size >= kDynamicMemAlignSize;
-}
-
-void DynamicMemPoolBestFit::SplitMemBuf(size_t size, const DynamicMemBufPtr &mem_buf,
+void DynamicMemPoolBestFit::SplitMemBuf(size_t size, const DynamicMemBufRawPtr mem_buf,
                                         const MemStatusManagerPtr &mem_mng, uint32_t stream_id) {
-  MS_EXCEPTION_IF_NULL(mem_buf);
-  MS_EXCEPTION_IF_NULL(mem_mng);
-  const auto &mem_block = FindMemBlock(mem_buf->device_addr_, mem_mng);
-  MS_EXCEPTION_IF_NULL(mem_block);
+  const auto mem_block = mem_buf->mem_block_ptr_;
   // Divide new memory buf
   if (mem_buf->size_ < size) {
     DumpDynamicMemPoolDebugInfo();
@@ -441,28 +411,24 @@ void DynamicMemPoolBestFit::SplitMemBuf(size_t size, const DynamicMemBufPtr &mem
   }
   size_t newbuf_size = mem_buf->size_ - size;
   mem_buf->size_ = size;
-  DeviceMemPtr newbuf_addr = AddressOffset(mem_buf->device_addr_, size);
-  auto new_mem_buf = std::make_shared<DynamicMemBuf>(newbuf_addr, mem_buf->status_, newbuf_size);
+  DeviceMemPtr newbuf_addr = static_cast<uint8_t *>(mem_buf->device_addr_) + size;
+  auto new_mem_buf = new DynamicMemBuf(newbuf_addr, mem_block, mem_buf->status_, newbuf_size);
   // Add map of new memory buf in the block
   (void)mem_block->block_all_mem_buf_map_.emplace(newbuf_addr, new_mem_buf);
   if (new_mem_buf->status_ == DynamicMemBufStatus::kMemBufIdle) {
     // Add map of new idle memory buf
-    (void)mem_mng->AddIdleMemBuf(new_mem_buf, mem_block->stream_id_);
+    mem_mng->idle_mem_bufs_[stream_id].emplace(newbuf_size, new_mem_buf);
   } else if (new_mem_buf->status_ == DynamicMemBufStatus::kMemBufEagerFree) {
-    (void)mem_mng->AddEagerFreeMemBuf(new_mem_buf, mem_block->stream_id_);
+    mem_mng->eager_free_mem_bufs_[stream_id].emplace(newbuf_size, new_mem_buf);
   }
 }
 
 bool DynamicMemPoolBestFit::CmpMemBlock(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block) {
-  MS_EXCEPTION_IF_NULL(device_addr);
-  MS_EXCEPTION_IF_NULL(mem_block);
   return device_addr < mem_block->device_addr();
 }
 
 DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &device_addr,
                                                        const MemStatusManagerPtr &mem_mng) const {
-  MS_EXCEPTION_IF_NULL(device_addr);
-  MS_EXCEPTION_IF_NULL(mem_mng);
   auto &&iter =
     std::upper_bound(mem_mng->mem_block_list_.begin(), mem_mng->mem_block_list_.end(), device_addr, CmpMemBlock);
   if (iter != mem_mng->mem_block_list_.begin()) {
@@ -472,11 +438,7 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
 }
 
 void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
-#ifdef __APPLE__
-  std::lock_guard<SpinLock> spin_lock(spin_lock_);
-#else
-  std::lock_guard<std::mutex> locker(mutex_);
-#endif
+  std::lock_guard<SpinLock> lock(spin_lock_);
   FreeTensorMemInner(device_addr);
 }
 
@@ -494,23 +456,40 @@ void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) 
 
 void DynamicMemPoolBestFit::CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
                                           DynamicMemBufStatus target_status) {
-  MS_EXCEPTION_IF_NULL(device_addr);
-  auto [mem_block, iter, mem_mng] = FindByStrictAddr(device_addr);
+  DeviceAddrMapMemBuf::iterator iter;
+  MemStatusManagerPtr mem_mng = nullptr;
+  // Find in the common pool.
+  DynamicMemBlockPtr mem_block = FindMemBlock(device_addr, common_mem_);
+  if (mem_block != nullptr) {
+    iter = mem_block->block_all_mem_buf_map_.find(device_addr);
+    if (iter != mem_block->block_all_mem_buf_map_.end()) {
+      mem_mng = common_mem_;
+    }
+  }
+  if (mem_mng == nullptr) {
+    // Find in the persistent pool.
+    mem_block = FindMemBlock(device_addr, persistent_mem_);
+    if (mem_block != nullptr) {
+      iter = mem_block->block_all_mem_buf_map_.find(device_addr);
+      if (iter != mem_block->block_all_mem_buf_map_.end()) {
+        mem_mng = persistent_mem_;
+      } else {
+        mem_block = nullptr;
+      }
+    }
+  }
   if (mem_block == nullptr) {
     // Maybe destroy the memory pool first, then destroy the address, so this is normal case.
     MS_LOG(DEBUG) << "Can't find the mem_block of the device address[" << device_addr << "].";
     return;
   }
-  MS_EXCEPTION_IF_NULL(mem_mng);
-  auto &mem_buf = iter->second;
-  MS_EXCEPTION_IF_NULL(mem_buf);
 
+  auto &mem_buf = iter->second;
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool free, total mem: " << TotalMemStatistics()
                     << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
                     << ", device address addr: " << mem_buf->device_addr_ << ", size: " << mem_buf->size_;
   }
-
   if (mem_buf->status_ != origin_status) {
     DumpDynamicMemPoolDebugInfo();
     MS_LOG(EXCEPTION) << "Find the mem_buf is not used, mem_buf_address[" << mem_buf->device_addr_ << "].";
@@ -533,87 +512,64 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DeviceMemPtr &device_addr, Dynam
   } else {
     MS_LOG(INTERNAL_EXCEPTION) << "Unsupported origin status : " << origin_status << ".";
   }
+
   // Combine backward(combine the next_mem_buf to mem_buf)
   auto next_iter = iter;
   (void)next_iter++;
   if (next_iter != mem_block->block_all_mem_buf_map_.end()) {
     auto next_mem_buf = next_iter->second;
-    MS_EXCEPTION_IF_NULL(next_mem_buf);
     if (next_mem_buf->status_ == target_status) {
       mem_buf->size_ += next_mem_buf->size_;
       EraseMemBufByStatus(next_mem_buf->size_, next_mem_buf->device_addr_, mem_mng, target_status,
                           mem_block->stream_id_);
       (void)mem_block->block_all_mem_buf_map_.erase(next_iter);
+      delete next_mem_buf;
     }
   }
   // Combine forward(combine the mem_buf to prev_mem_buf)
-  bool forward_combine = false;
-  DynamicMemBufPtr prev_mem_buf;
+  CombineMemBufForward(iter, mem_block, mem_buf, mem_mng, target_status);
+}
+
+void DynamicMemPoolBestFit::CombineMemBufForward(DeviceAddrMapMemBuf::iterator const &iter,
+                                                 const DynamicMemBlockPtr &mem_block, DynamicMemBufRawPtr mem_buf,
+                                                 const MemStatusManagerPtr &mem_mng,
+                                                 DynamicMemBufStatus target_status) {
   if (iter != mem_block->block_all_mem_buf_map_.begin()) {
     auto prev_iter = iter;
     (void)prev_iter--;
-    prev_mem_buf = prev_iter->second;
-    MS_EXCEPTION_IF_NULL(prev_mem_buf);
+    DynamicMemBufRawPtr prev_mem_buf = prev_iter->second;
     if (prev_mem_buf->status_ == target_status) {
       EraseMemBufByStatus(prev_mem_buf->size_, prev_mem_buf->device_addr_, mem_mng, target_status,
                           mem_block->stream_id_);
       prev_mem_buf->size_ += mem_buf->size_;
       (void)mem_block->block_all_mem_buf_map_.erase(iter);
-      forward_combine = true;
+      delete mem_buf;
+      if (target_status == DynamicMemBufStatus::kMemBufIdle) {
+        (void)mem_mng->idle_mem_bufs_[mem_block->stream_id_].emplace(prev_mem_buf->size_, prev_mem_buf);
+        mem_mng->mps_.total_idle_mem_size_ += prev_mem_buf->size_;
+      } else if (target_status == DynamicMemBufStatus::kMemBufEagerFree) {
+        (void)mem_mng->eager_free_mem_bufs_[mem_block->stream_id_].emplace(prev_mem_buf->size_, prev_mem_buf);
+        mem_mng->mps_.total_eager_free_mem_size_ += prev_mem_buf->size_;
+      }
+      return;
     }
   }
 
-  // Put back mem buf into specific map.
-  auto put_back_mem_buf_func = [&mem_mng = mem_mng, target_status,
-                                &mem_block = mem_block](const DynamicMemBufPtr &mem_buf) {
-    if (target_status == DynamicMemBufStatus::kMemBufIdle) {
-      (void)mem_mng->AddIdleMemBuf(mem_buf, mem_block->stream_id_);
-      mem_mng->mps_.total_idle_mem_size_ += mem_buf->size_;
-    } else if (target_status == DynamicMemBufStatus::kMemBufEagerFree) {
-      (void)mem_mng->AddEagerFreeMemBuf(mem_buf, mem_block->stream_id_);
-      mem_mng->mps_.total_eager_free_mem_size_ += mem_buf->size_;
-    }
-  };
-  if (forward_combine) {
-    put_back_mem_buf_func(prev_mem_buf);
-  } else {
-    put_back_mem_buf_func(mem_buf);
+  if (target_status == DynamicMemBufStatus::kMemBufIdle) {
+    (void)mem_mng->idle_mem_bufs_[mem_block->stream_id_].emplace(mem_buf->size_, mem_buf);
+    mem_mng->mps_.total_idle_mem_size_ += mem_buf->size_;
+  } else if (target_status == DynamicMemBufStatus::kMemBufEagerFree) {
+    (void)mem_mng->eager_free_mem_bufs_[mem_block->stream_id_].emplace(mem_buf->size_, mem_buf);
+    mem_mng->mps_.total_eager_free_mem_size_ += mem_buf->size_;
   }
-}
-
-std::tuple<DynamicMemBlockPtr, DeviceAddrMapMemBuf::iterator, MemStatusManagerPtr>
-DynamicMemPoolBestFit::FindByStrictAddr(const DeviceMemPtr &device_addr) const {
-  MS_EXCEPTION_IF_NULL(device_addr);
-  // Find in the common pool.
-  auto mem_block = FindMemBlock(device_addr, common_mem_);
-  if (mem_block != nullptr) {
-    const auto &iter = mem_block->block_all_mem_buf_map_.find(device_addr);
-    if (iter != mem_block->block_all_mem_buf_map_.end()) {
-      return std::make_tuple(mem_block, iter, common_mem_);
-    }
-  }
-
-  // Find in the persistent pool.
-  mem_block = FindMemBlock(device_addr, persistent_mem_);
-  if (mem_block != nullptr) {
-    const auto &iter = mem_block->block_all_mem_buf_map_.find(device_addr);
-    if (iter != mem_block->block_all_mem_buf_map_.end()) {
-      return std::make_tuple(mem_block, iter, persistent_mem_);
-    }
-  }
-
-  DeviceAddrMapMemBuf empty_map;
-  return std::make_tuple(nullptr, empty_map.end(), common_mem_);
 }
 
 void DynamicMemPoolBestFit::EraseMemBufByStatus(size_t size, const DeviceMemPtr &device_addr,
                                                 const MemStatusManagerPtr &mem_mng, DynamicMemBufStatus target_status,
                                                 uint32_t stream_id) const {
-  MS_EXCEPTION_IF_NULL(device_addr);
-  MS_EXCEPTION_IF_CHECK_FAIL(target_status != DynamicMemBufStatus::kMemBufUsed, "Illegal used status");
   bool status = target_status == DynamicMemBufStatus::kMemBufIdle
-                  ? mem_mng->RemoveIdleDeviceMem(size, device_addr, stream_id)
-                  : mem_mng->RemoveEagerFreeDeviceMem(size, device_addr, stream_id);
+                  ? mem_mng->RemoveDeviceMem(&mem_mng->idle_mem_bufs_, size, device_addr, stream_id)
+                  : mem_mng->RemoveDeviceMem(&mem_mng->eager_free_mem_bufs_, size, device_addr, stream_id);
   if (!status) {
     MS_LOG(ERROR) << "Can't find the size[" << size << "] and device address[" << device_addr
                   << "] in the idle mem_buf.";
@@ -623,12 +579,7 @@ void DynamicMemPoolBestFit::EraseMemBufByStatus(size_t size, const DeviceMemPtr 
 void DynamicMemPoolBestFit::FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs,
                                                const std::vector<DeviceMemPtr> &keep_addrs,
                                                const std::vector<size_t> &keep_addr_sizes) {
-#ifdef __APPLE__
-  std::lock_guard<SpinLock> spin_lock(spin_lock_);
-#else
-  std::lock_guard<std::mutex> locker(mutex_);
-#endif
-
+  std::lock_guard<SpinLock> lock(spin_lock_);
   for (auto &free_addr : free_addrs) {
     FreeTensorMemInner(free_addr);
   }
@@ -640,12 +591,8 @@ void DynamicMemPoolBestFit::FreePartTensorMems(const std::vector<DeviceMemPtr> &
 }
 
 void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr, size_t size) {
-  MS_EXCEPTION_IF_NULL(device_addr);
   // Fetch the memblock and membuf by the device address.
   auto [mem_block, mem_buf, mem_mng] = FindByKeepAddr(device_addr);
-  MS_EXCEPTION_IF_NULL(mem_block);
-  MS_EXCEPTION_IF_NULL(mem_buf);
-  MS_EXCEPTION_IF_NULL(mem_mng);
   if (mem_buf->status_ != DynamicMemBufStatus::kMemBufIdle) {
     DumpDynamicMemPoolDebugInfo();
     MS_LOG(EXCEPTION) << "The membuf status isn't idle for addr:" << device_addr << ", size:" << size
@@ -666,11 +613,11 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
     mem_buf->allocator_type_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().type_;
   } else {
     mem_buf->size_ = split_left_size;
-    (void)mem_mng->AddIdleMemBuf(mem_buf, mem_block->stream_id_);
+    (void)mem_mng->idle_mem_bufs_[mem_block->stream_id_].emplace(mem_buf->size_, mem_buf);
 
-    auto used_mem_buf = std::make_shared<DynamicMemBuf>(device_addr, DynamicMemBufStatus::kMemBufUsed, size,
-                                                        DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
-                                                        DynamicMemAllocatorDebugInfo::GetDebugInfo().type_);
+    auto used_mem_buf = new DynamicMemBuf(device_addr, mem_block, DynamicMemBufStatus::kMemBufUsed, size,
+                                          DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
+                                          DynamicMemAllocatorDebugInfo::GetDebugInfo().type_);
     (void)mem_block->block_all_mem_buf_map_.emplace(device_addr, used_mem_buf);
   }
 
@@ -678,9 +625,9 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
   if (split_right_szie > 0) {
     DeviceMemPtr right_buf_addr = AddressOffset(device_addr, size);
     auto right_mem_buf =
-      std::make_shared<DynamicMemBuf>(right_buf_addr, DynamicMemBufStatus::kMemBufIdle, split_right_szie);
+      new DynamicMemBuf(right_buf_addr, mem_block, DynamicMemBufStatus::kMemBufIdle, split_right_szie);
     (void)mem_block->block_all_mem_buf_map_.emplace(right_buf_addr, right_mem_buf);
-    (void)mem_mng->AddIdleMemBuf(right_mem_buf, mem_block->stream_id_);
+    (void)mem_mng->idle_mem_bufs_[mem_block->stream_id_].emplace(right_mem_buf->size_, right_mem_buf);
   }
 
   // Memory statistics.
@@ -695,10 +642,8 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
                 << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
 }
 
-DynamicMemBufPtr DynamicMemPoolBestFit::FindMemBufByKeepAddr(const DeviceMemPtr &device_addr,
-                                                             const DynamicMemBlockPtr &mem_block) const {
-  MS_EXCEPTION_IF_NULL(device_addr);
-  MS_EXCEPTION_IF_NULL(mem_block);
+DynamicMemBufRawPtr DynamicMemPoolBestFit::FindMemBufByKeepAddr(const DeviceMemPtr &device_addr,
+                                                                const DynamicMemBlockPtr &mem_block) const {
   auto &&iter = mem_block->block_all_mem_buf_map_.upper_bound(device_addr);
   if (iter != mem_block->block_all_mem_buf_map_.begin()) {
     return (--iter)->second;
@@ -706,10 +651,9 @@ DynamicMemBufPtr DynamicMemPoolBestFit::FindMemBufByKeepAddr(const DeviceMemPtr 
   return nullptr;
 }
 
-std::tuple<DynamicMemBlockPtr, DynamicMemBufPtr, MemStatusManagerPtr> DynamicMemPoolBestFit::FindByKeepAddr(
+std::tuple<DynamicMemBlockPtr, DynamicMemBufRawPtr, MemStatusManagerPtr> DynamicMemPoolBestFit::FindByKeepAddr(
   const DeviceMemPtr &device_addr) const {
-  MS_EXCEPTION_IF_NULL(device_addr);
-  auto is_addr_in_membuf = [](const DeviceMemPtr &device_addr, const DynamicMemBufPtr &mem_buf) {
+  auto is_addr_in_membuf = [](const DeviceMemPtr &device_addr, const DynamicMemBufRawPtr mem_buf) {
     return (mem_buf != nullptr) && (device_addr >= mem_buf->device_addr_) &&
            (mem_buf->size_ >= CalAddressOffset(device_addr, mem_buf->device_addr_));
   };
@@ -736,17 +680,12 @@ std::tuple<DynamicMemBlockPtr, DynamicMemBufPtr, MemStatusManagerPtr> DynamicMem
 }
 
 void DynamicMemPoolBestFit::ReleaseDeviceRes() {
-#ifdef __APPLE__
-  std::lock_guard<SpinLock> spin_lock(spin_lock_);
-#else
-  std::lock_guard<std::mutex> locker(mutex_);
-#endif
+  std::lock_guard<SpinLock> lock(spin_lock_);
+
   DumpDynamicMemPoolStateInfo();
 
   auto fn = [this](const MemStatusManagerPtr &mem_mng) {
-    MS_EXCEPTION_IF_NULL(mem_mng);
     for (auto &iter : mem_mng->mem_block_list_) {
-      MS_EXCEPTION_IF_NULL(iter);
       auto &device_addr = iter->device_addr_base_;
       if (device_addr != nullptr) {
         if (!FreeDeviceMem(device_addr)) {
@@ -764,7 +703,6 @@ void DynamicMemPoolBestFit::ReleaseDeviceRes() {
 void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
   size_t total_used_size_list[kAllocatorTypeNum] = {0};
   auto fn = [&](const MemStatusManagerPtr &mem_mng, const std::string &mem_type) {
-    MS_EXCEPTION_IF_NULL(mem_mng);
     if (mem_mng->Empty()) {
       return;
     }
@@ -772,7 +710,6 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
     std::ostringstream buf;
     for (size_t i = 0; i < mem_mng->mem_block_list_.size(); ++i) {
       size_t mem_block_used_size = 0;
-      MS_EXCEPTION_IF_NULL(mem_mng->mem_block_list_[i]);
       for (auto mb = mem_mng->mem_block_list_[i]->block_all_mem_buf_map_.begin();
            mb != mem_mng->mem_block_list_[i]->block_all_mem_buf_map_.end(); ++mb) {
         if (mb->second->status_ == DynamicMemBufStatus::kMemBufUsed) {
@@ -845,7 +782,11 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
     }
     // Dump all the idle memory buf info.
     MS_LOG(WARNING) << mem_type << " all idle_mem_bufs info: counts[" << mem_mng->idle_mem_bufs_.size() << "].";
-    for (const auto &[stream_id, idle_mem_buf] : mem_mng->idle_mem_bufs_) {
+    for (size_t stream_id = 0; stream_id < mem_mng->idle_mem_bufs_.size(); stream_id++) {
+      const auto &idle_mem_buf = mem_mng->idle_mem_bufs_[stream_id];
+      if (idle_mem_buf.empty()) {
+        continue;
+      }
       MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[]" << idle_mem_buf.size()
                       << "].";
       for (auto iter_idle = idle_mem_buf.begin(); iter_idle != idle_mem_buf.end(); ++iter_idle) {
@@ -860,10 +801,11 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
     size_t total_eager_free_mem_in_map = 0;
     MS_LOG(WARNING) << mem_type << " all eager free mem_buf info: counts[" << mem_mng->eager_free_mem_bufs_.size()
                     << "].";
-    for (const auto &[stream_id, idle_mem_buf] : mem_mng->eager_free_mem_bufs_) {
-      MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[]" << idle_mem_buf.size()
+    for (size_t stream_id = 0; stream_id < mem_mng->eager_free_mem_bufs_.size(); stream_id++) {
+      const auto &eager_free_mem_buf = mem_mng->eager_free_mem_bufs_[stream_id];
+      MS_LOG(WARNING) << "  stream id : " << stream_id << ", idle mem buf info : count[]" << eager_free_mem_buf.size()
                       << "].";
-      for (auto iter = idle_mem_buf.begin(); iter != idle_mem_buf.end(); ++iter) {
+      for (auto iter = eager_free_mem_buf.begin(); iter != eager_free_mem_buf.end(); ++iter) {
         auto mem_buf = iter->second;
         MS_EXCEPTION_IF_NULL(mem_buf);
         total_eager_free_mem_in_map += mem_buf->size_;
@@ -912,38 +854,18 @@ size_t DynamicMemPoolBestFit::UsedMemPeakStatistics() const {
 }
 
 void MemStatusManager::AddMemBlock(const DynamicMemBlockPtr &mem_block, uint32_t stream_id) {
-  auto iter = mem_blocks_.find(stream_id);
-  if (iter != mem_blocks_.end()) {
-    DoAddMemBlock(mem_block, &iter->second);
-  } else {
-    mem_blocks_.emplace(stream_id, std::vector<DynamicMemBlockPtr>{mem_block});
-  }
+  mem_blocks_[stream_id].emplace_back(mem_block);
 
-  DoAddMemBlock(mem_block, &mem_block_list_);
-}
-
-void MemStatusManager::DoAddMemBlock(const DynamicMemBlockPtr &mem_block,
-                                     std::vector<DynamicMemBlockPtr> *mem_block_list) {
-  auto iter = std::upper_bound(mem_block_list->begin(), mem_block_list->end(), mem_block->device_addr(),
+  auto iter = std::upper_bound(mem_block_list_.begin(), mem_block_list_.end(), mem_block->device_addr(),
                                [](const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block) {
                                  return device_addr < mem_block->device_addr();
                                });
-  (void)mem_block_list->insert(iter, mem_block);
+  (void)mem_block_list_.insert(iter, mem_block);
 }
 
-void MemStatusManager::AddMemBuf(std::map<uint32_t, SizeMapMemBuf> *container, const DynamicMemBufPtr &mem_buf,
-                                 uint32_t stream_id) {
-  auto iter = container->find(stream_id);
-  if (iter != container->end()) {
-    (void)iter->second.emplace(mem_buf->size_, mem_buf);
-  } else {
-    (void)container->emplace(stream_id, SizeMapMemBuf{{mem_buf->size_, mem_buf}});
-  }
-}
-
-bool MemStatusManager::RemoveDeviceMem(std::map<uint32_t, SizeMapMemBuf> *container, const size_t size,
+bool MemStatusManager::RemoveDeviceMem(std::vector<SizeMapMemBuf> *container, const size_t size,
                                        const DeviceMemPtr &device_addr, uint32_t stream_id) {
-  auto &mem_buf_map = container->at(stream_id);
+  auto &mem_buf_map = (*container)[stream_id];
   auto &&iter = mem_buf_map.equal_range(size);
   while (iter.first != iter.second) {
     if (iter.first->second->device_addr_ == device_addr) {
@@ -953,16 +875,6 @@ bool MemStatusManager::RemoveDeviceMem(std::map<uint32_t, SizeMapMemBuf> *contai
     (void)iter.first++;
   }
   return false;
-}
-
-SizeMapMemBuf &MemStatusManager::GetOrCreateSizeMapMemBuf(std::map<uint32_t, SizeMapMemBuf> *container,
-                                                          uint32_t stream_id) {
-  auto iter = container->find(stream_id);
-  if (iter != container->end()) {
-    return iter->second;
-  }
-  (void)container->emplace(stream_id, SizeMapMemBuf{});
-  return container->at(stream_id);
 }
 
 void MemStatusManager::Clear() noexcept {
