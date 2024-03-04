@@ -138,6 +138,7 @@ else()
     set_target_properties(mindspore_core PROPERTIES INSTALL_RPATH $ORIGIN)
 endif()
 
+target_link_libraries(mindspore_core SHARED mindrt_util)
 target_link_libraries(mindspore_core PRIVATE mindrt_mid)
 
 if(USE_GLOG)

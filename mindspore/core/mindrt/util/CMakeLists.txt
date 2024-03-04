@@ -1,3 +1,4 @@
+project(mindrt_util)
 include_directories(include)
 
 set(SOURCE_FILES

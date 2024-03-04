@@ -33,5 +33,3 @@ endif()
 add_subdirectory(util)
 
 add_library(mindrt_mid OBJECT ${MINDRT_SRC})
-
-target_link_libraries(mindrt_mid LINK_PRIVATE mindrt_util)
