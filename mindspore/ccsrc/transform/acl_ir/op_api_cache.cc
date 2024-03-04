@@ -150,6 +150,21 @@ void GatherInfo(const ScalarPtr &scalar) {
   } else if (scalar->isa<Int32Imm>()) {
     auto value = GetValue<int32_t>(scalar);
     MemcpyToBuf(&value, sizeof(int32_t));
+  } else if (scalar->isa<Int8Imm>()) {
+    auto value = GetValue<int8_t>(scalar);
+    MemcpyToBuf(&value, sizeof(int8_t));
+  } else if (scalar->isa<Int16Imm>()) {
+    auto value = GetValue<int16_t>(scalar);
+    MemcpyToBuf(&value, sizeof(int16_t));
+  } else if (scalar->isa<UInt8Imm>()) {
+    auto value = GetValue<uint8_t>(scalar);
+    MemcpyToBuf(&value, sizeof(uint8_t));
+  } else if (scalar->isa<FP64Imm>()) {
+    auto value = GetValue<double>(scalar);
+    MemcpyToBuf(&value, sizeof(double));
+  } else if (scalar->isa<BF16Imm>()) {
+    auto value = GetValue<bfloat16>(scalar);
+    MemcpyToBuf(&value, sizeof(float) / 2);
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << scalar->ToString();
   }
