@@ -140,7 +140,7 @@ dump_data_t ParseAttrsFromDumpData(const std::string &dump_path, char *data_ptr,
     if(unsupported_type == kDataTypetoStringMap.end()){
       MS_LOG(ERROR)<<"Unsupported data type for tensor " << dump_path <<", the data type is: "<< tensor.data_type() << ": unknown Type Id";
     } else {
-      MS_LOG(ERROR) << "Unsupported data type for tensor " << dump_path <<", the data type is: " tensor.data_type() << ": "<<unsupported_type->second;
+      MS_LOG(ERROR) << "Unsupported data type for tensor " << dump_path <<", the data type is: " tensor.data_type() << ": "<<unsupported_type->second;:
     return dump_data_t{};
   }
   auto data_type = iter_dtype->second;
