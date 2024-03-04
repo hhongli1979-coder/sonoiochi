@@ -84,14 +84,14 @@ def test_target_update(mode):
     res = ema_update()
     assert res == 1
     assert ema_update.step.name == "step"
-    assert ema_update.policy_param[0].name == "0.linear1.weight"
-    assert ema_update.policy_param[1].name == "0.linear1.bias"
-    assert ema_update.policy_param[2].name == "0.linear2.weight"
-    assert ema_update.policy_param[3].name == "0.linear2.bias"
-    assert ema_update.target_param[0].name == "1.linear1.weight"
-    assert ema_update.target_param[1].name == "1.linear1.bias"
-    assert ema_update.target_param[2].name == "1.linear2.weight"
-    assert ema_update.target_param[3].name == "1.linear2.bias"
+    assert ema_update.policy_param[0].name == "0.linear1.weight_1"
+    assert ema_update.policy_param[1].name == "0.linear1.bias_2"
+    assert ema_update.policy_param[2].name == "0.linear2.weight_3"
+    assert ema_update.policy_param[3].name == "0.linear2.bias_4"
+    assert ema_update.target_param[0].name == "1.linear1.weight_5"
+    assert ema_update.target_param[1].name == "1.linear1.bias_6"
+    assert ema_update.target_param[2].name == "1.linear2.weight_7"
+    assert ema_update.target_param[3].name == "1.linear2.bias_8"
 
 
 class DenseNet(nn.Cell):
@@ -185,5 +185,32 @@ def test_inner_out_net_2(mode):
     out_net = OutNet2(net1, net2)
     res = out_net(Tensor([1], ms.float32))
     assert res == 3
-    assert out_net.param1[0].name == "0.param"
-    assert out_net.param2[0].name == "1.param"
+    assert out_net.param1[0].name == "0.param_1"
+    assert out_net.param2[0].name == "1.param_2"
+
+
+class OutNet1(nn.Cell):
+    def __init__(self, net1, net2):
+        super(OutNet1, self).__init__()
+        self.param1 = ParameterTuple(net1.get_parameters())
+        self.param2 = ParameterTuple(net2.get_parameters())
+
+    def construct(self, x):
+        return x + self.param1[0] + self.param2[0]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_inner_out_net_1(mode):
+    """
+    Feature: Check the name of parameter .
+    Description: Check the name of parameter in two network.
+    Expectation: No exception.
+    """
+    net1 = InnerNet()
+    net2 = InnerNet()
+    out_net = OutNet1(net1, net2)
+    res = out_net(Tensor([1], ms.float32))
+    print("res:", res)

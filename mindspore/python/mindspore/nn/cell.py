@@ -740,15 +740,9 @@ class Cell(Cell_):
                 # If there are multiple identical objects, their names only check once.
                 continue
             exist_objs.add(item)
-            if item.name == PARAMETER_NAME_DEFAULT:
-                logger.warning("For 'Cell', the parameter definition is deprecated.\n"
-                               "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
+            item.name = item.name + "_" + str(self._id)
+            self._id += 1
             self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
-            if item.name in exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, item.name))
             exist_names.add(item.name)
 
         if context._get_mode() == context.PYNATIVE_MODE:
@@ -762,18 +756,6 @@ class Cell(Cell_):
 
     def _set_attr_for_parameter_in_list_or_tuple(self, name, value):
         """Set attr for parameter in list or tuple."""
-        for item in value:
-            if item in self.exist_objs:
-                # If there are multiple identical objects, their names only check once.
-                continue
-            self.exist_objs.add(item)
-            if item.name == PARAMETER_NAME_DEFAULT:
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
-            if item.name in self.exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, item.name))
-            self.exist_names.add(item.name)
         object.__setattr__(self, name, value)
 
     def _set_attr_for_cell(self, name, value):
@@ -1399,18 +1381,6 @@ class Cell(Cell_):
         all_name = [i.name for i in dict(self.parameters_and_names()).values()]
         if len(set(all_name)) < len(all_name):
             self.update_parameters_name()
-            self.check_names()
-
-    def check_names(self):
-        """
-        Check the names of cell parameters.
-        """
-        names = set("")
-        for value, param in self.parameters_and_names():
-            if param.name in names:
-                raise ValueError("The value of {} is {}, its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, param, param.name))
-            names.add(param.name)
 
     def parameters_and_names(self, name_prefix='', expand=True):
         """

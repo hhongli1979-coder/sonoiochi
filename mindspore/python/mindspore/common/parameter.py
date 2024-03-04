@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -971,19 +971,11 @@ class ParameterTuple(tuple):
     def __new__(cls, iterable):
         """Create instance object of ParameterTuple."""
         data = tuple(iterable)
-        ids = set()
-        names = set()
         for x in data:
             if not isinstance(x, Parameter):
                 raise TypeError(f"For ParameterTuple initialization, "
                                 f"ParameterTuple input should be 'Parameter' collection, "
                                 f"but got a {type(iterable)}. ")
-            if id(x) not in ids:
-                if x.name in names:
-                    raise ValueError("The value {} , its name '{}' already exists. "
-                                     "Please set a unique name for the parameter.".format(x, x.name))
-                names.add(x.name)
-                ids.add(id(x))
         return tuple.__new__(ParameterTuple, tuple(data))
 
     def clone(self, prefix, init='same'):
