@@ -561,12 +561,6 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Address
   if (is_dynamic_shape_skip_execute) {
     nop_op_to_memcpy_.insert(kernel);
   }
-#ifdef ENABLE_DEBUGGER
-  if (DumpJsonParser::GetInstance().async_dump_enabled()) {
-    MS_LOG(WARNING) << "Dump is currently not support for pynative mode or kernelbykernel mode, skip dump kernel: "
-                    << kernel->fullname_with_scope();
-  }
-#endif
   // launch kernel
   if (nop_op_to_memcpy_.find(kernel) != nop_op_to_memcpy_.end()) {
     if (!MemoryCopyAsync(kernel, inputs, outputs)) {
