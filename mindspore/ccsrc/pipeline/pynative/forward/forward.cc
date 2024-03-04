@@ -196,7 +196,7 @@ void TransformOutputValues(const FrontendOpRunInfoPtr &op_run_info) {
 
     if (op_run_info->requires_grad) {
       output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
-      output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
+      output_tensor->auto_grad_meta_data()->set_input_type(InputType::kOpOutput);
     }
     (void)output_values.emplace_back(output_tensor);
   }
@@ -456,6 +456,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
 
   if (is_single_tensor_output) {
     op_run_info->real_out = op_run_info->base_op_run_info.output_tensors[0];
+    op_run_info->op_grad_info->output_size = 1;
   } else {
     std::vector<ValuePtr> output_values;
     std::transform(op_run_info->base_op_run_info.output_tensors.begin(),
@@ -465,6 +466,7 @@ void ForwardExecutor::CreateViewOpOutputs(const FrontendOpRunInfoPtr &op_run_inf
                      return t;
                    });
     op_run_info->real_out = std::make_shared<ValueTuple>(output_values);
+    op_run_info->op_grad_info->output_size = output_values.size();
   }
 
   UpdateOutputStubNodeValue(op_run_info);
@@ -777,6 +779,7 @@ VectorRef ForwardExecutor::RunOpBackendInner(const FrontendOpRunInfoPtr &op_run_
       OpCompiler::GetInstance().IsInvalidInferResultOp(op_run_info->base_op_run_info.op_name)) {
     op_run_info->base_op_run_info.abstract = backend_op_run_info->base_op_run_info.abstract;
   }
+  op_run_info->op_grad_info->output_size = outputs.size();
   ms_context->set_param<bool>(MS_CTX_ENABLE_PYNATIVE_INFER, false);
   MS_LOG(DEBUG) << "RunOpBackendInner end";
   return outputs;
@@ -829,7 +832,7 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
   if (op_run_info->requires_grad) {
     for (size_t i = 0; i < op_run_info->input_size; i++) {
       op_run_info->op_grad_info->input_value_grad_type[i] = PyNativeAlgo::Common::SetValueGradInfo(
-        op_run_info->op_grad_info->input_value[i], nullptr, TensorGradType::kConstant);
+        op_run_info->op_grad_info->input_value[i], nullptr, InputType::kConstant);
       (void)op_run_info->base_op_run_info.expanded_input_values.emplace_back(op_run_info->op_grad_info->input_value[i]);
     }
   }
@@ -840,7 +843,8 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     }
     auto result_v = ConstructOutputInVM(op_run_info, result);
     if (op_run_info->requires_grad) {
-      (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, TensorGradType::kOpOutput);
+      op_run_info->op_grad_info->output_size = result.size();
+      (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, InputType::kOpOutput);
     }
     MS_LOG(DEBUG) << "RunOpInVM end";
     return result_v;
@@ -864,8 +868,9 @@ ValuePtr ForwardExecutor::RunOpInVM(const FrontendOpRunInfoPtr &op_run_info) con
     result_v = std::make_shared<ValueTuple>(std::vector{result_v});
   }
   if (op_run_info->requires_grad) {
-    (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, TensorGradType::kOpOutput);
+    (void)PyNativeAlgo::Common::SetValueGradInfo(result_v, nullptr, InputType::kOpOutput);
   }
+  op_run_info->op_grad_info->output_size = PyNativeAlgo::Common::GetValueSize(result_v);
   MS_LOG(DEBUG) << "RunOpInVM end";
   return result_v;
 }
@@ -1101,7 +1106,7 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   output_tensor->set_device_address(output_device_address);
   if (op_run_info->requires_grad) {
     output_tensor->set_auto_grad_meta_data(std::make_shared<AutoGradMetaData>());
-    output_tensor->auto_grad_meta_data()->set_grad_type(TensorGradType::kOpOutput);
+    output_tensor->auto_grad_meta_data()->set_input_type(InputType::kOpOutput);
   }
   (void)op_run_info->base_op_run_info.output_tensors.emplace_back(output_tensor);
 }
