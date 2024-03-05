@@ -32,6 +32,7 @@
 #include "ir/graph_utils.h"
 #include "kernel/oplib/oplib.h"
 #include "kernel/format_utils.h"
+#include "mindapi/base/type_id.h"
 #include "mindspore/ccsrc/include/common/debug/common.h"
 #include "nlohmann/json.hpp"
 #include "ops/array_op_name.h"
@@ -49,6 +50,39 @@ constexpr char kTypeInt32[] = "Int32";
 constexpr auto kQuad = 4;
 constexpr size_t kInputFirstIndex = 0;
 }  // namespace
+
+size_t GetOutputNum(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
+  const auto &type = node->Type();
+  if (type == nullptr) {
+    MS_LOG(EXCEPTION) << "Failed to get type in node:" << node->fullname_with_scope();
+  } else if (type->isa<Tuple>()) {
+    auto tuple_type = type->cast<TuplePtr>();
+    MS_EXCEPTION_IF_NULL(tuple_type);
+    if (tuple_type->dynamic_len()) {
+      return 1;
+    }
+    const auto &sub_types = tuple_type->elements();
+    return static_cast<size_t>(std::count_if(sub_types.begin(), sub_types.end(), [](const TypePtr &sub_type) {
+      return sub_type != nullptr && (!sub_type->isa<MonadType>());
+    }));
+  } else if (type->isa<List>()) {
+    auto list_type = type->cast<ListPtr>();
+    MS_EXCEPTION_IF_NULL(list_type);
+    if (list_type->dynamic_len()) {
+      return 1;
+    }
+    const auto &sub_types = list_type->elements();
+    return static_cast<size_t>(std::count_if(sub_types.begin(), sub_types.end(), [](const TypePtr &sub_type) {
+      return sub_type != nullptr && (!sub_type->isa<MonadType>());
+    }));
+  } else if (type->isa<CSRTensorType>()) {
+    return 5;
+  } else if (type->isa<COOTensorType>()) {
+    return 4;
+  }
+  return 1;
+}
 
 int CalDiagOffset(int diag_index, int max_diag_len, int inner_rows, int inner_cols,
                   const std::pair<MatrixDiag::Alignment, MatrixDiag::Alignment> &alignment) {
@@ -144,51 +178,6 @@ std::string GetProcessorStr(const AnfNodePtr &anf_node) {
   return processor;
 }
 
-size_t UnitSizeInBytes(const mindspore::TypeId &t) {
-  size_t bytes = 0;
-  size_t complex_factor = 2;
-  switch (t) {
-    case kNumberTypeBool:
-    case kNumberTypeInt8:
-    case kNumberTypeUInt8:
-      bytes = sizeof(int8_t);
-      break;
-    case kNumberTypeInt16:
-    case kNumberTypeUInt16:
-    case kNumberTypeFloat16:
-    case kNumberTypeBFloat16:
-      bytes = sizeof(int16_t);
-      break;
-    case kNumberTypeInt:
-    case kNumberTypeUInt:
-    case kNumberTypeInt32:
-    case kNumberTypeUInt32:
-    case kNumberTypeFloat:
-    case kNumberTypeFloat32:
-      bytes = sizeof(int32_t);
-      break;
-    case kNumberTypeUInt64:
-    case kNumberTypeInt64:
-    case kNumberTypeFloat64:
-      bytes = sizeof(int64_t);
-      break;
-    case kNumberTypeComplex64:
-      bytes = sizeof(float) * complex_factor;
-      break;
-    case kNumberTypeComplex128:
-      bytes = sizeof(double) * complex_factor;
-      break;
-    case kObjectTypeString:
-      bytes = sizeof(std::string);
-      break;
-    case kNumberTypeInt4:
-    default:
-      MS_LOG(EXCEPTION) << "Invalid types for UnitSizeInBytes : " << TypeIdToString(t);
-  }
-
-  return bytes;
-}
-
 std::vector<TypeId> GetOutputObjectTypeListFromKernelAttr(const kernel::KernelAttr &kernel_attr) {
   size_t output_attr_size = kernel_attr.GetOutputSize();
   std::vector<TypeId> res;
@@ -205,17 +194,6 @@ std::vector<TypeId> GetInputObjectTypeListFromKernelAttr(const kernel::KernelAtt
     res.push_back(kernel_attr.GetInputAttr(i).object_type);
   }
   return res;
-}
-
-bool IsTupleNestedOutputKernelAttr(const kernel::KernelAttr &kernel_attr) {
-  if (kernel_attr.GetOutputSize() > 1) {
-    for (size_t i = 0; i < kernel_attr.GetOutputSize(); i++) {
-      if (kernel_attr.GetOutputAttr(i).object_type == kObjectTypeTuple) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 KernelObjectType TypeIdToKernelObjectType(const TypeId &type_id) {
@@ -318,7 +296,9 @@ std::vector<KernelObjectType> CalOutputElementObjectTypes(const AnfNodePtr &kern
                                                           const kernel::KernelAttr &selected_kernel_attr) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto selected_output_object_types = GetOutputObjectTypeListFromKernelAttr(selected_kernel_attr);
-  auto element_num = AnfAlgo::GetOutputElementNum(kernel_node);
+  MS_LOG(DEBUG) << "Output object type:" << selected_output_object_types << " for node:" << kernel_node->DebugString()
+                << " select attr:" << kernel::FetchPrintInfoByKernelAttr(selected_kernel_attr);
+  auto element_num = GetOutputNum(kernel_node);
   if (selected_kernel_attr.GetAllSame() && selected_output_object_types.size() == 1) {
     return std::vector<KernelObjectType>(element_num, TypeIdToKernelObjectType(selected_output_object_types[0]));
   }
@@ -408,12 +388,20 @@ void SetKernelObjectTypeWithSelectedAttr(const CNodePtr &kernel_node, const kern
   if (HasOutputElementsKernelObjectType(output_kernel_object_types)) {
     output_element_object_types = CalOutputElementObjectTypes(kernel_node, selected_kernel_attr);
   }
+  MS_LOG(DEBUG) << "Set kernel object type:" << output_kernel_object_types
+                << " for node:" << kernel_node->fullname_with_scope();
   SetKernelObjectTypeBuildInfo(kernel_node, input_kernel_object_types, output_kernel_object_types,
                                output_element_object_types);
 }
 
 KernelAttr &KernelAttr::AddInputAttr(const TypeId &object_type, const TypeId &ms_type, const std::string &format) {
   (void)input_type_.emplace_back(DataType(ms_type, format, object_type));
+  return *this;
+}
+
+KernelAttr &KernelAttr::AddOptionalInputAttr(const TypeId &object_type, const TypeId &ms_type,
+                                             const std::string &format) {
+  (void)input_type_.emplace_back(DataType(ms_type, format, object_type, true));
   return *this;
 }
 
@@ -424,6 +412,11 @@ KernelAttr &KernelAttr::AddOutputAttr(const TypeId &object_type, const TypeId &m
 
 KernelAttr &KernelAttr::AddInputAttr(const TypeId &ms_type, const std::string &format) {
   (void)input_type_.emplace_back(DataType(ms_type, format));
+  return *this;
+}
+
+KernelAttr &KernelAttr::AddOptionalInputAttr(const TypeId &ms_type, const std::string &format) {
+  (void)input_type_.emplace_back(DataType(ms_type, format, kObjectTypeTensorType, true));
   return *this;
 }
 
@@ -495,6 +488,9 @@ std::ostream &operator<<(std::ostream &os, KernelAttr kernel_attr) {
     ss << ", input(";
     for (size_t i = 0; i < input_num; ++i) {
       ss << TypeIdLabel(kernel_attr.GetInputAttr(i).dtype);
+      if (kernel_attr.GetInputAttr(i).is_optional) {
+        ss << "|None";
+      }
       if (i != input_num - 1) {
         ss << ",";
       }
@@ -601,7 +597,8 @@ bool CheckAttrForAllSameInput(const size_t input_num, const std::vector<mindspor
   for (size_t i = cur_all_same_input_num; i < cur_standalone_input_num; ++i) {
     auto dtype = cur_kernel_attr.GetInputAttr(i).dtype;
     auto start = each_attr_input_num * cur_all_same_input_num + i;
-    if (input_types[start] != dtype && input_types[start] != kTypeUnknown) {
+    if (!(cur_kernel_attr.GetInputAttr(i).is_optional && input_types[start] == kMetaTypeNone) &&
+        (input_types[start] != dtype && input_types[start] != kTypeUnknown)) {
       return true;
     }
   }
@@ -741,19 +738,6 @@ KernelAttr GetKernelAttrFromNode(const AnfNodePtr &kernel_node) {
   MS_EXCEPTION_IF_NULL(kernel_node);
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(kernel_node);
   return GetKernelAttrFromBuildInfo(build_info);
-}
-
-// Delete after KernelMod rectified.
-KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensorPtr> &inputs,
-                                    const std::vector<KernelTensorPtr> &outputs) {
-  KernelAttr kernel_attr;
-  for (auto tensor : inputs) {
-    (void)kernel_attr.AddInputAttr(tensor->GetDtype(), GetFormatFromEnumToStr(tensor->GetFormat()));
-  }
-  for (auto tensor : outputs) {
-    (void)kernel_attr.AddOutputAttr(tensor->GetDtype(), GetFormatFromEnumToStr(tensor->GetFormat()));
-  }
-  return kernel_attr;
 }
 
 KernelAttr GetKernelAttrFromTensors(const std::vector<KernelTensor *> &inputs,

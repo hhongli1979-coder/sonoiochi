@@ -16,9 +16,6 @@
 
 #include "plugin/device/cpu/kernel/pyboost/auto_generate/${operator_name}.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "plugin/factory/ms_factory.h"
-#include "plugin/device/cpu/kernel/cpu_kernel.h"
-#include "kernel/kernel_mod_cache.h"
 ${customize_include}
 
 namespace mindspore {
@@ -27,6 +24,7 @@ namespace pyboost {
 ${return_type} ${op_name}CPU::Call(${call_args_with_type}) {
   ${call_impl}
 }
+MS_REG_PYBOOST_OP(CPU, ${op_name});
 }  // namespace pyboost
 }  // namespace kernel
 }  // namespace mindspore

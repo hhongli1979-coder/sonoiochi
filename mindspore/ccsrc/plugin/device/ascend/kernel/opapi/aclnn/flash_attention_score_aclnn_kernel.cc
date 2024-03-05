@@ -16,15 +16,24 @@
 #include "plugin/device/ascend/kernel/opapi/aclnn/flash_attention_score_aclnn_kernel.h"
 #include <algorithm>
 #include "ir/tensor.h"
-#include "runtime/stream.h"
 #include "runtime/device/kernel_runtime.h"
 
 namespace mindspore {
 namespace kernel {
 void FAScoreAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                              const std::vector<KernelTensor *> &outputs) {
-  auto return_value = FAGenerate(inputs, outputs);
-  UpdateWorkspace(return_value);
+  auto scale_value = static_cast<double>(GetFAAttr<float>("scale_value"));
+  auto keep_prob = static_cast<double>(GetFAAttr<float>("keep_prob"));
+  auto pre_tokens = GetFAAttr<int64_t>("pre_tokens");
+  auto next_tokens = GetFAAttr<int64_t>("next_tokens");
+  auto head_num = GetFAAttr<int64_t>("head_num");
+  auto input_layout = GetFAAttr<std::string>("input_layout");
+  auto inner_precise = GetFAAttr<int64_t>("inner_precise");
+  auto sparse_mode = GetFAAttr<int64_t>("sparse_mode");
+  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], inputs[kIndex3], inputs[kIndex4],
+                        inputs[kIndex5], inputs[kIndex6], nullptr, scale_value, keep_prob, pre_tokens, next_tokens,
+                        head_num, input_layout, inner_precise, sparse_mode, outputs[kIndex0], outputs[kIndex1],
+                        outputs[kIndex2], outputs[kIndex3]);
 }
 
 bool FAScoreAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
@@ -36,6 +45,6 @@ bool FAScoreAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
   return true;
 }
 
-MS_ACLLNN_KERNEL_FACTORY_REG(FlashAttentionScore, FAScoreAclnnKernelMod);
+MS_ACLNN_KERNEL_FACTORY_REG(FlashAttentionScore, FAScoreAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

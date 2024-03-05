@@ -15,7 +15,6 @@ file(GLOB_RECURSE D_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "pyboost/*.cc"
         "pyboost/call/*.cc"
         "pyboost/auto_generate/*.cc"
-        "pyboost/ops/*.cc"
         "bisheng/bisheng_kernel_mod.cc"
         "bisheng/bisheng_kernel_build.cc"
         "bisheng/custom_bisheng_kernel.cc"
@@ -38,13 +37,15 @@ endif()
 file(GLOB_RECURSE SRC_IN_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "acl/*.cc"
         "host/*.cc"
-        "aicpu/*.cc"
         "hccl/*.cc"
         "opapi/*.cc"
         "pyboost/*.cc"
         "pyboost/auto_generate/*.cc"
-        "pyboost/ops/*.cc"
-        "ascend_kernel_mod.cc"
+        "rts/send.cc"
+        "rts/recv.cc"
+        "rts/rt_kernel.cc"
+        "rts/rt_kernel_build.cc"
+        "rts/rt_kernel_info.cc"
         )
 list(REMOVE_ITEM SRC_IN_910B ${AICPU_OPS_SRC})
 
@@ -54,5 +55,5 @@ if(ENABLE_D)
     add_library(_mindspore_plugin_device_ascend_kernel_910b_obj OBJECT ${SRC_IN_910B})
 endif()
 
-#add_subdirectory(bisheng)
 add_subdirectory(aicore)
+add_subdirectory(ascendc)

@@ -55,6 +55,9 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   current_count_++;
   MS_LOG(INFO) << "Loop count actor(" << GetAID().Name() << ") running, loop count: " << loop_count_
                << ", current count: " << current_count_ << ", total running count: " << total_running_count_;
+  auto counter = callback_counter();
+  MS_EXCEPTION_IF_NULL(counter);
+  counter->Wait();
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
@@ -66,6 +69,7 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   if ((strategy_ == GraphExecutionStrategy::kPipeline) && is_need_sync_stream_) {
     ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kStreamSync, GetAID().Name());
     std::set<const DeviceContext *> sync_stream_device_contexts;
+    WaitRuntimePipelineFinish();
     for (auto &device_context : device_contexts_) {
       MS_EXCEPTION_IF_NULL(device_context);
       if ((sync_stream_device_contexts.count(device_context) == 0) &&
@@ -86,7 +90,7 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
 }
 
 void LoopCountActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
-  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID());
+  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugOnStepEnd, context, &GetAID(), total_running_count_);
   OnDebugFinish(context);
 }
 

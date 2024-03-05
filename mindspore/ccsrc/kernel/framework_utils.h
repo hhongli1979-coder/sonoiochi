@@ -30,6 +30,7 @@
 #include "kernel/kernel_build_info.h"
 #include "include/backend/device_address.h"
 #include "ops/base_operator.h"
+#include "kernel/common_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -95,9 +96,6 @@ struct KernelArgs {
   constexpr static char key[] = "KernelArgs";
 };
 BACKEND_EXPORT KernelArgs AbstractArgsFromCNode(const CNodePtr &cnode);
-BACKEND_EXPORT KernelArgs AbstractArgsFromDeviceAddress(
-  KernelMod *const kernel_mod, const std::vector<device::DeviceAddressPtr> &inputs_device_address,
-  const std::vector<device::DeviceAddressPtr> &outputs_device_address, const AbstractBasePtr &abstract);
 BACKEND_EXPORT std::shared_ptr<KernelArgs> GetArgsFromCNode(const CNodePtr &cnode);
 BACKEND_EXPORT void SetArgsToCNode(const CNodePtr &cnode, const KernelArgs &args);
 
@@ -126,6 +124,8 @@ BACKEND_EXPORT void SetDynamicInputSizeAttr(const CNodePtr &cnode);
 BACKEND_EXPORT bool IsDynamicParamKernel(const std::string &op_name);
 BACKEND_EXPORT std::pair<std::string, ExceptionType> KernelObjectTypeNotSupportWarning(const CNodePtr &kernel_node);
 BACKEND_EXPORT bool IsKernelObjectTypeNotSupportedError(const std::string &error_str);
+BACKEND_EXPORT std::pair<std::vector<DataType>, std::vector<DataType>> GetInOutDataTypesFromKernelAttr(
+  const KernelAttr &kernel_attr);
 }  // namespace kernel
 }  // namespace mindspore
 

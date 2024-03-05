@@ -17,7 +17,7 @@
 #ifndef AICPU_KERNELS_NORMALIZED_RELU_H_
 #define AICPU_KERNELS_NORMALIZED_RELU_H_
 
-#include "inc/cpu_ops_kernel.h"
+#include "inc/ms_cpu_kernel.h"
 #include "utils/bcast.h"
 
 namespace aicpu {

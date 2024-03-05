@@ -23,6 +23,7 @@
 #include <memory>
 #include <algorithm>
 #include <functional>
+#include <regex>
 #include <utility>
 #include <tuple>
 #include "acl/acl_base.h"
@@ -60,6 +61,9 @@ using _aclDestroyFloatArray = int (*)(const aclFloatArray *array);
 using _aclDestroyBoolArray = int (*)(const aclBoolArray *array);
 using _aclDestroyTensorList = int (*)(const aclTensorList *array);
 
+extern HashMap<void *, std::string> opapi_lib_handle;
+extern void LoadOpApiLib();
+
 // Get op api func.
 inline std::string GetOpApiLibName() { return "/lib64/libopapi.so"; }
 
@@ -69,7 +73,7 @@ inline void *GetOpApiFuncFromLib(void *handler, const char *lib_name, const char
   MS_EXCEPTION_IF_NULL(handler);
   auto func = dlsym(handler, api_name);
   if (func == nullptr) {
-    MS_LOG(INFO) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
+    MS_LOG(DEBUG) << "Dlsym " << api_name << " from " << lib_name << " failed!" << dlerror();
   }
   return func;
 }
@@ -83,29 +87,17 @@ inline void *GetOpApiLibHandler(const std::string &lib_path) {
 }
 
 inline void *GetOpApiFunc(const char *api_name) {
-  static auto cust_path = common::GetEnv("ASCEND_CUSTOM_OPP_PATH");
-  if (!cust_path.empty()) {
-    auto cust_lib_path = cust_path + GetCustOpApiLibName();
-    static auto cust_handler = GetOpApiLibHandler(cust_lib_path);
-    if (cust_handler != nullptr) {
-      auto cust_func = GetOpApiFuncFromLib(cust_handler, cust_lib_path.c_str(), api_name);
-      if (cust_func != nullptr) {
-        return cust_func;
-      }
+  if (opapi_lib_handle.size() == 0) {
+    LoadOpApiLib();
+  }
+  for (const auto &handle : opapi_lib_handle) {
+    const auto api_func = GetOpApiFuncFromLib(handle.first, handle.second.c_str(), api_name);
+    if (api_func != nullptr) {
+      return api_func;
     }
   }
-
-  static auto ascend_path = device::ascend::GetAscendPath();
-  static const std::vector<std::string> depend_libs = {"libdummy_tls.so", "libnnopbase.so"};
-  for (const auto &dep_lib : depend_libs) {
-    (void)GetOpApiLibHandler(ascend_path + "lib64/" + dep_lib);
-  }
-  auto lib_path = ascend_path + GetOpApiLibName();
-  static auto handle = GetOpApiLibHandler(lib_path);
-  if (handle == nullptr) {
-    return nullptr;
-  }
-  return GetOpApiFuncFromLib(handle, lib_path.c_str(), api_name);
+  MS_LOG(WARNING) << "Dlsym " << api_name << " failed!";
+  return nullptr;
 }
 
 #define GET_OP_API_FUNC(func_name) reinterpret_cast<_##func_name>(GetOpApiFunc(#func_name))
@@ -211,6 +203,9 @@ inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   if (aclCreateTensor == nullptr) {
     return nullptr;
   }
+  if (tensor == nullptr || tensor->type_id() == kMetaTypeNone) {
+    return nullptr;
+  }
 
   auto acl_data_type = AclConverter::ConvertType(tensor->dtype_id());
   auto shape = tensor->GetShapeVector();
@@ -230,17 +225,28 @@ inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
       format = ACL_FORMAT_ND;
   }
 
-  // Create strides.
-  auto strides = shape;
-  if (!strides.empty()) {
-    strides.erase(strides.begin());
+  aclTensor *acl_tensor = nullptr;
+  const auto &storage_info = tensor->tensor_storage_info();
+  if (storage_info == nullptr) {
+    // Create strides.
+    auto strides = shape;
+    if (!strides.empty()) {
+      strides.erase(strides.begin());
+    }
+    strides.push_back(1);
+    for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
+      strides[i] = strides[i] * strides[i + 1];
+    }
+    acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
+                                 shape.size(), tensor->device_ptr());
+  } else {
+    const auto &strides = storage_info->strides;
+    const auto &storage_shape = storage_info->ori_shape;
+    acl_tensor =
+      aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), SizeToLong(storage_info->storage_offset),
+                      format, storage_shape.data(), storage_shape.size(), tensor->device_ptr());
   }
-  strides.push_back(1);
-  for (int i = static_cast<int>(strides.size()) - 2; i >= 0; i--) {
-    strides[i] = strides[i] * strides[i + 1];
-  }
-  auto acl_tensor = aclCreateTensor(shape.data(), shape_size, acl_data_type, strides.data(), 0, format, shape.data(),
-                                    shape_size, tensor->device_ptr());
+
   return acl_tensor;
 }
 
@@ -349,6 +355,10 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
   }
   auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  if (device_address->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
+                      << tensor->ToString();
+  }
   auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
                                     ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
@@ -366,8 +376,24 @@ inline aclIntArray *ConvertType(const std::vector<int64_t> &int_array) {
   if (int_array.empty()) {
     MS_LOG(ERROR) << "int array is empty!";
   }
-  static const auto aclCreateIntArray = GET_OP_API_FUNC(aclCreateIntArray);
-  return aclCreateIntArray(int_array.data(), int_array.size());
+  static OpApiTensorConverter converter;
+  return converter.CreateIntArray(int_array);
+}
+
+inline aclFloatArray *ConvertType(const std::vector<float> &float_array) {
+  if (float_array.empty()) {
+    MS_LOG(ERROR) << "float array is empty!";
+  }
+  static OpApiTensorConverter converter;
+  return converter.CreateFloatArray(float_array);
+}
+
+inline aclBoolArray *ConvertType(const std::vector<uint8_t> &bool_array) {
+  if (bool_array.empty()) {
+    MS_LOG(ERROR) << "bool array is empty!";
+  }
+  static OpApiTensorConverter converter;
+  return converter.CreateBoolArray(bool_array);
 }
 
 inline aclTensorList *ConvertType(const std::vector<tensor::TensorPtr> &tensor_list) {
@@ -395,29 +421,38 @@ inline aclTensorList *ConvertType(const std::vector<mindspore::kernel::KernelTen
 inline aclScalar *ConvertType(const ScalarPtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   aclScalar *acl_scalar;
-  OpApiTensorConverter converter;
+  static OpApiTensorConverter converter;
   if (value->isa<BoolImm>()) {
     converter.ConvertValue(value, AttrDeclType<bool>(), &acl_scalar);
   } else if (value->isa<Int64Imm>()) {
     converter.ConvertValue(value, AttrDeclType<int64_t>(), &acl_scalar);
+  } else if (value->isa<FP64Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<double>(), &acl_scalar);
   } else if (value->isa<FP32Imm>()) {
     converter.ConvertValue(value, AttrDeclType<float>(), &acl_scalar);
   } else if (value->isa<Int32Imm>()) {
     converter.ConvertValue(value, AttrDeclType<int32_t>(), &acl_scalar);
+  } else if (value->isa<Int8Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<int8_t>(), &acl_scalar);
+  } else if (value->isa<Int16Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<int16_t>(), &acl_scalar);
+  } else if (value->isa<UInt8Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<uint8_t>(), &acl_scalar);
+  } else if (value->isa<FP64Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<double>(), &acl_scalar);
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << value->ToString();
   }
   return acl_scalar;
 }
 
-inline aclDataType ConvertType(const TypePtr &type) {
-  MS_EXCEPTION_IF_NULL(type);
-  return AclConverter::ConvertType(type->type_id());
-}
+inline aclDataType ConvertType(TypeId type_id) { return AclConverter::ConvertType(type_id); }
+
+inline aclDataType ConvertType(const TypePtr &type) { return AclConverter::ConvertType(type->type_id()); }
 
 inline const char *ConvertType(const std::string &value) { return value.c_str(); }
 
-template <typename T>
+template <typename T, typename = std::enable_if_t<std::is_scalar_v<T>>>
 T ConvertType(T value) {
   return value;
 }
@@ -434,7 +469,7 @@ T ConvertKernelTensor(mindspore::kernel::KernelTensor *tensor) {
 }
 
 template <>
-inline aclScalar *ConvertKernelTensor<aclScalar *>(mindspore::kernel::KernelTensor *tensor) {
+inline ScalarPtr ConvertKernelTensor<ScalarPtr>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto value_ptr = tensor->GetValueTrack();
   if (!value_ptr || !value_ptr->isa<Scalar>()) {
@@ -442,28 +477,31 @@ inline aclScalar *ConvertKernelTensor<aclScalar *>(mindspore::kernel::KernelTens
   }
   auto scalar_ptr = value_ptr->cast<ScalarPtr>();
   MS_EXCEPTION_IF_NULL(scalar_ptr);
-  return ConvertType(scalar_ptr);
+  return scalar_ptr;
 }
 
 template <>
-inline aclIntArray *ConvertKernelTensor<aclIntArray *>(mindspore::kernel::KernelTensor *tensor) {
+inline std::vector<int64_t> ConvertKernelTensor<std::vector<int64_t>>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  OpApiTensorConverter converter;
-  return converter.CreateIntArray(tensor->GetValueWithCheck<std::vector<int64_t>>());
+  return tensor->GetValueWithCheck<std::vector<int64_t>>();
 }
 
 template <>
-inline aclFloatArray *ConvertKernelTensor<aclFloatArray *>(mindspore::kernel::KernelTensor *tensor) {
+inline std::vector<float> ConvertKernelTensor<std::vector<float>>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  OpApiTensorConverter converter;
-  return converter.CreateFloatArray(tensor->GetValueWithCheck<std::vector<float>>());
+  return tensor->GetValueWithCheck<std::vector<float>>();
 }
 
 template <>
-inline aclBoolArray *ConvertKernelTensor<aclBoolArray *>(mindspore::kernel::KernelTensor *tensor) {
+inline std::vector<uint8_t> ConvertKernelTensor<std::vector<uint8_t>>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
-  OpApiTensorConverter converter;
-  return converter.CreateBoolArray(tensor->GetValueWithCheck<std::vector<uint8_t>>());
+  return tensor->GetValueWithCheck<std::vector<uint8_t>>();
+}
+
+template <>
+inline TypeId ConvertKernelTensor<TypeId>(mindspore::kernel::KernelTensor *tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  return tensor->dtype_id();
 }
 
 inline void Release(aclTensor *p) {
@@ -558,6 +596,10 @@ void ReleaseConvertTypes(const Tuple &t) {
     }                                                                       \
     case kNumberTypeBool: {                                                 \
       out = std::make_shared<BoolImm>(static_cast<bool>(num));              \
+      break;                                                                \
+    }                                                                       \
+    case kNumberTypeUInt8: {                                                \
+      out = std::make_shared<UInt8Imm>(static_cast<uint8_t>(num));          \
       break;                                                                \
     }                                                                       \
     default: {                                                              \

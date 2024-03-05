@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 from mindspore import Tensor
@@ -24,7 +24,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def cumprod_forward_func(x, axis, exclusive, reverse):
-    return ops.auto_generate.cum_prod(x, axis, exclusive, reverse)
+    return ops.CumProd(exclusive, reverse)(x, axis)
 
 
 @test_utils.run_with_cell
@@ -34,10 +34,10 @@ def cumprod_backward_func(x, axis, exclusive, reverse):
 
 @test_utils.run_with_cell
 def cumprod_dyn_shape_func(x, axis, exclusive, reverse):
-    return ops.auto_generate.cum_prod(x, axis, exclusive, reverse)
+    return ops.CumProd(exclusive, reverse)(x, axis)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -63,7 +63,7 @@ def test_cumprod_forward(context_mode, dtype):
     assert np.allclose(out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -88,7 +88,7 @@ def test_cumprod_backward(context_mode, dtype):
     assert np.allclose(out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -120,7 +120,7 @@ def test_cumprod_dynamic(context_mode):
     assert np.allclose(out2.asnumpy(), expect2, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -152,7 +152,7 @@ def test_cumprod_dynamic_rank(context_mode):
     assert np.allclose(out2.asnumpy(), expect2, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -184,7 +184,7 @@ def test_cumprod_backward_dynamic(context_mode):
     assert np.allclose(out2.asnumpy(), expect2, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -216,7 +216,7 @@ def test_cumprod_backward_dynamic_rank(context_mode):
     assert np.allclose(out2.asnumpy(), expect2, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

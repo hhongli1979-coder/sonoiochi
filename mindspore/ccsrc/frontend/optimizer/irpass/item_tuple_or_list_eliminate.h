@@ -79,6 +79,9 @@ class TupleListConvertItemIndexToPositive : public AnfVisitor {
     if (sequeue_ != nullptr && IsValueNode<Int64Imm>(vnode)) {
       auto idx = GetValue<int64_t>(vnode->value());
       if (idx < 0) {
+        if (sequeue_->abstract() == nullptr) {
+          return;
+        }
         auto sequeue_abstract = sequeue_->abstract()->cast<abstract::AbstractSequencePtr>();
         if (sequeue_abstract == nullptr || sequeue_abstract->dynamic_len()) {
           return;
@@ -127,7 +130,7 @@ class MakeSliceSliceGetItemEliminator : public AnfVisitor {
         MS_EXCEPTION(ValueError) << "The slice must be [start, stop, step], but got " << slice_attr_;
       }
       idx_ = iter->second;
-      if (idx_ > make_slice_->inputs().size()) {
+      if (idx_ > make_slice_->size()) {
         MS_EXCEPTION(IndexError) << "The node make_slice should has 3 inputs but got " << make_slice_->DebugString();
       }
       is_match_ = true;
@@ -525,7 +528,6 @@ class TupleListGetitemDependReorder : public AnfVisitor {
  private:
   AnfNodePtr x_{nullptr}, y_{nullptr}, c_{nullptr};
 };
-
 }  // namespace irpass
 }  // namespace opt
 }  // namespace mindspore

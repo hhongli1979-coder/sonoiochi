@@ -1,4 +1,4 @@
-# Copyright 2021-2022 Huawei Technologies Co., Ltd
+# Copyright 2021-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -104,7 +104,7 @@ from mindspore.ops.operations.array_ops import MatrixSetDiagV3
 from mindspore.ops.operations.array_ops import ScatterNdMax
 from mindspore.ops.operations.math_ops import AddV2
 from mindspore.ops.operations.math_ops import Betainc
-from mindspore.ops.operations.math_ops import Diagonal
+from mindspore.ops.auto_generate import Diagonal
 from mindspore.ops.operations.math_ops import Hypot
 from mindspore.ops.operations.math_ops import Heaviside
 from mindspore.ops.operations.math_ops import Quantile
@@ -2784,10 +2784,6 @@ test_case_nn_ops = [
         'block': P.ReLU6(),
         'desc_inputs': [[1, 3, 4, 4]],
         'desc_bprop': [[1, 3, 4, 4]]}),
-    ('ReLUV2', {
-        'block': P.ReLUV2(),
-        'desc_inputs': [[1, 3, 4, 4]],
-        'desc_bprop': [[1, 3, 4, 4], ([1, 1, 4, 4, 2], {'dtype': np.uint8})]}),
     ('ReLUV3', {
         'block': ReLUV3(),
         'desc_inputs': [[1, 3, 4, 7, 9]],
@@ -3401,9 +3397,9 @@ test_case_nn_ops = [
                         Tensor([[[[1., 4., 6., 4.]]]], mstype.float32)],
         'desc_bprop': [Tensor([[[[1., 4., 6., 4.]]]], mstype.float32)],
         'skip': ['backward']}),
-    ('ResizeBilinear', {
-        'block': P.ResizeBilinear((5, 5)),
-        'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16)],
+    ('ResizeBilinearV2', {
+        'block': P.ResizeBilinearV2(),
+        'desc_inputs': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]], mstype.float16), Tensor([5, 5], mstype.int64)],
         'desc_bprop': [Tensor([[[[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]]],
                               mstype.float16)]}),
     ('ResizeBilinearGrad', {

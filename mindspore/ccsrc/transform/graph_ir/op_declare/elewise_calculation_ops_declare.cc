@@ -25,6 +25,7 @@
 #include "ops/framework_ops.h"
 #include "ops/math_ops.h"
 #include "ops/nn_optimizer_ops.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore::transform {
 INPUT_MAP(ClipByValue) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(clip_value_min)}, {3, INPUT_DESC(clip_value_max)}};
@@ -315,15 +316,17 @@ REG_ADPT_DESC(ArgMax, kNameArgmax, CUST_ADPT_DESC(ArgMax));
 
 // ArgMaxWithValue
 INPUT_MAP(ArgMaxWithValue) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(ArgMaxWithValue) = {{"axis", ATTR_DESC(dimension, AnyTraits<int64_t>())},
-                             {"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
+INPUT_ATTR_MAP(ArgMaxWithValue) = {{kIndex2, ATTR_DESC(dimension, AnyTraits<int64_t>())},
+                                   {kIndex3, ATTR_DESC(keep_dims, AnyTraits<bool>())}};
+ATTR_MAP(ArgMaxWithValue) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ArgMaxWithValue) = {{0, OUTPUT_DESC(indice)}, {1, OUTPUT_DESC(values)}};
 REG_ADPT_DESC(ArgMaxWithValue, kNameArgMaxWithValue, ADPT_DESC(ArgMaxWithValue))
 
 // ArgMinWithValue
 INPUT_MAP(ArgMinWithValue) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(ArgMinWithValue) = {{"axis", ATTR_DESC(dimension, AnyTraits<int64_t>())},
-                             {"keep_dims", ATTR_DESC(keep_dims, AnyTraits<bool>())}};
+INPUT_ATTR_MAP(ArgMinWithValue) = {{kIndex2, ATTR_DESC(dimension, AnyTraits<int64_t>())},
+                                   {kIndex3, ATTR_DESC(keep_dims, AnyTraits<bool>())}};
+ATTR_MAP(ArgMinWithValue) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ArgMinWithValue) = {{0, OUTPUT_DESC(indice)}, {1, OUTPUT_DESC(values)}};
 REG_ADPT_DESC(ArgMinWithValue, kNameArgMinWithValue, ADPT_DESC(ArgMinWithValue))
 
@@ -418,7 +421,6 @@ INPUT_ATTR_MAP(Cast) = {{2, ATTR_DESC(dst_type, AnyTraits<GEType>(), AnyTraits<i
 ATTR_MAP(Cast) = {{"dst_type", ATTR_DESC(dst_type, AnyTraits<GEType>(), AnyTraits<int64_t>())}};
 OUTPUT_MAP(Cast) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Cast, prim::kPrimCast->name(), ADPT_DESC(Cast))
-REG_ADPT_DESC(ScalarCast, prim::kPrimScalarCast->name(), ADPT_DESC(Cast))
 
 // Reciprocal
 INPUT_MAP(Reciprocal) = {{1, INPUT_DESC(x)}};
@@ -744,9 +746,41 @@ REG_ADPT_DESC(RightShift, kNameRightShift, ADPT_DESC(RightShift))
 
 // NanToNum
 INPUT_MAP(NanToNum) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(NanToNum) = {{"nan", ATTR_DESC(nan, AnyTraits<float>())},
-                      {"posinf", ATTR_DESC(posinf, AnyTraits<float>())},
-                      {"neginf", ATTR_DESC(neginf, AnyTraits<float>())}};
+INPUT_ATTR_MAP(NanToNum) = {{2, ATTR_DESC(nan, AnyTraits<float>())},
+                            {3, ATTR_DESC(posinf, AnyTraits<float>())},
+                            {4, ATTR_DESC(neginf, AnyTraits<float>())}};
+ATTR_MAP(NanToNum) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(NanToNum) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(NanToNum, kNameNanToNum, ADPT_DESC(NanToNum))
+
+// AdamApplyOneWithDecayAssign
+INPUT_MAP(AdamApplyOneWithDecayAssign) = {{1, INPUT_DESC(input0)},  {2, INPUT_DESC(input1)}, {3, INPUT_DESC(input2)},
+                                          {4, INPUT_DESC(input3)},  {5, INPUT_DESC(input4)}, {6, INPUT_DESC(mul0_x)},
+                                          {7, INPUT_DESC(mul1_x)},  {8, INPUT_DESC(mul2_x)}, {9, INPUT_DESC(mul3_x)},
+                                          {10, INPUT_DESC(mul4_x)}, {11, INPUT_DESC(add2_y)}};
+ATTR_MAP(AdamApplyOneWithDecayAssign) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AdamApplyOneWithDecayAssign) = {
+  {0, OUTPUT_DESC(input1)}, {1, OUTPUT_DESC(input2)}, {2, OUTPUT_DESC(input3)}};
+REG_ADPT_DESC(AdamApplyOneWithDecayAssign, kAdamApplyOneWithDecayAssignOpName, ADPT_DESC(AdamApplyOneWithDecayAssign))
+
+// AdamApplyOneWithDecay
+INPUT_MAP(AdamApplyOneWithDecay) = {{1, INPUT_DESC(input0)},  {2, INPUT_DESC(input1)}, {3, INPUT_DESC(input2)},
+                                    {4, INPUT_DESC(input3)},  {5, INPUT_DESC(input4)}, {6, INPUT_DESC(mul0_x)},
+                                    {7, INPUT_DESC(mul1_x)},  {8, INPUT_DESC(mul2_x)}, {9, INPUT_DESC(mul3_x)},
+                                    {10, INPUT_DESC(mul4_x)}, {11, INPUT_DESC(add2_y)}};
+ATTR_MAP(AdamApplyOneWithDecay) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(AdamApplyOneWithDecay) = {{0, OUTPUT_DESC(output0)}, {1, OUTPUT_DESC(output1)}, {2, OUTPUT_DESC(output2)}};
+REG_ADPT_DESC(AdamApplyOneWithDecay, kAdamApplyOneWithDecayOpName, ADPT_DESC(AdamApplyOneWithDecay))
+
+// LogicalXor
+CUST_INPUT_MAP(LogicalXor) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(y)}};
+CUST_ATTR_MAP(LogicalXor) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(LogicalXor) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(LogicalXor, kNameLogicalXor, CUST_ADPT_DESC(LogicalXor));
+
+// BesselI0
+CUST_INPUT_MAP(BesselI0) = {{1, INPUT_DESC(x)}};
+CUST_ATTR_MAP(BesselI0) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(BesselI0) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(BesselI0, prim::kPrimBesselI0->name(), CUST_ADPT_DESC(BesselI0));
 }  // namespace mindspore::transform

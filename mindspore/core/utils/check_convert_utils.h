@@ -447,6 +447,8 @@ class MS_CORE_API CheckAndConvertUtils {
   static std::vector<int64_t> CheckIntOrTupleInt(const std::string &arg_name, const ValuePtr &attr,
                                                  const std::string &prim_name);
   // ==========================new=========================
+  static std::vector<pyfloat> CheckListOrTupleFloat(const std::string &arg_name, const AbstractBasePtr &abs,
+                                                    const std::string &prim_name);
   static std::vector<int64_t> CheckIntOrTupleInt(const std::string &arg_name, const AbstractBasePtr &abs,
                                                  const std::string &prim_name);
   static std::vector<int64_t> CheckTupleInt(const std::string &arg_name, const ValuePtr &attr,
@@ -455,6 +457,7 @@ class MS_CORE_API CheckAndConvertUtils {
                                            const std::string &prim_name);
   static int64_t GetAndCheckFormat(const ValuePtr &value);
   static size_t GetRemoveMonadAbsNum(const AbstractBasePtrList &abs_list);
+  static size_t GetRemoveUMonadAbsNum(const AbstractBasePtrList &abs_list);
   static void CheckInputArgs(const std::vector<AbstractBasePtr> &input_args, const CompareEnum compare_operator,
                              const int64_t match_value, const std::string &prim_name);
   static bool HasDynamicShapeInput(const AbstractBasePtrList &abs_list);
@@ -468,10 +471,11 @@ class MS_CORE_API CheckAndConvertUtils {
   static bool CheckContainNestedOrIrregularSequence(const std::vector<AbstractBasePtr> &abs_list);
   static bool CheckValueSame(const ValuePtr &value_1, const ValuePtr &value_2);
   static abstract::AbstractSequencePtr BroadenAllSequenceElements(const abstract::AbstractSequencePtr &sequence);
+  static TypePtr CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
+                               const bool allow_mix = false);
+  static bool CheckPrimAttrConverted(const std::string &op_name);
 
  private:
-  static TypePtr _CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
-                                const bool allow_mix);
   static TypePtr CheckTensorSubClass(const std::string &type_name, const TypePtr &type,
                                      const std::set<TypePtr> &template_types, const std::string &prim_name,
                                      bool is_mix = false);

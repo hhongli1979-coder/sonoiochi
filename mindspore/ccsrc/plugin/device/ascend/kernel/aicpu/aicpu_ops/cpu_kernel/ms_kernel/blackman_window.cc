@@ -21,7 +21,7 @@
 #include <iostream>
 #include <vector>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #define _USE_MATH_DEFINES
@@ -187,5 +187,5 @@ uint32_t BlackmanWindowCpuKernel::BlackmanWindowCompute2(const CpuKernelContext 
 }
 
 // 注册该算子实现
-REGISTER_CPU_KERNEL(kBlackmanWindow, BlackmanWindowCpuKernel);
+REGISTER_MS_CPU_KERNEL(kBlackmanWindow, BlackmanWindowCpuKernel);
 }  // namespace aicpu

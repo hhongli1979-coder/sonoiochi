@@ -16,7 +16,7 @@
 
 #include <algorithm>
 #include <map>
-#include "kernel/kernel_get_value.h"
+#include "pipeline/pynative/pynative_utils.h"
 #include "plugin/device/gpu/kernel/arrays/tile_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 
@@ -46,9 +46,11 @@ bool TileGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std
 }
 
 int TileGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  if (int ret = KernelMod::Resize(inputs, outputs); ret != KRET_OK) {
+  auto ret = KernelMod::Resize(inputs, outputs);
+  if (ret != KRET_OK) {
     return ret;
   }
+
   auto input_shape = inputs[kIndex0]->GetShapeVector();
   auto output_shape = outputs[kIndex0]->GetShapeVector();
   input_shape_.clear();
@@ -58,19 +60,22 @@ int TileGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const st
   is_null_input_ =
     CHECK_SHAPE_NULL(input_shape_, kernel_name_, "input") || CHECK_SHAPE_NULL(output_shape_, kernel_name_, "output");
   if (is_null_input_) {
-    return true;
+    return KRET_OK;
   }
-  if (output_shape_.size() < kTileOutputsNum) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output cannot be less than 1, but got "
-                      << output_shape_.size();
-  }
+
   if (output_shape_.size() > TILE_MAX_DIMENSION) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the dimension of output cannot be greater than "
                       << TILE_MAX_DIMENSION << ", but got " << output_shape_.size();
   }
-  std::vector<int64_t> multiples = inputs[kIndex1]->GetValueWithCheck<std::vector<int64_t>>();
-  size_t filling_value = multiples.size() - input_shape_.size();
-  (void)input_shape_.insert(input_shape_.begin(), filling_value, kIndex1);
+
+  // The size of `input_shape_` should be the same as `output_shape_`.
+  if (MS_UNLIKELY(input_shape_.size() > output_shape_.size())) {
+    MS_LOG(ERROR) << "For '" << kernel_name_
+                  << "', the output rank must be greater than or equal to input rank, but got " << output_shape_.size()
+                  << " vs " << input_shape_.size();
+  }
+  size_t filling_value = output_shape_.size() - input_shape_.size();
+  (void)input_shape_.insert(input_shape_.begin(), filling_value, 1);
   return KRET_OK;
 }
 
@@ -126,7 +131,12 @@ std::vector<std::pair<KernelAttr, TileGpuKernelMod::TileLaunchFunc>> TileGpuKern
      .AddInputAttr(kNumberTypeInt32)
      .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeInt32),
-   &TileGpuKernelMod::LaunchKernel<int>},
+   &TileGpuKernelMod::LaunchKernel<int32_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeInt8)
+     .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeInt8),
+   &TileGpuKernelMod::LaunchKernel<int8_t>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeInt64)
      .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
@@ -136,7 +146,22 @@ std::vector<std::pair<KernelAttr, TileGpuKernelMod::TileLaunchFunc>> TileGpuKern
      .AddInputAttr(kNumberTypeUInt32)
      .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
      .AddOutputAttr(kNumberTypeUInt32),
-   &TileGpuKernelMod::LaunchKernel<int>},
+   &TileGpuKernelMod::LaunchKernel<uint32_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt8)
+     .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeUInt8),
+   &TileGpuKernelMod::LaunchKernel<uint8_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt16)
+     .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeUInt16),
+   &TileGpuKernelMod::LaunchKernel<uint16_t>},
+  {KernelAttr()
+     .AddInputAttr(kNumberTypeUInt64)
+     .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
+     .AddOutputAttr(kNumberTypeUInt64),
+   &TileGpuKernelMod::LaunchKernel<uint64_t>},
   {KernelAttr()
      .AddInputAttr(kNumberTypeBool)
      .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)

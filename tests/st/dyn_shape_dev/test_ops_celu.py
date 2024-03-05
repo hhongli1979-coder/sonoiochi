@@ -15,7 +15,7 @@
 
 import pytest
 import numpy as np
-import test_utils
+from tests.st.utils import test_utils
 
 from  mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def celu_forward_func(x, alpha=1.0):
-    return ops.auto_generate.celu_(x, alpha)
+    return ops.CeLU(alpha)(x)
 
 
 @test_utils.run_with_cell
@@ -32,16 +32,16 @@ def celu_backward_func(x, alpha=1.0):
 
 
 def celu_dyn_shape_func(x, alpha=1.0):
-    return ops.auto_generate.celu_(x, alpha)
+    return ops.CeLU(alpha)(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.context.PYNATIVE_MODE, ms.context.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_celu_forward(mode):
     """
     Feature: Ops.
@@ -57,13 +57,13 @@ def test_celu_forward(mode):
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.context.PYNATIVE_MODE, ms.context.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_celu_backward(mode):
     """
     Feature: Auto grad.
@@ -79,13 +79,13 @@ def test_celu_backward(mode):
     np.testing.assert_allclose(grads.asnumpy(), expect, rtol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.context.PYNATIVE_MODE, ms.context.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_celu_vmap(mode):
     """
     Feature: test vmap function.
@@ -102,7 +102,7 @@ def test_celu_vmap(mode):
     np.testing.assert_allclose(vmap_out.asnumpy(), expect, rtol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -131,7 +131,7 @@ def test_celu_dynamic(mode):
     np.testing.assert_allclose(output1.asnumpy(), expect1, rtol=error)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

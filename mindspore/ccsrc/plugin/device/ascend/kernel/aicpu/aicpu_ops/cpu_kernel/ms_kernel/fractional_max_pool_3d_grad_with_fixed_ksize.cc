@@ -19,7 +19,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iostream>
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "securec.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
@@ -269,5 +269,5 @@ uint32_t FractionalMaxPool3DGradWithFixedKsizeCpuKernel::Compute(CpuKernelContex
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kFractionalMaxPool3DGradWithFixedKsize, FractionalMaxPool3DGradWithFixedKsizeCpuKernel);
+REGISTER_MS_CPU_KERNEL(kFractionalMaxPool3DGradWithFixedKsize, FractionalMaxPool3DGradWithFixedKsizeCpuKernel);
 }  // namespace aicpu

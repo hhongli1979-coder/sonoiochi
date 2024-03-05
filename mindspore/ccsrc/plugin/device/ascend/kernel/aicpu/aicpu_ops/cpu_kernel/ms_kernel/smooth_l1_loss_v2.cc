@@ -20,8 +20,8 @@
 #include <algorithm>
 
 #include "Eigen/Core"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "common/kernel_log.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "inc/kernel_log.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -275,5 +275,5 @@ uint32_t SmoothL1LossV2CpuKernel::ComputeNone(const CpuKernelContext &ctx) {
   }
 }
 
-REGISTER_CPU_KERNEL(SmoothL1LossV2, SmoothL1LossV2CpuKernel);
+REGISTER_MS_CPU_KERNEL(SmoothL1LossV2, SmoothL1LossV2CpuKernel);
 }  // namespace aicpu

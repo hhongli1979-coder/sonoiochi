@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 namespace {
@@ -294,5 +294,5 @@ uint32_t MaxPoolCpuKernel::Compute(CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(MAXPOOL, MaxPoolCpuKernel);
+REGISTER_MS_CPU_KERNEL(MAXPOOL, MaxPoolCpuKernel);
 }  // namespace aicpu

@@ -261,61 +261,84 @@ class SccFinder {
  public:
   explicit SccFinder(const FuncGraphPtr &root) : root_(root) {}
   ~SccFinder() = default;
-  void Run() { (void)Search(root_); }
+  void Run() { Search(root_); }
   SccMap scc_map() { return std::move(scc_map_); }
 
  private:
-  // Save state of a func graph.
-  struct State {
-    size_t index = 0;
-    size_t lowlink = 0;
-    bool in_stack = false;
-    explicit State(size_t index) : index(index), lowlink(index), in_stack(false) {}
-    ~State() = default;
+  // Store each layer of visit stack.
+  struct SccVisitInfo {
+    FuncGraphPtr graph{nullptr};
+    size_t visit_index{0};
   };
 
-  // Search SCCs from the given graph.
-  State &Search(const FuncGraphPtr &graph) {
-    // Create graph state, set it as visited.
+  // Tarjan algorithm. Search SCCs from the given graph.
+  // Iterative implementation.
+  void Search(const FuncGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(graph);
-    auto [inserted, ok] = visited_.emplace(graph, std::make_unique<State>(index_++));
-    if (!ok) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Already visited: " << graph->ToString();
-    }
-    auto &state = *(inserted->second);
-    // Push visited graph to stack.
+    std::stack<SccVisitInfo> visit_stack;
+    auto seen = NewFgSeenGeneration();
+    // Push the origin graph.
+    SccVisitInfo info;
+    info.graph = graph;
+    info.graph->seen_ = seen;        // If visited.
+    info.graph->extra_seen_ = seen;  // If in stack.
+    auto index = 1;
+    info.graph->set_user_data<size_t>("index", std::make_shared<size_t>(index));
+    info.graph->set_user_data<size_t>("low", std::make_shared<size_t>(index));
     stack_.push(graph);
-    state.in_stack = true;
-    // Search successor graphs.
-    for (auto &used : graph->func_graphs_used()) {
-      auto &sg = used.first;
-      auto iter = visited_.find(sg);
-      if (iter == visited_.end()) {
-        // Successor graph has not yet been visited, recurse on it.
-        auto &sg_state = Search(sg);
-        state.lowlink = std::min(state.lowlink, sg_state.lowlink);
-      } else if (iter->second && iter->second->in_stack) {
-        // Successor graph is in stack and hence in the current SCC.
-        state.lowlink = std::min(state.lowlink, iter->second->index);
+    visit_stack.push(std::move(info));
+    while (!visit_stack.empty()) {
+      auto &current_info = visit_stack.top();
+      // If there's not visited used func graph, continue visiting the left used.
+      if (current_info.visit_index < current_info.graph->func_graphs_used().size()) {
+        auto iter = current_info.graph->func_graphs_used().begin();
+        std::advance(iter, current_info.visit_index);
+        ++current_info.visit_index;
+        auto used_graph = iter->first;
+        if (used_graph->seen_ != seen) {
+          // First visit, push it.
+          MS_LOG(DEBUG) << "Push graph: " << used_graph->ToString();
+          stack_.push(used_graph);
+          SccVisitInfo used_info;
+          ++index;
+          used_info.graph = used_graph;
+          used_info.graph->set_user_data<size_t>("index", std::make_shared<size_t>(index));
+          used_info.graph->set_user_data<size_t>("low", std::make_shared<size_t>(index));
+          used_info.graph->seen_ = seen;        // If visited.
+          used_info.graph->extra_seen_ = seen;  // If in stack.
+          visit_stack.push(std::move(used_info));
+        } else if (used_graph->extra_seen_ == seen) {
+          // Visited before AND in stack, update low.
+          auto min_low = std::min(*current_info.graph->user_data<size_t>("low"), *used_graph->user_data<size_t>("low"));
+          current_info.graph->set_user_data<size_t>("low", std::make_shared<size_t>(min_low));
+          MS_LOG(DEBUG) << "Update low [" << min_low << "] for " << current_info.graph->ToString() << " by "
+                        << used_graph->ToString();
+        }
+        continue;
       }
-    }
-    // If index == lowlink, this means it is the root of SCC.
-    if (state.index == state.lowlink) {
+      // If all used func graphs are visited, pop it and check if it's SCC root.
+      auto current_graph = current_info.graph;
+      if (*current_graph->user_data<size_t>("low") != *current_graph->user_data<size_t>("index")) {
+        // Update low when pop.
+        visit_stack.pop();
+        auto &next_info = visit_stack.top();
+        auto min_low = std::min(*next_info.graph->user_data<size_t>("low"), *current_graph->user_data<size_t>("low"));
+        next_info.graph->set_user_data<size_t>("low", std::make_shared<size_t>(min_low));
+        MS_LOG(DEBUG) << "Update low [" << min_low << "] for " << next_info.graph->ToString() << " by "
+                      << current_graph->ToString();
+        continue;
+      }
+      MS_LOG(DEBUG) << "Found SCC root: " << current_graph->ToString();
       // Pop members of the SCC from stack, they are on top of its root.
       auto scc = std::make_shared<SccVector>();
       while (!stack_.empty()) {
         auto g = stack_.top();
+        g->extra_seen_ = 0;  // Not in stack any more.
         stack_.pop();
-        auto found = visited_.find(g);
-        if (found == visited_.end()) {
-          MS_LOG(INTERNAL_EXCEPTION) << "Unexpected graph: " << g->ToString();
-        }
-        MS_EXCEPTION_IF_NULL(found->second);
-        found->second->in_stack = false;
         // Add graph to SCC, and create the map from graph to SCC.
         scc->insert(g);
         (void)scc_map_.emplace(g, scc);
-        if (g == graph) {
+        if (g == current_graph) {
           break;
         }
       }
@@ -323,18 +346,12 @@ class SccFinder {
       if (scc->empty()) {
         MS_LOG(INTERNAL_EXCEPTION) << "Invalid SCC for: " << graph->ToString();
       }
+      visit_stack.pop();
     }
-    return state;
   }
 
   // The root graph.
   FuncGraphPtr root_;
-
-  // Current index by DFS order.
-  size_t index_ = 1;
-
-  // Visited graphs and their states.
-  mindspore::HashMap<FuncGraphPtr, std::unique_ptr<State>> visited_;
 
   // The stack for Tarjan algorithm.
   std::stack<FuncGraphPtr> stack_;
@@ -386,7 +403,7 @@ class SideEffectFinder {
     // Update order list to include outer cnodes.
     UpdateOrderLists();
     // Find side effects by DFS from the top graph.
-    (void)ObtainEffectInfoForFuncGraph(root_);
+    ObtainEffectInfoForFuncGraphs(root_);
     // Check Switch calls, add monad arguments if need.
     HandleSwitchCalls();
     // Check SwitchLayer calls, add monad arguments if need.
@@ -406,27 +423,37 @@ class SideEffectFinder {
 
   static void UpdateOrderList(const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(func_graph);
-    OrderedSet<CNodePtr> new_order_list;
+    std::list<CNodeWeakPtr> new_order_list;
     const auto &order_list = func_graph->order_list();
-    for (auto &cnode : order_list) {
-      PushToOrderList(func_graph, cnode, &new_order_list);
+    for (auto &weak_cnode : order_list) {
+      const auto &cnode = weak_cnode.lock();
+      if (cnode != nullptr) {
+        PushToOrderList(func_graph, cnode, &new_order_list);
+      }
     }
     func_graph->set_order_list(std::move(new_order_list));
   }
 
-  static void PushToOrderList(const FuncGraphPtr &fg, const CNodePtr &cnode, OrderedSet<CNodePtr> *new_order_list) {
+  static void PushToOrderList(const FuncGraphPtr &fg, const CNodePtr &cnode, std::list<CNodeWeakPtr> *new_order_list) {
     MS_EXCEPTION_IF_NULL(cnode);
     MS_EXCEPTION_IF_NULL(new_order_list);
-    if (new_order_list->contains(cnode)) {
+    // If contains.
+    auto iter = std::find_if(new_order_list->cbegin(), new_order_list->cend(), [&cnode](const CNodeWeakPtr &node) {
+      return node.lock() != nullptr && node.lock() == cnode;
+    });
+    if (iter != new_order_list->cend()) {
       return;
     }
-    for (auto &input : cnode->inputs()) {
+
+    for (auto &weak_input : cnode->weak_inputs()) {
+      auto input = weak_input.lock();
+      MS_EXCEPTION_IF_NULL(input);
       auto input_cnode = dyn_cast<CNode>(input);
       if (input_cnode != nullptr && input_cnode->func_graph() != fg) {
         PushToOrderList(fg, input_cnode, new_order_list);
       }
     }
-    new_order_list->push_back(cnode);
+    new_order_list->emplace_back(CNodeWeakPtr(cnode));
   }
 
   // Generate SCC map by SccFinder.
@@ -590,7 +617,7 @@ class SideEffectFinder {
 
   void CheckAndFixSwitchCall(const CNodePtr &caller, const FuncGraphVector &branches) const {
     MS_EXCEPTION_IF_NULL(caller);
-    const auto caller_input_size = caller->inputs().size() - 1;
+    const auto caller_input_size = caller->size() - 1;
     for (size_t i = 0; i < branches.size(); ++i) {
       const auto &branch = branches[i];
       MS_EXCEPTION_IF_NULL(branch);
@@ -607,7 +634,7 @@ class SideEffectFinder {
       if (IsPrimitiveCNode(branch_node, prim::kPrimPartial)) {
         const auto &branch_cnode = branch_node->cast_ptr<CNode>();
         constexpr auto ignore_partial_and_fg_count = 2;
-        extra_input_size = branch_cnode->inputs().size() - ignore_partial_and_fg_count;
+        extra_input_size = branch_cnode->size() - ignore_partial_and_fg_count;
       }
 
       // Check inputs size.
@@ -1412,7 +1439,7 @@ class SideEffectFinder {
   SccPtr GetScc(const FuncGraphPtr &func_graph) const {
     auto found = scc_map_.find(func_graph);
     if (found == scc_map_.end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "SCC not found for " << (func_graph ? func_graph->ToString() : "FG(null)");
+      return nullptr;
     }
     return found->second;
   }
@@ -1426,27 +1453,45 @@ class SideEffectFinder {
     }
   }
 
+  // Gets EffectInfo for func graph's total used.
+  void ObtainEffectInfoForFuncGraphs(const FuncGraphPtr &func_graph) {
+    MS_EXCEPTION_IF_NULL(func_graph);
+    auto &used_func_graphs = func_graph->func_graphs_used_total();
+    for (auto iter = used_func_graphs.crbegin(); iter != used_func_graphs.crend(); ++iter) {
+      auto used_func_graph = *iter;
+      MS_EXCEPTION_IF_NULL(used_func_graph);
+      (void)ObtainEffectInfoForFuncGraph(used_func_graph);
+    }
+    ObtainEffectInfoForFuncGraph(func_graph);
+  }
+
   // Gets EffectInfo for func graph.
   EffectInfo ObtainEffectInfoForFuncGraph(const FuncGraphPtr &func_graph) {
     MS_EXCEPTION_IF_NULL(func_graph);
-    const auto &effect_info = func_graph->GetEffectInfo();
+    auto effect_info = func_graph->GetEffectInfo();
     if (effect_info.state != EffectInfo::kUnknown) {
-      // Effect info already set, return it.
       return effect_info;
     }
+
     // Get SCC that this graph belongs to.
     auto scc = GetScc(func_graph);
-    MS_EXCEPTION_IF_NULL(scc);
+    if (scc == nullptr) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Scc should not be null, func_graph: " << func_graph->ToString();
+    }
     // To prevent SCC members be visited again, we set effect info
     // to 'kDetecting' state before start to check cnodes.
     EffectInfo info{EffectInfo::kDetecting, false, false, false, false};
     SetSccEffectInfo(scc, info);
+
     // Check side effects for all cnodes in the SCC.
     std::vector<CNodePtr> undetected;
     for (auto &g : *scc) {
       MS_EXCEPTION_IF_NULL(g);
-      for (auto &cnode : g->order_list()) {
-        MS_EXCEPTION_IF_NULL(cnode);
+      for (auto &weak_cnode : g->order_list()) {
+        const auto &cnode = weak_cnode.lock();
+        if (cnode == nullptr) {
+          continue;
+        }
         auto cnode_effect = ObtainEffectInfoForCNode(cnode);
         if (cnode_effect.state != EffectInfo::kDetected) {
           // For side effect undetected node, it could be a call to the SCC member graph,
@@ -1465,6 +1510,7 @@ class SideEffectFinder {
     // Update effect into for all members of the SCC.
     info.state = EffectInfo::kDetected;
     SetSccEffectInfo(scc, info);
+
     // Check undetected cnodes again after side effect of the SCC is detected.
     for (auto &cnode : undetected) {
       MS_EXCEPTION_IF_NULL(cnode);
@@ -1473,12 +1519,6 @@ class SideEffectFinder {
       if (cnode_effect.state != EffectInfo::kDetected && scc->find(cnode->func_graph()) != scc->end()) {
         MS_LOG(INTERNAL_EXCEPTION) << "Side effect is undetectable: " << cnode->DebugString();
       }
-    }
-    // Graph which need PipelineSplit doesn't have effect.
-    if (func_graph->stage() != -1) {
-      info.memory = false;
-      info.load = false;
-      info.io = false;
     }
     return info;
   }
@@ -1643,8 +1683,11 @@ class AutoMonadConverter {
     bool update_state = NeedUpdateState();
 
     // Check all cnodes in order list.
-    for (auto &cnode : func_graph_->order_list()) {
-      MS_EXCEPTION_IF_NULL(cnode);
+    for (auto &weak_cnode : func_graph_->order_list()) {
+      const auto &cnode = weak_cnode.lock();
+      if (cnode == nullptr) {
+        continue;
+      }
       // Process param.value()  Load(param, U) ---> Load(param, GetUniverse())
       if (IsPrimitiveCNode(cnode, prim::kPrimLoad)) {
         const size_t param_index = 1;
@@ -2076,7 +2119,11 @@ class AutoMonadConverter {
   bool NeedUpdateState() const {
     // Search for the only one side effect cnode.
     CNodePtr side_effect_cnode = nullptr;
-    for (auto &cnode : func_graph_->order_list()) {
+    for (auto &weak_cnode : func_graph_->order_list()) {
+      const auto &cnode = weak_cnode.lock();
+      if (cnode == nullptr) {
+        continue;
+      }
       if (HasSideEffect(cnode)) {
         if (side_effect_cnode != nullptr) {
           // There are multiple side effect cnodes, update state is required.
@@ -2143,9 +2190,6 @@ bool AutoMonad(const FuncGraphPtr &func_graph) {
   for (auto &fg : fg_used_total) {
     MS_EXCEPTION_IF_NULL(fg);
     auto top_flag = fg->has_flag(mindspore::kFuncGraphFlagBackPropEntry);
-    if (fg->stage() != -1) {
-      top_flag = true;
-    }
     bool fg_has_effects = AutoMonadConverter::Handle(fg, top_flag);
     has_effects = has_effects || fg_has_effects;
   }

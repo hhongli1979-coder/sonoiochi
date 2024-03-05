@@ -17,19 +17,18 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <nlohmann/json.hpp>
 #include "utils/log_adapter.h"
 #include "include/common/utils/utils.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
-#include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
-#include <nlohmann/json.hpp>
-#include "plugin/device/ascend/hal/device/profiling/profiling_reporter.h"
+#include "plugin/device/ascend/hal/profiler/profiling_framework_data.h"
+#include "runtime/hardware/device_context_manager.h"
 #include "acl/acl_rt.h"
+#include "acl/acl.h"
 
 using mindspore::device::ascend::ErrorManagerAdapter;
-using mindspore::device::ascend::ProfilingManager;
-using mindspore::device::ascend::ProfilingReporter;
 using mindspore::profiler::ascend::MemoryProfiling;
 
 namespace mindspore {
@@ -37,6 +36,9 @@ namespace profiler {
 namespace ascend {
 namespace {
 PROFILER_REG(kAscendDevice, AscendProfiler);
+
+constexpr auto kAclProfStepStartTag = 60000;
+constexpr auto kAclProfStepEndTag = 60001;
 }  // namespace
 
 std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
@@ -59,6 +61,7 @@ void AscendProfiler::StepProfilingEnable(const bool enable_flag) {
 }
 
 void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id, const std::string &profiling_options) {
+  mindspore::device::ascend::InitializeAcl();
   MS_LOG(INFO) << "Begin to init profiling and call aclprofInit function.";
   profiling_options_ = profiling_options;
   profile_data_path_ = profiling_path;
@@ -82,10 +85,6 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
 
   // Init ErrorManager instance in order to get error msg reported by Ascend.
   (void)ErrorManagerAdapter::Init();
-
-  if (options["op_time"] == "on") {
-    (void)ProfilingManager::GetInstance().InitProfiling(profiling_path, device_id);
-  }
 
   MemoryProfiling::GetInstance().SetMemoryProfilingInitialize(profiling_options_);
 
@@ -161,18 +160,29 @@ void AscendProfiler::Start() {
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStart function.";
   }
-  (void)ProfilingManager::GetInstance().SetStepStart(true);
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
 
   profiler::ascend::ParallelStrategy::GetInstance()->SaveParallelStrategyToFile();
-
+  std::string op_range_dir = profile_data_path_ + "/FRAMEWORK";
+  uint32_t global_rank_id_ = 0;
+  device::DeviceContextKey host_key = {"CPU", 0};
+  auto host_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(host_key);
+  MS_EXCEPTION_IF_NULL(host_ctx_);
+  auto host_comm_lib_instance_ = host_ctx_->device_res_manager_->collective_comm_lib();
+  if (host_comm_lib_instance_ != nullptr) {
+    global_rank_id_ = host_comm_lib_instance_->global_rank_id();
+  } else if (!common::GetEnv("RANK_ID").empty()) {
+    global_rank_id_ = static_cast<int32_t>(std::atoi(common::GetEnv("RANK_ID").c_str()));
+  }
+  ProfilingFrameworkData::Device_Id = global_rank_id_;
+  ProfilingDataDumper::GetInstance()->Init(op_range_dir);
+  ProfilingDataDumper::GetInstance()->Start();
   StepProfilingEnable(true);
 }
 
 void AscendProfiler::Stop() {
   MS_LOG(INFO) << "Begin to stop profiling.";
-  (void)ProfilingManager::GetInstance().SetStepStart(false);
 
   if (acl_config_ == nullptr) {
     MS_LOG(EXCEPTION)
@@ -180,13 +190,10 @@ void AscendProfiler::Stop() {
          "before call Profiler.Stop function.";
   }
 
+  ProfilingDataDumper::GetInstance()->Stop();
   aclError aclRet = aclprofStop(acl_config_);
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofStop function.";
-  }
-  aclRet = aclprofDestroyConfig(acl_config_);
-  if (aclRet != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
@@ -194,33 +201,42 @@ void AscendProfiler::Stop() {
   StepProfilingEnable(false);
 }
 
+struct aclprofStepInfoInner {
+  bool startFlag;
+  bool endFlag;
+  uint64_t indexId;
+};
+
+void AscendProfiler::StepStart(uint64_t step_id, void *stream) {
+  acl_stream_ = static_cast<aclrtStream>(stream);
+  acl_prof_step_info_ = aclprofCreateStepInfo();
+  aclprofStepInfoInner *ptr_info = reinterpret_cast<aclprofStepInfoInner *>(acl_prof_step_info_);
+  ptr_info->indexId = step_id;
+  if (aclprofGetStepTimestamp(acl_prof_step_info_, (aclprofStepTag)kAclProfStepStartTag, acl_stream_) != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Failed to call aclprofGetStepTimestamp with tag " << kAclProfStepStartTag << ".";
+  }
+}
+
+void AscendProfiler::StepStop() {
+  if (aclprofGetStepTimestamp(acl_prof_step_info_, (aclprofStepTag)kAclProfStepEndTag, acl_stream_) != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Failed to call aclprofGetStepTimestamp with tag " << kAclProfStepEndTag << ".";
+  }
+  if (acl_prof_step_info_ != nullptr) {
+    aclprofDestroyStepInfo(acl_prof_step_info_);
+    acl_prof_step_info_ = nullptr;
+  }
+  acl_stream_ = nullptr;
+}
+
 void AscendProfiler::Finalize() {
+  aclError aclRet = aclprofDestroyConfig(acl_config_);
+  if (aclRet != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestoryConfig function.";
+  }
   MS_LOG(INFO) << "Begin to finalize profiling";
-  aclError aclRet = aclprofFinalize();
+  aclRet = aclprofFinalize();
   if (aclRet != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
-  }
-}
-
-void AscendProfiler::MsprofInitProfiler() const {
-  if (ProfilingManager::GetInstance().IsMsprofiling()) {
-    auto ret = ProfilingManager::GetInstance().ProfRegisterCtrlCallback();
-    if (!ret) {
-      MS_LOG(ERROR) << "Call ProfRegisterCtrlCallback failed, the ret = " << ret << ".";
-    }
-    auto prof_ret = MsprofInit(MSPROF_CTRL_INIT_DYNA, nullptr, 0);
-    if (prof_ret > 0) {
-      MS_LOG(ERROR) << "Call MsprofInit failed, the prof_ret = " << prof_ret << ".";
-    }
-  }
-}
-
-void AscendProfiler::MsprofStopProfiler() const {
-  if (ProfilingManager::GetInstance().IsMsprofiling()) {
-    auto ret = MsprofFinalize();
-    if (ret > 0) {
-      MS_LOG(ERROR) << "Call MsprofFinalize failed, the ret = " << ret << ".";
-    }
   }
 }
 }  // namespace ascend

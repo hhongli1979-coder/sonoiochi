@@ -30,6 +30,7 @@
 namespace mindspore {
 namespace parallel {
 static std::map<std::string, Dimensions> param_strategy_;
+constexpr char BATCH_DIMS[] = "batch_dims";
 class RecStrategyPropagator {
  public:
   typedef std::list<size_t> prop_list_t;
@@ -81,6 +82,7 @@ class RecStrategyPropagator {
   size_t PropagateFromOutputs();
 
   void GenerateNoStraList();
+  void ExtraShardMatmulOnBatchDim();
 
   void GenerateStrategyV1();
   void GenerateStrategyV3();

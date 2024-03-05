@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,12 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def layer_norm_forward_func(input_x, gamma, beta):
-    return ops.auto_generate.layer_norm(input_x,
-                                        gamma,
-                                        beta,
-                                        begin_norm_axis=1,
-                                        begin_params_axis=1,
-                                        epsilon=1e-7)
+    return ops.LayerNorm(begin_norm_axis=1, begin_params_axis=1, epsilon=1e-7)(input_x, gamma, beta)
 
 
 @test_utils.run_with_cell
@@ -37,15 +32,10 @@ def layer_norm_backward_func(input_x, gamma, beta):
 
 
 def layer_norm_dyn_shape_func(input_x, gamma, beta):
-    return ops.auto_generate.layer_norm(input_x,
-                                        gamma,
-                                        beta,
-                                        begin_norm_axis=1,
-                                        begin_params_axis=1,
-                                        epsilon=1e-7)
+    return ops.LayerNorm(begin_norm_axis=1, begin_params_axis=1, epsilon=1e-7)(input_x, gamma, beta)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -74,7 +64,7 @@ def test_layer_norm_forward(mode):
                        atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -109,7 +99,7 @@ def test_layer_norm_backward(mode):
                        atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -147,7 +137,7 @@ def test_layer_norm_vmap(mode):
                        atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -204,7 +194,7 @@ def test_layer_norm_dynamic_shape(mode):
                        atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

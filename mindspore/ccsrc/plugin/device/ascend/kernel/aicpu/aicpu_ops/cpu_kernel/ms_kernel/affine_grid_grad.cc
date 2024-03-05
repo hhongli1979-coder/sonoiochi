@@ -17,7 +17,7 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include <vector>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 using Eigen::MatrixXd;
@@ -397,5 +397,5 @@ uint32_t AffineGridGradCpuKernel::DoCompute_4D(const CpuKernelContext &ctx, Eige
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kAffineGridGrad, AffineGridGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kAffineGridGrad, AffineGridGradCpuKernel);
 }  // namespace aicpu

@@ -17,12 +17,12 @@ import numpy as np
 import pytest
 from mindspore import ops
 import mindspore as ms
-import test_utils
+from tests.st.utils import test_utils
 
 
 @test_utils.run_with_cell
 def reshape_forward_func(x, shape):
-    return ops.auto_generate.reshape(x, shape)
+    return ops.reshape(x, shape)
 
 
 @test_utils.run_with_cell
@@ -30,13 +30,13 @@ def reshape_backward_func(x, shape):
     return ops.grad(reshape_forward_func, (0,))(x, shape)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_reshape_op(mode):
     """
     Feature: Ops.
@@ -56,13 +56,13 @@ def test_reshape_op(mode):
     assert (grad.asnumpy() == expect_grad).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_reshape_vmap(mode):
     """
     Feature: test vmap function.

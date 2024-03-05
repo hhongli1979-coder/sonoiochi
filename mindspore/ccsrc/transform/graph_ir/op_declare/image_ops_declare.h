@@ -19,7 +19,7 @@
 
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
-#include "inc/ops/image_ops.h"
+#include "op_proto/inc/image_ops.h"
 
 DECLARE_OP_ADAPTER(ResizeNearestNeighborV2)
 DECLARE_OP_USE_OUTPUT(ResizeNearestNeighborV2)
@@ -38,6 +38,18 @@ DECLARE_OP_USE_OUTPUT(ResizeArea)
 
 DECLARE_OP_ADAPTER(ResizeBicubic)
 DECLARE_OP_USE_OUTPUT(ResizeBicubic)
+
+DECLARE_OP_ADAPTER(UpsampleTrilinear3d)
+DECLARE_OP_USE_OUTPUT(UpsampleTrilinear3d)
+
+DECLARE_OP_ADAPTER(UpsampleTrilinear3dGrad)
+DECLARE_OP_USE_OUTPUT(UpsampleTrilinear3dGrad)
+
+DECLARE_OP_ADAPTER(UpsampleNearest3d)
+DECLARE_OP_USE_OUTPUT(UpsampleNearest3d)
+
+DECLARE_OP_ADAPTER(UpsampleNearest3dGrad)
+DECLARE_OP_USE_OUTPUT(UpsampleNearest3dGrad)
 
 DECLARE_OP_ADAPTER(Resize)
 DECLARE_OP_USE_OUTPUT(Resize)

@@ -116,14 +116,6 @@ AbstractBasePtr InferImplSwitchLayer(const AnalysisEnginePtr &, const PrimitiveP
                              << branches.size() << " branches.";
   }
 
-  for (size_t i = 0; i < branches.size(); i++) {
-    MS_EXCEPTION_IF_NULL(branches[i]);
-    if (!branches[i]->isa<FuncGraphAbstractClosure>() && !branches[i]->isa<PartialAbstractClosure>()) {
-      MS_EXCEPTION(ValueError) << op_name << " requires that the 2th arg be tuple of functions, but got "
-                               << branches[i]->ToString() << " as the " << i << "th element.";
-    }
-  }
-
   auto b = branches[0];
   SetVariableFlag(b);
   // Return AbstractFuncUnion, otherwise the switch_layer will be replaced by branches[0]
@@ -157,7 +149,9 @@ std::pair<bool, bool> CheckIfDataIsTarget(const std::string &op_name, const Abst
   const auto &target_type = target_abs->BuildType();
   MS_EXCEPTION_IF_NULL(target_value);
   MS_EXCEPTION_IF_NULL(target_type);
-  if (!SupportedIsTargetValue(target_type)) {
+  const auto &data_value = data_abs->BuildValue();
+  MS_EXCEPTION_IF_NULL(data_value);
+  if (data_value != kValueAny && target_value != kValueAny && !SupportedIsTargetValue(target_type)) {
     MS_LOG(EXCEPTION) << "For syntax like 'a " << op_name << " b', b supports Int, Bool, String, None and Type, "
                       << "but got " << target_value->ToString();
   }
@@ -166,8 +160,7 @@ std::pair<bool, bool> CheckIfDataIsTarget(const std::string &op_name, const Abst
   if (*data_type != *target_type) {
     return {false, false};
   }
-  const auto &data_value = data_abs->BuildValue();
-  MS_EXCEPTION_IF_NULL(data_value);
+
   if (data_value == kValueAny || target_value == kValueAny) {
     return {false, true};
   }

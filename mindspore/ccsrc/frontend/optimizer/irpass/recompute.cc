@@ -17,6 +17,7 @@
 #include "frontend/optimizer/irpass/recompute.h"
 #include <set>
 #include <unordered_map>
+#include "ops/array_ops.h"
 
 namespace mindspore {
 namespace opt {
@@ -66,6 +67,7 @@ AnfNodePtr GetBpropCaller(const FuncGraphManagerPtr &manager, const AnfNodePtr &
 namespace {
 constexpr auto kGradientsFlag = "Gradients";
 constexpr auto kAttrReplacedWithPrimal = "replaced_with_primal";
+constexpr auto kAttrRecomputeMakeTuple = "recompute_make_tuple";
 
 bool WithRecomputedScope(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
@@ -102,6 +104,25 @@ bool IsFpropReturn(const AnfNodePtr &make_tuple) {
   return IsValueNode<FuncGraph>(cnode->input(fprop_output_size));
 }
 
+AnfNodePtr GetPrimalFromFprop(const FuncGraphPtr &k_fg) {
+  if (!IsPrimitiveCNode(k_fg->output(), prim::kPrimMakeTuple)) {
+    return nullptr;
+  }
+  auto k_fg_outputs = k_fg->output()->cast<CNodePtr>()->inputs();
+  if (k_fg_outputs.size() != 3) {
+    return nullptr;
+  }
+  return k_fg_outputs[kIndex1];
+}
+
+bool ShouldAddNewPrimalOutput(const AnfNodePtr &node, bool recompute_cell) {
+  return !IsGradNode(node) || recompute_cell;
+}
+
+bool IsForwardDepend(const AnfNodePtr &node) {
+  return IsPrimitiveCNode(node, prim::kPrimDepend) && !node->cast_ptr<CNode>()->HasAttr(kRecomputeInsert);
+}
+
 bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, const AnfNodePtr &origin_primal,
                       const AnfNodePtr &new_primal, bool recompute_cell,
                       std::unordered_map<AnfNodePtr, AnfNodePtr> *origin_to_new_primal) {
@@ -111,7 +132,7 @@ bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg
     auto user = node_and_idx.first;
     MS_EXCEPTION_IF_NULL(user);
     // The forward part may have multiple outputs.
-    if (IsPrimitiveCNode(user, prim::kPrimTupleGetItem) && (!IsGradNode(user) || recompute_cell)) {
+    if (IsPrimitiveCNode(user, prim::kPrimTupleGetItem) && ShouldAddNewPrimalOutput(user, recompute_cell)) {
       // Make new tuple_getitem to get corresponding output.
       auto new_primal_getitem = fg->NewCNode({NewValueNode(prim::kPrimTupleGetItem), new_primal,
                                               user->cast_ptr<CNode>()->input(kInputNodeOutputIndexInTupleGetItem)});
@@ -119,8 +140,22 @@ bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg
         AddNewPrimalNode(manager, fg, user, new_primal_getitem, recompute_cell, origin_to_new_primal) || changed;
       continue;
     }
+    if (IsForwardDepend(user) && ShouldAddNewPrimalOutput(user, recompute_cell)) {
+      // Make new depend node in forward to get corresponding output.
+      auto new_depend = fg->NewCNode(user->cast_ptr<CNode>()->inputs());
+      new_depend->set_input(IntToSize(node_and_idx.second), new_primal);
+      changed = AddNewPrimalNode(manager, fg, user, new_depend, recompute_cell, origin_to_new_primal) || changed;
+      continue;
+    }
     // The op like concat will have a make_tuple input.
-    if (IsPrimitiveCNode(user, prim::kPrimMakeTuple) && !IsFpropReturn(user) && (!IsGradNode(user) || recompute_cell)) {
+    if (IsPrimitiveCNode(user, prim::kPrimMakeTuple) && !IsFpropReturn(user) &&
+        ShouldAddNewPrimalOutput(user, recompute_cell)) {
+      auto user_cnode = user->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(user_cnode);
+      if (user_cnode->HasAttr(kAttrRecomputeMakeTuple)) {
+        manager->SetEdge(user_cnode, node_and_idx.second, new_primal);
+        continue;
+      }
       auto iter = origin_to_new_primal->find(user);
       if (iter != origin_to_new_primal->end()) {
         // The new make_tuple has been created, just set its inputs.
@@ -128,15 +163,13 @@ bool AddNewPrimalNode(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg
         continue;
       }
       // Create a new primal make_tuple.
-      auto user_cnode = user->cast<CNodePtr>();
-      MS_EXCEPTION_IF_NULL(user_cnode);
       std::vector<AnfNodePtr> make_tuple_inputs{NewValueNode(prim::kPrimMakeTuple)};
       for (size_t i = 1; i < user_cnode->size(); ++i) {
-        // Create value_node 0 as a placeholder.
-        (void)make_tuple_inputs.emplace_back(NewValueNode(static_cast<int64_t>(0)));
+        (void)make_tuple_inputs.emplace_back(user_cnode->input(i));
       }
       auto new_primal_make_tuple = fg->NewCNode(make_tuple_inputs);
       new_primal_make_tuple->set_input(node_and_idx.second, new_primal);
+      new_primal_make_tuple->AddAttr(kAttrRecomputeMakeTuple, MakeValue(true));
       (void)origin_to_new_primal->emplace(user, new_primal_make_tuple);
       changed =
         AddNewPrimalNode(manager, fg, user, new_primal_make_tuple, recompute_cell, origin_to_new_primal) || changed;
@@ -241,7 +274,7 @@ bool HasRecomputedOutput(const FuncGraphManagerPtr &manager, const AnfNodePtr &n
 void GetGradUsers(const FuncGraphManagerPtr &manager, const CNodePtr &node, const CNodePtr &pre_node,
                   std::vector<AnfNodePtr> *grad_users) {
   // The forward part may have multiple outputs.
-  if (IsPrimitiveCNode(node, prim::kPrimTupleGetItem)) {
+  if (IsOneOfPrimitiveCNode(node, {prim::kPrimTupleGetItem, prim::kPrimDepend})) {
     const auto &user_nodes = manager->node_users()[node];
     for (const auto &iter : user_nodes) {
       GetGradUsers(manager, iter.first->cast<CNodePtr>(), node, grad_users);
@@ -256,6 +289,18 @@ void GetGradUsers(const FuncGraphManagerPtr &manager, const CNodePtr &node, cons
       }
     }
   }
+}
+
+bool IsFromForwardGetter(const AnfNodePtr &forward_getter, const AnfNodePtr &depend_node) {
+  if (forward_getter == depend_node) {
+    return true;
+  }
+  if (!IsOneOfPrimitiveCNode(depend_node, {prim::kPrimTupleGetItem, prim::kPrimMakeTuple, prim::kPrimZerosLike})) {
+    return false;
+  }
+  const auto &depend_node_inputs = depend_node->cast<CNodePtr>()->inputs();
+  return std::any_of(depend_node_inputs.begin(), depend_node_inputs.end(),
+                     [&forward_getter](const auto &input) { return IsFromForwardGetter(forward_getter, input); });
 }
 
 void GetDependencies(const FuncGraphManagerPtr &manager, const CNodePtr &k_fg_caller, std::set<CNodePtr> *final_nodes,
@@ -299,7 +344,11 @@ void GetDependencies(const FuncGraphManagerPtr &manager, const CNodePtr &k_fg_ca
         return;
       }
       (void)final_nodes->emplace(k_fg_caller);
-      (void)dependencies->emplace(bprop_caller->cast<CNodePtr>()->input(1));
+      auto dout = bprop_caller->cast<CNodePtr>()->input(1);
+      if (IsPrimitiveCNode(dout, prim::kPrimMakeTuple) && IsFromForwardGetter(forward_getter, dout)) {
+        return;
+      }
+      (void)dependencies->emplace(dout);
       return;
     }
   }
@@ -446,6 +495,13 @@ void ReplaceFinalForwardGetter(const FuncGraphManagerPtr &manager, const FuncGra
       ReplaceFinalForwardGetter(manager, fg, user, new_getitem);
       continue;
     }
+    if (IsPrimitiveCNode(user, prim::kPrimDepend)) {
+      // Make new depend to get corresponding output.
+      auto new_depend = fg->NewCNode(user->cast_ptr<CNode>()->inputs());
+      new_depend->set_input(IntToSize(node_and_idx.second), new_forward_getter);
+      ReplaceFinalForwardGetter(manager, fg, user, new_depend);
+      continue;
+    }
     MS_LOG(DEBUG) << "Set edge for user: " << user->DebugString();
     manager->SetEdge(user, node_and_idx.second, new_forward_getter);
   }
@@ -567,6 +623,14 @@ bool IsNestedRecomputed(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(fg);
   return fg->has_flag(FUNC_GRAPH_RECOMPUTE_K_GRAPH);
 }
+
+void SetPrimalAttrs(const CNodePtr &new_primal, const FuncGraphPtr &k_fg) {
+  auto forward_in_k_fg = GetPrimalFromFprop(k_fg);
+  auto forward_cnode_in_k_fg = dyn_cast<CNode>(forward_in_k_fg);
+  if (forward_cnode_in_k_fg != nullptr) {
+    new_primal->set_primal_attrs(forward_cnode_in_k_fg->primal_attrs());
+  }
+}
 }  // namespace
 
 bool AddRecomputeNodes(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
@@ -619,6 +683,9 @@ bool AddRecomputeNodes(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
     auto fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     auto new_primal = fg->NewCNodeInOrder(inputs);
+    if (IsValueNode<Primitive>(primal)) {
+      SetPrimalAttrs(new_primal, k_fg);
+    }
     std::unordered_map<AnfNodePtr, AnfNodePtr> origin_to_new_primal;
     bool change = AddNewPrimalNode(manager, fg, node, new_primal, recompute_cell, &origin_to_new_primal);
     changed = change || changed;

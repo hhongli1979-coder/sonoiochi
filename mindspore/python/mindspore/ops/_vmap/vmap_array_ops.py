@@ -108,28 +108,23 @@ def get_argmin_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.ArgMinWithValue)
 def get_arg_min_max_with_value_vmap_rule(prim, axis_size):
     """VmapRule for `ArgMaxWithValue` and `ArgMinWithValue` operations."""
-    if isinstance(prim, str):
-        axis = -1
-        keep_dims = False
-    else:
-        axis = prim.axis
-        keep_dims = prim.keep_dims
-
     cum_fun_map = {
         "ArgMaxWithValue": P.ArgMaxWithValue,
         "ArgMinWithValue": P.ArgMinWithValue,
     }
     prim_class = cum_fun_map.get(prim.name)
 
-    def vmap_rule(x_bdim):
+    def vmap_rule(x_bdim, axis_bdim, keep_dims_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim)
         if is_all_none:
             return result
         var, x_dim = x_bdim
+        axis_data, _ = axis_bdim
+        keep_dims_data, _ = keep_dims_bdim
         x_ndim = ops.rank(var)
-        batch_axis = _get_reduce_batch_axis(axis, x_dim, x_ndim)
-        index, out = prim_class(batch_axis, keep_dims)(var)
-        out_dim = _get_reduce_out_dim(x_dim, batch_axis, keep_dims)
+        batch_axis = _get_reduce_batch_axis(axis_data, x_dim, x_ndim)
+        index, out = prim_class(batch_axis, keep_dims_data)(var)
+        out_dim = _get_reduce_out_dim(x_dim, batch_axis, keep_dims_data)
         return (index, out_dim), (out, out_dim)
 
     return vmap_rule
@@ -222,17 +217,17 @@ def get_tile_vmap_rule(prim, axis_size):
     """VmapRule for `P.Tile` operation."""
 
     @_primexpr
-    def _get_batch_multiples(input_shape, dim, multiples):
+    def _get_batch_multiples(input_shape, dim, dims):
         input_ndim = len(input_shape)
-        multiples_ndim = len(multiples)
+        multiples_ndim = len(dims)
         if multiples_ndim < input_ndim - 1:
-            multiples = (1,) * (input_ndim - 1 - multiples_ndim) + multiples
+            dims = (1,) * (input_ndim - 1 - multiples_ndim) + dims
 
         rev_dim = input_ndim - 1 - dim
         if rev_dim == 0:
-            return multiples + (1,), multiples_ndim
+            return dims + (1,), multiples_ndim
 
-        batch_multiples = list(multiples)
+        batch_multiples = list(dims)
         batch_multiples.insert(-rev_dim, 1)
         return tuple(batch_multiples), multiples_ndim - rev_dim
 
@@ -242,12 +237,12 @@ def get_tile_vmap_rule(prim, axis_size):
             return result
 
         input_x, dim = input_bdim
-        multiples, multiples_dim = multiples_bdim
-        if multiples_dim is not None:
-            _raise_value_error("The source axis of shape in `Tile` must be None, but got {}.".format(multiples_dim))
+        dims, dims_dim = multiples_bdim
+        if dims_dim is not None:
+            _raise_value_error("The source axis of shape in `Tile` must be None, but got {}.".format(dims_dim))
 
         input_shape = F.shape(input_x)
-        batch_multiples, out_dim = _get_batch_multiples(input_shape, dim, multiples)
+        batch_multiples, out_dim = _get_batch_multiples(input_shape, dim, dims)
         repeat_tensor = prim(input_x, batch_multiples)
         return repeat_tensor, out_dim
 
@@ -771,7 +766,6 @@ def get_tensor_scatter_op_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.UnsortedSegmentMin)
 @vmap_rules_getters.register(P.UnsortedSegmentMax)
 @vmap_rules_getters.register(P.UnsortedSegmentProd)
-@vmap_rules_getters.register(P.UnsortedSegmentSum)
 def get_unsorted_segment_arithmetic_vmap_rule(prim, axis_size):
     """VmapRule for `UnsortedSegment*` operation."""
 
@@ -779,7 +773,6 @@ def get_unsorted_segment_arithmetic_vmap_rule(prim, axis_size):
         "UnsortedSegmentMin": P.UnsortedSegmentMin,
         "UnsortedSegmentMax": P.UnsortedSegmentMax,
         "UnsortedSegmentProd": P.UnsortedSegmentProd,
-        "UnsortedSegmentSum": P.UnsortedSegmentSum,
     }
     prim_name = prim.name
     unsorted_segment_func = unsorted_segment_func_map.get(prim_name)()
@@ -809,6 +802,42 @@ def get_unsorted_segment_arithmetic_vmap_rule(prim, axis_size):
         segment_ids = _bdim_at_front(segment_ids, segment_ids_dim, axis_size)
 
         out = unsorted_segment_func(input_value, segment_ids, num_segment)
+        return out, 0
+
+    return vmap_rule
+
+
+@vmap_rules_getters.register(P.UnsortedSegmentSum)
+def get_unsorted_segment_sum_vmap_rule(prim, axis_size):
+    """VmapRule for `UnsortedSegmentSum*` operation."""
+
+    prim_name = prim.name
+    if prim.has_label("batch_rank"):
+        batch_rank = prim.get_label("batch_rank") + 1
+    else:
+        batch_rank = 1
+
+    prim = prim.clone()
+    prim.set_label('batch_rank', batch_rank)
+
+    def vmap_rule(input_bdim, segment_ids_bdim, num_segment_bdim):
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, segment_ids_bdim, num_segment_bdim)
+        if is_all_none:
+            return result
+
+        # num_segment affect output shape, must be none
+        num_segment, num_segment_dim = num_segment_bdim
+        if num_segment_dim is not None:
+            _raise_value_error("The source axis of `num_segment` in `{}` must be None, "
+                               "but got {}.".format(prim_name, num_segment_dim))
+
+        input_value, input_dim = input_bdim
+        segment_ids, segment_ids_dim = segment_ids_bdim
+
+        input_value = _bdim_at_front(input_value, input_dim, axis_size)
+        segment_ids = _bdim_at_front(segment_ids, segment_ids_dim, axis_size)
+
+        out = prim(input_value, segment_ids, num_segment)
         return out, 0
 
     return vmap_rule
@@ -1523,6 +1552,7 @@ def get_masked_fill_vmap_rule(prim, axis_size):
     else:
         batch_rank = 1
 
+    prim = prim.clone()
     prim.set_label('batch_rank', batch_rank)
 
     def vmap_rule(input_bdim, mask_bdim, value_bdim):
@@ -1805,6 +1835,7 @@ def get_diag_vmap_rule(prim, axis_size):
     else:
         batch_rank = 1
 
+    prim = prim.clone()
     prim.set_label('batch_rank', batch_rank)
 
     def vmap_rule(x_bdim):
@@ -1909,14 +1940,6 @@ def get_squeeze_vmap_rule(prim, axis_size):
 @vmap_rules_getters.register(P.StridedSlice)
 def get_stridedslice_vmap_rule(prim, axis_size):
     """VmapRule for `StridedSlice`."""
-    new_begin_mask = prim.begin_mask * 2 + 1
-    new_end_mask = prim.end_mask * 2 + 1
-    new_ellipsis_mask = prim.ellipsis_mask
-    new_new_axis_mask = prim.new_axis_mask * 2
-    new_shrink_axis_mask = prim.shrink_axis_mask * 2
-    batch_stridedslice = P.StridedSlice(new_begin_mask, new_end_mask, new_ellipsis_mask, new_new_axis_mask,
-                                        new_shrink_axis_mask)
-
     @_primexpr
     def get_new_begin_end_strided(begin, end, strided):
         new_begin = (0,) + begin
@@ -1924,7 +1947,24 @@ def get_stridedslice_vmap_rule(prim, axis_size):
         new_strided = (1,) + strided
         return new_begin, new_end, new_strided
 
-    def vmap_rule(x_bdim, begin_bdim, end_bdim, strided_bdim):
+    def _get_mask_value_and_prim(begin_mask_bdim, end_mask_bdim, ellipsis_mask_bdim, new_axis_mask_bdim,
+                                 shrink_axis_mask_bdim):
+        begin_mask, _ = begin_mask_bdim
+        end_mask, _ = end_mask_bdim
+        ellipsis_mask, _ = ellipsis_mask_bdim
+        new_axis_mask, _ = new_axis_mask_bdim
+        shrink_axis_mask, _ = shrink_axis_mask_bdim
+        new_begin_mask = begin_mask * 2 + 1
+        new_end_mask = end_mask * 2 + 1
+        new_ellipsis_mask = ellipsis_mask
+        new_new_axis_mask = new_axis_mask * 2
+        new_shrink_axis_mask = shrink_axis_mask * 2
+        batch_stridedslice = P.StridedSlice(new_begin_mask, new_end_mask, new_ellipsis_mask, new_new_axis_mask,
+                                            new_shrink_axis_mask)
+        return batch_stridedslice
+
+    def vmap_rule(x_bdim, begin_bdim, end_bdim, strided_bdim, begin_mask_bdim, end_mask_bdim, ellipsis_mask_bdim,
+                  new_axis_mask_bdim, shrink_axis_mask_bdim):
         is_all_none, result = vmap_general_preprocess(prim, x_bdim, begin_bdim, end_bdim, strided_bdim)
         if is_all_none:
             return result
@@ -1933,6 +1973,8 @@ def get_stridedslice_vmap_rule(prim, axis_size):
         begin, begin_dim = begin_bdim
         end, end_dim = end_bdim
         strided, strided_dim = strided_bdim
+        batch_stridedslice = _get_mask_value_and_prim(begin_mask_bdim, end_mask_bdim, ellipsis_mask_bdim,
+                                                      new_axis_mask_bdim, shrink_axis_mask_bdim)
 
         if any(dim is not None for dim in [begin_dim, end_dim, strided_dim]):
             _raise_value_error("vmap of `StridedSlice` not support `begin`, `end` or `strided` has batch dimension, "

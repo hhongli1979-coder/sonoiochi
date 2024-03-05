@@ -14,7 +14,7 @@
 # ============================================================================
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 from mindspore import Tensor
@@ -22,7 +22,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def cummax_forward_func(x, axis):
-    return ops.auto_generate.cummax(x, axis)
+    return ops.cummax(x, axis)
 
 
 @test_utils.run_with_cell
@@ -31,7 +31,7 @@ def cummax_vmap_func(x, axis):
 
 @test_utils.run_with_cell
 def cummax_dyn_shape_func(x, axis):
-    return ops.auto_generate.cummax(x, axis)
+    return ops.cummax(x, axis)
 
 
 @pytest.mark.level0
@@ -58,7 +58,7 @@ def test_cummax_forward(context_mode, dtype):
     assert (indices.asnumpy() == expect_indices).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -84,7 +84,7 @@ def test_cummax_vmap(context_mode, dtype):
     assert (indices.asnumpy() == expect_indices).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -118,7 +118,7 @@ def test_cummax_dynamic(context_mode):
     assert np.allclose(indices2.asnumpy(), expect_indices2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

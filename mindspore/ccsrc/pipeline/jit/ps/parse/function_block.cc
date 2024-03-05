@@ -228,6 +228,16 @@ AnfNodePtr FunctionBlock::ReadVariable(const std::string &var_name) {
     // need resolve to determine whether it needs to be marked with interpret.
     auto resolve_node = MakeResolveSymbol(var_name);
     MS_EXCEPTION_IF_NULL(resolve_node);
+    // Avoid to build phi node if current block is not matured and resolve_node is an undefined symbol.
+    if (!matured_ && resolve_node->isa<ValueNode>()) {
+      auto value = GetValuePtr<ValueProblem>(resolve_node->cast<ValueNodePtr>());
+      if (!is_dead_block() && value != nullptr && value->IsUndefined()) {
+        MS_LOG(DEBUG) << "Avoid to build phi node and return undefined node, var_name: " << var_name
+                      << ", block: " << ToString() << ", matured_: " << matured_
+                      << ", prev_blocks_.size: " << prev_blocks_.size();
+        return resolve_node;
+      }
+    }
     phi_param->set_interpret(resolve_node->interpret());
     phi_param->set_interpret_internal_type(resolve_node->interpret_internal_type());
     if (resolve_node->isa<Parameter>()) {
@@ -344,10 +354,7 @@ AnfNodePtr FunctionBlock::HandleNamespaceSymbol(const std::string &var_name) {
     resolved_node->set_interpret(true);
     if (syntax_support == SYNTAX_UNSUPPORTED_INTERNAL_TYPE) {
       resolved_node->set_interpret_internal_type(true);
-      bool is_class_tensor_type = py::cast<bool>(ast->CallParserObjMethod(PYTHON_PARSE_IS_CLASS_TENSOR_TYPE, py_obj));
-      if (is_class_tensor_type) {
-        resolved_node->set_user_data<bool>(kClassTensorType, std::make_shared<bool>(true));
-      }
+      resolved_node->set_user_data<py::object>(kClassTensorObject, std::make_shared<py::object>(py_obj));
     }
   }
 
@@ -537,15 +544,15 @@ std::string GetVariableDefinedLocation(const FunctionBlock *block, const std::st
   std::vector<FunctionBlock *> todo_list = {};
   (void)std::copy(block->prev_blocks().cbegin(), block->prev_blocks().cend(), std::back_inserter(todo_list));
   while (!todo_list.empty()) {
-    auto cur_block = todo_list.back();
-    todo_list.pop_back();
+    auto cur_block = todo_list.front();
+    (void)todo_list.erase(todo_list.begin());
     if (visited.find(cur_block) != visited.cend()) {
       continue;
     }
     (void)visited.insert(cur_block);
     (void)std::copy(cur_block->prev_blocks().cbegin(), cur_block->prev_blocks().cend(), std::back_inserter(todo_list));
     auto node = cur_block->ReadLocalVariable(var);
-    if (node != nullptr && !node->isa<Parameter>()) {
+    if (node != nullptr) {
       const auto &debug_info = trace::GetSourceCodeDebugInfo(node->debug_info());
       const auto &location = debug_info->location();
       return location->ToString(kSourceSectionTipNextLineHere, start_line);
@@ -693,8 +700,8 @@ CNodePtr FunctionBlock::ForceToCondNode(const AnfNodePtr &cond, bool is_while_co
 
 // Perform a jump from this block to target block
 void FunctionBlock::Jump(const FunctionBlockPtr &target_block, const std::vector<AnfNodePtr> &args) {
-  MS_LOG(DEBUG) << "Jump from block: " << ToString() << " to block: " << target_block->ToString();
   MS_EXCEPTION_IF_NULL(target_block);
+  MS_LOG(DEBUG) << "Jump from block: " << ToString() << " to block: " << target_block->ToString();
   if (is_dead_block_) {
     MS_LOG(DEBUG) << "Dead code block should not jump to other block! block: " << ToString();
     return;
@@ -828,7 +835,7 @@ void FunctionBlock::AttachIsolatedNodesBeforeReturn() {
   auto return_node = func_graph_->get_return();
   if (return_node != nullptr) {
     const size_t return_input_size = 2;
-    if (return_node->inputs().size() < return_input_size) {
+    if (return_node->size() < return_input_size) {
       MS_LOG(INTERNAL_EXCEPTION) << "Length of inputs of output node is less than 2";
     }
     old_output = return_node->input(1);

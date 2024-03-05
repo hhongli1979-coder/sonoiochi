@@ -15,7 +15,7 @@
  */
 #include "ms_kernel/reduce_sum.h"
 #include <vector>
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -285,5 +285,5 @@ uint32_t ReduceSumCpuKernel::ReduceSumParseAxes(std::vector<int64_t> &input_shap
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kReduceSum, ReduceSumCpuKernel);
+REGISTER_MS_CPU_KERNEL(kReduceSum, ReduceSumCpuKernel);
 }  // namespace aicpu

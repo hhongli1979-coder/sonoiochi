@@ -56,14 +56,15 @@ void UpdateRecomputeScope(const FuncGraphPtr &fg, const py::object &obj) {
 void GraphDropout(const FuncGraphPtr &fg) {
   auto nodes = fg->TopoSort(fg->get_return());
   std::unordered_map<AnfNodePtr, bool> node_map;
-  auto order_list = fg->order_list();
   for (auto &node : nodes) {
     if (node->isa<CNode>()) {
       node_map[node] = true;
     }
   }
-  for (auto &node : order_list) {
-    if (node->isa<CNode>() && node != fg->get_return() && node_map.find(node) == node_map.end()) {
+  const auto &order_list = fg->order_list();
+  for (auto &weak_node : order_list) {
+    const auto &node = weak_node.lock();
+    if (node != nullptr && node->isa<CNode>() && node != fg->get_return() && node_map.find(node) == node_map.end()) {
       fg->DropNode(node);
     }
   }
@@ -317,14 +318,21 @@ py::object PackExpander::ConvertAbstractToParameter(const AbstractBasePtr &abs) 
 
 py::object PackExpander::Emit(const py::object &prim, const py::args &inputs) const {
   MS_EXCEPTION_IF_NULL(graphs_.top());
+  PrimitivePtr new_prim = nullptr;
   auto prim_py = std::make_shared<PrimitivePy>(prim);
+  if (mindspore::ops::IsPrimitiveFunction(prim_py->name())) {
+    // If it is a PrimFunc, there is no need to generate PrimitivePy to avoid performing atts conversion to inputs.
+    new_prim = std::make_shared<Primitive>(*prim_py);
+  } else {
+    new_prim = prim_py;
+  }
   AnfNodePtrList cnode_inputs;
   for (size_t i = 0; i < inputs.size(); ++i) {
     auto node = ConvertInput(inputs[i]);
     MS_EXCEPTION_IF_NULL(node);
     (void)cnode_inputs.emplace_back(node);
   }
-  auto cnode = EmitCNode(prim_py, cnode_inputs);
+  auto cnode = EmitCNode(new_prim, cnode_inputs);
   return ConvertCNodeToPython(cnode);
 }
 

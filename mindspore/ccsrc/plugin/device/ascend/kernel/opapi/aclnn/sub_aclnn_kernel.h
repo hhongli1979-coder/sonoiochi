@@ -33,6 +33,8 @@ class SubAscend : public AclnnKernelMod {
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
 
  private:
+  DEFINE_GET_WORKSPACE_FOR_RESIZE()
+
   ScalarPtr one_ = nullptr;
 };
 }  // namespace kernel

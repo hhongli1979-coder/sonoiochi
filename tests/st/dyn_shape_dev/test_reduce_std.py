@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -24,7 +24,7 @@ ms.context.set_context(ascend_config={"precision_mode": "force_fp32"})
 
 @test_utils.run_with_cell
 def reduce_std_forward_func(x):
-    return ops.auto_generate.reduce_std(x, axis=0, unbiased=True, keep_dims=True)
+    return ops.ReduceStd(axis=0, unbiased=True, keep_dims=True)(x)
 
 
 @test_utils.run_with_cell
@@ -32,12 +32,12 @@ def reduce_std_backward_func(x):
     return ops.grad(reduce_std_forward_func, (0,))(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_reduce_std(mode):
     """
     Feature: Ops.
@@ -59,13 +59,13 @@ def test_reduce_std(mode):
     assert np.allclose(grad.asnumpy(), expect_grad, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_reduce_std_vmap(mode):
     """
     Feature: test vmap function.

@@ -23,6 +23,7 @@
 #include <memory>
 #include <map>
 #include <set>
+#include <unordered_set>
 #include <vector>
 #include <string>
 #include <utility>
@@ -39,10 +40,8 @@
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/op_adapter.h"
 #include "graph/operator_reg.h"
-#include "external/ge/ge_api.h"
-#include "graph/utils/op_desc_utils.h"
-#include "graph/utils/tensor_utils.h"
-#include "ops/hcom_ops.h"
+#include "ge/ge_api.h"
+#include "op_proto/inc/hcom_ops.h"
 
 namespace mindspore {
 namespace transform {
@@ -91,11 +90,14 @@ class GeOpConvertor {
 
 DfGraphPtr GenExampleGraph(const std::string &name);
 
+using SetDynRefDataFunc = std::function<ShapeVector(const AnfNodePtr &, const ShapeVector &)>;
+
 class DfGraphConvertor {
  public:
   explicit DfGraphConvertor(const AnfGraphPtr &anf_graph, const std::string &phase_prefix,
                             RefModeFlag ref_mode_type = RefModeFlag::kRefModeEnv,
-                            const std::vector<std::string> &extra_variables_names = {})
+                            const std::vector<std::string> &extra_variables_names = {},
+                            SetDynRefDataFunc dyn_ref_data_func = nullptr)
       : anf_graph_(anf_graph), extra_variables_names_(extra_variables_names), phase_prefix_(phase_prefix) {
     MS_EXCEPTION_IF_NULL(anf_graph);
     if (ref_mode_type == RefModeFlag::kRefModeEnv) {
@@ -105,6 +107,7 @@ class DfGraphConvertor {
       ref_mode_ = (ref_mode_type != RefModeFlag::kRefModeNone);
       ref_mode_type_ = ref_mode_type;
     }
+    dyn_ref_data_func_ = dyn_ref_data_func;
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     bool enable_ge = context->backend_policy() == "ge";
@@ -234,8 +237,6 @@ class DfGraphConvertor {
   void ConvertSpaceBatchNd(const FuncGraphPtr anf_graph) const;
   AnfNodePtr CreateCast(const AnfNodePtr &input, const TypePtr &dst_type) const;
   void ConvertReshape(const CNodePtr &node);
-  void ConvertPrint(const CNodePtr &node);
-  void ConvertLoad(const CNodePtr &node);
   void ConvertHcomFusionId(const CNodePtr &node);
   void ConvertHcclNode(const CNodePtr &node);
   void ConvertAllToAllv(const CNodePtr &node);
@@ -263,6 +264,9 @@ class DfGraphConvertor {
   void SetGraphInputs(std::vector<Operator> *inputs);
   void SetGraphInputs(std::vector<Operator> *inputs, std::vector<OperatorPtr> *input_datas);
   void TransformConstOp(const CNodePtr &node, const AnfNodePtr &pred);
+  void ProcessInputData(std::vector<Operator> *init_input,
+                        std::unordered_set<std::string> *infer_need_update_parameter_names, const OperatorPtr &param_op,
+                        const string &name, const std::shared_ptr<GeTensorDesc> &desc);
   AnfNodePtr GetRealInputNode(const CNodePtr &node, const AnfNodePtr &input);
 
   void ConvertWhileNode(const CNodePtr &node);
@@ -315,6 +319,7 @@ class DfGraphConvertor {
   std::shared_ptr<std::vector<DfGraph>> BuildBranchGraphs(const CNodePtr &cnode);
   void BuildInitDataGraph(const std::string &name);
   bool IsConstantOp(const OperatorPtr &op) const;
+  void JudgeParamTransType(const bool &node_will_update, bool *as_ref_data, bool *as_constant) const;
 
   std::shared_ptr<AnfGraph> anf_graph_{nullptr};
   FuncGraphManagerPtr graph_manager_{nullptr};
@@ -322,6 +327,8 @@ class DfGraphConvertor {
   bool ref_mode_ = false;
   std::vector<std::string> extra_variables_names_;
   std::vector<std::string> ref_data_names_;
+  std::set<std::string> unsupported_ops_names_;
+  SetDynRefDataFunc dyn_ref_data_func_ = nullptr;
 
   std::shared_ptr<DfGraph> df_graph_{nullptr};
   std::shared_ptr<DfGraph> init_graph_{nullptr};
@@ -385,7 +392,7 @@ class DfGraphConvertor {
   bool is_kernel_graph_ = false;
 
   std::string phase_prefix_;
-  void AddInputInDataSink(vector<Operator> *inputs);
+  void AddInputInDataSink(std::vector<Operator> *inputs);
 };
 }  // namespace transform
 }  // namespace mindspore

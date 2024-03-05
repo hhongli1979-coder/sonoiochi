@@ -50,6 +50,8 @@ enum ParseStatusCode : int64_t {
   PARSE_FAILURE = 0xFF
 };
 
+constexpr char kStandardMethodModelName[] = "mindspore._extends.parse.standard_method";
+
 // Max loop count of for statement, when loop count is less then this value, the for loop will be unrolled, otherwise it
 // will be sunk(i.e. not unrolled)
 // NOTE: Since when the for loop was unrolled, it depends backend operators `tuple_getitem` and `scalar_add` which were
@@ -240,6 +242,7 @@ class Parser {
 
   std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> GetRealKeysValues(const FunctionBlockPtr &block,
                                                                                 const py::object &node);
+  std::pair<AnfNodePtr, AnfNodePtr> GetRealKeysValuesFromName(const FunctionBlockPtr &block, const py::object &node);
   // Process DictComp expression.
   AnfNodePtr ParseDictComp(const FunctionBlockPtr &block, const py::object &node);
   FunctionBlockPtr ParseDictCompIter(const FunctionBlockPtr &block, const py::object &node,

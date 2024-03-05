@@ -48,6 +48,10 @@ void ExitActor::Init() {
 
 void ExitActor::FetchInput(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  auto counter = callback_counter();
+  MS_EXCEPTION_IF_NULL(counter);
+  counter->Wait();
+  WaitRuntimePipelineFinish();
   ControlActor::FetchInput(context);
 
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
@@ -197,7 +201,7 @@ void ExitActor::MergeDynamiclenDeviceAddress(OpContext<DeviceTensor> *const cont
     if (real_indexes[i].second) {
       std::vector<DeviceTensor *> addr_list;
       for (size_t index : indexes) {
-        if (index > input_device_tensors_.size()) {
+        if (index >= input_device_tensors_.size()) {
           std::string error_info = "Invalid real index:" + std::to_string(index) + " for index:" + std::to_string(i) +
                                    " total size:" + std::to_string(input_device_tensors_.size()) +
                                    " for actor:" + GetAID().Name();
@@ -313,7 +317,7 @@ void ExitActor::CopyDeviceAddress(OpContext<DeviceTensor> *const context) {
     new_device_tensor->ResetRefCount();
 
     // If the address ptr can't be changed, then alloc the new device memory and copy the data.
-    if (input_device_tensor->is_ptr_persisted()) {
+    if (IsOutputAddressPersisted(input_device_tensor, node_with_index)) {
       device::DynamicMemAllocatorDebugInfo::SetDebugInfo(GetAID().Name(), device::AllocatorType::kOther);
       if (!device_context->device_res_manager_->AllocateMemory(new_device_tensor.get())) {
         SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(GraphExecutionStrategy::kPipeline, *context, *device_context,

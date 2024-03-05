@@ -566,9 +566,7 @@ void AttachPyObjToAbs(const AbstractBasePtr &abs, const py::object &obj, bool cr
   if (!abs->isa<abstract::AbstractSequence>() && !abs->isa<abstract::AbstractDictionary>()) {
     return;
   }
-  constexpr auto cell_list_attr = "__cell_as_list__";
-  constexpr auto cell_dict_attr = "__cell_as_dict__";
-  if (py::hasattr(obj, cell_list_attr) || py::hasattr(obj, cell_dict_attr)) {
+  if (py::hasattr(obj, PYTHON_CELL_AS_LIST) || py::hasattr(obj, PYTHON_CELL_AS_DICT)) {
     // CellList and CellDict do not support inplace operations, do not need to attach python object.
     return;
   }
@@ -702,7 +700,7 @@ AnfNodePtr ConvertCNodeToPyExecuteForPrim(const CNodePtr &cnode, const string &n
   MS_EXCEPTION_IF_NULL(fg);
   std::string script = name + "(";
   std::string internal_arg;
-  size_t arg_nums = cnode->inputs().size() - 1;
+  size_t arg_nums = cnode->size() - 1;
   std::vector<AnfNodePtr> keys_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
   std::vector<AnfNodePtr> values_tuple_node_inputs{NewValueNode(prim::kPrimMakeTuple)};
   for (size_t index = 1; index < arg_nums; ++index) {
@@ -830,11 +828,27 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
     script_buffer << "__import__('mindspore').ops.composite.multitype_ops." << name << "(";
   }
   for (size_t i = 0; i < node_inputs_size; i++) {
-    std::stringstream input_key;
-    input_key << "__input_key_" << i << "__";
-    (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
-    (void)key_value_list.emplace_back(node_inputs[i]);
-    script_buffer << input_key.str();
+    if (types[i]->isa<Slice>()) {
+      (void)key_value_names_list.emplace_back(NewValueNode("__start__"));
+      (void)key_value_names_list.emplace_back(NewValueNode("__stop__"));
+      (void)key_value_names_list.emplace_back(NewValueNode("__step__"));
+      auto start_node =
+        func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), node_inputs[i], NewValueNode("start")});
+      auto end_node =
+        func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), node_inputs[i], NewValueNode("stop")});
+      auto step_node =
+        func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), node_inputs[i], NewValueNode("step")});
+      (void)key_value_list.emplace_back(start_node);
+      (void)key_value_list.emplace_back(end_node);
+      (void)key_value_list.emplace_back(step_node);
+      script_buffer << "slice(__start__,__stop__,__step__)";
+    } else {
+      std::stringstream input_key;
+      input_key << "__input_key_" << i << "__";
+      (void)key_value_names_list.push_back(NewValueNode(input_key.str()));
+      (void)key_value_list.emplace_back(node_inputs[i]);
+      script_buffer << input_key.str();
+    }
     if (i != node_inputs_size) {
       script_buffer << ",";
     }
@@ -917,9 +931,9 @@ std::string GetTupleOrListString(const AbstractBasePtr &arg, const AnfNodePtr &i
     for (size_t index = 0; index < arg_tuple_elements.size(); ++index) {
       auto &element = arg_tuple_elements[index];
       const auto &inputs = cnode->inputs();
-      if (arg_tuple_elements.size() >= cnode->inputs().size()) {
+      if (arg_tuple_elements.size() >= cnode->size()) {
         MS_LOG(EXCEPTION) << "Size of cnode should be greater than arg_tuple_elements, "
-                          << "but got cnode size: " << cnode->inputs().size()
+                          << "but got cnode size: " << cnode->size()
                           << " arg_tuple_elements size: " << arg_tuple_elements.size();
       }
       auto inputs_in_tuple = inputs[index + 1];

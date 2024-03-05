@@ -35,6 +35,8 @@ class MMAclnnKernelMod : public AclnnKernelMod {
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
 
  private:
+  DEFINE_GET_WORKSPACE_FOR_RESIZE()
+
   std::pair<KernelTensor *, bool> input_a_;
   std::pair<KernelTensor *, bool> input_b_;
 };

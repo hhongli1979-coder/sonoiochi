@@ -17,7 +17,7 @@
 #include <functional>
 #include <map>
 
-#include "cpu_ops_kernel.h"
+#include "inc/ms_cpu_kernel.h"
 
 namespace aicpu {
 class UniqueConsecutiveCpuKernel : public CpuKernel {

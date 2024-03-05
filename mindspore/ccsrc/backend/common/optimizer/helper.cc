@@ -220,7 +220,6 @@ void CreateMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNod
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(outputs);
   auto type_ptr = node->Type();
-  auto shape_ptr = node->Shape();
   for (size_t i = 0; i < output_num; i++) {
     int64_t temp = SizeToLong(i);
     auto idx = NewValueNode(temp);
@@ -231,8 +230,7 @@ void CreateMultipleOutputsOfAnfNode(const FuncGraphPtr &func_graph, const AnfNod
     auto tuple_getitem = func_graph->NewCNode({NewValueNode(prim::kPrimTupleGetItem), node, idx});
     MS_EXCEPTION_IF_NULL(tuple_getitem);
     common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(type_ptr, i)},
-                                                {common::AnfAlgo::GetOutputInferShape(node, shape_ptr, i)},
-                                                tuple_getitem.get());
+                                                {common::AnfAlgo::GetOutputInferShape(node, i)}, tuple_getitem.get());
     (*outputs).push_back(tuple_getitem);
   }
 }
@@ -489,7 +487,7 @@ void RemoveNopNode(session::KernelGraph *const graph) {
       std::vector<AnfNodePtr> new_inputs;
       new_inputs.push_back(cnode->input(0));
       bool need_update = false;
-      for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+      for (size_t i = 1; i < cnode->size(); ++i) {
         auto input = cnode->input(i);
         MS_EXCEPTION_IF_NULL(input);
         auto cinput = input->cast<CNodePtr>();
@@ -498,7 +496,7 @@ void RemoveNopNode(session::KernelGraph *const graph) {
           continue;
         }
         constexpr auto kInputSize = 2;
-        if (cinput->inputs().size() == kInputSize) {
+        if (cinput->size() == kInputSize) {
           new_inputs.push_back(cinput->input(1));
           need_update = true;
           changed = true;
@@ -687,13 +685,14 @@ ValueNodePtr CreateShapeValueNode(const FuncGraphPtr &func_graph, const std::vec
   return shape_value_node;
 }
 
-CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, const CNodePtr &node, const bool is_input) {
+CNodePtr AddCastNode(const FuncGraphPtr &func_graph, const TypeId dst_type, const CNodePtr &node, const bool is_input,
+                     const size_t input_index) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(node);
   std::vector<AnfNodePtr> new_cast_inputs = {NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name()))};
   BaseShapePtr shape;
   if (is_input) {
-    auto node_input = common::AnfAlgo::GetInputNode(node, 0);
+    auto node_input = common::AnfAlgo::GetInputNode(node, input_index);
     (void)new_cast_inputs.emplace_back(node_input);
     shape = AnfAlgo::GetOutputDetailShape(node_input, 0);
   } else {
@@ -1452,7 +1451,7 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
   std::vector<AnfNodePtr> plant_inputs;
   std::vector<int64_t> dyn_input_sizes;
   plant_inputs.push_back(common::AnfAlgo::GetCNodePrimitiveNode(cnode_ptr));
-  size_t input_num = cnode_ptr->inputs().size() - 1;
+  size_t input_num = cnode_ptr->size() - 1;
   for (size_t i = 0; i < input_num; ++i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode_ptr, i);
     MS_EXCEPTION_IF_NULL(input_node);
@@ -1497,8 +1496,13 @@ AnfNodePtr ConvertMakeTupleInputToPlantInputs(const FuncGraphPtr &graph, const C
 
 void InferOp(const CNodePtr &node, void *args) { dynamic_shape::InferOp(node, args); }
 
-void SetCppInferPyHanbdler(const InfPyHandler &infer_handler) {
-  dynamic_shape::set_cpp_infer_py_handler(infer_handler);
+LaunchHandler launch_py_handler{nullptr};
+void set_launch_handler(const LaunchHandler &handler) { launch_py_handler = handler; }
+
+abstract::AbstractBasePtr LaunchPy(const PrimitivePtr &primitive,
+                                   const std::vector<abstract::AbstractBase *> &args_abs_list) {
+  MS_EXCEPTION_IF_NULL(launch_py_handler);
+  return launch_py_handler(primitive, args_abs_list);
 }
 
 AbstractBasePtr InferAbstract(const PrimitivePtr &primitive, const std::vector<AnfNodePtr> &input_list) {
@@ -1539,6 +1543,15 @@ AnfNodePtr CreateValueNodeWithKernelInfo(const FuncGraphPtr &graph, const ValueP
     builder.SetOutputsFormat({kOpFormat_DEFAULT});
     MS_EXCEPTION_IF_NULL(value->type());
     auto type_id = value->type()->type_id();
+    if (value->isa<ValueSequence>()) {
+      auto value_sequence = value->cast<ValueSequencePtr>()->value();
+      if (value_sequence.empty()) {
+        type_id = kNumberTypeInt64;
+      } else {
+        MS_EXCEPTION_IF_NULL(value_sequence[0]->type());
+        type_id = value_sequence[0]->type()->type_id();
+      }
+    }
     builder.SetOutputsDeviceType({type_id});
     auto object_type = kernel::TypeIdToKernelObjectType(AnfAlgo::GetAbstractObjectType(value_abs));
     builder.SetOutputsKernelObjectType({object_type});

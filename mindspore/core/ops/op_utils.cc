@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -43,6 +43,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
+#include "ir/func_graph.h"
 
 namespace mindspore {
 namespace ops {
@@ -84,7 +85,8 @@ std::vector<int64_t> CalBroadCastShape(const std::vector<int64_t> &x_shape, cons
                                << std::to_string(x_length + i) << "] or " << y_shape_name << "["
                                << std::to_string(y_length + i)
                                << "] must be 1 or -1 when they are not the same, but got " << x_shape_name << " = "
-                               << x_shape << " and " << y_shape_name << " = " << y_shape;
+                               << tensor::ShapeToString(x_shape) << " and " << y_shape_name << " = "
+                               << tensor::ShapeToString(y_shape);
     }
   }
   return broadcast_shape;
@@ -109,7 +111,30 @@ abstract::ShapePtr BroadCastInferShape(const std::string &op_name, const std::ve
 
 BaseShapePtr EltwiseGradInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(input_args[0]);
-  MS_EXCEPTION_IF_NULL(input_args[0]->GetShape());
+  MS_EXCEPTION_IF_NULL(input_args[1]);
+  auto prim_name = primitive->name();
+  auto x = CheckAndConvertUtils::CheckArgsType(prim_name, input_args, 0, kObjectTypeTensorType);
+  auto dout = CheckAndConvertUtils::CheckArgsType(prim_name, input_args, 1, kObjectTypeTensorType);
+  auto x_shape_ptr = x->GetShape();
+  auto dout_shape_ptr = dout->GetShape();
+  MS_EXCEPTION_IF_NULL(x_shape_ptr);
+  MS_EXCEPTION_IF_NULL(dout_shape_ptr);
+  auto x_shape = x_shape_ptr->GetShapeVector();
+  auto dout_shape = dout_shape_ptr->GetShapeVector();
+  if (IsDynamicRank(x_shape) || IsDynamicRank(dout_shape)) {
+    return input_args[1]->GetShape()->Clone();
+  } else if (x_shape.size() != dout_shape.size()) {
+    MS_EXCEPTION(ValueError) << "Rank of x(" << x_shape.size() << ") and dout(" << dout_shape.size()
+                             << ") not equal, primitive name: " << prim_name << ".";
+  }
+
+  for (size_t i = 0; i < x_shape.size(); i++) {
+    if (x_shape[i] != abstract::Shape::kShapeDimAny && dout_shape[i] != abstract::Shape::kShapeDimAny &&
+        x_shape[i] != dout_shape[i]) {
+      MS_EXCEPTION(ValueError) << "The " << i << "th dim of x(" << x_shape[i] << ") and dout(" << dout_shape[i]
+                               << ") not equal, primitive name: " << prim_name << ".";
+    }
+  }
   return input_args[0]->GetShape()->Clone();
 }
 
@@ -279,6 +304,7 @@ bool CheckAndGetAxisValue(const std::vector<abstract::AbstractBasePtr> &input_ar
     auto value_opt = GetArrayValue<int64_t>(input_args[kInputIndex1]);
     auto value_array = value_opt.value();
     *axis_value = value_array.ToVector();
+    return !value_opt.has_value();
   }
   if (input_args[kInputIndex1]->isa<abstract::AbstractScalar>()) {
     is_dynamic = CheckAndGetAxisValueFromScalar(input_value, op_name, axis_value, axis_shape_v);
@@ -587,16 +613,12 @@ template <typename T>
 AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  const int64_t input_len = 1;
   constexpr size_t input_0_index = 0;
-  (void)CheckAndConvertUtils::CheckInteger("input number", SizeToLong(input_args.size()), kEqual, input_len, prim_name);
 
-  auto shape_ptr = CheckAndConvertUtils::GetTensorInputShape(prim_name, input_args, 0);
-  MS_EXCEPTION_IF_NULL(shape_ptr);
-  auto x_shape = shape_ptr->shape();
-  if (x_shape.size() != 1) {
-    MS_EXCEPTION(ValueError) << "For Primitive[" << prim_name << "], the input shape size must be 1, but got "
-                             << x_shape << ".";
+  auto x_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
+  if (x_shape.size() > 1) {
+    MS_EXCEPTION(ValueError) << "For Primitive[" << prim_name << "], the input must be a 1-D Tensor, but got Tensor "
+                             << "with shape: " << x_shape << ".";
   }
 
   auto x_type = input_args[input_0_index]->GetType();
@@ -615,8 +637,11 @@ AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::
     abs->CheckAndConvertToDynamicLenSequence();
     return abs;
   }
-  for (int64_t i = 0; i < x_shape[0]; i++) {
-    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
+
+  if (!x_shape.empty()) {
+    for (int64_t i = 0; i < x_shape[0]; i++) {
+      abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
+    }
   }
   auto abs = std::make_shared<T>(abs_list);
   return abs;
@@ -837,6 +862,19 @@ size_t GetInputIndexByName(const std::string &op_name, const std::string &input_
   return SIZE_MAX;
 }
 
+std::string GetInputNameByIndex(const std::string &op_name, size_t index) {
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+  if (op_def == nullptr) {
+    return "";
+  }
+  if (index >= op_def->args_.size()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Get input name by index out of range, index: " << index
+                               << ", size: " << op_def->args_.size() << ", op name: " << op_name;
+  }
+  auto input = op_def->args_[index];
+  return input.arg_name_;
+}
+
 size_t GetOpInputsNum(const std::string &op_name) {
   mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
   if (op_def == nullptr) {
@@ -844,6 +882,49 @@ size_t GetOpInputsNum(const std::string &op_name) {
     return SIZE_MAX;
   }
   return op_def->indexes_.size();
+}
+
+// This is used to convert arg with 'prim_init' of cnode convert to attr of primitive.
+// CNode in new mindir can be converted to old mindir by this function.
+// For example, {PrimAvgPool, x, kernel_size, strides, pad_mode, data_format} =>
+//              {PrimAvgPool, x}
+CNodePtr ConvertArgsToAttr(const CNodePtr &cnode) {
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  auto op_def = mindspore::ops::GetOpDef(prim_name);
+  if (op_def == nullptr) {
+    MS_LOG(DEBUG) << "Prim:" << prim->ToString()
+                  << "is not a primitive defined in yaml, cannot convert args to attr, cnode:" << cnode->DebugString();
+    return nullptr;
+  }
+  std::vector<AnfNodePtr> new_node_inputs = {cnode->input(0)};
+  for (size_t arg_index = 0; arg_index < op_def->args_.size(); ++arg_index) {
+    auto arg = op_def->args_[arg_index];
+    if (!arg.as_init_arg_) {
+      // origin is input , put the node input into new node inputs vector
+      (void)new_node_inputs.emplace_back(cnode->input(arg_index + 1));
+      continue;
+    }
+
+    auto arg_input_node = cnode->input(arg_index + 1);
+    if (!arg_input_node->isa<ValueNode>()) {
+      // arg is not ValueNode, Network has dynamic args, not support
+      MS_LOG(INTERNAL_EXCEPTION) << "Node " << cnode->DebugString() << " with arg " << arg_input_node->DebugString()
+                                 << " is dynamic, not supported now.";
+      continue;
+    }
+    auto arg_value_node = arg_input_node->cast<ValueNodePtr>();
+    auto arg_value = arg_value_node->value();
+    prim->AddAttr(arg.arg_name_, arg_value);
+  }
+
+  auto func_graph = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto new_node = func_graph->NewCNode(new_node_inputs);
+  new_node->set_abstract(cnode->abstract());
+  new_node->set_fullname_with_scope(cnode->fullname_with_scope());
+  return new_node;
 }
 
 template <typename T>

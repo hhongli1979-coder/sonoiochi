@@ -17,7 +17,7 @@
 #include "fractional_avg_pool.h"
 
 #include "Eigen/Dense"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -290,5 +290,5 @@ uint32_t FractionalAvgPoolCpuKernel::Compute(CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kFractionalAvgPool, FractionalAvgPoolCpuKernel);
+REGISTER_MS_CPU_KERNEL(kFractionalAvgPool, FractionalAvgPoolCpuKernel);
 }  // namespace aicpu

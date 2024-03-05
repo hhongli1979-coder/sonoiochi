@@ -17,12 +17,12 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops, Tensor
-import test_utils
+from tests.st.utils import test_utils
 
 
 @test_utils.run_with_cell
 def floor_mod_forward_func(x, y):
-    return ops.auto_generate.floor_mod(x, y)
+    return ops.floor_mod(x, y)
 
 
 @test_utils.run_with_cell
@@ -30,13 +30,13 @@ def floor_mod_backward_func(x, y):
     return ops.grad(floor_mod_forward_func, (0,))(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_floor_mod_forward(mode):
     """
     Feature: Ops.
@@ -51,13 +51,13 @@ def test_floor_mod_forward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_floor_mod_backward(mode):
     """
     Feature: Auto grad.
@@ -72,13 +72,13 @@ def test_floor_mod_backward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_floor_mod_vmap(mode):
     """
     Feature: test vmap function.

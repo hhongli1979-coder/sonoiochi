@@ -14,7 +14,7 @@
 # ============================================================================
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -22,21 +22,21 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def sqrt_grad_forward_func(dy, x):
-    return ops.auto_generate.sqrt_grad(dy, x)
+    return ops.auto_generate.SqrtGrad()(dy, x)
 
 
 @test_utils.run_with_cell
 def sqrt_grad_dyn_shape_func(dy, x):
-    return ops.auto_generate.sqrt_grad(dy, x)
+    return ops.auto_generate.SqrtGrad()(dy, x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_sqrt_grad_forward(mode):
     """
     Feature: Ops.
@@ -52,13 +52,13 @@ def test_sqrt_grad_forward(mode):
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_sqrt_grad_vmap(mode):
     """
     Feature: test vmap function.
@@ -77,7 +77,7 @@ def test_sqrt_grad_vmap(mode):
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -109,7 +109,7 @@ def test_sqrt_grad_dynamic(mode):
     assert np.allclose(output1.asnumpy(), expect_out1, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

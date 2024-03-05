@@ -38,7 +38,7 @@ bool IsDynamicShapeInput(const CNodePtr &node, const AnfNodePtr &input);
 // split tensor only for first input
 static const std::set<std::string> SPLIT_TENSOR_ONLY_FOR_FIRST_INPUT_OPS = {PAD_V3};
 // the input is tuple or list
-static const std::set<std::string> INPUT_IS_TUPLE_OR_LIST_OPS = {CONCAT, STACK, ADDN};
+static const std::set<std::string> INPUT_IS_TUPLE_OR_LIST_OPS = {CONCAT, STACK, ADDN, INCRE_FLASH_ATTENTION};
 
 const int64_t TWO_INPUT_SIZE = 2;
 
@@ -55,8 +55,9 @@ struct CommInfo {
   std::string world_group;
   std::string communication_backend;
 };
-const std::set<std::string> COMMUNICATION_OPS = {ALL_REDUCE, ALL_GATHER,       ALL_TO_ALL,         REDUCE_SCATTER,
-                                                 BROADCAST,  NEIGHBOREXCHANGE, NEIGHBOREXCHANGEV2, SYNC_BATCH_NORM};
+const std::set<std::string> COMMUNICATION_OPS = {
+  ALL_REDUCE,       ALL_GATHER,         ALL_TO_ALL,      REDUCE_SCATTER,     BROADCAST,
+  NEIGHBOREXCHANGE, NEIGHBOREXCHANGEV2, SYNC_BATCH_NORM, COLLECTIVE_SCATTER, COLLECTIVE_GATHER};
 // common method
 CommInfo GetCommInfo();
 ShapeVector ToFullShape(const ShapeVector &input_shape, size_t index);
@@ -102,7 +103,7 @@ bool HasBackward(const FuncGraphPtr &root);
 void SetCommunicationOpGroupLabel(std::vector<AnfNodePtr> new_node_input);
 void SetStridedSliceSplitStrategy(const std::vector<AnfNodePtr> &all_nodes);
 AnfNodePtr CreateFP16Cast(const CNodePtr &node, const AnfNodePtr &pre_node, const TypePtr &compute_node_type);
-TypePtr FindChildCastWithFP32ToFP16(const CNodePtr &cnode_ptr, const NodeUsersMap &node_users_map);
+TypePtr FindChildCastWithFP32ToFP16(const std::pair<AnfNodePtr, int> &res, const NodeUsersMap &node_users_map);
 void LabelGenMaskMicro(const FuncGraphPtr &root);
 void AddNodeFusionInfo(const CNodePtr &node, const CNodePtr &comm_node, const std::string &backward_comm_name,
                        int32_t fusion_id);
@@ -142,12 +143,25 @@ Shape mirror_group_list(const TensorLayoutPtr &layout);
 // Transfer number to serial number string
 std::string GetSerialNumberString(size_t number);
 bool IsIgnoreSplitTensor(const CNodePtr &node, int64_t index);
+bool MergeConcatSlice(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager);
 void UpdateMicroBatchInterleavedStatus(const std::vector<AnfNodePtr> &all_nodes);
 inline bool IsMakeSequence(const AnfNodePtr &node) {
   return AnfNodeIsPrimitive(node, MAKE_TUPLE) || AnfNodeIsPrimitive(node, MAKE_LIST);
 }
 inline bool IsValueSequence(const AnfNodePtr &node) {
   return IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node);
+}
+bool IsCellReuseForwardGraph(const FuncGraphPtr &graph);
+FuncGraphPtr GetCellReuseBackwardGraph(const FuncGraphPtr &forward_graph);
+bool IsCommunicationOp(const PrimitivePtr &prim);
+
+inline void SetReserved(const FuncGraphPtr &root) {
+  // Keep all func graph for parallel before save result.
+  root->set_reserved(true);
+  for (auto &fg : root->func_graphs_used_total()) {
+    MS_EXCEPTION_IF_NULL(fg);
+    fg->set_reserved(true);
+  }
 }
 }  // namespace parallel
 }  // namespace mindspore

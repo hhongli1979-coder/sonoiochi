@@ -110,6 +110,7 @@ class ScalarSummary(Primitive):
 
         self.add_prim_attr("side_effect_io", True)
         self.add_prim_attr("channel_name", "ms_scalar_summary")
+        self.add_prim_attr("dyn_input_sizes", [-1, 1])
 
     def __call__(self, *args):
         _cache_summary_data(self.name, args[0], args[1])
@@ -160,6 +161,7 @@ class ImageSummary(PrimitiveWithInfer):
 
         self.add_prim_attr("side_effect_io", True)
         self.add_prim_attr("channel_name", "ms_image_summary")
+        self.add_prim_attr("dyn_input_sizes", [-1, 1])
 
     def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
@@ -243,10 +245,10 @@ class TensorDump(Primitive):
 
     .. warning::
         - If a large amount of data is stored within a short period, it may lead to memory overflow on the device side.
-            Consider slicing the data to reduce the data scale.
+          Consider slicing the data to reduce the data scale.
         - Since data saving is processed asynchronously, when the amount of data is too large or the main process exits
-            too quickly, data loss may occur. You need to actively control the destruction time of the main process,
-            such as using sleep.
+          too quickly, data loss may occur. You need to actively control the destruction time of the main process,
+          such as using sleep.
 
     Inputs:
         - **file** (str) - The path of the file to be saved.
@@ -369,6 +371,7 @@ class HistogramSummary(PrimitiveWithInfer):
 
         self.add_prim_attr("side_effect_io", True)
         self.add_prim_attr("channel_name", "ms_histogram_summary")
+        self.add_prim_attr("dyn_input_sizes", [-1, 1])
 
     def __infer__(self, name, value):
         _check_summary_param(name, value, self.__class__.__name__)
@@ -561,7 +564,7 @@ class Print(Primitive):
 
     Examples:
         >>> import numpy as np
-        >>> from mindspore import Tensor, nn
+        >>> from mindspore import Tensor, nn, ops
         >>> class PrintDemo(nn.Cell):
         ...     def __init__(self):
         ...         super(PrintDemo, self).__init__()

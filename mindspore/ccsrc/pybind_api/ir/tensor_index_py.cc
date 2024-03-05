@@ -1242,8 +1242,8 @@ std::pair<ValuePtr, bool> GetStubTensorValue(const py::handle &obj) {
   return std::make_pair(stub, is_pack_node);
 }
 
-std::pair<ValuePtr, bool> SqueezeRDataValue(TensorPtr tensor, const py::handle &py_value, ValuePtr rdata_value,
-                                            bool is_pack_node) {
+std::pair<ValuePtr, bool> SqueezeRDataValue(const TensorPtr &tensor, const py::handle &py_value,
+                                            const ValuePtr &rdata_value, bool is_pack_node) {
   auto rdata_shape = tensor->shape();
   if (rdata_shape.size() >= 1 && (rdata_shape.at(0) > 1 || rdata_shape.size() > 1)) {
     MS_EXCEPTION(ValueError)
@@ -1252,7 +1252,10 @@ std::pair<ValuePtr, bool> SqueezeRDataValue(TensorPtr tensor, const py::handle &
   } else if (rdata_shape.size() == 1 && rdata_shape.at(0) == 1) {
     auto new_value = py::cast<py::list>(py_value);
     auto first_value = new_value[0];
-    return GetStubTensorValue(first_value);
+    std::pair<ValuePtr, bool> result = IsStubTensor(first_value)
+                                         ? GetStubTensorValue(first_value)
+                                         : std::make_pair(first_value.cast<tensor::TensorPtr>(), is_pack_node);
+    return result;
   }
   return std::make_pair(rdata_value, is_pack_node);
 }
@@ -1273,7 +1276,7 @@ static inline py::object SetitemCopyView(std::vector<pynative::SliceOpInfoPtr> *
   (void)slice_op_infos->emplace_back(broadcastto_op_info);
 
   auto copy_op_info = std::make_shared<pynative::SliceOpInfo>();
-  copy_op_info->slice_op_name = kCopyWithScileOpName;
+  copy_op_info->slice_op_name = kCopyWithSliceOpName;
   copy_op_info->data_indexs = {0, 1};
   (void)slice_op_infos->emplace_back(copy_op_info);
   ValuePtr rdata_value;
@@ -1524,11 +1527,10 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
   }
   MS_LOG(DEBUG) << "In branch get item by tuple with view, data_shape: " << data_shape
                 << " tensor_indexes: " << py_index;
-
   size_t data_dims = data_shape.size();
   auto new_tuple_index = py_index.cast<py::tuple>();
   size_t specified_dimensions = GetSpecifiedDimensions(new_tuple_index, data_dims);
-
+  bool empty_strided_slice_result = false;
   auto new_data_shape = data_shape;
   size_t dim = 0;
   std::vector<pynative::SliceOpInfoPtr> slice_op_infos;
@@ -1555,18 +1557,16 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       std::vector<int64_t> begin_info(new_data_shape.size(), 0);
       std::vector<int64_t> end_info(new_data_shape);
       std::vector<int64_t> step_info(new_data_shape.size(), 1);
-
       if (slice_info.step() < 0) {
         data_transfer_types->clear();
         data_transfer_args->clear();
         return false;
       }
-
       if (slice_info.start() == 0 && slice_info.step() == 1 && slice_info.stop() == end_info[dim]) {
         dim++;
         continue;
       }
-
+      empty_strided_slice_result = (slice_info.start() >= slice_info.stop());
       begin_info[dim] = slice_info.start();
       end_info[dim] = slice_info.stop();
       step_info[dim] = slice_info.step();
@@ -1590,7 +1590,6 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
       (void)slice_op_info->data_indexs.emplace_back(0);
       (void)slice_op_infos.emplace_back(slice_op_info);
       new_data_shape.insert(new_data_shape.begin() + dim, 1);
-
       dim++;
     } else {
       data_transfer_types->clear();
@@ -1601,6 +1600,11 @@ bool TensorIndex::GetItemByTupleWithView(const ValuePtr &data_value, const Shape
   CheckDataDim(new_data_shape);
   py::object slice_output;
   if (data_type != nullptr) {
+    if (empty_strided_slice_result) {
+      data_transfer_types->emplace_back(static_cast<int>(ValueTransferType::kByPass));
+      data_transfer_args->emplace_back(py::none());
+      return true;
+    }
     slice_output = SetitemCopyView(&slice_op_infos, data_value, new_data_shape, data_type, py_value_handle_);
     if (slice_output == py::none()) {
       return false;
@@ -1826,17 +1830,15 @@ TypeId GetStubAbsTypeId(const AbstractBasePtr &abs) {
   }
 }
 
-bool EnableView(bool is_pack_node, const TypeId &type_id, const py::bool_ &is_ascend) {
+bool EnableView(bool is_pack_node, bool is_setitem = false) {
   if (is_pack_node || pynative::PyNativeExecutor::GetInstance()->grad_executor()->is_high_order_top_cell()) {
     // 1. pack node will slice failed with view.
     // 2. SelectView and CopyWithSlice has no kernel, can not enable view in high order cell.
     return false;
   }
 
-  if (is_ascend && (type_id == kNumberTypeComplex128 || type_id == kNumberTypeFloat64)) {
-    // AsStrided and ViewCopy is not support Complex128 and Float64, disable view
-    return false;
-  }
+  // For setitem, the grad of CopyWithSlice is erroneous. If we are in setitem and requires grad, disable view.
+  if (is_setitem && pynative::PyNativeExecutor::GetInstance()->grad_executor()->RequiresGrad()) return false;
 
   return true;
 }
@@ -1852,14 +1854,13 @@ py::object TensorIndex::GetItemIndexInfo(const py::object &py_data, const py::ob
     MS_EXCEPTION_IF_NULL(abs);
     data_shape = dyn_cast<abstract::Shape>(abs->BuildShape())->shape();
 
-    const auto &type_id = GetStubAbsTypeId(abs);
-    if (EnableView(value_info.second, type_id, is_ascend)) {
+    if (EnableView(value_info.second)) {
       data_value = value_info.first;
     }
   } else if (py::isinstance<Tensor>(py_data)) {
     auto tensor = py_data.cast<TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    if (EnableView(false, tensor->data_type(), is_ascend)) {
+    if (EnableView(false)) {
       data_value = tensor;
     }
     data_shape = tensor->shape();
@@ -2182,14 +2183,13 @@ py::object TensorIndex::SetItemIndexInfo(const py::object &py_data, const py::ob
     data_type = abs->BuildType();
     MS_EXCEPTION_IF_NULL(data_type);
 
-    const auto &type_id = GetStubAbsTypeId(abs);
-    if (EnableView(value_info.second, type_id, is_ascend)) {
+    if (EnableView(value_info.second, true)) {
       data_value = value_info.first;
     }
   } else {
     TensorPtr data = py_data.cast<TensorPtr>();
     MS_EXCEPTION_IF_NULL(data);
-    if (EnableView(false, data->data_type(), is_ascend)) {
+    if (EnableView(false, true)) {
       data_value = data;
     }
     data_shape = data->shape();

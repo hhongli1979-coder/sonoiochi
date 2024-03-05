@@ -22,9 +22,9 @@ from mindspore import ops, nn
 from mindspore.common.tensor import Tensor
 from mindspore import log as logger
 from mindspore import load_checkpoint, save_checkpoint
-from mindspore.rewrite import SymbolTree, Node, NodeType, TreeNodeHelper, ScopedValue
-from mindspore.rewrite.parsers.class_def_parser import ClassDefParser
-from mindspore.rewrite.parsers.class_def_parser import ModuleParser
+from mindspore.rewrite import SymbolTree, Node, NodeType, ScopedValue
+from mindspore.rewrite.parsers import ClassDefParser
+from mindspore.rewrite.parsers import ModuleParser
 
 OBF_RATIOS_LENGTH = 1
 MAX_OBF_RATIOS_NUM = 50
@@ -112,8 +112,8 @@ def obfuscate_ckpt(network, ckpt_files, target_modules=None, saved_path='./', ob
     # start obfuscate ckpt
     ckpt_dir_files = os.listdir(ckpt_files)
     for ckpt_name in ckpt_dir_files:
-        if Path(ckpt_files + ckpt_name).is_dir():
-            sub_path = os.path.abspath(ckpt_files) + '/' + ckpt_name
+        sub_path = os.path.abspath(ckpt_files) + '/' + ckpt_name
+        if Path(sub_path).is_dir():
             sub_ckpt_file_list = os.listdir(sub_path)
             new_saved_path = os.path.abspath(saved_path) + '/' + ckpt_name
             if not os.path.exists(new_saved_path):
@@ -148,7 +148,7 @@ def _obfuscate_single_ckpt(ckpt_name, obf_ratios, path_list, target_list, saved_
         if module:
             layer_index = _judge_layer_index(item)
             if layer_index >= OBF_RATIOS_LENGTH:
-                break
+                continue
             if module not in module_has_been_obfuscated:
                 module_has_been_obfuscated.add(module)
                 obf_ratios_index += 1
@@ -476,22 +476,12 @@ def _obfuscate_network(model, path_list, target_list, data_parallel_num=1, **kwa
                         _insert_mul(stree, node, OBF_RATIOS_INSERT_INDEX)
                         OBF_RATIOS_INSERT_INDEX += 1
 
-    def _update_subnet(stree: SymbolTree, substree: SymbolTree, subnode: Node):
+    def _update_subnet(substree: SymbolTree, subnode: Node):
         """update the network once the subnet is obfuscated"""
-        new_net = substree.get_network()
         input_y_node = substree.get_node("input_y_obf")
         if input_y_node is None:
             return
-        arg_list = subnode.get_args().copy()
-        kwargs_list = list(subnode.get_kwargs().values())
-        arg_list.extend(kwargs_list)
-        v: str = input_y_node.get_targets()[0].value
-        arg_obf: ScopedValue = ScopedValue.create_naming_value("y_obf=" + v)
-        arg_list.append(arg_obf)
-        target_list = subnode.get_targets().copy()
-        name = subnode.get_name()
-        new_node = subnode.create_call_cell(cell=new_net, targets=target_list, args=arg_list, name=name)
-        stree.replace(subnode, [new_node])
+        subnode.get_handler().append_kwarg({"y_obf": input_y_node.get_targets()[0]})
 
     def _traverse(stree, i=0):
         """traverse and obfuscate the original network"""
@@ -500,11 +490,11 @@ def _obfuscate_network(model, path_list, target_list, data_parallel_num=1, **kwa
         for node in stree.nodes():
             node_name = node.get_name()
             if node.get_node_type() == NodeType.Tree and node_name.startswith(path_list[i]):
-                sub_stree = TreeNodeHelper.get_sub_tree(node)
+                sub_stree = node.get_sub_tree()
                 _traverse(sub_stree, i + 1)
                 _insert_input(sub_stree, arg_name='y_obf')
                 _insert_mul_by_name(sub_stree, after_name_list=target_list[i + 1])
-                _update_subnet(stree, sub_stree, node)
+                _update_subnet(sub_stree, node)
 
     def _register_denied_func_decorators(fn):
         """set the function decorators which should be denied for parse"""

@@ -22,10 +22,10 @@
 #include "utils/kernel_util.h"
 #include "utils/eigen_tensor.h"
 #include "utils/allocator_utils.h"
-#include "common/kernel_log.h"
-#include "cpu_kernel/common/status.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 namespace {
 const char *kListDiff = "ListDiff";
@@ -160,5 +160,5 @@ uint32_t ListDiffCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kListDiff, ListDiffCpuKernel);
+REGISTER_MS_CPU_KERNEL(kListDiff, ListDiffCpuKernel);
 }  // namespace aicpu

@@ -17,12 +17,12 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops, Tensor
-import test_utils
+from tests.st.utils import test_utils
 
 
 @test_utils.run_with_cell
 def expand_dims_forward_func(x, axis):
-    return ops.auto_generate.expand_dims(x, axis)
+    return ops.expand_dims(x, axis)
 
 
 @test_utils.run_with_cell
@@ -30,13 +30,13 @@ def expand_dims_backward_func(x, axis):
     return ops.grad(expand_dims_forward_func, (0,))(x, axis)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_expand_dims_forward(mode):
     """
     Feature: Ops.
@@ -51,13 +51,13 @@ def test_expand_dims_forward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_expand_dims_backward(mode):
     """
     Feature: Auto grad.
@@ -72,13 +72,13 @@ def test_expand_dims_backward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_expand_dims_vmap(mode):
     """
     Feature: test vmap function.

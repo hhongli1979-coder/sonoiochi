@@ -54,6 +54,9 @@ std::string Common::GetRandomStr(size_t str_len) {
 
 std::string Common::GetRandomStr() {
   std::string npy_suffix = ".npy";
+#if defined(SYSTEM_ENV_POSIX)
+  std::lock_guard<std::mutex> guard(random_data_lock_);
+#endif
 #ifndef _MSC_VER
   unsigned int seed = static_cast<unsigned int>(GetTimeStamp());
   std::string random_name = std::to_string(rand_r(&seed)) + npy_suffix;
@@ -408,12 +411,14 @@ bool Common::CheckInterval() {
     try {
       interval = std::stoi(interval_str);
     } catch (const std::invalid_argument &ia) {
-      MS_LOG(ERROR) << "Invalid argument: " << ia.what() << " when parse " << interval_str
-                    << ". Please set this env variable to int value.";
-      return true;
+      MS_LOG(EXCEPTION) << "Invalid argument: " << ia.what() << " when parse " << interval_str
+                        << ". Please set this env variable to int value.";
     }
   } else {
     return true;
+  }
+  if (interval < 1) {
+    MS_LOG(EXCEPTION) << "Dump IR interval should be greater than 0.";
   }
   const int check = g_id_ % interval;
   if (check == 0) {

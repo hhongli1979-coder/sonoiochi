@@ -21,7 +21,7 @@
 #include <iostream>
 #include <map>
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -107,5 +107,5 @@ uint32_t TriuIndicesCpuKernel::TriuIndicesAttrOutputCheck(CpuKernelContext &ctx)
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kTriuIndices, TriuIndicesCpuKernel);
+REGISTER_MS_CPU_KERNEL(kTriuIndices, TriuIndicesCpuKernel);
 }  // namespace aicpu

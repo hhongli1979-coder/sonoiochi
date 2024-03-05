@@ -21,7 +21,7 @@
 #include <cmath>
 #include <vector>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -229,5 +229,5 @@ uint32_t AdaptiveAvgPool3dGrad::Compute(CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kAdaptiveAvgPool3dGrad, AdaptiveAvgPool3dGrad);
+REGISTER_MS_CPU_KERNEL(kAdaptiveAvgPool3dGrad, AdaptiveAvgPool3dGrad);
 }  // namespace aicpu

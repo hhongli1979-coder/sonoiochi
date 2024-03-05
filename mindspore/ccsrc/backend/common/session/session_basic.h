@@ -135,7 +135,7 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   // create a single run op graph
   std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const BackendOpRunInfoPtr &op_run_info,
                                                       const std::vector<ValuePtr> &input_tensors,
-                                                      const std::vector<int64_t> &tensors_mask, bool is_ascend = false);
+                                                      const std::vector<int64_t> &tensors_mask);
   void EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask,
                             std::vector<tensor::TensorPtr> *input_tensors) const;
   void RunOpRemoveNopNode(const KernelGraphPtr &kernel_graph) const;
@@ -264,6 +264,9 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
   void GetOpInputTensors(const CNodePtr &cnode, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                          const std::map<AnfNodePtr, size_t> &parameter_index,
                          const std::vector<tensor::TensorPtr> &graph_inputs, InputInfo *input_info) const;
+  void GetOpInputTensorsFromCNode(const CNodePtr &cnode, const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
+                                  const std::map<AnfNodePtr, size_t> &parameter_index,
+                                  const std::vector<tensor::TensorPtr> &graph_inputs, InputInfo *input_info) const;
   tensor::TensorPtr GetOpInputTensorByIndex(const CNodePtr &cnode,
                                             const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
                                             const std::map<AnfNodePtr, size_t> &parameter_index,

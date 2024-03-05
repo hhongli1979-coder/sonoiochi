@@ -6,8 +6,7 @@ mindspore.SummaryLandscape
     SummaryLandscape可以帮助您收集loss地形图的信息。通过计算loss，可以在PCA（Principal Component Analysis）方向或者随机方向创建地形图。
 
     .. note::
-        - 使用SummaryLandscape时，需要将代码放置到 `if __name__ == "__main__"` 中运行。
-        - SummaryLandscape仅支持Linux系统。
+        SummaryLandscape仅支持Linux系统。
 
     参数：
         - **summary_dir** (str) - 该路径将被用来保存创建地形图所使用的数据。
@@ -15,6 +14,10 @@ mindspore.SummaryLandscape
     .. py:method:: clean_ckpt()
 
         清理checkpoint。
+
+        教程样例：
+            - `训练优化过程可视化
+              <https://www.mindspore.cn/mindinsight/docs/zh-CN/master/landscape.html>`_
 
     .. py:method:: gen_landscapes_with_multi_process(callback_fn, collect_landscape=None, device_ids=None, output=None)
 

@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/kernel/pyboost/customize/conv2d.h"
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "kernel/pyboost/py_boost_utils.h"
+#include "kernel/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 
 namespace mindspore {
@@ -35,8 +35,8 @@ std::vector<int64_t> ExpandVector(const std::vector<int64_t> &value, const size_
   return value;
 }
 
-tensor::TensorPtr Conv2DAscendCall(const device::DeviceContext *device_context, const tensor::TensorPtr &input_tensor,
-                                   const tensor::TensorPtr &weight_tensor,
+tensor::TensorPtr Conv2DAscendCall(const std::shared_ptr<OpRunner> &op, const device::DeviceContext *device_context,
+                                   const tensor::TensorPtr &input_tensor, const tensor::TensorPtr &weight_tensor,
                                    const std::optional<tensor::TensorPtr> &bias_tensor,
                                    const std::vector<int64_t> &stride, const std::vector<int64_t> &padding,
                                    const std::vector<int64_t> &dilation, const int64_t &groups,
@@ -48,14 +48,14 @@ tensor::TensorPtr Conv2DAscendCall(const device::DeviceContext *device_context, 
   const auto &expand_dilation = ExpandVector(dilation, dim);
   auto transposed = false;
   std::vector<int64_t> output_padding = {0, 0};
-  auto stream_ptr = device_context->device_res_manager_->GetStream(kDefaultStreamIndex);
   if (outputs.empty()) {
     MS_LOG(EXCEPTION) << "outputs is empty";
     return nullptr;
   }
   auto cube_math_type = GetCubeMathType();
-  LAUNCH_ACLNN(aclnnConvolution, device_context, stream_ptr, input_tensor, weight_tensor, bias_tensor, expand_stride,
-               expand_padding, expand_dilation, transposed, output_padding, groups, outputs[0], cube_math_type);
+  LAUNCH_ACLNN(aclnnConvolution, device_context, op->stream_id(), input_tensor, weight_tensor, bias_tensor,
+               expand_stride, expand_padding, expand_dilation, transposed, output_padding, groups, outputs[0],
+               cube_math_type);
   MS_LOG(DEBUG) << "Launch end";
   return outputs[0];
 }
@@ -74,17 +74,23 @@ tensor::TensorPtr Conv2DAscendCustomize(const std::shared_ptr<OpRunner> &op, con
   // Convert ValuePtr to c++ scalar
   auto groups_imm = GetValue<int64_t>(groups);
 
+  PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), input_tensor, weight_tensor, bias_tensor);
+  PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());
+
   // Async
-  PyBoostUtils::DispatchRun(std::make_shared<pynative::PyBoostDeviceTask>(
+  PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>(
     [op, input_tensor, weight_tensor, bias_tensor, stride_vector, padding_vector, dilation_vector, groups_imm]() {
+      MS_LOG(DEBUG) << "Run device task Conv2d start";
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::PrepareOpInputs(device_context, input_tensor, weight_tensor, bias_tensor);
+      PyBoostUtils::MallocOpInputs(op->device_context(), input_tensor, weight_tensor, bias_tensor);
       // Malloc for output tensors
-      PyBoostUtils::PrepareOpOutputs(device_context, outputs, op->device_sync_promises());
-      Conv2DAscendCall(device_context, input_tensor, weight_tensor, bias_tensor, stride_vector, padding_vector,
+      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+
+      Conv2DAscendCall(op, device_context, input_tensor, weight_tensor, bias_tensor, stride_vector, padding_vector,
                        dilation_vector, groups_imm, outputs);
+      MS_LOG(DEBUG) << "Run device task Conv2d end";
     }));
   return op->output(0);
 }

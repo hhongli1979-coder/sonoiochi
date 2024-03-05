@@ -691,18 +691,18 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
   }
   AnfNodePtr candidate_sequence_node = sequence_nodes[0].lock();
   if (candidate_sequence_node == nullptr) {
-    MS_LOG(ERROR) << "candidate_sequence_node is null.";
+    MS_LOG(DEBUG) << "candidate_sequence_node is null.";
     return;
   }
   auto candidate_flags = GetSequenceNodeElementsUseFlags(candidate_sequence_node);
   if (candidate_flags == nullptr) {
-    MS_LOG(ERROR) << "The candidate_flags is null, sequence_nodes[0]: " << candidate_sequence_node->DebugString();
+    MS_LOG(DEBUG) << "The candidate_flags is null, sequence_nodes[0]: " << candidate_sequence_node->DebugString();
     return;
   }
   for (size_t i = 0; i < sequence_nodes.size(); ++i) {
     auto current_sequence_node = sequence_nodes[i].lock();
     if (current_sequence_node == nullptr) {
-      MS_LOG(ERROR) << "current_sequence_node is null.";
+      MS_LOG(DEBUG) << "current_sequence_node is null.";
       return;
     }
     MS_LOG(DEBUG) << "sequence_nodes[" << i << "]: " << current_sequence_node << "/"
@@ -712,7 +712,7 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
   for (size_t i = 1; i < sequence_nodes.size(); ++i) {
     auto current_sequence_node = sequence_nodes[i].lock();
     if (current_sequence_node == nullptr) {
-      MS_LOG(ERROR) << "current_sequence_node is null.";
+      MS_LOG(DEBUG) << "current_sequence_node is null.";
       return;
     }
     if (candidate_sequence_node == current_sequence_node) {
@@ -725,7 +725,7 @@ void CheckSequenceNodesValid(const AnfNodeWeakPtrList &sequence_nodes) {
     if (candidate_flags == current_flags) {
       continue;
     }
-    MS_LOG(ERROR) << "Should use same flags pointer, candidate_node: " << candidate_sequence_node->DebugString()
+    MS_LOG(DEBUG) << "Should use same flags pointer, candidate_node: " << candidate_sequence_node->DebugString()
                   << ", current_node: " << current_sequence_node->DebugString();
 
     if (candidate_flags->size() != current_flags->size()) {
@@ -783,19 +783,6 @@ bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const Abstra
                              << "The element type do not match, can not convert to dynamic length sequence. "
                              << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The " << i
                              << "th element type is: " << TypeIdToString(cur_element_type_id);
-  }
-  auto first_element_shape = first_element->GetShape();
-  MS_EXCEPTION_IF_NULL(first_element_shape);
-  auto cur_element_shape = cur_element->GetShape();
-  MS_EXCEPTION_IF_NULL(cur_element_shape);
-  if (*first_element_shape != *cur_element_shape) {
-    if (!raise_exception) {
-      return false;
-    }
-    MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
-                             << "The element shape do not match, can not convert to dynamic length sequence. "
-                             << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
-                             << "th element shape is: " << cur_element_shape->ToString();
   }
   if (!AbstractCanJoin(first_element, cur_element)) {
     if (!raise_exception) {
@@ -1055,11 +1042,11 @@ bool AbstractSequence::PurifyElements() {
   }
   if (elements_use_flags_ptr == nullptr) {
     if (not_free_node == nullptr) {
-      MS_LOG(ERROR) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
-                    << sequence_nodes_->size();
+      MS_LOG(WARNING) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
+                      << sequence_nodes_->size();
     } else {
-      MS_LOG(ERROR) << "Check if none elements use flags in sequence ndoes. one of node: "
-                    << not_free_node->DebugString();
+      MS_LOG(WARNING) << "Check if none elements use flags in sequence ndoes. one of node: "
+                      << not_free_node->DebugString();
     }
     return false;
   }
@@ -1100,7 +1087,7 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception)
         return;
       }
     }
-    set_dynamic_len_element_abs(first_element);
+    set_dynamic_len_element_abs(first_element->Broaden());
   } else if (input_len == 1) {
     set_dynamic_len_element_abs(elements()[0]);
   }
@@ -1323,6 +1310,25 @@ void AbstractSequence::set_dyn_len_arg() { dyn_len_arg_ = true; }
 
 bool AbstractSequence::dyn_len_arg() const { return dyn_len_arg_; }
 
+bool AbstractSequence::ContainsAllBroadenTensors() const {
+  if (dynamic_len_) {
+    if (dynamic_len_element_abs_ != nullptr && dynamic_len_element_abs_->isa<AbstractTensor>()) {
+      return true;
+    }
+    return false;
+  }
+  if (elements_.empty()) {
+    return false;
+  }
+  auto exist_not_broadened_tensor = [](const AbstractBasePtr &abs) {
+    bool is_broaden_tensor = abs->isa<abstract::AbstractUndetermined>() && abs->IsBroaden();
+    bool is_broaden_sequence = abs->isa<abstract::AbstractSequence>() &&
+                               abs->cast_ptr<abstract::AbstractSequence>()->ContainsAllBroadenTensors();
+    return !is_broaden_tensor && !is_broaden_sequence;
+  };
+  return !std::any_of(elements_.cbegin(), elements_.cend(), exist_not_broadened_tensor);
+}
+
 AbstractTuple::AbstractTuple(AbstractBasePtrList &&elements, const std::shared_ptr<AnfNodeWeakPtrList> &tuple_nodes)
     : AbstractSequence(std::move(elements), tuple_nodes) {}
 
@@ -1391,42 +1397,6 @@ void AbstractTuple::set_shape(const BaseShapePtr &shape) {
     MS_EXCEPTION_IF_NULL(elements_[i]);
     elements_[i]->set_shape(tuple_shape->shape()[i]);
   }
-}
-
-bool AbstractTuple::ContainsAllBroadenTensors() const {
-  if (dynamic_len_) {
-    if (dynamic_len_element_abs_ != nullptr && dynamic_len_element_abs_->isa<AbstractTensor>()) {
-      return true;
-    }
-    return false;
-  }
-  for (size_t i = 0; i < elements_.size(); ++i) {
-    if (!(elements_[i]->isa<abstract::AbstractUndetermined>() && elements_[i]->IsBroaden()) &&
-        !(elements_[i]->isa<abstract::AbstractTuple>() &&
-          elements_[i]->cast_ptr<abstract::AbstractTuple>()->ContainsAllBroadenTensors())) {
-      return false;
-    }
-  }
-  return true;
-}
-
-bool AbstractTuple::ContainsAllConstants() const {
-  for (const auto &element : elements_) {
-    auto element_value = element->BuildValue();
-    MS_EXCEPTION_IF_NULL(element_value);
-    // Check if tuple contains only constants, i.e. string, number, constant tensor and tuple.
-    if (!(element_value->isa<StringImm>() || element_value->isa<Scalar>() ||
-          (element->isa<abstract::AbstractTensor>() && !element_value->ContainsValueAny()) ||
-          element->isa<abstract::AbstractTuple>())) {
-      return false;
-    }
-    // Check if inner tuple contains only constants recursively.
-    if (element->isa<abstract::AbstractTuple>() &&
-        !element->cast_ptr<abstract::AbstractTuple>()->ContainsAllConstants()) {
-      return false;
-    }
-  }
-  return true;
 }
 
 bool AbstractTuple::operator==(const AbstractBase &other) const {
@@ -1862,9 +1832,11 @@ std::string AbstractTensor::ToString() const {
   MS_EXCEPTION_IF_NULL(element_);
   auto value_track = GetValueTrack();
   MS_EXCEPTION_IF_NULL(value_track);
+  std::string is_adapter = this->is_adapter() ? "True" : "False";
   buffer << type_name() << "("
          << "shape: " << shape_track->ToString() << ", element: " << element_->ToString()
-         << ", value_ptr: " << value_track << ", value: " << value_track->ToString() << ")";
+         << ", is adapter: " << is_adapter << ", value_ptr: " << value_track << ", value: " << value_track->ToString()
+         << ")";
   return buffer.str();
 }
 

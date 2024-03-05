@@ -1810,7 +1810,7 @@ bool MSANFModelParser::SetEmptyTensorProtoCNodeAbstract(const AnfNodePtr &node_p
     } else {
       auto cnode_ptr = node_ptr->cast<CNodePtr>();
       AbstractBasePtrList elem;
-      for (size_t index = 1; index < cnode_ptr->inputs().size(); ++index) {
+      for (size_t index = 1; index < cnode_ptr->size(); ++index) {
         auto abs = cnode_ptr->input(index)->abstract();
         if (abs != nullptr) {
           if (abs->GetValueTrack() == nullptr) {
@@ -2030,11 +2030,11 @@ bool MSANFModelParser::BuildFuncGraph(const FuncGraphPtr &output_graph, const mi
   }
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  const bool graph_op_run = common::GetEnv("GRAPH_OP_RUN") == "1";
   const bool force_no_inline = common::GetEnv("MS_FORCE_NO_INLINE") == "1";
   if (output_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
     const bool enable_ge = context->backend_policy() == "ge";
-    auto cell_reuse_level = (enable_ge && !graph_op_run) ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
+    auto cell_reuse_level =
+      (enable_ge && !context->IsKByKExecutorMode()) ? CellReuseLevel::kNoInline : CellReuseLevel::kLazyInline;
     if (force_no_inline) {
       cell_reuse_level = CellReuseLevel::kNoInline;
     }
@@ -2090,6 +2090,16 @@ void MSANFModelParser::TrytoBuildCNodeAbstract() {
   }
 }
 
+bool CheckMindIRVseriosn(const mind_ir::ModelProto &model_proto) {
+  if (model_proto.has_mind_ir_version()) {
+    auto mind_ir_version = model_proto.mind_ir_version();
+    if (mind_ir_version >= 2) {
+      return true;
+    }
+  }
+  return false;
+}
+
 FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
                                      const std::map<std::string, ValuePtr> &weights,
                                      mindspore::HashMap<std::string, AnfNodePtr> *name_to_node) {
@@ -2139,6 +2149,8 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
       return nullptr;
     }
   }
+  bool generated_from_mindir_with_prim_func = CheckMindIRVseriosn(model_proto);
+  dstGraph->set_flag("generated_from_mindir_with_prim_func", generated_from_mindir_with_prim_func);
   MS_LOG(DEBUG) << "Parse pb to build FuncGraph Success! graph: " << graphBuild.name() << ": " << dstGraph.get();
   top_graph_ = dstGraph;
   for (int i = 0; i < model_proto.functions_size(); ++i) {
@@ -2148,6 +2160,7 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
       MS_LOG(ERROR) << "Build funcgraph failed!";
       return nullptr;
     }
+    graph->set_flag("generated_from_mindir_with_prim_func", generated_from_mindir_with_prim_func);
     MS_LOG(DEBUG) << "Parse pb to build FuncGraph Success! graph: " << graph_proto.name() << ": " << graph.get();
   }
   TrytoBuildCNodeAbstract();
@@ -2330,14 +2343,13 @@ bool MSANFModelParser::BuildPrimitiveNode(const mind_ir::PrimitiveProto &primiti
     if (prim_type.compare(0, strlen(kDoSignaturePrimitivePrefix), kDoSignaturePrimitivePrefix) == 0) {
       auto op_name = prim_type.substr(strlen(kDoSignaturePrimitivePrefix));
       prim = std::make_shared<prim::DoSignaturePrimitive>(op_name, std::make_shared<Primitive>(op_name));
-    } else if (type == mind_ir::PrimitiveProto_PrimType_PRIMITIVE_FUNCTION) {
-      MS_LOG(DEBUG) << "PrimitiveFunction special node_type: " << prim_type;
-      prim = std::make_shared<Primitive>(prim_type);
-      prim->AddAttr("primitive_function", MakeValue(true));
     } else {
-      MS_LOG(DEBUG) << "Special node_type: " << prim_type;
       prim = std::make_shared<Primitive>(prim_type);
     }
+  }
+  if (type == mind_ir::PrimitiveProto_PrimType_PRIMITIVE_FUNCTION) {
+    MS_LOG(DEBUG) << "PrimitiveFunction special node_type: " << prim_type;
+    prim->AddAttr("primitive_function", MakeValue(true));
   }
 
   if (primitive_proto.has_instance_name()) {
@@ -2742,7 +2754,7 @@ FuncGraphPtr MindIRLoader::LoadMindIR(const std::string &file_name,
 }
 
 bool MindIRLoader::LoadMindIR(const void *buffer, const size_t &size, const std::string &mindir_path,
-                              FuncGraphPtr *func_graph, std::map<std::string, std::string> *user_info) {
+                              FuncGraphPtr *func_graph, std::string *user_info_string) {
   mind_ir::ModelProto model;
   auto ret = model.ParseFromArray(buffer, SizeToInt(size));
   if (!ret) {
@@ -2757,9 +2769,18 @@ bool MindIRLoader::LoadMindIR(const void *buffer, const size_t &size, const std:
   InitModelParser(&model_parser, this);
   model_parser.SetMindIRPath(mindir_path);
   *func_graph = model_parser.Parse(model);
-  for (const auto &info : model.user_info()) {
-    user_info->insert(info);
+  std::stringstream user_info_buffer;
+  // user_info to string
+  auto user_info = model.user_info();
+  user_info_buffer << "{";
+  for (auto it = user_info.begin(); it != user_info.end(); it++) {
+    if (it != user_info.begin()) {
+      user_info_buffer << ", ";
+    }
+    user_info_buffer << "\"" << it->first << "\": \"" << it->second + "\"";
   }
+  user_info_buffer << "}";
+  *user_info_string = user_info_buffer.str();
   return true;
 }
 

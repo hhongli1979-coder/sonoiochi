@@ -20,14 +20,13 @@
 #define google ascend_private
 #include "common/opskernel/ops_kernel_info_store.h"
 #include "common/opskernel/ops_kernel_builder.h"
-#include "external/ge/ge_api_types.h"
+#include "ge/ge_api_types.h"
 #undef google
 #include "hccl/hccl.h"
 #include "hccl/hcom.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 #include "utils/ms_context.h"
-#include "plugin/device/ascend/hal/hccl_adapter/converter.h"
 #include "include/backend/distributed/constants.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/common/utils/anfalgo.h"
@@ -35,8 +34,6 @@
 #include "ops/framework_op_name.h"
 
 static constexpr const auto kHcclPluginFileName = "libhccl_plugin.so";
-static constexpr const auto kHcclAlgoEnv = "HCCL_ALGO";
-static constexpr const auto kHcclAlgoOption = "HCCL_algorithm";
 
 #define CHECK_SYMBOL_NULL(symbol)                                                    \
   if ((symbol) == nullptr) {                                                         \
@@ -64,10 +61,6 @@ static std::map<std::string, std::string> GenHcclOptions(uint32_t device_id, std
     {ge::OPTION_GRAPH_RUN_MODE, "1"},          {ge::OPTION_EXEC_HCCL_FLAG, "1"},
     {ge::OPTION_EXEC_DEPLOY_MODE, "0"}};
 
-  auto env_hccl_algo = mindspore::common::GetEnv(kHcclAlgoEnv);
-  if (!env_hccl_algo.empty()) {
-    default_options_map.emplace(kHcclAlgoOption, env_hccl_algo);
-  }
   if (!rank_file.empty()) {
     default_options_map.emplace(ge::OPTION_EXEC_RANK_TABLE_FILE, rank_file.data());
   }
@@ -171,9 +164,10 @@ HcclMode HcclAdapter::GetCurrentHcclMode() const {
   MS_EXCEPTION_IF_NULL(context);
   bool is_graph_mode = context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode;
   bool is_task_sink = context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK);
+  bool graph_op_run = context->IsKByKExecutorMode();
   if (!is_graph_mode) {
     return HcclMode::kPynative;
-  } else if (is_task_sink) {
+  } else if (is_task_sink && !graph_op_run) {
     return HcclMode::kGraph;
   } else {
     return HcclMode::kKernelByKernel;
@@ -191,10 +185,9 @@ void HcclAdapter::CheckExcutionMode() const {
 }
 
 std::string HcclAdapter::GetHcclModeString(HcclMode hccl_mode) {
-  static std::map<HcclMode, std::string> kHcclModeString = {
-    {HcclMode::kGraph, "GRAPH_MODE"},
-    {HcclMode::kPynative, "PYNATIVE_MODE"},
-    {HcclMode::kKernelByKernel, "GRAPH_MODE disable TASK_SINK"}};
+  static std::map<HcclMode, std::string> kHcclModeString = {{HcclMode::kGraph, "GRAPH_MODE"},
+                                                            {HcclMode::kPynative, "PYNATIVE_MODE"},
+                                                            {HcclMode::kKernelByKernel, "KERNEL_BY_KERNEL_MODE"}};
   return kHcclModeString.at(hccl_mode);
 }
 
@@ -273,38 +266,6 @@ bool HcclAdapter::FinalizeHccl() {
   MS_LOG(INFO) << "Destroy hccl adapter success.";
   return true;
 }
-
-int64_t HcclAdapter::CalcWorkspaceSize(const PrimitivePtr &prim, const std::vector<KernelTensor *> &inputs,
-                                       const std::vector<KernelTensor *> &outputs, HcclDataType datatype) const {
-  MS_EXCEPTION_IF_NULL(prim);
-  if (ops_kernel_builder_ == nullptr) {
-    MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Hccl ops kernel builder is null, may not be inited. "
-                         "Please call HCCL init() first.";
-  }
-  MS_LOG(INFO) << "Start calc workspace size for hccl node " << prim->name() << " ,dtype is " << datatype;
-  auto [ge_node, ge_graph] = GenerateStubGeNode(prim, inputs, outputs, datatype);
-  MS_EXCEPTION_IF_NULL(ge_node);
-  auto op = ge_node->GetOpDesc();
-  MS_EXCEPTION_IF_NULL(op);
-
-  MS_LOG(INFO) << "Start to call CalcOpRunningParam";
-  ge::Status ret = ops_kernel_builder_->CalcOpRunningParam(*ge_node);
-  if (ret != ge::SUCCESS) {
-    MS_LOG(ERROR) << "Call hccl OpsKernelBuilder CalcOpRunningParam failed, ret = " << ret;
-    return false;
-  }
-
-  auto workspace_sizes = op->GetWorkspaceBytes();
-  if (workspace_sizes.size() != 1) {
-    MS_LOG(EXCEPTION) << "Unexpected workspace size " << workspace_sizes.size() << ", which should be 1.";
-  }
-  int64_t workspace_size = workspace_sizes[0];
-  MS_LOG(INFO) << "Node " << prim->name() << " workspace size is " << workspace_size;
-  ge_graph.reset();
-  return workspace_size;
-}
-
-void *HcclAdapter::GetHcclOpsKernelInfoStore() const { return ops_kernel_info_store_.get(); }
 
 HcclResult HcclAdapter::HcclBroadcast(void *buf, uint64_t count, HcclDataType dataType, uint32_t root,
                                       aclrtStream stream, HcclComm hccl_comm) const {

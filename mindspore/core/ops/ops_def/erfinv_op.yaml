@@ -1,8 +1,10 @@
 #operator erfinv
 erfinv:
   args:
-    input_x:
+    input:
       dtype: tensor
   returns:
     output:
       dtype: tensor
+  dispatch:
+    enable: True

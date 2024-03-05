@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def less_equal_forward_func(x, y):
-    return ops.auto_generate.less_equal(x, y)
+    return ops.less_equal(x, y)
 
 
 @test_utils.run_with_cell
@@ -32,24 +32,24 @@ def less_equal_backward_func(x, y):
 
 
 def less_equal_dyn_shape_func(x, y):
-    return ops.auto_generate.less_equal(x, y)
+    return ops.less_equal(x, y)
 
 
 @test_utils.run_with_cell
 def less_equal_infervalue_func1():
     x = ms.Tensor(np.array([1, 2, 3]), ms.int32)
     y = ms.Tensor(np.array([1, 1, 4]), ms.int32)
-    return ops.auto_generate.less_equal(x, y)
+    return ops.less_equal(x, y)
 
 
 @test_utils.run_with_cell
 def less_equal_infervalue_func2():
     x = ms.Tensor(np.array([1, 2, 4]), ms.int32)
     y = ms.Tensor(np.array([3, 2, 1]), ms.int32)
-    return ops.auto_generate.less_equal(x, y)
+    return ops.less_equal(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -70,7 +70,7 @@ def test_less_equal_forward(mode):
     assert np.allclose(out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -93,7 +93,7 @@ def test_less_equal_backward(mode):
     assert np.allclose(grad_y.asnumpy(), expect_grad_y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -116,7 +116,7 @@ def test_less_equal_vmap(mode):
     assert np.allclose(out.asnumpy(), expect, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -150,7 +150,7 @@ def test_less_equal_dynamic_shape(mode):
     assert np.allclose(out_2.asnumpy(), expect_2, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -184,7 +184,7 @@ def test_less_equal_dynamic_rank(mode):
     assert np.allclose(out_2.asnumpy(), expect_2, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

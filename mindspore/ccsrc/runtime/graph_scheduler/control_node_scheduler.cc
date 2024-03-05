@@ -102,10 +102,12 @@ bool IsControlArrowExistForCallNode(const AnfNodePtr &node, const AbstractActor 
 }
 
 bool IsNotCut(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   return cnode->HasPrimalAttr(kAttrNotCut);
 }
 }  // namespace
@@ -183,6 +185,9 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
     if (node_map.find(parameter_with_index) != node_map.end()) {
       continue;
     }
+    graph_compiler_info.origin_parameters_to_backend_parameters_[parameter_with_index.first].emplace_back(
+      std::make_pair(parameter_with_index, parameter_with_index));
+
     const auto &node_with_index_with_context =
       parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
     const auto &node_with_index = node_with_index_with_context.first;
@@ -211,6 +216,7 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
         device_address->format(), device_address->type_id(), device_address->host_shape(),
         device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
       MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
       auto new_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       MS_EXCEPTION_IF_NULL(new_address);
       MS_LOG(DEBUG) << "Create new address for node that has no corresponding backend node:"

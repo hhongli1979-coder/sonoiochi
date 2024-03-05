@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 from mindspore import Tensor
@@ -24,7 +24,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def gelu_grad_forward_func(dy, x, y):
-    return ops.auto_generate.gelu_grad(dy, x, y)
+    return ops.auto_generate.GeLUGrad()(dy, x, y)
 
 
 @test_utils.run_with_cell
@@ -34,16 +34,16 @@ def gelu_grad_backward_func(dy, x, y):
 
 @test_utils.run_with_cell
 def gelu_grad_dyn_shape_func(dy, x, y):
-    return ops.auto_generate.gelu_grad(dy, x, y)
+    return ops.auto_generate.GeLUGrad()(dy, x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_gelu_grad_forward(mode):
     """
     Feature: Ops.
@@ -59,7 +59,7 @@ def test_gelu_grad_forward(mode):
     assert np.allclose(out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -93,7 +93,7 @@ def test_gelu_grad_dynamic(mode):
     assert np.allclose(output1.asnumpy(), expect1, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

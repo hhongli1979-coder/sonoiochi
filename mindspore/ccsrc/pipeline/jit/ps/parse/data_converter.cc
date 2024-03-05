@@ -27,6 +27,7 @@
 #include "frontend/operator/composite/composite.h"
 #include "ir/func_graph_cloner.h"
 #include "ir/cell.h"
+#include "ir/dtype.h"
 #include "utils/symbolic.h"
 #include "utils/ms_context.h"
 #include "include/common/fallback.h"
@@ -136,23 +137,30 @@ class ByTypeDataConvertFunc : public DataConvertFunc {
 // Convert the data according to object attribute.
 class ByAttrDataConvertFunc : public DataConvertFunc {
  public:
-  ByAttrDataConvertFunc(const std::string &attr_name, const ArgsObjConvertFunc &convert_func)
+  ByAttrDataConvertFunc(const ArgsObjConvertFunc &convert_func, const std::string &attr_name,
+                        const std::string &cell_list_from_top = "")
       : DataConvertFunc([convert_func](const py::object &obj, bool, const TypePtr &, const ValuePtrList &) -> ValuePtr {
           return convert_func(obj);
         }),
-        attr_name_(attr_name) {}
+        attr_name_(attr_name),
+        cell_list_from_top_(cell_list_from_top) {}
 
-  ByAttrDataConvertFunc(const std::string &attr_name, const ArgsObjSigConvertFunc &convert_func)
+  ByAttrDataConvertFunc(const ArgsObjSigConvertFunc &convert_func, const std::string &attr_name,
+                        const std::string &cell_list_from_top = "")
       : DataConvertFunc([convert_func](const py::object &obj, bool use_sig, const TypePtr &,
                                        const ValuePtrList &) -> ValuePtr { return convert_func(obj, use_sig); }),
-        attr_name_(attr_name) {}
+        attr_name_(attr_name),
+        cell_list_from_top_(cell_list_from_top) {}
 
   ~ByAttrDataConvertFunc() override = default;
 
-  bool Matched(const py::object &obj) override { return py::hasattr(obj, attr_name_.c_str()); }
+  bool Matched(const py::object &obj) override {
+    return py::hasattr(obj, attr_name_.c_str()) && !py::hasattr(obj, cell_list_from_top_.c_str());
+  }
 
  private:
   std::string attr_name_;
+  std::string cell_list_from_top_;
 };
 
 // Convert the data according to match function.
@@ -221,7 +229,8 @@ ValuePtr ConvertTuple(const py::object &obj, bool use_signature) {
     }
     value_list.push_back(out);
   }
-  return std::make_shared<ValueTuple>(value_list);
+  auto res = std::make_shared<ValueTuple>(value_list);
+  return res;
 }
 
 bool IsNamedTuple(const py::object &obj) { return py::hasattr(obj, "_fields") && py::isinstance<py::tuple>(obj); }
@@ -281,7 +290,8 @@ ValuePtr ConvertList(const py::object &obj, bool use_signature) {
     }
     value_list.push_back(out);
   }
-  return std::make_shared<ValueList>(value_list);
+  auto res = std::make_shared<ValueList>(value_list);
+  return res;
 }
 
 ValuePtr ConvertStubList(const py::object &obj, bool use_signature) {
@@ -305,11 +315,13 @@ ValuePtr ConvertCellList(const py::object &obj, bool use_signature) {
   py::sequence list = obj;
   std::vector<ValuePtr> value_list;
 
-  // If obj is nn.CellList, convert it to sequence.
   py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
   bool is_celllist = py::cast<bool>(python_adapter::CallPyModFn(mod, PYTHON_MOD_IS_CELL_LIST, obj));
   for (const auto &element : list) {
-    bool to_interpret = !is_celllist && py::isinstance<Cell>(element) && !py::hasattr(element, "__cell_as_list__");
+    // An element will directly convert to InterpretedObject if:
+    //   1. The container is not a cell list object.
+    //   2. The element should be single cell (cell with no __cell_as_list__ attr).
+    bool to_interpret = !is_celllist && py::isinstance<Cell>(element);
     if (to_interpret) {
       value_list.push_back(std::make_shared<parse::InterpretedObject>(element));
       continue;
@@ -338,7 +350,9 @@ ValuePtr ConvertDict(const py::object &obj, bool use_signature) {
     }
     (void)key_values.emplace_back(key, value);
   }
-  return std::make_shared<ValueDictionary>(key_values);
+  auto res = std::make_shared<ValueDictionary>(key_values);
+  res->set_user_data<py::object>("origin_object", std::make_shared<py::object>(obj));
+  return res;
 }
 
 ValuePtr ConvertModuleNameSpace(const py::object &obj) {
@@ -370,15 +384,23 @@ ValuePtr ConvertMsClass(const py::object &obj) {
   return std::make_shared<MsClassObject>(obj, cls_name);
 }
 
-ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
-  MS_LOG(DEBUG) << "Converting primitive object" << use_signature;
-
+ValuePtr ConvertPrimitiveClassType(const py::object &obj) {
   // need check the primitive is class type or instance
   auto obj_type = data_converter::GetObjType(obj);
   if (obj_type == RESOLVE_TYPE_CLASS_TYPE) {
     auto desc = py::cast<std::string>(python_adapter::CallPyObjMethod(obj, PYTHON_GET_OBJ_DESC, obj));
     // desc has format "<class xxxx>", strip the '<' and '>' by offset 1.
     return std::make_shared<ClassType>(obj, std::string(desc.begin() + 1, desc.end() - 1));
+  }
+  return nullptr;
+}
+
+ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
+  MS_LOG(DEBUG) << "Converting primitive object " << use_signature;
+
+  auto class_type = ConvertPrimitiveClassType(obj);
+  if (class_type != nullptr) {
+    return class_type;
   }
   py::object adapter_obj = obj;
   if (py::hasattr(obj, "__setattr_flag__")) {
@@ -402,12 +424,17 @@ ValuePtr ConvertPrimitive(const py::object &obj, bool use_signature = false) {
 }
 
 ValuePtr ConvertPrimitiveFunction(const py::object &obj) {
+  MS_LOG(DEBUG) << "Converting primitive function";
+  auto class_type = ConvertPrimitiveClassType(obj);
+  if (class_type != nullptr) {
+    return class_type;
+  }
   auto prim_func_adapter = obj.cast<PrimitiveFunctionAdapterPtr>();
   MS_EXCEPTION_IF_NULL(prim_func_adapter);
   auto cpp_primitive_func = prim_func_adapter->attached_primitive_function();
   if (cpp_primitive_func == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Cannot get cpp primitive function object from primitive function adapter:"
-                               << prim_func_adapter->name();
+    auto prim_name = py::getattr(obj, "name").cast<std::string>();
+    return std::make_shared<prim::DoTransPrimitiveFunction>(std::make_shared<Primitive>(prim_name));
   }
   return cpp_primitive_func;
 }
@@ -653,6 +680,13 @@ ValuePtr ConvertFloatWithType(const py::object &obj, const TypePtr &dtype = null
   return ConvertNumberWithType<pyfloat>(obj_float32, dtype);
 }
 
+ValuePtr ConvertNameSpace(const py::object &obj, bool use_signature) {
+  MS_LOG(DEBUG) << "Converting python NameSpace";
+  auto res = std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, obj);
+  MS_LOG(DEBUG) << "name_space: " << res->ToString();
+  return res;
+}
+
 template <typename T, typename U>
 ValuePtr PyCast(const py::object &obj) {
   return std::make_shared<T>(py::cast<U>(obj));
@@ -683,24 +717,18 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     std::make_shared<ByTypeDataConvertFunc<MapTensor>>(ObjCast<MapTensorPtr>),
     std::make_shared<ByTypeDataConvertFunc<py::ellipsis>>(kEllipsis),
     std::make_shared<ByTypeDataConvertFunc<py::module>>(ConvertModuleNameSpace),
-    std::make_shared<ByAttrDataConvertFunc>(PYTHON_MS_CLASS, ConvertMsClass),
+    std::make_shared<ByAttrDataConvertFunc>(ConvertMsClass, PYTHON_MS_CLASS),
     std::make_shared<ByTypeDataConvertFunc<Type>>(ObjCast<TypePtr>),
     std::make_shared<ByTypeDataConvertFunc<UMonad>>(ObjCast<UMonadPtr>),
     std::make_shared<ByTypeDataConvertFunc<IOMonad>>(ObjCast<IOMonadPtr>),
-    std::make_shared<ByAttrDataConvertFunc>(PYTHON_CLASS_MEMBER_NAMESPACE,
-                                            [](const py::object &obj) -> ValuePtr {
-                                              auto res =
-                                                std::make_shared<NameSpace>(RESOLVE_NAMESPACE_NAME_CLASS_MEMBER, obj);
-                                              MS_LOG(DEBUG) << "name_space: " << res->ToString();
-                                              return res;
-                                            }),
+    std::make_shared<ByAttrDataConvertFunc>(ConvertNameSpace, PYTHON_CLASS_MEMBER_NAMESPACE),
     std::make_shared<ByTypeDataConvertFunc<py::dict>>(ConvertDict),
-    std::make_shared<ByAttrDataConvertFunc>(PYTHON_CELL_AS_DICT, ConvertDict),
+    std::make_shared<ByAttrDataConvertFunc>(ConvertDict, PYTHON_CELL_AS_DICT),
     std::make_shared<ByTypeDataConvertFunc<py::slice>>(ConvertSlice),
-    std::make_shared<ByAttrDataConvertFunc>(PYTHON_CELL_AS_LIST, ConvertCellList),
+    std::make_shared<ByAttrDataConvertFunc>(ConvertCellList, PYTHON_CELL_AS_LIST, PYTHON_CELL_LIST_FROM_TOP),
     std::make_shared<ByTypeDataConvertFunc<Cell>>(ConvertCellObjToFuncGraph),
-    std::make_shared<ByAttrDataConvertFunc>(PYTHON_PRIMITIVE_FLAG, ConvertPrimitive),
-    std::make_shared<ByAttrDataConvertFunc>(PYTHON_PRIMITIVE_FUNCTION_FLAG, ConvertPrimitiveFunction),
+    std::make_shared<ByAttrDataConvertFunc>(ConvertPrimitive, PYTHON_PRIMITIVE_FLAG),
+    std::make_shared<ByAttrDataConvertFunc>(ConvertPrimitiveFunction, PYTHON_PRIMITIVE_FUNCTION_FLAG),
     std::make_shared<ByTypeDataConvertFunc<MetaFuncGraph>>(ConvertMetaFuncGraph),
     std::make_shared<ByTypeDataConvertFunc<FuncGraph>>(ConvertFuncGraph),
   };
@@ -716,6 +744,23 @@ static const std::vector<DataConvertFuncPtr> &GetStubDataConvertFuncs() {
     std::make_shared<ByTypeDataConvertFunc<py::list>>(ConvertStubList),
   };
   return data_convert_funcs;
+}
+
+void RemoveRecomputeScope(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto nodes = TopoSort(func_graph->get_return(), SuccDeeperSimple);
+
+  for (const auto &node : nodes) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (!node->isa<CNode>()) {
+      continue;
+    }
+    const auto &origin_scope_name = node->scope()->name();
+    if (origin_scope_name.compare(0, strlen(kAttrRecompute), kAttrRecompute) == 0) {
+      auto remove_recompute_scope = origin_scope_name.substr(strlen(kAttrRecompute) + 1);
+      node->set_scope(std::make_shared<Scope>(remove_recompute_scope));
+    }
+  }
 }
 }  // namespace
 
@@ -796,7 +841,40 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
   PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
   func_graph->set_python_obj(python_obj);
 
+  if (forbid_reuse) {
+    // The function may be set recomputed in parse.
+    if (!data_converter::IsCellInstance(obj)) {
+      RemoveRecomputeScope(func_graph);
+    }
+    // Return the clone graph because the graph may be set recomputed later.
+    return BasicClone(func_graph);
+  }
   return func_graph;
+}
+
+ValuePtr GetArgDefaultValue(const std::string &prim_name, const std::string &arg_name) {
+  py::module mod = py::module::import(PYTHON_MOD_PRIMITIVE_OP_CREATE_INSTANCE_HELPER_MODULE);
+  if (!py::hasattr(mod, PYTHON_MOD_PRIMITIVE_OP_DEFAULT_VALUE_DICT)) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Can not found " << PYTHON_MOD_PRIMITIVE_OP_DEFAULT_VALUE_DICT << "in "
+                               << PYTHON_MOD_PRIMITIVE_OP_CREATE_INSTANCE_HELPER_MODULE << ".";
+  }
+  py::dict op_default_dict = mod.attr(PYTHON_MOD_PRIMITIVE_OP_DEFAULT_VALUE_DICT);
+  if (!op_default_dict.contains(py::str(prim_name))) {
+    return nullptr;
+  }
+  py::dict prim_default_dict = op_default_dict[py::str(prim_name)];
+  if (!prim_default_dict.contains(py::str(arg_name))) {
+    return nullptr;
+  }
+  auto default_value = prim_default_dict[py::str(arg_name)];
+  ValuePtr converted_ret = nullptr;
+  bool converted = ConvertData(default_value, &converted_ret);
+  if (!converted) {
+    const std::string &default_name = py::str(default_value);
+    MS_EXCEPTION(ValueError) << "For Operator[" << prim_name << "], '" << default_name
+                             << "' is not supported as the default value for '" << arg_name << "'.";
+  }
+  return converted_ret;
 }
 
 namespace data_converter {
@@ -1016,7 +1094,7 @@ ValuePtr ConvertTensor(const py::object &obj) {
   return ObjCast<TensorPtr>(obj);
 }
 
-static TensorPtr ConvertTensorValue(const py::object &obj) {
+TensorPtr ConvertTensorValue(const py::object &obj) {
   // The difference between the new ConvertTensorValue function and the existing ConvertTensor is:
   // If the obj a StubNode, it must be called the WaitValue to convert to a Tensor.
   if (IsStubTensor(obj)) {
@@ -1104,7 +1182,7 @@ ValuePtr ConvertNumberToTensor(const py::object &obj) {
   }
 
   if (py::isinstance<py::int_>(obj)) {
-    auto v = py::cast<pyint>(obj);
+    auto v = py::cast<int64_t>(obj);
     return std::make_shared<tensor::Tensor>(v);
   }
 
@@ -1174,14 +1252,18 @@ ValuePtr ConvertTensorToSequence(const py::object &obj) {
   }
 
   auto data_type = tensor->data_type();
+  // Since the dst object type is only, once the src object is validated as Tensor, the other converting errors should
+  // be thrown. There is no other paths for this case to run successfully.
   if (data_type != tid) {
+    MS_LOG(ERROR) << "Can not convert Tensor with type " << TypeIdToString(data_type) << "to Sequence with type "
+                  << TypeIdToString(tid) << ".";
     return nullptr;
   }
 
   auto shape = tensor->shape();
   if (shape.size() > 1) {
-    MS_LOG(INFO) << "Only support convrting Tensor, whose rank is less than 1, to sequence. The shape of Tensor is: "
-                 << shape;
+    MS_LOG(ERROR) << "Only support converting 1-D Tensor or scalar Tensor to sequence. But got the shape of Tensor: "
+                  << shape;
     return nullptr;
   }
 
@@ -1204,13 +1286,14 @@ ValuePtr ConvertTensorToSequenceInt(const py::object &obj) {
 
   auto shape = tensor->shape();
   if (shape.size() > 1) {
-    MS_LOG(INFO) << "Only support convrting Tensor, whose rank is less than 1, to sequence. The shape of Tensor is: "
-                 << shape;
+    MS_LOG(ERROR) << "Only support converting 1-D Tensor or scalar Tensor to sequence. But got the shape of Tensor: "
+                  << shape;
     return nullptr;
   }
 
   auto data_type = tensor->data_type();
   if (data_type != kNumberTypeInt64 && data_type != kNumberTypeInt32) {
+    MS_LOG(ERROR) << "Can not convert Tensor with type " << TypeIdToString(data_type) << "to Int Sequence.";
     return nullptr;
   }
   auto size = tensor->DataSize();
@@ -1237,13 +1320,14 @@ ValuePtr ConvertTensorToSequenceFloat(const py::object &obj) {
 
   auto data_type = float_tensor->data_type();
   if (data_type != kNumberTypeFloat64) {
+    MS_LOG(ERROR) << "Can not convert Tensor with type " << TypeIdToString(data_type) << "to Float64 Sequence.";
     return nullptr;
   }
 
   auto shape = float_tensor->shape();
   if (shape.size() > 1) {
-    MS_LOG(INFO) << "Only support convrting Tensor, whose rank is less than 1, to sequence. The shape of Tensor is: "
-                 << shape;
+    MS_LOG(ERROR) << "Only support converting 1-D Tensor or scalar Tensor to sequence. But got the shape of Tensor: "
+                  << shape;
     return nullptr;
   }
 
@@ -1267,8 +1351,8 @@ ValuePtr ConvertTensorToSequenceAny(const py::object &obj) {
 
   auto shape = tensor->shape();
   if (shape.size() > 1) {
-    MS_LOG(INFO) << "Only support convrting Tensor, whose rank is less than 1, to sequence. The shape of Tensor is: "
-                 << shape;
+    MS_LOG(ERROR) << "Only support converting 1-D Tensor or scalar Tensor to sequence. But got the shape of Tensor: "
+                  << shape;
     return nullptr;
   }
 
@@ -1291,6 +1375,7 @@ ValuePtr ConvertTensorToSequenceAny(const py::object &obj) {
       value_list.emplace_back(std::make_shared<BoolImm>(data[i]));
     }
   } else {
+    MS_LOG(ERROR) << "Can not convert Tensor with type " << TypeIdToString(data_type) << " to sequence.";
     return nullptr;
   }
 
@@ -1303,14 +1388,17 @@ ValuePtr ConvertTensorToInt(const py::object &obj) {
     return nullptr;
   }
   if (tensor->DataSize() != 1) {
-    MS_LOG(INFO) << "Can only convert tensor with one element to int, but got " << tensor->ToString();
+    MS_LOG(ERROR) << "Can only convert tensor with one element to int, but got " << tensor->ToString();
     return nullptr;
   }
-  if (tensor->data_type() != kNumberTypeInt64) {
-    MS_LOG(INFO) << "Can't convert " << tensor->ToString() << " to int";
+  if (tensor->data_type() == kNumberTypeInt64) {
+    return std::make_shared<Int64Imm>(static_cast<int64_t *>(GetTensorDataPtr(tensor))[0]);
+  } else if (tensor->data_type() == kNumberTypeInt32) {
+    return std::make_shared<Int64Imm>(static_cast<int32_t *>(GetTensorDataPtr(tensor))[0]);
+  } else {
+    MS_LOG(ERROR) << "Can not convert " << tensor->ToString() << " to int";
     return nullptr;
   }
-  return std::make_shared<Int64Imm>(static_cast<int64_t *>(GetTensorDataPtr(tensor))[0]);
 }
 
 ValuePtr ConvertTensorToFloat(const py::object &obj) {
@@ -1319,11 +1407,11 @@ ValuePtr ConvertTensorToFloat(const py::object &obj) {
     return nullptr;
   }
   if (tensor->DataSize() != 1) {
-    MS_LOG(INFO) << "Can only convert tensor with one element to float, but got " << tensor->ToString();
+    MS_LOG(ERROR) << "Can only convert tensor with one element to float, but got " << tensor->ToString();
     return nullptr;
   }
   if (tensor->data_type() != kNumberTypeFloat64) {
-    MS_LOG(INFO) << "Can't convert " << tensor->ToString() << " to float";
+    MS_LOG(ERROR) << "Can not convert " << tensor->ToString() << " to float";
     return nullptr;
   }
   return ConvertPythonFloatToScalarValue(static_cast<double *>(GetTensorDataPtr(tensor))[0]);
@@ -1335,7 +1423,7 @@ ValuePtr ConvertTensorToBool(const py::object &obj) {
     return nullptr;
   }
   if (tensor->data_type() != kNumberTypeBool) {
-    MS_LOG(INFO) << "Can't convert " << tensor->ToString() << " to bool";
+    MS_LOG(ERROR) << "Can not convert " << tensor->ToString() << " to bool";
     return nullptr;
   }
   return std::make_shared<BoolImm>(static_cast<bool *>(GetTensorDataPtr(tensor))[0]);
@@ -1347,7 +1435,7 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
     return nullptr;
   }
   if (tensor->DataSize() != 1) {
-    MS_LOG(INFO) << "Can only convert tensor with one element to number, but got " << tensor->ToString();
+    MS_LOG(ERROR) << "Can only convert tensor with one element to number, but got " << tensor->ToString();
     return nullptr;
   }
 
@@ -1363,7 +1451,7 @@ ValuePtr ConvertTensorToNumber(const py::object &obj) {
     case kNumberTypeFloat32:
       return ConvertPythonFloatToScalarValue(static_cast<float *>(GetTensorDataPtr(tensor))[0]);
     default:
-      MS_LOG(INFO) << "Can't convert " << tensor->ToString() << " to number";
+      MS_LOG(ERROR) << "Can not convert " << tensor->ToString() << " to number";
       return nullptr;
   }
 }
@@ -1490,10 +1578,10 @@ OpDefConvertFunc GetConverterByType(int32_t dtype) {
   auto it = kConverters.find(dtype);
   if (it == kConverters.end()) {
     if ((dtype >> kTypeShiftBits) == 0) {
-      MS_LOG(EXCEPTION) << "Can't find converter for dtype[" << ops::EnumToString(static_cast<ops::OP_DTYPE>(dtype))
+      MS_LOG(EXCEPTION) << "Can not find converter for dtype[" << ops::EnumToString(static_cast<ops::OP_DTYPE>(dtype))
                         << "].";
     } else {
-      MS_LOG(EXCEPTION) << "Can't find converter for src_type["
+      MS_LOG(EXCEPTION) << "Can not find converter for src_type["
                         << ops::EnumToString(static_cast<ops::OP_DTYPE>(dtype >> kTypeShiftBits)) << "] and dst_type["
                         << ops::EnumToString(static_cast<ops::OP_DTYPE>(dtype & kDstMask)) << "].";
     }

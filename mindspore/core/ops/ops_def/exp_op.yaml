@@ -1,10 +1,10 @@
 #operator exp
 exp:
   args:
-    x:
+    input:
       dtype: tensor
   returns:
     output:
       dtype: tensor
   dispatch:
-    enable: False
+    enable: True

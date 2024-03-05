@@ -20,7 +20,6 @@
 #include <set>
 #include <functional>
 #include "ir/tensor.h"
-#include "runtime/stream.h"
 #include "runtime/device/kernel_runtime.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -48,6 +47,7 @@ bool AclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::ve
   converter_ = std::make_shared<transform::AclConverter>();
   converter_->ConvertToAclOpType(kernel_name_);
   converter_->ResizeAclOpInputs(primitive_);
+  converter_->ConvertInputMsIndexToAclIndex(primitive_, inputs);
   converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_);
   converter_->ConvertInputToAclAttr(inputs, kernel_name_);
   if (transform::AclHelper::IsPrintDebugString()) {
@@ -56,7 +56,7 @@ bool AclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::ve
   } else {
     converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, nullptr);
   }
-  converter_->ProcessRunnerSpecialInfo(kernel_name_, output_params_);
+  converter_->ProcessRunnerSpecialInfo(kernel_name_, output_params_, is_dynamic_);
   return true;
 }
 
@@ -139,12 +139,7 @@ int AclKernelMod::GetOutputInfo(const std::vector<KernelTensor *> &outputs) {
     MS_EXCEPTION_IF_NULL(output);
     auto shape = output->GetShapeVector();
     if (!IsValidShape(shape)) {
-      shape = output->GetMaxShape();
-      if (shape.empty()) {
-        MS_LOG(EXCEPTION) << "For " << kernel_name_
-                          << ", the max_shape should not be empty when input shape is unknown.";
-      }
-      ret = KRET_UNKNOWN_OUT_SHAPE;
+      MS_LOG(EXCEPTION) << "Shape of output " << i << " is invalid, of which value is " << shape;
     }
     PackageOutput(i, shape);
   }
@@ -195,18 +190,9 @@ void AclKernelMod::SetValueDependArgs(const std::set<int64_t> &indices) {
   MS_EXCEPTION_IF_NULL(info);
 
   value_depend_args_.clear();
-  for (auto ms_real_idx : indices) {
-    auto dyn_input_ms_proto_idx = info->GetDynInputMsProtoIndex();
-    bool is_ms_idx_after_dynamic = ms_real_idx > dyn_input_ms_proto_idx;
-    auto ms_proto_idx = ms_real_idx;
-    if (is_ms_idx_after_dynamic) {
-      auto dyn_input_size = converter_->GetDynInputSize();
-      int64_t idx = ms_real_idx - dyn_input_size + 1;
-      ms_proto_idx = idx < dyn_input_ms_proto_idx ? dyn_input_ms_proto_idx : idx;
-    }
-
+  for (auto ms_proto_idx : indices) {
     if (info->input_attr_map().count(ms_proto_idx) == 0) {
-      value_depend_args_.emplace(ms_real_idx);
+      value_depend_args_.emplace(ms_proto_idx);
     }
   }
 }
@@ -224,6 +210,10 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   // operator validation (e.g. ReduceSum), so put it on host will be more efficiencient to reduce the count of sync from
   // device to host.
   MS_EXCEPTION_IF_NULL(converter_);
+  auto is_need_skip_execute = converter_->IsNeedSkipExecute(kernel_name_, inputs, outputs, stream_ptr);
+  if (is_need_skip_execute) {
+    return true;
+  }
   converter_->ConvertValueDependToHostInput(kernel_name_, inputs, input_params_, value_depend_args_);
   converter_->ConvertToAclInput(primitive_, inputs, input_params_);
   converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);
@@ -243,6 +233,15 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   return true;
 }
 
+std::vector<size_t> AclKernelMod::GetLaunchIgnoredInputAddressIdx() const {
+  static const std::map<std::string, std::vector<size_t>> launch_ignored_input_addr_idx = {{kReshapeOpName, {kIndex1}}};
+  if (launch_ignored_input_addr_idx.count(kernel_name_) > 0) {
+    return launch_ignored_input_addr_idx.at(kernel_name_);
+  } else {
+    return {};
+  }
+}
+
 void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_formats,
                                  const std::vector<std::string> &output_device_formats,
                                  const std::vector<TypeId> &input_device_types,
@@ -256,9 +255,6 @@ void AclKernelMod::SetDeviceInfo(const std::vector<std::string> &input_device_fo
                                << output_device_formats.size() << " and type's size:" << output_device_types.size();
   }
 
-  if (primitive_ == nullptr && op_ != nullptr) {
-    primitive_ = op_->GetPrim();
-  }
   auto in_def_flag =
     primitive_ == nullptr ? true : transform::AclHelper::GetDefaultFormatFlagFromAttr(primitive_, true);
   input_params_.resize(input_device_formats.size());

@@ -17,9 +17,59 @@
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace expander {
+namespace {
+bool IsLastAxis(const ShapeVector &shape, int64_t axis) {
+  if (axis == -1) {
+    return true;
+  }
+  if (IsDynamicRank(shape)) {
+    return false;
+  }
+  auto rank = SizeToLong(shape.size());
+  if (axis < 0) {
+    axis += rank;
+  }
+  return (axis == (rank - 1));
+}
+
+std::vector<int64_t> GetTransposeAxis(const std::vector<int64_t> &x_shape, int64_t axis) {
+  std::vector<int64_t> reverse_axis;
+  if (x_shape.empty()) {
+    return reverse_axis;
+  }
+  auto rk = static_cast<int64_t>(x_shape.size());
+  if (axis < 0) {
+    axis += rk;
+  }
+  reverse_axis.reserve(x_shape.size());
+  for (int64_t i = 0; i < rk; ++i) {
+    (void)reverse_axis.emplace_back(i);
+  }
+  reverse_axis[LongToSize(axis)] = rk - 1;
+  reverse_axis[LongToSize(rk - 1)] = axis;
+  return reverse_axis;
+}
+}  // namespace
+REG_FALLBACK_BUILDER("AddExt").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha), y->dtype());
+  return {x + y * alpha_tensor};
+});
+
+REG_FALLBACK_BUILDER("SubExt").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  auto alpha = ib->GetInput(kIndex2);
+  auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha), y->dtype());
+  return {x - y * alpha_tensor};
+});
+
 REG_FALLBACK_BUILDER("SiLU").SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto s = ib->Emit("Sigmoid", {ib->GetInput(kIndex0)});
@@ -101,18 +151,91 @@ REG_FALLBACK_BUILDER("Dense").SetBody(BODYFUNC(ib) {
   bool need_reshape = (is_dynamic_rank || x_shape.size() != kRank2 || w_shape.size() != kRank2);
   if (need_reshape) {
     reshape_shapes = ib->ShapeCalc(g_dense_shapecalc, {x, w});
-    x = ib->Reshape(x, ib->TensorToTuple(reshape_shapes[kIndex0]));
-    w = ib->Reshape(w, ib->TensorToTuple(reshape_shapes[kIndex1]));
+    x = ib->Reshape(x, reshape_shapes[kIndex0]);
+    w = ib->Reshape(w, reshape_shapes[kIndex1]);
   }
   auto ret = ib->MatMul(x, w, false, true);
+  ret = ib->Cast(ret, x->dtype());
   if (has_bias) {
     auto b = ib->GetInput(kIndex2);
     ret = ib->Add(ret, b);
   }
   if (need_reshape) {
-    ret = ib->Reshape(ret, ib->TensorToTuple(reshape_shapes[kIndex2]));
+    ret = ib->Reshape(ret, reshape_shapes[kIndex2]);
   }
   return {ret};
+});
+
+class SoftmaxShapeCalc : public ShapeCalcFunctor {
+ public:
+  SoftmaxShapeCalc() : ShapeCalcFunctor("ShapeCalc_Softmax") {}
+  ~SoftmaxShapeCalc() override = default;
+  MS_DECLARE_PARENT(SoftmaxShapeCalc, ShapeCalcFunctor)
+
+  ValuePtr ToValue() const override { return nullptr; }
+  void FromValue(const ValuePtr &value) override {}
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    // inputs: {dout_shape, dim}
+    auto dim = inputs.at(1)[0];
+    return {GetTransposeAxis(inputs.at(0), dim)};
+  }
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override {
+    int64_t dout_rank = IsDynamicRank(inputs.at(0)) ? -1 : SizeToLong(inputs.at(0).size());
+    return {dout_rank};
+  }
+};
+REG_FUNCTOR("ShapeCalc_Softmax", SoftmaxShapeCalc);
+
+REG_FALLBACK_BUILDER("SoftmaxBackward").SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex0);
+  auto out = ib->GetInput(kIndex1);
+  auto dim = ib->GetInput(kIndex2);
+
+  auto shp = out->shape();
+  auto dim_value_ptr = dim->BuildValue();
+  int64_t dim_value{0};
+  bool success = false;
+  if (!(dim_value_ptr->isa<ValueAny>() || dim_value_ptr->isa<None>())) {
+    dim_value = GetValue<int64_t>(dim_value_ptr);
+    success = true;
+  }
+  if (success && IsLastAxis(shp, dim_value)) {
+    auto dx = ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), ShapeVector{-1}, true)));
+    return {dx};
+  }
+  auto reverse_axis = (IsDynamicRank(shp) || !success)
+                        ? ib->ShapeCalc(std::make_shared<SoftmaxShapeCalc>(), {dout, dim}, {1})[0]
+                        : ib->Value(GetTransposeAxis(shp, dim_value));
+  out = ib->Transpose(out, reverse_axis);
+  dout = ib->Transpose(dout, reverse_axis);
+  auto dx = ib->Mul(out, ib->Sub(dout, ib->ReduceSum(ib->Mul(out, dout), ShapeVector{-1}, true)));
+  dx = ib->Transpose(dx, reverse_axis);
+  return {dx};
+});
+
+// It is just a temporary modification. If the attributes of the `TensorScatterElements`
+// operator are changed to input, the `Scatter` operator can be directly replaced with `TensorScatterElements`.
+REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto index = ib->GetInput(kIndex2);
+  auto src = ib->GetInput(kIndex3);
+  auto reduce = ib->GetInput(kIndex4);
+  auto dim_val = dim->BuildValue();
+  auto reduce_val = reduce->BuildValue();
+  if (!ops::IsValueKnown(dim_val) || !ops::IsValueKnown(reduce_val)) {
+    MS_EXCEPTION(ValueError) << "For `TensorScatterElements` op, the `dim` and `reduce` must currently be a constant!";
+  }
+  std::unordered_map<int64_t, std::string> reduce_val_string{{0, "none"}, {1, "add"}};
+  auto reduce_val_int = GetValue<int64_t>(reduce_val);
+  const auto iter = reduce_val_string.find(reduce_val_int);
+  if (iter == reduce_val_string.end()) {
+    MS_EXCEPTION(ValueError) << "For `Scatter` op, fail to convert `reduce` val `" << reduce_val_int << "` to string!";
+  }
+  auto reduce_string = iter->second;
+  auto out = ib->Emit("TensorScatterElements", {input, index, src},
+                      {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
+  return {out};
 });
 }  // namespace expander
 }  // namespace mindspore

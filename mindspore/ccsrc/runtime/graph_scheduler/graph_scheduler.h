@@ -74,7 +74,7 @@ class BACKEND_EXPORT GraphScheduler {
   void Schedule(const ActorSet *actor_set);
 
   // The processing entry of actors running. The fourth parameter is used only in the step execution strategy.
-  void Run(ActorSet *constactor_set, const std::vector<std::vector<TensorPtr>> &input_tensors,
+  void Run(ActorSet *constactor_set, const std::vector<std::vector<TensorPtr>> &input_tensors, const VectorRef &args,
            GraphExecutionStrategy strategy = GraphExecutionStrategy::kPipeline);
 
   // Fetch the actor set by actor info.
@@ -220,9 +220,15 @@ class BACKEND_EXPORT GraphScheduler {
   // Display the actor information of corresponding kernel graph.
   void DumpActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info) const;
   void DumpDeviceTensorStore(const GraphCompilerInfo &graph_compiler_info, std::ofstream &ofs) const;
-
+  void DumpFinalActor(const ActorSet *actor_set, const GraphCompilerInfo &graph_compiler_info);
   // bind thread pool to same numa node
   void BindNumaNode();
+
+  // Refresh the context and thread pool before run model.
+  void RefreshContextAndThreadPool(ActorSet *const actor_set, ActorThreadPool *const thread_pool);
+
+  // Spawn kernel async infer/resize/launch kernel in run graph phase if need.
+  void SpawnMultiPipelineActor(ActorSet *const actor_set);
 
   // The global maps, only be cleared in the deconstruction.
   mindspore::HashMap<ActorInfo, ActorSetPtr> actors_;
@@ -259,8 +265,12 @@ class BACKEND_EXPORT GraphScheduler {
   bool execution_order_running_{false};
   // numa library handle
   std::shared_ptr<void> numa_handle_{};
+  size_t default_actor_thread_num_{1};
+  std::vector<int> numa_cpus_;
 
   bool init_{false};
+  bool already_spawn_kernel_async_launch_actor_{false};
+  bool already_spawn_kernel_async_infer_resize_actor_{false};
 };
 }  // namespace runtime
 }  // namespace mindspore

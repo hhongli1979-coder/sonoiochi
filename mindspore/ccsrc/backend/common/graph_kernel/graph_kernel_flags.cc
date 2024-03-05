@@ -290,11 +290,12 @@ void GraphKernelFlags::Refresh() {
 void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_map) {
   FlagRegister reg(flag_map);
   bool is_ascend{false};
-  bool is_910b{false};
+  bool is_910bc{false};
   auto context_ptr = MsContext::GetInstance();
   if (context_ptr != nullptr) {
+    auto const &soc_version = context_ptr->ascend_soc_version();
+    is_910bc = (soc_version == "ascend910b") || (soc_version == "ascend910c");
     is_ascend = (context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice);
-    is_910b = context_ptr->ascend_soc_version() == "ascend910b";
   }
 
   // Set opt_level first, some flags' default value depends on it.
@@ -310,7 +311,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
 
   // Boolean flags
   reg.AddFlag("dump_as_text", &dump_as_text);
-  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_910b));
+  reg.AddFlag("enable_stitch_fusion", &enable_stitch_fusion, (opt_level == OptLevel_3 && !is_910bc));
   reg.AddFlag("enable_recompute_fusion", &enable_recompute_fusion, opt_level >= OptLevel_2);
   reg.AddFlag("enable_parallel_fusion", &enable_parallel_fusion, opt_level == OptLevel_3);
   reg.AddFlag("enable_horizontal_fusion", &enable_horizontal_fusion);
@@ -353,6 +354,10 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("disable_simplify_exprs", &disable_simplify_exprs);
   reg.AddFlag("enable_pass", &enable_pass);
   reg.AddFlag("disable_pass", &disable_pass);
+  reg.AddFlag("enable_cce_lib", &enable_cce_lib);
+  reg.AddFlag("enable_cce_lib_ops", &enable_cce_lib_ops);
+  reg.AddFlag("enable_cce_lib_ops_only", &enable_cce_lib_ops_only);
+  reg.AddFlag("disable_cce_lib_ops", &disable_cce_lib_ops);
 }
 
 std::string GraphKernelFlags::DumpAllFlags() const {
@@ -400,6 +405,10 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["disable_simplify_exprs"] = disable_simplify_exprs;
   json["enable_pass"] = enable_pass;
   json["disable_pass"] = disable_pass;
+  json["enable_cce_lib"] = enable_cce_lib;
+  json["enable_cce_lib_ops"] = enable_cce_lib_ops_only;
+  json["enable_cce_lib_ops_only"] = enable_cce_lib_ops_only;
+  json["disable_cce_lib_ops"] = disable_cce_lib_ops;
 
   return json.dump();
 }

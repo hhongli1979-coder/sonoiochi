@@ -14,7 +14,7 @@
 # ============================================================================
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 from mindspore import Tensor
@@ -22,7 +22,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def cummin_forward_func(x, axis):
-    return ops.auto_generate.cummin_(x, axis)
+    return ops.Cummin(axis)(x)
 
 
 @test_utils.run_with_cell
@@ -31,7 +31,7 @@ def cummin_vmap_func(x, axis):
 
 @test_utils.run_with_cell
 def cummin_dyn_shape_func(x, axis):
-    return ops.auto_generate.cummin_(x, axis)
+    return ops.Cummin(axis)(x)
 
 
 @pytest.mark.level0
@@ -58,7 +58,7 @@ def test_cummin_forward(context_mode, dtype):
     assert (indices.asnumpy() == expect_indices).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -84,7 +84,7 @@ def test_cummin_vmap(context_mode, dtype):
     assert (indices.asnumpy() == expect_indices).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -118,7 +118,7 @@ def test_cummin_dynamic(context_mode):
     assert np.allclose(indices2.asnumpy(), expect_indices2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

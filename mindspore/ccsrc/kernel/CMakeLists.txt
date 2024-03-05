@@ -2,7 +2,6 @@ file(GLOB_RECURSE KERNEL_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
     "kernel_factory.cc"
     "kernel_build_info.cc"
     "kernel.cc"
-    "kernel_get_value.cc"
     "ops_utils.cc"
     "common_utils.cc"
     "format_utils.cc"
@@ -18,7 +17,6 @@ if(NOT BUILD_LITE)
     file(GLOB_RECURSE PYBOOST_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "pyboost/*.cc"
         "pyboost/auto_generate/*.cc"
-        "pyboost/ops/*.cc"
     )
     list(APPEND KERNEL_SRC_LIST "${PYBOOST_SRC_LIST}")
 endif()

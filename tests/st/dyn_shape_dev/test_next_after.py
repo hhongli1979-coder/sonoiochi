@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def next_after_forward_func(x, other):
-    return ops.auto_generate.next_after(x, other)
+    return ops.nextafter(x, other)
 
 
 @test_utils.run_with_cell
@@ -31,13 +31,13 @@ def next_after_backward_func(x, other):
     return ops.grad(next_after_forward_func, 0)(x, other)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_next_after_op_forward(context_mode, data_type):
     """
     Feature: Ops.
@@ -53,7 +53,7 @@ def test_next_after_op_forward(context_mode, data_type):
 
 
 @pytest.mark.skip(reason="dynamic shape not support now")
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
@@ -72,14 +72,14 @@ def test_next_after_op_forward_cpu(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_next_after_op_backward(context_mode, data_type):
     """
     Feature: Auto grad.
@@ -92,3 +92,18 @@ def test_next_after_op_backward(context_mode, data_type):
     grads = next_after_backward_func(x, other)
     expect_out = np.array([1.]).astype(np.float32)
     np.testing.assert_allclose(grads.asnumpy(), expect_out, rtol=1e-3)
+
+
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.platform_x86_cpu
+def test_nextafter_dtype_diff(context_mode):
+    """
+    Feature: type valid.
+    Description: test different input type op next_after.
+    Expectation: expect raise exception.
+    """
+    ms.context.set_context(mode=context_mode)
+    x = ms.Tensor(np.random.randn(), ms.float32)
+    other = ms.Tensor(np.random.randint(0, 100000, ()), ms.float64)
+    with pytest.raises((RuntimeError, TypeError)):
+        next_after_forward_func(x, other)

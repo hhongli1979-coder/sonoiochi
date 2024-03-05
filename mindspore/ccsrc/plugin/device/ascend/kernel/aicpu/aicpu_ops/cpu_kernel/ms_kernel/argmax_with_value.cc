@@ -17,7 +17,7 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -158,5 +158,5 @@ uint32_t ArgMaxWithValueCpuKernel::Compute(CpuKernelContext &ctx) {
   }
 }
 
-REGISTER_CPU_KERNEL(kArgMaxWithValue, ArgMaxWithValueCpuKernel);
+REGISTER_MS_CPU_KERNEL(kArgMaxWithValue, ArgMaxWithValueCpuKernel);
 }  // namespace aicpu

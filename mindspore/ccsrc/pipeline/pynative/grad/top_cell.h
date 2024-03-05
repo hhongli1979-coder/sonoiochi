@@ -103,6 +103,8 @@ class TopCellInfo {
   inline void set_has_call_graph(bool has_call_graph) { has_call_graph_ = has_call_graph; }
   inline const bool has_control_flow() const { return has_control_flow_; }
   inline void set_has_control_flow(bool has_control_flow) { has_control_flow_ = has_control_flow; }
+  inline const bool jit_out_has_dict() const { return jit_out_has_dict_; }
+  inline void set_jit_out_has_dict(bool jit_out_has_dict) { jit_out_has_dict_ = jit_out_has_dict; }
   inline const bool is_unknown_shape() const { return is_unknown_shape_; }
   inline void set_is_unknown_shape(bool is_unknown_shape) { is_unknown_shape_ = is_unknown_shape; }
   inline void set_fg(const FuncGraphPtr &fg) { fg_ = fg; }
@@ -158,7 +160,12 @@ class TopCellInfo {
     SetIdWithOpInfo(v, op_info, kIndex0, &(replace_info_.id_with_op_info));
   }
   void SaveForwardOutputTensorInfoInBpropGraph(const FuncGraphPtr &func_graph);
+  void SetLastOutputValueForwardOutputFlag(const ValuePtr &v);
   void ChangeTopCellInfo(const std::vector<BaseShapePtr> &args_new_shape);
+  const std::vector<std::string> &output_ids() const { return output_ids_; }
+  void set_outputs_ids(std::vector<std::string> output_ids) { output_ids_ = std::move(output_ids); }
+  // Check whether the tensor is top cell output.
+  bool IsOutputTensor(const tensor::TensorPtr &tensor) const;
 
  private:
   void SetMultipleOutputToGraphInfoMap(const string &id, const AnfNodePtr &node) const;
@@ -178,6 +185,7 @@ class TopCellInfo {
   bool is_need_save_dynamic_detect_nodes_{false};
   bool has_call_graph_{false};
   bool has_control_flow_{false};
+  bool jit_out_has_dict_{false};
   bool is_unknown_shape_{false};
   size_t grad_order_{0};
   size_t op_index_{0};
@@ -188,6 +196,7 @@ class TopCellInfo {
   std::string already_run_cell_id_;
   std::string input_args_id_;
   std::string grad_operation_;
+  std::vector<std::string> output_ids_;
   pipeline::ResourcePtr resource_{nullptr};
   FuncGraphPtr fg_{nullptr};
   autograd::AutoGradCellImplPtr auto_grad_cell_ptr_{nullptr};

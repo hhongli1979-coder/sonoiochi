@@ -124,7 +124,7 @@ void CPUKernelRuntime::AssignValueNodeAddress(const session::KernelGraph *kernel
           MS_LOG(EXCEPTION) << "Value node sync host to device failed!";
         }
       }
-      address->ref_count_ = INIT_NODE_REF;
+      address->set_ref_count(INIT_NODE_REF);
       AnfAlgo::SetOutputAddr(address, 0, item_node.get());
     }
   }
@@ -230,7 +230,7 @@ tensor::TensorPtr CPUKernelRuntime::CreateTensorForOutput(session::KernelGraph *
       size_t tensor_size = std::accumulate(data_shape.begin(), data_shape.end(), type_size, std::multiplies<size_t>());
       address->SetDevicePtr(static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(tensor_size));
       address->SetSize(tensor_size);
-      address->SetTypeId(device_type_id);
+      address->set_type_id(device_type_id);
     } else {
       tensor->set_sync_status(kNoNeedSync);
     }
@@ -256,7 +256,7 @@ BaseRef CPUKernelRuntime::GetOrCreateTensorForOutput(
     MS_EXCEPTION_IF_NULL(node);
     if (common::AnfAlgo::GetCNodeName(input_node) == prim::kPrimMakeTuple->name()) {
       VectorRef ret;
-      for (size_t i = 1; i < node->inputs().size(); i++) {
+      for (size_t i = 1; i < node->size(); i++) {
         auto item_with_index = common::AnfAlgo::VisitKernelWithReturnType(node->input(i), 0);
         auto out = GetOrCreateTensorForOutput(kernel_graph, item_with_index, tensor_to_node, input_param_tensor_map,
                                               bound_addresses);
@@ -355,7 +355,7 @@ void CPUKernelRuntime::BindInputTensorAddressPtr(const session::KernelGraph &ker
       common::AnfAlgo::SetOutputInferTypeAndShape({common::AnfAlgo::GetOutputInferDataType(item, 0)}, {tensor_shape},
                                                   item.get());
     }
-    address->ref_count_ = INIT_NODE_REF;
+    address->set_ref_count(INIT_NODE_REF);
     if (common::AnfAlgo::IsParameterWeight(input_param)) {
       tensor->set_device_address(address);
     }
@@ -379,7 +379,7 @@ void CPUKernelRuntime::BindOutputTensorAddressPtr(const VectorRef *outputs) {
       if (address_ptr->type_id() == tensor->data_type_c() && tensor->sync_status() == kNoNeedSync) {
         address_ptr->SetDevicePtr(tensor->data_c());
       }
-      address_ptr->ref_count_ = INIT_NODE_REF;
+      address_ptr->set_ref_count(INIT_NODE_REF);
     }
   }
 }
@@ -392,18 +392,17 @@ void CPUKernelRuntime::BindInputOutput(session::KernelGraph *kernel_graph, const
   BindOutputTensorAddressPtr(outputs);
 }
 
-void CPUKernelRuntime::AddRuntimeAddress(DeviceAddress *address, std::vector<kernel::AddressPtr> *input_list) {
+void CPUKernelRuntime::AddRuntimeAddress(DeviceAddress *address, std::vector<kernel::KernelTensor *> *input_list) {
   MS_EXCEPTION_IF_NULL(address);
   MS_EXCEPTION_IF_NULL(input_list);
-  kernel::AddressPtr input = std::make_shared<kernel::Address>();
+  const auto &input = address->kernel_tensor();
   MS_EXCEPTION_IF_NULL(input);
   if (address->GetDevicePtr() == nullptr) {
-    address->SetDevicePtr(static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(address->GetSize()));
+    auto addr = static_cast<CPUMemoryManager *>(mem_manager_.get())->StaticMemMalloc(address->GetSize());
+    MS_EXCEPTION_IF_NULL(addr);
+    input->set_device_ptr(addr);
   }
-  MS_EXCEPTION_IF_NULL(address->GetDevicePtr());
-  input->addr = address->GetDevicePtr();
-  input->size = address->GetSize();
-  input_list->push_back(input);
+  input_list->push_back(input.get());
 }
 
 void CPUKernelRuntime::IncreaseSummaryRefCount(const session::NamedSummaryOutputs &summary_outputs) {
@@ -414,9 +413,9 @@ void CPUKernelRuntime::DecreaseSummaryRefCount(const session::NamedSummaryOutput
   static_cast<CPUMemoryManager *>(mem_manager_.get())->DecreaseSummaryRefCount(summary_outputs);
 }
 
-void CPUKernelRuntime::GetRuntimeAddressFromNode(const AnfNodePtr &node, std::vector<kernel::AddressPtr> *inputs,
-                                                 std::vector<kernel::AddressPtr> *outputs,
-                                                 std::vector<kernel::AddressPtr> *workspaces) {
+void CPUKernelRuntime::GetRuntimeAddressFromNode(const AnfNodePtr &node, std::vector<kernel::KernelTensor *> *inputs,
+                                                 std::vector<kernel::KernelTensor *> *outputs,
+                                                 std::vector<kernel::KernelTensor *> *workspaces) {
   MS_EXCEPTION_IF_NULL(inputs);
   MS_EXCEPTION_IF_NULL(outputs);
   MS_EXCEPTION_IF_NULL(workspaces);
@@ -476,9 +475,9 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
         MS_LOG(EXCEPTION) << "Node " << kernel->fullname_with_scope() << " Resize failed!";
       }
     }
-    std::vector<kernel::AddressPtr> kernel_inputs;
-    std::vector<kernel::AddressPtr> kernel_workspaces;
-    std::vector<kernel::AddressPtr> kernel_outputs;
+    std::vector<kernel::KernelTensor *> kernel_inputs;
+    std::vector<kernel::KernelTensor *> kernel_workspaces;
+    std::vector<kernel::KernelTensor *> kernel_outputs;
     GetRuntimeAddressFromNode(kernel, &kernel_inputs, &kernel_outputs, &kernel_workspaces);
     bool ret = true;
 #ifndef ENABLE_SECURITY
@@ -488,9 +487,9 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
     profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), pid);
 #endif
 #ifdef ENABLE_DUMP_IR
-    kernel::KernelLaunchInfo mem_info = {kernel_inputs, kernel_workspaces, kernel_outputs};
     std::string op_name = kernel->fullname_with_scope();
-    (void)mindspore::RDR::UpdateMemAddress(SubModuleId::SM_KERNEL, name, op_name, mem_info);
+    (void)mindspore::RDR::UpdateMemAddress(SubModuleId::SM_KERNEL, name, op_name, kernel_inputs, kernel_outputs,
+                                           kernel_workspaces);
 #endif
     try {
       ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, nullptr);

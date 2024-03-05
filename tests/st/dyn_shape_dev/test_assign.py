@@ -15,7 +15,7 @@
 # pylint: disable=unused-variable
 import pytest
 import numpy as np
-import test_utils
+from tests.st.utils import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
@@ -23,7 +23,7 @@ from mindspore import ops
 
 @test_utils.run_with_cell
 def assign_forward_func(x, y):
-    return ops.auto_generate.assign(x, y)
+    return ops.assign(x, y)
 
 
 @test_utils.run_with_cell
@@ -35,8 +35,9 @@ def assign_backward_func(x, y):
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_assign_forward_cpu_gpu(mode):
+def test_assign_forward(mode):
     """
     Feature: assign ops.
     Description: test ops assign.
@@ -52,27 +53,11 @@ def test_assign_forward_cpu_gpu(mode):
 
 @pytest.mark.level0
 @pytest.mark.env_onecard
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_assign_forward_ascend(mode):
-    """
-    Feature: assign ops.
-    Description: test ops assign.
-    Expectation: output the right result.
-    """
-    context.set_context(mode=mode)
-    variable = ms.Parameter(Tensor(np.array([1.0]).astype(np.float32)))
-    value = Tensor(np.array([2.0]).astype(np.float32))
-    output = assign_forward_func(variable, value)
-
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_assign_backward(mode):
     """
     Feature: assign ops.

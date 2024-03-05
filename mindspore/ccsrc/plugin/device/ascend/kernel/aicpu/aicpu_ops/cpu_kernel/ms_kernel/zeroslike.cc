@@ -16,7 +16,7 @@
 #include "zeroslike.h"
 #include <cstring>
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "Eigen/Dense"
@@ -86,5 +86,5 @@ uint32_t ZerosLikeCpuKernel::ZerosLikePartCompute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kZerosLike, ZerosLikeCpuKernel);
+REGISTER_MS_CPU_KERNEL(kZerosLike, ZerosLikeCpuKernel);
 }  // namespace aicpu

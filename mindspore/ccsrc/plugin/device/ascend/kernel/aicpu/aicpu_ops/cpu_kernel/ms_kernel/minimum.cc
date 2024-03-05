@@ -18,7 +18,7 @@
 
 #include "Eigen/Dense"
 #include "cmath"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "iostream"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "utils/eigen_tensor.h"
@@ -452,5 +452,5 @@ uint32_t MinimumCpuKernel::MinimumCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMinimum, MinimumCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMinimum, MinimumCpuKernel);
 }  // namespace aicpu

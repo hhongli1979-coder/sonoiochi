@@ -17,17 +17,19 @@ import pytest
 import mindspore as ms
 from mindspore import Tensor
 from mindspore import ops
-import test_utils
+from tests.st.utils import test_utils
 
+def bias_add_grad(out, data_format):
+    return ops.auto_generate.BiasAddGrad(data_format)(out)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.float32, np.float64])
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_bias_add_grad_2d(data_type, mode):
     """
     Feature: CPU BiasAddGrad.
@@ -36,7 +38,7 @@ def test_bias_add_grad_2d(data_type, mode):
     """
     @test_utils.run_with_cell
     def bias_add_grad_forward_func(dout):
-        return ops.auto_generate.bias_add_grad(dout, data_format="NCHW")
+        return bias_add_grad(dout, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     dout = np.ones([2, 3]).astype(data_type)
@@ -45,7 +47,7 @@ def test_bias_add_grad_2d(data_type, mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add_grad execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -53,7 +55,7 @@ def test_bias_add_grad_2d(data_type, mode):
 @pytest.mark.parametrize("data_type",
                          [np.int8, np.int16, np.int32, np.int64, np.uint8, np.uint16, np.uint32, np.uint64])
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_bias_add_grad_4d(data_type, mode):
     """
     Feature: CPU BiasAddGrad.
@@ -62,7 +64,7 @@ def test_bias_add_grad_4d(data_type, mode):
     """
     @test_utils.run_with_cell
     def bias_add_grad_forward_func(dout):
-        return ops.auto_generate.bias_add_grad(dout, data_format="NCHW")
+        return bias_add_grad(dout, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     dout = np.ones([2, 3, 4, 4]).astype(data_type)
@@ -71,14 +73,14 @@ def test_bias_add_grad_4d(data_type, mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add_grad execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.complex64, np.complex128])
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_bias_add_grad_5d(data_type, mode):
     """
     Feature: CPU BiasAddGrad.
@@ -87,7 +89,7 @@ def test_bias_add_grad_5d(data_type, mode):
     """
     @test_utils.run_with_cell
     def bias_add_grad_forward_func(dout):
-        return ops.auto_generate.bias_add_grad(dout, data_format="NCHW")
+        return bias_add_grad(dout, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     dout = np.ones([2, 3, 4, 4, 2]).astype(data_type)
@@ -102,7 +104,7 @@ def test_bias_add_grad_5d(data_type, mode):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_bias_add_grad_vmap(mode):
     """
     Feature: bias_add_grad vmap test.
@@ -111,7 +113,7 @@ def test_bias_add_grad_vmap(mode):
     """
     @test_utils.run_with_cell
     def bias_add_grad_forward_func(dout):
-        return ops.auto_generate.bias_add_grad(dout, data_format="NCHW")
+        return bias_add_grad(dout, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     vmap_bias_add_grad = ops.vmap(bias_add_grad_forward_func, in_axes=(0))

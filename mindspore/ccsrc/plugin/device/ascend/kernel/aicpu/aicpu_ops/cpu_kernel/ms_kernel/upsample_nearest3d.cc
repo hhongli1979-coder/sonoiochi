@@ -17,11 +17,11 @@
 #include "upsample_nearest3d.h"
 #include <stdint.h>
 #include <cstring>
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "cpu_types.h"
-#include "kernel_log.h"
+#include "inc/kernel_log.h"
 #include "securec.h"
-#include "status.h"
+#include "context/common/status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -203,5 +203,5 @@ uint32_t UpsampleNearest3dCpuKernel::UpsampleNearest3dCompute(const CpuKernelCon
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kUpsampleNearest3d, UpsampleNearest3dCpuKernel);
+REGISTER_MS_CPU_KERNEL(kUpsampleNearest3d, UpsampleNearest3dCpuKernel);
 }  // namespace aicpu

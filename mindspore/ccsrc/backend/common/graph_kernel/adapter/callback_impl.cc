@@ -1,5 +1,5 @@
 /**
- * Copyright 2021-2022 Huawei Technologies Co., Ltd
+ * Copyright 2021-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@
 #include "backend/common/graph_kernel/convert_input_and_attr.h"
 #include "kernel/graph_kernel_info.h"
 #include "backend/common/pass/insert_type_transform_op.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore::graphkernel {
 namespace {
@@ -241,6 +242,17 @@ void CallbackImpl::SetBasicNodeKernelInfo(const AnfNodePtr &node, const std::vec
 
 void CallbackImpl::ResetKernelInfoInputs(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
+  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  if (kernel_info == nullptr) {
+    MS_LOG(DEBUG) << "KernelInfo do not exist for " << node->fullname_with_scope() << ", skip reset kernel info";
+    return;
+  }
+  auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+  if (build_info == nullptr) {
+    MS_LOG(DEBUG) << "KernelBuildInfo do not exist for " << node->fullname_with_scope() << ", skip reset kernel info";
+    return;
+  }
+
   std::vector<std::string> input_formats;
   std::vector<TypeId> input_types;
   std::vector<kernel::KernelObjectType> input_obj_type;
@@ -253,10 +265,12 @@ void CallbackImpl::ResetKernelInfoInputs(const AnfNodePtr &node) {
     }
     opt::GenerateKernelObjectTypeForNewCNode(cnode, &input_obj_type, &output_obj_type);
   }
-  auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
-  MS_EXCEPTION_IF_NULL(kernel_info);
-  auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
-  MS_EXCEPTION_IF_NULL(build_info);
+  auto input_num = AnfUtils::GetInputTensorNum(cnode);
+  if (input_formats.size() > input_num) {
+    input_formats.erase(input_formats.begin() + input_num, input_formats.end());
+    input_types.erase(input_types.begin() + input_num, input_types.end());
+    input_obj_type.erase(input_obj_type.begin() + input_num, input_obj_type.end());
+  }
   build_info->SetInputsFormat(input_formats);
   build_info->SetInputsDeviceType(input_types);
   build_info->SetInputsKernelObjectType(input_obj_type);
@@ -270,11 +284,11 @@ void CallbackImpl::ResetKernelInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto ori_cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(ori_cnode);
-  auto cnode = ori_cnode;
-  bool need_convert = NeedConvertInputAndAttr(cnode);
+  CNodePtr cnode = ori_cnode;
+  bool need_convert = OpDefAdapter::NeedConvertGK2FE(cnode);
   if (need_convert) {
     // convert attr to input for selecting kernel, but not changed the original node.
-    // the original cnode will be modified in the pass ConvertAttrToInput of postprocess.
+    // the original cnode will be modified in the pass ConvertGraphKernelToFrontEnd of postprocess.
     cnode = node->func_graph()->NewCNode(ori_cnode->inputs());
     cnode->CloneCNodeInfo(ori_cnode);
     auto p = GetCNodePrimitive(ori_cnode);
@@ -282,9 +296,19 @@ void CallbackImpl::ResetKernelInfo(const AnfNodePtr &node) {
     cnode->set_input(0, NewValueNode(p->Clone()));
     cnode->input(0)->set_abstract(ori_cnode->input(0)->abstract());
     cnode->input(0)->set_kernel_info(ori_cnode->input(0)->kernel_info_ptr());
-    need_convert = ConvertAttrToInput::Process(cnode);
+    need_convert = ConvertGraphKernelToFrontEnd::Process(cnode);
+    if (!need_convert) {
+      cnode = ori_cnode;
+    }
   }
-
+  std::vector<std::string> ori_out_format;
+  if (IsPrimitiveCNode(cnode, prim::kPrimReshape)) {
+    ori_out_format = AnfAlgo::GetAllOutputFormats(cnode);
+    if (std::all_of(ori_out_format.begin(), ori_out_format.end(),
+                    [](const std::string &f) { return f == kOpFormat_DEFAULT; })) {
+      ori_out_format.clear();
+    }
+  }
   if (GetTargetFromContext() == kAscendDevice) {
     auto kernel_info = cnode->kernel_info_ptr();
     if (kernel_info == nullptr) {
@@ -305,7 +329,13 @@ void CallbackImpl::ResetKernelInfo(const AnfNodePtr &node) {
       kernel_info_setter->SetKernelInfo(cnode, KernelType::UNKNOWN_KERNEL_TYPE);
     }
   }
-
+  if (!ori_out_format.empty()) {
+    auto kernel_info = dynamic_cast<device::KernelInfo *>(cnode->kernel_info());
+    MS_EXCEPTION_IF_NULL(kernel_info);
+    auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
+    MS_EXCEPTION_IF_NULL(build_info);
+    build_info->SetOutputsFormat(ori_out_format);
+  }
   if (need_convert) {
     ori_cnode->set_kernel_info(cnode->kernel_info_ptr());
     ResetKernelInfoInputs(ori_cnode);

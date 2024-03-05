@@ -9,4 +9,6 @@ gelu:
     class:
         name: GeLU
     function:
-        name: gelu_
+        disable: True
+    dispatch:
+        enable: True

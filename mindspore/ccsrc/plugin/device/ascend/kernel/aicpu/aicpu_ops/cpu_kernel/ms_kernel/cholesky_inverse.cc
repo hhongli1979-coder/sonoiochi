@@ -20,7 +20,7 @@
 
 #include <iostream>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -88,5 +88,5 @@ uint32_t CholeskyInverseCpuKernel::CholeskyInverseCompute(const CpuKernelContext
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kCholeskyInverse, CholeskyInverseCpuKernel);
+REGISTER_MS_CPU_KERNEL(kCholeskyInverse, CholeskyInverseCpuKernel);
 }  // namespace aicpu

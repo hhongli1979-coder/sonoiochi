@@ -1,7 +1,7 @@
 #SiLU operator
 silu:
     args:
-        x:
+        input:
             dtype: tensor
     returns:
         output:
@@ -9,4 +9,5 @@ silu:
     class:
         name: SiLU
     dispatch:
-        enable: False
+        enable: True
+        CPU: SiLUCPU

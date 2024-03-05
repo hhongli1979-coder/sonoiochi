@@ -20,9 +20,9 @@
  */
 #include "one_hot.h"
 #include <string>
-#include "cpu_kernel_utils.h"
-#include "kernel_log.h"
-#include "status.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "cpu_types.h"
 #include "utils/kernel_util.h"
 #include "utils/eigen_tensor.h"
@@ -162,5 +162,5 @@ uint32_t OneHotCpuKernel::OneHotCompute(CpuKernelContext &ctx) {
   return run_state ? KERNEL_STATUS_OK : KERNEL_STATUS_INNER_ERROR;
 }
 
-REGISTER_CPU_KERNEL(kOneHot, OneHotCpuKernel);
+REGISTER_MS_CPU_KERNEL(kOneHot, OneHotCpuKernel);
 }  // namespace aicpu

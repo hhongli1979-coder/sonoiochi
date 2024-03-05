@@ -35,8 +35,6 @@
 #define google mindspore_private
 #include "glog/logging.h"
 #undef google
-#else
-#include "toolchain/slog.h"
 #endif
 
 #undef SM_DEBUG
@@ -189,6 +187,7 @@ enum SubModuleId : int {
   SM_VM,                 // VM
   SM_PROFILER,           // profiler
   SM_PS,                 // Parameter Server
+  SM_PI,                 // PIJIT
   SM_FL,                 // Federated Learning
   SM_DISTRIBUTED,        // Distributed
   SM_LITE,               // LITE

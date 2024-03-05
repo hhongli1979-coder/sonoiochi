@@ -21,9 +21,9 @@
 #include <type_traits>
 #include <algorithm>
 
-#include "common/cpu_kernel_utils.h"
-#include "common/kernel_log.h"
-#include "common/status.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -200,5 +200,5 @@ TSPLITS RaggedRange::RangeSize(T start, T limit, T delta) {
                                      : std::ceil(std::abs((limit - start) / delta)));
 }
 
-REGISTER_CPU_KERNEL(kRaggedRange, RaggedRange);
+REGISTER_MS_CPU_KERNEL(kRaggedRange, RaggedRange);
 }  // namespace aicpu

@@ -41,8 +41,6 @@
 
 namespace mindspore {
 namespace opt::dynamic_shape {
-InfPyHandler cpp_infer_py_handler_{nullptr};
-void set_cpp_infer_py_handler(const InfPyHandler &infer_handler) { cpp_infer_py_handler_ = infer_handler; }
 namespace {
 constexpr int64_t kInvalidShape = -2;
 
@@ -398,7 +396,9 @@ bool InferShapeForGraphWithSymbolEngine(const CNodePtr &cnode, const FuncGraphPt
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(cnode);
   auto output = func_graph->output();
+  MS_EXCEPTION_IF_NULL(output);
   auto symbol_engine = GetValue<SymbolEnginePtr>(func_graph->get_attr(kAttrSymbolEngine));
+  MS_EXCEPTION_IF_NULL(symbol_engine);
   if (!symbol_engine->Infer(args_spec_list)) {
     MS_LOG(INFO) << "Infer failed by symbol engine. node " << cnode->fullname_with_scope();
     return false;
@@ -415,6 +415,7 @@ bool InferShapeForGraphWithSymbolEngine(const CNodePtr &cnode, const FuncGraphPt
     abs_shape = std::make_shared<abstract::TupleShape>(shape_list);
   }
   auto output_abs = output->abstract();
+  MS_EXCEPTION_IF_NULL(output_abs);
   output_abs->set_shape(abs_shape);
   cnode->set_abstract(output_abs);
   return true;
@@ -437,6 +438,8 @@ void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
       << args_spec_list.size() << " vs func_graph parameters: " << func_graph->parameters().size();
   }
   for (size_t i = 0; i < args_spec_list.size(); i++) {
+    MS_EXCEPTION_IF_NULL(func_graph->parameters()[i]);
+    MS_EXCEPTION_IF_NULL(args_spec_list[i]);
     func_graph->parameters()[i]->set_abstract(args_spec_list[i]->Clone());
   }
   std::vector<AnfNodePtr> nodes = TopoSort(func_graph->get_return());
@@ -456,40 +459,19 @@ void InferShapeForGraph(const CNodePtr &cnode, const FuncGraphPtr &func_graph,
       for (size_t i = 1; i < prim_cnode->size(); i++) {
         auto input_node = prim_cnode->input(i);
         MS_EXCEPTION_IF_NULL(input_node);
+        MS_EXCEPTION_IF_NULL(input_node->abstract());
         (void)cnode_args_spec_list.emplace_back(input_node->abstract()->Clone());
       }
       opt::CppInferShape(cnode_primitive, cnode_args_spec_list, prim_cnode);
     } else {
       auto return_cnode = node->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(return_cnode);
+      MS_EXCEPTION_IF_NULL(return_cnode->input(1));
+      MS_EXCEPTION_IF_NULL(return_cnode->input(1)->abstract());
       cnode->set_abstract(return_cnode->input(1)->abstract()->Clone());
     }
   }
   return;
-}
-
-TypeId GetTypeIDByAbstract(const AbstractBasePtr &abstract) {
-  if (abstract == nullptr) {
-    return TypeId::kTypeUnknown;
-  } else if (abstract->isa<abstract::AbstractScalar>()) {
-    auto type = abstract->BuildType();
-    MS_EXCEPTION_IF_NULL(type);
-    return type->type_id();
-  } else if (abstract->isa<abstract::AbstractTensor>()) {
-    const auto &tensor_abs = abstract->cast<abstract::AbstractTensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor_abs);
-    MS_EXCEPTION_IF_NULL(tensor_abs->element());
-    return GetTypeIDByAbstract(tensor_abs->element());
-  } else if (abstract->isa<abstract::AbstractSequence>()) {
-    const auto &seq_abs = abstract->cast<abstract::AbstractSequencePtr>();
-    MS_EXCEPTION_IF_NULL(seq_abs);
-    if (seq_abs->elements().empty() || seq_abs->elements()[0] == nullptr) {
-      return TypeId::kTypeUnknown;
-    }
-    return GetTypeIDByAbstract(seq_abs->elements()[0]);
-  }
-  MS_LOG(INFO) << "Invalid abstract:" << abstract->ToString();
-  return TypeId::kTypeUnknown;
 }
 
 void InferShapeForPrimitive(const CNodePtr &cnode, const PrimitivePtr &primitive,
@@ -499,29 +481,6 @@ void InferShapeForPrimitive(const CNodePtr &cnode, const PrimitivePtr &primitive
     // Pynative mode is rely on the origin abstract of cnode, so cannot modify the abstract inplace, clone from old
     // abstract instead.
     opt::CppInferShape(primitive, args_spec_list, cnode);
-  } else {
-    if (cpp_infer_py_handler_ == nullptr) {
-      // If run without Python.
-      MS_LOG(WARNING) << "\'cpp_infer_py_handler_\' should not be null.";
-      const auto &abs = opt::CppInferShapeAndType(primitive, args_spec_list);
-      MS_LOG(DEBUG) << "The abstract of " << cnode->fullname_with_scope() << " changes from " << cnode->abstract()
-                    << " to " << abs;
-      cnode->set_abstract(abs);
-      return;
-    }
-    const auto &abs = cpp_infer_py_handler_(primitive, args_spec_list);
-    cnode->set_abstract(abs);
-    const auto &kernel_info_device = cnode->kernel_info();
-    if (kernel_info_device != nullptr) {
-      auto kernel_info = static_cast<device::KernelInfo *>(kernel_info_device);
-      auto real_type_id = GetTypeIDByAbstract(abs);
-      if (kernel_info != nullptr && kernel_info->GetMutableSelectKernelBuildInfo() != nullptr &&
-          real_type_id != TypeId::kTypeUnknown) {
-        auto build_info = kernel_info->GetMutableSelectKernelBuildInfo();
-        build_info->SetOutputDeviceType(real_type_id, 0);
-        MS_LOG(DEBUG) << "Set output type:" << real_type_id << " for kernel:" << cnode->fullname_with_scope();
-      }
-    }
   }
 }
 
@@ -608,8 +567,7 @@ void InferShape(const CNodePtr &cnode, std::map<uint32_t, tensor::TensorPtr> *de
 }
 
 inline bool IsCpuKernelMod(kernel::KernelModType kernel_mod_type) {
-  return kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod ||
-         kernel_mod_type == kernel::KernelModType::DeprecatedNativeCpuKernelMod;
+  return kernel_mod_type == kernel::KernelModType::NativeCpuKernelMod;
 }
 }  // namespace
 
@@ -617,7 +575,7 @@ BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<Abstrac
   MS_EXCEPTION_IF_NULL(primitive);
   const auto &op_name = primitive->name();
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelInferInner,
-                                     op_name, false);
+                                     op_name, true);
   auto shape_optional = abstract::InferShapeByFuncImpl(primitive, input_args, false);
   if (shape_optional.has_value()) {
     return shape_optional.value();
@@ -670,6 +628,31 @@ void UpdateKernelTensorShape(const BaseShapePtr &base_shape,
       kernel_tensor->SetShape(base_shape);
     }
   }
+}
+
+abstract::AbstractBasePtr InferShapeAndType(const PrimitivePtr &primitive,
+                                            const std::vector<AbstractBasePtr> &input_args) {
+  MS_EXCEPTION_IF_NULL(primitive);
+  const auto &op_name = primitive->name();
+  auto infer_impl = abstract::GetBackendPrimitiveInferImpl(primitive);
+  if (infer_impl.has_value()) {
+    auto infer = infer_impl.value();
+    if (infer.IsImplInferShapeAndType()) {
+      return infer.InferShapeAndType(nullptr, primitive, input_args);
+    }
+  }
+  MS_LOG(EXCEPTION) << "The InferShape function of [" << op_name << "] is not defined.";
+}
+
+void UpdateKernelTensorType(const TypePtr &type, const std::vector<kernel::KernelTensor *> &output_kernel_tensors) {
+  MS_EXCEPTION_IF_NULL(type);
+  if (output_kernel_tensors.size() != 1) {
+    MS_LOG(EXCEPTION) << "Invalid output size:" << output_kernel_tensors.size();
+  }
+
+  const auto &kernel_tensor = output_kernel_tensors[0];
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
+  kernel_tensor->SetType(type);
 }
 
 bool IsRealCNode(const BaseRef &n) {

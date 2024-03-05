@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_GPU_GPU_DEVICE_CONTEXT_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_GPU_GPU_DEVICE_CONTEXT_H_
 
+#include <tuple>
 #include <vector>
 #include <memory>
 #include <string>
@@ -24,6 +25,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/memory_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_deprecated_interface.h"
+#include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 
 namespace mindspore {
 namespace device {
@@ -44,22 +46,35 @@ class GPUDeviceResManager : public DeviceResManager {
 
   std::shared_ptr<void> AllocateHostMemory(size_t size) const override;
 
-  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list) const override;
+  std::vector<void *> AllocateContinuousMemory(const std::vector<size_t> &size_list,
+                                               uint32_t stream_id = kDefaultStreamIndex) const override;
 
   size_t GetAvailableMemSize() const override { return mem_manager_->GetAvailableMemSize(); }
 
   DeviceAddressPtr CreateDeviceAddress(const KernelTensorPtr &kernel_tensor) const override;
 
   bool CreateStream(size_t *stream_id) const override;
+  bool CreateStreamWithPriority(size_t *stream_id, int32_t priority) const override;
+  void *GetStream(size_t stream_id) const;
   bool DestroyStream(size_t stream_id) const override;
+  void SetCurrentStreamId(size_t stream_id) override;
+  size_t GetCurrentStreamId() const override;
+  bool QueryStream(size_t stream_id) const override;
   bool SyncStream(size_t stream_id) const override;
   bool SyncAllStreams() const override;
+  bool SyncNotDefaultStreams() const override;
+  size_t DefaultStream() const override;
+
+  DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
 
   bool LoadCollectiveCommLib() override;
 
+  bool single_op_multi_stream_enable() const override;
+  void set_single_op_multi_stream_enable(bool single_op_multi_stream_enable) override;
+
  protected:
   // Relevant function to allocate and free device memory of raw ptr.
-  void *AllocateMemory(size_t size) const override;
+  void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
@@ -90,13 +105,12 @@ class GPUKernelExecutor : public KernelExecutor {
 
   bool LaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                     const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
-                    size_t stream_id) const override;
+                    KernelMod *kernel_mod, void *stream) const override;
 
   uint32_t GetRankID() const override;
 
-  bool ExecuteKernelTask(const pynative::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
-                         const TensorStorageInfoPtrList &input_storage_list,
-                         const device::DeviceAddressPtrList &output_addr_list) const override;
+  bool ExecuteKernelTask(const runtime::KernelTaskType &task_type, const device::DeviceAddressPtrList &input_addr_list,
+                         const device::DeviceAddressPtrList &output_addr_list, const size_t &stream_id) const override;
 
  private:
   // Select the matching backend kernels according to the data type and format of input and output for all
@@ -119,12 +133,12 @@ class GPUKernelExecutor : public KernelExecutor {
   // Launch a kernel and record the elapsed time end to end.
   bool LaunchKernelWithProfiling(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &workspace,
-                                 const std::vector<KernelTensor *> &outputs, void *stream) const;
+                                 const std::vector<KernelTensor *> &outputs, KernelMod *kernel_mod, void *stream) const;
 #endif
   // Launch a kernel by 'KernelMod' of the kernel.
   bool DoLaunchKernel(const CNodePtr &kernel, const std::vector<KernelTensor *> &inputs,
                       const std::vector<KernelTensor *> &workspace, const std::vector<KernelTensor *> &outputs,
-                      void *stream) const;
+                      KernelMod *kernel_mod, void *stream) const;
 
   // The cublas handle is not thread safety specifically, it is not recommended that multiple threads access the same
   // cublas handle at the same time, so need the launch mutex when multiple threads launch the cublas kernels.
@@ -135,8 +149,7 @@ class GPUKernelExecutor : public KernelExecutor {
 
 class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResManager> {
  public:
-  explicit GPUDeviceContext(const DeviceContextKey &device_context_key)
-      : DeviceInterface(device_context_key), initialized_(false) {}
+  explicit GPUDeviceContext(const DeviceContextKey &device_context_key) : DeviceInterface(device_context_key) {}
   ~GPUDeviceContext() override = default;
 
   // Set device id and initialize device resource, such as stream, cudnn and cublas handle.
@@ -149,9 +162,14 @@ class GPUDeviceContext : public DeviceInterface<GPUKernelExecutor, GPUDeviceResM
 
   DeprecatedInterface *GetDeprecatedInterface() override;
 
+  static uint32_t GetDeviceCount();
+  static std::string GetDeviceName(uint32_t device_id);
+  static std::tuple<int, int> GetDeviceCapability(uint32_t device_id);
+  static cudaDeviceProp GetDeviceProperties(uint32_t device_id);
+  static std::string GetArchList();
+
  private:
   DISABLE_COPY_AND_ASSIGN(GPUDeviceContext);
-  bool initialized_;
   std::unique_ptr<GPUDeprecatedInterface> deprecated_interface_;
 };
 }  // namespace gpu

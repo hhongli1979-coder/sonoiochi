@@ -15,14 +15,14 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 from mindspore import ops
 import mindspore as ms
 
 
 @test_utils.run_with_cell
 def nllloss_forward_func(logits, labels, weight):
-    return ops.auto_generate.nll_loss_(logits, labels, weight, reduction='none', ignore_index=-100)
+    return ops.NLLLoss(reduction='none', ignore_index=-100)(logits, labels, weight)
 
 
 @test_utils.run_with_cell
@@ -36,7 +36,7 @@ def nllloss_backward_func(logits, labels, weight):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 @pytest.mark.parametrize('data_type', [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_nllloss_forward(mode, data_type):
     """
     Feature: Ops.
@@ -55,12 +55,13 @@ def test_nllloss_forward(mode, data_type):
     assert np.allclose(actual_output[0].asnumpy(), expect_loss)
     assert np.allclose(actual_output[1].asnumpy(), expect_total_weight)
 
+
 @pytest.mark.level0
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 @pytest.mark.parametrize('data_type', [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_nllloss_forward_ascend(mode, data_type):
     """
     Feature: Ops.
@@ -80,14 +81,14 @@ def test_nllloss_forward_ascend(mode, data_type):
     assert np.allclose(actual_output[1].asnumpy(), expect_total_weight)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 @pytest.mark.parametrize('data_type', [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_nllloss_backward(mode, data_type):
     """
     Feature: Auto grad.

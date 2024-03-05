@@ -127,16 +127,16 @@ BuiltInTypeMap &GetMethodMap() {
     {kObjectTypeTuple,
      {
        {"__len__", prim::kPrimSequenceLen},       // P.sequence_len,
-       {"__getitem__", prim::kPrimTupleGetItem},  // P.tuple_getitem,
-       {"__setitem__", prim::kPrimTupleSetItem},  // P.tuple_setitem,
+       {"__getitem__", std::string("_getitem")},  // C.getitem,
+       {"__setitem__", std::string("_setitem")},  // C.setitem,
        {"count", prim::kPrimSequenceCount},       // P.sequence_count
        {"index", std::string("sequence_index")},  // C.sequence_index
      }},
     {kObjectTypeList,
      {
        {"__len__", prim::kPrimSequenceLen},       // P.sequence_len,
-       {"__getitem__", prim::kPrimListGetItem},   // P.list_getitem,
-       {"__setitem__", prim::kPrimListSetItem},   // P.list_setitem,
+       {"__getitem__", std::string("_getitem")},  // C.getitem,
+       {"__setitem__", std::string("_setitem")},  // C.setitem,
        {"append", std::string("list_append")},    // C.list_append
        {"insert", std::string("list_insert")},    // C.list_insert
        {"pop", std::string("list_pop")},          // C.list_pop
@@ -148,17 +148,17 @@ BuiltInTypeMap &GetMethodMap() {
      }},
     {kObjectTypeDictionary,
      {
-       {"__len__", prim::kPrimDictLen},               // P.dict_len
-       {"__getitem__", prim::kPrimDictGetItem},       // P.dict_getitem
-       {"__setitem__", std::string("dict_setitem")},  // C.dict_setitem,
-       {"keys", prim::kPrimDictGetKeys},              // P.dict_getkeys,
-       {"values", prim::kPrimDictGetValues},          // P.dict_getvalues,
-       {"items", prim::kPrimDictItems},               // P.dict_items
-       {"get", std::string("dict_get")},              // C.dict_get
-       {"has_key", std::string("dict_haskey")},       // C.dict_haskey
-       {"clear", std::string("dict_clear")},          // C.dict_clear
-       {"update", std::string("dict_update")},        // C.dict_update
-       {"fromkeys", std::string("dict_fromkeys")}     // C.dict_fromkeys
+       {"__len__", prim::kPrimDictLen},            // P.dict_len
+       {"__getitem__", std::string("_getitem")},   // C.getitem,
+       {"__setitem__", std::string("_setitem")},   // C.setitem,
+       {"keys", prim::kPrimDictGetKeys},           // P.dict_getkeys,
+       {"values", prim::kPrimDictGetValues},       // P.dict_getvalues,
+       {"items", prim::kPrimDictItems},            // P.dict_items
+       {"get", std::string("dict_get")},           // C.dict_get
+       {"has_key", std::string("dict_haskey")},    // C.dict_haskey
+       {"clear", std::string("dict_clear")},       // C.dict_clear
+       {"update", std::string("dict_update")},     // C.dict_update
+       {"fromkeys", std::string("dict_fromkeys")}  // C.dict_fromkeys
      }},
     {kObjectTypeTensorType,
      {
@@ -170,6 +170,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"any", std::string("any_")},                                       // C.reduce_any
        {"bincount", std::string("bincount")},                              // bincount
        {"chunk", std::string("chunk")},                                    // chunk
+       {"contiguous", prim::kPrimidentity},                                // contiguous
        {"slogdet", std::string("slogdet")},                                // slogdet
        {"trace", std::string("trace")},                                    // trace
        {"tril", std::string("tril")},                                      // tril
@@ -186,7 +187,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"__floordiv__", std::string("floordiv")},                          // C.floordiv
        {"__mod__", std::string("mod")},                                    // C.mod
        {"__pow__", std::string("pow_")},                                   // C.pow
-       {"__floor__", std::string("array_floor")},                          // C.array_floor
+       {"__floor__", std::string("floor")},                                // P.floor
        {"__trunc__", std::string("array_trunc")},                          // C.array_trunc
        {"__pos__", std::string("array_uadd")},                             // C.array_uadd
        {"__neg__", std::string("array_usub")},                             // C.array_usub
@@ -203,8 +204,8 @@ BuiltInTypeMap &GetMethodMap() {
        {"view", std::string("view")},                                      // C.view
        {"view_as", std::string("view_as")},                                // view_as()
        {"__len__", prim::kPrimArrayLen},                                   // P.array_len,
-       {"__getitem__", prim::kPrimArrayGetItem},                           // P.array_getitem,
-       {"__setitem__", prim::kPrimArraySetItem},                           // P.array_setitem,
+       {"__getitem__", std::string("_getitem")},                           // C.getitem,
+       {"__setitem__", std::string("_setitem")},                           // C.setitem,
        {"__ms_to_array__", prim::kPrimidentity},                           // P.identity,
        {"gather_elements", std::string("gather_elements")},                // P.GatherD
        {"item", std::string("item")},                                      // P.item,
@@ -502,6 +503,7 @@ BuiltInTypeMap &GetMethodMap() {
        {"nanquantile", std::string("nanquantile")},                        // nanquantile()
        {"orgqr", std::string("orgqr")},                                    // orgqr()
        {"outer", std::string("outer")},                                    // outer()
+       {"softmax", std::string("softmax")},                                // softmax()
      }},
     {kObjectTypeRowTensorType,
      {

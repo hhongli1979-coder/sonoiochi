@@ -20,7 +20,7 @@
 #include <iostream>
 #include <vector>
 #include "./utils/kernel_util.h"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 
 namespace {
@@ -117,6 +117,6 @@ uint32_t MatrixDeterminantCpuKernel::MatrixDeterminantCompute(const CpuKernelCon
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMatrixDeterminant, MatrixDeterminantCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMatrixDeterminant, MatrixDeterminantCpuKernel);
 
 }  // namespace aicpu

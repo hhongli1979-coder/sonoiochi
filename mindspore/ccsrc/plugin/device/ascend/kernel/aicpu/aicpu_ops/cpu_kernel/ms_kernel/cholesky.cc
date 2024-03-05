@@ -22,7 +22,7 @@
 #include <map>
 #include <vector>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -52,7 +52,7 @@ uint32_t CholeskyCpuKernel::Compute(CpuKernelContext &ctx) {
   }
 }
 
-REGISTER_CPU_KERNEL(Cholesky, CholeskyCpuKernel);
+REGISTER_MS_CPU_KERNEL(Cholesky, CholeskyCpuKernel);
 
 template <typename T>
 uint32_t CholeskyCpuKernel::ComputeKernel(const CpuKernelContext &ctx, const bool &upper) {

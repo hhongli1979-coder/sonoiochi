@@ -233,6 +233,7 @@ class SqrtCost : public CastCost {
 using TanhCost = SqrtCost;
 using EluCost = SqrtCost;
 using ReLUCost = SqrtCost;
+using SiLUCost = SqrtCost;
 using identityCost = SqrtCost;
 using SigmoidCost = SqrtCost;
 using ReciprocalCost =
@@ -241,7 +242,6 @@ using InvCost = SqrtCost;
 using RsqrtCost = SqrtCost;
 using AsinhCost = SqrtCost;
 using AcoshCost = SqrtCost;
-using ReLUV2Cost = SqrtCost;
 using TopKCost = SqrtCost;
 using HShrinkCost = SqrtCost;
 using HSigmoidCost = SqrtCost;

@@ -16,7 +16,7 @@
 
 #include "mul_no_nan.h"
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -245,5 +245,5 @@ uint32_t MulNoNanCpuKernel::MulNoNanCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMulNoNan, MulNoNanCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMulNoNan, MulNoNanCpuKernel);
 }  // namespace aicpu

@@ -7,8 +7,9 @@ lin_space:
       dtype: tensor
     num:
       dtype: int
+      type_cast: tensor
   returns:
     output:
       dtype: tensor
   function:
-    name: lin_space_
+    disable: True

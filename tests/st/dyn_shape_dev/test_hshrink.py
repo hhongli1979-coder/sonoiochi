@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 from mindspore import Tensor
@@ -24,7 +24,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def hshrink_forward_func(input_x, lambd):
-    return ops.auto_generate.hshrink(input_x, lambd)
+    return ops.HShrink(lambd)(input_x)
 
 
 @test_utils.run_with_cell
@@ -34,10 +34,10 @@ def hshrink_backward_func(input_x, lambd):
 
 @test_utils.run_with_cell
 def hshrink_dyn_shape_func(input_x, lambd):
-    return ops.auto_generate.hshrink(input_x, lambd)
+    return ops.HShrink(lambd)(input_x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -59,7 +59,7 @@ def test_hshrink_forward(context_mode):
     assert np.allclose(out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -81,7 +81,7 @@ def test_hshrink_backward(context_mode):
     assert np.allclose(grads.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -106,7 +106,7 @@ def test_hshrink_vmap(context_mode):
     assert np.allclose(out.asnumpy(), expect, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -140,7 +140,7 @@ def test_hshrink_dynamic(mode):
     assert np.allclose(out1.asnumpy(), expect1, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

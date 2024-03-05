@@ -18,7 +18,7 @@
 #include <utility>
 #include <vector>
 #include <algorithm>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -205,5 +205,5 @@ uint32_t SparseSparseMinimumCpuKernel::SparseSparseMinimumCompute(const CpuKerne
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kSparseSparseMinimum, SparseSparseMinimumCpuKernel);
+REGISTER_MS_CPU_KERNEL(kSparseSparseMinimum, SparseSparseMinimumCpuKernel);
 }  // namespace aicpu

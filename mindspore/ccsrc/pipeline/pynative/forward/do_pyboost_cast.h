@@ -41,124 +41,152 @@ class PyBoostCastOperation : public CastBaseOperation {
     if (op_run_info->async_status.disable_mix_precision) {
       return std::make_tuple(input_args...);
     }
-    size_t index = 0;
-    auto increase_index_fn = [&index]() { return index++; };
-    auto ret = std::make_tuple(SetTensorMixPrecisionCast(op_run_info, input_args, increase_index_fn())...);
+    size_t index = sizeof...(input_args);
+    auto decrease_index_fn = [&index]() { return --index; };
+    // Notice, the input_args of variadic template in make_tuple obtaining is reverse
+    auto ret = std::make_tuple(SetTensorMixPrecisionCast(op_run_info, input_args, decrease_index_fn())...);
     return ret;
   }
 
   template <typename T>
-  T SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const T &t, size_t index) {
+  T SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const T &t, size_t index) const {
     MS_EXCEPTION_IF_NULL(t);
     return t;
   }
 
-  // Implicit transform
-  template <typename... InputArgs>
-  auto DoImplicitCast(const FrontendOpRunInfoPtr &op_run_info, const std::tuple<InputArgs...> &input_args) const {
+  template <typename TupleInput>
+  std::optional<ValuePtr> VisitHelp(size_t i, const TupleInput &input_args, std::index_sequence<>) {
+    return std::get<0>(input_args);
+  }
+
+  template <typename TupleInput, size_t... I>
+  std::optional<ValuePtr> VisitHelp(size_t i, const TupleInput &input_args, std::index_sequence<I...>) {
+    constexpr size_t index = std::index_sequence<I...>::size() - 1;
+    return i == index ? std::get<index>(input_args) : VisitHelp(i, input_args, std::make_index_sequence<index>{});
+  }
+
+  template <typename TupleInput>
+  std::optional<ValuePtr> Visit(size_t i, const TupleInput &input_args) {
+    return VisitHelp(i, input_args, std::make_index_sequence<std::tuple_size<TupleInput>::value>{});
+  }
+
+  template <typename TupleInput>
+  void GetEachTypeMaxType(const FrontendOpRunInfoPtr &op_run_info, const std::vector<size_t> &same_type_index,
+                          const std::vector<SignatureEnumDType> &dtypes, const TupleInput &input_args,
+                          mindspore::HashMap<SignatureEnumDType, std::pair<TypeId, bool>> *dst_type) {
     MS_EXCEPTION_IF_NULL(op_run_info);
-    mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> type_indexes;
+    constexpr size_t index_size = 2;
+    const auto &type = dtypes[same_type_index.front()];
+    if (type == SignatureEnumDType::kDTypeEmptyDefaultValue || same_type_index.size() < index_size) {
+      return;
+    }
+    int64_t priority = INT_MIN;
+    TypeId max_type = TypeId::kTypeUnknown;
+    bool has_scalar_float32 = false;
+    bool has_scalar_int64 = false;
+    bool has_tensor_int8 = false;
+    // The indexes value has tensor input
+    bool has_tensor_input = false;
+    // Find the maximum priority of the same dtype
+    for (size_t index : same_type_index) {
+      const auto &optional_v = Visit(index, input_args);
+      if (!optional_v) {
+        continue;
+      }
+      auto v = optional_v.value();
+      if (v->template isa<tensor::Tensor>()) {
+        has_tensor_input = true;
+        auto arg = v->template cast<tensor::TensorPtr>();
+        TypeId arg_type_id = arg->data_type();
+        auto type_priority = prim::type_map.find(arg_type_id);
+        if (type_priority == prim::type_map.end()) {
+          continue;
+        }
+        if (arg_type_id == kNumberTypeInt8) {
+          has_tensor_int8 = true;
+        }
+        int64_t cur_priority = type_priority->second;
+        if (op_run_info->source_type[index] != ops::OP_DTYPE::DT_BEGIN) {
+          cur_priority = cur_priority - kLowerPriority;
+          if (arg_type_id == kNumberTypeFloat32) {
+            has_scalar_float32 = true;
+          }
+          if (arg_type_id == kNumberTypeInt32 || arg_type_id == kNumberTypeInt64) {
+            has_scalar_int64 = true;
+          }
+        }
+        if (cur_priority > priority) {
+          max_type = type_priority->first;
+          priority = cur_priority;
+        }
+      } else if (v->template isa<FloatImm>()) {
+        has_scalar_float32 = true;
+      } else if ((!v->template isa<BoolImm>() && v->template isa<IntegerImm>())) {
+        has_scalar_int64 = true;
+      }
+    }
+
+    max_type = JudgeMaxType(max_type, has_scalar_float32, has_scalar_int64, has_tensor_int8);
+    MS_EXCEPTION_IF_NULL(dst_type);
+    (*dst_type)[type] = std::make_pair(max_type, has_tensor_input);
+  }
+
+  template <size_t N, typename TupleInput>
+  std::enable_if_t<N == 1> GetDstTypeForEachType(
+    const FrontendOpRunInfoPtr &op_run_info, const std::vector<std::vector<size_t>> &same_type_table,
+    const std::vector<SignatureEnumDType> &dtypes, const TupleInput &input_args,
+    mindspore::HashMap<SignatureEnumDType, std::pair<TypeId, bool>> *dst_type) {
+    GetEachTypeMaxType(op_run_info, same_type_table[N - 1], dtypes, input_args, dst_type);
+  }
+
+  template <size_t N, typename TupleInput>
+  std::enable_if_t<N != 1> GetDstTypeForEachType(
+    const FrontendOpRunInfoPtr &op_run_info, const std::vector<std::vector<size_t>> &same_type_table,
+    const std::vector<SignatureEnumDType> &dtypes, const TupleInput &input_args,
+    mindspore::HashMap<SignatureEnumDType, std::pair<TypeId, bool>> *dst_type) {
+    GetEachTypeMaxType(op_run_info, same_type_table[N - 1], dtypes, input_args, dst_type);
+    GetDstTypeForEachType<N - 1>(op_run_info, same_type_table, dtypes, input_args, dst_type);
+  }
+
+  // Implicit transform
+  template <size_t N, typename... InputArgs>
+  auto DoImplicitCast(const FrontendOpRunInfoPtr &op_run_info, const std::vector<std::vector<size_t>> &same_type_table,
+                      const std::tuple<InputArgs...> &input_args) {
+    MS_EXCEPTION_IF_NULL(op_run_info);
     std::vector<SignatureEnumDType> dtypes;
+    mindspore::HashMap<SignatureEnumDType, std::pair<TypeId, bool>> dst_type;
     const auto &it = implicit_cast_map_.find(op_run_info->base_op_run_info.op_name);
     if (it == implicit_cast_map_.end()) {
+      // Get current inputs signatures
       bool has_dtype_sig = GetSignatureType(op_run_info->signatures, &dtypes);
       if (!has_dtype_sig) {
         PrimSignature sig_value{has_dtype_sig, {}, {}};
         implicit_cast_map_[op_run_info->base_op_run_info.op_name] = sig_value;
         return input_args;
       }
-      auto sig_size = op_run_info->signatures.size();
-      if (sig_size > 0 && sig_size != sizeof...(InputArgs)) {
-        MS_EXCEPTION(ValueError) << op_run_info->base_op_run_info.op_name << " inputs size " << sizeof...(InputArgs)
-                                 << " does not match the requires "
-                                 << "signature size " << sig_size;
-      }
-      GetTypeIndex(dtypes, &type_indexes);
-      PrimSignature sig_value{has_dtype_sig, dtypes, type_indexes};
+      PrimSignature sig_value{has_dtype_sig, dtypes, {}};
       implicit_cast_map_[op_run_info->base_op_run_info.op_name] = sig_value;
     } else {
-      type_indexes = it->second.type_indexes;
       dtypes = it->second.dtypes;
     }
 
-    return SetImplicitCast(op_run_info, type_indexes, dtypes, input_args,
-                           std::make_index_sequence<sizeof...(InputArgs)>{});
+    GetDstTypeForEachType<N>(op_run_info, same_type_table, dtypes, input_args, &dst_type);
+    return SetImplicitCast(op_run_info, dst_type, dtypes, input_args, std::make_index_sequence<sizeof...(InputArgs)>{});
   }
 
  private:
-  template <typename Tuple, size_t... N>
+  template <typename TupleInput, size_t... N>
   auto SetImplicitCast(const FrontendOpRunInfoPtr &op_run_info,
-                       const mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> &type_indexes,
-                       const std::vector<SignatureEnumDType> &dtypes, const Tuple &input_args,
+                       const mindspore::HashMap<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
+                       const std::vector<SignatureEnumDType> &dtypes, const TupleInput &input_args,
                        std::index_sequence<N...>) const {
     MS_EXCEPTION_IF_NULL(op_run_info);
-    mindspore::HashMap<SignatureEnumDType, TypeId> dst_type;
-    (GetDstType(op_run_info, type_indexes, &dst_type, std::get<N>(input_args)), ...);
     return std::make_tuple(DoSignatureCast(op_run_info, dst_type, dtypes, N, std::get<N>(input_args))...);
   }
 
   template <typename Item>
-  void GetDstType(const FrontendOpRunInfoPtr &op_run_info,
-                  const mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> &type_indexes,
-                  mindspore::HashMap<SignatureEnumDType, TypeId> *dst_type, const Item &v) const {
-    constexpr size_t index_size = 2;
-    for (auto it = type_indexes.begin(); it != type_indexes.end(); (void)++it) {
-      const auto &type = it->first;
-      const auto &indexes = it->second;
-      if (type == SignatureEnumDType::kDTypeEmptyDefaultValue || indexes.size() < index_size) {
-        continue;
-      }
-      size_t priority = 0;
-      TypeId max_type = TypeId::kTypeUnknown;
-      bool has_scalar_float32 = false;
-      bool has_scalar_int64 = false;
-      bool has_tensor_int8 = false;
-      // Find the maximum priority of the same dtype
-      for (size_t index : indexes) {
-        if (index >= op_run_info->input_size) {
-          MS_LOG(EXCEPTION) << "The index " << index << " exceeds the size of py_args " << op_run_info->input_size;
-        }
-        if (v->template isa<FloatImm>()) {
-          has_scalar_float32 = true;
-        }
-        if (!v->template isa<BoolImm>() && v->template isa<IntegerImm>()) {
-          has_scalar_int64 = true;
-        }
-        if (v->template isa<tensor::Tensor>()) {
-          auto arg = v->template cast<tensor::TensorPtr>();
-          TypeId arg_type_id = arg->data_type();
-          auto type_priority = prim::type_map.find(arg_type_id);
-          if (type_priority == prim::type_map.end()) {
-            continue;
-          }
-          if (arg_type_id == kNumberTypeInt8) {
-            has_tensor_int8 = true;
-          }
-          if (type_priority->second > priority) {
-            max_type = type_priority->first;
-            priority = type_priority->second;
-          }
-        }
-      }
-      max_type = JudgeMaxType(max_type, has_scalar_float32, has_scalar_int64, has_tensor_int8);
-      MS_EXCEPTION_IF_NULL(dst_type);
-      (void)dst_type->emplace(std::make_pair(type, max_type));
-    }
-  }
-
-  template <typename Item>
-  void GetDstType(const FrontendOpRunInfoPtr &op_run_info,
-                  const mindspore::HashMap<SignatureEnumDType, std::vector<size_t>> &type_indexes,
-                  mindspore::HashMap<SignatureEnumDType, TypeId> *dst_type, const std::optional<Item> &v) const {
-    if (!v.has_value()) {
-      return;
-    }
-    GetDstType(op_run_info, type_indexes, dst_type, v.value());
-  }
-
-  template <typename Item>
   Item DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
-                       const mindspore::HashMap<SignatureEnumDType, TypeId> &dst_type,
+                       const mindspore::HashMap<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                        const std::vector<SignatureEnumDType> &dtypes, size_t index, const Item &t) const {
     // No need to implicit cast if no dtype.
     const auto &signature = op_run_info->signatures;
@@ -166,7 +194,7 @@ class PyBoostCastOperation : public CastBaseOperation {
       return t;
     }
     auto it = dst_type.find(dtypes[index]);
-    if (it == dst_type.end() || it->second == kTypeUnknown) {
+    if (it == dst_type.end() || it->second.first == kTypeUnknown) {
       return t;
     }
 
@@ -178,11 +206,11 @@ class PyBoostCastOperation : public CastBaseOperation {
     // Implicit cast
     bool is_same_type = false;
     if (arg_type_id != kTypeUnknown) {
-      is_same_type = (prim::type_map.find(arg_type_id) == prim::type_map.end() || arg_type_id == it->second);
+      is_same_type = (prim::type_map.find(arg_type_id) == prim::type_map.end() || arg_type_id == it->second.first);
     }
     if (signature[index].rw == SignatureEnumRW::kRWWrite && arg_type_id != kTypeUnknown && !is_same_type) {
       prim::RaiseExceptionForConvertRefDtype(op_run_info->op_grad_info->op_prim, TypeIdToMsTypeStr(arg_type_id),
-                                             TypeIdToMsTypeStr(it->second), index);
+                                             TypeIdToMsTypeStr(it->second.first), index);
     }
     if (is_same_type) {
       return t;
@@ -195,13 +223,14 @@ class PyBoostCastOperation : public CastBaseOperation {
                               << "Its type is " << type_str << ". Only support Tensor or Scalar.";
     }
     MS_LOG(DEBUG) << "Implicit cast for " << op_run_info->base_op_run_info.op_name << " " << index
-                  << "th input, and to type " << TypeIdToType(it->second)->ToString();
-    return DoAutoCast(op_run_info, it->second, t);
+                  << "th input, and to type " << TypeIdToType(it->second.first)->ToString();
+    // Has tensor input
+    return DoAutoCast(op_run_info, it->second, index, t);
   }
 
   template <typename Item>
   std::optional<Item> DoSignatureCast(const FrontendOpRunInfoPtr &op_run_info,
-                                      const mindspore::HashMap<SignatureEnumDType, TypeId> &dst_type,
+                                      const mindspore::HashMap<SignatureEnumDType, std::pair<TypeId, bool>> &dst_type,
                                       const std::vector<SignatureEnumDType> &dtypes, size_t index,
                                       const std::optional<Item> &t) const {
     if (!t.has_value()) {
@@ -219,18 +248,22 @@ class PyBoostCastOperation : public CastBaseOperation {
 
   //  template <class Item, class = typename std::enable_if<std::is_same<Item, tensor::Tensor>::value, Item>::type>
   template <class Item>
-  Item DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const TypeId &type_id, const Item &t) const {
+  Item DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type, size_t index,
+                  const Item &t) const {
     return t;
   }
 
-  tensor::TensorPtr DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const TypeId &type_id,
-                               const tensor::TensorPtr &t) const;
+  ValuePtr DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type, size_t index,
+                      const ValuePtr &v) const;
+  tensor::TensorPtr DoAutoCast(const FrontendOpRunInfoPtr &op_run_info, const std::pair<TypeId, bool> &dst_type,
+                               size_t index, const tensor::TensorPtr &t) const;
   tensor::TensorPtr SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const tensor::TensorPtr &t,
-                                              size_t index);
+                                              size_t index) const;
   std::optional<tensor::TensorPtr> SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info,
-                                                             const std::optional<tensor::TensorPtr> &t, size_t index);
+                                                             const std::optional<tensor::TensorPtr> &t,
+                                                             size_t index) const;
   ValuePtr SetTensorMixPrecisionCast(const FrontendOpRunInfoPtr &op_run_info, const ValueSequencePtr &v_seq,
-                                     size_t index);
+                                     size_t index) const;
 };
 using PyBoostCastOperationPtr = std::shared_ptr<PyBoostCastOperation>;
 

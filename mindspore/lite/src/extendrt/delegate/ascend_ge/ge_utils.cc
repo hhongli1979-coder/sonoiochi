@@ -23,7 +23,7 @@
 #include "tools/converter/adapter/acl/mapper/primitive_mapper_register.h"
 #include "mindspore/core/ops/op_name.h"
 #include "src/common/common.h"
-#include "runtime/dev.h"
+#include "acl/acl_base.h"
 
 namespace mindspore {
 static std::string AdjustCnodeName(const PrimitivePtr &prim) {
@@ -133,14 +133,11 @@ std::string GetSocVersion() {
   // Get default soc version.
   static std::string version;
   if (version.empty()) {
-    const int kSocVersionLen = 50;
-    char soc_version[kSocVersionLen] = {0};
-    auto ret = rtGetSocVersion(soc_version, kSocVersionLen);
-    if (ret != RT_ERROR_NONE) {
-      MS_LOG(ERROR) << "GetSocVersion failed.";
-      return "";
+    const char *soc_name_c = aclrtGetSocName();
+    if (soc_name_c == nullptr) {
+      return version;
     }
-    version = soc_version;
+    version = soc_name_c;
   }
   return version;
 }

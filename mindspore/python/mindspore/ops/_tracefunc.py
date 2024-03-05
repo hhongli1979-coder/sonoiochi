@@ -18,6 +18,9 @@ import types
 import textwrap
 import inspect
 import os
+import mindspore as ms
+from mindspore import nn
+from mindspore import log as logger
 from mindspore.common.tensor import Tensor
 from mindspore.ops.primitive import _RunOpHook, Primitive
 from mindspore._c_expression import PackExpander, PackNode
@@ -60,6 +63,63 @@ def _convert_tensor(node):
         return tuple(_convert_tensor(e) for e in node)
     return node
 
+class PackFunc:
+    pass
+
+def _trace_cell_call(self, *args, **kwargs):
+    """ Run Packed Cell in Pack."""
+    if self.__class__.construct is nn.Cell.construct:
+        raise AttributeError("For 'Cell', the method 'construct' is not defined.")
+
+    if kwargs:
+        bound_arguments = inspect.signature(self.construct).bind(*args, **kwargs)
+        bound_arguments.apply_defaults()
+        args = bound_arguments.args
+        kwargs = bound_arguments.kwargs
+    args = self._mixed_precision_cast(args)
+    need_subgraph = hasattr(self, "bprop") or hasattr(self, "_pipeline_stage") or self.get_flags()
+    if not PackFunc.current.is_pynative_mode and need_subgraph:
+        expander = PackExpander.get_instance()
+        args = expander.begin_subgraph(self, *args)
+        args = [_convert_tensor(a) for a in args]
+        output = self._run_construct(args, kwargs)
+        ret = expander.end_subgraph(self, output)
+        output = _convert_tensor(ret)
+    else:
+        with _SetMixedPrecision(self):
+            output = self._run_construct(args, kwargs)
+    return output
+
+class _PrimitiveHook:
+    """PrimitiveHook for trace run"""
+    def __init__(self):
+        self.origin_calls = list()
+        for op in ms.ops.operations.__all__:
+            prim = getattr(ms.ops.auto_generate, op, None)
+            if hasattr(prim, '__call__')  and 'super().__call__' not in inspect.getsource(prim.__call__):
+                self.origin_calls.append((prim, prim.__call__))
+
+    def __enter__(self):
+        for prim, _ in self.origin_calls:
+            prim.__call__ = Primitive.__call__
+        return self
+
+    def __exit__(self, *err):
+        for prim, origin_call in self.origin_calls:
+            prim.__call__ = origin_call
+
+class _PackHook:
+    """Hook for trace run"""
+
+    def __init__(self):
+        self.origin_call = nn.Cell.__call__
+
+    def __enter__(self):
+        nn.Cell.__call__ = _trace_cell_call
+        return self
+
+    def __exit__(self, *err):
+        nn.Cell.__call__ = self.origin_call
 
 class PackFunc(Primitive):
     """pack function with lazy expander"""
@@ -114,7 +174,7 @@ class PackFunc(Primitive):
         return _convert_tensor(ret)
 
     def _run_op(self, args):
-        with _RunOpHook(PackFunc._trace_run_op):
+        with _PrimitiveHook(), _RunOpHook(PackFunc._trace_run_op), _PackHook():
             fun_args = [_convert_tensor(a) for a in args]
             ret = self.func(*fun_args, **self.kwargs)
         return ret
@@ -236,9 +296,9 @@ def trace(fn):
             pack_func = PackFunc(fn, f"{id(obj)}_{id(fn)}_{grad_flag_expr}", obj, True)
             setattr(obj, pack_func_name, pack_func)
         return pack_func(*args, **kwargs)
-
-    if "MS_DEV_DISABLE_TRACE" in os.environ and os.environ["MS_DEV_DISABLE_TRACE"] == "on":
-        return fn
-    _trace_wrap.pack_fn = fn
-    _trace_wrap.is_method = None
-    return _trace_wrap
+    logger.warning("The trace feature is not supported in r2.3")
+    if "MS_DEV_ENABLE_TRACE" in os.environ and os.environ["MS_DEV_ENABLE_TRACE"] == "on":
+        _trace_wrap.pack_fn = fn
+        _trace_wrap.is_method = None
+        return _trace_wrap
+    return fn

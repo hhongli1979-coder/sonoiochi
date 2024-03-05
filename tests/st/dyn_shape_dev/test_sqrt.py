@@ -14,7 +14,7 @@
 # ============================================================================
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -22,7 +22,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def sqrt_forward_func(x):
-    return ops.auto_generate.sqrt_(x)
+    return ops.sqrt(x)
 
 
 @test_utils.run_with_cell
@@ -32,16 +32,16 @@ def sqrt_backward_func(x):
 
 @test_utils.run_with_cell
 def sqrt_dyn_shape_func(x):
-    return ops.auto_generate.sqrt_(x)
+    return ops.sqrt(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_sqrt_forward(mode):
     """
     Feature: Ops.
@@ -55,13 +55,13 @@ def test_sqrt_forward(mode):
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_sqrt_backward(mode):
     """
     Feature: Auto grad.
@@ -75,13 +75,13 @@ def test_sqrt_backward(mode):
     assert np.allclose(grads.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_sqrt_vmap(mode):
     """
     Feature: test vmap function.
@@ -98,7 +98,7 @@ def test_sqrt_vmap(mode):
     assert np.allclose(out.asnumpy(), expect_out, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -126,7 +126,7 @@ def test_sqrt_dynamic(mode):
     assert np.allclose(output1.asnumpy(), expect_out1, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

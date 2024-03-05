@@ -38,6 +38,10 @@ void RegMsContext(const py::module *m);
 void RegSecurity(py::module *m);
 void RegForkUtils(py::module *m);
 
+namespace hal {
+void RegStream(py::module *m);
+void RegEvent(py::module *m);
+}  // namespace hal
 namespace initializer {
 void RegRandomNormal(py::module *m);
 }
@@ -46,6 +50,10 @@ namespace pynative {
 void RegPyNativeExecutor(const py::module *m);
 void RegisterPyBoostFunction(py::module *m);
 }  // namespace pynative
+
+namespace pijit {
+void RegPIJitInterface(py::module *m);
+}
 
 namespace tensor {
 void RegMetaTensor(const py::module *m);
@@ -70,6 +78,10 @@ namespace abstract {
 void RegPrimitiveFrontEval();
 }
 #endif
+
+namespace ops {
+void RegOpEnum(py::module *m);
+}  // namespace ops
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_PYBIND_API_API_REGISTER_H_

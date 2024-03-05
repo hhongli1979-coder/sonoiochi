@@ -20,6 +20,7 @@
 #include <string>
 #include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/arithmetic_ops.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/convert_utils.h"
 
@@ -108,7 +109,7 @@ const AnfNodePtr MakeTupleUnifyMindIR::Process(const FuncGraphPtr &func_graph, c
                                   make_tuple_cnode->cast<CNodePtr>()->fullname_with_scope() + "_concat_make_tuple");
   auto primitive = GetCNodePrimitive(concat_node);
   MS_EXCEPTION_IF_NULL(primitive);
-  int64_t num_of_inputs = static_cast<int64_t>(new_make_tuple_cnode->inputs().size() - kSizeOne);
+  int64_t num_of_inputs = static_cast<int64_t>(new_make_tuple_cnode->size() - kSizeOne);
   std::vector<int64_t> dyn_input_size_empty{num_of_inputs};
   common::AnfAlgo::SetNodeAttr(kAttrInputNums, MakeValue(num_of_inputs), concat_node);
 
@@ -137,20 +138,15 @@ CNodePtr MakeTupleUnifyMindIR::CreateScalarToTensor(const FuncGraphPtr &func_gra
                                                     TypeId type_id) const {
   auto prim = NewValueNode(std::make_shared<Primitive>(kScalarToTensorOpName));
   MS_EXCEPTION_IF_NULL(prim);
-  AnfNodePtrList inputs = {prim, node};
+  auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
+  auto type_id_value_node = AnfAlgo::CreateTypeIdValueNodeToFuncGraph(func_graph, data_type);
+  AnfNodePtrList inputs = {prim, node, type_id_value_node};
   CNodePtr scalar_to_tensor = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(scalar_to_tensor);
-
   auto primitive = GetCNodePrimitive(scalar_to_tensor);
   MS_EXCEPTION_IF_NULL(primitive);
-  primitive->set_attr("dtype", TypeIdToType(type_id));
-
   // set abstract
-  ShapeVector tensor_shape = {1};
-  auto tensor_shape_ptr = std::make_shared<abstract::Shape>(tensor_shape);
-  MS_EXCEPTION_IF_NULL(tensor_shape_ptr);
-
-  auto tmp_abstract = abstract::MakeAbstract(std::make_shared<abstract::Shape>(tensor_shape), TypeIdToType(type_id));
+  auto tmp_abstract = InferAbstract(primitive, {node, type_id_value_node});
   MS_EXCEPTION_IF_NULL(tmp_abstract);
   scalar_to_tensor->set_abstract(tmp_abstract);
   return scalar_to_tensor;

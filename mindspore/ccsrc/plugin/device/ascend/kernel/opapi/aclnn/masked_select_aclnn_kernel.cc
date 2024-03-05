@@ -18,7 +18,6 @@
 #include <functional>
 #include <memory>
 #include "ir/tensor.h"
-#include "runtime/stream.h"
 #include "runtime/device/kernel_runtime.h"
 #include "transform/acl_ir/acl_helper.h"
 
@@ -49,5 +48,6 @@ void MaskedSelectAclnnKernelMod::UpdateOutputShapeAndSize(const std::vector<Kern
                                                           const std::vector<KernelTensor *> &outputs) {
   outputs[kIndex0]->SetShapeVector(outputs_shape_[kIndex0]);
 }
+MS_ACLNN_KERNEL_FACTORY_REG(MaskedSelect, MaskedSelectAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

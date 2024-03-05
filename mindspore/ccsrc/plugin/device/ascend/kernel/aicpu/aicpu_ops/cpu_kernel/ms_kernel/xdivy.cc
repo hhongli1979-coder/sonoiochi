@@ -18,7 +18,7 @@
 #include <complex>
 
 #include "cmath"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -188,5 +188,5 @@ uint32_t XdivyCpuKernel::XdivyCompute(CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kXdivy, XdivyCpuKernel);
+REGISTER_MS_CPU_KERNEL(kXdivy, XdivyCpuKernel);
 }  // namespace aicpu

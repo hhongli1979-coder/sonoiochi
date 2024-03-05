@@ -117,6 +117,11 @@ static std::map<std::string, AttrConverterPair> DataFormatMap = {
   {ops::kFormat, DataFormatConverter},
 };
 
+static std::map<std::string, AttrConverterPair> FormatAndDataFormatMap = {
+  {ops::kFormat, DataFormatConverter},
+  {ops::kDataFormat, DataFormatConverter},
+};
+
 static std::map<std::string, AttrConverterPair> ReductionMap = {
   {ops::kReduction, ReductionConverter},
 };
@@ -156,13 +161,18 @@ static std::map<std::string, std::map<std::string, AttrConverterPair>> PrimAttrC
   {"BinaryCrossEntropyGrad", ReductionMap},
   {"NLLLoss", ReductionMap},
   {"NLLLossGrad", ReductionMap},
-  {"DepthToSpace", DataFormatMap},
+  {"DepthToSpace", FormatAndDataFormatMap},
+  {"SpaceToDepth", FormatAndDataFormatMap},
   {"Pooling", DataFormatMap},
   {"Deconvolution", DataFormatMap},
   {"AvgPoolV2", DataFormatMap},
   {"MaxPoolV3", DataFormatMap},
   {"FusedBatchNorm", DataFormatMap},
   {"DeformableConv2d", DataFormatMap}};
+
+bool CheckAndConvertUtils::CheckPrimAttrConverted(const std::string &op_name) {
+  return PrimAttrConvertMap.find(op_name) != PrimAttrConvertMap.end();
+}
 
 bool CheckAndConvertUtils::GetDataFormatEnumValue(const ValuePtr &value, int64_t *enum_value) {
   MS_EXCEPTION_IF_NULL(value);
@@ -753,7 +763,7 @@ TypePtr CheckAndConvertUtils::CheckTensorTypeSame(const std::map<std::string, Ty
       MS_EXCEPTION(TypeError) << buffer.str();
     }
   }
-  (void)_CheckTypeSame(types, prim_name, false);
+  (void)CheckTypeSame(types, prim_name, false);
   return CheckTensorSubClass(types.begin()->first, types.begin()->second, check_list, prim_name);
 }
 
@@ -1057,12 +1067,12 @@ TypePtr CheckAndConvertUtils::CheckSubClassWithMoreInfo(const std::string &type_
 TypePtr CheckAndConvertUtils::CheckScalarOrTensorTypesSame(const std::map<std::string, TypePtr> &args,
                                                            const std::set<TypePtr> &valid_values,
                                                            const std::string &prim_name, bool allow_mix) {
-  (void)_CheckTypeSame(args, prim_name, allow_mix);
+  (void)CheckTypeSame(args, prim_name, allow_mix);
   return CheckTensorSubClass(args.begin()->first, args.begin()->second, valid_values, prim_name, true);
 }
 
-TypePtr CheckAndConvertUtils::_CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
-                                             const bool allow_mix) {
+TypePtr CheckAndConvertUtils::CheckTypeSame(const std::map<std::string, TypePtr> &args, const std::string &prim_name,
+                                            const bool allow_mix) {
   if (args.empty()) {
     MS_EXCEPTION(ArgumentError) << "Trying to use the function to check a empty types map!";
   }
@@ -1159,7 +1169,6 @@ void CheckAndConvertUtils::CheckSummaryParam(const AbstractBasePtr &name, const 
                                              const std::string &class_name) {
   MS_EXCEPTION_IF_NULL(name);
   MS_EXCEPTION_IF_NULL(value);
-  CheckMode(class_name);
   (void)CheckTypeValid("name", name->BuildType(), {kString}, class_name);
   auto s = GetValue<std::string>(name->BuildValue());
   if (s.empty()) {
@@ -1167,15 +1176,6 @@ void CheckAndConvertUtils::CheckSummaryParam(const AbstractBasePtr &name, const 
                              << " cannot be an empty string.";
   }
   (void)CheckTypeValid("value", value->BuildType(), {kTensorType}, class_name);
-}
-
-void CheckAndConvertUtils::CheckMode(const std::string &class_name) {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) {
-    MS_EXCEPTION(NotSupportError) << "The primitive[" << class_name << "] does not support PyNativeMode.\n"
-                                  << "Please convert the mode to GraphMode.";
-  }
 }
 
 std::vector<double> CheckAndConvertUtils::CheckTensorFloatValue(const std::string &type_name, const ValuePtr &value,
@@ -1242,6 +1242,37 @@ std::vector<double> CheckAndConvertUtils::CheckListOrTupleFloat(const std::strin
   return result;
 }
 
+std::vector<pyfloat> CheckAndConvertUtils::CheckListOrTupleFloat(const std::string &arg_name,
+                                                                 const AbstractBasePtr &abs,
+                                                                 const std::string &prim_name) {
+  std::vector<pyfloat> result{};
+  if (IsSequence(abs)) {
+    const auto &type_list = GetSequenceElementTypes(abs);
+    if (type_list.empty()) {
+      return result;
+    }
+    auto is_correct = std::all_of(type_list.begin(), type_list.end(), [](const TypePtr &e) -> bool {
+      MS_EXCEPTION_IF_NULL(e);
+      return e->type_id() == kNumberTypeFloat64 || e->type_id() == kNumberTypeFloat32;
+    });
+    if (is_correct) {
+      const auto &arr_value = ops::GetArrayValue<pyfloat>(abs);
+      if (arr_value->HasUnknownValue()) {
+        MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], there are unknown values in the " << arg_name
+                                 << ", please handle this case before calling this function.";
+      }
+      result = arr_value->ToVector();
+    } else {
+      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the " << arg_name
+                              << " must be one of ['tuple', 'list'] with all Float elements, but got "
+                              << abs->ToString();
+    }
+    return result;
+  }
+  MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], the " << arg_name
+                          << " must be one of ['tuple', 'list'] with all Float elements, but got " << abs->ToString();
+}
+
 std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string &arg_name, const ValuePtr &attr,
                                                               const std::string &prim_name) {
   std::vector<int64_t> result;
@@ -1286,16 +1317,21 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
 std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string &arg_name, const AbstractBasePtr &abs,
                                                               const std::string &prim_name) {
   std::vector<int64_t> result{};
-  if (!ops::IsValueKnown(abs)) {
-    MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], the value of  [" << arg_name
-                             << "] is unknown, please handle this case before calling this function.";
-  }
   if (IsSequence(abs)) {
     const auto &type_list = GetSequenceElementTypes(abs);
     if (type_list.empty()) {
       return result;
     }
-    if (type_list.front()->type_id() == kNumberTypeInt64) {
+    auto is_correct = std::all_of(type_list.begin(), type_list.end(), [](const TypePtr &e) -> bool {
+      MS_EXCEPTION_IF_NULL(e);
+      return e->type_id() == kNumberTypeInt64 || e->type_id() == kNumberTypeInt32;
+    });
+    if (!is_correct) {
+      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], when the " << arg_name
+                              << "'s type is one of ['tuple', 'list'], its element data type must be int32 or int64, "
+                                 "but got "
+                              << abs->ToString();
+    } else if (type_list.front()->type_id() == kNumberTypeInt64) {
       const auto &arr_value = ops::GetArrayValue<int64_t>(abs);
       if (arr_value->HasUnknownValue()) {
         MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], there are unknown values in the " << arg_name
@@ -1311,13 +1347,12 @@ std::vector<int64_t> CheckAndConvertUtils::CheckIntOrTupleInt(const std::string 
       const auto &vec_value = arr_value->ToVector();
       (void)std::transform(vec_value.begin(), vec_value.end(), std::back_inserter(result),
                            [](int ele) -> int64_t { return static_cast<int64_t>(ele); });
-    } else {
-      MS_EXCEPTION(TypeError) << "For primitive[" << prim_name << "], when the " << arg_name
-                              << "'s type is one of ['tuple', 'list'], its element data type must be int32 or int64, "
-                                 "but got "
-                              << type_list.front()->ToString();
     }
   } else {
+    if (!ops::IsValueKnown(abs)) {
+      MS_EXCEPTION(ValueError) << "For primitive[" << prim_name << "], the value of  [" << arg_name
+                               << "] is unknown, please handle this case before calling this function.";
+    }
     auto data_type = abs->GetType();
     MS_EXCEPTION_IF_NULL(data_type);
     if (data_type->type_id() == kNumberTypeInt64) {
@@ -1440,7 +1475,21 @@ size_t CheckAndConvertUtils::GetRemoveMonadAbsNum(const AbstractBasePtrList &abs
   }
   return remove_monad_count;
 }
+size_t CheckAndConvertUtils::GetRemoveUMonadAbsNum(const AbstractBasePtrList &abs_list) {
+  size_t remove_umonad_count = abs_list.size();
+  for (const auto &item : abs_list) {
+    if (item->isa<abstract::AbstractUMonad>()) {
+      --remove_umonad_count;
+    }
+  }
 
+  for (size_t i = 0; i < remove_umonad_count; ++i) {
+    if (abs_list[i]->isa<abstract::AbstractUMonad>()) {
+      MS_EXCEPTION(UnknownError) << "The umonad inputs of the node must at last of the node inputs.";
+    }
+  }
+  return remove_umonad_count;
+}
 bool CheckAndConvertUtils::HasDynamicShapeInput(const AbstractBasePtrList &abs_list) {
   for (const auto &item : abs_list) {
     MS_EXCEPTION_IF_NULL(item);

@@ -40,6 +40,7 @@ TEST_P(TestReLU, dyn_shape) {
 
 namespace {
 auto ReLUOpTypeCases = testing::ValuesIn({
+  EltwiseOpTypeParams{kBool, kBool},
   EltwiseOpTypeParams{kInt8, kInt8},
   EltwiseOpTypeParams{kInt16, kInt16},
   EltwiseOpTypeParams{kInt32, kInt32},
@@ -51,8 +52,6 @@ auto ReLUOpTypeCases = testing::ValuesIn({
   EltwiseOpTypeParams{kFloat16, kFloat16},
   EltwiseOpTypeParams{kFloat32, kFloat32},
   EltwiseOpTypeParams{kFloat64, kFloat64},
-  EltwiseOpTypeParams{kComplex64, kComplex64},
-  EltwiseOpTypeParams{kComplex128, kComplex128},
 });
 }
 

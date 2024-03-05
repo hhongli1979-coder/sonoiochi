@@ -15,13 +15,14 @@
  */
 #include <string>
 #include <utility>
-
+#include <vector>
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_build.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "plugin/factory/ms_factory.h"
 #include "kernel/framework_utils.h"
+#include "ops/op_def.h"
 
 namespace mindspore {
 namespace kernel {
@@ -44,8 +45,6 @@ KernelModPtr AclnnOpBuild(const AnfNodePtr &anf_node) {
                       << anf_node->fullname_with_scope() << "] failed.";
   }
 
-  kernel_ptr->SetDTypes(opname);
-
   auto cnode = anf_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   if (CheckResizeCondition(cnode)) {
@@ -54,7 +53,7 @@ KernelModPtr AclnnOpBuild(const AnfNodePtr &anf_node) {
                         << "] Resize failed.";
     }
   }
-
+  transform::AclnnInit();
   return kernel_ptr;
 }
 
@@ -62,6 +61,17 @@ bool IsRegisteredAclnnOp(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string opname = common::AnfAlgo::GetCNodeName(anf_node);
   return Factory<AclnnKernelMod>::Instance().IsRegistered(opname);
+}
+
+bool IsEnabledAclnnDispatch(const AnfNodePtr &anf_node) {
+  MS_EXCEPTION_IF_NULL(anf_node);
+  std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+  if (op_def == nullptr) {
+    MS_LOG(INFO) << op_name << " is not defined in opdef.";
+    return false;
+  }
+  return op_def->enable_dispatch_;
 }
 }  // namespace kernel
 }  // namespace mindspore

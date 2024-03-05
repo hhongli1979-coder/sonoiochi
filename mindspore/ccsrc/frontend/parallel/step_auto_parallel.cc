@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2023 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -54,6 +54,7 @@
 #include "pipeline/jit/ps/pipeline_split.h"
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
+#include "utils/ms_context.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "include/backend/distributed/ps/util.h"
 #endif
@@ -110,10 +111,18 @@ bool IsSkipAutoParallel(const FuncGraphPtr &root, const std::string &strategy_se
 
 bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
   // Mode 'dynamic programming' will run after pipeline_split, others don't.
+  MS_EXCEPTION_IF_NULL(root);
   bool is_pre_action = !root->has_flag(AUTO_PARALLEL_FINISH_PRE_ACTION);
   bool changes;
   if (is_pre_action) {
     root->set_flag(AUTO_PARALLEL_FINISH_PRE_ACTION, true);
+    auto manager = root->manager();
+    const auto &graphs = manager->func_graphs();
+    bool is_training = std::any_of(graphs.cbegin(), graphs.cend(),
+                                   [](auto cur_graph) -> bool { return cur_graph->has_flag(kTraining); });
+    if (is_training) {
+      root->set_flag(kTraining, true);
+    }
     changes = true;
   } else {
     changes = false;
@@ -123,7 +132,6 @@ bool StepAutoParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &) {
     return changes;
   }
 #endif
-  MS_EXCEPTION_IF_NULL(root);
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
   // control whether use model_parallel mode
   std::string strategy_search_mode = ParallelContext::GetInstance()->strategy_search_mode();
@@ -1014,7 +1022,7 @@ void ReshapeCostCompute(const std::vector<AnfNodePtr> &all_nodes) {
     if (!FindReshape(cnode, &op_cache)) {
       continue;
     }
-    MS_ASSERT(cnode->inputs().size() == 3);
+    MS_ASSERT(cnode->size() == 3);
     // get previous node's strategy_cost_
     auto pre_node = cnode->input(1);
     if (IsPrimitiveCNode(pre_node, prim::kPrimLoad)) {

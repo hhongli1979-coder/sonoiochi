@@ -25,6 +25,10 @@
 #include "utils/file_utils.h"
 #include "acl/acl.h"
 #include "acl/acl_mdl.h"
+#include "include/common/profiler.h"
+#include "transform/acl_ir/op_api_util.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace {
 /*
@@ -79,30 +83,13 @@ python3 print_data.py /tmp/npy_acl_data/xxx*.npy
 
 constexpr auto kAclDumpConfigPath = "MS_ACL_DUMP_CFG_PATH";
 
-bool g_acl_initialized = false;
-std::mutex g_acl_init_mutex;
-
-void InitializeAcl() {
-  std::lock_guard<std::mutex> lock(g_acl_init_mutex);
-  if (g_acl_initialized) {
-    return;
-  }
-
-  if (aclInit(nullptr) != ACL_ERROR_NONE) {
-    MS_LOG(WARNING) << "Call aclInit failed, acl data dump function will be unusable.";
-  } else {
-    MS_LOG(INFO) << "Call aclInit successfully";
-  }
-  g_acl_initialized = true;
-}
-
 class AclDumper {
  public:
   AclDumper(AclDumper const &) = delete;             // disable copy constructor
   AclDumper &operator=(AclDumper const &) = delete;  // disable assignment operator
 
   // constructor
-  AclDumper() : acl_dump_config_(mindspore::common::GetEnv(kAclDumpConfigPath)) {
+  AclDumper() : acl_dump_config_("") {
     // acl dump config path is not set
     if (acl_dump_config_.empty()) {
       return;
@@ -110,7 +97,7 @@ class AclDumper {
 
     // NOTE: function `aclmdlInitDump` must be called after `aclInit` to take effect, MindSpore never call `aclInit`
     // before, so here call it once
-    InitializeAcl();
+    mindspore::device::ascend::InitializeAcl();
 
     if (aclmdlInitDump() != ACL_ERROR_NONE) {
       acl_dump_config_ = "";
@@ -145,12 +132,6 @@ class AclDumper {
  private:
   std::string acl_dump_config_ = "";
 };
-
-std::mutex set_opt_mutex;
-aclError SetCompileopt(aclCompileOpt opt, const char *value) {
-  std::lock_guard<std::mutex> lock(set_opt_mutex);
-  return aclSetCompileopt(opt, value);
-}
 }  // namespace
 
 namespace mindspore {
@@ -261,7 +242,7 @@ void AclRunner::Reset() {
 }
 
 void AclRunner::SetStaticMode() {
-  auto set_compile_flag = SetCompileopt(aclCompileOpt::ACL_OP_JIT_COMPILE, "enable");
+  auto set_compile_flag = AclUtil::SetCompileMode(0);
   if (set_compile_flag != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set static compile mode failed! op_name is " << op_type_ << " and error flag is "
                       << set_compile_flag;
@@ -270,7 +251,7 @@ void AclRunner::SetStaticMode() {
 }
 
 void AclRunner::SetDynamicMode() {
-  auto set_compile_flag = SetCompileopt(aclCompileOpt::ACL_OP_JIT_COMPILE, "disable");
+  auto set_compile_flag = AclUtil::SetCompileMode(1);
   if (set_compile_flag != ACL_SUCCESS) {
     MS_LOG(EXCEPTION) << "Acl set static compile mode failed! op_name is " << op_type_ << " and error flag is "
                       << set_compile_flag;
@@ -279,37 +260,19 @@ void AclRunner::SetDynamicMode() {
 }
 
 void AclRunner::SetPrecisionMode(const AclPrecisionMode mode) {
-  int ret = -1;
-  static std::string precision_mode = "not_inited";
-  if (precision_mode == "not_inited") {
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    precision_mode = ms_context->get_param<std::string>(MS_CTX_PRECISION_MODE);
+  auto real_mode = mode;
+  if (mode == DEFAULT_MODE) {
+    real_mode = (AclUtil::KeepOriginDType() == 1) ? MUST_KEEP_ORIGIN_DTYPE : ALLOW_FP32_TO_FP16;
   }
-  auto iter = acl_precision_map.find(mode);
-  if (!precision_mode.empty()) {
-    ret = SetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, precision_mode.c_str());
-  } else if (iter != acl_precision_map.end()) {
-    ret = SetCompileopt(aclCompileOpt::ACL_PRECISION_MODE, iter->second.c_str());
-  } else {
-    MS_LOG(EXCEPTION) << "Acl set run mode failed! op_name is " << op_type_ << " and error mode is " << mode;
+  auto iter = acl_precision_map.find(real_mode);
+  if (iter == acl_precision_map.end()) {
+    MS_LOG(EXCEPTION) << "Acl set run mode failed! op_name is " << op_type_ << " and error mode is " << real_mode;
   }
-  if (ret != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Acl set precision mode failed! op_name is " << op_type_ << " and error flag is " << ret;
-  }
-}
 
-void AclRunner::SetOpPrecisionMode() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto op_precision_mode = ms_context->get_param<std::string>(MS_CTX_OP_PRECISION_MODE);
-  if (op_precision_mode.empty()) {
-    return;
-  }
-  MS_LOG(DEBUG) << "Set ACL_OP_PRECISION_MODE: " << op_precision_mode;
-  auto ret = SetCompileopt(aclCompileOpt::ACL_OP_PRECISION_MODE, op_precision_mode.c_str());
+  auto ret = AclUtil::SetPrecisionMode(iter->second);
   if (ret != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Acl set op precision mode failed! op_name is " << op_type_ << " and error flag is " << ret;
+    MS_LOG(EXCEPTION) << "Acl set precision mode failed! mode is " << iter->second << ", op_name is " << op_type_
+                      << " and error flag is " << ret;
   }
 }
 
@@ -386,10 +349,12 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
 
   MS_LOG(DEBUG) << "Start aclopCompileAndExecute of op_type: " << op_type_;
   if (is_sync) {
-    bool ret = aclrtSynchronizeStreamWithTimeout(stream_ptr, -1);
+    bool ret = CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream_ptr, -1);
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Acl syncsteam failed, op_type_:" << op_type_;
     }
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunchInner,
+                                       "aclopCompileAndExecuteV2", true);
     ret = aclopCompileAndExecuteV2(const_cast<char *>(op_type_.c_str()), GetNumRealInputs(),
                                    const_cast<aclTensorDesc **>(acl_param_.input_desc.data()),
                                    const_cast<aclDataBuffer **>(acl_param_.input_buffer.data()), GetNumRealOutputs(),
@@ -400,6 +365,8 @@ void AclRunner::Run(void *stream_ptr, bool is_sync) {
       MS_LOG(EXCEPTION) << "Acl compile and execute failed, op_type_:" << op_type_;
     }
   } else {
+    runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunchInner,
+                                       "aclopCompileAndExecute", true);
     bool ret = aclopCompileAndExecute(const_cast<char *>(op_type_.c_str()), GetNumRealInputs(),
                                       acl_param_.input_desc.data(), acl_param_.input_buffer.data(), GetNumRealOutputs(),
                                       acl_param_.output_desc.data(), acl_param_.output_buffer.data(), acl_param_.attr,

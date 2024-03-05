@@ -22,13 +22,13 @@
 #include <utility>
 #include <vector>
 
-#include "cpu_kernel/inc/cpu_tensor.h"
+#include "cpu_tensor.h"
 #include "cpu_kernel/utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "common/kernel_log.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "inc/kernel_log.h"
 #include "cpu_kernel/utils/sparse_group.h"
-#include "common/status.h"
+#include "context/common/status.h"
 
 namespace aicpu {
 template <typename T>

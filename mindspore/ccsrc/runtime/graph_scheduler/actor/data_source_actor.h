@@ -47,7 +47,7 @@ class DataSourceActor : public DebugAwareActor {
       : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid), buffer_capacity_(buffer_capacity) {}
   ~DataSourceActor() override = default;
 
-  virtual void ReleaseDataNodeAddress() {}
+  virtual void ReleaseData() {}
 
  protected:
   friend class GraphScheduler;
@@ -108,11 +108,13 @@ class DeviceQueueDataSourceActor : public DataSourceActor {
 
   bool is_dynamic_shape_;
 
-  // The kernel launch info is fetched by the device tensors.
-  KernelLaunchInfo launch_info_;
-
   // The kernel tensors for resize and launch.
   std::vector<KernelTensor *> output_kernel_tensors_;
+
+  // The stream resource of the Actor to launch kernel.
+  void *stream_{nullptr};
+  std::vector<KernelTensor *> input_kernel_tensors_;
+  std::vector<KernelTensor *> workspace_kernel_tensors_;
 };
 
 // The class represents that the data source is host queue.
@@ -135,7 +137,7 @@ class HostQueueDataSourceActor : public DataSourceActor {
   KernelWithIndex FetchNode(size_t node_position) const;
   const std::vector<KernelWithIndex> &data_nodes() const { return data_node_with_indexs_; }
 
-  void ReleaseDataNodeAddress() override;
+  void ReleaseData() override;
 
  protected:
   void FillDataBuffer() override;

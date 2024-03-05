@@ -18,28 +18,37 @@
 #define MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_DEVICE_MBUF_RECEIVE_MANAGER_H_
 
 #include <atomic>
-#include <string>
-#include <vector>
-#include <queue>
-#include <thread>
-#include <functional>
-#include <mutex>
-#include <memory>
-#include <utility>
-#include <future>
 #include <condition_variable>
+#include <functional>
+#include <future>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <queue>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
 #include "acl/acl_tdt.h"
 #include "ir/tensor.h"
+
+#ifndef SECUREC_MEM_MAX_LEN
+#define SECUREC_MEM_MAX_LEN 0x7fffffffUL
+#endif
 
 namespace mindspore::device::ascend {
 
 using MbufFuncType = std::function<void(acltdtDataset *)>;
 
-enum class MbufReceiveError : int {
-  Success = 0,
-  Timeout = 1,
-  AclError = 2,
-};
+const std::map<aclDataType, TypeId> kAclDataTypeMap = {
+  {ACL_INT8, TypeId::kNumberTypeInt8},       {ACL_UINT8, TypeId::kNumberTypeUInt8},
+  {ACL_INT16, TypeId::kNumberTypeInt16},     {ACL_UINT16, TypeId::kNumberTypeUInt16},
+  {ACL_INT32, TypeId::kNumberTypeInt32},     {ACL_UINT32, TypeId::kNumberTypeUInt32},
+  {ACL_INT64, TypeId::kNumberTypeInt64},     {ACL_UINT64, TypeId::kNumberTypeUInt64},
+  {ACL_FLOAT16, TypeId::kNumberTypeFloat16}, {ACL_FLOAT, TypeId::kNumberTypeFloat32},
+  {ACL_DOUBLE, TypeId::kNumberTypeFloat64},  {ACL_BOOL, TypeId::kNumberTypeBool}};
+
+mindspore::tensor::TensorPtr acltdtDataItemToTensorPtr(acltdtDataItem *item);
 
 class ScopeAclTdtDataset {
  public:
@@ -59,8 +68,8 @@ class ScopeAclTdtDataset {
 
 class MbufDataHandler {
  public:
-  MbufDataHandler(MbufFuncType func, uint32_t device_id, string channel_name, size_t capacity = 128,
-                  int32_t timeout = 800);
+  MbufDataHandler(MbufFuncType func, uint32_t device_id, string channel_name, string op_name = "",
+                  size_t capacity = 128, int32_t timeout = 800);
   ~MbufDataHandler();
   string GetChannelName() { return channel_name_; }
   uint32_t GetDeviceId() { return device_id_; }
@@ -71,13 +80,12 @@ class MbufDataHandler {
   MbufFuncType func_;
   uint32_t device_id_;
   std::string channel_name_;
+  std::string prim_name_;
   size_t capacity_;
   int32_t timeout_;
   std::mutex mutex_;
   std::atomic_bool stop_receive_{false};
   std::thread thread_;
-  std::promise<MbufReceiveError> promise_;
-  std::future<MbufReceiveError> future_;
   acltdtChannelHandle *acl_handle_;
 
   void HandleData();

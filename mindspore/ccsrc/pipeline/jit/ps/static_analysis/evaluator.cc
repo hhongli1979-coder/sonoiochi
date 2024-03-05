@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -149,6 +149,30 @@ bool IsSideEffectCNode(const AnfNodePtr &node) {
   return false;
 }
 
+bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph);
+
+bool CheckSideEffect(const AnfNodePtr &input) {
+  if (IsSideEffectCNode(input)) {
+    MS_LOG(DEBUG) << "Multiple side-effect node: " << input->DebugString();
+    return true;
+  }
+  // Process {Depend -> StopGradient -> MakeTuple(call function, ...)}.
+  if (input->isa<CNode>()) {
+    auto fn_input = input->cast<CNodePtr>()->input(0);
+    if (IsValueNode<prim::UnpackCall>(fn_input)) {
+      fn_input = input->cast<CNodePtr>()->input(1);
+    }
+    if (IsValueNode<FuncGraph>(fn_input)) {
+      auto func = GetValueNode<FuncGraphPtr>(fn_input);
+      if (IsSideEffectCNode(func->output()) || HasIsolatedSideEffectNode(func)) {
+        MS_LOG(DEBUG) << "Single nested side-effect node: " << input->DebugString();
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(func_graph);
   const auto node = func_graph->output();
@@ -173,33 +197,17 @@ bool HasIsolatedSideEffectNode(const FuncGraphPtr &func_graph) {
   constexpr size_t isolated_node_pos = 1;
   auto isolated_node = stop_gradient_cnode->input(isolated_node_pos);
   MS_EXCEPTION_IF_NULL(isolated_node);
+  if (CheckSideEffect(isolated_node)) {
+    return true;
+  }
   if (IsPrimitiveCNode(isolated_node, prim::kPrimMakeTuple)) {
     auto isolated_cnode = dyn_cast<CNode>(isolated_node);
     MS_EXCEPTION_IF_NULL(isolated_cnode);
     for (size_t i = 1; i < isolated_cnode->size(); ++i) {
-      if (IsSideEffectCNode(isolated_cnode->input(i))) {
-        MS_LOG(DEBUG) << "Multiple side-effect node[" << i << "]: " << isolated_cnode->input(i)->DebugString();
+      auto input = isolated_cnode->input(i);
+      if (CheckSideEffect(input)) {
         return true;
       }
-    }
-  } else {
-    // Process call function
-    if (isolated_node->isa<CNode>()) {
-      auto fn_input = isolated_node->cast<CNodePtr>()->input(0);
-      if (IsValueNode<prim::UnpackCall>(fn_input)) {
-        fn_input = isolated_node->cast<CNodePtr>()->input(1);
-      }
-      if (IsValueNode<FuncGraph>(fn_input)) {
-        auto func = GetValueNode<FuncGraphPtr>(fn_input);
-        if (IsSideEffectCNode(func->output()) || HasIsolatedSideEffectNode(func)) {
-          MS_LOG(DEBUG) << "Single nested side-effect node: " << isolated_node->DebugString();
-          return true;
-        }
-      }
-    }
-    if (IsSideEffectCNode(isolated_node)) {
-      MS_LOG(DEBUG) << "Single side-effect node: " << isolated_node->DebugString();
-      return true;
     }
   }
   return false;
@@ -478,7 +486,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   FuncGraphPtr fg = GetFuncGraph(engine, args_abs_list);
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(parent_context_);
-  auto context = parent_context_->NewContext(fg, args_abs_list);
+  auto context = NewContext(parent_context_, fg, args_abs_list);
   trace::TraceGraphEvalEnter(context, out_conf);
 
   std::size_t nargs = fg->parameters().size();
@@ -516,7 +524,9 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
                   << ", NodeConfig: " << conf->ToString() << ", result: " << arg << "/" << arg->ToString();
   }
   PushAlwaysEvalFlag(always_eval_flag);
-  MS_EXCEPTION_IF_NULL(fg->get_return());
+  if (fg->get_return() == nullptr) {
+    MS_LOG(EXCEPTION) << "The func graph " << fg << "/" << fg->ToString() << " has no return node.";
+  }
   MS_LOG(DEBUG) << "Analysis FuncGraph begin, func graph: " << fg << "/" << fg->ToString()
                 << ", context: " << context->ToString() << ", return node: " << fg->get_return()->DebugString()
                 << ", parent: " << (parent_context_->func_graph() ? parent_context_->func_graph()->ToString() : "NULL")
@@ -642,7 +652,6 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   if (scope_ != nullptr) {
     meta_func_graph_->set_scope_name(scope_->name());
   }
-  FuncGraphPtr generated_func_graph;
   if (this->bound_node() != nullptr) {
     auto node_debug_info = bound_node()->debug_info();
     TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(node_debug_info));
@@ -650,9 +659,9 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
     if (node_location != nullptr) {
       meta_func_graph_->set_node_expr_src(node_location->expr_src());
     }
-    generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
+    generated_func_graph_ = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
-    generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
+    generated_func_graph_ = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   }
 
   FuncGraphPtr cloned_func_graph;
@@ -663,9 +672,9 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   if (meta_func_graph_->isa<expander::bprop::BpropMetaFuncGraph>()) {
     auto method = "-expand";
     auto new_scope = std::make_shared<Scope>(scope_->name() + method);
-    cloned_func_graph = GetCloneBpropGraph(meta_func_graph_, generated_func_graph, this->bound_node(), new_scope);
+    cloned_func_graph = GetCloneBpropGraph(meta_func_graph_, generated_func_graph_, this->bound_node(), new_scope);
   } else {
-    cloned_func_graph = BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope_, debug_info));
+    cloned_func_graph = BasicClone(generated_func_graph_, false, std::make_shared<UpdateInfo>(scope_, debug_info));
   }
   func_graph_cache_[args_abs_list] = cloned_func_graph;
   MS_EXCEPTION_IF_NULL(engine);
@@ -919,8 +928,10 @@ AbstractBasePtr ReduceDim(int *axis, const AbstractBasePtr &orig_abs, int *axis_
   MS_EXCEPTION_IF_NULL(orig_abs);
   MS_EXCEPTION_IF_NULL(axis_size);
   if (!orig_abs->isa<AbstractTensor>()) {
-    MS_LOG(EXCEPTION) << "The orig_abs should be AbstractTensor when axis is " << *axis << ", but got a "
-                      << orig_abs->ToString() << ".";
+    MS_LOG(EXCEPTION) << "The orig_abs should be AbstractTensor when corresponding axis is " << *axis << ", but got a "
+                      << orig_abs->ToString() << ". Tip: Please check the correspondence between "
+                      << "vmap's 'in_axes' and inputs. You may want to explicitly specify the 'in_axes' "
+                      << "corresponding to " << orig_abs->ToString() << " as 'None' to solve this problem.";
   }
   auto orig_abs_shape = dyn_cast_ptr<Shape>(orig_abs->BuildShape());
   MS_EXCEPTION_IF_NULL(orig_abs_shape);

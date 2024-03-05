@@ -106,14 +106,13 @@ INPUT_MAP(MatMul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
 ATTR_MAP(MatMul) = {{"transpose_x1", ATTR_DESC(transpose_x1, AnyTraits<bool>())},
                     {"transpose_x2", ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(MatMul) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatMul, kNameMatMul, ADPT_DESC(MatMul))
 
 // MatMulV2
 INPUT_MAP(MatMulV2) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}};
 ATTR_MAP(MatMulV2) = {{"transpose_a", ATTR_DESC(transpose_x1, AnyTraits<bool>())},
                       {"transpose_b", ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(MatMulV2) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatMulV2, prim::kPrimMatMulV2->name(), ADPT_DESC(MatMulV2))
+REG_ADPT_DESC(MatMulV2, prim::kPrimMatMul->name(), ADPT_DESC(MatMulV2))
 REG_ADPT_DESC(MatMulV2Duplicate, prim::kPrimMatMulV2->name(), ADPT_DESC(MatMulV2))
 
 // MatrixDiagD
@@ -217,6 +216,24 @@ ATTR_MAP(TensorScatterAdd) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(TensorScatterAdd) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(TensorScatterAdd, kNameTensorScatterAdd, ADPT_DESC(TensorScatterAdd))
 
+// TensorScatterSub
+INPUT_MAP(TensorScatterSub) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
+ATTR_MAP(TensorScatterSub) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(TensorScatterSub) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(TensorScatterSub, kNameTensorScatterSub, ADPT_DESC(TensorScatterSub))
+
+// TensorScatterMin
+INPUT_MAP(TensorScatterMin) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
+ATTR_MAP(TensorScatterMin) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(TensorScatterMin) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(TensorScatterMin, kNameTensorScatterMin, ADPT_DESC(TensorScatterMin))
+
+// TensorScatterMax
+INPUT_MAP(TensorScatterMax) = {{1, INPUT_DESC(input)}, {2, INPUT_DESC(indices)}, {3, INPUT_DESC(updates)}};
+ATTR_MAP(TensorScatterMax) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(TensorScatterMax) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(TensorScatterMax, kNameTensorScatterMax, ADPT_DESC(TensorScatterMax))
+
 // Triu
 INPUT_MAP(Triu) = {{1, INPUT_DESC(x)}};
 ATTR_MAP(Triu) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
@@ -296,4 +313,12 @@ ATTR_MAP(SwinAttentionScore) = {{"keep_prob", ATTR_DESC(keep_prob, AnyTraits<flo
                                 {"softmax_axes", ATTR_DESC(softmax_axes, AnyTraits<std::vector<int64_t>>())}};
 OUTPUT_MAP(SwinAttentionScore) = {{0, OUTPUT_DESC(attention_score)}, {1, OUTPUT_DESC(softmax)}};
 REG_ADPT_DESC(SwinAttentionScore, kNameSwinAttentionScore, ADPT_DESC(SwinAttentionScore));
+
+// SparseTensorDenseMatMul
+INPUT_MAP(SparseTensorDenseMatMul) = {
+  {1, INPUT_DESC(x1_indices)}, {2, INPUT_DESC(x1_values)}, {3, INPUT_DESC(x1_shape)}, {4, INPUT_DESC(x2)}};
+ATTR_MAP(SparseTensorDenseMatMul) = {{"adjoint_a", ATTR_DESC(adjoint_a, AnyTraits<bool>())},
+                                     {"adjoint_b", ATTR_DESC(adjoint_b, AnyTraits<bool>())}};
+OUTPUT_MAP(SparseTensorDenseMatMul) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(SparseTensorDenseMatMul, kNameSparseTensorDenseMatmul, ADPT_DESC(SparseTensorDenseMatMul));
 }  // namespace mindspore::transform

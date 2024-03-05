@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def lin_space_forward_func(start, stop, num=5):
-    return ops.auto_generate.lin_space_(start, stop, num)
+    return ops.LinSpace()(start, stop, num)
 
 
 @test_utils.run_with_cell
@@ -31,17 +31,17 @@ def lin_space_backward_func(start, stop, num=5):
     return ops.grad(lin_space_forward_func, (0,))(start, stop, num)
 
 
-def lin_sapce_dyn_shape_func(start, stop, num=5):
-    return ops.auto_generate.lin_space_(start, stop, num)
+def lin_space_dyn_shape_func(start, stop, num=5):
+    return ops.LinSpace()(start, stop, num)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_lin_space_forward(mode):
     """
     Feature: Ops.
@@ -55,13 +55,13 @@ def test_lin_space_forward(mode):
     assert np.allclose(output.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_lin_space_backward(mode):
     """
     Feature: Auto grad.
@@ -75,11 +75,11 @@ def test_lin_space_backward(mode):
     assert np.allclose(grads.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_lin_space_vmap(mode):
     """
     Feature: test vmap function.
@@ -105,7 +105,7 @@ def test_lin_space_vmap(mode):
 @pytest.mark.platform_x86_gpu_training
 #@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.context.PYNATIVE_MODE, ms.context.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_lin_sapce_dynamic(mode):
     """
     Feature: test dynamic tensor of lin_sapce.
@@ -115,7 +115,7 @@ def test_lin_sapce_dynamic(mode):
     ms.context.set_context(mode=mode)
     num_np = 5
     place_holder = ms. Tensor(shape=[None], dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(lin_sapce_dyn_shape_func)
+    test_cell = test_utils.to_cell_obj(lin_space_dyn_shape_func)
     test_cell.set_inputs(place_holder, place_holder)
     start_np = 5
     stop_np = 25

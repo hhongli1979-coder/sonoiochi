@@ -105,6 +105,8 @@ class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
     """
     Adjust the brightness of the input image.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         brightness_factor (float): How much to adjust the brightness, must be non negative.
             ``0`` gives a black image, ``1`` gives the original image,
@@ -144,21 +146,21 @@ class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not ``CPU`` .
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
 
         Supported Platforms:
-            ``CPU``
+            ``CPU`` ``Ascend``
 
         Examples:
             >>> import mindspore.dataset as ds
             >>> import mindspore.dataset.vision as vision
             >>>
             >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
-            >>> transforms_list = [vision.Decode().device("CPU"), vision.AdjustBrightness(2.0).device("Ascend")]
+            >>> transforms_list = [vision.Decode(), vision.AdjustBrightness(2.0).device("Ascend")]
             >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
 
         Tutorial Examples:
@@ -187,6 +189,8 @@ class AdjustBrightness(ImageTensorOperation, PyTensorOperation):
 class AdjustContrast(ImageTensorOperation, PyTensorOperation):
     """
     Adjust the contrast of the input image.
+
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
         contrast_factor (float): How much to adjust the contrast, must be non negative.
@@ -227,21 +231,21 @@ class AdjustContrast(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not ``CPU`` .
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
 
         Supported Platforms:
-            ``CPU``
+            ``CPU`` ``Ascend``
 
         Examples:
             >>> import mindspore.dataset as ds
             >>> import mindspore.dataset.vision as vision
             >>>
             >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
-            >>> transforms_list = [vision.Decode().device("CPU"), vision.AdjustContrast(0).device("Ascend")]
+            >>> transforms_list = [vision.Decode(), vision.AdjustContrast(0).device("Ascend")]
             >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
 
         Tutorial Examples:
@@ -335,6 +339,8 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
     """
     Adjust the hue of the input image.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         hue_factor (float): How much to add to the hue channel,
             must be in range of [-0.5, 0.5].
@@ -373,21 +379,21 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not ``CPU`` .
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
 
         Supported Platforms:
-            ``CPU``
+            ``CPU`` ``Ascend``
 
         Examples:
             >>> import mindspore.dataset as ds
             >>> import mindspore.dataset.vision as vision
             >>>
             >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
-            >>> transforms_list = [vision.Decode().device("CPU"), vision.AdjustHue(0.5).device("Ascend")]
+            >>> transforms_list = [vision.Decode(), vision.AdjustHue(0.5).device("Ascend")]
             >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
 
         Tutorial Examples:
@@ -416,6 +422,8 @@ class AdjustHue(ImageTensorOperation, PyTensorOperation):
 class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
     """
     Adjust the saturation of the input image.
+
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
 
     Args:
         saturation_factor (float): How much to adjust the saturation, must be non negative.
@@ -457,21 +465,21 @@ class AdjustSaturation(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not ``CPU`` .
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
 
         Supported Platforms:
-            ``CPU``
+            ``CPU`` ``Ascend``
 
         Examples:
             >>> import mindspore.dataset as ds
             >>> import mindspore.dataset.vision as vision
             >>>
             >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
-            >>> transforms_list = [vision.Decode().device("CPU"), vision.AdjustSaturation(2.0).device("Ascend")]
+            >>> transforms_list = [vision.Decode(), vision.AdjustSaturation(2.0).device("Ascend")]
             >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
 
         Tutorial Examples:
@@ -604,9 +612,42 @@ class Affine(ImageTensorOperation):
         self.fill_value = fill_value
         self.implementation = Implementation.C
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> decode_op = vision.Decode()
+            >>> affine_op = vision.Affine(degrees=15, translate=[0.2, 0.2], scale=1.1, shear=[1, 1]).device("Ascend")
+            >>> transforms_list = [decode_op, affine_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
         return cde.AffineOperation(self.degrees, self.translate, self.scale_, self.shear,
-                                   Inter.to_c_type(self.resample), self.fill_value)
+                                   Inter.to_c_type(self.resample), self.fill_value, self.device_target)
 
 
 class AutoAugment(ImageTensorOperation):
@@ -983,8 +1024,41 @@ class Crop(ImageTensorOperation):
         self.size = size
         self.implementation = Implementation.C
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> decode_op = vision.Decode()
+            >>> crop_op = vision.Crop((0, 0), (100, 75)).device("Ascend")
+            >>> transforms_list = [decode_op, crop_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
-        return cde.CropOperation(self.coordinates, self.size)
+        return cde.CropOperation(self.coordinates, self.size, self.device_target)
 
 
 class CutMixBatch(ImageTensorOperation):
@@ -1095,6 +1169,8 @@ class Decode(ImageTensorOperation, PyTensorOperation):
     Decode the input image in RGB mode.
     Supported image formats: JPEG, BMP, PNG, TIFF, GIF(need `to_pil=True` ), WEBP(need `to_pil=True` ).
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         to_pil (bool, optional): Whether to decode the image to the PIL data type. If ``True``,
             the image will be decoded to the PIL data type, otherwise it will be decoded to the
@@ -1159,14 +1235,14 @@ class Decode(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not ``CPU`` .
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
 
         Supported Platforms:
-            ``CPU``
+            ``CPU`` ``Ascend``
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -1184,6 +1260,10 @@ class Decode(ImageTensorOperation, PyTensorOperation):
             - `Illustration of vision transforms
               <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
         """
+        if self.implementation == Implementation.PY and device_target == "Ascend":
+            raise ValueError("The transform \"Decode(to_pil=True)\" cannot be performed on Ascend device, " +
+                             "please set \"to_pil=False\".")
+
         self.device_target = device_target
         return self
 
@@ -1420,8 +1500,41 @@ class GaussianBlur(ImageTensorOperation):
         self.sigma = sigma
         self.implementation = Implementation.C
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> decode_op = vision.Decode()
+            >>> blur_op = vision.GaussianBlur(3, 3).device("Ascend")
+            >>> transforms_list = [decode_op, blur_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
-        return cde.GaussianBlurOperation(self.kernel_size, self.sigma)
+        return cde.GaussianBlurOperation(self.kernel_size, self.sigma, self.device_target)
 
 
 class Grayscale(PyTensorOperation):
@@ -1505,8 +1618,41 @@ class HorizontalFlip(ImageTensorOperation):
         super().__init__()
         self.implementation = Implementation.C
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> decode_op = vision.Decode(to_pil=True)
+            >>> horizontal_flip_op = vision.HorizontalFlip().device("Ascend")
+            >>> transforms_list = [decode_op, horizontal_flip_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
-        return cde.HorizontalFlipOperation()
+        return cde.HorizontalFlipOperation(self.device_target)
 
 
 class HsvToRgb(PyTensorOperation):
@@ -1853,6 +1999,8 @@ class Normalize(ImageTensorOperation):
     Normalize the input image with respect to mean and standard deviation. This operation will normalize
     the input image with: output[channel] = (input[channel] - mean[channel]) / std[channel], where channel >= 1.
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Note:
         This operation is executed on the CPU by default, but it is also supported
         to be executed on the GPU or Ascend via heterogeneous acceleration.
@@ -1908,14 +2056,14 @@ class Normalize(ImageTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not ``CPU`` .
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
 
         Supported Platforms:
-            ``CPU``
+            ``CPU`` ``Ascend``
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -2060,8 +2208,41 @@ class Pad(ImageTensorOperation, PyTensorOperation):
         self.random = False
         self.padding_mode = padding_mode
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> decode_op = vision.Decode()
+            >>> pad_op = vision.Pad([100, 100, 100, 100]).device("Ascend")
+            >>> transforms_list = [decode_op, pad_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
-        return cde.PadOperation(self.padding, self.fill_value, Border.to_c_type(self.padding_mode))
+        return cde.PadOperation(self.padding, self.fill_value, Border.to_c_type(self.padding_mode), self.device_target)
 
     def _execute_py(self, img):
         """
@@ -2198,10 +2379,46 @@ class Perspective(ImageTensorOperation, PyTensorOperation):
             self.implementation = Implementation.PY
         self.random = False
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> start_points = [[0, 63], [63, 63], [63, 0], [0, 0]]
+            >>> end_points = [[0, 32], [32, 32], [32, 0], [0, 0]]
+            >>> decode_op = vision.Decode(to_pil=True)
+            >>> perspective_op = vision.Perspective(start_points, end_points).device("Ascend")
+            >>> transforms_list = [decode_op, perspective_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
         if self.interpolation == Inter.ANTIALIAS:
             raise TypeError("Current Interpolation is not supported with NumPy input.")
-        return cde.PerspectiveOperation(self.start_points, self.end_points, Inter.to_c_type(self.interpolation))
+        return cde.PerspectiveOperation(self.start_points, self.end_points,
+                                        Inter.to_c_type(self.interpolation), self.device_target)
 
     def _execute_py(self, img):
         """
@@ -3954,7 +4171,7 @@ class RandomSolarize(ImageTensorOperation):
         threshold (tuple, optional): Range of random solarize threshold. Default: ``(0, 255)``.
             Threshold values should always be in (min, max) format,
             where min and max are integers in the range [0, 255], and min <= max. The pixel values
-            belonging to the [min, max] range will be reversed.
+            belonging to the [min, max] range will be inverted.
             If min=max, then invert all pixel values greater than or equal min(max).
 
     Raises:
@@ -4128,6 +4345,8 @@ class Resize(ImageTensorOperation, PyTensorOperation):
     """
     Resize the input image to the given size with a given interpolation mode :class:`~.vision.Inter` .
 
+    Supports Ascend hardware acceleration and can be enabled through the `.device("Ascend")` method.
+
     Args:
         size (Union[int, Sequence[int]]): The output size of the resized image. The size value(s) must be positive.
             If size is an integer, the smaller edge of the image will be resized to this value with
@@ -4183,14 +4402,14 @@ class Resize(ImageTensorOperation, PyTensorOperation):
 
         Args:
             device_target (str, optional): The operator will be executed on this device. Currently supports
-                ``CPU`` . Default: ``CPU`` .
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
 
         Raises:
             TypeError: If `device_target` is not of type str.
-            ValueError: If `device_target` is not ``CPU`` .
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
 
         Supported Platforms:
-            ``CPU``
+            ``CPU`` ``Ascend``
 
         Examples:
             >>> import mindspore.dataset as ds
@@ -4296,9 +4515,42 @@ class ResizedCrop(ImageTensorOperation):
         self.interpolation = interpolation
         self.implementation = Implementation.C
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> decode_op = vision.Decode()
+            >>> resize_crop_op = vision.ResizedCrop(0, 0, 128, 128, (100, 75)).device("Ascend")
+            >>> transforms_list = [decode_op, resize_crop_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
         return cde.ResizedCropOperation(self.top, self.left, self.height,
-                                        self.width, self.size, Inter.to_c_type(self.interpolation))
+                                        self.width, self.size, Inter.to_c_type(self.interpolation), self.device_target)
 
 
 class ResizeWithBBox(ImageTensorOperation):
@@ -4477,12 +4729,12 @@ class Rotate(ImageTensorOperation):
 
 
 class SlicePatches(ImageTensorOperation):
-    """
+    r"""
     Slice Tensor to multiple patches in horizontal and vertical directions.
 
     The usage scenario is suitable to large height and width Tensor. The Tensor
     will keep the same if set both num_height and num_width to 1. And the
-    number of output tensors is equal to num_height*num_width.
+    number of output tensors is equal to :math:`num\_height * num\_width`.
 
     Args:
         num_height (int, optional): The number of patches in vertical direction, which must be positive. Default: ``1``.
@@ -4549,7 +4801,7 @@ class Solarize(ImageTensorOperation):
     Args:
         threshold (Union[float, Sequence[float, float]]): Range of solarize threshold, should always
             be in (min, max) format, where min and max are integers in range of [0, 255], and min <= max.
-            The pixel values belonging to the [min, max] range will be reversed.
+            The pixel values belonging to the [min, max] range will be inverted.
             If a single value is provided or min=max, then invert all pixel values greater than or equal min(max).
 
     Raises:
@@ -4989,8 +5241,41 @@ class VerticalFlip(ImageTensorOperation):
         super().__init__()
         self.implementation = Implementation.C
 
+    @check_device_target
+    def device(self, device_target="CPU"):
+        """
+        Set the device for the current operator execution.
+
+        Args:
+            device_target (str, optional): The operator will be executed on this device. Currently supports
+                ``CPU`` and ``Ascend`` . Default: ``CPU`` .
+
+        Raises:
+            TypeError: If `device_target` is not of type str.
+            ValueError: If `device_target` is not within the valid set of ['CPU', 'Ascend'].
+
+        Supported Platforms:
+            ``CPU`` ``Ascend``
+
+        Examples:
+            >>> import mindspore.dataset as ds
+            >>> import mindspore.dataset.vision as vision
+            >>>
+            >>> image_folder_dataset = ds.ImageFolderDataset("/path/to/image_folder_dataset_directory")
+            >>> decode_op = vision.Decode(to_pil=True)
+            >>> vertical_flip_op = vision.VerticalFlip().device("Ascend")
+            >>> transforms_list = [decode_op, vertical_flip_op]
+            >>> image_folder_dataset = image_folder_dataset.map(operations=transforms_list, input_columns=["image"])
+
+        Tutorial Examples:
+            - `Illustration of vision transforms
+              <https://www.mindspore.cn/docs/en/master/api_python/samples/dataset/vision_gallery.html>`_
+        """
+        self.device_target = device_target
+        return self
+
     def parse(self):
-        return cde.VerticalFlipOperation()
+        return cde.VerticalFlipOperation(self.device_target)
 
 
 def not_random(func):

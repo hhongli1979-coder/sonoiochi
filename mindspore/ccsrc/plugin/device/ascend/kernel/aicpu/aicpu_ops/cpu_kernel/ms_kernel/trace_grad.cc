@@ -16,7 +16,7 @@
 
 #include "cpu_kernel/ms_kernel/trace_grad.h"
 #include "Eigen/Core"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 #include "utils/eigen_tensor.h"
 
@@ -174,5 +174,5 @@ uint32_t TraceGradCpuKernel::TraceGradCompute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kTraceGrad, TraceGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kTraceGrad, TraceGradCpuKernel);
 }  // namespace aicpu

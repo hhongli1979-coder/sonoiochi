@@ -20,7 +20,7 @@
 #include <iostream>
 #include <vector>
 #include <unordered_map>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 namespace {
@@ -241,5 +241,5 @@ bool SegmentMinCpuKernel::CheckLength(Tensor *seg, Tensor *data) {
   auto len2 = data->GetTensorShape()->GetDimSize(0);
   return len1 == len2;
 }
-REGISTER_CPU_KERNEL(kSegmentMin, SegmentMinCpuKernel);
+REGISTER_MS_CPU_KERNEL(kSegmentMin, SegmentMinCpuKernel);
 }  // namespace aicpu

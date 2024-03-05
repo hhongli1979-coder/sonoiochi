@@ -18,7 +18,7 @@
 #include <fstream>
 #include <iostream>
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -125,5 +125,5 @@ uint32_t MinimumGradGradCpuKernel::BcastCompute(CpuKernelContext &ctx, Bcast &bc
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMinimumGradGrad, MinimumGradGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMinimumGradGrad, MinimumGradGradCpuKernel);
 }  // namespace aicpu

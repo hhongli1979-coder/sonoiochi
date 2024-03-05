@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 #include "unravel_index.h"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -116,5 +116,5 @@ uint32_t UnravelIndexCpuKernel ::UnravelCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(KUnravelIndex, UnravelIndexCpuKernel);
+REGISTER_MS_CPU_KERNEL(KUnravelIndex, UnravelIndexCpuKernel);
 }  // namespace aicpu

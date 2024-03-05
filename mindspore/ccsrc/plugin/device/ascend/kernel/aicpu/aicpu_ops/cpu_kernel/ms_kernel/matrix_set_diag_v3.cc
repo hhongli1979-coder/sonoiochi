@@ -18,11 +18,11 @@
 #include <iostream>
 #include <string>
 #include <vector>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "common/kernel_log.h"
+#include "inc/kernel_log.h"
 
 namespace {
 const uint32_t kInputNum = 3;
@@ -261,5 +261,5 @@ uint32_t MatrixSetDiagV3CpuKernel::Compute(CpuKernelContext &ctx) {
   return ret;
 }
 
-REGISTER_CPU_KERNEL(MATRIX_SET_DIAG_V3, MatrixSetDiagV3CpuKernel);
+REGISTER_MS_CPU_KERNEL(MATRIX_SET_DIAG_V3, MatrixSetDiagV3CpuKernel);
 }  // namespace aicpu

@@ -15,8 +15,6 @@
  */
 
 #include "plugin/device/ascend/hal/device/ascend_dma_handle.h"
-#include "runtime/rt.h"
-#include "runtime/mem.h"
 #include "acl/acl_rt.h"
 #include "acl/acl.h"
 #if defined(RT_MEMORY_P2PDMA)
@@ -27,12 +25,13 @@
 #include <sys/mman.h>
 #include <cstdlib>
 #include <string>
-#include "toolchain/slog.h"
-#include "external/runtime/rt_error_codes.h"
+#include "runtime/rt_error_codes.h"
 #endif
 #include "utils/log_adapter.h"
 #include "include/common/utils/utils.h"
 #include "runtime/device/kernel_runtime_manager.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -74,14 +73,14 @@ void AscendDmaHandle::InitDmaMem() {
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "aclrtSetDevice failed:" << ret;
   }
-  ret = aclrtGetMemInfo(ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
+  ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
   MS_LOG(INFO) << "InitDmaMem device_hbm_free_size_:" << device_hbm_free_size_
                << ", device_hbm_total_size_:" << device_hbm_total_size_;
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "rtMemGetInfo failed:" << ret;
   }
   ret = rtMalloc(&dargs_, hbm_alloc_size_, RT_MEMORY_P2PDMA, app_module_id);
-  if (ret != RT_ERROR_NONE) {
+  if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "rtMalloc failed:" << ret;
   }
   ret = aclrtMemset(dargs_, hbm_alloc_size_, 0x44, hbm_alloc_size_);

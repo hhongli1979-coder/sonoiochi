@@ -181,8 +181,9 @@ bool DeviceEmbeddingOperation::MemcpyHostToDeviceAsync(void *dst, const void *sr
   const void *host_ptr = src;
 
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    device_ptr, size, kOpFormat_DEFAULT, kTypeUnknown, ShapeVector(), device_context->device_context_key().device_name_,
-    device_context->device_context_key().device_id_);
+    device_ptr, size, Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
+    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  kernel_tensor->set_stream_id(stream_id);
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_ERROR_IF_NULL(device_address);
   RETURN_IF_FALSE_WITH_LOG(device_address->AsyncHostToDevice({}, size, kTypeUnknown, host_ptr, stream_id),
@@ -202,8 +203,9 @@ bool DeviceEmbeddingOperation::MemcpyDeviceToHostAsync(void *dst, const void *sr
   void *host_ptr = dst;
 
   auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    device_ptr, size, kOpFormat_DEFAULT, kTypeUnknown, ShapeVector(), device_context->device_context_key().device_name_,
-    device_context->device_context_key().device_id_);
+    device_ptr, size, Format::DEFAULT_FORMAT, kTypeUnknown, ShapeVector(),
+    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+  kernel_tensor->set_stream_id(stream_id);
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_ERROR_IF_NULL(device_address);
   RETURN_IF_FALSE_WITH_LOG(device_address->AsyncDeviceToHost({}, size, kTypeUnknown, host_ptr, stream_id),
@@ -270,7 +272,7 @@ ValueNodePtr DeviceEmbeddingOperation::NewValueNode(int64_t value, const DeviceC
     {value_node, output_idx}, value_addr, tensor_size, output_format, output_type_id,
     trans::GetRuntimePaddingShape(value_node, output_idx), device_context->device_context_key().device_name_,
     device_context->device_context_key().device_id_);
-
+  kernel_tensor->set_stream_id(stream_id);
   auto address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(address);
 
@@ -294,9 +296,9 @@ bool DeviceEmbeddingOperation::InferOpShape(
   MS_ERROR_IF_NULL(kernel_mod);
   // 1. Infer operator's output's Shape.
   auto base_shape = opt::dynamic_shape::InferShape(kernel_mod->primitive(), input_kernel_tensors_for_infer);
+  MS_ERROR_IF_NULL(base_shape);
   MS_LOG(DEBUG) << "End InferShape for kernel: " << kernel->fullname_with_scope()
                 << ", shape: " << base_shape->ToString();
-  MS_ERROR_IF_NULL(base_shape);
 
   // 2. Update shape of output kernel tensor.
   opt::dynamic_shape::UpdateKernelTensorShape(base_shape, output_kernel_tensors);

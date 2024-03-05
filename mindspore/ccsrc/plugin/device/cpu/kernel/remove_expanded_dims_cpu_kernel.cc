@@ -89,13 +89,13 @@ bool RemoveExpandedDimsCpuKernelMod::LaunchKernel(const std::vector<KernelTensor
   size_t valid_tensor_nums = 0;
   for (size_t i = 0; i < tuple_index_types_.size(); i++) {
     if (tuple_index_types_[i] == kMetaTypeEllipsis) {
-      valid_tensor_nums = data_shape.size() + rem_ndim_;
+      valid_tensor_nums = data_shape.size() + LongToSize(rem_ndim_);
       break;
     } else if (tuple_index_types_[i] != kTypeUnknown) {
       valid_tensor_nums += 1;
     }
   }
-  size_t rem_dim = SizeToLong(data_shape.size()) - (valid_tensor_nums - rem_ndim_);
+  size_t rem_dim = data_shape.size() - (valid_tensor_nums - LongToSize(rem_ndim_));
   auto [indices_out, new_value_shape, new_idx_advanced] = ops::RemoveExpandedDims::ConstRemoveExpandedDims(
     has_true_, has_false, has_sequence_, broadcast_shape, rem_dim, value_shape, data_shape, empty_indices_out,
     idx_advanced, tuple_index_types_, rem_ndim_);
@@ -104,10 +104,6 @@ bool RemoveExpandedDimsCpuKernelMod::LaunchKernel(const std::vector<KernelTensor
   CheckCopy(new_value_shape_output_addr, sizeof(int64_t) * new_value_shape.size(), new_value_shape.data(),
             sizeof(int64_t) * new_value_shape.size(), kernel_name_);
   CheckCopy(new_idx_output_addr, sizeof(int64_t), &new_idx_advanced, sizeof(int64_t), kernel_name_);
-  out_shapes_ = std::vector<ShapeVector>(outputs.size(), ShapeVector());
-  if (!new_value_shape.empty()) {
-    out_shapes_[kIndex1] = ShapeVector{SizeToLong(new_value_shape.size())};
-  }
   return true;
 }
 
@@ -131,12 +127,12 @@ std::vector<KernelAttr> RemoveExpandedDimsCpuKernelMod::GetOpSupport() {
                    return {KernelAttr()
                              .AddInputAttr(data_type_id)
                              .AddInputAttr(data_type_id)
+                             .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
                              .AddInputAttr(kNumberTypeInt64)
                              .AddInputAttr(kNumberTypeInt64)
-                             .AddInputAttr(kNumberTypeInt64)
-                             .AddOutputAttr(kNumberTypeInt64)
-                             .AddOutputAttr(kNumberTypeInt64)
-                             .AddOutputAttr(kNumberTypeInt64),
+                             .AddOutputAttr(kObjectTypeNumber, kNumberTypeInt64)
+                             .AddOutputAttr(kObjectTypeTuple, kNumberTypeInt64)
+                             .AddOutputAttr(kObjectTypeNumber, kNumberTypeInt64),
                            &RemoveExpandedDimsCpuKernelMod::LaunchKernel};
                  });
   (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),

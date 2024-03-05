@@ -26,7 +26,9 @@
 #include "runtime/pynative/op_executor.h"
 #include "pipeline/pynative/pynative_execute.h"
 #include "pipeline/jit/ps/pipeline.h"
+#include "include/common/thread_pool.h"
 #include "include/common/pybind_api/api_register.h"
+#include "runtime/hardware/device_context_manager.h"
 
 namespace mindspore {
 
@@ -38,6 +40,10 @@ void RegisterForkCallbacks() {
   MS_LOG(DEBUG) << "Register ActorMgr fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(ActorMgr::GetActorMgrRef(), static_cast<void (ActorMgr::*)()>(nullptr),
                                              static_cast<void (ActorMgr::*)()>(nullptr), &ActorMgr::ChildAfterFork);
+  MS_LOG(DEBUG) << "Register Common ThreadPool fork callbacks.";
+  ForkUtils::GetInstance().RegisterCallbacks(
+    &common::ThreadPool::GetInstance(), static_cast<void (common::ThreadPool::*)()>(nullptr),
+    static_cast<void (common::ThreadPool::*)()>(nullptr), &common::ThreadPool::ChildAfterFork);
   MS_LOG(DEBUG) << "Register PyNativeExecutor fork callbacks.";
   ForkUtils::GetInstance().RegisterCallbacks(
     pynative::PyNativeExecutor::GetInstance(), &pynative::PyNativeExecutor::ParentBeforeFork,
@@ -50,6 +56,10 @@ void RegisterForkCallbacks() {
   ForkUtils::GetInstance().RegisterCallbacks(
     &runtime::OpExecutor::GetInstance(), static_cast<void (runtime::OpExecutor::*)()>(nullptr),
     static_cast<void (runtime::OpExecutor::*)()>(nullptr), &runtime::OpExecutor::ChildAfterFork);
+  MS_LOG(DEBUG) << "Register DeviceContextManager fork callbacks.";
+  ForkUtils::GetInstance().RegisterCallbacks(
+    &device::DeviceContextManager::GetInstance(), static_cast<void (device::DeviceContextManager::*)()>(nullptr),
+    static_cast<void (device::DeviceContextManager::*)()>(nullptr), &device::DeviceContextManager::ChildAfterFork);
 #endif
 }
 

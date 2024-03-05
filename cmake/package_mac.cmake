@@ -170,6 +170,7 @@ install(
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/run_check
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/experimental
     ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/multiprocessing
+    ${CMAKE_SOURCE_DIR}/mindspore/python/mindspore/hal
     DESTINATION ${INSTALL_PY_DIR}
     COMPONENT mindspore
 )
@@ -213,7 +214,7 @@ install(
 
 ## config files
 install(
-    FILES ${CMAKE_SOURCE_DIR}/config/op_info.config
-    DESTINATION ${INSTALL_CFG_DIR}
-    COMPONENT mindspore
+        FILES ${CMAKE_SOURCE_DIR}/config/op_info.config
+        DESTINATION ${INSTALL_CFG_DIR}
+        COMPONENT mindspore
 )

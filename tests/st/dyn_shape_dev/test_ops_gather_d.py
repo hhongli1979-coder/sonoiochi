@@ -18,12 +18,12 @@ import numpy as np
 import mindspore as ms
 from mindspore import ops
 from mindspore import Tensor
-import test_utils
+from tests.st.utils import test_utils
 
 
 @test_utils.run_with_cell
 def gather_d_forward_func(x, dim, index):
-    return ops.auto_generate.gather_d(x, dim, index)
+    return ops.gather_d(x, dim, index)
 
 
 @test_utils.run_with_cell
@@ -31,13 +31,13 @@ def gather_d_backward_func(x, dim, index):
     return ops.grad(gather_d_forward_func, (0,))(x, dim, index)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_gather_d_forward(mode):
     """
     Feature: Ops.
@@ -53,7 +53,7 @@ def test_gather_d_forward(mode):
     assert np.allclose(out.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -74,13 +74,13 @@ def test_gather_d_backward(mode):
     assert np.allclose(grads.asnumpy(), expect)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_gather_d_vmap(mode):
     """
     Feature: test vmap function.

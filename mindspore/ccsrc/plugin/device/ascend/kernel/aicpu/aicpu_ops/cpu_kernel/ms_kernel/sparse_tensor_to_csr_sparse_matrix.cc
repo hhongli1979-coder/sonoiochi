@@ -16,7 +16,7 @@
 #include "cpu_kernel/ms_kernel/sparse_tensor_to_csr_sparse_matrix.h"
 #include <complex>
 #include <numeric>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -121,7 +121,7 @@ uint32_t SparseTensorToCSRSparseMatrixCpuKernel::Compute(CpuKernelContext &ctx) 
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(SparseTensorToCSRSparseMatrix, SparseTensorToCSRSparseMatrixCpuKernel);
+REGISTER_MS_CPU_KERNEL(SparseTensorToCSRSparseMatrix, SparseTensorToCSRSparseMatrixCpuKernel);
 
 template <typename indicesT, typename dataT>
 uint32_t SparseTensorToCSRSparseMatrixCpuKernel::ComputeKernel(const CpuKernelContext &ctx) {

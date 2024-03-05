@@ -28,6 +28,7 @@
 #include "ops/framework_ops.h"
 #include "ir/anf.h"
 #include "utils/log_adapter.h"
+#include "ir/func_graph_cloner.h"
 #include "utils/shape_utils.h"
 #include "include/common/utils/utils.h"
 #include "include/common/utils/parallel_context.h"
@@ -44,7 +45,9 @@
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
-#include "kernel/oplib/super_bar.h"
+#ifndef BUILD_LITE
+#include "pybind_api/ir/base_ref_py.h"
+#endif
 
 namespace mindspore::session {
 using abstract::AbstractTensor;
@@ -139,7 +142,10 @@ tensor::TensorPtr GetForwardOutputTensor(const AnfNodePtr &node) {
     if (value->isa<tensor::Tensor>()) {
       auto tensor = value->cast<tensor::TensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
-      if (tensor->is_forward_output()) {
+      // If output used as sens, output will create(clone) a fake tensor with device address is nullptr for memory
+      // usage. It has is_forward_output flag, which will be used for tensor input mask, and affect single op graph
+      // cache.
+      if (tensor->is_forward_output() && tensor->device_address() != nullptr) {
         return tensor;
       }
     }
@@ -200,7 +206,7 @@ void AnfRuntimeAlgorithm::KeepOrder(const KernelGraphPtr &kg, const AnfNodePtr &
     MS_EXCEPTION_IF_NULL(latter_cnode);
     constexpr size_t inputsize = 2;
     constexpr size_t kFirstDataInputIndex = 1;
-    if (latter_cnode->inputs().size() < inputsize) {
+    if (latter_cnode->size() < inputsize) {
       return;
     }
     auto latter_input = latter_cnode->input(kFirstDataInputIndex);
@@ -848,7 +854,7 @@ bool AnfRuntimeAlgorithm::OutputAddrExist(const AnfNodePtr &node, size_t output_
   if (common::AnfAlgo::IsNopNode(node) && (skip_nop_node || common::AnfAlgo::IsNeedSkipNopOpAddr(node))) {
     auto cnode = node->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cnode);
-    if (cnode->inputs().size() > 1) {
+    if (cnode->size() > 1) {
       auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(cnode, 0);
       return OutputAddrExist(kernel_with_index.first, kernel_with_index.second, skip_nop_node);
     }
@@ -910,7 +916,7 @@ std::tuple<abstract::BaseShapePtr, TypePtr, ValuePtr> AnfRuntimeAlgorithm::GetAb
     MS_EXCEPTION_IF_NULL(abs);
     shape = abs->GetShape();
     type = abs->GetType();
-    value = kValueAny;
+    value = nullptr;
   }
 
   // Insert cast pass will change the device type for some reason like CPU do not support fp16 actually,
@@ -975,7 +981,12 @@ const KernelTensorPtr &AnfRuntimeAlgorithm::GetOrCreateOutputKernelTensor(const 
 
   // Get output kernel tensor in device address if exists.
   if (kernel_info->OutputAddrExist(output_idx)) {
-    return kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
+    const auto &kt = kernel_info->GetOutputAddr(output_idx)->kernel_tensor();
+    if (!kt->host_info_exist()) {
+      auto [shape, type, value] = GetAbstractInfo(node, output_idx);
+      kt->SetHostInfo(shape, type, value);
+    }
+    return kt;
   }
 
   // Get output kernel tensor if exists.
@@ -1239,6 +1250,7 @@ void AnfRuntimeAlgorithm::SetSelectKernelBuildInfo(const KernelBuildInfoPtr &sel
       select_kernel_build_info->SetInputsKernelObjectType(input_object_types);
     }
     if (!output_object_types.empty() && select_kernel_build_info->GetAllOutputKernelObjectTypes().empty()) {
+      MS_LOG(DEBUG) << "set kernel object type:" << output_object_types << " for node:" << node->fullname_with_scope();
       select_kernel_build_info->SetOutputsKernelObjectType(output_object_types);
     }
   }
@@ -1359,41 +1371,13 @@ bool AnfRuntimeAlgorithm::IsFeatureMapInput(const AnfNodePtr &node, size_t input
 size_t AnfRuntimeAlgorithm::GetInputGraphIdxByKernelIdx(const mindspore::AnfNodePtr &anf_node,
                                                         size_t input_index_in_kernel) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  auto node_name = common::AnfAlgo::GetCNodeName(anf_node);
-  auto kernel_type = AnfAlgo::GetKernelType(anf_node);
-  if (kernel_type != TBE_KERNEL && kernel_type != ACL_KERNEL) {
-    return input_index_in_kernel;
-  }
-  auto orders = kernel::SuperBar::GetKernelIdxToGraphIdx(node_name);
-  if (!orders.has_value()) {
-    return input_index_in_kernel;
-  }
-  auto input_orders = orders.value();
-  auto find_iter = input_orders.find(input_index_in_kernel);
-  if (find_iter == input_orders.end()) {
-    MS_LOG(EXCEPTION) << "Get input order failed. input_idx: " << input_index_in_kernel << ", op_name: " << node_name;
-  }
-  return find_iter->second;
+  return input_index_in_kernel;
 }
 
 size_t AnfRuntimeAlgorithm::GetInputKernelIdxByGraphIdx(const mindspore::AnfNodePtr &anf_node,
                                                         size_t input_index_in_graph) {
   MS_EXCEPTION_IF_NULL(anf_node);
-  auto node_name = common::AnfAlgo::GetCNodeName(anf_node);
-  auto kernel_type = AnfAlgo::GetKernelType(anf_node);
-  if (kernel_type != TBE_KERNEL && kernel_type != ACL_KERNEL) {
-    return input_index_in_graph;
-  }
-  auto orders = kernel::SuperBar::GetGraphIdxToKernelIdx(node_name);
-  if (!orders.has_value()) {
-    return input_index_in_graph;
-  }
-  auto input_orders = orders.value();
-  auto find_iter = input_orders.find(input_index_in_graph);
-  if (find_iter == input_orders.end()) {
-    MS_LOG(EXCEPTION) << "Get input order failed. input_idx: " << input_index_in_graph << ", op_name: " << node_name;
-  }
-  return find_iter->second;
+  return input_index_in_graph;
 }
 
 std::vector<KernelGraphPtr> AnfRuntimeAlgorithm::GetCallSwitchKernelGraph(const CNodePtr &cnode) {
@@ -1433,7 +1417,7 @@ std::vector<KernelGraphPtr> AnfRuntimeAlgorithm::GetCallSwitchKernelGraph(const 
     return {get_switch_kernel_graph(kSwitchTrueBranchIndex), get_switch_kernel_graph(kSwitchFalseBranchIndex)};
   } else if (common::AnfAlgo::CheckPrimitiveType(cnode, prim::kPrimSwitchLayer)) {
     std::vector<KernelGraphPtr> child_graphs;
-    for (size_t idx = kSwitchLayerBranchesIndex; idx < cnode->inputs().size(); idx++) {
+    for (size_t idx = kSwitchLayerBranchesIndex; idx < cnode->size(); idx++) {
       auto child_graph = get_switch_kernel_graph(idx);
       child_graphs.emplace_back(child_graph);
     }
@@ -1598,128 +1582,6 @@ void AnfRuntimeAlgorithm::InsertMakeTupleForOutput(const NotNull<KernelGraphPtr>
   root_graph->set_output(make_tuple);
 }
 
-void AnfRuntimeAlgorithm::CacheAddrForGraph(const KernelGraphPtr &kernel_graph) {
-  MS_EXCEPTION_IF_NULL(kernel_graph);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kGraphMode &&
-      ms_context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
-    return;
-  }
-  auto nodes = kernel_graph->execution_order();
-  for (auto &kernel : nodes) {
-    // Skip transpose kernel with "nop_op" attr which is not hidden or removed in PyNative infer scenario. Transpose
-    // kernel, which is not supposed to be executed, is generated in TransDataSplit to support specific Transdata.
-    // And hard code here should be removed after new Transdata programme is implemented in the foreseeable future.
-    if (common::AnfAlgo::HasNodeAttr(kAttrNopOp, kernel)) {
-      for (size_t idx = 0; idx < AnfAlgo::GetOutputTensorNum(kernel); idx += 1) {
-        auto real_input = GetInputGraphIdxByKernelIdx(kernel, idx);
-        auto device_address = GetPrevNodeMutableOutputAddr(kernel, real_input);
-        SetOutputAddr(device_address, idx, kernel.get());
-      }
-      continue;
-    }
-    auto kernel_mod = GetKernelMod(kernel);
-    MS_EXCEPTION_IF_NULL(kernel_mod);
-    if (common::AnfAlgo::GetCNodeName(kernel) == kMemSetOpName) {
-      CacheAddrForAtomicClean(kernel, kernel_mod);
-      continue;
-    }
-    CacheAddrForKernel(kernel, kernel_mod);
-  }
-}
-
-void AnfRuntimeAlgorithm::CacheAddrForKernel(const AnfNodePtr &node, kernel::KernelMod *kernel_mod) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  std::vector<AddressPtr> kernel_inputs;
-  std::vector<AddressPtr> kernel_workspaces;
-  std::vector<AddressPtr> kernel_outputs;
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  auto skip_nop_node = (ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) != kPynativeMode);
-  size_t input_num = common::AnfAlgo::GetInputTensorNum(node);
-  for (size_t i = 0; i < input_num; ++i) {
-    if (common::AnfAlgo::IsNoneInput(node, i)) {
-      continue;
-    }
-    auto real_input = GetInputGraphIdxByKernelIdx(node, i);
-    auto device_address = GetPrevNodeOutputAddr(node, real_input, skip_nop_node);
-    MS_EXCEPTION_IF_NULL(device_address);
-    kernel::AddressPtr input = std::make_shared<kernel::Address>();
-    MS_EXCEPTION_IF_NULL(input);
-    input->addr = const_cast<void *>(device_address->GetPtr());
-    MS_EXCEPTION_IF_NULL(input->addr);
-    input->size = device_address->GetSize();
-    kernel_inputs.emplace_back(input);
-  }
-  for (size_t i = 0; i < kernel_mod->GetOutputSizeList().size(); ++i) {
-    auto device_address = GetOutputAddr(node, i, skip_nop_node);
-    kernel::AddressPtr output = std::make_shared<kernel::Address>();
-    MS_EXCEPTION_IF_NULL(output);
-    output->addr = const_cast<void *>(device_address->GetPtr());
-    MS_EXCEPTION_IF_NULL(output->addr);
-    output->size = device_address->GetSize();
-    kernel_outputs.emplace_back(output);
-  }
-  for (size_t i = 0; i < kernel_mod->GetWorkspaceSizeList().size(); ++i) {
-    auto device_address = GetWorkspaceAddr(node, i);
-    kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
-    MS_EXCEPTION_IF_NULL(workspace);
-    workspace->addr = const_cast<void *>(device_address->GetPtr());
-    MS_EXCEPTION_IF_NULL(workspace->addr);
-    workspace->size = device_address->GetSize();
-    kernel_workspaces.emplace_back(workspace);
-  }
-  kernel_mod->set_inputs_addr(kernel_inputs);
-  kernel_mod->set_workspaces_addr(kernel_workspaces);
-  kernel_mod->set_outputs_addr(kernel_outputs);
-}
-
-void AnfRuntimeAlgorithm::CacheAddrForAtomicClean(const AnfNodePtr &node, kernel::KernelMod *kernel_mod) {
-  MS_EXCEPTION_IF_NULL(node);
-  MS_EXCEPTION_IF_NULL(kernel_mod);
-  std::vector<AddressPtr> kernel_inputs;
-  auto cnode = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(cnode);
-  if (cnode->inputs().size() != kIndex2) {
-    MS_LOG(EXCEPTION) << "Atomic Addr clean Node Input nodes not equal 2.";
-  }
-  MS_EXCEPTION_IF_NULL(cnode->inputs()[1]);
-  auto pre_node = (cnode->inputs()[1])->cast<CNodePtr>();
-  // set clean output address
-  if (common::AnfAlgo::HasNodeAttr(kAttrAtomicOutputIndexs, pre_node)) {
-    auto clean_output_indexes = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicOutputIndexs);
-    for (auto index : clean_output_indexes) {
-      auto device_address = GetOutputAddr(pre_node, index);
-      kernel::AddressPtr input = std::make_shared<kernel::Address>();
-      MS_EXCEPTION_IF_NULL(input);
-      input->addr = const_cast<void *>(device_address->GetPtr());
-      MS_EXCEPTION_IF_NULL(input->addr);
-      input->size = device_address->GetSize();
-      kernel_inputs.emplace_back(input);
-    }
-    MS_LOG(DEBUG) << "AtomicAddClean clean output size:" << clean_output_indexes.size();
-  }
-  // set clean workspace address
-  if (common::AnfAlgo::HasNodeAttr(kAttrAtomicWorkspaceIndexs, pre_node)) {
-    auto clean_workspaces_indexes =
-      common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(pre_node, kAttrAtomicWorkspaceIndexs);
-    for (const auto &index : clean_workspaces_indexes) {
-      auto device_address = GetWorkspaceAddr(pre_node, index);
-      kernel::AddressPtr workspace = std::make_shared<kernel::Address>();
-      MS_EXCEPTION_IF_NULL(workspace);
-      workspace->addr = const_cast<void *>(device_address->GetPtr());
-      MS_EXCEPTION_IF_NULL(workspace->addr);
-      workspace->size = device_address->GetSize();
-      kernel_inputs.emplace_back(workspace);
-    }
-  }
-  kernel_mod->set_inputs_addr(kernel_inputs);
-}
-
 void AnfRuntimeAlgorithm::UpdateGraphValidRefPair(const KernelGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
 
@@ -1776,7 +1638,7 @@ bool AnfRuntimeAlgorithm::IsDynamicShapeSkipExecute(const CNodePtr &cnode) {
   }
 
   const size_t axes_index = 1;
-  if (cnode->inputs().size() <= axes_index + 1) {
+  if (cnode->size() <= axes_index + 1) {
     return false;
   }
   auto input_axes = cnode->input(axes_index + 1);
@@ -1808,6 +1670,27 @@ bool AnfRuntimeAlgorithm::IsNeedUpdateShapeAndTypeAfterLaunch(const AnfNodePtr &
     return true;
   }
   return kernel_mod->IsNeedUpdateOutputShapeAndSize();
+}
+
+bool AnfRuntimeAlgorithm::HasComputedDependInputNode(const CNodePtr &kernel) {
+  MS_EXCEPTION_IF_NULL(kernel);
+  auto real_input_num = common::AnfAlgo::GetInputTensorNum(kernel);
+
+  for (size_t i = 0; i < real_input_num; i++) {
+    const auto &input_node = common::AnfAlgo::GetInputNode(kernel, i);
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto real_input_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false);
+    MS_EXCEPTION_IF_NULL(real_input_node.first);
+    if (!real_input_node.first->isa<CNode>()) {
+      continue;
+    }
+
+    auto kernel_mod = AnfAlgo::GetKernelMod(real_input_node.first);
+    if (kernel_mod && kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void AnfRuntimeAlgorithm::UpdateOutputAddrSize(device::KernelInfo const *kernel_info, const CNodePtr &kernel) {
@@ -1871,14 +1754,15 @@ bool AnfRuntimeAlgorithm::NodeValueIsFuncGraph(const AnfNodePtr &node) {
   return value->isa<FuncGraph>();
 }
 
-bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff(const KernelGraphPtr &graph) {
+bool AnfRuntimeAlgorithm::IsNodeSupportKernelSelectBackoff(const AnfNodePtr &node, const KernelGraphPtr &graph) {
+  MS_EXCEPTION_IF_NULL(node);
   static std::string disable_kernel_backoff;
   static bool first_get_backoff_env = true;
   if (first_get_backoff_env) {
     disable_kernel_backoff = common::GetEnv(kDisableKernelBackoff);
     first_get_backoff_env = false;
   }
-  if (disable_kernel_backoff == "1") {
+  if (disable_kernel_backoff == "1" && (!common::AnfAlgo::IsTypeTransformOp(common::AnfAlgo::GetCNodeName(node)))) {
     MS_LOG(INFO) << "MS_DISABLE_KERNEL_BACKOFF has been set to turn off the kernel backoff ability.";
     return false;
   }
@@ -1886,7 +1770,7 @@ bool AnfRuntimeAlgorithm::IsEnableKernelSelectBackoff(const KernelGraphPtr &grap
   if (graph == nullptr) {
     return false;
   }
-  if (graph->is_from_single_op()) {
+  if (graph->is_from_single_op() || graph->has_flag(kFlagIsPyNativeBpropKernelGraph)) {
     MS_LOG(INFO) << "The pynative single op does not support the kernel backoff ability for graph:"
                  << graph->graph_id();
     return false;
@@ -2012,6 +1896,10 @@ TypeId AnfRuntimeAlgorithm::GetAbstractObjectType(const AbstractBasePtr &abstrac
     // scalar input may not converted to tensor
     return kObjectTypeNumber;
   }
+  if (abstract->isa<abstract::AbstractNone>()) {
+    return kMetaTypeNone;
+  }
+
   return kTypeUnknown;
 }
 
@@ -2122,7 +2010,7 @@ size_t AnfRuntimeAlgorithm::GetInputElementNum(const AnfNodePtr &node) {
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   size_t element_num = 0;
-  size_t input_num = cnode->inputs().size() - 1;
+  size_t input_num = cnode->size() - 1;
   bool cal_monad_flag = false;
   for (size_t i = input_num; i > 0; --i) {
     auto input_node = common::AnfAlgo::GetInputNode(cnode, i - 1);
@@ -2171,34 +2059,6 @@ bool AnfRuntimeAlgorithm::IsScalarConvertToTensor(const AnfNodePtr &input_node, 
     return false;
   }
   return true;
-}
-
-tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const DeviceAddressPtr &output_device_address) {
-  MS_EXCEPTION_IF_NULL(output_device_address);
-  const auto &user_data = output_device_address->user_data();
-  MS_EXCEPTION_IF_NULL(user_data);
-  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
-  MS_EXCEPTION_IF_NULL(user_data_type);
-  if (*user_data_type == UserDataType::kUserTypeHashTable) {
-    auto shape_vector = user_data->get<ShapeVector>(kHashTableShapeVector);
-    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
-    auto value_type = user_data->get<TypeId>(kHashTableValueType);
-    auto default_value = user_data->get<Value>(kHashTableDefaultValue);
-    MS_EXCEPTION_IF_NULL(shape_vector);
-    MS_EXCEPTION_IF_NULL(key_type);
-    MS_EXCEPTION_IF_NULL(value_type);
-    MS_EXCEPTION_IF_NULL(default_value);
-    auto map_tensor = std::make_shared<tensor::MapTensor>(*key_type, *value_type, *shape_vector, default_value);
-    map_tensor->set_device_address(output_device_address);
-    return map_tensor;
-  }
-  MS_LOG(WARNING) << "Invalid user data type:" << *user_data_type;
-  return nullptr;
-}
-
-tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const AnfNodePtr &output_node, size_t output_index) {
-  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
-  return CreateMapTensor(device_tensor);
 }
 
 bool AnfRuntimeAlgorithm::IsSequenceOutputOfScalar(const AnfNodePtr &node) {
@@ -2305,6 +2165,34 @@ void SetScalarToTensor(const std::vector<ValuePtr> &values, const tensor::Tensor
 }
 }  // namespace
 
+tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const DeviceAddressPtr &output_device_address) {
+  MS_EXCEPTION_IF_NULL(output_device_address);
+  const auto &user_data = output_device_address->user_data();
+  MS_EXCEPTION_IF_NULL(user_data);
+  const auto &user_data_type = user_data->get<UserDataType>(kUserDataType);
+  MS_EXCEPTION_IF_NULL(user_data_type);
+  if (*user_data_type == UserDataType::kUserTypeHashTable) {
+    auto shape_vector = user_data->get<ShapeVector>(kHashTableShapeVector);
+    auto key_type = user_data->get<TypeId>(kHashTableKeyType);
+    auto value_type = user_data->get<TypeId>(kHashTableValueType);
+    auto default_value = user_data->get<Value>(kHashTableDefaultValue);
+    MS_EXCEPTION_IF_NULL(shape_vector);
+    MS_EXCEPTION_IF_NULL(key_type);
+    MS_EXCEPTION_IF_NULL(value_type);
+    MS_EXCEPTION_IF_NULL(default_value);
+    auto map_tensor = std::make_shared<tensor::MapTensor>(*key_type, *value_type, *shape_vector, default_value);
+    map_tensor->set_device_address(output_device_address);
+    return map_tensor;
+  }
+  MS_LOG(WARNING) << "Invalid user data type:" << *user_data_type;
+  return nullptr;
+}
+
+tensor::TensorPtr AnfRuntimeAlgorithm::CreateMapTensor(const AnfNodePtr &output_node, size_t output_index) {
+  const auto &device_tensor = AnfAlgo::GetMutableOutputAddr(output_node, output_index, false);
+  return CreateMapTensor(device_tensor);
+}
+
 // In dynamic sequence, since the number of members is not determined in compile time, the entire sequence needs
 // to be placed in single tensor, and the shape of the tuple needs to be recorded in the tensor, so that the shape
 // of the tensor can be accurately restored during the dynamic shape derivation process in runtime.
@@ -2377,10 +2265,89 @@ tensor::TensorPtr AnfRuntimeAlgorithm::SequenceToTensor(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(tensor);
   SetScalarToTensor(values, tensor);
   // Build the tuple shape and set into tensor.
-  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({1}));
+  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({}));
   const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), element_shape);
   tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
   return tensor;
+}
+
+void AnfRuntimeAlgorithm::FlattenDynamicInputArg(const BaseRef &arg, const AnfNodePtr &node,
+                                                 std::vector<tensor::TensorPtr> *flatten_tensors) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(flatten_tensors);
+  MS_LOG(DEBUG) << "Dynamic sequence node:" << node->fullname_with_scope() << " abs:" << node->abstract()->ToString();
+  if (!utils::isa<ValuePtr>(arg)) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid input for dynamic sequence node:"
+                               << node->DebugString();
+  }
+  auto value = utils::cast<ValuePtr>(arg);
+  MS_EXCEPTION_IF_NULL(value);
+  if (!value->isa<ValueSequence>()) {
+    MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid value:" << value->ToString()
+                               << " for dynamic sequence node:" << node->DebugString();
+  }
+  const auto &tensor = AnfAlgo::SequenceToTensor(value);
+  flatten_tensors->emplace_back(tensor);
+}
+
+void AnfRuntimeAlgorithm::FlattenInputArg(const BaseRef &arg, const AnfNodePtr &node,
+                                          std::vector<tensor::TensorPtr> *flatten_tensors) {
+  MS_EXCEPTION_IF_NULL(flatten_tensors);
+  if (node != nullptr && node->abstract() != nullptr && common::AnfAlgo::IsDynamicSequence(node)) {
+    FlattenDynamicInputArg(arg, node, flatten_tensors);
+    return;
+  }
+
+#ifndef BUILD_LITE
+  if (utils::isa<PyObjectRef>(arg)) {
+    auto value = utils::cast<PyObjectRef>(arg).object_;
+    flatten_tensors->push_back(py::cast<tensor::TensorPtr>(value));
+    return;
+  }
+#endif
+
+  if (utils::isa<tensor::Tensor>(arg)) {
+    (void)flatten_tensors->emplace_back(utils::cast<tensor::TensorPtr>(arg));
+  } else if (utils::isa<Scalar>(arg)) {
+    (void)flatten_tensors->emplace_back(ScalarToTensor(utils::cast<ScalarPtr>(arg)));
+  } else if (utils::isa<Monad>(arg)) {
+    // If value is a monad, replace it with an unused tensor.
+    flatten_tensors->push_back(std::make_shared<tensor::Tensor>(int64_t(0), kBool));
+  } else if (utils::isa<ValueSequencePtr>(arg)) {
+    auto value_sequence = utils::cast<ValueSequencePtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_sequence);
+    auto sequence_value = value_sequence->value();
+    for (auto &value : sequence_value) {
+      FlattenInputArg(value, node, flatten_tensors);
+    }
+  } else if (utils::isa<ValueDictionaryPtr>(arg)) {
+    auto value_dict = utils::cast<ValueDictionaryPtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_dict);
+    auto dict_value = value_dict->value();
+    for (auto &iter : dict_value) {
+      FlattenInputArg(iter.second, node, flatten_tensors);
+    }
+  } else if (utils::isa<tensor::COOTensorPtr>(arg)) {
+    auto coo_tensor = utils::cast<tensor::COOTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(coo_tensor);
+    for (size_t i = 0; i < coo_tensor->GetTensorLength(); ++i) {
+      (void)flatten_tensors->emplace_back(coo_tensor->GetTensorAt(i));
+    }
+  } else if (utils::isa<tensor::CSRTensorPtr>(arg)) {
+    auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(arg);
+    MS_EXCEPTION_IF_NULL(csr_tensor);
+    for (size_t i = 0; i < csr_tensor->GetTensorLength(); ++i) {
+      (void)flatten_tensors->emplace_back(csr_tensor->GetTensorAt(i));
+    }
+  } else if (utils::isa<VectorRefPtr>(arg)) {
+    const auto &args_new = utils::cast<VectorRef>(arg);
+    for (const auto &arg_new : args_new) {
+      FlattenInputArg(arg_new, node, flatten_tensors);
+    }
+  } else {
+    MS_LOG(INTERNAL_EXCEPTION)
+      << "#dmsg#Runtime error info:#dmsg#The value input to flatten tensor not supported for type " << arg.ToString();
+  }
 }
 
 void AnfRuntimeAlgorithm::UpdateValueNodeShape(const AnfNodePtr &node) {
@@ -2454,8 +2421,8 @@ abstract::AbstractBasePtr AnfRuntimeAlgorithm::GetNodeAbstractByIndex(const AnfN
       (node->isa<CNode>() && !mindspore::AnfAlgo::GetOutputKernelObjectTypes(node).empty() &&
        (mindspore::session::AnfRuntimeAlgorithm::GetOutputKernelObjectType(node, 0) ==
         kernel::KernelObjectType::TUPLE))) {
-    MS_EXCEPTION_IF_CHECK_FAIL((index == 0),
-                               "Cannot get " + std::to_string(index) + " child abstract from " + abstract->ToString());
+    MS_EXCEPTION_IF_CHECK_FAIL((index == 0), "Cannot get " + std::to_string(index) + " child abstract from " +
+                                               abstract->ToString() + " in node:" + node->fullname_with_scope());
     return abstract;
   }
 
@@ -2468,5 +2435,23 @@ abstract::AbstractBasePtr AnfRuntimeAlgorithm::GetNodeAbstractByIndex(const AnfN
     return sub_abstract;
   }
   return elements[index];
+}
+
+ValueNodePtr AnfRuntimeAlgorithm::CreateTypeIdValueNodeToKernelGraph(const FuncGraphPtr &func_graph, TypeId data_type) {
+  auto type_id_value_node = NewValueNode(static_cast<int64_t>(data_type));
+  auto type_id_value = std::make_shared<Int64Imm>(static_cast<int64_t>(data_type));
+  type_id_value_node->set_abstract(type_id_value->ToAbstract());
+  auto kernel_graph = func_graph->cast<KernelGraphPtr>();
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  type_id_value_node = kernel_graph->NewValueNode(type_id_value_node);
+  kernel_graph->AddValueNodeToGraph(type_id_value_node);
+  return type_id_value_node;
+}
+
+ValueNodePtr AnfRuntimeAlgorithm::CreateTypeIdValueNodeToFuncGraph(const FuncGraphPtr &func_graph, TypeId data_type) {
+  auto type_id_value_node = NewValueNode(static_cast<int64_t>(data_type));
+  auto type_id_value = std::make_shared<Int64Imm>(static_cast<int64_t>(data_type));
+  type_id_value_node->set_abstract(type_id_value->ToAbstract());
+  return type_id_value_node;
 }
 }  // namespace mindspore::session

@@ -18,7 +18,7 @@
 #include <iostream>
 #include <algorithm>
 
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -155,5 +155,5 @@ uint32_t RGBToHSVCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_PARAM_INVALID;
 }
 
-REGISTER_CPU_KERNEL(kRGBToHSV, RGBToHSVCpuKernel);
+REGISTER_MS_CPU_KERNEL(kRGBToHSV, RGBToHSVCpuKernel);
 }  // namespace aicpu

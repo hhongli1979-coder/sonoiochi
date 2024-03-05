@@ -19,7 +19,7 @@
 #include <vector>
 
 #include "Eigen/LU"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -156,5 +156,5 @@ uint32_t LuCpuKernel::LuCompute(const CpuKernelContext &ctx) {
 
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kLu, LuCpuKernel);
+REGISTER_MS_CPU_KERNEL(kLu, LuCpuKernel);
 }  // namespace aicpu

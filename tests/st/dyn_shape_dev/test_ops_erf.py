@@ -17,12 +17,12 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops, Tensor
-import test_utils
+from tests.st.utils import test_utils
 
 
 @test_utils.run_with_cell
 def erf_forward_func(x):
-    return ops.auto_generate.erf(x)
+    return ops.erf(x)
 
 
 @test_utils.run_with_cell
@@ -30,13 +30,13 @@ def erf_backward_func(x):
     return ops.grad(erf_forward_func, (0,))(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_erf_forward(mode):
     """
     Feature: Ops.
@@ -50,13 +50,13 @@ def test_erf_forward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_erf_backward(mode):
     """
     Feature: Auto grad.
@@ -70,13 +70,13 @@ def test_erf_backward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_erf_vmap(mode):
     """
     Feature: test vmap function.

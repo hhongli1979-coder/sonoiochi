@@ -16,7 +16,7 @@
 #include "cpu_kernel/ms_kernel/imag.h"
 #include <algorithm>
 #include "Eigen/Eigen"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -96,5 +96,5 @@ uint32_t ImagCpuKernel::ImagCompute(const CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kImag, ImagCpuKernel);
+REGISTER_MS_CPU_KERNEL(kImag, ImagCpuKernel);
 }  // namespace aicpu

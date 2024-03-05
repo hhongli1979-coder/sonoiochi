@@ -410,7 +410,14 @@ Status OperatorInfo::InferTensorInfo() {
     return FAILED;
   }
 
+  size_t real_input_index = 0;
   for (size_t i = 0; i < inputs_tensor_map_.size(); ++i) {
+    // Insert placeholder TensorInfo for optional input
+    while (real_input_index < input_value_.size() && input_value_[real_input_index] != nullptr &&
+           input_value_[real_input_index]->isa<None>()) {
+      (void)inputs_tensor_info_.emplace_back(TensorInfo());
+      ++real_input_index;
+    }
     TensorLayout input_layout;
     if (input_layout.InitFromVector(dev_matrix_shape_, inputs_tensor_map_[i], inputs_shape_[i]) != SUCCESS) {
       MS_LOG(ERROR) << name_ << ": Infer input tensor layout failed, the index is " << i;
@@ -418,6 +425,7 @@ Status OperatorInfo::InferTensorInfo() {
     }
     TensorInfo input_tensor_info(input_layout);
     inputs_tensor_info_.push_back(input_tensor_info);
+    ++real_input_index;
   }
 
   for (size_t i = 0; i < outputs_tensor_map_.size(); ++i) {
@@ -559,7 +567,8 @@ Operator CreateReduceScatterOp(const std::string &reduce_op, const std::string &
 }
 
 Operator CreateCastOp(TypePtr type) {
-  Param param_type = std::make_pair(std::make_pair(DTYPE, type), 2);
+  auto type_id = MakeValue(static_cast<int64_t>(type->type_id()));
+  Param param_type = std::make_pair(std::make_pair(DTYPE, type_id), 2);
   OperatorAttrs attrs;
   OperatorParams params = {param_type};
   OperatorArgs args = std::make_pair(attrs, params);
@@ -968,7 +977,7 @@ Status OperatorInfo::InitForCostModelWithAutoRepeatCalc(const StrategyPtr &in_st
       MS_LOG(ERROR) << name_ << ": The output strategy is invalid";
       return FAILED;
     }
-    out_strategy_ = out_strategy;
+    set_out_strategy(out_strategy);
 
     if (InferDevMatrixShape() != SUCCESS) {
       MS_LOG(ERROR) << name_ << ": InferDevMatrixShape failed.";

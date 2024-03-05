@@ -13,7 +13,7 @@
 # limitations under the License.
 # ============================================================================
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import Tensor
 import mindspore.context as context
@@ -26,7 +26,7 @@ def cholesky_forward_func(x, upper):
     return P.Cholesky(upper)(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_gpu_training

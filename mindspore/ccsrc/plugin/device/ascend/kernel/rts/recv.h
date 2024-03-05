@@ -32,12 +32,11 @@ class RecvKernel : public RtKernel {
   bool Init(const AnfNodePtr &anf_node) override;
   bool Launch(const std::vector<KernelTensor *> &, const std::vector<KernelTensor *> &,
               const std::vector<KernelTensor *> &, void *stream_ptr) override;
-  std::vector<TaskInfoPtr> GenTask(const std::vector<AddressPtr> &inputs, const std::vector<AddressPtr> &workspace,
-                                   const std::vector<AddressPtr> &outputs, uint32_t stream_id) override;
+  std::vector<KernelAttr> GetOpSupport() override { MS_LOG(EXCEPTION) << "This interface is not support in RtKernel."; }
 
  private:
   uint32_t event_id_{0};
-  rtEvent_t event_{nullptr};
+  aclrtEvent event_{nullptr};
 };
 
 MS_REG_RTKERNEL(streamrecv, RecvKernel);

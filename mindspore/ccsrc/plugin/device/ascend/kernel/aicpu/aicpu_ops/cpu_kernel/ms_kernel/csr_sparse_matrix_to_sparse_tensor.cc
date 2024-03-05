@@ -19,7 +19,7 @@
 #include <complex>
 #include <iostream>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -133,7 +133,7 @@ uint32_t CSRSparseMatrixToSparseTensorCpuKernel::Compute(CpuKernelContext &ctx) 
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(CSRSparseMatrixToSparseTensor, CSRSparseMatrixToSparseTensorCpuKernel);
+REGISTER_MS_CPU_KERNEL(CSRSparseMatrixToSparseTensor, CSRSparseMatrixToSparseTensorCpuKernel);
 
 template <typename indicesT, typename dataT>
 uint32_t CSRSparseMatrixToSparseTensorCpuKernel::ComputeKernel(const CpuKernelContext &ctx) {

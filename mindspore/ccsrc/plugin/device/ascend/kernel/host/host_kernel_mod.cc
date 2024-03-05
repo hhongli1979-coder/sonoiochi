@@ -16,7 +16,6 @@
 
 #include "plugin/device/ascend/kernel/host/host_kernel_mod.h"
 
-#include "runtime/mem.h"
 #include "utils/ms_context.h"
 #include "kernel/common_utils.h"
 #include "kernel/framework_utils.h"
@@ -52,7 +51,7 @@ int HostKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::
   auto calc_size_list = [](const std::vector<KernelTensor *> &tensors, std::vector<size_t> *list_ptr) -> bool {
     for (KernelTensor *tensor : tensors) {
       int64_t size = 1;
-      if (!GetShapeSize(tensor->GetShapeVector(), tensor->dtype(), &size)) {
+      if (!GetShapeSize(tensor->GetShapeVector(), TypeIdToType(tensor->dtype_id()), &size)) {
         return false;
       }
       list_ptr->push_back(LongToSize(size));

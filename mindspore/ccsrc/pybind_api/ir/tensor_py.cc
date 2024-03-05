@@ -432,7 +432,7 @@ void TensorPy::FlushFromCache(const Tensor &tensor) {
       auto hashmap_size = hashmap_tensor_ptr->shape_c()[0];
       auto host_shape = tensor.shape_c();
       auto cache_shape = cache_tensor_ptr->shape_c();
-      if (host_shape.size() != 2 && host_shape.size() != 2 && host_shape[1] != cache_shape[1]) {
+      if (host_shape.size() != 2 && cache_shape.size() != 2 && host_shape[1] != cache_shape[1]) {
         MS_LOG(EXCEPTION) << "Got host shape and cache shape invalid."
                           << "host shape:" << host_shape << ", cache shape:" << cache_shape;
       }
@@ -459,6 +459,19 @@ py::bytes TensorPy::GetBytes(const Tensor &tensor) {
   }
   tensor.data_sync();
   return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+}
+
+TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims, const TypePtr &type_ptr) {
+  ShapeVector shape;
+  for (size_t i = 0; i < dims.size(); ++i) {
+    shape.push_back(dims[i].cast<int>());
+  }
+  auto data_type = type_ptr ? type_ptr->type_id() : TypeId::kTypeUnknown;
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(data_type, shape);
+  const char *tensor_buf = PYBIND11_BYTES_AS_STRING(bytes_obj.ptr());
+  auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor->data_c());
+  memcpy_s(tensor_data_buf, tensor->data().nbytes(), tensor_buf, PYBIND11_BYTES_SIZE(bytes_obj.ptr()));
+  return tensor;
 }
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
@@ -718,6 +731,20 @@ void RegMetaTensor(const py::module *m) {
                                  >>> print(x.get_bytes())
                                  b'\x01\x00\x02\x00\x03\x00'
                              )mydelimiter")
+    .def("convert_bytes_to_tensor", &TensorPy::ConvertBytesToTensor, R"mydelimiter(
+                             Convert raw data to tensor.
+
+                             Returns:
+                                 Tensor.
+
+                             Examples:
+                                 >>> import mindspore as ms
+                                 >>> from mindspore import Tensor
+                                 >>> x = Tensor([1, 2, 3], ms.int16)
+                                 >>> out = Tensor.convert_bytes_to_tensor(x.get_bytes(), x.shape, x.dtype)
+                                 >>> print(x.asnumpy())
+                                 [1 2 3]
+                             )mydelimiter")
     .def("asnumpy", TensorPy::SyncAsNumpy, R"mydelimiter(
                              Convert tensor to numpy.ndarray.
 
@@ -839,7 +866,6 @@ void RegMetaTensor(const py::module *m) {
                               )mydelimiter")
     .def("set_cast_dtype", &Tensor::set_cast_dtype, py::arg("dtype") = nullptr)
     .def("data_sync", &Tensor::data_sync)
-    .def("contiguous", &Tensor::contiguous)
     .def("is_contiguous", &Tensor::is_contiguous)
     .def("stride", &Tensor::stride)
     .def("storage_offset", &Tensor::storage_offset)

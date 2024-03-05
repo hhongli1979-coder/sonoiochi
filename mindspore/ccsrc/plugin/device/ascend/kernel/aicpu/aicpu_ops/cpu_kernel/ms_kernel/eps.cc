@@ -17,7 +17,7 @@
 #include <cstring>
 #include <limits>
 #include <cmath>
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "Eigen/Dense"
@@ -102,5 +102,5 @@ void EpsCpuKernel::SpecialEpsOutput(int64_t start, int64_t end, T *output_data, 
   }
 }
 
-REGISTER_CPU_KERNEL(kEps, EpsCpuKernel);
+REGISTER_MS_CPU_KERNEL(kEps, EpsCpuKernel);
 }  // namespace aicpu

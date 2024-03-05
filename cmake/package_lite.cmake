@@ -47,17 +47,14 @@ function(__install_white_list_ops)
     install(FILES
             ${TOP_DIR}/mindspore/core/ops/nn_op_name.h
             ${TOP_DIR}/mindspore/core/ops/adam.h
-            ${TOP_DIR}/mindspore/core/ops/addn.h
             ${TOP_DIR}/mindspore/core/ops/all.h
             ${TOP_DIR}/mindspore/core/ops/apply_momentum.h
             ${TOP_DIR}/mindspore/core/ops/assert.h
-            ${TOP_DIR}/mindspore/core/ops/assign_add.h
             ${TOP_DIR}/mindspore/core/ops/audio_spectrogram.h
             ${TOP_DIR}/mindspore/core/ops/batch_to_space.h
             ${TOP_DIR}/mindspore/core/ops/batch_to_space_nd.h
             ${TOP_DIR}/mindspore/core/ops/binary_cross_entropy.h
             ${TOP_DIR}/mindspore/core/ops/broadcast.h
-            ${TOP_DIR}/mindspore/core/ops/cast.h
             ${TOP_DIR}/mindspore/core/ops/clip.h
             ${TOP_DIR}/mindspore/core/ops/attention.h
             ${TOP_DIR}/mindspore/core/ops/constant_of_shape.h
@@ -68,7 +65,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/depend.h
             ${TOP_DIR}/mindspore/core/ops/depth_to_space.h
             ${TOP_DIR}/mindspore/core/ops/detection_post_process.h
-            ${TOP_DIR}/mindspore/core/ops/dropout.h
             ${TOP_DIR}/mindspore/core/ops/eltwise.h
             ${TOP_DIR}/mindspore/core/ops/fake_quant_with_min_max_vars.h
             ${TOP_DIR}/mindspore/core/ops/fake_quant_with_min_max_vars_per_channel.h
@@ -107,7 +103,6 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/squeeze.h
             ${TOP_DIR}/mindspore/core/ops/squared_difference.h
             ${TOP_DIR}/mindspore/core/ops/stack.h
-            ${TOP_DIR}/mindspore/core/ops/strided_slice.h
             ${TOP_DIR}/mindspore/core/ops/switch.h
             ${TOP_DIR}/mindspore/core/ops/tensor_list_from_tensor.h
             ${TOP_DIR}/mindspore/core/ops/tensor_list_get_item.h
@@ -115,18 +110,15 @@ function(__install_white_list_ops)
             ${TOP_DIR}/mindspore/core/ops/tensor_list_set_item.h
             ${TOP_DIR}/mindspore/core/ops/tensor_list_stack.h
             ${TOP_DIR}/mindspore/core/ops/unique.h
-            ${TOP_DIR}/mindspore/core/ops/unsorted_segment_sum.h
             ${TOP_DIR}/mindspore/core/ops/unsqueeze.h
             ${TOP_DIR}/mindspore/core/ops/unstack.h
             ${TOP_DIR}/mindspore/core/ops/where.h
-            ${TOP_DIR}/mindspore/core/ops/select.h
             ${TOP_DIR}/mindspore/core/ops/scatter_nd_update.h
             ${TOP_DIR}/mindspore/core/ops/gru.h
             ${TOP_DIR}/mindspore/core/ops/invert_permutation.h
             ${TOP_DIR}/mindspore/core/ops/size.h
             ${TOP_DIR}/mindspore/core/ops/random_standard_normal.h
             ${TOP_DIR}/mindspore/core/ops/crop_and_resize.h
-            ${TOP_DIR}/mindspore/core/ops/is_finite.h
             ${TOP_DIR}/mindspore/core/ops/uniform_real.h
             ${TOP_DIR}/mindspore/core/ops/splice.h
             ${TOP_DIR}/mindspore/core/ops/call.h
@@ -400,8 +392,10 @@ if(PLATFORM_ARM64)
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${EXTENDRT_BUILD_DIR}/delegate/graph_executor/litert/${MINDSPORE_GE_LITERT_LIB_NAME}.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${EXECUTOR_BUILD_DIR}/${MINDSPORE_LITE_EXECUTOR_LIB_NAME}.so
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
+            install(FILES ${EXECUTOR_BUILD_DIR}/${MINDSPORE_LITE_EXECUTOR_LIB_NAME}.so
+                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
         install(FILES ${glog_LIBPATH}/${glog_name} DESTINATION ${RUNTIME_LIB_DIR}
                 RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
@@ -410,8 +404,10 @@ if(PLATFORM_ARM64)
         if(MSLITE_ENABLE_ACL)
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/kernel/ascend/libascend_kernel_plugin.so
                     DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/ascend_ge/libascend_ge_plugin.so
-                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
+                install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/ascend_ge/libascend_ge_plugin.so
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            endif()
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/cxx_api/llm_engine/libllm_engine_plugin.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             __install_ascend_tbe_and_aicpu()
@@ -651,8 +647,10 @@ elseif(PLATFORM_ARM32)
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${EXTENDRT_BUILD_DIR}/delegate/graph_executor/litert/${MINDSPORE_GE_LITERT_LIB_NAME}.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${EXECUTOR_BUILD_DIR}/${MINDSPORE_LITE_EXECUTOR_LIB_NAME}.so
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
+            install(FILES ${EXECUTOR_BUILD_DIR}/${MINDSPORE_LITE_EXECUTOR_LIB_NAME}.so
+                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
         install(FILES ${glog_LIBPATH}/${glog_name} DESTINATION ${RUNTIME_LIB_DIR}
                 RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
@@ -661,8 +659,10 @@ elseif(PLATFORM_ARM32)
         if(MSLITE_ENABLE_ACL)
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/kernel/ascend/libascend_kernel_plugin.so
                     DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/ascend_ge/libascend_ge_plugin.so
-                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
+                install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/ascend_ge/libascend_ge_plugin.so
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            endif()
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/cxx_api/llm_engine/libllm_engine_plugin.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             __install_ascend_tbe_and_aicpu()
@@ -851,20 +851,26 @@ else()
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${EXTENDRT_BUILD_DIR}/delegate/graph_executor/litert/${MINDSPORE_GE_LITERT_LIB_NAME}.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${EXECUTOR_BUILD_DIR}/${MINDSPORE_LITE_EXECUTOR_LIB_NAME}.so
-                DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
+            install(FILES ${EXECUTOR_BUILD_DIR}/${MINDSPORE_LITE_EXECUTOR_LIB_NAME}.so
+                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
         install(FILES ${glog_LIBPATH}/${glog_name} DESTINATION ${RUNTIME_LIB_DIR}
                 RENAME libmindspore_glog.so.0 COMPONENT ${RUNTIME_COMPONENT_NAME})
-        install(FILES ${onednn_LIBPATH}/libdnnl.so.2.2 DESTINATION ${DNNL_DIR}
-                RENAME libdnnl.so.2 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        if(MSLITE_DEPS_MKLDNN)
+                install(FILES ${onednn_LIBPATH}/libdnnl.so.2.2 DESTINATION ${DNNL_DIR}
+                        RENAME libdnnl.so.2 COMPONENT ${RUNTIME_COMPONENT_NAME})
+        endif()
         install(TARGETS mindspore_core DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/convert/libruntime_convert_plugin.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
         if(MSLITE_ENABLE_ACL)
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/kernel/ascend/libascend_kernel_plugin.so
                     DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
-            install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/ascend_ge/libascend_ge_plugin.so
-                    DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            if(NOT MSLITE_SIMPLEST_CLOUD_INFERENCE)
+                install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/delegate/ascend_ge/libascend_ge_plugin.so
+                        DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
+            endif()
             install(FILES ${TOP_DIR}/mindspore/lite/build/src/extendrt/cxx_api/llm_engine/libllm_engine_plugin.so
                 DESTINATION ${RUNTIME_LIB_DIR} COMPONENT ${RUNTIME_COMPONENT_NAME})
             __install_ascend_tbe_and_aicpu()
@@ -1051,7 +1057,6 @@ if(MSLITE_ENABLE_KERNEL_EXECUTOR)
     install(FILES
             ${TOP_DIR}/mindspore/core/ops/auto_generate/gen_lite_ops.h
             ${TOP_DIR}/mindspore/core/ops/auto_generate/gen_ops_name.h
-            ${TOP_DIR}/mindspore/core/ops/strided_slice.h
             ${TOP_DIR}/mindspore/core/ops/base_operator.h
             ${TOP_DIR}/mindspore/core/ops/custom.h
             ${TOP_DIR}/mindspore/core/ops/conv2d.h

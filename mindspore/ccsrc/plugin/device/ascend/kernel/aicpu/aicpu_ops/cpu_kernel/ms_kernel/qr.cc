@@ -18,7 +18,7 @@
 #include <vector>
 #include <utility>
 #include "Eigen/Dense"
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -150,5 +150,5 @@ uint32_t QrCpuKernel::QrCompute(const CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kQr, QrCpuKernel);
+REGISTER_MS_CPU_KERNEL(kQr, QrCpuKernel);
 }  // namespace aicpu

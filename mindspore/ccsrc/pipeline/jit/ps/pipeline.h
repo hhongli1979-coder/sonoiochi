@@ -77,6 +77,8 @@ class GraphExecutorPy : public std::enable_shared_from_this<GraphExecutorPy> {
 
   bool Compile(const py::object &source, const py::tuple &args, const py::dict &kwargs, const py::object &phase,
                bool use_vm);
+  bool CompileInner(const FuncGraphPtr &graph, const py::tuple &args, const py::dict &kwargs, const std::string &phase,
+                    bool use_vm);
   py::object Run(const py::tuple &args, const py::object &phase);
 
   const std::string &phase() const { return phase_; }
@@ -225,6 +227,7 @@ void ProcessVmArgInner(const py::tuple &args, const ResourcePtr &res, VectorRef 
 
 py::bytes PyEncrypt(char *plain_data, size_t plain_len, char *key, size_t key_len, const std::string &enc_mode);
 py::bytes PyDecrypt(const std::string &encrypt_data_path, char *key, size_t key_len, const std::string &dec_mode);
+py::bytes PyDecryptData(char *model_data, size_t data_size, char *key, size_t key_len, const std::string &dec_mode);
 bool PyIsCipherFile(const std::string &file_path);
 void FinalizeCluster();
 FuncGraphPtr DynamicObfuscateMindIR(const std::string &file_name, float obf_ratio, int branch_control_input,

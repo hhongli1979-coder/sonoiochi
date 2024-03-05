@@ -31,6 +31,10 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "axis",
      "output_type",
    }},
+  {"BroadcastTo",
+   {
+     "shape",
+   }},
   {"ArgMaxV2",
    {
      "axis",
@@ -42,6 +46,14 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "strides",
      "pad_mode",
      "data_format",
+   }},
+  {"StridedSlice",
+   {
+     "begin_mask",
+     "end_mask",
+     "ellipsis_mask",
+     "new_axis_mask",
+     "shrink_axis_mask",
    }},
   {"BatchNorm",
    {
@@ -145,6 +157,10 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "axis",
    }},
+  {"Softmax",
+   {
+     "axis",
+   }},
 };
 
 int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
@@ -161,7 +177,7 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
                << "new name: " << prim_name;
   for (const auto &attr : attrs_adjust) {
     if (origin_attrs.count(attr) == 0) {
-      MS_LOG(WARNING) << "Origin primitive: " << prim_name << " has no attr : " << attr;
+      MS_LOG(INFO) << "Origin primitive: " << prim_name << " has no attr : " << attr;
     } else {
       // Convert the specific attr to input and erase the specific attr.
       auto attr_value = origin_prim->GetAttr(attr);

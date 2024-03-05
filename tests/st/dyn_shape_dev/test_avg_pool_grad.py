@@ -26,8 +26,7 @@ from mindspore.ops import composite as C
 class AvgPool(nn.Cell):
     def __init__(self, kernel_size, strides, pad_mode, data_format):
         super(AvgPool, self).__init__()
-        self.avgpool = ops.auto_generate.AvgPool(kernel_size=kernel_size, strides=strides,
-                                                 pad_mode=pad_mode, data_format=data_format)
+        self.avgpool = ops.AvgPool(kernel_size=kernel_size, strides=strides, pad_mode=pad_mode, data_format=data_format)
 
     def construct(self, x):
         return self.avgpool(x)
@@ -43,7 +42,7 @@ class AvgPoolGrad(nn.Cell):
         return self.grad(self.forward)(x, sens)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

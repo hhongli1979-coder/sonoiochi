@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -203,7 +203,7 @@ std::vector<std::pair<CNodePtr, size_t>> GetFreeVariable(const FuncGraphPtr &fun
       continue;
     }
 
-    for (size_t i = 0; i < cnode->inputs().size(); ++i) {
+    for (size_t i = 0; i < cnode->size(); ++i) {
       auto &input = cnode->input(i);
       if (input->func_graph() != nullptr && input->func_graph() != func_graph) {
         (void)free_variables.emplace_back(std::make_pair(cnode, i));
@@ -374,13 +374,16 @@ bool IsValueContainScalar(const ValuePtr &value) {
 }
 
 bool IsOutputContainScalar(const CNodePtr &output_cnode) {
-  return std::any_of(output_cnode->inputs().cbegin() + 1, output_cnode->inputs().end(), [](const AnfNodePtr &node) {
-    if (node->isa<ValueNode>()) {
-      auto value_node = node->cast<ValueNodePtr>();
-      return IsValueContainScalar(value_node->value());
-    }
-    return false;
-  });
+  return std::any_of(output_cnode->weak_inputs().cbegin() + 1, output_cnode->weak_inputs().end(),
+                     [](const AnfNodeWeakPtr &weak_node) {
+                       auto node = weak_node.lock();
+                       MS_EXCEPTION_IF_NULL(node);
+                       if (node->isa<ValueNode>()) {
+                         auto value_node = node->cast<ValueNodePtr>();
+                         return IsValueContainScalar(value_node->value());
+                       }
+                       return false;
+                     });
 }
 
 bool CheckMiddleGraphOutputContainScalar(
@@ -397,7 +400,7 @@ bool CheckMiddleGraphOutputContainScalar(
     const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
     const auto middle_graph_output_cnode = middle_graph_output_pair.first;
     MS_EXCEPTION_IF_NULL(middle_graph_output_cnode);
-    auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
+    auto middle_graph_output_cnode_size = middle_graph_output_cnode->size();
     if (middle_graph_output_cnode_size <= 1) {
       MS_LOG(DEBUG) << "CNode's inputs size should exceed 1, " << middle_graph_output_cnode->DebugString(recur_2);
       return false;
@@ -429,14 +432,14 @@ bool CheckMiddleGraphOutputPyInterpret(
     const auto &middle_graph_output_pair = GetRealOutputNodes(middle_call_graph);
     const auto middle_graph_output_cnode = middle_graph_output_pair.first;
     MS_EXCEPTION_IF_NULL(middle_graph_output_cnode);
-    auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
+    auto middle_graph_output_cnode_size = middle_graph_output_cnode->size();
     if (middle_graph_output_cnode_size <= 1) {
       MS_LOG(DEBUG) << "CNode's inputs size should exceed 1, " << middle_graph_output_cnode->DebugString(recur_2);
       return false;
     }
-    bool exist_interpret =
-      std::any_of(middle_graph_output_cnode->inputs().cbegin() + 1, middle_graph_output_cnode->inputs().cend(),
-                  [](const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimPyInterpret); });
+    bool exist_interpret = std::any_of(
+      middle_graph_output_cnode->weak_inputs().cbegin() + 1, middle_graph_output_cnode->weak_inputs().cend(),
+      [](const AnfNodeWeakPtr &weak_node) { return IsPrimitiveCNode(weak_node.lock(), prim::kPrimPyInterpret); });
     contain_py_interpret |= exist_interpret;
     if (contain_py_interpret) {
       return true;
@@ -479,7 +482,7 @@ void Parser::TransformParallelCall() {
       MS_LOG(DEBUG) << "Tail call graphs return: {former: " << former_call_graph->get_return()->DebugString(recur_3)
                     << ", middle: " << middle_call_graph->get_return()->DebugString(recur_3) << "}";
       const auto &[middle_graph_output_cnode, middle_graph_dependency_node] = GetRealOutputNodes(middle_call_graph);
-      auto middle_graph_output_cnode_size = middle_graph_output_cnode->inputs().size();
+      auto middle_graph_output_cnode_size = middle_graph_output_cnode->size();
       if (middle_graph_output_cnode_size <= 1) {
         MS_LOG(DEBUG) << "CNode's inputs size should exceed 1, " << middle_graph_output_cnode->DebugString(recur_2);
         continue;
@@ -526,7 +529,11 @@ FuncGraphPtr Parser::ParseFuncGraph() {
     auto lambda_node = python_adapter::GetPyObjAttr(node, "value");
     if (py::isinstance<py::none>(lambda_node) || ast_->GetNodeType(lambda_node)->node_name() != lambda_name) {
       MS_INTERNAL_EXCEPTION(TypeError) << "Parse Lambda Function Fail. Node type must be Lambda, but got "
-                                       << ast_->GetNodeType(lambda_node)->node_name() << ".";
+                                       << ast_->GetNodeType(lambda_node)->node_name() << ". Please check lambda"
+                                       << " expression to make sure it is defined on a separate line.\n For example, "
+                                       << "the code 'func = nn.ReLU() if y < 1 else lambda x: x + 1' rewritten as\n"
+                                       << "'if y < 1:\n    func = nn.ReLU()\nelse:\n    func = lambda x: x + 1\n'"
+                                       << "will solve the problem.";
     }
     fn_block = ParseLambdaFunction(lambda_node);
   }
@@ -1663,20 +1670,33 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
   ParseArgsInCall(block, args, &args_context);
   ParseKeywordsInCall(block, node, &args_context);
 
-  auto is_class_tensor = call_function_node->user_data<bool>(kClassTensorType);
-  if (is_class_tensor != nullptr && *is_class_tensor) {
-    // Convert Tensor(...) to functional tensor(...) to use annotation to get type.
-    auto call_debug_info = call_function_node->debug_info();
-    MS_EXCEPTION_IF_NULL(call_debug_info);
-    auto call_location = call_debug_info->location();
+  // If the expression is to create Tensor(including adapter tensor) without jit annotation,
+  // using functional api to create corresponding tensor since the functional api has jit annotation.
+  auto class_tensor_object = call_function_node->user_data<py::object>(kClassTensorObject);
+  ClassInstanceType class_tensor_type = CLASS_INSTANCE_TYPE_INVALID;
+  if (class_tensor_object != nullptr) {
+    auto call_location = GetLocation(node);
     MS_EXCEPTION_IF_NULL(call_location);
     const auto &comments = call_location->comments();
     if (comments.empty()) {
-      const std::string tensor_func_str = "__ms_tensor_func__";
-      auto new_call_function_node = block->MakeResolveSymbol(tensor_func_str);
-      MS_LOG(INFO) << "Convert Tensor call node " << call_function_node->DebugString()
-                   << " to functional tensor call node " << new_call_function_node->DebugString();
-      return GenerateAnfNodeForCall(block, new_call_function_node, args_context);
+      class_tensor_type = ClassInstanceType(
+        ast_->CallParserObjMethod(PYTHON_PARSE_GET_CLASS_TENSOR_TYPE, *class_tensor_object).cast<int32_t>());
+      AnfNodePtr new_call_function_node = nullptr;
+      if (class_tensor_type == CLASS_INSTANCE_TYPE_TENSOR) {
+        constexpr auto tensor_func_str = "__ms_tensor_func__";
+        new_call_function_node = block->MakeResolveSymbol(tensor_func_str);
+      } else if (class_tensor_type == CLASS_INSTANCE_TYPE_ADAPTER_TENSOR) {
+        constexpr auto adapter_convert_function = "get_adapter_convert_function";
+        py::object generate_func = ast_->CallParserObjMethod(adapter_convert_function, *class_tensor_object);
+        if (!py::isinstance<py::none>(generate_func)) {
+          new_call_function_node = NewValueNode(ParsePythonCode(generate_func));
+        }
+      }
+      if (new_call_function_node != nullptr) {
+        MS_LOG(INFO) << "Convert Tensor call node " << call_function_node->DebugString()
+                     << " to functional tensor call node " << new_call_function_node->DebugString();
+        return GenerateAnfNodeForCall(block, new_call_function_node, args_context);
+      }
     }
   }
 
@@ -1708,6 +1728,10 @@ AnfNodePtr Parser::ParseCall(const FunctionBlockPtr &block, const py::object &no
         call_cnode->set_interpret_internal_type(true);
       }
     }
+  }
+  if (class_tensor_type == CLASS_INSTANCE_TYPE_ADAPTER_TENSOR) {
+    MS_LOG(DEBUG) << "Current adapter tensor node: " << call_cnode->DebugString();
+    call_cnode->set_user_data<bool>(fallback::kAdapterTensor, std::make_shared<bool>(true));
   }
   return call_cnode;
 }
@@ -1853,6 +1877,13 @@ AnfNodePtr Parser::ParseMsTensor(const FunctionBlockPtr &block, const py::object
         AnfNodePtr interpret_node = MakeInterpretNode(block, value_node, script_text);
         interpret_node->set_interpret(true);
         interpret_node->set_interpret_internal_type(true);
+        if (module_str.find("module 'mindtorch") != std::string::npos ||
+            module_str.find("module 'msadapter") != std::string::npos) {
+          const py::tuple &info = ast()->CallParserObjMethod(PYTHON_PARSE_GET_NAMESPACE_SYMBOL, "Tensor");
+          constexpr size_t value_index = 2;
+          interpret_node->set_user_data<py::object>(kClassTensorObject,
+                                                    std::make_shared<py::object>(info[value_index]));
+        }
         return interpret_node;
       }
     }
@@ -1920,6 +1951,23 @@ AnfNodePtr Parser::MakeGetAttrWithInterpret(const std::string &obj_name, const s
   return ret_node;
 }
 
+AnfNodePtr TransPropertyToFunc(const FuncGraphPtr &fg, const AnfNodePtr &node, const py::object &property_net_obj,
+                               std::string attr_str) {
+  py::object property_func = py::none();
+  try {
+    property_func = property_net_obj.attr("__class__").attr(py::str(attr_str));
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << property_net_obj << " has no attribute " << attr_str;
+  }
+  py::object property_func_fget = property_func.attr(py::str("fget"));
+  auto inner_fg = ParsePythonCode(property_func_fget);
+  std::vector<AnfNodePtr> new_inputs = {NewValueNode(inner_fg)};
+  new_inputs.push_back(node);
+  AnfNodePtr call_func_node = fg->NewCNodeInOrder(new_inputs);
+  MS_LOG(DEBUG) << "call_func_node:" << call_func_node->DebugString();
+  return call_func_node;
+}
+
 // Process call attributes of class type define, eg: x.y()
 AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::object &node) {
   MS_LOG(DEBUG) << "Process ast Attribute";
@@ -1944,18 +1992,29 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
   py::object getattr_obj;
   const bool &is_self = ast()->target_type() == PARSE_TARGET_OBJECT_INSTANCE && ast()->IsClassMemberOfSelf(node);
   if (is_self) {
+    // Check if the current Attribute is decorated by @property.
+    py::module mod = python_adapter::GetPyModule(PYTHON_MOD_PARSE_MODULE);
+    bool is_property =
+      (python_adapter::CallPyModFn(mod, PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, ast()->obj(), attr_str)).cast<bool>();
+    if (is_property) {
+      py::object property_net_obj = ast()->obj();
+      AnfNodePtr value_node = ParseExprNode(block, value_body);
+      return TransPropertyToFunc(cur_fg, value_node, property_net_obj, attr_str);
+    }
     obj_name = "self";
     getattr_obj = ast()->obj();
+    AnfNodePtr ret_node;
     AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg);
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
-      return getattr_node;
+      ret_node = getattr_node;
       // if processing class value 'self', but did not find setattr before getattr, convert getattr later
     } else {
-      auto ret_node = ProcessAttributeWithClassMember(block, node);
+      ret_node = ProcessAttributeWithClassMember(block, node);
       (void)getattr_nodes_map_["self"][attr_str].emplace_back(ret_node);
-      return ret_node;
     }
+    ret_node->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
+    return ret_node;
   }
   // If not self.xx, process the obj, eg: obj.xx
   AnfNodePtr value_node = ParseExprNode(block, value_body);
@@ -2023,11 +2082,12 @@ AnfNodePtr Parser::ParseAttribute(const FunctionBlockPtr &block, const py::objec
     AnfNodePtr getattr_node = MakeGetAttrWithInterpret(obj_name, attr_str, getattr_obj, cur_fg);
     // If setattr before, should make the getattr call into PyExecute also.
     if (getattr_node != nullptr) {
-      return getattr_node;
+      attr_cnode = getattr_node;
     } else {
       // if getting attr from other obj, but did not find setattr before getattr, convert getattr later
       (void)getattr_nodes_map_[GetLocation(value_body)->expr_src()][attr_str].emplace_back(attr_cnode);
     }
+    attr_cnode->set_user_data<py::object>("__getattr__", std::make_shared<py::object>(getattr_obj));
   }
   return attr_cnode;
 }
@@ -2346,10 +2406,20 @@ AnfNodePtr Parser::ParseSubscript(const FunctionBlockPtr &block, const py::objec
   py::object value_obj = py::none();
   auto str_getitem = std::make_shared<StringImm>("__getitem__");
   AnfNodePtr new_node;
-  if (!py::isinstance<py::none>(value_id)) {
+  // value[slice]. The value of subscript must not be built-in functions
+  // if the id of value object has the same name as built-in function, should not get the value_obj.
+  bool value_id_is_builtins =
+    py::cast<bool>(ast_->CallParserObjMethod(PYTHON_PARSE_IS_BUILTIN_FUNCTION_NAME, py::str(value_id)));
+  if (!py::isinstance<py::none>(value_id) && !value_id_is_builtins) {
     value_obj = GetValuePythonObject(value_id);
   }
+  bool is_adapter = false;
   if (!py::isinstance<py::none>(value_obj)) {
+    if (py::hasattr(value_obj, "adapter_flag")) {
+      is_adapter = py::cast<bool>(py::getattr(value_obj, "adapter_flag"));
+    }
+  }
+  if (!py::isinstance<py::none>(value_obj) && !is_adapter) {
     getitem_node =
       block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimGetAttr), value, NewValueNode(str_getitem)});
     new_node = block->func_graph()->NewCNodeInOrder({getitem_node, slice});
@@ -2428,6 +2498,22 @@ AnfNodePtr Parser::ParseDictByKeysAndValues(const FunctionBlockPtr &block, const
   return block->func_graph()->NewCNodeInOrder({make_dict_op, keys_tuple, values_tuple});
 }
 
+std::pair<AnfNodePtr, AnfNodePtr> Parser::GetRealKeysValuesFromName(const FunctionBlockPtr &block,
+                                                                    const py::object &node) {
+  MS_EXCEPTION_IF_NULL(block);
+  auto name_id = py::cast<std::string>(python_adapter::GetPyObjAttr(node, "id"));
+  AnfNodePtr dict = block->ReadVariable(name_id);
+  auto keys = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimDictGetKeys), dict});
+  auto values = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimDictGetValues), dict});
+  // Using the MakeTuple node, pass the need_unpack tag from the AnfNode to the abstract
+  auto tuple_keys = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), keys});
+  auto tuple_values = block->func_graph()->NewCNodeInOrder({NewValueNode(prim::kPrimMakeTuple), values});
+  constexpr auto need_unpack = "need_unpack";
+  tuple_keys->set_user_data<bool>(need_unpack, std::make_shared<bool>(true));
+  tuple_values->set_user_data<bool>(need_unpack, std::make_shared<bool>(true));
+  return {tuple_keys, tuple_values};
+}
+
 std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> Parser::GetRealKeysValues(const FunctionBlockPtr &block,
                                                                                       const py::object &node) {
   py::list keys = node.attr("keys");
@@ -2445,14 +2531,19 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> Parser::GetRealKeysV
       auto unpack_dict = values[index];
       auto inner_value_node_type =
         AstSubType(py::cast<int32_t>(ast_->CallParseModFunction(PYTHON_PARSE_GET_AST_TYPE, unpack_dict)));
-      if (inner_value_node_type != AST_SUB_TYPE_DICT) {
+      if (inner_value_node_type == AST_SUB_TYPE_DICT) {
+        auto [unpack_keys, unpack_values] = GetRealKeysValues(block, unpack_dict);
+        for (size_t i = 0; i < unpack_keys.size(); ++i) {
+          inner_key_nodes.push_back(unpack_keys[i]);
+          inner_value_nodes.push_back(unpack_values[i]);
+        }
+      } else if (inner_value_node_type == AST_SUB_TYPE_NAME) {
+        auto [unpack_key, unpack_value] = GetRealKeysValuesFromName(block, unpack_dict);
+        inner_key_nodes.push_back(unpack_key);
+        inner_value_nodes.push_back(unpack_value);
+      } else {
         MS_LOG(INTERNAL_EXCEPTION) << "The input of dict which need unpack must be dict, but got "
                                    << inner_value_node_type;
-      }
-      auto [unpack_keys, unpack_values] = GetRealKeysValues(block, unpack_dict);
-      for (size_t i = 0; i < unpack_keys.size(); ++i) {
-        inner_key_nodes.push_back(unpack_keys[i]);
-        inner_value_nodes.push_back(unpack_values[i]);
       }
     } else {
       AnfNodePtr key_node = ParseExprNode(block, keys[index]);
@@ -3294,7 +3385,6 @@ AnfNodePtr Parser::ParseListCompIfs(const FunctionBlockPtr &list_body_block, con
   py::object elt_obj = python_adapter::GetPyObjAttr(node, "elt");
   AnfNodePtr elt_node = ParseExprNode(list_body_block, elt_obj);
   // Append the element.
-  MS_EXCEPTION_IF_NULL(list_body_block->func_graph());
   std::vector<AnfNodePtr> list_vec;
   AnfNodePtr make_list_op = list_body_block->MakeResolveOperation(NAMED_PRIMITIVE_MAKELIST);
   (void)list_vec.emplace_back(make_list_op);
@@ -3891,7 +3981,7 @@ void Parser::HandleAssignSubscript(const FunctionBlockPtr &block, const py::obje
                               << trace::GetDebugInfoStr(value_node->debug_info());
     }
     auto obj = ast()->obj().attr(common::SafeCStr(attr_name));
-    if (py::hasattr(obj, "__cell_as_list__") || py::hasattr(obj, "__cell_as_dict__")) {
+    if (py::hasattr(obj, PYTHON_CELL_AS_LIST) || py::hasattr(obj, PYTHON_CELL_AS_DICT)) {
       MS_EXCEPTION(TypeError) << "CellList or CellDict object " << py::str(obj).cast<std::string>()
                               << " is not support to do assign subscript.";
     }
@@ -4105,7 +4195,7 @@ bool Parser::IsPopOperation(const AnfNodePtr &node) const {
     MS_EXCEPTION_IF_NULL(attr_cnode);
     constexpr size_t attr_cnode_size = 3;
     constexpr size_t member_index = 2;
-    if (attr_cnode->inputs().size() < attr_cnode_size) {
+    if (attr_cnode->size() < attr_cnode_size) {
       MS_LOG(EXCEPTION) << "The attr operate has wrong input.";
     }
     auto member_node = attr_cnode->input(member_index);
@@ -4582,7 +4672,7 @@ void RemoveJumpNodeArgs(const FunctionBlockPtr &block, const HashSet<size_t> &ne
       continue;
     }
     std::vector<AnfNodePtr> new_inputs = {jump_node->input(0)};
-    for (size_t arg_index = 0; arg_index < jump_node->inputs().size() - 1; ++arg_index) {
+    for (size_t arg_index = 0; arg_index < jump_node->size() - 1; ++arg_index) {
       if (need_removed_indexes.find(arg_index) == need_removed_indexes.end()) {
         new_inputs.push_back(jump_node->input(arg_index + 1));
       }

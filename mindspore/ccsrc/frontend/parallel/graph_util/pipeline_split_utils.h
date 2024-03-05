@@ -30,11 +30,14 @@ using PipelinePairVector = std::vector<std::vector<mindspore::parallel::Pipeline
 AnfNodePtr FindAccuGrad(const CNodePtr &cnode);
 bool IsFirstStage();
 bool IsLastStage();
+int64_t InferStage();
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
                             const AnfNodePtr &accu_parameter, const NodeUsersMap &node_user_map);
 void InsertVirtualAccuGrad(const AnfNodePtr &recv, const FuncGraphManagerPtr &manager, const AnfNodePtr &param);
 AnfNodePtr FindGradAccuParameter(const std::vector<AnfNodePtr> &parameters, const std::string &name);
-void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes);
+void HandleReceiveParam(const FuncGraphPtr &root);
+void HandleSendParam(const FuncGraphPtr &root);
+std::string GetWorldGroup();
 void AddVirtualAssignAdd(const FuncGraphPtr &root);
 void SetParameterStartForCellShare(const FuncGraphPtr &root);
 bool CompFunc(const AnfNodePtr &node1, const AnfNodePtr &node2);
@@ -60,8 +63,6 @@ void HandleMicroBatch(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphM
 void BroadCastMicroBatch(const CNodePtr &node, NodeUsersMap *node_users_map, const ValuePtr &value, size_t max_depth);
 void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root);
 void BroadCastNeedGrad(const AnfNodePtr &node, NodeUsersMap *node_user_map, const FuncGraphPtr &root);
-void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager,
-                      const FuncGraphPtr &root);
 void SetStridedSliceStrategy(const AnfNodePtr &node);
 void ParameterStartNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager);
 bool IsValidNode(const AnfNodePtr &node, const AnfNodePtr &return_node, const NodeUsersMap &node_user_map);
@@ -75,6 +76,7 @@ void CommonDeduplicate(const std::vector<AnfNodePtr> &node_vector, std::vector<A
 PipelinePair GetForwardEndBeforePair(const PipelinePair &forward_end_pair);
 int64_t GetMicroMax(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &forward_end);
 int64_t GetSegment(const AnfNodePtr &node);
+std::string GetWorldGroup();
 }  // namespace parallel
 }  // namespace mindspore
 

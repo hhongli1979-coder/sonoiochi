@@ -15,6 +15,7 @@
  */
 
 #include "cpu_kernel/ms_kernel/sspaddmm.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include <complex>
 #include <algorithm>
 
@@ -612,5 +613,5 @@ uint32_t SspaddmmCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(SSPADDMM, SspaddmmCpuKernel);
+REGISTER_MS_CPU_KERNEL(SSPADDMM, SspaddmmCpuKernel);
 }  // namespace aicpu

@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,7 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_
 
-#include "inc/ops/selection_ops.h"
+#include "op_proto/inc/selection_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
 
@@ -36,8 +36,8 @@ DECLARE_OP_USE_OUTPUT(ScatterNonAliasingAdd)
 DECLARE_OP_ADAPTER(GatherNd)
 DECLARE_OP_USE_OUTPUT(GatherNd)
 
-DECLARE_OP_ADAPTER(GatherD)
-DECLARE_OP_USE_OUTPUT(GatherD)
+DECLARE_OP_ADAPTER(GatherElements)
+DECLARE_OP_USE_OUTPUT(GatherElements)
 
 DECLARE_OP_ADAPTER(TopK)
 DECLARE_OP_USE_OUTPUT(TopK)
@@ -142,4 +142,10 @@ DECLARE_OP_USE_OUTPUT(StridedWrite)
 
 DECLARE_OP_ADAPTER(InplaceIndexAdd)
 DECLARE_OP_USE_OUTPUT(InplaceIndexAdd)
+
+DECLARE_OP_ADAPTER(MaskedScatter)
+DECLARE_OP_USE_OUTPUT(MaskedScatter)
+
+DECLARE_OP_ADAPTER(SearchSorted)
+DECLARE_OP_USE_OUTPUT(SearchSorted)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_SELECTION_OPS_DECLARE_H_

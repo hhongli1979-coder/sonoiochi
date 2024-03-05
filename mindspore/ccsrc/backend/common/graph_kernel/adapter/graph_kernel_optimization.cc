@@ -40,7 +40,7 @@
 #include "backend/common/graph_kernel/value_graph_binder.h"
 #include "backend/common/graph_kernel/parallel_fusion.h"
 #include "backend/common/graph_kernel/optimize_assign.h"
-#include "backend/common/graph_kernel/split_umonad.h"
+#include "backend/common/graph_kernel/core/split_umonad.h"
 #include "backend/common/graph_kernel/reorder_ops.h"
 #include "backend/common/graph_kernel/core/update_state_formatter.h"
 #include "backend/common/graph_kernel/axis_normalizer.h"
@@ -81,7 +81,7 @@ inline unsigned int GetPassLevelByFlag(bool flag) { return flag ? OptLevel_1 : O
 PassManagerPtr GraphKernelOptimizer::PreProcess() const {
   auto pm = std::make_shared<GraphKernelPassManager>(0, "preprocess");
   // convert input to attr adapter for dyn-shape
-  pm->Add(std::make_shared<ConvertInputToAttr>(), OptLevel_1);
+  pm->Add(std::make_shared<ConvertFrontEndToGraphKernel>(), OptLevel_1);
 
   // Do DependElimination all passes of graphkernel
   pm->Add(std::make_shared<DependElimination>(), OptLevel_1);
@@ -260,8 +260,8 @@ PassManagerPtr GraphKernelOptimizer::PostProcess() const {
   pm->Add(std::make_shared<GetitemTuple>(), OptLevel_1);
   pm->Add(std::make_shared<RewriteOutputShape>(), OptLevel_1);
 
-  // Contrary to ConvertInputToAttr pass, adapter for dyn-shape
-  pm->Add(std::make_shared<ConvertAttrToInput>(), OptLevel_1);
+  // Contrary to ConvertFrontEndToGraphKernel pass, adapter for dyn-shape
+  pm->Add(std::make_shared<ConvertGraphKernelToFrontEnd>(), OptLevel_1);
 
   // Add the new tensors to the kernel_graph
   pm->Add(std::make_shared<BindValueToGraph>(), OptLevel_1);

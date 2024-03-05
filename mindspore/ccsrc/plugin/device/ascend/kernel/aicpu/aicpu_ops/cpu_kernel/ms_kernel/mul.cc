@@ -18,7 +18,7 @@
 #include <algorithm>
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 namespace {
 const int32_t kMaxDim = 8;
@@ -173,5 +173,5 @@ uint32_t MulCpuKernel::MulCalculate(BCalcInfo &calcInfo, const int32_t &rank) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMul, MulCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMul, MulCpuKernel);
 }  // namespace aicpu

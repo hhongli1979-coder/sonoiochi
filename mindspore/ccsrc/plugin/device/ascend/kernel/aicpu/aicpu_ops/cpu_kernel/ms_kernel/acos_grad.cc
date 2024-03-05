@@ -17,7 +17,7 @@
 #include "cpu_kernel/ms_kernel/acos_grad.h"
 #include <limits>
 #include <algorithm>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -164,7 +164,7 @@ uint32_t AcosGradCpuKernel::AcosGradComputeFP16(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kACosGrad, AcosGradCpuKernel);
-REGISTER_CPU_KERNEL(kAcosGrad, AcosGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kACosGrad, AcosGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kAcosGrad, AcosGradCpuKernel);
 
 }  // namespace aicpu

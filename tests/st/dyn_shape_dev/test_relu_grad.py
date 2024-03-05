@@ -17,23 +17,22 @@ import numpy as np
 import pytest
 import mindspore as ms
 from mindspore import ops
-from mindspore.ops.auto_generate.gen_ops_def import _relu_grad
-import test_utils
+from tests.st.utils import test_utils
 
 ms.context.set_context(ascend_config={"precision_mode": "force_fp32"})
 
 @test_utils.run_with_cell
 def relu_grad_func(dy, x):
-    return _relu_grad(dy, x)
+    return ops.auto_generate.ReluGrad()(dy, x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_relu_grad(mode):
     """
     Feature: Ops.
@@ -54,13 +53,13 @@ def test_relu_grad(mode):
     assert (out.asnumpy() == expect_out).all()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_relu_grad_vmap(mode):
     """
     Feature: test vmap function.

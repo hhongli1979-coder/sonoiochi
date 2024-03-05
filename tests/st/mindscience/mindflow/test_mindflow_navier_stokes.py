@@ -14,6 +14,7 @@
 # ============================================================================
 """navier stokes pinns"""
 import time
+import os
 import pytest
 
 import numpy as np
@@ -22,6 +23,7 @@ import mindspore.common.dtype as mstype
 
 from src.navier_stokes2d import NavierStokes2D
 
+from tests.st.utils import test_utils
 
 set_seed(123456)
 np.random.seed(123456)
@@ -30,13 +32,13 @@ np.random.seed(123456)
 class Net(nn.Cell):
     """MLP"""
 
-    def __init__(self, in_channels=2, hidden_channels=128, out_channels=1, act=nn.Tanh()):
+    def __init__(self, in_channels=2, hidden_channels=128, out_channels=1):
         super().__init__()
-        self.act = act
+        act = nn.Tanh()
         self.layers = nn.SequentialCell(
-            nn.Dense(in_channels, hidden_channels, activation=self.act),
-            nn.Dense(hidden_channels, hidden_channels, activation=self.act),
-            nn.Dense(hidden_channels, hidden_channels, activation=self.act),
+            nn.Dense(in_channels, hidden_channels, activation=act),
+            nn.Dense(hidden_channels, hidden_channels, activation=act),
+            nn.Dense(hidden_channels, hidden_channels, activation=act),
             nn.Dense(hidden_channels, out_channels)
         )
 
@@ -49,12 +51,14 @@ class Net(nn.Cell):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
+@test_utils.run_test_with_On
 def test_mindflow_navier_stokes():
     """
     Feature: navier_stokes pinns
     Description: test train
     Expectation: success
     """
+    os.environ['GRAPH_OP_RUN'] = "0"
     context.set_context(mode=context.GRAPH_MODE)
     model = Net(in_channels=3, out_channels=3)
     optimizer = nn.Adam(model.trainable_params(), 0.0001)
@@ -127,3 +131,4 @@ def test_mindflow_navier_stokes():
     else:
         assert epoch_time < 0.01
     assert train_loss < 0.8
+    del os.environ['GRAPH_OP_RUN']

@@ -18,11 +18,11 @@
 #include <vector>
 
 #include "Eigen/Core"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "cpu_kernel/inc/cpu_types.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "cpu_types.h"
 #include "cpu_kernel/ms_kernel/log.h"
 #include "securec/include/securec.h"
-#include "cpu_kernel/common/status.h"
+#include "context/common/status.h"
 #include "utils/broadcast_iterator.h"
 #include "utils/kernel_util.h"
 
@@ -175,5 +175,5 @@ uint32_t MaskedScatterCpuKernel::MaskedScatterCompute(const CpuKernelContext &ct
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kMaskedScatter, MaskedScatterCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMaskedScatter, MaskedScatterCpuKernel);
 }  // namespace aicpu

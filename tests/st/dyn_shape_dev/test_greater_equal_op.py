@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def greater_equal_forward_func(x, y):
-    return ops.auto_generate.greater_equal(x, y)
+    return ops.greater_equal(x, y)
 
 
 @test_utils.run_with_cell
@@ -31,13 +31,13 @@ def greater_equal_backward_func(x, y):
     return ops.grad(greater_equal_forward_func, (0,))(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_greater_equal_forward(mode):
     """
     Feature: Ops.
@@ -52,13 +52,13 @@ def test_greater_equal_forward(mode):
     assert np.allclose(out.asnumpy(), expect_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_greater_equal_backward(mode):
     """
     Feature: Auto grad.
@@ -73,7 +73,7 @@ def test_greater_equal_backward(mode):
     assert np.allclose(grads.asnumpy(), expect_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

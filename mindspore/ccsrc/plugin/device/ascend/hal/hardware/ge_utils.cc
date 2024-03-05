@@ -18,6 +18,7 @@
 
 #include <tuple>
 #include <utility>
+#include <nlohmann/json.hpp>
 #include "include/common/utils/anfalgo.h"
 #include "include/transform/graph_ir/types.h"
 #include "include/transform/graph_ir/utils.h"
@@ -26,7 +27,6 @@
 #include "abstract/abstract_value.h"
 #include "include/backend/kernel_graph.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
-#include "runtime/dev.h"
 namespace mindspore {
 namespace device {
 namespace ascend {
@@ -85,6 +85,12 @@ OptionMap GetComputeGraphOptions(const ShapeArray &input_shapes, bool is_dynamic
   if (IsGeTrain() && GetPhasePrefix() == "train") {
     (void)options.emplace("ge.exec.variable_acc", "1");
   }
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto max_threshold = ms_context->get_param<std::string>(MS_CTX_HOST_SCHEDULING_MAX_THRESHOLD);
+  if (!max_threshold.empty()) {
+    (void)options.emplace("ge.exec.hostSchedulingMaxThreshold", max_threshold);
+  }
   if (!is_dynamic_shape) {
     return options;
   }
@@ -131,7 +137,62 @@ void GetComputeGraphReuseOptions(const FuncGraphPtr &graph, OptionMap *option) {
                  << ", Graph name: " << graph->ToString();
     (void)option->insert(std::make_pair("ge.exec.inputReuseMemIndexes", "0"));
   }
+
+  (void)option->insert(std::make_pair("ge.featureBaseRefreshable", "1"));
 }
+
+void SetPassthroughGeOptions(bool is_global, OptionMap *options) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+
+  const auto &ge_options_str = context->get_param<std::string>(MS_CTX_GE_OPTIONS);
+  if (ge_options_str.empty()) {
+    MS_LOG(DEBUG) << "The ge option for passthrough is not set.";
+    return;
+  }
+
+  string level = is_global ? "global" : "session";
+  nlohmann::json options_json = nlohmann::json::parse(ge_options_str);
+  auto options_iter = options_json.find(level);
+  if (options_iter == options_json.end()) {
+    MS_LOG(INFO) << "GE " << level << " option is not set.";
+    return;
+  }
+
+  const auto &new_options = *options_iter;
+  for (auto &[key, value] : new_options.items()) {
+    (*options)[key] = value;
+    MS_LOG(INFO) << "Set ge " << level << " option: {" << key << ", " << value << "}";
+  }
+}
+
+namespace {
+void UpdateTopoOrderOptions(const string &graph_name, OptionMap *option) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+
+  const auto &topo_order = context->get_param<std::string>(MS_CTX_TOPO_ORDER);
+  if (topo_order.empty()) {
+    return;
+  }
+
+  nlohmann::json topo_order_json = nlohmann::json::parse(topo_order);
+  auto topo_order_iter = topo_order_json.find(graph_name);
+  if (topo_order_iter == topo_order_json.end()) {
+    return;
+  }
+  MS_LOG(INFO) << "Update topo order for graph " << graph_name << " to " << topo_order_iter.value();
+  std::string topo_sorting_mode = "1";
+  if (topo_order_iter.value() == "bfs") {
+    topo_sorting_mode = "0";
+  } else if (topo_order_iter.value() == "dfs") {
+    topo_sorting_mode = "1";
+  } else if (topo_order_iter.value() == "rdfs") {
+    topo_sorting_mode = "2";
+  }
+  (*option)["ge.topoSortingMode"] = topo_sorting_mode;
+}
+}  // namespace
 
 bool AddFakeGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map) {
   MS_EXCEPTION_IF_NULL(anf_graph);
@@ -144,6 +205,7 @@ bool AddFakeGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap
   bool dynamic_shape_inputs = false;
   auto options = GetComputeGraphOptions(shape_array, dynamic_shape_inputs);
   GetComputeGraphReuseOptions(anf_graph, &options);
+  UpdateTopoOrderOptions(graph_name, &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter));
   (void)transform::AddGraph(init_graph, transform::GetInitGraph(converter));
@@ -184,6 +246,7 @@ bool AddDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &
   std::string checkpoint_name = "save." + graph_name;
   auto options = GetComputeGraphOptions(converter->input_shapes(), converter->dynamic_shape_inputs());
   GetComputeGraphReuseOptions(anf_graph, &options);
+  UpdateTopoOrderOptions(graph_name, &options);
   MS_LOG(INFO) << "Set options of compute graph: " << graph_name << " to " << MapToString(options);
   (void)transform::AddGraph(graph_name, transform::GetComputeGraph(converter), options, is_cloud);
   if (IsEnableRefMode()) {

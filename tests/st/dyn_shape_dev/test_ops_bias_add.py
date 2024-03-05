@@ -17,7 +17,8 @@ import pytest
 import mindspore as ms
 from mindspore import Tensor
 from mindspore import ops, jit
-import test_utils
+from mindspore.common.api import _pynative_executor
+from tests.st.utils import test_utils
 
 
 @pytest.mark.level0
@@ -26,7 +27,7 @@ import test_utils
 #@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
 @pytest.mark.env_onecard
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_bias_add_4d(mode):
     """
     Feature: BiasAdd 4D.
@@ -35,7 +36,7 @@ def test_bias_add_4d(mode):
     """
     @test_utils.run_with_cell
     def bias_add_forward_func(x, b):
-        return ops.auto_generate.bias_add(x, b, data_format="NCHW")
+        return ops.bias_add(x, b, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     x_shape = [2, 3, 4, 5]
@@ -49,7 +50,7 @@ def test_bias_add_4d(mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -63,7 +64,7 @@ def test_bias_add_2d(mode):
     """
     @test_utils.run_with_cell
     def bias_add_forward_func(x, b):
-        return ops.auto_generate.bias_add(x, b, data_format="NCHW")
+        return ops.bias_add(x, b, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     x_shape = [2, 3]
@@ -77,7 +78,7 @@ def test_bias_add_2d(mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -91,7 +92,7 @@ def test_bias_add_3d(mode):
     """
     @test_utils.run_with_cell
     def bias_add_forward_func(x, b):
-        return ops.auto_generate.bias_add(x, b, data_format="NCHW")
+        return ops.bias_add(x, b, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     x_shape = [2, 3, 4]
@@ -105,7 +106,7 @@ def test_bias_add_3d(mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -119,7 +120,7 @@ def test_bias_add_5d(mode):
     """
     @test_utils.run_with_cell
     def bias_add_forward_func(x, b):
-        return ops.auto_generate.bias_add(x, b, data_format="NCHW")
+        return ops.bias_add(x, b, data_format="NCHW")
 
     ms.context.set_context(mode=mode)
     x_shape = [2, 5, 2, 3, 4]
@@ -133,7 +134,7 @@ def test_bias_add_5d(mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -147,7 +148,7 @@ def test_bias_add_backward(mode):
     """
     @test_utils.run_with_cell
     def bias_add_backward_func(x, b):
-        return ops.grad(ops.auto_generate.bias_add, (0,))(x, b, "NCHW")
+        return ops.grad(ops.bias_add, (0,))(x, b, "NCHW")
 
     ms.context.set_context(mode=mode)
     x = np.ones((2, 3)).astype(np.float32)
@@ -157,13 +158,13 @@ def test_bias_add_backward(mode):
     assert np.all(output.asnumpy() == expect_output), "bias_add_grad execute failed, please check current code commit"
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_bias_add_vmap(mode):
     """
     Feature: biasadd vmap test.
@@ -172,7 +173,7 @@ def test_bias_add_vmap(mode):
     """
     @test_utils.run_with_cell
     def bias_add_forward_func(x, b):
-        return ops.auto_generate.bias_add(x, b, data_format="NCHW")
+        return ops.bias_add(x, b, data_format="NCHW")
 
     # must set mode to ms.GRAPH_MODE, or else would trigger pynative procedure and cause precision problem.
     ms.context.set_context(mode=mode)
@@ -216,3 +217,27 @@ def test_bias_add_ncdhw(mode):
         for j in range(x_shape[1]):
             expect_output[i][j] = x[i][j] + b[j]
     assert np.all(output.asnumpy() == expect_output), "bias_add execute failed, please check current code commit"
+
+
+@pytest.mark.level1
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [ms.PYNATIVE_MODE, ms.GRAPH_MODE])
+def test_bias_add_different_input_types(mode):
+    """
+    Feature: BiasAdd different input types.
+    Description: test BiasAdd with different input types.
+    Expectation: the result match with expected result.
+    """
+    @test_utils.run_with_cell
+    def bias_add_forward_func(x, b):
+        return ops.bias_add(x, b, data_format="NCHW")
+
+    ms.context.set_context(mode=mode)
+    x_shape = [2, 3, 4]
+    x = np.ones(x_shape).astype(np.float32)
+    b = np.array([3, 5, 7]).astype(np.float16)
+    with pytest.raises(TypeError):
+        _ = bias_add_forward_func(Tensor(x), Tensor(b))
+        _pynative_executor.sync()

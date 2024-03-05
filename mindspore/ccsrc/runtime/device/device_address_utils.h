@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,8 +38,11 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static void CreateValueNodeDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static void CreateKernelOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph,
                                               bool is_gradient_out);
+
   static vector<device::DeviceAddressPtr> CreateGraphOutputDeviceAddress(const OpCompilerInfoPtr &op_compiler_info,
-                                                                         const abstract::AbstractBasePtr &out_abstract);
+                                                                         const abstract::AbstractBasePtr &out_abstract,
+                                                                         size_t stream_id);
+
   static void CreateKernelWorkspaceDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static void CreateDeviceAddressByMapTensorNode(const DeviceContext *device_context, const AnfNodePtr &node,
                                                  size_t index);
@@ -50,49 +53,49 @@ class BACKEND_EXPORT DeviceAddressUtils {
   static device::DeviceAddressPtr CloneEmptyDeviceAddress(const device::DeviceAddressPtr &old_device_address,
                                                           const DeviceContext *device_context);
   static void CreateGraphOutputDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
-
-  static device::DeviceAddressPtr GetInputAddressForRef(const AnfNodePtr &node,
-                                                        const OpCompilerInfoPtr &op_compiler_info);
-  static device::DeviceAddressPtr GetOutputAddressForRef(const AnfNodePtr &node,
-                                                         const OpCompilerInfoPtr &op_compiler_info,
-                                                         size_t output_index);
   static size_t GetTensorDeviceSize(const DeviceContext *device_context, const AnfNodePtr &node,
                                     const ShapeVector &shape, const string &format, TypeId dtype, size_t output_index);
 
   // Overloading
-  static void CreateInputTensorAddress(const DeviceContext *device_context, size_t index,
+  static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const tensor::TensorPtr &tensor);
-  static void CreateInputTensorAddress(const DeviceContext *device_context, size_t index,
+  static void MallocForInput(const DeviceContext *device_context, const tensor::TensorPtr &tensor);
+  static void MallocForInput(const DeviceContext *device_context, const std::optional<tensor::TensorPtr> &val);
+  static void MallocForInput(const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &tensors);
+  static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const std::optional<tensor::TensorPtr> &val);
   template <typename T>
-  static void CreateInputTensorAddress(const DeviceContext *device_context, size_t index,
+  static void CreateInputTensorAddress(const DeviceContext *device_context, size_t stream_id, size_t index,
                                        const std::vector<T> &inputs) {
     for (size_t i = 0; i < inputs.size(); ++i) {
-      CreateInputTensorAddress(device_context, index, inputs[i]);
+      CreateInputTensorAddress(device_context, stream_id, index, inputs[i]);
     }
   }
 
-  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
+  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
                                                      const abstract::AbstractBasePtr &abs, size_t index,
                                                      const tensor::TensorPtr &tensor);
-  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
+  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
                                                      const abstract::AbstractBasePtr &abs, size_t index,
                                                      const std::optional<tensor::TensorPtr> &val);
-  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
+  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
                                                      const abstract::AbstractBasePtr &abs, size_t index,
                                                      const ScalarPtr &scalar_value);
-  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
+  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
                                                      const abstract::AbstractBasePtr &abs, size_t index,
                                                      const StringImmPtr &string_imm);
+  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
+                                                     const abstract::AbstractBasePtr &abs, size_t index,
+                                                     const TypePtr &type_ptr);
   template <typename T>
-  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context,
+  static device::DeviceAddressPtr CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
                                                      const abstract::AbstractBasePtr &abs, size_t index, const T &t) {
     MS_EXCEPTION_IF_NULL(device_context);
     MS_EXCEPTION_IF_NULL(abs);
 
     const auto &shape = abs->GetShape();
     const auto &type = abs->GetType();
-    const auto &value = abs->GetValueTrack();
+    const auto &value = abs->GetValue();
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     device_address->set_from_persistent_mem(true);
@@ -102,26 +105,23 @@ class BACKEND_EXPORT DeviceAddressUtils {
     }
     MS_LOG(DEBUG) << "Create input " << abs->ToString() << " device address for " << index
                   << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()
-                  << ", Value: " << (value ? value->ToString() : "nullptr");
+                  << ", Value: " << (value ? value->ToString() : "nullptr") << " device address:" << device_address;
     return device_address;
   }
 
-  static void CreateOutputTensorAddress(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
-  static void CreateOutputTensorAddress(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs,
-                                        const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises);
+  static void CreateOutputTensorAddress(const DeviceContext *device_context, size_t stream_id,
+                                        const std::vector<tensor::TensorPtr> &outputs);
 
-  static device::DeviceAddressPtr CreateOutputAddress(const DeviceContext *device_context,
-                                                      const abstract::AbstractBasePtr &abs, size_t index,
-                                                      const tensor::TensorPtr &tensor, const string &format = "");
+  static void MallocForOutputs(const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
 
-  static device::DeviceAddressPtr CreateOutputAddress(const DeviceContext *device_context,
-                                                      const abstract::AbstractBasePtr &abs, size_t index,
-                                                      const tensor::TensorPtr &tensor,
-                                                      const pynative::DeviceAddressPromisePtr &promise,
-                                                      const string &format = "");
-
-  static device::DeviceAddressPtr CreateWorkspaceAddress(const DeviceContext *device_context,
+  static device::DeviceAddressPtr CreateWorkspaceAddress(const DeviceContext *device_context, size_t stream_id,
                                                          const size_t &workspace_size);
+
+  static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
+                                                size_t output_idx);
+  static device::DeviceAddressPtr CreateDeviceAddress(const DeviceContext *device_context,
+                                                      const tensor::TensorPtr &tensor, const ShapeVector &real_shape,
+                                                      const size_t &stream_id);
 };
 }  // namespace runtime
 }  // namespace mindspore

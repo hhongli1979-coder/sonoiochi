@@ -1,20 +1,16 @@
 #operator masked_fill
 masked_fill:
     args:
-        input:
+        input_x:
             dtype: tensor
         mask:
             dtype: tensor
         value:
             dtype: tensor
-            #type_cast: number
-    args_signature:
-        dtype_group: (input, value)
+            type_cast: number
     returns:
         output:
             dtype: tensor
-            inplace: input
     dispatch:
-        enable: False
-
-
+        enable: True
+        Ascend: MaskedFillAscend

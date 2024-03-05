@@ -113,6 +113,45 @@ def get_convert_type_str(dtype: str, optional):
     raise TypeError(f"""Unsupported convert type {dtype} for args.""")
 
 
+def get_value_convert_type_str(dtype: str, optional):
+    """
+    Convert type
+    """
+    # add more type here
+    native_type_convert = {
+        'int': 'ToInt',
+        'float': 'ToFloat',
+        'bool': 'ToBool',
+        'number': 'ToScalar',
+        'tensor': 'ToTensor',
+        'str': 'ToString',
+        'type': 'ToDtype',
+        'tuple[int]': 'ToValueTuple',
+        'tuple[float]': 'ToValueTuple',
+        'tuple[bool]': 'ToValueTuple',
+        'tuple[tensor]': 'ToValueTuple',
+    }
+    optional_type_convert = {
+        'int': 'ToIntOptional',
+        'float': 'ToFloatOptional',
+        'number': 'ToScalarOptional',
+        'tensor': 'ToTensorOptional',
+        'type': 'ToDtypeOptional',
+        'str': 'ToStringOptional',
+        'tuple[int]': 'ToValueTupleOptional',
+        'tuple[float]': 'ToValueTupleOptional',
+        'tuple[bool]': 'ToValueTupleOptional',
+        'tuple[tensor]': 'ToValueTupleOptional',
+    }
+    if optional:
+        if dtype in optional_type_convert:
+            return optional_type_convert[dtype]
+        raise TypeError(f"""Unsupported convert optional type {dtype} for args.""")
+    if dtype in native_type_convert:
+        return native_type_convert[dtype]
+    raise TypeError(f"""Unsupported convert type {dtype} for args.""")
+
+
 def tuple_input_to_cpp_type(dtype: str):
     """
     dtype convert
@@ -154,6 +193,8 @@ def get_input_dtype(dtype: str, optional):
         'float': 'FP32ImmPtr',
         'bool': 'BoolImmPtr',
         'number': 'ScalarPtr',
+        'str': 'StringImmPtr',
+        'tensor': 'TensorPtr',
         'tuple[int]': kValueTuplePtr,
         'tuple[float]': kValueTuplePtr,
         'tuple[bool]': kValueTuplePtr,
@@ -162,9 +203,6 @@ def get_input_dtype(dtype: str, optional):
         'list[float]': kValueTuplePtr,
         'list[bool]': kValueTuplePtr,
         'list[tensor]': kValueTuplePtr,
-        'tensor': 'TensorPtr',
-        'str': 'StringImmPtr',
-        'type': 'TypePtr',
     }
     kValueTuplePtrOptional = 'std::optional<ValueTuplePtr>'
     optional_type_convert = {
@@ -172,9 +210,8 @@ def get_input_dtype(dtype: str, optional):
         'float': 'std::optional<FP32ImmPtr>',
         'bool': 'std::optional<BoolImmPtr>',
         'number': 'std::optional<ScalarPtr>',
-        'tensor': 'std::optional<TensorPtr>',
         'str': 'std::optional<StringImmPtr>',
-        'type': 'std::optional<TypePtr>',
+        'tensor': 'std::optional<TensorPtr>',
         'tuple[int]': kValueTuplePtrOptional,
         'tuple[float]': kValueTuplePtrOptional,
         'tuple[bool]': kValueTuplePtrOptional,
@@ -244,8 +281,11 @@ def convert_python_func_name_to_c(func_name: str) -> str:
     return ''.join(word.capitalize() for word in func_name.split('_'))
 
 
-def get_const_number_convert(arg_name, arg_type):
-    cpp_type = number_input_to_cpp_type(arg_type)
+def get_const_number_convert(arg_name, op_arg):
+    cpp_type = number_input_to_cpp_type(op_arg.arg_dtype)
+    print(arg_name, op_arg.is_type_id)
+    if op_arg.is_type_id:
+        return f"TypeId {arg_name}_imm = static_cast<TypeId>(GetValue<{cpp_type}>({arg_name}));\n"
     return f"auto {arg_name}_imm = GetValue<{cpp_type}>({arg_name});\n"
 
 
@@ -282,15 +322,17 @@ def convert_types(inputs):
             if  data_type == 'tensor':
                 logging.info("Not support tuple[tensor] input.")
             elif data_type == 'int':
-                inputs_dtypes[i] = 'transform::aclIntArray *'
+                inputs_dtypes[i] = 'std::vector<int64_t>'
             elif data_type == 'float':
-                inputs_dtypes[i] = 'transform::aclFloatArray *'
+                inputs_dtypes[i] = 'std::vector<float>'
             elif data_type == 'bool':
-                inputs_dtypes[i] = 'transform::aclBoolArray *'
+                inputs_dtypes[i] = 'std::vector<uint8_t>'
             else:
                 logging.warning("Not support tuple[%s]] input.", data_type)
-        if inputs_dtypes[i] == 'Number':
-            inputs_dtypes[i] = 'transform::aclScalar *'
+        if inputs_dtypes[i] == 'number':
+            inputs_dtypes[i] = 'ScalarPtr'
+        if inputs_dtypes[i] == 'int':
+            inputs_dtypes[i] = 'int64_t'
     return inputs_dtypes, flag
 
 

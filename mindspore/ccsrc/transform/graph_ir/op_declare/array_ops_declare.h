@@ -17,14 +17,14 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_ARRAY_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_ARRAY_OPS_DECLARE_H_
 
-#include "inc/ops/array_ops.h"
-#include "inc/ops/selection_ops.h"
+#include "op_proto/inc/array_ops.h"
+#include "op_proto/inc/selection_ops.h"
 #include "transform/graph_ir/custom_op_proto/cust_array_ops.h"
 #include "transform/graph_ir/custom_op_proto/cust_other_ops.h"
-#include "inc/ops/transformation_ops.h"
+#include "op_proto/inc/transformation_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
-#include "inc/ops/data_flow_ops.h"
+#include "op_proto/inc/data_flow_ops.h"
 
 DECLARE_OP_ADAPTER(Shape)
 DECLARE_OP_USE_OUTPUT(Shape)
@@ -109,9 +109,9 @@ DECLARE_OP_USE_OUTPUT(QueueData)
 DECLARE_OP_ADAPTER(Size)
 DECLARE_OP_USE_OUTPUT(Size)
 
-DECLARE_CUST_OP_ADAPTER(Meshgrid)
-DECLARE_CUST_OP_USE_DYN_INPUT(Meshgrid)
-DECLARE_CUST_OP_USE_DYN_OUTPUT(Meshgrid)
+DECLARE_OP_ADAPTER(Meshgrid)
+DECLARE_OP_USE_DYN_INPUT(Meshgrid)
+DECLARE_OP_USE_DYN_OUTPUT(Meshgrid)
 
 DECLARE_CUST_OP_ADAPTER(SliceGrad)
 DECLARE_CUST_OP_USE_OUTPUT(SliceGrad)
@@ -169,4 +169,13 @@ DECLARE_OP_USE_OUTPUT(NonZero)
 
 DECLARE_OP_ADAPTER(OutfeedEnqueueOpV2)
 DECLARE_OP_USE_DYN_INPUT(OutfeedEnqueueOpV2)
+
+DECLARE_CUST_OP_ADAPTER(Coalesce)
+DECLARE_CUST_OP_USE_OUTPUT(Coalesce)
+
+DECLARE_CUST_OP_ADAPTER(Padding)
+DECLARE_CUST_OP_USE_OUTPUT(Padding)
+
+DECLARE_OP_ADAPTER(MatrixBandPart)
+DECLARE_OP_USE_OUTPUT(MatrixBandPart)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_ARRAY_OPS_DECLARE_H_

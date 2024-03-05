@@ -15,6 +15,7 @@
  */
 #include "unpack.h"
 #include "utils/kernel_util.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 namespace {
 const char *kUnpack = "Unpack";
@@ -205,5 +206,5 @@ uint32_t UnpackCpuKernel::Compute(CpuKernelContext &ctx) {
   }
 }
 
-REGISTER_CPU_KERNEL(kUnpack, UnpackCpuKernel);
+REGISTER_MS_CPU_KERNEL(kUnpack, UnpackCpuKernel);
 }  // namespace aicpu

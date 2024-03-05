@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def resize_nearest_neighbor_forward_func(x, size, align_corners):
-    return ops.auto_generate.resize_nearest_neighbor(x, size, align_corners)
+    return ops.ResizeNearestNeighbor(size, align_corners)(x)
 
 
 @test_utils.run_with_cell
@@ -32,9 +32,9 @@ def resize_nearest_neighbor_backward_func(x, size, align_corners):
 
 
 def resize_nearest_neighbor_dyn_shape_func(x, size, align_corners):
-    return ops.auto_generate.resize_nearest_neighbor(x, size, align_corners)
+    return ops.ResizeNearestNeighbor(size, align_corners)(x)
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -56,7 +56,7 @@ def test_resize_nearest_neighbor_op_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -78,7 +78,7 @@ def test_resize_nearest_neighbor_op_backward(context_mode, data_type):
     np.testing.assert_allclose(grads.asnumpy(), expect_out, rtol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

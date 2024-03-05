@@ -14,7 +14,7 @@
 # ============================================================================
 import pytest
 import numpy as np
-import test_utils
+from tests.st.utils import test_utils
 import mindspore as ms
 from mindspore import Tensor, context
 from mindspore import ops
@@ -22,16 +22,16 @@ from mindspore import ops
 
 @test_utils.run_with_cell
 def reciprocal_grad_func(y, dy):
-    return ops.auto_generate.reciprocal_grad(y, dy)
+    return ops.auto_generate.ReciprocalGrad()(y, dy)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_reciprocal_grad(mode):
     """
     Feature: reciprocal_grad ops.
@@ -46,13 +46,13 @@ def test_reciprocal_grad(mode):
     np.testing.assert_array_almost_equal(output.asnumpy(), expect_output, decimal=4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_reciprocal_grad_vmap(mode):
     """
     Feature: test vmap function.
@@ -68,13 +68,13 @@ def test_reciprocal_grad_vmap(mode):
     np.testing.assert_equal(output.asnumpy(), expect_out.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-# @pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_reciprocal_grad_dynamic(mode):
     """
     Feature: reciprocal_grad ops.
@@ -84,7 +84,7 @@ def test_reciprocal_grad_dynamic(mode):
     context.set_context(mode=mode)
     y_dyn = ms.Tensor(shape=None, dtype=ms.float32)
     dy_dyn = ms.Tensor(shape=None, dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(ops.auto_generate.reciprocal_grad)
+    test_cell = test_utils.to_cell_obj(ops.auto_generate.ReciprocalGrad())
     test_cell.set_inputs(y_dyn, dy_dyn)
     y1 = Tensor(np.array([1., 0.5, 0.25]).astype(np.float32))
     dy1 = Tensor(np.array([1., 1., 1.]).astype(np.float32))

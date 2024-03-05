@@ -18,7 +18,7 @@
 #include <random>
 #include <vector>
 #include <securec.h>
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -417,5 +417,5 @@ uint32_t SDBBExt2CpuKernel::SDBBExt2Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kSDBBExt2, SDBBExt2CpuKernel);
+REGISTER_MS_CPU_KERNEL(kSDBBExt2, SDBBExt2CpuKernel);
 }  // namespace aicpu

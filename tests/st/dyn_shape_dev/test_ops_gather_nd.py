@@ -17,12 +17,12 @@ import pytest
 import numpy as np
 import mindspore as ms
 from mindspore import ops, Tensor
-import test_utils
+from tests.st.utils import test_utils
 
 
 @test_utils.run_with_cell
 def gather_nd_forward_func(input_x, indices):
-    return ops.auto_generate.gather_nd(input_x, indices)
+    return ops.gather_nd(input_x, indices)
 
 
 @test_utils.run_with_cell
@@ -49,7 +49,7 @@ def test_gather_nd_forward(mode):
     assert np.allclose(output.asnumpy(), expect, rtol=0.001)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_arm_ascend_training

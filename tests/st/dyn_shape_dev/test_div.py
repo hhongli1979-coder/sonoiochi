@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def div_forward_func(x1, x2):
-    return ops.auto_generate.div_(x1, x2)
+    return ops.Div()(x1, x2)
 
 
 @test_utils.run_with_cell
@@ -33,7 +33,7 @@ def div_backward_func(x1, x2):
 
 @test_utils.run_with_cell
 def div_dyn_shape_func(x1, x2):
-    return ops.auto_generate.div_(x1, x2)
+    return ops.Div()(x1, x2)
 
 
 @test_utils.run_with_cell
@@ -51,7 +51,7 @@ def div_infer_value1():
     return div_forward_func(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -76,7 +76,7 @@ def test_div_infer_value(mode):
     assert np.allclose(out2.asnumpy(), expect2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -156,7 +156,7 @@ def test_div_backward(mode):
     assert np.allclose(out[1].asnumpy(), expect_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -178,7 +178,7 @@ def test_div_vmap(mode):
     assert np.allclose(out.asnumpy(), expect.asnumpy())
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -211,7 +211,7 @@ def test_div_dynamic(context_mode):
     assert np.allclose(out1_1.asnumpy(), expect_1, rtol=1e-4, atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

@@ -23,7 +23,7 @@
 #include <map>
 #include <vector>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -139,5 +139,5 @@ uint32_t CoalesceCpuKernel::ComputeKernel(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kCoalesce, CoalesceCpuKernel);
+REGISTER_MS_CPU_KERNEL(kCoalesce, CoalesceCpuKernel);
 }  // namespace aicpu

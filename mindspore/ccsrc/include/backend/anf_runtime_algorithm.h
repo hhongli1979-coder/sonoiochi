@@ -221,10 +221,6 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static KernelGraphPtr FetchKernelGraph(const AnfNode *node);
   static AnfNodePtr FetchFrontNodeByBackendNode(const AnfNodePtr &backend_node, const KernelGraph &graph);
   static void InsertMakeTupleForOutput(const NotNull<KernelGraphPtr> &root_graph);
-  // Save inputs/outputs/workspace address in kernel_mod.
-  static void CacheAddrForGraph(const KernelGraphPtr &kernel_graph);
-  static void CacheAddrForKernel(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
-  static void CacheAddrForAtomicClean(const AnfNodePtr &node, kernel::KernelMod *kernel_mod);
 
   static void UpdateGraphValidRefPair(const KernelGraphPtr &graph);
   static bool IsDynamicShapeSkipExecute(bool skip_mode, const ShapeVector &axes_shape);
@@ -236,6 +232,9 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static void UpdateOutputAddrSize(device::KernelInfo const *kernel_info, const CNodePtr &kernel);
   static bool IsShapesDynamic(const std::vector<ShapeVector> &shapes);
 
+  // Check whether the kernel has input node which is a computed depend kernel.
+  static bool HasComputedDependInputNode(const CNodePtr &kernel);
+
   static void AddOutInRefToGraph(const KernelGraphPtr &graph);
   static bool HasOriginFormat(const AnfNodePtr &anf_node);
   static std::string GetOriginFormat(const AnfNodePtr &anf_node);
@@ -243,7 +242,7 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
   static bool NodeValueIsFuncGraph(const AnfNodePtr &node);
 
   // Whether the kernel is not supported by other device and need be backed off on the CPU device.
-  static bool IsEnableKernelSelectBackoff(const KernelGraphPtr &graph);
+  static bool IsNodeSupportKernelSelectBackoff(const AnfNodePtr &node, const KernelGraphPtr &graph);
   static bool IsKernelSelectBackoffOp(const AnfNodePtr &node);
   static void SetKernelSelectBackoffInfo(const CNodePtr &node,
                                          const std::pair<std::string, ExceptionType> &failure_info);
@@ -280,14 +279,20 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
 
   // Check whether the input scalar need converted to tensor.
   static bool IsScalarConvertToTensor(const AnfNodePtr &input_node, const CNodePtr &node);
-  static tensor::TensorPtr CreateMapTensor(const DeviceAddressPtr &output_device_address);
-  static tensor::TensorPtr CreateMapTensor(const AnfNodePtr &output_node, size_t output_index);
   // Check all elements of a ndoe's output(tuple/list type) are scalar.
   static bool IsSequenceOutputOfScalar(const AnfNodePtr &node);
 
+  // The tensor related interfaces.
+  static tensor::TensorPtr CreateMapTensor(const DeviceAddressPtr &output_device_address);
+  static tensor::TensorPtr CreateMapTensor(const AnfNodePtr &output_node, size_t output_index);
+  static tensor::TensorPtr SequenceToTensor(const ValuePtr &value);
+  static void FlattenDynamicInputArg(const BaseRef &arg, const AnfNodePtr &node,
+                                     std::vector<tensor::TensorPtr> *flatten_tensors);
+  static void FlattenInputArg(const BaseRef &arg, const AnfNodePtr &node,
+                              std::vector<tensor::TensorPtr> *flatten_tensors);
+
   // Used to check whether an AnfNode is a Summary Node.
   static bool IsSummaryNode(const AnfNodePtr &node);
-  static tensor::TensorPtr SequenceToTensor(const ValuePtr &value);
   static void UpdateValueNodeShape(const AnfNodePtr &node);
   static bool HasSelectKernelBuildInfo(const AnfNodePtr &node);
   static bool NeedEraseCache(const PrimitivePtr &prim);
@@ -301,6 +306,9 @@ class BACKEND_EXPORT AnfRuntimeAlgorithm {
     kernel_graph->AddValueNodeToGraph(value_node);
     return value_node;
   }
+  // create type id value node and add it to graph
+  static ValueNodePtr CreateTypeIdValueNodeToKernelGraph(const FuncGraphPtr &func_graph, TypeId data_type);
+  static ValueNodePtr CreateTypeIdValueNodeToFuncGraph(const FuncGraphPtr &func_graph, TypeId data_type);
 };
 }  // namespace session
 

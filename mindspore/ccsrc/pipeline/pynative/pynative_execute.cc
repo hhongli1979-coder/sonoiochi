@@ -26,6 +26,7 @@
 #include "pipeline/jit/ps/pass.h"
 #include "runtime/pynative/op_executor.h"
 #include "runtime/pynative/op_compiler.h"
+#include "runtime/pynative/op_runner.h"
 #include "include/common/profiler.h"
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "ir/cell.h"
@@ -36,6 +37,8 @@
 #include "backend/operator/ops_backend_infer_function.h"
 #include "include/common/utils/python_fallback_running.h"
 #include "kernel/kernel_mod_cache.h"
+#include "runtime/pipeline/pipeline.h"
+#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore::pynative {
 std::shared_ptr<PyNativeExecutor> PyNativeExecutor::executor_ = nullptr;
@@ -88,6 +91,7 @@ void SetCallbackForInputTensor(const FrontendOpRunInfoPtr &op_run_info) {
 }  // namespace
 
 void PyNativeExecutor::StoreAsyncStatus(const FrontendOpRunInfoPtr &op_run_info) const {
+  // Pure function running or cell not set mix precision
   op_run_info->async_status.disable_mix_precision =
     (forward_executor()->IsFirstCell() || forward_executor()->CellNotSetMixedPrecision(op_run_info));
   op_run_info->async_status.is_jit_compiling = forward_executor()->is_jit_compiling();
@@ -107,7 +111,6 @@ py::object PyNativeExecutor::RunOpStub(const py::args &args) const {
   if (!forward_executor()->EnablePipeline(op_name)) {
     // Wait for async task finish
     forward_executor()->WaitForwardTask();
-    PyNativeAlgo::Common::StubNodeToValue(op_run_info);
     // RunOp sync
     PyNativeExecutorTry(forward_executor()->RunOpS, op_run_info);
     return PyNativeAlgo::DataConvert::ValueToPyObj(op_run_info->real_out);
@@ -289,7 +292,7 @@ bool PyNativeExecutor::IsFirstCell() const { return forward_executor()->IsFirstC
 
 void PyNativeExecutor::WorkerJoin() {
   GilReleaseWithCheck release_gil;
-  forward_executor_->WorkerJoin();
+  runtime::Pipeline::Get().frontend_stage()->WorkerJoin();
 }
 
 void PyNativeExecutor::SetJitCompileStatus(bool is_compiling, const std::string &phase) const {
@@ -305,8 +308,8 @@ void PyNativeExecutor::SetDynamicInput(const py::object &obj, const py::args &ar
 }
 
 py::object PyNativeExecutor::GetDynamicInput(const py::object &actual_input) const {
-  MS_LOG(DEBUG) << "Get dynamic shape for jit";
   if (grad_executor()->dynamic_shape()->enable_unknown_shape()) {
+    MS_LOG(DEBUG) << "Get dynamic shape for jit";
     return grad_executor()->dynamic_shape()->GetDynamicInput(actual_input);
   }
   return actual_input;
@@ -340,6 +343,7 @@ void PyNativeExecutor::ChildAfterFork() {
     MS_LOG(DEBUG) << "Reinitialize grad_executor_.";
     grad_executor_->ChildAfterFork();
   }
+  runtime::OpRunner::ChildAfterFork();
   MS_LOG(DEBUG) << "PyNativeExecutor reinitialize after fork done.";
 }
 

@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def nonzero_forward_func(x):
-    return ops.auto_generate.non_zero(x)
+    return ops.NonZero()(x)
 
 
 @test_utils.run_with_cell
@@ -31,14 +31,14 @@ def nonzero_backward_func(x):
     return ops.grad(nonzero_forward_func, 0)(x)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_nonzero_op_forward(context_mode, data_type):
     """
     Feature: Ops.
@@ -52,14 +52,14 @@ def test_nonzero_op_forward(context_mode, data_type):
     np.testing.assert_array_equal(out.asnumpy(), expect_out)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_nonzero_op_backward(context_mode, data_type):
     """
     Feature: Auto grad.

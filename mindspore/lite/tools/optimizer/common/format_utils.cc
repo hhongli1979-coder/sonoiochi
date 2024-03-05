@@ -25,10 +25,8 @@
 #include "ops/nn_op_name.h"
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/adam.h"
-#include "ops/addn.h"
 #include "ops/apply_momentum.h"
 #include "ops/batch_to_space.h"
-#include "ops/cast.h"
 #include "ops/crop.h"
 #include "ops/depth_to_space.h"
 #include "ops/fused_batch_norm.h"
@@ -63,7 +61,6 @@
 #include "ops/space_to_batch.h"
 #include "ops/space_to_batch_nd.h"
 #include "ops/space_to_depth.h"
-#include "ops/strided_slice.h"
 #include "ops/deformable_conv2d.h"
 #include "ops/roi_align.h"
 #include "tools/lite_exporter/fetch_content.h"
@@ -374,7 +371,7 @@ int ConvertAbstractFormatShape(const AbstractBasePtr &abstract, FormatTransNodeT
   }
   auto shape_value = abstract->BuildValue();
   if (!shape_value->isa<tensor::Tensor>()) {
-    MS_LOG(WARNING) << "abstract must be a tensor, but got: " << shape_value->ToString() << ".";
+    MS_LOG(INFO) << "abstract must be a tensor, but got: " << shape_value->ToString() << ".";
     return RET_ERROR;
   }
   auto input_tensor = shape_value->cast<tensor::TensorPtr>();

@@ -22,10 +22,12 @@
 #include <functional>
 #include <string>
 #include <utility>
+#include <unordered_map>
 #include "acl/acl_base.h"
 #include "acl/acl.h"
 #include "transform/acl_ir/op_api_convert.h"
 #include "transform/acl_ir/op_api_cache.h"
+#include "transform/acl_ir/op_api_util.h"
 #include "transform/acl_ir/acl_allocator.h"
 
 namespace mindspore {
@@ -109,6 +111,9 @@ auto call(Function f, Tuple t) {
 
 // Get output shape from acl tensor.
 ShapeVector UpdateOutputShape(const aclTensor *tensor);
+void LoadOpApiLib();
+void AclnnInit();
+void AclnnFinalize();
 
 template <typename T>
 class ReleaseCall {
@@ -130,9 +135,32 @@ class ReleaseCall {
   T converted_params_;
 };
 
+class ApiCachePool {
+ public:
+  ApiCachePool() = default;
+  ~ApiCachePool() = default;
+
+  const char *get(const std::string &str) {
+    auto it = pool_.find(str);
+    if (it != pool_.end()) {
+      return it->second.c_str();
+    }
+    auto [map_iter, inserted] = pool_.emplace(str, str);
+    if (!inserted) {
+      MS_LOG(EXCEPTION) << "Failed to cache api.";
+    }
+    return map_iter->second.c_str();
+  }
+
+ private:
+  std::unordered_map<std::string, std::string> pool_;
+};
+
 // For normal generate executor.
 #define GEN_EXECUTOR(aclnn_api, ...)                                                                              \
-  [](const char *api_name, const std::string &workspace_api_name, const auto &... args) -> auto {                 \
+  [](const std::string &api_str, const std::string &workspace_api_name, const auto &... args) -> auto {           \
+    static transform::ApiCachePool api_cache_pool;                                                                \
+    const char *api_name = api_cache_pool.get(api_str);                                                           \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
       MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
@@ -160,7 +188,7 @@ class ReleaseCall {
     release_func = std::function<void()>(releas_call);                                                            \
     return std::make_tuple(workspace_size, executor, release_func);                                               \
   }                                                                                                               \
-  (aclnn_api.c_str(), aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
+  (aclnn_api, aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
 // For custom generate executor.
 #define GEN_EXECUTOR_CUST(aclnn_api, ...)                                                                         \
@@ -193,6 +221,42 @@ class ReleaseCall {
                            transform::OpApiParams<decltype(converted_params)>(std::move(converted_params)));      \
   }                                                                                                               \
   (aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
+
+// For speed up generate executor.
+#define GEN_EXECUTOR_BOOST(aclnn_api, hash_id, ...)                                                               \
+  [](const std::string &api_str, const std::string &workspace_api_name, uint64_t hash_id,                         \
+     const auto &... args) -> auto {                                                                              \
+    static transform::ApiCachePool api_cache_pool;                                                                \
+    const char *api_name = api_cache_pool.get(api_str);                                                           \
+    static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
+    if (get_workspace_size_func_ptr == nullptr) {                                                                 \
+      MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
+    }                                                                                                             \
+    uint64_t workspace_size = 0;                                                                                  \
+    transform::aclOpExecutor *executor = nullptr;                                                                 \
+    std::function<void()> release_func = nullptr;                                                                 \
+    uint64_t *workspace_size_addr = &workspace_size;                                                              \
+    transform::aclOpExecutor **executor_addr = &executor;                                                         \
+    uint64_t new_hash_id = hash_id;                                                                               \
+    if (HitCacheSingle(api_name, executor_addr, workspace_size_addr, &new_hash_id, args...)) {                    \
+      return std::make_tuple(workspace_size, executor, release_func, new_hash_id, true);                          \
+    }                                                                                                             \
+    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
+    if (init_mem_func) {                                                                                          \
+      init_mem_func(nullptr, false);                                                                              \
+    }                                                                                                             \
+    auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
+    static auto get_workspace_size_func =                                                                         \
+      transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
+    auto workspace_status = transform::call(get_workspace_size_func, converted_params);                           \
+    if (workspace_status != 0) {                                                                                  \
+      MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
+    }                                                                                                             \
+    auto releas_call = transform::ReleaseCall(std::move(converted_params));                                       \
+    release_func = std::function<void()>(releas_call);                                                            \
+    return std::make_tuple(workspace_size, executor, release_func, new_hash_id, false);                           \
+  }                                                                                                               \
+  (aclnn_api, aclnn_api + "GetWorkspaceSize", hash_id, __VA_ARGS__)
 
 // Async run op.
 #define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func)  \

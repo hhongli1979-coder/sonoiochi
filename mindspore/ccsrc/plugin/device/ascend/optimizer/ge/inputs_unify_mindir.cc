@@ -20,6 +20,7 @@
 #include <memory>
 #include "mindspore/core/ops/arithmetic_ops.h"
 #include "mindspore/core/ops/nn_ops.h"
+#include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/transform/graph_ir/utils.h"
 
@@ -128,7 +129,7 @@ ValueNodePtr InputsUnifyMindIR::CreateValueTensor(const FuncGraphPtr &func_graph
     tensor = ScalarToTensor(value->cast<ScalarPtr>());
   } else if (value->isa<ValueSequence>()) {
     tensor = SequenceToTensor(value->cast<ValueSequencePtr>());
-  } else if (value->isa<tensor::Tensor>() || value->isa<StringImm>()) {
+  } else if (value->isa<tensor::Tensor>() || value->isa<StringImm>() || value->isa<None>()) {
     return node->cast<ValueNodePtr>();
   } else {
     MS_LOG(WARNING) << "Value is unsupported type. Value: " << value->ToString();
@@ -144,35 +145,31 @@ ValueNodePtr InputsUnifyMindIR::CreateValueTensor(const FuncGraphPtr &func_graph
 CNodePtr InputsUnifyMindIR::CreateScalarToTensor(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
   auto prim = NewValueNode(std::make_shared<Primitive>(kScalarToTensorOpName));
   MS_EXCEPTION_IF_NULL(prim);
-  AnfNodePtrList inputs = {prim, node};
+  auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
+  auto type_id_value_node = AnfAlgo::CreateTypeIdValueNodeToFuncGraph(func_graph, data_type);
+  AnfNodePtrList inputs = {prim, node, type_id_value_node};
   CNodePtr scalar_to_tensor = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(scalar_to_tensor);
-
-  // attr dtype
-  auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-  common::AnfAlgo::SetNodeAttr(kAttrDType, TypeIdToType(data_type), scalar_to_tensor);
-
+  auto primitive = GetCNodePrimitive(scalar_to_tensor);
+  MS_EXCEPTION_IF_NULL(primitive);
   // set abstract
-  auto abs = abstract::MakeAbstract(std::make_shared<abstract::Shape>(ShapeVector{1}), TypeIdToType(data_type));
+  auto abs = InferAbstract(primitive, {node, type_id_value_node});
   MS_EXCEPTION_IF_NULL(abs);
   MS_LOG(DEBUG) << "Abstract for ScalarToTensor op is " << abs->ToString();
   scalar_to_tensor->set_abstract(abs);
-
   return scalar_to_tensor;
 }
 
 CNodePtr InputsUnifyMindIR::CreateTupleToTensor(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
   auto prim = std::make_shared<Primitive>(kTupleToTensorOpName);
   MS_EXCEPTION_IF_NULL(prim);
-  AnfNodePtrList inputs = {NewValueNode(prim), node};
+  auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
+  auto type_id_value_node = AnfAlgo::CreateTypeIdValueNodeToFuncGraph(func_graph, data_type);
+  AnfNodePtrList inputs = {NewValueNode(prim), node, type_id_value_node};
   CNodePtr tuple_to_tensor = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(tuple_to_tensor);
-  // attr dtype
-  auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
-  common::AnfAlgo::SetNodeAttr(kAttrDType, TypeIdToType(data_type), tuple_to_tensor);
-
   // set abstract
-  auto abs = InferAbstract(prim, {node});
+  auto abs = InferAbstract(prim, {node, type_id_value_node});
   MS_EXCEPTION_IF_NULL(abs);
   MS_LOG(DEBUG) << "Abstract for TupleToTensor op is " << abs->ToString();
   tuple_to_tensor->set_abstract(abs);
@@ -196,7 +193,7 @@ AnfNodePtr InputsUnifyMindIR::CreateCastNode(const FuncGraphPtr &func_graph, con
 
   auto prim = std::make_shared<Primitive>(kCastOpName);
   MS_EXCEPTION_IF_NULL(prim);
-  auto dst_type_value = NewValueNode(data_type);
+  auto dst_type_value = NewValueNode(static_cast<int64_t>(data_type->type_id()));
   MS_EXCEPTION_IF_NULL(dst_type_value);
   dst_type_value->set_abstract(data_type->ToAbstract());
   AnfNodePtrList inputs = {NewValueNode(prim), node, dst_type_value};

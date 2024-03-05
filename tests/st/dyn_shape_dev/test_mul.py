@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,7 +23,7 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def mul_forward_func(x, y):
-    return ops.auto_generate.mul(x, y)
+    return ops.mul(x, y)
 
 
 @test_utils.run_with_cell
@@ -40,24 +40,24 @@ def mul_vmap_func(x, y):
 def mul_infervalue_func1():
     x = ms.Tensor(np.array([1, 2, 4]).astype(np.float32))
     y = ms.Tensor(np.array([2, 4, 3]).astype(np.float32))
-    return ops.auto_generate.mul(x, y)
+    return ops.mul(x, y)
 
 
 @test_utils.run_with_cell
 def mul_infervalue_func2():
     x = ms.Tensor(np.array([1, 2, 4]).astype(np.float32))
     y = ms.Tensor(np.array([3]).astype(np.float32))
-    return ops.auto_generate.mul(x, y)
+    return ops.mul(x, y)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_mul_op_forward(context_mode, data_type):
     """
     Feature: Ops.
@@ -72,14 +72,14 @@ def test_mul_op_forward(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_mul_op_backward(context_mode, data_type):
     """
     Feature: Auto grad.
@@ -95,14 +95,14 @@ def test_mul_op_backward(context_mode, data_type):
     np.testing.assert_allclose(grads[1].asnumpy(), expect_out[1], rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
 @pytest.mark.parametrize("data_type", [np.float32])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_mul_op_vmap(context_mode, data_type):
     """
     Feature: test vmap function.
@@ -117,13 +117,13 @@ def test_mul_op_vmap(context_mode, data_type):
     np.testing.assert_allclose(out.asnumpy(), expect_out, rtol=1e-3)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_mul_op_infervalue(context_mode):
     """
     Feature: Ops.
@@ -139,13 +139,13 @@ def test_mul_op_infervalue(context_mode):
     np.testing.assert_array_equal(out_2.asnumpy(), expect_out_2)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_mul_op_dynamic_shape(context_mode):
     """
     Feature: mul ops.
@@ -155,7 +155,7 @@ def test_mul_op_dynamic_shape(context_mode):
     ms.context.set_context(mode=context_mode)
     x_dyn = ms.Tensor(shape=[None], dtype=ms.float32)
     y_dyn = ms.Tensor(shape=[None], dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(ops.auto_generate.mul)
+    test_cell = test_utils.to_cell_obj(ops.mul)
     test_cell.set_inputs(x_dyn, y_dyn)
     x = ms.Tensor(np.array([1, 2, 4]).astype(np.float32))
     y = ms.Tensor(np.array([2, 4, 3]).astype(np.float32))
@@ -175,7 +175,7 @@ def test_mul_op_dynamic_shape(context_mode):
 @pytest.mark.platform_x86_gpu_training
 # @pytest.mark.platform_arm_ascend_training 动态rank ge存在缺陷
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_mul_op_dynamic_rank(context_mode):
     """
     Feature: mul ops.
@@ -185,7 +185,7 @@ def test_mul_op_dynamic_rank(context_mode):
     ms.context.set_context(mode=context_mode)
     x_dyn = ms.Tensor(shape=None, dtype=ms.float32)
     y_dyn = ms.Tensor(shape=None, dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(ops.auto_generate.mul)
+    test_cell = test_utils.to_cell_obj(ops.mul)
     test_cell.set_inputs(x_dyn, y_dyn)
     x = ms.Tensor(np.array([1, 2, 4]).astype(np.float32))
     y = ms.Tensor(np.array([2, 4, 3]).astype(np.float32))
@@ -265,3 +265,21 @@ def test_mul_op_dynamic_backward_rank(context_mode):
     expect_out_2 = np.array([[3., 6., 5., 7.], [2., 3., 8., 11.]]).astype(np.float32)
     np.testing.assert_allclose(grads_2[0].asnumpy(), expect_out_2[0], rtol=1e-3)
     np.testing.assert_allclose(grads_2[1].asnumpy(), expect_out_2[1], rtol=1e-3)
+
+
+@pytest.mark.level1
+@pytest.mark.env_onecard
+@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
+@pytest.mark.parametrize("data_type", [np.bool])
+@test_utils.run_test_with_On
+def test_mul_op_check_dtype(context_mode, data_type):
+    """
+    Feature: Ops.
+    Description: test op mul forward.
+    Expectation: expect correct result.
+    """
+    ms.context.set_context(mode=context_mode)
+    x = ms.Tensor(np.array([1, 2, 4]).astype(data_type))
+    y = ms.Tensor(np.array([2, 4, 3]).astype(data_type))
+    with pytest.raises(TypeError):
+        _ = mul_forward_func(x, y)

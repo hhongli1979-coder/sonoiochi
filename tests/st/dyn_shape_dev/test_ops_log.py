@@ -14,7 +14,7 @@
 # ============================================================================
 import pytest
 import numpy as np
-import test_utils
+from tests.st.utils import test_utils
 import mindspore.nn as nn
 from mindspore import Tensor, context
 from mindspore.common import dtype as mstype
@@ -61,7 +61,7 @@ def op_log_backward_testcase():
     assert np.allclose(output.asnumpy(), expect, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 def test_op_log_cpu():
@@ -93,7 +93,7 @@ def test_op_log_gpu():
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_op_log_ascend():
     """
     Feature: Log ascend kernel

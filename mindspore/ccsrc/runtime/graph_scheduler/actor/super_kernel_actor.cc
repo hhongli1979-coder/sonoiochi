@@ -72,6 +72,10 @@ void SuperKernelActor::Init() {
       auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
       MS_EXCEPTION_IF_NULL(device_address);
       if (device_address->is_ptr_persisted() || graph_->is_dynamic_shape()) {
+        MS_LOG(DEBUG) << "Actor:" << GetAID() << " skip alloc memory for device address:" << device_address
+                      << " is persist:" << device_address->is_ptr_persisted()
+                      << " is dynamic shape:" << graph_->is_dynamic_shape()
+                      << " output node:" << output_node->DebugString();
         continue;
       }
       // Free the ptr in device address of output node.
@@ -215,8 +219,11 @@ void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context),
                                                   "Invalid device context for super kernel actor:" + GetAID().Name());
   }
-  sort(memory_alloc_list_.begin(), memory_alloc_list_.end(),
-       [](const DeviceTensor *a, const DeviceTensor *b) { return a->GetSize() > b->GetSize(); });
+  sort(memory_alloc_list_.begin(), memory_alloc_list_.end(), [](const DeviceTensor *a, const DeviceTensor *b) {
+    MS_EXCEPTION_IF_NULL(a);
+    MS_EXCEPTION_IF_NULL(b);
+    return a->GetSize() > b->GetSize();
+  });
   if (ActorDispatcher::is_memory_allocation_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateMemory, &memory_alloc_list_,
                               device_contexts_[0], context, GetAID());
@@ -229,6 +236,7 @@ void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
 
 void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(graph_);
   {
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
     if (!CopyInputData(context, graph_)) {
@@ -246,7 +254,6 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
                                                     "Invalid device context for super kernel actor:" + GetAID().Name());
     }
     MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
-    MS_EXCEPTION_IF_NULL(graph_);
     if (!IsSkippedLaunch(nullptr, graph_)) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kGraphLaunch, GetAID().Name());
       auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
@@ -386,21 +393,22 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
       }
       continue;
     }
-    if (type_ != KernelTransformType::kSuperKernelActor || node_device_tensor->GetSize() == 0) {
+    MS_EXCEPTION_IF_NULL(input_nodes[i]);
+    const auto &node_device_kernel_tensor = node_device_tensor->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(input_device_tensor);
+    const auto &input_kernel_tensor = input_device_tensor->kernel_tensor();
+    MS_EXCEPTION_IF_NULL(node_device_kernel_tensor);
+    MS_EXCEPTION_IF_NULL(input_kernel_tensor);
+    if (type_ != KernelTransformType::kSuperKernelActor || input_nodes[i]->cast<ParameterPtr>()->has_dynamic_shape()) {
       // For dynamic shape in sub graph sink and any type parameter, the input size should be updated.
       node_device_tensor->SetSize(input_device_tensor->GetSize());
+      // Update Shape.
+      node_device_kernel_tensor->SetShape(input_kernel_tensor->GetShape()->Clone());
     }
     node_device_tensor->set_user_data(input_device_tensor->user_data());
     node_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
-    // Update Shape.
-    const auto &node_device_kernel_tensor = node_device_tensor->kernel_tensor();
-    const auto &input_kernel_tensor = input_device_tensor->kernel_tensor();
-
-    MS_EXCEPTION_IF_NULL(node_device_kernel_tensor);
-    MS_EXCEPTION_IF_NULL(input_kernel_tensor);
-    node_device_kernel_tensor->SetShape(input_kernel_tensor->GetShape()->Clone());
-    if (type_ != KernelTransformType::kSuperKernelActor && input_kernel_tensor->GetValueTrack() != nullptr) {
-      node_device_kernel_tensor->set_value(input_kernel_tensor->GetValueTrack());
+    if (type_ != KernelTransformType::kSuperKernelActor) {
+      node_device_kernel_tensor->SetValue(input_kernel_tensor->GetValueTrack());
     }
 
     // Copy.
@@ -442,6 +450,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
 
 void SuperKernelActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_EXCEPTION_IF_NULL(graph_);
 
   if (device_contexts_.empty() || device_contexts_[0] == nullptr ||
       device_contexts_[0]->device_res_manager_ == nullptr) {

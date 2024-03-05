@@ -15,7 +15,7 @@
 
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 import mindspore as ms
@@ -23,26 +23,25 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def layer_norm_grad_forward_func(x, dy, variance, mean, gamma):
-    return ops.auto_generate.layer_norm_grad(x,
-                                             dy,
-                                             variance,
-                                             mean,
-                                             gamma,
-                                             begin_norm_axis=1,
-                                             begin_params_axis=1)
+    return ops.auto_generate.LayerNormGrad(begin_norm_axis=1,
+                                           begin_params_axis=1)(x,
+                                                                dy,
+                                                                variance,
+                                                                mean,
+                                                                gamma)
 
 
 def layer_norm_grad_dyn_shape_func(x, dy, variance, mean, gamma):
-    return ops.auto_generate.layer_norm_grad(x,
-                                             dy,
-                                             variance,
-                                             mean,
-                                             gamma,
-                                             begin_norm_axis=1,
-                                             begin_params_axis=1)
+    return ops.auto_generate.LayerNormGrad(begin_norm_axis=1,
+                                           begin_params_axis=1)(x,
+                                                                dy,
+                                                                variance,
+                                                                mean,
+                                                                gamma
+                                                                )
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -76,7 +75,7 @@ def test_layer_norm_grad_forward(mode):
                        atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
@@ -125,7 +124,7 @@ def test_layer_norm_grad_vmap(mode):
                        atol=1e-4)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training

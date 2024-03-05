@@ -14,7 +14,7 @@
 # ============================================================================
 import numpy as np
 import pytest
-import test_utils
+from tests.st.utils import test_utils
 
 from mindspore import ops
 from mindspore import Tensor
@@ -23,18 +23,18 @@ import mindspore as ms
 
 @test_utils.run_with_cell
 def grid_sampler_3d_grad_forward_func(grad, input_x, grid):
-    grid_sampler_3d_grad = ops.auto_generate.grid_sampler_3d_grad(
-        grad, input_x, grid, interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)
+    grid_sampler_3d_grad = ops.auto_generate.GridSampler3DGrad(
+        interpolation_mode='bilinear', padding_mode='zeros', align_corners=True)(grad, input_x, grid)
     return grid_sampler_3d_grad
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_grid_sampler_3d_grad_forward(mode):
     """
     Feature: Ops.
@@ -96,13 +96,13 @@ def test_grid_sampler_3d_grad_forward(mode):
     assert np.allclose(out[1].asnumpy(), expect_out2, 1e-04, 1e-04)
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-@test_utils.run_test_func
+@test_utils.run_test_with_On
 def test_grid_sampler_3d_grad_vmap(mode):
     """
     Feature: test vmap function.

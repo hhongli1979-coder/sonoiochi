@@ -16,7 +16,7 @@
 #include "extract_glimpse.h"
 #include <iostream>
 #include <random>
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 using namespace std;
@@ -217,5 +217,5 @@ uint32_t ExtractGlimpseCpuKernel::ExtractGlimpseCheck(CpuKernelContext &ctx) {
                      KERNEL_STATUS_PARAM_INVALID, "data type error.")
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kExtractGlimpse, ExtractGlimpseCpuKernel);
+REGISTER_MS_CPU_KERNEL(kExtractGlimpse, ExtractGlimpseCpuKernel);
 }  // namespace aicpu

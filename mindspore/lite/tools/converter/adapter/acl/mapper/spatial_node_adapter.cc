@@ -23,7 +23,6 @@
 #include "base/base.h"
 #include "include/errorcode.h"
 #include "mindspore/core/ops/sequence_ops.h"
-#include "ops/argmax_with_value.h"
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/fused_batch_norm.h"
 #include "ops/fusion/layer_norm_fusion.h"
@@ -77,7 +76,10 @@ static STATUS AdapteNodeWithDynamicInput(const CNodePtr &cnode) {
   cnode->set_inputs(new_inputs);
   // add kAttrDynInputSizes for multi-input operator.
   int64_t input_num = tuple_node->size() - 1;
-  prim->AddAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{input_num, -1}));
+  auto dst_prim = prim->Clone();
+  dst_prim->AddAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{input_num, -1}));
+  ValueNodePtr value_node = cnode->input(0)->cast<ValueNodePtr>();
+  value_node->set_value(dst_prim);
   return lite::RET_OK;
 }
 
@@ -133,7 +135,7 @@ static STATUS AdapteNodeWithMultiOutputs(const FuncGraphPtr &func_graph, const C
     return lite::RET_OK;
   }
 
-  for (size_t i = 1; i < cnode->inputs().size(); ++i) {
+  for (size_t i = 1; i < cnode->size(); ++i) {
     auto input = cnode->input(i);
     MS_CHECK_TRUE_MSG(input != nullptr, lite::RET_ERROR, "input is nullptr.");
     if (!utils::isa<CNode>(input)) {

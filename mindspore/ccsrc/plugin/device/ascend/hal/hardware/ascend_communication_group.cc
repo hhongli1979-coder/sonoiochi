@@ -18,7 +18,6 @@
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hccl_adapter/hccl_adapter.h"
 #include "mindspore/core/utils/ms_context.h"
-#include "runtime/rt.h"
 #include "acl/acl_rt.h"
 #include "acl/acl.h"
 
@@ -94,8 +93,7 @@ void *AscendCommunicationGroup::GenerateRootInfo(size_t *root_info_size) {
     }
 
     if (HcclGetRootInfo(&unique_id_) != static_cast<int32_t>(HCCL_SUCCESS)) {
-      const string &error_message = ErrorManager::GetInstance().GetErrorMessage();
-      MS_LOG(ERROR) << "Failed to get HCCL unique id: " + error_message;
+      MS_LOG(ERROR) << "Failed to get HCCL unique id: " << aclGetRecentErrMsg();
       return nullptr;
     }
   }

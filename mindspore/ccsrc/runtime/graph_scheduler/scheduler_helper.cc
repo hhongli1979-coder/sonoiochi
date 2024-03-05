@@ -76,6 +76,14 @@ std::vector<AbstractActorPtr> SchedulerHelper::CollectActors(const ActorSet *act
     MS_EXCEPTION_IF_NULL(kernel_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(kernel_actor));
   }
+  for (auto &kernel_infer_actor : actor_set->kernel_infer_actors_) {
+    MS_EXCEPTION_IF_NULL(kernel_infer_actor);
+    (void)actors.emplace_back(static_cast<AbstractActorPtr>(kernel_infer_actor));
+  }
+  for (auto &kernel_resize_actor : actor_set->kernel_resize_actors_) {
+    MS_EXCEPTION_IF_NULL(kernel_resize_actor);
+    (void)actors.emplace_back(static_cast<AbstractActorPtr>(kernel_resize_actor));
+  }
   for (auto &super_kernel_actor : actor_set->super_kernel_actors_) {
     MS_EXCEPTION_IF_NULL(super_kernel_actor);
     (void)actors.emplace_back(static_cast<AbstractActorPtr>(super_kernel_actor));
@@ -308,7 +316,7 @@ void SchedulerHelper::AddResultArrow(AbstractActor *const from_actor, OutputActo
 
   if (!AnfAlgo::OutputAddrExist(from_kernel, from_output_index, false)) {
     MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#" << from_kernel->DebugString()
-                               << " device address does not exist";
+                               << " index:" << from_output_index << " device address does not exist";
   }
   auto device_tensor = AnfAlgo::GetMutableOutputAddr(from_kernel, from_output_index, false);
   MS_EXCEPTION_IF_NULL(device_tensor);
@@ -351,6 +359,20 @@ void SchedulerHelper::AddControlArrow(AbstractActor *const from_actor, AbstractA
                                  << " is repeated.";
     }
     return;
+  }
+
+  // No need add control arrow if already exists data arrow in from and to actor.
+  if (from_actor->type() == KernelTransformType::kKernelActor &&
+      to_actor->type() == KernelTransformType::kKernelActor) {
+    const auto &input_data_arrows = to_actor->input_data_arrow_aids();
+    if (std::any_of(input_data_arrows.begin(), input_data_arrows.end(),
+                    [&from_actor](const std::pair<AID, DataArrow *> &input_data_arrow_pair) {
+                      return input_data_arrow_pair.first.Name() == from_actor->GetAID().Name();
+                    })) {
+      MS_LOG(INFO) << "No need add control arrow, because already exists data arrow in from actor: "
+                   << from_actor->GetAID().Name() << " and to actor: " << to_actor->GetAID().Name();
+      return;
+    }
   }
 
   auto control_arrow = std::make_shared<ControlArrow>(to_actor->GetAID());
@@ -1002,6 +1024,8 @@ void SchedulerHelper::DumpActorSet(const ActorSet *actor_set, std::ofstream &ofs
   DumpDataPrepareActor(actor_set->data_prepare_actor_, ofs);
   DumpDSActors(actor_set->data_source_actors_, ofs);
   DumpKernelActors(actor_set->kernel_actors_, ofs);
+  DumpKernelInferActors(actor_set->kernel_infer_actors_, ofs);
+  DumpKernelResizeActors(actor_set->kernel_resize_actors_, ofs);
   DumpSuperKernelActors(actor_set->super_kernel_actors_, ofs);
   DumpAnyTypeKernelActors(actor_set->any_type_kernel_actors_, ofs);
   // The on input kernel actors are taken over by control actor in the control flow scene.
@@ -1016,6 +1040,21 @@ void SchedulerHelper::DumpActorSet(const ActorSet *actor_set, std::ofstream &ofs
   DumpControlActors(actor_set->control_actors_, ofs);
   DumpCustomActors(actor_set->custom_actors_, ofs);
   DumpSwapActors(actor_set->swap_actors_, ofs);
+}
+
+void SchedulerHelper::DumpFormatActorSet(const ActorSet *actor_set, std::ofstream &ofs) {
+  MS_EXCEPTION_IF_NULL(actor_set);
+  try {
+    MS_LOG(DEBUG) << "Start dump format actor set:" << actor_set->name_;
+    auto actors = TopoSortForActor(actor_set->output_actor_.get());
+    ActorInfoMap actor_info;
+    for (size_t i = 0; i < actors.size(); ++i) {
+      DumpActorInfo(actors[i], i, &actor_info, ofs);
+    }
+    MS_LOG(DEBUG) << "End dump format actor set:" << actor_set->name_;
+  } catch (const std::exception &e) {
+    MS_LOG(INFO) << "Failed to dump actor set:" << actor_set->name_ << ", msg: " << e.what();
+  }
 }
 }  // namespace runtime
 }  // namespace mindspore

@@ -19,7 +19,7 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include <iostream>
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -316,5 +316,5 @@ uint32_t MultiMarginLossCpuKernel::MultiMarginLossComputeFP16(CpuKernelContext &
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMultiMarginLoss, MultiMarginLossCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMultiMarginLoss, MultiMarginLossCpuKernel);
 }  // namespace aicpu
