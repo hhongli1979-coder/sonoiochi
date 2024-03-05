@@ -67,7 +67,8 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
   std::string aclrt_plugin_path = "lib64/libascendcl.so";
   auto handler = GetLibHandler(ascend_path + aclrt_plugin_path);
   if (handler == nullptr) {
-    MS_LOG(EXCEPTION) << "Dlopen " << aclrt_plugin_path << " failed!" << dlerror();
+    MS_LOG(WARNING) << "Dlopen " << aclrt_plugin_path << " failed!" << dlerror();
+    return;
   }
   aclrtCreateContext_ = DlsymAscendFuncObj(aclrtCreateContext, handler);
   aclrtCreateEvent_ = DlsymAscendFuncObj(aclrtCreateEvent, handler);
