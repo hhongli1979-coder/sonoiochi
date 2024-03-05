@@ -14,6 +14,7 @@
 # ============================================================================
 """Profiling api file."""
 import os
+import re
 import shutil
 import stat
 import time
@@ -23,6 +24,7 @@ import subprocess
 import csv
 import socket
 from enum import Enum
+from multiprocessing import Process
 from typing import List
 import numpy as np
 
@@ -478,6 +480,7 @@ class Profiler:
         self._profile_framework = "all"
         self._msprof_enable = os.getenv("PROFILER_SAMPLECONFIG")
         self._pretty_json = False
+        self._analyse_only = kwargs.get("analyse_only")
         if self._msprof_enable:
             return
         self._start_time = int(time.time() * 1000000)
@@ -487,12 +490,56 @@ class Profiler:
             return
         Profiler._has_initialized = True
         # get device_id and device_target
-        self._get_devid_rankid_and_devtarget()
-        self._parser_kwargs(kwargs)
-        self._get_output_path(kwargs)
-        self._decide_device_target(kwargs)
-        if self.start_profile:
-            self.start()
+        if not self._analyse_only:
+            self._get_devid_rankid_and_devtarget()
+            self._parser_kwargs(kwargs)
+            self._get_output_path(kwargs)
+            self._decide_device_target(kwargs)
+            if self.start_profile:
+                self.start()
+
+    @classmethod
+    def offline_analyse(cls, path=None, pretty=False, step_list=None):
+        profiler_path = os.path.join(path, "profiler")
+        if not os.path.exists(profiler_path):
+            raise ProfilerPathErrorException(f'There must be a profiler folder in the data path: {path}.')
+
+        job_id_dict = {}
+        sub_dirs = os.listdir(os.path.realpath(profiler_path))
+        for sub_dir in sub_dirs:
+            sub_path = os.path.join(profiler_path, sub_dir)
+            if os.path.isdir(sub_path) and re.match(r"^PROF_\d+_\d+_[a-zA-Z]+", sub_dir):
+                rank = cls.get_prof_rank(sub_path)
+                job_id_dict.setdefault(rank, []).append(sub_dir)
+        if not job_id_dict:
+            return
+
+        process_list = []
+        for rank, job_id_list in job_id_dict.items():
+            job_id_list.sort(key=lambda x: x.split("_")[2])
+            profiler = cls(analyse_only=True)
+            profiler._set_ascend_job_id(job_id_list[-1])
+            profiler.analyse()
+            process = Process(target=profiler.analyse,
+                              args=(path, pretty, step_list))
+            process.start()
+            process_list.append(process)
+
+        for process in process_list:
+            process.join()
+
+    @staticmethod
+    def get_prof_rank(prof_path):
+        sub_dirs = os.listdir(os.path.realpath(prof_path))
+        info_json_path = ""
+        for sub_dir in sub_dirs:
+            if sub_dir.startswith("device_"):
+                info_json_path = os.path.join(prof_path, sub_dir, "info.json")
+        if not os.path.exists(info_json_path):
+            return -1
+        with open(info_json_path, "r") as file:
+            info_json = json.load(file)
+            return info_json.get("rank_id", -1)
 
     @staticmethod
     def _check_output_path(output_path):
