@@ -37,6 +37,7 @@
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "abstract/abstract_value.h"
 #include "ir/func_graph.h"
+#include "abstract/abstract_value.h"
 
 namespace mindspore {
 namespace fallback {
@@ -864,6 +865,13 @@ AnfNodePtr GeneratePyInterpretNodeFromMetaFuncGraph(const FuncGraphPtr &func_gra
   res->set_user_data(kCheckListDictInplace, std::make_shared<bool>(true));
   MS_LOG(DEBUG) << "Generate PyInterpret node: " << res->DebugString();
   return res;
+}
+
+void CheckInputsSize(const CNodePtr &cnode, size_t expect_size) {
+  if (cnode->size() != expect_size) {
+    std::string op_name = GetCNodeFuncName(cnode);
+    MS_LOG(INTERNAL_EXCEPTION) << op_name << " should have " << expect_size << " inputs, but got " << cnode->size();
+  }
 }
 }  // namespace fallback
 

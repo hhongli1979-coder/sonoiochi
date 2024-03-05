@@ -730,7 +730,7 @@ def test_fallback_meta_fg_not_support_type_aug_assign():
     net = InnerClass()
     with pytest.raises(TypeError) as err:
         net()
-    assert "For 'Sub', the 2th input var can not be implicitly converted" in str(err.value)
+    assert "Failed calling Sub with" in str(err.value)
 
 
 @pytest.mark.level2

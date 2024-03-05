@@ -31,6 +31,7 @@
 #include "frontend/optimizer/irpass.h"
 #include "frontend/optimizer/optimizer.h"
 #include "include/common/utils/utils.h"
+#include "pipeline/jit/ps/fallback.h"
 
 namespace mindspore {
 namespace opt {
@@ -51,7 +52,8 @@ class DictGetitemEliminator : public AnfVisitor {
       }
       return value_tuple_cnode->input(id_);
     }
-    return nullptr;
+    auto cnode = node->cast_ptr<CNode>();
+    return fallback::ConvertDictGetItem(cnode);
   }
 
   void Visit(const CNodePtr &cnode) override {
@@ -80,7 +82,9 @@ class DictGetitemEliminator : public AnfVisitor {
     }
     for (size_t i = 1; i < key_make_tuple->size(); ++i) {
       auto input_i_value = dyn_cast_ptr<ValueNode>(key_make_tuple->input(i));
-      MS_EXCEPTION_IF_NULL(input_i_value);
+      if (input_i_value == nullptr) {
+        continue;
+      }
       if (*(input_i_value->value()) == *(vnode->value())) {
         id_ = i;
         break;
@@ -114,7 +118,8 @@ class DictGetitemConstEliminator : public AnfVisitor {
       out->set_abstract(real_value_->ToAbstract());
       return out;
     }
-    return nullptr;
+    auto cnode = node->cast_ptr<CNode>();
+    return fallback::ConvertDictGetItem(cnode);
   }
 
   void Visit(const ValueNodePtr &vnode) override {
@@ -164,7 +169,8 @@ class DictSetitemEliminator : public AnfVisitor {
     AnfVisitor::Match(prim::kPrimDictSetItem, {IsVNode, IsVNode, IsNode})(node);
 
     if (!is_match_) {
-      return nullptr;
+      auto cnode = node->cast_ptr<CNode>();
+      return fallback::ConvertDictSetItem(cnode);
     }
     auto fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
