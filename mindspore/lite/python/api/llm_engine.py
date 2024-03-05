@@ -107,6 +107,17 @@ class LLMReq:
         check_isinstance("prefix_id", prefix_id, int)
         self.llm_request_.prefix_id = prefix_id
 
+    @property
+    def sequence_length(self):
+        """Get decoder sequence length of this inference task in LLMEngine"""
+        return self.llm_request_.sequence_length
+
+    @sequence_length.setter
+    def sequence_length(self, sequence_length: int):
+        """Set decoder sequence length of this inference task in LLMEngine"""
+        check_isinstance("sequence_length", sequence_length, int)
+        self.llm_request_.sequence_length = sequence_length
+
 
 class LLMEngineStatus:
     """
@@ -120,6 +131,21 @@ class LLMEngineStatus:
     def empty_max_prompt_kv(self):
         """Get empty count of prompt KV cache of this LLMEngine object"""
         return self.status_.empty_max_prompt_kv
+
+    @property
+    def num_free_blocks(self):
+        """Get number of free blocks PagedAttention"""
+        return self.status_.num_free_blocks
+
+    @property
+    def num_total_blocks(self):
+        """Get number of total blocks PagedAttention"""
+        return self.status_.num_total_blocks
+
+    @property
+    def block_size(self):
+        """Get block size of PagedAttention"""
+        return self.status_.block_size
 
 
 class LLMRole(Enum):
@@ -168,6 +194,12 @@ class LLMEngineFinalized(RuntimeError):
 class LLMParamInvalid(RuntimeError):
     """
     Parameters invalid. Raised in LLMEngine.predict.
+    """
+
+
+class LLMNoFreeBlocks(RuntimeError):
+    """
+    No free blocks for PagedAttention. Raised in LLMEngine.predict.
     """
 
 
