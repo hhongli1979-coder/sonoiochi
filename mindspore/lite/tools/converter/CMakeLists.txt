@@ -84,8 +84,6 @@ add_subdirectory(preprocess)
 add_subdirectory(config_parser)
 add_subdirectory(micro/coder)
 
-add_subdirectory(${CORE_DIR} mindspore_core)
-
 if(MSLITE_ENABLE_ACL)
     set(MODE_ASCEND_ACL ON)
     include(${TOP_DIR}/cmake/dependency_graphengine.cmake)
