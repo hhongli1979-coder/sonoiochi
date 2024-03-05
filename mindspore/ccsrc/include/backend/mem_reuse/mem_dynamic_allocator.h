@@ -128,6 +128,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   virtual size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false);
   std::set<DeviceMemPtr> mem_bufs_;
   DeviceMemPtr min_addr_ = nullptr;
+  DeviceMemPtr max_addr_ = nullptr;
 
   // The related interface of device memory eager free.
   virtual const bool IsEnableEagerFree() const { return false; }

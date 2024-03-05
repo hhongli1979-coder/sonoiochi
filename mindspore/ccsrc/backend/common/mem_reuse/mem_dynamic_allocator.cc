@@ -98,6 +98,11 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   } else {
     min_addr_ = std::min(min_addr_, device_addr);
   }
+  if (max_addr_ == nullptr) {
+    max_addr_ = AddressOffset(device_addr, align_size);
+  } else {
+    max_addr_ = std::max(max_addr_, static_cast<void *>(AddressOffset(device_addr, align_size)));
+  }
   MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", stream id: " << stream_id << ", address:" << device_addr << ", size:" << size
                 << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
