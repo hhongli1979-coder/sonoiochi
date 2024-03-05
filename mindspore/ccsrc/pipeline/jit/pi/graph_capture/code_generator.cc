@@ -988,6 +988,7 @@ py::object MindCodeBreakGenerator::MakeCopyCode(const std::string &co_name, int 
   // Compile graph.
   auto b = std::dynamic_pointer_cast<MindGraphBuilder>(builder_);
   MS_EXCEPTION_IF_NULL(b);
+  FGBuilder()->ClearNodeAbstract();
   auto func_graph = FGBuilder()->graph();
   if (func_graph == nullptr) {
     MS_LOG(EXCEPTION) << "Get function graph from function graph builder failed.";
@@ -1006,6 +1007,7 @@ py::object MindCodeBreakGenerator::MakeCopyCode(const std::string &co_name, int 
     args[i] = *(para->user_data<py::object>("pi_jit_py_obj"));
   }
   phase += ".pi_jit";
+
   MindCompiler::CompileInfo compile_info{co_name, co_argcount, co_kwonlyargcount, co_flags};
   CallableGraph callable = mindspore::pijit::MindCompiler::Compile(func_graph, args, py::dict(), phase, compile_info);
   // Set NativeFunc.
