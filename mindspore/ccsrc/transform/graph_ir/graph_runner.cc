@@ -447,6 +447,36 @@ Status GraphRunner::SetConstMemory(const RunOptions &options, const void *const 
   return Status::SUCCESS;
 }
 
+Status GraphRunner::SetFixedFeatureMemory(const RunOptions &options, const void *const memory, size_t size) {
+  DfGraphWrapperPtr wrap_ptr = nullptr;
+  auto name = options.name;
+  auto ret = GetWrapper(name, &wrap_ptr);
+  if (ret != Status::SUCCESS) {
+    return ret;
+  }
+  ge::Status ge_ret = sess_->SetGraphFixedFeatureMemoryBase(static_cast<uint32_t>(wrap_ptr->id_), memory, size);
+  if (ge_ret != ge::GRAPH_SUCCESS) {
+    MS_LOG(ERROR) << "Call GE SetGraphFixedFeatureMemoryBase Failed, ret is: " << ge_ret;
+    return Status::FAILED;
+  }
+  return Status::SUCCESS;
+}
+
+Status GraphRunner::UpdateRefreshableFeatureMemory(const RunOptions &options, const void *const memory, size_t size) {
+  DfGraphWrapperPtr wrap_ptr = nullptr;
+  auto name = options.name;
+  auto ret = GetWrapper(name, &wrap_ptr);
+  if (ret != Status::SUCCESS) {
+    return ret;
+  }
+  ge::Status ge_ret = sess_->UpdateGraphRefreshableFeatureMemoryBase(static_cast<uint32_t>(wrap_ptr->id_), memory, size);
+  if (ge_ret != ge::GRAPH_SUCCESS) {
+    MS_LOG(ERROR) << "Call GE SetGraphConstMemoryBase Failed, ret is: " << ge_ret;
+    return Status::FAILED;
+  }
+  return Status::SUCCESS;
+}
+
 Status GraphRunner::UpdateFeatureMemory(const RunOptions &options, const void *const memory, size_t size) {
   DfGraphWrapperPtr wrap_ptr = nullptr;
   auto name = options.name;

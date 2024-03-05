@@ -60,7 +60,9 @@ class GeGraphExecutor : public GraphExecutor {
   void AllocInputHostMemory(const KernelGraphPtr &kernel_graph) const;
   void AllocOutputHostMemory(const KernelGraphPtr &kernel_graph) const;
   void AllocConstMemory(const transform::RunOptions &options, const KernelGraphPtr &graph, size_t memory_size) const;
+  void AllocFixedFeatureMemory(const transform::RunOptions &options, const KernelGraphPtr &graph, size_t memory_size) const;
   void AllocFeatureMemory(const transform::RunOptions &options, size_t memory_size) const;
+  void AllocRefreshableFeatureMemory(const transform::RunOptions &options, size_t memory_size) const;
   void AllocParameterMemory(const KernelGraphPtr &kernel_graph, std::set<KernelGraphPtr> *memo = nullptr) const;
   void BuildInputDataGeTensor(const KernelGraphPtr &kernel_graph);
   void BuildOutputDataGeTensor(const KernelGraphPtr &kernel_graph);

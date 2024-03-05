@@ -40,6 +40,8 @@ class GraphRunner {
                                  std::vector<GeTensor> *outputs);
   Status CompileGraph(const RunOptions &options, ::ge::CompiledGraphSummaryPtr *graph_summary);
   Status SetConstMemory(const RunOptions &options, const void *const memory, size_t size);
+  Status SetFixedFeatureMemory(const RunOptions &options, const void *const memory, size_t size);
+  Status UpdateRefreshableFeatureMemory(const RunOptions &options, const void *const memory, size_t size);
   Status UpdateFeatureMemory(const RunOptions &options, const void *const memory, size_t size);
   static std::shared_ptr<::ge::Session> NewSession(const SessionOptions &sess_options);
   Status RegisterExternalAllocator(const void *const stream, GeAllocatorPtr allocator);

@@ -279,6 +279,8 @@ void EnableGraphOutputZeroCopy(const KernelGraphPtr &graph) {
 struct GraphSummary {
   size_t const_memory_size = 0;
   size_t feature_memory_size = 0;
+  size_t fixed_feature_memory_size = 0;
+  size_t refreshable_feature_memory_size = 0;
   bool is_feature_memory_refreshable = false;
   size_t stream_num = 0;
   size_t event_num = 0;
@@ -301,6 +303,14 @@ struct GraphSummary {
       status = graph_summary->GetFeatureMemorySize(feature_memory_size);
       if (status != ::ge::GRAPH_SUCCESS) {
         MS_LOG(EXCEPTION) << "GetFeatureMemorySize failed, status = " << status;
+      }
+      status = graph_summary->GetFixedFeatureMemorySize(fixed_feature_memory_size);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetFixedFeatureMemorySize failed, status = " << status;
+      }
+      status = graph_summary->GetRefreshableFeatureMemorySize(refreshable_feature_memory_size);
+      if (status != ::ge::GRAPH_SUCCESS) {
+        MS_LOG(EXCEPTION) << "GetRefreshableFeatureMemorySize failed, status = " << status;
       }
       status = graph_summary->GetFeatureMemoryBaseRefreshable(is_feature_memory_refreshable);
       if (status != ::ge::GRAPH_SUCCESS) {
@@ -625,6 +635,47 @@ void GeGraphExecutor::AllocConstMemory(const transform::RunOptions &options, con
     MS_LOG(EXCEPTION) << "SetConstMemory for graph " << options.name << " failed.";
   }
   MS_LOG(INFO) << "End AllocConstMemory";
+}
+
+void GeGraphExecutor::AllocFixedFeatureMemory(const transform::RunOptions &options, const KernelGraphPtr &graph,
+                                              size_t memory_size) const {
+  if (memory_size == 0) {
+    return;
+  }
+  MS_LOG(INFO) << "Start AllocConstMemory, memory_size: " << memory_size;
+  auto memory = ResManager()->AllocateMemory(memory_size);
+  if (memory == nullptr) {
+    MS_LOG(EXCEPTION) << "Allocate memory failed, memory size:" << memory_size << ", graph: " << graph->ToString();
+  }
+  auto graph_runner = transform::GetGraphRunner();
+  MS_EXCEPTION_IF_NULL(graph_runner);
+  auto ret = graph_runner->SetFixedFeatureMemory(options, memory, memory_size);
+  if (ret != transform::Status::SUCCESS) {
+    MS_LOG(EXCEPTION) << "SetFixedFeatureMemory for graph " << options.name << " failed.";
+  }
+  MS_LOG(INFO) << "End AllocConstMemory";
+}
+
+void GeGraphExecutor::AllocRefreshableFeatureMemory(const transform::RunOptions &options, size_t memory_size) const {
+  if (memory_size == 0) {
+    return;
+  }
+  MS_LOG(INFO) << "Start AllocFeatureMemory, memory_size: " << memory_size;
+  auto memory_manager = ResManager()->mem_manager_;
+  MS_EXCEPTION_IF_NULL(memory_manager);
+  memory_manager->ResetDynamicMemory();
+  auto memory = memory_manager->MallocWorkSpaceMem(memory_size);
+  if (memory == nullptr) {
+    MS_LOG(EXCEPTION) << "AllocFeatureMemory error, memory not enough, memory size: " << memory_size;
+  }
+  auto graph_runner = transform::GetGraphRunner();
+  MS_EXCEPTION_IF_NULL(graph_runner);
+  auto ret = graph_runner->UpdateRefreshableFeatureMemory(options, memory, memory_size);
+  if (ret != transform::Status::SUCCESS) {
+    MS_LOG(EXCEPTION) << "UpdateFeatureMemory for graph " << options.name << " failed.";
+  }
+  memory_manager->ResetDynamicMemory();
+  MS_LOG(INFO) << "End AllocFeatureMemory";
 }
 
 void GeGraphExecutor::AllocFeatureMemory(const transform::RunOptions &options, size_t memory_size) const {
@@ -961,7 +1012,8 @@ bool GeGraphExecutor::CompileGraph(const KernelGraphPtr &graph,
     feature_memorys[run_options.name] = summary.feature_memory_size;
     streams[run_options.name] = summary.stream_num;
     AllocConstMemory(run_options, graph, summary.const_memory_size);
-    AllocFeatureMemory(run_options, summary.feature_memory_size);
+    AllocFixedFeatureMemory(run_options, graph, summary.fixed_feature_memory_size);
+    AllocRefreshableFeatureMemory(run_options, summary.refreshable_feature_memory_size);
     AddRefCorrespondPairs(graph, summary.io_indexes);
   }
   AllocParameterMemory(graph);
