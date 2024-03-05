@@ -15,13 +15,15 @@
  */
 
 #include "plugin/device/ascend/hal/device/profiling/profiling_manager.h"
+
 #include <cstdlib>
+#include <nlohmann/json.hpp>
+
 #include "securec/include/securec.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/ms_utils.h"
 #include "include/common/utils/convert_utils.h"
-#include <nlohmann/json.hpp>
 #include "plugin/device/ascend/hal/device/profiling/profiling_utils.h"
 #include "toolchain/prof_callback.h"
 #include "toolchain/prof_common.h"
