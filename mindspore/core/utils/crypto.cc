@@ -23,7 +23,7 @@
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
 
-#if !defined(_MSC_VER) && !defined(_WIN32)
+#if !defined(_MSC_VER) && !defined(_WIN32) && defined(ENABLE_OPENSSL)
 #include <openssl/aes.h>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
@@ -85,6 +85,7 @@ std::unique_ptr<Byte[]> Decrypt(size_t *, const Byte *, size_t, const Byte *, si
 #else
 bool ParseEncryptData(const Byte *encrypt_data, size_t encrypt_len, std::vector<Byte> *iv,
                       std::vector<Byte> *cipher_data) {
+#if defined(ENABLE_OPENSSL)
   // encrypt_data is organized in order to iv_len, iv, cipher_len, cipher_data
   std::vector<Byte> int_buf(sizeof(int32_t));
   int_buf.assign(encrypt_data, encrypt_data + sizeof(int32_t));
@@ -107,6 +108,7 @@ bool ParseEncryptData(const Byte *encrypt_data, size_t encrypt_len, std::vector<
   (*cipher_data)
     .assign(encrypt_data + sizeof(int32_t) + iv_len + sizeof(int32_t),
             encrypt_data + sizeof(int32_t) + iv_len + sizeof(int32_t) + cipher_len);
+#endif
   return true;
 }
 
@@ -122,6 +124,7 @@ bool ParseMode(const std::string &mode, std::string *alg_mode, std::string *work
   return true;
 }
 
+#if defined(ENABLE_OPENSSL)
 int InitCipherCtxAES(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *(*funcPtr)(), const std::string &work_mode, const Byte *key,
                      const Byte *iv, int iv_len, bool is_encrypt) {
   int32_t ret = 0;
@@ -281,9 +284,11 @@ EVP_CIPHER_CTX *GetEvpCipherCtx(const std::string &alg_mode, const std::string &
   }
   return ctx;
 }
+#endif
 
 bool BlockEncrypt(Byte *encrypt_data, size_t *encrypt_data_len, const std::vector<Byte> &plain_data, const Byte *key,
                   int32_t key_len, const std::string &enc_mode, unsigned char *tag) {
+#if defined(ENABLE_OPENSSL)
   size_t encrypt_data_buf_len = *encrypt_data_len;
   int32_t cipher_len = 0;
   int32_t iv_len = AES_BLOCK_SIZE;
@@ -371,11 +376,13 @@ bool BlockEncrypt(Byte *encrypt_data, size_t *encrypt_data_len, const std::vecto
   }
 
   *encrypt_data_len += sizeof(int32_t);
+#endif
   return true;
 }
 
 bool BlockDecrypt(Byte *plain_data, int32_t *plain_len, const Byte *encrypt_data, size_t encrypt_len, const Byte *key,
                   int32_t key_len, const std::string &dec_mode, unsigned char *tag) {
+#if defined(ENABLE_OPENSSL)
   std::string alg_mode;
   std::string work_mode;
   if (!ParseMode(dec_mode, &alg_mode, &work_mode)) {
@@ -417,6 +424,7 @@ bool BlockDecrypt(Byte *plain_data, int32_t *plain_len, const Byte *encrypt_data
   *plain_len += mlen;
 
   EVP_CIPHER_CTX_free(ctx);
+#endif
   return true;
 }
 
