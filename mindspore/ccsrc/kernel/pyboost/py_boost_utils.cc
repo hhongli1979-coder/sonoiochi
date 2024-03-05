@@ -313,8 +313,36 @@ void PyBoostUtils::LaunchKernel(const PrimitivePtr &primitive, device::DeviceCon
     PyBoostUtils::CreateWorkSpaceDeviceAddress(kernel_mod, device_context, primitive->name());
   const auto &workspace_kernel_tensors = PyBoostUtils::GetKernelTensorFromAddress(workspace_device_address);
   // Do kernel launch
+  for (auto &kernel_tensor: input_address_info.first) {
+    auto type_id = kernel_tensor->dtype_id();
+    auto shape = kernel_tensor->host_shape();
+    auto tensor = std::make_shared<tensor::Tensor>(type_id,shape);
+    auto kernel_tensor_ptr = std::make_shared<KernelTensor>(*kernel_tensor);
+    auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor_ptr);
+    device_address->set_from_mem_pool(false);
+    device_address->set_ptr(kernel_tensor->device_ptr());
+    tensor->set_device_address(device_address);
+    tensor->data_sync();
+    MS_LOG(ERROR) << "[MS_TEST] " << real_name
+                  << " Before exec input node value: " << tensor->ToStringRepr()
+                  << " address: " << (void *)(device_address->GetMutablePtr());
+  }
   if (!kernel_mod->Launch(input_address_info.first, workspace_kernel_tensors, output_address_info.first, stream_ptr)) {
     MS_LOG(EXCEPTION) << "Launch kernel failed, name: " << real_name;
+  }
+  for (auto &kernel_tensor: output_address_info.first) {
+    auto type_id = kernel_tensor->dtype_id();
+    auto shape = kernel_tensor->host_shape();
+    auto tensor = std::make_shared<tensor::Tensor>(type_id,shape);
+    auto kernel_tensor_ptr = std::make_shared<KernelTensor>(*kernel_tensor);
+    auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor_ptr);
+    device_address->set_from_mem_pool(false);
+    device_address->set_ptr(kernel_tensor->device_ptr());
+    tensor->set_device_address(device_address);
+    tensor->data_sync();
+    MS_LOG(ERROR) << "[MS_TEST] " << real_name
+                  << " After exec output node value: " << tensor->ToStringRepr()
+                  << " address: " << (void *)(device_address->GetMutablePtr());
   }
   MS_LOG(DEBUG) << real_name << " Launch end";
 }
