@@ -41,7 +41,7 @@ static const std::vector<PrimitivePtr> ms_infer_cut_list = {prim::kPrimReturn, p
                                                             prim::kPrimBpropCut, prim::kPrimSwitchLayer};
 static constexpr auto ms_infer_backend_name = "mindspore_lite_backend";
 
-void DefaultGraphCompiler::InitCompileOption(const FuncGraphPtr &graph) {
+void DefaultGraphCompiler::InitCompileOption(const GraphPtr &graph) {
   if (option_ != nullptr) {
     MS_LOG(INFO) << "CompileOption is already inited.";
     return;
@@ -76,7 +76,7 @@ void DefaultGraphCompiler::ReplaceNodes(const std::shared_ptr<FuncGraph> &graph)
   }
 }
 
-std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::Compile(FuncGraphPtr graph) {
+std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::Compile(GraphPtr graph) {
   inner_context_ = ContextUtils::Convert(context_.get());
   if (inner_context_ == nullptr || inner_context_->Init() != RET_OK) {
     MS_LOG(ERROR) << "Init inner context failed";
@@ -352,7 +352,7 @@ Status DefaultGraphCompiler::IsolateSubGraphs() {
 }
 
 std::shared_ptr<infer::abstract::ExecutionPlan> DefaultGraphCompiler::NonCFGCompile(
-  const std::vector<GraphSegmentPtr> &graph_segments, const FuncGraphPtr &func_graph) {
+  const std::vector<GraphSegmentPtr> &graph_segments, const GraphPtr &func_graph) {
   execution_plan_ = std::make_shared<infer::ExecutionPlan>();
   execution_plan_->SetContext(inner_context_);
 

@@ -19,31 +19,17 @@
 #include <vector>
 #include <memory>
 
-#include "ir/func_graph.h"
 #include "infer/kernel.h"
 #include "infer/kernel_callback.h"
 #include "infer/context.h"
 
 namespace mindspore::infer::abstract {
+/**
+ * ExecutionPlan: total graph execution, include input/output tensor and kernels
+ */
 class ExecutionPlan : public std::enable_shared_from_this<ExecutionPlan> {
  public:
   virtual ~ExecutionPlan() = default;
-
-  virtual void AddKernel(abstract::Kernel *kernel) = 0;
-
-  virtual std::vector<abstract::Kernel *> GetKernels() = 0;
-
-  /// \brief Get FuncGraph of Model need to run.
-  ///
-  /// \return FuncGraph pointer.
-  virtual FuncGraphPtr GetFuncGraph() = 0;
-
-  /// \brief Set FuncGraph for the execution plan.
-  ///
-  /// \param[in] func_graph, the graph need to run
-  ///
-  /// \return void.
-  virtual void SetFuncGraph(FuncGraphPtr func_graph) = 0;
 
   /// \brief Get list of inputs for the model.
   ///
@@ -105,10 +91,25 @@ class ExecutionPlan : public std::enable_shared_from_this<ExecutionPlan> {
   /// \return void.
   virtual void SetKernelAfterCallBack(const KernelCallBack &callback) = 0;
 
-  /// \brief Convert Execution Plan to Kernel List
+  /// \brief Add Kernel into execution plan
   ///
-  /// \return Kernel List
-  virtual std::vector<Kernel *> ToKernelList() = 0;
+  /// \return void
+  virtual void AddKernel(abstract::Kernel *kernel) = 0;
+
+  /// \brief Get kernels lists ready to execute
+  ///
+  /// \return vector of Kernel
+  virtual std::vector<abstract::Kernel *> ToKernelList() = 0;
+
+  /// \brief Prepare kernels, ready for executing
+  ///
+  /// \return result of prepare
+  virtual bool PrepareKernels() = 0;
+
+  /// \brief Get raw kernels list, which is not prepared
+  ///
+  /// \return vector of Kernel
+  virtual std::vector<abstract::Kernel *> GetKernels() = 0;
 };
 using ExecutionPlanPtr = std::shared_ptr<ExecutionPlan>;
 }  // namespace mindspore::infer::abstract
