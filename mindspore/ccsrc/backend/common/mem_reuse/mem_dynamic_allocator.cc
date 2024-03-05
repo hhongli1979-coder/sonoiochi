@@ -251,7 +251,7 @@ void DynamicMemPoolBestFit::SetMemAllocUintSize(size_t common_size, size_t persi
   MS_LOG(INFO) << "Set mem alloc unit size, common " << common_size << " persistent " << persist_size;
 }
 
-void *DynamicMemPoolBestFit::GetMinUsedMemoryAddr() const {
+void *DynamicMemPoolBestFit::GetMinUsingMemoryAddr() const {
   if (mem_bufs_.empty()) {
     return nullptr;
   }
