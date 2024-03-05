@@ -121,12 +121,13 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
 #endif
   const MemStatusManagerPtr &common_mem() const { return common_mem_; }
   const MemStatusManagerPtr &persistent_mem() const { return persistent_mem_; }
-  void *GetMinUsedMemoryAddr() const;
+  void *GetMinUsingMemoryAddr() const;
   // The real size by memory alloc aligned.
   virtual size_t AlignMemorySize(size_t size) const;
   // Calculate memory block required alloc size when adding the memory block.
   virtual size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false);
   std::set<DeviceMemPtr> mem_bufs_;
+  DeviceMemPtr min_addr_ = nullptr;
 
   // The related interface of device memory eager free.
   virtual const bool IsEnableEagerFree() const { return false; }

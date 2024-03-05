@@ -93,6 +93,11 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   if (IsMemoryPoolRecycle()) {
     (void)mem_bufs_.insert(device_addr);
   }
+  if (min_addr_ == nullptr) {
+    min_addr_ = device_addr;
+  } else {
+    min_addr_ = std::min(min_addr_, device_addr);
+  }
   MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", stream id: " << stream_id << ", address:" << device_addr << ", size:" << size
                 << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()

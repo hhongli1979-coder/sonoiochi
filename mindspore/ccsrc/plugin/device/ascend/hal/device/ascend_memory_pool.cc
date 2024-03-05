@@ -153,7 +153,7 @@ DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_per
 }
 
 size_t AscendMemoryPool::GetMaxUsedMemSize() const {
-  void *min_used_addr = GetMinUsedMemoryAddr();
+  void *min_used_addr = GetMinUsingMemoryAddr();
   if (min_used_addr == nullptr) {
     return 0;
   }
@@ -178,6 +178,12 @@ size_t AscendMemoryPool::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const
 
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   MS_EXCEPTION_IF_NULL(addr);
+  if (min_addr_ != nullptr) {
+    auto max_used_hbm = AscendMemAdapter::GetInstance().GetMsUsedHbmSize();
+    size_t static_offset = reinterpret_cast<uint8_t *>(min_addr_) - AscendMemAdapter::GetInstance().GetBaseAddr();
+    size_t max_actual = LongToSize(max_used_hbm) - static_offset;
+    AscendMemAdapter::GetInstance().UpdateActualPeakMemory(max_actual);
+  }
   return AscendMemAdapter::GetInstance().FreeStaticDevMem(addr);
 }
 
