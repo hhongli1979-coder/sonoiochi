@@ -42,8 +42,8 @@ constexpr size_t kAbstractCacheSize = 8192;
 // and it also contains several functional methods for the operator to run.
 class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
  public:
-  OpRunner(PrimitivePtr primitive, const DeviceContext *device_context)
-      : primitive_(std::move(primitive)), device_context_(device_context) {}
+  OpRunner(const DeviceContext *device_context, PrimitivePtr primitive)
+      : device_context_(device_context), primitive_(std::move(primitive)) {}
   virtual ~OpRunner() = default;
 
   // For users to implement custom call functions in the "customize" directory.
@@ -57,25 +57,18 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   const AbstractBasePtr &output_abs() const { return output_abs_; }
   void set_output_abs(const AbstractBasePtr &output_abs) { output_abs_ = output_abs; }
   const DeviceContext *device_context() const { return device_context_; }
-  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises() const { return device_sync_promises_; }
   const std::vector<tensor::TensorPtr> &outputs() const { return outputs_; }
   void set_outputs(const std::vector<tensor::TensorPtr> &outputs) { outputs_ = outputs; }
   void set_stream_id(size_t stream_id) { stream_id_ = stream_id; }
   size_t stream_id() const { return stream_id_; }
+  bool need_grad() const { return need_grad_; }
+  void set_need_grad(bool need_grad) { need_grad_ = need_grad; }
 
   const tensor::TensorPtr &output(const size_t &idx) {
     if (idx >= outputs_.size()) {
       MS_LOG(EXCEPTION) << "idx is out of bounds, idx:" << idx << ", outputs_.size():" << outputs_.size();
     }
     return outputs_[idx];
-  }
-
-  // Setting up a grad function for an operator if the operator
-  // needs to calculate the differentiation, otherwise the function is not set.
-  void set_grad_func(GradFunc &&grad_func) { grad_func_ = std::move(grad_func); }
-  void DoGrad() {
-    MS_EXCEPTION_IF_NULL(grad_func_);
-    grad_func_();
   }
 
   static AbstractBasePtr ConvertAbstract(const ValuePtr &t) { return t->ToAbstract(); }
@@ -143,21 +136,17 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   }
 
  protected:
+  bool need_grad_{false};
+  // Op stream id
+  size_t stream_id_{kDefaultStreamIndex};
+  const DeviceContext *device_context_{nullptr};
   // Op primitive, may delete latter.
-  PrimitivePtr primitive_{nullptr};
+  PrimitivePtr primitive_;
   // Input and output abstracts for grad.
   std::vector<AbstractBasePtr> input_abs_{};
   AbstractBasePtr output_abs_{nullptr};
   // Forward output for grad.
   std::vector<tensor::TensorPtr> outputs_{};
-  const DeviceContext *device_context_{nullptr};
-  // Device address promise for multi-stage pipeline.
-  std::vector<pynative::DeviceAddressPromisePtr> device_sync_promises_;
-  // If the grad_func is not a null pointer,
-  // the operator will calculate the grad.
-  GradFunc grad_func_{nullptr};
-  // Op stream id
-  size_t stream_id_{kDefaultStreamIndex};
   inline static RingBuffer<AbstractBasePtr, kAbstractCacheSize> abstract_cache_;
 };
 using OpPtr = std::shared_ptr<OpRunner>;

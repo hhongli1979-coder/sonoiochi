@@ -25,8 +25,8 @@ namespace kernel {
 namespace pyboost {
 class BACKEND_EXPORT ${op_name} : public pyboost::OpRunner {
  public:
-  ${op_name}(PrimitivePtr primitive, const DeviceContext *device_context)
-      : OpRunner(std::move(primitive), device_context) {}
+  ${op_name}(const DeviceContext *device_context, PrimitivePtr primitive)
+      : OpRunner(device_context, std::move(primitive)) {}
   ~${op_name}() override = default;
 
   virtual ${return_type} Call(${call_args}) = 0;
