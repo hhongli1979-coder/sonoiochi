@@ -18,12 +18,12 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import context
-from mindspore.common.api import _cell_graph_executor
 from mindspore.common.parameter import Parameter
 from mindspore.ops import composite as C
 from mindspore.ops import operations as P
 from tests.dataset_mock import MindData
 from tests.ut.python.ops.test_math_ops import VirtualLoss
+from parallel.utils.utils import ParallelValidator, compile_net
 
 
 def setup_function():
@@ -109,7 +109,10 @@ def test_grid_sampler2d_semi_auto_parallel():
     x = Tensor(np.ones([2, 2, 3, 3]), dtype=ms.float32)
     y = Tensor(np.ones([2, 2, 3, 3]), dtype=ms.float32)
     net.set_train()
-    _cell_graph_executor.compile(net, x, y)
+    phase = compile_net(net, x, y)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs('GridSampler2D-0',
+                                       ['StridedSlice-0', '_GetTensorSlice-0', 0, 0, True], graph_id=1)
 
 
 def test_grid_sampler2d_semi_auto_parallel_with_dp_shard():
@@ -127,7 +130,10 @@ def test_grid_sampler2d_semi_auto_parallel_with_dp_shard():
     x = Tensor(np.ones([2, 2, 3, 3]), dtype=ms.float32)
     y = Tensor(np.ones([2, 2, 3, 3]), dtype=ms.float32)
     net.set_train()
-    _cell_graph_executor.compile(net, x, y)
+    phase = compile_net(net, x, y)
+    validator = ParallelValidator(net, phase)
+    assert validator.check_node_inputs('GridSampler2D-0',
+                                       ['StridedSlice-0', '_GetTensorSlice-0', 0, 0, True], graph_id=1)
 
 def test_grid_sampler2d_auto_parallel():
     """
@@ -139,9 +145,12 @@ def test_grid_sampler2d_auto_parallel():
     grid_net = Net()
     grid_net.shard(((2, 1, 1, 1), (2, 1, 1, 1)))
     net = GradWrap(NetWithLoss(grid_net))
-    context.set_auto_parallel_context(parallel_mode="semi_auto_parallel")
+    context.set_auto_parallel_context(parallel_mode="auto_parallel")
 
     x = Tensor(np.ones([2, 2, 3, 3]), dtype=ms.float32)
     y = Tensor(np.ones([2, 2, 3, 3]), dtype=ms.float32)
     net.set_train()
-    _cell_graph_executor.compile(net, x, y)
+    phase = compile_net(net, x, y)
+    validator = ParallelValidator(net, phase)
+    output_strategy = {'out_strategy': 'None', 'in_strategy': "((2, 1, 1, 1), (2, 1, 1, 1))"}
+    assert validator.check_node_attrs('GridSampler2D-0', output_strategy, graph_id=1)
