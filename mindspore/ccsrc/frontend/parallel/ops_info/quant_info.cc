@@ -440,6 +440,7 @@ void MinMaxUpdatePerChannelInfo::ReComputeBatchSplitFlagList() {
   return;
 }
 
+REGISTER(AntiQuantInfo);
 REGISTER(FakeQuantPerLayerInfo);
 REGISTER(FakeQuantPerChannelInfo);
 REGISTER(MinMaxUpdatePerLayerInfo);
