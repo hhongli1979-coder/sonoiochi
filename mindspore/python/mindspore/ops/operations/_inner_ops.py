@@ -2770,3 +2770,12 @@ class CollectiveGather(Primitive):
         self.add_prim_attr('group', _get_group(group))
         self.add_prim_attr('dest_rank', self.dest_rank)
         self.add_prim_attr('rank_id', self.rank_id)
+
+class FusedOverflow(Primitive):
+    r"""
+        FusedOverflow, input a Tenosr, output 1 or 0 for contains nan/inf or not.
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        self.init_prim_io_names(inputs=['x'], outputs=['cond'])

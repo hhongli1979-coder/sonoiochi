@@ -21,6 +21,7 @@
 #include "ops/nn_ops.h"
 #include "ops/other_ops.h"
 #include "ops/structure_ops.h"
+#include "ops/nn_optimizer_ops.h"
 
 namespace mindspore::transform {
 // ActsULQ
@@ -466,4 +467,10 @@ INPUT_MAP(IgammaGradA) = {{1, INPUT_DESC(a)}, {2, INPUT_DESC(x)}};
 ATTR_MAP(IgammaGradA) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(IgammaGradA) = {{0, OUTPUT_DESC(z)}};
 REG_ADPT_DESC(IgammaGradA, prim::kPrimIgammaGradA->name(), ADPT_DESC(IgammaGradA));
+
+// FusedOverflow
+CUST_INPUT_MAP(FusedOverflow) = {{1, INPUT_DESC(x)}};
+CUST_ATTR_MAP(FusedOverflow) = EMPTY_ATTR_MAP;
+CUST_OUTPUT_MAP(FusedOverflow) = {{0, OUTPUT_DESC(cond)}};
+REG_ADPT_DESC(FusedOverflow, prim::kPrimFusedOverflow->name(), CUST_ADPT_DESC(FusedOverflow));
 }  // namespace mindspore::transform

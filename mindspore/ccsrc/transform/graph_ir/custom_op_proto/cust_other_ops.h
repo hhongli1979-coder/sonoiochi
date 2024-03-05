@@ -59,5 +59,10 @@ REG_CUST_OP(NoRepeatNGram)
   .OUTPUT(out, TensorType({DT_DOUBLE, DT_FLOAT, DT_FLOAT16}))
   .REQUIRED_ATTR(ngram_size, Int)
   .CUST_OP_END_FACTORY_REG(NoRepeatNGram)
+
+REG_CUST_OP(FusedOverflow)
+  .INPUT(x, TensorType({DT_INT8, DT_UINT8, DT_INT16, DT_UINT16, DT_FLOAT16, DT_FLOAT, DT_INT32}))
+  .OUTPUT(cond, TensorType({DT_INT64}))
+  .CUST_OP_END_FACTORY_REG(FusedOverflow)
 }  // namespace ge
 #endif  // MINDSPORE_CCSRC_GRAPH_IR_CUSTOM_OP_PROTO_CUST_OTHER_OPS_H_

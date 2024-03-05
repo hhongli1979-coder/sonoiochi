@@ -243,6 +243,7 @@ constexpr auto kUniformReal = "UniformReal";
 constexpr auto kStandardLaplace = "StandardLaplace";
 constexpr auto kLogUniformCandidateSampler = "LogUniformCandidateSampler";
 constexpr auto kGamma = "Gamma";
+constexpr auto kFusedOverflow = "FusedOverflow";
 
 const std::set<std::string> kCpuKernelOps{kIdentity,
                                           kMaskedFill,
@@ -358,7 +359,8 @@ const std::set<std::string> kCpuKernelBaseOps{kDropoutGenMaskOpName,
                                               kUniformCandidateSampler,
                                               kExpandDims,
                                               kCast,
-                                              kGamma};
+                                              kGamma,
+                                              kFusedOverflow};
 const std::set<std::string> kDynamicInputOps{kRaggedTensorToTensor,
                                              kSparseCross,
                                              kRaggedTensorToSparse,

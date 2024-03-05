@@ -244,6 +244,7 @@ cust_op_lists = [
     "environset",
     "layernormgradgrad",
     "batchnormgradgrad",
+    "fusedoverflow"
 ]
 
 
