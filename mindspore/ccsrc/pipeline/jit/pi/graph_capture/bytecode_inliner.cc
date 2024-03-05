@@ -224,7 +224,7 @@ void BytecodeInliner::ProcessGraph(Graph *graph, int local_off) {
 
   const auto &nodes = graph->GetTracedNodes();
   if (nodes.size() > 0 && nodes.back()->bci() == break_bci) {
-    // break at traced value
+    // break at traced value, us trye
     Reconstruct(nodes.back(), local_off + f.GetLocals().size());
     break_bci++;
   } else {
