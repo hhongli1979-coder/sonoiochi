@@ -181,7 +181,8 @@ bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   if (min_addr_ != nullptr) {
     auto max_used_hbm = AscendMemAdapter::GetInstance().GetMsUsedHbmSize();
     size_t static_offset = reinterpret_cast<uint8_t *>(min_addr_) - AscendMemAdapter::GetInstance().GetBaseAddr();
-    size_t max_actual = LongToSize(max_used_hbm) - static_offset;
+    int64_t max_actual = max_used_hbm - static_offset;
+    MS_LOG(INFO) << "Max actual used memory size is " << max_actual;
     AscendMemAdapter::GetInstance().UpdateActualPeakMemory(max_actual);
   }
   return AscendMemAdapter::GetInstance().FreeStaticDevMem(addr);
