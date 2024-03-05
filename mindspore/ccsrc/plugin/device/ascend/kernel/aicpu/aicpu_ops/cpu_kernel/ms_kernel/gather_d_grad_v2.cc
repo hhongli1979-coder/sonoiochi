@@ -78,9 +78,16 @@ static uint32_t GatherGrad(const T *index, const S *grad, S *output, int64_t dim
     }
   };
 
-  const int64_t per_unit_size = number / std::thread::hardware_concurrency();
-  KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, number, per_unit_size, shard_gather_grad),
-                      "GatherDGradV2 compute failed.");
+  // bf16数据并发会有累加误差，串行处理.
+  if (std::is_same<S, bfloat16>::value) {
+    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, number, number, shard_gather_grad),
+                        "GatherDGradV2 compute failed.");
+  } else {
+    const int64_t per_unit_size = number / std::thread::hardware_concurrency();
+    KERNEL_HANDLE_ERROR(CpuKernelUtils::ParallelFor(ctx, number, per_unit_size, shard_gather_grad),
+                        "GatherDGradV2 compute failed.");
+  }
+
   if (status) {
     return KERNEL_STATUS_INNER_ERROR;
   }
