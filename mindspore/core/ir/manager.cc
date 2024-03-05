@@ -403,14 +403,50 @@ void FuncGraphManager::DropFuncGraph(const FuncGraphPtr &fg, bool force) {
   }
 }
 
+namespace {
+// Collet all own func graph from own value node for the func graph.
+void CollectOwnFuncGraphs(const FuncGraphPtr &fg, std::set<FuncGraphPtr> *own_func_graphs) {
+  // Reserve all owned func graph value node before drop func graph.
+  for (const auto &node : fg->own_nodes()) {
+    if (!IsValueNode<FuncGraph>(node)) {
+      continue;
+    }
+    const auto &releasing_fg = GetValueNode<FuncGraphPtr>(node);
+    MS_EXCEPTION_IF_NULL(releasing_fg);
+    MS_LOG(ERROR) << "Temporarily reserve owned node: " << node << "/" << node->DebugString()
+                  << ", reserved fg: " << releasing_fg << "/" << releasing_fg->ToString()
+                  << ", use_count: " << releasing_fg.use_count() << ", type: " << releasing_fg->type_name();
+    if (releasing_fg->reserved()) {
+      MS_LOG(ERROR) << "Not dropped, ##reserved## " << releasing_fg << "/" << releasing_fg->ToString()
+                    << ", use_count: " << releasing_fg.use_count() << ", type: " << releasing_fg->type_name();
+    }
+    (void)own_func_graphs->emplace(releasing_fg);
+    (void)own_func_graphs->emplace(releasing_fg);
+    for (const auto &used_fg_pair : releasing_fg->func_graphs_used()) {
+      const auto &used_fg = used_fg_pair.first;
+      MS_LOG(ERROR) << "Temporarily reserve own's used fg: " << used_fg << "/" << used_fg->ToString()
+                    << ", use_count: " << used_fg.use_count() << ", type: " << used_fg->type_name();
+      (void)own_func_graphs->emplace(used_fg);
+    }
+  }
+}
+}  // namespace
+
 // Clear the all information in manager
 void FuncGraphManager::Clear() noexcept {
   roots_.clear();
   for (auto &fg : func_graphs_) {
     MS_EXCEPTION_IF_NULL(fg);
+    MS_LOG(ERROR) << "######fg: " << fg << "/" << fg->ToString() << ", use_count: " << fg.use_count()
+                  << ", attached_mng_cnt: " << fg->attached_mng_cnt() << ", type: " << fg->type_name();
     fg->DecAttachedMngCnt();
     if (fg->attached_mng_cnt() == 0) {
       fg->ClearAllResource();
+
+      // Reserve all owned func graph value node before drop func graph.
+      CollectOwnFuncGraphs(fg, &reserved_releasing_func_graphs_);
+      (void)reserved_releasing_func_graphs_.emplace(fg);
+
       DropFuncGraph(fg);
     } else if (fg->attached_mng_cnt() < 0) {
       MS_LOG(INTERNAL_EXCEPTION) << "The func graph '" << fg->ToString()
@@ -424,6 +460,16 @@ void FuncGraphManager::Clear() noexcept {
   todo_.clear();
 
   signals_->InvalidateComputer();
+
+  // Defer to release func graphs here.
+  for (const auto &releasing_fg : reserved_releasing_func_graphs_) {
+    MS_LOG(ERROR) << "Start releasing " << releasing_fg << "/" << releasing_fg->ToString()
+                  << ", use_count: " << releasing_fg.use_count() << ", type: " << releasing_fg->type_name();
+    if (releasing_fg.use_count() == 1) {
+      DropFuncGraph(releasing_fg, true);
+    }
+  }
+  reserved_releasing_func_graphs_.clear();
 }
 
 void FuncGraphManager::KeepRoots(const std::vector<FuncGraphPtr> &func_graphs) {

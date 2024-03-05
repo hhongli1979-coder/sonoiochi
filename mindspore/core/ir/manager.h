@@ -392,6 +392,7 @@ class MS_CORE_API FuncGraphManager : public std::enable_shared_from_this<FuncGra
 
   bool is_manage_{false};
   bool drop_unused_graph_{false};
+  std::set<FuncGraphPtr> reserved_releasing_func_graphs_;
 };
 
 class MS_CORE_API FuncGraphTransaction {
