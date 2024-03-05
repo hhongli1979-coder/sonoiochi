@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -237,6 +237,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void AddOwnNode(const AnfNodeWeakPtrList &weak_nodes);
   void RemoveOwnNode(const AnfNodePtr &node);
   void ResetOwnNodes();
+
+  const FuncGraphPtr specialized_func_graph() const { return specialized_func_graph_; }
+  void set_specialized_func_graph(const FuncGraphPtr &func) { specialized_func_graph_ = func; }
 
   FuncGraphManagerPtr manager() const { return manager_.lock(); }
   void set_manager(const FuncGraphManagerPtr &m) { manager_ = std::weak_ptr<FuncGraphManager>(m); }
@@ -480,6 +483,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   CNodeWeakPtr return_;
   // Before release all func graphs in Manager, reset the owner firstly.
   CNodePtr return_owner_;
+
+  FuncGraphPtr specialized_func_graph_;
 
   // Back-ref to its manager.
   // Hold a weak ref to FuncGraphManager as FuncGraphManager also hold many ref to FuncGraph.

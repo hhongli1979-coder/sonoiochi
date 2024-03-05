@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -184,44 +184,6 @@ ParameterPtr GetFuncParameter(const CNodePtr &cnode) {
     return dyn_cast<Parameter>(cnode->input(0));
   }
   return nullptr;
-}
-
-FuncGraphPtr GetFuncGraphFromPartialAbstract(const abstract::AbstractBasePtr &abs) {
-  if (abs == nullptr || !abs->isa<abstract::PartialAbstractClosure>()) {
-    return nullptr;
-  }
-
-  auto partial_closure = dyn_cast<abstract::PartialAbstractClosure>(abs);
-  MS_EXCEPTION_IF_NULL(partial_closure);
-  if (partial_closure->fn() == nullptr) {
-    MS_LOG(ERROR) << "Partial closure's func graph is null, " << abs->ToString();
-    return nullptr;
-  }
-  auto func_graph_abstract = dyn_cast<abstract::FuncGraphAbstractClosure>(partial_closure->fn());
-  if (func_graph_abstract != nullptr) {
-    MS_EXCEPTION_IF_NULL(func_graph_abstract);
-    if (!func_graph_abstract->specialized()) {
-      MS_LOG(DEBUG) << "Unspecialized func graph, partial abs: " << abs->ToString()
-                    << ", partial fn abs: " << func_graph_abstract->ToString();
-      return nullptr;
-    }
-    return func_graph_abstract->func_graph();
-  }
-
-  // Nested Partial.
-  return GetFuncGraphFromPartialAbstract(partial_closure->fn());
-}
-
-FuncGraphPtr GetFuncGraphFromFuncGraphAbstract(const abstract::AbstractBasePtr &abs) {
-  auto func_closure = dyn_cast<abstract::FuncGraphAbstractClosure>(abs);
-  if (func_closure == nullptr) {
-    return nullptr;
-  }
-  if (func_closure->func_graph() == nullptr) {
-    MS_LOG(DEBUG) << "FuncGraph closure's func graph is null, " << abs->ToString();
-    return nullptr;
-  }
-  return func_closure->func_graph();
 }
 
 // Gets first input as MultitypeFuncGraph from the given cnode,
@@ -525,8 +487,8 @@ class SideEffectFinder {
     if (!func_node->isa<Parameter>() && (!func_node->isa<CNode>() || IsPrimitiveCNode(func_node, prim::kPrimPartial))) {
       return old_info;
     }
-    auto partial_real_func = GetFuncGraphFromPartialAbstract(func_node->abstract());
-    if (partial_real_func == nullptr) {
+    auto real_func = GetFuncGraphFromClosure(func_node->abstract());
+    if (real_func == nullptr) {
       return old_info;
     }
 
@@ -537,14 +499,13 @@ class SideEffectFinder {
     }
 
     // Record the Partial callers and real func graph.
-    (void)partial_cnode_calls_.emplace(cnode, partial_real_func);
+    (void)partial_cnode_calls_.emplace(cnode, real_func);
 
     // Try to obtain the effect info of func graph.
-    auto effect_info = ObtainEffectInfoForFuncGraph(partial_real_func);
+    auto effect_info = ObtainEffectInfoForFuncGraph(real_func);
     MS_EXCEPTION_IF_NULL(func_node->abstract());
-    MS_LOG(DEBUG) << "CNode or Parameter func: " << func_node->DebugString()
-                  << ", partial_real_func: " << partial_real_func->ToString() << ", "
-                  << func_node->abstract()->ToString() << ", cnode: " << cnode->DebugString()
+    MS_LOG(DEBUG) << "CNode or Parameter func: " << func_node->DebugString() << ", real_func: " << real_func->ToString()
+                  << ", " << func_node->abstract()->ToString() << ", cnode: " << cnode->DebugString()
                   << ", effect_info: " << effect_info.memory << "/" << effect_info.io << "/" << effect_info.load;
     return effect_info;
   }
@@ -1442,6 +1403,51 @@ class SideEffectFinder {
       return nullptr;
     }
     return found->second;
+  }
+
+  FuncGraphPtr GetFuncGraphFromFuncGraphAbstract(const abstract::AbstractBasePtr &abs) {
+    auto func_closure = dyn_cast<abstract::FuncGraphAbstractClosure>(abs);
+    if (func_closure == nullptr) {
+      return nullptr;
+    }
+    if (func_closure->func_graph() == nullptr) {
+      MS_LOG(DEBUG) << "FuncGraph closure's func graph is null, " << abs->ToString();
+      return nullptr;
+    }
+    auto real_func = func_closure->func_graph();
+    if (GetScc(real_func) == nullptr) {
+      return real_func->specialized_func_graph();
+    }
+    return real_func;
+  }
+
+  FuncGraphPtr GetFuncGraphFromClosure(const abstract::AbstractBasePtr &abs) {
+    if (abs == nullptr ||
+        (!abs->isa<abstract::PartialAbstractClosure>() && !abs->isa<abstract::FuncGraphAbstractClosure>())) {
+      return nullptr;
+    }
+
+    if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      return GetFuncGraphFromFuncGraphAbstract(abs);
+    }
+
+    auto partial_closure = dyn_cast<abstract::PartialAbstractClosure>(abs);
+    MS_EXCEPTION_IF_NULL(partial_closure);
+    if (partial_closure->fn() == nullptr) {
+      MS_LOG(ERROR) << "Partial closure's func graph is null, " << abs->ToString();
+      return nullptr;
+    }
+    auto func_graph_abstract = dyn_cast<abstract::FuncGraphAbstractClosure>(partial_closure->fn());
+    if (func_graph_abstract != nullptr) {
+      if (!func_graph_abstract->specialized()) {
+        MS_LOG(DEBUG) << "Unspecialized func graph, partial abs: " << abs->ToString()
+                      << ", partial fn abs: " << func_graph_abstract->ToString();
+        return nullptr;
+      }
+      return func_graph_abstract->func_graph();
+    }
+    // Nested Partial.
+    return GetFuncGraphFromClosure(partial_closure->fn());
   }
 
   // Set effect info for all member graphs in the SCC.
