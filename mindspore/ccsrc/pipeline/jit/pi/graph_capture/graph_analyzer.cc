@@ -436,7 +436,6 @@ void MindGraphAnalyzer::Analyze() {
     GetCaptureInfo().captured_locals.inputs.clear();
     return;
   }
-
   need_interpret_ = true;
   if (graph_->GetStopTraceBci() != -1 || !GetCaptureInfo().ordered_escaped_locals.empty()) {
     return;

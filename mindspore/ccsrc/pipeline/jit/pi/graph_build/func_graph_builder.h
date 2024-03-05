@@ -111,6 +111,9 @@ class FuncGraphBuilder {
   /// \return The graph constructed.
   FuncGraphPtr graph();
 
+  /// \brief Clear abstract for nodes.
+  void ClearNodeAbstract();
+
   /// \brief Set the name of the func_graph.
   ///
   /// \param[in] name The func_graph name to set.
@@ -141,6 +144,7 @@ class FuncGraphBuilder {
   py::object TryToAddNode(const ValuePtr &callable_value, const std::vector<py::object> &inputs_obj);
 
   FuncGraphPtr graph_{nullptr};
+  FuncGraphManagerPtr mng_{nullptr};
   bool has_set_output_{false};
   HashMap<PyObject *, AnfNodePtr> py_obj_to_node_;
   std::vector<AnfNodePtr> output_nodes_;
