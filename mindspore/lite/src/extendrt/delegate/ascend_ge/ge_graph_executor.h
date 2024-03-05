@@ -32,11 +32,13 @@
 #include "extendrt/delegate/ascend_ge/ge_device_context.h"
 #include "extendrt/delegate/ascend_ge/ge_memory_manager.h"
 #include "extendrt/delegate/ascend_ge/ge_context_manager.h"
+#include "mindspore/lite/src/common/common.h"
 
 namespace mindspore {
 struct RefDataInfo {
   std::string name;
   ShapeVector shape;
+  ShapeVector dyn_shape;
   TypeId dtype = kTypeUnknown;
   tensor::TensorPtr host_data = nullptr;  // will be released after device tensor allocated
   size_t offset = 0;
@@ -50,6 +52,11 @@ struct InOutBufferInfo {
   void *device_addr = nullptr;
   size_t max_size = 0;
   GeTensor ge_tensor;
+};
+
+struct OutputInfo {
+  ShapeVector shape;
+  TypeId dtype = kTypeUnknown;
 };
 
 struct GraphRuntimeInfo {
@@ -70,6 +77,7 @@ struct DynKVCacheInfo {
   int64_t max_batch_size = 32;
   int64_t max_seq_len_size = 4096;
   std::vector<std::vector<int64_t>> dynamic_kv_cache_dims;
+  std::string kvcache_layout = lite::kKVCacheLayoutBNSD;
 };
 
 class GeGraphExecutor : public LiteGraphExecutor {
@@ -99,11 +107,11 @@ class GeGraphExecutor : public LiteGraphExecutor {
   const std::shared_ptr<mindspore::Context> context_;
   ConfigInfos config_infos_;
   std::shared_ptr<ge::Session> ge_session_ = nullptr;
+  std::map<std::string, std::string> session_options_;
   int64_t session_id_ = -1;
   std::vector<uint32_t> init_graph_id_list_;
   std::vector<uint32_t> compute_graph_id_list_;
   transform::RefModeFlag ref_mode_flag_ = transform::RefModeFlag::kRefModeNone;
-  bool offline_mode_ = false;
   bool cache_mode_ = false;
   std::vector<RefDataInfo> ref_data_infos_;
   std::vector<InOutBufferInfo> inputs_buffer_infos_;
@@ -111,7 +119,6 @@ class GeGraphExecutor : public LiteGraphExecutor {
 
   std::shared_ptr<GeMemoryManager> memory_manager_ = nullptr;
   std::shared_ptr<GeContextManager> context_manager_ = nullptr;
-  GraphRuntimeInfo runtime_info_;
 
   std::shared_ptr<GeDeviceContext> ge_global_context_ = nullptr;
   std::string graph_name_;
@@ -122,6 +129,7 @@ class GeGraphExecutor : public LiteGraphExecutor {
   std::map<uint32_t, std::vector<tensor::Tensor>> graph_outputs_;
   std::map<uint32_t, std::vector<tensor::TensorPtr>> original_graph_outputs_;
   bool is_data_flow_graph_ = false;
+  DynKVCacheInfo dyn_kv_cache_info_;
 
   std::shared_ptr<AscendDeviceInfo> GetAscendDeviceInfo();
   uint32_t GetRankID() const;
@@ -130,7 +138,7 @@ class GeGraphExecutor : public LiteGraphExecutor {
   void GetGeSessionOptions(std::map<std::string, std::string> *ge_options);
   void GetGeSessionOptionsFromAscendContext(const std::map<std::string, std::string> &config,
                                             std::map<std::string, std::string> *ge_options_ptr);
-  bool CreateSession();
+  bool CreateSession(const std::map<std::string, std::string> &extra_options);
   int64_t GetSessionId();
   void GetParams(const FuncGraphPtr &anf_graph, transform::TensorOrderMap *param_tensors);
 
@@ -142,12 +150,9 @@ class GeGraphExecutor : public LiteGraphExecutor {
 
   bool RunGraphWithStreamAsync(uint32_t graph_id, void *stream, const std::vector<GeTensor> &inputs,
                                std::vector<GeTensor> *outputs);
-  bool SetConstMemory(uint32_t graph_id, const void *const memory, size_t size);
-  bool UpdateFeatureMemory(uint32_t graph_id, const void *const memory, size_t size);
-  bool ParseGeCompiledGraphSummary(const ::ge::CompiledGraphSummaryPtr &ge_graph_summary);
-
   bool InitRefDataList(const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors);
-  bool InitRefDataContext(const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
+  bool InitRefDataContext(const FuncGraphPtr &func_graph,
+                          const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
                           std::map<std::string, std::string> *ge_options_ptr);
   bool InitRefDataDeviceTensor();
   bool InitConstantFeatureDeviceMemory(uint32_t graph_id);
@@ -162,7 +167,8 @@ class GeGraphExecutor : public LiteGraphExecutor {
                        std::vector<tensor::Tensor> *outputs);
   bool SyncDeviceOutputsToHost(std::vector<tensor::Tensor> *outputs, std::vector<::ge::Tensor> *ge_outputs);
 
-  bool UpdateInputShapeOption(const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
+  bool UpdateInputShapeOption(const FuncGraphPtr &func_graph,
+                              const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
                               std::map<std::string, std::string> *ge_options_ptr);
   bool UpdateDynamicDimsOption(const std::vector<std::pair<std::string, tensor::TensorPtr>> &ref_data_tensors,
                                std::map<std::string, std::string> *ge_options_ptr);
@@ -179,24 +185,33 @@ class GeGraphExecutor : public LiteGraphExecutor {
 
   transform::DfGraphPtr CreateGeGraphOnline(const FuncGraphPtr &anf_graph,
                                             std::map<std::string, std::string> *ge_options_ptr);
-  bool CreateGeGraphOffline(const FuncGraphPtr &anf_graph, std::map<std::string, std::string> *ge_options_ptr,
-                            uint32_t *graph_id);
+  transform::DfGraphPtr CreateFakeGraph(const std::map<std::string, std::string> &ge_options);
+
+  void GetGeSessionOptionFromOfflineModel(const std::map<std::string, ValuePtr> &attr_map,
+                                          std::map<std::string, std::string> *ge_options_ptr);
+  void GetGeGraphOptionFromOfflineModel(const std::map<std::string, ValuePtr> &attr_map,
+                                        std::map<std::string, std::string> *ge_options_ptr);
+  void SetOptionsIntoOfflineModel(const std::map<std::string, std::string> &graph_options,
+                                  std::map<std::string, ValuePtr> *attr_map);
+
+  bool LoadOnlineGraph(const FuncGraphPtr &anf_graph, uint32_t *graph_id);
+  bool LoadOfflineGraph(const FuncGraphPtr &anf_graph, uint32_t *graph_id);
   bool UpdateGraphInputs(const FuncGraphPtr &graph);
 
   bool GetOneRealInputs(const FuncGraphPtr &func_graph, std::vector<ge::Tensor> *ge_tensors);
-  bool CreateAsCustomFuncGraph(const FuncGraphPtr &func_graph);
-  bool Warmup(const FuncGraphPtr &func_graph, uint32_t graph_id);
+  bool CreateAsCustomFuncGraph(const FuncGraphPtr &func_graph, const std::map<std::string, std::string> &graph_options);
   bool SetModelCacheDir(std::map<std::string, std::string> *session_options_ptr);
+  bool SetOfflineBuildModelCacheDir(std::map<std::string, std::string> *session_options_ptr);
   bool GetConfigOption(const std::string &section_name, const std::string &option_name, std::string *option_val);
 
   bool SetGeTensorShape(GeTensor *ge_tensor, ShapeVector shape);
   void UpdateOutputShapeInfo(std::vector<::ge::Tensor> *ge_outputs);
   void SetDynamicKVCache();
-  void InitRealShapeParam(const std::vector<tensor::Tensor> &inputs);
+  bool InitRealShapeParam(const std::vector<tensor::Tensor> &inputs);
   bool InitMaxShapeParam();
-  DynKVCacheInfo dyn_kv_cache_info_;
   void SetRefShape(std::vector<int64_t> *ref_shape, bool dyn, std::string tensor_name);
   bool InitInputDeviceTensor(const FuncGraphPtr &anf_graph);
+  bool InitOutputDeviceTensor(const FuncGraphPtr &anf_graph, uint32_t graph_id);
 };
 
 struct GeSessionContext {

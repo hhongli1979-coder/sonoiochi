@@ -31,8 +31,9 @@ enum IncreFlashAttentionInputIndex : size_t {
   kIncreFlashAttentionInputQueryIndex = 0,
   kIncreFlashAttentionInputKeyIndex,
   kIncreFlashAttentionInputValueIndex,
-  kIncreFlashAttentionInputAttnMaskIndex,
   kIncreFlashAttentionInputActualSeqLengths,
+  kIncreFlashAttentionInputBlockTable,
+  kIncreFlashAttentionInputAttnMaskIndex,
   kIncreFlashAttentionInputPaddingMaskIndex,
   kIncreFlashAttentionInputDequantScale1,
   kIncreFlashAttentionInputQuantScale1,
@@ -41,7 +42,6 @@ enum IncreFlashAttentionInputIndex : size_t {
   kIncreFlashAttentionInputQuantOffset2,
   kIncreFlashAttentionInputAntiquantScale,
   kIncreFlashAttentionInputAntiquantOffset,
-  kIncreFlashAttentionInputBlockTable,
   kIncreFlashAttentionInputsNum,
 };
 enum IncreFlashAttentionOutputIndex : size_t {
@@ -57,8 +57,8 @@ class MIND_API IncreFlashAttention : public BaseOperator {
   /// \brief Constructor.
   IncreFlashAttention() : BaseOperator(kNameIncreFlashAttention) {
     InitIOName(
-      {"query", "key", "value", "attn_mask", "actual_seq_lengths", "padding_mask", "dequant_scale1", "quant_scale1",
-       "dequant_scale2", "quant_scale2", "quant_offset2", "antiquant_scale", "antiquant_offset", "block_table"},
+      {"query", "key", "value", "attn_mask", "actual_seq_lengths", "block_table", "padding_mask", "dequant_scale1",
+       "quant_scale1", "dequant_scale2", "quant_scale2", "quant_offset2", "antiquant_scale", "antiquant_offset"},
       {"attention_out"});
   }
 };
