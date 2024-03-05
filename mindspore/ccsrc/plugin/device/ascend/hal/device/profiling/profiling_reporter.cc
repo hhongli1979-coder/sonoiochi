@@ -94,7 +94,6 @@ void ProfilingReporter::ReportStepPoint(const std::vector<std::shared_ptr<StepPo
     // The tag of this function should report all tags, it will be saved to ts_track.data.<device_id>.slice_<index>
     // The first step index set to 1, here keep same with ge
     // note: this func not used in new process
-    // (void)rtProfilerTraceEx(1, rt_model_id_, point->tag(), stream);
 
     MS_LOG(INFO) << "Report step point, rt_model_id_: " << rt_model_id_ << ", op name: " << point->op_name()
                  << ", stream id: " << GetStreamId(op_name) << ", task id: " << GetTaskId(op_name)

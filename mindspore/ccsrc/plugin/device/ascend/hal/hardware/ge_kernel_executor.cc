@@ -17,7 +17,6 @@
 #include <utility>
 #include <algorithm>
 #include "include/common/utils/parallel_context.h"
-#include "include/backend/debug/profiler/profiling.h"
 #include "acl/acl_rt.h"
 #include "acl/acl_op_compiler.h"
 #include "include/common/profiler.h"

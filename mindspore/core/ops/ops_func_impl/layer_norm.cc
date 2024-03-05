@@ -116,7 +116,7 @@ BaseShapePtr LayerNormFuncImpl::InferShape(const PrimitivePtr &primitive,
   int64_t begin_norm_axis = CheckAxis(op_name, "begin_norm_axis", bna_value, -1, SizeToLong(x_rank), "input_x");
 
   std::vector<BaseShapePtr> shapes_list = {x_shape_ptr};
-  auto mean_var_shape = CalLayerNormMeanAndVarShape(begin_norm_axis, x_shape);
+  (void)CalLayerNormMeanAndVarShape(begin_norm_axis, x_shape);
   (void)shapes_list.emplace_back(gamma_shape_ptr);
   (void)shapes_list.emplace_back(beta_shape_ptr);
 

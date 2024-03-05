@@ -15,8 +15,11 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ADDLAYERNORM_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_ADDLAYERNORM_
+
 #include <vector>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
+
 namespace mindspore {
 namespace kernel {
 class InternalAddLayerNorm : public InternalKernelMod {

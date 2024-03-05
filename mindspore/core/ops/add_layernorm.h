@@ -18,6 +18,7 @@
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADD_LAYER_NORM_H_
 #include <memory>
 #include <vector>
+#include <string>
 #include "mindapi/base/types.h"
 #include "ops/base_operator.h"
 #include "ops/primitive_c.h"

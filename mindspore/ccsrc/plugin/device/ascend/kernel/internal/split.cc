@@ -13,9 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
+
 #include "plugin/device/ascend/kernel/internal/split.h"
 
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -25,8 +28,8 @@ internal::OpParamPtr InternalSplit::CreateOpParam(const std::vector<KernelTensor
   internal::SplitParam split_param;
   param_ptr->opId = internal::OpId::Split;
 
-  split_param.splitDim = inputs[1]->GetValueWithCheck<int64_t>();
-  split_param.splitNum = inputs[2]->GetValueWithCheck<int64_t>();
+  split_param.splitDim = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+  split_param.splitNum = inputs[kIndex2]->GetValueWithCheck<int64_t>();
 
   param_ptr->specificParam = split_param;
   return param_ptr;
@@ -36,9 +39,9 @@ void InternalSplit::SetInOutIdx() {
   MS_EXCEPTION_IF_NULL(value_str);
   auto axis_list = GetValue<std::vector<int64_t>>(value_str);
   size_t split_num = axis_list.size();
-  inputsIdxMap_[0] = 0;
-  for(size_t i = 0; i < split_num; i++){
-       outputsIdxMap_[i] = i;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  for (size_t i = 0; i < split_num; i++) {
+    outputsIdxMap_[i] = i;
   }
 }
 

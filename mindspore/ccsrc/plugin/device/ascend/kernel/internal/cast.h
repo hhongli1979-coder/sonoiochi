@@ -17,6 +17,7 @@
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_CAST_H_
 
 #include <vector>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
 
 namespace mindspore {

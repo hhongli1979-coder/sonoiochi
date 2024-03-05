@@ -15,8 +15,8 @@
  */
 
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
-#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "acl/acl_rt.h"
 
 namespace mindspore {
@@ -108,7 +108,7 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
   impl_->SetInputs(inputs_);
 
   if (op_type_ == "MatMul") {
-    ret = impl_->InferShape(input_shapes, output_shapes);
+    (void)impl_->InferShape(input_shapes, output_shapes);
   }
 
   for (auto iter = outputsIdxMap_.begin(); iter != outputsIdxMap_.end(); iter++) {

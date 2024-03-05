@@ -104,9 +104,9 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
             score = np.matmul(q_slice.astype(np.float32),
                               k_slice_t.astype(np.float32)).astype(np.float16)
             if s is None:
-                s = score.reshape([-1, ])
+                s = score.reshape([-1,])
             else:
-                s = np.concatenate((s, score.reshape([-1, ])), 0)
+                s = np.concatenate((s, score.reshape([-1,])), 0)
 
             tor = np.float16(math.sqrt(1.0 * embed))
             score = score / tor
@@ -115,9 +115,9 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
                     score[i][:] = score[i][:] - amask_slice[i][:] * 10000
             score_max = np.max(score, axis=-1)
             if _score_max is None:
-                _score_max = score_max.astype(np.float16).reshape([-1, ])
+                _score_max = score_max.astype(np.float16).reshape([-1,])
             else:
-                _score_max = np.concatenate((_score_max, score_max.astype(np.float16).reshape([-1, ])), 0)
+                _score_max = np.concatenate((_score_max, score_max.astype(np.float16).reshape([-1,])), 0)
             score = score - score_max.reshape((q_s, 1))
             score_exp = np.exp(score.astype(np.float32))
 
@@ -126,16 +126,16 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
 
             score_sum = np.sum(score_exp.astype(np.float16), axis=-1)
             if _score_sum is None:
-                _score_sum = score_sum.astype(np.float16).reshape([-1, ])
+                _score_sum = score_sum.astype(np.float16).reshape([-1,])
             else:
-                _score_sum = np.concatenate((_score_sum, score_sum.astype(np.float16).reshape([-1, ])), 0)
+                _score_sum = np.concatenate((_score_sum, score_sum.astype(np.float16).reshape([-1,])), 0)
 
             p = score_exp.astype(np.float16) / score_sum.reshape((q_s, 1)).astype(np.float16)
 
             if _p is None:
-                _p = p.astype(np.float16).reshape([-1, ])
+                _p = p.astype(np.float16).reshape([-1,])
             else:
-                _p = np.concatenate((_p, p.astype(np.float16).reshape([-1, ])), 0)
+                _p = np.concatenate((_p, p.astype(np.float16).reshape([-1,])), 0)
 
             o = np.matmul(p.astype(np.float32),
                           v_slice.astype(np.float32)).astype(np.float16)

@@ -21,6 +21,7 @@
 #include <functional>
 #include <vector>
 #include <mutex>
+
 #include "mindspore/core/ir/primitive.h"
 #include "kernel/kernel.h"
 #include "acl/acl.h"
@@ -28,7 +29,6 @@
 #include "mindspore/core/utils/ms_context.h"
 #include "mindspore/ccsrc/runtime/hardware/device_context.h"
 #include "mindspore/ccsrc/runtime/hardware/device_context_manager.h"
-
 #include "./internal_kernel.h"
 
 namespace mindspore::kernel {

@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_STRIDEDSLICE_H
-#define MINDSPORE_STRIDEDSLICE_H
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_STRIDEDSLICE_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_STRIDEDSLICE_H_
+
 #include <vector>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_mod.h"
+
 namespace mindspore {
 namespace kernel {
 class InternalStridedSlice : public InternalKernelMod {
@@ -32,4 +35,4 @@ class InternalStridedSlice : public InternalKernelMod {
 };
 }  // namespace kernel
 }  // namespace mindspore
-#endif  // MINDSPORE_STRIDEDSLICE_H
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_STRIDEDSLICE_H_

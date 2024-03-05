@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
+
 #include "plugin/device/ascend/kernel/internal/gather.h"
+
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr Gather::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -22,7 +27,7 @@ internal::OpParamPtr Gather::CreateOpParam(const std::vector<KernelTensor *> &in
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
   internal::GatherParam gather_param;
 
-  auto axis_tensor = inputs.at(2);  // input 2 : axis
+  auto axis_tensor = inputs.at(kIndex2);  // input 2 : axis
   if (axis_tensor->dtype_id() == TypeId::kNumberTypeInt64) {
     auto axis_list = axis_tensor->GetValue<std::vector<int64_t>>().value();
     for (auto axis : axis_list) {
@@ -34,11 +39,11 @@ internal::OpParamPtr Gather::CreateOpParam(const std::vector<KernelTensor *> &in
       gather_param.axis.emplace_back(axis);
     }
   } else {
-    gather_param.axis = {0};
+    gather_param.axis = {kIndex0};
   }
 
-  int64_t batch_dims_value = 0;
-  auto batch_dims_tensor = inputs.at(3);
+  int64_t batch_dims_value = kDim0;
+  auto batch_dims_tensor = inputs.at(kIndex3);
   if (batch_dims_tensor->dtype_id() == TypeId::kNumberTypeInt64) {
     batch_dims_value = batch_dims_tensor->GetValue<int64_t>().value();
   } else if (batch_dims_tensor->dtype_id() == TypeId::kNumberTypeInt32) {
@@ -52,10 +57,11 @@ internal::OpParamPtr Gather::CreateOpParam(const std::vector<KernelTensor *> &in
   param_ptr->opId = internal::OpId::Gather;
   return param_ptr;
 }
+
 void Gather::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(Gather, Gather);

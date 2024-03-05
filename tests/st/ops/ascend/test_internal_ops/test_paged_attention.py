@@ -3,7 +3,7 @@ import numpy as np
 import math
 
 
-def gen_seq_len(batch, max_seq, pa=False, rand = False):
+def gen_seq_len(batch, max_seq, pa=False, rand=False):
     if pa:
         max_seq_aligned = 16
         seqlen = np.ones((batch,)).astype(np.int32)
@@ -15,7 +15,7 @@ def gen_seq_len(batch, max_seq, pa=False, rand = False):
         randnum = np.random.randint(1, max_seq, 1)
         seqlen = np.ones((batch,)) * randnum
         seqlen = seqlen.astype(np.int32)
-        print("seqlen:",seqlen)
+        print("seqlen:", seqlen)
         seqlen_aligned = np.ones((batch,)) * max_seq_aligned
         seqlen_aligned = seqlen_aligned.astype(np.int32)
     else:
@@ -25,21 +25,20 @@ def gen_seq_len(batch, max_seq, pa=False, rand = False):
         print(seqlen)
         seqlen_aligned = np.ones((batch,)) * max_seq_aligned
         seqlen_aligned = seqlen_aligned.astype(np.int32)
-    
+
     ntokens = seqlen.sum()
     print("ntokens:", ntokens)
     return seqlen, seqlen_aligned, ntokens
 
 def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tri=True, is_dropout=False,\
-    pa = False, inc = False, input_type='float16', calc_type = np.float32, layout = 'BNSD', block_size = 16):
+    pa=False, inc=False, input_type='float16', calc_type=np.float32, layout='BNSD', block_size=16):
     num_groups = q_heads // kv_heads
-    q_seqlen, q_seqlen_aligned, q_ntokens = gen_seq_len(batch, max_seq, pa | inc)
+    q_seqlen, _, _ = gen_seq_len(batch, max_seq, pa | inc)
     if pa:
-        kv_seqlen, kv_seqlen_aligned, kv_ntokens = gen_seq_len(batch, max_seq, False)
+        kv_seqlen, _, _ = gen_seq_len(batch, max_seq, False)
     else:
-        kv_seqlen, kv_seqlen_aligned, kv_ntokens = gen_seq_len(batch, max_seq, False)
+        kv_seqlen, _, _ = gen_seq_len(batch, max_seq, False)
     np.random.seed(0)
-    ntokens2 = np.array(max_seq * max_seq)
 
     q = np.random.uniform(-1.0, 1.0, size=(batch, q_heads, q_seqlen[0], embed)).astype(np.float16)
     k = np.random.uniform(-1.0, 1.0, size=(batch, kv_heads, max_seq, embed)).astype(np.float16)
@@ -74,17 +73,16 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
         for hidx in range(q_heads):
             kv_hidx = hidx // num_groups
             q_s = q_seqlen[idx]
-            kv_s = kv_seqlen[idx]
-            q_slice = q[idx,hidx,:,:]
-            k_slice = k[idx,kv_hidx,0:kv_seqlen[0],:]
-            k_slice_t = np.transpose(k_slice, (1, 0))   # get K^T 
-            v_slice = v[idx,kv_hidx,0:kv_seqlen[0],:]
+            q_slice = q[idx, hidx, :, :]
+            k_slice = k[idx, kv_hidx, 0:kv_seqlen[0], :]
+            k_slice_t = np.transpose(k_slice, (1, 0))   # get K^T
+            v_slice = v[idx, kv_hidx, 0:kv_seqlen[0], :]
             if is_dropout:
-                dmask_slice = dmask[idx,:,:]
+                dmask_slice = dmask[idx, :, :]
             if low_tri:
-                amask_slice = amask[idx,:,:]
+                amask_slice = amask[idx, :, :]
             score = np.matmul(q_slice.astype(np.float32),
-                        k_slice_t.astype(np.float32)).astype(np.float16)
+                              k_slice_t.astype(np.float32)).astype(np.float16)
             if s is None:
                 s = score.reshape([-1,])
             else:
@@ -102,7 +100,7 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
                 _score_max = np.concatenate((_score_max, score_max.astype(np.float16).reshape([-1,])), 0)
             score = score - score_max.reshape((q_s, 1))
             score_exp = np.exp(score.astype(np.float32))
-            
+
             if is_dropout:
                 score_exp = score_exp * dmask_slice / (1-drop_prop)
 
@@ -111,16 +109,16 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
                 _score_sum = score_sum.astype(np.float16).reshape([-1,])
             else:
                 _score_sum = np.concatenate((_score_sum, score_sum.astype(np.float16).reshape([-1,])), 0)
-            
+
             p = score_exp.astype(np.float16) / score_sum.reshape((q_s, 1)).astype(np.float16)
 
             if _p is None:
                 _p = p.astype(np.float16).reshape([-1,])
             else:
                 _p = np.concatenate((_p, p.astype(np.float16).reshape([-1,])), 0)
-            
+
             o = np.matmul(p.astype(np.float32),
-                        v_slice.astype(np.float32)).astype(np.float16)
+                          v_slice.astype(np.float32)).astype(np.float16)
             o = o.reshape(q_s, embed)
             o = np.ascontiguousarray(o)
 
@@ -134,7 +132,7 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
             v_offset += max_seq
 
     table = np.reshape(np.zeros(batch * max_seq // block_size), (batch, max_seq // block_size))
-    
+
     if layout == "BSH":
         q_bsh = np.reshape(np.zeros(batch * q_seqlen[0] * embed * q_heads), (batch, q_seqlen[0], q_heads * embed))
         k_bsh = np.reshape(np.zeros(batch * max_seq * embed * kv_heads), (batch, max_seq, kv_heads * embed))
@@ -150,8 +148,8 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
                     v_bsh[bidx][sidx][hidx] = v[bidx][hidx // embed][sidx][hidx % embed]
             if pa:
                 for sidx in range(max_seq // block_size):
-                        table[bidx][sidx] = bidx * max_seq * kv_heads * embed\
-                                          + sidx * block_size * kv_heads * embed
+                    table[bidx][sidx] = bidx * max_seq * kv_heads * embed\
+                                        + sidx * block_size * kv_heads * embed
 
     return q_bsh, k_bsh, v_bsh, table, kv_seqlen, out
 
@@ -160,7 +158,7 @@ class PagedAttention(ms.nn.Cell):
     def __init__(self):
         super().__init__()
         self.paged_attention = ms.ops.PagedAttention(head_num=8, kv_head_num=1)
- 
+
     def construct(self, query, key_cache, value_cache, block_tables, context_lens):
         output = self.paged_attention(query, key_cache, value_cache, block_tables, context_lens)
         return output
@@ -173,7 +171,7 @@ def test_internel_paged_attention_bfloat16():
     Expectation: the result is correct
     """
     ms.set_context(mode=ms.GRAPH_MODE)
-    
+
     batch = 2
     q_heads = 88
     kv_heads = 8
@@ -182,7 +180,7 @@ def test_internel_paged_attention_bfloat16():
     drop_prop = 0.5
     q, k, v, table, kv_seqlen, out = \
     calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, \
-        low_tri=False, is_dropout=False, pa=True, input_type='float32', layout = "BSH")
+        low_tri=False, is_dropout=False, pa=True, input_type='float32', layout="BSH")
 
     query = ms.Tensor(q, ms.bfloat16)
     key_cache = ms.Tensor(k, ms.bfloat16)
@@ -201,5 +199,5 @@ def test_internel_paged_attention_bfloat16():
             count = count + 1
 
     err_ratio = count / len(output)
-    print("err_ratio--",err_ratio)
+    print("err_ratio--", err_ratio)
     assert err_ratio < 0.06

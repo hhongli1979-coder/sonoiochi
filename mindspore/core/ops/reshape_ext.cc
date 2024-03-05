@@ -17,6 +17,7 @@
 #include "ops/reshape_ext.h"
 
 #include <string>
+#include <set>
 
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/array_ops.h"
@@ -37,7 +38,7 @@ abstract::ShapePtr ReshapeExtInferShape(const PrimitivePtr &primitive, const std
                                            op_name);
   auto key_shape_ptr = input_args[1]->GetShape()->GetShapeVector();
   int64_t var = GetScalarValue<int64_t>(input_args[2]->GetValue()).value();
-  key_shape_ptr[2] = var;
+  key_shape_ptr[kIndex2] = var;
   auto key_shape = std::make_shared<abstract::Shape>(key_shape_ptr);
   return key_shape;  // output shape
 }

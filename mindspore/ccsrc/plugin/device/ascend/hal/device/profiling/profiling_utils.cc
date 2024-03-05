@@ -36,6 +36,7 @@ constexpr char kBpEndNode[] = "bp_point";
 constexpr uint64_t kProfilingFpStartLogId = 2;
 constexpr uint64_t kProfilingBpEndLogId = 3;
 constexpr uint64_t kProfilingIterEndLogId = 4;
+constexpr uint64_t kProfilingCustomNodeIndex = 5000;
 constexpr auto kDouble = 2;
 std::mutex ProfilingUtils::profiler_mutex;
 
@@ -67,7 +68,7 @@ nlohmann::json GetContextProfilingOption() {
 
 ProfilingTraceInfo ProfilingUtils::GenerateProfilingTrace(const session::KernelGraph &kernel_graph) {
   MS_LOG(INFO) << "Profiling graph:" << kernel_graph.graph_id() << " Start to get trace";
-  custom_node_index_ = 5000;
+  custom_node_index_ = kProfilingCustomNodeIndex;
   auto &cnode_exec_order = kernel_graph.execution_order();
   auto profiling_option = GetContextProfilingOption();
 

@@ -14,11 +14,10 @@
 # ============================================================================
 
 import random
-import os
 import numpy as np
 import mindspore.nn as nn
 import mindspore.ops as ops
-from mindspore import Tensor, Profiler
+from mindspore import Tensor
 import mindspore.common.dtype as mstype
 
 class CastNet(nn.Cell):
@@ -38,7 +37,7 @@ def random_int_list(start, stop, length):
     Expectation: start <= out <= stop
     """
     random_list = []
-    for i in range(length):
+    for _ in range(length):
         random_list.append(random.randint(start, stop))
     return random_list
 
@@ -56,7 +55,7 @@ def test_cast_net():
     np_data = np.arange(size).astype(np.float32)
     np_data_bool = random_int_list(0, 1, size)
 
-    print("test size : [", size ,"]")
+    print("test size : [", size, "]")
 
     bool_tensor = Tensor(np_data_bool, mstype.bool_)
     fp32_tensor = Tensor(np_data_bool, mstype.float32)
@@ -150,3 +149,4 @@ def test_cast_net():
     fp32_out = net(bf16_out, mstype.float32)
     assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
     print("int8 to bf16 to fp32 success.")
+    

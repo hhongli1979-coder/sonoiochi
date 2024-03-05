@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "plugin/device/ascend/kernel/internal/elewise_unary.h"
 
 #include <memory>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
 namespace mindspore {
@@ -28,8 +30,8 @@ internal::OpParamPtr ElewiseUnary::CreateOpParam(const std::vector<KernelTensor 
 }
 
 void ElewiseUnary::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 class InternalLogicalNot : public ElewiseUnary {

@@ -15,6 +15,9 @@
  */
 
 #include "backend/common/pass/shape_getitem_reshape_fusion.h"
+
+#include <vector>
+
 #include "mindspore/core/ops/array_ops.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"

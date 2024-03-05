@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
+
 #include "plugin/device/ascend/kernel/internal/matmul.h"
+
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalMatMul::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -25,27 +30,27 @@ internal::OpParamPtr InternalMatMul::CreateOpParam(const std::vector<KernelTenso
   // setup matmul param from inputs
   bool transpose_a = primitive_->HasAttr("transpose_a") ? GetValue<bool>(primitive_->GetAttr("transpose_a")) : false;
   bool transpose_b = primitive_->HasAttr("transpose_b") ? GetValue<bool>(primitive_->GetAttr("transpose_b")) : false;
-  auto shape_a = inputs[0]->GetShapeVector();
-  auto shape_b = inputs[1]->GetShapeVector();
-  int m = (!transpose_a) ? shape_a[0] : shape_a[1];
-  int k = (!transpose_a) ? shape_a[1] : shape_a[0];
-  int n = (!transpose_b) ? shape_b[1] : shape_b[0];
+  auto shape_a = inputs[kIndex0]->GetShapeVector();
+  auto shape_b = inputs[kIndex1]->GetShapeVector();
+  int m = (!transpose_a) ? shape_a[kIndex0] : shape_a[kIndex1];
+  int k = (!transpose_a) ? shape_a[kIndex1] : shape_a[kIndex0];
+  int n = (!transpose_b) ? shape_b[kIndex1] : shape_b[kIndex0];
 
   matmul_param = {transpose_a, transpose_b, {m, k, n}};
   param_ptr->specificParam = matmul_param;
   return param_ptr;
 }
 void InternalMatMul::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 uint64_t InternalMatMul::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
-  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs[0]->GetShapeVector(),
-                                                         inputs[0]->dtype_id(), inputs[1]->GetShapeVector(),
-                                                         inputs[1]->dtype_id());
+  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs[kIndex0]->GetShapeVector(),
+                                                         inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
+                                                         inputs[kIndex1]->dtype_id());
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(MatMul, InternalMatMul);

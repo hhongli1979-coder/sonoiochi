@@ -13,9 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "plugin/device/ascend/kernel/internal/elewise_binary.h"
 
 #include <memory>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "include/param/add_param.h"
 
@@ -29,16 +31,16 @@ internal::OpParamPtr ElewiseBinary::CreateOpParam(const std::vector<KernelTensor
 }
 
 void ElewiseBinary::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 uint64_t ElewiseBinary::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                           const std::vector<KernelTensor *> &outputs) {
-  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs[0]->GetShapeVector(),
-                                                         inputs[0]->dtype_id(), inputs[1]->GetShapeVector(),
-                                                         inputs[1]->dtype_id());
+  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs[kIndex0]->GetShapeVector(),
+                                                         inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
+                                                         inputs[kIndex1]->dtype_id());
 }
 
 class InternalAdd : public ElewiseBinary {
@@ -52,10 +54,10 @@ class InternalAdd : public ElewiseBinary {
                                      const std::vector<KernelTensor *> &outputs) override {
     auto param_ptr = std::make_shared<internal::AddParam>();
     param_ptr->opId = internal::OpId::Add;
-    param_ptr->input1_dtype_ = InternalKernelUtils::ToInternalDType(inputs[0]->dtype_id());
-    param_ptr->input2_dtype_ = InternalKernelUtils::ToInternalDType(inputs[1]->dtype_id());
-    param_ptr->input1_dims_ = internal::VecToSVec<int64_t>(inputs[0]->GetShapeVector());
-    param_ptr->input2_dims_ = internal::VecToSVec<int64_t>(inputs[1]->GetShapeVector());
+    param_ptr->input1_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex0]->dtype_id());
+    param_ptr->input2_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex1]->dtype_id());
+    param_ptr->input1_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex0]->GetShapeVector());
+    param_ptr->input2_dims_ = internal::VecToSVec<int64_t>(inputs[kIndex1]->GetShapeVector());
     internal::ElewiseParam op_param;
     op_param.elewiseType = internal::ElewiseParam::ELEWISE_ADD;
     param_ptr->specificParam = op_param;

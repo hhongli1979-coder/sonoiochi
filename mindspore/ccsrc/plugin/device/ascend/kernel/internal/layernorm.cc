@@ -16,7 +16,9 @@
 #include "plugin/device/ascend/kernel/internal/layernorm.h"
 
 #include <memory>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalLayerNorm::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -38,12 +40,12 @@ internal::OpParamPtr InternalLayerNorm::CreateOpParam(const std::vector<KernelTe
 }
 
 void InternalLayerNorm::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  inputsIdxMap_[2] = 2;
-  outputsIdxMap_[0] = 0;
-  outputsIdxMap_[1] = 1;
-  outputsIdxMap_[2] = 2;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  inputsIdxMap_[kIndex2] = kIndex2;
+  outputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex1] = kIndex1;
+  outputsIdxMap_[kIndex2] = kIndex2;
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(LayerNorm, InternalLayerNorm);
