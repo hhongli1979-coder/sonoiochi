@@ -872,7 +872,7 @@ ValueNodePtr KernelGraphMgr::CreateNewValueNode(const AnfNodePtr &anf, KernelGra
     MS_EXCEPTION_IF_NULL(tensor);
     if (!tensor->is_forward_output() && !tensor->is_parameter()) {
       tensor->data_sync();
-      MS_LOG(INFO) << "Data sync for Tensor " << tensor->ToString();
+      MS_LOG(INFO) << "node" << anf->fullname_with_scope() << "Data sync for Tensor " << tensor->ToStringRepr();
     }
   }
   auto new_value_node = value_node;
