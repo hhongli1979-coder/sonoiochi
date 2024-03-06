@@ -2122,6 +2122,8 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
   // Compatible with the previous proto.
   if (graphBuild.has_name()) {
     anfnode_build_map_[graphBuild.name()] = NewValueNodeWithAbstract(dstGraph);
+    MS_LOG(DEBUG) << "anfnode_build_map_ put " << graphBuild.name() << ", "
+                  << anfnode_build_map_[graphBuild.name()]->ToString();
   }
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     FuncGraphPtr graph = std::make_shared<FuncGraph>();
@@ -2135,6 +2137,8 @@ FuncGraphPtr MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto,
       return nullptr;
     }
     anfnode_build_map_[graph_proto.name()] = NewValueNodeWithAbstract(graph);
+    MS_LOG(DEBUG) << "anfnode_build_map_ put " << graph_proto.name() << ", "
+                  << anfnode_build_map_[graph_proto.name()]->ToString();
   }
 
   // Parser the proto.
@@ -2213,12 +2217,15 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
   const mind_ir::GraphProto &graph_build = model_proto.graph();
   const auto &root = FindGraphByName(graphs, graph_build.name());
   MS_EXCEPTION_IF_NULL(root);
-  anfnode_build_map_[graph_build.name()] = NewValueNodeWithAbstract(root);
-  top_graph_ = root;
-  if (!build_params_attrs(root, graph_build)) {
-    MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
-    return false;
+  if (root != nullptr) {
+    anfnode_build_map_[graph_build.name()] = NewValueNodeWithAbstract(root);
+    top_graph_ = root;
+    if (!build_params_attrs(root, graph_build)) {
+      MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
+      return false;
+    }
   }
+
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     const auto &graph_proto = model_proto.functions(i);
     if (!graph_proto.has_name()) {
@@ -2242,7 +2249,7 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
   }
 
   // Parser the proto.
-  if (!ImportNodesForGraph(root, graph_build)) {
+  if (root != nullptr && !ImportNodesForGraph(root, graph_build)) {
     MS_LOG(ERROR) << "Build funcgraph " << graph_build.name() << " value node and cnode failed.";
     return false;
   } else {

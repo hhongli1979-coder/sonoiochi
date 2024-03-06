@@ -822,6 +822,8 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
     MS_LOG(DEBUG) << "End launch callback of actor: " << GetAID().Name() << ", id : " << actor_id() << ", ret : " << ret
                   << ".";
   }
+
+  return ret;
 }
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {

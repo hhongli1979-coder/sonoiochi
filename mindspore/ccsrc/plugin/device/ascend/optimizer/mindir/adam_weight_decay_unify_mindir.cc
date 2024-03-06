@@ -122,6 +122,15 @@ const AnfNodePtr AdamWeightDecayUnifyMindIR::Process(const FuncGraphPtr &func_gr
                                << kAdamApplyOneOutputNum << trace::DumpSourceLines(node);
   }
 
+  if (func_graph->isa<session::KernelGraph>()) {
+    MS_LOG(ERROR) << "TEST transform";
+    auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(func_graph);
+    auto &front_node = kernel_graph->backend_front_anf_map().at(node);
+    kernel_graph->AddBackFrontMap(front_node, new_cnode);
+    // kernel_graph->backend_front_anf_map()[new_cnode] = front_node;
+    // kernel_graph->front_backend_anf_map()[front_node] = new_cnode;
+  }
+
   // Create assign.
   auto update_param =
     CreateCastNode(func_graph, new_cnode_outputs[kIndex2], common::AnfAlgo::GetOutputInferDataType(ori_param, 0));
