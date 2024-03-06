@@ -40,6 +40,7 @@
 #include "ops/other_op_name.h"
 #include "ops/sequence_ops.h"
 #include "utils/anf_utils.h"
+#include "/home/luochao/mindspore/mindspore/ccsrc/include/common/utils/convert_utils_py.h"
 
 namespace mindspore {
 namespace common {
