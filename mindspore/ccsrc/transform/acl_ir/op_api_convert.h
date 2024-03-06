@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_H_
 #define MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_H_
 
+#include <Eigen/Eigen>
 #include <dlfcn.h>
 #include <vector>
 #include <string>
@@ -564,48 +565,65 @@ void ReleaseConvertTypes(const Tuple &t) {
 }
 
 // return a Scalar with the input type
-#define MAKE_SCALAR(num, typeid, out)                                       \
-  switch (typeid) {                                                         \
-    case kNumberTypeFloat32: {                                              \
-      out = std::make_shared<FP32Imm>(static_cast<float>(num));             \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeFloat16: {                                              \
-      out = std::make_shared<FP32Imm>(static_cast<float>(num));             \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeFloat64: {                                              \
-      out = std::make_shared<FP64Imm>(static_cast<double>(num));            \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeInt8: {                                                 \
-      out = std::make_shared<Int8Imm>(static_cast<int8_t>(num));            \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeInt16: {                                                \
-      out = std::make_shared<Int16Imm>(static_cast<int16_t>(num));          \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeInt32: {                                                \
-      out = std::make_shared<Int32Imm>(static_cast<int>(num));              \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeInt64: {                                                \
-      out = std::make_shared<Int64Imm>(static_cast<int64_t>(num));          \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeBool: {                                                 \
-      out = std::make_shared<BoolImm>(static_cast<bool>(num));              \
-      break;                                                                \
-    }                                                                       \
-    case kNumberTypeUInt8: {                                                \
-      out = std::make_shared<UInt8Imm>(static_cast<uint8_t>(num));          \
-      break;                                                                \
-    }                                                                       \
-    default: {                                                              \
-      MS_LOG(EXCEPTION) << "Not support typeid " << TypeIdToString(typeid); \
-    }                                                                       \
+template <typename T>
+aclScalar *MakeScalar(T val, TypeId type_id) {
+  static const auto aclCreateScalar = GET_OP_API_FUNC(aclCreateScalar);
+  if (aclCreateScalar == nullptr) {
+    MS_LOG(EXCEPTION) << "Failed to get `aclCreateScalar` func.";
   }
+  aclScalar *scalar = nullptr;
+  switch (type_id) {
+    case kNumberTypeFloat32: {
+      auto num = static_cast<float>(val);
+      scalar = aclCreateScalar(&num, ACL_FLOAT);
+      break;
+    }
+    case kNumberTypeFloat64: {
+      auto num = static_cast<double>(val);
+      scalar = aclCreateScalar(&num, ACL_DOUBLE);
+      break;
+    }
+    case kNumberTypeInt8: {
+      auto num = static_cast<int8_t>(val);
+      scalar = aclCreateScalar(&num, ACL_INT8);
+      break;
+    }
+    case kNumberTypeInt16: {
+      auto num = static_cast<int16_t>(val);
+      scalar = aclCreateScalar(&num, ACL_INT16);
+      break;
+    }
+    case kNumberTypeInt32: {
+      auto num = static_cast<int>(val);
+      scalar = aclCreateScalar(&num, ACL_INT32);
+      break;
+    }
+    case kNumberTypeInt64: {
+      auto num = static_cast<int64_t>(val);
+      scalar = aclCreateScalar(&num, ACL_INT64);
+      break;
+    }
+    case kNumberTypeBool: {
+      auto num = static_cast<bool>(val);
+      scalar = aclCreateScalar(&num, ACL_BOOL);
+      break;
+    }
+    case kNumberTypeBFloat16: {
+      auto num = static_cast<bfloat16>(val);
+      scalar = aclCreateScalar(&num, ACL_BF16);
+      break;
+    }
+    case kNumberTypeFloat16: {
+      auto num = static_cast<Eigen::half>(val);
+      scalar = aclCreateScalar(&num, ACL_FLOAT16);
+      break;
+    }
+    default: {
+      MS_LOG(EXCEPTION) << "Not support typeid " << TypeIdToString(type_id);
+    }
+  }
+  return scalar;
+}
 
 }  // namespace mindspore::transform
 #endif  // MINDSPORE_CCSRC_TRANSFORM_ACL_IR_OP_API_CONVERT_H_

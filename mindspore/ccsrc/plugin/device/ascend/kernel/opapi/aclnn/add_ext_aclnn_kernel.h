@@ -20,6 +20,7 @@
 #include "ops/base_operator.h"
 #include "plugin/device/ascend/kernel/opapi/aclnn_kernel_mod.h"
 #include "transform/acl_ir/acl_convert.h"
+#include "transform/acl_ir/op_api_convert.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,7 +36,7 @@ class AddExtAscend : public AclnnKernelMod {
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
-  ScalarPtr alpha_ = nullptr;
+  transform::aclScalar *alpha_ = nullptr;
 };
 }  // namespace kernel
 }  // namespace mindspore
