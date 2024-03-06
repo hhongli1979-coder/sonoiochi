@@ -54,7 +54,7 @@ class Tensor;
 template <typename T>
 class Allocator;
 
-using offset_t = uint32_t;  // type of offset values to store strings locations
+using offset_t = uint32_t;  // type of offset values to store strings locations.
 using TensorPtr = std::shared_ptr<Tensor>;
 
 /// const of the size of the offset variable
