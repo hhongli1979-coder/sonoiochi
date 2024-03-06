@@ -10179,5 +10179,5 @@ class MatmulQkv(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize"""
-        self.init_prim_io_names(inputs=['hidden_states', 'weight_q', 'weight_k', 'weight_v'], 
+        self.init_prim_io_names(inputs=['hidden_states', 'weight_q', 'weight_k', 'weight_v'],
                                 outputs=["output_q", "output_k", "output_v"])
