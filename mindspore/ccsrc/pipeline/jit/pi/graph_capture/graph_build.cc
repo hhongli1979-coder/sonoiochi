@@ -2269,7 +2269,7 @@ ValueNode *GetBoundSelf(CallNode *call_node) {
       break;
     case AObject::kTypeCFunction:
     case AObject::kTypeTraceNode:
-    case AObject::kTypeFunction:
+    case AObject::kTypeFunction: {
       break;
     }
     default:
