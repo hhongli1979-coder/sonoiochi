@@ -470,7 +470,22 @@ TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::t
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(data_type, shape);
   const char *tensor_buf = PYBIND11_BYTES_AS_STRING(bytes_obj.ptr());
   auto *tensor_data_buf = reinterpret_cast<uint8_t *>(tensor->data_c());
-  memcpy_s(tensor_data_buf, tensor->data().nbytes(), tensor_buf, PYBIND11_BYTES_SIZE(bytes_obj.ptr()));
+  size_t remain_size = PYBIND11_BYTES_SIZE(bytes_obj.ptr());
+  while (remain_size > SECUREC_MEM_MAX_LEN) {
+    auto cp_ret = memcpy_s(tensor_data_buf, SECUREC_MEM_MAX_LEN, tensor_buf, SECUREC_MEM_MAX_LEN);
+    if (cp_ret != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to copy the memory to new tensor" << cp_ret;
+    }
+    remain_size -= SECUREC_MEM_MAX_LEN;
+    tensor_data_buf += SECUREC_MEM_MAX_LEN;
+    tensor_buf += SECUREC_MEM_MAX_LEN;
+  }
+  if (remain_size != 0U) {
+    auto cp_ret = memcpy_s(tensor_data_buf, remain_size, tensor_buf, remain_size);
+    if (cp_ret != EOK) {
+      MS_LOG(EXCEPTION) << "Failed to copy the memory to new tensor" << cp_ret;
+    }
+  }
   return tensor;
 }
 
