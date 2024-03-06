@@ -22,33 +22,34 @@
 #define SWITCH_DIM_CALCULATE(T1, T2)                                                                \
   if (x_rank_ == 1) {                                                                               \
     ComputeFFTBase<T1, T2, 1>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   } else if (x_rank_ == 2) {                                                                        \
     ComputeFFTBase<T1, T2, 2>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   } else if (x_rank_ == 3) {                                                                        \
     ComputeFFTBase<T1, T2, 3>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   } else if (x_rank_ == 4) {                                                                        \
     ComputeFFTBase<T1, T2, 4>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   } else if (x_rank_ == 5) {                                                                        \
     ComputeFFTBase<T1, T2, 5>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   } else if (x_rank_ == 6) {                                                                        \
     ComputeFFTBase<T1, T2, 6>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   } else if (x_rank_ == 7) {                                                                        \
     ComputeFFTBase<T1, T2, 7>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   } else {                                                                                          \
     ComputeFFTBase<T1, T2, 8>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape_, \
-                              calculate_element_nums_);                                             \
+                              calculate_element_nums_, rfft_slice_);                                \
   }
 
 namespace mindspore {
 namespace kernel {
 namespace {
+constexpr int kRealFFTSideNum = 2;
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
 }  // namespace
@@ -88,6 +89,11 @@ int FFTBaseCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
     forward = false;
   } else {
     forward = true;
+  }
+
+  rfft_slice_ = false;
+  if (kernel_name_ == prim::kPrimRFFT->name()) {
+    rfft_slice_ = true;
   }
 
   input_element_nums_ = SizeToLong(SizeOf(tensor_shape_));
@@ -147,7 +153,7 @@ void GenarateCalculateInput(T_in *array_in, T_out *array_out, int64_t element_nu
 
 template <typename T_in, typename T_out, int x_rank>
 bool ComputeFFTBase(T_in *input_ptr, T_out *output_ptr, bool forward, mindspore::NormMode norm_type, int64_t n,
-                    int64_t dim, std::vector<int64_t> tensor_shape_, int64_t element_nums_) {
+                    int64_t dim, std::vector<int64_t> tensor_shape_, int64_t element_nums_, bool rfft_slice) {
   Eigen::array<Eigen::DenseIndex, x_rank> tensor_shape;
   for (int i = 0; i < x_rank; ++i) {
     tensor_shape[i] = tensor_shape_[i];
@@ -164,6 +170,19 @@ bool ComputeFFTBase(T_in *input_ptr, T_out *output_ptr, bool forward, mindspore:
     out = in.template fft<Eigen::BothParts, Eigen::FFT_REVERSE>(dims_array);
   }
 
+  // rfft slice
+  Eigen::Tensor<T_out, x_rank, Eigen::RowMajor> slice_out = out;
+  if (rfft_slice) {
+    auto dims = in.dimensions();
+    Eigen::DSizes<Eigen::DenseIndex, x_rank> offsets;
+    Eigen::DSizes<Eigen::DenseIndex, x_rank> input_slice_sizes;
+    for (auto i = 0; i < x_rank; i++) {
+      offsets[i] = 0;
+      input_slice_sizes[i] = (i == dim) ? (dims[i] / kRealFFTSideNum + 1) : dims[i];
+    }
+    slice_out = out.slice(offsets, input_slice_sizes);
+  }
+  out = slice_out;
   double norm_weight = Getnormalized(tensor_shape_[dim], norm_type, forward);
 
   T_out *out_ptr = out.data();
@@ -182,7 +201,7 @@ bool FFTBaseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
   auto *input_ptr = reinterpret_cast<T_in *>(inputs[kIndex0]->device_ptr());
   auto *output_ptr = reinterpret_cast<T_out *>(outputs[kIndex0]->device_ptr());
 
-  // Calculate the required memory based on s and dim.
+  // Calculate the required memory based on n and dim.
   int64_t calculate_element_nums_ = input_element_nums_ / tensor_shape_[dim] * n;
   std::vector<int64_t> calculate_shape_(tensor_shape_.begin(), tensor_shape_.end());
   calculate_shape_[dim] = n;
@@ -232,5 +251,6 @@ std::vector<KernelAttr> FFTBaseCpuKernelMod::GetOpSupport() {
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, FFT, FFTBaseCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IFFT, FFTBaseCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RFFT, FFTBaseCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

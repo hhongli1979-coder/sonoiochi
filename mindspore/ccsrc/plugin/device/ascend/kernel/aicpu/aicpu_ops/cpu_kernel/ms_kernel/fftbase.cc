@@ -28,8 +28,10 @@ const uint32_t kIndex0 = 0;
 const uint32_t kNIndex = 1;
 const uint32_t kDimIndex = 2;
 const uint32_t kNormIndex = 3;
+const int kRealFFTSideNum = 2;
 const char *kFFT = "FFT";
 const char *kIFFT = "IFFT";
+const char *kRFFT = "RFFT";
 const std::string op_prefix = "Cust";
 using complex64 = std::complex<float>;
 using complex128 = std::complex<double>;
@@ -71,23 +73,31 @@ uint32_t FFTBaseCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-#define SWITCH_DIM_CALCULATE(T1, T2)                                                                                   \
-  if (x_rank == 1) {                                                                                                   \
-    ComputeFFTBase<T1, T2, 1>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
-  } else if (x_rank == 2) {                                                                                            \
-    ComputeFFTBase<T1, T2, 2>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
-  } else if (x_rank == 3) {                                                                                            \
-    ComputeFFTBase<T1, T2, 3>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
-  } else if (x_rank == 4) {                                                                                            \
-    ComputeFFTBase<T1, T2, 4>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
-  } else if (x_rank == 5) {                                                                                            \
-    ComputeFFTBase<T1, T2, 5>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
-  } else if (x_rank == 6) {                                                                                            \
-    ComputeFFTBase<T1, T2, 6>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
-  } else if (x_rank == 7) {                                                                                            \
-    ComputeFFTBase<T1, T2, 7>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
-  } else {                                                                                                             \
-    ComputeFFTBase<T1, T2, 8>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element); \
+#define SWITCH_DIM_CALCULATE(T1, T2)                                                                                  \
+  if (x_rank == 1) {                                                                                                  \
+    ComputeFFTBase<T1, T2, 1>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
+  } else if (x_rank == 2) {                                                                                           \
+    ComputeFFTBase<T1, T2, 2>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
+  } else if (x_rank == 3) {                                                                                           \
+    ComputeFFTBase<T1, T2, 3>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
+  } else if (x_rank == 4) {                                                                                           \
+    ComputeFFTBase<T1, T2, 4>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
+  } else if (x_rank == 5) {                                                                                           \
+    ComputeFFTBase<T1, T2, 5>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
+  } else if (x_rank == 6) {                                                                                           \
+    ComputeFFTBase<T1, T2, 6>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
+  } else if (x_rank == 7) {                                                                                           \
+    ComputeFFTBase<T1, T2, 7>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
+  } else {                                                                                                            \
+    ComputeFFTBase<T1, T2, 8>(calculate_input, output_ptr, forward, norm, n, dim, calculate_shape, calculate_element, \
+                              rfft_slice_);                                                                           \
   }
 
 double Getnormalized(int64_t element_nums_, NormMode norm, bool forward) {
@@ -145,7 +155,7 @@ void GenarateCalculateInput(T_in *array_in, T_out *array_out, int64_t element_nu
 
 template <typename T_in, typename T_out, int x_rank>
 bool ComputeFFTBase(T_in *input_ptr, T_out *output_ptr, bool forward, NormMode norm, int64_t n, int64_t dim,
-                    std::vector<int64_t> &tensor_shape, int64_t element_nums_) {
+                    std::vector<int64_t> &tensor_shape, int64_t element_nums_, bool rfft_slice) {
   Eigen::array<Eigen::DenseIndex, x_rank> tensor_shape_array;
   for (int i = 0; i < x_rank; ++i) {
     tensor_shape_array[i] = tensor_shape[i];
@@ -161,6 +171,20 @@ bool ComputeFFTBase(T_in *input_ptr, T_out *output_ptr, bool forward, NormMode n
   } else {
     out = in.template fft<Eigen::BothParts, Eigen::FFT_REVERSE>(dims_array);
   }
+
+  // rfft slice
+  Eigen::Tensor<T_out, x_rank, Eigen::RowMajor> slice_out = out;
+  if (rfft_slice) {
+    auto dims = in.dimensions();
+    Eigen::DSizes<Eigen::DenseIndex, x_rank> offsets;
+    Eigen::DSizes<Eigen::DenseIndex, x_rank> input_slice_sizes;
+    for (auto i = 0; i < x_rank; i++) {
+      offsets[i] = 0;
+      input_slice_sizes[i] = (i == dim) ? (dims[i] / kRealFFTSideNum + 1) : dims[i];
+    }
+    slice_out = out.slice(offsets, input_slice_sizes);
+  }
+  out = slice_out;
 
   int64_t fft_element_nums_ = tensor_shape[dim];
   double norm_weight = Getnormalized(fft_element_nums_, norm, forward);
@@ -202,6 +226,11 @@ uint32_t FFTBaseCpuKernel::FFTBaseCompute(CpuKernelContext &ctx) {
 
   bool forward = (op_name == kFFT);
 
+  bool rfft_slice_ = (op_name == kRFFT);
+  if (op_name == kRFFT) {
+    forward = true;
+  }
+
   // step2：Calculate the required memory based on n and dim.
   int64_t input_element{ctx.Input(kIndex0)->NumElements()};
   int64_t calculate_element = input_element / tensor_shape[dim] * n;
@@ -225,4 +254,5 @@ uint32_t FFTBaseCpuKernel::FFTBaseCompute(CpuKernelContext &ctx) {
 
 REGISTER_MS_CPU_KERNEL(kFFT, FFTBaseCpuKernel);
 REGISTER_MS_CPU_KERNEL(kIFFT, FFTBaseCpuKernel);
+REGISTER_MS_CPU_KERNEL(kRFFT, FFTBaseCpuKernel);
 }  // namespace aicpu

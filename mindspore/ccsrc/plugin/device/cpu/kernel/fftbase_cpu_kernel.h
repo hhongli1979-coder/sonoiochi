@@ -62,6 +62,7 @@ class FFTBaseCpuKernelMod : public NativeCpuKernelMod {
   int64_t input_element_nums_;
   mindspore::NormMode norm;
   bool forward;
+  bool rfft_slice_;
 };
 }  // namespace kernel
 }  // namespace mindspore
