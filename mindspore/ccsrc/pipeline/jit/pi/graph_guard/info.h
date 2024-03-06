@@ -16,6 +16,7 @@
 #ifndef MINDSPORE_PI_JIT_INFO_H
 #define MINDSPORE_PI_JIT_INFO_H
 
+
 #include <string>
 #include <memory>
 #include <vector>
