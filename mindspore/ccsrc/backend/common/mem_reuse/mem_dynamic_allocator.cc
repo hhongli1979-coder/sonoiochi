@@ -96,7 +96,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", stream id: " << stream_id << ", address:" << device_addr << ", size:" << size
                 << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
-                << "B, in used mem:" << TotalUsedMemStatistics()
+                << "B, actual peak used mem:" << ActualPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
                 << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
   return device_addr;
 }
@@ -492,7 +492,8 @@ void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) 
   }
   MS_LOG(DEBUG) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", address:" << device_addr << ", total allocated mem:" << TotalMemStatistics()
-                << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
+                << "B, peak used mem:" << UsedMemPeakStatistics()
+                << "B, actual peak used mem:" << ActualPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
                 << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
 }
 
@@ -697,7 +698,8 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
   mem_mng->mps_.total_idle_mem_size_ -= size;
   MS_LOG(DEBUG) << "Keep memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", address:" << device_addr << ", size:" << size << "B, total allocated mem:" << TotalMemStatistics()
-                << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
+                << "B, peak used mem:" << UsedMemPeakStatistics()
+                << "B, actual peak used mem:" << ActualPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
                 << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
 }
 
@@ -795,7 +797,8 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
     // Dump all the memory buf info
     MS_LOG(INFO) << mem_type << " pool info: Total allocated mem:" << mem_mng->mps_.total_mem_size_ / kMBToByte
                  << "M, peak used mem:" << mem_mng->mps_.used_mem_peak_size_ / kMBToByte
-                 << "M, in used mem:" << mem_mng->mps_.total_used_mem_size_ / kMBToByte << "M, total idle mem:"
+                 << "M, in used mem:" << mem_mng->mps_.total_used_mem_size_ / kMBToByte
+                 << "M, actual peak used mem: " << ActualPeakStatistics() / kMBToByte << "M, total idle mem:"
                  << (mem_mng->mps_.total_mem_size_ - mem_mng->mps_.total_used_mem_size_) / kMBToByte
                  << "M. Block unit size:" << mem_mng->unit_size_ / kMBToByte
                  << "M, block counts:" << mem_mng->mem_block_list_.size() << buf.str();
@@ -805,6 +808,7 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
   fn(persistent_mem_, std::string(kPersistentParamMem));
   MS_LOG(WARNING) << "The dynamic memory pool total allocated mem:" << TotalMemStatistics() / kMBToByte
                   << "M, peak used mem:" << UsedMemPeakStatistics() / kMBToByte
+                  << "M, actual peak used mem:" << ActualPeakStatistics() / kMBToByte
                   << "M, in used mem:" << TotalUsedMemStatistics() / kMBToByte
                   << "M, total idle mem:" << TotalIdleMemStatistics() / kMBToByte
                   << "M, total eager free mem:" << TotalEagerFreeMemStatistics() / kMBToByte << "M. Weight used size:"
