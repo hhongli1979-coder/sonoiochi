@@ -30,6 +30,7 @@
 #include "runtime/device/hash_table.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/hardware/device_context_manager.h"
+#include "include/common/debug/anf_ir_dump.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -553,6 +554,14 @@ void DeviceAddressUtils::CreateGraphOutputDeviceAddress(const DeviceContext *dev
       continue;
     }
     auto output_size = AnfAlgo::GetOutputAddressNum(output);
+    if (output->abstract() != nullptr && output->abstract()->isa<abstract::AbstractTuple>()) {
+      auto abstract_size = output->abstract()->cast<abstract::AbstractTuplePtr>()->size();
+      if (abstract_size < output_size) {
+        DumpIR("error.ir", graph);
+        MS_LOG(EXCEPTION) << "Node abstract size" << abstract_size << "is less than output size" << output_size
+                          << ", node:" << output->DebugString();
+      }
+    }
     for (size_t i = 0; i < output_size; ++i) {
       if (AnfAlgo::OutputAddrExist(output, i)) {
         continue;
