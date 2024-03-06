@@ -87,39 +87,6 @@ class MS_CORE_API PinnedMemRegister {
 
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
-class WaitEvent : public ExceptionListener {
- public:
-  ~WaitEvent() = default;
-
-  void OnException() override { set_need_wait(false); }
-
-  void Wait() const {
-    std::unique_lock<std::mutex> lock(mutex_);
-    if (!need_wait_) {
-      return;
-    }
-    MsException::Instance().SetExceptionListener(const_cast<WaitEvent *>(this));
-    cond_var_.wait(lock, [this] { return !need_wait_; });
-    MsException::Instance().SetExceptionListener(nullptr);
-    MsException::Instance().CheckException();
-  }
-
-  void set_need_wait(bool need_wait) {
-    std::unique_lock<std::mutex> lock(mutex_);
-    need_wait_ = need_wait;
-    if (!need_wait_) {
-      cond_var_.notify_all();
-    }
-  }
-
-  bool need_wait() const { return need_wait_; }
-
- private:
-  bool need_wait_{false};
-  mutable std::mutex mutex_;
-  mutable std::condition_variable cond_var_;
-};
-
 class Tensor;
 using TensorPtr = std::shared_ptr<Tensor>;
 using TensorPtrList = std::vector<std::shared_ptr<Tensor>>;
@@ -149,7 +116,34 @@ class FutureBase {
   std::future<std::shared_ptr<tensor::FutureData<T>>> future_;
   std::shared_ptr<tensor::FutureData<T>> future_data_;
 };
-
+using QuantParamList = std::vector<std::shared_ptr<QuantizationParam>>;
+struct LazyInitTensorMember {
+  std::string tensor_name_;
+  std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
+  std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
+  TypePtr cast_dtype_{nullptr};
+  QuantParamList quant_params_;
+};
+using LazyInitTensorMemberPtr = std::shared_ptr<LazyInitTensorMember>;
+// bool temp : 1; only used 1 bit
+struct TensorBoolMember {
+  TensorBoolMember()
+      : init_flag_(false),
+        adapter_flag_(false),
+        is_forward_output_(false),
+        graph_output_(false),
+        updated_by_device_(false),
+        need_release_device_mem_(false),
+        cache_enable_(false) {}
+  bool init_flag_ : 1;
+  bool adapter_flag_ : 1;
+  bool is_forward_output_ : 1;
+  bool graph_output_ : 1;
+  bool updated_by_device_ : 1;
+  // Release device address of graph output tensor or not.
+  bool need_release_device_mem_ : 1;
+  bool cache_enable_ : 1;
+};
 // Tensor entity class
 class MS_CORE_API Tensor : public MetaTensor {
  public:
@@ -315,7 +309,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   Tensor &operator=(const Tensor &tensor);
 
   /// Destructor of Tensor.
-  ~Tensor() override;
+  ~Tensor() override = default;
 
   MS_DECLARE_PARENT(Tensor, MetaTensor);
 
@@ -444,37 +438,37 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Check if this Tensor is initialized.
   ///
   /// \return Whether this Tensor is initialized.
-  bool is_init() const { return init_flag_; }
+  bool is_init() const { return bool_member_.init_flag_; }
 
   /// \brief Set the initialization flag of this Tensor.
   ///
   /// \param[in] flag Whether this Tensor is initialized.
-  void set_init_flag(bool flag) { init_flag_ = flag; }
+  void set_init_flag(bool flag) { bool_member_.init_flag_ = flag; }
 
   /// \brief Check whether this Tensor needs to be converted.
   ///
   /// \return Whether this Tensor needs to be converted.
-  bool is_adapter() const { return adapter_flag_; }
+  bool is_adapter() const { return bool_member_.adapter_flag_; }
 
   /// \brief Set the adapter flag of this Tensor.
   ///
   /// \param[in] flag Whether this Tensor needs to be converted.
-  void set_adapter_flag(bool flag) { adapter_flag_ = flag; }
+  void set_adapter_flag(bool flag) { bool_member_.adapter_flag_ = flag; }
 
   /// \brief Check if this Tensor is forward output.
   ///
   /// \return Whether this Tensor is forward output.
-  bool is_forward_output() const { return is_forward_output_; }
+  bool is_forward_output() const { return bool_member_.is_forward_output_; }
 
   /// \brief Set the forward output flag of this Tensor.
   ///
   /// \param[in] is_forward_output Whether this Tensor is forward output.
-  void set_is_forward_output(bool is_forward_output) { is_forward_output_ = is_forward_output; }
+  void set_is_forward_output(bool is_forward_output) { bool_member_.is_forward_output_ = is_forward_output; }
 
   /// \brief Get the device address.
   ///
   /// \return The device address.
-  DeviceSyncPtr device_address() const;
+  DeviceSyncPtr device_address() const { return device_sync_; }
 
   /// \brief Set the device address.
   ///
@@ -486,12 +480,24 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Check whether to release device memory.
   ///
   /// \return Ture if need to release device memory, otherwise false.
-  bool need_release_device_mem() const { return need_release_device_mem_; }
+  bool need_release_device_mem() const { return bool_member_.need_release_device_mem_; }
 
   /// \brief Set the flag to determine whether the device memory needs to be released.
   ///
   /// \param[in] release_device_mem If release_device_mem is ture, the device memory will to be released.
-  void set_need_release_device_mem(bool release_device_mem) { need_release_device_mem_ = release_device_mem; }
+  void set_need_release_device_mem(bool release_device_mem) {
+    bool_member_.need_release_device_mem_ = release_device_mem;
+  }
+
+  /// \brief Init the members not commonly used
+  ///
+  /// \param[in] If lazy_init_tensor_member_ is nullptr, the func will init it.
+  void init_tensor_member() const {
+    if (lazy_init_tensor_member_ == nullptr) {
+      const auto &lazy_init = std::make_shared<LazyInitTensorMember>();
+      lazy_init_tensor_member_ = lazy_init;
+    }
+  }
 
   /// \brief Get the id of this Tensor.
   ///
@@ -501,45 +507,59 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Get the cast dtype of this Tensor.
   ///
   /// \return The cast dtype of this Tensor.
-  TypePtr cast_dtype() { return cast_dtype_; }
+  TypePtr cast_dtype() {
+    init_tensor_member();
+    return lazy_init_tensor_member_->cast_dtype_;
+  }
 
   /// \brief Set the cast dtype of this Tensor.
   ///
   /// \param[in] dtype The input cast dtype.
-  void set_cast_dtype(const TypePtr &dtype = nullptr) { cast_dtype_ = dtype; }
+  void set_cast_dtype(const TypePtr &dtype = nullptr) {
+    init_tensor_member();
+    lazy_init_tensor_member_->cast_dtype_ = dtype;
+  }
 
   /// \brief Used cache_enable to update the tensor from the cache to the host.
   ///
   /// \return True if caching is enabled, otherwise false.
-  bool cache_enable() const { return cache_enable_; }
+  bool cache_enable() const { return bool_member_.cache_enable_; }
 
   /// \brief Set cache_enable.
   ///
   /// \param[in] cache_enable Whether to enable caching.
-  void set_cache_enable(bool cache_enable = true) { cache_enable_ = cache_enable; }
+  void set_cache_enable(bool cache_enable = true) { bool_member_.cache_enable_ = cache_enable; }
 
   /// \brief Get the pointer of hashmap tensor.
   ///
   /// \return The pointer of hashmap tensor.
-  std::shared_ptr<Tensor> hashmap_tensor_ptr() const { return hashmap_tensor_ptr_; }
+  std::shared_ptr<Tensor> hashmap_tensor_ptr() const {
+    init_tensor_member();
+    return lazy_init_tensor_member_->hashmap_tensor_ptr_;
+  }
 
   /// \brief Set the pointer of hashmap tensor.
   ///
   /// \param[in] hashmap_tensor_ptr The input pointer of hashmap tensor.
   void set_hashmap_tensor_ptr(const std::shared_ptr<Tensor> &hashmap_tensor_ptr = nullptr) {
-    hashmap_tensor_ptr_ = hashmap_tensor_ptr;
+    init_tensor_member();
+    lazy_init_tensor_member_->hashmap_tensor_ptr_ = hashmap_tensor_ptr;
   }
 
   /// \brief Get the pointer of cache tensor.
   ///
   /// \return The pointer of cache tensor.
-  std::shared_ptr<Tensor> cache_tensor_ptr() const { return cache_tensor_ptr_; }
+  std::shared_ptr<Tensor> cache_tensor_ptr() const {
+    init_tensor_member();
+    return lazy_init_tensor_member_->cache_tensor_ptr_;
+  }
 
   /// \brief Set the pointer of cache tensor.
   ///
   /// \param[in] cache_tensor_ptr The input pointer of cache tensor.
   void set_cache_tensor_ptr(const std::shared_ptr<Tensor> &cache_tensor_ptr = nullptr) {
-    cache_tensor_ptr_ = cache_tensor_ptr;
+    init_tensor_member();
+    lazy_init_tensor_member_->cache_tensor_ptr_ = cache_tensor_ptr;
   }
 
   /// \brief Get tensor's BaseShape.
@@ -551,56 +571,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   ///
   /// \param[in] BaseShapePtr The tensor's BaseShape.
   void set_base_shape(const BaseShapePtr &base_shape) { base_shape_ptr_ = base_shape; }
-
-  /// \brief Set whether the event needs to wait.
-  ///
-  /// \param[in] need_wait Whether the event needs to wait.
-  void SetNeedWait(bool need_wait) {
-    need_wait_ = need_wait;
-    auto event = event_;
-    if (event != nullptr) {
-      event->set_need_wait(need_wait);
-    } else if (need_wait) {
-      event_ = std::make_shared<WaitEvent>();
-      event_->set_need_wait(need_wait);
-    }
-  }
-
-  /// \brief Check whether the event needs to wait.
-  ///
-  /// \return Whether the event needs to wait.
-  bool NeedWait() const { return need_wait_; }
-
-  /// \brief Require the event to wait.
-  void Wait() const {
-    auto event = event_;
-    if (event != nullptr) {
-      event->Wait();
-    }
-    event_ = nullptr;
-  }
-
-  /// \brief Set device event.
-  ///
-  /// \param[in] device_event The input device event.
-  void SetDeviceEvent(const std::shared_ptr<DeviceEvent> &device_event) { device_event_ = device_event; }
-
-  /// \brief Require the device event to wait.
-  void WaitDevice() {
-    if (device_event_ != nullptr) {
-      device_event_->WaitEvent();
-    }
-  }
-
-  /// \brief Set whether the device needs to wait.
-  ///
-  /// \return Whether the device needs to wait.
-  bool NeedWaitDevice() const {
-    if (device_event_ != nullptr) {
-      return device_event_->NeedWait();
-    }
-    return false;
-  }
 
   /// \brief Set synchronization status.
   ///
@@ -635,18 +605,18 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Check if this Tensor is the output of graph.
   ///
   /// \return Whether this Tensor is the output of graph
-  bool IsGraphOutput() const { return graph_output_; }
+  bool IsGraphOutput() const { return bool_member_.graph_output_; }
 
   /// \brief Set whether this Tensor is the output of graph.
-  void SetIsGraphOutput() { graph_output_ = true; }
+  void SetIsGraphOutput() { bool_member_.graph_output_ = true; }
 
   /// \brief Get whether this Tensor is updated by the device.
   ///
   /// \return Whether this Tensor is updated by the device.
-  bool IsUpdatedByDevice() const { return updated_by_device_; }
+  bool IsUpdatedByDevice() const { return bool_member_.updated_by_device_; }
 
   /// \brief Set whether this Tensor is updated by the device.
-  void SetIsUpdateByDevice() { updated_by_device_ = true; }
+  void SetIsUpdateByDevice() { bool_member_.updated_by_device_ = true; }
 
   /// \brief Set lazy callback function to this Tensor
   ///
@@ -724,36 +694,34 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Set tensor name.
   ///
   /// \param[in] tensor_name The tensor name.
-  void set_name(const std::string &tensor_name) { tensor_name_ = tensor_name; }
+  void set_name(const std::string &tensor_name) {
+    init_tensor_member();
+    lazy_init_tensor_member_->tensor_name_ = tensor_name;
+  }
 
   /// \brief Get the tensor name.
   ///
   /// \return tensor name.
-  const std::string &name() const { return tensor_name_; }
-
-  /// \brief Set tensor future.
-  ///
-  /// \param[in] address_future The future to get device address.
-  void set_address_future(const std::shared_ptr<FutureBase<DeviceSync>> &address_future) {
-    address_future_ = address_future;
+  const std::string &name() const {
+    init_tensor_member();
+    return lazy_init_tensor_member_->tensor_name_;
   }
-
-  /// \brief Get tensor future.
-  ///
-  /// \return The future to get device address.
-  const std::shared_ptr<FutureBase<DeviceSync>> address_future() const { return address_future_; }
 
   /// \brief Set tensor quant param.
   ///
   /// \param[in] quant_param The tensor quant param.
-  void set_quant_param(const std::vector<std::shared_ptr<QuantizationParam>> &quant_params) {
-    quant_params_.assign(quant_params.begin(), quant_params.end());
+  void set_quant_param(const QuantParamList &quant_params) {
+    init_tensor_member();
+    lazy_init_tensor_member_->quant_params_.assign(quant_params.begin(), quant_params.end());
   }
 
   /// \brief Get the tensor quant param.
   ///
   /// \return tensor quant param.
-  const std::vector<std::shared_ptr<QuantizationParam>> &quant_params() const { return quant_params_; }
+  const QuantParamList &quant_params() const {
+    init_tensor_member();
+    return lazy_init_tensor_member_->quant_params_;
+  }
 
   /// \brief Offload tensor to file.
   ///
@@ -769,14 +737,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   ///
   /// \return Tensor storage info, the value is nullptr default.
   const TensorStorageInfoPtr storage_info() const;
-
-  /// \brief pin tensor memory.
-  ///
-  /// \param[in] register to pin tensor data.
-  void PinMemory(PinnedMemRegister *pin_mem_register);
-
-  /// \brief unpin tensor memory.
-  void UnPinMemory();
 
   /// \brief Determines whether the memory of tensor is contiguous.
   ///
@@ -795,35 +755,19 @@ class MS_CORE_API Tensor : public MetaTensor {
  private:
   void ExecuteLazyTask() const;
 
-  bool init_flag_{false};
-  bool adapter_flag_{false};
-  bool is_forward_output_{false};
-  TensorDataPtr data_{nullptr};
-  std::string id_{""};
-  mutable std::shared_ptr<WaitEvent> event_{nullptr};
-  bool need_wait_{false};
+  TensorBoolMember bool_member_;
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
-  bool graph_output_{false};
-  bool updated_by_device_{false};
+  TensorCompressionType compression_type_{kNoCompression};
+  std::string id_{""};
   mutable DeviceSyncPtr device_sync_{nullptr};
-  // Release device address of graph output tensor or not.
-  bool need_release_device_mem_{false};
-  bool cache_enable_{false};
+  TensorDataPtr data_{nullptr};
+  mutable LazyInitTensorMemberPtr lazy_init_tensor_member_{nullptr};
   // Tensor base shape which contain dynamic shape info.
   BaseShapePtr base_shape_ptr_{nullptr};
-  std::shared_ptr<Tensor> cache_tensor_ptr_{nullptr};
-  std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
-  TypePtr cast_dtype_{nullptr};
-  std::shared_ptr<DeviceEvent> device_event_{nullptr};
+  AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
+  std::weak_ptr<abstract::AbstractBase> abstract_;
   std::function<void(void)> lazy_callback_{nullptr};
   std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
-  PinnedMemRegister *pin_mem_register_{nullptr};
-  AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
-  TensorCompressionType compression_type_{kNoCompression};
-  std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
-  std::string tensor_name_;
-  mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
-  std::weak_ptr<abstract::AbstractBase> abstract_;
 };
 
 // CSRTensor entity class

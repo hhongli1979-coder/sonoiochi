@@ -29,6 +29,7 @@
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/cpu_kernel.h"
 #include "kernel/pyboost/auto_generate/cast.h"
 #include "mindspore/core/ops/array_ops.h"
+#include "utils/profile.h"
 
 namespace mindspore {
 namespace kernel {
@@ -36,7 +37,9 @@ namespace pyboost {
 namespace {
 void CreateTensor(const TypePtr &type, const ShapeVector &shape_vector, const AbstractBasePtr &abstract_tensor,
                   std::vector<tensor::TensorPtr> *outputs) {
+  auto start = GetTime();
   auto output_tensor = std::make_shared<tensor::Tensor>(type->type_id(), shape_vector);
+  MsProfile::StatTime("Tensor",GetTime()-start);
   output_tensor->set_lazy_callback([]() { runtime::OpExecutor::GetInstance().WaitAll(); });
   output_tensor->set_abstract(abstract_tensor);
   (void)outputs->emplace_back(output_tensor);

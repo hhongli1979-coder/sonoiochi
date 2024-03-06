@@ -90,7 +90,7 @@ ValueNodePtr CreateScalarTensorValueNode(const DataInfo &info, T value, size_t d
 
   tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(info.type->type_id(), info.shape);
   MS_EXCEPTION_IF_NULL(tensor);
-  tensor::DeviceInfo device_info{info.format, info.type};
+  const auto &device_info = std::make_shared<tensor::DeviceInfo>(info.format, info.type);
   tensor->set_device_info(device_info);
   auto data_ptr = tensor->data_c();
   MS_EXCEPTION_IF_NULL(data_ptr);

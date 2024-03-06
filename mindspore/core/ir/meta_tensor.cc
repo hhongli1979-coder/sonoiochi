@@ -16,6 +16,7 @@
 
 #include "ir/meta_tensor.h"
 #include <numeric>
+#include <functional>
 
 namespace mindspore {
 namespace tensor {
@@ -74,7 +75,7 @@ TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
 }
 
 void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type, const std::string &host_format) {
-  DeviceInfo info(format, data_type, host_format);
+  const auto &info = std::make_shared<tensor::DeviceInfo>(format, data_type, host_format);
   set_device_info(info);
 }
 
@@ -82,7 +83,7 @@ std::string MetaTensor::ToString() const {
   std::ostringstream buf;
   buf << "MetaTensor(shape=[" << shape() << "]";
   if (is_parameter_) {
-    buf << ", name=" << param_info_->name();
+    buf << ", name=" << param_info()->name();
   }
   buf << ")";
   return buf.str();
