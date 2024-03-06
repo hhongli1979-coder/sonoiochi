@@ -36,7 +36,7 @@ int64_t Add(const int64_t &x, const int64_t &y) { return x + y; }
 int64_t Sub(const int64_t &x, const int64_t &y) { return x - y; }
 int64_t Mul(const int64_t &x, const int64_t &y) { return x * y; }
 int64_t Div(const int64_t &x, const int64_t &y) { return x / y; }
-int64_t FloorDiv(const int64_t &x, const int64_t &y) { return floor(float(x) / y); }
+int64_t FloorDiv(const int64_t &x, const int64_t &y) { return floor(static_cast<float>(x) / y); }
 
 std::map<OpType, ARITHMETIC> arith_func_map = {
   {OpType::SCALAR_ADD, Add},

@@ -47,7 +47,6 @@ struct ScalarNode {
       : type_(type), in_index_(std::move(index)), value_(value) {}
 };
 
-namespace {
 std::map<PrimitivePtr, OpType> node_type_map = {
   {prim::kPrimShape, OpType::SHAPE},
   {prim::kPrimTupleGetItem, OpType::TUPLE_GET_ITEM},
@@ -103,7 +102,6 @@ std::shared_ptr<ScalarNode> CreateScalarNodeFromCNode(const CNodePtr &cnode,
   }
   return std::make_shared<ScalarNode>(op_type, input_index, std::vector<int64_t>{});
 }
-}  // namespace
 
 class ScalarGraphHolder : public Value {
  public:

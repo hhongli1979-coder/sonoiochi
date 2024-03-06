@@ -15,7 +15,12 @@
  */
 
 #include "backend/common/pass/shape_reshape_fusion.h"
+
 #include <map>
+#include <set>
+#include <queue>
+#include <vector>
+
 #include "mindspore/core/ops/reshape_ext.h"
 #include "mindspore/core/ops/scalar_graph_holder.h"
 #include "mindspore/core/ops/array_ops.h"
