@@ -178,11 +178,9 @@ size_t AscendMemoryPool::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const
 
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   MS_EXCEPTION_IF_NULL(addr);
-  if (min_addr_ != nullptr) {
-    int64_t max_actual = reinterpret_cast<uint8_t *>(max_addr_) -  reinterpret_cast<uint8_t *>(min_addr_);
-    MS_LOG(INFO) << "Max actual used memory size is " << max_actual;
-    AscendMemAdapter::GetInstance().UpdateActualPeakMemory(max_actual);
-  }
+  int64_t max_actual = ActualPeakStatistics();
+  MS_LOG(INFO) << "Max actual used memory size is " << max_actual;
+  AscendMemAdapter::GetInstance().UpdateActualPeakMemory(max_actual);
   return AscendMemAdapter::GetInstance().FreeStaticDevMem(addr);
 }
 

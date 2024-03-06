@@ -101,6 +101,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t TotalIdleMemStatistics() const;
   size_t TotalEagerFreeMemStatistics() const;
   size_t UsedMemPeakStatistics() const;
+  size_t ActualPeakStatistics() const;
 
   // Display the brief state information of memory block and memory buf.
   void DumpDynamicMemPoolStateInfo();
@@ -127,9 +128,6 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // Calculate memory block required alloc size when adding the memory block.
   virtual size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false);
   std::set<DeviceMemPtr> mem_bufs_;
-  DeviceMemPtr min_addr_ = nullptr;
-  DeviceMemPtr max_addr_ = nullptr;
-
   // The related interface of device memory eager free.
   virtual const bool IsEnableEagerFree() const { return false; }
   virtual const bool SyncAllStreams() { return false; }
@@ -281,6 +279,25 @@ struct DeviceState {
   size_t total_eager_free_mem_size_{0};
   // Maximum peak memory usage
   size_t used_mem_peak_size_{0};
+  // Max addr
+  DeviceMemPtr max_addr_ = nullptr;
+  // Min addr
+  DeviceMemPtr min_addr_ = nullptr;
+  // Update
+  void UpdateMinAddr(DeviceMemPtr device_addr) {
+    if (min_addr_ == nullptr) {
+      min_addr_ = device_addr;
+    } else {
+      min_addr_ = std::min(min_addr_, device_addr);
+    }
+  }
+  void UpdateMaxAddr(DeviceMemPtr device_addr) {
+    if (max_addr_ == nullptr) {
+      max_addr_ = device_addr;
+    } else {
+      max_addr_ = std::max(max_addr_, device_addr);
+    }
+  }
 };
 
 struct MemStatusManager {

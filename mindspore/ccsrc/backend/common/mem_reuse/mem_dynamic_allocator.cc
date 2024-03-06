@@ -93,16 +93,6 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   if (IsMemoryPoolRecycle()) {
     (void)mem_bufs_.insert(device_addr);
   }
-  if (min_addr_ == nullptr) {
-    min_addr_ = device_addr;
-  } else {
-    min_addr_ = std::min(min_addr_, device_addr);
-  }
-  if (max_addr_ == nullptr) {
-    max_addr_ = AddressOffset(device_addr, align_size);
-  } else {
-    max_addr_ = std::max(max_addr_, static_cast<void *>(AddressOffset(device_addr, align_size)));
-  }
   MS_LOG(DEBUG) << "Alloc memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", stream id: " << stream_id << ", address:" << device_addr << ", size:" << size
                 << "B, total allocated mem:" << TotalMemStatistics() << "B, peak used mem:" << UsedMemPeakStatistics()
@@ -235,6 +225,8 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool f
     if (mem_mng->mps_.total_used_mem_size_ > mem_mng->mps_.used_mem_peak_size_) {
       mem_mng->mps_.used_mem_peak_size_ = mem_mng->mps_.total_used_mem_size_;
     }
+    mem_mng->mps_.UpdateMinAddr(mem_buf->device_addr_);
+    mem_mng->mps_.UpdateMaxAddr(AddressOffset(mem_buf->device_addr_, mem_buf->size_));
     if (target_status == DynamicMemBufStatus::kMemBufIdle) {
       mem_mng->mps_.total_idle_mem_size_ -= mem_buf->size_;
     } else if (target_status == DynamicMemBufStatus::kMemBufEagerFree) {
@@ -380,6 +372,8 @@ DeviceMemPtr DynamicMemPoolBestFit::CreateMemBlockAndMemBuf(size_t size, bool fr
   if (mem_mng->mps_.total_used_mem_size_ > mem_mng->mps_.used_mem_peak_size_) {
     mem_mng->mps_.used_mem_peak_size_ = mem_mng->mps_.total_used_mem_size_;
   }
+  mem_mng->mps_.UpdateMinAddr(mem_buf->device_addr_);
+  mem_mng->mps_.UpdateMaxAddr(AddressOffset(mem_buf->device_addr_, mem_buf->size_));
   MS_LOG(DEBUG) << "Usage: used size : " << TotalUsedMemStatistics() << ", idle size : " << TotalIdleMemStatistics()
                 << ", eager free size : " << TotalEagerFreeMemStatistics() << ".";
   return mem_buf->device_addr_;
@@ -698,6 +692,8 @@ void DynamicMemPoolBestFit::KeepTensorMemByAddr(const DeviceMemPtr &device_addr,
   if (mem_mng->mps_.total_used_mem_size_ > mem_mng->mps_.used_mem_peak_size_) {
     mem_mng->mps_.used_mem_peak_size_ = mem_mng->mps_.total_used_mem_size_;
   }
+  mem_mng->mps_.UpdateMinAddr(mem_buf->device_addr_);
+  mem_mng->mps_.UpdateMaxAddr(AddressOffset(mem_buf->device_addr_, mem_buf->size_));
   mem_mng->mps_.total_idle_mem_size_ -= size;
   MS_LOG(DEBUG) << "Keep memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
                 << ", address:" << device_addr << ", size:" << size << "B, total allocated mem:" << TotalMemStatistics()
@@ -919,6 +915,17 @@ size_t DynamicMemPoolBestFit::TotalEagerFreeMemStatistics() const {
 }
 size_t DynamicMemPoolBestFit::UsedMemPeakStatistics() const {
   return common_mem_->mps_.used_mem_peak_size_ + persistent_mem_->mps_.used_mem_peak_size_;
+}
+size_t DynamicMemPoolBestFit::ActualPeakStatistics() const {
+  auto cal_actual_peak = [](const MemStatusManagerPtr &mng) -> int64_t {
+    if (mng->mps_.min_addr_ == nullptr || mng->mps_.max_addr_ == nullptr) {
+      return 0;
+    }
+    int64_t actual_memory =
+      reinterpret_cast<uint8_t *>(mng->mps_.max_addr_) - reinterpret_cast<uint8_t *>(mng->mps_.min_addr_);
+    return actual_memory;
+  };
+  return cal_actual_peak(common_mem_) + cal_actual_peak(persistent_mem_);
 }
 
 void MemStatusManager::AddMemBlock(const DynamicMemBlockPtr &mem_block, uint32_t stream_id) {
