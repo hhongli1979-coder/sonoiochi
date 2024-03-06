@@ -18,7 +18,6 @@
 
 #include <algorithm>
 #include <string>
-#include <vector>
 
 #include "ops/op_utils.h"
 #include "include/common/utils/utils.h"
