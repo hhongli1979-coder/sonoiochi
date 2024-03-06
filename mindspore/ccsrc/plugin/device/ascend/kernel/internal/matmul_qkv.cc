@@ -15,7 +15,9 @@
  */
 
 #include "plugin/device/ascend/kernel/internal/matmul_qkv.h"
+
 #include <memory>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "include/param/matmul_qkv_param.h"
 
@@ -33,23 +35,24 @@ internal::OpParamPtr InternalMatmulQkv::CreateOpParam(const std::vector<KernelTe
 }
 
 void InternalMatmulQkv::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  inputsIdxMap_[2] = 2;
-  inputsIdxMap_[3] = 3;
-  outputsIdxMap_[0] = 0;
-  outputsIdxMap_[1] = 1;
-  outputsIdxMap_[2] = 2;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  inputsIdxMap_[kIndex2] = kIndex2;
+  inputsIdxMap_[kIndex3] = kIndex3;
+  outputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex1] = kIndex1;
+  outputsIdxMap_[kIndex2] = kIndex2;
 }
 
 uint64_t InternalMatmulQkv::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                               const std::vector<KernelTensor *> &outputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
   return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-    kernel_name_, inputs[0]->GetShapeVector(), inputs[0]->dtype_id(), inputs[1]->GetShapeVector(),
-    inputs[1]->dtype_id(), inputs[2]->GetShapeVector(), inputs[2]->dtype_id(), inputs[3]->GetShapeVector(),
-    inputs[3]->dtype_id());
+    kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
+    inputs[kIndex1]->dtype_id(), inputs[kIndex2]->GetShapeVector(), inputs[kIndex2]->dtype_id(),
+    inputs[kIndex3]->GetShapeVector(), inputs[kIndex3]->dtype_id());
 }
+
 MS_INTERNAL_KERNEL_FACTORY_REG(MatmulQkv, InternalMatmulQkv);
 }  // namespace kernel
 }  // namespace mindspore
