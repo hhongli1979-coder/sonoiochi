@@ -565,11 +565,9 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   std::string op_name = common::AnfAlgo::GetCNodeName(node);
   std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
   std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
-  for (auto name : op_name_vec) {
-    if (name == op_name) {
-      enable_internal = false;
-      break;
-    }
+  if (std::any_of(op_name_vec.begin(), op_name_vec.end(),
+                  [&op_name](const std::string &name) { return name == op_name; })) {
+    enable_internal = false;
   }
 
   if (enable_internal && kernel::IsRegisteredInternalKernel(node)) {

@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
+
 #include "plugin/device/ascend/kernel/internal/transpose.h"
+
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalTranspose::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -22,7 +27,7 @@ internal::OpParamPtr InternalTranspose::CreateOpParam(const std::vector<KernelTe
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
   internal::TransposeParam transpose_param;
 
-  auto perm_tensor = inputs.at(1);  // input 1 : perm
+  auto perm_tensor = inputs.at(kIndex1);  // input 1 : perm
   if (perm_tensor->dtype_id() == TypeId::kNumberTypeInt64) {
     auto perm_list = perm_tensor->GetValue<std::vector<int64_t>>().value();
     for (auto axis : perm_list) {
@@ -37,8 +42,8 @@ internal::OpParamPtr InternalTranspose::CreateOpParam(const std::vector<KernelTe
   return param_ptr;
 }
 void InternalTranspose::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(Transpose, InternalTranspose);

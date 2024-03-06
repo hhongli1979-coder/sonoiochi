@@ -16,6 +16,9 @@
 #include "plugin/device/ascend/kernel/internal/reshape.h"
 
 #include <memory>
+#include <map>
+#include <string>
+
 #include "kernel/framework_utils.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
@@ -30,7 +33,7 @@ int InternalReshape::Resize(const std::vector<KernelTensor *> &inputs, const std
   output_size_list_.clear();
   auto calc_size_list = [](const std::vector<KernelTensor *> &tensors, std::vector<size_t> *list_ptr) -> bool {
     for (KernelTensor *tensor : tensors) {
-      int64_t size = 1;
+      int64_t size = kDim1;
       if (!GetShapeSize(tensor->GetShapeVector(), TypeIdToType(tensor->dtype_id()), &size)) {
         return false;
       }
@@ -51,7 +54,7 @@ int InternalReshape::Resize(const std::vector<KernelTensor *> &inputs, const std
 
 std::vector<size_t> InternalReshape::GetLaunchIgnoredInputAddressIdx() const {
   static const std::map<std::string, std::vector<size_t>> launch_ignored_input_addr_idx = {{kReshapeOpName, {kIndex1}}};
-  if (launch_ignored_input_addr_idx.count(kernel_name_) > 0) {
+  if (launch_ignored_input_addr_idx.count(kernel_name_) > kDim0) {
     return launch_ignored_input_addr_idx.at(kernel_name_);
   } else {
     return {};
@@ -60,12 +63,13 @@ std::vector<size_t> InternalReshape::GetLaunchIgnoredInputAddressIdx() const {
 
 bool InternalReshape::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
                              const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
-  MS_EXCEPTION_IF_NULL(inputs[0]);
-  MS_EXCEPTION_IF_NULL(outputs[0]);
+  MS_EXCEPTION_IF_NULL(inputs[kIndex0]);
+  MS_EXCEPTION_IF_NULL(outputs[kIndex0]);
   MS_EXCEPTION_IF_NULL(stream_ptr);
 
-  auto status = aclrtMemcpyAsync(outputs[0]->device_ptr(), outputs[0]->size(), inputs[0]->device_ptr(),
-                                 inputs[0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
+  auto status =
+    aclrtMemcpyAsync(outputs[kIndex0]->device_ptr(), outputs[kIndex0]->size(), inputs[kIndex0]->device_ptr(),
+                     inputs[kIndex0]->size(), ACL_MEMCPY_DEVICE_TO_DEVICE, stream_ptr);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "ReshapeKernelMod Launch failed. kernel: " << kernel_name_
                   << ", call rtMemcpyAsync failed, ret = 0x" << status;

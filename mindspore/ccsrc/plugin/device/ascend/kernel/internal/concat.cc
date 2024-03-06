@@ -13,8 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
 #include "plugin/device/ascend/kernel/internal/concat.h"
+
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalConcat::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -22,11 +26,11 @@ internal::OpParamPtr InternalConcat::CreateOpParam(const std::vector<KernelTenso
   internal::OpParamPtr param_ptr = std::make_shared<internal::OpParam>();
   internal::ConcatParam concat_param;
 
-  if (inputs.size() != 3) {
+  if (inputs.size() != kDim3) {
     MS_LOG(EXCEPTION) << "InternalConcat only support concat 2 tensor now";
   }
 
-  auto axis_tensor = inputs.at(2);  // axis
+  auto axis_tensor = inputs.at(kIndex2);  // axis
   if (axis_tensor->dtype_id() == TypeId::kNumberTypeInt64) {
     concat_param.concatDim = axis_tensor->GetValue<int64_t>().value();
   } else {
@@ -40,17 +44,17 @@ internal::OpParamPtr InternalConcat::CreateOpParam(const std::vector<KernelTenso
 }
 void InternalConcat::SetInOutIdx() {
   // only support concat 2 tensor now
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  outputsIdxMap_[kndex0] = kIndex0;
 }
 
 uint64_t InternalConcat::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                            const std::vector<KernelTensor *> &outputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
   return TilingCacheMgr::GetInstance().GenTilingCacheKey(
-    kernel_name_, inputs[0]->GetShapeVector(), inputs[0]->dtype_id(), inputs[1]->GetShapeVector(),
-    inputs[1]->dtype_id(), concatDim_, outputs[0]->GetShapeVector(), outputs[0]->dtype_id());
+    kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), inputs[kIndex1]->GetShapeVector(),
+    inputs[kIndex1]->dtype_id(), concatDim_, outputs[kIndex0]->GetShapeVector(), outputs[kIndex0]->dtype_id());
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(Concat, InternalConcat);

@@ -17,6 +17,7 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_COMMON_PASS_SHAPE_RESHAPE_FUSION_H_
 #define MINDSPORE_CCSRC_BACKEND_COMMON_PASS_SHAPE_RESHAPE_FUSION_H_
 
+#include <memory>
 #include "include/backend/optimizer/optimizer.h"
 
 namespace mindspore {

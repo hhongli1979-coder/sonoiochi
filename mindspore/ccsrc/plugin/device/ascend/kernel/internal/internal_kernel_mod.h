@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MOD_H_
 #define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_INTERNAL_KERNEL_MOD_H_
+
 #include <memory>
 #include <unordered_map>
 #include <vector>
@@ -23,7 +24,6 @@
 
 #include "kernel/kernel.h"
 #include "./internal_kernel.h"
-
 #include "plugin/factory/ms_factory.h"
 #include "plugin/device/ascend/kernel/internal/tiling_cache.h"
 

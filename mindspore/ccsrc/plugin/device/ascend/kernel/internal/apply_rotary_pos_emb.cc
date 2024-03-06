@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
+
 #include "plugin/device/ascend/kernel/internal/apply_rotary_pos_emb.h"
+
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr ApplyRotaryPosEmb::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -23,7 +28,7 @@ internal::OpParamPtr ApplyRotaryPosEmb::CreateOpParam(const std::vector<KernelTe
   param_ptr->opId = internal::OpId::ApplyRotaryPosEmb;
 
   internal::ApplyRotaryPosEmbParam ropeParam;
-  auto last_input = inputs.at(5);
+  auto last_input = inputs.at(kIndex5);
   if (last_input->dtype_id() == TypeId::kNumberTypeInt64) {
     ropeParam.cosFormat = static_cast<int32_t>(last_input->GetValue<int64_t>().value());
   } else {
@@ -35,13 +40,13 @@ internal::OpParamPtr ApplyRotaryPosEmb::CreateOpParam(const std::vector<KernelTe
   return param_ptr;
 }
 void ApplyRotaryPosEmb::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  inputsIdxMap_[2] = 2;
-  inputsIdxMap_[3] = 3;
-  inputsIdxMap_[4] = 4;
-  outputsIdxMap_[0] = 0;
-  outputsIdxMap_[1] = 1;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  inputsIdxMap_[kIndex2] = kIndex2;
+  inputsIdxMap_[kIndex3] = kIndex3;
+  inputsIdxMap_[kIndex4] = kIndex4;
+  outputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex1] = kIndex1;
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(ApplyRotaryPosEmb, ApplyRotaryPosEmb);

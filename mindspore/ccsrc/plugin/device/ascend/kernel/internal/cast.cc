@@ -15,7 +15,9 @@
  */
 
 #include "plugin/device/ascend/kernel/internal/cast.h"
+
 #include <memory>
+
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 #include "include/param/cast_param.h"
 
@@ -24,23 +26,23 @@ namespace kernel {
 internal::OpParamPtr InternalCast::CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                                  const std::vector<KernelTensor *> &outputs) {
   auto param_ptr = std::make_shared<internal::CastParam>();
-  param_ptr->in_dtype_ = InternalKernelUtils::ToInternalDType(inputs[0]->dtype_id());
-  param_ptr->out_dtype_ = InternalKernelUtils::ToInternalDType(outputs[0]->dtype_id());
+  param_ptr->in_dtype_ = InternalKernelUtils::ToInternalDType(inputs[kIndex0]->dtype_id());
+  param_ptr->out_dtype_ = InternalKernelUtils::ToInternalDType(outputs[kIndex0]->dtype_id());
   param_ptr->opId = internal::OpId::Cast;
   return std::static_pointer_cast<internal::OpParam>(param_ptr);
 }
 
 void InternalCast::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 uint64_t InternalCast::GenTilingCacheKey(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
   // User defined CacheKey, the inputs should include all the factors which will affect tiling result.
-  return TilingCacheMgr::GetInstance().GenTilingCacheKey(kernel_name_, inputs[0]->GetShapeVector(),
-                                                         inputs[0]->dtype_id(), outputs[0]->GetShapeVector(),
-                                                         outputs[0]->dtype_id());
+  return TilingCacheMgr::GetInstance().GenTilingCacheKey(
+    kernel_name_, inputs[kIndex0]->GetShapeVector(), inputs[kIndex0]->dtype_id(), outputs[kIndex0]->GetShapeVector(),
+    outputs[kIndex0]->dtype_id());
 }
 MS_INTERNAL_KERNEL_FACTORY_REG(Cast, InternalCast);
 }  // namespace kernel

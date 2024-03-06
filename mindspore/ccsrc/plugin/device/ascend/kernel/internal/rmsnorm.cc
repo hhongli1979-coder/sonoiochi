@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
+
 #include "plugin/device/ascend/kernel/internal/rmsnorm.h"
+
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalRmsNorm::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -37,10 +42,10 @@ internal::OpParamPtr InternalRmsNorm::CreateOpParam(const std::vector<KernelTens
   return param_ptr;
 }
 void InternalRmsNorm::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  inputsIdxMap_[1] = 1;
-  outputsIdxMap_[0] = 0;
-  outputsIdxMap_[1] = 1;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  inputsIdxMap_[kIndex1] = kIndex1;
+  outputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex1] = kIndex1;
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(RmsNorm, InternalRmsNorm);

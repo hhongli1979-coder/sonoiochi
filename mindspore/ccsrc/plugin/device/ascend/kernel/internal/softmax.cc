@@ -13,8 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <memory>
+
 #include "plugin/device/ascend/kernel/internal/softmax.h"
+
+#include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalSoftmax::CreateOpParam(const std::vector<KernelTensor *> &inputs,
@@ -48,8 +53,8 @@ internal::OpParamPtr InternalSoftmax::CreateOpParam(const std::vector<KernelTens
   return param_ptr;
 }
 void InternalSoftmax::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 MS_INTERNAL_KERNEL_FACTORY_REG(Softmax, InternalSoftmax);

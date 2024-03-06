@@ -17,6 +17,8 @@
 #include "ops/reshape_ext.h"
 
 #include <string>
+#include <set>
+
 #include "ops/scalar_graph_holder.h"
 #include "ops/sequence_ops.h"
 #include "abstract/ops/primitive_infer_map.h"
@@ -66,14 +68,14 @@ void CalScalarValueForGraph(const ScalarGraphHolderPtr &graph, const std::vector
         auto get_item_input = node->in_index_.at(kIndex0);
         auto get_item_index = node->in_index_.at(kIndex1);
         auto input_value = graph->GetScalarValue(get_item_input);
-        auto index_value = LongToSize(graph->GetScalarValue(get_item_index).at(0));
+        auto index_value = LongToSize(graph->GetScalarValue(get_item_index).at(kIndex0));
         graph->SetScalarValue(i, {input_value[index_value]});
         break;
       }
       case OpType::MAKE_TUPLE: {
         std::vector<int64_t> tuple;
         for (size_t j = 0; j < node->in_index_.size(); ++j) {
-          tuple.push_back(graph->GetScalarValue(node->in_index_.at(j)).at(0));
+          tuple.push_back(graph->GetScalarValue(node->in_index_.at(j)).at(kIndex0));
         }
         graph->SetScalarValue(i, tuple);
         break;
@@ -83,8 +85,8 @@ void CalScalarValueForGraph(const ScalarGraphHolderPtr &graph, const std::vector
       case OpType::SCALAR_MUL:
       case OpType::SCALAR_DIV:
       case OpType::SCALAR_FLOOR_DIV: {
-        auto x = graph->GetScalarValue(node->in_index_.at(kIndex0)).at(0);
-        auto y = graph->GetScalarValue(node->in_index_.at(kIndex1)).at(0);
+        auto x = graph->GetScalarValue(node->in_index_.at(kIndex0)).at(kIndex0);
+        auto y = graph->GetScalarValue(node->in_index_.at(kIndex1)).at(kIndex0);
         auto itr = arith_func_map.find(node->type_);
         if (itr != arith_func_map.end()) {
           auto arith_func = itr->second;
@@ -155,7 +157,7 @@ class MIND_API AGReshapeExtInfer : public abstract::OpInferBase {
                                     const std::vector<AbstractBasePtr> &input_args) const override {
     return ReshapeExtInfer(engine, primitive, input_args);
   }
-  std::set<int64_t> GetValueDependArgIndices() const override { return {2}; }
+  std::set<int64_t> GetValueDependArgIndices() const override { return {kIndex2}; }
 };
 
 REGISTER_PRIMITIVE_OP_INFER_IMPL(ReshapeExt, prim::kPrimReshapeExt, AGReshapeExtInfer, false);

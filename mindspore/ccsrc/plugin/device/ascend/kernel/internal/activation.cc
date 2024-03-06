@@ -13,8 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
 #include "plugin/device/ascend/kernel/internal/activation.h"
+
 #include <memory>
+
+#include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -26,8 +30,8 @@ internal::OpParamPtr InternalActivation::CreateOpParam(const std::vector<KernelT
 }
 
 void InternalActivation::SetInOutIdx() {
-  inputsIdxMap_[0] = 0;
-  outputsIdxMap_[0] = 0;
+  inputsIdxMap_[kIndex0] = kIndex0;
+  outputsIdxMap_[kIndex0] = kIndex0;
 }
 
 class InternalSwish : public InternalActivation {
@@ -59,6 +63,5 @@ class InternalSwiGLU : public InternalActivation {
 };
 
 MS_INTERNAL_KERNEL_FACTORY_REG(SiLU, InternalSwish);
-// MS_INTERNAL_KERNEL_FACTORY_REG(SwiGLU, InternalSwiGLU);
 }  // namespace kernel
 }  // namespace mindspore
