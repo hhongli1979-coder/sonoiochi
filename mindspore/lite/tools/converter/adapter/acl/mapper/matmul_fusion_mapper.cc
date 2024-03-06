@@ -23,9 +23,10 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "tools/converter/quantizer/quantize_util.h"
-#include "ops/mat_mul.h"
-#include "ops/batch_matmul.h"
+#include "tools/common/tensor_util.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/op_name.h"
+#include "ir/named.h"
 #include "ops/op_utils.h"
 #include "nnacl/op_base.h"
 
@@ -44,19 +45,23 @@ void MatMulFusionMapper::SetMatMulTransposeAttr(const PrimitivePtr &src_prim, co
   auto transpose_a = src_prim->GetAttr(mindspore::ops::kTransposeA);
   auto transpose_b = src_prim->GetAttr(mindspore::ops::kTransposeB);
   if (transpose_a != nullptr) {
-    dst_prim->AddAttr("transpose_x1", transpose_a);
     dst_prim->AddAttr("transpose_a", transpose_a);
   } else {
-    dst_prim->AddAttr("transpose_x1", MakeValue(false));
     dst_prim->AddAttr("transpose_a", MakeValue(false));
   }
   if (transpose_b != nullptr) {
-    dst_prim->AddAttr("transpose_x2", transpose_b);
     dst_prim->AddAttr("transpose_b", transpose_b);
   } else {
-    dst_prim->AddAttr("transpose_x2", MakeValue(false));
     dst_prim->AddAttr("transpose_b", MakeValue(false));
   }
+}
+
+bool AddBiasParameter(const CNodePtr &cnode, const std::vector<int64_t> &shape_vector) {
+  auto inputs = cnode->inputs();
+  auto bias_parameter = NewValueNode(std::make_shared<mindspore::None>());
+  std::vector<AnfNodePtr> new_inputs = {inputs[0], inputs[1], bias_parameter};
+  cnode->set_inputs(new_inputs);
+  return true;
 }
 
 STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
@@ -98,6 +103,11 @@ STATUS MatMulFusionMapper::Mapper(const CNodePtr &cnode) {
   }
   PrimitiveCPtr dst_prim = nullptr;
   if (shape_vector.size() == DIMENSION_2D) {
+    if (cnode->size() == kInputSizeWithoutBias) {
+      if (!AddBiasParameter(cnode, shape_vector)) {
+        return lite::RET_ERROR;
+      }
+    }
     dst_prim = std::make_shared<acl::MatMulV2>();
     value_node->set_value(dst_prim);
   } else if (cnode->size() == kInputSizeWithoutBias) {

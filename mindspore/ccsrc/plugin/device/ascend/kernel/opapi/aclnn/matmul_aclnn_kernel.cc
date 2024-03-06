@@ -23,13 +23,9 @@ namespace mindspore {
 namespace kernel {
 void MMAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                         const std::vector<KernelTensor *> &outputs) {
-  const auto &attr_list = primitive()->attrs();
-  bool trans_a = false;
-  bool trans_b = false;
-  if (attr_list.at("transpose_a") && attr_list.at("transpose_b")) {
-    trans_a = GetValue<bool>(attr_list.at("transpose_a"));
-    trans_b = GetValue<bool>(attr_list.at("transpose_b"));
-  }
+  bool trans_a = inputs[kIndex2]->GetValueWithCheck<bool>();
+  bool trans_b = inputs[kIndex3]->GetValueWithCheck<bool>();
+
   auto shape_a = inputs[kIndex0]->GetShapeVector();
   auto shape_b = inputs[kIndex1]->GetShapeVector();
   if ((shape_a.size() == shape_b.size()) && (shape_a.size() == kIndex2)) {
@@ -50,7 +46,28 @@ bool MMAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const s
   RunOp(stream_ptr, workspace);
   return true;
 }
+
+void MMExtAclnnKernelMod::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &outputs) {
+  bool trans_a = false;
+  bool trans_b = false;
+  input_a_ = std::pair<KernelTensor *, bool>(inputs[kIndex0], trans_a);
+  input_b_ = std::pair<KernelTensor *, bool>(inputs[kIndex1], trans_b);
+  GetWorkspaceForResize(input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType());
+}
+
+bool MMExtAclnnKernelMod::Launch(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &workspace,
+                                 const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
+  MS_EXCEPTION_IF_NULL(stream_ptr);
+  input_a_.first = inputs[kIndex0];
+  input_b_.first = inputs[kIndex1];
+  ParseGenExecutor(GEN_EXECUTOR(op_type_, input_a_, input_b_, outputs[kIndex0], OpApiUtil::GetCubeMathType()));
+  RunOp(stream_ptr, workspace);
+  return true;
+}
 MS_ACLNN_KERNEL_FACTORY_REG(MatMul, MMAclnnKernelMod);
+MS_ACLNN_KERNEL_FACTORY_REG(MatMulExt, MMExtAclnnKernelMod);
 MS_ACLNN_KERNEL_FACTORY_REG(MatMulV2, MMAclnnKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

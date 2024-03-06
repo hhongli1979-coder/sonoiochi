@@ -18,6 +18,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "ops/op_utils.h"
+#include "ops/ops_func_impl/matmul_ext.h"
 
 namespace mindspore {
 namespace expander {
@@ -69,6 +70,12 @@ REG_FALLBACK_BUILDER("SiLUGrad").SetBody(BODYFUNC(ib) {
   auto bc_dy = ib->Mul(sigmoid_input, dout);
   auto dx = ib->Emit("SigmoidGrad", {sigmoid_input, bc_dx});
   return {ib->Add(dx, bc_dy)};
+});
+
+REG_FALLBACK_BUILDER("BatchMatMulExt").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
+  return {ib->BatchMatMul(x, y, false, false)};
 });
 
 REG_FALLBACK_BUILDER("Baddbmm").SetBody(BODYFUNC(ib) {
@@ -151,24 +158,111 @@ REG_FALLBACK_BUILDER("Dense").SetBody(BODYFUNC(ib) {
   return {ret};
 });
 
+namespace {
+size_t Rank(NodePtr x) {
+  if (IsDynamicRank(x->shape())) {
+    MS_LOG(EXCEPTION) << "Rank of input shape is dynamic.";
+  }
+
+  return x->shape().size();
+}
+
+NodePtr Expand(FallbackIRBuilder *ib, NodePtr tensor, size_t ndim) {
+  while (Rank(tensor) < ndim) {
+    tensor = ib->ExpandDims(tensor, 0);
+  }
+  return tensor;
+}
+
+ShapeVector TileSize(ShapeVector shape, ShapeVector out_shape, int ndim) {
+  ShapeVector size(ndim, 1);
+  for (size_t idx = 0; idx < std::min(shape.size(), out_shape.size()); ++idx) {
+    if (shape[idx] != out_shape[idx]) {
+      size[idx] = out_shape[idx];
+    }
+  }
+  return size;
+}
+}  // namespace
+
+REG_FALLBACK_BUILDER("MatMulExt").SetBody(BODYFUNC(ib) {
+  NodePtr input = ib->GetInput(kIndex0);
+  NodePtr other = ib->GetInput(kIndex1);
+
+  auto input_rank = input->shape().size();
+  auto other_rank = other->shape().size();
+
+  if (input_rank == 2 && other_rank == 2) {
+    auto ret = ib->MatMul(input, other);
+
+    return {ret};
+  }
+
+  const ShapeVector &shape1_orig = input->shape();
+  const ShapeVector &shape2_orig = other->shape();
+  bool transpose_b = other_rank == 1;
+
+  ShapeVector shape_backbone = ops::CheckMatMulShapes(shape1_orig, shape2_orig);
+  ShapeVector shape_out = ops::InferShapeRem(shape_backbone, shape1_orig, shape2_orig, transpose_b);
+
+  input = Expand(ib, input, 2);
+  other = Expand(ib, other, 2);
+
+  NodePtr ret;
+  if (Rank(other) == 2) {
+    if (Rank(input) > 2) {
+      int64_t new_shape_dim0 = 1;
+      for (size_t i = 0; i < shape1_orig.size() - 1; ++i) {
+        new_shape_dim0 *= shape1_orig[i];
+      }
+      std::vector<int64_t> new_shape_vector = {new_shape_dim0, shape1_orig.back()};
+      input = ib->Reshape(input, ib->Value(new_shape_vector));
+    }
+    ret = ib->MatMul(input, other, false, transpose_b);
+  } else {
+    int ndim_aligned = std::max(input_rank, other_rank);
+    input = Expand(ib, input, ndim_aligned);
+    other = Expand(ib, other, ndim_aligned);
+
+    ShapeVector shape1_aligned = input->shape();
+    ShapeVector shape2_aligned = other->shape();
+
+    ShapeVector shape_cur1(shape1_aligned.begin(), shape1_aligned.end() - 2);
+    ShapeVector shape_cur2(shape2_aligned.begin(), shape2_aligned.end() - 2);
+
+    input = ib->Tile(input, ib->Value(TileSize(shape_cur1, shape_backbone, ndim_aligned)));
+    other = ib->Tile(other, ib->Value(TileSize(shape_cur2, shape_backbone, ndim_aligned)));
+
+    ret = ib->BatchMatMul(input, other, false, transpose_b);
+  }
+  ret = ib->Reshape(ret, ib->Value(shape_out));
+  return {ret};
+});
+
 class SoftmaxShapeCalc : public ShapeCalcFunctor {
  public:
   SoftmaxShapeCalc() : ShapeCalcFunctor("ShapeCalc_Softmax") {}
+
   ~SoftmaxShapeCalc() override = default;
+
   MS_DECLARE_PARENT(SoftmaxShapeCalc, ShapeCalcFunctor)
 
   ValuePtr ToValue() const override { return nullptr; }
+
   void FromValue(const ValuePtr &value) override {}
+
   ShapeArray Calc(const ShapeArray &inputs) const override {
     // inputs: {dout_shape, dim}
     auto dim = inputs.at(1)[0];
     return {GetTransposeAxis(inputs.at(0), dim)};
   }
+
   std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override {
     int64_t dout_rank = IsDynamicRank(inputs.at(0)) ? -1 : SizeToLong(inputs.at(0).size());
     return {dout_rank};
   }
 };
+
 REG_FUNCTOR("ShapeCalc_Softmax", SoftmaxShapeCalc);
 
 REG_FALLBACK_BUILDER("SoftmaxBackward").SetBody(BODYFUNC(ib) {

@@ -157,11 +157,30 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
    {
      "axis",
    }},
+  {"MatMul",
+   {
+     "bias",
+     "transpose_x1",
+     "transpose_x2",
+   }},
+  {"MatMulV2",
+   {
+     "transpose_a",
+     "transpose_b",
+   }},
+  {"BatchMatMul",
+   {
+     "transpose_a",
+     "transpose_b",
+   }},
   {"Softmax",
    {
      "axis",
    }},
 };
+
+constexpr size_t kMatMulInputSizeWithoutBias = 3;  // primitive, x1, x2
+constexpr auto kMatMulOpName = "MatMul";
 
 int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &manager) {
   auto cnode = node->cast<CNodePtr>();
@@ -178,6 +197,10 @@ int ConvertAttrToArgsForNode(const AnfNodePtr &node, const FuncGraphManagerPtr &
   for (const auto &attr : attrs_adjust) {
     if (origin_attrs.count(attr) == 0) {
       MS_LOG(INFO) << "Origin primitive: " << prim_name << " has no attr : " << attr;
+      if ((prim_name == kMatMulOpName) && cnode->inputs().size() == kMatMulInputSizeWithoutBias) {
+        auto bias_parameter = NewValueNode(std::make_shared<mindspore::None>());
+        manager->AddEdge(cnode, bias_parameter);
+      }
     } else {
       // Convert the specific attr to input and erase the specific attr.
       auto attr_value = origin_prim->GetAttr(attr);
