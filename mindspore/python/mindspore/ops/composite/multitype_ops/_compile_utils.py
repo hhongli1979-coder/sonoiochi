@@ -21,6 +21,7 @@ from enum import IntEnum
 from mindspore.ops.composite.multitype_ops import _constexpr_utils as const_utils
 from mindspore.ops import functional as F
 from mindspore.ops import operations as P
+from mindspore.ops.operations import other_ops
 from mindspore.ops.composite import base
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.operations._inner_ops import TensorCopySlices, SliceGetItem, \
@@ -663,6 +664,8 @@ def tensor_index_by_tensor(data, tensor_index):
 
 def tensor_index_by_list(data, list_index):
     """Tensor getitem by list of int and bool"""
+    if F.contain_any(data) or F.contain_any(list_index):
+        return other_ops.PyInterpret()("data[tuple_index]", {}, {"data": data, "tuple_index": list_index})
     min_data_dim, max_data_dim = 1, 8
     if F.isconstant(data.ndim):
         const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
@@ -709,6 +712,8 @@ def judge_tuple_index_dim(data, tuple_index):
 
 def tensor_index_by_tuple(data, tuple_index):
     """Tensor getitem by tuple of various types with None"""
+    if F.contain_any(data) or F.contain_any(tuple_index):
+        return other_ops.PyInterpret()("data[tuple_index]", {}, {"data": data, "tuple_index": tuple_index})
     if not tuple_index:
         return data
 

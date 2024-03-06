@@ -243,7 +243,7 @@ const mindspore::HashSet<PrimitivePtr, PrimitiveHasher, PrimitiveEqual> ignore_a
   prim::kPrimReturn,         prim::kPrimDepend,       prim::kPrimSwitch,      prim::kPrimSwitchLayer,
   prim::kPrimUpdateState,    prim::kPrimLoad,         prim::kPrimIsConstant,  prim::kPrimMakeKeywordArg,
   prim::kPrimIsShapeUnknown, prim::kPrimIsDimUnknown, prim::kPrimListGetItem, prim::kPrimTupleGetItem,
-  prim::kPrimSequenceLen,    prim::kPrimMakeDict,     prim::kPrimMutable};
+  prim::kPrimSequenceLen,    prim::kPrimMakeDict,     prim::kPrimMutable,     prim::kPrimContainAny};
 
 AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list) {
   AbstractBasePtrList args_abs_list;

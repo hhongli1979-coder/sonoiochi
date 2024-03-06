@@ -2548,6 +2548,18 @@ class IsConstant(Primitive):
         return True
 
 
+class ContainAny(Primitive):
+    r"""
+        Check if the input contains any type
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize ContainAny"""
+
+    def __call__(self, x):
+        return False
+
 class SelectView(Primitive):
     r"""
         Select tensor of view

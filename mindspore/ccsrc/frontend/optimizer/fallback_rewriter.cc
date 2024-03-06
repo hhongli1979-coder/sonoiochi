@@ -1771,6 +1771,12 @@ class AfterOptARewriter : public BaseRewriter {
   //        , (__inner_str__, __format_list_str__, __format_kwargs__str__), (str, B, A));
   // Replace(C -> Format).
   AnfNodePtr ConvertFormat(const CNodePtr &cnode) const {
+    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
+    if (!allow_fallback_runtime) {
+      MS_LOG(WARNING) << "When using the print statement with some syntaxes that is not supported in graph mode, "
+                      << "it is best to set jit_syntax_level to LAX.\n";
+      return nullptr;
+    }
     auto fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
 
@@ -2063,6 +2069,25 @@ class AfterOptARewriter : public BaseRewriter {
     return true;
   }
 
+  AnfNodePtr ConvertSlice(const FuncGraphPtr &func_graph, const AnfNodePtr &slice_node) {
+    std::vector<AnfNodePtr> key_value_names_list{NewValueNode(prim::kPrimMakeTuple)};
+    std::vector<AnfNodePtr> key_value_list{NewValueNode(prim::kPrimMakeTuple)};
+    (void)key_value_names_list.emplace_back(NewValueNode("__start__"));
+    (void)key_value_names_list.emplace_back(NewValueNode("__stop__"));
+    (void)key_value_names_list.emplace_back(NewValueNode("__step__"));
+    auto start_node = func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), slice_node, NewValueNode("start")});
+    auto end_node = func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), slice_node, NewValueNode("stop")});
+    auto step_node = func_graph->NewCNode({NewValueNode(prim::kPrimSliceGetItem), slice_node, NewValueNode("step")});
+    (void)key_value_list.emplace_back(start_node);
+    (void)key_value_list.emplace_back(end_node);
+    (void)key_value_list.emplace_back(step_node);
+    const auto script_str = "slice(__start__,__stop__,__step__)";
+    const auto key_value_name_tuple = func_graph->NewCNode(key_value_names_list);
+    const auto key_value_tuple = func_graph->NewCNode(key_value_list);
+    return fallback::CreatePyExecuteCNode(func_graph, NewValueNode(script_str), key_value_name_tuple, key_value_tuple,
+                                          key_value_tuple->debug_info());
+  }
+
   AnfNodePtr GetPyExecuteFromValue(const FuncGraphPtr &fg, const ValueNodePtr &value_node, const ValuePtr &value,
                                    bool py_execute_input) {
     MS_EXCEPTION_IF_NULL(fg);
@@ -2110,6 +2135,9 @@ class AfterOptARewriter : public BaseRewriter {
     }
     if (value->isa<ValueDictionary>()) {
       return RebuildValueDict(fg, value_node, value->cast<ValueDictionaryPtr>());
+    }
+    if (value->isa<ValueSlice>()) {
+      return ConvertSlice(fg, value_node);
     }
     return value_node;
   }
