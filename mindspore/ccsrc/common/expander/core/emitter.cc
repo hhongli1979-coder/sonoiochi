@@ -323,6 +323,38 @@ NodePtr Emitter::ScalarToTensor(const NodePtr &node) {
   return EmitValue(tensor);
 }
 
+template <typename T>
+NodePtr Emitter::ScalarToTensor(const NodePtr &node, const TypePtr &type) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(type);
+
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractTensor>()) {
+    return node;
+  }
+
+  NodePtr tensor_node{nullptr};
+  if (abs->isa<abstract::AbstractScalar>()) {
+    auto value_ptr = node->BuildValue();
+    MS_EXCEPTION_IF_NULL(value_ptr);
+    if (value_ptr->isa<ValueAny>()) {
+      tensor_node = Cast(node, type);
+    } else {
+      auto vaule = GetValue<T>(value_ptr);
+      tensor_node = Tensor<T>(vaule, type);
+    }
+  } else {
+    MS_LOG(EXCEPTION) << "Currently, only Scalar supports conversion to Tensor, but got: " << abs->ToString();
+  }
+
+  return tensor_node;
+}
+
+template NodePtr Emitter::ScalarToTensor<float>(const NodePtr &node, const TypePtr &type);
+template NodePtr Emitter::ScalarToTensor<int64_t>(const NodePtr &node, const TypePtr &type);
+template NodePtr Emitter::ScalarToTensor<bool>(const NodePtr &node, const TypePtr &type);
+
 std::pair<bool, ShapeVector> Emitter::NeedReduce(const ShapeVector &shape, const std::vector<int64_t> &axis,
                                                  bool keep_dim, bool skip_mode) const {
   if (IsDynamic(shape)) {

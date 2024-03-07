@@ -65,13 +65,16 @@ class ScalarDiv(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarDiv"""
 
     def __call__(self, x, y):
         if y == 0:
-            raise ValueError('The divisor could not be zero. But the divisor is zero now.')
+            raise ValueError(
+                "The divisor could not be zero. But the divisor is zero now."
+            )
         return x / y
 
 
@@ -101,14 +104,17 @@ class ScalarFloorDiv(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarFloorDiv"""
-        self.init_prim_io_names(inputs=['x', 'y'], outputs=['output'])
+        self.init_prim_io_names(inputs=["x", "y"], outputs=["output"])
 
     def __call__(self, x, y):
         if y == 0:
-            raise ValueError('The divisor could not be zero. But the divisor is zero now.')
+            raise ValueError(
+                "The divisor could not be zero. But the divisor is zero now."
+            )
         return x // y
 
 
@@ -133,6 +139,7 @@ class ScalarAdd(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarAdd"""
@@ -162,6 +169,7 @@ class ScalarPow(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarPow"""
@@ -190,6 +198,7 @@ class ScalarLog(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarAdd"""
@@ -218,6 +227,7 @@ class ScalarUadd(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarAdd"""
@@ -247,6 +257,7 @@ class ScalarUsub(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarUsub"""
@@ -276,6 +287,7 @@ class ScalarSub(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarSub"""
@@ -305,6 +317,7 @@ class ScalarMul(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarMul"""
@@ -334,6 +347,7 @@ class ScalarEq(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarEq"""
@@ -363,6 +377,7 @@ class ScalarGt(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize scalar_gt"""
@@ -392,6 +407,7 @@ class ScalarLt(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize scalar_lt"""
@@ -421,6 +437,7 @@ class ScalarGe(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize scalar_ge"""
@@ -450,6 +467,7 @@ class ScalarLe(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize scalar_le"""
@@ -483,13 +501,14 @@ class ScalarMod(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarMod"""
 
     def __call__(self, x, y):
         if y == 0:
-            raise ValueError('Cannot perform modulo operation on zero.')
+            raise ValueError("Cannot perform modulo operation on zero.")
         return x % y
 
 
@@ -513,6 +532,7 @@ class ScalarBool(Primitive):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
+
     @prim_attr_register
     def __init__(self):
         """Initialize ScalarBool"""
@@ -624,50 +644,45 @@ class BatchNorm(Primitive):
        [[1. 1.]
         [1. 1.]]
     """
-    __mindspore_signature__ = (sig.make_sig('input_x', dtype=sig.sig_dtype.T1),
-                               sig.make_sig('scale',
-                                            sig.sig_rw.RW_WRITE,
-                                            dtype=sig.sig_dtype.T2),
-                               sig.make_sig('bias',
-                                            sig.sig_rw.RW_WRITE,
-                                            dtype=sig.sig_dtype.T2),
-                               sig.make_sig('mean',
-                                            sig.sig_rw.RW_WRITE,
-                                            dtype=sig.sig_dtype.T3),
-                               sig.make_sig('variance',
-                                            sig.sig_rw.RW_WRITE,
-                                            dtype=sig.sig_dtype.T3))
+    __mindspore_signature__ = (
+        sig.make_sig("input_x", dtype=sig.sig_dtype.T1),
+        sig.make_sig("scale", sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig("bias", sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T2),
+        sig.make_sig("mean", sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3),
+        sig.make_sig("variance", sig.sig_rw.RW_WRITE, dtype=sig.sig_dtype.T3),
+    )
 
     @prim_arg_register
-    def __init__(self,
-                 is_training=False,
-                 epsilon=1e-5,
-                 momentum=0.1,
-                 data_format="NCHW"):
+    def __init__(
+        self, is_training=False, epsilon=1e-5, momentum=0.1, data_format="NCHW"
+    ):
         """Initialize BatchNorm."""
         if is_training is False:
             self.set_signatures(tuple())
         else:
-            self.add_prim_attr('side_effect_mem', True)
+            self.add_prim_attr("side_effect_mem", True)
         self.is_training = is_training
         self.epsilon = epsilon
         self.momentum = momentum
         self.data_format = handler.str_to_enum("BatchNorm", "data_format", data_format)
 
     def __call__(self, *args):
-        return super().__call__(*args, self.is_training, self.epsilon,
-                                self.momentum, self.data_format)
+        return super().__call__(
+            *args, self.is_training, self.epsilon, self.momentum, self.data_format
+        )
 
 
-def batch_norm_(input_x,
-                scale,
-                bias,
-                mean,
-                variance,
-                is_training=False,
-                epsilon=1e-5,
-                momentum=0.1,
-                data_format="NCHW"):
+def batch_norm_(
+    input_x,
+    scale,
+    bias,
+    mean,
+    variance,
+    is_training=False,
+    epsilon=1e-5,
+    momentum=0.1,
+    data_format="NCHW",
+):
     r"""
     Batch Normalization for input data and updated parameters.
 
@@ -745,8 +760,9 @@ def batch_norm_(input_x,
         [[1. 1.]
         [1. 1.]]
     """
-    batch_norm_op = _get_cache_prim(BatchNorm)(is_training, epsilon, momentum,
-                                               data_format)
+    batch_norm_op = _get_cache_prim(BatchNorm)(
+        is_training, epsilon, momentum, data_format
+    )
     return batch_norm_op(input_x, scale, bias, mean, variance)
 
 
@@ -851,7 +867,9 @@ class Shape(Primitive):
     def __call__(self, x):
         if isinstance(x, (Tensor, COOTensor, CSRTensor, Tensor_)):
             return x.shape
-        raise TypeError(f"For primitive[{self.name}], the input argument must be Tensor, but got {type(x)}.")
+        raise TypeError(
+            f"For primitive[{self.name}], the input argument must be Tensor, but got {type(x)}."
+        )
 
 
 def shape_(input_x):
@@ -1006,6 +1024,7 @@ class Tile(Primitive):
 
         if all(v == 1 for v in dims) and len(base_tensor.shape) >= len(dims):
             from mindspore.ops.auto_generate.gen_ops_def import Identity
+
             ret = Identity()(base_tensor)
             return (True, ret)
         return (False, None)
@@ -1172,6 +1191,81 @@ class Cast(Primitive):
         if should_elim:
             return output
         return _convert_stub(pyboost_cast(self, [input_x, DtypeToEnum()('Cast', 'dtype', dtype)]))
+class EmbeddingTableExport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingTableExport(embedding_dim, value_total_len, export_mode, only_var_flag, file_type, table_name, filter_export_flag)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(
+        self,
+        embedding_dim,
+        value_total_len,
+        export_mode="all",
+        only_var_flag=False,
+        file_type="bin",
+        table_name=[],
+        filter_export_flag=False,
+    ):
+        """Initialize EmbeddingTableExport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingTableImport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingTableImport(embedding_dim, value_total_len, only_var_flag, file_type, table_name)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(
+        self,
+        embedding_dim,
+        value_total_len,
+        only_var_flag=False,
+        file_type="bin",
+        table_name=[],
+    ):
+        """Initialize EmbeddingTableImport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingComputeVarImport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingComputeVarImport(table_name)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(self, table_name=[]):
+        """Initialize EmbeddingComputeVarImport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
+
+class EmbeddingComputeVarExport(Primitive):
+    """
+    .. code-block::
+
+        prim = ops.EmbeddingComputeVarExport(table_name)
+        out = prim(file_path, ps_id, table_id)
+
+    """
+
+    @prim_attr_register
+    def __init__(self, table_name=[]):
+        """Initialize EmbeddingComputeVarExport"""
+        self.add_prim_attr("_process_node_engine_id", "PS")
+
 
 # Following is Python Infer Value.
 # A valid infer value function should be:
@@ -1219,12 +1313,12 @@ def _infer_value_for_Reduce(input_x, axis, keep_dims, prim_name):
     value = None
     if input_x is not None and axis is not None:
         prim_map = {
-            'ReduceMax': np.max,
-            'ReduceMin': np.min,
-            'ReduceProd': np.prod,
-            'ReduceMean': np.mean,
-            'ReduceAll': np.all,
-            'ReduceAny': np.any,
+            "ReduceMax": np.max,
+            "ReduceMin": np.min,
+            "ReduceProd": np.prod,
+            "ReduceMean": np.mean,
+            "ReduceAll": np.all,
+            "ReduceAny": np.any,
         }
         np_reduce_func = prim_map.get(prim_name, None)
 
@@ -1270,32 +1364,32 @@ def infer_value_for_Cast(x, dst_type_enum):
 
 def infer_value_for_ReduceMax(input_x, axis, keep_dims):
     """Infer value for ReduceMax op."""
-    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMax')
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, "ReduceMax")
 
 
 def infer_value_for_ReduceMin(input_x, axis, keep_dims):
     """Infer value for ReduceMin op."""
-    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMin')
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, "ReduceMin")
 
 
 def infer_value_for_ReduceProd(input_x, axis, keep_dims):
     """Infer value for ReduceProd op."""
-    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceProd')
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, "ReduceProd")
 
 
 def infer_value_for_ReduceMean(input_x, axis, keep_dims):
     """Infer value for ReduceMean op."""
-    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMean')
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, "ReduceMean")
 
 
 def infer_value_for_ReduceAll(input_x, axis, keep_dims):
     """Infer value for ReduceAll op."""
-    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceAll')
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, "ReduceAll")
 
 
 def infer_value_for_ReduceAny(input_x, axis, keep_dims):
     """Infer value for ReduceAny op."""
-    return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceAny')
+    return _infer_value_for_Reduce(input_x, axis, keep_dims, "ReduceAny")
 
 
 def infer_value_for_Diag(input_x):
@@ -1335,15 +1429,21 @@ def infer_value_for_BroadcastTo(x, shape):
 
 def infer_value_for_Reshape(x, shape):
     """Infer value for Reshape op."""
+
     def none_in_tuple_or_list(x):
         return isinstance(x, (tuple, list)) and None in x
+
     # for shape is not constant
     if shape is None or none_in_tuple_or_list(shape) or x is None:
         return None
 
     if isinstance(shape, (Tensor, Tensor_)):
-        validator.check_tensor_dtype_valid("shape", mstype.TensorType(shape.dtype),
-                                           [mstype.int32, mstype.int64], "Reshape")
+        validator.check_tensor_dtype_valid(
+            "shape",
+            mstype.TensorType(shape.dtype),
+            [mstype.int32, mstype.int64],
+            "Reshape",
+        )
         shape = shape.asnumpy().tolist()
     else:
         validator.check_value_type("shape", shape, [tuple], "Reshape")
@@ -1355,8 +1455,10 @@ def infer_value_for_Reshape(x, shape):
         validator.check_value_type("shape[%d]" % i, shp_i, [int], "Reshape")
         if shp_i == -1:
             if neg_index != -1:
-                raise ValueError(f"For 'Reshape', there can be at most one '-1' in 'input_shape', "
-                                 f"but got {shape}.")
+                raise ValueError(
+                    f"For 'Reshape', there can be at most one '-1' in 'input_shape', "
+                    f"but got {shape}."
+                )
             neg_index = i
         else:
             dim_prod *= shp_i
@@ -1364,17 +1466,21 @@ def infer_value_for_Reshape(x, shape):
     if not is_shape_unknown(x.shape):
         x_shp = x.shape
         if dim_prod < 0:
-            raise ValueError(f"For 'Reshape', the shape of 'input_x' is {x_shp}, "
-                             f"the value of 'input_shape' is {shape}. "
-                             f"The product of 'input_shape' should > 0, but got {dim_prod}.")
+            raise ValueError(
+                f"For 'Reshape', the shape of 'input_x' is {x_shp}, "
+                f"the value of 'input_shape' is {shape}. "
+                f"The product of 'input_shape' should > 0, but got {dim_prod}."
+            )
         arr_prod = np.prod(x_shp)
         if neg_index != -1:
             shape[neg_index] = int(arr_prod // dim_prod)
             dim_prod *= shape[neg_index]
         if dim_prod != arr_prod:
-            raise ValueError(f"For 'Reshape', the product of the 'input_x' shape "
-                             f"should be equal to product of 'input_shape', but got product of the"
-                             f" shape of 'input_x': {arr_prod}, product of 'input_shape': {dim_prod}.")
+            raise ValueError(
+                f"For 'Reshape', the product of the 'input_x' shape "
+                f"should be equal to product of 'input_shape', but got product of the"
+                f" shape of 'input_x': {arr_prod}, product of 'input_shape': {dim_prod}."
+            )
         if 0 in shape:
             init_func = Zero()
             init_func.__enable_zero_dim__ = True

@@ -207,6 +207,16 @@
       (ATTR_OPTIONAL_TYPE(name) ? AttrDesc::OPTIONAL : AttrDesc::REQUIRED) \
   }
 
+#define EXTRA_ATTR_DESC(name, ...)                                  \
+  {                                                                 \
+#name,                                                            \
+      [](const OperatorPtr op, const ValuePtr &value) {           \
+        (void)op->SetAttr(#name, ConvertAny(value, __VA_ARGS__)); \
+      },                                                          \
+      [](const OperatorPtr op, ValuePtr *ms_value) {},            \
+      (AttrDesc::REQUIRED) \
+  }
+
 #define INPUT_ATTR_MAP(T) \
   template <>             \
   const mindspore::HashMap<unsigned int, AttrDesc> OpAdapter<T>::input_attr_map_
