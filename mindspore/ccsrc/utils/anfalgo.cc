@@ -294,9 +294,14 @@ KernelWithIndex AnfAlgo::VisitKernelWithReturnType(const AnfNodePtr &anf_node, s
       MS_LOG(INFO) << "cnode:" << cnode->DebugString() << " has replace flag";
       return KernelWithIndex(anf_node, index);
     }
+    const auto &input_node = GetTupleGetItemRealInput(cnode);
+    if((input_node->abstract()->isa<abstract::AbstractSequence>()
+    &&input_node->abstract()->cast<abstract::AbstractSequencePtr>()->dynamic_len())) {
+      return KernelWithIndex(anf_node, index);
+    }
     abstract::AbstractBasePtr abs = nullptr;
     auto item_with_index_tmp = VisitKernelWithReturnType(
-      GetTupleGetItemRealInput(cnode), GetTupleGetItemOutIndex(cnode), skip_nop_node, return_types, &abs);
+      input_node, GetTupleGetItemOutIndex(cnode), skip_nop_node, return_types, &abs);
     if (IsOneOfPrimitiveCNode(item_with_index_tmp.first, expand_prims)) {
       MS_EXCEPTION_IF_NULL(item_with_index_tmp.first);
       auto make_tuple = item_with_index_tmp.first->cast<CNodePtr>();
@@ -929,6 +934,7 @@ TypeId AnfAlgo::GetOutputInferDataType(const AnfNodePtr &node, size_t output_idx
 
 TypeId AnfAlgo::GetPrevNodeOutputInferDataType(const AnfNodePtr &node, size_t input_idx) {
   KernelWithIndex kernel_with_index = AnfAlgo::GetPrevNodeOutput(node, input_idx);
+  MS_LOG(WARNING)<<"node:"<<node->DebugString()<<" index:"<<input_idx<<" pre node:"<<kernel_with_index.first->DebugString()<<" index:"<<kernel_with_index.second;
   return AnfAlgo::GetOutputInferDataType(kernel_with_index.first, kernel_with_index.second);
 }
 

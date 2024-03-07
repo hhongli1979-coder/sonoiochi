@@ -1555,6 +1555,12 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
   const auto &parser = graph_compiler_info.control_node_parser_;
   MS_EXCEPTION_IF_NULL(parser);
 
+  // Collect all the depend updatestate nodes of the kernels for linking control arrow.
+  mindspore::HashMap<AnfNodePtr, std::set<AnfNodePtr>> cnode_to_monad_inputs;
+  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " start.";
+  GetAllCNodeUInputByGraph(graph, &cnode_to_monad_inputs);
+  MS_LOG(INFO) << "Get all u input of cnode in graph:" << graph->ToString() << " end.";
+
   auto &input_nodes = graph->input_nodes();
   for (size_t node_index = 0; node_index < input_nodes.size(); ++node_index) {
     auto &input_node = input_nodes[node_index];
@@ -1565,7 +1571,8 @@ void GraphScheduler::LinkDataArrowInSinkMode(const KernelGraphPtr &graph, const 
     if (SchedulerHelper::HasMonadControl(input_node, graph)) {
       MS_LOG(INFO) << "The graph:" << graph->graph_id()
                    << " has abstract monad input node:" << input_node->DebugString() << ", input index:" << node_index;
-      LinkControlArrowByAutoMonad(to_actor, input_node, graph);
+      std::set<AnfNodePtr> checked_nodes;
+      LinkControlArrowByAutoMonad(to_actor, input_node, graph, parser, cnode_to_monad_inputs, &checked_nodes);
     }
     // No data arrow for monad input.
     if (HasAbstractMonad(input_node)) {

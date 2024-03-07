@@ -440,35 +440,54 @@ std::string AnfRuntimeAlgorithm::GetOriginDataFormat(const AnfNodePtr &node) {
 
 std::string AnfRuntimeAlgorithm::GetOutputFormat(const AnfNodePtr &node, size_t output_idx) {
   MS_EXCEPTION_IF_NULL(node);
+  MS_LOG(WARNING)<<"node:"<<node->DebugString()<<" index:"<<output_idx;
   if (output_idx > AnfAlgo::GetOutputElementNum(node) && (!common::AnfAlgo::IsDynamicSequence(node))) {
     MS_LOG(EXCEPTION) << "Output index:" << output_idx
                       << " is out of the node output range :" << AnfAlgo::GetOutputElementNum(node) << " #node ["
                       << node->DebugString() << "]" << trace::DumpSourceLines(node);
   }
+  MS_LOG(WARNING)<<"************************************";
   if (common::AnfAlgo::CheckAbsSparseTensor(node)) {
+  MS_LOG(WARNING)<<"************************************";
     return kOpFormat_DEFAULT;
   }
-  if (!AnfUtils::IsRealKernel(node)) {
+  MS_LOG(WARNING)<<"************************************";
+  if (!AnfUtils::IsRealKernel(node) &&(!common::AnfAlgo::CheckPrimitiveType(node, prim::kPrimTupleGetItem)
+  || !common::AnfAlgo::IsDynamicSequence(common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())))) {
+    MS_LOG(WARNING)<<"************************************ abstract:"<<
+    common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())->DebugString()
+    <<common::AnfAlgo::GetTupleGetItemRealInput(node->cast<CNodePtr>())->abstract()->ToString();
     return AnfAlgo::GetPrevNodeOutputFormat(node, output_idx);
   }
+  MS_LOG(WARNING)<<"************************************";
   auto kernel_info = dynamic_cast<device::KernelInfo *>(node->kernel_info());
+  MS_LOG(WARNING)<<"************************************";
   MS_EXCEPTION_IF_NULL(kernel_info);
   auto build_info = kernel_info->select_kernel_build_info();
+  MS_LOG(WARNING)<<"************************************";
   MS_EXCEPTION_IF_NULL(build_info);
   std::string format;
+  MS_LOG(WARNING)<<"************************************";
   // If the output is TUPLE, output format list's size is 1. So we use the first element as the output format.
   // This scenario could happen before 'insert_type_transform_op' pass.
   auto output_obj_types = build_info->GetAllOutputKernelObjectTypes();
+  MS_LOG(WARNING)<<"************************************";
   if (!output_obj_types.empty() && output_obj_types[kIndex0] == KernelObjectType::TUPLE) {
     MS_LOG(DEBUG) << "TUPLE only has one output. So use index 0 output format.";
     format = build_info->GetOutputFormat(kIndex0);
+  MS_LOG(WARNING)<<"************************************";
   } else {
+  MS_LOG(WARNING)<<"************************************";
     format = build_info->GetOutputFormat(output_idx);
+  MS_LOG(WARNING)<<"************************************";
   }
+  MS_LOG(WARNING)<<"************************************";
   if (format == kernel::KernelBuildInfo::kInvalidFormat) {
+  MS_LOG(WARNING)<<"************************************";
     MS_LOG(EXCEPTION) << "Node [" << node->DebugString() << "]"
                       << " has a invalid output format" << trace::DumpSourceLines(node);
   }
+  MS_LOG(WARNING)<<"************************************";
   return format;
 }
 
@@ -2088,79 +2107,97 @@ bool AnfRuntimeAlgorithm::IsSummaryNode(const AnfNodePtr &node) {
 }
 
 namespace {
-bool CheckValidTensorTuple(const std::vector<ValuePtr> &values) {
-  if (values.empty() || values[0] == nullptr || (!values[0]->isa<tensor::Tensor>())) {
-    return false;
-  }
-  const auto &const_tensor = values[0]->cast<tensor::TensorPtr>();
-  MS_EXCEPTION_IF_NULL(const_tensor);
-  const auto &const_shape = const_tensor->shape();
-  const auto &const_type_id = const_tensor->data_type();
-  size_t const_size = const_tensor->Size();
-  for (size_t i = 1; i < values.size(); ++i) {
-    if (values[i] == nullptr || (!values[i]->isa<tensor::Tensor>())) {
-      MS_LOG(ERROR) << "Invalid value:" << (values[i] == nullptr ? "nullptr" : values[i]->ToString()) << " index:" << i
-                    << " in value tuple";
-      return false;
-    }
-    const auto &tensor = values[i]->cast<tensor::TensorPtr>();
+std::tuple<TypeId, size_t> GetValueSize(const ValuePtr &value){
+  MS_EXCEPTION_IF_NULL(value);
+  if(value->isa<Scalar>()) {
+    const auto &type = value->type();
+    MS_EXCEPTION_IF_NULL(type);
+    return std::tuple(type->type_id(), GetTypeByte(type));
+  }else if(value->isa<StringImm>()){
+    return std::tuple(TypeId::kObjectTypeString, value->cast<StringImmPtr>()->value().size());
+  }else if(value->isa<tensor::Tensor>()) {
+    const auto &tensor = value->cast<tensor::TensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
-    const auto &shape = tensor->shape();
-    const auto &type_id = tensor->data_type();
-    size_t size = tensor->Size();
-    if (shape != const_shape || type_id != const_type_id || size != const_size) {
-      return false;
-    }
+    return std::tuple(tensor->data_type(), tensor->Size());
   }
-  return true;
+  if(!value->isa<ValueSequence>()){
+    MS_LOG(EXCEPTION)<<"Invalid value:"<<value->ToString();
+  }
+  const auto &sequence_value = value->cast<ValueSequencePtr>();
+  MS_EXCEPTION_IF_NULL(sequence_value);
+  const auto &values = sequence_value->value();
+  size_t size = 0;
+  TypeId type_id;
+  for(const auto &sub_value : values) {
+    MS_EXCEPTION_IF_NULL(sub_value);
+    size_t sub_size = 0;
+    std::tie(type_id, sub_size) = GetValueSize(sub_value);
+    size += sub_size;
+  }
+  return std::tuple(type_id, size);
 }
 
-// Return a new tensor with type like single_value.
-void SetScalarToTensor(const std::vector<ValuePtr> &values, const tensor::TensorPtr &tensor) {
-  MS_EXCEPTION_IF_NULL(tensor);
-  const auto &tensor_type_id = tensor->data_type();
-  const auto dst_ptr = tensor->data_c();
-  MS_EXCEPTION_IF_NULL(dst_ptr);
-  MS_LOG(DEBUG) << "Set scalar tuple to tensor, dst size:" << tensor->data().nbytes();
-  for (size_t i = 0; i < values.size(); ++i) {
-    // Check mem size.
-    if (SizeToLong(abstract::TypeIdSize(tensor_type_id) * (i + 1)) > tensor->data().nbytes()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Value size:" << values.size()
-                                 << " type:" << tensor_type_id << " out of range:" << tensor->data().nbytes();
-    }
-    const auto &value = values[i];
-    MS_EXCEPTION_IF_NULL(value);
-    // Check value type.
-    if (value->type()->type_id() != tensor_type_id) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid value type:" << value->type()->type_id()
-                                 << " for value:" << value->ToString() << " dst type:" << tensor_type_id;
-    }
-    if (tensor_type_id == TypeId::kNumberTypeInt8) {
-      (reinterpret_cast<int8_t *>(dst_ptr))[i] = GetValue<int8_t>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeInt16) {
-      (reinterpret_cast<int16_t *>(dst_ptr))[i] = GetValue<int16_t>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeInt32 || tensor_type_id == kNumberTypeInt) {
-      (reinterpret_cast<int32_t *>(dst_ptr))[i] = GetValue<int32_t>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeInt64) {
-      (reinterpret_cast<int64_t *>(dst_ptr))[i] = GetValue<int64_t>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeBool) {
-      (reinterpret_cast<bool *>(dst_ptr))[i] = GetValue<bool>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeFloat32 || tensor_type_id == TypeId::kNumberTypeFloat) {
-      (reinterpret_cast<float *>(dst_ptr))[i] = GetValue<float>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeFloat64) {
-      (reinterpret_cast<double *>(dst_ptr))[i] = GetValue<double>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeUInt8) {
-      (reinterpret_cast<uint8_t *>(dst_ptr))[i] = GetValue<uint8_t>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeUInt16) {
-      (reinterpret_cast<uint16_t *>(dst_ptr))[i] = GetValue<uint16_t>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeUInt || tensor_type_id == TypeId::kNumberTypeUInt32) {
-      (reinterpret_cast<uint32_t *>(dst_ptr))[i] = GetValue<uint32_t>(value);
-    } else if (tensor_type_id == TypeId::kNumberTypeUInt64) {
-      (reinterpret_cast<uint64_t *>(dst_ptr))[i] = GetValue<uint64_t>(value);
+void CopyValueToPtr(char *dst, const ValuePtr &value) {
+  MS_EXCEPTION_IF_NULL(dst);
+  MS_EXCEPTION_IF_NULL(value);
+  if(value->isa<Scalar>()) {
+    const auto &type = value->type();
+    MS_EXCEPTION_IF_NULL(type);
+    const auto &type_id = type->type_id();
+    if (type_id == TypeId::kNumberTypeInt8) {
+      (reinterpret_cast<int8_t *>(dst))[0] = GetValue<int8_t>(value);
+    } else if (type_id == TypeId::kNumberTypeInt16) {
+      (reinterpret_cast<int16_t *>(dst))[0] = GetValue<int16_t>(value);
+    } else if (type_id == TypeId::kNumberTypeInt32 || type_id == kNumberTypeInt) {
+      (reinterpret_cast<int32_t *>(dst))[0] = GetValue<int32_t>(value);
+    } else if (type_id == TypeId::kNumberTypeInt64) {
+      (reinterpret_cast<int64_t *>(dst))[0] = GetValue<int64_t>(value);
+    } else if (type_id == TypeId::kNumberTypeBool) {
+      (reinterpret_cast<bool *>(dst))[0] = GetValue<bool>(value);
+    } else if (type_id == TypeId::kNumberTypeFloat32 || type_id == TypeId::kNumberTypeFloat) {
+      (reinterpret_cast<float *>(dst))[0] = GetValue<float>(value);
+    } else if (type_id == TypeId::kNumberTypeFloat64) {
+      (reinterpret_cast<double *>(dst))[0] = GetValue<double>(value);
+    } else if (type_id == TypeId::kNumberTypeUInt8) {
+      (reinterpret_cast<uint8_t *>(dst))[0] = GetValue<uint8_t>(value);
+    } else if (type_id == TypeId::kNumberTypeUInt16) {
+      (reinterpret_cast<uint16_t *>(dst))[0] = GetValue<uint16_t>(value);
+    } else if (type_id == TypeId::kNumberTypeUInt || type_id == TypeId::kNumberTypeUInt32) {
+      (reinterpret_cast<uint32_t *>(dst))[0] = GetValue<uint32_t>(value);
+    } else if (type_id == TypeId::kNumberTypeUInt64) {
+      (reinterpret_cast<uint64_t *>(dst))[0] = GetValue<uint64_t>(value);
     } else {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid tuple type:" << tensor_type_id
+      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid tuple type:" << type_id
                                  << " for scalar to tensor.";
     }
+  }else if(value->isa<StringImm>()){
+    const auto &string = value->cast<StringImmPtr>()->value();
+    auto ret = memcpy_s(dst, string.size(), string.data(), string.size());
+    if (ret != EOK) {
+      MS_LOG(INTERNAL_EXCEPTION)
+        << "#dmsg#Runtime error info:#dmsg#Failed to copy data into tensor, memcpy_s errorno: " << ret;
+    }
+  }else if(value->isa<tensor::Tensor>()) {
+    const auto &tensor = value->cast<tensor::TensorPtr>();
+    MS_EXCEPTION_IF_NULL(tensor);
+    MS_EXCEPTION_IF_NULL(tensor->data_c());
+    auto ret = memcpy_s(dst, tensor->Size(), tensor->data_c(), tensor->Size());
+    if (ret != EOK) {
+      MS_LOG(INTERNAL_EXCEPTION)
+        << "#dmsg#Runtime error info:#dmsg#Failed to copy data into tensor, memcpy_s errorno: " << ret;
+    }
+  } else if(value->isa<ValueSequence>()){
+    const auto &sequence_value = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(sequence_value);
+    const auto &values = sequence_value->value();
+    size_t offset = 0;
+    for(const auto &sub_value : values) {
+      MS_EXCEPTION_IF_NULL(sub_value);
+      CopyValueToPtr(dst + offset, sub_value);
+      offset += std::get<1>(GetValueSize(sub_value));
+    }
+  } else {
+    MS_LOG(EXCEPTION)<<"Invalid value:"<<value->ToString();
   }
 }
 }  // namespace
@@ -2215,60 +2252,18 @@ tensor::TensorPtr AnfRuntimeAlgorithm::SequenceToTensor(const ValuePtr &value) {
     tensor->set_base_shape(base_shape);
     return tensor;
   }
-  if (values[0] == nullptr || ((!values[0]->isa<Scalar>()) && (!values[0]->isa<tensor::Tensor>()))) {
-    MS_LOG(WARNING) << "Empty sequence in sequence value:" << value->ToString();
-    return std::make_shared<tensor::Tensor>();
-  }
 
-  ShapeVector shape_vector{SizeToLong(values.size())};
-  if (values[0]->isa<tensor::Tensor>()) {
-    MS_LOG(DEBUG) << "Check dynamic tuple tensor";
-    if (!CheckValidTensorTuple(values)) {
-      MS_LOG(INTERNAL_EXCEPTION) << "#dmsg#Runtime error info:#dmsg#Invalid dynamic sequence tuple:"
-                                 << value->ToString();
-    }
-    const auto &tensor = values[0]->cast<tensor::TensorPtr>();
-    MS_EXCEPTION_IF_NULL(tensor);
-    size_t size = tensor->Size();
-    const auto &type_id = tensor->data_type();
-    auto single_shape_vector = tensor->shape();
-    const auto &single_shape = std::make_shared<abstract::Shape>(single_shape_vector);
-    (void)shape_vector.insert(shape_vector.end(), single_shape_vector.begin(), single_shape_vector.end());
-    const auto &shape = std::make_shared<abstract::Shape>(shape_vector);
-    auto new_tensor = std::make_shared<tensor::Tensor>(type_id, shape_vector);
-    MS_EXCEPTION_IF_NULL(new_tensor);
-    const auto dst_ptr = new_tensor->data_c();
-    MS_EXCEPTION_IF_NULL(dst_ptr);
-    MS_LOG(DEBUG) << "Copy start, dst size:" << new_tensor->data().nbytes();
-    for (size_t i = 0; i < values.size(); ++i) {
-      const auto &sub_value = values[i];
-      MS_EXCEPTION_IF_NULL(sub_value);
-      const auto &src_tensor = sub_value->cast<tensor::TensorPtr>();
-      MS_EXCEPTION_IF_NULL(src_tensor);
-      MS_EXCEPTION_IF_NULL(src_tensor->data_c());
-      auto ret = memcpy_s((reinterpret_cast<char *>(dst_ptr)) + i * size,
-                          static_cast<size_t>(new_tensor->data().nbytes()), src_tensor->data_c(), size);
-      if (ret != EOK) {
-        MS_LOG(INTERNAL_EXCEPTION)
-          << "#dmsg#Runtime error info:#dmsg#Failed to copy data into tensor, memcpy_s errorno: " << ret;
-      }
-    }
-    const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), single_shape);
-    new_tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
-    MS_LOG(DEBUG) << "merge tensor from:" << value->ToString() << " to:" << new_tensor->ToString() << " tensor addr"
-                  << new_tensor;
-    return new_tensor;
+  auto [type_id, total_size] = GetValueSize(value);
+  if(total_size % GetTypeByte(TypeIdToType(type_id)) != 0) {
+    MS_LOG(EXCEPTION)<<"Invalid type:"<<type_id<<" and size:"<<total_size<<" for value:"<<value->ToString();
   }
-
-  // Create the tensor.
-  auto tensor = std::make_shared<tensor::Tensor>(values[0]->type()->type_id(), shape_vector);
-  MS_EXCEPTION_IF_NULL(tensor);
-  SetScalarToTensor(values, tensor);
-  // Build the tuple shape and set into tensor.
-  const auto &element_shape = std::make_shared<abstract::Shape>(ShapeVector({}));
-  const auto &element_shapes = std::vector<abstract::BaseShapePtr>(values.size(), element_shape);
-  tensor->set_base_shape(std::make_shared<abstract::TupleShape>(element_shapes));
-  return tensor;
+  ShapeVector shape_vector = { SizeToLong(total_size / GetTypeByte(TypeIdToType(type_id))) };
+  auto new_tensor = std::make_shared<tensor::Tensor>(type_id, shape_vector);
+  CopyValueToPtr(reinterpret_cast<char *>(new_tensor->data_c()), value);
+  new_tensor->set_base_shape(value->ToAbstract()->BuildShape());
+  MS_LOG(WARNING)<<"New tensor:"<<new_tensor->ToString()<<" by value:"<<value->ToString()<<" shape:"
+  <<new_tensor->base_shape_ptr()->ToString();
+  return new_tensor;
 }
 
 void AnfRuntimeAlgorithm::FlattenDynamicInputArg(const BaseRef &arg, const AnfNodePtr &node,

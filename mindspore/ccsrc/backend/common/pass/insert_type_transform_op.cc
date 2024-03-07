@@ -253,51 +253,83 @@ void SetKernelInfoForNewCNode(const CNodePtr &cnode, bool set_format_type) {
   std::vector<KernelObjectType> input_obj_type;
   std::vector<KernelObjectType> output_obj_type;
   GenerateKernelObjectTypeForNewCNode(cnode, &input_obj_type, &output_obj_type);
+  MS_LOG(WARNING)<<"*************************************";
   build_info->SetInputsKernelObjectType(input_obj_type);
+  MS_LOG(WARNING)<<"*************************************";
   build_info->SetOutputsKernelObjectType(output_obj_type);
+  MS_LOG(WARNING)<<"*************************************";
 
   if (set_format_type) {
+  MS_LOG(WARNING)<<"*************************************";
     // Set input and output format.
     std::vector<std::string> inputs_format;
     std::vector<TypeId> inputs_type;
+  MS_LOG(WARNING)<<"*************************************";
     size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+  MS_LOG(WARNING)<<"*************************************";
     for (size_t input_index = 0; input_index < input_num; ++input_index) {
+  MS_LOG(WARNING)<<"*************************************";
       auto input_node = common::AnfAlgo::GetInputNode(cnode, input_index);
+  MS_LOG(WARNING)<<"*************************************";
       MS_EXCEPTION_IF_NULL(input_node);
 
+  MS_LOG(WARNING)<<"*************************************";
       auto real_input = common::AnfAlgo::VisitKernelWithReturnType(input_node, kIndex0);
+  MS_LOG(WARNING)<<"*************************************";
       auto real_input_node = real_input.first;
       MS_EXCEPTION_IF_NULL(real_input_node);
       auto output_index = real_input.second;
+  MS_LOG(WARNING)<<"*************************************";
       if (real_input_node->kernel_info() == nullptr) {
+  MS_LOG(WARNING)<<"*************************************";
         (void)inputs_format.emplace_back(kOpFormat_DEFAULT);
       } else {
+  MS_LOG(WARNING)<<"*************************************";
         (void)inputs_format.emplace_back(AnfAlgo::GetOutputFormat(real_input_node, output_index));
+  MS_LOG(WARNING)<<"*************************************";
       }
+  MS_LOG(WARNING)<<"*************************************";
       inputs_type.push_back(common::AnfAlgo::GetPrevNodeOutputInferDataType(cnode, input_index));
+  MS_LOG(WARNING)<<"*************************************";
     }
 
+  MS_LOG(WARNING)<<"*************************************";
     std::vector<std::string> outputs_format;
     std::vector<TypeId> outputs_type;
     size_t output_num;
+  MS_LOG(WARNING)<<"*************************************";
     if (output_obj_type[kIndex0] == KernelObjectType::TUPLE_UNFOLD) {
+  MS_LOG(WARNING)<<"*************************************";
       output_num = AnfAlgo::GetOutputElementNum(cnode);
+  MS_LOG(WARNING)<<"*************************************";
     } else {
+  MS_LOG(WARNING)<<"*************************************";
       output_num = kSizeOne;
     }
+  MS_LOG(WARNING)<<"*************************************";
     for (size_t output_index = 0; output_index < output_num; ++output_index) {
+  MS_LOG(WARNING)<<"*************************************";
       (void)outputs_format.emplace_back(GenerateOutputFormatForNewCNode(cnode));
+  MS_LOG(WARNING)<<"*************************************";
       outputs_type.push_back(common::AnfAlgo::GetOutputInferDataType(cnode, output_index));
+  MS_LOG(WARNING)<<"*************************************";
     }
+  MS_LOG(WARNING)<<"*************************************";
 
     build_info->SetInputsFormat(inputs_format);
+  MS_LOG(WARNING)<<"*************************************";
     build_info->SetInputsDeviceType(inputs_type);
+  MS_LOG(WARNING)<<"*************************************";
     build_info->SetOutputsFormat(outputs_format);
+  MS_LOG(WARNING)<<"*************************************";
     build_info->SetOutputsDeviceType(outputs_type);
+  MS_LOG(WARNING)<<"*************************************";
   }
 
+  MS_LOG(WARNING)<<"*************************************";
   // The node may not be supported in the current device.
   SetBackOffFlag(build_info, cnode);
+  MS_LOG(WARNING)<<"*************************************";
   MS_LOG(INFO) << "Set kernel info for cnode " << cnode->DebugString() << " " << cnode->fullname_with_scope() << " "
                << build_info->ToString();
 }
