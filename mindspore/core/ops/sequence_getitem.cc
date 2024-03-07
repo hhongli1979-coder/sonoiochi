@@ -177,11 +177,17 @@ class SequenceGetItemInfer : public abstract::OpInferBase {
     return SequenceGetItemInnerInfer(primitive, input_args);
   }
 };
+
+class SequenceRealGetItemInfer : public SequenceGetItemInfer {
+ public:
+  std::set<int64_t> GetValueDependArgIndices() const override { return {kInputIndex1}; }
+};
+
 MIND_API_OPERATOR_IMPL(TupleGetItem, BaseOperator);
 MIND_API_OPERATOR_IMPL(RealTupleGetItem, BaseOperator);
 MIND_API_OPERATOR_IMPL(list_getitem, BaseOperator);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(TupleGetItem, prim::kPrimTupleGetItem, SequenceGetItemInfer, false);
-REGISTER_PRIMITIVE_OP_INFER_IMPL(RealTupleGetItem, prim::kPrimRealTupleGetItem, SequenceGetItemInfer, false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(RealTupleGetItem, prim::kPrimRealTupleGetItem, SequenceRealGetItemInfer, false);
 REGISTER_PRIMITIVE_OP_INFER_IMPL(list_getitem, prim::kPrimListGetItem, SequenceGetItemInfer, false);
 }  // namespace ops
 }  // namespace mindspore

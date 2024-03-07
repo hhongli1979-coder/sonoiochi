@@ -23,7 +23,7 @@
 namespace mindspore {
 namespace kernel {
 bool RpcRecvKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
-                              const std::vector<KernelTensor *> &) {
+                              const std::vector<KernelTensor *> &outputs) {
   if (recv_monad_) {
     MS_LOG(DEBUG) << "RpcRecv has a monad as input, no need to launch it.";
     return true;
