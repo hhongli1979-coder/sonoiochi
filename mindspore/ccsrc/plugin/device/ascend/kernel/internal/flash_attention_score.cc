@@ -28,6 +28,8 @@ void InternalFlashAttentionScore::SetInOutIdx() {
   inputsIdxMap_[0] = 0;
   inputsIdxMap_[1] = 1;
   inputsIdxMap_[2] = 2;
+  inputsIdxMap_[3] = 3;
+  inputsIdxMap_[6] = 4;
   outputsIdxMap_[3] = 0;
 }
 
