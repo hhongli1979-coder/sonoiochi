@@ -146,18 +146,8 @@ void BytecodeInliner::Rebuild() {
   } else {
     ns.outputs.push_back(graph_->GetRetVal());
   }
+
   if (graph_->Config().GetBoolConfig(GraphJitConfig::kEnableEliminateUnusedOperation)) {
-    for (auto side_effect_node : graph_->GetSideEffectNodes()) {
-      for (auto item : side_effect_node->getInputs()) {
-        ns.outputs.push_back(item);
-      }
-    }
-    for (auto replace_map : graph_->GetSideEffectReplacedMap()) {
-      ns.outputs.push_back(replace_map.second);
-      for (auto item : replace_map.second->getInputs()) {
-        ns.outputs.push_back(item);
-      }
-    }
     // erase dead local between inline and code rebuild
     EraseDeadLocal(ns.outputs);
     EliminateClosureSideEffect();
@@ -195,8 +185,7 @@ void BytecodeInliner::CollectTracedNodes(Graph *graph) {
     std::copy(call_node->GetParams().begin(), call_node->GetParams().end(), std::back_inserter(traced_nodes_));
     CollectTracedNodes(call_node->GetSubGraph());
   }
-  // collect side_effect_nodes // graph_ is top graph
-
+  // collect side_effect_nodes graph_ is top graph
   if (graph->GetSideEffect() != nullptr) {
     graph_->GetSideEffect()->ReprocessVariableMutationMaps();
 
@@ -205,6 +194,9 @@ void BytecodeInliner::CollectTracedNodes(Graph *graph) {
     }
     for (auto side_effect_item : graph->GetSideEffect()->GetReplaceMaps()) {
       graph_->SetSideEffectReplacedMap(side_effect_item.first, side_effect_item.second);
+    }
+    for (auto item : graph->GetSideEffect()->GetGlobalList()) {
+      graph_->SetGlobalList(item);
     }
   }
 }
