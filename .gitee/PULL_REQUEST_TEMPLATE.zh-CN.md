@@ -6,22 +6,20 @@
 -->
 
 **What type of PR is this?**
-> Uncomment only one ` /kind <>` line, hit enter to put that in a new line, and remove leading whitespaces from that line:
->
-> /kind bug
-> /kind task
-> /kind feature
+<!-- 
+Write only one ` /kind <>` line in the below new line:
+/kind bug
+/kind refactor
+/kind feature
+-->
 
 
 **What does this PR do / why do we need it**:
 
 
 **Which issue(s) this PR fixes**:
-<!-- 
-*Automatically closes linked issue when PR is merged.
-Usage: `Fixes #<issue number>`, or `Fixes (paste link of issue)`.
--->
-Fixes #
+<!-- Put issue id on the below line. -->
+
 
 **Code review checklist [【代码检视checklist说明】](https://gitee.com/mindspore/community/blob/master/security/code_review_checklist_mechanism.md)**:
 
