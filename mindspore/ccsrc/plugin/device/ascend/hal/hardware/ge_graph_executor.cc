@@ -1283,6 +1283,13 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
   return true;
 }
 
+bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<DeviceAddress *> &inputs,
+                        const std::vector<DeviceAddress *> &outputs, const std::map<string, string> &compile_options) {
+  MS_EXCEPTION_IF_NULL(graph);            
+  return true;              
+}
+
+
 bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                std::vector<tensor::Tensor> *outputs,
                                const std::map<string, string> & /* compile_options */) {

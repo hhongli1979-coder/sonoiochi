@@ -49,7 +49,8 @@ class GeGraphExecutor : public GraphExecutor {
   bool CompileGraph(const FuncGraphPtr &graph, const std::map<string, string> &compile_options) override;
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
-
+  bool RunGraph(const FuncGraphPtr &graph, const std::vector<DeviceAddress *> &inputs,
+                        const std::vector<DeviceAddress *> &outputs, const std::map<string, string> &compile_options) override;
   static FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map,
                                    bool export_air);
   void PreprocessBeforeRun(const KernelGraphPtr &graph);

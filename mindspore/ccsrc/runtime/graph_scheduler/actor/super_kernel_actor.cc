@@ -26,7 +26,7 @@
 namespace mindspore {
 namespace runtime {
 namespace {
-bool InputDataNoNeedCopy(DeviceTensor *input_device_tensor, DeviceTensorPtr node_device_tensor) {
+bool InputDataNoNeedCopy(DeviceTensor *input_device_tensor, DeviceTensor *node_device_tensor) {
   if (TEST_FLAG(node_device_tensor->flag(), device::kDeviceAddressFlagNotUsed) || (input_device_tensor == nullptr) ||
       (input_device_tensor->GetPtr() == node_device_tensor->GetPtr())) {
     return true;
@@ -71,6 +71,7 @@ void SuperKernelActor::Init() {
     if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
       auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
       MS_EXCEPTION_IF_NULL(device_address);
+      output_device_tensors_.emplace_back(device_address.get());
       if (device_address->is_ptr_persisted() || graph_->is_dynamic_shape()) {
         MS_LOG(DEBUG) << "Actor:" << GetAID() << " skip alloc memory for device address:" << device_address
                       << " is persist:" << device_address->is_ptr_persisted()
@@ -97,7 +98,7 @@ void SuperKernelActor::Init() {
   for (size_t i = 0; i < graph_->input_nodes().size(); ++i) {
     const auto &input_node = graph_->input_nodes()[i];
     MS_EXCEPTION_IF_NULL(input_node);
-    node_device_tensors_[i] = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
+    node_device_tensors_[i] = AnfAlgo::GetMutableOutputAddr(input_node, 0, false).get();
     if (!common::AnfAlgo::HasAbstractRef(input_node)) {
       is_parameters_need_copy_[i] = false;
       continue;
@@ -260,7 +261,7 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
     MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
     if (!IsSkippedLaunch(nullptr, graph_)) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kGraphLaunch, GetAID().Name());
-      auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs, &outputs, compile_options);
+      auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, node_device_tensors_, output_device_tensors_, compile_options);
       if (!ret) {
         std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
@@ -311,7 +312,7 @@ void SuperKernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
 
 bool SuperKernelActor::CopyInputDataPersistedHandle(const DeviceContext *device_context,
                                                     DeviceTensor *input_device_tensor,
-                                                    const DeviceTensorPtr &node_device_tensor, size_t i) {
+                                                    DeviceTensor *node_device_tensor, size_t i) {
   if ((input_device_tensor->GetDeviceType() == node_device_tensor->GetDeviceType()) &&
       AnfAlgo::IsEquivalentFormat(input_device_tensor->format(), node_device_tensor->format())) {
     MS_LOG(DEBUG) << "Not need copy for device tensor:" << node_device_tensor << " ptr:" << node_device_tensor->GetPtr()
@@ -390,7 +391,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
     MS_EXCEPTION_IF_NULL(node_device_tensor);
     auto &input_device_tensor = input_device_tensors_[i];
     if (InputDataNoNeedCopy(input_device_tensor, node_device_tensor)) {
-      if (input_device_tensor != nullptr && input_device_tensor == node_device_tensor.get() &&
+      if (input_device_tensor != nullptr && input_device_tensor == node_device_tensor &&
           input_device_tensor->GetValidPtr(input_device_tensor->stream_id()) != nullptr) {
         MS_LOG(DEBUG) << "Actor:" << GetAID() << " input device tensor " << i << ":" << input_device_tensor
                       << " no need copy.";
@@ -417,14 +418,14 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
     }
 
     // Copy.
-    DeviceTensorPtr copy_device_tensor = nullptr;
+    DeviceTensor* copy_device_tensor = nullptr;
     // If the input is not a persist device address, in a heterogeneous scenario, a new device address needs to
     // be created. And set ptr to node device address to support the zero copy of graph input nodes.
     if (!node_device_tensor->is_ptr_persisted()) {
       if (CopyInputDataPersistedHandle(device_context, input_device_tensor, node_device_tensor, i)) {
         continue;
       }
-      copy_device_tensor = copy_input_device_tensors_[i];
+      copy_device_tensor = copy_input_device_tensors_[i].get();
     } else {
       if (node_device_tensor->GetPtr() == nullptr) {
         MS_LOG(INFO) << "The node device tensor, which shared with another graph, has no device memory and will skip "
@@ -441,13 +442,13 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
                  << " to device address:" << copy_device_tensor << " ptr:" << copy_device_tensor->GetPtr()
                  << " size:" << copy_device_tensor->GetSize() << ", type:" << copy_device_tensor->GetDeviceType()
                  << ", is ref node need copy back:" << is_parameters_need_copy_[i] << " for actor:" << GetAID();
-    if (!Copy(copy_device_tensor.get(), input_device_tensor)) {
+    if (!Copy(copy_device_tensor, input_device_tensor)) {
       MS_LOG(ERROR) << "Copy data failed for actor:" << GetAID() << " input index:" << i;
       continue;
     }
 
     if (is_parameters_need_copy_[i]) {
-      ref_node_addr_map_[copy_device_tensor.get()] = input_device_tensor;
+      ref_node_addr_map_[copy_device_tensor] = input_device_tensor;
     }
   }
   return true;

@@ -71,7 +71,9 @@ class SuperKernelActor : public DebugAwareActor {
   // The input device tensors for launch.
   std::vector<DeviceTensor *> input_device_tensors_;
   // The device tensors of graph input parameter, which used to compare the recv input data.
-  std::vector<DeviceTensorPtr> node_device_tensors_;
+  std::vector<DeviceTensor *> node_device_tensors_;
+  // The device tensors for outputs.
+  std::vector<DeviceTensor *> output_device_tensors_;
   // The device tensors for memory alloc.
   std::vector<DeviceTensor *> memory_alloc_list_;
   // The lists of device tensors which need free by dynamic ref count, will be cleared at the end of step.
@@ -79,7 +81,7 @@ class SuperKernelActor : public DebugAwareActor {
 
  private:
   bool CopyInputDataPersistedHandle(const DeviceContext *device_context, DeviceTensor *input_device_tensor,
-                                    const DeviceTensorPtr &node_device_tensor, size_t i);
+                                    DeviceTensor *node_device_tensor, size_t i);
   friend class GraphScheduler;
   KernelGraphPtr graph_;
 

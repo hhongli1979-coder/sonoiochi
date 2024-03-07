@@ -300,6 +300,11 @@ class GraphExecutor {
                         std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
+
+  virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<DeviceAddress *> &inputs,
+                        const std::vector<DeviceAddress *> &outputs, const std::map<string, string> &compile_options) {
+    MS_LOG(EXCEPTION) << "Unimplemented interface.";
+  }
   virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }
   virtual size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const { return 0; }
 
