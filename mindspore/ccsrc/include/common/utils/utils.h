@@ -362,6 +362,7 @@ constexpr char kAttrKeepProb[] = "keep_prob";
 constexpr char kAttrHeadNum[] = "head_num";
 constexpr auto kAttrFuncGraph = "func_graph";
 constexpr char kAttrSparseMode[] = "sparse_mode";
+constexpr char kAttrNotRemoveNoOp[] = "not_remove_noop";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
