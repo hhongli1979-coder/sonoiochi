@@ -41,6 +41,10 @@ if(ENABLE_ACL)
     list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:mindspore_axx_api_d_obj>)
 endif()
 
+if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
+    add_compile_definitions(ENABLE_INTERNAL_KERNELS)
+endif()
+
 ########### mindspore_ascend.so #####
 set(ASCEND_SUB_COMP
         hal/device

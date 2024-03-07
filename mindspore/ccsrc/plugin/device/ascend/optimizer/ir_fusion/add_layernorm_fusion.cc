@@ -13,6 +13,26 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
+
+#ifndef ENABLE_INTERNAL_KERNELS
+#include "plugin/device/ascend/optimizer/ir_fusion/add_layernorm_fusion.h"
+
+namespace mindspore {
+namespace opt {
+const BaseRef AddLayernormFusion::DefinePattern() const {
+  VectorRef add_layer_norm = VectorRef({prim::kPrimLayerNorm, VectorRef({prim::kPrimAdd, x1_, x2_}), gamma_, beta_,
+                                        begin_norm_axis_, begin_params_axis_, eps_});
+  return add_layer_norm;
+}
+
+const AnfNodePtr AddLayernormFusion::Process(const FuncGraphPtr &graph, const AnfNodePtr &node,
+                                             const EquivPtr &equiv) const {
+  return nullptr;
+}
+}  // namespace opt
+}  // namespace mindspore
+
+#else
 #include "plugin/device/ascend/optimizer/ir_fusion/add_layernorm_fusion.h"
 
 #include <vector>
@@ -140,3 +160,4 @@ const AnfNodePtr AddLayernormFusion::Process(const FuncGraphPtr &graph, const An
 }
 }  // namespace opt
 }  // namespace mindspore
+#endif
