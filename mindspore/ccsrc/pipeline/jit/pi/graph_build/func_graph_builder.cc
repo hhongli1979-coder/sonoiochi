@@ -383,6 +383,7 @@ py::object FuncGraphBuilder::AddFgCallNode(const FuncGraphPtr &fg, const vector<
   std::vector<AnfNodePtr> input_node_list;
   input_node_list.reserve(inputs_obj.size() + 1);
 
+  
   (void)input_node_list.emplace_back(NewValueNode(fg));
   for (const auto &input_obj : inputs_obj) {
     auto iter = py_obj_to_node_.find(input_obj.ptr());
