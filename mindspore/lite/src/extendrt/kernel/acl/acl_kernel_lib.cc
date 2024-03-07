@@ -22,7 +22,6 @@
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 #include "src/infer/graph_compiler.h"
 #include "mindspore/lite/src/common/common.h"
-#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore::kernel {
 std::shared_ptr<KernelMod> AclKernelLib::CreateKernelMod(const PrimitiveType &op_type, const KernelAttr &attr,

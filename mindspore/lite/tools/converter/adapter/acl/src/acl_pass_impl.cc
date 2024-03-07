@@ -1107,7 +1107,9 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     // func_graph is already acl custom node
     return true;
   }
+  transform::LoadAscendApiSymbols();
   MS_CHECK_TRUE_MSG(func_graph != nullptr, false, "func_graph is nullptr.");
+
   auto manager = Manage(func_graph, true);
   MS_CHECK_TRUE_MSG(manager != nullptr, false, "manager is nullptr.");
   if (PreProcGraph(func_graph) != lite::RET_OK) {

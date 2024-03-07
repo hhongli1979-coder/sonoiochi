@@ -51,7 +51,7 @@ void AclAllocator::ResetDeviceId(int device_id) {
 
 int AclAllocator::GetCurrentDeviceId() {
   int32_t current_device_id;
-  auto ret = aclrtGetDevice(&current_device_id);
+  auto ret = CALL_ASCEND_API(aclrtGetDevice, &current_device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(INFO) << "not init device id, need set device id before get device id.";
     ret = CALL_ASCEND_API(aclrtSetDevice, 0);

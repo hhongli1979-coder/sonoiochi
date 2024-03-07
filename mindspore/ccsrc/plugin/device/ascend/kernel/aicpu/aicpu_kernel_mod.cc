@@ -166,7 +166,7 @@ void AicpuOpKernelMod::FreeExtInfoDeviceAddr() {
 
 bool AicpuOpKernelMod::CheckDeviceSupportBlockingAicpuOpProcess() const {
   int32_t device_id = 0;
-  auto ret = aclrtGetDevice(&device_id);
+  auto ret = CALL_ASCEND_API(aclrtGetDevice, &device_id);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call aclrtGetDevice failed, ret: " << ret;
   }
