@@ -2217,11 +2217,13 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
   const mind_ir::GraphProto &graph_build = model_proto.graph();
   const auto &root = FindGraphByName(graphs, graph_build.name());
   MS_EXCEPTION_IF_NULL(root);
-  anfnode_build_map_[graph_build.name()] = NewValueNodeWithAbstract(root);
-  top_graph_ = root;
-  if (!build_params_attrs(root, graph_build)) {
-    MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
-    return false;
+  if (root != nullptr) {
+    anfnode_build_map_[graph_build.name()] = NewValueNodeWithAbstract(root);
+    top_graph_ = root;
+    if (!build_params_attrs(root, graph_build)) {
+      MS_LOG(ERROR) << "Build funcgraph params and attrs failed.";
+      return false;
+    }
   }
   for (int i = 0; i < model_proto.functions_size(); ++i) {
     const auto &graph_proto = model_proto.functions(i);
@@ -2246,7 +2248,7 @@ bool MSANFModelParser::Parse(const mind_ir::ModelProto &model_proto, const std::
   }
 
   // Parser the proto.
-  if (!ImportNodesForGraph(root, graph_build)) {
+  if (root != nullptr && !ImportNodesForGraph(root, graph_build)) {
     MS_LOG(ERROR) << "Build funcgraph " << graph_build.name() << " value node and cnode failed.";
     return false;
   } else {

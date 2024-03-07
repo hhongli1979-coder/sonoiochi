@@ -201,12 +201,13 @@ class GraphCompiler {
   GraphId CompileGraphImpl(const KernelGraphPtr &graph, const DeviceContext *device_context,
                            bool run_in_pynative = true) const;
   const session::SessionPtr &session_ptr() const { return session_; }
+  // Create device address for all anf nodes of graph.
+  void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
 
  private:
   DISABLE_COPY_AND_ASSIGN(GraphCompiler);
 
-  // Create device address for all anf nodes of graph.
-  void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
+  void ExportKernelGraph(const KernelGraphPtr &kernel_graph) const;
 
   // Set Graph's dependencies for pre_graph and post_graph
   void SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const;
@@ -220,6 +221,7 @@ class GraphCompiler {
   session::SessionPtr session_;
   bool use_cache_to_compile_graph_ = false;
   bool export_compile_cache_ = false;
+  bool export_backend_compile_cache_ = false;
 };
 
 }  // namespace runtime

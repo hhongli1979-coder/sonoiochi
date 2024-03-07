@@ -117,10 +117,6 @@ std::string GetCompileCachePath(size_t idx) {
   return GetGraphCacheDir() + "/" + GetRole() + kCompileCacheFileName + "_" + std::to_string(idx) + kMindIrSuffix;
 }
 
-std::string GetBackendCompileCachePathWithoutExtension(size_t idx) {
-  return GetGraphCacheDir() + "/" + GetRole() + kBackendCompileCacheFileName + "_" + std::to_string(idx);
-}
-
 std::string GetDepFilesHashPath() {
   static const std::string dep_files_hash_path = GetGraphCacheDir() + "/" + GetRole() + kDepFilesHashPath;
   return dep_files_hash_path;
@@ -132,6 +128,10 @@ std::string GetGroupCkptSavePath() {
     return group_info_save_path;
   }
   return GetGraphCacheDir() + "/" + kGroupCkptFileName;
+}
+
+std::string GetBackendCompileCachePathWithoutExtension(size_t idx) {
+  return GetGraphCacheDir() + "/" + GetRole() + kBackendCompileCacheFileName + "_" + std::to_string(idx);
 }
 
 std::string GetDataQueueNameCachePath(const std::string &data_queue_num) {
