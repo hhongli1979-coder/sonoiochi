@@ -17,6 +17,18 @@
 #ifndef ENABLE_INTERNAL_KERNELS
 #include "plugin/device/ascend/optimizer/ir_fusion/add_layernorm_fusion.h"
 
+#include <vector>
+#include <string>
+
+#include "mindspore/core/ops/nn_optimizer_ops.h"
+#include "mindspore/core/ops/math_ops.h"
+#include "include/backend/anf_runtime_algorithm.h"
+#include "include/common/utils/anfalgo.h"
+#include "ir/primitive.h"
+#include "include/common/utils/utils.h"
+#include "include/backend/optimizer/helper.h"
+#include "include/backend/optimizer/optimizer.h"
+
 namespace mindspore {
 namespace opt {
 const BaseRef AddLayernormFusion::DefinePattern() const {
