@@ -63,6 +63,7 @@ class FFTBaseCpuKernelMod : public NativeCpuKernelMod {
   double norm_weight_;
   mindspore::NormMode norm_;
   bool forward_;
+  bool rfft_slice_;
 };
 }  // namespace kernel
 }  // namespace mindspore
