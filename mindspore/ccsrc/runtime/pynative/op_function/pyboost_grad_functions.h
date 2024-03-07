@@ -28,6 +28,20 @@
 namespace mindspore::runtime {
 using Func = std::function<void(OpRunnerInfo *, VectorRef *)>;
 
+class DeprecatedOpExecute {
+ public:
+  // Run op by single op graph
+  void RunOpDeprecated(OpRunnerInfo *op_runner_info, VectorRef *op_outputs);
+
+  // Clear backend for fork process.
+  void ClearBackend() { backend_ = nullptr; }
+
+ private:
+  // Get backend
+  void GetMindRtBackend(const string &cur_device_target);
+  compile::MindRTBackendPtr backend_;
+};
+
 class PyBoostOpExecute {
  public:
   static COMMON_EXPORT PyBoostOpExecute &GetInstance();
@@ -45,19 +59,10 @@ class PyBoostOpExecute {
   void COMMON_EXPORT RunPyBoostCall(OpRunnerInfo *op_runner_info, VectorRef *op_outputs);
 
   // Clear backend for fork process.
-  void ClearBackend() { backend_ = nullptr; }
+  void ClearBackend() { deprecated_op_execute_.ClearBackend(); }
 
  private:
-  // Run op by single op graph
-  void RunOpDeprecated(OpRunnerInfo *op_runner_info, VectorRef *op_outputs);
-
-  // RunOp in VM
-  void RunOpInVm(OpRunnerInfo *op_runner_info, VectorRef *op_outputs);
-
-  // Get backend
-  void GetMindRtBackend(const string &cur_device_target);
-
-  compile::MindRTBackendPtr backend_;
+  DeprecatedOpExecute deprecated_op_execute_;
   std::map<std::string, FuncObject> grad_op_func_map_;
 };
 

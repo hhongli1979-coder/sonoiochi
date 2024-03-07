@@ -22,6 +22,7 @@
 #include <string>
 #include <memory>
 #include "utils/hash_map.h"
+#include "runtime/pynative/op_runner.h"
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "pipeline/pynative/grad/function/func_pass.h"
 
@@ -59,6 +60,7 @@ class FuncBuilder : public BpropBuilder {
                  mindspore::HashMap<std::string, ValuePtr> *attrs_ptr);
 
  private:
+  void RunOpInVm(runtime::OpRunnerInfo *op_runner_info, VectorRef *op_outputs);
   NodePtrList FlattenNode(const NodePtr &input);
   ValuePtr FillZeros(const ValuePtr &value, const abstract::AbstractBasePtr &abs);
   std::string device_target_;
