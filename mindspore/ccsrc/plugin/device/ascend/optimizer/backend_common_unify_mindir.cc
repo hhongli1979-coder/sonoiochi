@@ -126,7 +126,6 @@ void GetBackendCommonUnifyMindIRPassManager(PassManagerPtr *unify_mindir_pm) {
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::AvgPoolGradForGE>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV1>());
   (*unify_mindir_pm)->AddPass(std::make_shared<opt::FlashAttentionFusionV2>());
-  (*unify_mindir_pm)->AddPass(std::make_shared<opt::AddLayernormFusion>());
 }
 void AscendUnfoldInputsForSpecialNodes(const KernelGraphPtr &kernel_graph) {
   profiler::CollectHostInfo("Ascend", "Graph Optimization", "BackendOptimization_UnfoldInputsForSpecialNodes", 0, 0, 0);
