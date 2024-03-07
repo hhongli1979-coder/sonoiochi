@@ -143,7 +143,7 @@ AnfNodePtr BuildSparseTensorNode(const KernelGraphPtr &tape, const ValuePtr &spa
     special_like_coo_node->set_abstract(sparse_value->ToAbstract()->Broaden());
     return special_like_coo_node;
   }
-  MS_LOG(EXCEPTION) << "Get invalid sparse tensor";
+  MS_LOG(EXCEPTION) << "Get invalid sparse tensor!";
 }
 
 AnfNodePtr CreateMakeDictNode(const KernelGraphPtr &tape, const ValueDictionaryPtr &v_dict,
