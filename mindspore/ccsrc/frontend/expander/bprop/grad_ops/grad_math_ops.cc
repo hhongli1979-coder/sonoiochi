@@ -419,16 +419,24 @@ class DiagonalShapeCalc : public ShapeCalcFunctor {
 REG_FUNCTOR("ShapeCalc_Diagonal", DiagonalShapeCalc);
 
 REG_BPROP_BUILDERS_BEGIN(GradMathOps)
-REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
-  auto ta = ib->GetAttr<bool>("transpose_a");
-  auto tb = ib->GetAttr<bool>("transpose_b");
+REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
+  auto trans_a = ib->GetInput(kIndex2);
+  auto trans_b = ib->GetInput(kIndex3);
+  auto ta_opt = mindspore::ops::GetScalarValue<bool>(trans_a->BuildValue());
+  auto tb_opt = mindspore::ops::GetScalarValue<bool>(trans_b->BuildValue());
+
+  if (!ta_opt.has_value() || !tb_opt.has_value()) {
+    MS_LOG_EXCEPTION << "For MatMul, got invalid 'transpose_a' or 'transpose_b'.";
+  }
+  auto ta = ta_opt.value();
+  auto tb = tb_opt.value();
 
   auto x_type = ib->GetDtype(x);
   auto w_type = ib->GetDtype(w);
 
-  auto dout = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
   NodePtr dx;
   NodePtr dw;
 
@@ -448,7 +456,7 @@ REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     } else {
       dw = ib->MatMul((ib->Emit("Conj", {x})), dout, ((!ta) || tb), (ta && tb));
     }
-    return {dx, dw};
+    return {dx, dw, ib->OutZeros(trans_a), ib->OutZeros(trans_b)};
   }
 
   if ((*x_type) == (*kComplex64) || (*x_type) == (*kComplex128) || (*w_type) == (*kComplex64) ||
@@ -467,7 +475,7 @@ REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   } else {
     dw = ib->MatMul(x, dout, ((!ta) || tb), (ta && tb));
   }
-  return {dx, dw};
+  return {dx, dw, ib->OutZeros(trans_a), ib->OutZeros(trans_b)};
 });
 
 REG_BPROP_BUILDER("Add").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
@@ -2226,12 +2234,20 @@ REG_BPROP_BUILDER("Einsum").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
-REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
-  auto ta = GetValue<bool>(ib->GetAttr("transpose_a"));
-  auto tb = GetValue<bool>(ib->GetAttr("transpose_b"));
+REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
+  auto trans_a = ib->GetInput(kIndex2);
+  auto trans_b = ib->GetInput(kIndex3);
+  auto ta_opt = mindspore::ops::GetScalarValue<bool>(trans_a->BuildValue());
+  auto tb_opt = mindspore::ops::GetScalarValue<bool>(trans_b->BuildValue());
+
+  if (!ta_opt.has_value() || !tb_opt.has_value()) {
+    MS_LOG_EXCEPTION << "For BatchMatMul, got invalid 'transpose_a' or 'transpose_b'.";
+  }
+  auto ta = ta_opt.value();
+  auto tb = tb_opt.value();
+  auto dout = ib->GetInput(kIndex5);
 
   NodePtr dx;
   if (ta) {
@@ -2247,7 +2263,7 @@ REG_BPROP_BUILDER("BatchMatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     dw = ib->BatchMatMul(x, dout, !ta, false);
   }
 
-  return BinopGradCommon(ib, x, w, dx, dw, 2);
+  return {dx, dw, ib->OutZeros(trans_a), ib->OutZeros(trans_b)};
 });
 
 REG_BPROP_BUILDER("Eps").SetUnusedInputs({i0, i1, i2}).SetBody(ReturnZeros);

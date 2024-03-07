@@ -19,12 +19,12 @@
 #include <vector>
 #include <map>
 #include "mindspore/core/ops/math_ops.h"
-#include "mindspore/core/ops/mat_mul.h"
+#include "mindspore/core/ops/ops_func_impl/mat_mul.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kMatMulInputsNum = 2;
+constexpr size_t kMatMulInputsNum = 4;
 constexpr size_t kMatMulOutputsNum = 1;
 constexpr auto kAMatrixDimNum = 2;
 const size_t kIndexOffset = 2;
@@ -97,8 +97,14 @@ void MatmulDoubleCpuKernelFunc::MatMul(const std::vector<kernel::KernelTensor *>
 void MatmulDoubleCpuKernelFunc::InitFunc(const PrimitivePtr &primitive, const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
   kernel_name_ = primitive->name();
-  trans_a_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeA));
-  trans_b_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeB));
+  auto transpose_x1_opt = inputs[kIndex2]->GetOptionalValueWithCheck<bool>();
+  auto transpose_x2_opt = inputs[kIndex3]->GetOptionalValueWithCheck<bool>();
+  if (!transpose_x1_opt.has_value() || !transpose_x2_opt.has_value()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', transpose_a and transpose_b should be specified.";
+    return;
+  }
+  trans_a_ = transpose_x1_opt.value();
+  trans_b_ = transpose_x2_opt.value();
 }
 
 int MatmulDoubleCpuKernelFunc::Resize(const std::vector<KernelTensor *> &inputs,

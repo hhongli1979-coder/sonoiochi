@@ -20,7 +20,7 @@
 #include <memory>
 #include <string>
 
-#include "mindspore/core/ops/mat_mul.h"
+#include "mindspore/core/ops/ops_func_impl/mat_mul.h"
 #include "include/common/utils/utils.h"
 #include "kernel/common_utils.h"
 #include "mkldnn/mkl_cpu_kernel.h"
@@ -32,9 +32,9 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kMatMulInputsNum = 2;
-constexpr size_t kMatMulWithBiasAddInputsNum = 3;
-constexpr size_t kBiasAddInputIndex = kMatMulWithBiasAddInputsNum - 1;
+constexpr size_t kMatMulInputsNum = 4;
+constexpr size_t kMatMulWithBiasAddInputsNum = 5;
+constexpr size_t kBiasAddInputIndex = kMatMulWithBiasAddInputsNum - 3;
 constexpr size_t kMatMulOutputsNum = 1;
 constexpr size_t kIndexOffset = 2;
 constexpr size_t kRankMin = 2;
@@ -44,8 +44,15 @@ using dims = dnnl::memory::dims;
 void MatMulCpuKernelFunc::InitFunc(const PrimitivePtr &primitive, const std::vector<KernelTensor *> &inputs,
                                    const std::vector<KernelTensor *> &outputs) {
   prim_ = primitive;
-  trans_a_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeA));
-  trans_b_ = GetValue<bool>(primitive->GetAttr(ops::kTransposeB));
+  auto input_size = inputs.size();
+  auto transpose_x1_opt = inputs[input_size - 2]->GetOptionalValueWithCheck<bool>();
+  auto transpose_x2_opt = inputs[input_size - 1]->GetOptionalValueWithCheck<bool>();
+  if (!transpose_x1_opt.has_value() || !transpose_x2_opt.has_value()) {
+    MS_LOG(ERROR) << "For '" << kernel_name_ << "', transpose_a and transpose_b should be specified.";
+    return;
+  }
+  trans_a_ = transpose_x1_opt.value();
+  trans_b_ = transpose_x2_opt.value();
 }
 
 int MatMulCpuKernelFunc::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
