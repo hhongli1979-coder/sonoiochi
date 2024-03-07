@@ -29,6 +29,23 @@
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/core/graph_kernel_utils.h"
 namespace mindspore::graphkernel {
+namespace {
+bool DvmSupported(const AnfNodePtr &node) {
+  if (IsPrimitiveCNode(node, prim::kPrimAddN)) {
+    constexpr auto max_input_num = 10;
+    auto input_num = common::AnfAlgo::GetInputTensorNum(node);
+    if (input_num > max_input_num) {
+      return false;
+    }
+  }
+  auto cb = Callback::Instance();
+  MS_EXCEPTION_IF_NULL(cb);
+  auto node_output_type = cb->GetOutputType(node, 0);
+  return (node_output_type == kNumberTypeFloat16 || node_output_type == kNumberTypeFloat32 ||
+          node_output_type == kNumberTypeBool || node_output_type == kNumberTypeInt32);
+}
+}  // namespace
+
 std::vector<PrimitivePtr> GraphKernelExpanderCloud::GetExpanderOps() {
   std::vector<OpWithLevel> expand_ops_with_level = {
     {kAllTarget, OpLevel_0, prim::kPrimAddN},
@@ -89,8 +106,36 @@ std::vector<PrimitivePtr> GraphKernelExpanderCloud::GetExpanderOps() {
     {kCPUDevice, OpLevel_1, prim::kPrimSoftplus},
     {kCPUDevice, OpLevel_1, prim::kPrimSoftplusGrad},
   };
+  std::vector<OpWithLevel> expand_ops_with_level_dvm = {
+    {kAscendDevice, OpLevel_0, prim::kPrimAddN},
+    {kAscendDevice, OpLevel_0, prim::kPrimGeLU},
+    {kAscendDevice, OpLevel_0, prim::kPrimGelu},
+    {kAscendDevice, OpLevel_0, prim::kPrimGeLUGrad},
+    {kAscendDevice, OpLevel_0, prim::kPrimRsqrtGrad},
+    {kAscendDevice, OpLevel_0, prim::kPrimSqrtGrad},
+    {kAscendDevice, OpLevel_0, prim::kPrimSquare},
+    {kAscendDevice, OpLevel_0, prim::kPrimTile},
+    {kAscendDevice, OpLevel_0, prim::kPrimClipByNormNoDivSum},
+    {kAscendDevice, OpLevel_0, prim::kFusedMulAdd},
+    {kAscendDevice, OpLevel_0, prim::kPrimSigmoid},
+    {kAscendDevice, OpLevel_0, prim::kPrimSigmoidGrad},
+    {kAscendDevice, OpLevel_0, prim::kPrimOnesLike},
+    {kAscendDevice, OpLevel_0, prim::kPrimZerosLike},
+    {kAscendDevice, OpLevel_0, prim::kPrimReduceMean},
+    {kAscendDevice, OpLevel_0, prim::kPrimSoftmaxBackward},
+    {kAscendDevice, OpLevel_0, prim::kPrimReLU},
+    {kAscendDevice, OpLevel_0, prim::kPrimReluGrad},
+    {kAscendDevice, OpLevel_1, prim::kPrimAssignAdd},
+    {kAscendDevice, OpLevel_1, prim::kPrimExpandDims},
+    {kAscendDevice, OpLevel_1, prim::kLambApplyOptimizerAssign},
+    {kAscendDevice, OpLevel_1, prim::kLambApplyWeightAssign},
+    {kAscendDevice, OpLevel_1, prim::kSoftmaxGradExt},
+    {kAscendDevice, OpLevel_1, prim::kPrimAdamApplyOneWithDecay},
+  };
   const auto &flags = GraphKernelFlags::GetInstance();
-  auto ops = GkUtils::GetValidOps(expand_ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
+  auto ops_with_level = GraphKernelFlags::GetInstance().kernel_generator == "DVM" ? std::move(expand_ops_with_level_dvm)
+                                                                                  : std::move(expand_ops_with_level);
+  auto ops = GkUtils::GetValidOps(ops_with_level, flags.fusion_ops_level, flags.enable_expand_ops_only,
                                   flags.enable_expand_ops, flags.disable_expand_ops);
   return GkUtils::FilterExcludedOps(ops);
 }
@@ -98,14 +143,17 @@ std::vector<PrimitivePtr> GraphKernelExpanderCloud::GetExpanderOps() {
 std::vector<PrimitivePtr> GraphKernelExpanderCloud::InitOpList() { return GraphKernelExpanderCloud::GetExpanderOps(); }
 
 bool GraphKernelExpanderCloud::CanExpand(const CNodePtr &node) const {
-  if (IsComplexOp(node)) {
+  bool is_dvm = (GraphKernelFlags::GetInstance().kernel_generator == "DVM");
+  if (IsComplexOp(node) && !is_dvm) {
     return true;
   }
   if (!GraphKernelExpander::CanExpand(node)) {
     return false;
   }
-  bool enable_dynshape_expander = (common::GetEnv("MS_DEV_ENABLE_DYNSHAPE_EXPANDER") == "on") &&
-                                  GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion;
+  if (is_dvm && !DvmSupported(node)) {
+    return false;
+  }
+  bool enable_dynshape_expander = GraphKernelFlags::GetInstance().enable_dynamic_shape_fusion;
   if (enable_dynshape_expander) {
     if (common::AnfAlgo::IsDynamicRankNode(node)) {
       return false;
