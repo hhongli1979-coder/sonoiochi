@@ -34,10 +34,7 @@ namespace {
 const char kAddedValue[] = "added_value";
 
 const mindspore::HashSet<std::string> kExpanderWhiteList{
-  kVmapStackAssignOpName,
-  kVmapUnstackAssignOpName,
-  kPyExecuteOpName,
-  kPrintOpName,
+  kVmapStackAssignOpName, kVmapUnstackAssignOpName, kPyExecuteOpName, kPrintOpName, kStopGradientOpName,
 };
 
 FrontendOpRunInfoPtr GetOpRunInfo(const py::object &out, const py::args &args, const std::string &graph_phase,

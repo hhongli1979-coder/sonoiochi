@@ -1187,11 +1187,25 @@ ValuePtrList AutoGradCellImpl::GetInputArgs(const CNodePtr &cnode, AnfNodePtrLis
       (void)cnode_inputs->emplace_back(new_v_node);
       (void)input_value.emplace_back(v);
     } else {
-      // Make Fake value
-      auto v = MakeValue<int64_t>(0);
-      (void)cnode_inputs->emplace_back(PyNativeAlgo::Common::CreateValueNodeByValue(v, input_node->abstract()));
+      ValuePtr v = nullptr;
+      ValueNodePtr v_node = nullptr;
+      if (input_node->isa<CNode>()) {
+        auto in_cnode = input_node->cast<CNodePtr>();
+        auto value_node = in_cnode->forward().first;
+        if (value_node != nullptr) {
+          v = value_node->value();
+          (void)PyNativeAlgo::Common::SetValueGradInfo(v, nullptr, TensorGradType::kConstant);
+          v_node = value_node;
+          MS_LOG(DEBUG) << "Get input node " << input_node->DebugString() << ", use its output instead";
+        }
+      } else {
+        // Make Fake value
+        MS_LOG(DEBUG) << "Get fake input node " << input_node->DebugString();
+        v = MakeValue<int64_t>(0);
+        v_node = PyNativeAlgo::Common::CreateValueNodeByValue(v, input_node->abstract());
+      }
+      (void)cnode_inputs->emplace_back(v_node);
       (void)input_value.emplace_back(v);
-      MS_LOG(DEBUG) << "Get input node " << input_node->DebugString();
     }
   }
   return input_value;
