@@ -658,6 +658,8 @@ constexpr auto kSummaryNodeExist = "summary_node_exist";
 constexpr auto kGeCache = "ge_cache";
 constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
+constexpr auto kInlineSubGraphKernels = "inline_sub_graph_kernels";
+constexpr auto kConditionGatherToSwitch = "condition_gather_to_switch";
 
 // recompute and parallel
 constexpr auto kRecomputeInsert = "recompute_insert";
