@@ -25,6 +25,7 @@
 #include "utils/ms_utils.h"
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/operator_costmodel.h"
+#include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/strategy.h"
 
@@ -41,6 +42,7 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   Status SetCostUnderStrategy(const StrategyPtr &strategy) override { return SetCostUnderStrategyBase(strategy); }
   void ReplaceNodeInputOrAttrs() override;
   void ReComputeBatchSplitFlagList() override;
+  ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
  protected:
   Status InferForwardCommunication() override { return SUCCESS; }
@@ -58,8 +60,18 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   void InitSplittableInputs();
   void InitExpectedStrategies();
   size_t GetStrategyRealIndex(size_t index);
+  std::tuple<int64_t, int64_t> GetSplitIdAlongSeqDim();
+  std::tuple<int64_t, int64_t> GetAttentionMaskAttrs(const int64_t split_id, const int64_t split_num);
+  void LoadBalanceSplitAlongSeqDim(GenerateGraph &gen_g, AnfNodePtr &split_node, AnfNodePtr &keep_node, AnfNodePtr &exchange_node, size_t input_index);
+  void LoadBalanceExchange(GenerateGraph &gen_g, const AnfNodePtr &input_node, AnfNodePtr &exchange_node, const Group &group, const int64_t all_gather_idx);
+  Status ComputeReplaceGraph(const CNodePtr &cnode);
   int64_t head_num_ = 1;
   float keep_prob_ = 1.0;
+  float scale_value_ = 1.0;
+  int64_t pre_tokens_;
+  int64_t next_tokens_;
+  std::string input_layout_;
+  int64_t sparse_mode_;
   int64_t batch_split_num_;
   int64_t n1_split_num_;
   int64_t n2_split_num_;
@@ -71,9 +83,9 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   bool real_shift_have_batch_dim_ = false;  // true if real_shift have batch dim
   bool attn_mask_have_batch_dim_ = false;   // true if attn_mask have batch dim.
   bool attn_mask_have_n1_dim_ = false;      // true if attn_mask have n1 dim.
-  std::string input_layout_;
-  int64_t sparse_mode_;
+  bool enable_load_balance_ = false;
   bool kv_split_ = false;
+  bool is_attn_mask_compressed_ = false;
   std::vector<bool> is_input_passed_;
   std::vector<Shape> splittable_inputs_;
   Strategies expect_strategies_;
