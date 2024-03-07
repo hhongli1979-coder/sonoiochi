@@ -41,6 +41,10 @@ if(ENABLE_ACL)
     list(APPEND ASCEND_910B_OBJ_SRC $<TARGET_OBJECTS:mindspore_axx_api_d_obj>)
 endif()
 
+if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
+    add_compile_definitions(ENABLE_INTERNAL_KERNELS)
+endif()
+
 ########### mindspore_ascend.so #####
 set(ASCEND_SUB_COMP
         hal/device
@@ -77,6 +81,14 @@ foreach(a_comp ${ASCEND_COMMON_SUB})
     endif()
 endforeach()
 
+if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
+    include_directories($ENV{MS_INTERNAL_KERNEL_HOME})
+    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/include)
+    include_directories($ENV{MS_INTERNAL_KERNEL_HOME}/ascend-op-common-lib/output/asdops/include)
+
+    link_directories($ENV{MS_INTERNAL_KERNEL_HOME}/build)
+endif()
+
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_graph_ir_obj>)
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_acl_ir_obj>)
 list(APPEND ASCEND_COMMON_OBJECTS_SRC $<TARGET_OBJECTS:_mindspore_transform_acl_declare_obj>)
@@ -93,6 +105,11 @@ target_link_libraries(mindspore_ascend PRIVATE securec d_collective)
 target_link_libraries(mindspore_ascend PRIVATE mindspore::ssl mindspore::crypto)
 set_target_properties(mindspore_ascend PROPERTIES INSTALL_RPATH
         ${ORIGIN_PATH}:${ORIGIN_PATH}/ascend:${ORIGIN_PATH}/../:${ASCEND_RPATH})
+
+
+if(DEFINED ENV{MS_INTERNAL_KERNEL_HOME})
+    target_link_libraries(mindspore_ascend PRIVATE ms_kernels_internal)
+endif()
 
 if(ENABLE_DEBUGGER)
     # debugger: link grpc
