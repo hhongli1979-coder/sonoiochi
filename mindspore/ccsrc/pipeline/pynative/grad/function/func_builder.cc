@@ -133,7 +133,11 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
   MS_LOG(DEBUG) << "Get input abs size " << input_abs.size() << ", " << PyNativeAlgo::Common::PrintDebugInfo(input_abs);
   VectorRef outputs;
   runtime::OpRunnerInfo op_runner_info{prim, device_target_, op_inputs, input_abs, input_mask, nullptr};
+#ifndef ENABLE_TEST
   runtime::PyBoostOpExecute::GetInstance().Execute(&op_runner_info, &outputs);
+#else
+  RunOpInVm(op_runner_info, &outputs);
+#endif
   auto real_outputs = common::AnfAlgo::TransformVectorRefToMultiValue(outputs);
   MS_LOG(DEBUG) << "Get output value size " << real_outputs.size() << ", "
                 << PyNativeAlgo::Common::PrintDebugInfo(real_outputs);
@@ -146,6 +150,28 @@ NodePtr FuncBuilder::EmitOp(const PrimitivePtr &prim, const NodePtrList &inputs)
   MS_EXCEPTION_IF_NULL(op_runner_info.output_abs);
   auto result = NewFuncNode(value_result, op_runner_info.output_abs, InputType::kOpOutput);
   return result;
+}
+
+void FuncBuilder::RunOpInVm(runtime::OpRunnerInfo *op_runner_info, VectorRef *op_outputs) {
+  VectorRef args;
+  std::transform(op_runner_info->inputs.begin(), op_runner_info->inputs.end(), std::back_inserter(args),
+                 [](const auto &value) { return value; });
+  auto result = compile::RunOperation(op_runner_info->prim, args);
+  if (utils::isa<PyObjectRef>(result)) {
+    PyObjectRef py_ref = utils::cast<PyObjectRef>(result);
+    py::object value = py_ref.object_;
+    auto result_v = python_adapter::PyAdapterCallback::PyDataToValue(value);
+    if (!result_v->isa<ValueSequence>()) {
+      (void)op_outputs->emplace_back(result_v);
+    } else {
+      auto seq = result_v->cast<ValueSequencePtr>();
+      std::transform(seq->value().begin(), seq->value().end(), std::back_inserter(*op_outputs),
+                     [](const auto &value) { return value; });
+    }
+    op_runner_info->output_abs = result_v->ToAbstract()->Broaden();
+    return;
+  }
+  MS_LOG(EXCEPTION) << "prim: " << op_runner_info->prim->name() << " did not has vm op!";
 }
 
 NodePtr FuncBuilder::EmitValue(const ValuePtr &value) {
@@ -182,8 +208,7 @@ NodePtr FuncBuilder::Depend(const NodePtr &value, const NodePtr &expr) { return 
 NodePtr FuncBuilder::TupleGetItem(const NodePtr &input, size_t i) {
   auto value = input->Value();
   if (!value->isa<ValueSequence>()) {
-    MS_LOG(EXCEPTION) << "Input value should be sequence"
-                      << "but got " << value->ToString();
+    MS_LOG(EXCEPTION) << "Input value should be sequence, but got " << value->ToString();
   }
   auto seq = value->cast<ValueSequencePtr>();
   if (seq->size() <= i) {
