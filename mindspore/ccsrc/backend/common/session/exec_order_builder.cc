@@ -98,8 +98,8 @@ bool ExecOrderBuilder::IsTrivialNode(const AnfNodePtr &node) {
 
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
-  if (std::all_of(cnode->inputs().begin(), cnode->inputs().end(),
-                  [this](const auto &input) { return IsTrivialNode(input); })) {
+  if (std::all_of(cnode->weak_inputs().cbegin(), cnode->weak_inputs().cend(),
+                  [this](const auto &input) { return IsTrivialNode(input.lock()); })) {
     (void)trivial_nodes_.emplace(node, true);
     return true;
   } else {

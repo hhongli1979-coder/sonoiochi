@@ -245,8 +245,11 @@ int ControlFlowPass::CreateWhileCondCallNode(
   }
 
   std::vector<AnfNodePtr> cond_partial_cnode_inputs{cond_partial_anf_primitive, cond_vnode};
-  cond_partial_cnode_inputs.insert(cond_partial_cnode_inputs.end(), while_cnode->inputs().begin() + kWhileMinInputSize,
-                                   while_cnode->inputs().end());
+  (void)std::transform(while_cnode->weak_inputs().begin() + kWhileMinInputSize, while_cnode->weak_inputs().end(),
+                       std::back_inserter(cond_partial_cnode_inputs), [](const auto &weak_node) {
+                         MS_EXCEPTION_IF_NULL(weak_node.lock());
+                         return weak_node.lock();
+                       });
 
   auto origin_cond_fg_inputs = cond_fg->get_inputs();
   for (auto &item : visited_nodes_used_by_after_fg) {

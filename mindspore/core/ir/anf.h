@@ -370,7 +370,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// The weak_inputs() is recommended.
   ///
   /// \return The input nodes of this CNode.
-  const AnfNodePtrList &inputs();
+  const AnfNodePtrList inputs();
 
   /// \brief Get the input nodes.
   ///

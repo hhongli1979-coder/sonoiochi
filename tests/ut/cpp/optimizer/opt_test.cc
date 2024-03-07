@@ -287,15 +287,17 @@ size_t TupleArgAndParamSum(const FuncGraphPtr &func_graph) {
     // Count func graph call tuple args.
     if (node->isa<CNode>() && !IsValueNode<Primitive>(node->cast<CNodePtr>()->input(0))) {
       auto call_node = node->cast<CNodePtr>();
-      tuple_arg_param_num = std::accumulate(call_node->inputs().begin() + 1, call_node->inputs().end(),
-                                            tuple_arg_param_num, tuple_accumulate_func);
+      auto inputs = call_node->inputs();
+      tuple_arg_param_num =
+        std::accumulate(inputs.cbegin() + 1, inputs.cend(), tuple_arg_param_num, tuple_accumulate_func);
     }
     // Count partial tuple args.
     if (IsPrimitiveCNode(node, prim::kPrimPartial)) {
       auto partial = node->cast<CNodePtr>();
       constexpr auto kPartialFirstArgIdx = 2;
-      tuple_arg_param_num = std::accumulate(partial->inputs().begin() + kPartialFirstArgIdx, partial->inputs().end(),
-                                            tuple_arg_param_num, tuple_accumulate_func);
+      auto inputs = partial->inputs();
+      tuple_arg_param_num = std::accumulate(inputs.cbegin() + kPartialFirstArgIdx, inputs.cend(), tuple_arg_param_num,
+                                            tuple_accumulate_func);
     }
 
     // Count tuple params.

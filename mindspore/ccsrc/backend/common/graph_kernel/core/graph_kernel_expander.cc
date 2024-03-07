@@ -25,7 +25,13 @@ AnfNodePtr GraphKernelExpander::CreateExpandedNode(const CNodePtr &node, const s
   auto new_fg = GetCNodeFuncGraph(node);
   new_fg->set_attr(FUNC_GRAPH_ATTR_GRAPH_KERNEL, MakeValue(name));
   auto main_graph = node->func_graph();
-  std::vector<AnfNodePtr> inputs(node->inputs().begin() + 1, node->inputs().end());
+  AnfNodePtrList inputs;
+  std::transform(node->weak_inputs().cbegin() + 1, node->weak_inputs().cend(), std::back_inserter(inputs),
+                 [](const auto &weak_node) {
+                   auto input_node = weak_node.lock();
+                   MS_EXCEPTION_IF_NULL(input_node);
+                   return input_node;
+                 });
   (void)ConvertTensorToParameter(new_fg, &inputs);
   auto graph_kernel_node = CreateNewFuseCNode(main_graph, new_fg, inputs);
   MS_LOG(DEBUG) << "Expand node: " << node->fullname_with_scope()

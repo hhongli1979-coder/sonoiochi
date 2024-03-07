@@ -65,14 +65,18 @@ AnfNodePtr AddReduceNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node)
   MS_EXCEPTION_IF_NULL(cnode);
   std::vector<AnfNodePtr> node_inputs = {
     NewValueNode(std::make_shared<Primitive>(prim::kPrimBCEWithLogitsLoss->name()))};
-  (void)node_inputs.insert(node_inputs.end(), cnode->inputs().begin() + 1, cnode->inputs().end());
+  (void)std::transform(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), std::back_inserter(node_inputs),
+                       [](const auto &weak_node) {
+                         auto input_node = weak_node.lock();
+                         MS_EXCEPTION_IF_NULL(input_node);
+                         return input_node;
+                       });
   CNodePtr new_cnode = func_graph->NewCNode(node_inputs);
   MS_EXCEPTION_IF_NULL(new_cnode);
-  auto predict_inputs_list = cnode->inputs();
-  if (predict_inputs_list.size() <= 1) {
-    MS_LOG(EXCEPTION) << "Node must have more than 2 inputs, but get " << predict_inputs_list.size();
+  if (cnode->size() <= 1) {
+    MS_LOG(EXCEPTION) << "Node must have more than 2 inputs, but get " << cnode->size();
   }
-  auto predict_input = predict_inputs_list[1];
+  auto predict_input = cnode->input(1);
   auto new_node_dtype = {common::AnfAlgo::GetOutputInferDataType(predict_input, 0)};
   auto new_node_shape = {AnfAlgo::GetOutputDetailShape(predict_input, 0)};
   common::AnfAlgo::SetOutputTypeAndDetailShape(new_node_dtype, new_node_shape, new_cnode.get());

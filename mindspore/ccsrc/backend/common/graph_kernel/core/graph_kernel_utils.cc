@@ -372,8 +372,8 @@ inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
   }
   inner::NodePtrList outputs;
   auto mt = output_node->cast<CNodePtr>();
-  (void)std::transform(mt->inputs().begin() + 1, mt->inputs().end(), std::back_inserter(outputs),
-                       [&node_map](const AnfNodePtr &no) { return node_map[no]; });
+  (void)std::transform(mt->weak_inputs().begin() + 1, mt->weak_inputs().end(), std::back_inserter(outputs),
+                       [&node_map](const AnfNodeWeakPtr &no) { return node_map[no.lock()]; });
   gb.SetOutputs(std::move(outputs));
   return gb.Get();
 }

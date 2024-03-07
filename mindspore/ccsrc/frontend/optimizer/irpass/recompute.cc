@@ -379,7 +379,12 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
       return node;
     }
     if (!HasRecomputedInput(node)) {
-      (void)std::copy(node->inputs().begin(), node->inputs().end(), std::back_inserter(new_inputs));
+      (void)std::transform(node->weak_inputs().cbegin(), node->weak_inputs().cend(), std::back_inserter(new_inputs),
+                           [](const auto &weak_node) {
+                             auto input_node = weak_node.lock();
+                             MS_EXCEPTION_IF_NULL(input_node);
+                             return input_node;
+                           });
       auto depend = bprop_fg->NewCNode({NewValueNode(prim::kPrimDepend), new_inputs[1], depend_nodes});
       depend->AddAttr(kRecomputeInsert, MakeValue(true));
       new_inputs[1] = depend;
@@ -399,8 +404,13 @@ CNodePtr MoveKCallerToBprop(const FuncGraphManagerPtr &manager, const FuncGraphP
       auto bprop_caller = GetBpropCaller(manager, GetBpropGetter(manager, node));
       if (bprop_caller != nullptr) {
         std::vector<AnfNodePtr> new_depend_nodes_inputs;
-        (void)std::copy(depend_nodes->cast<CNodePtr>()->inputs().begin(),
-                        depend_nodes->cast<CNodePtr>()->inputs().end(), std::back_inserter(new_depend_nodes_inputs));
+        (void)std::transform(depend_nodes->cast<CNodePtr>()->weak_inputs().cbegin(),
+                             depend_nodes->cast<CNodePtr>()->weak_inputs().cend(),
+                             std::back_inserter(new_depend_nodes_inputs), [](const auto &weak_node) {
+                               auto input_node = weak_node.lock();
+                               MS_EXCEPTION_IF_NULL(input_node);
+                               return input_node;
+                             });
         (void)new_depend_nodes_inputs.emplace_back(bprop_caller->cast<CNodePtr>()->input(1));
         new_depend_nodes = bprop_fg->NewCNode(new_depend_nodes_inputs);
       }
@@ -538,9 +548,11 @@ void AddDependNodes(const FuncGraphManagerPtr &manager, const FuncGraphPtr &fg, 
       k_fg_caller_cnode->AddAttr(kAddedRecomputeDependAttr, MakeValue(true));
     } else {
       std::vector<AnfNodePtr> new_k_fg_caller_inputs{k_fg_caller_cnode->input(0)};
-      (void)std::transform(k_fg_caller_cnode->inputs().begin() + 1, k_fg_caller_cnode->inputs().end(),
+      (void)std::transform(k_fg_caller_cnode->weak_inputs().cbegin() + 1, k_fg_caller_cnode->weak_inputs().cend(),
                            std::back_inserter(new_k_fg_caller_inputs),
-                           [&fg, &depend_nodes](const AnfNodePtr &input) -> AnfNodePtr {
+                           [&fg, &depend_nodes](const AnfNodeWeakPtr &weak_input) -> AnfNodePtr {
+                             auto input = weak_input.lock();
+                             MS_EXCEPTION_IF_NULL(input);
                              auto depend = fg->NewCNodeInOrder({NewValueNode(prim::kPrimDepend), input, depend_nodes});
                              depend->AddAttr(kRecomputeInsert, MakeValue(true));
                              return depend;
@@ -679,7 +691,12 @@ bool AddRecomputeNodes(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
     constexpr auto recursive_level = 2;
     MS_LOG(DEBUG) << "Handle recompute k graph forward getter: " << node->DebugString(recursive_level);
     std::vector<AnfNodePtr> inputs{primal};
-    (void)inputs.insert(inputs.cend(), k_fg_caller_cnode->inputs().begin() + 1, k_fg_caller_cnode->inputs().end());
+    (void)std::transform(k_fg_caller_cnode->weak_inputs().cbegin() + 1, k_fg_caller_cnode->weak_inputs().cend(),
+                         std::back_inserter(inputs), [](const auto &weak_node) {
+                           auto input_node = weak_node.lock();
+                           MS_EXCEPTION_IF_NULL(input_node);
+                           return input_node;
+                         });
     auto fg = node->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
     auto new_primal = fg->NewCNodeInOrder(inputs);

@@ -288,12 +288,13 @@ static AnfNodePtr ConvertMakeListToMakeTuple(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(node->func_graph());
 
-  std::vector<AnfNodePtr> inputs;
+  AnfNodeWeakPtrList inputs;
   inputs.reserve(node->size());
-  (void)inputs.emplace_back(NewValueNode(prim::kPrimMakeTuple));
+  auto make_tuple_node = NewValueNode(prim::kPrimMakeTuple);
+  (void)inputs.emplace_back(make_tuple_node);
   // Inputs of node should be [make_list, item1, item2, ...], so offset by 1 to get items;
-  (void)inputs.insert(inputs.cend(), node->inputs().cbegin() + 1, node->inputs().cend());
-  return node->func_graph()->NewCNode(std::move(inputs));
+  (void)inputs.insert(inputs.cend(), node->weak_inputs().cbegin() + 1, node->weak_inputs().cend());
+  return node->func_graph()->NewCNodeWeak(std::move(inputs));
 }
 
 // From:

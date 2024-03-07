@@ -247,8 +247,8 @@ bool IsZerosLikeNode(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(cnode, prim::kPrimZerosLike)) {
     return true;
   } else if (IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) || IsPrimitiveCNode(cnode, prim::kPrimMakeList)) {
-    return std::all_of(cnode->inputs().begin() + 1, cnode->inputs().end(),
-                       [](const auto &node) { return IsZerosLikeNode(node) == true; });
+    return std::all_of(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(),
+                       [](const auto &node) { return IsZerosLikeNode(node.lock()) == true; });
   } else if (IsPrimitiveCNode(cnode, prim::kPrimMakeDict)) {
     return IsZerosLikeNode(cnode->input(kIndex2));
   } else {
@@ -434,9 +434,9 @@ bool ProcessMonadNode(const PrimitivePtr &prim, const CNodePtr &cnode, const Gra
     return true;
   }
   if ((prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_MEM) || prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_IO)) &&
-      (cnode->inputs().back()->abstract()->isa<abstract::AbstractMonad>())) {
-    AnfNodePtrList inputs{cnode->inputs().begin(), cnode->inputs().end() - 1};
-    cnode->set_inputs(inputs);
+      (cnode->weak_inputs().back().lock()->abstract()->isa<abstract::AbstractMonad>())) {
+    AnfNodeWeakPtrList inputs{cnode->weak_inputs().cbegin(), cnode->weak_inputs().cend() - 1};
+    cnode->set_weak_inputs(inputs);
   }
   MS_EXCEPTION_IF_NULL(grad_param);
   // Jit graph contain monad op
@@ -461,8 +461,8 @@ AnfNodePtr GetTupleItemNodeInput(const KernelGraphPtr &tape, const AnfNodePtr &n
     new_cnode = tape->FuncGraph::NewCNode(
       {inner_cnode->input(kIndex0), GetTupleItemNodeInput(tape, inner_cnode), inner_cnode->input(kIndex2)});
   } else {
-    AnfNodePtrList new_inputs{cnode->inputs().begin(), cnode->inputs().end()};
-    new_cnode = tape->FuncGraph::NewCNode(new_inputs);
+    AnfNodeWeakPtrList new_inputs{cnode->weak_inputs().cbegin(), cnode->weak_inputs().cend()};
+    new_cnode = tape->FuncGraph::NewCNodeWeak(new_inputs);
   }
   MS_EXCEPTION_IF_NULL(new_cnode);
   new_cnode->set_abstract(cnode->abstract());
@@ -1007,7 +1007,9 @@ void AutoGradCellImpl::GradCNode(const PrimitivePtr &prim, const CNodePtr &cnode
   MS_EXCEPTION_IF_NULL(cnode_inputs);
   auto k_node = GetKnode(prim, cnode, *cnode_inputs, jit_by_value);
   if (bprop_graph_run_by_single_op_ && !IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) &&
-      std::any_of(cnode->inputs().begin() + 1, cnode->inputs().end(), [](const AnfNodePtr &node) {
+      std::any_of(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), [](const AnfNodeWeakPtr &weak_node) {
+        auto node = weak_node.lock();
+        MS_EXCEPTION_IF_NULL(node);
         MS_EXCEPTION_IF_NULL(node->abstract());
         return node->abstract()->isa<abstract::AbstractSequence>();
       })) {

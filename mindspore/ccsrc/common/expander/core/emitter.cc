@@ -614,11 +614,13 @@ class Emitter::CtrlFlowBlock {
       body_with_inputs[i] = while_fg_emitter->NewNode(replace_by_param(body_with_inputs[i]->get()));
     }
     // replace the body's output to call the outside while-fg
-    AnfNodePtrList body_while_fg_inputs{NewValueNode(while_fg)};
+    auto while_fg_node = NewValueNode(while_fg);
+    AnfNodeWeakPtrList body_while_fg_inputs{while_fg_node};
     if (IsPrimitiveCNode(body_fg->output(), prim::kPrimMakeTuple)) {
       auto mt = body_fg->output()->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(mt);
-      (void)body_while_fg_inputs.insert(body_while_fg_inputs.end(), mt->inputs().begin() + 1, mt->inputs().end());
+      (void)body_while_fg_inputs.insert(body_while_fg_inputs.end(), mt->weak_inputs().begin() + 1,
+                                        mt->weak_inputs().end());
     } else {
       body_while_fg_inputs.push_back(body_fg->output());
     }
@@ -642,7 +644,7 @@ class Emitter::CtrlFlowBlock {
         }
       }
     }
-    auto body_call_fg = body_fg->NewCNode(body_while_fg_inputs);
+    auto body_call_fg = body_fg->NewCNodeWeak(body_while_fg_inputs);
     body_call_fg->set_abstract(out_abstract_);
     body_fg->set_output(body_call_fg);
 

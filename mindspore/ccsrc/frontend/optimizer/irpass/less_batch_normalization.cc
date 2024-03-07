@@ -442,17 +442,16 @@ AnfNodePtr LessBatchNormalization::operator()(const OptimizerPtr &optimizer, con
 
   auto manager = optimizer->manager();
   MS_EXCEPTION_IF_NULL(manager);
-  std::vector<AnfNodePtr> remove_load_list;
   std::vector<AnfNodePtr> remove_parameter_list;
   for (auto &iter : remove_node_list_) {
     // Need to remove batchnorm's parameter input.
     if (IsPrimitiveCNode(iter, prim::kPrimBatchNorm)) {
-      (void)std::copy_if(iter->inputs().begin() + kBNParametersStartIndex, iter->inputs().end(),
-                         std::back_inserter(remove_load_list),
-                         [](const AnfNodePtr &node) { return IsPrimitiveCNode(node, prim::kPrimLoad); });
-      (void)std::transform(
-        remove_load_list.begin(), remove_load_list.end(), std::back_inserter(remove_parameter_list),
-        [](const AnfNodePtr &node) { return node->cast<CNodePtr>()->input(kValidResidualStructureIndex); });
+      for (const auto &weak_input : iter->weak_inputs()) {
+        auto input_node = weak_input.lock();
+        if (IsPrimitiveCNode(input_node, prim::kPrimLoad)) {
+          (void)remove_parameter_list.emplace_back(node->cast<CNodePtr>()->input(kValidResidualStructureIndex));
+        }
+      }
     }
     // Remove useless node.
     auto input_cnode = iter->input(kValidResidualStructureIndex);

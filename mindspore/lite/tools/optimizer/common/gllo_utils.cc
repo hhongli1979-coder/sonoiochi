@@ -273,8 +273,8 @@ bool CheckInputs(const CNodePtr &cnode) {
     MS_LOG(ERROR) << "cnode is nullptr.";
     return false;
   }
-  if (std::any_of(cnode->inputs().begin(), cnode->inputs().end(),
-                  [](const AnfNodePtr &anf_node) { return anf_node == nullptr; })) {
+  if (std::any_of(cnode->weak_inputs().begin(), cnode->weak_inputs().end(),
+                  [](const AnfNodeWeakPtr &anf_node) { return anf_node.lock() == nullptr; })) {
     MS_LOG(ERROR) << "input is nullptr.";
     return false;
   }

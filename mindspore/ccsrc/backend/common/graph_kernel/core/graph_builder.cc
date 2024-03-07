@@ -82,8 +82,14 @@ bool InlineInnerFuncGraph(const FuncGraphPtr &fg) {
     if (graph_kernel_g == nullptr) {
       continue;
     }
-    AnfNodePtrList inp(n->inputs().begin() + 1, n->inputs().end());
-    auto out = InlineClone(graph_kernel_g, fg, inp, n->input(0)->scope(), n->debug_info());
+    AnfNodePtrList inputs;
+    std::transform(n->weak_inputs().cbegin() + 1, n->weak_inputs().cend(), std::back_inserter(inputs),
+                   [](const auto &weak_node) {
+                     auto input_node = weak_node.lock();
+                     MS_EXCEPTION_IF_NULL(input_node);
+                     return input_node;
+                   });
+    auto out = InlineClone(graph_kernel_g, fg, inputs, n->input(0)->scope(), n->debug_info());
     (void)mng->Replace(n, out);
     changed = true;
   }

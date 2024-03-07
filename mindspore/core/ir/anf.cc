@@ -292,15 +292,28 @@ const size_t CNode::size() const { return weak_inputs_.size(); }
 
 const bool CNode::empty() const { return size() == 0; }
 
-const AnfNodePtrList &CNode::inputs() {
+const AnfNodePtrList CNode::inputs() {
   // Check for 'CNode(const AnfNodePtrList &, const VarPtr &)' for compatible.
   if (inputs_bound_) {
+    inputs_.clear();
+    inputs_.reserve(weak_inputs_.size());
+    std::transform(weak_inputs_.cbegin(), weak_inputs_.cend(), std::back_inserter(inputs_),
+                   [this](const AnfNodeWeakPtr &weak_node) -> AnfNodePtr {
+                     auto node = weak_node.lock();
+#if defined(DEBUG_CNODE_WEAK_INPUT)
+                     if (node == nullptr) {
+                       MS_LOG(INTERNAL_EXCEPTION) << "Weak input lock failed, " << DebugString();
+                     }
+#endif  // DEBUG_CNODE_WEAK_INPUT
+                     return node;
+                   });
+    inputs_bound_ = true;
     return inputs_;
   }
 
-  inputs_.clear();
-  inputs_.reserve(weak_inputs_.size());
-  std::transform(weak_inputs_.cbegin(), weak_inputs_.cend(), std::back_inserter(inputs_),
+  AnfNodePtrList inputs;
+  inputs.reserve(weak_inputs_.size());
+  std::transform(weak_inputs_.cbegin(), weak_inputs_.cend(), std::back_inserter(inputs),
                  [this](const AnfNodeWeakPtr &weak_node) -> AnfNodePtr {
                    auto node = weak_node.lock();
 #if defined(DEBUG_CNODE_WEAK_INPUT)
@@ -310,8 +323,7 @@ const AnfNodePtrList &CNode::inputs() {
 #endif  // DEBUG_CNODE_WEAK_INPUT
                    return node;
                  });
-  inputs_bound_ = true;
-  return inputs_;
+  return inputs;
 }
 
 const AnfNodeWeakPtrList &CNode::weak_inputs() const { return weak_inputs_; }

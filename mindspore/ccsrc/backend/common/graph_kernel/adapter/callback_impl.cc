@@ -152,9 +152,8 @@ void CallbackImpl::SetGraphKernelNodeKernelInfo(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto fg = GetCNodeFuncGraph(node);
   MS_EXCEPTION_IF_NULL(fg);
-  auto &inputs = cnode->inputs();
-  for (size_t i = 1; i < inputs.size(); ++i) {
-    CollectInputTypesAndFormats(inputs[i], &graph_input_type, &graph_input_format);
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    CollectInputTypesAndFormats(cnode->input(i), &graph_input_type, &graph_input_format);
     fg->parameters()[i - 1]->set_kernel_info(std::make_shared<device::KernelInfo>());
     kernel::KernelBuildInfo::KernelBuildInfoBuilder para_info_builder;
     para_info_builder.SetOutputsFormat({graph_input_format.back()});
@@ -163,16 +162,20 @@ void CallbackImpl::SetGraphKernelNodeKernelInfo(const AnfNodePtr &node) {
     para_info_builder.SetProcessor(kernel::GetProcessorFromContext());
     AnfAlgo::SetSelectKernelBuildInfo(para_info_builder.Build(), fg->parameters()[i - 1].get());
   }
-  AnfNodePtrList outputs;
+  AnfNodePtrList out;
   if (IsPrimitiveCNode(fg->output(), prim::kPrimMakeTuple)) {
-    auto fg_output = fg->output()->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(fg_output);
-    outputs.assign(fg_output->inputs().begin() + 1, fg_output->inputs().end());
+    auto o = fg->output()->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(o);
+    std::transform(o->weak_inputs().cbegin() + 1, o->weak_inputs().cend(), std::back_inserter(out), [](const auto &wn) {
+      auto input_node = wn.lock();
+      MS_EXCEPTION_IF_NULL(input_node);
+      return input_node;
+    });
   } else {
-    outputs.push_back(fg->output());
+    out.push_back(fg->output());
   }
-  for (size_t i = 0; i < outputs.size(); ++i) {
-    auto kernel_with_index = common::AnfAlgo::VisitKernel(outputs[i], 0);
+  for (size_t i = 0; i < out.size(); ++i) {
+    auto kernel_with_index = common::AnfAlgo::VisitKernel(out[i], 0);
     graph_output_format.push_back(AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second));
     graph_output_type.push_back(AnfAlgo::GetOutputDeviceDataType(kernel_with_index.first, kernel_with_index.second));
   }

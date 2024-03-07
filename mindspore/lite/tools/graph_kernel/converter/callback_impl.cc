@@ -154,7 +154,12 @@ void CallbackImpl::SetGraphKernelNodeKernelInfo(const AnfNodePtr &node) {
   if (IsPrimitiveCNode(fg->output(), prim::kPrimMakeTuple)) {
     auto fg_output = fg->output()->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(fg_output);
-    outputs.assign(fg_output->inputs().begin() + 1, fg_output->inputs().end());
+    (void)std::transform(fg_output->weak_inputs().begin() + 1, fg_output->weak_inputs().end(),
+                         std::back_inserter(outputs), [](const auto &weak_node) {
+                           auto input_node = weak_node.lock();
+                           MS_EXCEPTION_IF_NULL(input_node);
+                           return input_node;
+                         });
   } else {
     outputs.push_back(fg->output());
   }

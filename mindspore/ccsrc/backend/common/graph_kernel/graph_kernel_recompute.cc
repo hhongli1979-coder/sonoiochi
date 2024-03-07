@@ -226,9 +226,11 @@ std::vector<Candidate> AutoRecompute::Run(const FuncGraphPtr &func_graph) {
  */
 AnfNodePtrList AutoRecompute::Filter(const AnfNodePtr &source_node, const AnfNodePtr &end_node, int edge_pos,
                                      const FuncGraphManagerPtr &mng) {
-  auto source_cnode = source_node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(source_cnode);
-  AnfNodePtrList node_inputs(source_cnode->inputs().begin() + 1, source_cnode->inputs().end());
+  auto cnode = source_node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
+  AnfNodePtrList node_inputs;
+  std::transform(cnode->weak_inputs().cbegin() + 1, cnode->weak_inputs().cend(), std::back_inserter(node_inputs),
+                 [](const auto &weak_node) { return weak_node.lock(); });
   OrderedSet<AnfNodePtr> long_term_inputs = GetLongTermNodes(node_inputs, end_node, topo_indice_, mng);
 
   AnfNodePtrList check_inputs;
@@ -641,7 +643,13 @@ std::pair<FuncGraphPtr, AnfNodePtrList> GraphKernelRecompute::CloneGraph(const C
   MS_EXCEPTION_IF_NULL(source_graph);
   auto gs = common::AnfAlgo::GetCNodeFuncGraphPtr(source_graph);
   MS_EXCEPTION_IF_NULL(gs);
-  AnfNodePtrList inputs(source_graph->inputs().begin() + 1, source_graph->inputs().end());
+  AnfNodePtrList inputs;
+  std::transform(source_graph->weak_inputs().cbegin() + 1, source_graph->weak_inputs().cend(),
+                 std::back_inserter(inputs), [](const auto &weak_node) {
+                   auto input_node = weak_node.lock();
+                   MS_EXCEPTION_IF_NULL(input_node);
+                   return input_node;
+                 });
   auto new_funcgraph = BasicClone(gs);
   auto output_node = new_funcgraph->output()->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(output_node);

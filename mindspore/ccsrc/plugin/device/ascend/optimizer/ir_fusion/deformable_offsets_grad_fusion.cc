@@ -56,8 +56,13 @@ const AnfNodePtr DeformableOffsetsGradFusion::Process(const FuncGraphPtr &func_g
     NewValueNode(std::make_shared<Primitive>(prim::kPrimDeformableOffsetsGrad->name()))};
   auto assist_const =
     CreateHelperNode(func_graph, offset_shape, kernel_size, stride, pads, dialation, kAxisH, kAxisW, kAxisC);
-  (void)new_inputs.insert(new_inputs.end(), deformable_offsets_grad_cnode->inputs().begin() + 1,
-                          deformable_offsets_grad_cnode->inputs().end());
+  (void)std::transform(deformable_offsets_grad_cnode->weak_inputs().cbegin() + 1,
+                       deformable_offsets_grad_cnode->weak_inputs().cend(), std::back_inserter(new_inputs),
+                       [](const auto &weak_node) {
+                         auto input_node = weak_node.lock();
+                         MS_EXCEPTION_IF_NULL(input_node);
+                         return input_node;
+                       });
   new_inputs.push_back(assist_const);
   auto new_cnode = NewCNode(new_inputs, func_graph);
   new_cnode->set_abstract(deformable_offsets_grad_cnode->abstract());

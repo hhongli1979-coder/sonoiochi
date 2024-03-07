@@ -184,8 +184,8 @@ AnfNodeIndex FindNodeLastInput(const CNodePtr &node, const FuncGraphPtr &graph, 
   };
   // the pair first is the node's last input
   AnfNodeIndex ret;
-  std::vector<AnfNodePtr> node_inputs;
-  std::copy_if(node->inputs().begin() + 1, node->inputs().end(), std::back_inserter(node_inputs), check_func);
+  auto node_inputs = node->inputs();
+  std::copy_if(node_inputs.cbegin() + 1, node_inputs.cend(), std::back_inserter(node_inputs), check_func);
   auto comp_func = [&topos](const auto &node1, const auto &node2) {
     auto index1 = std::distance(topos.begin(), std::find(topos.begin(), topos.end(), node1));
     auto index2 = std::distance(topos.begin(), std::find(topos.begin(), topos.end(), node2));
@@ -466,7 +466,7 @@ void HandleCellReuseScene(const FuncGraphPtr &graph) {
   }
 
   MS_LOG(INFO) << "The reused cell is " << reused_graph->ToString();
-  auto bprop_func_node = *(coutput->inputs().rbegin());
+  auto bprop_func_node = (*(coutput->weak_inputs().rbegin())).lock();
   if (!bprop_func_node->isa<ValueNode>() && !IsPrimitiveCNode(bprop_func_node, prim::kPrimPartial)) {
     MS_LOG(WARNING) << "The reused cell's grad func is not found.";
     return;
