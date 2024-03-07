@@ -178,8 +178,14 @@ class GraphBuilder {
   // return false if has unsupported bytecode
   bool DoByteCode(const Instr &instr);
 
-  // general value node for UNPACK_SEQUENCE, UNPACK_EX
-  void GenIndexItemGeneral(ValueNode *iterable, int i, int j);
+  // unpack elements
+  bool UnpackElements(ValueNode *);
+
+  // unpack elements
+  bool UnpackSequenceElements(ValueNode *);
+
+  // unpack object elements as LOAD_CONST
+  void UnpackConstObject(const py::object &);
 
   // return true if not inline
   virtual bool WhiteListFuncCheckAndInfer(CallNode *, const py::object &f);
@@ -231,6 +237,8 @@ class GraphBuilder {
   bool DoUnary(const Instr &instr);
   bool DoBinary(const Instr &instr);
   bool DoBinaryMul(const Instr &instr);
+  bool DoInplaceAdd(const Instr &instr);
+  bool DoBinaryAdd(const Instr &instr);
   bool DoCompare(const Instr &instr);
   bool DoBuildOp(const Instr &instr);
   bool DoMergeOp(const Instr &instr);
