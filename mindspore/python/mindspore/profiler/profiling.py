@@ -63,6 +63,7 @@ from mindspore.profiler.parser.ascend_communicate_generator import AscendCommuni
 
 INIT_OP_NAME = 'Default/InitDataSetQueue'
 
+
 AICORE_METRICS_DICT = {
     0: "ArithmeticUtilization",
     1: "PipeUtilization",
