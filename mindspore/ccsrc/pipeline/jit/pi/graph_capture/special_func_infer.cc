@@ -94,6 +94,9 @@ static const std::vector<std::string> bypass_function_whilelist = {kMindsporeNam
 static py::object GetGradClass() { return Utils::GetModuleAttr("mindspore._c_expression", "GradOperation_"); }
 
 const char *GetFuncName(const py::object &f) {
+  if (f.ptr() == nullptr) {
+    return "";
+  }
   PyObject *func = f.ptr();
   if (PyMethod_Check(func)) {
     func = PyMethod_GET_FUNCTION(func);

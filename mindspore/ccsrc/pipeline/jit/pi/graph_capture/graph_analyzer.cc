@@ -143,8 +143,9 @@ bool GraphAnalyzer::HandleCallableToGraph(AObject *f) {
   if (!is_known_func && !is_ms_support_func) {
     return false;
   }
-  if (f->GetType() == AObject::kTypePrimitive && std::string("Assign") == GetFuncName(f->GetPyObject())) {
-    return false;
+  if (f->GetType() == AObject::kTypePrimitive) {
+    PyTypeObject *tp = f->GetTypeObject();
+    return std::string("Assign") == (tp && tp->tp_name ? tp->tp_name : "");
   }
   return true;
 }
