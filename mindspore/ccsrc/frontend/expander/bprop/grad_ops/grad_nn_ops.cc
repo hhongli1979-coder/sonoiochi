@@ -340,9 +340,7 @@ REG_BPROP_BUILDER("ReLU").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
 });
 
 DEF_PURE_SHAPE_CALC(g_topk_1)
-  .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    return {{-1, inputs.at(0).back()}};
-  })
+  .SetCalc([](const ShapeArray &inputs) -> ShapeArray { return {{-1, inputs.at(0).back()}}; })
   .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> std::vector<int64_t> { return {2}; });
 
 DEF_PURE_SHAPE_CALC(g_topk_2)
@@ -354,9 +352,7 @@ DEF_PURE_SHAPE_CALC(g_topk_2)
       ShapeVector(1, std::accumulate(in_shape.begin(), in_shape.end(), 1, std::multiplies<int64_t>()));
     return {in_shape_1d_x, {outerdim * in_lastdim}, {in_lastdim}};
   })
-  .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> std::vector<int64_t> {
-    return {1, 1, 1};
-  });
+  .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> std::vector<int64_t> { return {1, 1, 1}; });
 
 REG_BPROP_BUILDER("TopK").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
@@ -630,6 +626,28 @@ REG_BPROP_BUILDER("MaxPoolWithArgmaxV2").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("GroupNorm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto num_groups = ib->GetInput(kIndex1);
+  auto gamma = ib->GetInput(kIndex2);
+  auto beta = ib->GetInput(kIndex3);
+  auto epsilon = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+
+  auto result = ib->Emit("GroupNormGrad",
+                         {ib->TupleGetItem(dout, 0), x, ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2), gamma,
+                          num_groups, ib->Value<bool>(true), ib->Value<bool>(true), ib->Value<bool>(true)},
+                         {{"data_format", MakeValue("NCHW")}});
+
+  auto d_x = ib->TupleGetItem(result, 0);
+  auto d_gamma = ib->TupleGetItem(result, 1);
+  auto d_beta = ib->TupleGetItem(result, 2);
+  auto grad_group = ib->OutZeros(num_groups);
+  auto grad_epsilon = ib->OutZeros(epsilon);
+  return {d_x, grad_group, d_gamma, d_beta, grad_epsilon};
+});
+
 REG_BPROP_BUILDER("LayerNorm").SetUnusedInputs({i2, i5}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto gamma = ib->GetInput(kIndex1);
@@ -895,9 +913,7 @@ DEF_PURE_SHAPE_CALC(g_max_pool_grad)
     auto w = x2_shape.at(3);
     return {{b}, {b, -1}, {1, c * h * w}};
   })
-  .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> std::vector<int64_t> {
-    return {1, 2, 2};
-  });
+  .SetInfer([](const ShapeArray &, const HashSet<size_t> &) -> std::vector<int64_t> { return {1, 2, 2}; });
 REG_BPROP_BUILDER("MaxPoolGrad").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) {
   auto device_target = ib->GetTargetFromContext();
   auto is_ascend = device_target == "Ascend";
@@ -1335,13 +1351,8 @@ REG_BPROP_BUILDER("BatchNorm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     }
   } else {
     auto cond_out = ib->Conditional(
-      is_training,
-      [&out](Emitter *e) -> NodePtrList {
-        return {e->TupleGetItem(out, 3), e->TupleGetItem(out, 4)};
-      },
-      [&mean, &variance, &out](Emitter *e) -> NodePtrList {
-        return {mean, variance};
-      });
+      is_training, [&out](Emitter *e) -> NodePtrList { return {e->TupleGetItem(out, 3), e->TupleGetItem(out, 4)}; },
+      [&mean, &variance, &out](Emitter *e) -> NodePtrList { return {mean, variance}; });
     saved_mean = ib->TupleGetItem(cond_out, 0);
     saved_variance = ib->TupleGetItem(cond_out, 1);
   }

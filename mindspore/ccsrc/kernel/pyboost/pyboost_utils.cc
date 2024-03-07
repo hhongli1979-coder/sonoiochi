@@ -485,6 +485,14 @@ tensor::TensorPtr PyBoostUtils::CastTensor(const tensor::TensorPtr &tensor, cons
   const auto &cast_op = CREATE_PYBOOST_OP(Cast, device_target);
   return cast_op->Call(tensor, type_id64);
 }
+tensor::TensorPtr PyBoostUtils::CastTensor(const std::optional<tensor::TensorPtr> &tensor, const TypeId &type_id,
+                                           const std::string &device_target) {
+  if (tensor.has_value()) {
+    const auto &output = CastTensor(tensor.value(), type_id, device_target);
+    return output;
+  }
+  return nullptr;
+}
 
 std::vector<tensor::TensorPtr> PyBoostUtils::CastTensor(const std::vector<tensor::TensorPtr> &tensors,
                                                         const std::vector<TypeId> &type_id_list,
