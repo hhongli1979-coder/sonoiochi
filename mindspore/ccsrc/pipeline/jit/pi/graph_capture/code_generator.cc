@@ -373,7 +373,7 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::CopyInstr(const std::vector<s
   for (size_t bci = start_bci; bci < size; ++bci) {
     const auto &i = list[bci];
     size_t index = i->bci() - start_bci;
-    instrs.emplace_back(std::make_unique<Instr>(index, i->op(), i->arg(), i->line()));
+    instrs.emplace_back(std::make_unique<Instr>(i->op(), i->arg(), index, i->line()));
     instrs.back()->set_name(i->name());
     instrs.back()->set_cnst(i->cnst());
     if (i->op() == LOAD_METHOD) {
@@ -393,7 +393,7 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::CopyInstr(const std::vector<s
     }
   }
   if (insert_nop_to_end) {
-    instrs.emplace_back(std::make_unique<Instr>(instrs.size(), NOP));
+    instrs.emplace_back(std::make_unique<Instr>(NOP, 0, instrs.size()));
   }
   for (const auto &i : edges) {
     instrs[i.first]->set_extra_jump(instrs[i.second].get());
@@ -453,24 +453,24 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::RotStack(int stack) {
     case 0:  // optimize
       break;
     case 1:
-      res.push_back(std::make_unique<Instr>(0, ROT_TWO));
+      res.push_back(std::make_unique<Instr>(ROT_TWO));
       break;
     case 2:
-      res.push_back(std::make_unique<Instr>(0, ROT_THREE));
+      res.push_back(std::make_unique<Instr>(ROT_THREE));
       break;
 #if (PY_MINOR_VERSION > 7)
     case 3:
-      res.push_back(std::make_unique<Instr>(0, ROT_FOUR));
+      res.push_back(std::make_unique<Instr>(ROT_FOUR));
       break;
 #endif
 #endif
     default:
       MS_LOG(DEBUG) << ("too many stack value, will build tuple to process\n");
-      res.insert(res.begin(), std::make_unique<Instr>(0, BUILD_TUPLE, stack));
-      res.insert(res.begin(), std::make_unique<Instr>(0, UNPACK_SEQUENCE, stack));
-      res.insert(res.begin(), std::make_unique<Instr>(0, BUILD_TUPLE, stack));  // reverse tuple
-      res.push_back(std::make_unique<Instr>(0, ROT_TWO, 0));
-      res.push_back(std::make_unique<Instr>(0, UNPACK_SEQUENCE, stack));
+      res.insert(res.begin(), std::make_unique<Instr>(BUILD_TUPLE, stack));
+      res.insert(res.begin(), std::make_unique<Instr>(UNPACK_SEQUENCE, stack));
+      res.insert(res.begin(), std::make_unique<Instr>(BUILD_TUPLE, stack));  // reverse tuple
+      res.push_back(std::make_unique<Instr>(ROT_TWO));
+      res.push_back(std::make_unique<Instr>(UNPACK_SEQUENCE, stack));
       break;
   }
   return res;
@@ -534,7 +534,7 @@ int CodeGenerator::AllocLocal(ValueNode *node, int index) {
 }
 
 void CodeGenerator::NewInstr(int op, int arg, int line) {
-  code_.co_code.emplace_back(std::make_unique<Instr>(-1, op, arg, line));
+  code_.co_code.emplace_back(std::make_unique<Instr>(op, arg, -1, line));
 }
 
 void CodeGenerator::AddInstrs(std::vector<std::unique_ptr<Instr>> &&l) {
@@ -579,12 +579,6 @@ void CodeGenerator::LoadValue(ValueNode *node, bool is_side_effect) {
     return;
   }
   MS_LOG(INTERNAL_EXCEPTION) << "missing value, [" << node->ToString() << "]";
-  if (is_side_effect == true) {
-    auto it = locals_map_.find(node);
-    if (it != locals_map_.end()) {
-      locals_map_.erase(it);
-    }
-  }
 }
 
 void CodeGenerator::BuildOper(ValueNode *node, int index) {
@@ -669,18 +663,16 @@ static bool IsNotNeedTrack(const std::vector<std::unique_ptr<Instr>> &list, int 
 static std::vector<std::unique_ptr<Instr>> MakeFunc(const py::object &code, const std::string &name, int closures) {
   std::vector<std::unique_ptr<Instr>> instrs;
   for (int i = 0; i < closures; ++i) {
-    instrs.emplace_back(std::make_unique<Instr>(0, LOAD_CLOSURE, i));
+    instrs.emplace_back(std::make_unique<Instr>(LOAD_CLOSURE, i));
   }
   int make_oparg = 0;
   if (closures != 0) {
     make_oparg |= 0x08;
-    instrs.emplace_back(std::make_unique<Instr>(0, BUILD_TUPLE, closures));
+    instrs.emplace_back(std::make_unique<Instr>(BUILD_TUPLE, closures));
   }
-  instrs.emplace_back(std::make_unique<Instr>(0, LOAD_CONST));
-  instrs.back()->set_cnst(code);
-  instrs.emplace_back(std::make_unique<Instr>(0, LOAD_CONST));
-  instrs.back()->set_cnst(py::str(name));
-  instrs.emplace_back(std::make_unique<Instr>(0, MAKE_FUNCTION, make_oparg));
+  instrs.emplace_back(std::make_unique<Instr>(LOAD_CONST, 0, code));
+  instrs.emplace_back(std::make_unique<Instr>(LOAD_CONST, 0, py::str(name)));
+  instrs.emplace_back(std::make_unique<Instr>(MAKE_FUNCTION, make_oparg));
   return instrs;
 }
 
@@ -782,7 +774,7 @@ void CodeBreakGenerator::RestoreLocals(CodeGenerator *code_gen, bool only_load) 
     }
     MS_EXCEPTION_IF_CHECK_FAIL(index_iter != alive_locals_.end(), "error alive local");
     code_gen->LoadValue(*node_iter);
-    st.push_back(std::make_unique<Instr>(0, STORE_FAST, *index_iter));
+    st.push_back(std::make_unique<Instr>(STORE_FAST, *index_iter));
   }
   std::reverse(st.begin(), st.end());
   code_gen->AddInstrs(std::move(st));
@@ -801,18 +793,32 @@ void CodeBreakGenerator::CallSideEffectCode(CodeGenerator *code_gen, Graph *grap
       code_gen->NewInstr(STORE_SUBSCR, 0);
       interpret_.outputs.erase(std::remove(interpret_.outputs.begin(), interpret_.outputs.end(), item),
                                interpret_.outputs.end());
+    } else if (item->GetOpcode() == CALL_FUNCTION) {
       for (auto input : item->getInputs()) {
-        interpret_.outputs.erase(std::remove(interpret_.outputs.begin(), interpret_.outputs.end(), input),
-                                 interpret_.outputs.end());
-      }
-
-    } else {
-      for (auto input : item->getInputs()) {
+        if (input->GetOpcode() == CALL_FUNCTION) {
+          continue;
+        }
         code_gen->LoadValue(input, true);
         interpret_.outputs.erase(std::remove(interpret_.outputs.begin(), interpret_.outputs.end(), input),
                                  interpret_.outputs.end());
       }
       code_gen->NewInstr(item->GetOpcode(), item->GetOparg());
+    }
+  }
+
+  if (graph->GetSideEffectReplacedList().size() != 0) {
+    for (auto item : graph->GetSideEffectReplacedList()) {
+      interpret_.outputs.erase(std::remove(interpret_.outputs.begin(), interpret_.outputs.end(), item),
+                               interpret_.outputs.end());
+    }
+  }
+  for (auto &item : graph->GetGlobalList()) {
+    if (item.getNode() != nullptr) {
+      code_gen->LoadValue(item.getNode(), false);
+      code_gen->GetCode().co_code.back()->set_name(item.getName());
+      code_gen->NewInstr(STORE_GLOBAL, 0);
+    } else {
+      code_gen->NewInstr(DELETE_GLOBAL, 0);
     }
   }
 }
@@ -824,13 +830,13 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
   std::vector<std::unique_ptr<Instr>> ld;
   std::vector<std::unique_ptr<Instr>> st;
   for (int i = 0; i < stack_count; ++i) {
-    ld.emplace_back(std::make_unique<Instr>(0, LOAD_FAST, i));
+    ld.emplace_back(std::make_unique<Instr>(LOAD_FAST, i));
   }
   int index = stack_count;
   for (auto iter = alive_locals_.begin(); iter != alive_locals_.end(); ++iter, ++index) {
     if (*iter != index) {
-      ld.emplace_back(std::make_unique<Instr>(0, LOAD_FAST, index));
-      st.emplace_back(std::make_unique<Instr>(0, STORE_FAST, *iter));
+      ld.emplace_back(std::make_unique<Instr>(LOAD_FAST, index));
+      st.emplace_back(std::make_unique<Instr>(STORE_FAST, *iter));
     }
   }
 
@@ -1178,16 +1184,33 @@ void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer::CapturedI
   cfg_ = graph->GetCFG().get();
   auto liveness = graph->GetCFG()->GetLiveness();
   std::vector<ValueNode *> alive_nodes = liveness->CollectAliveNode(graph, break_bci_, &alive_locals_);
+  for (auto item : graph->GetSideEffectNodes()) {
+    if (item->GetOpcode() == BUILD_LIST) {
+      alive_nodes.push_back(item);
+    } else if (item->GetOpcode() == CALL_FUNCTION) {
+      if (item->getInputs().size() != 0) {
+        for (auto input_item : item->getInputs()) {
+          if (input_item->GetOpcode() == CALL_FUNCTION) {
+            continue;
+          }
+          alive_nodes.push_back(input_item);
+        }
+      }
+    }
+  }
+  if (graph->GetSideEffectReplacedList().size() != 0) {
+    auto replace_list = graph->GetSideEffectReplacedList();
+    alive_nodes.insert(alive_nodes.end(), replace_list.begin(), replace_list.end());
+  }
 
-  std::transform(graph->GetSideEffectNodes().begin(), graph->GetSideEffectNodes().end(),
-                 std::back_inserter(alive_nodes), [](ValueNode *valueNode) { return valueNode; });
-  std::transform(graph->GetSideEffectReplacedList().begin(), graph->GetSideEffectReplacedList().end(),
-                 std::back_inserter(alive_nodes), [](ValueNode *valueNode) { return valueNode; });
-
+  for (auto item : graph->GetGlobalList()) {
+    if (item.getNode() != nullptr) {
+      alive_nodes.push_back(item.getNode());
+    }
+  }
   interpret_.inputs = graph->GetFrame(0).GetLocals();
   interpret_.outputs = std::move(alive_nodes);
   interpret_.operations = info->ordered_escaped_locals;
-
   captured_.inputs = std::vector<ValueNode *>(info->captured_locals.inputs.begin(), info->captured_locals.inputs.end());
   captured_.outputs = CollectGraphOutputs(info->escaped_locals, interpret_.outputs);
   captured_.operations = info->captured_locals.order;
@@ -1256,7 +1279,7 @@ void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &lo
   auto Load = [&locals](ValueNode *param) {
     auto iter = locals.find(param);
     MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
-    return std::make_unique<Instr>(0, LOAD_FAST, iter->second);
+    return std::make_unique<Instr>(LOAD_FAST, iter->second);
   };
 
   /**
@@ -1274,13 +1297,10 @@ void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &lo
   for (size_t i = 0; i < globals_.size(); ++i) {
     std::string name = GraphParameterBuilder::Key(i, globals_[i]);
     load_.emplace_back(Load(globals_[i]));
-    load_.emplace_back(std::make_unique<Instr>(0, STORE_GLOBAL));
-    load_.back()->set_name(name);
-    dele_.emplace_back(std::make_unique<Instr>(0, DELETE_GLOBAL));
-    dele_.back()->set_name(name);
-    sort_.emplace_back(std::make_unique<Instr>(0, LOAD_GLOBAL));
-    sort_.back()->set_name(name);
-    sort_.emplace_back(std::make_unique<Instr>(0, STORE_FAST, argc + i));
+    load_.emplace_back(std::make_unique<Instr>(STORE_GLOBAL, 0, name));
+    dele_.emplace_back(std::make_unique<Instr>(DELETE_GLOBAL, 0, name));
+    sort_.emplace_back(std::make_unique<Instr>(LOAD_GLOBAL, 0, name));
+    sort_.emplace_back(std::make_unique<Instr>(STORE_FAST, argc + i));
   }
   if (vargs_) {
     BuildVargs(locals);
@@ -1294,17 +1314,18 @@ void GraphParameterBuilder::BuildVargs(const std::unordered_map<ValueNode *, int
   auto iter = locals.find(vargs_);
   MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
   if (args_.size() == 0) {
-    load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+    load_.push_back(std::make_unique<Instr>(LOAD_FAST, iter->second));
     return;
   }
 
-  load_.push_back(std::make_unique<Instr>(0, BUILD_LIST, args_.size()));
-  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+  load_.push_back(std::make_unique<Instr>(BUILD_LIST, args_.size()));
+  load_.push_back(std::make_unique<Instr>(LOAD_FAST, iter->second));
 #if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9
-  load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE_UNPACK, 2));
+  const int tuple_unpack_arg = 2;
+  load_.push_back(std::make_unique<Instr>(BUILD_TUPLE_UNPACK, tuple_unpack_arg));
 #else
-  load_.push_back(std::make_unique<Instr>(0, LIST_EXTEND, 1));
-  load_.push_back(std::make_unique<Instr>(0, LIST_TO_TUPLE, 0));
+  load_.push_back(std::make_unique<Instr>(LIST_EXTEND, 1));
+  load_.push_back(std::make_unique<Instr>(LIST_TO_TUPLE, 0));
 #endif
 }
 
@@ -1314,9 +1335,9 @@ void GraphParameterBuilder::BuildKwVargs(const std::unordered_map<ValueNode *, i
 
   if (vargs_ == nullptr) {
     // only kwargs
-    load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE, args_.size()));
+    load_.push_back(std::make_unique<Instr>(BUILD_TUPLE, args_.size()));
   }
-  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+  load_.push_back(std::make_unique<Instr>(LOAD_FAST, iter->second));
 }
 
 // e.g. while..., for..., while...else..., for...else...,
