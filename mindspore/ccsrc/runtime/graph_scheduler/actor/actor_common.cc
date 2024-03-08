@@ -23,6 +23,8 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/distributed/ps/ps_context.h"
+#include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/debug/data_dump/dump_json_parser.h"
 #ifndef BUILD_LITE
 #include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
 #include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
@@ -230,18 +232,36 @@ bool EnableAsyncInfer() {
 
 bool EnableRuntimePipeline() {
   static const char kEnableRuntimePipeline[] = "MS_ENABLE_RUNTIME_PIPELINE";
-  static bool ret = common::GetEnv(kEnableRuntimePipeline) == "1";
-  return ret;
+  static bool disable = common::GetEnv(kEnableRuntimePipeline) == "0";
+  if (disable) {
+    return false;
+  }
+
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+    return false;
+  }
+
+  if (distributed::recovery::RecoveryContext::GetInstance()->enable_recovery()) {
+    return false;
+  }
+
+  if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+    return false;
+  }
+
+  return true;
 }
 
-void WaitRuntimePipelineFinish() {
+void WaitRuntimePipelineFinish(bool wait_kernel_launch_finish) {
 #ifndef BUILD_LITE
   if (ActorDispatcher::enable_runtime_multi_pipeline()) {
     KernelAsyncInferActor::GetInstance()->Wait();
     KernelAsyncResizeActor::GetInstance()->Wait();
   }
 
-  if (ActorDispatcher::enable_async_launch_kernel()) {
+  if (ActorDispatcher::enable_async_launch_kernel() && wait_kernel_launch_finish) {
     KernelAsyncLaunchActor::GetInstance()->Wait();
   }
 #endif

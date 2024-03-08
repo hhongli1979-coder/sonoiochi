@@ -73,6 +73,7 @@ class MS_CORE_API ActorMgr {
   void SetActorReady(const ActorReference &actor) const;
 
   void ChildAfterFork();
+  void ResetActorAfterFork(const ActorReference &actor);
 
  private:
   inline bool IsLocalAddres(const AID &id) {
