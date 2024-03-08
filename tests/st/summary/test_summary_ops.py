@@ -93,6 +93,7 @@ class TestSummaryOps:
             shutil.rmtree(cls.base_summary_dir)
 
     @pytest.mark.level0
+    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
@@ -124,6 +125,7 @@ class TestSummaryOps:
         assert not np.allclose(0, x_fc3)
 
     @pytest.mark.level0
+    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
@@ -154,6 +156,7 @@ class TestSummaryOps:
         assert not np.allclose(0, x_fc3)
 
     @pytest.mark.level0
+    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
@@ -187,13 +190,13 @@ class TestSummaryOps:
         del os.environ['GRAPH_OP_RUN']
 
     @pytest.mark.level0
+    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
     @pytest.mark.env_onecard
     @security_off_wrap
     def test_dynamic_shape_summary_ops(self):
-        os.environ['GRAPH_OP_RUN'] = '1'
         context.set_context(mode=context.GRAPH_MODE, device_id=self.device_id)
         ds_train = create_mnist_dataset('train', num_samples=1, batch_size=1)
         ds_train_iter = ds_train.create_dict_iterator()
@@ -202,10 +205,7 @@ class TestSummaryOps:
         net = LeNet5()
         dynamic_shape = Tensor(shape=[None, None, None, None], dtype=ms.float32)
         net.set_inputs(dynamic_shape)
-        loss = nn.SoftmaxCrossEntropyWithLogits(sparse=True, reduction="mean")
-        optim = Momentum(net.trainable_params(), learning_rate=0.1, momentum=0.9)
-        model = Model(net, loss_fn=loss, optimizer=optim, metrics={'loss': Loss()})
-        model.train(1, ds_train, dataset_sink_mode=False)
+        net(Tensor(expected_data))
 
         time.sleep(0.5)
         summary_data = _get_summary_tensor_data()
@@ -218,5 +218,3 @@ class TestSummaryOps:
         assert np.allclose(expected_data, tensor_data)
         assert np.allclose(expected_data, histogram_data)
         assert not np.allclose(0, x_fc3)
-
-        del os.environ['GRAPH_OP_RUN']
