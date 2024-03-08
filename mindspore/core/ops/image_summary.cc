@@ -39,7 +39,6 @@
 
 namespace mindspore {
 namespace ops {
-// scalar_summary
 namespace {
 constexpr int IMAGE_RANK = 4;
 abstract::ShapePtr ImageSummaryInferShape(const PrimitivePtr &primitive,

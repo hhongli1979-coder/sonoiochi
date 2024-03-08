@@ -39,7 +39,6 @@
 
 namespace mindspore {
 namespace ops {
-// scalar_summary
 namespace {
 constexpr int BASE_SIZE = 1;
 abstract::ShapePtr HistogramSummaryInferShape(const PrimitivePtr &primitive,
