@@ -15,6 +15,7 @@
  */
 
 #include "frontend/parallel/pass/assign_add_opt.h"
+
 #include <memory>
 #include <vector>
 #include <list>
