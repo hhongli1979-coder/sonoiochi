@@ -53,7 +53,6 @@
 #ifdef ENABLE_DUMP_IR
 #include "include/common/debug/rdr/recorder_manager.h"
 #endif
-
 #include "transform/acl_ir/op_api_exec.h"
 #include "kernel/framework_utils.h"
 #include "transform/symbol/acl_rt_symbol.h"
