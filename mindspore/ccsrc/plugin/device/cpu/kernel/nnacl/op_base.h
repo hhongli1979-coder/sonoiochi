@@ -651,6 +651,7 @@ typedef enum TypeIdC {
   kNumberTypeFloat16,
   kNumberTypeFloat32,
   kNumberTypeFloat64,
+  kNumberTypeBFloat16,
   kNumberTypeDouble,
   kNumberTypeComplex,
   kNumberTypeComplex64,
