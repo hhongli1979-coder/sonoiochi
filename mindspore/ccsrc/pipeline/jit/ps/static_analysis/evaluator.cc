@@ -832,6 +832,18 @@ EvalResultPtr PartialAppEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtr
   return res;
 }
 
+void CheckOutputDynamicWithSense(const CNodePtr &j_cnode, const EvalResultPtr &result) {
+  MS_EXCEPTION_IF_NULL(j_cnode);
+  auto sense_param_flag = j_cnode->HasAttr("sens_param_");
+  if (sense_param_flag) {
+    if (result->abstract()->BuildShape()->IsDynamic()) {
+      MS_EXCEPTION(ValueError) << "In GRAPH_MODE, sense cannot be set when forward output shape is dynamic shape."
+                               << "\nFor more details with 'sense', please refer to "
+                               << "https://www.mindspore.cn/docs/zh-CN/master/faq/network_compilation.html.";
+    }
+  }
+}
+
 EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
                               const AnfNodeConfigPtr &out_conf) {
   AbstractBasePtrList args_abs_list = EvaluateArguments(args_conf_list);
@@ -844,6 +856,13 @@ EvalResultPtr JEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &arg
   // Call the original evaluator, get the result: y = f(x)
   EvalResultPtr result = evaluator_->Run(engine, args_conf_list, nullptr);
   MS_EXCEPTION_IF_NULL(result);
+
+  // If forward output is dynamic, sense are not allowed to set.
+  MS_EXCEPTION_IF_NULL(this->bound_node());
+  if (this->bound_node()->isa<CNode>()) {
+    CheckOutputDynamicWithSense(this->bound_node()->cast<CNodePtr>(), result);
+  }
+
   // If the primal func graph's output is sequence, set its elements use flags all true.
   SetSequenceElementsUseFlagsRecursively(result->abstract(), true);
   // Build a virtual function: bprop_f which use sense of y as input, return sense of function free variable and input
@@ -1169,12 +1188,7 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
     MS_LOG(INTERNAL_EXCEPTION) << "Arguments mismatch, parameters no: " << args_abs_list_.size()
                                << ", arguments no: " << args_abs_list.size();
   }
-  const auto sense_param_index = args_abs_list.size() - 1;
-  bool sense_param_flag = false;
   MS_EXCEPTION_IF_NULL(this->bound_node());
-  if (this->bound_node()->isa<CNode>()) {
-    sense_param_flag = this->bound_node()->cast<CNodePtr>()->HasAttr("sens_param_");
-  }
   static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   // Check each parameter and argument match;
   for (std::size_t i = 0; i < args_abs_list.size(); i++) {
@@ -1184,15 +1198,6 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
       MS_LOG(INFO) << "Notice: For VirtualAbstractClosure, update all use flags as true for arguments[" << i
                    << "]: " << args_abs_list[i]->ToString();
       SetSequenceElementsUseFlagsRecursively(args_abs_list[i], true);
-    }
-    if (i == sense_param_index && sense_param_flag) {
-      const auto &sense_shape = args_abs_list[i]->BuildShape();
-      MS_EXCEPTION_IF_NULL(sense_shape);
-      if (sense_shape->IsDynamic()) {
-        MS_EXCEPTION(ValueError) << "The shape of sense must not be dynamic shape."
-                                 << "\nFor more details with 'sense', please refer to "
-                                 << "https://www.mindspore.cn/docs/zh-CN/master/faq/network_compilation.html.";
-      }
     }
     (void)args_abs_list[i]->Join(args_abs_list_[i]);
   }
