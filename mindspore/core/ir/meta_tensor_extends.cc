@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,8 +30,8 @@ abstract::AbstractBasePtr MetaTensor::ToAbstract() {
 
   // if is parameter always no value.
   if (is_parameter_) {
-    auto param_name = param_info_->name();
-    auto ref_key = std::make_shared<RefKey>(param_name);
+    auto fullname_with_scope = param_info_->fullname_with_scope();
+    auto ref_key = std::make_shared<RefKey>(fullname_with_scope);
     abs_tensor = std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
   } else {
     abs_tensor->set_value(shared_from_base<MetaTensor>());

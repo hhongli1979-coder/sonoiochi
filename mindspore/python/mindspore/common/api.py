@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -1570,7 +1570,6 @@ class _CellGraphExecutor:
             self._graph_executor.clear_compile_arguments_resource()
             return phase, False
 
-        obj.check_names()
         _check_full_batch()
         self._set_dataset_mode(obj)
         self._set_compile_cache_dep_files(phase)

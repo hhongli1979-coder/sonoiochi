@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -135,7 +135,7 @@ class InnerNet(nn.Cell):
         return x + self.param
 
 
-@pytest.mark.level2
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -168,7 +168,7 @@ class OutNet2(nn.Cell):
         return x + self.param1[0] + self.param2[0]
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
@@ -187,3 +187,30 @@ def test_inner_out_net_2(mode):
     assert res == 3
     assert out_net.param1[0].name == "0.param"
     assert out_net.param2[0].name == "1.param"
+
+
+class OutNet1(nn.Cell):
+    def __init__(self, net1, net2):
+        super(OutNet1, self).__init__()
+        self.param1 = ParameterTuple(net1.get_parameters())
+        self.param2 = ParameterTuple(net2.get_parameters())
+
+    def construct(self, x):
+        return x + self.param1[0] + self.param2[0]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_inner_out_net_1(mode):
+    """
+    Feature: Check the name of parameter .
+    Description: Check the name of parameter in two network.
+    Expectation: No exception.
+    """
+    net1 = InnerNet()
+    net2 = InnerNet()
+    out_net = OutNet1(net1, net2)
+    res = out_net(Tensor([1], ms.float32))
+    print("res:", res)
