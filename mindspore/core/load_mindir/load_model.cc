@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -732,6 +732,7 @@ bool MSANFModelParser::BuildParameterForFuncGraph(const ParameterPtr &node,
   auto debug_info_ptr = std::make_shared<NodeDebugInfo>(debug_info_name);
   node->set_debug_info(debug_info_ptr);
   node->set_name(debug_info_name);
+  node->set_fullname_with_scope(debug_info_name);
 
   ParamInfoPtr param_info = std::make_shared<ParamInfo>();
   param_info->set_name(debug_info_name);

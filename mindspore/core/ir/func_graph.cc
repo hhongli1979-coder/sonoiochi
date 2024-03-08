@@ -134,10 +134,13 @@ void FuncGraph::InsertFrontParameter(const ParameterPtr &param) {
   }
 }
 
-ParameterPtr FuncGraph::AddFvParameter(const std::string &name, const ValuePtr &default_value) {
+ParameterPtr FuncGraph::AddFvParameter(const std::string &name, const ValuePtr &default_value,
+                                       const std::string &obj_id) {
   FuncGraphPtr this_graph = shared_from_base<FuncGraph>();
   ParameterPtr param = std::make_shared<Parameter>(this_graph);
   param->set_name(name);
+  std::string fullname_with_scope = (obj_id == "0") ? name : (name + "_" + obj_id);
+  param->set_fullname_with_scope(fullname_with_scope);
   MS_EXCEPTION_IF_NULL(param->debug_info());
   param->debug_info()->set_name(name);
   param->debug_info()->set_trace_info(nullptr);

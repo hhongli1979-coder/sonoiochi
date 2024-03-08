@@ -645,11 +645,6 @@ class Cell(Cell_):
             if param.has_init:
                 param.init_data()
 
-    def _self_check(self):
-        if not self._is_check_and_refresh:
-            self.check_names_and_refresh_name()
-            self._is_check_and_refresh = True
-
     def __call__(self, *args, **kwargs):
         # Run in Graph mode.
         if os.getenv("MS_JIT") != '0' and context._get_mode() == context.GRAPH_MODE:
@@ -662,12 +657,10 @@ class Cell(Cell_):
             if self._hook_fn_registered():
                 logger.warning(f"For 'Cell', it's not support hook function in graph mode. If you want to use hook "
                                f"function, please use context.set_context to set pynative mode.")
-            self._self_check()
             out = self.compile_and_run(*args, **kwargs)
             return out
 
         # Run in PyNative mode.
-        self._self_check()
         if self._init_flag:
             self._init_check()
             self._init_flag = True
@@ -733,23 +726,8 @@ class Cell(Cell_):
         params_list = self.__dict__.get('_params_list')
         if params is None:
             raise AttributeError("For 'Cell', can not assign params before Cell.__init__() is called.")
-        exist_names = set("")
-        exist_objs = set()
         for item in value:
-            if item in exist_objs:
-                # If there are multiple identical objects, their names only check once.
-                continue
-            exist_objs.add(item)
-            if item.name == PARAMETER_NAME_DEFAULT:
-                logger.warning("For 'Cell', the parameter definition is deprecated.\n"
-                               "Please set a unique name for the parameter in ParameterTuple '{}'.".format(value))
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
-            self.insert_param_to_cell(item.name, item, check_name_contain_dot=False)
-            if item.name in exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, item.name))
-            exist_names.add(item.name)
+            self.insert_param_to_cell(item.name + "_" + str(id(item)), item, check_name_contain_dot=False)
 
         if context._get_mode() == context.PYNATIVE_MODE:
             if name in self.__dict__:
@@ -762,18 +740,6 @@ class Cell(Cell_):
 
     def _set_attr_for_parameter_in_list_or_tuple(self, name, value):
         """Set attr for parameter in list or tuple."""
-        for item in value:
-            if item in self.exist_objs:
-                # If there are multiple identical objects, their names only check once.
-                continue
-            self.exist_objs.add(item)
-            if item.name == PARAMETER_NAME_DEFAULT:
-                item.name = item.name + "$" + str(self._id)
-                self._id += 1
-            if item.name in self.exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, item.name))
-            self.exist_names.add(item.name)
         object.__setattr__(self, name, value)
 
     def _set_attr_for_cell(self, name, value):
@@ -1391,26 +1357,6 @@ class Cell(Cell_):
         """
         for _, param in self.parameters_and_names(expand=expand):
             yield param
-
-    # pylint: disable=missing-docstring
-    def check_names_and_refresh_name(self):
-        if not hasattr(self, "_params"):
-            return
-        all_name = [i.name for i in dict(self.parameters_and_names()).values()]
-        if len(set(all_name)) < len(all_name):
-            self.update_parameters_name()
-            self.check_names()
-
-    def check_names(self):
-        """
-        Check the names of cell parameters.
-        """
-        names = set("")
-        for value, param in self.parameters_and_names():
-            if param.name in names:
-                raise ValueError("The value of {} is {}, its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, param, param.name))
-            names.add(param.name)
 
     def parameters_and_names(self, name_prefix='', expand=True):
         """
@@ -2475,6 +2421,12 @@ class Cell(Cell_):
                 self._check_compile_dynamic_shape(set_input, net_input)
 
     def _mixed_precision_cast(self, inputs):
+        """
+        Get Cast input for mixed precision.
+
+        Args:
+            inputs: Inputs of the Cell object.
+        """
         mixed_type = self.get_mixed_precision_type()
         if mixed_type == MixedPrecisionType.NOTSET:
             return inputs

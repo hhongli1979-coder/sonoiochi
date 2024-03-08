@@ -138,7 +138,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void set_parameters(const AnfNodePtrList &params) { parameters_ = params; }
   void set_parameters(AnfNodePtrList &&params) { parameters_ = std::move(params); }
   // Add a FV weight parameter with specific name.
-  ParameterPtr AddFvParameter(const std::string &name, const ValuePtr &default_value);
+  ParameterPtr AddFvParameter(const std::string &name, const ValuePtr &default_value, const std::string &obj_id = "0");
 
   // Create a CNode with given inputs, bound to this graph.
   virtual CNodePtr NewCNodeWeak(AnfNodeWeakPtrList &&weak_inputs);
