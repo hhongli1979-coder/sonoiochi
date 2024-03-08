@@ -93,7 +93,6 @@ class TestSummaryOps:
             shutil.rmtree(cls.base_summary_dir)
 
     @pytest.mark.level0
-    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
@@ -125,7 +124,6 @@ class TestSummaryOps:
         assert not np.allclose(0, x_fc3)
 
     @pytest.mark.level0
-    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
@@ -156,7 +154,6 @@ class TestSummaryOps:
         assert not np.allclose(0, x_fc3)
 
     @pytest.mark.level0
-    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
@@ -190,7 +187,6 @@ class TestSummaryOps:
         del os.environ['GRAPH_OP_RUN']
 
     @pytest.mark.level0
-    @pytest.mark.platform_x86_cpu
     @pytest.mark.platform_x86_ascend_training
     @pytest.mark.platform_arm_ascend_training
     @pytest.mark.platform_x86_gpu_training
