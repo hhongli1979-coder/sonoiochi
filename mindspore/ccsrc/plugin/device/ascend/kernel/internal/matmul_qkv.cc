@@ -17,7 +17,7 @@
 #include "plugin/device/ascend/kernel/internal/matmul_qkv.h"
 #include <memory>
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
-#include "include/param/matmul_qkv_param.h"
+#include "param/matmul_qkv_param.h"
 
 namespace mindspore {
 namespace kernel {
