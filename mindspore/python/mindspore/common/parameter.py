@@ -119,7 +119,7 @@ def _offload_if_config(data):
     data.offload(offload_file_path)
 
 
-class Parameter(Tensor_):
+class Parameter(Tensor):
     """
     `Parameter` is a `Tensor` subclass, when they are assigned as Cell attributes they are automatically added to
     the list of its parameters, and will appear, e.g. in `cell.get_parameters()` iterator.
@@ -238,6 +238,7 @@ class Parameter(Tensor_):
             Parameter, (data, self.name, self.requires_grad, self.layerwise_parallel))
 
     def __init__(self, default_input, name=None, requires_grad=True, layerwise_parallel=False, parallel_optimizer=True):
+        super(Parameter, self).__init__(default_input)
         self.param_info = ParamInfo()
         self.init_in_server = False
         self.name = name
