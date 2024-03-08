@@ -47,12 +47,14 @@ bool KernelBuildClient::CompilerStart(int process_num, int wait_time) {
     MS_LOG(ERROR) << "AKG/START failed, res: " << res;
     return false;
   }
+
   std::string process_num_str = std::to_string(process_num);
   res = SendRequest(process_num_str);
   if (res != kAck) {
     MS_LOG(ERROR) << "AKG/START(process_num) responds failed, res: " << res;
     return false;
   }
+
   std::string wait_time_str = std::to_string(wait_time);
   res = SendRequest(wait_time_str);
   if (res != kAck) {
