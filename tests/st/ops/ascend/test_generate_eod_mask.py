@@ -73,7 +73,7 @@ def run_generate_eod_mask_on_step(data, element_pos, bit_pos, n_step, n_error_mo
             else:
                 assert (source_data == out.asnumpy()).all()
         else:
-            if i % n_step[0] == 0:
+            if i != 0 and i % n_step[0] == 0:
                 assert source_data[0][element_pos] == -out.asnumpy()[0][element_pos]
             else:
                 assert (source_data == out.asnumpy()).all()
