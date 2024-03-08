@@ -73,7 +73,9 @@ class SuperKernelActor : public DebugAwareActor {
   // The device tensors of graph input parameter, which used to compare the recv input data.
   std::vector<DeviceTensor *> node_device_tensors_;
   // The device tensors for outputs.
-  std::vector<DeviceTensor *> output_device_tensors_;
+  mindspore::HashMap<AnfNodePtr, DeviceAddress *> inputs_;
+  mindspore::HashMap<KernelWithIndex, DeviceAddress *> outputs_;
+  
   // The device tensors for memory alloc.
   std::vector<DeviceTensor *> memory_alloc_list_;
   // The lists of device tensors which need free by dynamic ref count, will be cleared at the end of step.

@@ -301,8 +301,8 @@ class GraphExecutor {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual bool RunGraph(const FuncGraphPtr &graph, const std::vector<DeviceAddress *> &inputs,
-                        const std::vector<DeviceAddress *> &outputs, const std::map<string, string> &compile_options) {
+  virtual bool RunGraph(const FuncGraphPtr &graph, const mindspore::HashMap<AnfNodePtr, DeviceAddress *> &inputs,
+                        const mindspore::HashMap<KernelWithIndex, DeviceAddress *> &outputs, const std::map<string, string> &compile_options) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
   virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }

@@ -71,7 +71,7 @@ void SuperKernelActor::Init() {
     if (output_node->isa<CNode>() && (!HasAbstractMonad(output_node))) {
       auto device_address = AnfAlgo::GetMutableOutputAddr(output_node, output_with_index.second, false);
       MS_EXCEPTION_IF_NULL(device_address);
-      output_device_tensors_.emplace_back(device_address.get());
+      outputs_[output_with_index] = device_address.get();
       if (device_address->is_ptr_persisted() || graph_->is_dynamic_shape()) {
         MS_LOG(DEBUG) << "Actor:" << GetAID() << " skip alloc memory for device address:" << device_address
                       << " is persist:" << device_address->is_ptr_persisted()
@@ -99,6 +99,7 @@ void SuperKernelActor::Init() {
     const auto &input_node = graph_->input_nodes()[i];
     MS_EXCEPTION_IF_NULL(input_node);
     node_device_tensors_[i] = AnfAlgo::GetMutableOutputAddr(input_node, 0, false).get();
+    inputs_[input_node]=node_device_tensors_[i];
     if (!common::AnfAlgo::HasAbstractRef(input_node)) {
       is_parameters_need_copy_[i] = false;
       continue;
@@ -261,7 +262,7 @@ void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const contex
     MS_EXCEPTION_IF_NULL(device_contexts_[0]->graph_executor_);
     if (!IsSkippedLaunch(nullptr, graph_)) {
       ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kGraphLaunch, GetAID().Name());
-      auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, node_device_tensors_, output_device_tensors_, compile_options);
+      auto ret = device_contexts_[0]->graph_executor_->RunGraph(graph_, inputs_, outputs_, compile_options);
       if (!ret) {
         std::string error_info = "Launch graph failed, graph id: " + std::to_string(graph_->graph_id());
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);

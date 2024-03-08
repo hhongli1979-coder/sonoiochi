@@ -1283,8 +1283,8 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
   return true;
 }
 
-bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<DeviceAddress *> &inputs,
-                        const std::vector<DeviceAddress *> &outputs, const std::map<string, string> &compile_options) {
+bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const mindspore::HashMap<AnfNodePtr, DeviceAddress *> &inputs,
+                        const mindspore::HashMap<KernelWithIndex, DeviceAddress *> &outputs, const std::map<string, string> &compile_options) {
   MS_EXCEPTION_IF_NULL(graph);            
   return true;              
 }
