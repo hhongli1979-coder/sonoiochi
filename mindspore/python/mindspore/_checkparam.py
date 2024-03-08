@@ -1306,7 +1306,7 @@ def _check_data_type_valid(data, valid_type):
     return False
 
 
-def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False,
+def check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False,
                                  ret_four=False, strict_positive=True):
     """
     Checks whether an argument is a positive int or tuple with 2 or 4(when allow_four is True) positive int elements.

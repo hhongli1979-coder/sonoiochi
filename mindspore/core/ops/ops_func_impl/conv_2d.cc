@@ -19,18 +19,20 @@
 #include <algorithm>
 #include <vector>
 #include <set>
+#include <map>
 #include <optional>
 #include <string>
 #include "abstract/dshape.h"
-#include "ops/op_name.h"
 #include "ops/op_utils.h"
-#include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
-#include "utils/shape_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
+constexpr size_t kConv2dInputNum = 12;
+constexpr size_t kConv2dShapeSize = 4;
+constexpr size_t kShapeSizeWithoutNc = 2;
 
 void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pad_list, const int64_t x_h,
                        const int64_t x_w, const ArrayValue<int64_t> &kernel, const ArrayValue<int64_t> &stride,
@@ -89,7 +91,7 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
     int64_t out_h = -1;
     int64_t out_w = -1;
     if (x_h != abstract::Shape::kShapeDimAny) {
-      out_h = static_cast<int64_t>(std::floor(1 + ((x_h * 1.0) + pad_list->at(0) + pad_list->at(1) - kernel[0] -
+      out_h = static_cast<int64_t>(std::floor(1 + ((x_h * 1.0) + padding[0] + padding[1] - kernel[0] -
                                                    static_cast<float>((kernel[0] - 1) * (dilation[0] - 1))) /
                                                     stride[0]));
       if (is_min_shape && out_h < 1) {
@@ -98,8 +100,8 @@ void Conv2DPadFunction(std::vector<int64_t> *output_hw, std::vector<int64_t> *pa
     }
     if (x_w != abstract::Shape::kShapeDimAny) {
       out_w =
-        static_cast<int64_t>(std::floor(1 + ((x_w * 1.0) + pad_list->at(kInputIndex2) + pad_list->at(kInputIndex3) -
-                                             kernel[1] - static_cast<float>((kernel[1] - 1) * (dilation[1] - 1))) /
+        static_cast<int64_t>(std::floor(1 + ((x_w * 1.0) + padding[kInputIndex2] + padding[kInputIndex3] - kernel[1] -
+                                             static_cast<float>((kernel[1] - 1) * (dilation[1] - 1))) /
                                               stride[1]));
       if (is_min_shape && out_w < 1) {
         out_w = 1L;
@@ -124,7 +126,8 @@ bool CheckConv2dShape(const std::string &prim_name, const std::vector<AbstractBa
                       << "]' must be equal to 'kernel_size[1]', but got 'w_shape[" << w_axis
                       << "]': " << w_shape[w_axis] << ", 'kernel_size[1]': " << kernel_size[1] << ".";
   }
-  if (w_shape[w_axis] != abstract::Shape::kShapeDimAny && pad_mode != PadMode::SAME) {
+  if (w_shape[w_axis] != abstract::Shape::kShapeDimAny && x_shape[h_axis] != abstract::Shape::kShapeDimAny &&
+      x_shape[w_axis] != abstract::Shape::kShapeDimAny && pad_mode != PadMode::SAME) {
     int64_t input_height = x_shape[h_axis];
     int64_t input_width = x_shape[w_axis];
     if (pad_mode == PadMode::PAD) {
@@ -147,100 +150,154 @@ void CheckShapeAnyAndPositive(const std::string &op, const ShapeVector &shape) {
   }
 }
 
+void CheckGroups(const ValuePtr &group_value, const ShapeVector &x_shape, const ShapeVector &w_shape, uint64_t c_axis,
+                 uint64_t n_axis) {
+  auto group_opt = GetScalarValue<int64_t>(group_value);
+  if (!group_opt.has_value()) {
+    MS_LOG(EXCEPTION) << "For 'Conv2D', group has no value.";
+  }
+
+  int64_t group = group_opt.value();
+  if ((x_shape[c_axis] != abstract::Shape::kShapeDimAny) && (w_shape[n_axis] != abstract::Shape::kShapeDimAny) &&
+      (w_shape[c_axis] != abstract::Shape::kShapeDimAny)) {
+    if (x_shape[c_axis] % group != 0 || w_shape[n_axis] % group != 0) {
+      MS_EXCEPTION(ValueError)
+        << "The argument 'groups' should be divisible by 'in_channel' and 'out_channel', but got group:" << group
+        << ", in_channel:" << x_shape[c_axis] << ",  out_channel:" << w_shape[c_axis] << ".";
+    }
+
+    if ((x_shape[c_axis] / group) != w_shape[c_axis]) {
+      MS_LOG(EXCEPTION) << "For 'Conv2D', 'C_in' of input 'x' shape divide by parameter 'group' must be "
+                           "equal to 'C_in' of input 'weight' shape: "
+                        << w_shape[c_axis] << ", but got 'C_in' of input 'x' shape: " << x_shape[c_axis]
+                        << ", and 'group': " << group << ".";
+    }
+  }
+}
+
+void CheckBias(const std::vector<AbstractBasePtr> &input_args, const auto &w_shape, int64_t *out_channel) {
+  if (!input_args[kInputIndex2]->GetType()->isa<TypeNone>()) {
+    auto bias_shape = input_args[kIndex2]->GetShape()->GetShapeVector();
+    if (!IsDynamic(bias_shape)) {
+      if (*out_channel == abstract::Shape::kShapeDimAny) {
+        *out_channel = bias_shape[0];
+      } else if (*out_channel != bias_shape[0]) {
+        MS_EXCEPTION(ValueError) << "bias shape is invalid, bias_shape:" << bias_shape << ", weight shape:" << w_shape;
+      }
+    }
+  }
+}
+
 template <typename T1, typename T2>
-bool CheckInputValue(const std::optional<T1> &kernel_size, const std::optional<T2> &pad_mode,
-                     const std::optional<T1> &padding, const std::optional<T1> &stride,
-                     const std::optional<T1> &dilation) {
-  if (kernel_size.has_value() && pad_mode.has_value() && padding.has_value() && stride.has_value() &&
-      dilation.has_value()) {
+bool CheckInputValue(const std::optional<T1> &kernel_size, const std::optional<T1> &stride,
+                     const std::optional<T1> &dilation, const std::optional<T2> &out_channel,
+                     const std::optional<T2> &data_format) {
+  if (kernel_size.has_value() && stride.has_value() && dilation.has_value() && out_channel.has_value() &&
+      data_format.has_value()) {
     return true;
   }
   return false;
+}
+
+void SetPaddingAttrWhenDynamic(const PrimitivePtr &primitive, const ArrayValue<int64_t> &padding, int64_t pad_mode) {
+  std::vector<int64_t> pad_list;
+  if (pad_mode == PadMode::SAME) {
+    pad_list = {abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
+                abstract::Shape::kShapeDimAny};
+  } else if (pad_mode == PadMode::VALID) {
+    pad_list = {0, 0, 0, 0};
+  } else if (pad_mode == PadMode::PAD) {
+    pad_list = padding.ToVector();
+  }
+  primitive->set_attr("pad_list", MakeValue(pad_list));
 }
 
 BaseShapePtr Conv2DFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
+
+  (void)CheckAndConvertUtils::CheckInteger("input_args size", SizeToLong(input_args.size()), kEqual, kConv2dInputNum,
+                                           prim_name);
+
   auto x_shape_ptr = input_args[kIndex0]->GetShape();
   auto w_shape_ptr = input_args[kIndex1]->GetShape();
   const auto &x_shape = x_shape_ptr->GetShapeVector();
   const auto &w_shape = w_shape_ptr->GetShapeVector();
 
+  auto out_channel_value = input_args[kInputIndex3]->GetValue();
+  auto kernel_size_value = input_args[kInputIndex4]->GetValue();
+  auto pad_mode_value = input_args[kInputIndex6]->GetValue();
+  auto padding_value = input_args[kInputIndex7]->GetValue();
+  auto stride_value = input_args[kInputIndex8]->GetValue();
+  auto dilation_value = input_args[kInputIndex9]->GetValue();
+  auto group_value = input_args[kInputIndex10]->GetValue();
+  auto data_format_value = input_args[kInputIndex11]->GetValue();
+
+  auto pad_mode_opt = GetScalarValue<int64_t>(pad_mode_value);
+  auto padding_opt = GetArrayValue<int64_t>(padding_value);
+  if (!pad_mode_opt.has_value() || !padding_opt.has_value()) {
+    MS_LOG(EXCEPTION) << "pad_mode_opt has no value or padding_opt has no value, pad_mode_opt.has_value():"
+                      << pad_mode_opt.has_value() << ", padding_opt.has_value():" << padding_opt.has_value();
+  }
+
+  int64_t pad_mode = pad_mode_opt.value();
+  auto padding = padding_opt.value();
   ShapeVector output_shape;
-  const uint64_t n_axis = 0;
-  const auto shape_size = 4;
   if (IsDynamicRank(x_shape) || IsDynamicRank(w_shape)) {
+    SetPaddingAttrWhenDynamic(primitive, padding, pad_mode);
     output_shape = {abstract::Shape::kShapeRankAny};
     return std::make_shared<abstract::Shape>(output_shape);
   }
 
-  (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, shape_size, prim_name);
-  (void)CheckAndConvertUtils::CheckInteger("w shape size", SizeToLong(w_shape.size()), kEqual, shape_size, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("x shape size", SizeToLong(x_shape.size()), kEqual, kConv2dShapeSize,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("w shape size", SizeToLong(w_shape.size()), kEqual, kConv2dShapeSize,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("padding size", SizeToLong(padding.size()), kEqual, kConv2dShapeSize,
+                                           prim_name);
   CheckShapeAnyAndPositive(prim_name + " x_shape", x_shape);
   CheckShapeAnyAndPositive(prim_name + " w_shape", w_shape);
 
-  auto out_channel_value = input_args[kInputIndex2]->GetValue();
-  auto kernel_size_value = input_args[kInputIndex3]->GetValue();
-  auto pad_mode_value = input_args[kInputIndex5]->GetValue();
-  auto padding_value = input_args[kInputIndex6]->GetValue();
-  auto stride_value = input_args[kInputIndex7]->GetValue();
-  auto dilation_value = input_args[kInputIndex8]->GetValue();
-  auto group_value = input_args[kInputIndex9]->GetValue();
-  auto data_format_value = input_args[kInputIndex10]->GetValue();
-
+  const uint64_t n_axis = 0;
   output_shape = {x_shape[n_axis], abstract::Shape::kShapeDimAny, abstract::Shape::kShapeDimAny,
                   abstract::Shape::kShapeDimAny};
+  auto out_channel_opt = GetScalarValue<int64_t>(out_channel_value);
   auto data_format_opt = GetScalarValue<int64_t>(data_format_value);
-  if (!data_format_opt.has_value()) {
+  auto kernel_size_opt = GetArrayValue<int64_t>(kernel_size_value);
+  auto stride_opt = GetArrayValue<int64_t>(stride_value);
+  auto dilation_opt = GetArrayValue<int64_t>(dilation_value);
+  if (!CheckInputValue(kernel_size_opt, stride_opt, dilation_opt, out_channel_opt, data_format_opt)) {
+    SetPaddingAttrWhenDynamic(primitive, padding, pad_mode);
     return std::make_shared<abstract::Shape>(output_shape);
   }
+
   int64_t data_format = data_format_opt.value();
   uint64_t c_axis = data_format == static_cast<int64_t>(Format::NHWC) ? 3 : 1;
   uint64_t h_axis = data_format == static_cast<int64_t>(Format::NHWC) ? 1 : 2;
   uint64_t w_axis = data_format == static_cast<int64_t>(Format::NHWC) ? 2 : 3;
 
-  auto out_channel_opt = GetScalarValue<int64_t>(out_channel_value);
-  if (!out_channel_opt.has_value()) {
-    return std::make_shared<abstract::Shape>(output_shape);
-  }
   int64_t out_channel = out_channel_opt.value();
   if (w_shape[n_axis] == abstract::Shape::kShapeDimAny) {
     out_channel = w_shape[n_axis];
   } else {
     if (w_shape[n_axis] != out_channel) {
-      MS_LOG(EXCEPTION) << "For '" << prim_name << "', 'w_shape[" << n_axis
-                        << "]' must be equal to 'out_channel', but got 'w_shape[" << n_axis << "]': " << w_shape[n_axis]
-                        << ", 'out_channel': " << out_channel << ".";
+      MS_EXCEPTION(ValueError) << "For '" << prim_name << "', 'w_shape[" << n_axis
+                               << "]' must be equal to 'out_channel', but got 'w_shape[" << n_axis
+                               << "]': " << w_shape[n_axis] << ", 'out_channel': " << out_channel << ".";
     }
   }
 
-  auto group_opt = GetScalarValue<int64_t>(group_value);
-  int64_t group = group_opt.value();
-
-  if ((x_shape[c_axis] != abstract::Shape::kShapeDimAny) && (w_shape[c_axis] != abstract::Shape::kShapeDimAny) &&
-      ((x_shape[c_axis] / group) != w_shape[c_axis])) {
-    MS_LOG(EXCEPTION) << "For '" << prim_name
-                      << "', 'C_in' of input 'x' shape divide by parameter 'group' must be "
-                         "equal to 'C_in' of input 'weight' shape: "
-                      << w_shape[c_axis] << ", but got 'C_in' of input 'x' shape: " << x_shape[c_axis]
-                      << ", and 'group': " << group << ".";
-  }
-
-  auto kernel_size_opt = GetArrayValue<int64_t>(kernel_size_value);
-  auto pad_mode_opt = GetScalarValue<int64_t>(pad_mode_value);
-  auto padding_opt = GetArrayValue<int64_t>(padding_value);
-  auto stride_opt = GetArrayValue<int64_t>(stride_value);
-  auto dilation_opt = GetArrayValue<int64_t>(dilation_value);
-  if (!CheckInputValue(kernel_size_opt, pad_mode_opt, padding_opt, stride_opt, dilation_opt)) {
-    return std::make_shared<abstract::Shape>(output_shape);
-  }
-
+  CheckGroups(group_value, x_shape, w_shape, c_axis, n_axis);
   auto kernel_size = kernel_size_opt.value();
-  int64_t pad_mode = pad_mode_opt.value();
-  auto padding = padding_opt.value();
   auto stride = stride_opt.value();
   auto dilation = dilation_opt.value();
+  (void)CheckAndConvertUtils::CheckInteger("kernel_size size", SizeToLong(kernel_size.size()), kEqual,
+                                           kShapeSizeWithoutNc, prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("stride size", SizeToLong(stride.size()), kEqual, kShapeSizeWithoutNc,
+                                           prim_name);
+  (void)CheckAndConvertUtils::CheckInteger("dilation size", SizeToLong(dilation.size()), kEqual, kShapeSizeWithoutNc,
+                                           prim_name);
 
   if (!CheckConv2dShape(prim_name, input_args, x_shape, w_shape, kernel_size, padding, pad_mode, w_axis, h_axis)) {
     MS_EXCEPTION(ValueError) << "For 'Conv2d', input shape's h and w after padding must be greater than or equal to "
@@ -250,9 +307,9 @@ BaseShapePtr Conv2DFuncImpl::InferShape(const PrimitivePtr &primitive,
   std::vector<int64_t> pad_list;
   Conv2DPadFunction(&output_hw, &pad_list, x_shape[h_axis], x_shape[w_axis], kernel_size, stride, dilation, pad_mode,
                     padding);
-  std::vector<ValuePtr> pad_list_val = {MakeValue(pad_list[0]), MakeValue(pad_list[1]), MakeValue(pad_list[2]),
-                                        MakeValue(pad_list[3])};
-  primitive->set_attr("pad_list", MakeValue(pad_list_val));
+  // Pad_list attr is stil need in ge, pad_list will be calculated when resize when the mode is pynative.
+  primitive->set_attr("pad_list", MakeValue(pad_list));
+  CheckBias(input_args, w_shape, &out_channel);
 
   output_shape = (data_format == static_cast<int64_t>(Format::NHWC))
                    ? ShapeVector{x_shape[n_axis], output_hw[0], output_hw[1], out_channel}
@@ -263,11 +320,19 @@ BaseShapePtr Conv2DFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr Conv2DFuncImpl::InferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) const {
   const std::set<TypePtr> valid_types = {kInt8, kInt32, kInt64, kFloat16, kFloat32, kBFloat16};
-  auto out_type = CheckAndConvertUtils::CheckTypeValid("x", input_args[0]->GetType(), valid_types, prim->name());
+  std::map<std::string, TypePtr> types;
+  (void)types.emplace("x", input_args[0]->GetType());
+  (void)types.emplace("w", input_args[1]->GetType());
+  auto bias_type = input_args[kInputIndex2]->GetType();
+  if (!bias_type->isa<TypeNone>()) {
+    (void)types.emplace("bias", bias_type);
+  }
+  auto out_type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, prim->name());
   if (out_type->type_id() == TypeId::kNumberTypeInt8) {
     out_type = kInt32;
   }
-  return out_type;
+
+  return std::make_shared<TensorType>(out_type);
 }
 }  // namespace ops
 }  // namespace mindspore

@@ -198,6 +198,7 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "interpolation_mode",
      "padding_mode",
      "align_corners",
+   }},
   {"Conv2D",
    {
      "out_channel",

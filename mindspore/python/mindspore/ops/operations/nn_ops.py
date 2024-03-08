@@ -20,7 +20,7 @@ from __future__ import division
 import math
 from functools import partial
 from mindspore import log as logger
-from mindspore._checkparam import _check_3d_int_or_tuple, _check_positive_int_or_tuple
+from mindspore._checkparam import _check_3d_int_or_tuple, check_positive_int_or_tuple
 from mindspore import context
 from mindspore.ops import signature as sig
 from mindspore import _checkparam as validator
@@ -36,7 +36,7 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, ReLU, ReLU6, Dense,
                              GridSampler3D, GridSampler2D, LayerNorm, HShrink, AdamWeightDecay, Dropout,
                              ApplyRotaryPosEmb, PagedAttention, PagedAttentionMask, ReshapeAndCache,
                              FlashAttentionScore, Embedding)
-from .manually_defined import BatchNorm
+from .manually_defined import BatchNorm, Conv2D
 
 
 def _check_shape(arg_name, arg_value, prim_name):
@@ -846,14 +846,14 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         logger.warning("WARN_DEPRECATED: The usage of DepthwiseConv2dNative is deprecated."
                        " Please use nn.Conv2D.")
         self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name)
+        self.kernel_size = check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = check_positive_int_or_tuple('stride', stride, self.name)
         if self.stride[0] != self.stride[1]:
             raise ValueError("The height and width of 'stride' must be equal,"
                              f"but got height:{self.stride[0]},  width:{self.stride[1]}")
         self.add_prim_attr('stride', (1, 1, self.stride[0], self.stride[1]))
 
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name)
+        self.dilation = check_positive_int_or_tuple('dilation', dilation, self.name)
         if self.dilation[0] != self.dilation[1]:
             raise ValueError("The height and width of 'dilation' must be equal,"
                              f"but got height:{self.dilation[0]},  width:{self.dilation[1]}")
@@ -963,13 +963,13 @@ class _Pool(PrimitiveWithInfer):
         if not self.is_maxpoolwithargmax:
             self.add_prim_attr('data_format', self.format)
 
-        self.kernel_size = _check_positive_int_or_tuple(
+        self.kernel_size = check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
         if self.is_maxpoolwithargmax:
             self.kernel_size = (1, self.kernel_size[-2], self.kernel_size[-1], 1)
         self.add_prim_attr("kernel_size", self.kernel_size)
 
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
+        self.strides = check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
         if self.is_maxpoolwithargmax:
             self.strides = (1, self.strides[-2], self.strides[-1], 1)
         self.add_prim_attr("strides", self.strides)
@@ -1179,9 +1179,9 @@ class MaxPoolV1(Primitive):
             data_format, ['NCHW', 'NHWC'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
 
-        self.kernel_size = _check_positive_int_or_tuple(
+        self.kernel_size = check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
-        self.strides = _check_positive_int_or_tuple(
+        self.strides = check_positive_int_or_tuple(
             "strides", strides, self.name, allow_four=False, ret_four=True)
 
         kernel_size_adapted = self.kernel_size if self.format == 'NCHW' else (
@@ -1400,11 +1400,11 @@ class MaxUnpool2D(Primitive):
     def __init__(self, ksize, strides=0, pads=0, output_shape=(), data_format="NCHW"):
         """Initialize MaxUnpool2D."""
         self.init_prim_io_names(inputs=['x', 'argmax'], outputs=['y'])
-        self.ksize = _check_positive_int_or_tuple('ksize', ksize, self.name, ret_four=True)
+        self.ksize = check_positive_int_or_tuple('ksize', ksize, self.name, ret_four=True)
         if strides in (0, (0, 0)):
             strides = ksize
-        self.strides = _check_positive_int_or_tuple('strides', strides, self.name, ret_four=True)
-        self.pads = _check_positive_int_or_tuple('pads', pads, self.name, ret_four=True, strict_positive=False)
+        self.strides = check_positive_int_or_tuple('strides', strides, self.name, ret_four=True)
+        self.pads = check_positive_int_or_tuple('pads', pads, self.name, ret_four=True, strict_positive=False)
         self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'data_format', self.name)
 
         if data_format == "NHWC":
@@ -1605,9 +1605,9 @@ class AvgPoolV1(Primitive):
         self.format = validator.check_string(
             data_format, ['NCHW', 'NHWC'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
-        self.kernel_size = _check_positive_int_or_tuple(
+        self.kernel_size = check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
-        self.strides = _check_positive_int_or_tuple(
+        self.strides = check_positive_int_or_tuple(
             "strides", strides, self.name, allow_four=False, ret_four=True)
 
         # adapt data_format
@@ -1648,7 +1648,7 @@ class Conv2DBackpropInput(Primitive):
         """Initialize Conv2DBackpropInput"""
         self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_sizes'], outputs=['output'])
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.kernel_size = check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.add_prim_attr('kernel_size', self.kernel_size)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
@@ -1656,10 +1656,10 @@ class Conv2DBackpropInput(Primitive):
                              f"but got the 'data_format' is {self.format} and "
                              f"the platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.stride = check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
         self.stride = _update_attr_by_format(self.stride, self.format)
         self.add_prim_attr('stride', self.stride)
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.dilation = _update_attr_by_format(self.dilation, self.format)
         self.add_prim_attr('dilation', self.dilation)
         validator.check_value_type('pad', pad, (int, tuple), self.name)
@@ -9377,11 +9377,11 @@ class FractionalMaxPoolWithFixedKsize(Primitive):
     def __init__(self, ksize, output_shape, data_format="NCHW"):
         """Initialize FractionalMaxPoolWithFixedKsize."""
         validator.check_value_type('ksize', ksize, [int, tuple], self.name)
-        self.ksize = _check_positive_int_or_tuple(
+        self.ksize = check_positive_int_or_tuple(
             "ksize", ksize, self.name, allow_four=False, ret_four=False)
         self.add_prim_attr("ksize", self.ksize)
         validator.check_value_type('output_shape', output_shape, [int, tuple], self.name)
-        self.output_shape = _check_positive_int_or_tuple(
+        self.output_shape = check_positive_int_or_tuple(
             "output_shape", output_shape, self.name, allow_four=False, ret_four=False)
         self.add_prim_attr("output_shape", self.output_shape)
         self.data_format = validator.check_string(data_format, ['NCHW'], 'data_format', self.name)
@@ -9533,12 +9533,12 @@ class MaxPoolWithArgmaxV2(Primitive):
         else:
             raise ValueError(
                 f"For '{self.name}', the 'argmax_type' must be mstype.int32 or mstype.int64, but got {argmax_type}.")
-        self.kernel_size = _check_positive_int_or_tuple("kernel_size", kernel_size, self.name, ret_four=True)
+        self.kernel_size = check_positive_int_or_tuple("kernel_size", kernel_size, self.name, ret_four=True)
         if strides is None:
             strides = kernel_size
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, ret_four=True)
-        self.pads = _check_positive_int_or_tuple("pads", pads, self.name, ret_four=True, strict_positive=False)
-        self.dilation = _check_positive_int_or_tuple("dilation", dilation, self.name, ret_four=True)
+        self.strides = check_positive_int_or_tuple("strides", strides, self.name, ret_four=True)
+        self.pads = check_positive_int_or_tuple("pads", pads, self.name, ret_four=True, strict_positive=False)
+        self.dilation = check_positive_int_or_tuple("dilation", dilation, self.name, ret_four=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
         self.add_prim_attr("strides", self.strides)
         self.add_prim_attr("pads", self.pads)

@@ -697,15 +697,6 @@ ShapeVector PoolToNHWC(const ShapeVector &v) {
   return new_v;
 }
 
-ShapeVector ConvToNHWC(const ShapeVector &v) {
-  ShapeVector new_v(v);
-  new_v[kIndex0] = v[kIndex1];
-  new_v[kIndex1] = v[kIndex2];
-  new_v[kIndex2] = v[kIndex3];
-  new_v[kIndex3] = 1;
-  return new_v;
-}
-
 ShapeVector GetShapeByRange(const ShapeVector &v, int64_t begin, int64_t end) {
   // Get range [begin, end) in v.
   auto rank = SizeToLong(v.size());

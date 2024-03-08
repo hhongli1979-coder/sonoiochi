@@ -18,7 +18,7 @@
 from __future__ import absolute_import
 
 from __future__ import division
-from mindspore._checkparam import _check_3d_int_or_tuple, _check_positive_int_or_tuple
+from mindspore._checkparam import _check_3d_int_or_tuple, check_positive_int_or_tuple
 from mindspore.ops import signature as sig
 from mindspore.ops._utils import get_concat_offset
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, prim_attr_register
@@ -311,9 +311,9 @@ class Conv2DBackpropFilter(Primitive):
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
             raise ValueError("NHWC format only support in GPU target.")
         self.add_prim_attr('data_format', self.format)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.stride = check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('stride', self.stride)
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         self.group = group
         self.add_prim_attr('groups', group)
@@ -1072,19 +1072,19 @@ class MaxPoolGradWithArgmaxV2(Primitive):
     @prim_attr_register
     def __init__(self, kernel_size, strides=None, pads=0, dilation=(1, 1), ceil_mode=False, argmax_type=mstype.int64):
         self.init_prim_io_names(inputs=['x', 'grad', 'argmax'], outputs=['y'])
-        self.kernel_size = _check_positive_int_or_tuple("kernel_size", kernel_size, self.name, allow_four=True,
+        self.kernel_size = check_positive_int_or_tuple("kernel_size", kernel_size, self.name, allow_four=True,
                                                         ret_four=True)
         self.add_prim_attr('kernel_size', self.kernel_size)
         if strides is None:
             strides = kernel_size
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=True, ret_four=True)
+        self.strides = check_positive_int_or_tuple("strides", strides, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('strides', self.strides)
-        self.pads = _check_positive_int_or_tuple("pads", pads, self.name, allow_four=True, ret_four=True,
+        self.pads = check_positive_int_or_tuple("pads", pads, self.name, allow_four=True, ret_four=True,
                                                  strict_positive=False)
         self.add_prim_attr('pads', self.pads)
         validator.check_value_type('ceil_mode', ceil_mode, bool, self.name)
         self.add_prim_attr('ceil_mode', self.ceil_mode)
-        self.dilation = _check_positive_int_or_tuple("dilation", dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = check_positive_int_or_tuple("dilation", dilation, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         self.add_prim_attr('argmax_type', self.argmax_type)
 
@@ -2764,17 +2764,17 @@ class DeformableOffsetsGrad(Primitive):
         """Initialize DeformableOffsetsGrad"""
         self.init_prim_io_names(inputs=['out_backprop', 'input', 'offsets'], outputs=['out_grad'])
 
-        self.strides = _check_positive_int_or_tuple('strides', strides, self.name, allow_four=True, ret_four=True)
+        self.strides = check_positive_int_or_tuple('strides', strides, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('strides', self.strides)
 
         self.pads = pads
         self.add_prim_attr('pads', self.pads)
 
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name, allow_four=True,
+        self.kernel_size = check_positive_int_or_tuple('kernel_size', kernel_size, self.name, allow_four=True,
                                                         ret_four=False)
         self.add_prim_attr('ksize', self.kernel_size)
 
-        self.dilations = _check_positive_int_or_tuple('dilations', dilations, self.name, allow_four=True, ret_four=True)
+        self.dilations = check_positive_int_or_tuple('dilations', dilations, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('dilations', dilations)
 
         self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)

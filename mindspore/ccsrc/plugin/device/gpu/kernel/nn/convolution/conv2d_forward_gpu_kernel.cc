@@ -16,6 +16,8 @@
 
 #include "plugin/device/gpu/kernel/nn/convolution/conv2d_forward_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/pad_impl.cuh"
+#include "ops/ops_func_impl/conv_2d.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -25,6 +27,7 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &Conv2dFwdGpuKernelMod::
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
+       .AddOptionalInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
        .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
@@ -39,6 +42,7 @@ const std::vector<std::pair<KernelAttr, KernelRunFunc>> &Conv2dFwdGpuKernelMod::
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat16)
        .AddInputAttr(kNumberTypeFloat16)
+       .AddOptionalInputAttr(kNumberTypeFloat16)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
        .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
@@ -66,7 +70,7 @@ bool Conv2dFwdGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
     return false;
   }
 
-  return InitialConvFwdInfo(primitive_, &conv_args_, inputs);
+  return true;
 }
 
 int Conv2dFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
@@ -80,6 +84,38 @@ int Conv2dFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
   if (!CheckTensorSize({input_shape, filter_shape, output_shape})) {
     return KRET_RESIZE_FAILED;
   }
+
+  InitialConvFwdInfo(primitive_, &conv_args_, inputs);
+  auto pad_mode = ops::PadModeStringToInt(conv_args_.pad_mode);
+  auto convert_data_format = [](const std::string &data_format) -> Format {
+    if (data_format == kOpFormat_NCHW) {
+      return Format::NCHW;
+    } else if (data_format == kOpFormat_NHWC) {
+      return Format::NHWC;
+
+    } else {
+      MS_LOG(EXCEPTION) << "data_format is invalid, data_format:" << data_format;
+    }
+  };
+  std::vector<int> stride = {conv_args_.stride[kIndex2], conv_args_.stride[kIndex3]};
+  std::vector<int> dilation = {conv_args_.dilation[kIndex2], conv_args_.dilation[kIndex3]};
+
+  const auto &kernel_size = inputs[kIndex4]->GetValueWithCheck<std::vector<int64_t>>();
+  if (kernel_size.size() != kConv2dDimSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'kernel_size' must be 2, but got "
+                      << kernel_size.size();
+  }
+
+  const auto &padding = inputs[kIndex7]->GetValueWithCheck<std::vector<int64_t>>();
+  if (padding.size() != kConv2dInputDimSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad' must be 4, but got " << padding.size();
+  }
+
+  std::vector<int> padding_vec;
+  std::transform(padding.begin(), padding.end(), std::back_inserter(padding_vec),
+                 [](const int64_t &value) { return static_cast<int>(value); });
+  conv_args_.pad_list = ops::GetConv2DPadList(input_shape, kernel_size, stride, dilation, padding_vec, pad_mode,
+                                              convert_data_format(conv_args_.data_format_attr));
   if (!conv_kernel_ptr) {
     SetConvolutionInChannel(&conv_args_, input_shape);
     auto conv_kernel_type = SelectConvolutionGpuKernel(conv_args_);
@@ -89,17 +125,32 @@ int Conv2dFwdGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
     InitResource();
   }
   ResetResource();
-  // for dynamic pad in dynamic infer shape
-  conv_args_.pad_list.clear();
-  auto pad_list_attr = GetValue<std::vector<int64_t>>(primitive_->GetAttr("pad_list"));
-  if (pad_list_attr.size() != kConv2dInputDimSize) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad' must be 4, but got "
-                      << pad_list_attr.size();
+
+  conv_kernel_ptr->InitialKernel(&conv_args_, input_shape, filter_shape, output_shape, &input_size_list_,
+                                 &output_size_list_, &workspace_size_list_);
+  ResizeBiasInfo(inputs, outputs);
+  return KRET_OK;
+}
+
+void Conv2dFwdGpuKernelMod::ResizeBiasInfo(const std::vector<KernelTensor *> &inputs,
+                                           const std::vector<KernelTensor *> &outputs) {
+  auto bias_type = inputs[kIndex2]->GetType();
+  if (bias_type->isa<TypeNone>()) {
+    with_bias_ = false;
+    return;
   }
-  std::transform(pad_list_attr.begin(), pad_list_attr.end(), std::back_inserter(conv_args_.pad_list),
-                 [](const int64_t &value) { return static_cast<int>(value); });
-  return conv_kernel_ptr->InitialKernel(&conv_args_, input_shape, filter_shape, output_shape, &input_size_list_,
-                                        &output_size_list_, &workspace_size_list_);
+
+  std::vector<KernelTensor *> bias_inputs = {outputs[0], inputs[kIndex2], inputs[kIndex11]};
+  std::vector<KernelTensor *> bias_outputs = {outputs[0]};
+
+  if (bias_add_kernel_ptr == nullptr) {
+    bias_add_kernel_ptr = std::make_shared<BiasAddGpuKernelMod>();
+    bias_add_kernel_ptr->Init(bias_inputs, bias_outputs);
+  }
+
+  bias_add_kernel_ptr->Resize(bias_inputs, bias_outputs);
+  (void)workspace_size_list_.emplace_back(output_size_list_[0]);
+  with_bias_ = true;
 }
 
 template <typename T>
@@ -108,9 +159,29 @@ bool Conv2dFwdGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &inpu
                                          const std::vector<KernelTensor *> &outputs) {
   T *input_addr = GetDeviceAddress<T>(inputs, 0);
   T *filter_addr = GetDeviceAddress<T>(inputs, 1);
-  T *output_addr = GetDeviceAddress<T>(outputs, 0);
+  T *conv_output_addr = nullptr;
+  if (with_bias_) {
+    if (workspace.empty()) {
+      MS_LOG(EXCEPTION) << "Conv2d with bias, but workspace is empty, pls check first.";
+    }
+    conv_output_addr = GetDeviceAddress<T>(workspace, workspace.size() - 1);
+  } else {
+    conv_output_addr = GetDeviceAddress<T>(outputs, 0);
+  }
 
-  return conv_kernel_ptr->LaunchKernel<T>(conv_args_, input_addr, filter_addr, output_addr, workspace, stream_ptr_);
+  auto conv_ret =
+    conv_kernel_ptr->LaunchKernel<T>(conv_args_, input_addr, filter_addr, conv_output_addr, workspace, stream_ptr_);
+  if (!conv_ret) {
+    MS_LOG(EXCEPTION) << "conv_kernel_ptr launch kernel failed.";
+  }
+
+  if (with_bias_) {
+    MS_EXCEPTION_IF_NULL(bias_add_kernel_ptr);
+    std::vector<KernelTensor *> bias_inputs = {workspace.back(), inputs[kIndex2], inputs[kIndex11]};
+    std::vector<KernelTensor *> bias_outputs = {outputs[0]};
+    return bias_add_kernel_ptr->Launch(bias_inputs, {}, bias_outputs, stream_ptr_);
+  }
+  return conv_ret;
 }
 
 void Conv2dFwdGpuKernelMod::InitResource() {

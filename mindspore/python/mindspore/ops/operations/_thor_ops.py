@@ -475,11 +475,12 @@ class ThorIm2Col(PrimitiveWithInfer):
                  dilation=1):
         """Initialize ThorIm2Col"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
-        self.kernel_size = validator._check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.kernel_size = validator.check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.add_prim_attr('kernel_size', self.kernel_size)
-        self.stride = validator._check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.stride = validator.check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
         self.add_prim_attr('stride', self.stride)
-        self.dilation = validator._check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = validator.check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True,
+                                                              ret_four=True)
         self.add_prim_attr('dilation', self.dilation)
         validator.check_value_type('pad', pad, (int,), self.name)
         self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)

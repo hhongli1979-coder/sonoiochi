@@ -40,6 +40,17 @@ def to_kernel_size(op_name, arg_name, kernel_size):
     raise TypeError(arg_invalid_info(op_name, arg_name, kernel_size))
 
 
+def to_2d_kernel_size(op_name, arg_name, kernel_size):
+    """
+    convert kernel_size: int/tuple[int*2] -> tuple[int*2].
+    """
+    if isinstance(kernel_size, int):
+        return (kernel_size, kernel_size)
+    if isinstance(kernel_size, (tuple, list)):
+        return kernel_size
+    raise TypeError(arg_invalid_info(op_name, arg_name, kernel_size))
+
+
 def to_strides(op_name, arg_name, stride):
     """
     convert strides: int/tuple[int*4] -> tuple[int*2].

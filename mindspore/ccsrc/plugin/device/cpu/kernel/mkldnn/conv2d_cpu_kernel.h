@@ -20,8 +20,10 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <memory>
 
 #include "plugin/device/cpu/kernel/mkldnn/mkl_cpu_kernel.h"
+#include "plugin/device/cpu/kernel/bias_add_cpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -38,6 +40,11 @@ class Conv2dCpuKernelMod : public MKLCpuKernelMod {
               const std::vector<KernelTensor *> &outputs) override;
 
   std::vector<KernelAttr> GetOpSupport() override;
+
+ private:
+  void ResizeBiasInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+  bool with_bias_{false};
+  std::shared_ptr<BiasAddCpuKernelMod> bias_add_kernel_ptr;
 };
 }  // namespace kernel
 }  // namespace mindspore

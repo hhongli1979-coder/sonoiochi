@@ -25,7 +25,8 @@ from mindspore.ops.operations import nn_ops as nps
 from mindspore.ops.operations import _grad_ops as G
 from mindspore.ops.primitive import Primitive
 from mindspore.ops._vmap.vmap_base import vmap_rules_getters, vmap_general_preprocess, \
-    _raise_value_error, _vmap_update_prim_attr, _vmap_clone_prim
+    _raise_value_error, _vmap_update_prim_attr, _vmap_clone_prim, _broadcast_by_axis, \
+    _bdim_at_front
 from mindspore._c_expression import FormatEnum as Format
 
 
@@ -35,16 +36,16 @@ def get_conv2d_vmap_rule(prim, axis_size):
     if isinstance(prim, str):
         prim = Primitive(prim)
 
-    def vmap_rule(input_bdim, weight_bdim, out_channel_bdim, kernel_size_bdim, mode_bdim, \
+    def vmap_rule(input_bdim, weight_bdim, bias_bdim, out_channel_bdim, kernel_size_bdim, mode_bdim, \
                   pad_mode_bdim, pad_bdim, stride_bdim, dilation_bdim, group_bdim, data_format_bdim):
-        is_all_none, result = vmap_general_preprocess(prim, input_bdim, weight_bdim, out_channel_bdim,\
+        is_all_none, result = vmap_general_preprocess(prim, input_bdim, weight_bdim, bias_bdim, out_channel_bdim,\
                                                       kernel_size_bdim, mode_bdim, pad_mode_bdim, pad_bdim, \
                                                       stride_bdim, dilation_bdim, group_bdim, data_format_bdim)
         if is_all_none:
             return result
-        return _conv2d_vmap_rule(prim, axis_size, input_bdim, weight_bdim, out_channel_bdim, kernel_size_bdim, \
-                                 mode_bdim, pad_mode_bdim, pad_bdim, stride_bdim, dilation_bdim, group_bdim, \
-                                 data_format_bdim)
+        return _conv2d_vmap_rule(prim, axis_size, input_bdim, weight_bdim, bias_bdim, out_channel_bdim,\
+                                 kernel_size_bdim, mode_bdim, pad_mode_bdim, pad_bdim, stride_bdim, dilation_bdim,
+                                 group_bdim, data_format_bdim)
 
     return vmap_rule
 
@@ -253,11 +254,29 @@ def _get_channel_index_by_format(data_format, prim_name):
     return index
 
 
-def _conv2d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, out_channel_bdim, kernel_size_bdim, \
+@_primexpr
+def get_bias_dst_shape(x_shape, n_dims, format, batch_size):
+    """Get bias add dst shape by format"""
+    if format == Format.NHWC:
+        pos = n_dims
+    else:
+        pos = 2
+
+    bias_shape = []
+    for i in range(n_dims):
+        if i != pos:
+            bias_shape.append(1)
+        else:
+            bias_shape.append(x_shape[i])
+    bias_shape[0] = batch_size
+    return tuple(bias_shape)
+
+def _conv2d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, bias_bdim, out_channel_bdim, kernel_size_bdim, \
                       mode_bdim, pad_mode_bdim, pad_bdim, stride_bdim, dilation_bdim, group_bdim, data_format_bdim):
     """Vmap rule for Convolution operations, such as `Conv2D`."""
     input_x, x_dim = input_bdim
     weight, w_dim = weight_bdim
+    bias, bias_dim = bias_bdim
     prim_name = "Conv2D"
     out_channel, _ = out_channel_bdim
     kernel_size, _ = kernel_size_bdim
@@ -270,19 +289,36 @@ def _conv2d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, out_channel_bdi
     data_format, _ = data_format_bdim
     c_axis = _get_channel_index_by_format(data_format, prim_name)
 
+    def _get_new_bias(bias):
+        if bias is None:
+            return bias, False
+
+        if bias_dim is None:
+            if w_dim is None:
+                return bias, False
+            return _broadcast_by_axis(bias, w_dim, batch_size), False
+        else:
+            if w_dim is None:
+                # for performance
+                return None, True
+            bias, _ = _reshape_merge_dims(bias_dim, 0, bias)
+            return bias, False
+
+    new_bias, need_bias_add = _get_new_bias(bias)
+
     def _get_output_for_x_w_vmap():
         new_input, _ = _reshape_merge_dims(x_dim, c_axis, input_x)
         new_weight, new_w_shape = _reshape_merge_dims(w_dim, 0, weight)
 
         group = groups * batch_size
-        out = prim(new_input, new_weight, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
+        out = prim(new_input, new_weight, new_bias, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
                    dilation, group, data_format)
         out = _reshape_expand_dims(c_axis, batch_size, out, prim_name)
         return out, c_axis
 
     def _get_output_for_x_vmap():
         new_input, _ = _reshape_merge_dims(x_dim, 0, input_x)
-        out = prim(new_input, weight, out_channel, kernel_size, mode, pad_mode, pad, stride, \
+        out = prim(new_input, weight, new_bias, out_channel, kernel_size, mode, pad_mode, pad, stride, \
                    dilation, groups, data_format)
         out = _reshape_expand_dims(0, batch_size, out, prim_name)
         return out, 0
@@ -294,7 +330,7 @@ def _conv2d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, out_channel_bdi
             new_weight, _ = _reshape_merge_dims(merge_dim, 1, new_weight)
             new_weight, new_w_shape = _reshape_merge_dims(0, 0, new_weight)
 
-            out = prim(input_x, new_weight, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
+            out = prim(input_x, new_weight, new_bias, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
                        dilation, groups, data_format)
 
             out = _reshape_expand_dims(c_axis, groups, out, prim_name)
@@ -303,10 +339,24 @@ def _conv2d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, out_channel_bdi
             return out, c_axis
 
         new_weight, new_w_shape = _reshape_merge_dims(w_dim, 0, weight)
-        out = prim(input_x, new_weight, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
+        out = prim(input_x, new_weight, new_bias, new_w_shape[0], kernel_size, mode, pad_mode, pad, stride, \
                    dilation, groups, data_format)
         out = _reshape_expand_dims(c_axis, batch_size, out, prim_name)
         return out, c_axis
+
+
+    def _bias_add_for_output(output_bdim, bias):
+        out, out_dim = output_bdim
+        out = _bdim_at_front(out, out_dim, batch_size)
+        bias = _bdim_at_front(bias, bias_dim, batch_size)
+        out_shape = out.shape
+        n_dims = len(out_shape)
+        b_shape = get_bias_dst_shape(out_shape, n_dims, data_format, batch_size)
+
+        bias = bias.reshape(b_shape)
+        result = F.add(out, bias)
+        return (result, 0)
+
 
     if x_dim is not None and w_dim is not None:
         output = _get_output_for_x_w_vmap()
@@ -314,6 +364,10 @@ def _conv2d_vmap_rule(prim, batch_size, input_bdim, weight_bdim, out_channel_bdi
         output = _get_output_for_x_vmap()
     else:
         output = _get_output_for_w_vmap()
+
+    if need_bias_add:
+        return _bias_add_for_output(output, bias)
+
     return output
 
 

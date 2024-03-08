@@ -21,6 +21,7 @@
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/grad/conv2d_backprop_filter.h"
+#include "ops/grad/conv2d_grad_utils.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
@@ -32,6 +33,7 @@ constexpr size_t kConv2DBackpropFilterDoutIndex = 0;
 constexpr size_t kConv2DBackpropFilterInputIndex = 1;
 constexpr size_t kConv2DBackpropFilterSizeIndex = 2;
 constexpr auto kCon2dPadSize = 4;
+constexpr auto kCon2dInputShapeSize = 4;
 
 ShapeVector CalcPadListForSameMode(const ShapeVector &dout_shape_norm, const ShapeVector &x_size_v,
                                    const ShapeVector &kernel_size, const ShapeVector &stride,
@@ -40,6 +42,7 @@ ShapeVector CalcPadListForSameMode(const ShapeVector &dout_shape_norm, const Sha
   if (IsDynamicRank(dout_shape_norm) || IsDynamicRank(x_size_v)) {
     return pad_list;
   }
+
   const auto stride_h = stride[kIndex2];
   const auto stride_w = stride[kIndex3];
   const auto kernel_h = kernel_size[kIndex0];
@@ -112,16 +115,15 @@ abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
   auto input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropFilterInputIndex]->GetShape())[kShape];
 
-  auto format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat));
-  // normalize shape to NCHW format
-  auto normalize_shape = [&format](const ShapeVector &shape) -> ShapeVector {
-    if (format == static_cast<int64_t>(Format::NCHW)) {
-      return shape;
+  auto format = static_cast<Format>(CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat)));
+  FixKernelSizeAndChannel(primitive, out_shape);
+  if (!IsDynamic(dout_shape) && !IsDynamic(input_shape)) {
+    if (dout_shape.size() != kCon2dInputShapeSize || input_shape.size() != kCon2dInputShapeSize) {
+      MS_LOG(EXCEPTION) << "dout_shape or input_shape is invalid, dout_shape:" << dout_shape
+                        << ", input_shape:" << input_shape << ", out_shape:" << out_shape;
     }
-    // convert NHWC to NCHW format
-    return {shape[0], shape[3], shape[1], shape[2]};
-  };
-  SetConv2dPadList(primitive, normalize_shape(dout_shape), normalize_shape(input_shape));
+    SetConv2dPadList(primitive, NormalizeShape(dout_shape, format), NormalizeShape(input_shape, format));
+  }
 
   return ret_shape;
 }

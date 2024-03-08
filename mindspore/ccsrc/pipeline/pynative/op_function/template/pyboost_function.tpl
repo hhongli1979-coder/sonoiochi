@@ -27,6 +27,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
           auto [${cast_args}] = PyNativeAlgo::PyBoost::SetPyBoostCastForInputs<${type_num}>(op_run_info, same_type_table, ${call_args});
 
           // Run op
+          op->set_primitive(op_run_info->op_grad_info->op_prim);
           op->set_stream_id(op_run_info->base_op_run_info.stream_id);
           (void)op->Call(${cast_args});
           ${optional_to_value}

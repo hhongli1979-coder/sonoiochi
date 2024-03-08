@@ -84,6 +84,16 @@ int Conv2dInputGradGpuKernelMod::Resize(const std::vector<KernelTensor *> &input
     return KRET_RESIZE_FAILED;
   }
 
+  conv_args_.out_channel = static_cast<int>(GetValue<int64_t>(primitive_->GetAttr("out_channel")));
+  auto pad_list_attr = GetValue<std::vector<int64_t>>(primitive_->GetAttr("pad_list"));
+  if (pad_list_attr.size() != kConv2dInputDimSize) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', the length of 'pad' must be 4, but got "
+                      << pad_list_attr.size();
+  }
+  conv_args_.pad_list.clear();
+  std::transform(pad_list_attr.begin(), pad_list_attr.end(), std::back_inserter(conv_args_.pad_list),
+                 [](const int64_t &value) { return static_cast<int>(value); });
+
   if (!conv_kernel_ptr) {
     if (conv_args_.data_format_attr == kOpFormat_NCHW && conv_args_.data_format == kOpFormat_NHWC) {
       ShapeNCHW2NHWC(&input_shape);

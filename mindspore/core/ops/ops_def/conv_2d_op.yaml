@@ -5,6 +5,9 @@ conv_2d:
       dtype: tensor
     weight:
       dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
     out_channel:
       dtype: int
       prim_init: True
@@ -55,3 +58,4 @@ conv_2d:
       disable: True
   dispatch:
     enable: True
+    Ascend: Conv2DAscend

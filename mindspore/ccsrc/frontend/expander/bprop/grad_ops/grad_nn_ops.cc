@@ -19,7 +19,6 @@
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/value.h"
-#include "ops/conv2d.h"
 #include "ops/conv_pool_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
@@ -27,6 +26,7 @@
 #include "utils/check_convert_utils.h"
 #include "ops/auto_generate/gen_ops_name.h"
 #include "utils/ms_context.h"
+#include "ops/ops_func_impl/conv_2d.h"
 
 namespace mindspore::expander::bprop {
 namespace {
@@ -79,25 +79,28 @@ NodePtrList Conv2DTransposeBpropExpander(BpropBuilder *ib) {
   dilations = GetValue<std::vector<int64_t>>(ib->GetAttr("dilation"));
   strides = {strides[2], strides[3]};
   dilations = {dilations[2], dilations[3]};
-  auto dx = ib->Emit(kConv2DOpName, {dout, w, ib->EmitValue(ib->GetAttr("out_channel")),
-                                     ib->EmitValue(ib->GetAttr("kernel_size")), ib->EmitValue(MakeValue(1)),
-                                     ib->EmitValue(ib->GetAttr("pad_mode")), ib->EmitValue(ib->GetAttr("pad")),
-                                     ib->EmitValue(MakeValue(strides)), ib->EmitValue(MakeValue(dilations)),
-                                     ib->EmitValue(ib->GetAttr("group")), ib->EmitValue(MakeValue(format_id))});
-  auto dw = ib->Emit(kConv2DBackpropFilterOpName, {x, dout, w_shape},
-                     {{"mode", ib->GetAttr("mode")},
-                      {"dilation", ib->GetAttr("dilation")},
-                      {"stride", ib->GetAttr("stride")},
-                      {"group", ib->GetAttr("group")},
-                      {"groups", ib->GetAttr("group")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"out_channel", ib->GetAttr("out_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"pad_mode", ib->GetAttr("pad_mode")},
-                      {"pad", ib->GetAttr("pad")},
-                      {"pad_list", ib->GetAttr("pad_list")}});
->>>>>>> d653bf96f1c (conv2d dynamic shape refactor)
+
+  auto dx = x->need_compute_grad_out()
+              ? ib->Emit(kConv2DOpName, {dout, w, ib->EmitValue(ib->GetAttr("out_channel")),
+                                         ib->EmitValue(ib->GetAttr("kernel_size")), ib->EmitValue(MakeValue(1)),
+                                         ib->EmitValue(ib->GetAttr("pad_mode")), ib->EmitValue(ib->GetAttr("pad")),
+                                         ib->EmitValue(MakeValue(strides)), ib->EmitValue(MakeValue(dilations)),
+                                         ib->EmitValue(ib->GetAttr("group")), ib->EmitValue(MakeValue(format_id))})
+              : ib->OutZeros(x);
+  auto dw = w->need_compute_grad_out() ? ib->Emit(kConv2DBackpropFilterOpName, {x, dout, w_shape},
+                                                  {{"mode", ib->GetAttr("mode")},
+                                                   {"dilation", ib->GetAttr("dilation")},
+                                                   {"stride", ib->GetAttr("stride")},
+                                                   {"group", ib->GetAttr("group")},
+                                                   {"groups", ib->GetAttr("group")},
+                                                   {"format", ib->GetAttr("format")},
+                                                   {"data_format", ib->GetAttr("format")},
+                                                   {"out_channel", ib->GetAttr("out_channel")},
+                                                   {"kernel_size", ib->GetAttr("kernel_size")},
+                                                   {"pad_mode", ib->GetAttr("pad_mode")},
+                                                   {"pad", ib->GetAttr("pad")},
+                                                   {"pad_list", ib->GetAttr("pad_list")}})
+                                       : ib->OutZeros(w);
   return {dx, dw, ib->OutZeros(f_sizes)};
 }
 
@@ -192,104 +195,35 @@ class ExtractImagePatchesShapeCalc : public ShapeCalcFunctor {
 REG_FUNCTOR("ShapeCalc_ExtractImagePatches", ExtractImagePatchesShapeCalc);
 
 REG_BPROP_BUILDERS_BEGIN(GradNnOps)
-REG_BPROP_BUILDER("Conv2D").SetUnusedInputs({i10}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("Conv2D").SetUnusedInputs({i12}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex12);
-  auto x_shape = ib->Shape(x);
-  auto w_shape = ib->Shape(w);
+  auto bias = ib->GetInput(kIndex2);
+  auto out_channel_value = ib->GetInput(kIndex3);
+  auto kernel_size_value = ib->GetInput(kIndex4);
+  auto mode_value = ib->GetInput(kIndex5);
+  auto pad_mode_value = ib->GetInput(kIndex6);
+  auto pad_value = ib->GetInput(kIndex7);
+  auto stride_value = ib->GetInput(kIndex8);
+  auto dilation_value = ib->GetInput(kIndex9);
+  auto group_value = ib->GetInput(kIndex10);
+  auto data_format_value = ib->GetInput(kIndex11);
 
-  auto out_channel_value = ib->GetInput(kIndex2);
-  auto kernel_size_value = ib->GetInput(kIndex3);
-  auto mode_value = ib->GetInput(kIndex4);
-  auto pad_mode_value = ib->GetInput(kIndex5);
-  auto pad_value = ib->GetInput(kIndex6);
-  auto stride_value = ib->GetInput(kIndex7);
-  auto dilation_value = ib->GetInput(kIndex8);
-  auto group_value = ib->GetInput(kIndex9);
-  auto data_format_value = ib->GetInput(kIndex10);
+  auto bias_type = bias->abstract()->BuildType();
+  bool bias_mask = bias_type->isa<TypeNone>() ? false : bias->need_compute_grad_out();
+  std::vector<int64_t> output_mask_vec = {x->need_compute_grad_out(), w->need_compute_grad_out(), bias_mask};
+  auto output_mask = ib->EmitValue(MakeValue(output_mask_vec));
 
-  auto out_channel_opt = ops::GetScalarValue<int64_t>(out_channel_value->BuildValue());
-  auto kernel_size_opt = ops::GetArrayValue<int64_t>(kernel_size_value->BuildValue());
-  auto mode_opt = ops::GetScalarValue<int64_t>(mode_value->BuildValue());
-  auto pad_mode_opt = ops::GetScalarValue<int64_t>(pad_mode_value->BuildValue());
-  auto pad_opt = ops::GetArrayValue<int64_t>(pad_value->BuildValue());
-  auto stride_opt = ops::GetArrayValue<int64_t>(stride_value->BuildValue());
-  auto dilation_opt = ops::GetArrayValue<int64_t>(dilation_value->BuildValue());
-  auto group_opt = ops::GetScalarValue<int64_t>(group_value->BuildValue());
-  auto data_format_opt = ops::GetScalarValue<int64_t>(data_format_value->BuildValue());
-  if (!out_channel_opt.has_value() || !out_channel_opt.has_value() || !kernel_size_opt.has_value() ||
-      !mode_opt.has_value() || !pad_mode_opt.has_value() || !pad_opt.has_value() || !stride_opt.has_value() ||
-      !dilation_opt.has_value() || !group_opt.has_value() || !data_format_opt.has_value()) {
-    MS_LOG(EXCEPTION) << "For Conv2D bprop,get input data failed.";
-  }
-
-  auto to_shape_vector_func = [](ops::ArrayValue<int64_t> in) {
-    ShapeVector o;
-    for (size_t i = 0; i < in.size(); i++) {
-      o.push_back(in[i]);
-    }
-    return o;
-  };
-  auto to_pad_shape_vector_func = [](ops::ArrayValue<int64_t> in) {
-    ShapeVector o = {1, 1};
-    for (size_t i = 0; i < in.size(); i++) {
-      o.push_back(in[i]);
-    }
-    return o;
-  };
-
-  auto out_channel = out_channel_opt.value();
-  auto kernel_size = to_shape_vector_func(kernel_size_opt.value());
-  auto mode = mode_opt.value();
-  auto pad_mode = pad_mode_opt.value();
-  auto pad = to_shape_vector_func(pad_opt.value());
-  auto stride = to_pad_shape_vector_func(stride_opt.value());
-  auto dilation = to_pad_shape_vector_func(dilation_opt.value());
-  auto group = group_opt.value();
-  auto data_format = data_format_opt.value();
-
-  static const std::vector<std::string> pad_mods = {"PAD", "SAME", "VALID"};
-
-  auto pad_list = ib->GetAttr("pad_list");
-  if (pad_list == nullptr) {
-    auto prim = std::make_shared<Primitive>("Conv2D", ib->GetAttrs());
-    (void)ops::Conv2dInfer(nullptr, prim, {x->abstract(), w->abstract()});
-    pad_list = prim->GetAttr("pad_list");
-  }
-
-  auto dx = x->need_compute_grad_out()
-              ? ib->Emit(kConv2DBackpropInputOpName, {dout, w, x_shape},
-                         {{"mode", MakeValue(mode)},
-                          {"dilation", MakeValue(data_format == Format::NHWC ? ConvToNHWC(dilation) : dilation)},
-                          {"stride", MakeValue(data_format == Format::NHWC ? ConvToNHWC(stride) : stride)},
-                          {"group", MakeValue(group)},
-                          {"groups", MakeValue(group)},
-                          {"format", MakeValue(FormatEnumToString(static_cast<Format>(data_format)))},
-                          {"data_format", MakeValue(FormatEnumToString(static_cast<Format>(data_format)))},
-                          {"out_channel", MakeValue(out_channel)},
-                          {"kernel_size", MakeValue(kernel_size)},
-                          {"pad_mode", MakeValue(pad_mods[pad_mode])},
-                          {"pad", MakeValue(pad)},
-                          {"pad_list", ib->GetAttr("pad_list")}})
-              : ib->OutZeros(x);
-  auto dw = w->need_compute_grad_out()
-              ? ib->Emit("Conv2DBackpropFilter", {dout, x, w_shape},
-                         {{"mode", MakeValue(mode)},
-                          {"dilation", MakeValue(dilation)},
-                          {"stride", MakeValue(stride)},
-                          {"group", MakeValue(group)},
-                          {"groups", MakeValue(group)},
-                          {"format", MakeValue(FormatEnumToString(static_cast<Format>(data_format)))},
-                          {"data_format", MakeValue(FormatEnumToString(static_cast<Format>(data_format)))},
-                          {"out_channel", MakeValue(out_channel)},
-                          {"kernel_size", MakeValue(kernel_size)},
-                          {"pad_mode", MakeValue(pad_mods[pad_mode])},
-                          {"pad", MakeValue(pad)},
-                          {"pad_list", ib->GetAttr("pad_list")}})
-              : ib->OutZeros(w);
+  auto conv2d_grad_out =
+    ib->Emit(kConv2DGradOpName,
+             {ib->GetInput(kIndex13), x, w, bias, out_channel_value, kernel_size_value, mode_value, pad_mode_value,
+              pad_value, stride_value, dilation_value, group_value, data_format_value, output_mask});
+  auto dx = ib->TupleGetItem(conv2d_grad_out, 0);
+  auto dw = ib->TupleGetItem(conv2d_grad_out, 1);
+  auto dbias = ib->TupleGetItem(conv2d_grad_out, 2);
   return {dx,
           dw,
+          dbias,
           ib->OutZeros(out_channel_value),
           ib->OutZeros(kernel_size_value),
           ib->OutZeros(mode_value),
@@ -1835,7 +1769,6 @@ REG_BPROP_BUILDER("Conv2DBackpropFilter").SetUnusedInputs({i2, i3}).SetBody(BODY
   auto filter_size = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto x_shape = ib->Shape(x);
-
   std::map<std::string, int64_t> format_id_pairs = {{"NCHW", 0}, {"NHWC", 1}};
   auto format_str = GetValue<std::string>(ib->GetAttr("format"));
   int64_t format_id = format_id_pairs[format_str];
@@ -1845,25 +1778,27 @@ REG_BPROP_BUILDER("Conv2DBackpropFilter").SetUnusedInputs({i2, i3}).SetBody(BODY
   dilations = GetValue<std::vector<int64_t>>(ib->GetAttr("dilation"));
   strides = {strides[2], strides[3]};
   dilations = {dilations[2], dilations[3]};
-  auto dw_dx = ib->Emit(kConv2DBackpropInputOpName, {dy, dout, x_shape},
-                        {{"mode", ib->GetAttr("mode")},
-                         {"dilation", ib->GetAttr("dilation")},
-                         {"stride", ib->GetAttr("stride")},
-                         {"group", ib->GetAttr("group")},
-                         {"groups", ib->GetAttr("group")},
-                         {"format", ib->GetAttr("format")},
-                         {"data_format", ib->GetAttr("format")},
-                         {"out_channel", ib->GetAttr("out_channel")},
-                         {"kernel_size", ib->GetAttr("kernel_size")},
-                         {"pad_mode", ib->GetAttr("pad_mode")},
-                         {"pad", ib->GetAttr("pad")},
-                         {"pad_list", ib->GetAttr("pad_list")}});
-  auto dw_dy = ib->Emit(kConv2DOpName, {x, dout, ib->EmitValue(ib->GetAttr("out_channel")),
-                                        ib->EmitValue(ib->GetAttr("kernel_size")), ib->EmitValue(MakeValue(1)),
-                                        ib->EmitValue(ib->GetAttr("pad_mode")), ib->EmitValue(ib->GetAttr("pad")),
-                                        ib->EmitValue(MakeValue(strides)), ib->EmitValue(MakeValue(dilations)),
-                                        ib->EmitValue(ib->GetAttr("group")), ib->EmitValue(MakeValue(format_id))});
->>>>>>> d653bf96f1c (conv2d dynamic shape refactor)
+  auto dw_dx = dy->need_compute_grad_out() ? ib->Emit(kConv2DBackpropInputOpName, {dy, dout, x_shape},
+                                                      {{"mode", ib->GetAttr("mode")},
+                                                       {"dilation", ib->GetAttr("dilation")},
+                                                       {"stride", ib->GetAttr("stride")},
+                                                       {"group", ib->GetAttr("group")},
+                                                       {"groups", ib->GetAttr("group")},
+                                                       {"format", ib->GetAttr("format")},
+                                                       {"data_format", ib->GetAttr("format")},
+                                                       {"out_channel", ib->GetAttr("out_channel")},
+                                                       {"kernel_size", ib->GetAttr("kernel_size")},
+                                                       {"pad_mode", ib->GetAttr("pad_mode")},
+                                                       {"pad", ib->GetAttr("pad")},
+                                                       {"pad_list", ib->GetAttr("pad_list")}})
+                                           : ib->OutZeros(dy);
+  auto dw_dy = x->need_compute_grad_out()
+                 ? ib->Emit(kConv2DOpName, {x, dout, ib->EmitValue(ib->GetAttr("out_channel")),
+                                            ib->EmitValue(ib->GetAttr("kernel_size")), ib->EmitValue(MakeValue(1)),
+                                            ib->EmitValue(ib->GetAttr("pad_mode")), ib->EmitValue(ib->GetAttr("pad")),
+                                            ib->EmitValue(MakeValue(strides)), ib->EmitValue(MakeValue(dilations)),
+                                            ib->EmitValue(ib->GetAttr("group")), ib->EmitValue(MakeValue(format_id))})
+                 : ib->OutZeros(x);
   return {dw_dy, dw_dx, ib->OutZeros(filter_size)};
 });
 

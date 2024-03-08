@@ -22,7 +22,7 @@
 namespace mindspore {
 namespace kernel {
 namespace {
-constexpr size_t kConvInputsNum = 11;
+constexpr size_t kConvInputsNum = 12;
 constexpr size_t kConvOutputsNum = 1;
 }  // namespace
 
@@ -32,6 +32,7 @@ bool Conv2dCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const s
   if (!is_match) {
     MS_LOG(EXCEPTION) << kernel_name_ << " does not support this kernel data type: " << kernel_attr;
   }
+
   return true;
 }
 
@@ -43,9 +44,9 @@ int Conv2dCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const 
   auto src_shape = inputs[kIndex0]->GetDeviceShapeVector();
   auto weight_shape = inputs[kIndex1]->GetDeviceShapeVector();
   auto dst_shape = outputs[kIndex0]->GetDeviceShapeVector();
-  auto pad_mode = static_cast<mindspore::PadMode>(inputs[kIndex5]->GetValueWithCheck<int64_t>());
-  auto group = inputs[kIndex9]->GetValueWithCheck<int64_t>();
-  auto format = static_cast<mindspore::Format>(inputs[kIndex10]->GetValueWithCheck<int64_t>());
+  auto pad_mode = static_cast<mindspore::PadMode>(inputs[kIndex6]->GetValueWithCheck<int64_t>());
+  auto group = inputs[kIndex10]->GetValueWithCheck<int64_t>();
+  auto format = static_cast<mindspore::Format>(inputs[kIndex11]->GetValueWithCheck<int64_t>());
   auto src_dim = src_shape.size();
   if (src_dim != weight_shape.size()) {
     MS_LOG(EXCEPTION) << "For '" << kernel_name_
@@ -74,8 +75,9 @@ int Conv2dCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const 
   const dnnl::memory::desc src_desc = GetDefaultMemDesc(src_shape);
   const dnnl::memory::desc weights_desc = GetDefaultMemDesc(weight_shape);
   const dnnl::memory::desc dst_desc = GetDefaultMemDesc(dst_shape);
-  const auto strides_v = inputs[kIndex7]->GetValueWithCheck<std::vector<int64_t>>();
-  const auto dilation_v = inputs[kIndex8]->GetValueWithCheck<std::vector<int64_t>>();
+  const auto &pad_v = inputs[kIndex7]->GetValueWithCheck<std::vector<int64_t>>();
+  const auto &strides_v = inputs[kIndex8]->GetValueWithCheck<std::vector<int64_t>>();
+  const auto &dilation_v = inputs[kIndex9]->GetValueWithCheck<std::vector<int64_t>>();
   if (strides_v.size() != src_dim - NC_LEN) {
     MS_LOG(ERROR) << kernel_name_ << "requires strides must be " << src_dim - NC_LEN << "D, but got "
                   << strides_v.size() << "D!";
@@ -94,7 +96,7 @@ int Conv2dCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const 
   (void)std::transform(dilation.begin(), dilation.end(), std::back_inserter(dilates),
                        [](const int64_t &value) { return value - 1; });
   PaddingInfo padding_info{pad_mode, kernel_size, strides, dilation, &padding_l, &padding_r};
-  GetPadding(src_shape, padding_info);
+  GetPadding(src_shape, padding_info, pad_v);
 
   const auto desc = CreateDesc<dnnl::convolution_forward::desc>(
     dnnl::prop_kind::forward_training, dnnl::algorithm::convolution_auto, src_desc, weights_desc, dst_desc, strides,
@@ -104,18 +106,54 @@ int Conv2dCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const 
   AddArgument(DNNL_ARG_SRC, src_desc);
   AddArgument(DNNL_ARG_WEIGHTS, weights_desc);
   AddArgument(DNNL_ARG_DST, dst_desc);
+
+  ResizeBiasInfo(inputs, outputs);
+
   return KRET_OK;
 }
 
+void Conv2dCpuKernelMod::ResizeBiasInfo(const std::vector<KernelTensor *> &inputs,
+                                        const std::vector<KernelTensor *> &outputs) {
+  auto bias_type = inputs[kIndex2]->GetType();
+  if (bias_type->isa<TypeNone>()) {
+    with_bias_ = false;
+    return;
+  }
+
+  std::vector<KernelTensor *> bias_inputs = {outputs[0], inputs[kIndex2], inputs[kIndex11]};
+  std::vector<KernelTensor *> bias_outputs = {outputs[0]};
+
+  if (bias_add_kernel_ptr == nullptr) {
+    bias_add_kernel_ptr = std::make_shared<BiasAddCpuKernelMod>();
+    bias_add_kernel_ptr->Init(bias_inputs, bias_outputs);
+  }
+
+  bias_add_kernel_ptr->Resize(bias_inputs, bias_outputs);
+  (void)workspace_size_list_.emplace_back(output_size_list_[0]);
+  with_bias_ = true;
+}
+
 bool Conv2dCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
-                                const std::vector<kernel::KernelTensor *> &,
+                                const std::vector<kernel::KernelTensor *> &workspaces,
                                 const std::vector<kernel::KernelTensor *> &outputs) {
   CHECK_KERNEL_INPUTS_NUM(inputs.size(), kConvInputsNum, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kConvOutputsNum, kernel_name_);
   SetArgumentHandle(DNNL_ARG_SRC, inputs[0]->device_ptr());
   SetArgumentHandle(DNNL_ARG_WEIGHTS, inputs[1]->device_ptr());
-  SetArgumentHandle(DNNL_ARG_DST, outputs[0]->device_ptr());
+  if (with_bias_) {
+    SetArgumentHandle(DNNL_ARG_DST, workspaces[0]->device_ptr());
+  } else {
+    SetArgumentHandle(DNNL_ARG_DST, outputs[0]->device_ptr());
+  }
   ExecutePrimitive();
+
+  if (with_bias_) {
+    MS_EXCEPTION_IF_NULL(bias_add_kernel_ptr);
+    std::vector<KernelTensor *> bias_inputs = {workspaces[0], inputs[kIndex2], inputs[kIndex11]};
+    std::vector<KernelTensor *> bias_outputs = {outputs[0]};
+    return bias_add_kernel_ptr->Launch(bias_inputs, {}, bias_outputs);
+  }
+
   return true;
 }
 
@@ -124,6 +162,7 @@ std::vector<KernelAttr> Conv2dCpuKernelMod::GetOpSupport() {
     {KernelAttr()
        .AddInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kNumberTypeFloat32)
+       .AddOptionalInputAttr(kNumberTypeFloat32)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
        .AddInputAttr(kObjectTypeTuple, kNumberTypeInt64)
        .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64)
