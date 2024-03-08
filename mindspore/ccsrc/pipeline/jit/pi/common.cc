@@ -1331,13 +1331,14 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
   }
   py::object res;
   try {
+    const auto &origin_jit_syntax_level = common::GetEnv("MS_DEV_JIT_SYNTAX_LEVEL");
     if (c->conf->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
-      MS_LOG(INFO) << "Start run pijit with one stage mode";
+      MS_LOG(INFO) << "Start run PIJit with one stage mode";
       common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "0");
     }
     res = CodeHook(tstate, c, f);
     if (c->conf->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
-      common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "2");
+      common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", origin_jit_syntax_level.c_str());
     }
   } catch (py::error_already_set &e) {
     MS_LOG(ERROR) << "execute failed with " << e.what() << " at "
