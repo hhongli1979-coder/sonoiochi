@@ -14,6 +14,7 @@
 # ============================================================================
 """Profiling api file."""
 import os
+import re
 import shutil
 import stat
 import time
@@ -23,6 +24,7 @@ import subprocess
 import csv
 import socket
 from enum import Enum
+from multiprocessing import Process
 from typing import List
 import numpy as np
 
@@ -482,6 +484,7 @@ class Profiler:
         self._profile_framework = "all"
         self._msprof_enable = os.getenv("PROFILER_SAMPLECONFIG")
         self._pretty_json = False
+        self._analyse_only = kwargs.get("analyse_only", False)
         if self._msprof_enable:
             return
         self._start_time = int(time.time() * 1000000)
@@ -491,12 +494,29 @@ class Profiler:
             return
         Profiler._has_initialized = True
         # get device_id and device_target
-        self._get_devid_rankid_and_devtarget()
-        self._parser_kwargs(kwargs)
-        self._get_output_path(kwargs)
-        self._decide_device_target(kwargs)
-        if self.start_profile:
-            self.start()
+        if self._analyse_only:
+            self._device_target = DeviceTarget.ASCEND.value
+        else:
+            self._get_devid_rankid_and_devtarget()
+            self._parser_kwargs(kwargs)
+            self._get_output_path(kwargs)
+            self._decide_device_target(kwargs)
+            if self.start_profile:
+                self.start()
+
+    @staticmethod
+    def _get_prof_rank(prof_path: str):
+        """get rank id."""
+        sub_dirs = os.listdir(os.path.realpath(prof_path))
+        info_json_path = ""
+        for sub_dir in sub_dirs:
+            if sub_dir.startswith("device_"):
+                device_id = sub_dir.split("_")[-1]
+                info_json_path = os.path.join(prof_path, sub_dir, f"info.json.{device_id}")
+        if not os.path.exists(info_json_path):
+            return -1
+        rank_id, _ = Profiler._parse_info_json(info_json_path)
+        return rank_id
 
     @staticmethod
     def _check_output_path(output_path):
@@ -545,11 +565,50 @@ class Profiler:
             rank_id = info_dict.get("rank_id", 0)
             dev_info = info_dict.get("DeviceInfo", [])
             dev_id = dev_info[0].get("id", -1)
+            rank_id = dev_id if rank_id == -1 else rank_id
 
             if int(rank_id) < 0:
                 rank_id = 0
 
             return str(rank_id), str(dev_id)
+
+    @classmethod
+    def offline_analyse(cls, path: str, pretty=False, step_list=None):
+        """
+        analyze training performance data. The example shows above.
+
+        Args:
+            path (str, required): The data path which has a profiler folder in the path
+            pretty (bool, optional): Whether to pretty json files. Default: ``False``.
+            step_list (list, optional): A list of steps that need to be parsed
+        """
+        profiler_path = os.path.join(path, "profiler")
+        if not os.path.exists(profiler_path):
+            raise ProfilerPathErrorException(f'There must be a profiler folder in the data path: {path}.')
+
+        job_id_dict = {}
+        sub_dirs = os.listdir(os.path.realpath(profiler_path))
+        for sub_dir in sub_dirs:
+            sub_path = os.path.join(profiler_path, sub_dir)
+            if os.path.isdir(sub_path) and re.match(r"^PROF_\d+_\d+_[a-zA-Z0-9]+", sub_dir):
+                rank = cls._get_prof_rank(sub_path)
+                if rank != -1:
+                    job_id_dict.setdefault(rank, []).append(sub_path)
+        if not job_id_dict:
+            return
+
+        process_list = []
+        for job_id_list in job_id_dict.values():
+            job_id_list.sort(key=lambda x: x.split("_")[2])
+            profiler = cls(analyse_only=True)
+            profiler.set_ascend_job_id(job_id_list[-1])
+            process = Process(target=profiler.analyse,
+                              args=(path, pretty, step_list))
+            process.start()
+            process_list.append(process)
+
+        for process in process_list:
+            process.join()
 
     def op_analyse(self, op_name, device_id=None):
         """
@@ -625,6 +684,7 @@ class Profiler:
                 Offline mode isused in abnormal exit scenario. This parameter should be set to ``None``
                 for online mode. Default: ``None``.
             pretty (bool, optional): Whether to pretty json files. Default: ``False``.
+            step_list (list, optional): A list of steps that need to be parsed
         """
         self._pretty_json = pretty
         model_iteration_dict = {}
@@ -633,66 +693,6 @@ class Profiler:
                 if isinstance(step, int) and step >= 0:
                     model_iteration_dict.setdefault(4294967295, []).append(step)
         self._analyse(offline_path=offline_path, model_iteration_dict=model_iteration_dict)
-
-    def _analyse(self, offline_path=None, model_iteration_dict=None):
-        """
-        Collect and analyze training performance data, support calls during and after training. The example shows above.
-
-        Args:
-            offline_path (Union[str, None], optional): The data path which need to be analysed with offline mode.
-                Offline mode isused in abnormal exit scenario. This parameter should be set to ``None``
-                for online mode. Default: ``None``.
-            model_iteration_dict: Dictionary with model id as the key and iteration id as the value, Default: ``None``.
-        """
-        self._model_iteration_dict = model_iteration_dict
-        self._init_profiler_info()
-        self._is_support_step_info_collect()
-        parallel_mode = get_auto_parallel_context("parallel_mode")
-        stage_num = get_auto_parallel_context("pipeline_stages")
-
-        ProfilerInfo.set_parallel_info(parallel_mode, stage_num)
-        ProfilerInfo.set_rank_size(self._rank_size)
-        ProfilerInfo.set_heterogeneous(self._is_heterogeneous)
-        if offline_path:
-            ProfilerInfo.set_analyse_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
-            self._ascend_graph_analyse(offline_path=offline_path)
-            ProfilerInfo.set_analyse_end_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
-            ProfilerInfo.save(self._output_path)
-            _offline_parse(offline_path)
-            return
-        if self._msprof_enable:
-            return
-
-        # Stop data collection after all operators are executed.
-        _pynative_executor.sync()
-
-        Profiler._has_initialized = False
-        self._dynamic_status = self._profiler_manager.dynamic_status()
-        _environment_check()
-
-        self._cpu_profiler.stop()
-
-        cpu_op_file = glob.glob(os.path.join(self._output_path, 'cpu_op_type_info_*'))
-        if self._device_target and self._device_target != DeviceTarget.CPU.value and cpu_op_file:
-            self._is_heterogeneous = True
-        ProfilerInfo.set_analyse_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
-        if self._device_target and self._device_target == DeviceTarget.CPU.value:
-            self._cpu_analyse()
-
-        if self._device_target and self._device_target == DeviceTarget.GPU.value:
-            self._gpu_analyse()
-
-        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
-            self._ascend_analyse()
-        if self._profile_framework:
-            if self._device_target != DeviceTarget.CPU.value:
-                self._host_info_analyse()
-            else:
-                logger.warning("The parameter 'profile_framework' is not support for CPU, so there no host_info"
-                               " directory in the output path.")
-        logger.info("Profiling: all the data have been analyzed.")
-        ProfilerInfo.set_analyse_end_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
-        ProfilerInfo.save(self._output_path)
 
     def start(self):
         """
@@ -808,12 +808,83 @@ class Profiler:
             self._gpu_profiler.stop()
         elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
             self._ascend_profiler.stop()
-
+            self._ascend_profiler.finalize()
             self._stop_time = int(time.time() * 10000000)
         ProfilerInfo.set_profiling_stop_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
         self._init_profiler_info()
         ProfilerInfo.save(self._output_path)
         logger.info("Profiling: stop time: %d", self._stop_time)
+
+    def set_ascend_job_id(self, ascend_job_id):
+        """Set output_path for offline parsing performance data."""
+        if not ascend_job_id:
+            return
+        self._ascend_job_id = validate_and_normalize_path(ascend_job_id)
+        if not os.path.exists(self._ascend_job_id):
+            msg = f"Invalid ascend_job_id: {self._ascend_job_id}, Please pass the absolute path of the JOB dir"
+            logger.critical(msg)
+            raise ValueError(msg)
+        self._output_path, _ = os.path.split(self._ascend_job_id)
+
+    def _analyse(self, offline_path=None, model_iteration_dict=None):
+        """
+        Collect and analyze training performance data, support calls during and after training. The example shows above.
+
+        Args:
+            offline_path (Union[str, None], optional): The data path which need to be analysed with offline mode.
+                Offline mode isused in abnormal exit scenario. This parameter should be set to ``None``
+                for online mode. Default: ``None``.
+            model_iteration_dict: Dictionary with model id as the key and iteration id as the value, Default: ``None``.
+        """
+        self._model_iteration_dict = model_iteration_dict
+        self._init_profiler_info()
+        self._is_support_step_info_collect()
+        parallel_mode = get_auto_parallel_context("parallel_mode")
+        stage_num = get_auto_parallel_context("pipeline_stages")
+
+        ProfilerInfo.set_parallel_info(parallel_mode, stage_num)
+        ProfilerInfo.set_rank_size(self._rank_size)
+        ProfilerInfo.set_heterogeneous(self._is_heterogeneous)
+        if offline_path:
+            ProfilerInfo.set_analyse_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
+            self._ascend_graph_analyse(offline_path=offline_path)
+            ProfilerInfo.set_analyse_end_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
+            ProfilerInfo.save(self._output_path)
+            _offline_parse(offline_path)
+            return
+        if self._msprof_enable:
+            return
+
+        # Stop data collection after all operators are executed.
+        _pynative_executor.sync()
+
+        Profiler._has_initialized = False
+        self._dynamic_status = self._profiler_manager.dynamic_status()
+        _environment_check()
+
+        self._cpu_profiler.stop()
+
+        cpu_op_file = glob.glob(os.path.join(self._output_path, 'cpu_op_type_info_*'))
+        if self._device_target and self._device_target != DeviceTarget.CPU.value and cpu_op_file:
+            self._is_heterogeneous = True
+        ProfilerInfo.set_analyse_start_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
+        if self._device_target and self._device_target == DeviceTarget.CPU.value:
+            self._cpu_analyse()
+
+        if self._device_target and self._device_target == DeviceTarget.GPU.value:
+            self._gpu_analyse()
+
+        elif self._device_target and self._device_target == DeviceTarget.ASCEND.value:
+            self._ascend_analyse()
+        if self._profile_framework:
+            if self._device_target != DeviceTarget.CPU.value:
+                self._host_info_analyse()
+            else:
+                logger.warning("The parameter 'profile_framework' is not support for CPU, so there no host_info"
+                               " directory in the output path.")
+        logger.info("Profiling: all the data have been analyzed.")
+        ProfilerInfo.set_analyse_end_time(time.strftime("%Y-%m-%d %H:%M:%S", time.localtime()))
+        ProfilerInfo.save(self._output_path)
 
     def _profiler_init(self, kwargs):
         """Initialize variables when profiler is enabled by environment variables."""
@@ -962,7 +1033,7 @@ class Profiler:
     def _parse_parameter_for_ascend(self, kwargs):
         """Parse parameter in Profiler when the device target is Ascend."""
         ascend_job_id = kwargs.pop("ascend_job_id", "")
-        self._set_ascend_job_id(ascend_job_id)
+        self.set_ascend_job_id(ascend_job_id)
         self.start_profile = kwargs.pop("start_profile", True)
         if not isinstance(self.start_profile, bool):
             raise TypeError(f"For '{self.__class__.__name__}', the parameter start_profile must be bool, "
@@ -1010,17 +1081,6 @@ class Profiler:
             logger.warning(f"For '{self.__class__.__name__}', the parameter parallel_strategy must be bool, "
                            f"but got type {type(self._parallel_strategy)}, it will be set to True.")
             self._parallel_strategy = True
-
-    def _set_ascend_job_id(self, ascend_job_id):
-        """Set output_path for offline parsing performance data."""
-        if not ascend_job_id:
-            return
-        self._ascend_job_id = validate_and_normalize_path(ascend_job_id)
-        if not os.path.exists(self._ascend_job_id):
-            msg = f"Invalid ascend_job_id: {self._ascend_job_id}, Please pass the absolute path of the JOB dir"
-            logger.critical(msg)
-            raise ValueError(msg)
-        self._output_path, _ = os.path.split(self._ascend_job_id)
 
     def _ascend_analyse(self):
         """Collect and analyse ascend performance data."""
@@ -1346,13 +1406,14 @@ class Profiler:
 
     def _ascend_graph_analyse(self, offline_path=None):
         """Ascend graph mode analyse."""
-        self._ascend_profiler.finalize()
-
         job_id = self._get_profiling_job_id(offline_path)
         if not job_id:
             return
         logger.info("Profiling: job id is %s ", job_id)
-
+        if offline_path:
+            time_stamp = time.strftime("%Y%m%d%H%M%S", time.localtime(time.time()))
+            ascend_ms = f"rank-{self._rank_id}" if self._rank_id else f"{socket.gethostname()}--{os.getpid()}"
+            self._ascend_ms_path = os.path.join(self._output_path, f"{ascend_ms}_{time_stamp}_ascend_ms")
         self._check_output_path(output_path=self._output_path)
         source_path = os.path.join(self._output_path, job_id)
         self._minddata_analyse(source_path)
