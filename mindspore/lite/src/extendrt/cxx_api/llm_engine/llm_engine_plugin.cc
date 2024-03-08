@@ -62,6 +62,8 @@ class LLMEnginePlugin : public LLMEnginePluginBase {
   bool finalized_ = false;
   bool inited_ = false;
   std::map<uint64_t, LLMModelInfo> model_infos_;
+  int32_t num_total_blocks_ = 0;  // For PagedAttention
+  int32_t block_size_ = 0;        // For PagedAttention
 
   MSTensor ConvertGeTensorNoCopy(::ge::Tensor *ge_tensor_ptr);
   Status Run(const llm::LLMReq &req, const std::vector<::ge::Tensor> &ge_inputs, std::vector<::ge::Tensor> *ge_outputs,
@@ -76,6 +78,7 @@ class LLMEnginePlugin : public LLMEnginePluginBase {
                                    std::vector<llm::ClusterInfo> *llm_clusters);
   Status MSTensorToGeTensor(const std::vector<MSTensor> &inputs, std::vector<::ge::Tensor> *ge_inputs);
   Status OnGeStatus(ge::Status ge_status, const std::string &func_s, const std::string &phase);
+  void SetPagedAttentionOptions(std::map<std::string, std::string> *options);
 };
 
 LLMEnginePluginBase *CreateLLMEnginePlugin(LLMRole role, uint64_t cluster_id, const std::string &batch_mode) {
@@ -190,6 +193,54 @@ Status LLMEnginePlugin::OnGeStatus(ge::Status ge_status, const std::string &func
   return lite_status;
 }
 
+void LLMEnginePlugin::SetPagedAttentionOptions(std::map<std::string, std::string> *options_ptr) {
+  auto &options = *options_ptr;
+  auto it = options.find("llm.EnablePagedAttention");
+  if (it == options.end()) {
+    return;
+  }
+  auto option = lite::StringTolower(it->second);
+  if (option != "true" && option != "1") {
+    return;
+  }
+  if (model_infos_.size() != 1) {
+    MS_LOG(WARNING) << "PagedAttention is not supported when model count " << model_infos_.size() << " is not 1";
+    return;
+  }
+  auto &model_infos = model_infos_.begin()->second.model_infos;
+  if (model_infos.empty()) {
+    MS_LOG(WARNING) << "Model count is model paths is 0";
+    return;
+  }
+  if (model_infos[0].ref_input_shapes.empty()) {
+    MS_LOG(WARNING) << "Not found RefData input in model " << model_infos[0].name;
+    return;
+  }
+  auto kv_shape = model_infos[0].ref_input_shapes[0];
+  if (kv_shape.size() != kShape3dDims) {
+    MS_LOG(WARNING) << "KVCache shape " << kv_shape << " is not 3D likes [num_blocks, block_size, hidden_size]";
+    return;
+  }
+  it = options.find("llm.PagedAttentionBlocksNum");
+  if (it != options.end()) {
+    lite::ConvertStrToInt(it->second, &num_total_blocks_);
+    MS_LOG(INFO) << "Found llm.PagedAttentionBlocksNum in model config, value: " << it->second;
+  } else {
+    num_total_blocks_ = kv_shape[0];
+    options["llm.PagedAttentionBlocksNum"] = std::to_string(kv_shape[0]);
+    MS_LOG(INFO) << "Set model option llm.PagedAttentionBlocksNum to value: " << kv_shape[0];
+  }
+  it = options.find("llm.PagedAttentionBlockSize");
+  if (it != options.end()) {
+    lite::ConvertStrToInt(it->second, &block_size_);
+    MS_LOG(INFO) << "Found llm.PagedAttentionBlockSize in model config, value: " << it->second;
+  } else {
+    block_size_ = kv_shape[1];
+    options["llm.PagedAttentionBlockSize"] = std::to_string(kv_shape[1]);
+    MS_LOG(INFO) << "Set model option llm.PagedAttentionBlockSize to value: " << kv_shape[1];
+  }
+}
+
 Status LLMEnginePlugin::AddModel(const std::vector<LLMEngineModelInfo> &model_infos,
                                  const std::map<std::string, std::string> &options_i,
                                  const LLMEngineModelInfo &postprocess_model, uint64_t *model_id) {
@@ -288,6 +339,7 @@ Status LLMEnginePlugin::Init(const std::map<std::string, std::string> &options_i
   auto options = options_i;
   options["llm.Role"] = role_ == LLMRole::kLLMRolePrompt ? "Prompt" : "Decoder";
   options["llm.batch_mode"] = batch_mode_;
+  SetPagedAttentionOptions(&options);
   std::map<ge::AscendString, ge::AscendString> init_options;
   for (auto &option : options) {
     init_options[ge::AscendString(option.first.c_str())] = ge::AscendString(option.second.c_str());
@@ -382,6 +434,7 @@ void LLMEnginePlugin::TransLLMReq(const LLMReq &req, llm::LLMReq *llm_req_ptr) {
   llm_req.SetPromptClusterId(req.prompt_cluster_id);
   llm_req.SetDecoderClusterId(req.decoder_cluster_id);
   llm_req.SetPrefixId(req.prefix_id);
+  llm_req.SetSequenceLen(req.sequence_length);
 }
 
 void LLMEnginePlugin::TransLLMClusterInfos(const std::vector<LLMClusterInfo> &clusters,
@@ -603,8 +656,11 @@ LLMEngineStatus LLMEnginePlugin::FetchStatus() {
     return LLMEngineStatus();
   }
   LLMEngineStatus status;
-  // When llm_engine_->fetchLLMEngineStatus() is implemented, it will be replaced by return of fetchLLMEngineStatus.
-  status.empty_max_prompt_kv = 0;
+  auto llm_status = llm_engine_->FetchLLMEngineStatus();
+  status.empty_max_prompt_kv = llm_status.empty_max_prompt_kv;
+  status.num_free_blocks = llm_status.num_free_blocks;
+  status.num_total_blocks = num_total_blocks_;
+  status.block_size = block_size_;
   return status;
 }
 
