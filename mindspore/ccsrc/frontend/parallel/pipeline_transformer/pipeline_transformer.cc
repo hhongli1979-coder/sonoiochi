@@ -880,9 +880,6 @@ std::pair<ValueListPtr, TypePtr> GetShapeType(const AnfNodePtr &node, const Shap
   }
   MS_EXCEPTION_IF_NULL(type);
 
-  std::vector<ValuePtr> element;
-  (void)std::transform(shape.begin(), shape.end(), std::back_inserter(element),
-                       [](int elem) { return MakeValue(elem); });
   TensorTypePtr tensor_type;
   if (type->isa<mindspore::TensorType>()) {
     tensor_type = type->cast<mindspore::TensorTypePtr>();
@@ -1204,9 +1201,6 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
   std::vector<AnfNodePtr> all_nodes = DeepScopedGraphSearch(ret);
   std::reverse(all_nodes.begin(), all_nodes.end());
   auto stage_num = g_device_manager->stage_num();
-  if (is_train_ && (stage_num > micro_size_)) {
-    MS_LOG(EXCEPTION) << "MicroBatch size: " << micro_size_ << " can't less than stage num: " << stage_num;
-  }
   for (auto &node : all_nodes) {
     auto stage_info = node->user_data<NodeStageInfo>();
     if (!node->isa<CNode>() || stage_info == nullptr || stage_info->stage() == -1 ||

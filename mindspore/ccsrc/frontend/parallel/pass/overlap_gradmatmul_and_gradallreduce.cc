@@ -341,16 +341,15 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
       if (backward_graph == nullptr) {
         MS_LOG(WARNING)
           << "Failed to find backward cell reuse graph, skip pass 'overlap_gradmatmul_and_gradallreduce'.";
-        return;
+        continue;
       }
-      break;
+      if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved()) {
+        DoOverLap(manager, forward_graph, backward_graph);
+        continue;
+      }
+      DoOverLapWay2(manager, forward_graph, backward_graph);
     }
   }
-  if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved()) {
-    DoOverLap(manager, forward_graph, backward_graph);
-    return;
-  }
-  DoOverLapWay2(manager, forward_graph, backward_graph);
 }
 }  // namespace parallel
 }  // namespace mindspore
