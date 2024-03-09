@@ -22,7 +22,8 @@
 #include "utils/check_convert_utils.h"
 
 namespace mindspore::ops {
-TypePtr ClampFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr ClampTensorFuncImpl::InferType(const PrimitivePtr &primitive,
+                                       const std::vector<AbstractBasePtr> &input_args) const {
   auto input1_type = input_args[kInputIndex1]->GetType();
   auto input2_type = input_args[kInputIndex2]->GetType();
   MS_EXCEPTION_IF_NULL(input1_type);
@@ -35,7 +36,8 @@ TypePtr ClampFuncImpl::InferType(const PrimitivePtr &primitive, const std::vecto
   return input0_type->Clone();
 }
 
-bool ClampFuncImpl::IsBroadcastable(const std::vector<int64_t> &x_shape, const std::vector<int64_t> &y_shape) const {
+bool ClampTensorFuncImpl::IsBroadcastable(const std::vector<int64_t> &x_shape,
+                                          const std::vector<int64_t> &y_shape) const {
   if (x_shape == y_shape) {
     return true;
   }
@@ -64,8 +66,8 @@ bool ClampFuncImpl::IsBroadcastable(const std::vector<int64_t> &x_shape, const s
   return true;
 }
 
-BaseShapePtr ClampFuncImpl::InferShape(const PrimitivePtr &primitive,
-                                       const std::vector<AbstractBasePtr> &input_args) const {
+BaseShapePtr ClampTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
+                                             const std::vector<AbstractBasePtr> &input_args) const {
   auto input0_shape = input_args[kInputIndex0]->GetShape();
   MS_EXCEPTION_IF_NULL(input0_shape);
   auto input1_shape = input_args[kInputIndex1]->GetShape();

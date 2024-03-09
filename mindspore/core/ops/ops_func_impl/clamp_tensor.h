@@ -14,8 +14,8 @@
  * limitations under the License.
  */
 
-#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CLAMP_H_
-#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CLAMP_H_
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CLAMP_TENSOR_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CLAMP_TENSOR_H_
 
 #include <vector>
 #include "mindapi/base/macros.h"
@@ -23,7 +23,7 @@
 
 namespace mindspore {
 namespace ops {
-class MIND_API ClampFuncImpl : public OpFuncImpl {
+class MIND_API ClampTensorFuncImpl : public OpFuncImpl {
  public:
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
@@ -34,4 +34,4 @@ class MIND_API ClampFuncImpl : public OpFuncImpl {
 }  // namespace ops
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CLAMP_H_
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_CLAMP_TENSOR_H_
