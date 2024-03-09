@@ -26,6 +26,7 @@
 
 #include "frontend/parallel/auto_parallel/rec_core/rec_parse_graph.h"
 #include "frontend/parallel/auto_parallel/rec_core/rec_partition.h"
+#include "frontend/parallel/ops_info/flash_attention_score_info.h"
 #include "frontend/parallel/ops_info/operator_info.h"
 #include "frontend/parallel/parameter_manager.h"
 #include "frontend/parallel/step_parallel.h"
@@ -213,6 +214,56 @@ void GenerateStrategy(const std::shared_ptr<Graph> &graph, const std::vector<std
   } else {
     propagator.GenerateStrategyV1();
   }
+}
+
+Strategies PrepareFlashAttentionScore(const std::shared_ptr<OperatorInfo> &op, Dimensions basic_stra, bool dyn_shape_tmp_fix) {
+  std::shared_ptr<FlashAttentionScoreInfo> flashOp = std::static_pointer_cast<FlashAttentionScoreInfo>(op); 
+  auto input_layout = flashOp->InputLayout();
+  auto kv_split = flashOp->KvSplit();
+  Strategies strategies;
+
+  if (input_layout == "BSH") {
+    auto dp = basic_stra[0];
+    auto mp = basic_stra[2];
+    auto sp = basic_stra[1];
+    // !MQA
+    if (kv_split) {
+      strategies.push_back({dp, sp, mp});
+      strategies.push_back({dp, 1, mp});
+      strategies.push_back({dp, 1, mp});
+    } else {
+      strategies.push_back({dp, sp, mp});
+      strategies.push_back({dp, 1, 1});
+      strategies.push_back({dp, 1, 1});
+    }
+    strategies.push_back({dp, 1, sp, 1});
+  } else if (input_layout == "BNSD") {
+    auto dp = basic_stra[0];
+    auto mp = basic_stra[1];
+    auto sp = basic_stra[2];
+    // !MQA
+    if (kv_split) {
+      strategies.push_back({dp, mp, sp, 1});
+      strategies.push_back({dp, mp, 1, 1});
+      strategies.push_back({dp, mp, 1, 1});
+    } else {
+      strategies.push_back({dp, mp, sp, 1});
+      strategies.push_back({dp, 1, 1, 1});
+      strategies.push_back({dp, 1, 1, 1});
+    }
+    strategies.push_back({dp, 1, sp, 1});
+  } else {
+    Dimensions strategy;
+    for (size_t i = 0; i < basic_stra.size(); i++) {
+      strategy.push_back(1);
+    }
+    strategies.push_back(strategy);
+    strategies.push_back(strategy);
+    strategies.push_back(strategy);
+    strategies.push_back({1, 1, 1, 1});
+  }
+
+  return strategies;
 }
 
 Strategies PrepareFillV2(const std::shared_ptr<OperatorInfo> &op, Dimensions basic_stra, bool dyn_shape_tmp_fix) {
@@ -1565,7 +1616,8 @@ void InitializeStrategyMap() {
                                                                    {GATHERD, &PrepareDataParallel},
                                                                    {LAYER_NORM, &PrepareLayerNorm},
                                                                    {BATCH_MATMUL, &PreparePropagateBatchMatMul},
-                                                                   {DROPOUT_DO_MASK, &PrepareDropoutDoMask}};
+                                                                   {DROPOUT_DO_MASK, &PrepareDropoutDoMask},
+                                                                   {FLASH_ATTENTION_SCORE, &PrepareFlashAttentionScore}};
   }
 }
 
