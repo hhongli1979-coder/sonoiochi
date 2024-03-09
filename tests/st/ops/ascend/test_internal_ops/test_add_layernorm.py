@@ -13,12 +13,14 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
+import pytest
+
 import mindspore as ms
 from mindspore import nn
 from mindspore import Tensor
 from mindspore.ops import operations as P
-import os
 
 
 class Add_LayerNorm(nn.Cell):
@@ -35,8 +37,10 @@ class Add_LayerNorm(nn.Cell):
 
 
 def _layer_norm_np(begin_norm_axis, begin_params_axis, x, gamma, beta):
-    begin_norm_axis = begin_norm_axis if begin_norm_axis >= 0 else begin_norm_axis + len(x.shape)
-    begin_params_axis = begin_params_axis if begin_params_axis >= 0 else begin_params_axis + len(x.shape)
+    begin_norm_axis = begin_norm_axis if begin_norm_axis >= 0 else begin_norm_axis + \
+        len(x.shape)
+    begin_params_axis = begin_params_axis if begin_params_axis >= 0 else begin_params_axis + \
+        len(x.shape)
 
     axis = [i for i in range(begin_norm_axis, len(x.shape))]
     mean = np.mean(x, axis=tuple(axis), keepdims=True)
@@ -50,6 +54,7 @@ def _layer_norm_np(begin_norm_axis, begin_params_axis, x, gamma, beta):
 
 def _test_add_layernorm_fusion(shape, dtype, internal_kernel, is_dynamic=False):
     np.random.seed(0)
+    os.environ["GRAPH_OP_RUN"] = "1"
     os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on" if internal_kernel else "off"
     np_dtype_map = {"float16": np.float16,
                     "bfloat16": np.float32,
@@ -57,10 +62,8 @@ def _test_add_layernorm_fusion(shape, dtype, internal_kernel, is_dynamic=False):
     ms_dtype_map = {"float16": ms.float16,
                     "bfloat16": ms.bfloat16,
                     "float32": ms.float32}
-    suffix = "internal" if internal_kernel else "aclnn"
-    ms.context.set_context(mode=0,
-                           device_target="Ascend",
-                           save_graphs=3, save_graphs_path="./graphs_" + suffix, enable_graph_kernel=False)
+    ms.context.set_context(mode=0, device_target="Ascend",
+                           enable_graph_kernel=False)
     np_dtype = np_dtype_map[dtype]
     tensor_dtype = ms_dtype_map[dtype]
 
@@ -77,10 +80,14 @@ def _test_add_layernorm_fusion(shape, dtype, internal_kernel, is_dynamic=False):
     output = net(Tensor(input_x, dtype=tensor_dtype), Tensor(input_y, dtype=tensor_dtype),
                  Tensor(gamma, dtype=tensor_dtype), Tensor(beta, dtype=tensor_dtype))
     os.unsetenv("MS_ENABLE_INTERNAL_KERNELS")
+    os.unsetenv("GRAPH_OP_RUN")
 
     return output[0].asnumpy(), output[1].asnumpy()
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_add_layernorm_f16():
     """
     Feature: test add_layernorm fusion in graph mode
@@ -95,6 +102,9 @@ def test_add_layernorm_f16():
     assert np.amax(np.abs(result_internal[1] - result_aclnn[1])) < 5e-3
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_add_layernorm_f16_dyn():
     """
     Feature: test add_layernorm fusion in graph mode with dynamic shape

@@ -13,12 +13,12 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
+import pytest
+
 import mindspore
-import mindspore.context as context
-import mindspore.nn as nn
-import mindspore.ops as ops
-from mindspore import Tensor
+from mindspore import context, nn, ops, Tensor
 
 
 class ConcatNet(nn.Cell):
@@ -31,6 +31,9 @@ class ConcatNet(nn.Cell):
 
 
 def concat_net(input_shapes, axis, dtype, is_dyn):
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     inputs = [np.random.randn(*shape).astype(dtype) for shape in input_shapes]
 
@@ -47,33 +50,79 @@ def concat_net(input_shapes, axis, dtype, is_dyn):
     expected = np.concatenate(inputs, axis)
     np.testing.assert_allclose(output.asnumpy(), expected, 0, 0)
 
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
 
-def test_concat(is_dyn=False):
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('is_dyn', [True, False])
+def test_concat_2d(is_dyn):
     """
     Feature: test concat operator in graph mode
-    Description: test concat.
+    Description: test concat with 2d input
     Expectation: the result is correct
     """
     concat_net([(2, 128), (3, 128)], 0, np.float16, is_dyn)
     concat_net([(2, 128), (2, 256)], 1, np.float16, is_dyn)
     concat_net([(2, 128), (2, 256)], -1, np.float16, is_dyn)
     concat_net([(111, 222), (1111, 222)], 0, np.float16, is_dyn)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('is_dyn', [True, False])
+def test_concat_3d(is_dyn):
+    """
+    Feature: test concat operator in graph mode
+    Description: test concat with 3d input
+    Expectation: the result is correct
+    """
     concat_net([(3, 4, 2), (3, 4, 2)], 0, np.float16, is_dyn)
     concat_net([(3, 4, 2), (3, 4, 2)], 1, np.float16, is_dyn)
     concat_net([(3, 4, 2), (3, 4, 2)], 2, np.float16, is_dyn)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('is_dyn', [True, False])
+def test_concat_4d(is_dyn):
+    """
+    Feature: test concat operator in graph mode
+    Description: test concat with 4d input
+    Expectation: the result is correct
+    """
     concat_net([(3, 4, 2, 200), (3, 4, 2, 200)], 0, np.float16, is_dyn)
     concat_net([(3, 4, 2, 200), (3, 4, 2, 200)], 1, np.float16, is_dyn)
     concat_net([(3, 4, 2, 200), (3, 4, 2, 200)], 2, np.float16, is_dyn)
     concat_net([(3, 4, 2, 200), (3, 4, 2, 200)], 3, np.float16, is_dyn)
-    concat_net([(2, 2, 2, 32, 2), (2, 2, 2, 32, 2)], -1, np.float16, is_dyn)
-    concat_net([(2, 2, 2, 2, 32, 2), (2, 2, 2, 2, 32, 2)], -1, np.float16, is_dyn)
-    print("run concat success")
 
 
-def test_concat_dyn():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('is_dyn', [True, False])
+def test_concat_5d(is_dyn):
     """
-    Feature: test dynamic concat operator in graph mode
-    Description: test concat.
+    Feature: test concat operator in graph mode
+    Description: test concat with 5d input
     Expectation: the result is correct
     """
-    test_concat(True)
+    concat_net([(2, 2, 2, 32, 2), (2, 2, 2, 32, 2)], -1, np.float16, is_dyn)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('is_dyn', [True, False])
+def test_concat_6d(is_dyn):
+    """
+    Feature: test concat operator in graph mode
+    Description: test concat with 6d input
+    Expectation: the result is correct
+    """
+    concat_net([(2, 2, 2, 2, 32, 2), (2, 2, 2, 2, 32, 2)], -
+               1, np.float16, is_dyn)
