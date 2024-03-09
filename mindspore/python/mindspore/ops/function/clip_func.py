@@ -296,7 +296,15 @@ def clamp(input, min=None, max=None):
 
     if isinstance(min, Tensor) and isinstance(max, Tensor):
         return ClampTensor(input, min, max)
+    elif isinstance(min, Tensor) and (max is None):
+        return ClampTensor(input, min, max)
+    elif isinstance(max, Tensor) and (min is None):
+        return ClampTensor(input, min, max)
     elif isinstance(min, numbers.Number) and isinstance(max, numbers.Number):
+        return ClampScalar(input, min, max)
+    elif isinstance(min, numbers.Number) and (max is None):
+        return ClampScalar(input, min, max)
+    elif isinstance(max, numbers.Number) and (min is None):
         return ClampScalar(input, min, max)
     else:
         raise TypeError("For 'clamp', the type of argument 'min' and 'max' must be same")
