@@ -1,15 +1,13 @@
 #operator clamp
-clamp:
+clampTensor:
     args:
         input:
             dtype: tensor
         min:
             dtype: tensor
-            type_cast: number
             default: None
         max:
             dtype: tensor
-            type_cast: number
             default: None
     returns:
         output:

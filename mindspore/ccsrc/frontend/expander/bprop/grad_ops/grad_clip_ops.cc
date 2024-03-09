@@ -57,7 +57,7 @@ REG_BPROP_BUILDER("ClipByNorm").SetBody(BODYFUNC(ib) {
   return {x_dout, clip_norm_dout};
 });
 
-REG_BPROP_BUILDER("Clamp").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("ClampTensor").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto min = ib->GetInput(kIndex1);
   auto max = ib->GetInput(kIndex2);
@@ -72,6 +72,41 @@ REG_BPROP_BUILDER("Clamp").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
     }
   }
   if (!max_type_none) {
+    if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
+      max = ib->Cast(max, ib->GetDtype(x)->type_id());
+    }
+  }
+
+  // auto zero = ib->ZerosLike(x);
+  if (!min_type_none && !max_type_none) {
+    auto is_in_Interval = ib->LogicalAnd(ib->GreaterEqual(x, min), ib->LessEqual(x, max));
+    return {ib->Select(is_in_Interval, dout, zero), ib->OutZeros(min), ib->OutZeros(max)};
+  } else if (!min_type_none) {
+    return {ib->Select(ib->GreaterEqual(x, min), dout, zero), ib->OutZeros(min), ib->OutZeros(max)};
+  } else if (!max_type_none) {
+    return {ib->Select(ib->LessEqual(x, max), dout, zero), ib->OutZeros(min), ib->OutZeros(max)};
+  } else {
+    return {dout, ib->OutZeros(min), ib->OutZeros(max)};
+  }
+});
+
+REG_BPROP_BUILDER("ClampScalar").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto min = ib->GetInput(kIndex1);
+  auto max = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto zero = ib->Fill(static_cast<int64_t>(0), ib->Shape(x), ib->GetDtype(x)->type_id());
+  auto min_type_none = ib->GetDtype(min)->isa<TypeNone>();
+  auto max_type_none = ib->GetDtype(max)->isa<TypeNone>();
+
+  if (!min_type_none) {
+    min = ib->ScalarToTensor(min);
+    if (ib->GetDtype(x)->type_id() != ib->GetDtype(min)->type_id()) {
+      min = ib->Cast(min, ib->GetDtype(x)->type_id());
+    }
+  }
+  if (!max_type_none) {
+    max = ib->ScalarToTensor(max);
     if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
       max = ib->Cast(max, ib->GetDtype(x)->type_id());
     }

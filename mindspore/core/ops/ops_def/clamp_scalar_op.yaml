@@ -1,0 +1,16 @@
+#operator clamp
+clampScalar:
+    args:
+        input:
+            dtype: tensor
+        min:
+            dtype: number
+            default: None
+        max:
+            dtype: number
+            default: None
+    returns:
+        output:
+            dtype: tensor
+    dispatch:
+        enable: True
