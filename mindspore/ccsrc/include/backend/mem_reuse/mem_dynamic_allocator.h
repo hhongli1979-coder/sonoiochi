@@ -17,19 +17,23 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_DYNAMIC_ALLOCATOR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_DYNAMIC_ALLOCATOR_H_
 
-#include <memory>
-#include <map>
-#include <set>
-#include <vector>
 #include <algorithm>
-#include <utility>
-#include <thread>
+#include <list>
+#include <map>
+#include <memory>
 #include <mutex>
+#include <set>
+#include <thread>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 #include <string>
 #include <tuple>
+
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 #include "include/common/utils/stream_util.h"
+#include "ir/device_event.h"
 #ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
 #endif
@@ -115,6 +119,13 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // Set mem pool block size
   virtual void SetMemPoolBlockSize(size_t available_device_mem_size);
   virtual size_t GetMaxUsedMemSize() const { return 0; }
+
+  // Element in vector : user_stream_id, memory_stream_id, address
+  bool RecordEvent(uint32_t task_id_on_stream,
+                   std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> stream_pair_addresses,
+                   DeviceEventPtr &event);
+  bool ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id);
+  bool WaitEvents();
 #ifdef WITH_BACKEND
 
  protected:
@@ -196,6 +207,18 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t config_unit_size_{kDynamicMemAllocUnitSize};
   // Flag for eager free routine. This flag set to false when initializing, and set to true when triggering oom.
   bool is_trigger_eager_free_{false};
+
+  struct stream_pair_hasher {
+    template <class L, class R>
+    std::size_t operator()(const std::pair<L, R> &param) const {
+      auto h1 = std::hash<L>{}(param.first);
+      auto h2 = std::hash<R>{}(param.second);
+      return h1 ^ h2;
+    }
+  };
+  // key : <user_stream_id, memory_stream_id>
+  std::unordered_map<std::pair<uint32_t, uint32_t>, std::vector<DynamicMemBufPtr>, stream_pair_hasher>
+    stream_pair_addresses_;
 };
 
 // Recording information for debugging the memory allocator.
@@ -236,6 +259,43 @@ struct DynamicMemBuf {
         size_(size),
         allocator_name_(allocator_name),
         allocator_type_{allocator_type} {}
+
+  bool RecordEvent(uint32_t user_stream_id, int64_t task_id_on_stream, DeviceEventPtr &event) {
+    auto &sorted_list = stream_task_id_on_stream_events_[user_stream_id];
+    auto last_element = sorted_list.back();
+    bool is_not_need_query = free_task_id_on_stream_[user_stream_id] > last_element.first;
+    sorted_list.emplace_back(std::make_pair(task_id_on_stream, event));
+    if (free_task_id_on_stream_[user_stream_id] <= last_element.first && is_not_need_query) {
+      need_query_count_++;
+    }
+    return true;
+  }
+
+  bool ReleaseEvents(uint32_t user_stream_id, uint32_t task_id_on_stream) {
+    auto &sorted_list = stream_task_id_on_stream_events_[user_stream_id];
+    bool is_need_query = free_task_id_on_stream_[user_stream_id] < sorted_list.back().first;
+    free_task_id_on_stream_[user_stream_id] = task_id_on_stream;
+    if (free_task_id_on_stream_[user_stream_id] > sorted_list.back().first && is_need_query) {
+      need_query_count_--;
+    }
+    return true;
+  }
+
+  bool CanRelease() { return need_query_count_ == 0; }
+
+  bool WaitEvents() {
+    for (auto &[user_stream_id, sorted_list] : stream_task_id_on_stream_events_) {
+      int free_task_id_on_stream = free_task_id_on_stream_[user_stream_id];
+      for (auto &[task_id_on_stream, event] : sorted_list) {
+        if (task_id_on_stream <= free_task_id_on_stream) {
+          continue;
+        }
+        event->WaitEvent();
+      }
+    }
+    return true;
+  }
+
   DeviceMemPtr device_addr_;
   DynamicMemBufStatus status_;
   size_t size_;
@@ -243,6 +303,10 @@ struct DynamicMemBuf {
   // Debug info.
   std::string allocator_name_;
   AllocatorType allocator_type_{AllocatorType::kOther};
+
+  std::unordered_map<uint32_t, int64_t> free_task_id_on_stream_;
+  int need_query_count_{0};
+  std::unordered_map<uint32_t, std::list<std::pair<int64_t, DeviceEventPtr>>> stream_task_id_on_stream_events_;
 };
 
 class DynamicMemBlock {

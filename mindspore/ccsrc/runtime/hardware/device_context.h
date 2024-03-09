@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include <mutex>
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
@@ -138,10 +139,55 @@ class DeviceContext {
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 
+template <typename T>
+struct AtomicWrapper {
+  AtomicWrapper() : value_(0L) {}
+  AtomicWrapper(const std::atomic<T> &value) : value_(value.load()) {}
+  AtomicWrapper(const AtomicWrapper &other) : value_(other.value_.load()) {}
+  AtomicWrapper &operator=(const AtomicWrapper &other) { value_.store(other.value_.load()); }
+
+  std::atomic<T> value_;
+};
+
+class TaskIdOnStreamManager {
+ public:
+  TaskIdOnStreamManager() = default;
+
+  int64_t Query(uint32_t user_stream_id, uint32_t memory_stream_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return status_[user_stream_id][memory_stream_id];
+  }
+
+  bool Update(uint32_t user_stream_id, uint32_t memory_stream_id, int64_t task_id_on_stream) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (Query(user_stream_id, memory_stream_id) < task_id_on_stream) {
+      status_[user_stream_id][memory_stream_id] = task_id_on_stream;
+    }
+    return true;
+  }
+
+  int64_t Launch(uint32_t stream_id) { return ++generator_[stream_id].value_; }
+
+  void Initialize(uint32_t stream_size) {
+    generator_.resize(stream_size);
+    status_.resize(stream_size);
+    for (auto &vec : status_) {
+      vec.resize(stream_size);
+    }
+  }
+
+ private:
+  std::vector<AtomicWrapper<int64_t>> generator_;
+  std::mutex mutex_;
+  std::vector<std::vector<int64_t>> status_;
+};
+using TaskIdOnStreamManagerPtr = std::shared_ptr<TaskIdOnStreamManager>;
+
 class BACKEND_EXPORT DeviceResManager {
  public:
   DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {
     offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
+    task_id_on_stream_manager_ = std::make_shared<TaskIdOnStreamManager>();
   }
   virtual ~DeviceResManager() = default;
 
@@ -162,6 +208,32 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void FreeMemory(void *ptr) const = 0;
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                const std::vector<size_t> &keep_addr_sizes) const = 0;
+
+  // TODO: task_id_on_stream_manager_ need initlialize.
+  inline bool Update(uint32_t user_stream_id, uint32_t memory_stream_id, int64_t task_id_on_stream) {
+    return task_id_on_stream_manager_->Update(user_stream_id, memory_stream_id, task_id_on_stream);
+  }
+  inline int64_t Query(uint32_t user_stream_id, uint32_t memory_stream_id) {
+    return task_id_on_stream_manager_->Query(user_stream_id, memory_stream_id);
+  }
+  inline int64_t Launch(uint32_t stream_id) { return task_id_on_stream_manager_->Launch(stream_id); }
+
+  virtual void DispatchRecordWaitEvent(uint32_t memory_stream_id, uint32_t user_stream_id) {
+    // method need dispatch events pair
+  }
+  // Element in vector : user_stream_id, memory_stream_id, address
+  virtual bool RecordEvent(int64_t task_id_on_stream,
+                           std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> &user_memory_stream_addresses,
+                           DeviceEventPtr &event) {
+    if (event == nullptr) {
+      MS_LOG(WARNING) << "Parameter event is nullptr, create event.";
+      event = CreateEventWithFlag(false, true);
+    }
+    return mem_manager_->RecordEvent(task_id_on_stream, user_memory_stream_addresses, event);
+  }
+  virtual bool ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+    return mem_manager_->ReleaseEvents(task_id_on_stream, user_stream_id, memory_stream_id);
+  }
 
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -284,6 +356,8 @@ class BACKEND_EXPORT DeviceResManager {
   DeviceEventPtrList device_events_{};
 
   std::shared_ptr<MemoryManager> mem_manager_{nullptr};
+
+  TaskIdOnStreamManagerPtr task_id_on_stream_manager_{nullptr};
 
  private:
   template <class... Args>

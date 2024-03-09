@@ -906,6 +906,43 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
   MS_LOG(WARNING) << "Finish dump dynamic memory pool debug info.";
 }
 
+// Element in vector : user_stream_id, memory_stream_id, address
+bool DynamicMemPoolBestFit::RecordEvent(uint32_t task_id_on_stream,
+                                        std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> stream_pair_addresses,
+                                        DeviceEventPtr &event) {
+  for (auto &[user_stream_id, memory_stream_id, address] : stream_pair_addresses) {
+    // [mem_block, iter, mem_mng]
+    auto &&mem_buf_tuple = FindByStrictAddr(address);
+    auto mem_buf = (std::get<1>(mem_buf_tuple))->second;
+    mem_buf->RecordEvent(user_stream_id, task_id_on_stream, event);
+    (void)stream_pair_addresses_[std::make_pair(user_stream_id, memory_stream_id)].emplace_back(mem_buf);
+  }
+  return true;
+}
+
+bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id,
+                                          uint32_t memory_stream_id) {
+  auto addresses = stream_pair_addresses_[std::make_pair(user_stream_id, memory_stream_id)];
+  for (auto address : addresses) {
+    address->ReleaseEvents(user_stream_id, task_id_on_stream);
+  }
+  return true;
+}
+
+bool DynamicMemPoolBestFit::WaitEvents() {
+  std::set<DynamicMemBufPtr> wait_addresses;
+  for (auto &stream_pair_addresses : stream_pair_addresses_) {
+    for (auto address : stream_pair_addresses.second) {
+      wait_addresses.insert(address);
+    }
+  }
+  for (auto address : wait_addresses) {
+    address->WaitEvents();
+  }
+  stream_pair_addresses_.clear();
+  return true;
+}
+
 // The statistics information.
 size_t DynamicMemPoolBestFit::TotalMemStatistics() const {
   return common_mem_->mps_.total_mem_size_ + persistent_mem_->mps_.total_mem_size_;

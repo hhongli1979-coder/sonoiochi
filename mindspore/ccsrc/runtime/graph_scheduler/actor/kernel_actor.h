@@ -187,6 +187,8 @@ class KernelActor : public DebugAwareActor {
   // memory_free_list_.
   std::vector<DeviceTensor *> external_reference_tensors_;
 
+  std::shared_ptr<int64_t> task_id_on_stream_;
+
  private:
   friend class GraphScheduler;
   friend class ControlNodeScheduler;
