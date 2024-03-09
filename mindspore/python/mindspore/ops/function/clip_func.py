@@ -27,7 +27,7 @@ from mindspore.common.api import jit
 from mindspore.ops.primitive import _primexpr
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore import _checkparam as Validator
-from mindspore.ops.auto_generate import ClampTensor, ClampScalar
+from mindspore.ops.auto_generate import clamp_tensor, clamp_scalar
 
 __all__ = [
     'clip_by_value',
@@ -295,17 +295,17 @@ def clamp(input, min=None, max=None):
         raise TypeError("For 'clamp', the type of argument 'x' must be Tensor")
 
     if isinstance(min, Tensor) and isinstance(max, Tensor):
-        return ClampTensor(input, min, max)
+        return clamp_tensor(input, min, max)
     elif isinstance(min, Tensor) and (max is None):
-        return ClampTensor(input, min, max)
+        return clamp_tensor(input, min, max)
     elif isinstance(max, Tensor) and (min is None):
-        return ClampTensor(input, min, max)
+        return clamp_tensor(input, min, max)
     elif isinstance(min, numbers.Number) and isinstance(max, numbers.Number):
-        return ClampScalar(input, min, max)
+        return clamp_scalar(input, min, max)
     elif isinstance(min, numbers.Number) and (max is None):
-        return ClampScalar(input, min, max)
+        return clamp_scalar(input, min, max)
     elif isinstance(max, numbers.Number) and (min is None):
-        return ClampScalar(input, min, max)
+        return clamp_scalar(input, min, max)
     else:
         raise TypeError("For 'clamp', the type of argument 'min' and 'max' must be same")
 
