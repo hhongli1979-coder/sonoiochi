@@ -16,6 +16,7 @@
 
 #include "plugin/device/gpu/hal/device/gpu_event.h"
 #include "plugin/device/gpu/hal/device/gpu_common.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 
 namespace mindspore::device::gpu {
 GpuEvent::GpuEvent() {
@@ -51,6 +52,16 @@ void GpuEvent::WaitEvent() {
   need_wait_ = false;
 }
 
+bool GpuEvent::WaitEvent(uint32_t stream_id) {
+  MS_LOG(DEBUG) << "Gpu wait event on stream id : " << stream_id << ".";
+  MS_EXCEPTION_IF_NULL(event_);
+  wait_stream_ = GPUDeviceManager.GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(wait_stream_);
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaStreamWaitEvent(wait_stream_, event_, 0), "cudaStreamWaitEvent failed");
+  need_wait_ = false;
+  return true;
+}
+
 void GpuEvent::WaitEventWithoutReset() {
   // No reset api in cuda, so WaitEventWithoutReset is same with WaitEvent
   WaitEvent();
@@ -61,6 +72,19 @@ void GpuEvent::RecordEvent() {
   MS_EXCEPTION_IF_NULL(record_stream_);
   CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaEventRecord(event_, record_stream_), "cudaEventRecord failed");
   need_wait_ = true;
+}
+
+void GpuEvent::RecordEvent(uint32_t stream_id) {
+  MS_LOG(DEBUG) << "Gpu record event on stream id : " << stream_id << ".";
+  MS_EXCEPTION_IF_NULL(event_);
+  record_stream_ = GPUDeviceManager.GetInstance().GetStream(stream_id);
+  MS_EXCEPTION_IF_NULL(record_stream_);
+  CHECK_CUDA_RET_WITH_EXCEPT_NOTRACE(cudaEventRecord(event_, record_stream_), "cudaEventRecord failed");
+  need_wait_ = true;
+}
+
+void GpuEvent::ResetEvent() {
+  // Do nothing now.
 }
 
 void GpuEvent::SyncEvent() {

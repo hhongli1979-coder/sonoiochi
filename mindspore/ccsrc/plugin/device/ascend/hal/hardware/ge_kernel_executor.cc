@@ -796,7 +796,9 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  DoStreamAssign(kernel_graph);
+  if (common::GetEnv("ms_enable_single_stream") != "1") {
+    DoStreamAssign(kernel_graph);
+  }
   // somas
   MS_LOG(DEBUG) << "Status record: start do somas.";
   if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {

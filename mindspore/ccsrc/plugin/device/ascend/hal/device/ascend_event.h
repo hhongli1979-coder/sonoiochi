@@ -30,8 +30,11 @@ class AscendEvent : public DeviceEvent {
   ~AscendEvent() override;
 
   void WaitEvent() override;
+  bool WaitEvent(uint32_t stream_id) override;
   void WaitEventWithoutReset() override;
   void RecordEvent() override;
+  void RecordEvent(uint32_t stream_id) override;
+  void ResetEvent() override;
   bool NeedWait() override;
   void SyncEvent() override;
   bool QueryEvent() override;
@@ -46,6 +49,7 @@ class AscendEvent : public DeviceEvent {
   aclrtStream record_stream_{nullptr};
   bool need_wait_{false};
   bool event_destroyed_{false};
+  uint32_t flag_;
 };
 
 class AscendTimeEvent : public AscendEvent {

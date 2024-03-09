@@ -37,6 +37,7 @@
 #include "ops/sparse_tensor_ops.h"
 #include "ops/nn_ops.h"
 #include "runtime/device/device_address_utils.h"
+#include "runtime/device/stream_manager.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -913,6 +914,10 @@ void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
+  for (const auto &graph_id_to_context : graph_id_to_device_context_) {
+    auto device_context = graph_id_to_context.second;
+    device::StreamManager::GetInstance()->Initialize(device_context);
+  }
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
     return;
