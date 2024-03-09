@@ -15,7 +15,9 @@
  */
 
 #include "include/backend/mem_reuse/mem_dynamic_allocator.h"
+
 #include "include/backend/mem_reuse/mem_tracker.h"
+
 #include <algorithm>
 #include <numeric>
 #include <ostream>
@@ -535,7 +537,7 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
   return nullptr;
 }
 
-void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
+void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr, bool from_free_tensor_mem) {
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
