@@ -481,7 +481,11 @@ template <>
 inline ScalarPtr ConvertKernelTensor<ScalarPtr>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   auto value_ptr = tensor->GetValueTrack();
-  if (!value_ptr || !value_ptr->isa<Scalar>()) {
+  // in None condition
+  if (value_ptr == nullptr) {
+    return nullptr;
+  }
+  if (!value_ptr->isa<Scalar>()) {
     MS_LOG(EXCEPTION) << "Current tensor's must be a scalar, please check!";
   }
   auto scalar_ptr = value_ptr->cast<ScalarPtr>();
