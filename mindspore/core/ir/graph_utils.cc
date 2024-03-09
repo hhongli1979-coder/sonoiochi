@@ -31,6 +31,17 @@
 #include "include/common/utils/utils.h"
 
 namespace mindspore {
+std::string AnfNodeInfoYYf(const AnfNodePtr &anf_node) {
+  std::string unique_id;
+  if (anf_node->isa<CNode>() && anf_node->cast<CNodePtr>()->HasPrimalAttr("unique_id")) {
+    unique_id = GetValue<std::string>(anf_node->cast<CNodePtr>()->GetPrimalAttr("unique_id"));
+  }
+  if (anf_node->isa<CNode>() && anf_node->cast<CNodePtr>()->HasPrimalAttr("forward_unique_id")) {
+    unique_id = GetValue<std::string>(anf_node->cast<CNodePtr>()->GetPrimalAttr("forward_unique_id"));
+  }
+  return unique_id;
+}
+
 // Dump the circle from the strike node `next`.
 static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const AnfNodePtr &next, SeenNum seen) {
   size_t pos = 0;
@@ -38,7 +49,7 @@ static size_t DumpSortingCircleList(const std::deque<AnfNodePtr> &todo, const An
   for (; circle_node_it != todo.end(); circle_node_it++) {
     auto circle_node = *circle_node_it;
     if (circle_node->seen_ == seen) {
-      MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString();
+      MS_LOG(ERROR) << "#" << pos << ": " << circle_node->DebugString() << ", id:" << AnfNodeInfoYYf(circle_node);
       pos++;
     }
   }
