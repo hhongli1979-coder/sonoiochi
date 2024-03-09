@@ -320,6 +320,8 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsNoOuputNode(const AnfNodePtr &node);
   static ValuePtr ValueToScalar(const ValuePtr &value, TypeId type_id);
   static std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref);
+  static abstract::AbstractBasePtr TransformValueSimpleInfoToAbstract(size_t size, const ShapeArray &shape_vector,
+                                                                      const TypePtrList &dtype_vector);
 };
 
 inline AnfNodePtr CreateShapeVectorNode(const ShapeVector &value) {
