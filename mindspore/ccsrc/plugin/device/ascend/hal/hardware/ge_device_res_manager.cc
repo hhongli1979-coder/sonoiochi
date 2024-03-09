@@ -319,7 +319,7 @@ bool GeDeviceResManager::QueryStream(size_t stream_id) const {
   return AscendStreamMng::GetInstance().QueryStream(stream_id);
 }
 
-bool GeDeviceResManager::SyncStream(size_t stream_id) const {
+bool GeDeviceResManager::DoSyncStream(size_t stream_id) const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
     return false;
@@ -327,7 +327,7 @@ bool GeDeviceResManager::SyncStream(size_t stream_id) const {
   return AscendStreamMng::GetInstance().SyncStream(stream_id);
 }
 
-bool GeDeviceResManager::SyncAllStreams() const {
+bool GeDeviceResManager::DoSyncAllStreams() const {
   if (runtime_instance_ == nullptr) {
     return true;
   }
@@ -335,7 +335,7 @@ bool GeDeviceResManager::SyncAllStreams() const {
   return AscendStreamMng::GetInstance().SyncAllStreams();
 }
 
-bool GeDeviceResManager::SyncNotDefaultStreams() const {
+bool GeDeviceResManager::DoSyncNotDefaultStreams() const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
     return false;
@@ -353,6 +353,9 @@ size_t GeDeviceResManager::DefaultStream() const {
 
 DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
   auto flag = enable_timing ? ACL_EVENT_TIME_LINE : ACL_EVENT_DEFAULT;
+  if (blocking) {
+    flag |= ACL_EVENT_SYNC;
+  }
   auto event = std::make_shared<AscendEvent>(flag);
   MS_EXCEPTION_IF_NULL(event);
   device_events_.push_back(event);

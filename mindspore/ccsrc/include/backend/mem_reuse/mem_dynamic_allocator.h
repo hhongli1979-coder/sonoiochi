@@ -17,22 +17,24 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_DYNAMIC_ALLOCATOR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_DYNAMIC_ALLOCATOR_H_
 
-#include <memory>
-#include <map>
-#include <set>
-#include <vector>
 #include <algorithm>
-#include <utility>
-#include <thread>
+#include <list>
+#include <map>
+#include <memory>
 #include <mutex>
+#include <set>
+#include <thread>
+#include <unordered_map>
+#include <utility>
+#include <vector>
 #include <string>
 #include <tuple>
+
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 #include "include/common/utils/stream_util.h"
-#ifdef __APPLE__
+#include "ir/device_event.h"
 #include "mindrt/include/async/spinlock.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -116,6 +118,14 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // Set mem pool block size
   virtual void SetMemPoolBlockSize(size_t available_device_mem_size);
   virtual size_t GetMaxUsedMemSize() const { return 0; }
+
+  // Element in vector : user_stream_id, memory_stream_id, address
+  bool RecordEvent(uint32_t task_id_on_stream,
+                   std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> stream_pair_addresses,
+                   DeviceEventPtr &event);
+  bool ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id);
+  bool ReleaseEvents(int64_t task_id_on_stream, uint32_t memory_stream_id);
+  bool WaitEvents();
 #ifdef WITH_BACKEND
 
  protected:
@@ -201,6 +211,18 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   DeviceMemPtr max_addr_ = nullptr;
   // Min addr
   DeviceMemPtr min_addr_ = nullptr;
+
+  struct stream_pair_hasher {
+    template <class L, class R>
+    std::size_t operator()(const std::pair<L, R> &param) const {
+      auto h1 = std::hash<L>{}(param.first);
+      auto h2 = std::hash<R>{}(param.second);
+      return h1 ^ h2;
+    }
+  };
+  // key : <user_stream_id, memory_stream_id>
+  std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<DynamicMemBufPtr>, stream_pair_hasher>
+    stream_pair_addresses_;
 };
 
 // Recording information for debugging the memory allocator.
@@ -231,6 +253,21 @@ class DynamicMemAllocatorDebugInfo {
   static thread_local AllocatorDebugInfo debug_info_;
 };
 
+struct TaskIdOnStreamEvent {
+  int64_t LargeTaskIdOnStream() { return !value_.empty() ? value_.begin()->first : 0L; }
+  int64_t SmallTaskIdOnStream() { return !value_.empty() ? value_.rbegin()->first : 0L; }
+
+  void Insert(int64_t id, DeviceEventPtr &event) { (void)value_.emplace(id, event); }
+
+  void RemoveLess(int64_t id) {
+    auto &&iter = value_.lower_bound(id);
+    value_.erase(iter, value_.end());
+  }
+
+  // TODO: map may be slow.
+  std::map<int64_t, DeviceEventPtr, std::greater<int64_t>> value_;
+};
+
 struct DynamicMemBuf {
   DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size)
       : device_addr_(addr), status_(status), size_(size) {}
@@ -241,6 +278,18 @@ struct DynamicMemBuf {
         size_(size),
         allocator_name_(allocator_name),
         allocator_type_{allocator_type} {}
+
+  // Record event on mem buf.
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, DeviceEventPtr &event);
+
+  bool ReleaseEvents(uint32_t task_id_on_stream, uint32_t user_stream_id);
+
+  bool CanRelease();
+
+  bool WaitEvents();
+
+  void ResetForEvent();
+
   DeviceMemPtr device_addr_;
   DynamicMemBufStatus status_;
   size_t size_;
@@ -248,6 +297,11 @@ struct DynamicMemBuf {
   // Debug info.
   std::string allocator_name_;
   AllocatorType allocator_type_{AllocatorType::kOther};
+
+  SpinLock spin_lock_;
+  std::unordered_map<uint32_t, int64_t> free_task_id_on_stream_;
+  int need_query_count_{0};
+  std::unordered_map<uint32_t, TaskIdOnStreamEvent> stream_task_id_on_stream_events_;
 };
 
 class DynamicMemBlock {
