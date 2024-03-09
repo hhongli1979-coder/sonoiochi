@@ -1858,6 +1858,11 @@ class EqGuard : public GuardItem {
     if (var_->IsConst()) {
       return true;
     }
+    if (!var_->IsSpecialized() && var_->GetRelaxCount() > 0 && !RootTrace::Support(var_->GetTraceType()) &&
+        !specialized_) {
+      // it just needs to guard inputs instead of leaf node
+      return true;
+    }
     GuardItemPerfStart(perf, kGuardItemTotalStage);
     PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
     GuardItemPerfStage(perf, this, kGuardItemRetrieveStage);
