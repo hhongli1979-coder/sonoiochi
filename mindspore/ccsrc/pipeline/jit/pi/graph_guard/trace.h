@@ -85,7 +85,10 @@ class Trace : public std::enable_shared_from_this<Trace> {
   virtual std::shared_ptr<Trace> This();
   virtual void SetRelaxCount(int cnt);
   virtual int GetRelaxCount() const;
+  virtual void EnableRelax();
+  virtual bool RelaxEnabled() const;
   virtual bool IsSpecialized() const;
+  virtual int GetDepth() const;
 
  protected:
   PyObject *obj_;
@@ -98,6 +101,7 @@ class Trace : public std::enable_shared_from_this<Trace> {
   int relax_count_;
   int relax_limit_;
   bool is_specialized_;
+  int depth_;
 };
 using TracePtr = std::shared_ptr<Trace>;
 using TraceVector = std::vector<TracePtr>;

@@ -57,8 +57,12 @@ static const char kDTypeAttrName[] = "dtype";
 static const char kDTypePrimName[] = "DType";
 static const char kCodeName[] = "__code__";
 static const char kFuncName[] = "__func__";
+static const char kIsSeqValUnknown[] = "is_sequence_value_unknown";
+static const char kIsSeqShapeUnknown[] = "is_sequence_shape_unknown";
 static const char kMindTorchFlag[] = "mindtorch";
 static const char kTrainingFlag[] = "training";
+static const char kMindSporePackPrefix[] = "mindspore.";
+static const char kMindtorchPackPrefix[] = "mindtorch.";
 extern bool check_builtin_cfunc(const py::object &func);
 static PyObject *RichCompare(PyObject *left, PyObject *right, int oparg);
 
@@ -87,7 +91,7 @@ std::shared_ptr<T> CastTrace(TracePtr trace) {
   return nullptr;
 }
 
-ConstTracePtr CastConstTrace(TracePtr trace) {
+static ConstTracePtr CastConstTrace(TracePtr trace) {
   ConstTracePtr ret = CastTrace<ConstTrace>(trace);
   if (ret != nullptr && ret->GetIndex() != -1) {
     return ret;
@@ -95,7 +99,7 @@ ConstTracePtr CastConstTrace(TracePtr trace) {
   return nullptr;
 }
 
-OpTracePtr CastOpTrace(TracePtr trace, int opcode) {
+static OpTracePtr CastOpTrace(TracePtr trace, int opcode) {
   OpTracePtr ret = CastTrace<OpTrace>(trace);
   if (ret != nullptr && ret->GetOpCode() == opcode) {
     return ret;
@@ -103,7 +107,7 @@ OpTracePtr CastOpTrace(TracePtr trace, int opcode) {
   return nullptr;
 }
 
-OpTracePtr CastOpTrace(TracePtr trace, std::string name) {
+static OpTracePtr CastOpTrace(TracePtr trace, const std::string &name) {
   OpTracePtr ret = CastTrace<OpTrace>(trace);
   if (ret != nullptr && ret->GetName() == name) {
     return ret;
@@ -139,7 +143,8 @@ Trace::Trace(PyObject *pObj, std::shared_ptr<Trace> pOrigin)
       is_const_(false),
       relax_count_(-1),
       relax_limit_(0),
-      is_specialized_(false) {
+      is_specialized_(false),
+      depth_(0) {
   if (pOrigin != nullptr) {
     originType_ = pOrigin->GetOriginType();
     curType_ = pOrigin->GetTraceType();
@@ -231,7 +236,7 @@ void Trace::Cache(PTraceContext context, PyObject *obj) {
       (*(context->cache))[szTrace] = obj;
     }
   }
-  if (relax_count_ != -1 && obj != nullptr) {
+  if (RelaxEnabled() && obj != nullptr) {
     if (obj_ != nullptr) {
       auto cmp = RichCompare(obj_, obj, Py_EQ);
       if (cmp != Py_True) {
@@ -261,12 +266,19 @@ void Trace::SetRelaxCount(int cnt) {
 
 int Trace::GetRelaxCount() const { return relax_limit_; }
 
+void Trace::EnableRelax() { relax_count_ = 0; }
+
+bool Trace::RelaxEnabled() const { return relax_count_ >= 0; }
+
 bool Trace::IsSpecialized() const { return is_specialized_; }
+
+int Trace::GetDepth() const { return depth_; }
 
 TracePtr Trace::Optimize() { return nullptr; }
 
 RootTrace::RootTrace(PyObject *pObj, TraceType tt, int index, std::string name, std::string module_name)
     : Trace(pObj, nullptr), idx_(index), name_(name), module_name_(module_name) {
+  depth_ = 1;
   originType_ = tt;
   curType_ = tt;
   const auto &k = *kPIJitConfigDefault.getSetConfig(GraphJitConfig::kAllowedInlineModules);
@@ -276,7 +288,7 @@ RootTrace::RootTrace(PyObject *pObj, TraceType tt, int index, std::string name, 
       break;
     }
   }
-  if (!is_const_ && (module_name.find("mindspore.") == 0 || module_name.find("mindtorch.") == 0 ||
+  if (!is_const_ && (module_name.find(kMindSporePackPrefix) == 0 || module_name.find(kMindtorchPackPrefix) == 0 ||
                      name.find(kCastToAdapterTensor) == 0 || name.find(kCastToMSTensor) == 0)) {
     is_const_ = true;
   }
@@ -569,6 +581,17 @@ ItemTrace::ItemTrace(PyObject *pObj, TracePtr pOrigin, TracePtr pItem) : Trace(p
       is_specialized_ = false;
     }
   }
+  if (origin_ != nullptr) {
+    depth_ = origin_->GetDepth() + 1;
+  } else {
+    depth_ = 1;
+  }
+  if (item_ != nullptr) {
+    auto d = item_->GetDepth() + 1;
+    if (d > depth_) {
+      depth_ = d;
+    }
+  }
 }
 
 TracePtr ItemTrace::GetItem() { return item_; }
@@ -695,6 +718,11 @@ AttrTrace::AttrTrace(PyObject *pObj, TracePtr pOrigin, std::string strAttr) : Tr
   if (origin_ != nullptr && origin_->IsConst()) {
     is_const_ = true;
   }
+  if (origin_ != nullptr) {
+    depth_ = origin_->GetDepth() + 1;
+  } else {
+    depth_ = 1;
+  }
 }
 
 std::string AttrTrace::GetAttribute() { return attr_; }
@@ -795,6 +823,7 @@ ConstTrace::ConstTrace(PyObject *pObj, int iIndex) : Trace(pObj, nullptr), index
   if (index_ == -1) {
     is_const_ = true;
   }
+  depth_ = 1;
 }
 
 int ConstTrace::GetIndex() { return index_; }
@@ -870,6 +899,11 @@ TypeTrace::TypeTrace(PyObject *pObj, TracePtr pOrigin) : Trace(pObj, pOrigin) {
   curType_ = TraceType::Type;
   if (origin_ != nullptr && origin_->IsConst()) {
     is_const_ = true;
+  }
+  if (origin_ != nullptr) {
+    depth_ = origin_->GetDepth() + 1;
+  } else {
+    depth_ = 1;
   }
 }
 
@@ -1795,13 +1829,20 @@ OpTrace::OpTrace(PyObject *obj, int opcode, int opargs, TraceVector params, std:
   curType_ = TraceType::Operation;
   if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) { return !item->IsConst(); })) {
     is_const_ = true;
-  } else if (name.find("is_sequence_value_unknown") != std::string::npos ||
-             name.find("is_sequence_shape_unknown") != std::string::npos) {
+  } else if (name.find(kIsSeqValUnknown) != std::string::npos || name.find(kIsSeqShapeUnknown) != std::string::npos) {
     is_const_ = true;
   } else if (kPIJitConfigDefault.getIntConfig(GraphJitConfig::kGuardRelaxCount) > 0 && opcode == LOAD_ATTR &&
-             name_ == "__func__") {
+             name_ == kFuncName) {
     is_const_ = true;
   }
+  depth_ = std::accumulate(params.begin(), params.end(), 1, [](int depth, const TracePtr &i) {
+    int d = i->GetDepth() + 1;
+    if (d > depth) {
+      return d;
+    } else {
+      return depth;
+    }
+  });
   CheckSpecialize();
 }
 
@@ -1974,7 +2015,7 @@ TracePtr OpTrace::RemovePrimOutIsTensorPass() {
   if (opcode_ != CALL_FUNCTION || !(name_ == kIsInstance) ||
       (global_op = CastTrace<RootTrace>(GetParam(kParamIndexThree))) == nullptr ||
       global_op->GetTraceType() != TraceType::Global ||
-      (call_op = CastTrace<OpTrace>(GetParam(kParamIndexTwo))) == nullptr || call_op->GetOpCode() == CALL_FUNCTION ||
+      (call_op = CastOpTrace(GetParam(kParamIndexTwo), CALL_FUNCTION)) == nullptr ||
       (param_op = call_op->GetParam(kParamIndexOne)) == nullptr) {
     return nullptr;
   }
@@ -1982,9 +2023,9 @@ TracePtr OpTrace::RemovePrimOutIsTensorPass() {
   std::string name, module_name;
   global_op->GetParam(&idx, &name, &module_name);
   // isinstance(cast_to_mstensor(...) or Primitive) should be Tensor
-  if ((name == "Tensor") && ((call_op->GetName() == kCastToMSTensor) ||
-                             (CastTrace<ConstTrace>(param_op) != nullptr &&
-                              py::isinstance<mindspore::PrimitivePyAdapter>(param_op->GetObject())))) {
+  if ((name == kTensorName) && ((call_op->GetName() == kCastToMSTensor) ||
+                                (CastTrace<ConstTrace>(param_op) != nullptr &&
+                                 py::isinstance<mindspore::PrimitivePyAdapter>(param_op->GetObject())))) {
     is_const_ = true;
     if (obj_ == nullptr) {
       obj_ = Py_True;
@@ -2009,40 +2050,38 @@ TracePtr OpTrace::RemoveCastPass() {
 }
 
 TracePtr OpTrace::RemoveEmptyTensorPass() {
-  do {
-    OpTracePtr subscr_op, loadattr_op, cast_op;
-    ConstTracePtr const_op, const2_op;
-    if (opcode_ != COMPARE_OP || params_.size() < kParamCountTwo) {
-      break;
+  OpTracePtr subscr_op, loadattr_op;
+  ConstTracePtr const_op, const2_op;
+  if (opcode_ != COMPARE_OP || params_.size() < kParamCountTwo) {
+    return nullptr;
+  }
+  for (size_t idx = 0; idx < kParamCountTwo; ++idx) {
+    TracePtr tmp = GetParam(idx);
+    if (subscr_op == nullptr) {
+      subscr_op = CastOpTrace(tmp, BINARY_SUBSCR);
     }
-    for (size_t idx = 0; idx < kParamCountTwo; ++idx) {
-      TracePtr tmp = GetParam(idx);
-      if (subscr_op == nullptr) {
-        subscr_op = CastOpTrace(tmp, BINARY_SUBSCR);
-      }
-      if (const_op == nullptr) {
-        const_op = CastConstTrace(tmp);
-      }
+    if (const_op == nullptr) {
+      const_op = CastConstTrace(tmp);
     }
-    if (subscr_op == nullptr || const_op == nullptr ||
-        (const2_op = CastConstTrace(subscr_op->GetParam(kParamIndexTwo))) == nullptr ||
-        (loadattr_op = CastOpTrace(subscr_op->GetParam(kParamIndexOne), kShapeName)) == nullptr ||
-        (cast_op = CastOpTrace(loadattr_op->GetParam(kParamIndexOne), kCastToAdapterTensor)) == nullptr) {
-      break;
-    }
-    // make judgement shape[0] == 0 as const
-    auto c1 = const_op->GetObject();
-    auto c2 = const2_op->GetObject();
-    if (!PyLong_CheckExact(c1) || !PyLong_CheckExact(c2)) {
-      break;
-    }
-    auto v1 = _PyLong_AsInt(c1);
-    auto v2 = _PyLong_AsInt(c2);
-    if (v1 == 0 && v2 == 0) {
-      is_const_ = true;
-      return shared_from_this();
-    }
-  } while (false);
+  }
+  if (subscr_op == nullptr || const_op == nullptr ||
+      (const2_op = CastConstTrace(subscr_op->GetParam(kParamIndexTwo))) == nullptr ||
+      (loadattr_op = CastOpTrace(subscr_op->GetParam(kParamIndexOne), kShapeName)) == nullptr ||
+      CastOpTrace(loadattr_op->GetParam(kParamIndexOne), kCastToAdapterTensor) == nullptr) {
+    return nullptr;
+  }
+  // make judgement shape[0] == 0 as const
+  auto c1 = const_op->GetObject();
+  auto c2 = const2_op->GetObject();
+  if (!PyLong_CheckExact(c1) || !PyLong_CheckExact(c2)) {
+    return nullptr;
+  }
+  auto v1 = _PyLong_AsInt(c1);
+  auto v2 = _PyLong_AsInt(c2);
+  if (v1 == 0 && v2 == 0) {
+    is_const_ = true;
+    return shared_from_this();
+  }
   return nullptr;
 }
 
@@ -2068,7 +2107,7 @@ void OpTrace::JudgeDTypeChangePass() {
     return;
   }
   // data type comparison should be kept as const
-  relax_count_ = 0;
+  EnableRelax();
 }
 
 void OpTrace::JudgeDTypeScopePass() {
@@ -2078,7 +2117,7 @@ void OpTrace::JudgeDTypeScopePass() {
   OpTracePtr trace;
   if ((trace = CastOpTrace(GetParam(kParamIndexOne), LOAD_ATTR)) != nullptr && trace->GetName() == kDTypeAttrName) {
     // data type to check whether to be contained should be const
-    relax_count_ = 0;
+    EnableRelax();
   }
 }
 
@@ -2086,20 +2125,20 @@ void OpTrace::JudgeCodeChangePass() {
   if (opcode_ != LOAD_ATTR || params_.size() < kParamCountOne) {
     return;
   }
-  if (name_ == kCodeName && params_[0]->IsConst()) {
-    relax_count_ = 0;
+  if (name_ == kCodeName && params_[kParamIndexOne]->IsConst()) {
+    EnableRelax();
   } else {
-    auto p1 = CastOpTrace(params_[0], LOAD_ATTR);
+    auto p1 = CastOpTrace(params_[kParamIndexOne], LOAD_ATTR);
     if (p1 == nullptr) {
       return;
     }
-    auto p2 = p1->GetParam(0)->GetObject();
+    auto p2 = p1->GetParam(kParamIndexOne)->GetObject();
     std::string type_name;
     if (p2 != nullptr) {
-      type_name = std::string(py::str((PyObject *)Py_TYPE(p2)));
+      type_name = std::string(py::str(reinterpret_cast<PyObject *>(Py_TYPE(p2))));
     }
     if (type_name.find(kMindTorchFlag) != std::string::npos) {
-      relax_count_ = 0;
+      EnableRelax();
     }
   }
 }
@@ -2110,12 +2149,12 @@ void OpTrace::JudgeTrainFlagPass() {
   }
   if (name_ == kTrainingFlag) {
     // training flag shouldn't be changed frequently
-    relax_count_ = 0;
+    EnableRelax();
   }
 }
 
 void OpTrace::JudgeCompareConstPass() {
-  if (relax_count_ != -1) {
+  if (RelaxEnabled()) {
     return;
   }
   if (opcode_ != COMPARE_OP || params_.size() < kParamCountTwo) {
@@ -2124,11 +2163,11 @@ void OpTrace::JudgeCompareConstPass() {
   if (params_[kParamIndexOne]->GetObject() == nullptr || params_[kParamIndexTwo]->GetObject() == nullptr) {
     return;
   }
-  relax_count_ = 0;
+  EnableRelax();
 }
 
 void OpTrace::JudgeContainsConstPass() {
-  if (relax_count_ != -1) {
+  if (RelaxEnabled()) {
     return;
   }
   if (opcode_ != CONTAINS_OP || params_.size() < kParamCountTwo) {
@@ -2137,11 +2176,11 @@ void OpTrace::JudgeContainsConstPass() {
   if (params_[kParamIndexOne]->GetObject() == nullptr || params_[kParamIndexTwo]->GetObject() == nullptr) {
     return;
   }
-  relax_count_ = 0;
+  EnableRelax();
 }
 
 void OpTrace::JudgeInplaceAddConstPass() {
-  if (relax_count_ != -1) {
+  if (RelaxEnabled()) {
     return;
   }
   if (opcode_ != INPLACE_ADD || params_.size() < kParamCountTwo) {
@@ -2150,12 +2189,11 @@ void OpTrace::JudgeInplaceAddConstPass() {
   if (params_[kParamIndexOne]->GetObject() == nullptr || params_[kParamIndexTwo]->GetObject() == nullptr) {
     return;
   }
-  relax_count_ = 0;
+  EnableRelax();
 }
 
 void OpTrace::JudgeIsConstPass() {
-  return;
-  if (relax_count_ != -1) {
+  if (RelaxEnabled()) {
     return;
   }
   if (opcode_ != IS_OP || params_.size() < kParamCountTwo) {
@@ -2165,26 +2203,27 @@ void OpTrace::JudgeIsConstPass() {
     return;
   }
   OpTracePtr subscr_op;
-  if ((subscr_op = CastTrace<OpTrace>(params_[0])) != nullptr && CastConstTrace(params_[1]) != nullptr) {
+  if ((subscr_op = CastTrace<OpTrace>(params_[kParamIndexOne])) != nullptr &&
+      CastConstTrace(params_[kParamIndexTwo]) != nullptr) {
     if (subscr_op->params_.size() < kParamCountTwo) {
       return;
     }
-    auto tsr = subscr_op->GetParam(0)->GetObject();
+    auto tsr = subscr_op->GetParam(kParamIndexOne)->GetObject();
     if (tsr == nullptr) {
       return;
     }
-    std::string type_name = std::string(py::str((PyObject *)Py_TYPE(tsr)));
+    std::string type_name = std::string(py::str(reinterpret_cast<PyObject *>(Py_TYPE(tsr))));
     if (type_name.find(kTensorName) == std::string::npos) {
       return;
     }
-    if (subscr_op->GetParam(1)->IsConst() && params_[1]->IsConst()) {
-      relax_count_ = 0;
+    if (subscr_op->GetParam(kParamIndexTwo)->IsConst() && params_[kParamIndexTwo]->IsConst()) {
+      EnableRelax();
     }
   }
 }
 
 void OpTrace::JudgeBoundMethodPass() {
-  if (relax_count_ != -1) {
+  if (RelaxEnabled()) {
     return;
   }
   if (opcode_ != LOAD_ATTR || params_.size() < kParamCountOne) {
@@ -2194,7 +2233,7 @@ void OpTrace::JudgeBoundMethodPass() {
     return;
   }
   if (name_ == kFuncName) {
-    relax_count_ = 0;
+    EnableRelax();
   }
 }
 
@@ -2211,16 +2250,18 @@ void OpTrace::CheckSpecialize() {
       if ((name_ == kShape_Name || name_ == kCastToAdapterTensor || name_ == kCastToMSTensor) &&
           !any_params_specialized) {
         is_specialized_ = true;
-      } else if (params_.size() > 0 && py::isinstance<mindspore::PrimitivePyAdapter>(params_[0]->GetObject())) {
-        std::string prim_name = py::cast<mindspore::PrimitivePyAdapterPtr>(params_[0]->GetObject())->name();
+      } else if (params_.size() > kParamCountOne &&
+                 py::isinstance<mindspore::PrimitivePyAdapter>(params_[kParamIndexOne]->GetObject())) {
+        std::string prim_name =
+          py::cast<mindspore::PrimitivePyAdapterPtr>(params_[kParamIndexOne]->GetObject())->name();
         if (prim_name == kCastPrimName) {
-          is_specialized_ = params_[1]->IsSpecialized();
+          is_specialized_ = params_[kParamIndexTwo]->IsSpecialized();
         } else if (prim_name == kLayerNormPrimName) {
-          is_specialized_ = params_[1]->IsSpecialized();
+          is_specialized_ = params_[kParamIndexTwo]->IsSpecialized();
         } else if (prim_name == kReshapePrimName) {
-          is_specialized_ = any_params_specialized || !params_[2]->IsConst();
+          is_specialized_ = any_params_specialized || !params_[kParamIndexThree]->IsConst();
         } else if (prim_name == kShapePrimName) {
-          is_specialized_ = params_[1]->IsSpecialized();
+          is_specialized_ = params_[kParamIndexTwo]->IsSpecialized();
         }
       }
       break;
@@ -2375,6 +2416,7 @@ TracePtr CreateOpTrace(PyObject *obj, int opcode, int opargs, TraceVector params
 CustomizedTrace::CustomizedTrace(PyObject *obj, RetrieveFunc rfunc, ToStringFunc sfunc)
     : Trace(obj, nullptr), retrieve_(rfunc), tostring_(sfunc) {
   curType_ = TraceType::Customized;
+  depth_ = 1;
 }
 
 PyObject *CustomizedTrace::Retrieve(PTraceContext context, bool perf) {
@@ -2420,6 +2462,14 @@ UnsupportedTrace::UnsupportedTrace(PyObject *obj, TraceVector params, int op, in
   if (!std::any_of(params.begin(), params.end(), [](const TracePtr &item) { return !item->IsConst(); })) {
     is_const_ = true;
   }
+  depth_ = std::accumulate(params.begin(), params.end(), 1, [](int depth, const TracePtr &i) {
+    int d = i->GetDepth() + 1;
+    if (d > depth) {
+      return d;
+    } else {
+      return depth;
+    }
+  });
 }
 
 PyObject *UnsupportedTrace::Retrieve(PTraceContext context, bool perf) {
