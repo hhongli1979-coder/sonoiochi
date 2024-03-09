@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "ops/ops_func_impl/clampScalar.h"
+#include "ops/ops_func_impl/clamp_tensor.h"
 #include <vector>
 #include <map>
 #include <string>

@@ -1,5 +1,5 @@
 #operator clamp
-clampScalar:
+clamp_scalar:
     args:
         input:
             dtype: tensor
