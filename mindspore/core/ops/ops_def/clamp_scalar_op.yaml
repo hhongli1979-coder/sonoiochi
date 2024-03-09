@@ -12,5 +12,7 @@ clamp_scalar:
     returns:
         output:
             dtype: tensor
+    class:
+        name: ClampScalar
     dispatch:
         enable: True

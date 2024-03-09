@@ -12,5 +12,7 @@ clamp_tensor:
     returns:
         output:
             dtype: tensor
+    class:
+        name: ClampTensor
     dispatch:
         enable: True
