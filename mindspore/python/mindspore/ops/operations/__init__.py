@@ -688,7 +688,7 @@ __all__ = [
     "MaskedScatter",
     "Ormqr",
     "RandpermV2",
-    "RmsNorm"
+    "RmsNorm",
 ]
 
 __custom__ = [
