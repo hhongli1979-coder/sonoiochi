@@ -31,6 +31,7 @@
 #include "utils/hash_set.h"
 #include "utils/compact_set.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/parallel_context.h"
 
 namespace mindspore::pipeline {
 namespace {
@@ -295,6 +296,12 @@ class OrderEnforcer {
       (void)processed_nodes_.insert(load_user);
       if (!IsInUpdateState(load_user, update_state)) {
         manager_->AddEdge(update_state, load_user);
+        auto pipeline_stages = mindspore::parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+        if (pipeline_stages > 1) {
+          // Need update the toposort map, otherwise may occur cycle.
+          topo_sort_map_.clear();
+          (void)MakeTopoSortMap();
+        }
       }
     }
   }
