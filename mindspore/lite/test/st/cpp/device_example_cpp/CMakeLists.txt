@@ -39,7 +39,7 @@ target_link_libraries(
 )
 
 if("${EXAMPLE_TARGET}" STREQUAL "Ascend")
-    target_link_libraries(mindspore_quick_start_cpp ascendcl)
+    target_link_libraries(mindspore_quick_start_cpp $<TARGET_OBJECTS:_mindspore_transform_symbol_obj>)
 else()
     target_link_libraries(mindspore_quick_start_cpp cudart cublas)
 endif()
