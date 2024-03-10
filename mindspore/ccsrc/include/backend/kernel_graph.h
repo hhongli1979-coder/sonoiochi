@@ -197,6 +197,12 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   // and a new front to backend anf relation to maop
   void FrontBackendMapAdd(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf);
+  void AddFrontBackendMap(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
+    front_backend_anf_map_[front_anf] = backend_anf;
+  }
+  void AddBackFrontMap(const AnfNodePtr &front_anf, const AnfNodePtr &backend_anf) {
+    backend_front_anf_map_[backend_anf] = front_anf;
+  }
   // replace old backend anf with new backend anf
   void FrontBackendlMapUpdate(const AnfNodePtr &old_backend_anf, const AnfNodePtr &new_backend_anf);
   // get backend anf by front anf
@@ -539,6 +545,18 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   void set_is_from_pynative(const bool &from_pynative) { from_pynative_ = from_pynative; }
   bool is_from_pynative() const { return from_pynative_; }
+  FuncGraphPtr func_graph_ref_;
+  GraphSegmentPtr graph_segment_;
+  int segment_id_;
+
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> &tuple_parameter_to_make_tuple_map() {
+    return tuple_parameter_to_make_tuple_map_;
+  }
+
+  void set_tuple_parameter_to_make_tuple_map(
+    mindspore::HashMap<AnfNodePtr, AnfNodePtr> tuple_parameter_to_make_tuple_map) {
+    tuple_parameter_to_make_tuple_map_ = tuple_parameter_to_make_tuple_map;
+  }
 
   bool enable_multi_stream() const { return enable_multi_stream_; }
   void set_enable_multi_stream(bool enable_multi_stream) { enable_multi_stream_ = enable_multi_stream; }
