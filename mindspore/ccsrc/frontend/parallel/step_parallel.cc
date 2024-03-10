@@ -191,7 +191,36 @@ static void InsertNode(const Operator &op, const CNodePtr &node, size_t index, c
   } else {
     node_input = CreateInput(op, pre_node, instance_name);
   }
-
+  if (node_input[1] == nullptr) {
+    MS_LOG(WARNING) << "insert Node,print: input at 1 is null";
+  } else {
+    MS_LOG(WARNING) << "insert Node,print: input at 1, ToString: " << node_input[1]->ToString()
+                    << ", Is a Tensor? : " << node_input[1]->isa<tensor::Tensor>();
+    if (node_input[1]->isa<ValueNode>()) {
+      auto input_value_debug = node_input[1]->cast_ptr<ValueNode>();
+      MS_LOG(WARNING) << "insert Node, ValueNode debug string: " << input_value_debug->DebugString();
+    }
+  }
+  if (pre_node != nullptr) {
+    MS_LOG(WARNING) << "Inputs are derived from pre_node : " << pre_node->ToString();
+    auto pre_Cnode = pre_node->cast<CNodePtr>();
+    if (pre_Cnode == nullptr) {
+      MS_LOG(WARNING) << "Inputs are derived from pre_node but the casted cnode is null";
+    } else {
+      auto inputs = pre_Cnode->inputs();
+      if (inputs.size() > 1) {
+        auto first_input = inputs[1];
+        MS_LOG(WARNING) << "Inputs are derived from pre_node nd first input: is a Tensor? "
+                        << first_input->isa<tensor::Tensor>();
+        if (first_input->isa<ValueNode>()) {
+          auto first_input_debug = first_input->cast_ptr<ValueNode>();
+          MS_LOG(WARNING) << "pre_node first input:, ValueNode debug string: " << first_input_debug->DebugString();
+        }
+      }
+    }
+  } else {
+    MS_LOG(WARNING) << "Inputs are derived from pre_node but node is null";
+  }
   CNodePtr new_node = func_graph->NewCNode(node_input);
   MS_EXCEPTION_IF_NULL(new_node);
   if (instance_name.find(SPLIT_SENS) == std::string::npos) {
@@ -566,7 +595,7 @@ static void SplitTensor(const AnfNodePtr &node, const CNodePtr &next_node, int64
     return;
   }
 
-  MS_LOG(INFO) << "Split tensor for " << op_info->name() << ": The shape of tensor is " << shape_str;
+  MS_LOG(WARNING) << "Split tensor for " << op_info->name() << ": The shape of tensor is " << shape_str;
 
   // extract tensor layout
   if (LongToSize(index - 1) >= op_info->inputs_tensor_info().size()) {
