@@ -2122,10 +2122,10 @@ void OpTrace::JudgeDTypeScopePass() {
 }
 
 void OpTrace::JudgeCodeChangePass() {
-  if (opcode_ != LOAD_ATTR || params_.size() < kParamCountOne) {
+  if (opcode_ != LOAD_ATTR || params_.size() < kParamCountOne || name_ != kCodeName) {
     return;
   }
-  if (name_ == kCodeName && params_[kParamIndexOne]->IsConst()) {
+  if (params_[kParamIndexOne]->IsConst()) {
     EnableRelax();
   } else {
     auto p1 = CastOpTrace(params_[kParamIndexOne], LOAD_ATTR);
