@@ -39,15 +39,15 @@ void ClampScalarCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPt
 
   TensorPtr output = x_tensor;
   if (min.has_value()) {
-    input_abs.emplace_back(min->ToAbstract());
-    auto &min_tensor = ScalarToTensor(min);
+    input_abs.emplace_back(min.value()->ToAbstract());
+    auto &min_tensor = ScalarToTensor(min.value());
     // min_tensor = cast->Call(min_tensor, x_tensor->Dtype());
     output = maximum->Call(output, min_tensor);
     final_node = maximum;
   }
   if (max.has_value()) {
-    input_abs.emplace_back(max->ToAbstract());
-    auto &max_tensor = ScalarToTensor(max);
+    input_abs.emplace_back(max.value()->ToAbstract());
+    auto &max_tensor = ScalarToTensor(max.value());
     output = minimum->Call(output, max_tensor);
     final_node = minimum;
   }
