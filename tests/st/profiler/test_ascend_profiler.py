@@ -102,13 +102,16 @@ def test_ascend_profiling():
     """Test ascend profiling"""
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     with tempfile.TemporaryDirectory() as tmpdir:
-        profiler = Profiler(output_path=tmpdir, l2_cache=True)
+        profiler = Profiler(output_path=tmpdir, l2_cache=True, hbm_ddr=True, pcie=True)
         add = Net()
         add(Tensor(x), Tensor(y))
         profiler.analyse()
         assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/summary/op_summary*")) == 1
         assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/summary/op_statistic*")) == 1
         assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/l2_cache.data*")) >= 2
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/hbm.data*")) >= 1
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/ddr.data*")) >= 1
+        assert len(glob.glob(f"{tmpdir}/profiler*/*PROF*/device_*/data/pcie.data*")) >= 1
 
 
 @pytest.mark.level0
