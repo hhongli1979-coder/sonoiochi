@@ -1041,6 +1041,9 @@ void MindRTBackend::RunOpImpl(bool single_op_cache_hit, const OpCompilerInfoPtr 
   if (op_compiler_info->need_erase_) {
     EraseSingleOpCache(op_compiler_info->graph_info_);
   }
+  if (!device_context->device_res_manager_->SyncStream(op_run_info->base_op_run_info.stream_id)) {
+    MS_LOG(EXCEPTION) << "sync stream failed, op " << op_run_info->base_op_run_info.op_name;
+  }
 }
 
 void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerInfoPtr &op_compiler_info,
@@ -1087,6 +1090,9 @@ void MindRTBackend::RunOpImplDynamic(bool single_op_cache_hit, const OpCompilerI
   UpdateOutputDynamic(op_run_info, op_compiler_info, device_address_list, outputs);
   UpdateOutputAbstract(*outputs, op_run_info);
   ClearOpInputOutput(op_compiler_info);
+  if (!device_context->device_res_manager_->SyncStream(op_run_info->base_op_run_info.stream_id)) {
+    MS_LOG(EXCEPTION) << "sync stream failed, op " << op_run_info->base_op_run_info.op_name;
+  }
 }
 
 void MindRTBackend::RunOp(const session::BackendOpRunInfoPtr &op_run_info, VectorRef *outputs) {
