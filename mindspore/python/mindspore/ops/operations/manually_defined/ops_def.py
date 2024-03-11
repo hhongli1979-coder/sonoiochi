@@ -1261,10 +1261,8 @@ def infer_value_for_Cast(x, dst_type_enum):
     if isinstance(x, (int, float)):
         value = Tensor(np.array(x).astype(np_dst_type), dtype=dst_type)
     else:
-        if x.dtype == mstype.bfloat16:
-            cpu_cast = Cast().set_device("CPU")
-            x = cpu_cast(x, mstype.float32)
-        value = Tensor_(x.asnumpy().astype(np_dst_type), dtype=dst_type)
+        cpu_cast = Cast().set_device("CPU")
+        value = cpu_cast(x, dst_type)
     return value
 
 
