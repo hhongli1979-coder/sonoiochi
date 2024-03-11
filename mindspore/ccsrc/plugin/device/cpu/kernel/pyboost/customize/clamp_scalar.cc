@@ -36,20 +36,22 @@ void ClampScalarCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPt
 
   std::vector<AbstractBasePtr> input_abs = {x_tensor->ToAbstract()};
   OpPtr final_node = nullptr;
-  auto dtype = std::make_shared<Int64Imm>(x_tensor->data_type_c());
+  // auto dtype = std::make_shared<Int64Imm>(x_tensor->data_type_c());
 
   TensorPtr output = x_tensor;
   if (min.has_value()) {
     input_abs.emplace_back(min.value()->ToAbstract());
     auto min_tensor = ScalarToTensor(min.value());
-    min_tensor = cast->Call(min_tensor, dtype);
+    // min_tensor = cast->Call(min_tensor, dtype);
+    min_tensor = PyBoostUtils::CastTensor(min_tensor, x_tensor->Dtype(), "CPU");
     output = maximum->Call(output, min_tensor);
     final_node = maximum;
   }
   if (max.has_value()) {
     input_abs.emplace_back(max.value()->ToAbstract());
     auto max_tensor = ScalarToTensor(max.value());
-    max_tensor = cast->Call(max_tensor, dtype);
+    // max_tensor = cast->Call(max_tensor, dtype);
+    max_tensor = PyBoostUtils::CastTensor(max_tensor, x_tensor->Dtype(), "CPU");
     output = minimum->Call(output, max_tensor);
     final_node = minimum;
   }
