@@ -54,6 +54,7 @@ constexpr size_t kAclnnOpSelect = 0;
 constexpr size_t kAclOpSelect = 1;
 constexpr size_t kHcclOpSelect = 2;
 constexpr size_t kHostOpSelect = 3;
+constexpr size_t kInternalKernelSelect = 4;
 
 std::string KernelSelectDebugString(const kernel::KernelBuildInfo *build_info,
                                     const std::vector<std::shared_ptr<kernel::KernelBuildInfo>> &kernel_info_list) {
@@ -557,23 +558,13 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   static std::set<std::string> kInternalKernelSelectedSet;
   transform::ErrorAclType acl_err_type = transform::ErrorAclType::kNormalOp;
   std::tuple<bool, std::string, ExceptionType> result = std::make_tuple(true, "", NoExceptionType);
-  auto enable_internal = true;
-  if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "off") {
-    enable_internal = false;
-  }
 
   std::string op_name = common::AnfAlgo::GetCNodeName(node);
-  std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
-  std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
-  if (std::any_of(op_name_vec.begin(), op_name_vec.end(),
-                  [&op_name](const std::string &name) { return name == op_name; })) {
-    enable_internal = false;
-  }
 
-  if (enable_internal && kernel::IsRegisteredInternalKernel(node)) {
+  if (IsEnableInternal(graph, node)) {
     GenerateKernelBuildInfo(node, KernelType::INTERNAL_KERNEL);
-    if (kInternalKernelSelectedSet.count(op_name) == 0) {
-      (void)kInternalKernelSelectedSet.insert(op_name);
+    if (op_selected_type[kInternalKernelSelect].count(op_name) == 0) {
+      (void)op_selected_type[kInternalKernelSelect].insert(op_name);
       MS_LOG(INFO) << op_name << " select internal kernel.";
     }
     return result;
@@ -660,9 +651,33 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
   return ReadAclnnEnableEnv(node);
 }
 
+bool IsEnableInternal(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  MS_EXCEPTION_IF_NULL(node);
+
+  auto enable_internal = true;
+  if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "off") {
+    enable_internal = false;
+  }
+
+  std::string op_name = common::AnfAlgo::GetCNodeName(node);
+  std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
+  std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
+  if (std::any_of(op_name_vec.begin(), op_name_vec.end(),
+                  [&op_name](const std::string &name) { return name == op_name; })) {
+    enable_internal = false;
+  }
+
+  if (!kernel::IsRegisteredInternalKernel(node)) {
+    enable_internal = false;
+  }
+
+  return enable_internal;
+}
+
 void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
   std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
-  MS_LOG(WARNING) << "ms disable internal kernels list:" << disable_name_list;
+  MS_LOG(INFO) << "ms disable internal kernels list:" << disable_name_list;
   for (const auto &node : nodes) {
     MS_EXCEPTION_IF_NULL(node);
     auto build_info = AnfAlgo::GetSelectKernelBuildInfo(node);
