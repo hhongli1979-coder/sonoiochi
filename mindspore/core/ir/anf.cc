@@ -136,7 +136,10 @@ void AnfNode::set_func_graph(const FuncGraphPtr &func_graph) { func_graph_ = Fun
 
 ScopePtr AnfNode::scope() { return scope_; }
 
-void AnfNode::set_scope(const ScopePtr &scope) { scope_ = scope; }
+void AnfNode::set_scope(const ScopePtr &scope) {
+  scope_ = scope;
+  GenerateFullnameWithScope();
+}
 
 const KernelInfoDevice *AnfNode::kernel_info() const { return kernel_info_ptr().get(); }
 
@@ -164,7 +167,9 @@ void AnfNode::set_debug_info(const NodeDebugInfoPtr &debug_info) {
 
 std::size_t AnfNode::hash() const { return PointerHash<AnfNode>{}(this); }
 
-std::string AnfNode::fullname_with_scope() { return ""; }
+std::string AnfNode::fullname_with_scope() { return fullname_with_scope_; }
+
+void AnfNode::GenerateFullnameWithScope() { fullname_with_scope_ = ""; }
 
 std::string AnfNode::UniqueName() { return fullname_with_scope() + "_" + UniqueId(); }
 
@@ -235,6 +240,7 @@ CNode::CNode(const AnfNodePtrList &inputs, const FuncGraphPtr &func_graph)
   }
   CheckCNodeInputsNum(weak_inputs_);
   CheckCNodeWeakInput();
+  GenerateFullnameWithScope();
 }
 
 CNode::CNode(const AnfNodePtrList &inputs, const VarPtr &func_graph_as_var) : AnfNode(nullptr), inputs_(inputs) {
@@ -246,6 +252,7 @@ CNode::CNode(const AnfNodePtrList &inputs, const VarPtr &func_graph_as_var) : An
   primal_debug_infos_ = PrimalDebugInfoManager::GetInstance().GetCurrentPrimalDebugInfo();
   set_user_data(kFuncGraphVarKey, func_graph_as_var);
   CheckCNodeWeakInput();
+  GenerateFullnameWithScope();
 }
 
 CNode::CNode(AnfNodeWeakPtrList &&weak_inputs, const FuncGraphPtr &func_graph)
@@ -261,6 +268,7 @@ CNode::CNode(AnfNodeWeakPtrList &&weak_inputs, const FuncGraphPtr &func_graph)
   }
   CheckCNodeInputsNum(weak_inputs_);
   CheckCNodeWeakInput();
+  GenerateFullnameWithScope();
 }
 
 CNode::CNode(AnfNodeWeakPtrList &&weak_inputs, const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
@@ -276,6 +284,7 @@ CNode::CNode(AnfNodeWeakPtrList &&weak_inputs, const FuncGraphPtr &func_graph, N
   }
   CheckCNodeInputsNum(weak_inputs_);
   CheckCNodeWeakInput();
+  GenerateFullnameWithScope();
 }
 
 CNode::CNode(const AnfNodeWeakPtrList &weak_inputs, const FuncGraphPtr &func_graph)
@@ -291,6 +300,7 @@ CNode::CNode(const AnfNodeWeakPtrList &weak_inputs, const FuncGraphPtr &func_gra
   }
   CheckCNodeInputsNum(weak_inputs_);
   CheckCNodeWeakInput();
+  GenerateFullnameWithScope();
 }
 
 const size_t CNode::size() const { return weak_inputs_.size(); }
@@ -341,6 +351,10 @@ void CNode::add_input(const AnfNodePtr &input) {
   }
 
   input_tensor_num_ = -1;
+
+  if (size() == 1) {
+    GenerateFullnameWithScope();
+  }
 }
 
 void CNode::set_input(size_t i, const AnfNodePtr &new_input) {
@@ -362,6 +376,10 @@ void CNode::set_input(size_t i, const AnfNodePtr &new_input) {
   }
 
   input_tensor_num_ = -1;
+
+  if (i == 0) {
+    GenerateFullnameWithScope();
+  }
 }
 
 void CNode::set_inputs(const AnfNodePtrList &inputs) {
@@ -378,6 +396,7 @@ void CNode::set_inputs(const AnfNodePtrList &inputs) {
   }
   input_tensor_num_ = -1;
   CheckCNodeInputsNum(weak_inputs_);
+  GenerateFullnameWithScope();
 }
 
 void CNode::set_weak_inputs(const AnfNodeWeakPtrList &weak_inputs) {
@@ -400,6 +419,7 @@ void CNode::set_weak_inputs(const AnfNodeWeakPtrList &weak_inputs) {
   }
   input_tensor_num_ = -1;
   CheckCNodeInputsNum(weak_inputs_);
+  GenerateFullnameWithScope();
 }
 
 const AnfNodePtr CNode::input(size_t i) const {
@@ -603,16 +623,18 @@ bool CNode::has_side_effect_node() const { return has_side_effect_node_; }
 
 void CNode::set_has_side_effect_node(bool has_side_effect_node) { has_side_effect_node_ = has_side_effect_node; }
 
-Parameter::Parameter(const FuncGraphPtr &func_graph) : ANode(func_graph) {}
+Parameter::Parameter(const FuncGraphPtr &func_graph) : ANode(func_graph) { GenerateFullnameWithScope(); }
 
 Parameter::Parameter(const FuncGraphPtr &func_graph, NodeDebugInfoPtr &&debug_info)
-    : ANode(func_graph, std::move(debug_info)) {}
+    : ANode(func_graph, std::move(debug_info)) {
+  GenerateFullnameWithScope();
+}
 
 std::string Parameter::name() const { return name_; }
 
 void Parameter::set_name(const std::string &name) { name_ = name; }
 
-std::string Parameter::fullname_with_scope() { return name(); }
+void Parameter::GenerateFullnameWithScope() { fullname_with_scope_ = name(); }
 
 bool Parameter::has_default() const { return has_default_; }
 
@@ -723,6 +745,7 @@ ValueNode::ValueNode(const ValuePtr &value) : value_(value) {
     MS_LOG(WARNING) << fg->ToString() << "(ptr: " << fg << ") maybe released early, or not set return yet."
   }
 #endif
+  GenerateFullnameWithScope();
 }
 
 ValueNode::ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
@@ -738,6 +761,7 @@ ValueNode::ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
     MS_LOG(WARNING) << fg->ToString() << "(ptr: " << fg << ") maybe released early, or not set return yet."
   }
 #endif
+  GenerateFullnameWithScope();
 }
 
 void ValueNode::set_func_graph(const FuncGraphPtr &) {
@@ -794,15 +818,10 @@ std::string ValueNode::DebugString(int) const {
   return buffer.str();
 }
 
-std::string ValueNode::fullname_with_scope() {
-  if (!fullname_with_scope_.empty()) {
-    return fullname_with_scope_;
-  }
-
+void ValueNode::GenerateFullnameWithScope() {
   MS_EXCEPTION_IF_NULL(scope());
   fullname_with_scope_ = scope()->name() + "/" + "data-";
   fullname_with_scope_ += id_generator::get_id(fullname_with_scope_);
-  return fullname_with_scope_;
 }
 
 bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {
