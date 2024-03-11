@@ -289,6 +289,9 @@ bool DumpJsonParser::DumpEnabledForIter() const {
 bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
                                 TypeId type) {
   if (filename.empty() || data == nullptr || len == 0) {
+    MS_LOG(WARNING) << "filename: " << filename;
+    MS_LOG(WARNING) << "data: " << data;
+    MS_LOG(WARNING) << "len: " << len;
     MS_LOG(ERROR) << "Incorrect parameter.";
     return false;
   }
