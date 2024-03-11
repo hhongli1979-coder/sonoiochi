@@ -16,3 +16,4 @@ clamp_scalar:
         name: ClampScalar
     dispatch:
         enable: True
+        CPU: ClampScalarCPUCustomize
