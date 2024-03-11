@@ -419,7 +419,10 @@ inline aclTensorList *ConvertType(const std::vector<mindspore::kernel::KernelTen
 }
 
 inline aclScalar *ConvertType(const ScalarPtr &value) {
-  MS_EXCEPTION_IF_NULL(value);
+  if (value == nullptr) {
+    // for None
+    return nullptr;
+  }
   aclScalar *acl_scalar;
   static OpApiTensorConverter converter;
   if (value->isa<BoolImm>()) {
@@ -480,6 +483,10 @@ T ConvertKernelTensor(mindspore::kernel::KernelTensor *tensor) {
 template <>
 inline ScalarPtr ConvertKernelTensor<ScalarPtr>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->dtype_id() == kMetaTypeNone) {
+    // for None
+    return nullptr;
+  }
   auto value_ptr = tensor->GetValueTrack();
   // in None condition
   if (value_ptr == nullptr) {
