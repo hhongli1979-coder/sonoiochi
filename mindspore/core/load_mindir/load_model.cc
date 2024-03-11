@@ -516,6 +516,8 @@ tensor::TensorPtr MSANFModelParser::GenerateTensorPtrFromTensorProto(const mind_
   if (!attr_tensor.has_compression_type() ||
       attr_tensor.compression_type() == mind_ir::TensorProto_CompressionType_NO_COMPRESSION) {
     tensor = std::make_shared<tensor::Tensor>(kDefaultValueSwitchMap[attr_tensor_type], shape);
+    MS_LOG(INFO) << "Create tensor from mindir, dtype " << tensor->data_type_c() << ", proto dtype " << attr_tensor_type
+                 << ", shape " << shape << ", data size " << tensor->data().nbytes() << ", name " << attr_tensor.name();
   } else {
     auto compression_type = static_cast<TensorCompressionType>(static_cast<int>(attr_tensor.compression_type()));
     size_t data_size = 0;
@@ -985,7 +987,9 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
     common::huge_memcpy(tensor_data_buf, tensor_info->data().nbytes(), data + tensor_proto.external_data().offset(),
                         LongToSize(tensor_proto.external_data().length()));
   if (ret != EOK) {
-    MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
+    MS_LOG(ERROR) << "Build parameter occur memcpy_s error, dst size " << tensor_info->data().nbytes() << ", src size "
+                  << tensor_proto.external_data().length() << ", external data offset "
+                  << tensor_proto.external_data().offset() << ", tensor name " << tensor_proto.name();
     return false;
   }
   return true;
