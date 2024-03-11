@@ -58,11 +58,8 @@ RESOLVE_TYPE_METHOD = 2                 # Resolve class method.
 RESOLVE_TYPE_CLASS_TYPE = 3             # Resolve class type.
 RESOLVE_TYPE_CLASS_INSTANCE = 4         # Resolve the class instance of common class.
 RESOLVE_TYPE_NAMESPACE_INSTANCE = 5     # Resolve the namespace instance.
-RESOLVE_TYPE_NUMPY_INT_NUMBER = 6       # Resolve numpy int number.
-RESOLVE_TYPE_NUMPY_FLOAT_NUMBER = 7     # Resolve numpy float number.
-RESOLVE_TYPE_NUMPY_BOOL_NUMBER = 8      # Resolve numpy bool number.
-RESOLVE_TYPE_TUPLE = 9                  # Resolve builtin tuple type.
-RESOLVE_TYPE_LIST = 10                  # Resolve builtin list type.
+RESOLVE_TYPE_TUPLE = 6                  # Resolve builtin tuple type.
+RESOLVE_TYPE_LIST = 7                   # Resolve builtin list type.
 RESOLVE_TYPE_INVALID = 0xFF             # Resolve invalid.
 
 # Define the class instance detail type
@@ -380,12 +377,6 @@ def get_obj_type(obj):
         obj_type = RESOLVE_TYPE_LIST
     elif _is_class_instance(obj):
         obj_type = RESOLVE_TYPE_CLASS_INSTANCE
-    elif _is_numpy_int_number(obj):
-        obj_type = RESOLVE_TYPE_NUMPY_INT_NUMBER
-    elif _is_numpy_float_number(obj):
-        obj_type = RESOLVE_TYPE_NUMPY_FLOAT_NUMBER
-    elif _is_numpy_bool_number(obj):
-        obj_type = RESOLVE_TYPE_NUMPY_BOOL_NUMBER
     else:
         obj_type = RESOLVE_TYPE_INVALID
     return obj_type
@@ -418,21 +409,6 @@ def _is_ms_class(obj):
 def _is_class_instance(obj):
     """Confirm the obj is class instance."""
     return isinstance(obj, (nn.Cell, ops.Primitive)) or _is_ms_class(obj) or hasattr(obj, '__parse_method__')
-
-
-def _is_numpy_int_number(obj):
-    """Confirm the obj is numpy int number."""
-    return isinstance(obj, (numpy.int8, numpy.int16, numpy.int64, numpy.uint8, numpy.uint16, numpy.uint64))
-
-
-def _is_numpy_float_number(obj):
-    """Confirm the obj is numpy float number."""
-    return isinstance(obj, (numpy.float16, numpy.float32, numpy.float64))
-
-
-def _is_numpy_bool_number(obj):
-    """Confirm the obj is numpy bool number."""
-    return isinstance(obj, numpy.bool_)
 
 
 def _convert_tuple_to_args_kwargs(params):

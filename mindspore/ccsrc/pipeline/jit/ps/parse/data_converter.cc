@@ -505,24 +505,6 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &ar
   return func_graph;
 }
 
-ValuePtr ConvertConstantNumpyNumber(const py::object &obj, ResolveType obj_type) {
-  if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER) {
-    MS_LOG(INFO) << "Convert constant numpy int64_t number:" << (std::string)py::str(obj);
-    return MakeValue(py::cast<int64_t>(obj));
-  }
-  if (obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER) {
-    MS_LOG(INFO) << "Convert constant numpy float number::" << (std::string)py::str(obj);
-    return MakeValue(py::cast<float>(obj));
-  }
-  if (obj_type == RESOLVE_TYPE_NUMPY_BOOL_NUMBER) {
-    MS_LOG(INFO) << "Convert constant numpy bool_ number::" << (std::string)py::str(obj);
-    return MakeValue(py::cast<bool>(obj));
-  }
-
-  MS_LOG(ERROR) << "Convert numpy number type is invalid, obj: " << py::str(obj);
-  return nullptr;
-}
-
 void CheckJITForbiddenAPI(const py::object &obj) {
   auto module = python_adapter::GetPyModule(PYTHON_MOD_MODULE);
   py::object res = python_adapter::CallPyModFn(module, PYTHON_MOD_GET_MODULE_AND_NAME_INFO, obj);
@@ -587,11 +569,6 @@ ValuePtr ConvertOtherObj(const py::object &obj, bool forbid_reuse = false) {
   }
   if (obj_type == RESOLVE_TYPE_CLASS_INSTANCE) {
     MS_LOG(INTERNAL_EXCEPTION) << "Fail to convert class instance: " << py::str(obj);
-  }
-  // Start RESOLVE_TYPE_INVALID.
-  if (obj_type == RESOLVE_TYPE_NUMPY_INT_NUMBER || obj_type == RESOLVE_TYPE_NUMPY_FLOAT_NUMBER ||
-      obj_type == RESOLVE_TYPE_NUMPY_BOOL_NUMBER) {
-    return ConvertConstantNumpyNumber(obj, obj_type);
   }
   auto res = std::make_shared<InterpretedObject>(obj);
   MS_EXCEPTION_IF_NULL(res);
