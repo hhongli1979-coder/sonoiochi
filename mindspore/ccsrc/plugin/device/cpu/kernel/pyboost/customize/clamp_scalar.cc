@@ -30,7 +30,7 @@ void ClampScalarCPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPt
   auto device_context = op->device_context();
 
   MS_LOG(DEBUG) << "Call start";
-  // const auto &cast = CREATE_PYBOOST_OP(Cast, device_context->device_context_key_.device_name_);
+  const auto &cast = CREATE_PYBOOST_OP(Cast, device_context->device_context_key_.device_name_);
   const auto &maximum = CREATE_PYBOOST_OP(Maximum, device_context->device_context_key_.device_name_);
   const auto &minimum = CREATE_PYBOOST_OP(Minimum, device_context->device_context_key_.device_name_);
 
