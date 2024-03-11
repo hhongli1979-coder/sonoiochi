@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -795,30 +795,6 @@ class SideEffectFinder {
     return graphs;
   }
 
-  // Trace effect info from tuple_getitem cnode.
-  EffectInfo TraceGetItemEffectInfo(const CNodePtr &cnode, std::stack<ValuePtr> *indexes) {
-    MS_EXCEPTION_IF_NULL(cnode);
-    MS_EXCEPTION_IF_NULL(indexes);
-    constexpr size_t tuple_or_list_or_dict_input = 1;
-    constexpr size_t index_input = 2;
-    constexpr size_t cnode_size = 3;
-    if (cnode->size() != cnode_size) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid getitem: " << cnode->DebugString();
-    }
-    // Get item index.
-    auto &index_node = cnode->inputs().at(index_input);
-    auto index_value = dyn_cast<ValueNode>(index_node);
-    if (index_value == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "getitem with non-const index, cnode: " << cnode->DebugString();
-    }
-
-    // Get tuple, list or dict value.
-    const auto &tuple_or_list_or_dict_node = cnode->inputs().at(tuple_or_list_or_dict_input);
-    // Push tuple, list or dict index.
-    indexes->push(index_value->value());
-    return TraceTupleListOrDictEffectInfo(tuple_or_list_or_dict_node, indexes);
-  }
-
   EffectInfo TraceTupleListOrDictEffectInfo(const AnfNodePtr &node, std::stack<ValuePtr> *indexes) {
     MS_EXCEPTION_IF_NULL(indexes);
     auto para = dyn_cast<Parameter>(node);
@@ -844,136 +820,11 @@ class SideEffectFinder {
     return info;
   }
 
-  size_t GetInputIndex(const ValuePtr &top_index_value, const CNodePtr &origin_cnode, size_t inputs_size) {
-    auto int64_imm = dyn_cast<Int64Imm>(top_index_value);
-    if (int64_imm == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_tuple: " << origin_cnode->DebugString()
-                                 << ", index: " << (top_index_value == nullptr ? "null" : top_index_value->ToString());
-    }
-    auto top_index = int64_imm->value();
-    size_t input_index = 0;
-    // Support tuple index is negative
-    if (top_index < 0) {
-      if (SizeToLong(inputs_size) + top_index < 0) {
-        MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_tuple: " << origin_cnode->DebugString() << " index=" << top_index;
-      }
-      input_index = static_cast<size_t>(inputs_size + top_index);
-    } else {
-      // Follow the tuple item according the index.
-      input_index = static_cast<size_t>(top_index) + 1;
-    }
-    if (input_index >= inputs_size) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_tuple: " << origin_cnode->DebugString() << " index=" << top_index;
-    }
-    return input_index;
-  }
-
-  EffectInfo TraceMakeTupleListEffectInfo(const CNodePtr &cnode, std::stack<ValuePtr> *indexes) {
-    constexpr int recursive_level = 2;
-    if (indexes->empty()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Unexpected make_tuple or make_list: " << cnode->DebugString(recursive_level);
-    }
-    // Pop out tuple index.
-    auto top_index_value = indexes->top();
-    indexes->pop();
-    auto input_index = GetInputIndex(top_index_value, cnode, cnode->size());
-    if (indexes->empty()) {
-      // Trace non-tuple.
-      return TraceEffectInfo(cnode->inputs().at(input_index));
-    }
-    // This is the tuple of tuple case.
-    return TraceTupleListOrDictEffectInfo(cnode->inputs().at(input_index), indexes);
-  }
-
-  EffectInfo TraceMakeDictEffectInfo(const CNodePtr &cnode, std::stack<ValuePtr> *indexes) {
-    constexpr int recursive_level = 2;
-    if (indexes->empty()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Unexpected make_dict: " << cnode->DebugString(recursive_level);
-    }
-    // Pop out dict index.
-    auto top_key_value = indexes->top();
-    MS_EXCEPTION_IF_NULL(top_key_value);
-    indexes->pop();
-    constexpr size_t keys_node_index = 1;
-    constexpr size_t values_node_index = 2;
-    auto keys_node = cnode->input(keys_node_index);
-    MS_EXCEPTION_IF_NULL(keys_node);
-    auto keys = GetValueNode<ValueTuplePtr>(keys_node);
-    if (keys == nullptr) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Invalid make_dict: " << cnode->DebugString()
-                                 << ", the keys node: " << keys_node->DebugString();
-    }
-    for (size_t i = 0; i < keys->size(); ++i) {
-      MS_EXCEPTION_IF_NULL(keys->value()[i]);
-      if (*(keys->value()[i]) == *top_key_value) {
-        // The values_node is a make_dict.
-        indexes->push(MakeValue(SizeToLong(i)));
-        return TraceTupleListOrDictEffectInfo(cnode->inputs().at(values_node_index), indexes);
-      }
-    }
-    MS_LOG(WARNING) << "make_dict untraceable from: " << cnode->DebugString(recursive_level);
-    return {EffectInfo::kDetected, false, false, false};
-  }
-
-  EffectInfo TraceDictItemsEffectInfo(const CNodePtr &cnode, std::stack<ValuePtr> *indexes) {
-    constexpr int recursive_level = 2;
-    // Pop dict_getitem index.
-    if (indexes->empty()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Unexpected dict_items: " << cnode->DebugString(recursive_level);
-    }
-    auto list_getitem_index_value = indexes->top();
-    indexes->pop();
-    // Pop dict_getitem index.
-    if (indexes->empty()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Unexpected dict_items: " << cnode->DebugString(recursive_level);
-    }
-    auto tuple_getitem_index_value = indexes->top();
-    indexes->pop();
-    constexpr size_t key_and_value_tuple_size = 2;
-    auto tuple_getitem_index = GetInputIndex(tuple_getitem_index_value, cnode, key_and_value_tuple_size + 1);
-    // If the item is a value_node, skip.
-    if (tuple_getitem_index == 1) {
-      MS_LOG(INFO) << "dict_items untraceable from: " << cnode->DebugString(recursive_level);
-      return {EffectInfo::kDetected, false, false, false};
-    }
-    // dict_items(make_dict(keys_value_tuple, make_tuple()))
-    if (!IsPrimitiveCNode(cnode->input(1), prim::kPrimMakeDict)) {
-      MS_LOG(WARNING) << "dict_items untraceable from: " << cnode->DebugString(recursive_level);
-      return {EffectInfo::kDetected, false, false, false};
-    }
-    // Trace the make_tuple.
-    auto make_dict_cnode = cnode->input(1)->cast<CNodePtr>();
-    constexpr size_t values_node_index = 2;
-    indexes->push(list_getitem_index_value);
-    return TraceTupleListOrDictEffectInfo(make_dict_cnode->input(values_node_index), indexes);
-  }
-
   EffectInfo TraceTupleListCNodeEffectInfo(const CNodePtr &cnode, std::stack<ValuePtr> *indexes) {
     MS_EXCEPTION_IF_NULL(indexes);
     MS_EXCEPTION_IF_NULL(cnode);
     auto prim = GetCNodePrimitiveWithoutDoSignature(cnode);
     constexpr int recursive_level = 2;
-    // Trace MakeTuple or MakeList.
-    if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
-      return TraceMakeTupleListEffectInfo(cnode, indexes);
-    }
-    // Trace MakeDict.
-    if (IsPrimitiveEquals(prim, prim::kPrimMakeDict)) {
-      return TraceMakeDictEffectInfo(cnode, indexes);
-    }
-    // Trace the case of tuple, list or dict nested.
-    if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem) || IsPrimitiveEquals(prim, prim::kPrimListGetItem) ||
-        IsPrimitiveEquals(prim, prim::kPrimDictGetItem)) {
-      return TraceGetItemEffectInfo(cnode, indexes);
-    }
-    if (IsPrimitiveEquals(prim, prim::kPrimDictGetValues) && IsPrimitiveCNode(cnode->input(1), prim::kPrimMakeDict)) {
-      auto make_dict_cnode = cnode->input(1)->cast<CNodePtr>();
-      constexpr size_t values_node_index = 2;
-      return TraceTupleListOrDictEffectInfo(make_dict_cnode->input(values_node_index), indexes);
-    }
-    if (IsPrimitiveEquals(prim, prim::kPrimDictItems)) {
-      return TraceDictItemsEffectInfo(cnode, indexes);
-    }
     // Trace primitive propagating side effect from its input, such as Depend, etc.
     int input_index = GetSideEffectPropagate(prim);
     if (input_index > 0 && input_index < static_cast<int>(cnode->size())) {
@@ -1001,9 +852,10 @@ class SideEffectFinder {
       // so that the side effects in the bprop graph are sorted earlier than the side effects of the optimizer.
       return {EffectInfo::kDetected, false, false, false, func_info.back_mem};
     }
-    // Rare case.
-    MS_LOG(WARNING) << "Tuple untraceable from: " << cnode->DebugString(recursive_level);
-    return {EffectInfo::kDetected, false, false, false};
+    auto new_info = TraceEffectInfoByAbstract(cnode->abstract());
+    MS_LOG(DEBUG) << "CNode: " << cnode->DebugString() << "\nabs: " << cnode->abstract()->ToString()
+                  << "\nnew_info: " << new_info.memory << "/" << new_info.io << "/" << new_info.load;
+    return new_info;
   }
 
   // Trace effect info from a Switch node that output is a tuple.
@@ -1062,24 +914,6 @@ class SideEffectFinder {
       return TraceSwitchLayerEffectInfo(cnode);
     }
 
-    if (IsPrimitiveEquals(prim, prim::kPrimTupleGetItem) || IsPrimitiveEquals(prim, prim::kPrimListGetItem) ||
-        IsPrimitiveEquals(prim, prim::kPrimDictGetItem)) {
-      // Trace tuple_getitem or list_getitem or dict_getitem.
-      std::stack<ValuePtr> indexes;
-      return TraceGetItemEffectInfo(cnode, &indexes);
-    }
-
-    if (IsPrimitiveEquals(prim, prim::kPrimMakeTuple) || IsPrimitiveEquals(prim, prim::kPrimMakeList)) {
-      // Trace make_tuple or make_list.
-      const auto &inputs = cnode->inputs();
-      EffectInfo info{EffectInfo::kDetected, false, false, false, false};
-      for (size_t i = 1; i < inputs.size(); ++i) {
-        auto input_info = TraceEffectInfo(inputs[i]);
-        info.Merge(input_info);
-      }
-      return info;
-    }
-
     // For high-order primitive such as Partial,
     // we trace effect info from its argument.
     int index_prim = GetSideEffectPropagate(prim);
@@ -1119,23 +953,10 @@ class SideEffectFinder {
       return TraceOutputEffectInfo(func_cnode);
     }
 
-    // %0 = ExtractKeywordArg("key", value) // Maybe func_graph which has side effect.
-    // %1 = %0(arg1, arg2)                  // Need add monad.
-    if (IsPrimitiveCNode(cnode, prim::kPrimExtractKeywordArg)) {
-      auto abs = cnode->abstract();
-      auto real_func = GetFuncGraphFromFuncGraphAbstract(abs);
-      if (real_func != nullptr) {
-        // Try to obtain the effect info of func graph.
-        auto effect_info = ObtainEffectInfoForFuncGraph(real_func);
-        MS_LOG(DEBUG) << "The real_func: " << real_func->ToString() << ", " << abs->ToString()
-                      << ", cnode: " << cnode->DebugString() << ", effect_info: " << effect_info.memory << "/"
-                      << effect_info.io << "/" << effect_info.load;
-        return effect_info;
-      }
-    }
-    // Otherwise, assume no side effect and stop trace.
-    MS_LOG(INFO) << "CNode side effect unknown: " << cnode->DebugString();
-    return {EffectInfo::kDetected, false, false, false, false};
+    auto new_info = TraceEffectInfoByAbstract(cnode->abstract());
+    MS_LOG(DEBUG) << "CNode: " << cnode->DebugString() << "\nabs: " << cnode->abstract()->ToString()
+                  << "\nnew_info: " << new_info.memory << "/" << new_info.io << "/" << new_info.load;
+    return new_info;
   }
 
   // Trace effect info from output of the cnode.
@@ -1346,6 +1167,50 @@ class SideEffectFinder {
     return ObtainEffectInfoForFuncGraph(func_graph);
   }
 
+  EffectInfo TraceEffectInfoByAbstract(const AbstractBasePtr &abs) {
+    MS_EXCEPTION_IF_NULL(abs);
+    EffectInfo info{EffectInfo::kDetected, false, false, false, false};
+    // dict
+    if (abs->isa<abstract::AbstractDictionary>()) {
+      auto dict_abs = abs->cast<abstract::AbstractDictionaryPtr>();
+      MS_EXCEPTION_IF_NULL(dict_abs);
+      const auto &elements_pair = dict_abs->elements();
+      for (size_t i = 0; i < elements_pair.size(); ++i) {
+        auto item = elements_pair[i].second;
+        auto item_effect_info = TraceEffectInfoByAbstract(item);
+        info.Merge(item_effect_info);
+      }
+    } else if (abs->isa<abstract::AbstractTuple>() || abs->isa<abstract::AbstractList>()) {
+      auto seq_abs = abs->cast<abstract::AbstractSequencePtr>();
+      MS_EXCEPTION_IF_NULL(seq_abs);
+      const auto &elements = seq_abs->elements();
+      for (auto ele : elements) {
+        auto item_effect_info = TraceEffectInfoByAbstract(ele);
+        info.Merge(item_effect_info);
+      }
+    } else if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+      auto real_func = GetFuncGraphFromFuncGraphAbstract(abs);
+      if (real_func != nullptr) {
+        // Try to obtain the effect info of func graph.
+        if (GetScc(real_func) != nullptr) {
+          auto effect_info = ObtainEffectInfoForFuncGraph(real_func);
+          MS_LOG(DEBUG) << "The real_func: " << real_func->ToString() << "abs:" << abs->ToString()
+                        << ", effect_info: " << effect_info.memory << "/" << effect_info.io << "/" << effect_info.load;
+          return effect_info;
+        }
+        auto specialized_func_graph = real_func->specialized_func_graph();
+        if (specialized_func_graph != nullptr) {
+          MS_LOG(DEBUG) << "specialized_func_graph: " << specialized_func_graph->ToString();
+          auto effect_info = ObtainEffectInfoForFuncGraph(specialized_func_graph);
+          MS_LOG(DEBUG) << "The real_func: " << specialized_func_graph->ToString() << "abs:" << abs->ToString()
+                        << ", effect_info: " << effect_info.memory << "/" << effect_info.io << "/" << effect_info.load;
+          return effect_info;
+        }
+      }
+    }
+    return info;
+  }
+
   // Detect effect info by depth first search.
   EffectInfo ObtainEffectInfoForCNodeInner(const CNodePtr &cnode) {
     // For primitive, get effect info from its attributes and inputs.
@@ -1379,7 +1244,9 @@ class SideEffectFinder {
       // Save the caller of the graph, so that we can update
       // monad parameters for it when requires.
       (void)graph_callers_[func_graph].emplace(cnode);
-      return ObtainEffectInfoForFuncGraph(func_graph);
+      auto res_info = ObtainEffectInfoForFuncGraph(func_graph);
+      MS_LOG(DEBUG) << "res_info: " << res_info.memory << "/" << res_info.io << "/" << res_info.load;
+      return res_info;
     }
 
     // When input[0] is a cnode, it is a function returned from
@@ -1389,7 +1256,9 @@ class SideEffectFinder {
       caller_ = cnode;
       auto effect_info = TraceEffectInfoForCNode(func_cnode);
       // Retry for Partial call.
-      return TracePartialCallEffectInfo(cnode, effect_info);
+      auto res_info = TracePartialCallEffectInfo(cnode, effect_info);
+      MS_LOG(DEBUG) << "res_info: " << res_info.memory << "/" << res_info.io << "/" << res_info.load;
+      return res_info;
     }
 
     // When input[0] is a parameter, it is a function parameter for
@@ -1398,7 +1267,9 @@ class SideEffectFinder {
     if (func_para != nullptr) {
       auto effect_info = TraceEffectInfoForParameter(func_para);
       // Retry for Partial call.
-      return TracePartialCallEffectInfo(cnode, effect_info);
+      auto res_info = TracePartialCallEffectInfo(cnode, effect_info);
+      MS_LOG(DEBUG) << "res_info: " << res_info.memory << "/" << res_info.io << "/" << res_info.load;
+      return res_info;
     }
 
     // When input[0] is a MultitypeFuncGraph, it's not specialized
@@ -1432,6 +1303,9 @@ class SideEffectFinder {
       // Save detected info into cnode.
       cnode->SetEffectInfo(info);
     }
+    MS_EXCEPTION_IF_NULL(cnode->abstract());
+    MS_LOG(DEBUG) << "CNode: " << cnode->DebugString() << "\nabs: " << cnode->abstract()->ToString()
+                  << "\ninfo: " << info.memory << "/" << info.io << "/" << info.load;
     return info;
   }
 
@@ -2071,16 +1945,6 @@ class AutoMonadConverter {
 
   AnfNodePtr UpdateState(const AnfNodePtr &state, const AnfNodePtr &attach) {
     MS_EXCEPTION_IF_NULL(attach);
-    auto attach_cnode = attach->cast<CNodePtr>();
-    MS_EXCEPTION_IF_NULL(attach_cnode);
-    // Not attach UpdateState if set kAttrIgnoreSideEffect.
-    auto attr_ignore_side_effect = attach_cnode->GetAttr(kAttrIgnoreSideEffect);
-    auto ignore_side_effect = attr_ignore_side_effect != nullptr && attr_ignore_side_effect->isa<BoolImm>() &&
-                              GetValue<bool>(attr_ignore_side_effect);
-    if (ignore_side_effect) {
-      return state;
-    }
-
     auto update_state = NewValueNode(prim::kPrimUpdateState);
     auto update_state_cnode = func_graph_->NewCNode({update_state, state, attach});
     update_state_cnode->set_abstract(state->abstract());

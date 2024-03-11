@@ -300,7 +300,7 @@ FuncGraphPtr MultitypeFuncGraph::GenerateFromTypes(const TypePtrList &types) {
     }
     MS_LOG(DEBUG) << "Find overload function " << buffer.str() << ", function: " << func_graph->ToString() << ".";
     if (has_extra_u_monad) {
-      MS_LOG(DEBUG) << "Add extra UMoand type for func_graph: " << func_graph->ToString() << ".";
+      MS_LOG(DEBUG) << "Add extra UMonad type for func_graph: " << func_graph->ToString() << ".";
       func_graph->add_parameter();
     }
     return func_graph;
