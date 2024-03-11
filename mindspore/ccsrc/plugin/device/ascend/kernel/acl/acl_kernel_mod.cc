@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,6 +22,7 @@
 #include "ir/tensor.h"
 #include "runtime/device/kernel_runtime.h"
 #include "transform/acl_ir/acl_helper.h"
+#include "transform/acl_ir/acl_adapter_info.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "mindspore/core/ops/op_utils.h"
@@ -43,13 +44,40 @@ std::string MsTensorDescString(const TensorParams &param) {
 }
 }  // namespace
 
+void SetParamsDataTypeIfComplexInput(const PrimitivePtr &prim, std::vector<TensorParams> *input_params,
+                                     std::vector<TensorParams> *output_params) {
+  MS_EXCEPTION_IF_NULL(input_params);
+  MS_EXCEPTION_IF_NULL(output_params);
+  if (input_params->empty() || output_params->empty() || (*input_params)[0].data_type != TypeId::kNumberTypeComplex64) {
+    return;
+  }
+
+  auto info = transform::GeAdapterManager::GetInstance().GetInfo(prim->name(), true);
+  MS_EXCEPTION_IF_NULL(info);
+  if (!transform::AclAdapterManager::GetInstance().CheckAclAdapter(info->op_type())) {
+    return;
+  }
+  auto acl_info = transform::AclAdapterManager::GetInstance().GetOpInfo(info->op_type());
+  if (!acl_info.is_complex_parallel_concerned()) {
+    return;
+  }
+
+  for (size_t i = 0; i < input_params->size(); i++) {
+    if ((*input_params)[i].data_type == TypeId::kNumberTypeComplex64) {
+      (*input_params)[i].data_type = TypeId::kNumberTypeInt64;
+    }
+  }
+
+  for (size_t i = 0; i < output_params->size(); i++) {
+    if ((*output_params)[i].data_type == TypeId::kNumberTypeComplex64) {
+      (*output_params)[i].data_type = TypeId::kNumberTypeInt64;
+    }
+  }
+}
+
 bool AclKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   converter_ = std::make_shared<transform::AclConverter>();
   converter_->ConvertToAclOpType(kernel_name_);
-  converter_->ResizeAclOpInputs(primitive_);
-  converter_->ConvertInputMsIndexToAclIndex(primitive_, inputs);
-  converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_);
-  converter_->ConvertInputToAclAttr(inputs, kernel_name_);
   if (transform::AclHelper::IsPrintDebugString()) {
     ms_attr_str_.clear();
     converter_->ConvertToAclAttr(primitive_->attrs(), kernel_name_, &ms_attr_str_);
@@ -146,20 +174,18 @@ int AclKernelMod::GetOutputInfo(const std::vector<KernelTensor *> &outputs) {
   return ret;
 }
 
-void AclKernelMod::CreateAclConverter() {
+void AclKernelMod::RefreshAclConverter(const std::vector<KernelTensor *> &inputs) {
   MS_EXCEPTION_IF_NULL(converter_);
   converter_->Reset();
-  if (inputs_ != nullptr) {
-    converter_->ConvertInputToAclAttr(*inputs_, kernel_name_);
-  }
+  converter_->ConvertMsIdxToGeIdx(primitive_, inputs);
+  converter_->ConvertAttrToAclInput(primitive_->attrs(), kernel_name_);
+  converter_->ConvertInputToAclAttr(inputs, kernel_name_);
 }
 
 int AclKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
+  RefreshAclConverter(inputs);
   GetInputInfo(inputs);
   int ret = GetOutputInfo(outputs);
-  inputs_ = &inputs;
-  CreateAclConverter();
-
   return ret;
 }
 
@@ -203,7 +229,6 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
     MS_LOG(ERROR) << "stream_ptr should not be nullptr.";
     return false;
   }
-  inputs_ = &inputs;
 
   // Process value depend arguments, value depend arguments reside both on device and host (which were synchronized at
   // type and shape inference stage). Inside the ACL internal, it may also need to sync there arguments to host for
@@ -214,6 +239,7 @@ bool AclKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::
   if (is_need_skip_execute) {
     return true;
   }
+  SetParamsDataTypeIfComplexInput(primitive_, &input_params_, &output_params_);
   converter_->ConvertValueDependToHostInput(kernel_name_, inputs, input_params_, value_depend_args_);
   converter_->ConvertToAclInput(primitive_, inputs, input_params_);
   converter_->ConvertToAclOutput(kernel_name_, outputs, output_params_);

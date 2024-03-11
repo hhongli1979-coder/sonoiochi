@@ -663,6 +663,10 @@ ValuePtr ConvertNumberWithType(const T &obj, const TypePtr &dtype) {
 
 ValuePtr ConvertIntegerWithType(const py::object &obj, const TypePtr &dtype = nullptr) {
   auto obj_int64 = py::cast<int64_t>(obj);
+  if (py::hasattr(obj, "__ms_mutable_bool__")) {
+    bool obj_bool = obj_int64 != 0;
+    return std::make_shared<BoolImm>(obj_bool);
+  }
   if (dtype == nullptr) {
     return std::make_shared<Int64Imm>(obj_int64);
   }
@@ -848,6 +852,11 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
     }
     // Return the clone graph because the graph may be set recomputed later.
     return BasicClone(func_graph);
+  }
+
+  // Handle no_inline function
+  if (py::hasattr(obj, FUNC_GRAPH_FLAG_NO_INLINE)) {
+    func_graph->set_flag(FUNC_GRAPH_FLAG_NO_INLINE, true);
   }
   return func_graph;
 }

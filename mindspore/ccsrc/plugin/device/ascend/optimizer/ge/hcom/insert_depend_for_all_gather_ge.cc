@@ -39,6 +39,7 @@ void ReplaceLoadToTensorMove(const FuncGraphPtr &graph, const CNodePtr &load_cno
   }
   std::vector<AnfNodePtr> inputs = {NewValueNode(prim::kPrimTensorMove), load_cnode->input(kIndex1)};
   auto tensor_move = graph->NewCNode(inputs);
+  tensor_move->set_scope(load_cnode->scope());
   manager->Replace(load_cnode, tensor_move);
 }
 
@@ -67,6 +68,7 @@ CNodePtr CreateDepend(const AnfNodePtr &first_input, const AnfNodePtr &second_in
                                     second_input};
   auto new_input = graph->NewCNode(inputs);
   new_input->set_abstract(first_input->abstract());
+  new_input->set_scope(first_input->scope());
   return new_input;
 }
 
@@ -75,6 +77,19 @@ bool InsertDepend(const FuncGraphPtr &graph, const std::vector<CNodePtr> &allgat
   bool changed = false;
   auto manager = graph->manager();
   MS_EXCEPTION_IF_NULL(manager);
+  // Remove Depend node between TensorMove and preAllGather
+  // Depend(param, AllGather)->TensorMove->AllGather to param->TensorMove->AllGather
+  for (size_t i = 0; i < allgather_with_output_order.size(); ++i) {
+    auto current_ag_node = allgather_with_output_order[i];
+    if (IsPrimitiveCNode(current_ag_node->input(1), prim::kPrimTensorMove)) {
+      CNodePtr tensor_move_node = current_ag_node->input(1)->cast<CNodePtr>();
+      tensor_move_node->input(1)->DebugString();
+      if (IsPrimitiveCNode(tensor_move_node->input(1), prim::kPrimDepend)) {
+        CNodePtr depend_node = tensor_move_node->input(1)->cast<CNodePtr>();
+        manager->Replace(depend_node, depend_node->input(1));
+      }
+    }
+  }
   for (size_t i = 0; i + 1 < allgather_with_output_order.size(); ++i) {
     auto current_ag_node = allgather_with_output_order[i];
     auto next_ag_node = allgather_with_output_order[i + 1];

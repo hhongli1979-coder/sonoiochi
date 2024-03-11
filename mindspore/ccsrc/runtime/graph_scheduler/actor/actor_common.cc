@@ -32,6 +32,7 @@
 namespace mindspore {
 namespace runtime {
 bool ActorDispatcher::is_multi_thread_execution_ = true;
+bool ActorDispatcher::enable_multi_stream_ = false;
 bool ActorDispatcher::is_memory_allocation_sync_ = true;
 bool ActorDispatcher::is_memory_free_sync_ = true;
 bool ActorDispatcher::enable_runtime_multi_pipeline_ = false;
@@ -233,14 +234,14 @@ bool EnableRuntimePipeline() {
   return ret;
 }
 
-void WaitRuntimePipelineFinish() {
+void WaitRuntimePipelineFinish(bool wait_kernel_launch_finish) {
 #ifndef BUILD_LITE
   if (ActorDispatcher::enable_runtime_multi_pipeline()) {
     KernelAsyncInferActor::GetInstance()->Wait();
     KernelAsyncResizeActor::GetInstance()->Wait();
   }
 
-  if (ActorDispatcher::enable_async_launch_kernel()) {
+  if (ActorDispatcher::enable_async_launch_kernel() && wait_kernel_launch_finish) {
     KernelAsyncLaunchActor::GetInstance()->Wait();
   }
 #endif

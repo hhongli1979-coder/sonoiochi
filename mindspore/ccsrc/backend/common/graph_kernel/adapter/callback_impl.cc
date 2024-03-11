@@ -112,14 +112,21 @@ std::string CallbackImpl::GetOutputFormat(const AnfNodePtr &node, size_t i) {
   return AnfAlgo::GetOutputFormat(node, i);
 }
 
-std::string CallbackImpl::GetProcessor(const AnfNodePtr &node) { return kernel::GetProcessorStr(node); }
+std::string CallbackImpl::GetProcessor(const AnfNodePtr &node) {
+  auto processor = kernel::GetProcessorStr(node);
+  if (processor == kernel::kProcessorUnknown) {
+    // the processor will not be set during the Ascend kernel select, so it should be updated from context
+    processor = kernel::GetStrProcessorFromContext();
+  }
+  return processor;
+}
 
 std::string CallbackImpl::GetTargetFromContextImpl(bool detail) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   const auto &target = context_ptr->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   if (detail && target == kAscendDevice) {
-    return "Ascend910";
+    return context_ptr->ascend_soc_name();
   }
   return target;
 }
