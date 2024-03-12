@@ -168,7 +168,7 @@ Status FilterOp::InvokePredicateFunc(const TensorRow &input, bool *out_predicate
   RETURN_IF_NOT_OK(predicate_func_->Compute(input, &output));
   RETURN_IF_NOT_OK(output.at(0)->GetItemAt(out_predicate, {}));
 
-  return Status(StatusCode::kSuccess, "FilterOp predicate func call succeed");
+  return Status::OK();
 }
 
 Status FilterOp::GetNextRowPullMode(TensorRow *const row) {

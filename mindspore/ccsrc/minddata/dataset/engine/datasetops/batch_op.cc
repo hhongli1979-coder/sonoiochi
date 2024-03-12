@@ -484,7 +484,7 @@ Status BatchOp::InvokeBatchSizeFunc(int32_t *batch_size, CBatchInfo info) {
         "Invalid batch_size function, the return value of batch_size function cast failed: " + std::string(e.what()));
     }
   }
-  return Status(StatusCode::kSuccess, "batch_size function call succeeded.");
+  return Status::OK();
 }
 
 Status BatchOp::InvokeBatchMapFunc(TensorTable *input, TensorTable *output, CBatchInfo info, bool *concat_batch) {
