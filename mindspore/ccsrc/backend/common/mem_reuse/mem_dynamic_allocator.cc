@@ -936,9 +936,39 @@ bool DynamicMemPoolBestFit::RecordEvent(uint32_t task_id_on_stream,
 
 bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id,
                                           uint32_t memory_stream_id) {
-  auto addresses = stream_pair_addresses_[std::make_pair(user_stream_id, memory_stream_id)];
+  auto key = std::make_pair(user_stream_id, memory_stream_id);
+  if (stream_pair_addresses_.count(key) == 0) {
+    return false;
+  }
+  auto addresses = stream_pair_addresses_[key];
   for (auto address : addresses) {
     address->ReleaseEvents(user_stream_id, task_id_on_stream);
+    if (address->CanRelease()) {
+      FreeTensorMem(address->device_addr_);
+    }
+  }
+  return true;
+}
+
+// TODO: need check.
+// ReleaseEvents is called before sync stream, so performance may be slower.
+bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t memory_stream_id) {
+  std::set<DynamicMemBufPtr> wait_addresses;
+  for (auto &stream_pair_addresses : stream_pair_addresses_) {
+    const auto &[user_steram, memory_stream] = stream_pair_addresses.first;
+    if (memory_stream == memory_stream_id) {
+      auto &addresses = stream_pair_addresses.second;
+      for (auto address : addresses) {
+        address->ReleaseEvents(user_steram, task_id_on_stream);
+        wait_addresses.insert(address);
+      }
+    }
+  }
+
+  for (auto &address : wait_addresses) {
+    if (address->CanRelease()) {
+      FreeTensorMem(address->device_addr_);
+    }
   }
   return true;
 }
@@ -950,8 +980,9 @@ bool DynamicMemPoolBestFit::WaitEvents() {
       wait_addresses.insert(address);
     }
   }
-  for (auto address : wait_addresses) {
+  for (auto &address : wait_addresses) {
     address->WaitEvents();
+    FreeTensorMem(address->device_addr_);
   }
   stream_pair_addresses_.clear();
   return true;

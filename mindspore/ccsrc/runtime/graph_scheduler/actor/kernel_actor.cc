@@ -89,6 +89,11 @@ void KernelActor::Init() {
     data->data_ = output_device_tensors_[IntToSize(data_arrow->from_output_index_)];
     ++output_data_index;
   }
+
+  // Share pointer of task id on stream with output kernel tensor.
+  for (auto &output_kernel_tensor : output_kernel_tensors_) {
+    output_kernel_tensor->set_task_id_on_stream(task_id_on_stream_);
+  }
 }
 
 void KernelActor::InitInputInfo() {
@@ -804,9 +809,7 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
   auto task_id_on_stream = device_res_manager->Launch(stream_id);
-  for (auto &output_kernel_tensor : output_kernel_tensors_) {
-    output_kernel_tensor->set_task_id_on_stream(task_id_on_stream);
-  }
+  *task_id_on_stream_ = task_id_on_stream;
 
   // TODO: Dispatch record/wait.
 

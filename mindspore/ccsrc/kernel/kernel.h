@@ -274,8 +274,8 @@ struct KernelDeviceInfo {
   // The stream index in all stream array managed by Framework, starting from 0.
   uint32_t stream_id_{0};
 
-  // The lauch index on steram managed by framework, starting from 0.
-  int64_t task_id_on_stream_{0};
+  // The lauch index on steram managed by framework.
+  std::shared_ptr<int64_t> task_id_on_stream_{nullptr};
 };
 
 // Used to encapsulate host-side related data structures in KernelTensor.
@@ -586,10 +586,10 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void set_stream_id(uint32_t stream_id) { device_info_->stream_id_ = stream_id; }
 
   // Get task id on stream.
-  int64_t task_id_on_stream() const { return device_info_->task_id_on_stream_; }
+  std::shared_ptr<int64_t> task_id_on_stream() const { return device_info_->task_id_on_stream_; }
 
   // Set task id on stream.
-  void set_task_id_on_stream(int64_t task_id_on_stream) { device_info_->task_id_on_stream_ = task_id_on_stream; }
+  void set_task_id_on_stream(std::shared_ptr<int64_t> &task_id_on_stream) { device_info_->task_id_on_stream_ = task_id_on_stream; }
 
   // Get user data maintained by the KernelTensor.
   const UserDataPtr &user_data() const { return user_data_; }

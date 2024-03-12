@@ -160,13 +160,14 @@ class TaskIdOnStreamManager {
 
   bool Update(uint32_t user_stream_id, uint32_t memory_stream_id, int64_t task_id_on_stream) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (Query(user_stream_id, memory_stream_id) < task_id_on_stream) {
+    if (status_[user_stream_id][memory_stream_id] < task_id_on_stream) {
       status_[user_stream_id][memory_stream_id] = task_id_on_stream;
     }
     return true;
   }
 
   int64_t Launch(uint32_t stream_id) { return ++generator_[stream_id].value_; }
+  int64_t GetTaskIdOnStream(uint32_t stream_id) { return generator_[stream_id].value_; }
 
   void Initialize(uint32_t stream_size) {
     generator_.resize(stream_size);
@@ -317,9 +318,18 @@ class BACKEND_EXPORT DeviceResManager {
   // Devices without stream could ignore the implementation of these function.
   // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream' and
   // "SyncAllStreams" interfaces are implemented by subclasses.
-  virtual bool SyncStream(size_t stream_id) const { return true; }
-  virtual bool SyncAllStreams() const { return true; }
-  virtual bool SyncNotDefaultStreams() const { return true; }
+  virtual bool SyncStream(size_t stream_id) const {
+    // TODO: rewrite sync stream.
+    auto task_id_on_stream = task_id_on_stream_manager_->GetTaskIdOnStream(stream_id);
+    mem_manager_->ReleaseEvents(task_id_on_stream, stream_id);
+    return DoSyncStream(stream_id);
+  }
+  virtual bool SyncAllStreams() const { return DoSyncAllStreams(); }
+  virtual bool SyncNotDefaultStreams() const { return DoSyncNotDefaultStreams(); }
+
+  virtual bool DoSyncStream(size_t stream_id) const { return true; }
+  virtual bool DoSyncAllStreams() const { return true; }
+  virtual bool DoSyncNotDefaultStreams() const { return true; }
 
   // Return default stream id. Normally it's 0.
   virtual size_t DefaultStream() const { return 0; }
