@@ -480,7 +480,10 @@ void GeDeviceContext::InitDump() const {
     return;
   }
   if (dump_parser.FileFormatIsNpy()) {
-    (void)Adx::AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
+    auto ret = CALL_ASCEND_API(acldumpRegCallback, mindspore::ascend::DumpDataCallBack, 0);
+    if (ret != ACL_SUCCESS) {
+      MS_LOG(WARNING) << "Failed to register dumpdata callback function. Error number: " << ret;
+    }
   }
 }
 
@@ -494,7 +497,7 @@ void GeDeviceContext::FinalizeDump() const {
     mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
   }
   if (dump_parser.FileFormatIsNpy()) {
-    Adx::AdxUnRegDumpProcessCallBack();
+    CALL_ASCEND_API2(acldumpUnregCallback);
   }
 }
 
