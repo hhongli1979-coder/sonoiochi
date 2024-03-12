@@ -18,6 +18,7 @@
 #include "include/c_api/context_c.h"
 #include "include/api/context.h"
 #include "src/common/log_adapter.h"
+#include "securec/include/securec.h"
 
 // ================ Context ================
 MSContextHandle MSContextCreate() {
@@ -180,7 +181,13 @@ const char *MSDeviceInfoGetProvider(const MSDeviceInfoHandle device_info) {
     MS_LOG(ERROR) << "malloc provider is null.";
     return nullptr;
   }
-  memcpy(provider, impl->GetProvider().c_str(), impl->GetProvider().size() + 1);
+  auto ret =
+    memcpy_s(provider, impl->GetProvider().size() + 1, impl->GetProvider().c_str(), impl->GetProvider().size() + 1);
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy_s failed, ret = " << ret;
+    free(provider);
+    return nullptr;
+  }
   return provider;
 }
 
@@ -204,7 +211,13 @@ const char *MSDeviceInfoGetProviderDevice(const MSDeviceInfoHandle device_info) 
     MS_LOG(ERROR) << "malloc provider_device is null.";
     return nullptr;
   }
-  memcpy(provider_device, impl->GetProviderDevice().c_str(), impl->GetProviderDevice().size() + 1);
+  auto ret = memcpy_s(provider_device, impl->GetProviderDevice().size() + 1, impl->GetProviderDevice().c_str(),
+                      impl->GetProviderDevice().size() + 1);
+  if (ret != EOK) {
+    MS_LOG(ERROR) << "memcpy_s failed, ret = " << ret;
+    free(provider_device);
+    return nullptr;
+  }
   return provider_device;
 }
 
