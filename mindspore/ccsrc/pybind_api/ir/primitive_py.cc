@@ -495,6 +495,9 @@ py::function PrimitivePy::GetComputeFunction() const {
   }
 
   if (py::isinstance<py::none>(vm_fn)) {
+    vm_fn = get_fn(name());
+  }
+  if (py::isinstance<py::none>(vm_fn)) {
     MS_LOG(DEBUG) << "Cannot find " << python_obj_.attr("__class__").attr("__name__").cast<std::string>();
     vm_fn = mindspore::GetComputeFunction(Primitive::name());
   }
