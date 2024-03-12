@@ -32,7 +32,6 @@
 #include "backend/common/graph_kernel/core/update_state_formatter.h"
 #include "backend/common/graph_kernel/graph_kernel_flags.h"
 #include "backend/common/graph_kernel/core/graph_kernel_op_combiner.h"
-#include "backend/common/graph_kernel/core/split_reshape_and_cache.h"
 #include "backend/common/graph_kernel/core/cluster_cce_lib_ops.h"
 
 #include "tools/graph_kernel/converter/akg/utils.h"
@@ -48,6 +47,7 @@
 #include "tools/graph_kernel/converter/basic_op_infer_shape.h"
 #include "tools/graph_kernel/converter/rename_fullname_with_scope.h"
 #include "tools/graph_kernel/converter/update_kernel_info.h"
+#include "tools/graph_kernel/converter/split_umonad.h"
 #include "tools/graph_kernel/converter/split_model_ascend.h"
 #include "tools/graph_kernel/converter/split_model_gpu.h"
 #include "tools/graph_kernel/converter/split_model_cpu.h"
@@ -106,7 +106,7 @@ GkPassManagerPtr GraphKernelOptimizer::Cluster() const {
   // Expand complex basic kernels to composite kernels
   pm->Add(std::make_shared<GraphKernelExpanderLite>(), OptLevel_1);
 
-  pm->Add(std::make_shared<SplitReshapeAndCache>(), OptLevel_0, is_ascend);
+  pm->Add(std::make_shared<SplitReshapeAndCacheLite>(), OptLevel_0, is_ascend);
   if (graphkernel::GraphKernelFlags::GetInstance().enable_cce_lib) {
     // akg cce lib ops
     pm->Add(std::make_shared<ClusterCceLibOps>(), OptLevel_0, is_ascend);
