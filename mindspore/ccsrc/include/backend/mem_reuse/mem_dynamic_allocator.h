@@ -34,9 +34,7 @@
 #include "include/backend/visible.h"
 #include "include/common/utils/stream_util.h"
 #include "ir/device_event.h"
-#ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
-#endif
 
 namespace mindspore {
 namespace device {
@@ -249,6 +247,20 @@ class DynamicMemAllocatorDebugInfo {
   static thread_local AllocatorDebugInfo debug_info_;
 };
 
+struct SortedList {
+  int64_t last_id() { return !value_.empty() ? value_.begin()->first : 0L; }
+
+  void Insert(int64_t id, DeviceEventPtr &event) { (void)value_.emplace(id, event); }
+
+  void RemoveLess(int64_t id) {
+    auto &&iter = value_.lower_bound(id);
+    value_.erase(iter, value_.end());
+  }
+
+  // TODO: map may be slow.
+  std::map<int64_t, DeviceEventPtr, std::greater<int64_t>> value_;
+};
+
 struct DynamicMemBuf {
   DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size)
       : device_addr_(addr), status_(status), size_(size) {}
@@ -261,39 +273,57 @@ struct DynamicMemBuf {
         allocator_type_{allocator_type} {}
 
   bool RecordEvent(uint32_t user_stream_id, int64_t task_id_on_stream, DeviceEventPtr &event) {
+    std::lock_guard<SpinLock> spin_lock(spin_lock_);
     auto &sorted_list = stream_task_id_on_stream_events_[user_stream_id];
-    auto last_element = sorted_list.back();
-    bool is_not_need_query = free_task_id_on_stream_[user_stream_id] > last_element.first;
-    sorted_list.emplace_back(std::make_pair(task_id_on_stream, event));
-    if (free_task_id_on_stream_[user_stream_id] <= last_element.first && is_not_need_query) {
+    bool is_not_need_query = free_task_id_on_stream_[user_stream_id] >= sorted_list.last_id();
+    sorted_list.Insert(task_id_on_stream, event);
+    if (free_task_id_on_stream_[user_stream_id] < sorted_list.last_id() && is_not_need_query) {
       need_query_count_++;
     }
     return true;
   }
 
   bool ReleaseEvents(uint32_t user_stream_id, uint32_t task_id_on_stream) {
+    std::lock_guard<SpinLock> spin_lock(spin_lock_);
     auto &sorted_list = stream_task_id_on_stream_events_[user_stream_id];
-    bool is_need_query = free_task_id_on_stream_[user_stream_id] < sorted_list.back().first;
+    bool is_need_query = free_task_id_on_stream_[user_stream_id] < sorted_list.last_id();
     free_task_id_on_stream_[user_stream_id] = task_id_on_stream;
-    if (free_task_id_on_stream_[user_stream_id] > sorted_list.back().first && is_need_query) {
+    sorted_list.RemoveLess(task_id_on_stream);
+    if (free_task_id_on_stream_[user_stream_id] >= sorted_list.last_id() && is_need_query) {
       need_query_count_--;
     }
     return true;
   }
 
-  bool CanRelease() { return need_query_count_ == 0; }
+  bool CanRelease() {
+    std::lock_guard<SpinLock> spin_lock(spin_lock_);
+    return need_query_count_ == 0;
+  }
 
   bool WaitEvents() {
+    std::lock_guard<SpinLock> spin_lock(spin_lock_);
+    if (need_query_count_ == 0) {
+      ResetForEvent();
+      return false;
+    }
+
     for (auto &[user_stream_id, sorted_list] : stream_task_id_on_stream_events_) {
       int free_task_id_on_stream = free_task_id_on_stream_[user_stream_id];
-      for (auto &[task_id_on_stream, event] : sorted_list) {
+      for (auto &[task_id_on_stream, event] : sorted_list.value_) {
         if (task_id_on_stream <= free_task_id_on_stream) {
           continue;
         }
         event->WaitEvent();
       }
     }
+    ResetForEvent();
     return true;
+  }
+
+  void ResetForEvent() {
+    need_query_count_ = 0;
+    free_task_id_on_stream_.clear();
+    stream_task_id_on_stream_events_.clear();
   }
 
   DeviceMemPtr device_addr_;
@@ -304,9 +334,10 @@ struct DynamicMemBuf {
   std::string allocator_name_;
   AllocatorType allocator_type_{AllocatorType::kOther};
 
+  SpinLock spin_lock_;
   std::unordered_map<uint32_t, int64_t> free_task_id_on_stream_;
   int need_query_count_{0};
-  std::unordered_map<uint32_t, std::list<std::pair<int64_t, DeviceEventPtr>>> stream_task_id_on_stream_events_;
+  std::unordered_map<uint32_t, SortedList> stream_task_id_on_stream_events_;
 };
 
 class DynamicMemBlock {

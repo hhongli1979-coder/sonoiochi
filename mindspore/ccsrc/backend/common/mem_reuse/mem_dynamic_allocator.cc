@@ -78,6 +78,20 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   if (device_addr == nullptr) {
     device_addr = AddMemBlockAndMemBuf(align_size, from_persistent_mem, need_recycle, stream_id);
   }
+  // Wait for event and try again.
+  std::set<DynamicMemBufPtr> carries_event_addresses;
+  for (auto &stream_pair_address : stream_pair_addresses_) {
+    for (auto &address : stream_pair_address.second) {
+      (void)carries_event_addresses.emplace(address);
+    }
+  }
+  for (auto &address : carries_event_addresses) {
+    address->WaitEvents();
+    // TODO: free operation may be slow.
+    FreeTensorMemInner(address->device_addr_);
+  }
+  device_addr = FindAvailableMemBuf(align_size, from_persistent_mem, stream_id);
+
   // Alloc memory failed and dump the info.
   if (!device_addr) {
     DumpDynamicMemPoolStateInfo();
@@ -911,7 +925,7 @@ bool DynamicMemPoolBestFit::RecordEvent(uint32_t task_id_on_stream,
                                         std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> stream_pair_addresses,
                                         DeviceEventPtr &event) {
   for (auto &[user_stream_id, memory_stream_id, address] : stream_pair_addresses) {
-    // [mem_block, iter, mem_mng]
+    // [mem_block, iter, mem_mng], TODO: here is slow.
     auto &&mem_buf_tuple = FindByStrictAddr(address);
     auto mem_buf = (std::get<1>(mem_buf_tuple))->second;
     mem_buf->RecordEvent(user_stream_id, task_id_on_stream, event);
