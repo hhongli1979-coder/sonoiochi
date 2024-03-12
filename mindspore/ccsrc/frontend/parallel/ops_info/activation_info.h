@@ -413,7 +413,7 @@ class IsFiniteInfo : public ActivationOther {
 class GenerateEodMaskInfo : public ActivationOther {
  public:
   GenerateEodMaskInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-               const PrimitiveAttrs &attrs)
+           const PrimitiveAttrs &attrs)
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<IsFiniteCost>()) {}
   ~GenerateEodMaskInfo() = default;
 };
