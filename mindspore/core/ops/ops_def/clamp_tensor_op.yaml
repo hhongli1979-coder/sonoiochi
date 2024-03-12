@@ -16,3 +16,4 @@ clamp_tensor:
         name: ClampTensor
     dispatch:
         enable: True
+        CPU: ClampTensorCPU
