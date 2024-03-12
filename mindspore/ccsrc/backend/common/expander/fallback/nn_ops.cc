@@ -18,6 +18,7 @@
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "ops/op_utils.h"
+#include "mindspore/core/utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace expander {
@@ -237,5 +238,94 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
                       {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
   return {out};
 });
+
+//REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
+//  auto x = ib->GetInput(kIndex0);
+//  auto split_size_or_sections = ib->GetInput(kIndex1);
+//  auto axis = ib->GetInput(kIndex2);
+//}
+//REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
+//  auto x = ib->GetInput(kIndex0);
+//  auto split_size_or_sections = ib->GetInput(kIndex1);
+//  auto axis = ib->GetInput(kIndex2);
+//
+//  auto x_shape = x->shape();
+//  auto axis_shape = axis->shape();
+//
+//  std::vector<size_t> axis_shape_vec;
+//  for (const auto &i : axis_shape) {
+//    axis_shape_vec.push_back(static_cast<size_t>(i));
+//  }
+//  auto length_along_dim = x_shape[Convert2Int(axis_shape_vec)[0]];
+//  auto split_size_or_sections_int = GetValue<int64_t>(split_size_or_sections->BuildValue());
+//
+//  if (split_size_or_sections_int > length_along_dim) {
+//    auto out = ib->Emit("Split", {x, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(1))});
+//    return {out};
+//  } else if (length_along_dim % (uint64_t)split_size_or_sections_int == 0) {
+//    auto sections = length_along_dim / (uint64_t)split_size_or_sections_int;
+//    auto out = ib->Emit("Split", {x, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(sections))});
+//    return {out};
+//  } else {
+//    auto num_sections = length_along_dim / (uint64_t)split_size_or_sections_int;
+//    auto length1 = num_sections * (uint64_t)split_size_or_sections_int;
+//    auto length2 = length_along_dim - length1;
+//    auto rank = ib->Emit("rank", {x});
+//    std::vector<int> lst;
+//    if (rank > 0) {
+//      for (int i = 0; i < GetValue<int>(rank->BuildValue()); i++) {
+//        lst.push_back(i);
+//      }
+//    }
+//    auto start1 = lst;
+//    auto size1 = x_shape;
+//    size1[Convert2Int(axis_shape_vec)[0]] = length1;
+//    auto start2 = start1;
+//    auto size2 = x_shape;
+//    size2[Convert2Int(axis_shape_vec)[0]] = length2;
+//    auto slice1 = ib->Emit("Slice", {x, ib->Value(start1), ib->Value(size1)});
+//    auto slice2 = ib->Emit("Slice", {x, ib->Value(start2), ib->Value(size2)});
+//    auto split1 = ib->Emit("Split", {slice1, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(num_sections))});
+//    auto split2 = ib->Emit("Split", {slice2, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(1))});
+//    auto out = ib->Emit("Concat", {split1, split2});
+//    auto out1 = ib->MakeTuple(lst);
+//    return {out};
+//  }
+//});
+//
+//REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
+//  auto x = ib->GetInput(kIndex0);
+//  auto split_size_or_sections = ib->GetInput(kIndex1);
+//  auto axis = ib->GetInput(kIndex2);
+//
+//  auto x_shape = x->shape();
+//  auto split_size_or_sections_shape = split_size_or_sections->shape();
+//
+//  std::vector<int> newIndices = {0};
+//  for (int i = 0; i < static_cast<int64_t>(split_size_or_sections_shape.size()); i++) {
+//    int splitSize = split_size_or_sections_shape[i];
+//    newIndices.push_back(newIndices[i] + splitSize);
+//  }
+//  newIndices.erase(newIndices.begin());
+//  std::vector<mindspore::expander::NodePtr> subTensors;
+//  std::vector<int> strides(x_shape.size(), 1);
+//  std::vector<int> begin(x_shape.size(), 0);
+//  std::vector<int> lst;
+//  if (x_shape.size() > 0) {
+//    for (int i = 0; i < static_cast<int64_t>(x_shape.size()); i++) {
+//      lst.push_back(i);
+//    }
+//  }
+//  std::vector<int> end = lst;
+//  for (int i = 0; i < static_cast<int64_t>(newIndices.size()); i++) {
+//    int idx = newIndices[i];
+//    begin[GetValue<int>(axis->BuildValue())] = (i == 0) ? 0 : newIndices[i - 1];
+//    end[GetValue<int>(axis->BuildValue())] = idx;
+//    auto slicedTensor = ib->Emit("StridedSlice", {x, ib->Value(begin), ib->Value(end), ib->Value(strides)});
+//    subTensors.push_back(slicedTensor);
+//  }
+//  return {subTensors};
+//});
+
 }  // namespace expander
 }  // namespace mindspore

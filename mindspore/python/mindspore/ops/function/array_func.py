@@ -4661,26 +4661,28 @@ def split(tensor, split_size_or_sections, axis=0):
         raise TypeError(f'expect `tensor` is a Tensor, but got {type(tensor)}')
     if type(axis) is not int:
         raise TypeError(f"Type of Argument `axis` should be integer but got {type(axis)}")
-    arr_axis = _canonicalize_axis(axis, tensor.ndim)
+    # arr_axis = _canonicalize_axis(axis, tensor.ndim)
 
-    if type(split_size_or_sections) is int:
-        if split_size_or_sections > 0:
-            res = _split_int(tensor, split_size_or_sections, arr_axis)
-        else:
-            raise ValueError(f"For split, the value of 'split_size_or_sections' must be more than zero, "
-                             f"but got {split_size_or_sections}.")
+    # if type(split_size_or_sections) is int:
+    #     if split_size_or_sections > 0:
+            # res = _split_int(tensor, split_size_or_sections, arr_axis)
+        res =  _get_cache_prim(P.Split)(tensor, split_size_or_sections, arr_axis)
+        # else:
+        #     raise ValueError(f"For split, the value of 'split_size_or_sections' must be more than zero, "
+        #                      f"but got {split_size_or_sections}.")
     elif isinstance(split_size_or_sections, (list, tuple)):
-        for item in split_size_or_sections:
-            if type(item) is not int:
-                raise TypeError(f"Each element in 'split_size_or_sections' should be integer, but got {type(item)}.")
-            if item < 0:
-                raise TypeError(f"Each element in 'split_size_or_sections' should be non-negative, "
-                                f"but got {split_size_or_sections}.")
+        # for item in split_size_or_sections:
+        #     if type(item) is not int:
+        #         raise TypeError(f"Each element in 'split_size_or_sections' should be integer, but got {type(item)}.")
+        #     if item < 0:
+        #         raise TypeError(f"Each element in 'split_size_or_sections' should be non-negative, "
+        #                         f"but got {split_size_or_sections}.")
 
-        if sum(split_size_or_sections) != tensor.shape[arr_axis]:
-            raise ValueError(f"The sum of 'split_size_or_sections' should be equal to {tensor.shape[arr_axis]}, "
-                             f"but got {sum(split_size_or_sections)}.")
-        res = _split_sub_tensors(tensor, split_size_or_sections, arr_axis)
+        # if sum(split_size_or_sections) != tensor.shape[arr_axis]:
+        #     raise ValueError(f"The sum of 'split_size_or_sections' should be equal to {tensor.shape[arr_axis]}, "
+        #                      f"but got {sum(split_size_or_sections)}.")
+        # res = _split_sub_tensors(tensor, split_size_or_sections, arr_axis)
+        res =  _get_cache_prim(P.SplitWithSize)(tensor, split_size_or_sections, arr_axis)
     else:
         raise TypeError(f"Type of Argument `split_size_or_sections` should be integer, tuple(int) or list(int), " \
                         f"but got {type(split_size_or_sections)}")

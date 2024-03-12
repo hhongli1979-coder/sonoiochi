@@ -42,6 +42,7 @@ int64_t CaculateSplitSections(const AbstractBasePtr &input_abs) {
 }  // namespace
 BaseShapePtr SplitTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
                                              const std::vector<AbstractBasePtr> &input_args) const {
+  MS_LOG(WARNING) << "SplitTensor: ";
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   auto input_shape_ptr = input_args[kIndex0]->GetShape();

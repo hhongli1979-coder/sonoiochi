@@ -1,0 +1,19 @@
+#operator split_with_size
+split_with_size:
+  args:
+    input_x:
+      dtype: tensor
+    split_sections:
+      dtype: tuple[int]
+      default: 0
+    axis:
+      dtype: int
+      default: 0
+  returns:
+    output:
+      dtype: tuple[tensor]
+  dispatch:
+    Ascend: SplitWithSizeAscend
+    enable: True
+  function:
+    disable: True
