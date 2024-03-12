@@ -310,10 +310,11 @@ release_file_path="$release_package_path/$release_file"
 IFS="-" read -r -a file_name_array <<<"$release_file"
 version=${file_name_array[2]}
 
-echo "installing mslite whl..."
+echo "installing mslite and ms whl..."
 python3 -m pip uninstall -y mindspore_lite || exit 1
+python3 -m pip uninstall -y mindspore || exit 1
 python3 -m pip install *.whl --user
-echo "install mslite success !"
+echo "install mslite and ms success !"
 
 echo "Running MSLite Large Model on ${backend}, release file path is $release_file_path, working dir is: $benchmark_test_path"
 cd -
