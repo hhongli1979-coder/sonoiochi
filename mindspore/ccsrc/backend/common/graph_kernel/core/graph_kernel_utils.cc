@@ -442,7 +442,7 @@ AnfNodePtrList GkUtils::GetGraphKernelNodes(const FuncGraphPtr &func_graph) {
   return node_list;
 }
 
-bool GkUtils::UseAkgCceLib(const AnfNodePtr &node) {
+bool GkUtils::IsAkgCceLibNode(const AnfNodePtr &node) {
   if (node->isa<CNode>()) {
     auto cnode = dyn_cast_ptr<CNode>(node);
     if (cnode == nullptr) {
