@@ -1403,6 +1403,13 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
   if (iter == input_datas_.end()) {
     return ge_inputs;
   }
+  auto graph_name = GetGraphName(kernel_graph);
+  size_t steam_id = 0;
+  auto stream_iter = streams.find(graph_name);
+  if (stream_iter == streams.end()) {
+    MS_LOG(WARNING) << "Graph " << graph_name << " stream not found. Use stream 0";
+  }
+  steam_id = stream_iter->second;
   const auto &input_datas = iter->second.ge_inputs;
   ge_inputs = input_datas;
   for (auto &kv : iter->second.need_update_input) {
@@ -1430,7 +1437,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
       MS_LOG(EXCEPTION) << input_node->DebugString() << ", index: " << kv.second << " is greater than "
                         << ge_inputs.size();
     }
-    MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update input "
+    MS_LOG(WARNING) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update input "
                  << input_node->DebugString() << " address to " << output_addr->GetMutablePtr()
                  << ", shape:" << output_addr->kernel_tensor()->GetShapeVector()
                  << ", type: " << TypeIdToString(output_addr->type_id()) << ", format: " << output_addr->format()
@@ -1440,6 +1447,9 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
       (void)ge_inputs[kv.second].SetData(static_cast<uint8_t *>(output_addr->GetMutablePtr()), output_addr->GetSize(),
                                          [](void *) {});
     }
+    auto host_ptr = malloc(output_addr->GetSize());
+    output_addr->AsyncDeviceToHost({}, output_addr->GetSize(), kTypeUnknown, host_ptr, steam_id);
+    inputs_info_[kernel_graph].emplace_back(std::make_tuple(output_addr, host_ptr, input_node));
   }
   return ge_inputs;
 }
@@ -1527,6 +1537,93 @@ void GeGraphExecutor::RunInitGraph(const std::string &graph_name) {
       MS_LOG(EXCEPTION) << "Exec " << run_options.name << " graph failed.";
     }
     MS_LOG(INFO) << "Exec " << run_options.name << " graph success.";
+  }
+}
+
+void GeGraphExecutor::PrintInputDebugInfo(bool print_detail) const {
+  for (const auto &iter : inputs_info_) {
+    const auto &kernel_graph = iter.first->cast<KernelGraphPtr>();
+    const auto &inputs = iter.second;
+    const auto &graph_name = GetGraphName(kernel_graph);
+    const auto graph_id = kernel_graph->graph_id();
+    MS_LOG(WARNING) << "Start print graph " << graph_name << ", id: " << graph_id;
+    size_t index = 0;
+    for (const auto &input : inputs) {
+      const auto &addr = std::get<0>(input);
+      const auto &node = std::get<2>(input);
+      const auto &node_string = node->DebugString();
+      void *ptr= std::get<1>(input);
+      MS_LOG(WARNING) << "-- Input " << index++ << ", size: " << addr->GetSize() << ", type id: " << addr->type_id()
+                      << ", node string: " << node_string;
+      size_t inf_count = 0;
+      size_t nan_count = 0;
+      if (addr->type_id() == TypeId::kNumberTypeFloat32 || addr->type_id() == TypeId::kNumberTypeFloat) {
+        const auto host_ptr = (float *)ptr;
+        double max = *host_ptr;
+        double min = *host_ptr;
+        double sum = 0;
+        for (size_t i = 0; i < addr->GetSize() / 4; ++i) {
+          max = std::max(max, static_cast<double>(*(host_ptr + i)));
+          min = std::min(min, static_cast<double>(*(host_ptr + i)));
+          if (std::isinf(static_cast<double>(*(host_ptr + i)))) {
+            inf_count += 1;
+          }
+          if (std::isnan(static_cast<double>(*(host_ptr + i)))) {
+            nan_count += 1;
+          }
+          sum += *(host_ptr + i);
+        }
+        MS_LOG(WARNING) << "Max: " << max << ", min: " << min << ", avg: " << sum / (addr->GetSize() / 4)
+                        << ", nan count: " << nan_count << ", inf count: " << inf_count;
+       } else if (addr->type_id() == TypeId::kNumberTypeFloat16) {
+        const auto host_ptr = (float16 *)ptr;
+        double max = static_cast<double>(*host_ptr);
+        double min = static_cast<double>(*host_ptr);
+        double sum = 0;
+        for (size_t i = 0; i < addr->GetSize() / 2; ++i) {
+          max = std::max(max, static_cast<double>(*(host_ptr + i)));
+          min = std::min(min, static_cast<double>(*(host_ptr + i)));
+          if (std::isinf(static_cast<double>(*(host_ptr + i)))) {
+            inf_count += 1;
+          }
+          if (std::isnan(static_cast<double>(*(host_ptr + i)))) {
+            nan_count += 1;
+          }
+          sum += static_cast<double>(*(host_ptr + i));
+        }
+        MS_LOG(WARNING) << "Max: " << max << ", min: " << min << ", avg: " << sum / (addr->GetSize() / 2)
+                        << ", nan count: " << nan_count << ", inf count: " << inf_count;
+      } else if (addr->type_id() == TypeId::kNumberTypeInt32) {
+        const auto host_ptr = (int32_t *)ptr;
+        int32_t max = *host_ptr;
+        int32_t min = *host_ptr;
+        int32_t sum = 0;
+        for (size_t i = 0; i < addr->GetSize() / 4; ++i) {
+          max = std::max(max, *(host_ptr + i));
+          min = std::min(min, *(host_ptr + i));
+          if (std::isinf(static_cast<double>(*(host_ptr + i)))) {
+            inf_count += 1;
+          }
+          if (std::isnan(static_cast<double>(*(host_ptr + i)))) {
+            nan_count += 1;
+          }
+          sum += *(host_ptr + i);
+        }
+        MS_LOG(WARNING) << "Max: " << max << ", min: " << min << ", avg: " << sum / (addr->GetSize() / 4)
+                        << ", nan count: " << nan_count << ", inf count: " << inf_count;
+      } else {
+        MS_LOG(WARNING) << "Unsupported dtype " << addr->type_id();
+      }
+      if (print_detail) {
+        const auto host_ptr = (int32_t *)ptr;
+        std::string output_str;
+        for (size_t i = 0; i < addr->GetSize() / 4; ++i) {
+          output_str += std::to_string(*(host_ptr + i));
+          output_str += ", ";
+        }
+        MS_LOG(WARNING) << output_str;
+      }
+    }
   }
 }
 }  // namespace ascend

@@ -84,6 +84,13 @@ void ExitActor::SendOutput(OpContext<DeviceTensor> *const context) {
   // Before the exit actor sends output, it is necessary to ensure that all reference count calculations in the
   // graph are completed, otherwise the device tensor in the free memory list will be overwritten the next time
   // it is executed, resulting in multiple releases of ptr.
+  const bool print_detail = common::GetEnv("PRINT_ALL") == "1";
+  for (const auto &context_device : device_contexts_) {
+    const auto &graph_executor = context_device->graph_executor_;
+    if (graph_executor != nullptr) {
+      graph_executor->PrintInputDebugInfo(print_detail);
+    }
+  }
   ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::Wait, context, GetAID());
 }
 

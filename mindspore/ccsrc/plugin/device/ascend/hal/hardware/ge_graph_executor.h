@@ -54,6 +54,7 @@ class GeGraphExecutor : public GraphExecutor {
                                    bool export_air);
   void PreprocessBeforeRun(const KernelGraphPtr &graph);
   size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const override;
+  void PrintInputDebugInfo(bool print_detail) const override;
 
  private:
   bool RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs);
@@ -82,6 +83,7 @@ class GeGraphExecutor : public GraphExecutor {
   mindspore::HashMap<session::KernelGraph *, GeOutputData> output_datas_;
   std::map<std::string, int64_t> graph_sink_size_;
   int64_t pre_sink_size_{-1};
+  mutable std::map<FuncGraphPtr, std::vector<std::tuple<DeviceAddressPtr, void *, AnfNodePtr>> inputs> inputs_info_;
 };
 }  // namespace ascend
 }  // namespace device
