@@ -154,13 +154,7 @@ AbstractBasePtr AbstractBroaden(const AbstractBasePtr &abs) {
     new_elements.reserve(sequence_abs->elements().size());
     (void)std::transform(sequence_abs->elements().cbegin(), sequence_abs->elements().cend(),
                          std::back_inserter(new_elements), AbstractBroaden);
-    if (sequence_abs->isa<AbstractTuple>()) {
-      return std::make_shared<AbstractTuple>(new_elements, sequence_abs->sequence_nodes());
-    }
-    if (sequence_abs->isa<AbstractList>()) {
-      return std::make_shared<AbstractList>(new_elements, sequence_abs->sequence_nodes());
-    }
-    MS_INTERNAL_EXCEPTION(TypeError) << "Unknown AbstractSequence type:" << abs->ToString();
+    return sequence_abs->CloneAndSetElements(new_elements, sequence_abs->sequence_nodes());
   }
   if (abs->isa<AbstractDictionary>()) {
     auto abs_dict = abs->cast<AbstractDictionaryPtr>();

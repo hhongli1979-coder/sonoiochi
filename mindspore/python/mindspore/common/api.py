@@ -35,6 +35,7 @@ from mindspore import log as logger
 from mindspore._extends.remote import kernel_build_server
 from mindspore.common.jit_config import JitConfig
 from mindspore.common.tensor import Tensor as PythonTensor
+from mindspore.common.parameter import Parameter
 from mindspore.common.sparse_tensor import CSRTensor as PythonCSRTensor
 from mindspore.common.sparse_tensor import COOTensor as PythonCOOTensor
 from mindspore.common.sparse_tensor import RowTensor as PythonRowTensor
@@ -269,6 +270,23 @@ def _get_parameter_layout():
         layout.update(graph_executor.get_parameter_layout(phase))
     return layout
 
+def _need_keep_run_arg(compile_arg):
+    """Check whether arg need to keep for run, some args like const scalar won't be kept"""
+    # if compile_arg is mutable, need keep arg as arg of pipeline::run.
+    if hasattr(compile_arg, "__ms_mutable__") and getattr(compile_arg, "__ms_mutable__"):
+        # mutable([]) will be eliminated by FuncGraphSpecializer, and empty tuple/list is not supported by backend.
+        if isinstance(compile_arg, (list, tuple)) and not compile_arg:
+            return False
+        return True
+    # parameter should be kept.
+    if isinstance(compile_arg, Parameter):
+        return True
+
+    # mutable arg and parameter in tuple or list, the list or tuple arg should be kept.
+    if isinstance(compile_arg, (list, tuple)):
+        return any(_need_keep_run_arg(x) for x in compile_arg)
+    return False
+
 
 def _handle_arg(obj, arg, compile_arg):
     """Handle arg for runtime .If need handle the arg, return True"""
@@ -279,10 +297,7 @@ def _handle_arg(obj, arg, compile_arg):
             return arg
     elif isinstance(arg, (Tensor, CSRTensor, COOTensor)):
         return arg
-    elif compile_arg is not None and hasattr(compile_arg, "__ms_mutable__") and getattr(compile_arg, "__ms_mutable__"):
-        # mutable([]) will be eliminated by FuncGraphSpecializer, and empty list is not supported by backend.
-        if isinstance(arg, list) and not arg:
-            return None
+    elif compile_arg is not None and _need_keep_run_arg(compile_arg):
         return arg
     elif context.get_context("grad_for_scalar") and isinstance(arg, (int, float)):
         return arg
