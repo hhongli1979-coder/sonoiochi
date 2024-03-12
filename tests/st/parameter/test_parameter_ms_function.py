@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -15,7 +15,7 @@
 import pytest
 import mindspore as ms
 from mindspore import context, Tensor, jit
-from mindspore.common.parameter import Parameter
+from mindspore.common.parameter import Parameter, ParameterTuple
 
 
 @pytest.mark.level1
@@ -39,3 +39,82 @@ def test_parameter_ms_function_2(mode):
     context.set_context(mode=mode)
     res = test_parameter_ms_function()
     assert res == 2
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_parameter_ms_function_1():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in ms_function.
+    Expectation: No exception.
+    """
+    param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+    param_b = Parameter(Tensor([2], ms.float32), name="name_a")
+
+    @jit
+    def test_parameter_ms_function():
+        return param_a + param_b
+
+    res = test_parameter_ms_function()
+    assert res == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_parameter_ms_function_3():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in ms_function.
+    Expectation: No exception.
+    """
+    param_a = Parameter(Tensor([1], ms.float32))
+    param_b = Parameter(Tensor([2], ms.float32))
+
+    @jit
+    def test_parameter_ms_function():
+        return param_a + param_b
+
+    res = test_parameter_ms_function()
+    assert res == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_parameter_ms_function_4():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in ms_function.
+    Expectation: No exception.
+    """
+    param_a = ParameterTuple((Parameter(Tensor([1], ms.float32), name="name_a"),
+                              Parameter(Tensor([2], ms.float32), name="name_a")))
+
+    @jit
+    def test_parameter_ms_function():
+        return param_a[0] + param_a[1]
+
+    res = test_parameter_ms_function()
+    assert res == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+def test_parameter_ms_function_5():
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in ms_function.
+    Expectation: No exception.
+    """
+    param_a = ParameterTuple((Parameter(Tensor([1], ms.float32)), Parameter(Tensor([2], ms.float32))))
+
+    @jit
+    def test_parameter_ms_function():
+        return param_a[0] + param_a[1]
+
+    res = test_parameter_ms_function()
+    assert res == 3

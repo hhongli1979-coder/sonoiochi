@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -19,7 +19,7 @@ import mindspore as ms
 from mindspore.nn import Cell
 from mindspore.common.parameter import Parameter
 from mindspore.common import ParameterTuple
-from mindspore import Tensor, context
+from mindspore import Tensor, context, ops
 
 
 @pytest.mark.level0
@@ -134,7 +134,7 @@ def test_parameter_5_2(mode):
     res = net()
     assert res == 10
     assert net.param_a.name == "name_b"
-    assert net.res1[0].name == "Parameter$1"
+    assert net.res1[0].name == "Parameter"
     assert net.res1[1].name == "name_a"
 
 
@@ -162,10 +162,10 @@ def test_parameter_list_tuple_no_name(mode):
     net = ParamNet()
     res = net()
     assert res == 26
-    assert net.param_tuple[0].name == "Parameter$1"
-    assert net.param_tuple[1].name == "Parameter$2"
-    assert net.param_list[0].name == "Parameter$3"
-    assert net.param_list[1].name == "Parameter$4"
+    assert net.param_tuple[0].name == "Parameter"
+    assert net.param_tuple[1].name == "Parameter"
+    assert net.param_list[0].name == "Parameter"
+    assert net.param_list[1].name == "Parameter"
 
 
 @pytest.mark.level0
@@ -270,10 +270,10 @@ def test_parameter(mode):
     assert net.param_b.name == "name_b"
     assert net.param_c.name == "param_c"
     assert net.param_d.name == "param_d"
-    assert net.param_tuple[0].name == "Parameter$1"
-    assert net.param_tuple[1].name == "Parameter$2"
-    assert net.param_list[0].name == "Parameter$3"
-    assert net.param_list[1].name == "Parameter$4"
+    assert net.param_tuple[0].name == "Parameter"
+    assert net.param_tuple[1].name == "Parameter"
+    assert net.param_list[0].name == "Parameter"
+    assert net.param_list[1].name == "Parameter"
 
 
 @pytest.mark.level0
@@ -341,3 +341,238 @@ def test_parameter_argument_grad(mode):
     assert np.array_equal(param.asnumpy(), bparam.asnumpy())
     assert np.array_equal(x.asnumpy(), bx.asnumpy())
     assert np.array_equal(y.asnumpy(), by.asnumpy())
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_parameter_2_1(mode):
+    """
+    Feature: Check the names of parameters.
+    Description: If parameters in init have same name, an exception will be thrown.
+    Expectation: No exception.
+    """
+
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_b = Parameter(Tensor([2], ms.float32), name="name_a")
+
+        def construct(self):
+            return self.param_a + self.param_b
+
+    context.set_context(mode=mode)
+    net = ParamNet()
+    out = net()
+    assert net.param_a.name == "name_a"
+    assert net.param_b.name == "name_a"
+    assert out == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_parameter_2_2(mode):
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.res1 = ParameterTuple((Parameter(Tensor([2], ms.float32)), self.param_a))
+            self.param_a = Parameter(Tensor([3], ms.float32), name="name_a")
+            self.res2 = self.res1[0] + self.param_a
+
+        def construct(self):
+            return self.param_a + self.res1[0] + self.res2
+
+    context.set_context(mode=mode)
+    net = ParamNet()
+    out = net()
+    assert out == 10
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_parameter_4(mode):
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.res1 = ParameterTuple((Parameter(Tensor([2], ms.float32), name="name_a"),
+                                        Parameter(Tensor([4], ms.float32), name="name_a")))
+
+        def construct(self):
+            return self.res1[0] + self.res1[1]
+
+    context.set_context(mode=mode)
+    net = ParamNet()
+    res = net()
+    assert res == 6
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_parameter_5_1(mode):
+    """
+    Feature: Check the names of parameters.
+    Description: Check the name of parameter in init.
+    Expectation: No exception.
+    """
+
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.res1 = ParameterTuple((Parameter(Tensor([2], ms.float32)), Parameter(Tensor([4], ms.float32))))
+
+        def construct(self):
+            return self.res1[0] + self.res1[1]
+
+    context.set_context(mode=mode)
+    net = ParamNet()
+    res = net()
+    assert res == 6
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_parameter_same_name_between_tuple_or_list(mode):
+    """
+    Feature: Check the names of parameters between tuple or list.
+    Description: If the same name exists between tuple and list, an exception will be thrown.
+    Expectation: Get the expected exception report.
+    """
+
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_tuple = (Parameter(Tensor([1], ms.float32), name="name_a"),
+                                Parameter(Tensor([2], ms.float32)))
+            self.param_list = [Parameter(Tensor([3], ms.float32), name="name_a"),
+                               Parameter(Tensor([4], ms.float32))]
+
+        def construct(self, x):
+            res = self.param_tuple[0] + self.param_tuple[1] + self.param_list[0] + self.param_list[1] + x
+            return res
+
+    context.set_context(mode=mode)
+    net = ParamNet()
+    x = Tensor([10], ms.float32)
+    output = net(x)
+    output_expect = Tensor(20, ms.float32)
+    assert output == output_expect
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_parameter_parameter_tuple_1(mode):
+    """
+    Feature: Parameters with the same name are supported
+    Description: Parameters with the same name are supported
+    Expectation: No exception.
+    """
+
+    class ParamNet(Cell):
+        def __init__(self):
+            super(ParamNet, self).__init__()
+            self.param_a = Parameter(Tensor([1], ms.float32), name="name_a")
+            self.param_tuple = ParameterTuple((Parameter(Tensor([5], ms.float32), name="name_a"),
+                                               Parameter(Tensor([5], ms.float32), name="name_b")))
+
+        def construct(self):
+            return self.param_a + self.param_tuple[0] + self.param_tuple[1]
+
+    context.set_context(mode=mode)
+    net = ParamNet()
+    out = net()
+    assert out == 11
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_parameter_assign_in_dict(mode):
+    """
+    Feature: Test parameter.
+    Description: Test parameter assign in dict.
+    Expectation: No exception.
+    """
+    group_params = [
+        {'x': ms.Parameter(ms.Tensor(1), name='x'), 'y': ms.Parameter(ms.Tensor(2), name='y')},
+        {'a': ms.Parameter(ms.Tensor(3), name='a'), 'b': ms.Parameter(ms.Tensor(4), name='b')},
+    ]
+
+    @ms.jit
+    def func(x):
+        ops.assign(group_params[0]['x'], x)
+        return x
+
+    context.set_context(mode=mode)
+    out = func(ms.Tensor(5))
+    assert out == 5
+
+
+out_param_a = Parameter(Tensor([1], ms.float32), name="out_name_a")
+out_param_b = Parameter(Tensor([2], ms.float32), name="out_name_a")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_out_parameter_1(mode):
+    """
+    Feature: Parameters with the same name are supported
+    Description: Parameters with the same name are supported
+    Expectation: No exception.
+    """
+
+    class ParamNet1(Cell):
+        def construct(self):
+            return out_param_a + out_param_b
+
+    context.set_context(mode=mode)
+    net = ParamNet1()
+    out = net()
+    assert out == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_out_parameter_2(mode):
+    """
+    Feature: Parameters with the same name are supported
+    Description: Parameters with the same name are supported
+    Expectation: No exception.
+    """
+
+    class ParamNet2(Cell):
+        def construct(self, x, y):
+            return x + y
+
+    net = ParamNet2()
+    out = net(out_param_a, out_param_b)
+    assert out == 3
