@@ -989,7 +989,9 @@ bool MSANFModelParser::GetTensorDataFromExternal(const mind_ir::TensorProto &ten
     common::huge_memcpy(tensor_data_buf, tensor_info->data().nbytes(), data + tensor_proto.external_data().offset(),
                         LongToSize(tensor_proto.external_data().length()));
   if (ret != EOK) {
-    MS_LOG(ERROR) << "Build parameter occur memcpy_s error.";
+    MS_LOG(ERROR) << "Build parameter occur memcpy_s error, dst size " << tensor_info->data().nbytes() << ", src size "
+                  << tensor_proto.external_data().length() << ", external data offset "
+                  << tensor_proto.external_data().offset() << ", tensor name " << tensor_proto.name();
     return false;
   }
   return true;
