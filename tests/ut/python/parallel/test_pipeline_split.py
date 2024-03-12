@@ -654,6 +654,7 @@ def test_pipeline_split_stage1_shape_is_not_divisible_by_micro_size():
     assert "the 0th dimension shape of input(4608) must be divided by micro size(7)" in str(e.value)
 
 
+@pytest.mark.level1
 def test_pipeline_split_stage1_lazy_inline():
     """
     Feature: test PipelineSplit with 8 devices in auto parallel.
