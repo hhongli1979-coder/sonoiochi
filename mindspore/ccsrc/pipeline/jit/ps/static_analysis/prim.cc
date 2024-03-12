@@ -3682,7 +3682,7 @@ static AnfNodePtr FindParameterNodeByString(const FuncGraphManagerPtr &manager, 
   MS_EXCEPTION_IF_NULL(root_g);
   for (auto &param_node : root_g->parameters()) {
     auto param = param_node->cast<ParameterPtr>();
-    if (param != nullptr && param->name() == name) {
+    if (param != nullptr && param->fullname_with_scope() == name) {
       return param;
     }
   }

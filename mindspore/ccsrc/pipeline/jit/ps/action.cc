@@ -872,7 +872,8 @@ AbstractBasePtr GetDefaultValueAbstract(const ParameterPtr &param) {
   // Make an AbstractRefTensor for the tensor value.
   auto abs_tensor = value_abs->cast<abstract::AbstractTensorPtr>();
   MS_EXCEPTION_IF_NULL(abs_tensor);
-  auto ref_key = std::make_shared<RefKey>(param->name());
+  std::string ref_key_str = param->fullname_with_scope();
+  auto ref_key = std::make_shared<RefKey>(ref_key_str);
   return std::make_shared<abstract::AbstractRefTensor>(abs_tensor, ref_key);
 }
 
