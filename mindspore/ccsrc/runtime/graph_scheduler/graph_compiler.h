@@ -204,10 +204,13 @@ class GraphCompiler {
 
  private:
   DISABLE_COPY_AND_ASSIGN(GraphCompiler);
+  void ExportKernelGraph(const KernelGraphPtr &kernel_graph) const;
 
+ public:
   // Create device address for all anf nodes of graph.
   void CreateDeviceAddress(const KernelGraphPtr &graph, const DeviceContext *device_context) const;
 
+ private:
   // Set Graph's dependencies for pre_graph and post_graph
   void SetGraphDependency(const KernelGraphPtr &graph, const GraphSegmentPtr &segment) const;
   KernelGraphPtr ConstructKernelGraphForGraphRunMode(const FuncGraphPtr &func_graph,
@@ -220,6 +223,7 @@ class GraphCompiler {
   session::SessionPtr session_;
   bool use_cache_to_compile_graph_ = false;
   bool export_compile_cache_ = false;
+  bool export_backend_compile_cache_ = false;
 };
 
 }  // namespace runtime

@@ -1484,9 +1484,15 @@ void ControlNodeScheduler::LinkControlArrowByAutoMonad(ControlActor *to_actor, c
 
   for (const auto &depend_node : depend_nodes) {
     MS_EXCEPTION_IF_NULL(depend_node);
-    MS_LOG(DEBUG) << "Add depend node:" << depend_node->DebugString() << " for actor:" << to_actor->GetAID();
     auto from_actor = FetchActor(GetActorName(depend_node));
     auto graph = parser->FetchKernelGraphByFrontNode(depend_node);
+    MS_LOG(INFO) << "Add depend node:" << depend_node->DebugString() << " for actor:" << to_actor->GetAID();
+    if (graph == nullptr) {
+      MS_LOG(ERROR) << "FetchKernelGraphByFrontNode failed, depend_node : " << depend_node->ToString();
+      // continue;
+    } else {
+      MS_LOG(WARNING) << "kernel grraph : " << graph->ToString();
+    }
 
     std::vector<AbstractActor *> from_actors;
     if (common::AnfAlgo::IsCallNode(depend_node) && !IsNotCut(depend_node)) {
