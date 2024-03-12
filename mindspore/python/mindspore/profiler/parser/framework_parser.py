@@ -784,6 +784,7 @@ class DynamicFrameWorkParser:
 
     @property
     def indent(self):
+        """Indent of dump json file."""
         indent = 1 if self._pretty else None
         return indent
 
