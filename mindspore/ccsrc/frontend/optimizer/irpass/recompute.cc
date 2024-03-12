@@ -667,7 +667,7 @@ bool AddRecomputeNodes(const FuncGraphPtr &root, const opt::OptimizerPtr &opt) {
     }
     // Replace the forward getter with the origin primal.
     constexpr auto recursive_level = 2;
-    MS_LOG(DEBUG) << "Handle recompute k graph forward getter: " << node->DebugString(recursive_level);
+    MS_LOG(DEBUG) << "Handle recompute k graph forward getter:  " << node->DebugString(recursive_level);
     std::vector<AnfNodePtr> inputs{primal};
     (void)inputs.insert(inputs.cend(), k_fg_caller_cnode->inputs().begin() + 1, k_fg_caller_cnode->inputs().end());
     auto fg = node->func_graph();
