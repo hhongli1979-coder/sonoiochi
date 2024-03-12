@@ -103,7 +103,7 @@ const AnfNodePtr GEConvertConstInputToTensorInput::Process(const FuncGraphPtr &f
   }
   const std::set<std::string> virtual_node_set = {kTupleGetItemOpName, kMakeTupleOpName, kDependOpName,
                                                   kPyExecuteOpName};
-  const std::set<std::string> no_need_to_convert_nodes = {kStackOpName, kStridedSliceOpName, kStridedSliceGradOpName};
+  const std::set<std::string> no_need_to_convert_nodes = {kStackOpName};
   auto cnode = node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(cnode);
   auto node_type = common::AnfAlgo::GetCNodeName(cnode);
@@ -114,10 +114,6 @@ const AnfNodePtr GEConvertConstInputToTensorInput::Process(const FuncGraphPtr &f
     return nullptr;
   }
 
-  auto op_def = mindspore::ops::GetOpDef(node_type);
-  if (op_def != nullptr) {
-    return nullptr;
-  }
   return ConstInputToTensorInput(func_graph, node->cast<CNodePtr>());
 }
 
