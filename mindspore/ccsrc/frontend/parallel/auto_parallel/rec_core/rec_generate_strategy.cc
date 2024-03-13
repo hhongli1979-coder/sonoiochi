@@ -785,27 +785,27 @@ Strategies MakeRecSearchStrategy(Graph::NodeType *node, const std::vector<std::s
       MS_LOG(EXCEPTION) << "Failure: Strategy's InputDim out of range.";
     }
 
-    size_t output_size = ops[iter_ops]->inputs_shape()[iter_op_inputs].size();
+    size_t input_size = ops[iter_ops]->inputs_shape()[iter_op_inputs].size();
     Dimensions strategy;
-    if (output_size == SIZE_FOUR) {
+    if (input_size == SIZE_FOUR) {
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_n));
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_c));
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_h));
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == SIZE_THREE) {
+    } else if (input_size == SIZE_THREE) {
       // Experimental support for 3D data.
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_c));
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_h));
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == SIZE_TWO) {
+    } else if (input_size == SIZE_TWO) {
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_h));
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == SIZE_ONE) {
+    } else if (input_size == SIZE_ONE) {
       strategy.push_back(static_cast<int64_t>(1.0 / node->apply.arguments[iter_op_inputs].tensor_str.str_w));
-    } else if (output_size == SIZE_ZERO) {
+    } else if (input_size == SIZE_ZERO) {
       strategy = {};
     } else {
-      MS_LOG(EXCEPTION) << ops[iter_ops]->name() << ": Tensor's output size is unexcepted.";
+      MS_LOG(WARNING) << ops[iter_ops]->name() << ": Tensor's output size is unexcepted.";
     }
     strategies.push_back(strategy);
   }
@@ -943,6 +943,7 @@ Strategies PrepareStrategy(Graph::NodeType *node, const std::vector<std::shared_
   MS_EXCEPTION_IF_NULL(ops[iter_ops]);
 
   auto type = ops[iter_ops]->type();
+  MS_LOG(INFO) << "Processing main operator " << ops[iter_ops]->name() << " (type=" << type << ")";
   if (type == MATMUL) {
     return PrepareMatMul(node, ops[iter_ops]);
   } else if (dyn_shape_tmp_fix && type == BATCH_MATMUL) {
@@ -1512,7 +1513,7 @@ Strategies CheckBroadcast(const std::shared_ptr<OperatorInfo> &op, Dimensions st
     if (s_dim == first_tensor_dim) {
       bool broadcast_first_tensor = false;
       strategies.push_back(strategy);
-      strategies.push_back(ApplyBroadcast(op, strategy, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
+      strategies.push_back(ApplyBroadcast(op, strategy, broadcast_first_tensor));
     } else {
       // When the strategy is from the smaller tensor, make the strategy all 1.
       Dimensions broadcast_revise_s(first_tensor_dim, 1);
@@ -1523,7 +1524,7 @@ Strategies CheckBroadcast(const std::shared_ptr<OperatorInfo> &op, Dimensions st
   } else if (second_tensor_dim > first_tensor_dim) {  // Do Broadcasting in the first tensor.
     if (s_dim == second_tensor_dim) {
       bool broadcast_first_tensor = true;
-      strategies.push_back(ApplyBroadcast(op, strategy, first_tensor_dim, second_tensor_dim, broadcast_first_tensor));
+      strategies.push_back(ApplyBroadcast(op, strategy, broadcast_first_tensor));
       strategies.push_back(strategy);
     } else {
       // When the strategy is from the smaller tensor, make the strategy all 1.
@@ -1596,50 +1597,23 @@ Strategies GenerateStrategiesFromStrategy(const std::vector<std::shared_ptr<Oper
   return CheckDivisible(ops[iter_ops], basic_stra);
 }
 
-Dimensions ApplyBroadcast(const std::shared_ptr<OperatorInfo> &op, const Dimensions &strategy, size_t first_tensor_dim,
-                          size_t second_tensor_dim, bool broadcast_first_tensor) {
-  Dimensions s_empty = {};
+Dimensions ApplyBroadcast(const std::shared_ptr<OperatorInfo> &op, const Dimensions &strategy,
+                          bool broadcast_first_tensor) {
   Dimensions s_broadcast;
   size_t target_tensor_index = 0;
-  size_t refer_tensor_index = 0;
-  size_t target_tensor_dim;
-  size_t refer_tensor_dim;
+  size_t target_tensor_dim = 1;
 
   // Indexing target and refer tensor.
-  if (broadcast_first_tensor) {
-    target_tensor_index = 0;
-    refer_tensor_index = 1;
-    target_tensor_dim = first_tensor_dim;
-    refer_tensor_dim = second_tensor_dim;
-  } else {
+  if (!broadcast_first_tensor) {
     target_tensor_index = 1;
-    refer_tensor_index = 0;
-    target_tensor_dim = second_tensor_dim;
-    refer_tensor_dim = first_tensor_dim;
   }
 
-  // When target tensor with an empty dim.
-  if (target_tensor_dim == 0) {
-    return s_empty;
-  } else if (target_tensor_dim == 1) {  // When target tensor with a single dim.
-    bool broadcast_dim_found = false;
-    for (int32_t iter = refer_tensor_dim - 1; iter >= 0; --iter) {
-      // Find and copy that dim's strategy from the refer tensor.
-      if ((op->inputs_shape()[refer_tensor_index][iter] == op->inputs_shape()[target_tensor_index][0]) &&
-          (op->inputs_shape()[refer_tensor_index][iter] > 1) && (refer_tensor_dim == strategy.size())) {
-        s_broadcast.push_back(strategy.at(iter));
-        broadcast_dim_found = true;
-        break;
-      }
-    }
-    // Cannot decide which dim it is, push back one.
-    if (broadcast_dim_found == false) {
-      s_broadcast.push_back(1);
-    }
-  } else {
-    // Cannot decide which dim needs to do broadcast, push back one(strategy).
-    for (size_t iter = 0; iter < target_tensor_dim; ++iter) {
-      s_broadcast.push_back(1);
+  target_tensor_dim = op->inputs_shape()[target_tensor_index].size();
+  for (size_t iter = 0; iter < target_tensor_dim; iter++) {
+    if (op->inputs_shape()[target_tensor_index][target_tensor_dim - 1 - iter] == 1) {
+      s_broadcast.insert(s_broadcast.begin(), 1);
+    } else {
+      s_broadcast.insert(s_broadcast.begin(), strategy[strategy.size() - 1 - iter]);
     }
   }
 
@@ -1897,7 +1871,7 @@ size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyForward(size_t m
       ApplyStrategy(iter_ops, strategies);
       ++changes;
       MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategies " << StrategyToString(strategies) << " from "
-                   << strategy;
+                   << ops_[incoming_op_index]->name() << " with strategy " << strategy;
     }
   }
   *no_stra_op_list_ = no_stra_op_list_bis;
@@ -1929,7 +1903,7 @@ size_t RecStrategyPropagator::GenerateEliminatedOperatorStrategyBackward(size_t 
       ApplyStrategy(iter_ops, strategies);
       ++changes;
       MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategies " << StrategyToString(strategies) << " from "
-                   << strategy;
+                   << ops_[outgoing_op_index]->name() << " with strategy " << strategy;
     }
   }
   *no_stra_op_list_ = no_stra_op_list_bis;
@@ -1961,7 +1935,7 @@ size_t RecStrategyPropagator::GenerateRemainingOperatorStrategy() {
     ApplyStrategy(iter_ops, strategies);
     ++changes;
     MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned default strategies " << StrategyToString(strategies)
-                 << " from " << strategy;
+                 << " with strategy  " << strategy;
   }
 
   return changes;
@@ -2408,12 +2382,29 @@ size_t RecStrategyPropagator::AssignStandaloneAndBatchParallelOpStrategy() {
       ApplyStrategy(iter_ops, strategies);
       changes++;
       MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategy " << StrategyToString(strategies);
+      auto iter = find(no_stra_op_list_->begin(), no_stra_op_list_->end(), iter_ops);
+      if (iter != no_stra_op_list_->end()) {
+        no_stra_op_list_->erase(iter);
+      }
     }
     if (name == BATCH_PARALLEL) {
-      Strategies strategies = PrepareDataParallel(ops_[iter_ops], {}, false);
+      Strategies strategies;
+      auto split_flag_list = ops_[iter_ops]->split_flag_list();
+      auto inputs_shape = ops_[iter_ops]->inputs_shape();
+      for (size_t i = 0; i < inputs_shape.size(); i++) {
+        Shape temp(inputs_shape[i].size(), 1);
+        if (split_flag_list[i]) {
+          temp[0] = g_device_manager->stage_device_num();
+        }
+        strategies.push_back(temp);
+      }
       ApplyStrategy(iter_ops, strategies);
       changes++;
       MS_LOG(INFO) << ops_[iter_ops]->name() << " assigned strategy " << StrategyToString(strategies);
+      auto iter = find(no_stra_op_list_->begin(), no_stra_op_list_->end(), iter_ops);
+      if (iter != no_stra_op_list_->end()) {
+        no_stra_op_list_->erase(iter);
+      }
     }
   }
   return changes;
