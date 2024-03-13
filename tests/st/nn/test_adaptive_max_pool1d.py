@@ -34,6 +34,7 @@ def test_nn_adaptivemaxpool1d_3d(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
+
     a = np.arange(16).reshape(2, 2, 4).astype(np.float32)
     x = Tensor(a)
     except_out_val = np.array([[[1., 3.],
