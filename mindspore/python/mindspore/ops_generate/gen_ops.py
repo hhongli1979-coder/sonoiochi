@@ -707,6 +707,8 @@ namespace mindspore::ops {
                 dtype = "std::string"
             if dtype == "tuple[int]":
                 dtype = "std::vector<int64_t>"
+            if dtype == "tuple[float]" or dtype == "list[float]":
+                dtype = "std::vector<float>"
             if dtype == "int":
                 dtype = "int64_t"
             lite_ops_h_gen += f"""  void set_{arg_name}(const {dtype} &{arg_name});\n"""
