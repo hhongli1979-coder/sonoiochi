@@ -70,7 +70,7 @@ class TemplatePairStack(nn.Cell):
                                                                        layer_norm_dim=64,
                                                                        batch_size=batch_size)
 
-    def construct(self, pair_act, pair_mask, index):
+    def construct(self, pair_act, pair_mask, index=None):
         if not self.num_block:
             return pair_act
 
@@ -173,7 +173,7 @@ class SingleTemplateEmbedding(nn.Cell):
             if i > 0:
                 act_batch = F.depend(act_batch, slice_act)
             for j in range(self.num_block):
-                act_batch = self.template_pair_stack[j](act_batch, mask_2d, None)
+                act_batch = self.template_pair_stack[j](act_batch, mask_2d)
             slice_act = P.Reshape()(act_batch, ((1,) + P.Shape()(act_batch)))
             output.append(slice_act)
 
