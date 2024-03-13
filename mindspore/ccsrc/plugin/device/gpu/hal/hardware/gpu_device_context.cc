@@ -937,7 +937,7 @@ bool GPUDeviceResManager::QueryStream(size_t stream_id) const {
   return GPUDeviceManager::GetInstance().QueryStream(stream_id);
 }
 
-bool GPUDeviceResManager::SyncStream(size_t stream_id) const {
+bool GPUDeviceResManager::DoSyncStream(size_t stream_id) const {
   bool result = GPUDeviceManager::GetInstance().SyncStream(stream_id);
 #ifdef ENABLE_DUMP_IR
   if (!result) {

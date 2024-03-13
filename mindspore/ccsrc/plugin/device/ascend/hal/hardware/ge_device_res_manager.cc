@@ -319,7 +319,7 @@ bool GeDeviceResManager::QueryStream(size_t stream_id) const {
   return AscendStreamMng::GetInstance().QueryStream(stream_id);
 }
 
-bool GeDeviceResManager::SyncStream(size_t stream_id) const {
+bool GeDeviceResManager::DoSyncStream(size_t stream_id) const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
     return false;

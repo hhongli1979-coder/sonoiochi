@@ -318,7 +318,7 @@ class BACKEND_EXPORT DeviceResManager {
   // Devices without stream could ignore the implementation of these function.
   // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream' and
   // "SyncAllStreams" interfaces are implemented by subclasses.
-  virtual bool SyncStream(size_t stream_id) const {
+  bool SyncStream(size_t stream_id) const {
     // TODO: rewrite sync stream.
     auto task_id_on_stream = task_id_on_stream_manager_->GetTaskIdOnStream(stream_id);
     mem_manager_->ReleaseEvents(task_id_on_stream, stream_id);

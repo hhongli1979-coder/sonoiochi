@@ -49,6 +49,69 @@ static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
   {AllocatorType::kOther, "other"},
 };
 
+bool DynamicMemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, DeviceEventPtr &event) {
+  MS_LOG(WARNING) << "Record event, task_id_on_stream : " << task_id_on_stream
+                  << ", user_stream_id : " << user_stream_id << ".";
+  std::lock_guard<SpinLock> spin_lock(spin_lock_);
+  auto &task_id_on_stream_event = stream_task_id_on_stream_events_[user_stream_id];
+  bool is_not_need_query = free_task_id_on_stream_[user_stream_id] >= task_id_on_stream_event.LargeTaskIdOnStream();
+  task_id_on_stream_event.Insert(task_id_on_stream, event);
+  if (free_task_id_on_stream_[user_stream_id] < task_id_on_stream_event.LargeTaskIdOnStream() && is_not_need_query) {
+    need_query_count_++;
+  }
+  return true;
+}
+
+bool DynamicMemBuf::ReleaseEvents(uint32_t task_id_on_stream, uint32_t user_stream_id) {
+  MS_LOG(WARNING) << "Release events, task_id_on_stream : " << task_id_on_stream
+                  << ", user_stream_id : " << user_stream_id << ".";
+  std::lock_guard<SpinLock> spin_lock(spin_lock_);
+  auto iter = stream_task_id_on_stream_events_.find(user_stream_id);
+  if (iter == stream_task_id_on_stream_events_.end()) {
+    return false;
+  }
+  auto &task_id_on_stream_event = iter->second;
+  bool is_need_query = free_task_id_on_stream_[user_stream_id] < task_id_on_stream_event.LargeTaskIdOnStream();
+  free_task_id_on_stream_[user_stream_id] = task_id_on_stream;
+  task_id_on_stream_event.RemoveLess(task_id_on_stream);
+  if (free_task_id_on_stream_[user_stream_id] >= task_id_on_stream_event.LargeTaskIdOnStream() && is_need_query) {
+    need_query_count_--;
+  }
+  return true;
+}
+
+bool DynamicMemBuf::CanRelease() {
+  std::lock_guard<SpinLock> spin_lock(spin_lock_);
+  return need_query_count_ == 0;
+}
+
+bool DynamicMemBuf::WaitEvents() {
+  MS_LOG(WARNING) << "Wait events.";
+  std::lock_guard<SpinLock> spin_lock(spin_lock_);
+  if (need_query_count_ == 0) {
+    ResetForEvent();
+    return false;
+  }
+
+  for (auto &[user_stream_id, sorted_list] : stream_task_id_on_stream_events_) {
+    int free_task_id_on_stream = free_task_id_on_stream_[user_stream_id];
+    for (auto &[task_id_on_stream, event] : sorted_list.value_) {
+      if (task_id_on_stream <= free_task_id_on_stream) {
+        continue;
+      }
+      event->WaitEvent();
+    }
+  }
+  ResetForEvent();
+  return true;
+}
+
+void DynamicMemBuf::ResetForEvent() {
+  need_query_count_ = 0;
+  free_task_id_on_stream_.clear();
+  stream_task_id_on_stream_events_.clear();
+}
+
 DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
   persistent_mem_->Clear();
   common_mem_->Clear();
@@ -924,26 +987,33 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
 bool DynamicMemPoolBestFit::RecordEvent(uint32_t task_id_on_stream,
                                         std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> stream_pair_addresses,
                                         DeviceEventPtr &event) {
+  MS_LOG(WARNING) << "Record event, task_id_on_stream : " << task_id_on_stream
+                  << ", stream_pair_addresses size : " << stream_pair_addresses.size() << ".";
   for (auto &[user_stream_id, memory_stream_id, address] : stream_pair_addresses) {
     // [mem_block, iter, mem_mng], TODO: here is slow.
     auto &&mem_buf_tuple = FindByStrictAddr(address);
     auto mem_buf = (std::get<1>(mem_buf_tuple))->second;
-    mem_buf->RecordEvent(user_stream_id, task_id_on_stream, event);
-    (void)stream_pair_addresses_[std::make_pair(user_stream_id, memory_stream_id)].emplace_back(mem_buf);
+    mem_buf->RecordEvent(task_id_on_stream, user_stream_id, event);
+    (void)stream_pair_addresses_[std::make_pair(user_stream_id, memory_stream_id)].emplace(mem_buf);
   }
   return true;
 }
 
 bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id,
                                           uint32_t memory_stream_id) {
+  MS_LOG(WARNING) << "Release events, task_id_on_stream : " << task_id_on_stream
+                  << ", user_stream_id : " << user_stream_id << ", memory_stream_id : " << memory_stream_id << ".";
   auto key = std::make_pair(user_stream_id, memory_stream_id);
-  if (stream_pair_addresses_.count(key) == 0) {
+  auto iter = stream_pair_addresses_.find(key);
+  if (iter == stream_pair_addresses_.end()) {
     return false;
   }
-  auto addresses = stream_pair_addresses_[key];
+
+  auto addresses = iter->second;
   for (auto address : addresses) {
-    address->ReleaseEvents(user_stream_id, task_id_on_stream);
+    address->ReleaseEvents(task_id_on_stream, user_stream_id);
     if (address->CanRelease()) {
+      iter->second.erase(address);
       FreeTensorMem(address->device_addr_);
     }
   }
@@ -951,39 +1021,39 @@ bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t us
 }
 
 // TODO: need check.
-// ReleaseEvents is called before sync stream, so performance may be slower.
+// ReleaseEvents is called before sync stream, so performance may not be the issue.
 bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t memory_stream_id) {
-  std::set<DynamicMemBufPtr> wait_addresses;
+  MS_LOG(WARNING) << "Release events, task_id_on_stream : " << task_id_on_stream
+                  << ", memory_stream_id : " << memory_stream_id << ".";
   for (auto &stream_pair_addresses : stream_pair_addresses_) {
     const auto &[user_steram, memory_stream] = stream_pair_addresses.first;
-    if (memory_stream == memory_stream_id) {
-      auto &addresses = stream_pair_addresses.second;
-      for (auto address : addresses) {
-        address->ReleaseEvents(user_steram, task_id_on_stream);
-        wait_addresses.insert(address);
+    if (memory_stream != memory_stream_id) {
+      continue;
+    }
+    auto addresses = stream_pair_addresses.second;
+    for (auto address : addresses) {
+      address->ReleaseEvents(task_id_on_stream, user_steram);
+      if (address->CanRelease()) {
+        stream_pair_addresses.second.erase(address);
+        FreeTensorMem(address->device_addr_);
       }
     }
   }
 
-  for (auto &address : wait_addresses) {
-    if (address->CanRelease()) {
-      FreeTensorMem(address->device_addr_);
-    }
-  }
   return true;
 }
 
 bool DynamicMemPoolBestFit::WaitEvents() {
-  std::set<DynamicMemBufPtr> wait_addresses;
+  MS_LOG(WARNING) << "Wait events.";
   for (auto &stream_pair_addresses : stream_pair_addresses_) {
-    for (auto address : stream_pair_addresses.second) {
-      wait_addresses.insert(address);
+    auto addresses = stream_pair_addresses.second;
+    for (auto address : addresses) {
+      address->WaitEvents();
+      stream_pair_addresses.second.erase(address);
+      FreeTensorMem(address->device_addr_);
     }
   }
-  for (auto &address : wait_addresses) {
-    address->WaitEvents();
-    FreeTensorMem(address->device_addr_);
-  }
+
   stream_pair_addresses_.clear();
   return true;
 }
