@@ -1702,7 +1702,8 @@ static std::vector<ActionItem> CommonPipeline(bool trace_flag) {
 
     // Resolve the python func
     static auto boost_parse = common::GetCompileConfig("GREED_PARSE");
-    if (boost_parse != "1") {
+    static auto boost_infer = common::GetCompileConfig("BOOST_INFER");
+    if (boost_parse != "1" && boost_infer != "1") {
       (void)actions.emplace_back(std::make_pair(kSymbolResolve, SymbolResolveAction));
     }
 
