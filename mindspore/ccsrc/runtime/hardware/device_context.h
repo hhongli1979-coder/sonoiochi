@@ -151,7 +151,10 @@ struct AtomicWrapper {
 
 class TaskIdOnStreamManager {
  public:
-  TaskIdOnStreamManager() = default;
+  TaskIdOnStreamManager() {
+    // TODO : Initialize need be call.
+    Initialize(2);
+  };
 
   int64_t Query(uint32_t user_stream_id, uint32_t memory_stream_id) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -220,7 +223,7 @@ class BACKEND_EXPORT DeviceResManager {
   inline int64_t Launch(uint32_t stream_id) { return task_id_on_stream_manager_->Launch(stream_id); }
 
   virtual void DispatchRecordWaitEvent(uint32_t memory_stream_id, uint32_t user_stream_id) {
-    // method need dispatch events pair
+    // TODO: method need dispatch events pair
   }
   // Element in vector : user_stream_id, memory_stream_id, address
   virtual bool RecordEvent(int64_t task_id_on_stream,
@@ -319,12 +322,13 @@ class BACKEND_EXPORT DeviceResManager {
   // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream' and
   // "SyncAllStreams" interfaces are implemented by subclasses.
   bool SyncStream(size_t stream_id) const {
-    // TODO: rewrite sync stream.
     auto task_id_on_stream = task_id_on_stream_manager_->GetTaskIdOnStream(stream_id);
     mem_manager_->ReleaseEvents(task_id_on_stream, stream_id);
     return DoSyncStream(stream_id);
   }
+  // TODO
   virtual bool SyncAllStreams() const { return DoSyncAllStreams(); }
+  // TODO
   virtual bool SyncNotDefaultStreams() const { return DoSyncNotDefaultStreams(); }
 
   virtual bool DoSyncStream(size_t stream_id) const { return true; }

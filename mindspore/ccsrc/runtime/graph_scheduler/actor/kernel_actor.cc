@@ -805,6 +805,10 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
 }
 
 void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
+  if (!ActorDispatcher::enable_multi_stream()) {
+    MS_LOG(WARNING) << "Multi stream is not enabled.";
+  }
+
   auto &device_res_manager = device_contexts_[0]->device_res_manager_;
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
@@ -821,7 +825,7 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
   }
 
   // Bind event.
-  if (!ActorDispatcher::enable_multi_stream() || input_kernel_tensors_.empty()) {
+  if (input_kernel_tensors_.empty()) {
     return;
   }
   std::vector<std::tuple<uint32_t, uint32_t, void *>> cross_stream_device_tensors;

@@ -59,6 +59,7 @@ bool DynamicMemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_
   if (free_task_id_on_stream_[user_stream_id] < task_id_on_stream_event.LargeTaskIdOnStream() && is_not_need_query) {
     need_query_count_++;
   }
+  MS_LOG(WARNING) << "After record event, need_query_count_ : " << need_query_count_ << ".";
   return true;
 }
 
@@ -77,6 +78,7 @@ bool DynamicMemBuf::ReleaseEvents(uint32_t task_id_on_stream, uint32_t user_stre
   if (free_task_id_on_stream_[user_stream_id] >= task_id_on_stream_event.LargeTaskIdOnStream() && is_need_query) {
     need_query_count_--;
   }
+  MS_LOG(WARNING) << "After release events, need_query_count_ : " << need_query_count_ << ".";
   return true;
 }
 
