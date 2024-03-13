@@ -924,9 +924,6 @@ bool GraphBuilder::DoItemAccess(const Instr &instr) {
       if (DoSetItem(m, k, v) == true) {
         return true;
       }
-      if (instr.arg() != store_subscr_handle_size) {
-        return false;
-      }
       if (m->GetVobj()->GetType() == AObject::kTypeList) {
         DoSideEffect(instr, {k, m, v});
         break;
@@ -2023,7 +2020,7 @@ MindGraphBuilder::MindGraphBuilder(const PyFrameObject *f) : GraphBuilder(this) 
       n->SetFromParam(co->co_cell2arg[i]);
     }
     if (cell_contents == nullptr) {
-      n->SetValue(&ValueNode::kUnboundLocal);
+      n->SetValue(&ValueNode::UnboundLocal);
     } else {
       ValueNode *param = NewValueNode(AObject::Convert(cell_contents), LOAD_DEREF, i);
       param->SetGraph(graph_);

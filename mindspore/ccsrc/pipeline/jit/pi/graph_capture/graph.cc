@@ -257,7 +257,7 @@ std::vector<ValueNode *> Graph::CollectAliveNode(const FrameStates &last_frame, 
   for (BitMap::Iter iter(alive, true), end(alive, false); iter != end; ++iter) {
     size_t i = *iter;
     // exclude undefined locals
-    if (last_frame.Local(i) != &ValueNode::kUnboundLocal) {
+    if (last_frame.Local(i) != &ValueNode::UnboundLocal) {
       if (ids != nullptr) {
         ids->push_back(i);
       }
