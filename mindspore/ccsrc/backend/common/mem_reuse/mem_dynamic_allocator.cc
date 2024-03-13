@@ -88,7 +88,8 @@ bool DynamicMemBuf::CanRelease() {
 }
 
 bool DynamicMemBuf::WaitEvents() {
-  MS_LOG(WARNING) << "Wait events.";
+  MS_LOG(WARNING) << "Wait events, stream_task_id_on_stream_events_ size : " << stream_task_id_on_stream_events_.size()
+                  << ".";
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
   if (need_query_count_ == 0) {
     ResetForEvent();
@@ -117,6 +118,7 @@ void DynamicMemBuf::ResetForEvent() {
 DynamicMemPoolBestFit::~DynamicMemPoolBestFit() {
   persistent_mem_->Clear();
   common_mem_->Clear();
+  stream_pair_addresses_.clear();
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
@@ -143,19 +145,22 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   if (device_addr == nullptr) {
     device_addr = AddMemBlockAndMemBuf(align_size, from_persistent_mem, need_recycle, stream_id);
   }
-  // Wait for event and try again.
-  std::set<DynamicMemBufPtr> carries_event_addresses;
-  for (auto &stream_pair_address : stream_pair_addresses_) {
-    for (auto &address : stream_pair_address.second) {
-      (void)carries_event_addresses.emplace(address);
+
+  if (device_addr == nullptr) {
+    // Wait for event and try again.
+    std::set<DynamicMemBufPtr> carries_event_addresses;
+    for (auto &stream_pair_address : stream_pair_addresses_) {
+      for (auto &address : stream_pair_address.second) {
+        (void)carries_event_addresses.emplace(address);
+      }
     }
+    for (auto &address : carries_event_addresses) {
+      address->WaitEvents();
+      // TODO: free operation may be slow.
+      FreeTensorMemInner(address->device_addr_);
+    }
+    device_addr = FindAvailableMemBuf(align_size, from_persistent_mem, stream_id);
   }
-  for (auto &address : carries_event_addresses) {
-    address->WaitEvents();
-    // TODO: free operation may be slow.
-    FreeTensorMemInner(address->device_addr_);
-  }
-  device_addr = FindAvailableMemBuf(align_size, from_persistent_mem, stream_id);
 
   // Alloc memory failed and dump the info.
   if (!device_addr) {
