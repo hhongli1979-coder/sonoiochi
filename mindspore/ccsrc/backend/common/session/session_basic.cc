@@ -1001,7 +1001,6 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
     }
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(address);
-    tensor->SetNeedWait(false);
     MS_LOG(DEBUG) << "Debug address: Output tensor obj " << tensor.get() << ", tensor id " << tensor->id()
                   << ", device address " << tensor->device_address().get();
     if (common::AnfAlgo::IsDynamicShape(node)) {
@@ -1013,32 +1012,6 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
       tensor->set_sync_status(kNeedSyncHostToDevice);
     }
   }
-}
-
-std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(
-  const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs) const {
-  auto graph = GetGraph(graph_id);
-  MS_EXCEPTION_IF_NULL(graph);
-  if (!graph->has_optimizer()) {
-    return {};
-  }
-  auto input_nodes = graph->inputs();
-  bool check_monad = false;
-  if (input_nodes.size() == inputs.size()) {
-    check_monad = true;
-  }
-  std::vector<tensor::TensorPtr> result;
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    if (check_monad && HasAbstractMonad(input_nodes[i])) {
-      continue;
-    }
-    auto &tensor = inputs[i];
-    MS_EXCEPTION_IF_NULL(tensor);
-    if (!tensor->IsGraphOutput()) {
-      result.emplace_back(tensor);
-    }
-  }
-  return result;
 }
 
 void SessionBasic::CreateOutputTensors(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,

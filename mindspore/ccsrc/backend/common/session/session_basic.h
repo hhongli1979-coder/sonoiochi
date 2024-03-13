@@ -74,7 +74,6 @@ struct BackendOpRunInfo {
   PrimitivePtr op_prim;
   bool is_infer = false;
   bool is_gradient_out = false;
-  std::vector<pynative::DeviceAddressPromisePtr> device_sync_promises;
 };
 using BackendOpRunInfoPtr = std::shared_ptr<BackendOpRunInfo>;
 
@@ -131,8 +130,6 @@ class BACKEND_EXPORT SessionBasic : public KernelGraphMgr, public std::enable_sh
                           std::vector<std::string> *inputs_name) const;
   void GetModelOutputsInfo(uint32_t graph_id, std::vector<tensor::TensorPtr> *outputs,
                            std::vector<std::string> *output_names) const;
-  std::vector<tensor::TensorPtr> GetInputNeedLockTensors(const GraphId &graph_id,
-                                                         const std::vector<tensor::TensorPtr> &inputs) const;
   // create a single run op graph
   std::shared_ptr<KernelGraph> ConstructSingleOpGraph(const BackendOpRunInfoPtr &op_run_info,
                                                       const std::vector<ValuePtr> &input_values,
