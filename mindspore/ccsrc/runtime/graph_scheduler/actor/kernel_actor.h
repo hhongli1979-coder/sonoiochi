@@ -102,8 +102,6 @@ class KernelActor : public DebugAwareActor {
   bool inputs_continuous_memory() const { return inputs_continuous_memory_; }
   SomasInfo *somas_info() const { return somas_info_; }
   const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
-  CallbackCounterPtr callback_counter() const { return callback_counter_; }
-  void set_callback_counter(const CallbackCounterPtr &callback_counter) { callback_counter_ = callback_counter; }
 
   void set_enable_async_infer(bool enable_async_infer) { enable_async_infer_ = enable_async_infer; }
 
@@ -249,8 +247,6 @@ class KernelActor : public DebugAwareActor {
   SomasInfo *somas_info_;
   // The graph output node and index use somas info.
   std::set<size_t> somas_graph_output_indexes_;
-
-  CallbackCounterPtr callback_counter_;
 
   // The stream resource of the KernelActor to launch kernel.
   void *stream_{nullptr};
