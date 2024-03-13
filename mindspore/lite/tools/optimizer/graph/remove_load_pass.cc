@@ -32,7 +32,7 @@ bool RemoveLoadPass::Run(const mindspore::FuncGraphPtr &func_graph) {
   }
 
   for (auto &cnode : func_graph->GetOrderedCnodes()) {
-    if (opt::CheckPrimitiveType(cnode, prim::kPrimLoad)) {
+    if (opt::CheckPrimitiveType(cnode, prim::kPrimLoad) || opt::CheckPrimitiveType(cnode, prim::kPrimAssign)) {
       auto node_users = manager->node_users()[cnode];
       if (node_users.empty()) {
         MS_LOG(WARNING) << cnode->fullname_with_scope() << " cnode is isolated.";
