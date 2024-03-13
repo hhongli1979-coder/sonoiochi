@@ -214,6 +214,10 @@ std::unordered_map<std::string, VectorRef> FlashAttentionFusion::DefinePatterns(
 CNodePtr FlashAttentionFusion::CreatePadCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                               int32_t pad_size) const {
   MS_LOG(INFO) << "add pad node for prompt flash attention.";
+  if (node->fullname_with_scope().find("_fa_pad") != std::string::npos) {
+    MS_LOG(WARNING) << "node name contains '_fa_pad', pad node is not created";
+    return node->cast<CNodePtr>();
+  }
   auto pad_prim = std::make_shared<ops::PadFusion>();
   if (pad_prim == nullptr) {
     MS_LOG(ERROR) << "new pad prim failed, prim is nullptr.";
