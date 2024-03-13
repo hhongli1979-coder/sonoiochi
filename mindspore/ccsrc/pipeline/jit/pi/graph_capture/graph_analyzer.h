@@ -39,6 +39,7 @@ class GraphAnalyzer {
   // escaped_locals and captured.values do not intersect
   struct CapturedInfo {
     struct {
+      // aaaaaaaaaa
       std::set<ValueNode *> inputs;
       std::set<ValueNode *> values;
       std::vector<ValueNode *> order;
