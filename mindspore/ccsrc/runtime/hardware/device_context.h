@@ -326,10 +326,16 @@ class BACKEND_EXPORT DeviceResManager {
     mem_manager_->ReleaseEvents(task_id_on_stream, stream_id);
     return DoSyncStream(stream_id);
   }
-  // TODO
-  virtual bool SyncAllStreams() const { return DoSyncAllStreams(); }
-  // TODO
-  virtual bool SyncNotDefaultStreams() const { return DoSyncNotDefaultStreams(); }
+  bool SyncAllStreams() const {
+    mem_manager_->WaitEvents();
+    return DoSyncAllStreams();
+  }
+  bool SyncNotDefaultStreams() const {
+    // TODO: here need process streams more than 2.
+    auto task_id_on_stream = task_id_on_stream_manager_->GetTaskIdOnStream(kWorldGroupStreamIndex);
+    mem_manager_->ReleaseEvents(task_id_on_stream, kWorldGroupStreamIndex);
+    return DoSyncNotDefaultStreams();
+  }
 
   virtual bool DoSyncStream(size_t stream_id) const { return true; }
   virtual bool DoSyncAllStreams() const { return true; }

@@ -102,8 +102,8 @@ class GeDeviceResManager : public DeviceResManager {
   size_t GetCurrentStreamId() const override;
   bool QueryStream(size_t stream_id) const override;
   bool DoSyncStream(size_t stream_id = 0) const override;
-  bool SyncAllStreams() const override;
-  bool SyncNotDefaultStreams() const override;
+  bool DoSyncAllStreams() const override;
+  bool DoSyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
 
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;

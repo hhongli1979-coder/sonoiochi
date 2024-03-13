@@ -949,7 +949,7 @@ bool GPUDeviceResManager::DoSyncStream(size_t stream_id) const {
   return result;
 }
 
-bool GPUDeviceResManager::SyncAllStreams() const {
+bool GPUDeviceResManager::DoSyncAllStreams() const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Fail to bind device to current thread";
     return false;
@@ -964,7 +964,7 @@ bool GPUDeviceResManager::SyncAllStreams() const {
 #endif
   return result;
 }
-bool GPUDeviceResManager::SyncNotDefaultStreams() const {
+bool GPUDeviceResManager::DoSyncNotDefaultStreams() const {
   return GPUDeviceManager::GetInstance().SyncNotDefaultStreams();
 }
 

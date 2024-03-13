@@ -327,7 +327,7 @@ bool GeDeviceResManager::DoSyncStream(size_t stream_id) const {
   return AscendStreamMng::GetInstance().SyncStream(stream_id);
 }
 
-bool GeDeviceResManager::SyncAllStreams() const {
+bool GeDeviceResManager::DoSyncAllStreams() const {
   if (runtime_instance_ == nullptr) {
     return true;
   }
@@ -335,7 +335,7 @@ bool GeDeviceResManager::SyncAllStreams() const {
   return AscendStreamMng::GetInstance().SyncAllStreams();
 }
 
-bool GeDeviceResManager::SyncNotDefaultStreams() const {
+bool GeDeviceResManager::DoSyncNotDefaultStreams() const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Bind context to current thread failed";
     return false;
