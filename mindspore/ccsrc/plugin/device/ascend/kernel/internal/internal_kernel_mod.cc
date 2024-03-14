@@ -44,6 +44,15 @@ int InternalKernelMod::Build(const std::vector<KernelTensor *> &inputs, const st
     info.input_dtype_.emplace_back(InternalKernelUtils::ToInternalDType(inputs[iter->first]->dtype_id()));
     info.input_format_.emplace_back(InternalKernelUtils::ToInternalFormat(inputs[iter->first]->format()));
   }
+
+  if (op_type_ == "PagedAttention") {
+    info.input_num_ = 9;
+    for (int i = 0; i < 5; i++) {
+      info.input_dtype_.emplace_back(internal::TensorDType::TENSOR_DTYPE_FLOAT16);
+      info.input_format_.emplace_back(internal::TensorFormat::TENSOR_FORMAT_ND);
+    }
+  }
+
   for (auto iter = outputsIdxMap_.begin(); iter != outputsIdxMap_.end(); iter++) {
     info.output_dtype_.emplace_back(InternalKernelUtils::ToInternalDType(outputs[iter->first]->dtype_id()));
     info.output_format_.emplace_back(InternalKernelUtils::ToInternalFormat(outputs[iter->first]->format()));
@@ -105,6 +114,11 @@ int InternalKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const s
     InternalKernelUtils::ToInternalTensor(inputs_[iter->second], inputs[iter->first]);
     input_shapes[iter->second] = inputs_[iter->second]->desc.dims;
   }
+
+  if(op_type_ == "PagedAttention"){
+    impl_ -> contex_lens_ = inputs[4]->GetValue<std::vector<int32_t>>().value();
+  }
+
   impl_->SetInputs(inputs_);
 
   if (op_type_ == "MatMul") {
@@ -150,7 +164,7 @@ bool InternalKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const 
 
 std::vector<size_t> InternalKernelMod::GetLaunchIgnoredInputAddressIdx() const {
   static const mindspore::HashMap<std::string, std::vector<size_t>> launch_ignored_input_addr_op_to_idx = {
-    {kReshapeOpName, {kIndex1}}, {kStridedSliceOpName, {kIndex1, kIndex2, kIndex3}}};
+    {kReshapeOpName, {kIndex1}}, {kStridedSliceOpName, {kIndex1, kIndex2, kIndex3}}, {"PagedAttention", {kIndex4}}};
 
   const auto &iter = launch_ignored_input_addr_op_to_idx.find(kernel_name_);
   if (iter != launch_ignored_input_addr_op_to_idx.end()) {
