@@ -55,6 +55,7 @@
 #include "tools/optimizer/graph/remove_load_pass.h"
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
+#include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
@@ -91,6 +92,7 @@ constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
+constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -603,6 +605,10 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
       if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
         if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
           MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
+          return lite::RET_ERROR;
+        }
+        if (!lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion})) {
+          MS_LOG(ERROR) << kCustomOpGroupNormSiluFusion << " op pass failed.";
           return lite::RET_ERROR;
         }
       } else {
