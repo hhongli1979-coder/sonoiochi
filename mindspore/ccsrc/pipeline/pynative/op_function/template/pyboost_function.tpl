@@ -32,6 +32,10 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 
           // Run op
           (void)op->Call(${cast_args});
+          for (const auto &output : op->outputs()) {
+            output->data_sync();
+            MS_LOG(ERROR) << "Print out of ${func_name} " << output->ToStringRepr();
+          }
           ${optional_to_value}
           vector<ValuePtr> op_inputs = {${grad_args}};
           PyNativeAlgo::PyBoost::DataSyncForGraph(op, op_inputs);
