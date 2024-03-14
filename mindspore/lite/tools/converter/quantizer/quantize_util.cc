@@ -1136,18 +1136,22 @@ int CalBiasQuantParams(const std::vector<schema::QuantParamT> &active_params,
 bool IsAntiQuantModeNodes(const AnfNodePtr &node) {
   CHECK_NULL_RETURN(node);
   if (!utils::isa<CNodePtr>(node) || !opt::CheckPrimitiveType(node, prim::kPrimMul)) {
-    MS_LOG(INFO) << "The node is not Mul node";
+    MS_LOG(INFO) << "The node is not Mul node. " << node->fullname_with_scope() << ":"
+                 << GetCNodePrimitive(node)->name();
     return false;
   }
   auto add_node = node->cast<CNodePtr>()->input(kIndexOne);
   if (!utils::isa<CNodePtr>(add_node) || !opt::CheckPrimitiveType(add_node, prim::kPrimAdd)) {
-    MS_LOG(INFO) << "The node is not Add node";
+    MS_LOG(INFO) << "The node is not Add node. " << add_node->fullname_with_scope() << ":"
+                 << GetCNodePrimitive(add_node)->name();
     return false;
   }
   auto ascend_antiquant_node = add_node->cast<CNodePtr>()->input(kIndexOne);
   if (!utils::isa<CNodePtr>(ascend_antiquant_node) ||
-      !opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimAntiQuant)) {
-    MS_LOG(INFO) << "The node is not AscendAntiquant node";
+      !(opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimAntiQuant) ||
+        GetCNodePrimitive(ascend_antiquant_node)->name() == "AscendAntiQuant")) {
+    MS_LOG(INFO) << ascend_antiquant_node->fullname_with_scope() << " The node is not AscendAntiQuant node."
+                 << GetCNodePrimitive(ascend_antiquant_node)->name();
     return false;
   }
   return true;
@@ -1210,7 +1214,8 @@ STATUS RemoveAntiQuantModeNodes(const FuncGraphPtr &func_graph, const AnfNodePtr
     return RET_OK;
   }
   auto ascend_antiquant_node = add_node->cast<CNodePtr>()->input(kIndexOne);
-  if (!opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimAntiQuant)) {
+  if (!(opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimAntiQuant) ||
+        GetCNodePrimitive(ascend_antiquant_node)->name() == "AscendAntiQuant")) {
     MS_LOG(WARNING) << "In AntiQuant mode, the node : " << ascend_antiquant_node->fullname_with_scope()
                     << " is not antiquant node";
     return RET_OK;
