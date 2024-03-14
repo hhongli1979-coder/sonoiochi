@@ -119,9 +119,9 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   virtual void SetMemPoolBlockSize(size_t available_device_mem_size);
   virtual size_t GetMaxUsedMemSize() const { return 0; }
 
-  // Element in vector : user_stream_id, memory_stream_id, address
+  // Element in vector : memory_stream_id, address
   bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
-                   std::vector<std::pair<uint32_t, DeviceMemPtr>> memory_stream_addresses, DeviceEventPtr &event);
+                   const std::vector<std::pair<uint32_t, DeviceMemPtr>>& memory_stream_addresses, DeviceEventPtr &event);
   bool ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id);
   bool ReleaseEvents(int64_t task_id_on_stream, uint32_t memory_stream_id);
   bool WaitEvents();

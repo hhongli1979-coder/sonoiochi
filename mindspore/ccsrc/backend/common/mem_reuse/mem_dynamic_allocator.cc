@@ -162,8 +162,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
   if (device_addr == nullptr) {
     // Wait for event and try again.
     std::set<DynamicMemBufPtr> carries_event_addresses;
-    for (auto &stream_pair_address : stream_pair_addresses_) {
-      for (auto &address : stream_pair_address.second) {
+    for (const auto &stream_pair_address : stream_pair_addresses_) {
+      for (const auto &address : stream_pair_address.second) {
         (void)carries_event_addresses.emplace(address);
       }
     }
@@ -1008,9 +1008,9 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
   MS_LOG(WARNING) << "Finish dump dynamic memory pool debug info.";
 }
 
-// Element in vector : user_stream_id, memory_stream_id, address
+// Element in vector : memory_stream_id, address
 bool DynamicMemPoolBestFit::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
-                                        std::vector<std::pair<uint32_t, DeviceMemPtr>> memory_stream_addresses,
+                                        const std::vector<std::pair<uint32_t, DeviceMemPtr>>& memory_stream_addresses,
                                         DeviceEventPtr &event) {
   MS_LOG(WARNING) << "Record event, task_id_on_stream : " << task_id_on_stream
                   << ", memory_stream_addresses size : " << memory_stream_addresses.size() << ".";
@@ -1035,7 +1035,7 @@ bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t us
   }
 
   auto addresses = iter->second;
-  for (auto address : addresses) {
+  for (const auto& address : addresses) {
     address->ReleaseEvents(task_id_on_stream, user_stream_id);
     if (address->CanRelease()) {
       iter->second.erase(address);
@@ -1051,13 +1051,13 @@ bool DynamicMemPoolBestFit::ReleaseEvents(int64_t task_id_on_stream, uint32_t me
   MS_LOG(WARNING) << "Release events, task_id_on_stream : " << task_id_on_stream
                   << ", memory_stream_id : " << memory_stream_id << ".";
   for (auto &stream_pair_addresses : stream_pair_addresses_) {
-    const auto &[user_steram, memory_stream] = stream_pair_addresses.first;
+    const auto &[user_stream, memory_stream] = stream_pair_addresses.first;
     if (memory_stream != memory_stream_id) {
       continue;
     }
     auto addresses = stream_pair_addresses.second;
-    for (auto address : addresses) {
-      address->ReleaseEvents(task_id_on_stream, user_steram);
+    for (const auto& address : addresses) {
+      address->ReleaseEvents(task_id_on_stream, user_stream);
       if (address->CanRelease()) {
         stream_pair_addresses.second.erase(address);
         FreeTensorMem(address->device_addr_);
@@ -1072,7 +1072,7 @@ bool DynamicMemPoolBestFit::WaitEvents() {
   MS_LOG(WARNING) << "Wait events.";
   for (auto &stream_pair_addresses : stream_pair_addresses_) {
     auto addresses = stream_pair_addresses.second;
-    for (auto address : addresses) {
+    for (const auto& address : addresses) {
       address->WaitEvents();
       stream_pair_addresses.second.erase(address);
       FreeTensorMem(address->device_addr_);

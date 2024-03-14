@@ -53,6 +53,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
       common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
   }
+  MS_LOG(INFO) << "kernel_graph : " << kernel_graph->ToString() << ", enable_multi_stream : " << enable_multi_stream << ".";
   kernel_graph->set_enable_multi_stream(enable_multi_stream);
   for (size_t i = 1; i < kernels.size(); ++i) {
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {

@@ -687,9 +687,7 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
     MS_LOG(EXCEPTION) << "#umsg#Kernel error:#umsg#Launch kernel failed: " + kernel_->fullname_with_scope();
   }
 
-  if (ActorDispatcher::enable_multi_stream()) {
-    LaunchCallback(context);
-  }
+  LaunchCallback(context);
 
   if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
     kernel_mod_->UpdateOutputShapeAndSize(input_kernel_tensors_, output_kernel_tensors_);
@@ -807,7 +805,9 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
 void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
   if (!ActorDispatcher::enable_multi_stream()) {
     MS_LOG(WARNING) << "Multi stream is not enabled.";
+    return ;
   }
+  MS_LOG(WARNING) << "Launch call back.";
 
   auto &device_res_manager = device_contexts_[0]->device_res_manager_;
   auto stream_id = kernel_info_->stream_id();
@@ -846,9 +846,7 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   // Execute kernel actor callbacks.
-  if (ActorDispatcher::enable_multi_stream()) {
-    LaunchCallback(context);
-  }
+  LaunchCallback(context);
 
   if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
     kernel_mod_->UpdateOutputShapeAndSize(input_kernel_tensors_, output_kernel_tensors_);
