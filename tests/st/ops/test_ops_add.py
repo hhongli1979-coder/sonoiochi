@@ -193,3 +193,4 @@ def test_ops_bool(context_mode):
     expect = np.ones_like(y)
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
+
