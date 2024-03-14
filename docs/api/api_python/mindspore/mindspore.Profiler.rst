@@ -21,6 +21,7 @@ mindspore.Profiler
           - 3: MemoryL0，包含l0a_read/write_bw、l0b_read/write_bw、l0c_read/write_bw等。
           - 4: ResourceConflictRatio，包含vec_bankgroup/bank/resc_cflt_ratio等。
           - 5: MemoryUB，包含ub\_read/write_bw_mte, ub\_read/write_bw_vector, ub\_/write_bw_scalar等。
+          - 6: L2Cache，包含write_cache_hit, write_cache_miss_allocate, r0_read_cache_hit, r1_read_cache_hit等。
 
         - **l2_cache** (bool, 可选) -（仅限Ascend）是否收集l2缓存数据，当值为 ``True`` 时，收集这些数据。默认值： ``False`` 。
         - **hbm_ddr** (bool, 可选) -（仅限Ascend）是否收集HBM/DDR内存读写速率数据，当值为 ``True`` 时，收集这些数据。默认值： ``False`` 。
@@ -42,13 +43,23 @@ mindspore.Profiler
     异常：
         - **RuntimeError** - 当CANN的版本与MindSpore版本不匹配时，生成的ascend_job_id目录结构MindSpore无法解析。
 
-    .. py:method:: analyse(offline_path=None, pretty=False)
+    .. py:method:: analyse(offline_path=None, pretty=False, step_list=None)
 
         收集和分析训练的性能数据，支持在训练中和训练后调用。样例如上所示。
 
         参数：
             - **offline_path** (Union[str, None], 可选) - 需要使用离线模式进行分析的数据路径。离线模式用于非正常退出场景。对于在线模式，此参数应设置为 ``None`` 。默认值： ``None`` 。
-            - **pretty** (bool, 可选) - 对重要json文件进行format。此参数默认值为 ``False``，即不进行format。
+            - **pretty** (bool, 可选) - 对json文件进行格式化处理。此参数默认值为 ``False``，即不进行格式化。
+            - **step_list** (list, 可选) - 只分析指定step的性能数据。此参数默认值为 ``None``，即进行全解析。
+
+    .. py:method:: offline_analyse(path: str, pretty=False, step_list=None)
+
+        离线分析训练的性能数据，性能数据采集结束后调用。
+
+        参数：
+            - **path** (str, 必选) - 需要进行离线分析的profiling数据路径，指定到profiler上层目录。
+            - **pretty** (bool, 可选) - 对json文件进行格式化处理。此参数默认值为 ``False``，即不进行格式化。
+            - **step_list** (list, 可选) - 只分析指定step的性能数据。此参数默认值为 ``None``，即进行全解析。
 
     .. py:method:: op_analyse(op_name, device_id=None)
 
