@@ -17,6 +17,9 @@
 #include "runtime/hardware/device_context.h"
 #include "backend/common/optimizer/common_backend_optimization.h"
 
+#include <atomic>
+#include <list>
+
 namespace mindspore {
 namespace device {
 void *DeviceResManager::AllocateOffloadMemory(size_t size) const { return offloaded_mem_pool_->MallocHost(size); }

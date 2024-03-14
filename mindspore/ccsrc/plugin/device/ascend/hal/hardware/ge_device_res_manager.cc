@@ -351,6 +351,8 @@ size_t GeDeviceResManager::DefaultStream() const {
   return AscendStreamMng::GetInstance().default_stream_id();
 }
 
+DeviceEvent *GeDeviceResManager::CreateSyncEvent() { return new AscendEvent(ACL_EVENT_SYNC); }
+
 DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
   auto flag = enable_timing ? ACL_EVENT_TIME_LINE : ACL_EVENT_DEFAULT;
   if (blocking) {

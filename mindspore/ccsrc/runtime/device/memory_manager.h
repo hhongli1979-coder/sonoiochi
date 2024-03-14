@@ -82,13 +82,12 @@ class BACKEND_EXPORT MemoryManager {
     return 0;
   }
 
-  bool RecordEvent(int64_t task_id_on_stream,
-                   std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> &user_memory_stream_addresses,
-                   DeviceEventPtr &event) {
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                   std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses, DeviceEventPtr &event) {
     if (memory_pool_ == nullptr) {
       return false;
     }
-    return memory_pool_->RecordEvent(task_id_on_stream, user_memory_stream_addresses, event);
+    return memory_pool_->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
   }
   bool ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
     if (memory_pool_ == nullptr) {

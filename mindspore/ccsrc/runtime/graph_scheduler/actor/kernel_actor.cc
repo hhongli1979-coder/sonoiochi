@@ -828,20 +828,19 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
   if (input_kernel_tensors_.empty()) {
     return;
   }
-  std::vector<std::tuple<uint32_t, uint32_t, void *>> cross_stream_device_tensors;
+  std::vector<std::pair<uint32_t, void *>> cross_stream_device_tensors;
   for (const auto &input_kernel_tensor : input_kernel_tensors_) {
     if (stream_id == input_kernel_tensor->stream_id()) {
       continue;
     }
     (void)cross_stream_device_tensors.emplace_back(
-      std::make_tuple(input_kernel_tensor->stream_id(), stream_id, input_kernel_tensor->device_ptr()));
+      std::make_pair(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr()));
   }
   if (!cross_stream_device_tensors.empty()) {
     MS_LOG(INFO) << "Bind event for kernel : " << kernel_->fullname_with_scope()
                  << ", addresses size : " << cross_stream_device_tensors.size() << ".";
-    // TODO: event need reuse.
-    auto &&event = device_res_manager->CreateEventWithFlag(false, true);
-    device_res_manager->RecordEvent(task_id_on_stream, cross_stream_device_tensors, event);
+    auto event = device_res_manager->GetSyncEvent();
+    device_res_manager->RecordEventOnMemBuf(task_id_on_stream, stream_id, cross_stream_device_tensors, event);
   }
 }
 

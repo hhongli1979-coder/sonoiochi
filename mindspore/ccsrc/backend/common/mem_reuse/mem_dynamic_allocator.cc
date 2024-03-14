@@ -51,7 +51,7 @@ static const std::map<AllocatorType, std::string> kAllocatorTypeString = {
 
 bool DynamicMemBuf::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, DeviceEventPtr &event) {
   MS_LOG(WARNING) << "Record event, task_id_on_stream : " << task_id_on_stream
-                  << ", user_stream_id : " << user_stream_id << ".";
+                  << ", user_stream_id : " << user_stream_id << ", event : " << event.get() << ".";
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
   auto &task_id_on_stream_event = stream_task_id_on_stream_events_[user_stream_id];
   bool is_not_need_query = free_task_id_on_stream_[user_stream_id] >= task_id_on_stream_event.LargeTaskIdOnStream();
@@ -1009,12 +1009,12 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
 }
 
 // Element in vector : user_stream_id, memory_stream_id, address
-bool DynamicMemPoolBestFit::RecordEvent(uint32_t task_id_on_stream,
-                                        std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> stream_pair_addresses,
+bool DynamicMemPoolBestFit::RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                                        std::vector<std::pair<uint32_t, DeviceMemPtr>> memory_stream_addresses,
                                         DeviceEventPtr &event) {
   MS_LOG(WARNING) << "Record event, task_id_on_stream : " << task_id_on_stream
-                  << ", stream_pair_addresses size : " << stream_pair_addresses.size() << ".";
-  for (auto &[user_stream_id, memory_stream_id, address] : stream_pair_addresses) {
+                  << ", memory_stream_addresses size : " << memory_stream_addresses.size() << ".";
+  for (auto &[memory_stream_id, address] : memory_stream_addresses) {
     // [mem_block, iter, mem_mng], TODO: here is slow.
     auto &&mem_buf_tuple = FindByStrictAddr(address);
     auto mem_buf = (std::get<1>(mem_buf_tuple))->second;

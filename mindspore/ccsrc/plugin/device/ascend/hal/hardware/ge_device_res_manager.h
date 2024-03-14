@@ -107,6 +107,7 @@ class GeDeviceResManager : public DeviceResManager {
   bool DoSyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
 
+  DeviceEvent *CreateSyncEvent() override;
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
 
   bool single_op_multi_stream_enable() const override;
