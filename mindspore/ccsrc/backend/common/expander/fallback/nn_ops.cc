@@ -17,6 +17,7 @@
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
+#include "utils/check_convert_utils.h"
 #include "ops/op_utils.h"
 
 namespace mindspore {
@@ -331,6 +332,248 @@ REG_FALLBACK_BUILDER("ClampScalar").SetBody(BODYFUNC(ib) {
   }
 
   return {output};
+});
+
+NodePtr PaddingTupleToTensor(NodePtr paddings, FallbackIRBuilder *ib, bool isGrad) {
+  auto padding_value = paddings->BuildValue();
+  auto padding_vec = CheckAndConvertUtils::CheckIntOrTupleInt("padding", padding_value, "pad");
+  if (isGrad) {
+    (void)std::transform(padding_vec.begin(), padding_vec.end(), padding_vec.begin(),
+                         [](const int64_t &c) { return -c; });
+  }
+  auto padding_tensor = ib->Tensor(padding_vec);
+  return padding_tensor;
+}
+
+bool IsInputNeedExpand(NodePtr paddingsTensor, NodePtr inputTensor) {
+  auto padding_shape = paddingsTensor->shape();
+  auto input_x_shape = inputTensor->shape();
+  return ((padding_shape[0] / 2) + 1) == SizeToInt(input_x_shape.size());
+}
+
+REG_FALLBACK_BUILDER("ConstantPadNd").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+  auto value = ib->GetInput(kIndex2);
+  auto value_tensor = ib->ScalarToTensor(value);
+  if (value->dtype() != input_x->dtype()) {
+    value_tensor = ib->Cast(value_tensor, input_x->dtype());
+  }
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, value_tensor},
+                      {{"mode", MakeValue<string>("constant")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad1d").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad2d").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad3d").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad1d").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad2d").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad3d").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex1);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3", {input_x, padding_tensor, ib->EmitValue(kNone)},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad1dBackward").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad2dBackward").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReflectionPad3dBackward").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("reflect")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad1dBackward").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad2dBackward").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ReplicationPad3dBackward").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto padding = ib->GetInput(kIndex2);
+
+  auto padding_tensor = PaddingTupleToTensor(padding, ib, false);
+  bool is_expand = IsInputNeedExpand(padding_tensor, input_x);
+  if (is_expand) {
+    input_x = ib->Emit("ExpandDims", {input_x, ib->Value<int64_t>(0)});
+  }
+  auto out = ib->Emit("PadV3Grad", {input_x, padding_tensor},
+                      {{"mode", MakeValue<string>("edge")}, {"paddings_contiguous", MakeValue(true)}});
+  if (is_expand) {
+    out = ib->Squeeze(out, MakeValue(ShapeVector{0}));
+  }
+  return {out};
 });
 }  // namespace expander
 }  // namespace mindspore

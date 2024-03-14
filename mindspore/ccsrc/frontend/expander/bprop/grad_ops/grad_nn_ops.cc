@@ -2139,6 +2139,74 @@ REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
   }
 });
 
+REG_BPROP_BUILDER("ConstantPadNd").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto paddings = ib->GetInput(kIndex1);
+  bool has_constant_values = ib->GetInputs().size() == kDim5;
+  auto dout = has_constant_values ? ib->GetInput(kIndex4) : ib->GetInput(kIndex3);
+  NodePtr dx;
+
+  MS_EXCEPTION_IF_NULL(paddings);
+  auto pad_value = GetIntList(paddings);
+  (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
+  auto constant_values = ib->GetInput(kIndex2);
+  dx = ib->Emit("ConstantPadNd", {dout, ib->TensorToTuple(ib->Tensor(pad_value)), ib->ZerosLike(constant_values)});
+
+  if (has_constant_values) {
+    auto constant_values = ib->GetInput(kIndex2);
+    return {dx, ib->OutZeros(paddings), ib->OutZeros(constant_values)};
+  } else {
+    return {dx, ib->OutZeros(paddings)};
+  }
+});
+
+REG_BPROP_BUILDER("ReflectionPad1d").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReflectionPad1dBackward", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReflectionPad2d").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReflectionPad2dBackward", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReflectionPad3d").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReflectionPad3dBackward", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReplicationPad1d").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReplicationPad1dBackward", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReplicationPad2d").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReplicationPad2dBackward", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReplicationPad3d").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReplicationPad3dBackward", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
 REG_BPROP_BUILDER("WKV").SetBody(BODYFUNC(ib) {
   auto w = ib->GetInput(kIndex0);
   auto u = ib->GetInput(kIndex1);

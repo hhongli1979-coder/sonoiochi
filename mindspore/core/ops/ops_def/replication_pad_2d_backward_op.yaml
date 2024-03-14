@@ -1,0 +1,17 @@
+#operator replication_pad_2d_backward
+replication_pad_2d_backward:
+  args:
+    grad_output:
+      dtype: tensor
+    input:
+      dtype: tensor
+    padding:
+      dtype:  tuple[int]
+      type_cast: int, list[int], tensor
+  returns:
+    output:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True

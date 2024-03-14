@@ -40,7 +40,10 @@ from mindspore.ops.operations.nn_ops import ChannelShuffle
 from mindspore.ops.operations.nn_ops import TripletMarginLoss
 from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
 from mindspore.common.api import _function_forbid_reuse
-from mindspore.ops.auto_generate import log_softmax, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
+from mindspore.ops.auto_generate import ( log_softmax, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
+                                        , reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op
+                                        , replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op
+                                        , constant_pad_nd_op)
 
 abs_ = P.Abs()
 add_ = P.Add()
@@ -3267,27 +3270,29 @@ def pad(input_x, padding, mode='constant', value=None):
         return input_x
     if not isinstance(padding, Tensor):
         _check_pad_inputs(padding)
-        padding = Tensor(padding, const_arg=True)
-    is_expand = False
     if mode == "constant":
         value = 0 if value is None else value
-        if isinstance(value, (float, int)):
-            value = scalar_to_tensor_(value, input_x.dtype)
+        return constant_pad_nd_op(input_x, padding, value)
+    elif mode == "circular":
+        raise ValueError(f"circular Not Implemented")
     else:
+        if len(padding) == 2:
+            if mode == "reflect":
+                return reflection_pad_1d_op(input_x, padding)
+            if mode == "replicate":
+                return replication_pad_1d_op(input_x, padding)
+        elif len(padding) == 4:
+            if mode == "reflect":
+                return reflection_pad_2d_op(input_x, padding)
+            if mode == "replicate":
+                return replication_pad_2d_op(input_x, padding)
+        elif len(padding) == 6:
+            if mode == "reflect":
+                return reflection_pad_3d_op(input_x, padding)
+            if mode == "replicate":
+                return replication_pad_3d_op(input_x, padding)
         if len(padding) > 6:
             raise ValueError(f"For 'pad', the padding must be less than or equal to 6, but got {len(padding)}.")
-        if value is not None:
-            raise ValueError(f"For 'pad', the padding mode '{mode}' can not set value, but got value {value}.")
-        if mode == "replicate":
-            mode = "edge"
-        if padding.shape[0] // 2 + 1 == input_x.ndim:
-            input_x = input_x.expand_dims(0)
-            is_expand = True
-    out = PadV3(mode=mode, paddings_contiguous=True)(input_x, padding, value)
-    if is_expand:
-        out = out.squeeze(0)
-    return out
-
 
 def rrelu(input, lower=1.0 / 8, upper=1.0 / 3):
     r"""
