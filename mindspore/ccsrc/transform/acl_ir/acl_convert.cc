@@ -791,9 +791,9 @@ void AclConverter::ConvertMsIdxToGeIdx(const PrimitivePtr &prim, const std::vect
       if (info->input_attr_map().find(ms_idx) != info->input_attr_map().end()) {
         ms_and_ge_inputs_sort_info_.emplace(
           std::make_pair(static_cast<size_t>(ms_idx), std::numeric_limits<size_t>::max()),
-          std::make_pair(std::vector<size_t>{ms_real_idx}, std::vector<size_t>{}));
-        ms_real_idx++;
+          std::make_pair(std::vector<size_t>{static_cast<size_t>(ms_idx)}, std::vector<size_t>{}));
       }
+      ms_real_idx++;
       continue;
     }
     auto &ge_input_info = opt_ge_input_info.value();
@@ -850,14 +850,14 @@ void AclConverter::ConvertMsIdxToGeIdx(const PrimitivePtr &prim, const std::vect
     }
   }
   for (const auto &input_attr : info->input_attr_map()) {
-    if (ms_real_idx - attr_offset >= num_real_inputs) {
+    size_t input_idx = input_attr.first;
+    if (input_idx >= num_real_inputs) {
       break;
     }
-    if (static_cast<int>(input_attr.first) > info->GetMaxMsProtoIndexOfInputMap()) {
+    if (static_cast<int>(input_idx) > info->GetMaxMsProtoIndexOfInputMap()) {
       ms_and_ge_inputs_sort_info_.emplace(
-        std::make_pair(static_cast<size_t>(input_attr.first), std::numeric_limits<size_t>::max()),
-        std::make_pair(std::vector<size_t>{ms_real_idx - attr_offset}, std::vector<size_t>{}));
-      ms_real_idx++;
+        std::make_pair(static_cast<size_t>(input_idx), std::numeric_limits<size_t>::max()),
+        std::make_pair(std::vector<size_t>{input_idx}, std::vector<size_t>{}));
     }
   }
 
