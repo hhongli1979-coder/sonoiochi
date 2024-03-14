@@ -124,29 +124,28 @@ Status PromptFlashAttentionInfo::CheckStrategy(const StrategyPtr &strategy) {
   auto key_strategy = strategies[ops::kPromptFlashAttentionInputKeyIndex];
   auto value_strategy = strategies[ops::kPromptFlashAttentionInputValueIndex];
 
-  if (query_strategy != key_strategy || query_strategy != value_strategy) {
-    MS_LOG(ERROR) << "For " << name_ << " : The in_strategy among 'query' 'key' and 'value' must be same.";
+  if (key_strategy != value_strategy) {
+    MS_LOG(ERROR) << "For " << name_ << " : The in_strategy among 'key' and 'value' must be same.";
     return FAILED;
   }
 
   if (input_layout_ == "BSH") {
-    if (!CheckStrategy(query_strategy[kInputQuerySeqDimBSH], 1, "S-Dimention", "query")) {
-      return FAILED;
-    }
     if (head_num_ % query_strategy[kInputQueryHiddenDimBSH] != 0) {
       MS_LOG(ERROR) << "For " << name_ << ": head_num % query_strategy[2] must be 0, but got " << head_num_
                     << "(head_num) and " << query_strategy[kInputQueryHiddenDimBSH] << "(query_strategy[2])";
       return FAILED;
     }
-    dp_ = query_strategy[kInputBatchDim];
-    mp_ = query_strategy[kInputQueryHiddenDimBSH];
+    user_set_batch_split_ = query_strategy[kInputBatchDim];
+    user_set_seq_split_ = query_strategy[kInputQuerySeqDimBSH];
+    user_set_head_split_ = query_strategy[kInputQueryHiddenDimBSH];
+
   } else if (input_layout_ == "BNSD") {
-    if (!CheckStrategy(query_strategy[kInputQuerySeqDimBNSD], 1, "S-Dimention", "query") ||
-        !CheckStrategy(query_strategy[kInputQueryHiddenDimBNSD], 1, "D-Dimention", "query")) {
+    if (!CheckStrategy(query_strategy[kInputQueryHiddenDimBNSD], 1, "D-Dimention", "query")) {
       return FAILED;
     }
-    dp_ = query_strategy[kInputBatchDim];
-    mp_ = query_strategy[kInputQueryNDimBNSD];
+    user_set_batch_split_ = query_strategy[kInputBatchDim];
+    user_set_seq_split_ = query_strategy[kInputQuerySeqDimBNSD];
+    user_set_head_split_ = query_strategy[kInputQueryHiddenDimBNSD];
   } else {
     MS_LOG(ERROR) << "For" << name_ << ": The input layout" << input_layout_ << "is not supported.";
     return FAILED;
@@ -171,7 +170,7 @@ Status PromptFlashAttentionInfo::CheckStrategy(const StrategyPtr &strategy) {
 }
 
 Status PromptFlashAttentionInfo::InferDevMatrixShape() {
-  dev_matrix_shape_ = {dp_, mp_};
+  dev_matrix_shape_ = {user_set_batch_split_, user_set_seq_split_, user_set_head_split_};
   return SUCCESS;
 }
 
@@ -180,15 +179,15 @@ Status PromptFlashAttentionInfo::InferTensorMap() {
     SetOptinalInputs();
   }
   if (input_layout_ == "BSH") {
-    (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // query
-    (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // key
-    (void)inputs_tensor_map_.emplace_back(Shape{1, -1, 0});  // value
-    outputs_tensor_map_.push_back({1, -1, 0});               // attention_out
+    (void)inputs_tensor_map_.emplace_back(Shape{2, 1, 0});   // query
+    (void)inputs_tensor_map_.emplace_back(Shape{2, -1, 0});  // key
+    (void)inputs_tensor_map_.emplace_back(Shape{2, -1, 0});  // value
+    outputs_tensor_map_.push_back({2, 1, 0});                // attention_out
   } else if (input_layout_ == "BNSD") {
-    (void)inputs_tensor_map_.emplace_back(Shape{1, 0, -1, -1});  // query
-    (void)inputs_tensor_map_.emplace_back(Shape{1, 0, -1, -1});  // key
-    (void)inputs_tensor_map_.emplace_back(Shape{1, 0, -1, -1});  // value
-    outputs_tensor_map_.push_back({1, 0, -1, -1});               // attention_out
+    (void)inputs_tensor_map_.emplace_back(Shape{2, 0, 1, -1});   // query
+    (void)inputs_tensor_map_.emplace_back(Shape{2, 0, -1, -1});  // key
+    (void)inputs_tensor_map_.emplace_back(Shape{2, 0, -1, -1});  // value
+    outputs_tensor_map_.push_back({2, 0, 1, -1});                // attention_out
   } else {
     MS_LOG(ERROR) << "For" << name_ << ": The input layout" << input_layout_ << "is not supported.";
     return FAILED;
@@ -213,7 +212,7 @@ std::vector<StrategyPtr> PromptFlashAttentionInfo::GenerateOpStrategies(int64_t 
     Shape splitable_value{1, 0, 2};
     splitable_inputs = {splitable_query, splitable_key, splitable_value};
   } else if (input_layout_ == "BNSD") {
-    Shape splitable_query{1, 2, 0, 0};
+    Shape splitable_query{1, 2, 3, 0};
     Shape splitable_key{1, 2, 0, 0};
     Shape splitable_value{1, 2, 0, 0};
     splitable_inputs = {splitable_query, splitable_key, splitable_value};
@@ -280,8 +279,8 @@ void PromptFlashAttentionInfo::ReplaceNodeInputOrAttrs() {
     auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(prim);
     auto clone_prim = prim->Clone();
-    clone_prim->set_attr(kAttrHeadNum, MakeValue(head_num_ / mp_));
-    clone_prim->set_attr(kAttrKVHeadNum, MakeValue(kv_head_num_ / mp_));
+    clone_prim->set_attr(kAttrHeadNum, MakeValue(head_num_ / user_set_head_split_));
+    clone_prim->set_attr(kAttrKVHeadNum, MakeValue(kv_head_num_ / user_set_head_split_));
     cnode->set_input(0, NewValueNode(clone_prim)->cast<AnfNodePtr>());
   }
 }
