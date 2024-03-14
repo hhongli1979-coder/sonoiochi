@@ -99,7 +99,8 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_i1, c
   manager->SetEdge(matmul_i, 1, depend_node1);
 
   auto comm_i1_output = manager->node_users()[comm_i1].front().first;
-  std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_i1, matmul_i};
+  auto matmul_i_output = manager->node_users()[matmul_i].front().first;
+  std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_i1, matmul_i_output};
   auto depend_node2 = comm_i1->func_graph()->NewCNode(depend2_inputs);
 
   depend_node2->set_abstract(comm_i1->abstract()->Clone());
