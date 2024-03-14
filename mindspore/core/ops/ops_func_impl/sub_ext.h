@@ -19,11 +19,11 @@
 
 #include <vector>
 #include "mindapi/base/macros.h"
-#include "ops/ops_func_impl/add_ext.h"
+#include "ops/ops_func_impl/binary_ext_op.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API SubExtFuncImpl : public AddExtFuncImpl {};
+class MIND_API SubExtFuncImpl : public BinaryExtOpFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 
