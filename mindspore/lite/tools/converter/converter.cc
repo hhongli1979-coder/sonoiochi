@@ -1001,6 +1001,7 @@ int ConverterImpl::Convert(const std::shared_ptr<ConverterPara> &param, void **m
       model_index++;
     }
   }
+  MS_LOG(ERROR) << "********************************** ";
 
   return RET_OK;
 }
@@ -1030,13 +1031,14 @@ int ConverterImpl::HandleGraphCommon(const std::shared_ptr<ConverterPara> &param
     MS_LOG(ERROR) << "Optimize func graph failed: " << ret << " " << GetErrorInfo(ret);
     return ret;
   }
+  MS_LOG(ERROR) << "********************************** ";
 
   ret = SaveGraph(graph, param, model_data, data_size, not_save, is_multi_model);
   if (ret != RET_OK) {
     MS_LOG(ERROR) << "Save graph failed: " << ret << " " << GetErrorInfo(ret);
     return ret;
   }
-
+  MS_LOG(ERROR) << "********************************** ";
   return RET_OK;
 }
 
