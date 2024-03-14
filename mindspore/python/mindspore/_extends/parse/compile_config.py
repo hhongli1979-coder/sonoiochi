@@ -107,6 +107,16 @@ Value Range:
 BOOST_PARSE = ''
 
 """
+Name: BOOST_INFER
+Function: Whether to enable boost infer.
+Value Range:
+    0: Disable.
+    1: Enable.
+    Default: Disable.
+"""
+BOOST_INFER = '0'
+
+"""
 Name: GREED_PARSE
 Function: Whether to perform syntax decomposition in advance, including getattr, etc.
 Value Range:
@@ -187,7 +197,6 @@ Value Range:
 """
 TRACE_LABEL_WITH_UNIQUE_ID = ''
 
-
 __all__ = [
     "FALLBACK_SUPPORT_LIST_DICT_INPLACE",
     "FALLBACK_FORCE_ANY",
@@ -200,6 +209,7 @@ __all__ = [
     "DDE_ONLY_MARK",
     "BOOST_PARSE",
     "GREED_PARSE",
+    "BOOST_INFER",
     "AMP_ENABLE_ALL_FG",
     "DUMP_IR_CONFIG",
     "TRAVERSE_SUBSTITUTIONS_MODE",
