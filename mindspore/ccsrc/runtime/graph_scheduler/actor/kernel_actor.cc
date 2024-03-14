@@ -809,6 +809,7 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
   }
   MS_LOG(WARNING) << "Launch call back.";
 
+  // MS_LOG(WARNING) << "Launch task id.";
   auto &device_res_manager = device_contexts_[0]->device_res_manager_;
   auto stream_id = kernel_info_->stream_id();
   // Update output_kernel_tensors_ with task id on stream.
@@ -816,15 +817,18 @@ void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
   *task_id_on_stream_ = task_id_on_stream;
 
   // TODO: Dispatch record/wait.
+  MS_LOG(WARNING) << "Dispatch record/wait, skip now.";
 
   // Process wait stream.
+  MS_LOG(WARNING) << "Process wait stream.";
   auto &&kernel_name = kernel_->fullname_with_scope();
   if (kernel_name.find(kStreamRecvOpName) != std::string::npos) {
     auto memory_stream_id = kernel_mod_->record_stream_id();
     device_res_manager->ReleaseEvents(task_id_on_stream, stream_id, memory_stream_id);
   }
 
-  // Bind event.
+  // Record event.
+  MS_LOG(WARNING) << "Record event";
   if (input_kernel_tensors_.empty()) {
     return;
   }
