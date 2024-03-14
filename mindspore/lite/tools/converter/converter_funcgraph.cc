@@ -382,6 +382,7 @@ STATUS ConverterFuncGraph::QuantizationOptimizeForGE(const std::shared_ptr<Conve
     MS_LOG(ERROR) << "run op fusion failed.";
     return RET_ERROR;
   }
+  MS_LOG(ERROR) << "*************************************************** .";
   return RET_OK;
 }
 
@@ -398,6 +399,7 @@ STATUS ConverterFuncGraph::OptimizeForGE(const std::shared_ptr<ConverterPara> &p
       MS_LOG(ERROR) << "Failed to quantization optimize for GE";
       return status;
     }
+    MS_LOG(ERROR) << "*************************************************** .";
   }
   auto ret = RunGeOfflineConvert(param, func_graph);
   if (ret != RET_OK) {
@@ -409,6 +411,7 @@ STATUS ConverterFuncGraph::OptimizeForGE(const std::shared_ptr<ConverterPara> &p
     MS_LOG(ERROR) << "Failed to Run variable op optimize";
     return ret;
   }
+  MS_LOG(ERROR) << "*************************************************** .";
 
   return RET_OK;
 }
@@ -576,7 +579,7 @@ STATUS ConverterFuncGraph::Optimize(const std::shared_ptr<ConverterPara> &param,
       return status;
     }
   }
-
+  MS_LOG(ERROR) << "*************************************************** .";
   return RET_OK;
 }
 

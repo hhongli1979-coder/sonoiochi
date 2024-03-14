@@ -214,5 +214,6 @@ int RuntimeConvert(const mindspore::api::FuncGraphPtr &graph, const std::shared_
     MS_LOG(ERROR) << "Convert model failed";
     return status;
   }
+  MS_LOG(ERROR) << "***********************************************";
   return RET_OK;
 }
