@@ -1283,12 +1283,177 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
   return true;
 }
 
-bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::map<AnfNodePtr, DeviceAddress *> &inputs,
-                        const std::map<KernelWithIndex, DeviceAddress *> &outputs, const std::map<string, string> &compile_options) {
-  MS_EXCEPTION_IF_NULL(graph);            
-  return true;              
+std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(
+  const KernelGraphPtr &kernel_graph, const std::map<AnfNodePtr, DeviceAddress *> &inputs) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  std::vector<GeTensor> ge_inputs;
+  auto iter = input_datas_.find(kernel_graph.get());
+  if (iter == input_datas_.end()) {
+    return ge_inputs;
+  }
+  const auto &input_datas = iter->second.ge_inputs;
+  ge_inputs = input_datas;
+  for (auto &kv : iter->second.need_update_input) {
+    auto input_node = kv.first.lock();
+    MS_EXCEPTION_IF_NULL(input_node);
+    auto iter = inputs.find(input_node);
+    if (iter == inputs.end()) {
+      MS_LOG(EXCEPTION) << "Cannot find node in map, input node " << input_node->fullname_with_scope();
+    }
+    auto device_address = iter->second;
+    if (device_address == nullptr) {
+      MS_LOG(EXCEPTION) << "For input node " << input_node->fullname_with_scope() << ", the device_address is null";
+    }
+
+    if (device_address->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "For input node " << input_node->fullname_with_scope()
+                        << ", the device_address ptr is null, device_address: " << device_address;
+    }
+
+    if (kv.second >= ge_inputs.size()) {
+      MS_LOG(EXCEPTION) << input_node->DebugString() << ", index: " << kv.second << " is greater than "
+                        << ge_inputs.size();
+    }
+    MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update input "
+                 << input_node->DebugString() << " address to " << device_address->GetMutablePtr()
+                 << ", shape:" << device_address->kernel_tensor()->GetShapeVector()
+                 << ", type: " << TypeIdToString(device_address->type_id()) << ", format: " << device_address->format()
+                 << ", memory size: " << device_address->GetSize();
+    if (device_address->GetPtr() != ge_inputs[kv.second].GetData() ||
+        device_address->GetSize() != ge_inputs[kv.second].GetSize()) {
+      (void)ge_inputs[kv.second].SetData(static_cast<uint8_t *>(device_address->GetMutablePtr()),
+                                         device_address->GetSize(), [](void *) {});
+    }
+  }
+  return ge_inputs;
 }
 
+std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(
+  const KernelGraphPtr &kernel_graph, const std::map<KernelWithIndex, DeviceAddress *> &outputs) const {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  std::vector<GeTensor> ge_outputs;
+  auto iter = output_datas_.find(kernel_graph.get());
+  if (iter == output_datas_.end()) {
+    return ge_outputs;
+  }
+  const auto &output_datas = iter->second.ge_outputs;
+  ge_outputs = output_datas;
+
+  bool is_dynamic_shape = kernel_graph->is_dynamic_shape();
+  size_t idx = 0;
+  for (const auto &output : iter->second.graph_outputs) {
+    if (is_dynamic_shape) {
+      ge_outputs[idx].SetData(nullptr, 0U, [](void *) {});
+      idx++;
+      continue;
+    }
+    auto output_node = output.first.lock();
+    auto index = output.second;
+    MS_EXCEPTION_IF_NULL(output_node);
+
+    auto iter = outputs.find({output_node, index});
+    if (iter == outputs.end()) {
+      MS_LOG(EXCEPTION) << "Cannot find node in map, output node " << output_node->fullname_with_scope()
+                        << ", index: " << index;
+    }
+
+    auto output_device_addr = iter->second;
+    if (output_device_addr == nullptr) {
+      MS_LOG(EXCEPTION) << "For output node " << output_node->fullname_with_scope() << ", index: " << index
+                        << ", the device_address is null";
+    }
+
+    if (output_device_addr->GetMutablePtr() == nullptr) {
+      MS_LOG(EXCEPTION) << "For output node " << output_node->fullname_with_scope() << ", index: " << index
+                        << ", the device_address ptr is null, device_address: " << output_device_addr;
+    }
+
+    MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update output "
+                 << output_node->DebugString() << " out_idx " << index << " address to "
+                 << output_device_addr->GetMutablePtr()
+                 << ", shape:" << output_device_addr->kernel_tensor()->GetShapeVector()
+                 << ", type: " << TypeIdToString(output_device_addr->type_id())
+                 << ", format: " << output_device_addr->format() << ", memory size: " << output_device_addr->GetSize();
+
+    if (output_device_addr->GetPtr() != ge_outputs[idx].GetData() ||
+        output_device_addr->GetSize() != ge_outputs[idx].GetSize()) {
+      ge_outputs[idx].SetData(reinterpret_cast<uint8_t *>(output_device_addr->GetMutablePtr()),
+                              output_device_addr->GetSize(), [](void *) {});
+    }
+    idx++;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(idx == ge_outputs.size(),
+                             "GenerateOutputGeTensor idx not equal to ge_outputs size, idx: " + std::to_string(idx) +
+                               ", ge outputs size: " + std::to_string(ge_outputs.size()) +
+                               ", kernel graph: " + kernel_graph->ToString());
+  return ge_outputs;
+}
+
+bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::map<AnfNodePtr, DeviceAddress *> &inputs,
+                               const std::map<KernelWithIndex, DeviceAddress *> &outputs,
+                               const std::map<string, string> &compile_options) {
+  MS_EXCEPTION_IF_NULL(graph);
+  auto graph_name = GetGraphName(graph);
+  RunInitGraph(graph_name);
+  MS_LOG(INFO) << "GE run graph start in ref mode, graph: " << graph_name << ".";
+  (void)ResManager()->BindDeviceToCurrentThread(false);
+
+  // call ge rungraph
+  KernelGraphPtr kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  transform::RunOptions run_options;
+  run_options.name = graph_name;
+  auto graph_runner = transform::GetGraphRunner();
+  if (graph_runner == nullptr) {
+    MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
+  }
+
+  std::vector<GeTensor> ge_inputs = GenerateInputGeTensor(kg, inputs);
+  std::vector<GeTensor> ge_outputs = GenerateOutputGeTensor(kg, outputs);
+
+  bool is_dynamic_shape = kg->is_dynamic_shape();
+  if (IsMemoryPoolRecycle() && !is_dynamic_shape) {
+    auto max_static_memory_size = ResManager()->GetMaxUsedMemorySize();
+    auto iter = feature_memorys.find(graph_name);
+    if (iter == feature_memorys.end()) {
+      MS_LOG(EXCEPTION) << "Graph " << graph_name << " feature memory not found.";
+    }
+    auto feature_memory_size = iter->second;
+    size_t total_memory_size = max_static_memory_size + feature_memory_size;
+    size_t max_hbm_memory_size = static_cast<size_t>(AscendMemAdapter::GetInstance().GetMsUsedHbmSize());
+    AscendMemAdapter::GetInstance().UpdateActualPeakMemory(total_memory_size);
+    if (common::IsNeedMemoryStatistic()) {
+      MS_LOG(WARNING) << "Now Memory Status, graph: " << graph_name
+                      << ", max_static_memory_size: " << max_static_memory_size
+                      << ", feature_memory_size: " << feature_memory_size
+                      << ", max_hbm_memory_size: " << max_hbm_memory_size;
+    }
+    if (total_memory_size > max_hbm_memory_size) {
+      MS_LOG(EXCEPTION) << "Memory pool not enough, graph: " << graph_name
+                        << ", max_static_memory_size: " << max_static_memory_size
+                        << ", feature_memory_size: " << feature_memory_size
+                        << ", max_hbm_memory_size: " << max_hbm_memory_size;
+    }
+  }
+
+  {
+    // Release GIL before calling into (potentially long-running) C++ code
+    GilReleaseWithCheck gil_release;
+    MS_LOG(INFO) << "Run graph begin, inputs size is: " << inputs.size() << ", " << graph_name;
+    transform::Status ret =
+      transform::RunGraphWithStreamAsync(graph_runner, run_options, ResManager()->GetStream(), ge_inputs, &ge_outputs);
+    if (ret != transform::Status::SUCCESS) {
+      MS_LOG(EXCEPTION) << "Exec graph failed";
+    }
+  }
+  if (is_dynamic_shape) {
+    auto sync_ret = ResManager()->SyncStream();
+    if (!sync_ret) {
+      MS_LOG(EXCEPTION) << "Sync stream failed";
+    }
+  }
+  ClearForwardOutputAddress(kg, device_context_);
+  return true;
+}
 
 bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                                std::vector<tensor::Tensor> *outputs,

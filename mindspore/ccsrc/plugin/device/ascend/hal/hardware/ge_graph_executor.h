@@ -50,7 +50,8 @@ class GeGraphExecutor : public GraphExecutor {
   bool RunGraph(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs,
                 std::vector<tensor::Tensor> *outputs, const std::map<string, string> &compile_options) override;
   bool RunGraph(const FuncGraphPtr &graph, const std::map<AnfNodePtr, DeviceAddress *> &inputs,
-                        const std::map<KernelWithIndex, DeviceAddress *> &outputs, const std::map<string, string> &compile_options) override;
+                const std::map<KernelWithIndex, DeviceAddress *> &outputs,
+                const std::map<string, string> &compile_options) override;
   static FuncGraphPtr BuildDFGraph(const FuncGraphPtr &anf_graph, const transform::TensorOrderMap &init_inputs_map,
                                    bool export_air);
   void PreprocessBeforeRun(const KernelGraphPtr &graph);
@@ -70,6 +71,10 @@ class GeGraphExecutor : public GraphExecutor {
   int64_t CurGraphSinkSize(std::string graph_name);
   std::vector<GeTensor> GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const;
   std::vector<GeTensor> GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) const;
+  std::vector<GeTensor> GenerateInputGeTensor(const KernelGraphPtr &kernel_graph,
+                                              const std::map<AnfNodePtr, DeviceAddress *> &inputs) const;
+  std::vector<GeTensor> GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph,
+                                               const std::map<KernelWithIndex, DeviceAddress *> &outputs) const;
   GeDeviceResManager *ResManager() const;
   void RunInitGraph(const std::string &graph_name);
   void AddRefCorrespondPairs(const KernelGraphPtr &graph,
