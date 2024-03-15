@@ -14,16 +14,17 @@
  * limitations under the License.
  */
 #include <memory>
-#include "stridedslice.h"
+#include "plugin/device/ascend/kernel/internal/stridedslice.h"
+
 namespace mindspore {
 namespace kernel {
 internal::OpParamPtr InternalStridedSlice::CreateOpParam(const std::vector<KernelTensor *> &inputs,
                                                          const std::vector<KernelTensor *> &outputs) {
-  if (GetValue<int64_t>(primitive_->GetAttr("begin_mask")) != 0 ||
-      GetValue<int64_t>(primitive_->GetAttr("end_mask")) != 0 ||
-      GetValue<int64_t>(primitive_->GetAttr("ellipsis_mask")) != 0 ||
-      GetValue<int64_t>(primitive_->GetAttr("new_axis_mask")) != 0 ||
-      GetValue<int64_t>(primitive_->GetAttr("shrink_axis_mask")) != 0) {
+  if (inputs[kIndex4]->GetValueWithCheck<int64_t>() != kDim0 ||
+      inputs[kIndex5]->GetValueWithCheck<int64_t>() != kDim0 ||
+      inputs[kIndex6]->GetValueWithCheck<int64_t>() != kDim0 ||
+      inputs[kIndex7]->GetValueWithCheck<int64_t>() != kDim0 ||
+      inputs[kIndex8]->GetValueWithCheck<int64_t>() != kDim0) {
     MS_LOG(WARNING) << "internal op StridedSlice only support: begin_mask=0, end_mask=0, ellipsis_mask=0, "
                        "new_axis_mask=0, shrink_axis_mask=0";
   }
