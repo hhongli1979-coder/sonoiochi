@@ -150,8 +150,34 @@ class FutureBase {
   std::shared_ptr<tensor::FutureData<T>> future_data_;
 };
 
+class MS_CORE_API BaseTensor : public MetaTensor {
+ public:
+  BaseTensor() = default;
+
+  BaseTensor(TypeId data_type, const ShapeVector &shape);
+
+  BaseTensor(const TypePtr &type_ptr, const ShapeVector &shape);
+
+  explicit BaseTensor(const BaseTensor &base_tensor);
+
+  BaseTensor(const BaseTensor &base_tensor, TypeId data_type);
+
+  BaseTensor &operator=(const BaseTensor &base_tensor);
+
+  MS_DECLARE_PARENT(BaseTensor, MetaTensor);
+
+ protected:
+  mutable DeviceSyncPtr device_sync_{nullptr};
+  AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
+  std::weak_ptr<abstract::AbstractBase> abstract_;
+
+  // Can be static
+  std::function<void(void)> lazy_callback_{nullptr};
+  std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
+};
+
 // Tensor entity class
-class MS_CORE_API Tensor : public MetaTensor {
+class MS_CORE_API Tensor : public BaseTensor {
  public:
   abstract::AbstractBasePtr ToAbstract() override;
   Tensor() = default;
@@ -317,7 +343,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// Destructor of Tensor.
   ~Tensor() override;
 
-  MS_DECLARE_PARENT(Tensor, MetaTensor);
+  MS_DECLARE_PARENT(Tensor, BaseTensor);
 
   /// \brief Compare two tensor objects to see if they have same data type, shape and data address.
   ///
@@ -346,6 +372,32 @@ class MS_CORE_API Tensor : public MetaTensor {
     return false;
   }
 
+  /// \brief The pointer to the object
+  void *data_c() const { return data_->data(); }
+
+  /// \brief Get Tensor data pointer for c++ type
+  ///
+  /// \return The pointer to the object
+  void *data_c() { return data().data(); }
+
+  /// \brief Get the internal data object.
+  ///
+  /// \return The reference to internal data object.
+  TensorData &data() {
+    MS_EXCEPTION_IF_NULL(data_);
+    return *data_;
+  }
+
+  /// \brief Get the internal data shared pointer.
+  ///
+  /// return The reference to internal data object.
+  const TensorDataPtr &data_ptr() const { return data_; }
+
+  /// \brief Get the internal data object.
+  ///
+  /// \return The reference to internal data object.
+  const TensorData &data() const { return *data_; }
+
   /// \brief Gets tensor's dimension.
   ///
   /// \return The number of dimensions of the tensor data.
@@ -366,18 +418,10 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return [ShapeVector]
   ShapeVector shape_c(void) const { return shape(); }
 
-  /// \brief Get Tensor data pointer for c++ type
-  ///
-  /// \return The pointer to the object
-  void *data_c() { return data().data(); }
-
   /// \brief Get Tensor data byte-size for c++ type
   ///
   /// \return byte size of Tensor data
   size_t Size() const { return static_cast<size_t>(data().nbytes()); }
-
-  /// \brief The pointer to the object
-  void *data_c() const { return data_->data(); }
 
   /// \brief To synchronize data with the device, you need to wait for the data to be valid.
   ///
@@ -387,24 +431,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// valid.
   ///
   void data_sync_directly(const DeviceSync *const device_sync, bool need_wait = true) const;
-
-  /// \brief Get the internal data object.
-  ///
-  /// \return The reference to internal data object.
-  TensorData &data() {
-    MS_EXCEPTION_IF_NULL(data_);
-    return *data_;
-  }
-
-  /// \brief Get the internal data shared pointer.
-  ///
-  /// return The reference to internal data object.
-  const TensorDataPtr &data_ptr() const { return data_; }
-
-  /// \brief Get the internal data object.
-  ///
-  /// \return The reference to internal data object.
-  const TensorData &data() const { return *data_; }
 
   TypeId set_data_type(TypeId data_type) override;
 
@@ -731,18 +757,6 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return tensor name.
   const std::string &name() const { return tensor_name_; }
 
-  /// \brief Set tensor future.
-  ///
-  /// \param[in] address_future The future to get device address.
-  void set_address_future(const std::shared_ptr<FutureBase<DeviceSync>> &address_future) {
-    address_future_ = address_future;
-  }
-
-  /// \brief Get tensor future.
-  ///
-  /// \return The future to get device address.
-  const std::shared_ptr<FutureBase<DeviceSync>> address_future() const { return address_future_; }
-
   /// \brief Set tensor quant param.
   ///
   /// \param[in] quant_param The tensor quant param.
@@ -792,20 +806,37 @@ class MS_CORE_API Tensor : public MetaTensor {
 
   const int64_t storage_offset() const;
 
+  /// \brief Get tensor's device info.
+  ///
+  /// \return The device info of this tensor.
+  DeviceInfo device_info() const { return device_info_; }
+
+  /// \brief Set tensor's device info.
+  ///
+  /// \param[in] format The input format.
+  /// \param[in] data_type The input data type.
+  /// \param[in] host_format The input host format.
+  void SetDeviceInfo(const std::string &format, const TypePtr &data_type,
+                     const std::string &host_format = "DefaultFormat");
+
+  /// \brief Set tensor's device info.
+  ///
+  /// \param[in] device_info The tensor's device info.
+  void set_device_info(const DeviceInfo &device_info) { device_info_ = device_info; }
+
  private:
   void ExecuteLazyTask() const;
 
+  TensorDataPtr data_{nullptr};
   bool init_flag_{false};
   bool adapter_flag_{false};
   bool is_forward_output_{false};
-  TensorDataPtr data_{nullptr};
   std::string id_{""};
   mutable std::shared_ptr<WaitEvent> event_{nullptr};
   bool need_wait_{false};
   mutable TensorSyncStatus sync_status_{kNeedSyncHostToDevice};
   bool graph_output_{false};
   bool updated_by_device_{false};
-  mutable DeviceSyncPtr device_sync_{nullptr};
   // Release device address of graph output tensor or not.
   bool need_release_device_mem_{false};
   bool cache_enable_{false};
@@ -815,15 +846,11 @@ class MS_CORE_API Tensor : public MetaTensor {
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
-  std::function<void(void)> lazy_callback_{nullptr};
-  std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
   PinnedMemRegister *pin_mem_register_{nullptr};
-  AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
-  mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
-  std::weak_ptr<abstract::AbstractBase> abstract_;
+  DeviceInfo device_info_;
 };
 
 // CSRTensor entity class

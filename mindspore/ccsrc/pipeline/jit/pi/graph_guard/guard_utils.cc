@@ -935,7 +935,7 @@ class MetaTensorData : public ItemData {
     } else {
       specialized_ = true;
     }
-    mindspore::tensor::MetaTensorPtr tensor_ptr = nullptr;
+    mindspore::tensor::TensorPtr tensor_ptr = nullptr;
     if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
       tensor_ptr = pyObj.cast<mindspore::tensor::MapTensorPtr>();
     } else if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
@@ -952,7 +952,7 @@ class MetaTensorData : public ItemData {
         tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
       }
     } else {
-      tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
+      //tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
     }
     if (tensor_ptr != nullptr) {
       StoreTensor(tensor_ptr);
@@ -1042,9 +1042,9 @@ class MetaTensorData : public ItemData {
   void StoreTensor(mindspore::tensor::MetaTensorPtr tensor_ptr) {
     tid_ = tensor_ptr->data_type();
     shape_ = tensor_ptr->shape();
-    mindspore::tensor::DeviceInfo info = tensor_ptr->device_info();
-    format_ = info.format_;
-    host_format_ = info.host_format_;
+//    mindspore::tensor::DeviceInfo info = tensor_ptr->device_info();
+//    format_ = info.format_;
+//    host_format_ = info.host_format_;
     data_type_ = tensor_ptr->Dtype();
     is_parameter_ = tensor_ptr->is_parameter();
     param_ = tensor_ptr->param_info() != nullptr ? tensor_ptr->param_info()->Clone() : nullptr;

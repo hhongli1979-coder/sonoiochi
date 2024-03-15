@@ -669,56 +669,78 @@ TensorDataPtr MakeTensorSubData(const TensorPtr &owner, size_t offset, const Ten
   return sub_data;
 }
 
+BaseTensor::BaseTensor(TypeId data_type, const ShapeVector &shape) : MetaTensor(data_type, shape) {}
+
+BaseTensor::BaseTensor(const TypePtr &type_ptr, const ShapeVector &shape) : MetaTensor(type_ptr, shape) {}
+
+BaseTensor::BaseTensor(const BaseTensor &base_tensor)
+    : MetaTensor(base_tensor.data_type_, base_tensor.shape_),
+      device_sync_(base_tensor.device_sync_),
+      auto_grad_meta_data_(base_tensor.auto_grad_meta_data_),
+      abstract_(base_tensor.abstract_),
+      lazy_callback_(base_tensor.lazy_callback_),
+      contiguous_callback_(base_tensor.contiguous_callback_) {}
+
+BaseTensor &BaseTensor::operator=(const BaseTensor &base_tensor) {
+  if (&base_tensor == this) {
+    return *this;
+  }
+  device_sync_ = base_tensor.device_sync_;
+  auto_grad_meta_data_ = base_tensor.auto_grad_meta_data_;
+  abstract_ = base_tensor.abstract_;
+  lazy_callback_ = base_tensor.lazy_callback_;
+  contiguous_callback_ = base_tensor.contiguous_callback_;
+  return *this;
+}
+
+BaseTensor::BaseTensor(const BaseTensor &base_tensor, TypeId data_type)
+    : MetaTensor(data_type, base_tensor.shape_),
+      device_sync_(base_tensor.device_sync_),
+      auto_grad_meta_data_(base_tensor.auto_grad_meta_data_),
+      abstract_(base_tensor.abstract_),
+      lazy_callback_(base_tensor.lazy_callback_),
+      contiguous_callback_(base_tensor.contiguous_callback_) {}
+
 Tensor::Tensor(const Tensor &tensor)
-    : MetaTensor(tensor),
+    : BaseTensor(tensor),
+      data_(tensor.data_),
       init_flag_(tensor.init_flag_),
       is_forward_output_(tensor.is_forward_output_),
-      data_(tensor.data_),
       id_(tensor.id_),
       event_(tensor.event_),
       need_wait_(tensor.need_wait_),
       sync_status_(tensor.sync_status_),
-      device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
       base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_),
-      contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
-      auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
-      tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      tensor_name_(tensor.tensor_name_) {
   user_data_ = tensor.user_data_;
   set_device_info(tensor.device_info());
 }
 
 Tensor::Tensor(const Tensor &tensor, TypeId data_type)
-    : MetaTensor(data_type, tensor.shape_),
+    : BaseTensor(tensor, data_type),
+      data_(tensor.data_),
       init_flag_(tensor.init_flag_),
       is_forward_output_(tensor.is_forward_output_),
-      data_(MakeTensorData(data_type, tensor.shape_, tensor.data_->data(), tensor.data_type_)),
       id_(tensor.data_type_ != data_type ? MakeId() : tensor.id_),
       event_(tensor.event_),
       need_wait_(tensor.need_wait_),
       sync_status_(tensor.sync_status_),
-      device_sync_(tensor.device_sync_),
       need_release_device_mem_(tensor.need_release_device_mem_),
       cache_enable_(tensor.cache_enable_),
       base_shape_ptr_(tensor.base_shape_ptr_),
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_),
-      contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
-      auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
-      tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      tensor_name_(tensor.tensor_name_) {
   user_data_ = tensor.user_data_;
   set_device_info(tensor.device_info());
 }
@@ -727,6 +749,7 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   if (this == &tensor) {
     return *this;
   }
+  data_ = tensor.data_;
   init_flag_ = tensor.init_flag_;
   is_forward_output_ = tensor.is_forward_output_;
   data_ = tensor.data_;
@@ -753,12 +776,11 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   graph_output_ = tensor.graph_output_;
   quant_params_ = tensor.quant_params_;
   updated_by_device_ = tensor.updated_by_device_;
-  address_future_ = tensor.address_future_;
   return *this;
 }
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape, TensorDataPtr data)
-    : MetaTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
+    : BaseTensor(data_type, shape), data_(std::move(data)), id_(MakeId()) {}
 
 Tensor::Tensor(TypeId data_type, const ShapeVector &shape)
     : Tensor(data_type, shape, MakeTensorData(data_type, shape)) {}
@@ -770,87 +792,87 @@ Tensor::Tensor(TypeId data_type, const ShapeVector &shape, void *data, TypeId sr
     : Tensor(data_type, shape, MakeTensorData(data_type, shape, data, src_data_type)) {}
 
 Tensor::Tensor(const std::vector<int64_t> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {static_cast<int>(input.size())}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeInt64), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
 Tensor::Tensor(const std::vector<int32_t> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {static_cast<int>(input.size())}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeInt32), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
 Tensor::Tensor(const std::vector<double> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
 Tensor::Tensor(const std::vector<float> &input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeFloat32), {static_cast<int>(input.size())}),
       data_(MakeTensorData(data_type_, shape_, input.data(), input.size())),
       id_(MakeId()) {}
 
 Tensor::Tensor(int64_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt64), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeInt64), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(int32_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt32), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeInt32), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(int16_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt16), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeInt16), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(int8_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeInt8), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeInt8), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(double input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
-      data_(MakeTensorData(data_type_, ShapeVector{}, input)),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
+      data_( MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(float input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeFloat32), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(float16 input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeFloat16), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeFloat16), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 #ifndef KERNEL_EXECUTOR_ANDROID
 Tensor::Tensor(bfloat16 input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeBFloat16), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeBFloat16), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 #endif
 Tensor::Tensor(uint64_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt64), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeUInt64), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(uint32_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt32), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeUInt32), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(uint16_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt16), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeUInt16), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(uint8_t input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeUInt8), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeUInt8), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
 Tensor::Tensor(bool input, const TypePtr &data_type)
-    : MetaTensor(TypeIdOf(data_type, kNumberTypeBool), {}),
+    : BaseTensor(TypeIdOf(data_type, kNumberTypeBool), {}),
       data_(MakeTensorData(data_type_, ShapeVector{}, input)),
       id_(MakeId()) {}
 
@@ -896,7 +918,6 @@ void Tensor::ExecuteLazyTask() const {
     device_sync_ = contiguous_callback_(device_address());
     device_sync_->set_original_ref_count(SIZE_MAX);
     device_sync_->ResetRefCount();
-    address_future_ = nullptr;
   }
 }
 
@@ -905,15 +926,7 @@ bool Tensor::is_contiguous() const {
   return storage == nullptr || storage->is_contiguous;
 }
 
-DeviceSyncPtr Tensor::device_address() const {
-  if (address_future_ != nullptr) {
-    device_sync_ = address_future_->Get();
-    MS_EXCEPTION_IF_NULL(device_sync_);
-    device_sync_->set_original_ref_count(SIZE_MAX);
-    device_sync_->ResetRefCount();
-  }
-  return device_sync_;
-}
+DeviceSyncPtr Tensor::device_address() const { return device_sync_; }
 
 std::vector<int64_t> Tensor::stride() const {
   const auto &storage = storage_info();
@@ -946,8 +959,12 @@ const int64_t Tensor::storage_offset() const {
   return storage == nullptr ? 0 : SizeToLong(storage->storage_offset);
 }
 
+void Tensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type, const std::string &host_format) {
+  DeviceInfo info(format, data_type, host_format);
+  set_device_info(info);
+}
+
 void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_update_ref_count) {
-  address_future_ = nullptr;
   device_sync_ = device_sync;
   // To support the old and new runtime coexistence, the output of old runtime may be the input of new runtime, so the
   // device address cannot be released through ref count and set max ref count in this scenario.
@@ -964,7 +981,6 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     ExecuteLazyTask();
     contiguous_callback_ = tensor.contiguous_callback_;
     MetaTensor::operator=(tensor);
-    address_future_ = nullptr;
     device_sync_ = tensor.device_address();
     need_release_device_mem_ = tensor.need_release_device_mem_;
     is_forward_output_ = tensor.is_forward_output_;
