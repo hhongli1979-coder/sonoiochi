@@ -10,11 +10,11 @@ function test() {
     LOG_FILE=${OP}-${CONTEXT_DEVICE_TARGET}-${CONTEXT_MODE}-${GRAPH_OP_RUN}.log
     echo "start test $ROOT/test/MindSporeTest_${OP}/$LOG_FILE"
     if [ $OP == "add" ]; then
-        pytest $PYTEST_ARGS operations_1/test_f_extend_add.py::test_dynamic_shape_f_extend_add
-#         pytest $PYTEST_ARGS operations_1/test_f_extend_add.py
+#         pytest $PYTEST_ARGS operations_1/test_f_extend_add.py::test_dynamic_shape_f_extend_add
+        pytest $PYTEST_ARGS operations_1/test_f_extend_add.py
     elif [ $OP == "sub" ]; then
-        pytest $PYTEST_ARGS operations/test_extend_sub.py::test_dynamic_shape_functional_sub
-#         pytest $PYTEST_ARGS operations/test_extend_sub.py
+#         pytest $PYTEST_ARGS operations/test_extend_sub.py::test_dynamic_shape_functional_sub
+        pytest $PYTEST_ARGS operations/test_extend_sub.py
     fi
 }
 
@@ -44,8 +44,8 @@ function test_in_ascend() {
     set_env_ascend
     set_env_pynative
     test
-    set_env_keybykey
-    test
+#     set_env_keybykey
+#     test
 #     set_env_ge
 #     test
 }
