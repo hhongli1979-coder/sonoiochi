@@ -108,33 +108,6 @@ def test_parameter_5_1():
         assert res == 6
 
 
-def test_parameter_same_name_between_tuple_or_list():
-    """
-    Feature: Check the names of parameters between tuple or list.
-    Description: If the same name exists between tuple and list, an exception will be thrown.
-    Expectation: Get the expected exception report.
-    """
-
-    class ParamNet(Cell):
-        def __init__(self):
-            super(ParamNet, self).__init__()
-            self.param_tuple = (Parameter(Tensor([1], ms.float32), name="name_a"),
-                                Parameter(Tensor([2], ms.float32)))
-            self.param_list = [Parameter(Tensor([3], ms.float32), name="name_a"),
-                               Parameter(Tensor([4], ms.float32))]
-
-        def construct(self, x):
-            res = self.param_tuple[0] + self.param_tuple[1] + self.param_list[0] + self.param_listp[1] + x
-            return res
-
-    with pytest.raises(ValueError, match="its name 'name_a' already exists."):
-        net = ParamNet()
-        x = Tensor([10], ms.float32)
-        output = net(x)
-        output_expect = Tensor(20, ms.float32)
-        assert output == output_expect
-
-
 def test_parameter_parameter_tuple_1():
     """
     Feature: Check the names of parameters.
@@ -151,7 +124,6 @@ def test_parameter_parameter_tuple_1():
 
         def construct(self):
             return self.param_a + self.param_tuple[0] + self.param_tuple[1]
-
 
     net = ParamNet()
     net()

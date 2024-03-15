@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -612,7 +612,9 @@ std::string Parameter::name() const { return name_; }
 
 void Parameter::set_name(const std::string &name) { name_ = name; }
 
-std::string Parameter::fullname_with_scope() { return name(); }
+std::string Parameter::fullname_with_scope() { return fullname_with_scope_; }
+
+void Parameter::set_fullname_with_scope(const std::string full_name) { fullname_with_scope_ = full_name; }
 
 bool Parameter::has_default() const { return has_default_; }
 

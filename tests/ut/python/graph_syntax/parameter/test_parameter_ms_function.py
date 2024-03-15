@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -20,42 +20,6 @@ from mindspore.common import ParameterTuple
 
 
 context.set_context(mode=context.GRAPH_MODE)
-
-
-def test_parameter_ms_function_1():
-    """
-    Feature: Check the names of parameters.
-    Description: Check the name of parameter in ms_function.
-    Expectation: No exception.
-    """
-    param_a = Parameter(Tensor([1], ms.float32), name="name_a")
-    param_b = Parameter(Tensor([2], ms.float32), name="name_a")
-
-    @jit
-    def test_parameter_ms_function():
-        return param_a + param_b
-
-    with pytest.raises(RuntimeError, match="its name 'name_a' already exists."):
-        res = test_parameter_ms_function()
-        assert res == 3
-
-
-def test_parameter_ms_function_3():
-    """
-    Feature: Check the names of parameters.
-    Description: Check the name of parameter in ms_function.
-    Expectation: No exception.
-    """
-    param_a = Parameter(Tensor([1], ms.float32))
-    param_b = Parameter(Tensor([2], ms.float32))
-
-    @jit
-    def test_parameter_ms_function():
-        return param_a + param_b
-
-    with pytest.raises(RuntimeError, match="its name 'Parameter' already exists."):
-        res = test_parameter_ms_function()
-        assert res == 3
 
 
 def test_parameter_ms_function_4():

@@ -128,7 +128,6 @@ class Cell(Cell_):
         cells_compile_cache[id(self)] = self.compile_cache
         self.parameter_broadcast_done = False
         self._id = 1
-        self.exist_names = set("")
         self.exist_objs = set()
         init_pipeline()
 
@@ -766,10 +765,6 @@ class Cell(Cell_):
             if item.name == PARAMETER_NAME_DEFAULT:
                 item.name = item.name + "$" + str(self._id)
                 self._id += 1
-            if item.name in self.exist_names:
-                raise ValueError("The value {} , its name '{}' already exists. "
-                                 "Please set a unique name for the parameter.".format(value, item.name))
-            self.exist_names.add(item.name)
         object.__setattr__(self, name, value)
 
     def _set_attr_for_cell(self, name, value):

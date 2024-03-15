@@ -867,11 +867,9 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
   }
   auto obj_id = GetPyObjId(obj);
-  static std::unordered_map<std::string, std::string> param_obj_ids;  // param_name : obj_id
   auto param_name = py::cast<std::string>(name_attr);
+  std::string fullname_with_scope = param_name + "_" + obj_id;
   auto top_func_graph = Parser::GetTopFuncGraph();
-  // If the parameter node has been created , return it.
-  ParameterPtr para_node = nullptr;
   for (auto const &param : top_func_graph->parameters()) {
     auto param_node = dyn_cast<Parameter>(param);
     if (param_node != nullptr && param_node->name() == param_name) {
@@ -883,30 +881,15 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
         param_node->debug_info()->set_name(suffix_name);
         MS_LOG(DEBUG) << "Add suffix to the name of the input of construct " << func_graph->ToString()
                       << ", input: " << param_node->DebugString();
-      } else {
-        // Exist two parameter object which name is the same.
-        auto iter = param_obj_ids.find(param_name);
-        if (iter != param_obj_ids.end() && iter->second != obj_id) {
-          MS_LOG(EXCEPTION)
-            << "The parameter " << param_node->DebugString() << " , its name '" << param_name
-            << "' already exists. Please set a unique name for the parameter."
-            << "\nFor more details with the name of parameter, please refer to "
-            << "https://mindspore.cn/search?inputValue=Please%20set%20a%20unique%20name%20for%20the%20parameter";
-        }
-        para_node = param_node;
-        MS_LOG(DEBUG) << "Found existing parameter for " << func_graph->ToString()
-                      << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
-        break;
       }
     }
+    if (param_node != nullptr && param_node->name() == fullname_with_scope) {
+      func_graph->add_parameter_obj_node(param_node);
+      return param_node;
+    }
   }
-  if (para_node == nullptr) {
-    auto value = GetParameterValue(obj);
-    para_node = top_func_graph->AddFvParameter(param_name, value);
-    param_obj_ids[param_name] = obj_id;
-    MS_LOG(DEBUG) << "Created a new weight parameter for " << func_graph->ToString()
-                  << ", param: " << para_node->DebugString() << ", top_func_graph: " << top_func_graph->ToString();
-  }
+  auto value = GetParameterValue(obj);
+  auto para_node = top_func_graph->AddFvParameter(fullname_with_scope, value);
   func_graph->add_parameter_obj_node(para_node);
   return para_node;
 }

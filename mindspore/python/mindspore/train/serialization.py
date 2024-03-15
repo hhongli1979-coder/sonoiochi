@@ -1,4 +1,4 @@
-# Copyright 2020-2021 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -2109,10 +2109,15 @@ def _save_mindir_together(net_dict, model, file_name, is_encrypt, **kwargs):
     """Save graph and parameter together."""
     for param_proto in model.graph.parameter:
         param_name = param_proto.name[param_proto.name.find(":") + 1:]
-        if param_name in net_dict.keys():
-            param_data = net_dict[param_name].data.get_bytes()
-            param_proto.raw_data = param_data
-        else:
+        eixst = False
+        for ori_name in net_dict.keys():
+            ori_name_and_id = ori_name + "_" + str(id(net_dict[ori_name]))
+            if ori_name_and_id == param_name:
+                param_data = net_dict[ori_name].data.get_bytes()
+                param_proto.raw_data = param_data
+                eixst = True
+                break
+        if not eixst:
             raise ValueError("The parameter '{}' is not belongs to any cell,"
                              "the data of parameter cannot be exported.".format(param_proto.name))
     incremental = kwargs.get('incremental', False)
@@ -2153,9 +2158,14 @@ def _save_together(net_dict, model):
     data_total = 0
     for param_proto in model.graph.parameter:
         name = param_proto.name[param_proto.name.find(":") + 1:]
-        if name in net_dict.keys():
-            data_total += sys.getsizeof(net_dict[name].data.get_bytes()) / 1024
-        else:
+        eixst = False
+        for ori_name in net_dict.keys():
+            ori_name_and_id = ori_name + "_" + str(id(net_dict[ori_name]))
+            if ori_name_and_id == name:
+                data_total += sys.getsizeof(net_dict[ori_name].data.get_bytes()) / 1024
+                eixst = True
+                break
+        if not eixst:
             raise ValueError("The parameter '{}' is not belongs to any cell,"
                              "the data of parameter cannot be exported.".format(param_proto.name))
         if data_total > TOTAL_SAVE:
