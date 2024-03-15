@@ -1267,7 +1267,7 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
     }
   }
   if (is_dynamic_shape) {
-    auto sync_ret = ResManager()->SyncStream();
+    auto sync_ret = ResManager()->SyncStream(0);
     if (!sync_ret) {
       MS_LOG(EXCEPTION) << "Sync stream failed";
     }

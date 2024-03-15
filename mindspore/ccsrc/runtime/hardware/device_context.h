@@ -21,6 +21,7 @@
 #include <vector>
 #include <memory>
 #include <map>
+#include <mutex>
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
@@ -137,10 +138,111 @@ class DeviceContext {
 };
 using DeviceContextPtr = std::shared_ptr<DeviceContext>;
 
+template <typename T>
+struct AtomicWrapper {
+  AtomicWrapper() : value_(0L) {}
+  explicit AtomicWrapper(const std::atomic<T> &value) : value_(value.load()) {}
+  AtomicWrapper(const AtomicWrapper &other) : value_(other.value_.load()) {}
+  AtomicWrapper &operator=(const AtomicWrapper &other) { value_.store(other.value_.load()); }
+
+  std::atomic<T> value_;
+};
+
+class TaskIdOnStreamManager {
+ public:
+  TaskIdOnStreamManager() {
+    // TODO : Initialize need be call.
+    Initialize(2);
+  };
+
+  int64_t Query(uint32_t user_stream_id, uint32_t memory_stream_id) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return status_[user_stream_id][memory_stream_id];
+  }
+
+  bool Update(uint32_t user_stream_id, uint32_t memory_stream_id, int64_t task_id_on_stream) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (status_[user_stream_id][memory_stream_id] < task_id_on_stream) {
+      status_[user_stream_id][memory_stream_id] = task_id_on_stream;
+    }
+    return true;
+  }
+
+  int64_t Launch(uint32_t stream_id) { return ++generator_[stream_id].value_; }
+  int64_t GetTaskIdOnStream(uint32_t stream_id) { return generator_[stream_id].value_; }
+
+  void Initialize(uint32_t stream_size) {
+    generator_.resize(stream_size);
+    status_.resize(stream_size);
+    for (auto &vec : status_) {
+      vec.resize(stream_size);
+    }
+  }
+
+ private:
+  std::vector<AtomicWrapper<int64_t>> generator_;
+  std::mutex mutex_;
+  std::vector<std::vector<int64_t>> status_;
+};
+using TaskIdOnStreamManagerPtr = std::shared_ptr<TaskIdOnStreamManager>;
+
+struct EventPool {
+  explicit EventPool(std::function<DeviceEvent *(void)> event_creator, size_t max_object_size = 65535L)
+      : event_creator_(std::move(event_creator)), max_object_size_(max_object_size){};
+  ~EventPool() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    expired_ = true;
+    for (auto e : events_) {
+        delete e;
+    }
+    events_.clear();
+  }
+
+  DeviceEventPtr Get() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    DeviceEvent *event = nullptr;
+    if (!events_.empty()) {
+      event = events_.back();
+      events_.pop_back();
+    } else {
+      if (object_size_ >= max_object_size_) {
+        MS_LOG(ERROR) << "object size : " << object_size_ << " reached max object size : " << max_object_size_ << ".";
+        return nullptr;
+      }
+      event = event_creator_();
+      object_size_++;
+    }
+    MS_LOG(WARNING) << "Get event, object size : " << object_size_ << ", event : " << event << ".";
+
+    auto event_ptr = std::shared_ptr<DeviceEvent>(event, [&](DeviceEvent *e) {
+      std::lock_guard<std::mutex> lock(mutex_);
+      if (!expired_) {
+        MS_LOG(WARNING) << "Return event : " << e << ".";
+        events_.push_front(e);
+      } else {
+        MS_LOG(WARNING) << "Return event : " << e << "failed, delete it.";
+        delete e;
+      }
+    });
+    return event_ptr;
+  }
+
+  std::mutex mutex_;
+  std::atomic<bool> expired_{false};
+
+  std::function<DeviceEvent *(void)> event_creator_;
+  size_t max_object_size_;
+  size_t object_size_{0};
+  std::list<DeviceEvent *> events_;
+};
+using EventPoolPtr = std::shared_ptr<EventPool>;
+
 class BACKEND_EXPORT DeviceResManager {
  public:
   DeviceResManager() : collective_comm_lib_(nullptr), device_context_(nullptr) {
     offloaded_mem_pool_ = std::make_shared<device::OffloadedMemPool>();
+    task_id_on_stream_manager_ = std::make_shared<TaskIdOnStreamManager>();
+    event_pool_ = std::make_shared<EventPool>([&]() { return CreateSyncEvent(); });
   }
   virtual ~DeviceResManager() = default;
 
@@ -161,6 +263,42 @@ class BACKEND_EXPORT DeviceResManager {
   virtual void FreeMemory(void *ptr) const = 0;
   virtual void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                                const std::vector<size_t> &keep_addr_sizes) const = 0;
+
+  inline bool Update(uint32_t user_stream_id, uint32_t memory_stream_id, int64_t task_id_on_stream) {
+    return task_id_on_stream_manager_->Update(user_stream_id, memory_stream_id, task_id_on_stream);
+  }
+  inline int64_t Query(uint32_t user_stream_id, uint32_t memory_stream_id) {
+    return task_id_on_stream_manager_->Query(user_stream_id, memory_stream_id);
+  }
+  inline int64_t Launch(uint32_t stream_id) { return task_id_on_stream_manager_->Launch(stream_id); }
+
+  virtual void DispatchRecordWaitEvent(uint32_t memory_stream_id, uint32_t user_stream_id) {
+    // TODO: method need dispatch events pair
+  }
+  // Element in vector : memory_stream_id, address
+  virtual bool RecordEventOnMemBuf(int64_t task_id_on_stream, uint32_t user_stream_id,
+                                   std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                                   DeviceEventPtr &event) {
+    if (event == nullptr) {
+      MS_LOG(WARNING) << "Parameter event is nullptr, create event.";
+      event = GetSyncEvent();
+    }
+    // Record event on stream.
+    RecordEvent(user_stream_id, event);
+    // Record event on mem buf.
+    return mem_manager_->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
+  }
+  virtual bool RecordEvent(uint32_t stream_id, DeviceEventPtr &event) {
+    if (event == nullptr) {
+      return false;
+    }
+    event->set_record_stream(GetStream(stream_id));
+    event->RecordEvent();
+    return true;
+  }
+  virtual bool ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+    return mem_manager_->ReleaseEvents(task_id_on_stream, user_stream_id, memory_stream_id);
+  }
 
   virtual void SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
@@ -244,12 +382,48 @@ class BACKEND_EXPORT DeviceResManager {
   // Devices without stream could ignore the implementation of these function.
   // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream' and
   // "SyncAllStreams" interfaces are implemented by subclasses.
-  virtual bool SyncStream(size_t stream_id) const { return true; }
-  virtual bool SyncAllStreams() const { return true; }
-  virtual bool SyncNotDefaultStreams() const { return true; }
+  bool SyncStream(size_t stream_id) const {
+    MS_LOG(WARNING) << "Sync stream is called, stream_id : " << stream_id << ".";
+    auto task_id_on_stream = task_id_on_stream_manager_->GetTaskIdOnStream(stream_id);
+    if (mem_manager_ != nullptr) {
+      mem_manager_->ReleaseEvents(task_id_on_stream, stream_id);
+    } else {
+      MS_LOG(INFO) << "mem_manager_ is nullptr.";
+    }
+    return DoSyncStream(stream_id);
+  }
+  virtual bool DoSyncStream(size_t stream_id) const { return true; }
+
+  bool SyncAllStreams() const {
+    MS_LOG(WARNING) << "Sync all streams is called.";
+    if (mem_manager_ != nullptr) {
+      mem_manager_->WaitEvents();
+    } else {
+      MS_LOG(INFO) << "mem_manager_ is nullptr.";
+    }
+    return DoSyncAllStreams();
+  }
+  virtual bool DoSyncAllStreams() const { return true; }
+
+  bool SyncNotDefaultStreams() const {
+    // TODO: here need process streams more than 2.
+    MS_LOG(WARNING) << "Sync not default streams is called.";
+    if (mem_manager_ != nullptr) {
+      auto task_id_on_stream = task_id_on_stream_manager_->GetTaskIdOnStream(kWorldGroupStreamIndex);
+      mem_manager_->ReleaseEvents(task_id_on_stream, kWorldGroupStreamIndex);
+    } else {
+      MS_LOG(INFO) << "mem_manager_ is nullptr.";
+    }
+    return DoSyncNotDefaultStreams();
+  }
+  virtual bool DoSyncNotDefaultStreams() const { return true; }
 
   // Return default stream id. Normally it's 0.
   virtual size_t DefaultStream() const { return 0; }
+
+  // TODO : GPU need override this method.
+  virtual DeviceEvent *CreateSyncEvent() { return nullptr; }
+  virtual DeviceEventPtr GetSyncEvent() { return event_pool_->Get(); }
 
   // Create device event with flag.
   virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; };
@@ -281,6 +455,12 @@ class BACKEND_EXPORT DeviceResManager {
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
 
   DeviceEventPtrList device_events_{};
+
+  std::shared_ptr<MemoryManager> mem_manager_{nullptr};
+
+  TaskIdOnStreamManagerPtr task_id_on_stream_manager_{nullptr};
+
+  EventPoolPtr event_pool_{nullptr};
 
  private:
   template <class... Args>

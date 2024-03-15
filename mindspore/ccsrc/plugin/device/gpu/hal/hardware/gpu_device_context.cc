@@ -937,7 +937,7 @@ bool GPUDeviceResManager::QueryStream(size_t stream_id) const {
   return GPUDeviceManager::GetInstance().QueryStream(stream_id);
 }
 
-bool GPUDeviceResManager::SyncStream(size_t stream_id) const {
+bool GPUDeviceResManager::DoSyncStream(size_t stream_id) const {
   bool result = GPUDeviceManager::GetInstance().SyncStream(stream_id);
 #ifdef ENABLE_DUMP_IR
   if (!result) {
@@ -949,7 +949,7 @@ bool GPUDeviceResManager::SyncStream(size_t stream_id) const {
   return result;
 }
 
-bool GPUDeviceResManager::SyncAllStreams() const {
+bool GPUDeviceResManager::DoSyncAllStreams() const {
   if (!BindDeviceToCurrentThread(false)) {
     MS_LOG(ERROR) << "Fail to bind device to current thread";
     return false;
@@ -964,7 +964,7 @@ bool GPUDeviceResManager::SyncAllStreams() const {
 #endif
   return result;
 }
-bool GPUDeviceResManager::SyncNotDefaultStreams() const {
+bool GPUDeviceResManager::DoSyncNotDefaultStreams() const {
   return GPUDeviceManager::GetInstance().SyncNotDefaultStreams();
 }
 

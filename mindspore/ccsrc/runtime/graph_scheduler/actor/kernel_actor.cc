@@ -89,6 +89,11 @@ void KernelActor::Init() {
     data->data_ = output_device_tensors_[IntToSize(data_arrow->from_output_index_)];
     ++output_data_index;
   }
+
+  // Share pointer of task id on stream with output kernel tensor.
+  for (auto &output_kernel_tensor : output_kernel_tensors_) {
+    output_kernel_tensor->set_task_id_on_stream(task_id_on_stream_);
+  }
 }
 
 void KernelActor::InitInputInfo() {
@@ -684,9 +689,7 @@ void KernelActor::ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context
     MS_LOG(EXCEPTION) << "#umsg#Kernel error:#umsg#Launch kernel failed: " + kernel_->fullname_with_scope();
   }
 
-  if (ActorDispatcher::enable_multi_stream()) {
-    LaunchCallback(context);
-  }
+  LaunchCallback(context);
 
   if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
     kernel_mod_->UpdateOutputShapeAndSize(input_kernel_tensors_, output_kernel_tensors_);
@@ -802,64 +805,54 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const) {
 }
 
 void KernelActor::LaunchCallback(OpContext<DeviceTensor> *const context) {
-  if (input_device_tensors_.empty()) {
+  if (!ActorDispatcher::enable_multi_stream()) {
+    MS_LOG(WARNING) << "Multi stream is not enabled.";
+    return ;
+  }
+  MS_LOG(WARNING) << "Launch call back.";
+
+  // MS_LOG(WARNING) << "Launch task id.";
+  auto &device_res_manager = device_contexts_[0]->device_res_manager_;
+  auto stream_id = kernel_info_->stream_id();
+  // Update output_kernel_tensors_ with task id on stream.
+  auto task_id_on_stream = device_res_manager->Launch(stream_id);
+  *task_id_on_stream_ = task_id_on_stream;
+
+  // TODO: Dispatch record/wait.
+  MS_LOG(WARNING) << "Dispatch record/wait, skip now.";
+
+  // Process wait stream.
+  MS_LOG(WARNING) << "Process wait stream.";
+  auto &&kernel_name = kernel_->fullname_with_scope();
+  if (kernel_name.find(kStreamRecvOpName) != std::string::npos) {
+    auto memory_stream_id = kernel_mod_->record_stream_id();
+    device_res_manager->ReleaseEvents(task_id_on_stream, stream_id, memory_stream_id);
+  }
+
+  // Record event.
+  MS_LOG(WARNING) << "Record event";
+  if (input_kernel_tensors_.empty()) {
     return;
   }
-  auto stream_id = kernel_info_->stream_id();
-  std::vector<device::CallbackFunc> callback_funcs;
-  for (const auto &device_tensor_ptr : input_device_tensors_) {
-    if (stream_id == device_tensor_ptr->stream_id()) {
+  std::vector<std::pair<uint32_t, void *>> cross_stream_device_tensors;
+  for (const auto &input_kernel_tensor : input_kernel_tensors_) {
+    if (stream_id == input_kernel_tensor->stream_id()) {
       continue;
     }
-    size_t ref_count = device_tensor_ptr->IncreaseCounter();
-    if (ref_count == SIZE_MAX) {
-      continue;
-    }
-    auto now_count = callback_counter_->Increase();
-    MS_LOG(DEBUG) << "Callback counter : " << now_count << ".";
-    auto release_ref_callback = [device_tensor_ptr, device_context_ptr = device_contexts_[0], context, &aid = GetAID(),
-                                 callback_counter = callback_counter_]() {
-      // We need check parameters before execution, since main thread may exit before callback thread.
-      if (callback_counter == nullptr || callback_counter->expired()) {
-        MS_LOG(INFO)
-          << "Exit callback since callback_counter is nullptr or expired, which indicates that main thread is expired.";
-        return;
-      }
-
-      std::vector<DeviceTensor *> free_list{device_tensor_ptr};
-      MemoryManagerActor::GetInstance()->FreeMemory(&free_list, device_context_ptr, context, aid);
-      auto ref_counter = callback_counter->Decrease();
-      callback_counter->Notify();
-      MS_LOG(DEBUG) << "Callback is called, device tensor : " << device_tensor_ptr
-                    << ", device_tensor_ptr ptr : " << device_tensor_ptr->GetMutablePtr()
-                    << ", device_tensor_ptr ref count : " << device_tensor_ptr->ref_count()
-                    << ", device_tensor_ptr dynamic ref count : " << device_tensor_ptr->dynamic_ref_count()
-                    << ", device tensor ptr : " << device_tensor_ptr->GetMutablePtr()
-                    << ", callback counter : " << ref_counter << ", stream id : " << device_tensor_ptr->stream_id()
-                    << ".";
-    };
-    (void)callback_funcs.emplace_back(release_ref_callback);
+    (void)cross_stream_device_tensors.emplace_back(
+      std::make_pair(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr()));
   }
-
-  if (!callback_funcs.empty()) {
-    MS_EXCEPTION_IF_NULL(device_contexts_[0]);
-    device::CallbackFunc callback_func = [callback_funcs = std::move(callback_funcs)]() {
-      for (const auto &callback_func : callback_funcs) {
-        callback_func();
-      }
-    };
-    MS_LOG(DEBUG) << "Begin launch callback of actor : " << GetAID().Name() << ", id : " << actor_id() << ".";
-    auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchCallback(callback_func, kernel_info_->stream_id());
-    MS_LOG(DEBUG) << "End launch callback of actor: " << GetAID().Name() << ", id : " << actor_id() << ", ret : " << ret
-                  << ".";
+  if (!cross_stream_device_tensors.empty()) {
+    MS_LOG(INFO) << "Bind event for kernel : " << kernel_->fullname_with_scope()
+                 << ", addresses size : " << cross_stream_device_tensors.size() << ".";
+    auto event = device_res_manager->GetSyncEvent();
+    device_res_manager->RecordEventOnMemBuf(task_id_on_stream, stream_id, cross_stream_device_tensors, event);
   }
 }
 
 void KernelActor::PostLaunchKernel(OpContext<DeviceTensor> *const context) {
   // Execute kernel actor callbacks.
-  if (ActorDispatcher::enable_multi_stream()) {
-    LaunchCallback(context);
-  }
+  LaunchCallback(context);
 
   if (is_dynamic_shape_ && kernel_mod_->IsNeedUpdateOutputShapeAndSize()) {
     kernel_mod_->UpdateOutputShapeAndSize(input_kernel_tensors_, output_kernel_tensors_);
