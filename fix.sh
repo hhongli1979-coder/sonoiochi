@@ -56,5 +56,5 @@ export GLOG_v=3
 
 export OP=add
 test_in_ascend
-# export OP=sub
-# test_in_ascend
+export OP=sub
+test_in_ascend
