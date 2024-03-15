@@ -529,7 +529,7 @@ if (y->need_compute_grad_out()) {
         auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
     } else if (alpha_opt.value() != 1) {
-        if (ib->GetDtype(x) == kNumberTypeFloat16) {
+        if (ib->GetDtypeId(x) == kNumberTypeFloat16) {
             auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
             dy = ib->Mul(dy, alpha_tensor);
         } else {
@@ -564,7 +564,7 @@ REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
         auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
     } else if (alpha_opt.value() != 1) {
-        if (ib->GetDtype(x) == kNumberTypeFloat16) {
+        if (ib->GetDtypeId(x) == kNumberTypeFloat16) {
             auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
             dy = ib->Mul(dy, alpha_tensor);
         } else {
