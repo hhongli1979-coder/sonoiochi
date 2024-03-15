@@ -2535,5 +2535,24 @@ ValuePtrList AnfAlgo::TransformVectorRefToMultiValue(const VectorRef &base_ref) 
   }
   return value_list;
 }
+
+abstract::AbstractBasePtr AnfAlgo::TransformValueSimpleInfoToAbstract(size_t size, const ShapeArray &shape_vector,
+                                                                      const TypePtrList &dtype_vector) {
+  if (size < 1) {
+    MS_LOG(EXCEPTION) << "Simple infer info size must greater than 1, but got " << size;
+  }
+  abstract::AbstractBasePtr out_abs;
+  if (size == 1) {
+    out_abs = std::make_shared<abstract::AbstractTensor>(dtype_vector[kIndex0], shape_vector[kIndex0]);
+  } else {
+    AbstractBasePtrList out_abs_list;
+    out_abs_list.resize(size);
+    for (size_t i = 0; i < size; ++i) {
+      out_abs_list[i] = std::make_shared<abstract::AbstractTensor>(dtype_vector[i], shape_vector[i]);
+    }
+    out_abs = std::make_shared<abstract::AbstractTuple>(out_abs_list);
+  }
+  return out_abs;
+}
 }  // namespace common
 }  // namespace mindspore
