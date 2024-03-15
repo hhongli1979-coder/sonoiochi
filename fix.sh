@@ -4,7 +4,7 @@ export DEVICE_ID=6
 echo "Device ID: $DEVICE_ID"
 echo $PYTHONPATH
 export ROOT=/home/jenkins7/zouwenxiang
-export PYTEST_ARGS="-q --disable-warnings"
+export PYTEST_ARGS="-q -rA --disable-warnings"
 
 function test() {
     LOG_FILE=${OP}-${CONTEXT_DEVICE_TARGET}-${CONTEXT_MODE}-${GRAPH_OP_RUN}.log
@@ -12,7 +12,8 @@ function test() {
     if [ $OP == "add" ]; then
         pytest $PYTEST_ARGS operations_1/test_f_extend_add.py | tee $LOG_FILE
     elif [ $OP == "sub" ]; then
-        pytest $PYTEST_ARGS operations/test_extend_sub.py | tee $LOG_FILE
+        pytest $PYTEST_ARGS operations/test_extend_sub.py::test_f_sub_other_dtype_bf16
+#         pytest $PYTEST_ARGS operations/test_extend_sub.py | tee $LOG_FILE
     fi
 }
 
