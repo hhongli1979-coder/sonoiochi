@@ -388,9 +388,9 @@ def test_prod_default(context_mode):
     np.testing.assert_equal(output.dtype, mstype.float32)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-    x1 = np.arange(2 * 3 * 4).reshape(2, 3, 4).astype(np.float32)
+    x1 = np.arange(2 * 3).reshape(2, 3).astype(np.float32)
     grads = prod_backward_func(ms.Tensor(x1))
-    expect = np.ones((2, 3, 4), np.float32)
+    expect = np.array([[120, 0, 0], [0, 0, 0]]).astype(np.float32)
     np.testing.assert_equal(grads.dtype, mstype.float32)
     np.testing.assert_allclose(grads.asnumpy(), expect, rtol=1e-3)
 
