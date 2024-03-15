@@ -21,7 +21,7 @@ function test() {
 }
 
 function set_env_ascend() {
-#     export MS_DISABLE_KERNEL_BACKOFF=1
+    export MS_DISABLE_KERNEL_BACKOFF=0
     export CONTEXT_DEVICE_TARGET=Ascend
 }
 
