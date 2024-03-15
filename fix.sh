@@ -2,8 +2,9 @@ clear
 npu-smi info
 export DEVICE_ID=6
 echo "Device ID: $DEVICE_ID"
+export PYTHONPATH=$ROOT/mindspore/build/package:$PYTHONPATH
 echo $PYTHONPATH
-export ROOT=/home/jenkins7/zouwenxiang
+export ROOT=/home/zwx/
 export PYTEST_ARGS="-q -rA --disable-warnings"
 
 function test() {
