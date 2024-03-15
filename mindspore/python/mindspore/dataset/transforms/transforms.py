@@ -74,6 +74,11 @@ class TensorOperation:
         """
         Call method.
         """
+        # Check PIL Image with device_target
+        if (len(input_tensor_list) == 1 and is_pil(input_tensor_list[0])) and self.device_target == "Ascend":
+            raise TypeError("The input PIL Image cannot be executed on Ascend, "
+                            "you can convert the input to the numpy ndarray type.")
+
         # Check if Python implementation of op, or PIL input
         if (self.implementation == Implementation.PY) or \
                 (len(input_tensor_list) == 1 and is_pil(input_tensor_list[0]) and getattr(self, '_execute_py', None)):
@@ -569,10 +574,10 @@ class Mask(TensorOperation):
 
 
 class OneHot(TensorOperation):
-    """
+    r"""
     Apply One-Hot encoding to the input labels.
 
-    For a 1-D input of shape :math:`(*)`, an output of shape :math:`(*, num_classes)` will be
+    For a 1-D input of shape :math:`(*)`, an output of shape :math:`(*, num\_classes)` will be
     returned, where the elements with index values equal to the input values will be set to 1,
     and the rest will be set to 0. If a label smoothing rate is specified, the element values
     are further smoothed to enhance generalization.
@@ -763,10 +768,10 @@ class RandomApply(CompoundOperation):
 
 class RandomChoice(CompoundOperation):
     """
-    Randomly select one transform from a list of transforms to perform operation.
+    Randomly select one transform from a list to apply.
 
     Args:
-        transforms (list): List of transformations to be chosen from to apply.
+        transforms (list): List of transforms to be selected from.
 
     Raises:
         TypeError: If `transforms` is not of type list.
@@ -875,12 +880,12 @@ class Relational(IntEnum):
 
     Available values are as follows:
 
-    - Relational.EQ: Equal to.
-    - Relational.NE: Not equal to.
-    - Relational.GT: Greater than.
-    - Relational.GE: Greater than or equal to.
-    - Relational.LT: Less than.
-    - Relational.LE: Less than or equal to.
+    - ``Relational.EQ``: Equal to.
+    - ``Relational.NE``: Not equal to.
+    - ``Relational.GT``: Greater than.
+    - ``Relational.GE``: Greater than or equal to.
+    - ``Relational.LT``: Less than.
+    - ``Relational.LE``: Less than or equal to.
     """
     EQ = 0
     NE = 1
@@ -932,15 +937,16 @@ class Slice(TensorOperation):
 
     Args:
         slices (Union[int, list[int], slice, Ellipsis]): The desired slice.
-            If the input type is int, it will slice the element with the specified index value.
-            Negative index is also supported.
-            If the input type is list[int], it will slice all the elements with the specified index values.
-            Negative index is also supported.
-            If the input type is `slice <https://docs.python.org/3.7/library/functions.html#slice>`_ ,
-            it will slice according to its specified start position, stop position and step size.
-            If the input type is `Ellipsis <https://docs.python.org/3.7/library/constants.html#Ellipsis>`_ ,
-            all elements will be sliced.
-            If the input is None, all elements will be sliced.
+
+            - If the input type is int, it will slice the element with the specified index value.
+              Negative index is also supported.
+            - If the input type is list[int], it will slice all the elements with the specified index values.
+              Negative index is also supported.
+            - If the input type is `slice <https://docs.python.org/3.7/library/functions.html#slice>`_ ,
+              it will slice according to its specified start position, stop position and step size.
+            - If the input type is `Ellipsis <https://docs.python.org/3.7/library/constants.html#Ellipsis>`_ ,
+              all elements will be sliced.
+            - If the input is None, all elements will be sliced.
 
     Raises:
         TypeError: If `slices` is not of type Union[int, list[int], slice, Ellipsis].

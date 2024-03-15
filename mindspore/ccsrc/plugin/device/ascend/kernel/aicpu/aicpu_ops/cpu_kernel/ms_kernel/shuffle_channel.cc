@@ -16,7 +16,7 @@
 
 #include "cpu_kernel/ms_kernel/shuffle_channel.h"
 #include <vector>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -160,5 +160,5 @@ uint32_t ShuffleChannelCpuKernel::ShuffleChannelCompute(const CpuKernelContext &
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kShuffleChannel, ShuffleChannelCpuKernel);
+REGISTER_MS_CPU_KERNEL(kShuffleChannel, ShuffleChannelCpuKernel);
 }  // namespace aicpu

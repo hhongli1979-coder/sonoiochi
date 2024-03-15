@@ -18,7 +18,7 @@
 
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 #include <iostream>
 using namespace std;
@@ -146,5 +146,5 @@ bool ExpandCpuKernel::AlignedCheck(const BCalcInfo &calc_info) {
          AddrAlignedCheck(calc_info.output->GetData());
 }
 
-REGISTER_CPU_KERNEL(kExpand, ExpandCpuKernel);
+REGISTER_MS_CPU_KERNEL(kExpand, ExpandCpuKernel);
 }  // namespace aicpu

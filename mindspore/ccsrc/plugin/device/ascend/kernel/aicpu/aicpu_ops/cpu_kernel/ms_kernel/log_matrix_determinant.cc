@@ -19,7 +19,7 @@
 #include <algorithm>
 
 #include "Eigen/LU"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -169,5 +169,5 @@ uint32_t LogMatrixDeterminantCpuKernel::LogMatrixDeterminantCompute(const CpuKer
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kLogMatrixDeterminant, LogMatrixDeterminantCpuKernel);
+REGISTER_MS_CPU_KERNEL(kLogMatrixDeterminant, LogMatrixDeterminantCpuKernel);
 }  // namespace aicpu

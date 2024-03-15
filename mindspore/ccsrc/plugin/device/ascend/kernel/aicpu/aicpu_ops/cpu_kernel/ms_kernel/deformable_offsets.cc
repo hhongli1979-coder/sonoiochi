@@ -22,7 +22,7 @@
 #include <functional>
 #include <thread>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace aicpu {
@@ -315,5 +315,5 @@ uint32_t DeformableOffsetsKernel::Compute(CpuKernelContext &ctx) {
   free(position_grid_addr);
   return ret;
 }
-REGISTER_CPU_KERNEL(kDeformableOffsets, DeformableOffsetsKernel);
+REGISTER_MS_CPU_KERNEL(kDeformableOffsets, DeformableOffsetsKernel);
 }  // namespace aicpu

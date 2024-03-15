@@ -25,7 +25,7 @@
 #include <mutex>
 
 #include "Eigen/Core"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "unsupported/Eigen/CXX11/Tensor"
@@ -175,6 +175,6 @@ uint32_t SpaceToDepthCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kSpaceToDepth, SpaceToDepthCpuKernel);
+REGISTER_MS_CPU_KERNEL(kSpaceToDepth, SpaceToDepthCpuKernel);
 }  // namespace aicpu
 #endif  // AICPU_KERNELS_SPACETODEPTH_CC_

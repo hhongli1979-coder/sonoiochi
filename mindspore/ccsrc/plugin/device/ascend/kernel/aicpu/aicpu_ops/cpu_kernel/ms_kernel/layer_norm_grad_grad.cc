@@ -20,13 +20,13 @@
 #include <numeric>
 #include <vector>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {
 const uint32_t kOutputNum = 3;
-const uint32_t kInputNum = 8;
+const uint32_t kInputNum = 10;
 const char *kLayerNormGradGrad = "LayerNormGradGrad";
 
 #define LAYERNORMGRADGRAD_COMPUTE_CASE(DTYPE, TYPE, CTX, NUM)       \
@@ -275,5 +275,5 @@ uint32_t LayerNormGradGradCpuKernel::LayerNormGradGradCompute(const CpuKernelCon
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kLayerNormGradGrad, LayerNormGradGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kLayerNormGradGrad, LayerNormGradGradCpuKernel);
 }  // namespace aicpu

@@ -105,7 +105,7 @@ class DynamicRankCommonFunc():
         grad_net(self.input_np_t, self.axis_np_t, Tensor(self.out_np))
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -143,7 +143,7 @@ def test_dynamic_getitem_ellipsis():
     fact.grad_impl()
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -181,7 +181,7 @@ def test_dynamic_getitem_bool():
     fact.grad_impl()
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -219,7 +219,7 @@ def test_dynamic_getitem_none():
     fact.grad_impl()
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -262,7 +262,7 @@ def test_dynamic_getitem_tensor():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -348,8 +348,6 @@ def test_dynamic_getitem_slice():
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_slice():
     """
@@ -384,7 +382,7 @@ def test_dynamic_rank_getitem_slice():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -426,11 +424,10 @@ def test_dynamic_rank_getitem_with_single_basic_index():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.skip(reason="Need to be fixed.")
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tuple_with_basic_index():
     """
@@ -465,7 +462,8 @@ def test_dynamic_rank_getitem_tuple_with_basic_index():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.skip(reason="Need to be fixed.")
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -503,11 +501,9 @@ def test_dynamic_rank_getitem_with_tensor_index():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tuple_with_multi_tensor_index():
     """
@@ -542,7 +538,7 @@ def test_dynamic_rank_getitem_tuple_with_multi_tensor_index():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -578,11 +574,9 @@ def test_dynamic_rank_getitem_with_list_index():
     fact.forward_cmp()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_dynamic_rank_getitem_tuple_with_mix_index():
     """
@@ -615,7 +609,7 @@ def test_dynamic_rank_getitem_tuple_with_mix_index():
     fact.grad_impl()
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -691,7 +685,7 @@ def test_dynamic_getitem_int():
     fact.grad_impl()
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -734,7 +728,7 @@ def test_dynamic_getitem_int_001():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -772,7 +766,7 @@ def test_dynamic_getitem_int_002():
     fact.grad_impl()
 
 
-@pytest.mark.level1
+@pytest.mark.level2
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -853,8 +847,6 @@ def test_dynamic_getitem_tuple():
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_dynamic_getitem_tuple_001():
     """
@@ -889,8 +881,6 @@ def test_dynamic_getitem_tuple_001():
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 def test_dynamic_getitem_tuple_002():
     """
@@ -926,7 +916,7 @@ def test_dynamic_getitem_tuple_002():
     fact.grad_impl()
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training

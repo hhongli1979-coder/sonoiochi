@@ -20,8 +20,8 @@ mindspore_lite.Model
                 .. code-block::
 
                     [execution_plan]
-                    [op_name1]=data_type:float16（名字为op_name1的算子设置数据类型为Float16）
-                    [op_name2]=data_type:float32（名字为op_name2的算子设置数据类型为Float32）
+                    [op_name1]=data_type:float16（名字为op_name1的算子设置数据类型为float16）
+                    [op_name2]=data_type:float32（名字为op_name2的算子设置数据类型为float32）
 
               - **用法2** - 在使用GPU推理时，进行TensorRT设置，配置文件内容及说明如下：
 
@@ -117,3 +117,15 @@ mindspore_lite.Model
             - **TypeError** - `dims` 是list类型，元素是list类型，但元素的元素不是int类型。
             - **ValueError** -  `inputs` 的size不等于 `dims` 的size。
             - **RuntimeError** - 调整输入形状的大小失败。
+
+    .. py:method:: update_weights(weights)
+
+        对模型中的常量Tensor进行权重更新。
+
+        参数：
+            - **weights** (list[list[Tensor]]) - 需要更新的Tensor。
+
+        异常：
+            - **RuntimeError** - `weights` 不是两层list。
+            - **RuntimeError** - `weights` 是list，但是两层list中的元素不是Tensor。
+            - **RuntimeError** - 权重更新失败。

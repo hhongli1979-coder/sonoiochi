@@ -16,7 +16,7 @@
 #include "fft_with_size.h"
 #include <iostream>
 #include "Eigen/Dense"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "unsupported/Eigen/FFT"
 #include "utils/eigen_tensor.h"
@@ -58,7 +58,7 @@ uint32_t FFTWithSizeCpuKernel::Compute(CpuKernelContext &ctx) {
   AttrValue *attr2 = ctx.GetAttr("inverse");
   bool inverse = attr2->GetBool();
   AttrValue *attr = ctx.GetAttr("signal_sizes");
-  std::vector<int64_t> checked_signal_size = attr->GetListInt();
+  std::vector<int64_t> checked_signal_size = attr ? attr->GetListInt() : std::vector<int64_t>();
   AttrValue *attr3 = ctx.GetAttr("norm");
   std::string normalized = attr3->GetString();
   AttrValue *attr4 = ctx.GetAttr("onesided");
@@ -378,5 +378,5 @@ uint32_t FFTWithSizeCpuKernel::FFTWithSizeCompute(CpuKernelContext &ctx, bool on
     ctx.GetOpType().c_str(), ctx.Input(0)->GetDataSize(), ctx.Output(0)->GetDataSize());
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kFFTWithSize, FFTWithSizeCpuKernel);
+REGISTER_MS_CPU_KERNEL(kFFTWithSize, FFTWithSizeCpuKernel);
 }  // namespace aicpu

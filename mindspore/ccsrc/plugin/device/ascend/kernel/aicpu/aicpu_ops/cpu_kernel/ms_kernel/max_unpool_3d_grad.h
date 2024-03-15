@@ -16,8 +16,8 @@
 #ifndef AICPU_KERNELS_NORMALIZED_MAX_UNPOOL3D_GRAD_H_
 #define AICPU_KERNELS_NORMALIZED_MAX_UNPOOL3D_GRAD_H_
 
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
-#include "cpu_kernel/inc/cpu_types.h"
+#include "inc/ms_cpu_kernel.h"
+#include "cpu_types.h"
 namespace aicpu {
 class MaxUnpool3DGradCpuKernel : public CpuKernel {
  public:

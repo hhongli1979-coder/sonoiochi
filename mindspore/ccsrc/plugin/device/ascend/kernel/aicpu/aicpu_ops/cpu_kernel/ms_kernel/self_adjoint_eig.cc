@@ -17,7 +17,7 @@
 #include <vector>
 #include <complex>
 #include <Eigen/Dense>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 #include "utils/kernel_util.h"
 #include "Eigen/Core"
@@ -122,5 +122,5 @@ uint32_t SelfAdjointEigCpuKernel::SelfAdjointEigCompute(const CpuKernelContext &
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kSelfAdjointEig, SelfAdjointEigCpuKernel);
+REGISTER_MS_CPU_KERNEL(kSelfAdjointEig, SelfAdjointEigCpuKernel);
 }  // namespace aicpu

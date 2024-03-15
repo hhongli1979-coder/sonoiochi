@@ -298,6 +298,7 @@ class MetaFuncGraphEvaluator : public BaseFuncGraphEvaluator {
  private:
   MetaFuncGraphPtr meta_func_graph_;
   FuncGraphCacheMap func_graph_cache_;
+  FuncGraphPtr generated_func_graph_{nullptr};
   ScopePtr scope_;
 };
 
@@ -489,6 +490,8 @@ class VmapEvaluator : public Evaluator {
 AbstractBasePtrList EvaluateArguments(const ConfigPtrList &args_conf_list);
 
 bool CheckIfAlwaysEval(const AnfNodeConfigPtr &conf, const AbstractBasePtr &arg);
+
+bool ContainsAbstractAny(const AbstractBasePtrList &args_abs_list);
 }  // namespace abstract
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PIPELINE_JIT_STATIC_ANALYSIS_EVALUATOR_H_

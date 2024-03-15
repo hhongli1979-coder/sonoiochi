@@ -23,9 +23,8 @@
 #include "cpu_attr_value.h"
 #include "cpu_tensor.h"
 #include "cpu_tensor_shape.h"
-#include "kernel_log.h"
-#include "status.h"
-#include "utils/allocator_utils.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -164,5 +163,5 @@ uint32_t NonMaxSuppressionWithOverlapsCpuKernel::Compute(CpuKernelContext &ctx) 
   KERNEL_LOG_INFO("Compute end!!");
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kNonMaxSuppressionWithOverlaps, NonMaxSuppressionWithOverlapsCpuKernel);
+REGISTER_MS_CPU_KERNEL(kNonMaxSuppressionWithOverlaps, NonMaxSuppressionWithOverlapsCpuKernel);
 }  // namespace aicpu

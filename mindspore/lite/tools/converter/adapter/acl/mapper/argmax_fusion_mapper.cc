@@ -20,7 +20,7 @@
 #include "src/common/log_util.h"
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
 #include "ops/op_utils.h"
-#include "ops/argmax_with_value.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 
 namespace mindspore {
 namespace lite {
@@ -59,14 +59,6 @@ STATUS ArgMaxFusionMapper::Mapper(const CNodePtr &cnode) {
   CHECK_NULL_RETURN(dst_prim);
   dst_prim->AddAttr("output_type", TypeIdToType(kNumberTypeInt32));
   dst_prim->SetAttrs(src_prim->attrs());
-  // convert attr to parameter node
-  auto func_graph = cnode->func_graph();
-  CHECK_NULL_RETURN(func_graph);
-  int status = AddIntAttrToInput(func_graph, cnode, dst_prim, ops::kAxis, true);
-  if (status != lite::RET_OK) {
-    MS_LOG(ERROR) << "Add axis constant value to input failed.";
-    return lite::RET_ERROR;
-  }
   value_node->set_value(dst_prim);
   return lite::RET_OK;
 }

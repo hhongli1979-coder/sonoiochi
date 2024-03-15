@@ -21,7 +21,7 @@
 #include <vector>
 
 #include "securec.h"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -312,5 +312,5 @@ uint32_t PadV3GradCpuKernel::PadV3GradCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kPadV3Grad, PadV3GradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kPadV3Grad, PadV3GradCpuKernel);
 }  // namespace aicpu

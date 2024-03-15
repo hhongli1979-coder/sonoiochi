@@ -17,7 +17,7 @@
 #include "cpu_kernel/ms_kernel/slice.h"
 #include <securec.h>
 #include <iostream>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "utils/kernel_util.h"
 
@@ -283,5 +283,5 @@ uint32_t SliceCpuKernel::SliceCompute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kSlice, SliceCpuKernel);
+REGISTER_MS_CPU_KERNEL(kSlice, SliceCpuKernel);
 }  // namespace aicpu

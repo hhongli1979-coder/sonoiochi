@@ -18,7 +18,7 @@
 #include "Eigen/Dense"
 #include <algorithm>
 #include <complex>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -81,5 +81,5 @@ uint32_t TanhCpuKernel::TanhCompute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kTanh, TanhCpuKernel);
+REGISTER_MS_CPU_KERNEL(kTanh, TanhCpuKernel);
 }  // namespace aicpu

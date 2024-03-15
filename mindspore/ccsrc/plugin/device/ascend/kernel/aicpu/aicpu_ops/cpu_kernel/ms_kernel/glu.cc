@@ -19,7 +19,7 @@
 #include <cmath>
 #include <iostream>
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -165,5 +165,5 @@ uint32_t GluCpuKernel::Compute(CpuKernelContext &ctx) {
   }
 }
 
-REGISTER_CPU_KERNEL(GLU, GluCpuKernel);
+REGISTER_MS_CPU_KERNEL(GLU, GluCpuKernel);
 }  // namespace aicpu

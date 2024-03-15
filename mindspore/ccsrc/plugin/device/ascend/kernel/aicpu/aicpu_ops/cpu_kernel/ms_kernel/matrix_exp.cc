@@ -21,7 +21,7 @@
 #include <cmath>
 #include <vector>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -321,5 +321,5 @@ uint32_t MatrixExpCpuKernel::MatrixExpDiffTypeCompute(const CpuKernelContext &ct
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMatrixExp, MatrixExpCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMatrixExp, MatrixExpCpuKernel);
 }  // namespace aicpu

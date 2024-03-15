@@ -53,8 +53,6 @@ struct DataInfo {
   TypePtr type{nullptr};
 };
 
-void SetNewKernelInfo(const AnfNodePtr &new_node, const FuncGraphPtr &fg, const AnfNodePtrList &inputs,
-                      const AnfNodePtrList &outputs);
 kernel::KernelBuildInfoPtr BuildSelectKernelBuildInfo(const std::vector<std::string> &inputs_format,
                                                       const std::vector<TypeId> &inputs_type,
                                                       const std::vector<std::string> &output_formats,
@@ -82,10 +80,6 @@ void SetNodeAttrSafely(const std::string &key, const ValuePtr &value, const AnfN
 template <typename T>
 ValueNodePtr CreateScalarTensorValueNode(const DataInfo &info, T value, size_t data_length) {
   // Create tensor value.
-  if (info.shape.size() != 1 && info.shape[0] != 1) {
-    MS_LOG(EXCEPTION) << "Only support create scalar tensor value node!!!";
-  }
-
   if (info.type == nullptr) {
     MS_LOG(EXCEPTION) << "Data type can not be nullptr when creating scalar tensor!";
   }

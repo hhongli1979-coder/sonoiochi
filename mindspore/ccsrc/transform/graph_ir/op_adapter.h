@@ -25,6 +25,11 @@
 #include "transform/graph_ir/op_adapter_util.h"
 #include "transform/graph_ir/op_adapter_base.h"
 #include "include/common/utils/utils.h"
+#include "include/common/utils/anfalgo.h"
+#include "ops/other_ops.h"
+#include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
+#include "ops/op_utils.h"
 namespace mindspore {
 namespace transform {
 class OpAdapterImpl {
@@ -119,6 +124,7 @@ class OpAdapterImpl {
   const mindspore::HashMap<int, DynSubGraphDesc> &dyn_subgraph_map_;
   const mindspore::HashMap<std::string, AttrDesc> &attr_map_;
   const mindspore::HashMap<std::string, int> &enum_map_;
+  // NOTE: The key of input_attr_map_ is anf node index, so index 0 is primitive value node
   const mindspore::HashMap<unsigned int, AttrDesc> &input_attr_map_;
   const mindspore::HashMap<std::string, std::string> &attr_input_map_;
   mindspore::HashMap<std::string, mindspore::HashMap<int, std::string>> *const cus_input_map_;
@@ -179,6 +185,26 @@ class OpAdapter : public BaseOpAdapter {
         MS_LOG(EXCEPTION) << "Dynamic output node:" << op->GetName() << "'s Type is a nullptr!";
       }
       auto num = GetOutputSize(type);
+
+      auto judge_node = anf;
+      if (common::AnfAlgo::CheckPrimitiveType(anf, prim::kPrimReturn)) {
+        auto cnode = anf->cast<CNodePtr>();
+        MS_EXCEPTION_IF_NULL(cnode);
+        judge_node = cnode->inputs()[1];
+      }
+
+      if (common::AnfAlgo::CheckPrimitiveType(judge_node, prim::kPrimMakeTuple)) {
+        auto cnode = judge_node->cast<CNodePtr>();
+        if (cnode != nullptr) {
+          auto inputs = cnode->inputs();
+          for (const auto &input : inputs) {
+            if (common::AnfAlgo::IsNoOuputNode(input)) {
+              --num;
+            }
+          }
+        }
+      }
+
       MS_LOG(INFO) << "create_dyn_output for node:" << anf->fullname_with_scope() << ", type:" << type->ToString()
                    << ", num:" << num;
       dyn_output_map_.begin()->second.create_dyn_output(op, static_cast<unsigned int>(num));
@@ -393,12 +419,22 @@ class OpAdapter : public BaseOpAdapter {
  private:
   template <typename S>
   static S ConvertAny(const ValuePtr &value, const AnyTraits<S> &) {
-    return GetValue<S>(value);
+    return ops::GetValueWithCheck<S>(value);
+  }
+
+  template <typename S>
+  static std::vector<S> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<S>> &, size_t size,
+                                   S default_val) {
+    auto v = ops::GetValueWithCheck<std::vector<S>>(value);
+    if (v.size() < size) {
+      v.insert(v.begin(), size - v.size(), default_val);
+    }
+    return v;
   }
 
   // specialization for reverse bool
   static bool ConvertAny(const ValuePtr &value, const AnyTraits<bool> &, bool reverse) {
-    return reverse != GetValue<bool>(value);
+    return reverse != ops::GetValueWithCheck<bool>(value);
   }
 
   template <typename P, typename Q>
@@ -414,8 +450,11 @@ class OpAdapter : public BaseOpAdapter {
 
   // specialization for int
   static int64_t ConvertAny(const ValuePtr &value, const AnyTraits<int64_t>) {
-    return static_cast<int64_t>(GetValue<int64_t>(value));
+    return ops::GetValueWithCheck<int64_t>(value);
   }
+
+  // specialization for float
+  static float ConvertAny(const ValuePtr &value, const AnyTraits<float>) { return GetCastFloatValue<float>(value); }
 
   // specialization for int or tuple broadcast to Vector
   static std::vector<int64_t> ConvertAny(const ValuePtr &value, const std::string &name,
@@ -451,15 +490,15 @@ class OpAdapter : public BaseOpAdapter {
         }
         auto sub_vector = it->cast<ValueListPtr>();
         for (auto &item : sub_vector->value()) {
-          sublist.push_back(static_cast<int64_t>(GetValue<int64_t>(item)));
+          sublist.emplace_back(ops::GetValueWithCheck<int64_t>(item));
         }
       } else {
         auto sub_vector = it->cast<ValueTuplePtr>();
         for (auto &item : sub_vector->value()) {
-          sublist.push_back(static_cast<int64_t>(GetValue<int64_t>(item)));
+          sublist.emplace_back(ops::GetValueWithCheck<int64_t>(item));
         }
       }
-      list.push_back(sublist);
+      list.emplace_back(sublist);
     }
     return list;
   }
@@ -480,10 +519,28 @@ class OpAdapter : public BaseOpAdapter {
       }
       auto sub_vector = it->cast<ValueSequencePtr>();
       for (auto &item : sub_vector->value()) {
-        list.push_back(static_cast<int64_t>(GetValue<int64_t>(item)));
+        list.emplace_back(ops::GetValueWithCheck<int64_t>(item));
       }
     }
     return list;
+  }
+
+  static int64_t ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<int64_t>>, size_t index) {
+    MS_EXCEPTION_IF_NULL(value);
+    MS_LOG(DEBUG) << "Value: " << value->type_name();
+    if (!value->isa<ValueSequence>()) {
+      MS_LOG(EXCEPTION) << "Value should be ValueSequence, but got " << value->type_name();
+    }
+    std::vector<int64_t> list;
+    auto vec = value->cast<ValueSequencePtr>();
+    MS_EXCEPTION_IF_NULL(vec);
+    for (auto &it : vec->value()) {
+      list.emplace_back(GetCastIntegralValue<int64_t>(it));
+    }
+    if (index >= list.size()) {
+      MS_LOG(EXCEPTION) << "reg dyn_input_sizes index error, must less than " << list.size() << "but got " << index;
+    }
+    return list[index];
   }
 
   static std::vector<int64_t> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<int64_t>>,
@@ -495,20 +552,12 @@ class OpAdapter : public BaseOpAdapter {
       auto vec = value->cast<ValueSequencePtr>();
       MS_EXCEPTION_IF_NULL(vec);
       for (auto &it : vec->value()) {
-        if (it->type()->type_id() == TypeId::kNumberTypeInt32) {
-          list.push_back(static_cast<int64_t>(GetValue<int32_t>(it)));
-        } else {
-          list.push_back(static_cast<int64_t>(GetValue<int64_t>(it)));
-        }
+        list.emplace_back(GetCastIntegralValue<int64_t>(it));
       }
       return list;
     }
     if (value->isa<Scalar>()) {
-      if (value->type()->type_id() == TypeId::kNumberTypeInt32) {
-        list.push_back(static_cast<int64_t>(GetValue<int32_t>(value)));
-      } else {
-        list.push_back(static_cast<int64_t>(GetValue<int64_t>(value)));
-      }
+      list.emplace_back(GetCastIntegralValue<int64_t>(value));
       return list;
     }
     if (value->isa<MeTensor>()) {
@@ -532,6 +581,8 @@ class OpAdapter : public BaseOpAdapter {
         }
         return v;
       }
+    } else {
+      return ops::GetValueWithCheck<std::vector<int64_t>>(value);
     }
     MS_LOG(EXCEPTION) << "Value should be ValueTuple or Scalar, but got " << value->type_name();
   }
@@ -573,8 +624,30 @@ class OpAdapter : public BaseOpAdapter {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
+  static int64_t ConvertAny(const ValuePtr &value, const AnyTraits<GEType> anyTraitsGE,
+                            const AnyTraits<int64_t> anyTraitsInt) {
+    return static_cast<int64_t>(ConvertAnyUtil(value, anyTraitsGE));
+  }
+
   static std::vector<GeDataType> ConvertAny(const ValuePtr &value, const AnyTraits<std::vector<GEType>> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GEDataFormat> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GEPadMod> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GEReduction> anyTraitsGE) {
+    return ConvertAnyUtil(value, anyTraitsGE);
+  }
+
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<GEEnumToStr> enum_str,
+                                const std::vector<std::string> &enum_string) {
+    return ConvertAnyUtil(value, enum_str, enum_string);
   }
 
   // convert any value to tensor

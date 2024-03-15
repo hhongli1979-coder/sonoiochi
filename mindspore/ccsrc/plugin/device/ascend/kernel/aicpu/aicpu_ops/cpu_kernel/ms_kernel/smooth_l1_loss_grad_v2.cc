@@ -20,8 +20,8 @@
 #include <mutex>
 
 #include "Eigen/Core"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "common/kernel_log.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "inc/kernel_log.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -383,5 +383,5 @@ uint32_t SmoothL1LossGradV2CpuKernel::ComputeNone(const CpuKernelContext &ctx) {
   KERNEL_LOG_INFO("SmoothL1LossGradV2CpuKernel::ComputeNone end");
 }
 
-REGISTER_CPU_KERNEL(kSmoothL1LossGradV2, SmoothL1LossGradV2CpuKernel);
+REGISTER_MS_CPU_KERNEL(kSmoothL1LossGradV2, SmoothL1LossGradV2CpuKernel);
 }  // namespace aicpu

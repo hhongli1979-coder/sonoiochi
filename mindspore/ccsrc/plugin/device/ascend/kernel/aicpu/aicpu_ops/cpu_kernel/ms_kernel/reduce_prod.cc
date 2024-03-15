@@ -20,7 +20,7 @@
 #include <vector>
 #include <algorithm>
 
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -494,5 +494,5 @@ uint32_t ReduceProdCpuKernel::ReduceProdCompute_Complex(const CpuKernelContext &
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kReduceProd, ReduceProdCpuKernel);
+REGISTER_MS_CPU_KERNEL(kReduceProd, ReduceProdCpuKernel);
 }  // namespace aicpu

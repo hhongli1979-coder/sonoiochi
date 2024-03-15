@@ -3,7 +3,7 @@
 
 #include "depth_to_space.h"
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "unsupported/Eigen/CXX11/Tensor"
@@ -156,6 +156,6 @@ uint32_t DepthToSpaceCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kDepthToSpace, DepthToSpaceCpuKernel);
+REGISTER_MS_CPU_KERNEL(kDepthToSpace, DepthToSpaceCpuKernel);
 }  // namespace aicpu
 #endif  // AICPU_KERNELS_SPACETODEPTH_CC_

@@ -15,7 +15,7 @@
  */
 #include "floordiv.h"
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -312,5 +312,5 @@ uint32_t FloorDivCpuKernel::FloorDivCompute(const CpuKernelContext &ctx) {
   }
 }
 
-REGISTER_CPU_KERNEL(kFloorDiv, FloorDivCpuKernel);
+REGISTER_MS_CPU_KERNEL(kFloorDiv, FloorDivCpuKernel);
 }  // namespace aicpu

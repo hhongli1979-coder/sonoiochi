@@ -18,7 +18,7 @@
 #include <iostream>
 #include "Eigen/Core"
 #include "Eigen/LU"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "cpu_types.h"
 #include "utils/kernel_util.h"
 #include "unsupported/Eigen/CXX11/Tensor"
@@ -410,5 +410,5 @@ uint32_t TridiagonalSolveCpuKernel::Compute(CpuKernelContext &ctx) {
 }
 
 // 注册该算子实现
-REGISTER_CPU_KERNEL(TRIDIAGONALSOLVE, TridiagonalSolveCpuKernel);
+REGISTER_MS_CPU_KERNEL(TRIDIAGONALSOLVE, TridiagonalSolveCpuKernel);
 }  // namespace aicpu

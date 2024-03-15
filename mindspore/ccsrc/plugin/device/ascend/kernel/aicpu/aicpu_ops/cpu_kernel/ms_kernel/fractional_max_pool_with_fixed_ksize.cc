@@ -22,9 +22,9 @@
 #include <vector>
 #include "Eigen/Dense"
 
-#include "cpu_kernel_utils.h"
-#include "kernel_log.h"
-#include "status.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -259,5 +259,5 @@ std::vector<int> FractionalMaxPoolWithFixedKsize::FractionalMaxPoolWithFixedKsiz
   return sequence;
 }
 
-REGISTER_CPU_KERNEL(kFractionalMaxPoolWithFixedKsize, FractionalMaxPoolWithFixedKsize);
+REGISTER_MS_CPU_KERNEL(kFractionalMaxPoolWithFixedKsize, FractionalMaxPoolWithFixedKsize);
 }  // namespace aicpu

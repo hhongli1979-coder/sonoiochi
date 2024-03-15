@@ -19,7 +19,7 @@
 #include <algorithm>
 
 #include "cpu_kernel/utils/igamma_utils.h"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -137,5 +137,5 @@ uint32_t IgammaGradACpuKernel::IgammaGradACompute(const CpuKernelContext &ctx, c
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kigammagrada, IgammaGradACpuKernel);
+REGISTER_MS_CPU_KERNEL(kigammagrada, IgammaGradACpuKernel);
 }  // namespace aicpu

@@ -23,10 +23,10 @@
 #include <vector>
 
 #include "Eigen/Core"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "iostream"
-#include "common/kernel_log.h"
-#include "cpu_kernel/common/status.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "utils/kernel_util.h"
 namespace {
@@ -140,5 +140,5 @@ uint32_t MatrixLogarithmCpuKernel::MatrixLogarithmCompute(const CpuKernelContext
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(KMatrixLogarithm, MatrixLogarithmCpuKernel);
+REGISTER_MS_CPU_KERNEL(KMatrixLogarithm, MatrixLogarithmCpuKernel);
 }  // namespace aicpu

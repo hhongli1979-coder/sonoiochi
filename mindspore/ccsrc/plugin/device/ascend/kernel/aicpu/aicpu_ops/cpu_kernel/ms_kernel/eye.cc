@@ -18,7 +18,7 @@
 #include <cstdint>
 #include <string.h>
 #include "Eigen/Dense"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "securec.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
@@ -102,5 +102,5 @@ uint32_t EyeCpuKernel::EyePartCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kEye, EyeCpuKernel);
+REGISTER_MS_CPU_KERNEL(kEye, EyeCpuKernel);
 }  // namespace aicpu

@@ -21,7 +21,7 @@
 #include <string>
 #include <vector>
 
-#include "inc/cpu_ops_kernel.h"
+#include "inc/ms_cpu_kernel.h"
 
 namespace aicpu {
 class RGBToHSVCpuKernel : public CpuKernel {

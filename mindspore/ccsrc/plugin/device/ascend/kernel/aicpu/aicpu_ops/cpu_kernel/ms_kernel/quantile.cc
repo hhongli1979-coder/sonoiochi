@@ -21,7 +21,7 @@
 #include <vector>
 #include <utility>
 
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -406,5 +406,5 @@ uint32_t QuantileCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kQuantile, QuantileCpuKernel);
+REGISTER_MS_CPU_KERNEL(kQuantile, QuantileCpuKernel);
 }  // namespace aicpu

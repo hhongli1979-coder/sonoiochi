@@ -19,9 +19,9 @@
 #include <algorithm>
 #include <vector>
 
-#include "cpu_kernel/inc/cpu_types.h"
-#include "common/kernel_log.h"
-#include "cpu_kernel/common/status.h"
+#include "cpu_types.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -70,6 +70,10 @@ uint32_t IdentityNCpuKernel::Compute(CpuKernelContext &ctx) {
 
     // memory copy
     if (out_data != in_data) {
+      // Don't memory copy when out_data is empty tensor.
+      if (out_size == 0) {
+        continue;
+      }
       int cpret = memcpy_s(out_data, out_size, in_data, in_size);
       KERNEL_CHECK_FALSE((cpret == EOK), KERNEL_STATUS_INNER_ERROR,
                          "[%s] memcpy_s to output failed, destMax [%ld], count [%ld].", kIdentityN, out_size, in_size);
@@ -78,5 +82,5 @@ uint32_t IdentityNCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kIdentityN, IdentityNCpuKernel);
+REGISTER_MS_CPU_KERNEL(kIdentityN, IdentityNCpuKernel);
 }  // namespace aicpu

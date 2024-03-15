@@ -16,7 +16,7 @@
 
 #include "ms_kernel/relu.h"
 #include <algorithm>
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -103,5 +103,5 @@ uint32_t ReluCpuKernel::ReluCompute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kRelu, ReluCpuKernel);
+REGISTER_MS_CPU_KERNEL(kRelu, ReluCpuKernel);
 }  // namespace aicpu

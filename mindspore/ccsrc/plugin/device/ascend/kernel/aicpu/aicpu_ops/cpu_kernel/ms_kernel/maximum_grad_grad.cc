@@ -18,7 +18,7 @@
 #include <fstream>
 #include <iostream>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -123,5 +123,5 @@ uint32_t MaximumGradGradCpuKernel::BcastCompute(const CpuKernelContext &ctx, con
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMaximumGradGrad, MaximumGradGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMaximumGradGrad, MaximumGradGradCpuKernel);
 }  // namespace aicpu

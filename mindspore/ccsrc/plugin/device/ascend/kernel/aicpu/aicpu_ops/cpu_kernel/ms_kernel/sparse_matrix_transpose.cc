@@ -17,7 +17,7 @@
 #include <numeric>
 #include <vector>
 #include <iostream>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -343,5 +343,5 @@ uint32_t SparseMatrixTransposeCpuKernel::SparseMatrixTransposeComputecomplex(con
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(SPARSEMATRIXTRANSPOSE, SparseMatrixTransposeCpuKernel);
+REGISTER_MS_CPU_KERNEL(SPARSEMATRIXTRANSPOSE, SparseMatrixTransposeCpuKernel);
 }  // namespace aicpu

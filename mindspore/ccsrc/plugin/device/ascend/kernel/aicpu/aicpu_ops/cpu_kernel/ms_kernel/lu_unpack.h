@@ -19,7 +19,7 @@
 
 #include <map>
 
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include "inc/ms_cpu_kernel.h"
 #include "utils/bcast.h"
 namespace aicpu {
 class LuUnpackCpuKernel : public CpuKernel {

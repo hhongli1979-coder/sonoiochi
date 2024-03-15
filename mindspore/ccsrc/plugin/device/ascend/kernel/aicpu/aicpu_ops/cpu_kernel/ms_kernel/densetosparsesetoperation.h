@@ -16,7 +16,7 @@
 #include <map>
 #include <set>
 #include <vector>
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include "inc/ms_cpu_kernel.h"
 #include "utils/sparse_group.h"
 #include "utils/sparse_tensor.h"
 // 定义命名空间aicpu
@@ -24,14 +24,6 @@
 namespace aicpu {
 enum SetOperation { A_MINUS_B = 0, B_MINUS_A = 1, INTERSECTION = 2, UNION = 3 };
 struct DataBank {
-  DataBank()
-      : set1(nullptr),
-        set2_indices(nullptr),
-        set2_values(nullptr),
-        set2_shape(nullptr),
-        result_indices(nullptr),
-        result_values(nullptr),
-        result_shape(nullptr) {}
   Tensor *set1;
   Tensor *set2_indices;
   Tensor *set2_values;

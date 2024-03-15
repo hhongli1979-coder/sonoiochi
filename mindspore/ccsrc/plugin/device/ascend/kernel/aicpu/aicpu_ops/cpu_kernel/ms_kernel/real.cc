@@ -16,7 +16,7 @@
 #include "ms_kernel/real.h"
 #include <algorithm>
 #include "Eigen/Eigen"
-#include "common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -97,5 +97,5 @@ uint32_t RealCpuKernel::RealCompute(const CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kReal, RealCpuKernel);
+REGISTER_MS_CPU_KERNEL(kReal, RealCpuKernel);
 }  // namespace aicpu

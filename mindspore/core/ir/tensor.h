@@ -36,7 +36,7 @@
 #include "utils/os.h"
 #include "ir/quantization_param.h"
 #include "ir/meta_grad_data.h"
-#include "ir/tensor_storage_info.h"
+#include "ir/tensor_data.h"
 
 // brief mindspore namespace.
 //
@@ -87,105 +87,6 @@ class MS_CORE_API PinnedMemRegister {
 
 // A sub namespace in ME to support tensor related definition.
 namespace tensor {
-// Tensor data interface.
-class MS_CORE_API TensorData {
- public:
-  /// \brief Virtual destructor is required for base classes.
-  virtual ~TensorData() = default;
-
-  /// \brief Get total number of elements.
-  ///
-  /// \return Total number of elements.
-  virtual ssize_t size() const = 0;
-
-  /// \brief Get byte size of a single element.
-  ///
-  /// \return Byte size of a single element.
-  virtual ssize_t itemsize() const = 0;
-
-  /// \brief Get total number of bytes.
-  ///
-  /// \return Total number of bytes.
-  virtual ssize_t nbytes() const = 0;
-
-  /// \brief Get number of dimensions.
-  ///
-  /// \return Number of dimensions.
-  virtual ssize_t ndim() const = 0;
-
-  /// \brief Get data pointer.
-  ///
-  /// \return Data pointer.
-  virtual void *data() = 0;
-
-  /// \brief Get const data pointer.
-  ///
-  /// \return Const data pointer.
-  virtual const void *const_data() const = 0;
-
-  /// \brief Get whether this tensor data is sub data.
-  ///
-  /// \return Whether this tensor data is sub data.
-  virtual bool is_sub_data() const = 0;
-
-  /// \brief Check whether this tensor data has sub data.
-  ///
-  /// \return True if this tensor data has sub data, otherwise false.
-  virtual bool has_sub_data() const = 0;
-
-  /// \brief Get whether this tensor data is from numpy.
-  ///
-  /// \return Whether this tensor data is from numpy.
-  virtual bool is_from_numpy() const { return false; }
-
-  /// \brief Get whether this tensor data have use persistent storage to save data.
-  ///
-  /// \return Whether this tensor data have use persistent storage to save data.
-  virtual bool is_persistent_data() const { return false; }
-
-  /// \brief Whether the data are equal.
-  ///
-  /// \param[in] other Another TensorData.
-  /// \return Ture if the two data are equal, otherwise false.
-  virtual bool equals(const TensorData &other) const {
-    if (this == &other) {
-      return true;
-    }
-    // By default, compare data byte by byte.
-    auto this_data = static_cast<const uint8_t *>(const_data());
-    auto other_data = static_cast<const uint8_t *>(other.const_data());
-    if (this_data == nullptr || other_data == nullptr) {
-      // null means data not initialized, compare uninitialized data always return false.
-      return false;
-    }
-    return (this_data == other_data) || (ndim() == other.ndim() && nbytes() == other.nbytes() &&
-                                         std::equal(this_data, this_data + nbytes(), other_data));
-  }
-
-  /// \brief Get display information about this TensorData.
-  ///
-  /// \param[in] type The type of tensor data.
-  /// \param[in] shape The shape of tensor data.
-  /// \param[in] use_comma Whether to use comma.
-  /// \return The display information.
-  virtual std::string ToString(TypeId type, const ShapeVector &shape, bool use_comma) const = 0;
-
-  /// \brief Set data saved file path.
-  ///
-  /// \param[in] data file path.
-  /// \return Void.
-  virtual void set_file_path(const std::string &path) {
-    MS_LOG(INFO) << "Call default set file path, and do nothing with " << path << ".";
-  }
-
-  /// \brief Get data saved file path.
-  ///
-  /// \return data file path.
-  virtual const std::string file_path() const { return ""; }
-};
-
-using TensorDataPtr = std::shared_ptr<TensorData>;
-
 class WaitEvent : public ExceptionListener {
  public:
   ~WaitEvent() = default;
@@ -311,6 +212,12 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] input [std::vector<double>] the data for tensor.
   /// \param[in] data_type [TypeId] data type.
   explicit Tensor(const std::vector<double> &input, const TypePtr &data_type = nullptr);
+
+  /// \brief Create 1 dimension tensor from a float vector.
+  ///
+  /// \param[in] input [std::vector<float>] the data for tensor.
+  /// \param[in] data_type [TypeId] data type.
+  explicit Tensor(const std::vector<float> &input, const TypePtr &data_type = nullptr);
 
   /// \brief Create 0 dimension tensor from an int64_t scalar.
   ///
@@ -749,8 +656,7 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief Set contiguous callback function to this Tensor
   ///
   /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
-  void set_contiguous_callback(const std::function<DeviceSyncPtr(const tensor::TensorPtr &, const DeviceSyncPtr &,
-                                                                 const TensorStorageInfoPtr &)> &contiguous_callback) {
+  void set_contiguous_callback(const std::function<DeviceSyncPtr(const DeviceSyncPtr &)> &contiguous_callback) {
     contiguous_callback_ = contiguous_callback;
   }
 
@@ -859,15 +765,10 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \return offload file path, or empty string if tensor has not offload.
   const std::string GetOffloadFilePath() const;
 
-  /// \brief Set tensor storage info.
-  ///
-  /// \param[in] tensors The tensors to be processed.
-  void set_storage_info(const TensorStorageInfoPtr &storage_info) const { storage_info_ = storage_info; }
-
   /// \brief Get tensor storage info.
   ///
   /// \return Tensor storage info, the value is nullptr default.
-  const TensorStorageInfoPtr storage_info() const { return storage_info_; }
+  const TensorStorageInfoPtr storage_info() const;
 
   /// \brief pin tensor memory.
   ///
@@ -877,13 +778,19 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \brief unpin tensor memory.
   void UnPinMemory();
 
-  /// \brief Convert tensor into contiguous memory.
-  void contiguous();
-
   /// \brief Determines whether the memory of tensor is contiguous.
   ///
   /// \return True if tensor memory is contiguous, false otherwise.
   bool is_contiguous() const;
+
+  std::vector<int64_t> stride() const;
+
+  /// \brief Set tensor abstract.
+  ///
+  /// \param[in] abstract The abstract of tensor.
+  void set_abstract(const std::weak_ptr<abstract::AbstractBase> &abstract) { abstract_ = abstract; }
+
+  const int64_t storage_offset() const;
 
  private:
   void ExecuteLazyTask() const;
@@ -909,15 +816,14 @@ class MS_CORE_API Tensor : public MetaTensor {
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
   std::function<void(void)> lazy_callback_{nullptr};
-  std::function<DeviceSyncPtr(const tensor::TensorPtr &, const DeviceSyncPtr &, const TensorStorageInfoPtr &)>
-    contiguous_callback_{nullptr};
+  std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
   PinnedMemRegister *pin_mem_register_{nullptr};
   AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
   mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
-  mutable TensorStorageInfoPtr storage_info_{nullptr};
+  std::weak_ptr<abstract::AbstractBase> abstract_;
 };
 
 // CSRTensor entity class

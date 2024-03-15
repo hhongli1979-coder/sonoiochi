@@ -88,8 +88,14 @@ bool AscendCollectiveCommLib::InitializeHccl() {
   MS_LOG(INFO) << "MINDSPORE_HCCL_CONFIG_PATH : " << full_path << ", RANK_ID: " << rank_id_str;
 
   auto mode = ms_context->get_param<int>(MS_CTX_EXECUTION_MODE);
-  bool ret = hccl::HcclAdapter::GetInstance().InitHccl(
-    device_id, rank_id_str, full_path, mode == kGraphMode ? hccl::HcclMode::kGraph : hccl::HcclMode::kPynative);
+  hccl::HcclMode hccl_mode = hccl::HcclMode::kGraph;
+  if (mode == kPynativeMode) {
+    hccl_mode = hccl::HcclMode::kPynative;
+  } else if (ms_context->IsKByKExecutorMode()) {
+    hccl_mode = hccl::HcclMode::kKernelByKernel;
+  }
+
+  bool ret = hccl::HcclAdapter::GetInstance().InitHccl(device_id, rank_id_str, full_path, hccl_mode);
   free(full_path);
   if (!ret) {
     MS_LOG(ERROR) << "Hcom init failed.";
@@ -114,7 +120,10 @@ bool AscendCollectiveCommLib::Initialize(uint32_t global_rank, uint32_t global_r
   try {
     if (!common::UseHostCollective()) {
       // Use rank table to launch distribtued job.
-      MS_LOG(INFO) << "Launch Ascend distributed job using rank table.";
+      MS_LOG(WARNING)
+        << "Launch Ascend distributed job in RankTable manner. This manner will be deprecated in later version of "
+           "MindSpore. \n Please switch to 'msrun' or 'mpirun'. You can refer to this link about how to use these "
+           "commands: https://www.mindspore.cn/tutorials/experts/zh-CN/r2.3/parallel/startup_method.html.";
       return InitializeHccl();
     } else {
       if (hccl::HcclAdapter::GetInstance().UseHcclCM()) {

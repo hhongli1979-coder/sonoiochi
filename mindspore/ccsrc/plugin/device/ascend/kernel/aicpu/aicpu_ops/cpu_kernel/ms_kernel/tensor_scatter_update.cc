@@ -20,7 +20,7 @@
 #include <complex>
 #include <iostream>
 #include <map>
-#include "eigen_tensor.h"
+#include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
 namespace {
@@ -205,6 +205,6 @@ uint32_t TensorScatterUpdateCpuKernel::TensorScatterUpdateComputeRealKernel(cons
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kTensorScatterUpdate, TensorScatterUpdateCpuKernel);
+REGISTER_MS_CPU_KERNEL(kTensorScatterUpdate, TensorScatterUpdateCpuKernel);
 
 }  // namespace aicpu

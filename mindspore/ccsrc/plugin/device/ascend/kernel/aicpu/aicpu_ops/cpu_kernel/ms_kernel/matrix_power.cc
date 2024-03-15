@@ -24,7 +24,7 @@
 
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 namespace {
 const uint32_t kInputNum = 1;
@@ -128,5 +128,5 @@ uint32_t MatrixPowerCpuKernel::ComputeKernel(const CpuKernelContext &ctx) {
   return status;
 }
 
-REGISTER_CPU_KERNEL(kMatrixPower, MatrixPowerCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMatrixPower, MatrixPowerCpuKernel);
 }  // namespace aicpu

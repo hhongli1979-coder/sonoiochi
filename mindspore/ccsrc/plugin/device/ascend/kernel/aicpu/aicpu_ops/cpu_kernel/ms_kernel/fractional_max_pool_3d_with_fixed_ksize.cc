@@ -21,10 +21,10 @@
 #include <vector>
 #include <cmath>
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 namespace {
 const uint32_t kInputNum = 2;
@@ -380,5 +380,5 @@ uint32_t FractionalMaxPool3DWithFixedKsizeCpuKernel::Compute(CpuKernelContext &c
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kFractionalMaxPool3DWithFixedKsize, FractionalMaxPool3DWithFixedKsizeCpuKernel);
+REGISTER_MS_CPU_KERNEL(kFractionalMaxPool3DWithFixedKsize, FractionalMaxPool3DWithFixedKsizeCpuKernel);
 }  // namespace aicpu

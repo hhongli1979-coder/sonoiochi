@@ -16,7 +16,7 @@
 
 #include "next_after.h"
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -205,5 +205,5 @@ uint32_t NextAfterCpuKernel::NextAfterCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kNextAfter, NextAfterCpuKernel);
+REGISTER_MS_CPU_KERNEL(kNextAfter, NextAfterCpuKernel);
 }  // namespace aicpu

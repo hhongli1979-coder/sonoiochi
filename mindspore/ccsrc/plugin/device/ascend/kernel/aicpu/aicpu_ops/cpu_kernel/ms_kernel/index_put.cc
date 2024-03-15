@@ -22,8 +22,8 @@
 #include <vector>
 #include <algorithm>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "cpu_kernel/common/status.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "context/common/status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -257,5 +257,5 @@ uint32_t IndexPutCpuKernel::IndexPutCompute(const CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kIndexPut, IndexPutCpuKernel);
+REGISTER_MS_CPU_KERNEL(kIndexPut, IndexPutCpuKernel);
 }  // namespace aicpu

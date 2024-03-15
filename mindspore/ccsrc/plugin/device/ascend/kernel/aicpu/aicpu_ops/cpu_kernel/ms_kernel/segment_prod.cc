@@ -16,7 +16,7 @@
 #include "cpu_kernel/ms_kernel/segment_prod.h"
 #include <vector>
 #include <algorithm>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -352,5 +352,5 @@ uint32_t SegmentProdCpuKernel::SegmentProdCompute_Complex(const CpuKernelContext
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kSegmentProd, SegmentProdCpuKernel);
+REGISTER_MS_CPU_KERNEL(kSegmentProd, SegmentProdCpuKernel);
 }  // namespace aicpu

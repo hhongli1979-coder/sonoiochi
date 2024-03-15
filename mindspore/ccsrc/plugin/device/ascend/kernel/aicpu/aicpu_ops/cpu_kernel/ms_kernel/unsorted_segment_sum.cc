@@ -20,7 +20,7 @@
 #include <string>
 #include <functional>
 #include <atomic>
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "cpu_types.h"
 #include "securec.h"
 #include "utils/eigen_tensor.h"
@@ -174,5 +174,5 @@ uint32_t UnsortedSegmentSumCpuKernel::Compute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kUnsortedSegmentSum, UnsortedSegmentSumCpuKernel);
+REGISTER_MS_CPU_KERNEL(kUnsortedSegmentSum, UnsortedSegmentSumCpuKernel);
 }  // namespace aicpu

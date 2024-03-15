@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,7 @@
 #include <functional>
 #include <numeric>
 #include <algorithm>
+#include "frontend/parallel/ops_info/ops_utils.h"
 #include "include/common/utils/parallel_context.h"
 
 namespace mindspore {
@@ -47,10 +48,12 @@ OperatorVector ConstructOperator::SkipRedisReshapeOP(const Shape &shape) const {
 Status ConstructOperator::ReshapeOP(const Shape &shape) {
   int64_t prod = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int64_t>());
   int64_t prod_expect = std::accumulate(tensor_shape_.begin(), tensor_shape_.end(), 1, std::multiplies<int64_t>());
-  if (prod != prod_expect) {
+  if (!IsDynamicShape(shape) && !IsDynamicShape(tensor_shape_) > 0 && prod != prod_expect) {
     ValuePtr ptr = MakeValue(shape);
     MS_EXCEPTION_IF_NULL(ptr);
-    MS_LOG(ERROR) << "Invalid tensor shape " << ptr->ToString() << "when construct Reshape operator!";
+    MS_LOG(ERROR) << "Invalid tensor shape " << ptr->ToString()
+                  << " when construct Reshape operator! Expect production is " << prod_expect << " which shape is "
+                  << tensor_shape_;
     return Status::INVALID_ARGUMENT;
   }
   OperatorAttrs attrs;
@@ -63,14 +66,6 @@ Status ConstructOperator::ReshapeOP(const Shape &shape) {
 }
 
 Operator CreateStridedSliceOp(int64_t value, const Shape &begin, const Shape &end, const Shape &strides) {
-  ValuePtr attr_value = MakeValue(value);
-  Attr attr_begin_mask = std::make_pair(BEGIN_MASK, attr_value);
-  Attr attr_end_mask = std::make_pair(END_MASK, attr_value);
-  Attr attr_ellipsis_mask = std::make_pair(ELLIPSIS_MASK, attr_value);
-  Attr attr_new_axis_mask = std::make_pair(NEW_AXIS_MASK, attr_value);
-  Attr attr_shrink_axis_mask = std::make_pair(SHRINK_AXIS_MASK, attr_value);
-  OperatorAttrs attrs = {attr_begin_mask, attr_end_mask, attr_ellipsis_mask, attr_new_axis_mask, attr_shrink_axis_mask};
-
   ValuePtr param_begin_value = MakeValue(begin);
   Param param_begin = std::make_pair(std::make_pair(BEGIN, param_begin_value), STRIDED_SLICE_BEGIN_INDEX + 1);
   ValuePtr param_end_value = MakeValue(end);
@@ -78,7 +73,24 @@ Operator CreateStridedSliceOp(int64_t value, const Shape &begin, const Shape &en
 
   ValuePtr param_strides_value = MakeValue(strides);
   Param param_strides = std::make_pair(std::make_pair(STRIDES, param_strides_value), STRIDED_SLICE_STRIDES_INDEX + 1);
-  OperatorParams params = {param_begin, param_end, param_strides};
+
+  ValuePtr begin_mask = MakeValue(value);
+  Param param_begin_mask = std::make_pair(std::make_pair(BEGIN_MASK, begin_mask), STRIDED_SLICE_BEGIN_MASK_INDEX + 1);
+  ValuePtr end_mask = MakeValue(value);
+  Param param_end_mask = std::make_pair(std::make_pair(END_MASK, end_mask), STRIDED_SLICE_END_MASK_INDEX + 1);
+  ValuePtr ellipsis_mask = MakeValue(value);
+  Param param_ellipsis_mask =
+    std::make_pair(std::make_pair(ELLIPSIS_MASK, ellipsis_mask), STRIDED_SLICE_ELLIPSIS_MASK_INDEX + 1);
+  ValuePtr new_axis_mask = MakeValue(value);
+  Param param_new_axis_mask =
+    std::make_pair(std::make_pair(NEW_AXIS_MASK, new_axis_mask), STRIDED_SLICE_NEW_AXIS_MASK_INDEX + 1);
+  ValuePtr shrink_axis_mask = MakeValue(value);
+  Param param_shrink_axis_mask =
+    std::make_pair(std::make_pair(SHRINK_AXIS_MASK, shrink_axis_mask), STRIDED_SLICE_SHRINK_AXIS_MASK_INDEX + 1);
+
+  OperatorParams params = {param_begin,    param_end,           param_strides,       param_begin_mask,
+                           param_end_mask, param_ellipsis_mask, param_new_axis_mask, param_shrink_axis_mask};
+  OperatorAttrs attrs;
   OperatorArgs op_args = std::make_pair(attrs, params);
 
   return std::make_pair(STRIDED_SLICE, op_args);
@@ -122,8 +134,8 @@ Status ConstructOperator::StridedSliceOP(const Args &args) {
       end[index] = num;
     } else {
       if (num % split_count != 0) {
-        MS_LOG(ERROR) << "Tensor can not be split into " << split_count << " slices in the dimension " << split_dim
-                      << "! when construct StridedSlice operator";
+        MS_LOG(ERROR) << "Tensor with shape " << this->tensor_shape_ << " can not be split into " << split_count
+                      << " slices in the dimension " << split_dim << " when construct StridedSlice operator";
         return Status::INVALID_ARGUMENT;
       }
       int64_t count = num / split_count;

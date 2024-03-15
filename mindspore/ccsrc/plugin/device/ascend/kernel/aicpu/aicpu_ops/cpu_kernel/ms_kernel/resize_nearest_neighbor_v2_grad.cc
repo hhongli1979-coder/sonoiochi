@@ -21,10 +21,10 @@
 #include <vector>
 #include <algorithm>
 
-#include "common/cpu_kernel_utils.h"
-#include "inc/cpu_types.h"
-#include "common/kernel_log.h"
-#include "common/status.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "cpu_types.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -180,5 +180,5 @@ void ResizeNearestNeighborV2GradCpuKernel::RealCompute(T *const grads_4d, S *con
   }
 }
 
-REGISTER_CPU_KERNEL(kResizeNearestNeighborV2Grad, ResizeNearestNeighborV2GradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kResizeNearestNeighborV2Grad, ResizeNearestNeighborV2GradCpuKernel);
 }  // namespace aicpu

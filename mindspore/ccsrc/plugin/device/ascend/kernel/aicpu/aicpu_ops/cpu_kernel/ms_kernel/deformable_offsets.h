@@ -24,7 +24,7 @@
 #include <map>
 #include <utility>
 
-#include "cpu_kernel/inc/cpu_ops_kernel.h"
+#include "inc/ms_cpu_kernel.h"
 
 namespace aicpu {
 class DeformableOffsetsKernel : public CpuKernel {

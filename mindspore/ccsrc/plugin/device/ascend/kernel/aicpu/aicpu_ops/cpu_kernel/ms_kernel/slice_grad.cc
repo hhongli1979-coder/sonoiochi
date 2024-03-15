@@ -16,9 +16,9 @@
 #include "slice_grad.h"
 #include <functional>
 #include "securec.h"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "unsupported/Eigen/CXX11/Tensor"
-#include "status.h"
+#include "context/common/status.h"
 #include "utils/kernel_util.h"
 
 namespace aicpu {
@@ -249,5 +249,5 @@ uint32_t SliceGradKernel::Compute(CpuKernelContext &ctx) {
   }
   return func_list[begin_type_][dy_type_](ctx);
 }
-REGISTER_CPU_KERNEL(kSliceGrad, SliceGradKernel);
+REGISTER_MS_CPU_KERNEL(kSliceGrad, SliceGradKernel);
 }  // namespace aicpu

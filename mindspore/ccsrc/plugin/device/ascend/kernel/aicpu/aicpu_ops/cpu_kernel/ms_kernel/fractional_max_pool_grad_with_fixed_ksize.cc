@@ -22,9 +22,9 @@
 #include <vector>
 #include "Eigen/Dense"
 
-#include "cpu_kernel_utils.h"
-#include "kernel_log.h"
-#include "status.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -194,5 +194,5 @@ uint32_t FractionalMaxPoolGradWithFixedKsize::ComputeSingleBatch(T *out_backprop
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kFractionalMaxPoolGradWithFixedKsize, FractionalMaxPoolGradWithFixedKsize);
+REGISTER_MS_CPU_KERNEL(kFractionalMaxPoolGradWithFixedKsize, FractionalMaxPoolGradWithFixedKsize);
 }  // namespace aicpu

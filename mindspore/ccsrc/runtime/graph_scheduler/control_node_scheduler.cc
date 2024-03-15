@@ -62,10 +62,16 @@ bool is_need_copy_device_tensor(const AnfNodePtr &backend_node, size_t index) {
 
   auto kernel_graph = AnfAlgo::FetchKernelGraph(backend_node.get());
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  if ((!kernel_graph->is_graph_run_mode()) && kernel_graph->IsInRefOutputMap({backend_node, index})) {
-    return false;
+  if (kernel_graph->IsInRefOutputMap({backend_node, index})) {
+    if (!kernel_graph->is_graph_run_mode()) {
+      return false;
+    }
+    const auto &origin_node = kernel_graph->GetRefCorrespondOutput({backend_node, index}).first;
+    MS_EXCEPTION_IF_NULL(origin_node);
+    if (origin_node->isa<ValueNode>() || origin_node->isa<Parameter>()) {
+      return false;
+    }
   }
-
   return true;
 }
 
@@ -102,10 +108,12 @@ bool IsControlArrowExistForCallNode(const AnfNodePtr &node, const AbstractActor 
 }
 
 bool IsNotCut(const AnfNodePtr &node) {
+  MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<CNode>()) {
     return false;
   }
   auto cnode = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(cnode);
   return cnode->HasPrimalAttr(kAttrNotCut);
 }
 }  // namespace
@@ -183,12 +191,18 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
     if (node_map.find(parameter_with_index) != node_map.end()) {
       continue;
     }
+    graph_compiler_info.origin_parameters_to_backend_parameters_[parameter_with_index.first].emplace_back(
+      std::make_pair(parameter_with_index, parameter_with_index));
+
     const auto &node_with_index_with_context =
       parser->FetchBackendParameterWithContextByFrontParameter(parameter_with_index);
     const auto &node_with_index = node_with_index_with_context.first;
     const auto &device_context = node_with_index_with_context.second;
     MS_EXCEPTION_IF_NULL(node_with_index.first);
     MS_EXCEPTION_IF_NULL(device_context);
+    MS_LOG(DEBUG) << "Control node parameter front node:" << parameter_with_index.first->DebugString()
+                  << " index:" << parameter_with_index.second
+                  << " backend node:" << node_with_index.first->DebugString() << " index:" << node_with_index.second;
     auto iter = find(control_node_ds_actor->data_node_with_indexs_.begin(),
                      control_node_ds_actor->data_node_with_indexs_.end(), node_with_index);
     if (iter != control_node_ds_actor->data_node_with_indexs_.end()) {
@@ -200,14 +214,24 @@ void ControlNodeScheduler::BuildDataSourceActorForControlNode(
       // Create device tensor.
       const auto &device_address = AnfAlgo::GetMutableOutputAddr(node_with_index.first, node_with_index.second, false);
       MS_EXCEPTION_IF_NULL(device_address);
-      auto new_address = device_context->device_res_manager_->CreateDeviceAddress(
-        nullptr, device_address->GetSize(), device_address->format(), device_address->type_id(),
-        device_address->host_shape());
+      const auto &sub_abstract =
+        common::AnfAlgo::FetchAbstractByIndex(parameter_with_index.first->abstract(), parameter_with_index.second);
+      MS_EXCEPTION_IF_NULL(sub_abstract);
+      const auto &kernel_tensor = std::make_shared<kernel::KernelTensor>(
+        sub_abstract->BuildShape(), sub_abstract->BuildType(), nullptr, nullptr, device_address->GetSize(),
+        device_address->format(), device_address->type_id(), device_address->host_shape(),
+        device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
+      MS_EXCEPTION_IF_NULL(kernel_tensor);
+      kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(parameter_with_index.first));
+      auto new_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
       MS_EXCEPTION_IF_NULL(new_address);
       MS_LOG(DEBUG) << "Create new address for node that has no corresponding backend node:"
                     << parameter_with_index.first->DebugString() << " index:" << parameter_with_index.second
                     << " addr:" << new_address << " size:" << device_address->GetSize()
-                    << ", type id:" << device_address->type_id();
+                    << ", type id:" << device_address->type_id()
+                    << " type:" << (kernel_tensor->GetType() == nullptr ? "null" : kernel_tensor->GetType()->ToString())
+                    << " shape:"
+                    << (kernel_tensor->GetShape() == nullptr ? "null" : kernel_tensor->GetShape()->ToString());
       AnfAlgo::SetOutputAddr(new_address, parameter_with_index.second, parameter_with_index.first.get());
 
       (void)node_map.emplace(parameter_with_index, control_node_ds_actor->data_node_with_indexs_.size());
@@ -629,8 +653,9 @@ void ControlNodeScheduler::CollectDynamicLenIndexForArgment(const GraphCompilerI
       auto dynamic_len_index = func_with_index.second;
       std::vector<std::pair<std::vector<size_t>, bool>> real_indexes;
       ParseRealIndex(dynamic_len_index, gather_actor->formal_parameters_.size(), &real_indexes, gather_actor);
-      MS_LOG(INFO) << "add dynamic len index for funcgraph:" << func_graph->ToString()
-                   << " actor:" << gather_actor->GetAID();
+      MS_LOG(INFO) << "Add dynamic len index for funcgraph:" << func_graph->ToString()
+                   << " actor:" << gather_actor->GetAID()
+                   << " formal parameter num:" << gather_actor->formal_parameters_.size();
       gather_actor->dynamic_len_index_[func_graph] = real_indexes;
     }
   }
@@ -947,8 +972,7 @@ void ControlNodeScheduler::LinkArrowbyFormalParameter(ControlActor *const to_act
                          graph_compiler_info.control_node_parser_);
   } else if (common::AnfAlgo::IsCallNode(from_node) && !IsNotCut(from_node)) {
     // Link arrow by call node.
-    LinkArrowByCallNode(from_node, to_actor, real_from_node_with_index, to_node_with_index,
-                        graph_compiler_info.control_node_parser_);
+    LinkArrowByCallNode(from_node, to_actor, real_from_node_with_index, to_node_with_index, graph_compiler_info);
   } else if (common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitch) ||
              common::AnfAlgo::CheckPrimitiveType(from_node, prim::kPrimSwitchLayer)) {
     // Link arrow from switch actor.
@@ -1072,12 +1096,13 @@ void ControlNodeScheduler::LinkArrowByParameter(const AnfNodePtr &parameter, Con
 void ControlNodeScheduler::LinkArrowByCallNode(const AnfNodePtr &call_node, ControlActor *const to_actor,
                                                const KernelWithIndex &from_node_with_index,
                                                const KernelWithIndex &to_node_with_index,
-                                               const ControlNodeParserPtr &parser) const {
-  MS_EXCEPTION_IF_NULL(parser);
+                                               const GraphCompilerInfo &graph_compiler_info) const {
   MS_EXCEPTION_IF_NULL(call_node);
   MS_EXCEPTION_IF_NULL(to_actor);
   const auto &from_node = from_node_with_index.first;
   MS_EXCEPTION_IF_NULL(from_node);
+  auto parser = graph_compiler_info.control_node_parser_;
+  MS_EXCEPTION_IF_NULL(parser);
 
   if (to_actor->type_ != KernelTransformType::kEntranceActor) {
     // Link arrow from exit actor to control actor.
@@ -1086,7 +1111,14 @@ void ControlNodeScheduler::LinkArrowByCallNode(const AnfNodePtr &call_node, Cont
     const auto &real_abstract = common::AnfAlgo::FetchAbstractByIndex(abstract, from_node_with_index.second);
     MS_EXCEPTION_IF_NULL(real_abstract);
 
-    const auto &func_graphs = parser->FetchFuncGraphbyCallNode(from_node);
+    std::set<FuncGraphPtr> func_graphs;
+    try {
+      func_graphs = parser->FetchFuncGraphbyCallNode(from_node);
+    } catch (std::exception &e) {
+      LinkArrowByKernel(call_node, to_actor, from_node_with_index, to_node_with_index, graph_compiler_info);
+      func_graphs.clear();
+    }
+
     for (const auto &func_graph : func_graphs) {
       MS_EXCEPTION_IF_NULL(func_graph);
       const auto &actor_name = func_graph->ToString() + kExitActorNameSuffix;

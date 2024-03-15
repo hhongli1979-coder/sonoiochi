@@ -22,7 +22,7 @@
 
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 namespace {
 const char *kKlDivLossGrad = "KlDivLossGrad";
@@ -227,5 +227,5 @@ uint32_t KlDivLossGradCpuKernel::KlDivLossGradCompute(const CpuKernelContext &ct
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kKlDivLossGrad, KlDivLossGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kKlDivLossGrad, KlDivLossGradCpuKernel);
 }  // namespace aicpu

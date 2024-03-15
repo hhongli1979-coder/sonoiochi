@@ -20,7 +20,7 @@
 #include <algorithm>
 #include <iostream>
 
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -193,5 +193,5 @@ uint32_t MultilabelMarginLossGradCpuKernel::MultilabelMarginLossGradComputeFP16(
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kMultilabelMarginLossGrad, MultilabelMarginLossGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMultilabelMarginLossGrad, MultilabelMarginLossGradCpuKernel);
 }  // namespace aicpu

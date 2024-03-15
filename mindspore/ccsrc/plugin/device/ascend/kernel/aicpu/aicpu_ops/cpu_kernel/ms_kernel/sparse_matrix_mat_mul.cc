@@ -20,11 +20,10 @@
 #include <algorithm>
 #include <string>
 #include <vector>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
-#include "cpu_kernel/inc/cpu_types.h"
-#include "common/kernel_log.h"
-#include "cpu_kernel/common/status.h"
-#include "utils/allocator_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "cpu_types.h"
+#include "inc/kernel_log.h"
+#include "context/common/status.h"
 #include "utils/kernel_util.h"
 
 namespace aicpu {
@@ -278,5 +277,5 @@ uint32_t SparseMatrixMatMulCpuKernel::DoCompute(const CpuKernelContext &ctx) {
 }
 
 // register the opetaor
-REGISTER_CPU_KERNEL(SparseMatrixMatMul, SparseMatrixMatMulCpuKernel);
+REGISTER_MS_CPU_KERNEL(SparseMatrixMatMul, SparseMatrixMatMulCpuKernel);
 }  // namespace aicpu

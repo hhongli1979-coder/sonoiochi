@@ -21,7 +21,7 @@
 #include <iostream>
 #include <unsupported/Eigen/CXX11/Tensor>
 #include <unsupported/Eigen/SpecialFunctions>
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -136,5 +136,5 @@ uint32_t GluGradCpuKernel::GluGradCompute(CpuKernelContext &ctx) {
   }
   return KERNEL_STATUS_OK;
 }
-REGISTER_CPU_KERNEL(kGluGrad, GluGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kGluGrad, GluGradCpuKernel);
 }  // namespace aicpu

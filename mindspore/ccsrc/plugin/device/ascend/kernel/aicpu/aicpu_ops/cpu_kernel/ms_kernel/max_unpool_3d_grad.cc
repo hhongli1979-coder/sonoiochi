@@ -19,7 +19,7 @@
 #include <iostream>
 #include <string>
 
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -259,5 +259,5 @@ uint32_t MaxUnpool3DGradCpuKernel::MaxUnpool3DGradCompute(const CpuKernelContext
   }
 }
 
-REGISTER_CPU_KERNEL(kMaxUnpool3DGrad, MaxUnpool3DGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMaxUnpool3DGrad, MaxUnpool3DGradCpuKernel);
 }  // namespace aicpu

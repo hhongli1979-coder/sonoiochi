@@ -17,7 +17,7 @@
 #include "cpu_kernel/ms_kernel/asinh_grad.h"
 #include <limits>
 #include <algorithm>
-#include "cpu_kernel/common/cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -182,5 +182,5 @@ uint32_t AsinhGradCpuKernel::AsinhGradComputeComplex(const CpuKernelContext &ctx
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(kAsinhGrad, AsinhGradCpuKernel);
+REGISTER_MS_CPU_KERNEL(kAsinhGrad, AsinhGradCpuKernel);
 }  // namespace aicpu

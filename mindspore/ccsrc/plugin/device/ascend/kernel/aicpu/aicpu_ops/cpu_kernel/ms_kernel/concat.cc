@@ -21,7 +21,8 @@
 #include <utility>
 
 #include "utils/kernel_util.h"
-#include "common/kernel_log.h"
+#include "inc/kernel_log.h"
+#include "context/inc/cpu_kernel_utils.h"
 
 namespace {
 const char *const Concat = "Concat";
@@ -303,5 +304,5 @@ uint32_t ConcatCpuKernel::ConcatCompute(const CpuKernelContext &ctx,
   return KERNEL_STATUS_OK;
 }
 
-REGISTER_CPU_KERNEL(Concat, ConcatCpuKernel);
+REGISTER_MS_CPU_KERNEL(Concat, ConcatCpuKernel);
 }  // namespace aicpu

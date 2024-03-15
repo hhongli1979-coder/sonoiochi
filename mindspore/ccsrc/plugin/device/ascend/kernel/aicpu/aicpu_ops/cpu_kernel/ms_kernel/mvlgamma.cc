@@ -15,8 +15,8 @@
  */
 #include "mvlgamma.h"
 
-#include "cpu_kernel_utils.h"
-#include "igamma_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
+#include "utils/igamma_utils.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 
@@ -127,5 +127,5 @@ uint32_t MvlgammaCpuKernel::MvlgammaCompute(CpuKernelContext &ctx) {
   }
 }
 
-REGISTER_CPU_KERNEL(kMvlgamma, MvlgammaCpuKernel);
+REGISTER_MS_CPU_KERNEL(kMvlgamma, MvlgammaCpuKernel);
 }  // namespace aicpu
