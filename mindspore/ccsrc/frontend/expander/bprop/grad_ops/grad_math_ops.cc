@@ -177,6 +177,26 @@ NodePtrList BpropAddcCommon(BpropBuilder *ib, const std::string &op_name, const 
   return {dinput_data, dx1, dx2, dvalue};
 }
 
+bool AlphaIsOne(const NodePtr &alpha) {
+    auto alpha_value = alpha->BuildValue();
+    if (!alpha_value->ContainsValueAny()) {
+        MS_EXCEPTION_IF_NULL(alpha_value);
+        auto imm_int64 = alpha_value->cast_ptr<Int64Imm>();
+        if (imm_int64 != nullptr && imm_int64->value() == 1) {
+            return True;
+        }
+        auto imm_float = alpha_value->cast_ptr<FP32Imm>();
+        if (imm_float != nullptr && imm_float->value() == 1.) {
+            return True;
+        }
+        if (imm_int64 == nullptr && imm_float == nullptr) {
+            MS_LOG(INTERNAL_EXCEPTION) << "Invalid alpha type " << alpha_value->type_name()
+                                       << " , alpha type should be Int64 or Float32";
+        }
+    }
+    return false;
+}
+
 std::optional<float> GetAlpha(const NodePtr &alpha) {
   auto alpha_value = alpha->BuildValue();
   if (alpha_value->isa<Int64Imm>()) {
@@ -540,33 +560,35 @@ if (y->need_compute_grad_out()) {
 });
 
 REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto y = ib->GetInput(kIndex1);
-  auto alpha = ib->GetInput(kIndex2);
+    auto x = ib->GetInput(kIndex0);
+    auto y = ib->GetInput(kIndex1);
+    auto alpha = ib->GetInput(kIndex2);
+    auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
 
-  auto dout = ib->GetInput(kIndex4);
-  NodePtr dx = nullptr;
-  NodePtr dy = nullptr;
+    auto dout = ib->GetInput(kIndex4);
+    NodePtr dx = nullptr;
+    NodePtr dy = nullptr;
 
-  if (x->need_compute_grad_out()) {
-    dx = dout;
-  }
-  if (y->need_compute_grad_out()) {
-    dy = ib->Emit(kNegOpName, {dout});
-    auto alpha_opt = GetAlpha(alpha);
-
-    if (!alpha_opt.has_value()) {
-        auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
-        dy = ib->Mul(dy, alpha_tensor);
-    } else if (alpha_opt.value() != 1) {
-        auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
-        dy = ib->Mul(dy, alpha_tensor);
+    if (x->need_compute_grad_out()) {
+        dx = dout;
     }
-  }
+    if (y->need_compute_grad_out()) {
+        dy = ib->Emit(kNegOpName, {dout});
+        if (!AlphaIsOne(alpha)) {
+            if (ib->GetDtypeId(x) == kNumberTypeComplex64 || ib->GetDtypeId(x) == kNumberTypeComplex128) {
+                alpha_tensor = ib->Cast(alpha_tensor, ib->GetDtype(x));
+                dy = ib->Mul(dy, alpha_tensor);
+            } else if (ib->GetDtypeId(x) == kNumberTypeBFloat16) {
+                dy = ib->Cast(ib->Mul(ib->Cast(dy, ib->GetDtype(alpha_tensor)), alpha_tensor), kNumberTypeBFloat16);
+            } else {
+                dy = ib->Mul(dy, alpha_tensor);
+            }
+        }
+    }
 
-  std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
-    ret.emplace_back(ib->Tensor(0, ib->GetDtype(alpha)));
-  return ret;
+    std::vector<NodePtr> ret = BinopGradCommon(ib, x, y, dx, dy);
+    ret.emplace_back(ib->OutZeros(alpha_tensor));
+    return ret;
 });
 
 REG_BPROP_BUILDER("Mul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
