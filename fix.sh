@@ -52,12 +52,19 @@ function set_env_ge() {
 function test_in_ascend() {
     cd $ROOT/test/MindSporeTest_${OP}
     set_env_ascend
-#     set_env_pynative
-#     test
+    set_env_pynative
+    test
     set_env_keybykey
     test
-#     set_env_ge
-#     test
+    set_env_ge
+    test
+}
+
+function test_in_ascend_dynamic() {
+    cd $ROOT/test/MindSporeTest_${OP}
+    set_env_ascend
+    set_env_keybykey
+    test
 }
 
 export GLOG_v=3
@@ -66,3 +73,8 @@ export OP=add
 test_in_ascend
 export OP=sub
 test_in_ascend
+
+export OP=add
+test_in_ascend_dynamic
+export OP=sub
+test_in_ascend_dynamic
