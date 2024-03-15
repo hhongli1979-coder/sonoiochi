@@ -419,7 +419,10 @@ inline aclTensorList *ConvertType(const std::vector<mindspore::kernel::KernelTen
 }
 
 inline aclScalar *ConvertType(const ScalarPtr &value) {
-  MS_EXCEPTION_IF_NULL(value);
+  if (value == nullptr) {
+    // for None
+    return nullptr;
+  }
   aclScalar *acl_scalar;
   static OpApiTensorConverter converter;
   if (value->isa<BoolImm>()) {
@@ -448,6 +451,13 @@ inline aclScalar *ConvertType(const ScalarPtr &value) {
   return acl_scalar;
 }
 
+inline aclScalar *ConvertType(const std::optional<ScalarPtr> &value) {
+  if (value.has_value()) {
+    return ConvertType(value.value());
+  }
+  return nullptr;
+}
+
 inline aclDataType ConvertType(TypeId type_id) { return AclConverter::ConvertType(type_id); }
 
 inline aclDataType ConvertType(const TypePtr &type) { return AclConverter::ConvertType(type->type_id()); }
@@ -473,8 +483,16 @@ T ConvertKernelTensor(mindspore::kernel::KernelTensor *tensor) {
 template <>
 inline ScalarPtr ConvertKernelTensor<ScalarPtr>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->dtype_id() == kMetaTypeNone) {
+    // for None
+    return nullptr;
+  }
   auto value_ptr = tensor->GetValueTrack();
-  if (!value_ptr || !value_ptr->isa<Scalar>()) {
+  // in None condition
+  if (value_ptr == nullptr) {
+    return nullptr;
+  }
+  if (!value_ptr->isa<Scalar>()) {
     MS_LOG(EXCEPTION) << "Current tensor's must be a scalar, please check!";
   }
   auto scalar_ptr = value_ptr->cast<ScalarPtr>();
