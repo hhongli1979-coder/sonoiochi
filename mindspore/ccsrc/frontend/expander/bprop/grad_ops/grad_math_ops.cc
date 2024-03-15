@@ -180,10 +180,10 @@ NodePtrList BpropAddcCommon(BpropBuilder *ib, const std::string &op_name, const 
 std::optional<float> GetAlpha(const NodePtr &alpha) {
   auto alpha_value = alpha->BuildValue();
   if (alpha_value->isa<Int64Imm>()) {
-      auto imm_int64 = *alpha_value->cast_ptr<Int64Imm>();
+      auto imm_int64 = alpha_value->cast_ptr<Int64Imm>()->value();
       return std::make_optional(imm_int64);
   } else if (alpha_value->isa<FP32Imm>()) {
-      auto imm_fp32 = *alpha_value->cast_ptr<FP32Imm>();
+      auto imm_fp32 = alpha_value->cast_ptr<FP32Imm>()->value();
       return std::make_optional(imm_fp32);
   }
 
