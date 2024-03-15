@@ -299,7 +299,7 @@ bool IsDynamicShapeGraph(const FuncGraphPtr &func_graph) {
 abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engine, const FuncGraphPtr &func_graph,
                                          const abstract::AbstractBasePtrList &args_abs, bool is_load_resoure,
                                          bool clear) {
-  MS_LOG(DEBUG) << "AbstractAnalyze start";
+  MS_LOG(ERROR) << "AbstractAnalyze start";
   py::gil_scoped_acquire gil;
   MS_EXCEPTION_IF_NULL(engine);
   if (clear || is_load_resoure) {
@@ -307,7 +307,9 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
     MS_EXCEPTION_IF_NULL(manager);
     engine->Clear();
     static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
+    MS_LOG(ERROR) << "All nodes size: " << manager->all_nodes().size();
     for (auto &node : manager->all_nodes()) {
+      MS_LOG(ERROR) << "node: " << node->fullname_with_scope();
       MS_EXCEPTION_IF_NULL(node);
       // Handle previous inferred value for CNode if is loaded from MindIR
       // If the primitive is not defined in front end, keep the inferred value loaded from MindIR.
@@ -339,10 +341,11 @@ abstract::AnalysisResult AbstractAnalyze(const abstract::AnalysisEnginePtr &engi
       }
     }
   }
+  MS_LOG(ERROR) << "Before engin run";
   auto res = engine->Run(func_graph, args_abs);
-  MS_LOG(INFO) << "function call depth: " << abstract::FunctionCallDepth()
-               << ", simulate call depth: " << abstract::StackFrameDepth();
-  MS_LOG(DEBUG) << "AbstractAnalyze end";
+  MS_LOG(ERROR) << "function call depth: " << abstract::FunctionCallDepth()
+                << ", simulate call depth: " << abstract::StackFrameDepth();
+  MS_LOG(ERROR) << "AbstractAnalyze end";
   return res;
 }
 
@@ -357,21 +360,21 @@ abstract::AnalysisResult AbstractAnalyze(const ValuePtr &func, const abstract::A
 FuncGraphPtr ProgramSpecialize(const abstract::AnalysisEnginePtr &engine, const FuncGraphPtr &func_graph,
                                const abstract::AnalysisContextPtr &context) {
   MS_EXCEPTION_IF_NULL(engine);
-  MS_LOG(DEBUG) << "ProgramSpecialize start";
+  MS_LOG(ERROR) << "ProgramSpecialize start";
   abstract::ProgramSpecializer specializer(engine);
   FuncGraphPtr result = specializer.Run(func_graph, context);
   auto manager = engine->func_graph_manager();
   MS_EXCEPTION_IF_NULL(manager);
   manager->KeepRoots({result});
   specializer.SpecializeCNodeInput0FuncGraph();
-  MS_LOG(DEBUG) << "ProgramSpecialize end";
+  MS_LOG(ERROR) << "ProgramSpecialize end";
   return result;
 }
 
 FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_graph,
                          const abstract::AbstractBasePtrList &args_abs) {
   MS_EXCEPTION_IF_NULL(resource);
-  MS_LOG(DEBUG) << "Renormalize start";
+  MS_LOG(ERROR) << "Renormalize start";
   auto engine = resource->engine();
 #ifdef ENABLE_PROFILE
   double t1 = GetTime();
@@ -388,7 +391,7 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
   MsProfile::StatTime("renormalize.specialize", t3 - t2);
 #endif
 
-  MS_LOG(DEBUG) << "Renormalize end";
+  MS_LOG(ERROR) << "Renormalize end";
 
   return res;
 }

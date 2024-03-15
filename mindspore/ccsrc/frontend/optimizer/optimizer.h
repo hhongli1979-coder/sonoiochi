@@ -194,6 +194,7 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
     bool changes_since_last_renorm = true;
 
     while (changes) {
+      MS_LOG(ERROR) << "enter while";
       changes = false;
       auto run_runc = [&counter, &func_graph, &changes, &changes_since_last_renorm, use_profile, this]() {
         for (size_t i = 0; i < passes_.size(); ++i) {
@@ -210,16 +211,19 @@ class Optimizer : public std::enable_shared_from_this<Optimizer> {
                 // So generate the args_abs from parameters.
                 abstract::AbstractBasePtrList maybe_new_args;
                 if (is_watch_renormalize_) {
+                  MS_LOG(ERROR)<<"is watch renormalize true";
                   if (is_untyped_generated_) {
+                    MS_LOG(ERROR)<<"is untyped generated true";
                     std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                    std::back_inserter(maybe_new_args),
                                    [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
                     func_graph = pipeline::Renormalize(resource, func_graph, maybe_new_args);
                     clear_is_untyped_generated();
                   } else {
-                    MS_LOG(DEBUG) << "Optimizer::step: Skipping Renormalize because is_untyped_generated_ is False.";
+                    MS_LOG(ERROR) << "Optimizer::step: Skipping Renormalize because is_untyped_generated_ is False.";
                   }
                 } else {
+                  MS_LOG(ERROR)<<"is watch renormalize false";
                   std::transform(func_graph->parameters().begin(), func_graph->parameters().end(),
                                  std::back_inserter(maybe_new_args),
                                  [](const AnfNodePtr &param) -> AbstractBasePtr { return param->abstract(); });
