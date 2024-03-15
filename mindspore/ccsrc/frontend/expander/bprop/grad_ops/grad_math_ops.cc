@@ -526,7 +526,7 @@ if (y->need_compute_grad_out()) {
     auto alpha_opt = GetAlpha(alpha);
 
     if (!alpha_opt.has_value()) {
-        auto alpha_tensor = ib->Emit("ScalarToTensor", {alpha, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
+        auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
     } else if (alpha_opt.value() != 1) {
         auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
@@ -556,7 +556,7 @@ REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
     auto alpha_opt = GetAlpha(alpha);
 
     if (!alpha_opt.has_value()) {
-        auto alpha_tensor = ib->Emit("ScalarToTensor", {alpha, ib->Value(static_cast<int64_t>(ib->GetDtypeId(x)))});
+        auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
     } else if (alpha_opt.value() != 1) {
         auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
