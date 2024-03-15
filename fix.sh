@@ -23,6 +23,17 @@ function test() {
     LOG_FILE=${OP}-${CONTEXT_DEVICE_TARGET}-${CONTEXT_MODE}-${GRAPH_OP_RUN}.log
     echo "start test $ROOT/test/MindSporeTest_${OP}/$LOG_FILE"
     if [ $OP == "add" ]; then
+        pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3 or level4" operations_1/test_f_extend_add.py
+    elif [ $OP == "sub" ]; then
+        pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3 or level4" operations/test_extend_sub.py
+    fi
+}
+
+function test_ge() {
+    export MS_DISABLE_KERNEL_BACKOFF=1
+    LOG_FILE=${OP}-${CONTEXT_DEVICE_TARGET}-${CONTEXT_MODE}-${GRAPH_OP_RUN}.log
+    echo "start test $ROOT/test/MindSporeTest_${OP}/$LOG_FILE"
+    if [ $OP == "add" ]; then
         pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3" operations_1/test_f_extend_add.py
     elif [ $OP == "sub" ]; then
         pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3" operations/test_extend_sub.py
@@ -56,15 +67,20 @@ function test_in_ascend() {
     test
     set_env_keybykey
     test
+}
+
+function test_in_ge() {
+    cd $ROOT/test/MindSporeTest_${OP}
+    set_env_ascend
     set_env_ge
-    test
+    test_ge
 }
 
 function test_in_ascend_dynamic() {
     cd $ROOT/test/MindSporeTest_${OP}
     set_env_ascend
     set_env_keybykey
-    test
+    test_dynamic
 }
 
 export GLOG_v=3
@@ -73,6 +89,11 @@ export OP=add
 test_in_ascend
 export OP=sub
 test_in_ascend
+
+export OP=add
+test_in_ge
+export OP=sub
+test_in_ge
 
 export OP=add
 test_in_ascend_dynamic
