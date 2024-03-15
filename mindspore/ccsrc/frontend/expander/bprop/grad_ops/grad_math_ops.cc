@@ -529,8 +529,13 @@ if (y->need_compute_grad_out()) {
         auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
     } else if (alpha_opt.value() != 1) {
-        auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
-        dy = ib->Mul(dy, alpha_tensor);
+        if (ib->GetDtype(x) == kNumberTypeFloat16) {
+            auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
+            dy = ib->Mul(dy, alpha_tensor);
+        } else {
+            auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
+            dy = ib->Mul(dy, alpha_tensor);
+        }
     }
 }
 
