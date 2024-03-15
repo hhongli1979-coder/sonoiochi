@@ -23,9 +23,9 @@ function test() {
     LOG_FILE=${OP}-${CONTEXT_DEVICE_TARGET}-${CONTEXT_MODE}-${GRAPH_OP_RUN}.log
     echo "start test $ROOT/test/MindSporeTest_${OP}/$LOG_FILE"
     if [ $OP == "add" ]; then
-        pytest $PYTEST_ARGS -m level0 -m level1 -m level2 -m level3 operations_1/test_f_extend_add.py
+        pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3" operations_1/test_f_extend_add.py
     elif [ $OP == "sub" ]; then
-        pytest $PYTEST_ARGS -m level0 -m level1 -m level2 -m level3 operations/test_extend_sub.py
+        pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3" operations/test_extend_sub.py
     fi
 }
 
