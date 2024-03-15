@@ -23,6 +23,7 @@
 #include "ir/visitor.h"
 #include "ir/func_graph.h"
 #include "utils/anf_utils.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 // namespace to support intermediate representation definition
@@ -47,8 +48,11 @@ std::string CNode::fullname_with_scope() {
   }
 
 #ifndef ENABLE_SECURITY
-  if (IsApply(prim::kPrimScalarSummary) || IsApply(prim::kPrimTensorSummary) || IsApply(prim::kPrimImageSummary) ||
-      IsApply(prim::kPrimHistogramSummary)) {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string backend = ms_context->backend_policy();
+  if (backend != "ge" && (IsApply(prim::kPrimScalarSummary) || IsApply(prim::kPrimTensorSummary) ||
+                          IsApply(prim::kPrimImageSummary) || IsApply(prim::kPrimHistogramSummary))) {
     std::string tag = GetValue<std::string>(GetValueNode(input(1)));
     std::string name;
     if (IsApply(prim::kPrimScalarSummary)) {
