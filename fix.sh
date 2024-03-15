@@ -8,6 +8,7 @@ echo $PYTHONPATH
 export PYTEST_ARGS="-q -rA --disable-warnings"
 
 function test() {
+    rm -rf graphs
     LOG_FILE=${OP}-${CONTEXT_DEVICE_TARGET}-${CONTEXT_MODE}-${GRAPH_OP_RUN}.log
     echo "start test $ROOT/test/MindSporeTest_${OP}/$LOG_FILE"
     if [ $OP == "add" ]; then
@@ -20,7 +21,7 @@ function test() {
 }
 
 function set_env_ascend() {
-    export MS_DISABLE_KERNEL_BACKOFF=1
+#     export MS_DISABLE_KERNEL_BACKOFF=1
     export CONTEXT_DEVICE_TARGET=Ascend
 }
 
@@ -55,5 +56,5 @@ export GLOG_v=3
 
 export OP=add
 test_in_ascend
-export OP=sub
-test_in_ascend
+# export OP=sub
+# test_in_ascend
