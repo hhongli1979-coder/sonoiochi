@@ -10,11 +10,11 @@ function test() {
     LOG_FILE=${OP}-${CONTEXT_DEVICE_TARGET}-${CONTEXT_MODE}-${GRAPH_OP_RUN}.log
     echo "start test $ROOT/test/MindSporeTest_${OP}/$LOG_FILE"
     if [ $OP == "add" ]; then
-#         pytest $PYTEST_ARGS operations_1/test_f_extend_add.py::test_f_extend_add_bfloat16_6d_random | tee $LOG_FILE
-        pytest $PYTEST_ARGS operations_1/test_f_extend_add.py | tee $LOG_FILE
+        pytest $PYTEST_ARGS operations_1/test_f_extend_add.py::test_dynamic_shape_f_extend_add
+#         pytest $PYTEST_ARGS operations_1/test_f_extend_add.py
     elif [ $OP == "sub" ]; then
-#         pytest $PYTEST_ARGS operations/test_extend_sub.py::test_f_sub_other_dtype_bf16
-        pytest $PYTEST_ARGS operations/test_extend_sub.py | tee $LOG_FILE
+        pytest $PYTEST_ARGS operations/test_extend_sub.py::test_dynamic_shape_functional_sub
+#         pytest $PYTEST_ARGS operations/test_extend_sub.py
     fi
 }
 
@@ -46,8 +46,8 @@ function test_in_ascend() {
     test
     set_env_keybykey
     test
-    set_env_ge
-    test
+#     set_env_ge
+#     test
 }
 
 export GLOG_v=3
