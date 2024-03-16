@@ -741,11 +741,6 @@ void InlineControlFlowScheduler::Link(ActorSet *actor_set, const GraphCompilerIn
   }
   for (const auto &kernel_actor : actor_set->kernel_actors_) {
     MS_EXCEPTION_IF_NULL(kernel_actor);
-    if (kernel_actor->type() == KernelTransformType::kConditionSwitchActor) {
-      HandleConditionSwitchActor(kernel_actor);
-    } else if (kernel_actor->type() == KernelTransformType::kConditionGatherActor) {
-      HandleConditionGatherActor(kernel_actor);
-    }
     if ((kernel_actor->input_datas_num_ == 0) && (kernel_actor->input_controls_num_ == 0) &&
         IsInlineKernelActor(kernel_actor)) {
       const auto &branch_name = GetBranchNameByKernelActor(kernel_actor.get());
@@ -766,6 +761,13 @@ void InlineControlFlowScheduler::Link(ActorSet *actor_set, const GraphCompilerIn
       MS_LOG(DEBUG) << "Inline control flow scheduler add control flow from kernel actor:" << kernel_actor->GetAID()
                     << " to gather actor:" << branch_name_to_gather_actor[branch_name]->GetAID();
       SchedulerHelper::AddControlArrow(kernel_actor.get(), branch_name_to_gather_actor[branch_name]);
+    }
+  }
+  for (const auto &kernel_actor : actor_set->kernel_actors_) {
+    if (kernel_actor->type() == KernelTransformType::kConditionSwitchActor) {
+      HandleConditionSwitchActor(kernel_actor);
+    } else if (kernel_actor->type() == KernelTransformType::kConditionGatherActor) {
+      HandleConditionGatherActor(kernel_actor);
     }
   }
 }

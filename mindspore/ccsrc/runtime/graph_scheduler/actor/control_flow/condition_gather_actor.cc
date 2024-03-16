@@ -92,6 +92,10 @@ void ConditionGatherActor::Init() {
       }
     }
   }
+  if(output_device_tensors_.size()!=input_device_tensors_.size()) {
+    MS_LOG(EXCEPTION)<<"Invalid input tensor size:"<<input_device_tensors_.size()<<" and output size:"<<output_device_tensors_.size()<<
+    " for actor:"<<GetAID();
+  }
 }
 
 void ConditionGatherActor::FetchInput(OpContext<DeviceTensor> *const context) {
@@ -118,6 +122,7 @@ void ConditionGatherActor::FetchInput(OpContext<DeviceTensor> *const context) {
       }
       MS_EXCEPTION_IF_NULL(input_data->data_);
       input_device_tensors_[IntToSize(input_data->index_) - start_index] = input_data->data_;
+
       memory_free_list_.emplace_back(input_data->data_);
     }
   }
@@ -159,6 +164,7 @@ void ConditionGatherActor::FetchInput(OpContext<DeviceTensor> *const context) {
       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
     }
     output_data_[i].first->data_ = input_device_tensors_[from_index];
+    input_device_tensors_[from_index]->set_from_mem_pool(output_device_tensors_[from_index]->from_mem_pool());
   }
 }
 
