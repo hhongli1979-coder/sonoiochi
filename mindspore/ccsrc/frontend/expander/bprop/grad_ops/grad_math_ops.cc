@@ -564,13 +564,15 @@ REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
         auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
     } else if (alpha_opt.value() != 1) {
-        if (ib->GetDtypeId(x) == kNumberTypeFloat16) {
-            auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
-            dy = ib->Mul(dy, alpha_tensor);
-        } else {
-            auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
-            dy = ib->Mul(dy, alpha_tensor);
-        }
+        auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
+        dy = ib->Mul(dy, alpha_tensor);
+//        if (ib->GetDtypeId(x) == kNumberTypeFloat16) {
+//            auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
+//            dy = ib->Mul(dy, alpha_tensor);
+//        } else {
+//            auto alpha_tensor = ib->Tensor(alpha_opt.value(), ib->GetDtype(x));
+//            dy = ib->Mul(dy, alpha_tensor);
+//        }
     }
   }
 
