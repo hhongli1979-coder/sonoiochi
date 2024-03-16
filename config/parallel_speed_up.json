@@ -1,6 +1,6 @@
 {
   "recompute_comm_overlap": false,
-  "matmul_grad_comm_overlap": false,
+  "matmul_grad_comm_overlap": 0,
   "enable_task_opt": false,
   "enable_concat_eliminate_opt": false,
   "enable_begin_end_inline_opt": false,

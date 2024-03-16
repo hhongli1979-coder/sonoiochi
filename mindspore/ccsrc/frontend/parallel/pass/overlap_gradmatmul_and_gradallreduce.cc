@@ -99,8 +99,15 @@ void InsertDepend(const FuncGraphManagerPtr &manager, const CNodePtr &comm_i1, c
   manager->SetEdge(matmul_i, 1, depend_node1);
 
   auto comm_i1_output = manager->node_users()[comm_i1].front().first;
-  auto matmul_i_output = manager->node_users()[matmul_i].front().first;
-  std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_i1, matmul_i_output};
+  std::vector<AnfNodePtr> depend2_inputs{NewValueNode(prim::kPrimDepend), comm_i1, matmul_i};
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto is_enable = ms_context->get_param<int>(MS_CTX_GRAD_COMM_OVERLAP);
+  if (is_enable == GradCommOverLapLevel::kOverlapAll) {
+    depend2_inputs.clear();
+    auto matmul_i_output = manager->node_users()[matmul_i].front().first;
+    depend2_inputs = {NewValueNode(prim::kPrimDepend), comm_i1, matmul_i_output};
+  }
   auto depend_node2 = comm_i1->func_graph()->NewCNode(depend2_inputs);
   MS_EXCEPTION_IF_NULL(depend_node2);
   depend_node2->set_abstract(comm_i1->abstract()->Clone());
@@ -303,8 +310,8 @@ void OverlapGradMatmulAndGradAllreduce(const FuncGraphPtr &graph) {
   }
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  auto is_enable = ms_context->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP);
-  if (!is_enable) {
+  auto is_enable = ms_context->get_param<int>(MS_CTX_GRAD_COMM_OVERLAP);
+  if (is_enable == GradCommOverLapLevel::kOverlapNone) {
     return;
   }
   auto manager = graph->manager();

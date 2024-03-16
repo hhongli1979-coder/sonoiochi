@@ -76,7 +76,8 @@ std::vector<CNodePtr> GetDwRelyNodes(const CNodePtr &dw_matmul) {
 }
 
 void InsertDwMatmulDepend(const FuncGraphPtr &backward_graph, const std::vector<CNodePtr> &dw_matmul_list) {
-  if (MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP)) {
+  auto is_enable = MsContext::GetInstance()->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP);
+  if (is_enable != GradCommOverLapLevel::kOverlapNone) {
     return;
   }
   auto manager = backward_graph->manager();
@@ -261,8 +262,8 @@ void OverlapGradComm(const FuncGraphPtr &graph) {
   if (soc_version != "ascend910" && soc_version != "ascend910b") {
     return;
   }
-  auto is_enable = ms_context->get_param<bool>(MS_CTX_GRAD_COMM_OVERLAP);
-  if (!is_enable) {
+  auto is_enable = ms_context->get_param<int>(MS_CTX_GRAD_COMM_OVERLAP);
+  if (is_enable == GradCommOverLapLevel::kOverlapNone) {
     return;
   }
 

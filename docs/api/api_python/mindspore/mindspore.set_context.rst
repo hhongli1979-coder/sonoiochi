@@ -217,7 +217,7 @@ mindspore.set_context
             当设置为None时，表示不启用。
 
             - **recompute_comm_overlap** (bool): 为 ``True`` 时表示开启反向重计算和通信掩盖。默认值： ``False`` 。
-            - **matmul_grad_comm_overlap** (bool): 为 ``True`` 时表示开启反向Matmul和通信掩盖。默认值： ``False`` 。
+            - **matmul_grad_comm_overlap** (int): 为 ``1`` 时表示开启反向Matmul和通信掩盖，为 ``2`` 时表示开启反向Matmul和通信掩盖，控制依赖添加在通信算子和Matmul的user节点之间，减轻内存压力，但可能有性能问题。默认值： ``0`` 。
             - **enable_task_opt** (bool): 为 ``True`` 时表示开启通信算子task数量优化。默认值： ``False`` 。
             - **interleaved_matmul_comm** (bool): 为 ``True`` 时表示开启Matmul-Comm的细粒度双副本优化。默认值： ``False`` 。
             - **interleaved_layernorm_comm** (bool): 为 ``True`` 时表示开启LayerNorm-Comm细粒度双副本优化。默认值： ``False`` 。

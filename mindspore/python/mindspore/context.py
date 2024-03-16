@@ -684,7 +684,7 @@ class _Context:
                              f"'parallel_speed_up_json_path' is correct.")
         try:
             valid_option = {"recompute_comm_overlap": (ms_ctx_param.recompute_comm_overlap, bool),
-                            "matmul_grad_comm_overlap": (ms_ctx_param.matmul_grad_comm_overlap, bool),
+                            "matmul_grad_comm_overlap": (ms_ctx_param.matmul_grad_comm_overlap, int),
                             "enable_task_opt": (ms_ctx_param.enable_task_opt, bool),
                             "enable_grad_comm_opt": (ms_ctx_param.enable_grad_comm_opt, bool),
                             "interleaved_matmul_comm": (ms_ctx_param.interleaved_matmul_comm, bool),
@@ -1411,8 +1411,10 @@ def set_context(**kwargs):
 
               - recompute_comm_overlap (bool): Enable overlap between recompute ops and communication ops if True.
                 Default: False.
-              - matmul_grad_comm_overlap (bool): Enable overlap between dw matmul and
-                tensor parallel communication ops if True. Default: False.
+              - matmul_grad_comm_overlap (int): Enable overlap between dw matmul and
+                tensor parallel communication ops if the value is 1 or 2. When the value is 2, the control edges
+                inserted between the communication operator and the Matmul user node to reduce memory pressure,
+                but may affect the performance. Default: 0.
               - enable_task_opt (bool): Enable the optimization of the number of tasks for each communication if True.
                 Default: False.
               - enable_grad_comm_opt (bool): Enable overlap between dx ops and data parallel communication ops if True.

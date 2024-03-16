@@ -44,6 +44,13 @@ enum DumpLevel : int {
   kFully,
 };
 
+enum GradCommOverLapLevel : int {
+  kOverlapNone = 0,     // Off overlap between dw matmul and tensor parallel communication ops
+  kOverlapPartial = 1,  // On overlap between dw matmul and tensor parallel communication ops
+  kOverlapAll = 2,      // the control edges inserted between the communication operator and the Matmul user node to
+                        // reduce memory pressure
+};
+
 enum JitSyntaxLevel : int {
   kStrict,      // JIT Fallback disabled.
   kCompatible,  // JIT Fallback partial enabled for Python basic type only, such as scalar, dict.
