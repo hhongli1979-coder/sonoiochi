@@ -26,32 +26,21 @@ namespace mindspore {
 namespace opt {
 namespace {
 bool NeedInsertIdentity(const BaseRef &n) {
-  MS_LOG(WARNING)<<"******************************************";
   if (utils::isa<AnfNodePtr>(n)) {
     AnfNodePtr in = utils::cast<AnfNodePtr>(n);
-    MS_LOG(WARNING)<<"****************************************** node:"<<in->DebugString();
     MS_EXCEPTION_IF_NULL(in);
     if (IsValueNode<Primitive>(in)) {
-  MS_LOG(WARNING)<<"******************************************";
       auto value_node = in->cast<ValueNodePtr>();
-  MS_LOG(WARNING)<<"******************************************";
       MS_EXCEPTION_IF_NULL(value_node);
-  MS_LOG(WARNING)<<"******************************************";
       auto value = value_node->value();
-  MS_LOG(WARNING)<<"******************************************";
       MS_EXCEPTION_IF_NULL(value);
-  MS_LOG(WARNING)<<"******************************************";
       auto prim_py = value->cast<PrimitivePtr>();
-  MS_LOG(WARNING)<<"******************************************";
       MS_EXCEPTION_IF_NULL(prim_py);
-  MS_LOG(WARNING)<<"******************************************";
       return prim_py->HasAttr(kAttrAclSpecialFormat) || prim_py->HasAttr(kAttrAclSpecialInputFormat) ||
              prim_py->HasAttr(kAttrAclInconsistentInputDtype);
     }
-  MS_LOG(WARNING)<<"******************************************";
     return false;
   }
-  MS_LOG(WARNING)<<"******************************************";
   return false;
 }
 
@@ -144,9 +133,6 @@ CNodePtr InsertIdentityForOutput(const FuncGraphPtr &func_graph, const CNodePtr 
 }  // namespace
 
 const BaseRef InsertIdentity::DefinePattern() const {
-  MS_LOG(WARNING)<<"******************************************";
-  MS_LOG(WARNING)<<"Define pattern";
-  MS_LOG(WARNING)<<"******************************************";
   VarPtr V = std::make_shared<CondVar>(NeedInsertIdentity);
   VarPtr Xs = std::make_shared<SeqVar>();
   return VectorRef({V, Xs});
@@ -155,56 +141,34 @@ const BaseRef InsertIdentity::DefinePattern() const {
 const AnfNodePtr InsertIdentity::Process(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
                                          const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(node);
-  MS_LOG(WARNING)<<"******************************************";
   if (!AnfUtils::IsRealCNodeKernel(node) || func_graph == nullptr) {
-  MS_LOG(WARNING)<<"******************************************";
     return nullptr;
   }
   CNodePtr cnode = node->cast<CNodePtr>();
   CNodePtr new_cnode = cnode;
   std::vector<size_t> trans_inputs;
   std::unordered_set<size_t> cast_inputs;
-  MS_LOG(WARNING)<<"******************************************";
   if (common::AnfAlgo::HasNodeAttr(kAttrAclSpecialInputFormat, cnode)) {
-  MS_LOG(WARNING)<<"******************************************";
     trans_inputs = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAclSpecialInputFormat);
-  MS_LOG(WARNING)<<"******************************************";
     common::AnfAlgo::EraseNodeAttr(kAttrAclSpecialInputFormat, node);
-  MS_LOG(WARNING)<<"******************************************";
   }
-  MS_LOG(WARNING)<<"******************************************";
   if (common::AnfAlgo::HasNodeAttr(kAttrAclInconsistentInputDtype, cnode)) {
-  MS_LOG(WARNING)<<"******************************************";
     auto inconsistent_inputs = common::AnfAlgo::GetNodeAttr<std::vector<size_t>>(node, kAttrAclInconsistentInputDtype);
-  MS_LOG(WARNING)<<"******************************************";
     std::for_each(inconsistent_inputs.begin(), inconsistent_inputs.end(),
                   [&cast_inputs](size_t index) { cast_inputs.insert(index); });
-  MS_LOG(WARNING)<<"******************************************";
     common::AnfAlgo::EraseNodeAttr(kAttrAclInconsistentInputDtype, node);
-  MS_LOG(WARNING)<<"******************************************";
   }
-  MS_LOG(WARNING)<<"******************************************";
   if (!trans_inputs.empty()) {
-  MS_LOG(WARNING)<<"******************************************";
     new_cnode = InsertTransIdentityForInput(func_graph, cnode, trans_inputs, &cast_inputs);
-  MS_LOG(WARNING)<<"******************************************";
   }
-  MS_LOG(WARNING)<<"******************************************";
   if (!cast_inputs.empty()) {
-  MS_LOG(WARNING)<<"******************************************";
     new_cnode = InsertCastIdentityForInput(func_graph, cnode, cast_inputs);
-  MS_LOG(WARNING)<<"******************************************";
   }
-  MS_LOG(WARNING)<<"******************************************";
 
   if (common::AnfAlgo::HasNodeAttr(kAttrAclSpecialFormat, cnode)) {
-  MS_LOG(WARNING)<<"******************************************";
     common::AnfAlgo::EraseNodeAttr(kAttrAclSpecialFormat, node);
-  MS_LOG(WARNING)<<"******************************************";
     new_cnode = InsertIdentityForOutput(func_graph, new_cnode);
-  MS_LOG(WARNING)<<"******************************************";
   }
-  MS_LOG(WARNING)<<"******************************************";
   return new_cnode;
 }
 }  // namespace opt

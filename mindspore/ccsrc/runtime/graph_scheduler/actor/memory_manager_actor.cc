@@ -290,8 +290,8 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
   std::vector<void *> keep_addrs;
   for (auto &output_address : somas_info->graph_output_device_addresses_) {
     MS_EXCEPTION_IF_NULL(output_address);
-    MS_LOG(DEBUG) << "Keep address:" << output_address << " ptr:" << output_address->GetPtr() << " size:"
-    <<output_address->GetSize() << " for actor:" << from_aid;
+    MS_LOG(DEBUG) << "Keep address:" << output_address << " ptr:" << output_address->GetPtr()
+                  << " size:" << output_address->GetSize() << " for actor:" << from_aid;
     (void)keep_addrs.emplace_back(output_address->GetMutablePtr());
   }
 
@@ -325,7 +325,6 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
 
   // Somas decrease the ref count.
   for (auto &output_address : somas_info->graph_output_device_addresses_) {
-    MS_LOG(WARNING)<<"Set from memory pool flag to device address:"<<output_address;
     output_address->set_from_mem_pool(true);
     FreeMemoryByRefCount(output_address, device_context, from_aid.Name());
   }

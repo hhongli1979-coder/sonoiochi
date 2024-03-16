@@ -37,12 +37,9 @@ FuncGraphPtr GraphOptimizer::Optimize(const FuncGraphPtr &func_graph, bool run_o
     for (size_t i = 0; i < pass_managers_.size(); ++i) {
       const PassManagerPtr &pm = pass_managers_[i];
       MS_EXCEPTION_IF_NULL(pm);
-      MS_LOG(WARNING)<<"*************************************";
       if (pm != nullptr && pm->Run(func_graph)) {
-      MS_LOG(WARNING)<<"*************************************";
         changed = true;
       }
-      MS_LOG(WARNING)<<"*************************************";
     }
     if (run_only_once_) {
       break;

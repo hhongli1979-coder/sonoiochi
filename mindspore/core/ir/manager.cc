@@ -427,7 +427,6 @@ void FuncGraphManager::Clear() noexcept {
 }
 
 void FuncGraphManager::KeepRoots(const std::vector<FuncGraphPtr> &func_graphs) {
-  MS_LOG(WARNING)<<"************************************************";
   MS_LOG(DEBUG) << "Start keep roots";
   bool root_exist = false;
   for (auto &item : func_graphs) {
@@ -470,22 +469,16 @@ void FuncGraphManager::KeepRoots(const std::vector<FuncGraphPtr> &func_graphs) {
       AddFuncGraph(item, true);
     }
   }
-  MS_LOG(WARNING)<<"************************************************";
 }
 
 void FuncGraphManager::RemoveRoots() {
-  MS_LOG(WARNING)<<"************************************************";
   MS_LOG(DEBUG) << "Start remove roots";
   roots_.clear();
   try {
     MaybeDropFuncGraphs(func_graphs_, true);
-  MS_LOG(WARNING)<<"************************************************";
   } catch (std::exception &e) {
-  MS_LOG(WARNING)<<"************************************************";
     MS_LOG(DEBUG) << e.what();
-  MS_LOG(WARNING)<<"************************************************";
   }
-  MS_LOG(WARNING)<<"************************************************";
 }
 
 void FuncGraphManager::AddIntoManaged(const FuncGraphPtr &fg) {
@@ -889,11 +882,9 @@ void FuncGraphManager::CommitChanges(std::vector<change::ChangePtr> &&changes) {
 
   // Process removed nodes.
   auto drop_func_graphs = MaybeDropNodes(counter.GetRemovedNodes());
-  MS_LOG(WARNING)<<"************************************************";
   if (!drop_func_graphs.empty()) {
     MaybeDropFuncGraphs(drop_func_graphs);
   }
-  MS_LOG(WARNING)<<"************************************************";
 }
 
 void FuncGraphManager::EraseOneGraph(const FuncGraphPtr &fg) {

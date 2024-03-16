@@ -64,32 +64,20 @@ void PatternProcessPass::Build() {
 }
 
 AnfNodePtr PatternProcessPass::Run(const FuncGraphPtr &func_graph, const AnfNodePtr &node) {
-      MS_LOG(WARNING)<<"*************************************";
   if (pattern_ == nullptr) {
-      MS_LOG(WARNING)<<"*************************************";
     Build();
-      MS_LOG(WARNING)<<"*************************************";
   }
-      MS_LOG(WARNING)<<"*************************************";
 
   auto primitive = GetCNodePrimitive(pattern_);
-      MS_LOG(WARNING)<<"*************************************";
   if (IsPrimitiveCNode(node, primitive)) {
-      MS_LOG(WARNING)<<"*************************************";
     MS_EXCEPTION_IF_NULL(primitive_vars_);
     MS_EXCEPTION_IF_NULL(equiv_);
-      MS_LOG(WARNING)<<"*************************************";
     equiv_->clear();
-      MS_LOG(WARNING)<<"*************************************";
     EquivPtr equiv = pattern_engine_.Match(pattern_, node, *primitive_vars_, equiv_);
-      MS_LOG(WARNING)<<"*************************************";
     if (equiv != nullptr && !equiv->empty()) {
-      MS_LOG(WARNING)<<"*************************************";
       return Process(func_graph, node, equiv);
     }
-      MS_LOG(WARNING)<<"*************************************";
   }
-      MS_LOG(WARNING)<<"*************************************";
   return nullptr;
 }
 

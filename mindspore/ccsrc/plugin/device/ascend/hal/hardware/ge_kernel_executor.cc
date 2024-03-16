@@ -368,7 +368,7 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
       if (branch_input.find(input) != branch_input.end() || monad_inputs.find(input) != monad_inputs.end()) {
         continue;
       }
-      if(HasAbstractMonad(input)) {
+      if (HasAbstractMonad(input)) {
         monad_inputs.emplace(input);
         continue;
       }
@@ -379,13 +379,13 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
       if (branch_input.find(input) != branch_input.end() || monad_inputs.find(input) != monad_inputs.end()) {
         continue;
       }
-      if(HasAbstractMonad(input)) {
+      if (HasAbstractMonad(input)) {
         monad_inputs.emplace(input);
         continue;
       }
       branch_input[input] = now_input_cnt++;
     }
-    for(const auto &monad_input : monad_inputs) {
+    for (const auto &monad_input : monad_inputs) {
       branch_input[monad_input] = now_input_cnt++;
     }
 

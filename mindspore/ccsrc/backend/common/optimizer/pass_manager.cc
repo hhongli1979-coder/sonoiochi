@@ -33,9 +33,7 @@ void PassManager::AddPass(const PassPtr &pass) {
 
 bool PassManager::RunPass(const FuncGraphPtr &func_graph, size_t pass_id, const PassPtr &pass) const {
   auto start_time = std::chrono::steady_clock::now();
-      MS_LOG(WARNING)<<"*************************************";
   bool changed = pass->Run(func_graph);
-      MS_LOG(WARNING)<<"*************************************";
   constexpr auto kMicroSendUnit = 1000000;
   auto end_time = std::chrono::steady_clock::now();
   std::chrono::duration<double, std::ratio<1, kMicroSendUnit>> cost = end_time - start_time;
@@ -70,15 +68,10 @@ bool PassManager::Run(const FuncGraphPtr &func_graph, const std::vector<PassPtr>
   size_t num = 0;
   for (const auto &pass : passes) {
     if (pass != nullptr) {
-      MS_LOG(WARNING)<<"*************************************";
       pass->SetCacheManager(cache_manager_);
-      MS_LOG(WARNING)<<"*************************************";
       changed = RunPass(func_graph, num, pass) || changed;
-      MS_LOG(WARNING)<<"*************************************";
 #ifdef ENABLE_DUMP_IR
-      MS_LOG(WARNING)<<"*************************************";
       DumpPassIR(func_graph, GetPassFullname(num, pass));
-      MS_LOG(WARNING)<<"*************************************";
 #endif
       num++;
     }
