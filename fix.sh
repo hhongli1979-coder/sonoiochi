@@ -25,8 +25,8 @@ function test() {
     if [ $OP == "add" ]; then
         pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3 or level4" operations_1/test_f_extend_add.py
     elif [ $OP == "sub" ]; then
-        pytest $PYTEST_ARGS operations/test_extend_sub.py::test_f_sub_float16_3d_4x8x5_random_broadcast
-#         pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3 or level4" operations/test_extend_sub.py
+#         pytest $PYTEST_ARGS operations/test_extend_sub.py::test_f_sub_float16_3d_4x8x5_random_broadcast
+        pytest $PYTEST_ARGS -m "level0 or level1 or level2 or level3 or level4" operations/test_extend_sub.py
     fi
 }
 
@@ -66,8 +66,8 @@ function test_in_ascend() {
     set_env_ascend
     set_env_pynative
     test
-#     set_env_keybykey
-#     test
+    set_env_keybykey
+    test
 }
 
 function test_in_ge() {
@@ -86,17 +86,17 @@ function test_in_ascend_dynamic() {
 
 export GLOG_v=3
 
-# export OP=add
-# test_in_ascend
+export OP=add
+test_in_ascend
 export OP=sub
 test_in_ascend
 
-# export OP=add
-# test_in_ge
-# export OP=sub
-# test_in_ge
-#
-# export OP=add
-# test_in_ascend_dynamic
-# export OP=sub
-# test_in_ascend_dynamic
+export OP=add
+test_in_ge
+export OP=sub
+test_in_ge
+
+export OP=add
+test_in_ascend_dynamic
+export OP=sub
+test_in_ascend_dynamic
