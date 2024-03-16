@@ -910,6 +910,10 @@ if(MSLITE_ENABLE_CLOUD_FUSION_INFERENCE OR MSLITE_ENABLE_CLOUD_INFERENCE)
     endif()
 endif()
 
+if(NOT MSLITE_DEPS_PYBIND11)
+    add_compile_definitions(MSLITE_DISABLE_PYBIND11)
+endif()
+
 # In core/CMakelists, core link mindspore::crypto, and crypto need the OPENSSL lib,
 # So before enter into core/CMakelists, you need to set MSLITE_DEPS_OPENSSL on to contain the OPENSSL lib,
 # Such as when MSLITE_ENABLE_CONVERTER is on or MSLITE_ENABLE_KERNEL_EXECUTOR is on.

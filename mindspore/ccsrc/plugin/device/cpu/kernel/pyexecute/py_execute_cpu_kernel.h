@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,16 +21,22 @@
 #include <memory>
 #include <string>
 #include <vector>
+#ifndef MSLITE_DISABLE_PYBIND11
 #include <Python.h>
 #include "pybind11/pybind11.h"
 #include "pybind11/numpy.h"
+#endif
 #include "plugin/device/cpu/kernel/cpu_kernel.h"
 
+#ifndef MSLITE_DISABLE_PYBIND11
 namespace py = pybind11;
+#endif
 namespace mindspore {
 namespace kernel {
 struct PyExecuteOutputUserData {
+#ifndef MSLITE_DISABLE_PYBIND11
   py::object obj;
+#endif
   constexpr static char key[] = "PyExecuteOutputUserData";
 };
 using PyExecuteOutputUserDataPtr = std::shared_ptr<PyExecuteOutputUserData>;

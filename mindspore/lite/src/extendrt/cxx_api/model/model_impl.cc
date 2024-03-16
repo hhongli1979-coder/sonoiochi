@@ -133,6 +133,7 @@ std::unordered_map<std::string, mindspore::Format> kStr2FormatMap{{"DEFAULT_FORM
                                                                   {"NDHWC", mindspore::Format::NDHWC},
                                                                   {"NC8HW8", mindspore::Format::NC8HW8}};
 
+#ifndef MSLITE_DISABLE_PYBIND11
 Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
   MS_ASSERT(func_graph != nullptr);
   auto node_list = TopoSort(func_graph->get_return());
@@ -144,7 +145,6 @@ Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
     auto cnode = node->cast<CNodePtr>();
     MS_ASSERT(cnode != nullptr);
 
-#ifndef MSLITE_DISABLE_PYBIND11
     // judge if primitive is PrimitivePy
     auto primpy_ptr = GetValueNode<PrimitivePtr>(cnode->input(0));
     MS_EXCEPTION_IF_NULL(primpy_ptr);
@@ -185,10 +185,10 @@ Status PrimitivePyToC(const FuncGraphPtr &func_graph) {
     auto new_value_node = NewValueNode(new_prim);
     new_value_node->set_abstract(new_prim->ToAbstract());
     cnode->set_input(0, new_value_node);
-#endif
   }
   return kSuccess;
 }
+#endif
 }  // namespace
 
 void ModelImpl::SetMsContext() {
@@ -452,12 +452,15 @@ Status ModelImpl::Build(const FuncGraphPtr &func_graph, const std::shared_ptr<Co
     MS_LOG(ERROR) << "Input func graph is nullptr";
     return kLiteError;
   }
+  Status ret;
+#ifndef MSLITE_DISABLE_PYBIND11
   // transfer primitivePy to primitiveC
-  auto ret = PrimitivePyToC(func_graph);
+  ret = PrimitivePyToC(func_graph);
   if (ret != kSuccess) {
     MS_LOG(ERROR) << "transfer primitivePy to primitiveCfailed.";
     return ret;
   }
+#endif
   // convert and optimize func graph to infer
   ret = ConvertGraphOnline(func_graph, model_context);
   if (ret != kSuccess) {

@@ -26,9 +26,7 @@
 #include "utils/ms_utils.h"
 #include "include/backend/optimizer/optimizer.h"
 #include "include/backend/optimizer/helper.h"
-#ifndef MSLITE_DISABLE_PYBIND11
 #include "runtime/pynative/op_compiler.h"
-#endif
 #include "kernel/framework_utils.h"
 
 namespace mindspore::opt::dynamic_shape {

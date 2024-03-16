@@ -7,9 +7,6 @@ file(GLOB QUANTIZER
         ${CMAKE_CURRENT_SOURCE_DIR}/quant_helper/*
         ${CMAKE_CURRENT_SOURCE_DIR}/*.cc
         )
-if(NOT MSLITE_DEPS_EIGEN)
-    list(REMOVE_ITEM QUANTIZER "${CMAKE_CURRENT_SOURCE_DIR}/gptq.cc" "${CMAKE_CURRENT_SOURCE_DIR}/gptq_quantizer.cc")
-endif()
 set_property(SOURCE ${QUANTIZER} PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_LITE)
 add_library(quantizer_mid OBJECT ${QUANTIZER})
 

@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -36,6 +36,19 @@
 
 namespace mindspore {
 namespace kernel {
+#ifdef MSLITE_DISABLE_PYBIND11
+bool PyExecuteCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
+                                 const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "Unsupported feature when disable pybind11.";
+  return false;
+}
+
+bool PyExecuteCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &,
+                                   const std::vector<KernelTensor *> &outputs) {
+  MS_LOG(ERROR) << "Unsupported feature when disable pybind11.";
+  return false;
+}
+#else
 bool PyExecuteCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
                                  const std::vector<KernelTensor *> &outputs) {
   MS_EXCEPTION_IF_NULL(primitive_);
@@ -129,7 +142,7 @@ bool PyExecuteCpuKernelMod::Launch(const std::vector<KernelTensor *> &inputs, co
   }
   return true;
 }
-
+#endif
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, PyExecute, PyExecuteCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
