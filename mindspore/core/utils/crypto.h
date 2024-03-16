@@ -20,6 +20,7 @@
 #include <string>
 #include <memory>
 #include "mindapi/base/macros.h"
+#include "utils/log_adapter.h"
 
 typedef unsigned char Byte;
 namespace mindspore {
