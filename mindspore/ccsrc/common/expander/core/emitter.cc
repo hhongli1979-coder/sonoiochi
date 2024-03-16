@@ -543,7 +543,6 @@ std::tuple<NodePtr, NodePtr> Emitter::UnifyDtype2(const NodePtr &lhs, const Node
   if (!it1 || !it2 || it1 == it2) {
     return {lhs, rhs};
   }
-  MS_LOG(ERROR) << "UnifyDtype2: " << lhs->dtype()->ToString() << " vs " << rhs->dtype()->ToString();
   if (it1 < it2) {
     return {this->Cast(lhs, rhs->dtype()), rhs};
   }

@@ -525,7 +525,6 @@ REG_BPROP_BUILDER("AddExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
 if (y->need_compute_grad_out()) {
     dy = dout;
     auto alpha_opt = GetAlpha(alpha);
-
     if (!alpha_opt.has_value()) {
         auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
@@ -560,7 +559,6 @@ REG_BPROP_BUILDER("SubExt").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   if (y->need_compute_grad_out()) {
     dy = ib->Emit(kNegOpName, {dout});
     auto alpha_opt = GetAlpha(alpha);
-
     if (!alpha_opt.has_value()) {
         auto alpha_tensor = ib->ScalarToTensor(alpha, ib->GetDtype(x));
         dy = ib->Mul(dy, alpha_tensor);
