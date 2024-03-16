@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include <unordered_set>
+#include <Eigen/Core>
 
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
