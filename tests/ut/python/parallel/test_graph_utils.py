@@ -20,7 +20,7 @@ from mindspore import Symbol
 from mindspore.ops import operations as P
 from mindspore.ops import functional as F
 from mindspore.nn.wrap.cell_wrapper import _VirtualDatasetCell
-from mindspore import context, Tensor
+from mindspore import context, Tensor, Parameter
 from mindspore.context import ParallelMode
 from parallel.utils.utils import compile_net, ParallelValidator
 
@@ -334,7 +334,63 @@ def test_two_dynamic_dims_used_by_two():
     d1 = Symbol(divisor=2)
     input_ids = Tensor(shape=[d0, d1, 2, 2], dtype=mstype.float16)
     model.set_inputs(input_ids)
-    _ = compile_net(model, input_ids)
+    phase = compile_net(model, input_ids)
+    validator = ParallelValidator(model, phase)
+    assert validator.check_node_inputs_has('TupleGetItem-0', ['MakeTuple-0', 0])
+    assert validator.check_node_inputs_has('Shape-0', ['TupleGetItem-0'])
+    assert validator.check_node_inputs_has('tuple_getitem_for_value_12-0', ['Shape-0', 0])
+    assert validator.check_node_inputs_has('ScalarDiv-0', ['tuple_getitem_for_value_12-0', 4])
+    assert validator.check_node_inputs_has('ScalarCast-0', ['ScalarDiv-0', 35])
+    assert validator.check_node_inputs_has('tuple_getitem_for_value_10-0', ['Shape-0', 1])
+    assert validator.check_node_inputs_has('MakeTuple-1', ['ScalarCast-0', 'tuple_getitem_for_value_10-0', 2, 2])
+    assert validator.check_node_inputs_has('StridedSlice-0', ['TupleGetItem-0', 'MakeTuple-1'])
+    assert validator.check_node_inputs_has('ScalarDiv-1', ['tuple_getitem_for_value_12-0', 4])
+    assert validator.check_node_inputs_has('ScalarCast-1', ['ScalarDiv-1', 35])
+    assert validator.check_node_inputs_has('ScalarDiv-2', ['tuple_getitem_for_value_10-0', 2])
+    assert validator.check_node_inputs_has('ScalarCast-2', ['ScalarDiv-2', 35])
+    assert validator.check_node_inputs_has('MakeTuple-2', ['ScalarCast-1', 'ScalarCast-2', 2, 2])
+    assert validator.check_node_inputs_has('StridedSlice-1', ['StridedSlice-0', 'MakeTuple-2'])
+    assert validator.check_node_inputs_has('Add-0', ['StridedSlice-1', '_GetTensorSlice-0'])
+    assert validator.check_node_inputs_has('Shape-1', ['Add-0'])
+    assert validator.check_node_inputs_has('tuple_getitem_for_value_12-1', ['Shape-1', 0])
+    assert validator.check_node_inputs_has('tuple_getitem_for_value_10-1', ['Shape-1', 1])
+    assert validator.check_node_inputs_has(
+        'MakeTuple-3', [1, 'tuple_getitem_for_value_12-1', 'tuple_getitem_for_value_10-1', 2, 2]
+    )
+    assert validator.check_node_inputs_has('Reshape-0', ['Add-0', 'MakeTuple-3'])
+    assert validator.check_node_inputs_has('AllGather-0', ['Reshape-0'])
+    assert validator.check_node_inputs_has('Split-0', ['AllGather-0', 0, 2])
+    assert validator.check_node_inputs_has('TupleGetItem-1', ['Split-0', 0])
+    assert validator.check_node_inputs_has('TupleGetItem-2', ['Split-0', 1])
+    assert validator.check_node_inputs_has('MakeTuple-4', ['TupleGetItem-1', 'TupleGetItem-2'])
+    assert validator.check_node_inputs_has('Concat-0', ['MakeTuple-4', 2])
+    assert validator.check_node_inputs_has('ScalarMul-0', ['tuple_getitem_for_value_10-1', 2])
+    assert validator.check_node_inputs_has('ScalarCast-3', ['ScalarMul-0', 35])
+    assert validator.check_node_inputs_has('MakeTuple-5', [1, 'tuple_getitem_for_value_12-1', 'ScalarCast-3', 2, 1])
+    assert validator.check_node_inputs_has('StridedSlice-2', ['Concat-0', 'MakeTuple-5'])
+    assert validator.check_node_inputs_has('AllGather-1', ['StridedSlice-2'])
+    assert validator.check_node_inputs_has('Split-1', ['AllGather-1', 0, 2])
+    assert validator.check_node_inputs_has('TupleGetItem-3', ['Split-1', 0])
+    assert validator.check_node_inputs_has('TupleGetItem-4', ['Split-1', 1])
+    assert validator.check_node_inputs_has('MakeTuple-6', ['TupleGetItem-3', 'TupleGetItem-4'])
+    assert validator.check_node_inputs_has('Concat-1', ['MakeTuple-6', 1])
+    assert validator.check_node_inputs_has('ScalarMul-1', ['tuple_getitem_for_value_12-1', 2])
+    assert validator.check_node_inputs_has('ScalarCast-4', ['ScalarMul-1', 35])
+    assert validator.check_node_inputs_has('ScalarMul-2', ['tuple_getitem_for_value_10-1', 2])
+    assert validator.check_node_inputs_has('ScalarCast-5', ['ScalarMul-2', 35])
+    assert validator.check_node_inputs_has('MakeTuple-7', [1, 'ScalarCast-4', 'ScalarCast-5', 1, 1])
+    assert validator.check_node_inputs_has('StridedSlice-3', ['Concat-1', 'MakeTuple-7'])
+    assert validator.check_node_inputs_fuzzy_match('Reshape-1', ['StridedSlice-3', '(-1, 1, 1)'])
+    assert validator.check_node_inputs_has('ReLU-0', ['Reshape-1'])
+    assert validator.check_node_inputs_has('AllGather-2', ['ReLU-0'])
+    assert validator.check_node_inputs_has('Split-2', ['AllGather-2', 0, 2])
+    assert validator.check_node_inputs_has('TupleGetItem-5', ['Split-2', 0])
+    assert validator.check_node_inputs_has('TupleGetItem-6', ['Split-2', 1])
+    assert validator.check_node_inputs_has('MakeTuple-8', ['TupleGetItem-5', 'TupleGetItem-6'])
+    assert validator.check_node_inputs_has('Concat-2', ['MakeTuple-8', 2])
+    assert validator.check_node_inputs_fuzzy_match('Reshape-2', ['Concat-2', '(-1, 2)'])
+    assert validator.check_node_inputs_has('MatMul-0', ['Reshape-2', '_GetTensorSlice-1'])
+    assert validator.check_node_inputs_has('AllReduce-0', ['MatMul-0'])
 
 
 def test_two_dynamic_dims_used_by_two_static():
@@ -586,4 +642,59 @@ def test_reshape_shape_overflow():
     d1 = Symbol(divisor=4)
     input_ids = Tensor(shape=[2, d1, 4096], dtype=mstype.float16)
     model.set_inputs(input_ids)
-    _ = compile_net(model, input_ids)
+    phase = compile_net(model, input_ids)
+    validator = ParallelValidator(model, phase)
+    assert validator.check_node_inputs_fuzzy_match('Reshape-0', ["", "-1, 4096"])
+
+
+def test_semi_auto_parallel_argmaxwithvalue_keepdims_true_strategy():
+    """
+    Feature: Test redistribution input is indirect association to VirtualDataset.
+    Description: Test redistribution input is indirect association to VirtualDataset.
+    Expectation: Compile success and assertion passed.
+    """
+
+    class ParallelArgMaxWithValueNet(nn.Cell):
+        def __init__(self, mul_size, mul2_size, keep_dims=False, axis=-1,
+                     strategy=None, strategy2=None):
+            super(ParallelArgMaxWithValueNet, self).__init__()
+            mul_np = np.full(mul_size, 0.5, dtype=np.float32)
+            mul2_np = np.full(mul2_size, 0.5, dtype=np.float32)
+            self.mul_weight = Parameter(Tensor(mul_np), name="mul_weight")
+            self.mul2_weight = Parameter(Tensor(mul2_np), name="mul2_weight")
+            self.mul = P.Mul()
+            self.mul2 = P.Mul()
+            self.arg_max_with_value = P.ArgMaxWithValue(keep_dims=keep_dims, axis=axis)
+            if strategy is not None and strategy2 is not None:
+                self.arg_max_with_value.shard(strategy)
+                self.mul.shard(strategy2)
+                if keep_dims:
+                    self.mul2.shard(((1, 1), (1, 1)))
+                else:
+                    self.mul2.shard(((1,), (1,)))
+
+        def construct(self, inputs):
+            x = self.mul(inputs, self.mul_weight)  # (), (128, 96), shard: (4, 1), (4, 1)
+            x = self.arg_max_with_value(x)[1]  # shard: (4, 1)
+            x = self.mul2(x, self.mul2_weight)  # (), (128, 1)
+            return x
+
+    context.set_context(save_graphs=True,
+                        save_graphs_path="./test_semi_auto_parallel_argmaxwithvalue_keepdims_true_strategy")
+
+    dataset_shard = (1, 1)
+    context.set_auto_parallel_context(parallel_mode=ParallelMode.SEMI_AUTO_PARALLEL,
+                                      global_rank=0, device_num=8,
+                                      dataset_strategy=(dataset_shard,))
+    model = ParallelArgMaxWithValueNet(mul_size=(128, 96), mul2_size=(128, 1), keep_dims=True,
+                                       strategy=((4, 1),), strategy2=((4, 1), (4, 1))).to_float(mstype.float16)
+    model = _VirtualDatasetCell(model)
+    model._virtual_dataset.add_prim_attr("repeat_dim_direct", "right")
+    d0 = Symbol(divisor=4)
+    x = Tensor(shape=[d0, None], dtype=mstype.float32)
+    model.set_inputs(x)
+    phase = compile_net(model, x)
+    validator = ParallelValidator(model, phase)
+    assert validator.check_node_inputs_fuzzy_match('Reshape-0', ['TupleGetItem-1', '32'])
+    assert validator.check_node_inputs_has('AllGather-0', ['Reshape-0'])
+    assert validator.check_node_inputs_fuzzy_match('Reshape-1', ['AllGather-0', '(128, 1)'])
