@@ -3,8 +3,16 @@ non_zero:
     args:
         input:
             dtype: tensor
+        as_tuple:
+            dtype: bool
+            default: False
     returns:
         output:
             dtype: tensor
     function:
         name: nonzero
+    dispatch:
+        enable: True
+        Ascend: NonZeroAscend
+        CPU: NonZeroCPU
+        GPU: NonZeroGPU
