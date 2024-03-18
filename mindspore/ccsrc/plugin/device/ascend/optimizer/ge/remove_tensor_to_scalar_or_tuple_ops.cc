@@ -65,7 +65,7 @@ const AnfNodePtr RemoveTensorToScalarOrTupleOps::Process(const FuncGraphPtr &gra
   MS_EXCEPTION_IF_NULL(tensor_converter);
   auto x = tensor_converter->input(kIndex1);
   MS_EXCEPTION_IF_NULL(x);
-  auto node_users = manager->node_users();
+  const auto &node_users = manager->node_users();
   if (node_users.find(tensor_converter) == node_users.end()) {
     return nullptr;
   }
