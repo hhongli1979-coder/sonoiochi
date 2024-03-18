@@ -17,7 +17,7 @@ argmax_ext:
             ValueError: If `dim` is out of range.
 
         Supported Platforms:
-            ``Ascend`` ``GPU`` ``CPU``
+            ``Ascend``
 
         Examples:
             >>> import numpy as np
