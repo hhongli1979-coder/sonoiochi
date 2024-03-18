@@ -412,7 +412,10 @@ AnfNodePtr LessBatchNormalization::operator()(const OptimizerPtr &optimizer, con
   const auto &fg = node->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
   if (!fg->has_attr(kLessBatchNormalizationPassName)) {
-    return nullptr;
+    MS_LOG(ERROR) << "func graph no have less bn pass name";
+    if (common::GetEnv("LESS_BN").empty()) {
+      return nullptr;
+    }
   }
   match_pattern_ = 0;
   while (match_pattern_ < kNeedMatchPattern.size()) {
@@ -437,6 +440,7 @@ AnfNodePtr LessBatchNormalization::operator()(const OptimizerPtr &optimizer, con
   }
 
   if (!is_match_ || remove_node_list_.empty()) {
+    MS_LOG(ERROR) << "is match: " << is_match_ << ", remove node list: " << remove_node_list_.size();
     return nullptr;
   }
 
