@@ -31,9 +31,9 @@ BaseShapePtr ScatterAddExtFuncImpl::InferShape(const PrimitivePtr &primitive,
     return input_shape->cast<abstract::ShapePtr>();
   }
 
-  auto input_shape_vec = input_shape->GetShapeVector();
-  auto index_shape_vec = index_shape->GetShapeVector();
-  auto src_shape_vec = src_shape->GetShapeVector();
+  const auto &input_shape_vec = input_shape->GetShapeVector();
+  const auto &index_shape_vec = index_shape->GetShapeVector();
+  const auto &src_shape_vec = src_shape->GetShapeVector();
   if (input_shape_vec.size() < 1 || index_shape_vec.size() < 1 || src_shape_vec.size() < 1) {
     MS_EXCEPTION(ValueError) << "For " << prim_name << ", dimension size of 'input', 'index' and "
                              << "'src' must be greater than or equal to 1. But got input_shape: " << input_shape_vec
@@ -56,13 +56,15 @@ BaseShapePtr ScatterAddExtFuncImpl::InferShape(const PrimitivePtr &primitive,
 
 TypePtr ScatterAddExtFuncImpl::InferType(const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) const {
-  auto input_type = input_args[kIndex0]->GetType();
-  auto src_type = input_args[kIndex3]->GetType();
-  std::map<std::string, TypePtr> types;
-  (void)types.emplace("input", input_type);
-  (void)types.emplace("src", src_type);
-  (void)CheckAndConvertUtils::CheckTypeSame(types, primitive->name());
-  return input_args[kIndex0]->GetType()->Clone();
+  auto prim_name = primitive->name();
+  auto input_type = input_args[kIndex0]->GetType()->type_id();
+  auto src_type = input_args[kIndex3]->GetType()->type_id();
+  if (input_type != src_type) {
+    MS_EXCEPTION(TypeError) << "For " << prim_name << ", "
+                            << "'input' and 'src' must have the same type, but got 'input' type: " << input_type
+                            << ", 'src' type: " << src_type << ".";
+  }
+  return input_args[kIndex0]->GetType();
 }
 }  // namespace ops
 }  // namespace mindspore

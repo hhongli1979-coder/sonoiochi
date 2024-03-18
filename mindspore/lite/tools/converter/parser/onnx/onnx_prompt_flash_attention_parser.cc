@@ -19,7 +19,7 @@
 #include <string>
 #include <vector>
 #include "ops/custom.h"
-#include "ops/prompt_flash_attention.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 #include "nnacl/op_base.h"
 
 namespace mindspore {

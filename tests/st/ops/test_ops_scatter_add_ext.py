@@ -98,7 +98,7 @@ def test_scatter_add_ext_normal(mode):
 def test_scatter_add_ext_vmap(mode):
     """
     Feature: test vmap function.
-    Descfop vmap.
+    Description: test scatter_add_ext op vmap.
     Expectation: expect correct result.
     """
     if mode == ms.GRAPH_MODE:
