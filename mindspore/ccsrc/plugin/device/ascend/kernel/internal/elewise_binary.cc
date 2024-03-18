@@ -17,7 +17,7 @@
 
 #include <memory>
 #include "plugin/device/ascend/kernel/internal/internal_kernel_utils.h"
-#include "include/param/add_param.h"
+#include "param/add_param.h"
 
 namespace mindspore {
 namespace kernel {
