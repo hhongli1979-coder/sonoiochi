@@ -691,7 +691,8 @@ Tensor::Tensor(const Tensor &tensor)
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      address_future_(tensor.address_future_),
+      abstract_(tensor.abstract_) {
   user_data_ = tensor.user_data_;
   set_device_info(tensor.device_info());
 }
@@ -984,6 +985,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;
     device_event_ = tensor.device_event_;
+    abstract_.reset();
   }
   return *this;
 }
