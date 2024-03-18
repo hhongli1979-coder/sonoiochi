@@ -274,7 +274,7 @@ void MatchingAccordingToPrime(const Shape &shape_vec, const AssembledDynamicDims
         continue;
       }
     }
-    MS_LOG(ERROR) << "Cannot find " << dim << " in shape param.";
+    MS_LOG(DEBUG) << "Cannot find " << dim << " in shape param.";
     AnfNodePtr val = CreatInt64Imm(dim);
     (void)shape_input->emplace_back(val);
   }
@@ -305,7 +305,7 @@ void MatchingAccordingToFullShape(const Shape &shape_vec, const AssembledDynamic
         continue;
       }
     }
-    MS_LOG(ERROR) << "Cannot find " << dim << " in shape param.";
+    MS_LOG(DEBUG) << "Cannot find " << dim << " in shape param.";
     AnfNodePtr val = CreatInt64Imm(dim);
     (void)shape_input->emplace_back(val);
   }
@@ -403,7 +403,7 @@ Status ConvertParamsToInputs(const Operator &op, const TensorRedistributionPtr &
       return FAILED;
     }
   } else {
-    MS_LOG(WARNING) << op.first << " is not supported.";
+    MS_LOG(DEBUG) << op.first << " is not supported.";
     return FAILED;
   }
   return SUCCESS;
