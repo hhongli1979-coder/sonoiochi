@@ -334,7 +334,7 @@ FuncGraphPtr LLMEngineImpl::LoadMindIR(const std::string &model_path) {
   MindIRLoader mindir_loader(true, nullptr, 0, kDecModeAesGcm, false);
   auto func_graph = mindir_loader.LoadMindIR(buffer.Data(), buffer.DataSize(), weight_path);
   if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << weight_path;
+    MS_LOG(ERROR) << "Failed to load MindIR model, please check the validity of the model: " << model_path;
     return nullptr;
   }
   return func_graph;
