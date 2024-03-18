@@ -18,11 +18,10 @@ If this pr is not only bugfix/task/feature and also a refactor, you can append `
 
 
 **Which issue(s) this PR fixes**:
+**Which issue(s) this PR fixes**:
 <!-- 
-*Automatically closes linked issue when PR is merged.
-Usage: `Fixes #<issue number>`, or `Fixes (paste link of issue)`.
+Please add `#<issue number>` or issue link below.
 -->
-Fixes #
 
 
 **Code review checklist [【代码检视checklist说明】](https://gitee.com/mindspore/community/blob/master/security/code_review_checklist_mechanism.md)**:
