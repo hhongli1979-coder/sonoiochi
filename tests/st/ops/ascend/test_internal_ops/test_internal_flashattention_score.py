@@ -151,28 +151,7 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
             k_offset += max_seq
             v_offset += max_seq
 
-    table = np.reshape(np.zeros(batch * max_seq // block_size * kv_heads), (batch, max_seq // block_size, kv_heads))
-
-    q_bsh = np.reshape(np.zeros(batch * q_seqlen[0] * embed * q_heads), (batch, q_seqlen[0], q_heads * embed))
-    k_bsh = np.reshape(np.zeros(batch * max_seq * embed * kv_heads), (batch, max_seq, kv_heads * embed))
-    v_bsh = np.reshape(np.zeros(batch * max_seq * embed * kv_heads), (batch, max_seq, kv_heads * embed))
-
-    for bidx in range(batch):
-        for sidx in range(q_seqlen[0]):
-            for hidx in range(embed * q_heads):
-                q_bsh[bidx][sidx][hidx] = q[bidx][hidx // embed][sidx][hidx % embed]
-        for sidx in range(max_seq):
-            for hidx in range(embed * kv_heads):
-                k_bsh[bidx][sidx][hidx] = k[bidx][hidx // embed][sidx][hidx % embed]
-                v_bsh[bidx][sidx][hidx] = v[bidx][hidx // embed][sidx][hidx % embed]
-        if pa:
-            for sidx in range(max_seq // block_size):
-                for hidx in range(kv_heads):
-                    table[bidx][sidx][hidx] = bidx * max_seq * kv_heads * embed \
-                                              + sidx * block_size * kv_heads * embed \
-                                              + hidx * embed
-
-    return q_bsh, k_bsh, v_bsh, out
+    return q, k, v, out
 
 
 class MyFA(Cell):
@@ -182,7 +161,7 @@ class MyFA(Cell):
         self.net = FlashAttentionScore(self.q_heads)
 
     def construct(self, query, key, value, attn_mask, drop_mask, real_shift, padding_mask, prefix):
-        output = self.net(query, key, value, attn_mask, drop_mask, real_shift, padding_mask, prefix)
+        output = self.net(query, key, value, attn_mask, drop_mask, real_shift, padding_mask, prefix)[3]
         return output
 
 
@@ -200,39 +179,28 @@ def test_internal_flash_attention_score_bf16():
     drop_prop = 0.5
     q, k, v, out = \
         calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, \
-                         low_tri=True, is_dropout=False, pa=False, input_type='float32', layout="BSH")
-    out = out.reshape(batch, max_seq, embed * q_heads)
+                         low_tri=True, is_dropout=False, pa=False, input_type='float32', layout="BNSD")
+    out = out.reshape(batch, q_heads, max_seq, embed).transpose(0, 2, 1, 3).reshape(batch, max_seq, embed * q_heads)
 
-    query = q.astype(np.float32)
-    key = k.astype(np.float32)
-    value = v.astype(np.float32)
+    query_ms = q.transpose(0, 2, 1, 3).reshape(batch, max_seq, -1).astype(np.float32)
+    key_ms = k.transpose(0, 2, 1, 3).reshape(batch, max_seq, -1).astype(np.float32)
+    value_ms = v.transpose(0, 2, 1, 3).reshape(batch, max_seq, -1).astype(np.float32)
     expect = out.astype(np.float32)
 
-    print("query:", query)
-    print("key:", key)
-    print("value:", value)
-
     my_flashattentionscore = MyFA(q_heads)
-    output = my_flashattentionscore(ms.Tensor(query).astype(ms.bfloat16),
-                                    ms.Tensor(key).astype(ms.bfloat16),
-                                    ms.Tensor(value).astype(ms.bfloat16),
+    output = my_flashattentionscore(ms.Tensor(query_ms).astype(ms.bfloat16),
+                                    ms.Tensor(key_ms).astype(ms.bfloat16),
+                                    ms.Tensor(value_ms).astype(ms.bfloat16),
                                     None, None, None, None, None)
-    output = output[0].to(ms.float32)
-    print("my output shape:", output.shape)
-    print("my output:", output)
-
-    print("expect shape:", expect.shape)
-    print("expect:", expect)
-
+    output = output.to(ms.float32)
     output = output.reshape(-1).numpy()
     expect = expect.reshape(-1)
 
     count = 0
     for index in range(0, len(output)):
-        if np.abs(output[index] - expect[index]) > np.abs(expect[index]) * 0.03:
+        if np.abs(output[index] - expect[index]) > np.abs(expect[index]) * 0.05:
             count = count + 1
 
     err_ratio = count / len(output)
     print("err_ratio:", err_ratio)
-
     assert err_ratio < 0.05

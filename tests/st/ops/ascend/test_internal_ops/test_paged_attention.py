@@ -1,168 +1,163 @@
-import mindspore as ms
+# Copyright 2024 Huawei Technologies Co., Ltd
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+# ============================================================================
+
+import random
 import numpy as np
-import math
+import mindspore as ms
+
+MAX_SEQ_LEN = 1024
 
 
-def gen_seq_len(batch, max_seq, pa=False, rand = False):
-    if pa:
-        max_seq_aligned = 16
-        seqlen = np.ones((batch,)).astype(np.int32)
-        print(seqlen)
-        seqlen_aligned = np.ones((batch,)) * max_seq_aligned
-        seqlen_aligned = seqlen_aligned.astype(np.int32)
-    elif rand:
-        max_seq_aligned = (max_seq + 15) // 16 * 16
-        randnum = np.random.randint(1, max_seq, 1)
-        seqlen = np.ones((batch,)) * randnum
-        seqlen = seqlen.astype(np.int32)
-        print("seqlen:",seqlen)
-        seqlen_aligned = np.ones((batch,)) * max_seq_aligned
-        seqlen_aligned = seqlen_aligned.astype(np.int32)
-    else:
-        max_seq_aligned = (max_seq + 15) // 16 * 16
-        seqlen = np.ones((batch,)) * max_seq
-        seqlen = seqlen.astype(np.int32)
-        print(seqlen)
-        seqlen_aligned = np.ones((batch,)) * max_seq_aligned
-        seqlen_aligned = seqlen_aligned.astype(np.int32)
-    
-    ntokens = seqlen.sum()
-    print("ntokens:", ntokens)
-    return seqlen, seqlen_aligned, ntokens
+class PagedInputData:
+    def __init__(self, query, key_cache, value_cache, block_tables, context_lens):
+        self.query = query
+        self.key_cache = key_cache
+        self.value_cache = value_cache
+        self.block_tables = block_tables
+        self.context_lens = context_lens
 
-def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tri=True, is_dropout=False,\
-    pa = False, inc = False, input_type='float16', calc_type = np.float32, layout = 'BNSD', block_size = 16):
-    num_groups = q_heads // kv_heads
-    q_seqlen, q_seqlen_aligned, q_ntokens = gen_seq_len(batch, max_seq, pa | inc)
-    if pa:
-        kv_seqlen, kv_seqlen_aligned, kv_ntokens = gen_seq_len(batch, max_seq, False)
-    else:
-        kv_seqlen, kv_seqlen_aligned, kv_ntokens = gen_seq_len(batch, max_seq, False)
-    np.random.seed(0)
-    ntokens2 = np.array(max_seq * max_seq)
 
-    q = np.random.uniform(-1.0, 1.0, size=(batch, q_heads, q_seqlen[0], embed)).astype(np.float16)
-    k = np.random.uniform(-1.0, 1.0, size=(batch, kv_heads, max_seq, embed)).astype(np.float16)
-    v = np.random.uniform(-1.0, 1.0, size=(batch, kv_heads, max_seq, embed)).astype(np.float16)
-    dropout_uint8 = np.zeros(batch * max_seq * max_seq >> 3).astype(np.uint8)
+def group_matmul(head, kv_head, A, B):
+    group_num = head // kv_head
+    score = None
+    for i in range(kv_head):
+        group_score = np.matmul(A[i * group_num: (i + 1) * group_num, :, :].astype(np.float32),
+                                B[i: (i + 1), :, :].astype(np.float32)).astype(np.float16)
+        if score is None:
+            score = group_score
+        else:
+            score = np.concatenate((score, group_score), 0)
+    return score
 
-    amask = np.ones(shape=(batch, max_seq, max_seq)).astype(np.float16)
-    amask = np.triu(amask, 1)  #下三角
-    dmask = None
-    if is_dropout:
-        dmask = np.random.uniform(size=(batch * max_seq * max_seq)) > drop_prop
-        masks = (0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80)
-        j = 0
-        for i in range(batch * max_seq * max_seq >> 3):
-            for m in masks:
-                if dmask[j]:
-                    dropout_uint8[i] = dropout_uint8[i] | m
-                j += 1
-        dmask = dmask.reshape(batch, max_seq, max_seq)
 
-    q_offset = 0
-    k_offset = 0
-    v_offset = 0
+def ref_masked_attention(query, key, value, scale: float):
+    query = query * scale
+    query = np.transpose(query, (1, 0, 2))
+    key = np.transpose(key, (1, 2, 0))
+    sim = group_matmul(query.shape[0], key.shape[0], query, key)
 
-    s = None
-    _p = None
-    out = None
-    _score_max = None
-    _score_sum = None
+    row_max = np.max(sim, axis=-1, keepdims=True)
+    sim -= row_max
+    sim = sim.astype("float32")
+    sim = np.exp(sim)
+    row_sum = np.sum(sim, axis=-1, keepdims=True)
+    p = sim / row_sum
+    p = p.astype("float16")
 
-    for idx in range(batch):
-        for hidx in range(q_heads):
-            kv_hidx = hidx // num_groups
-            q_s = q_seqlen[idx]
-            kv_s = kv_seqlen[idx]
-            q_slice = q[idx,hidx,:,:]
-            k_slice = k[idx,kv_hidx,0:kv_seqlen[0],:]
-            k_slice_t = np.transpose(k_slice, (1, 0))   # get K^T 
-            v_slice = v[idx,kv_hidx,0:kv_seqlen[0],:]
-            if is_dropout:
-                dmask_slice = dmask[idx,:,:]
-            if low_tri:
-                amask_slice = amask[idx,:,:]
-            score = np.matmul(q_slice.astype(np.float32),
-                        k_slice_t.astype(np.float32)).astype(np.float16)
-            if s is None:
-                s = score.reshape([-1,])
-            else:
-                s = np.concatenate((s, score.reshape([-1,])), 0)
+    value = np.transpose(value, (1, 0, 2))
+    out = group_matmul(query.shape[0], key.shape[0], p, value)
+    out = np.transpose(out, (1, 0, 2))
+    return out
 
-            tor = np.float16(math.sqrt(1.0 * embed))
-            score = score / tor
-            if low_tri:
-                for i in range(q_s):
-                    score[i][:] = score[i][:] - amask_slice[i][:] * 10000
-            score_max = np.max(score, axis=-1)
-            if _score_max is None:
-                _score_max = score_max.astype(np.float16).reshape([-1,])
-            else:
-                _score_max = np.concatenate((_score_max, score_max.astype(np.float16).reshape([-1,])), 0)
-            score = score - score_max.reshape((q_s, 1))
-            score_exp = np.exp(score.astype(np.float32))
-            
-            if is_dropout:
-                score_exp = score_exp * dmask_slice / (1-drop_prop)
 
-            score_sum = np.sum(score_exp.astype(np.float16), axis=-1)
-            if _score_sum is None:
-                _score_sum = score_sum.astype(np.float16).reshape([-1,])
-            else:
-                _score_sum = np.concatenate((_score_sum, score_sum.astype(np.float16).reshape([-1,])), 0)
-            
-            p = score_exp.astype(np.float16) / score_sum.reshape((q_s, 1)).astype(np.float16)
+def ref_single_query_cached_kv_attention(output, paged_input):
+    query = paged_input.query
+    key_cache = paged_input.key_cache
+    value_cache = paged_input.value_cache
+    block_tables = paged_input.block_tables
+    context_lens = paged_input.context_lens
+    num_heads = query.shape[1]
+    kv_heads = value_cache.shape[2]
+    head_size = value_cache.shape[3]
+    block_size = value_cache.shape[1]
 
-            if _p is None:
-                _p = p.astype(np.float16).reshape([-1,])
-            else:
-                _p = np.concatenate((_p, p.astype(np.float16).reshape([-1,])), 0)
-            
-            o = np.matmul(p.astype(np.float32),
-                        v_slice.astype(np.float32)).astype(np.float16)
-            o = o.reshape(q_s, embed)
-            o = np.ascontiguousarray(o)
+    num_input_tokens = query.shape[0]
+    for i in range(num_input_tokens):
+        q = np.expand_dims(query[i], 0)
+        block_table = block_tables[i]
+        context_len = int(context_lens[i])
 
-            if out is None:
-                out = o
-            else:
-                out = np.concatenate((out, o), 0)
+        keys = []
+        values = []
+        for j in range(context_len):
+            block_number = int(block_table[j // block_size])
+            block_offset = j % block_size
 
-            q_offset += q_s
-            k_offset += max_seq
-            v_offset += max_seq
+            k = key_cache[block_number, block_offset, :, :]
+            k = k.reshape(kv_heads, head_size)
+            keys.append(k)
 
-    table = np.reshape(np.zeros(batch * max_seq // block_size), (batch, max_seq // block_size))
-    
-    if layout == "BSH":
-        q_bsh = np.reshape(np.zeros(batch * q_seqlen[0] * embed * q_heads), (batch, q_seqlen[0], q_heads * embed))
-        k_bsh = np.reshape(np.zeros(batch * max_seq * embed * kv_heads), (batch, max_seq, kv_heads * embed))
-        v_bsh = np.reshape(np.zeros(batch * max_seq * embed * kv_heads), (batch, max_seq, kv_heads * embed))
+            v = value_cache[block_number, block_offset, :, :]
+            v = v.reshape(kv_heads, head_size)
+            values.append(v)
+        keys = np.stack(np.array(keys), axis=0)
+        values = np.stack(np.array(values), axis=0)
+        scale = 1.0 / (head_size**0.5)
 
-        for bidx in range(batch):
-            for sidx in range(q_seqlen[0]):
-                for hidx in range(embed * q_heads):
-                    q_bsh[bidx][sidx][hidx] = q[bidx][hidx // embed][sidx][hidx % embed]
-            for sidx in range(max_seq):
-                for hidx in range(embed * kv_heads):
-                    k_bsh[bidx][sidx][hidx] = k[bidx][hidx // embed][sidx][hidx % embed]
-                    v_bsh[bidx][sidx][hidx] = v[bidx][hidx // embed][sidx][hidx % embed]
-            if pa:
-                for sidx in range(max_seq // block_size):
-                        table[bidx][sidx] = bidx * max_seq * kv_heads * embed\
-                                          + sidx * block_size * kv_heads * embed
+        out = ref_masked_attention(q, keys, values, scale)
 
-    return q_bsh, k_bsh, v_bsh, table, kv_seqlen, out
+        out = out.reshape(num_heads, head_size)
+        output[i] = out
+
+
+def generate_data(
+        batch_size=4,
+        seq_len=1,
+        n_head=11,
+        kv_heads=1,
+        head_dim=128,
+        block_size=1024,
+        num_blocks=16
+):
+    num_tokens = batch_size * seq_len
+    dtype = "float32"
+    query = np.random.uniform(-1.0, 1.0,
+                              size=(num_tokens, n_head, head_dim)).astype(dtype)
+
+    key_cache = np.random.uniform(-1.0, 1.0, size=(num_blocks, block_size, kv_heads, head_dim)).astype(dtype)
+    value_cache = np.random.uniform(-1.0, 1.0, size=(num_blocks, block_size, kv_heads, head_dim)).astype(dtype)
+
+    context_lens = [random.randint(1, MAX_SEQ_LEN) for _ in range(num_tokens)]
+    max_context_len = 4096
+
+    max_num_blocks_per_seq = (max_context_len + block_size - 1) // block_size
+    block_tables = []
+    for i in range(num_tokens):
+        n_block = (context_lens[i] + block_size - 1) // block_size
+        n_pad_block = max_num_blocks_per_seq - n_block
+        block_table = [
+            random.randint(0, num_blocks - 1) for _ in range(n_block)
+        ]
+        if n_pad_block != 0:
+            block_table = block_table + ([0] * n_pad_block)
+        block_tables.append(block_table)
+
+    context_lens = np.array(context_lens).astype(np.uint64)
+    block_tables = np.array(block_tables).astype(np.uint64)
+
+    paged_input = PagedInputData(
+        query, key_cache, value_cache, block_tables, context_lens)
+    ref_output = np.zeros_like(query)
+
+    ref_single_query_cached_kv_attention(
+        ref_output,
+        paged_input
+    )
+
+    return paged_input, ref_output
 
 
 class PagedAttention(ms.nn.Cell):
-    def __init__(self):
+    def __init__(self, num_head, scale_value, kv_head):
         super().__init__()
-        self.paged_attention = ms.ops.PagedAttention(head_num=8, kv_head_num=1)
- 
+        self.paged_attention = ms.ops.PagedAttention(
+            num_head, scale_value, kv_head)
+
     def construct(self, query, key_cache, value_cache, block_tables, context_lens):
-        output = self.paged_attention(query, key_cache, value_cache, block_tables, context_lens)
+        output = self.paged_attention(
+            query, key_cache, value_cache, block_tables, context_lens)
         return output
 
 
@@ -172,34 +167,38 @@ def test_internel_paged_attention_bfloat16():
     Description: test internal paged attention with bf16
     Expectation: the result is correct
     """
-    ms.set_context(mode=ms.GRAPH_MODE)
-    
-    batch = 2
-    q_heads = 88
-    kv_heads = 8
-    max_seq = 4096
-    embed = 128
-    drop_prop = 0.5
-    q, k, v, table, kv_seqlen, out = \
-    calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, \
-        low_tri=False, is_dropout=False, pa=True, input_type='float32', layout = "BSH")
+    batch_size = 4
+    seq_len = 1
+    num_head = 32
+    head_dim = 128
+    kv_head = 32
+    num_blocks = 1024
+    block_size = 16
 
-    query = ms.Tensor(q, ms.bfloat16)
-    key_cache = ms.Tensor(k, ms.bfloat16)
-    value_cache = ms.Tensor(v, ms.bfloat16)
-    block_tables = ms.Tensor(table, ms.uint64)
-    context_lens = ms.Tensor(kv_seqlen, ms.uint64)
+    paged_attention_input, expect = generate_data(
+        batch_size, seq_len, num_head, kv_head, head_dim, block_size, num_blocks)
 
-    pa_net = PagedAttention()
-    output = pa_net(query, key_cache, value_cache, block_tables, context_lens)
-    output = output.reshape(-1).astype(ms.float32).numpy()
-    expect = out.astype(np.float32).reshape(-1)
+    query = ms.Tensor(paged_attention_input.query.reshape(
+        batch_size, num_head, head_dim), ms.bfloat16)
+    key_cache = ms.Tensor(paged_attention_input.key_cache, ms.bfloat16)
+    value_cache = ms.Tensor(paged_attention_input.value_cache, ms.bfloat16)
+    block_tables = ms.Tensor(paged_attention_input.block_tables, ms.int64)
+    context_lens = ms.Tensor(paged_attention_input.context_lens, ms.int64)
+
+    scale_value = 1.0 / (head_dim ** 0.5)
+    paged_attention = PagedAttention(num_head, scale_value, kv_head)
+    ms_output = paged_attention(
+        query, key_cache, value_cache, block_tables, context_lens)
+    ms_output = ms_output.astype(ms.float32).asnumpy()
+
+    expect = expect.reshape(-1)
+    ms_output = ms_output.astype(np.float32).reshape(-1)
 
     count = 0
-    for index in range(0, len(output)):
-        if np.abs(output[index] - expect[index]) > np.abs(expect[index]) * 0.03:
+    for index in range(0, len(ms_output)):
+        if np.abs(ms_output[index] - expect[index]) > np.abs(expect[index]) * 0.05:
             count = count + 1
 
-    err_ratio = count / len(output)
-    print("err_ratio--",err_ratio)
-    assert err_ratio < 0.06
+    err_ratio = count / len(ms_output)
+    print("err_ratio: ", err_ratio)
+    assert err_ratio < 0.05
