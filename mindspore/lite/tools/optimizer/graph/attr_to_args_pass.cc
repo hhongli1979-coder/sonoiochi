@@ -32,6 +32,17 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "axis",
      "output_type",
    }},
+  {"PromptFlashAttention",
+   {
+     "num_heads",
+     "scale_value",
+     "pre_tokens",
+     "next_tokens",
+     "input_layout",
+     "num_key_value_heads",
+     "sparse_mode",
+     "inner_precise",
+   }},
   {"BroadcastTo",
    {
      "shape",
