@@ -16,10 +16,13 @@
 import random
 import os
 import numpy as np
+import pytest
+
 import mindspore.nn as nn
 import mindspore.ops as ops
-from mindspore import Tensor, Profiler
+from mindspore import context, Tensor
 import mindspore.common.dtype as mstype
+
 
 class CastNet(nn.Cell):
     def __init__(self):
@@ -32,31 +35,30 @@ class CastNet(nn.Cell):
 
 
 def random_int_list(start, stop, length):
-    """
-    Feature: random_int_list
-    Description: random_int_list
-    Expectation: start <= out <= stop
-    """
     random_list = []
-    for i in range(length):
+    for _ in range(length):
         random_list.append(random.randint(start, stop))
     return random_list
 
 
-def test_cast_net():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_cast_bool():
     """
     Feature: cast test case
-    Description: cast test case
+    Description: cast test case bool
     Expectation: the result is correct
     """
+    context.set_context(device_target="Ascend")
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+
     net = CastNet()
     size = 10
 
-    # np_data = np.random.randn(size).astype(np.float32) * 10
-    np_data = np.arange(size).astype(np.float32)
     np_data_bool = random_int_list(0, 1, size)
-
-    print("test size : [", size ,"]")
+    print("cast bool test size : [", size, "]")
 
     bool_tensor = Tensor(np_data_bool, mstype.bool_)
     fp32_tensor = Tensor(np_data_bool, mstype.float32)
@@ -79,14 +81,67 @@ def test_cast_net():
     assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
     print("bool to bf16 to fp32 success.")
 
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
 
-    int8_tensor = Tensor(np_data, mstype.int8)
-    int32_tensor = Tensor(np_data, mstype.int32)
-    int64_tensor = Tensor(np_data, mstype.int64)
 
-    fp32_tensor = Tensor(np_data, mstype.float32)
-    fp16_tensor = Tensor(np_data, mstype.float16)
-    bf16_tensor = Tensor(np_data, mstype.bfloat16)
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_cast_int():
+    """
+    Feature: cast test case
+    Description: cast test case int
+    Expectation: the result is correct
+    """
+    context.set_context(device_target="Ascend")
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+
+    net = CastNet()
+    size = 10
+
+    np_data_int = random_int_list(0, 119, size)
+    print("cast int test size : [", size, "]")
+
+    int8_tensor = Tensor(np_data_int, mstype.int8)
+    int32_tensor = Tensor(np_data_int, mstype.int32)
+    int64_tensor = Tensor(np_data_int, mstype.int64)
+
+    fp32_tensor = Tensor(np_data_int, mstype.float32)
+    fp16_tensor = Tensor(np_data_int, mstype.float16)
+    bf16_tensor = Tensor(np_data_int, mstype.bfloat16)
+
+    fp32_out = net(int64_tensor, mstype.float32)
+    assert fp32_out.dtype == fp32_tensor.dtype
+    assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
+    print("int64 to fp32 success.")
+
+    fp32_out = net(int64_tensor, mstype.float32)
+    assert fp32_out.dtype == fp32_tensor.dtype
+    assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
+    print("int32 to fp32 success.")
+
+    fp32_out = net(int8_tensor, mstype.float32)
+    assert fp32_out.dtype == fp32_tensor.dtype
+    assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
+    print("int8 to fp32 success.")
+
+    fp16_out = net(int8_tensor, mstype.float16)
+    assert fp16_out.dtype == fp16_tensor.dtype
+    assert np.allclose(fp16_out.asnumpy(), fp16_tensor.asnumpy(), 0.01, 0.01)
+    print("int8 to fp16 success.")
+
+    bf16_out = net(int8_tensor, mstype.bfloat16)
+    assert bf16_out.dtype == bf16_tensor.dtype
+    fp32_out = net(bf16_out, mstype.float32)
+    assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
+    print("int8 to bf16 to fp32 success.")
+
+    int8_out = net(fp16_tensor, mstype.int8)
+    assert int8_out.dtype == int8_tensor.dtype
+    assert np.allclose(int8_out.asnumpy(), int8_tensor.asnumpy(), 0.01, 0.01)
+    print("fp16 to int8 success.")
 
     int64_out = net(int32_tensor, mstype.int64)
     assert int64_out.dtype == int64_tensor.dtype
@@ -97,6 +152,34 @@ def test_cast_net():
     assert int32_out.dtype == int32_tensor.dtype
     assert np.allclose(int32_out.asnumpy(), int32_tensor.asnumpy(), 0.01, 0.01)
     print("int64 to int32 success.")
+
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_cast_float():
+    """
+    Feature: cast test case
+    Description: cast test case float
+    Expectation: the result is correct
+    """
+    context.set_context(device_target="Ascend")
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+
+    net = CastNet()
+    size = 10
+
+    # np_data = np.random.randn(size).astype(np.float32) * 10
+    np_data = np.arange(size).astype(np.float32)
+    print("cast float test size : [", size, "]")
+
+    fp32_tensor = Tensor(np_data, mstype.float32)
+    fp16_tensor = Tensor(np_data, mstype.float16)
+    bf16_tensor = Tensor(np_data, mstype.bfloat16)
 
     fp16_out = net(fp32_tensor, mstype.float16)
     assert fp16_out.dtype == fp16_tensor.dtype
@@ -119,7 +202,6 @@ def test_cast_net():
     assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
     print("bf16 to fp32 success.")
 
-
     bf16_out = net(fp16_tensor, mstype.bfloat16)
     assert bf16_out.dtype == bf16_tensor.dtype
     fp32_out = net(bf16_out, mstype.float32)
@@ -131,22 +213,5 @@ def test_cast_net():
     assert np.allclose(fp16_out.asnumpy(), fp16_tensor.asnumpy(), 0.01, 0.01)
     print("bf16 to fp16 success.")
 
-    fp32_tensor = Tensor(np_data.astype(np.int8), mstype.float32)
-    fp16_tensor = Tensor(np_data.astype(np.int8), mstype.float16)
-    bf16_tensor = Tensor(np_data.astype(np.int8), mstype.bfloat16)
-
-    fp32_out = net(int8_tensor, mstype.float32)
-    assert fp32_out.dtype == fp32_tensor.dtype
-    assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
-    print("int8 to fp32 success.")
-
-    fp16_out = net(int8_tensor, mstype.float16)
-    assert fp16_out.dtype == fp16_tensor.dtype
-    assert np.allclose(fp16_out.asnumpy(), fp16_tensor.asnumpy(), 0.01, 0.01)
-    print("int8 to fp16 success.")
-
-    bf16_out = net(int8_tensor, mstype.bfloat16)
-    assert bf16_out.dtype == bf16_tensor.dtype
-    fp32_out = net(bf16_out, mstype.float32)
-    assert np.allclose(fp32_out.asnumpy(), fp32_tensor.asnumpy(), 0.01, 0.01)
-    print("int8 to bf16 to fp32 success.")
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]

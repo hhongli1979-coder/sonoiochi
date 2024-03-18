@@ -15,6 +15,7 @@
 """
 Test ReshapeAndCache plugin custom ops.
 """
+import os
 import numpy as np
 import pytest
 import mindspore.nn as nn
@@ -28,16 +29,19 @@ s = 32
 h = 40
 d = 128
 
+
 class ReshapeAndCacheNet(nn.Cell):
     """
     ReshapeAndCacheNet.
     """
+
     def __init__(self):
         super().__init__()
         self.reshape_and_cache = ReshapeAndCache()
 
     def construct(self, key, value, key_cache, value_cache, slot_map):
-        out = self.reshape_and_cache(key, value, key_cache, value_cache, slot_map)
+        out = self.reshape_and_cache(
+            key, value, key_cache, value_cache, slot_map)
         return out
 
 
@@ -85,8 +89,8 @@ def create_np_inputs():
     return key_update, value_update, key_cache, value_cache, slot_map
 
 
-@pytest.mark.level2
-@pytest.mark.platform_arm_ascend_training
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_reshape_and_cache_net():
     """
@@ -95,11 +99,20 @@ def test_reshape_and_cache_net():
     Expectation: Assert that results are consistent with numpy.
     """
     context.set_context(device_target="Ascend")
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+
     net = ReshapeAndCacheNet()
     np_k, np_v, np_k_cache, np_v_cache, np_slot_map = create_np_inputs()
-    np_k_cache_out, np_v_cache_out = np_inference(np_k, np_v, np_k_cache, np_v_cache, np_slot_map)
+    np_k_cache_out, np_v_cache_out = np_inference(
+        np_k, np_v, np_k_cache, np_v_cache, np_slot_map)
 
-    ms_k, ms_v, ms_k_cache, ms_v_cache, ms_slot_map = create_ms_inputs(np_k, np_v, np_k_cache, np_v_cache, np_slot_map)
+    ms_k, ms_v, ms_k_cache, ms_v_cache, ms_slot_map = create_ms_inputs(
+        np_k, np_v, np_k_cache, np_v_cache, np_slot_map)
     _ = net(ms_k, ms_v, ms_k_cache, ms_v_cache, ms_slot_map)
+
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
+
     assert np.allclose(ms_k_cache.asnumpy(), np_k_cache_out, 0.001, 0.001)
     assert np.allclose(ms_v_cache.asnumpy(), np_v_cache_out, 0.001, 0.001)

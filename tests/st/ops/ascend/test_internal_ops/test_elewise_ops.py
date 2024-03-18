@@ -12,7 +12,9 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import numpy as np
+import pytest
 
 from mindspore import context, nn, Tensor, ops
 
@@ -49,6 +51,45 @@ class RealDivNet(nn.Cell):
 
     def construct(self, x, y):
         return self.realDiv(x, y)
+
+
+def elewise_net(x_shape, y_shape, dtype, func_name):
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
+
+    x = np.random.randn(*x_shape).astype(dtype)
+    y = np.random.randn(*y_shape).astype(dtype)
+
+    net = None
+    expected = None
+    if func_name == "Add":
+        net = AddNet()
+        expected = x + y
+    elif func_name == "Sub":
+        net = SubNet()
+        expected = x - y
+    elif func_name == "Mul":
+        net = MulNet()
+        expected = x * y
+    elif func_name == "RealDiv":
+        net = RealDivNet()
+        expected = x / y
+    elif func_name == "Equal":
+        net = EqualNet()
+        expected = x == y
+    elif func_name == "Less":
+        net = LessNet()
+        expected = x < y
+    else:
+        raise TypeError("Unsupported test function")
+
+    output = net(Tensor(x), Tensor(y))
+
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
+
+    np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
 def add_net(x_shape, y_shape, dtype):
@@ -129,105 +170,79 @@ def realdiv_net(x_shape, y_shape, dtype):
     np.testing.assert_array_almost_equal(output.asnumpy(), expected)
 
 
-def test_add_broadcast1(dtype=np.float16):
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func_name', ["Add", "Sub", "Mul", "RealDiv", "Equal", "Less"])
+def test_elewise_nobroadcast(func_name):
     """
-    Feature: test add operator in graph mode
-    Description: test add.
-    Expectation: the result is correct
-    """
-    x_shape = (1024, 1664)
-    y_shape = (1664,)
-    add_net(x_shape, y_shape, dtype)
-
-
-def test_add_nobroadcast(dtype=np.float16):
-    """
-    Feature: test add operator in graph mode
-    Description: test add.
+    Feature: test elewise operator
+    Description: test elewise op with no broadcast
     Expectation: the result is correct
     """
     x_shape = (1024, 1664)
     y_shape = (1024, 1664)
-    add_net(x_shape, y_shape, dtype)
+    dtype = np.float16
+    elewise_net(x_shape, y_shape, dtype, func_name)
 
 
-def test_add_broadcast2(dtype=np.float16):
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func_name', ["Add", "Sub", "Mul", "RealDiv", "Equal", "Less"])
+def test_elewise_broadcast_1(func_name):
     """
-    Feature: test add operator in graph mode
-    Description: test add.
+    Feature: test elewise operator
+    Description: test elewise op with 1 broadcast axis
+    Expectation: the result is correct
+    """
+    x_shape = (1024, 1664)
+    y_shape = (1664,)
+    dtype = np.float16
+    elewise_net(x_shape, y_shape, dtype, func_name)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('func_name', ["Add", "Sub", "Mul", "RealDiv", "Equal", "Less"])
+def test_elewise_broadcast_2(func_name):
+    """
+    Feature: test elewise operator
+    Description: test elewise op with two broadcast axes
     Expectation: the result is correct
     """
     x_shape = (32, 1, 1664)
     y_shape = (1, 1024, 1664)
-    add_net(x_shape, y_shape, dtype)
+    dtype = np.float16
+    elewise_net(x_shape, y_shape, dtype, func_name)
 
 
-def test_add_bf16(dtype=np.float32):
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_sub_int64():
     """
-    Feature: test add operator in graph mode
-    Description: test add.
-    Expectation: the result is correct
-    """
-    x_shape = (1024, 1664)
-    y_shape = (1, 1024, 1664)
-    add_net(x_shape, y_shape, dtype)
-
-
-def test_sub():
-    """
-    Feature: test sub operator in graph mode.
-    Description: test sub.
+    Feature: test sub operator.
+    Description: test sub op with int64 inputs.
     Expectation: the result is correct
     """
     x_shape = (1,)
     y_shape = (1,)
     dtype = np.int64
-    sub_net(x_shape, y_shape, dtype)
+    elewise_net(x_shape, y_shape, dtype, func_name="Sub")
 
 
-def test_equal():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_equal_fp32():
     """
-    Feature: test equal operator in graph mode.
-    Description: test equal.
+    Feature: test equal operator.
+    Description: test equal op with fp32 inputs.
     Expectation: the result is correct
     """
-    x_shape = (1024, 1664)
-    y_shape = (1664,)
-    dtype = np.float16
-    equal_net(x_shape, y_shape, dtype)
-
-
-def test_less():
-    """
-    Feature: test less operator in graph mode.
-    Description: test less.
-    Expectation: the result is correct
-    """
-    x_shape = (1024, 1664)
-    y_shape = (1664,)
-    dtype = np.float16
-    less_net(x_shape, y_shape, dtype)
-
-
-def test_mul():
-    """
-    Feature: test mul operator in graph mode.
-    Description: test mul.
-    Expectation: the result is correct
-    """
-    x_shape = (1024, 1664)
-    y_shape = (1664,)
-    dtype = np.float16
-    mul_net(x_shape, y_shape, dtype)
-
-
-def test_realdiv():
-    """
-    Feature: test mrealDivul operator in graph mode.
-    Description: test realDiv.
-    Expectation: the result is correct
-    """
-    x_shape = (1024, 1664)
-    y_shape = (1664,)
-    dtype = np.float16
-    realdiv_net(x_shape, y_shape, dtype)
+    x_shape = (1,)
+    y_shape = (1,)
+    dtype = np.float32
+    elewise_net(x_shape, y_shape, dtype, func_name="Equal")

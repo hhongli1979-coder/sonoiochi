@@ -27,6 +27,7 @@ source ./scripts/build/option_proc_lite.sh
 source ./scripts/build/process_options.sh
 source ./scripts/build/parse_device.sh
 source ./scripts/build/build_mindspore.sh
+source ./scripts/build/pull_or_build_ms_kernels_internal.sh
 
 # check value of input is 'on' or 'off'
 # usage: check_on_off arg_value arg_name
@@ -85,6 +86,11 @@ else
   mkdir -pv "${BUILD_PATH}/package/mindspore/lib/plugin"
   update_submodule
 
+  if [[ "X$ENABLE_D" == "Xon" ]] && [[ "$(uname)" == Linux ]] && [[ "$(arch)" == aarch64 ]]; then
+    export MS_INTERNAL_KERNEL_HOME="${BASEPATH}/ms_kernels_internal"
+    echo "MS_INTERNAL_KERNEL_HOME = $MS_INTERNAL_KERNEL_HOME"
+    pull_or_build_ms_kernels_internal
+  fi
   build_mindspore
 
   if [[ "X$ENABLE_MAKE_CLEAN" = "Xon" ]]; then

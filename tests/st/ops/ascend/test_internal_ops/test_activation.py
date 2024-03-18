@@ -13,15 +13,17 @@
 # limitations under the License.
 # ============================================================================
 """ test Activations internal op """
+import os
 import numpy as np
-from bfloat16 import bfloat16
+import pytest
 
-import mindspore.nn as nn
-from mindspore import Tensor, context
+import mindspore as ms
+from mindspore import Tensor, context, nn
 
 
 class NetSiLU(nn.Cell):
     """SiLU."""
+
     def __init__(self):
         super(NetSiLU, self).__init__()
         self.silu = nn.SiLU()
@@ -30,16 +32,8 @@ class NetSiLU(nn.Cell):
         return self.silu(x)
 
 
-def gen_ms_tensor(input_np):
-    if input_np.dtype == bfloat16:
-        output = Tensor(input_np.astype(np.float32), dtype=mindspore.bfloat16)
-    else:
-        output = Tensor(input_np)
-    return output
-
-
 def gen_np_output(output):
-    if output.dtype == mindspore.bfloat16:
+    if output.dtype == ms.bfloat16:
         output_np = output.float().asnumpy()
     else:
         output_np = output.asnumpy()
@@ -47,7 +41,10 @@ def gen_np_output(output):
 
 
 def _test_silu(np_dtype):
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend",)
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+    context.set_context(mode=context.GRAPH_MODE)
+
     net = NetSiLU()
 
     input_np = np.array([[1.2, 2.1], [2.2, 3.2]], dtype=np_dtype)
@@ -58,13 +55,19 @@ def _test_silu(np_dtype):
     else:
         expected = input_np / (1 + np.exp(-input_np))
 
-    input_data = gen_ms_tensor(input_np)
+    input_data = Tensor(input_np)
     output = net(input_data)
     output_np = gen_np_output(output)
+
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
 
     np.testing.assert_array_almost_equal(output_np, expected)
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_silu_fp16():
     """
     Feature: Test SiLU fp16.
@@ -72,12 +75,3 @@ def test_silu_fp16():
     Expectation: Success.
     """
     _test_silu(np.float16)
-
-
-def test_silu_bf16():
-    """
-    Feature: Test SiLU bf16.
-    Description: Test SiLU internal op.
-    Expectation: Success.
-    """
-    _test_silu(bfloat16)

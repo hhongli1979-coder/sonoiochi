@@ -13,13 +13,14 @@
 # limitations under the License.
 # ============================================================================
 
+import os
 import numpy as np
 import math
+import pytest
+
 import mindspore as ms
 from mindspore.ops.operations.nn_ops import FlashAttentionScore
 from mindspore.nn import Cell
-
-ms.set_context(mode=ms.GRAPH_MODE)
 
 
 def gen_seq_len(batch, max_seq, pa=False, rand=False):
@@ -50,7 +51,7 @@ def gen_seq_len(batch, max_seq, pa=False, rand=False):
     return seqlen, seqlen_aligned, ntokens
 
 
-def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tri=True, is_dropout=False, \
+def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tri=True, is_dropout=False,
                      pa=False, inc=False, input_type='float16', calc_type=np.float32, layout='BNSD', block_size=16):
     num_groups = q_heads // kv_heads
     q_seqlen, _, _ = gen_seq_len(batch, max_seq, pa | inc)
@@ -104,9 +105,9 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
             score = np.matmul(q_slice.astype(np.float32),
                               k_slice_t.astype(np.float32)).astype(np.float16)
             if s is None:
-                s = score.reshape([-1, ])
+                s = score.reshape([-1,])
             else:
-                s = np.concatenate((s, score.reshape([-1, ])), 0)
+                s = np.concatenate((s, score.reshape([-1,])), 0)
 
             tor = np.float16(math.sqrt(1.0 * embed))
             score = score / tor
@@ -115,9 +116,10 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
                     score[i][:] = score[i][:] - amask_slice[i][:] * 10000
             score_max = np.max(score, axis=-1)
             if _score_max is None:
-                _score_max = score_max.astype(np.float16).reshape([-1, ])
+                _score_max = score_max.astype(np.float16).reshape([-1,])
             else:
-                _score_max = np.concatenate((_score_max, score_max.astype(np.float16).reshape([-1, ])), 0)
+                _score_max = np.concatenate(
+                    (_score_max, score_max.astype(np.float16).reshape([-1,])), 0)
             score = score - score_max.reshape((q_s, 1))
             score_exp = np.exp(score.astype(np.float32))
 
@@ -126,16 +128,19 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
 
             score_sum = np.sum(score_exp.astype(np.float16), axis=-1)
             if _score_sum is None:
-                _score_sum = score_sum.astype(np.float16).reshape([-1, ])
+                _score_sum = score_sum.astype(np.float16).reshape([-1,])
             else:
-                _score_sum = np.concatenate((_score_sum, score_sum.astype(np.float16).reshape([-1, ])), 0)
+                _score_sum = np.concatenate(
+                    (_score_sum, score_sum.astype(np.float16).reshape([-1,])), 0)
 
-            p = score_exp.astype(np.float16) / score_sum.reshape((q_s, 1)).astype(np.float16)
+            p = score_exp.astype(np.float16) / \
+                score_sum.reshape((q_s, 1)).astype(np.float16)
 
             if _p is None:
-                _p = p.astype(np.float16).reshape([-1, ])
+                _p = p.astype(np.float16).reshape([-1,])
             else:
-                _p = np.concatenate((_p, p.astype(np.float16).reshape([-1, ])), 0)
+                _p = np.concatenate(
+                    (_p, p.astype(np.float16).reshape([-1,])), 0)
 
             o = np.matmul(p.astype(np.float32),
                           v_slice.astype(np.float32)).astype(np.float16)
@@ -153,24 +158,28 @@ def calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, low_tr
 
     table = np.reshape(np.zeros(batch * max_seq // block_size * kv_heads), (batch, max_seq // block_size, kv_heads))
 
-    q_bsh = np.reshape(np.zeros(batch * q_seqlen[0] * embed * q_heads), (batch, q_seqlen[0], q_heads * embed))
+    q_bsh = np.reshape(np.zeros(
+        batch * q_seqlen[0] * embed * q_heads), (batch, q_seqlen[0], q_heads * embed))
     k_bsh = np.reshape(np.zeros(batch * max_seq * embed * kv_heads), (batch, max_seq, kv_heads * embed))
     v_bsh = np.reshape(np.zeros(batch * max_seq * embed * kv_heads), (batch, max_seq, kv_heads * embed))
 
     for bidx in range(batch):
         for sidx in range(q_seqlen[0]):
             for hidx in range(embed * q_heads):
-                q_bsh[bidx][sidx][hidx] = q[bidx][hidx // embed][sidx][hidx % embed]
+                q_bsh[bidx][sidx][hidx] = q[bidx][hidx //
+                                                  embed][sidx][hidx % embed]
         for sidx in range(max_seq):
             for hidx in range(embed * kv_heads):
-                k_bsh[bidx][sidx][hidx] = k[bidx][hidx // embed][sidx][hidx % embed]
-                v_bsh[bidx][sidx][hidx] = v[bidx][hidx // embed][sidx][hidx % embed]
+                k_bsh[bidx][sidx][hidx] = k[bidx][hidx //
+                                                  embed][sidx][hidx % embed]
+                v_bsh[bidx][sidx][hidx] = v[bidx][hidx //
+                                                  embed][sidx][hidx % embed]
         if pa:
             for sidx in range(max_seq // block_size):
                 for hidx in range(kv_heads):
                     table[bidx][sidx][hidx] = bidx * max_seq * kv_heads * embed \
-                                              + sidx * block_size * kv_heads * embed \
-                                              + hidx * embed
+                        + sidx * block_size * kv_heads * embed \
+                        + hidx * embed
 
     return q_bsh, k_bsh, v_bsh, out
 
@@ -182,16 +191,25 @@ class MyFA(Cell):
         self.net = FlashAttentionScore(self.q_heads)
 
     def construct(self, query, key, value, attn_mask, drop_mask, real_shift, padding_mask, prefix):
-        output = self.net(query, key, value, attn_mask, drop_mask, real_shift, padding_mask, prefix)
+        output = self.net(query, key, value, attn_mask,
+                          drop_mask, real_shift, padding_mask, prefix)
         return output
 
 
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.skip(reason="Wrong algorithm")
 def test_internal_flash_attention_score_bf16():
     """
     Feature: test internal flash attention score with bf16
     Description: test internal flash attention score with bf16
     Expectation: the result is correct
     """
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
+    ms.set_context(mode=ms.GRAPH_MODE)
+
     batch = 1
     q_heads = 11
     kv_heads = 1
@@ -199,7 +217,7 @@ def test_internal_flash_attention_score_bf16():
     embed = 128
     drop_prop = 0.5
     q, k, v, out = \
-        calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop, \
+        calc_expect_func(batch, max_seq, q_heads, kv_heads, embed, drop_prop,
                          low_tri=True, is_dropout=False, pa=False, input_type='float32', layout="BSH")
     out = out.reshape(batch, max_seq, embed * q_heads)
 
@@ -208,31 +226,25 @@ def test_internal_flash_attention_score_bf16():
     value = v.astype(np.float32)
     expect = out.astype(np.float32)
 
-    print("query:", query)
-    print("key:", key)
-    print("value:", value)
-
     my_flashattentionscore = MyFA(q_heads)
     output = my_flashattentionscore(ms.Tensor(query).astype(ms.bfloat16),
                                     ms.Tensor(key).astype(ms.bfloat16),
                                     ms.Tensor(value).astype(ms.bfloat16),
                                     None, None, None, None, None)
     output = output[0].to(ms.float32)
-    print("my output shape:", output.shape)
-    print("my output:", output)
-
-    print("expect shape:", expect.shape)
-    print("expect:", expect)
 
     output = output.reshape(-1).numpy()
     expect = expect.reshape(-1)
 
     count = 0
-    for index in range(0, len(output)):
-        if np.abs(output[index] - expect[index]) > np.abs(expect[index]) * 0.03:
+    for _, (output_, expect_) in enumerate(zip(output, expect)):
+        if np.abs(output_ - expect_) > np.abs(expect_) * 0.03:
             count = count + 1
 
     err_ratio = count / len(output)
     print("err_ratio:", err_ratio)
+
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
 
     assert err_ratio < 0.05

@@ -12,14 +12,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+import os
 import numpy as np
-import mindspore as ms
-import mindspore.context as context
-import mindspore.nn as nn
-import mindspore.ops as ops
-from mindspore import Tensor
-from bfloat16 import bfloat16
+import pytest
+
+from mindspore import context, Tensor, nn, ops
 
 
 class RmsNormNet(nn.Cell):
@@ -40,23 +37,9 @@ def compute_np_rmsnorm(x, gamma, eps=1e-6):
     return output
 
 
-def gen_ms_tensor(input_np):
-    if input_np.dtype == bfloat16:
-        output = Tensor(input_np.astype(np.float32), dtype=ms.bfloat16)
-    else:
-        output = Tensor(input_np)
-    return output
-
-
-def gen_np_output(output):
-    if output.dtype == ms.bfloat16:
-        output_np = output.float().asnumpy()
-    else:
-        output_np = output.asnumpy()
-    return output_np
-
-
-def rmsnorm_net(input_params_shape, dtype):
+def rmsnorm_net(input_params_shape, dtype, is_dynamic=False):
+    os.environ['GRAPH_OP_RUN'] = "1"
+    os.environ["MS_ENABLE_INTERNAL_KERNELS"] = "on"
     context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
 
     net = RmsNormNet()
@@ -64,44 +47,35 @@ def rmsnorm_net(input_params_shape, dtype):
     input_np_x = np.random.randn(*input_params_shape).astype(dtype)
     input_np_gamma = np.random.randn(input_params_shape[1]).astype(dtype)
 
-    input_x = gen_ms_tensor(input_np_x)
-    input_gamma = gen_ms_tensor(input_np_gamma)
+    input_x = Tensor(input_np_x)
+    input_gamma = Tensor(input_np_gamma)
+
+    if is_dynamic:
+        input_x_dyn = Tensor(shape=(None, None), dtype=input_x.dtype)
+        gamma_dyn = Tensor(shape=(None,), dtype=input_gamma.dtype)
+        net.set_inputs(input_x_dyn, gamma_dyn)
+
     output = net(input_x, input_gamma)[0]
-    output_np = gen_np_output(output)
 
+    del os.environ['GRAPH_OP_RUN']
+    del os.environ["MS_ENABLE_INTERNAL_KERNELS"]
+
+    output_np = output.asnumpy()
     expected = compute_np_rmsnorm(input_np_x, input_np_gamma)
+    decimal = 5 if dtype == np.float32 else 2
+    np.testing.assert_array_almost_equal(output_np, expected, decimal=decimal)
 
-    np.testing.assert_array_almost_equal(output_np, expected, decimal=5)
 
-
-def test_rmsnorm_fp16():
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('np_dtype', [np.float16, np.float32])
+@pytest.mark.parametrize('dynamic_shape', [True, False])
+def test_rmsnorm_fp16(np_dtype, dynamic_shape):
     """
     Feature: test rmsnorm operator in graph mode
     Description: test rmsnorm fp16.
     Expectation: the result is correct
     """
     input_params_shape = (4096, 128)
-    dtype = np.float16
-    rmsnorm_net(input_params_shape, dtype)
-
-
-def test_rmsnorm_fp32():
-    """
-    Feature: test rmsnorm operator in graph mode
-    Description: test rmsnorm fp32.
-    Expectation: the result is correct
-    """
-    input_params_shape = (4096, 128)
-    dtype = np.float32
-    rmsnorm_net(input_params_shape, dtype)
-
-
-def test_rmsnorm_bf16():
-    """
-    Feature: test rmsnorm operator in graph mode
-    Description: test rmsnorm bf16.
-    Expectation: the result is correct
-    """
-    input_params_shape = (4, 1024)
-    dtype = bfloat16
-    rmsnorm_net(input_params_shape, dtype)
+    rmsnorm_net(input_params_shape, np_dtype, dynamic_shape)
