@@ -46,7 +46,7 @@ from mindspore.ops.auto_generate import GroupNorm, BatchNormExt
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
                                          constant_pad_nd_op, dropout_ext_op, binary_cross_entropy_with_logits_op)
-from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution
+from mindspore.ops.auto_generate.gen_ops_prim import embedding_op, Convolution, PromptFlashAttention
 from mindspore.nn.generator import default_generator
 
 abs_ = P.Abs()
@@ -7920,8 +7920,8 @@ def prompt_flash_attention(query, key, value, attn_mask, actual_seq_lengths, act
         (1, 16, 256, 16)
     """
 
-    pfa = _get_cache_prim(NN_OPS.PromptFlashAttention)(num_heads, scale_value, pre_tokens, next_tokens, input_layout,
-                                                       num_key_value_heads, sparse_mode, inner_precise)
+    pfa = _get_cache_prim(PromptFlashAttention)(num_heads, scale_value, pre_tokens, next_tokens, input_layout,
+                                                num_key_value_heads, sparse_mode, inner_precise)
     return pfa(query, key, value, attn_mask, actual_seq_lengths, actual_seq_lengths_kv, pse_shift, deq_scale1,
                quant_scale1, deq_scale2, quant_scale2, quant_offset2)
 
