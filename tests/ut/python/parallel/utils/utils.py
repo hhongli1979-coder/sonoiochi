@@ -54,6 +54,7 @@ class ParallelValidator:
         >>> assert validator.check_graph_structure(sub_graph, graph_id=1)
 
     """
+
     def __init__(self, net, phase):
         self._parameter_layout_dict = net.parameter_layout_dict
         self._graph_info_dict = _cell_graph_executor._graph_executor.get_parallel_graph_info(phase)
@@ -147,7 +148,7 @@ class ParallelValidator:
         for i in range(expect_len):
             found = False
             for j in range(inputs_len):
-                if isinstance(inputs[j], int):
+                if isinstance(inputs[j], int) or isinstance(expect_inputs[i], int):
                     if inputs[j] == expect_inputs[i]:
                         return True
                     continue
