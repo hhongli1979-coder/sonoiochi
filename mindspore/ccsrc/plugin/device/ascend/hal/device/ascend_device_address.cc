@@ -671,7 +671,7 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync 
     return false;
   }
   if (!SyncHostToDevice(host_shape, host_tensor_size, host_tensor_type, host_tensor->data_c(),
-                        host_tensor->device_info().host_format_)) {
+                        host_tensor->device_info()->host_format_)) {
     MS_LOG(ERROR) << "Sync device to device failed at the stage of sync intermediate tensor to device.";
     return false;
   }

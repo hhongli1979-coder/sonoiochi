@@ -16,6 +16,7 @@
 
 #include "ir/meta_tensor.h"
 #include <numeric>
+#include <functional>
 
 namespace mindspore {
 namespace tensor {
@@ -37,7 +38,7 @@ MetaTensor &MetaTensor::operator=(const MetaTensor &meta_tensor) {
 
   data_type_ = meta_tensor.data_type();
   shape_ = meta_tensor.shape();
-  device_info_ = meta_tensor.device_info();
+  device_info_ = std::make_unique<DeviceInfo>(meta_tensor.device_info());
 
   return *this;
 }
@@ -74,15 +75,14 @@ TypePtr MetaTensor::SetDtype(const TypePtr type_ptr) {
 }
 
 void MetaTensor::SetDeviceInfo(const std::string &format, const TypePtr &data_type, const std::string &host_format) {
-  DeviceInfo info(format, data_type, host_format);
-  set_device_info(info);
+  set_device_info(std::make_unique<tensor::DeviceInfo>(format, data_type, host_format));
 }
 
 std::string MetaTensor::ToString() const {
   std::ostringstream buf;
   buf << "MetaTensor(shape=[" << shape() << "]";
   if (is_parameter_) {
-    buf << ", name=" << param_info_->name();
+    buf << ", name=" << param_info()->name();
   }
   buf << ")";
   return buf.str();

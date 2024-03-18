@@ -68,14 +68,13 @@ std::string TensorRefData::ToString(TypeId type, const ShapeVector &shape, bool 
 
 mindspore::Format TensorTensorImpl::Format() const {
   MS_EXCEPTION_IF_NULL(tensor_);
-  return kernel::GetFormatFromStrToEnum(tensor_->device_info().format_);
+  return kernel::GetFormatFromStrToEnum(tensor_->device_info()->format_);
 }
 
 void TensorTensorImpl::SetFormat(mindspore::Format format) {
   MS_EXCEPTION_IF_NULL(tensor_);
-  auto device_info = tensor_->device_info();
-  device_info.format_ = kernel::GetFormatFromEnumToStr(format);
-  tensor_->set_device_info(device_info);
+  const auto &device_info = tensor_->device_info();
+  device_info->format_ = kernel::GetFormatFromEnumToStr(format);
 }
 
 std::vector<mindspore::tensor::TensorPtr> TensorUtils::MSTensorToTensorPtr(const std::vector<MSTensor> &ms_tensors) {
@@ -124,8 +123,8 @@ std::vector<mindspore::tensor::Tensor> TensorUtils::MSTensorToTensor(const std::
       auto lite_device_address = std::make_shared<LiteDeviceAddress>(device_address, ms_tensor.DataSize());
       tensor.set_device_address(lite_device_address);
       // only use device_id now.
-      auto device_info = tensor::DeviceInfo("DefaultFormat", nullptr, "DefaultFormat", ms_tensor.GetDeviceId());
-      tensor.set_device_info(device_info);
+      tensor.set_device_info(
+        std::make_unique<tensor::DeviceInfo>("DefaultFormat", nullptr, "DefaultFormat", ms_tensor.GetDeviceId()));
     }
     tensors.emplace_back(std::move(tensor));
   }
