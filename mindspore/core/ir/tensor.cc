@@ -691,7 +691,8 @@ Tensor::Tensor(const Tensor &tensor)
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       compression_type_(tensor.compression_type_),
       tensor_name_(tensor.tensor_name_),
-      address_future_(tensor.address_future_) {
+      address_future_(tensor.address_future_),
+      abstract_(tensor.abstract_) {
   user_data_ = tensor.user_data_;
   set_device_info(tensor.device_info());
 }
@@ -990,6 +991,7 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;
     device_event_ = tensor.device_event_;
+    abstract_.reset();
 
     // Need execute callback when update host value of Tensor.
     ExecuteUpdateValueCallback();
@@ -1119,6 +1121,7 @@ void Tensor::data_sync_directly(const DeviceSync *const device_sync, bool need_w
 }
 
 TypeId Tensor::set_data_type(TypeId data_type) {
+  abstract_.reset();
   if (data_type != data_type_) {
     MS_EXCEPTION_IF_NULL(data_);
     data_ = MakeTensorData(data_type, shape_, data_->data(), data_type_);
@@ -1128,6 +1131,7 @@ TypeId Tensor::set_data_type(TypeId data_type) {
 }
 
 size_t Tensor::set_shape(const ShapeVector &shape) {
+  abstract_.reset();
   if (DataSize() != SizeOf(shape)) {
     data_ = MakeTensorData(data_type_, shape);
   }
