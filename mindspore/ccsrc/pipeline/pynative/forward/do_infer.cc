@@ -22,6 +22,7 @@
 #include "ops/nn_op_name.h"
 #include "ops/framework_op_name.h"
 #include "ops/ops_frontend_func_impl.h"
+#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace pynative {
@@ -200,9 +201,8 @@ AbstractBasePtr InferOperation::GetInputValueAbs(const FrontendOpRunInfoPtr &op_
     return GetInputTupleValueAbstract(op_run_info, tuple_value, input_index);
   }
   // Get non-tuple and non-list abs.
-  const auto &abs = GetAbstractByValue(input_value, input_index, op_run_info->input_value_id[input_index]);
-  MS_LOG(DEBUG) << "Get abstract of input " << input_index << " is " << abs->ToString() << ", id "
-                << op_run_info->input_value_id[input_index];
+  const auto &abs = GetAbstractByValue(input_value);
+  MS_LOG(DEBUG) << "Get abstract of input " << input_index << " is " << abs->ToString();
   return abs;
 }
 
@@ -214,8 +214,7 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
   abstract::AbstractBasePtrList abs_list(tuple_value_size);
   for (size_t i = 0; i < tuple_value_size; ++i) {
     const auto &item = tuple_value->value()[i];
-    const auto &item_id = (item->isa<tensor::BaseTensor>() ? PyNativeAlgo::Common::GetIdByValue(item) : "");
-    abs_list[i] = GetAbstractByValue(item, input_index, item_id);
+    abs_list[i] = GetAbstractByValue(item);
   }
   // Create output abstract by value type.
   AbstractBasePtr abs;
@@ -229,23 +228,23 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
   return abs;
 }
 
-AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t input_index,
-                                                   const std::string &input_id) {
+AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value) {
   MS_EXCEPTION_IF_NULL(value);
   if (value->isa<tensor::BaseTensor>()) {
-    auto cache_abs = GetNodeAbsById(input_id);
-    if (cache_abs != nullptr) {
-      MS_LOG(DEBUG) << "The abstract of input " << input_index << " hits cache.";
-      return cache_abs;
-    }
-  }
+    auto tensor = value->cast<tensor::BaseTensorPtr>();
 
-  // Get abstract by input value.
-  const auto &abs = value->ToAbstract();
-  if (value->isa<tensor::BaseTensor>()) {
-    SetNodeAbsById(input_id, PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs));
+    if (tensor->HasAbstractCache()) {
+      return tensor->GetAbstractCache();
+    }
+
+    // Cache abstract.
+    auto abs = tensor->ToAbstract();
+    abs->set_value(kValueAny);
+    tensor->set_abstract(abs);
+    kernel::pyboost::AbstractConvertFunc::CacheAbstract(abs);
+    return abs;
   }
-  return abs;
+  return value->ToAbstract();
 }
 
 void InferOperation::InferOutputAbstract(const FrontendOpRunInfoPtr &op_run_info) {
