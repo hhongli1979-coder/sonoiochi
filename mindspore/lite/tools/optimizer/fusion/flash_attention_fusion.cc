@@ -2412,6 +2412,11 @@ CNodePtr FlashAttentionFusion::CreateFlashAttentionNodeForSDEinsum(const std::st
 AnfNodePtr FlashAttentionFusion::Process(const std::string &patten_name, const FuncGraphPtr &func_graph,
                                          const AnfNodePtr &node, const EquivPtr &equiv) const {
   MS_LOG(INFO) << "do flash attention fusion, pattern name: " << patten_name;
+  if (op_attrs_map_.find("FlashAttention") != op_attrs_map_.end()) {
+    if (op_attrs_map_.at("FlashAttention").find("input_layout") != op_attrs_map_.at("FlashAttention").end()) {
+      MS_LOG(INFO) << op_attrs_map_.at("FlashAttention").at("input_layout");
+    }
+  }
   if (func_graph == nullptr || node == nullptr || equiv == nullptr) {
     MS_LOG(ERROR) << "function graph, node or equiv is nullptr.";
     return nullptr;
