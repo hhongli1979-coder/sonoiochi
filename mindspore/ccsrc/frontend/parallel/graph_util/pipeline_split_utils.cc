@@ -20,6 +20,7 @@
 #include <memory>
 #include <queue>
 #include <set>
+#include "include/common/utils/comm_manager.h"
 #include "frontend/parallel/device_manager.h"
 #include "frontend/parallel/graph_util/generate_graph.h"
 #include "frontend/parallel/graph_util/node_info.h"
@@ -53,6 +54,36 @@ std::string TagForSendRecDepend(const AnfNodePtr &prior_node, const AnfNodePtr &
   return std::string(SEND_REC_DEPEND);
 }
 }  // namespace
+
+std::string GetWorldGroup() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  std::string world_group;
+  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
+  if (backend == kAscendDevice) {
+    world_group = parallel::HCCL_WORLD_GROUP;
+  } else if (backend == kGPUDevice) {
+    world_group = parallel::NCCL_WORLD_GROUP;
+  } else {
+    MS_LOG(EXCEPTION) << "Invalid backend: " << backend;
+  }
+  return world_group;
+}
+
+static int64_t GetRank() {
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto world_group = GetWorldGroup();
+  int64_t global_rank = parallel::ParallelContext::GetInstance()->global_rank();
+  uint32_t rank_id = 0;
+  if (!parallel::ParallelContext::GetInstance()->global_rank_is_set()) {
+    if (!CommManager::GetInstance().GetRankID(world_group, &rank_id)) {
+      MS_LOG(EXCEPTION) << "Get rank id failed.";
+    }
+    global_rank = UintToInt(rank_id);
+  }
+  return global_rank;
+}
 
 bool IsFirstStage() {
   MS_EXCEPTION_IF_NULL(g_device_manager);
@@ -390,8 +421,7 @@ bool IsSourceUsedByMirror(const CNodePtr &node, const NodeUsersMap &node_user_ma
 void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const FuncGraphManagerPtr &manager,
                             const AnfNodePtr &accu_parameter, const NodeUsersMap &node_user_map) {
   auto cnode = node_user.first->cast<CNodePtr>();
-  if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || IsPrimitiveCNode(cnode, prim::kPrimMakeTuple) ||
-      !cnode->in_forward_flag()) {
+  if (IsPrimitiveCNode(cnode, prim::kPrimReceive) || !cnode->in_forward_flag()) {
     return;
   }
   MS_EXCEPTION_IF_NULL(ParallelContext::GetInstance());
@@ -402,10 +432,6 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
     return;
   }
   auto prim = GetCNodePrimitive(cnode);
-  if (prim == nullptr) {
-    MS_LOG(WARNING) << cnode->DebugString() << " can not insert _VirtualAssignAdd.";
-    return;
-  }
   auto param_ptr = accu_parameter->cast<ParameterPtr>();
   MS_EXCEPTION_IF_NULL(param_ptr);
   // If grad_accumulation_shard is ture, a ReduceScatter will be inserted at each micro step,
@@ -434,6 +460,9 @@ void InsertVirtualAssignAdd(const std::pair<AnfNodePtr, int> &node_user, const F
   auto attrs_prim = new_prim->attrs();
   attrs_prim[GROUP] = args1;
   attrs_prim[kAttrFusion] = args2;
+  if (cnode->HasPrimalAttr(PIPELINE_PARAM)) {
+    attrs_prim[PIPELINE_PARAM] = MakeValue(true);
+  }
   (void)new_prim->SetAttrs(attrs_prim);
 
   std::vector<AnfNodePtr> virtual_node_input = {value_node, cnode->input(IntToSize(node_user.second)), accu_parameter};
@@ -526,10 +555,62 @@ std::set<std::pair<AnfNodePtr, int>> FuncNodeUsersSet(const AnfNodePtr &paramete
   return all_node_users;
 }
 
-void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> &all_nodes) {
+void HandleSendParam(const FuncGraphPtr &root) {
+  auto parameters = root->parameters();
+  auto manager = root->manager();
+  auto node_users_map = manager->node_users();
+  auto nodes = DeepScopedGraphSearch(root->get_return());
+  for (auto &node : nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimSend)) {
+      continue;
+    }
+    auto cnode = node->cast<CNodePtr>();
+    if (!cnode->HasPrimalAttr(PIPELINE_PARAM)) {
+      continue;
+    }
+    auto param = cnode->input(1);
+    if (IsPrimitiveCNode(param, prim::kPrimVirtualAssignAdd)) {
+      param = param->cast<CNodePtr>()->input(1);
+    }
+    auto param_ptr = param->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param_ptr);
+    auto accu_parameter = FindGradAccuParameter(parameters, param_ptr->name());
+    if (!accu_parameter) {
+      continue;
+    }
+    auto accu_users = node_users_map.at(accu_parameter);
+    AnfNodePtr share_node = nullptr;
+    for (auto &user : accu_users) {
+      auto user_node = user.first;
+      while (IsSomePrimitiveList(
+            user_node->cast<CNodePtr>(),
+            {prim::kPrimMirrorMicroStep->name(), prim::kPrimMicroStepAllGather->name()})) {
+        share_node = user_node;
+        user_node = node_users_map.at(user_node).front().first;
+      }
+      if (share_node == nullptr) {
+        continue;
+      }
+      auto base_shape = accu_parameter->Shape();
+      auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
+      auto slice_shape = shape_ptr->shape();
+      auto prim = GetCNodePrimitive(cnode);
+      std::vector<ValuePtr> element;
+      (void)std::transform(slice_shape.begin(), slice_shape.end(), std::back_inserter(element),
+                      [](int elem) { return MakeValue(int64_t(elem));});
+      auto value = std::make_shared<ValueList>(element);
+      prim->set_attr(SHAPE, value);
+      manager->SetEdge(cnode->input(1), 1, share_node);
+      break;
+    }
+  }
+}
+
+void HandleReceiveParam(const FuncGraphPtr &root) {
   auto parameters = root->parameters();
   auto node_users_map = root->manager()->node_users();
-  for (auto &node : all_nodes) {
+  auto nodes = DeepScopedGraphSearch(root->get_return());
+  for (auto &node : nodes) {
     if (!IsPrimitiveCNode(node, prim::kPrimReceive)) {
       continue;
     }
@@ -543,6 +624,15 @@ void HandleReceiveParam(const FuncGraphPtr &root, const std::vector<AnfNodePtr> 
     if (!accu_parameter) {
       continue;
     }
+    auto base_shape = accu_parameter->Shape();
+    auto shape_ptr = dyn_cast<abstract::Shape>(base_shape);
+    auto slice_shape = shape_ptr->shape();
+    auto prim = GetCNodePrimitive(cnode);
+    std::vector<ValuePtr> element;
+    (void)std::transform(slice_shape.begin(), slice_shape.end(), std::back_inserter(element),
+                    [](int elem) { return MakeValue(int64_t(elem));});
+    auto value = std::make_shared<ValueList>(element);
+    prim->set_attr(SHAPE, value);
     std::set<std::pair<AnfNodePtr, int>> all_node_users = FuncNodeUsersSet(node);
     for (auto &temp_user : all_node_users) {
       auto temp_node = temp_user.first;
@@ -880,6 +970,43 @@ void BroadCastNeedGrad(const AnfNodePtr &node, NodeUsersMap *node_user_map, cons
   }
 }
 
+int64_t InferStage() {
+  auto global_rank = GetRank();
+  auto world_group = GetWorldGroup();
+  uint32_t world_rank_size = 0;
+  int64_t device_num = 0;
+  auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+  if (!parallel::ParallelContext::GetInstance()->device_num_is_set()) {
+    if (!CommManager::GetInstance().GetRankSize(world_group, &world_rank_size)) {
+      MS_LOG(EXCEPTION) << "Get rank size failed";
+    }
+    device_num = UintToInt(world_rank_size);
+    MS_LOG(INFO) << "Get device num from communication model, the device num is  " << device_num;
+  } else {
+    device_num = parallel::ParallelContext::GetInstance()->device_num();
+  }
+
+  if (device_num < 1) {
+    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'device_num' must be positive, "
+                     "but got the value of device_num: "
+                  << device_num;
+  }
+  if (global_rank < 0) {
+    MS_LOG(ERROR) << "For 'PipelineSplit', the argument 'global_rank' must be nonnegative, "
+                     "but got the value of global_rank: "
+                  << global_rank;
+  }
+  if (stage_num == 0) {
+    MS_LOG(EXCEPTION) << "stage_num is zero";
+  }
+  if (device_num % stage_num != 0) {
+    MS_LOG(EXCEPTION) << "Device_num must be divisible by the stage_num, got device_num: " << device_num
+                      << "stage_num: " << stage_num;
+  }
+  auto per_stage_rank_num = device_num / stage_num;
+  return global_rank / per_stage_rank_num;
+}
+
 // Label node that need backpropagation
 void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root) {
   auto parameters = root->parameters();
@@ -894,37 +1021,6 @@ void LabelNeedGrad(const FuncGraphManagerPtr &manager, const FuncGraphPtr &root)
       continue;
     }
     BroadCastNeedGrad(parameter, &node_user_map, root);
-  }
-}
-
-void LastStageEndNode(const std::vector<AnfNodePtr> &all_nodes, const FuncGraphManagerPtr &manager,
-                      const FuncGraphPtr &root) {
-  if (!IsLastStage()) {
-    return;
-  }
-  LabelNeedGrad(manager, root);
-  for (auto &node : all_nodes) {
-    if (!node->isa<CNode>()) {
-      continue;
-    }
-    auto cnode = node->cast<CNodePtr>();
-    if (!cnode->HasPrimalAttr(MICRO)) {
-      continue;
-    }
-    auto prim = GetCNodePrimitive(node);
-    if (prim && prim->HasAttr(PIPELINE_END)) {
-      for (size_t i = 0; i < cnode->inputs().size(); ++i) {
-        auto temp_node = GetRealKernelNode(cnode->input(i), -1, nullptr).first;
-        if (!temp_node->isa<CNode>()) {
-          continue;
-        }
-        auto temp_prim = GetCNodePrimitive(temp_node);
-        if (!temp_prim || temp_prim->HasAttr(PIPELINE_END)) {
-          continue;
-        }
-        InsertVirtualPipelineEndNode(cnode, manager, i);
-      }
-    }
   }
 }
 
@@ -1160,21 +1256,6 @@ void ReorderForPredict(const FuncGraphPtr &root, const FuncGraphManagerPtr &mana
   if (!forward_start.empty() && !forward_params.empty()) {
     InsertDepend(forward_params_pair.second[0], forward_start_pair.first[0], manager, root);
   }
-}
-
-std::string GetWorldGroup() {
-  auto ms_context = MsContext::GetInstance();
-  MS_EXCEPTION_IF_NULL(ms_context);
-  std::string world_group;
-  std::string backend = ms_context->get_param<std::string>(MS_CTX_DEVICE_TARGET);
-  if (backend == kAscendDevice) {
-    world_group = parallel::HCCL_WORLD_GROUP;
-  } else if (backend == kGPUDevice) {
-    world_group = parallel::NCCL_WORLD_GROUP;
-  } else {
-    MS_LOG(EXCEPTION) << "Invalid backend: " << backend;
-  }
-  return world_group;
 }
 }  // namespace parallel
 }  // namespace mindspore
