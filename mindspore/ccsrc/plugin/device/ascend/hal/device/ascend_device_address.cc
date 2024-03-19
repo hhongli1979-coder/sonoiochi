@@ -1098,8 +1098,7 @@ void AscendDeviceStorage::AllocateMemory() {
 }
 
 void AscendDeviceStorage::SyncHostToDevice(size_t size, const void *host_ptr) {
-  auto stream = AscendStreamMng::GetInstance().GetStream(kDefaultStreamIndex);
-  if (rtMemcpyAsync(ptr_, size, host_ptr, size, RT_MEMCPY_HOST_TO_DEVICE_EX, stream) != RT_ERROR_NONE) {
+  if (aclrtMemcpy(ptr_, size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE) != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "copy failed";
   }
 }
