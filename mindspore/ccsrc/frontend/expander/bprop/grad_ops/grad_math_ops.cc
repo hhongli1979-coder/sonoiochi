@@ -493,6 +493,83 @@ REG_BPROP_BUILDER("MatMul").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   return {dx, dw};
 });
 
+REG_BPROP_BUILDER("MatMulExt").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x_origin = ib->GetInput(kIndex0);
+  auto w_origin = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+
+  auto x = x_origin;
+  auto w = w_origin;
+
+  // Check rank of w
+  if (IsDynamicRank(ib->GetShape(w))) {
+    auto w_rank = ib->Len(ib->Shape(w));
+    auto cond_w = ib->Emit("ScalarEq", {w_rank, ib->Value(1)});
+    auto true_branch_w = [&w, &dout](Emitter *e) -> NodePtrList {
+      auto expand_w = e->ExpandDims(w, -1);
+      auto expand_dout = e->ExpandDims(dout, -1);
+      return {expand_w, expand_dout};
+    };
+    auto false_branch_w = [&w, &dout](Emitter *e) -> NodePtrList { return {w, dout}; };
+    auto w_and_dout = ib->Conditional(cond_w, true_branch_w, false_branch_w);
+    w = ib->TupleGetItem(w_and_dout, 0);
+    dout = ib->TupleGetItem(w_and_dout, 1);
+  } else {
+    // w is static rank.
+    if (ib->GetRank(w) == 1) {
+      w = ib->ExpandDims(w, -1);
+      dout = ib->ExpandDims(dout, -1);
+    }
+  }
+
+  if (IsDynamicRank(ib->GetShape(x))) {
+    // Check rank of x
+    auto x_rank = ib->Len(ib->Shape(x));
+    auto cond_x = ib->Emit("ScalarEq", {x_rank, ib->Value(1)});
+    auto true_branch_x = [&x, &dout](Emitter *e) -> NodePtrList {
+      auto expand_x = e->ExpandDims(x, 0);
+      auto expand_dout = e->ExpandDims(dout, -2);
+      return {expand_x, expand_dout};
+    };
+    auto false_branch_x = [&x, &dout](Emitter *e) -> NodePtrList { return {x, dout}; };
+    auto x_and_dout = ib->Conditional(cond_x, true_branch_x, false_branch_x);
+    x = ib->TupleGetItem(x_and_dout, 0);
+    dout = ib->TupleGetItem(x_and_dout, 1);
+  } else {
+    // x is static rank.
+    if (ib->GetRank(x) == 1) {
+      x = ib->ExpandDims(x, 0);
+      dout = ib->ExpandDims(dout, -2);
+    }
+  }
+
+  auto x_type = ib->GetDtype(x);
+  auto w_type = ib->GetDtype(w);
+
+  NodePtr dx;
+  NodePtr dw;
+
+  if (((*x_type) == (*kComplex64) && (*w_type) == (*kComplex64)) ||
+      ((*x_type) == (*kComplex128) && (*w_type) == (*kComplex128))) {
+    // complex need conjoint transform
+    dx = ib->MatMulExt((ib->Emit("Conj", {dout})), MatrixTransposeExt(ib, w));
+    dx = ib->Emit("Conj", {dx});
+
+    dw = ib->MatMulExt(MatrixTransposeExt(ib, ib->Emit("Conj", {x})), dout);
+    return BinopGradCommon(ib, x_origin, w_origin, dx, dw, 0, 2);
+  }
+
+  if ((*x_type) == (*kComplex64) || (*x_type) == (*kComplex128) || (*w_type) == (*kComplex64) ||
+      (*w_type) == (*kComplex128)) {
+    // only support complex64 * complex64 and complex128 * complex128, others throw exception
+    MS_EXCEPTION(TypeError) << "For 'MatMulExt', gradient not support x_type " << x_type << " * w_type " << w_type;
+  }
+
+  dx = ib->MatMulExt(dout, MatrixTransposeExt(ib, w));
+  dw = ib->MatMulExt(MatrixTransposeExt(ib, x), dout);
+  return BinopGradCommon(ib, x_origin, w_origin, dx, dw, 0, 2);
+});
+
 REG_BPROP_BUILDER("Add").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto y = ib->GetInput(kIndex1);
