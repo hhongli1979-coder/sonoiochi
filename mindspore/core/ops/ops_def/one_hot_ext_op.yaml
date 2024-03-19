@@ -1,0 +1,16 @@
+#operator one_hot_ext
+one_hot_ext:
+  args:
+    tensor:
+      dtype: tensor
+    num_classes:
+      dtype: int
+      default: -1
+  returns:
+    output:
+      dtype: tensor
+  class:
+    name: OneHotExt
+  dispatch:
+    Ascend: OneHotExtAscend
+    enable: True
