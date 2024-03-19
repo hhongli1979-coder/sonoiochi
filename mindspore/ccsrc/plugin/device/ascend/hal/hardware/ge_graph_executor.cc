@@ -51,6 +51,8 @@
 #include "ops/array_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
+#include "utils/profile.h"
+
 using InputNameAndType = std::vector<std::pair<std::string, bool>>;
 using Data = ::ge::op::Data;
 using RefData = ::ge::op::RefData;
@@ -1258,8 +1260,11 @@ bool GeGraphExecutor::RunGraphRefMode(const FuncGraphPtr &graph, const std::vect
     MS_LOG(EXCEPTION) << "Can not found GraphRunner.";
   }
 
+  auto start = GetTime();
   std::vector<GeTensor> ge_inputs = GenerateInputGeTensor(kg);
   std::vector<GeTensor> ge_outputs = GenerateOutputGeTensor(kg);
+  auto end = GetTime();
+  MS_LOG(INFO) << "jiaorui debug input output time:" << (end - start);
 
   bool is_dynamic_shape = kg->is_dynamic_shape();
   if (IsMemoryPoolRecycle() && !is_dynamic_shape) {
@@ -1429,8 +1434,16 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
   return anf_graph;
 }
 
-std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const {
+std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
+  auto graph_name = GetGraphName(kernel_graph);
+  if (common::GetEnv("OPT_INPUT_OUTPUT") == "1") {
+    auto result = graph_ge_inputs_.find(graph_name);
+    if (result != graph_ge_inputs_.end()) {
+      return result->second;
+    }
+  }
+
   std::vector<GeTensor> ge_inputs;
   auto iter = input_datas_.find(kernel_graph.get());
   if (iter == input_datas_.end()) {
@@ -1474,14 +1487,23 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
                                          [](void *) {});
     }
   }
+  graph_ge_inputs_.insert(std::pair(graph_name, ge_inputs));
   return ge_inputs;
 }
 
-std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) const {
+std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<GeTensor> ge_outputs;
+  auto graph_name = GetGraphName(kernel_graph);
+  if (common::GetEnv("OPT_INPUT_OUTPUT") == "1") {
+    auto result = graph_ge_outputs_.find(graph_name);
+    if (result != graph_ge_outputs_.end()) {
+      return result->second;
+    }
+  }
   auto iter = output_datas_.find(kernel_graph.get());
   if (iter == output_datas_.end()) {
+    graph_ge_outputs_.insert(std::pair(graph_name, ge_outputs));
     return ge_outputs;
   }
   const auto &output_datas = iter->second.ge_outputs;
@@ -1529,6 +1551,7 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(const KernelGraphP
                              "GenerateOutputGeTensor idx not equal to ge_outputs size, idx: " + std::to_string(idx) +
                                ", ge outputs size: " + std::to_string(ge_outputs.size()) +
                                ", kernel graph: " + kernel_graph->ToString());
+  graph_ge_outputs_.insert(std::pair(graph_name, ge_outputs));
   return ge_outputs;
 }
 

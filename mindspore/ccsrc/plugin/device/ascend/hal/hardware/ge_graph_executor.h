@@ -67,8 +67,8 @@ class GeGraphExecutor : public GraphExecutor {
   void AllocOutputMemory(const KernelGraphPtr &kernel_graph) const;
   bool CompileGraph(const KernelGraphPtr &graph, const std::map<string, string> &compile_options);
   int64_t CurGraphSinkSize(std::string graph_name);
-  std::vector<GeTensor> GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const;
-  std::vector<GeTensor> GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph) const;
+  std::vector<GeTensor> GenerateInputGeTensor(const KernelGraphPtr &kernel_graph);
+  std::vector<GeTensor> GenerateOutputGeTensor(const KernelGraphPtr &kernel_graph);
   GeDeviceResManager *ResManager() const;
   void RunInitGraph(const std::string &graph_name);
   void AddRefCorrespondPairs(const KernelGraphPtr &graph,
@@ -81,6 +81,8 @@ class GeGraphExecutor : public GraphExecutor {
   mindspore::HashMap<session::KernelGraph *, GeInputData> input_datas_;
   mindspore::HashMap<session::KernelGraph *, GeOutputData> output_datas_;
   std::map<std::string, int64_t> graph_sink_size_;
+  std::map<std::string, std::vector<GeTensor>> graph_ge_inputs_;
+  std::map<std::string, std::vector<GeTensor>> graph_ge_outputs_;
   int64_t pre_sink_size_{-1};
 };
 }  // namespace ascend
