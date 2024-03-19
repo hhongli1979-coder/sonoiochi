@@ -335,10 +335,10 @@ void ControlActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
     memory_free_lists_.push(memory_free_list);
     if (ActorDispatcher::is_memory_free_sync()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
-                                device_contexts_[0], context, GetAID());
+                                device_contexts_[0], context, GetAID(), true, nullptr);
     } else {
       ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &(memory_free_lists_.back()),
-                            device_contexts_[0], context, GetAID());
+                            device_contexts_[0], context, GetAID(), true, nullptr);
     }
   }
 }

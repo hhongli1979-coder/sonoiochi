@@ -40,7 +40,7 @@ bool DeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   return true;
 }
 
-void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
+void DeviceResManager::FreeMemory(DeviceAddress *const &address, bool set_ptr_nullptr) const {
   MS_EXCEPTION_IF_NULL(address);
   if (address->GetPtr() == nullptr) {
     MS_LOG(EXCEPTION) << "Device ptr is null in device address:" << address << " to release!";
@@ -52,7 +52,9 @@ void DeviceResManager::FreeMemory(DeviceAddress *const &address) const {
   }
 
   FreeMemory(address->GetMutablePtr());
-  address->set_ptr(nullptr);
+  if (set_ptr_nullptr) {
+    address->set_ptr(nullptr);
+  }
 }
 
 bool DeviceResManager::DestroyEvent(const DeviceEventPtr &event) {

@@ -154,7 +154,7 @@ std::unique_ptr<MessageBase> SendActor::BuildRpcMessage(const std::string &serve
 bool SendActor::FreeMessage(void *data) {
   auto memory_free_list = FindDeviceTensorNeedsFree(data);
   ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &memory_free_list,
-                            device_contexts_[0], context_, GetAID());
+                            device_contexts_[0], context_, GetAID(), true, nullptr);
   return true;
 }
 

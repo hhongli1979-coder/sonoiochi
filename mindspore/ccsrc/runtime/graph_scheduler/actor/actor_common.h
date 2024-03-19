@@ -334,7 +334,8 @@ void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = f
 // Update the reference count of device tensor by the output index of node.
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
 
-void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context);
+void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context,
+                               bool set_ptr_nullptr = true);
 // The memory free for the pynative bprop graph which is managed by the value node.
 void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes, DeviceTensor *device_tensor);
 

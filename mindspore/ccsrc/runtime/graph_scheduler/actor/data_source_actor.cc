@@ -138,10 +138,10 @@ void DeviceQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *cons
   }
   if (ActorDispatcher::is_memory_free_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors,
-                              device_contexts_[0], context, GetAID());
+                              device_contexts_[0], context, GetAID(), true, nullptr);
   } else {
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors, device_contexts_[0],
-                          context, GetAID());
+                          context, GetAID(), true, nullptr);
   }
 }
 
@@ -261,7 +261,7 @@ void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const 
   if (ActorDispatcher::is_memory_free_sync()) {
     if (IsSameDeviceType()) {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors,
-                                device_contexts_[0], context, GetAID());
+                                device_contexts_[0], context, GetAID(), true, nullptr);
     } else {
       ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeBatchMemory, &device_tensors,
                                 &device_contexts_, context, GetAID());
@@ -269,7 +269,7 @@ void HostQueueDataSourceActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const 
   } else {
     if (IsSameDeviceType()) {
       ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &device_tensors, device_contexts_[0],
-                            context, GetAID());
+                            context, GetAID(), true, nullptr);
     } else {
       ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeBatchMemory, &device_tensors,
                             &device_contexts_, context, GetAID());
