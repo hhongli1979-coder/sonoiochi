@@ -3094,7 +3094,7 @@ bool StepParallel(const FuncGraphPtr &root, const opt::OptimizerPtr &optimizer) 
   }
   ReshapeInit(all_nodes);
 
-  SetCastForParamNotRecompute(all_nodes);
+  // SetCastForParamNotRecompute(all_nodes);
 
   HandleRootReshapeAndSaveStrategy(all_nodes);
 
