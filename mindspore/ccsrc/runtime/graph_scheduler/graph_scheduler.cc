@@ -779,6 +779,7 @@ void GraphScheduler::Run(ActorSet *const actor_set, const std::vector<std::vecto
   if (actor_set->is_multi_thread_execution_) {
     thread_pool->SetSpinCountMaxValue();
   }
+  SetMemManageStrategy(actor_set);
   ActorDispatcher::set_is_multi_thread_execution(actor_set->is_multi_thread_execution_);
   ActorDispatcher::set_enable_multi_stream(actor_set->enable_multi_stream_);
   ActorDispatcher::set_has_kernel_need_user_data(actor_set->has_kernel_need_user_data_);
@@ -3118,5 +3119,15 @@ bool GraphScheduler::EnableRuntimePipeline() {
   return true;
 }
 
+void GraphScheduler::SetMemManageStrategy(const ActorSet *actor_set) {
+  bool is_pynative_bprop_graph = actor_set->is_pynative_bprop_graph_;
+  bool has_rpc_actor = false;
+#ifdef ENABLE_RPC_ACTOR
+  has_rpc_actor = HaveRpcActors(actor_set);
+#endif
+
+  ActorDispatcher::set_enable_manage_memory_in_resize_pipeline(ActorDispatcher::enable_runtime_multi_pipeline() &&
+                                                               !is_pynative_bprop_graph && !has_rpc_actor);
+}
 }  // namespace runtime
 }  // namespace mindspore

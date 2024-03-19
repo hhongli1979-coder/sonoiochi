@@ -155,6 +155,7 @@ struct ActorSet {
   bool has_dynamic_shape_{false};
   bool has_kernel_need_user_data_{false};
   bool enable_multi_stream_{false};
+  bool is_pynative_bprop_graph_{false};
 };
 using ActorSetPtr = std::shared_ptr<ActorSet>;
 

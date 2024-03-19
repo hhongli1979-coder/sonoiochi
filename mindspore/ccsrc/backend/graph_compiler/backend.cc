@@ -715,6 +715,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
   }
 
   if (root_graph_->has_flag(kFlagIsPynativeBpropGraph)) {
+    actor_set->is_pynative_bprop_graph_ = true;
     for (size_t i = 0; i < graphs.size(); ++i) {
       graph_adapter_.UpdateForwardOutputInBpropGraph(graphs[i], device_contexts[i], no_multi_graph);
       pynative::GraphAdapter::UpdateDynamicValueNodeAbstract(graphs[i]);
