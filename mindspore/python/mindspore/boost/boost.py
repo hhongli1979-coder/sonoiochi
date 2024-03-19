@@ -36,7 +36,7 @@ _boost_config_level = {
         'loss_scale_group': False},
     "O1": {
         "less_bn": True,
-        "grad_freeze": True,
+        "grad_freeze": False,
         "adasum": False,
         "grad_accumulation": False,
         "dim_reduce": False,
