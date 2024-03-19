@@ -3736,10 +3736,10 @@ void DfGraphConvertor::ConvertLoad(const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(op);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
-  if (context->CellReuseLevel() == CellReuseLevel::kNoCellReuse) {
-    (void)op->SetAttr("no_need_constant_folding", need_constant);
-    (void)op->SetAttr("_cannot_be_deleted", need_constant);
-  }
+  //if (context->CellReuseLevel() == CellReuseLevel::kNoCellReuse) {
+  //  (void)op->SetAttr("no_need_constant_folding", need_constant);
+  //  (void)op->SetAttr("_cannot_be_deleted", need_constant);
+  //}
   op_cache_[node.get()] = op;
 }
 
