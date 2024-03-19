@@ -853,6 +853,7 @@ bool ExistSummaryNode(const KernelGraph *graph) {
 #endif
 
 GraphId KernelGraphMgr::graph_sum_ = 0;
+GraphId KernelGraphMgr::pynative_graph_sum_ = 0;
 HashMap<std::string, std::weak_ptr<AnfNode>> KernelGraphMgr::name_to_params_ =
   HashMap<std::string, std::weak_ptr<AnfNode>>();
 
@@ -911,6 +912,7 @@ void KernelGraphMgr::ClearGraph() {
     graph_iter = graphs_.erase(graph_iter);
   }
   graph_sum_ = 0;
+  pynative_graph_sum_ = 0;
 }
 
 void KernelGraphMgr::InitInternalOutputParameter(const AnfNodePtr &out_node, const AnfNodePtr &parameter) const {
@@ -1882,6 +1884,7 @@ void KernelGraphMgr::SetReturnNode(const AnfNodePtr &node, KernelGraph *graph) {
       size_t param_begin = 0;
       for (size_t i = 0; i < tuple_input_num - 1; i++) {
         auto input = common::AnfAlgo::GetInputNode(make_tuple, i);
+        MS_EXCEPTION_IF_NULL(input);
         auto node_abs = input->abstract();
         MS_EXCEPTION_IF_NULL(node_abs);
         if (node_abs->isa<abstract::AbstractSequence>()) {
@@ -1955,7 +1958,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     // create a new cnode object
     auto new_cnode = CreateNewCNode(cnode, graph.get(), &other_graph_cnode);
     MS_EXCEPTION_IF_NULL(new_cnode);
-    if (IsPrimitiveCNode(new_cnode, prim::kPrimCall)) {
+    if (IsOneOfPrimitiveCNode(new_cnode, {prim::kPrimCall, prim::kPrimPartial})) {
       auto fn = new_cnode->input(kIndexOne);
       MS_EXCEPTION_IF_NULL(fn);
       auto child_kernel_graph = AnfRuntimeAlgorithm::GetValueNodeKernelGraph(fn);
@@ -2014,8 +2017,7 @@ std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructKernelGraph(const FuncGrap
 std::shared_ptr<KernelGraph> KernelGraphMgr::ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
                                                                       std::vector<KernelGraphPtr> *all_out_graph,
                                                                       DeviceType device_target) {
-  auto graph = std::make_shared<KernelGraph>();
-  graph->set_graph_id(graph_sum_++);
+  auto graph = NewPynativeKernelGraph();
   ConstructKernelGraphInner(func_graph, all_out_graph, device_target, graph);
   return graph;
 }
@@ -2742,6 +2744,15 @@ CNodePtr KernelGraphMgr::ConstructOutput(const AnfNodePtrList &outputs, const st
   return output_node;
 }
 
+KernelGraphPtr KernelGraphMgr::NewPynativeKernelGraph() {
+  auto graph = std::make_shared<KernelGraph>();
+  graph->set_is_from_pynative(true);
+  MS_EXCEPTION_IF_NULL(graph);
+  graph->set_graph_id(pynative_graph_sum_);
+  pynative_graph_sum_++;
+  return graph;
+}
+
 KernelGraphPtr KernelGraphMgr::NewKernelGraph() {
   auto graph = std::make_shared<KernelGraph>();
   MS_EXCEPTION_IF_NULL(graph);
@@ -2799,22 +2810,52 @@ void CopyCNodeInfo(const FuncGraphPtr &func_graph, const uint32_t &target_graph_
     common::AnfAlgo::SetNodeAttr(kAttrPreKernelGraph, MakeValue(func_graph), new_node);
   }
 }
+
+void UpdateConditionNodePair(const KernelGraphPtr &kernel_graph, const KernelGraphPtr &target_kernel_graph,
+                             const mindspore::HashMap<AnfNodePtr, AnfNodePtr> &condition_node_map) {
+  MS_EXCEPTION_IF_NULL(kernel_graph);
+  const auto &gather_to_switch = kernel_graph->condition_gather_to_switch();
+  for (const auto &pair : gather_to_switch) {
+    MS_EXCEPTION_IF_NULL(pair.first);
+    MS_EXCEPTION_IF_NULL(pair.second);
+    const auto &gather_iter = condition_node_map.find(pair.first);
+    const auto &switch_iter = condition_node_map.find(pair.second);
+    if (gather_iter == condition_node_map.end() || switch_iter == condition_node_map.end()) {
+      MS_LOG(EXCEPTION) << "Failed to get new gather node:" << pair.first->fullname_with_scope()
+                        << " or switch node:" << pair.second->fullname_with_scope()
+                        << " in graph:" << kernel_graph->ToString();
+    }
+    MS_EXCEPTION_IF_NULL(gather_iter->second);
+    MS_EXCEPTION_IF_NULL(switch_iter->second);
+    if (target_kernel_graph != nullptr) {
+      target_kernel_graph->AddConditionGatherSwitchPair(gather_iter->second, switch_iter->second);
+      MS_LOG(INFO) << "Add condition node pair:" << gather_iter->second->fullname_with_scope()
+                   << " and:" << switch_iter->second->fullname_with_scope()
+                   << " for graph:" << target_kernel_graph->ToString();
+    }
+  }
+}
 }  // namespace
 
 AnfNodePtr KernelGraphMgr::DoInline(const FuncGraphPtr &func_graph, const FuncGraphPtr &target_func_graph,
                                     const AnfNodePtrList &func_graph_args, const ScopePtr &scope,
                                     const uint32_t &target_graph_id,
                                     const std::map<session::AnfWithOutIndex, session::AnfWithOutIndex> &ref_map,
-                                    const KernelGraphPtr &graph) {
+                                    const KernelGraphPtr &graph, bool is_switch_inline) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(target_func_graph);
+  KernelGraphPtr target_kernel_graph = nullptr;
+  if (target_func_graph->isa<KernelGraph>()) {
+    target_kernel_graph = target_func_graph->cast<KernelGraphPtr>();
+  }
   Cloner cloner({}, false);
   if (scope != nullptr) {
     cloner.set_scope(scope);
   }
   cloner.AddClone(func_graph, target_func_graph, func_graph_args, kInline);
   auto node_list = TopoSort(func_graph->output());
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> condition_node_map;
   for (auto &ori_node : node_list) {
     MS_EXCEPTION_IF_NULL(ori_node);
     if (ori_node->isa<Parameter>()) {
@@ -2827,8 +2868,34 @@ AnfNodePtr KernelGraphMgr::DoInline(const FuncGraphPtr &func_graph, const FuncGr
       MS_EXCEPTION_IF_NULL(value_node);
       graph->AddValueNodeToGraph(value_node);
     }
+    // Add sub graph kernel for switch inline kernel graph.
+    if (new_node->isa<CNode>() && target_kernel_graph != nullptr && is_switch_inline) {
+      MS_LOG(DEBUG) << "Add inline sub graph for kernel:" << new_node->fullname_with_scope()
+                    << " graph:" << func_graph->ToString();
+      std::string sub_graph_name = func_graph->ToString();
+      if (func_graph->isa<KernelGraph>()) {
+        const auto &kernel_graph = func_graph->cast<KernelGraphPtr>();
+        MS_EXCEPTION_IF_NULL(kernel_graph);
+        const auto &sub_graph_iter = kernel_graph->inline_sub_graph_kernels().find(ori_node);
+        if (sub_graph_iter != kernel_graph->inline_sub_graph_kernels().end()) {
+          sub_graph_name = sub_graph_iter->second;
+        }
+      }
+      target_kernel_graph->AddInlineSubgraphKernel(new_node, sub_graph_name);
+      if (common::AnfAlgo::CheckPrimitiveType(new_node, prim::kPrimConditionGather) ||
+          common::AnfAlgo::CheckPrimitiveType(new_node, prim::kPrimConditionSwitch)) {
+        condition_node_map[ori_node] = new_node;
+      }
+    }
     CopyCNodeInfo(func_graph, target_graph_id, ori_node, new_node);
   }
+  // Collect condition gather node and condition switch node.
+  if (func_graph->isa<KernelGraph>() && is_switch_inline) {
+    const auto &kernel_graph = func_graph->cast<KernelGraphPtr>();
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    UpdateConditionNodePair(kernel_graph, target_kernel_graph, condition_node_map);
+  }
+
   for (const auto &kv : ref_map) {
     auto final_pair = kv.first;
     auto origin_pair = kv.second;

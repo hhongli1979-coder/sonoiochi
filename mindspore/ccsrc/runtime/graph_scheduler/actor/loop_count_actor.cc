@@ -58,6 +58,9 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   auto counter = callback_counter();
   MS_EXCEPTION_IF_NULL(counter);
   counter->Wait();
+  if (!WaitRuntimePipelineFinish(context)) {
+    MS_LOG(INFO) << "Run graph failed and please check error log.";
+  }
 
   // Debug actor is blocked, must wait debug actor callback message to process continue.
   if (debug_aid_ != nullptr) {
@@ -69,7 +72,6 @@ void LoopCountActor::IncreaseLoopCount(OpContext<DeviceTensor> *const context) {
   if ((strategy_ == GraphExecutionStrategy::kPipeline) && is_need_sync_stream_) {
     ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kStreamSync, GetAID().Name());
     std::set<const DeviceContext *> sync_stream_device_contexts;
-    WaitRuntimePipelineFinish();
     for (auto &device_context : device_contexts_) {
       MS_EXCEPTION_IF_NULL(device_context);
       if ((sync_stream_device_contexts.count(device_context) == 0) &&

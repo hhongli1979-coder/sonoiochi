@@ -341,13 +341,13 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
   const auto shape_size = shape.size();
   aclFormat format = ACL_FORMAT_ND;
   switch (shape_size) {
-    case 3:
+    case kSizeThree:
       format = ACL_FORMAT_NCL;
       break;
-    case 4:
+    case kSizeFour:
       format = ACL_FORMAT_NCHW;
       break;
-    case 5:
+    case kSizeFive:
       format = ACL_FORMAT_NCDHW;
       break;
     default:
@@ -355,6 +355,10 @@ inline aclTensor *ConvertType(const tensor::TensorPtr &tensor) {
   }
   auto acl_data_type = AclConverter::ConvertType(tensor->data_type());
   auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+  if (device_address->GetMutablePtr() == nullptr) {
+    MS_LOG(EXCEPTION) << "The device memory is null, please allocate the device memory for tensor "
+                      << tensor->ToString();
+  }
   auto [view_shape, strides, offset, ori_dev_shape] = GetViewShapeAndStride(tensor, device_address);
   auto acl_tensor = aclCreateTensor(view_shape.data(), view_shape.size(), acl_data_type, strides.data(), offset, format,
                                     ori_dev_shape.data(), ori_dev_shape.size(), device_address->GetMutablePtr());
@@ -370,7 +374,7 @@ inline aclTensor *ConvertType(const std::optional<tensor::TensorPtr> &value) {
 
 inline aclIntArray *ConvertType(const std::vector<int64_t> &int_array) {
   if (int_array.empty()) {
-    MS_LOG(ERROR) << "int array is empty!";
+    MS_LOG(DEBUG) << "int array is empty!";
   }
   static OpApiTensorConverter converter;
   return converter.CreateIntArray(int_array);
@@ -436,6 +440,8 @@ inline aclScalar *ConvertType(const ScalarPtr &value) {
     converter.ConvertValue(value, AttrDeclType<uint8_t>(), &acl_scalar);
   } else if (value->isa<FP64Imm>()) {
     converter.ConvertValue(value, AttrDeclType<double>(), &acl_scalar);
+  } else if (value->isa<BF16Imm>()) {
+    converter.ConvertValue(value, AttrDeclType<bfloat16>(), &acl_scalar);
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << value->ToString();
   }
@@ -596,6 +602,10 @@ void ReleaseConvertTypes(const Tuple &t) {
     }                                                                       \
     case kNumberTypeUInt8: {                                                \
       out = std::make_shared<UInt8Imm>(static_cast<uint8_t>(num));          \
+      break;                                                                \
+    }                                                                       \
+    case kNumberTypeBFloat16: {                                             \
+      out = std::make_shared<BF16Imm>(static_cast<bfloat16>(num));          \
       break;                                                                \
     }                                                                       \
     default: {                                                              \

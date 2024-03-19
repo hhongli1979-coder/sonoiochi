@@ -26,6 +26,7 @@
 #include "pipeline/jit/pi/graph_capture/node.h"
 #include "pipeline/jit/pi/utils/allocator.h"
 #include "pipeline/jit/pi/graph_guard/trace.h"
+#include "pipeline/jit/pi/graph_capture/side_effect.h"
 
 namespace mindspore {
 namespace pijit {
@@ -84,7 +85,7 @@ class FrameStates {
 
   void ResizeLocal(int i) {
     MS_ASSERT((int)locals.size() <= i);
-    locals.resize(i, &ValueNode::UnboundLocal);
+    locals.resize(i, &ValueNode::kUnboundLocal);
   }
   void ResizeClosure(int i) {
     MS_ASSERT((int)cell_free.size() <= i);
@@ -134,7 +135,8 @@ class Graph {
   auto &GetFrames() { return frame_states_; }
   const auto &GetFrames() const { return frame_states_; }
   Allocator &allocator() { return alloc_; }
-  ValueNode *NewValueNode(AObject *, int op, int arg, const std::vector<ValueNode *> & = {});
+  ValueNode *NewValueNode(AObject *, int op, int arg, const std::vector<ValueNode *> & = {},
+                          const std::string &name = "");
   CallNode *NewCallNode(int op, int arg, const std::vector<ValueNode *> &);
   const std::vector<LoopInfo *> &loops() const { return loops_; }
   void AddLoop(LoopInfo *loop) { loops_.emplace_back(loop); }
@@ -146,6 +148,10 @@ class Graph {
   }
 
   bool GuardValueNode(ValueNode *);
+  bool GuardType(ValueNode *);
+  bool GuardSequenceNodeLength(ValueNode *, Py_ssize_t);
+  bool GuardInlinedFunc(CallNode *call_node);
+
   TracePtr TraceValueNode(ValueNode *, int max_trace_depth = -1);
   int GetPruneBranchCount() const { return prune_branch_count_; }
   void SetPruneBranchCount(int count) { prune_branch_count_ = count; }
@@ -161,11 +167,18 @@ class Graph {
 
   std::string ToString(int depth = 0) const;
 
-  std::string DumpLoops() const;
   std::string DumpBreakInfo() const;
 
   void SetParent(Graph *parent) { parent_ = parent; }
   Graph *GetParent() const { return parent_; }
+
+  const auto &GetSideEffect() const { return sideEffect_; }
+
+  // collect alive node, output bitmap
+  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr, BitMap * = nullptr) const;
+
+  // collect alive node, clear the bit if alive local is unbound
+  static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
 
  private:
   std::unique_ptr<CFG> cfg_;
@@ -201,6 +214,7 @@ class Graph {
   std::shared_ptr<OptCode> guard_;
   int prune_branch_count_;
   Graph *parent_{nullptr};
+  std::unique_ptr<SideEffect> sideEffect_;
 };
 }  // namespace pijit
 }  // namespace mindspore

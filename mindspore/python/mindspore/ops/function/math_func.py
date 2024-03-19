@@ -41,7 +41,7 @@ from mindspore.ops.auto_generate import (minimum, maximum, mul, sin, sinc, sinh,
                                          matrix_exp, sqrt, rsqrt, square, trace, nextafter, abs, acos, acosh, angle,
                                          asin, asinh, atan, atan2, atanh, ceil, equal, erf, erfc, erfinv, exp, expm1,
                                          floor, floor_divide, floor_mod, gcd, greater, greater_equal, less, less_equal,
-                                         log, log1p, logit, neg, not_equal, pow, round)
+                                         log, log1p, neg, not_equal, pow, round, isfinite)
 from mindspore.nn import layer
 from mindspore._checkparam import check_is_number
 from mindspore import _checkparam as validator
@@ -108,8 +108,7 @@ def get_x_shape(x_shape):
 #####################################
 absolute_ = P.Abs()
 cast_ = P.Cast()
-neg_tensor = P.Neg()
-not_equal_ = P.NotEqual()
+not_equal_ = not_equal
 tensor_add = P.Add()
 tensor_ceil = P.Ceil()
 tensor_div = P.RealDiv()
@@ -182,7 +181,6 @@ igammac_ = Igammac()
 imag_ = P.Imag()
 inv_ = P.math_ops.Inv()
 invert_ = P.Invert()
-isfinite_ = P.IsFinite()
 isinf_ = P.IsInf()
 isnan_ = P.IsNan()
 lcm_ = Lcm()
@@ -563,7 +561,7 @@ def negative(input):
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
     """
-    return neg_tensor(input)
+    return neg(input)
 
 
 def positive(input):
@@ -1189,8 +1187,6 @@ def logical_not(input):
         >>> print(output)
         [False  True False]
     """
-    if isinstance(input, Tensor) and input.dtype != mstype.bool_:
-        input = input.astype(mstype.bool_)
     return logical_not_(input)
 
 
@@ -1251,10 +1247,6 @@ def logical_or(input, other):
         >>> print(output)
         [True True]
     """
-    if isinstance(input, Tensor) and input.dtype != mstype.bool_:
-        input = input.astype(mstype.bool_)
-    if isinstance(other, Tensor) and other.dtype != mstype.bool_:
-        other = other.astype(mstype.bool_)
     return logical_or_(input, other)
 
 
@@ -1318,10 +1310,6 @@ def logical_and(input, other):
         >>> print(output)
         [True False]
     """
-    if isinstance(input, Tensor) and input.dtype != mstype.bool_:
-        input = input.astype(mstype.bool_)
-    if isinstance(other, Tensor) and other.dtype != mstype.bool_:
-        other = other.astype(mstype.bool_)
     return logical_and_(input, other)
 
 
@@ -2999,6 +2987,49 @@ def ldexp(x, other):
     out = tensor_mul(x, tensor_pow(2.0, other))
     return out
 
+def logit(input, eps=None):
+    r"""
+    Calculate the logit of a tensor element-wise.
+
+    .. math::
+        \begin{align}
+        y_{i} & = \ln(\frac{z_{i}}{1 - z_{i}}) \\
+        z_{i} & = \begin{cases}
+        input_{i} & \text{if eps is None} \\
+        \text{eps} & \text{if } input_{i} \lt \text{eps} \\
+        input_{i} & \text{if } \text{eps} \leq input_{i} \leq 1 - \text{eps} \\
+        1 - \text{eps} & \text{if } input_{i} \gt 1 - \text{eps}
+        \end{cases}
+        \end{align}
+
+    Args:
+        input (Tensor): The input tensor of type float16, float32 or float64.
+        eps (float, optional): The epsilon. If eps is not None, the input clamp bound is defined as [eps, 1-eps],
+            otherwise, the `input` is not clamped. Default: ``None`` .
+
+    Returns:
+        Tensor, with the same shape and dtype as the `input`.
+
+    Raises:
+        TypeError: If `eps` is not a float.
+        TypeError: If `input` is not a Tensor.
+        TypeError: If dtype of `input` is not float16, float32 or float64.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> x = Tensor(np.array([0.1, 0.2, 0.3]).astype(np.float32))
+        >>> output = ops.logit(x, eps=1e-5)
+        >>> print(output)
+        [-2.1972246 -1.3862944 -0.8472978]
+    """
+    if eps is None:
+        eps = -1.0
+    logit_ = _get_cache_prim(P.Logit)(eps)
+    return logit_(input)
 
 #####################################
 # Comparison Operation Functions.
@@ -3224,7 +3255,6 @@ def ne(input, other):
     Note:
         - Inputs of `input` and `other` comply with the implicit type conversion rules to make the data types
           consistent.
-        - The inputs must be two tensors or one tensor and one scalar.
         - When the inputs are two tensors, the shapes of them could be broadcast.
         - When the inputs are one tensor and one scalar, the scalar could only be a constant.
         - Broadcasting is supported.
@@ -3247,7 +3277,6 @@ def ne(input, other):
 
     Raises:
         TypeError: If `input` and `other` is not one of the following: Tensor, Number, bool.
-        TypeError: If neither `input` nor `other` is a Tensor.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -3315,46 +3344,6 @@ def approximate_equal(x, y, tolerance=1e-5):
         [ True  False  False]
     """
     return _get_cache_prim(P.ApproximateEqual)(tolerance)(x, y)
-
-
-def isfinite(x):
-    r"""
-    Determines which elements are finite for each position. If elements are not ``NaN`` , ``-INF`` , ``INF``,
-    they are finite.
-
-    .. math::
-
-        out_i = \begin{cases}
-          & \text{ if } x_{i} = \text{Finite},\ \ True \\
-          & \text{ if } x_{i} \ne \text{Finite},\ \ False
-        \end{cases}
-
-    Args:
-        x (Tensor): The input tensor.
-
-    Returns:
-        Tensor, has the same shape of input, and the dtype is bool.
-
-    Raises:
-        TypeError: If `x` is not a Tensor.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
-        >>> output = ops.isfinite(x)
-        >>> print(output)
-        [False  True False]
-        >>> x = Tensor(2.1, mindspore.float64)
-        >>> output = ops.isfinite(x)
-        >>> print(output)
-        True
-    """
-    return isfinite_(x)
 
 
 def isnan(input):
@@ -4127,7 +4116,7 @@ def logaddexp(input, other):
                         f"but got {input.dtype} and {other.dtype}.")
     m = maximum(input, other)
     abs_val = abs(input - other)
-    exp_val = tensor_exp(neg_tensor(abs_val))
+    exp_val = tensor_exp(neg(abs_val))
     y = m + log1p(exp_val)
     return y
 
@@ -4173,7 +4162,7 @@ def logaddexp2(input, other):
 
     m = maximum(input, other)
     abs_val = abs(input - other)
-    exp2_val = pows(2., neg_tensor(abs_val))
+    exp2_val = pows(2., neg(abs_val))
     y = m + log2(1. + exp2_val)
     return y
 
@@ -6332,7 +6321,7 @@ def copysign(x, other):
     )
     pos_tensor = absolute_(x_float)
     less_zero = tensor_lt(other, 0)
-    return select_(less_zero, neg_tensor(pos_tensor), pos_tensor)
+    return select_(less_zero, neg(pos_tensor), pos_tensor)
 
 
 def hann_window(window_length, periodic=True, *, dtype=None):
@@ -6416,7 +6405,7 @@ def logcumsumexp(input, axis):
     Args:
         input (Tensor) - The input tensor. Must be one of the following types: float16, float32, float64.
         axis (int) - Describing the dimension to compute the cumulative product.
-            Must be in the range [-rank(x), rank(x)).
+            Must be in the range [-rank(input), rank(input)).
 
     Returns:
         Tensor, has the same dtype and shape as the `input`.
@@ -7629,7 +7618,7 @@ def gumbel_softmax(logits, tau=1.0, hard=False, dim=-1):
     uniform = C.uniform(sample_shape, scalar_to_tensor_(
         0.0, mstype.float32), scalar_to_tensor_(1.0, mstype.float32))
     uniform = cast_(uniform, logits_dtype)
-    gumbel = neg_tensor(log_(neg_tensor(log_(uniform))))
+    gumbel = neg(log_(neg(log_(uniform))))
     gumbel = (logits + gumbel) / tau
     y_soft = _get_cache_prim(P.Softmax)(dim)(gumbel)
     if hard:
@@ -7863,18 +7852,6 @@ def _check_value(items, max_size, msg_prefix, shape1, shape2):
 def _check_matmul_shapes(shape1, shape2, prim_name=None):
     """Checks shape1 and shape2 are valid to perform matmul, and returns output shape after broadcasting."""
     msg_prefix = f"For '{prim_name}', the" if prim_name else "The"
-
-    def _check(shape1, shape2):
-        ndim1, ndim2 = len(shape1), len(shape2)
-        if ndim1 < 1 or ndim2 < 1:
-            raise ValueError(f"{msg_prefix} dimension of input operands must be at least 1, but got "
-                             f"the length of shape1: {ndim1}, the length of shape2: {ndim2}.")
-        if ndim2 >= 2 and shape1[-1] != shape2[-2]:
-            raise ValueError(f"{msg_prefix} shape1[-1] must be equal to shape2[-2] when the length of shape2 "
-                             f"is greater than or equal to 2, but got shape1[-1]: {shape1[-1]}, "
-                             f"shape2[-2]: {shape2[-2]}.")
-
-    _check(shape1, shape2)
     shape_out = list()
     r_shape1 = shape1[:-2]
     r_shape2 = shape2[:-2]
@@ -8761,11 +8738,8 @@ def any(input, axis=None, keep_dims=False):
         >>> print(output)
         [ True True]
     """
-    _check_is_tensor("input", input, "any")
     if axis is None:
         axis = ()
-    if input.dtype != mstype.bool_:
-        input = cast_(input, mstype.bool_)
     return _get_cache_prim(P.ReduceAny)(keep_dims)(input, axis)
 
 
@@ -10873,6 +10847,7 @@ def count_nonzero(x, axis=(), keep_dims=False, dtype=mstype.int32):
     Examples:
         >>> from mindspore import Tensor, ops
         >>> import numpy as np
+        >>> import mindspore
         >>> # case 1: each value specified.
         >>> x = Tensor(np.array([[0, 1, 0], [1, 1, 0]]).astype(np.float32))
         >>> nonzero_num = ops.count_nonzero(x=x, axis=[0, 1], keep_dims=True, dtype=mindspore.int32)
@@ -11483,6 +11458,7 @@ def batch_dot(x1, x2, axes=None):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
         >>> from mindspore import Tensor, ops
         >>> import numpy as np
         >>> x1 = Tensor(np.ones(shape=[2, 2, 3]), mindspore.float32)
@@ -11580,7 +11556,6 @@ __all__ = [
     'arctan',
     'arctan2',
     'bincount',
-    'neg_tensor',
     'neg',
     'negative',
     'tensor_lt',

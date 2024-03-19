@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 #include "pipeline/jit/pi/graph_guard/guard_utils.h"
+#include <regex>
 #include "pybind11/pybind11.h"
 #include "pybind_api/ir/primitive_py.h"
 #include "pybind_api/ir/cell_py.h"
@@ -21,9 +22,35 @@
 #include "pipeline/jit/pi/utils/utils.h"
 #include "include/common/utils/stub_tensor.h"
 #include "pipeline/jit/pi/graph_guard/strategy.h"
+#include "pipeline/jit/pi/graph_guard/guard.h"
 
 namespace mindspore {
 namespace pijit {
+
+static PyObject *kPyAttrStub = nullptr;
+static PyObject *kPyAttrTensor = nullptr;
+static PyObject *kPyAttrReprCache = nullptr;
+static const char kPyAttrReprCacheStr[] = "__repr_cache__";
+static const char kPyMethodStubSync[] = "stub_sync";
+static PyObject *GetAttrStubStr() {
+  if (kPyAttrStub == nullptr) {
+    kPyAttrStub = PyUnicode_FromString(stub::PY_ATTR_STUB);
+  }
+  return kPyAttrStub;
+}
+static PyObject *GetAttrTensorStr() {
+  if (kPyAttrTensor == nullptr) {
+    kPyAttrTensor = PyUnicode_FromString(stub::PY_ATTR_TENSOR);
+  }
+  return kPyAttrTensor;
+}
+static PyObject *GetAttrReprCacheStr() {
+  if (kPyAttrReprCache == nullptr) {
+    kPyAttrReprCache = PyUnicode_FromString(kPyAttrReprCacheStr);
+  }
+  return kPyAttrReprCache;
+}
+
 static std::string GetObjectString(PyObject *objName) {
   std::string ret = "";
   if (objName == NULL) {
@@ -100,7 +127,7 @@ typedef enum _ItemType {
 class ItemData {
  public:
   ItemData(ItemType itemType, bool needSpecialize, int recurseDepth)
-      : tp_(itemType), specialized_(needSpecialize), recurseDepth_(recurseDepth) {}
+      : tp_(itemType), specialized_(needSpecialize), recurseDepth_(recurseDepth), info_(nullptr) {}
 
   virtual ~ItemData() = default;
 
@@ -115,14 +142,32 @@ class ItemData {
     }
   }
 
+  virtual const InfoPack &Info() {
+    if (info_ == nullptr) {
+      InfoPack info;
+      info << uint8_t(tp_);
+      info.Begin();
+      if (tp_ != ItemType::PyNull && tp_ != ItemType::PyUnknown) {
+        info << specialized_ << recurseDepth_;
+      }
+      SubInfo(&info);
+      info.End();
+      info_ = std::make_shared<InfoPack>(info);
+      info_->Update();
+    }
+    return *info_;
+  }
+
   virtual ItemType GetItemType() { return tp_; }
 
   virtual bool MatchDynamicShape(std::shared_ptr<ItemData> other) { return false; }
 
  protected:
+  virtual void SubInfo(InfoPack *info) {}
   ItemType tp_;
   bool specialized_;
   int recurseDepth_;
+  InfoPackPtr info_;
 };
 using ItemDataPtr = std::shared_ptr<ItemData>;
 
@@ -143,6 +188,7 @@ class IntData : public ItemData {
   std::string ToString() override { return DESC_STRING(intVar_) + DESC_END; }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << intVar_; }
   int64_t intVar_;
 };
 
@@ -160,6 +206,7 @@ class FloatData : public ItemData {
   std::string ToString() override { return DESC_STRING(floatVar_) + DESC_END; }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << floatVar_; }
   double floatVar_;
 };
 
@@ -177,6 +224,7 @@ class BoolData : public ItemData {
   std::string ToString() override { return DESC_STRING(boolVar_) + DESC_END; }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << boolVar_; }
   bool boolVar_;
 };
 
@@ -218,6 +266,7 @@ class BytesData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << (uint64_t)len_ << reinterpret_cast<void *>(buf_.get()); }
   Py_ssize_t len_;
   std::unique_ptr<uint8_t[]> buf_;
 };
@@ -239,6 +288,7 @@ class StringData : public ItemData {
   std::string ToString() override { return DESC(strVal_) + DESC_END; }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << strVal_; }
   std::string strVal_;
 };
 
@@ -362,6 +412,13 @@ class ListData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << uint8_t(tp_);
+    (*info) << uint64_t(listVar_.size());
+    for (auto v : listVar_) {
+      (*info) << v->Info();
+    }
+  }
   std::vector<ItemDataPtr> listVar_;
   bool inOrder_ = true;
 };
@@ -384,6 +441,7 @@ class ComplexData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << complexVar_.first << complexVar_.second; }
   std::pair<double, double> complexVar_;
 };
 
@@ -394,9 +452,9 @@ class SliceData : public ItemData {
     Py_ssize_t start = 0, stop = 0, step = 0;
     if (needSpecialize) {
       PySlice_Unpack(obj, &start, &stop, &step);
-      sliceVar_.push_back(start);
-      sliceVar_.push_back(stop);
-      sliceVar_.push_back(step);
+      sliceVar_.push_back((int64_t)start);
+      sliceVar_.push_back((int64_t)stop);
+      sliceVar_.push_back((int64_t)step);
     }
   }
 
@@ -418,7 +476,8 @@ class SliceData : public ItemData {
   }
 
  protected:
-  std::vector<Py_ssize_t> sliceVar_;
+  void SubInfo(InfoPack *info) override { (*info) << sliceVar_; }
+  std::vector<int64_t> sliceVar_;
 };
 
 typedef enum _DictType {
@@ -536,6 +595,17 @@ class DictData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << dt_;
+    (*info) << uint64_t(listK_.size());
+    for (auto i : listK_) {
+      (*info) << i->Info();
+    }
+    (*info) << uint64_t(listV_.size());
+    for (auto i : listV_) {
+      (*info) << i->Info();
+    }
+  }
   DictType dt_;
   std::vector<ItemDataPtr> listK_;
   std::vector<ItemDataPtr> listV_;
@@ -579,6 +649,20 @@ class FunctionData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << (defaults_ != nullptr);
+    if (defaults_ != nullptr) {
+      (*info) << defaults_->Info();
+    }
+    (*info) << (kwdefaults_ != nullptr);
+    if (kwdefaults_ != nullptr) {
+      (*info) << kwdefaults_->Info();
+    }
+    (*info) << (closure_ != nullptr);
+    if (closure_ != nullptr) {
+      (*info) << closure_->Info();
+    }
+  }
   PyCodeObject *code_;
   ItemDataPtr defaults_;
   ItemDataPtr kwdefaults_;
@@ -606,6 +690,16 @@ class MethodData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << (refFunc_ != nullptr);
+    if (refFunc_ != nullptr) {
+      (*info) << refFunc_->Info();
+    }
+    (*info) << (refSelf_ != nullptr);
+    if (refSelf_ != nullptr) {
+      (*info) << refSelf_->Info();
+    }
+  }
   ItemDataPtr refFunc_;
   ItemDataPtr refSelf_;
 };
@@ -630,6 +724,12 @@ class InstanceMethodData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << (refFunc_ != nullptr);
+    if (refFunc_ != nullptr) {
+      (*info) << refFunc_->Info();
+    }
+  }
   ItemDataPtr refFunc_;
 };
 
@@ -658,6 +758,7 @@ class TypeData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << refType_->tp_name; }
   PyTypeObject *refType_;
 };
 
@@ -667,13 +768,13 @@ class NumpyData : public ItemData {
       : ItemData(ItemType::PyNumpy, needSpecialize, recurseDepth) {
     py::array arr = py::cast<py::array>(obj);
     dtype_ = arr.dtype();
-    size_ = arr.size();
-    itemsize_ = arr.itemsize();
-    ndim_ = arr.ndim();
-    nbytes_ = arr.nbytes();
+    size_ = (uint64_t)arr.size();
+    itemsize_ = (uint64_t)arr.itemsize();
+    ndim_ = (int64_t)arr.ndim();
+    nbytes_ = (uint64_t)arr.nbytes();
     for (ssize_t i = 0; i < ndim_; ++i) {
-      shape_.push_back(arr.shape()[i]);
-      strides_.push_back(arr.strides()[i]);
+      shape_.push_back((int64_t)arr.shape()[i]);
+      strides_.push_back((int64_t)arr.strides()[i]);
     }
     if (arr.data() != nullptr) {
       if (needSpecialize) {
@@ -714,13 +815,16 @@ class NumpyData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << dtype_.kind() << size_ << itemsize_ << ndim_ << nbytes_ << shape_ << strides_;
+  }
   py::dtype dtype_;
-  ssize_t size_;
-  ssize_t itemsize_;
-  ssize_t ndim_;
-  ssize_t nbytes_;
-  std::vector<ssize_t> shape_;
-  std::vector<ssize_t> strides_;
+  uint64_t size_;
+  uint64_t itemsize_;
+  int64_t ndim_;
+  uint64_t nbytes_;
+  std::vector<int64_t> shape_;
+  std::vector<int64_t> strides_;
   std::unique_ptr<uint8_t[]> buf_;
 };
 
@@ -742,6 +846,7 @@ class TensorTypeData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << tpp_; }
   mindspore::TypePtr tpp_;
 };
 
@@ -803,7 +908,17 @@ class ParamInfoData : public ItemData {
     return ret;
   }
 
+  static void SubInfo(InfoPack *info, mindspore::ParamInfoPtr p) {
+    if (p == nullptr) {
+      return;
+    }
+    (*info) << p->name() << p->requires_grad() << p->comm_fusion() << p->parallel_optimizer() << p->requires_aggr()
+            << p->parallel_optimizer_comm_recompute() << p->use_persistent_storage() << p->cache_enable()
+            << p->parameter_shape() << p->cache_shape() << p->param_strategy();
+  }
+
  protected:
+  void SubInfo(InfoPack *info) override { SubInfo(info, param_); }
   mindspore::ParamInfoPtr param_;
 };
 
@@ -838,41 +953,32 @@ class MetaTensorData : public ItemData {
 
   MetaTensorData(PyObject *obj, bool needSpecialize, int recurseDepth)
       : ItemData(ItemType::MetaTensor, needSpecialize, recurseDepth) {
-    auto pyObj = py::cast<py::object>(obj);
-    constexpr char const_arg_attr[] = "const_arg";
-    if (!py::hasattr(pyObj, const_arg_attr) || !py::cast<bool>(py::getattr(obj, const_arg_attr))) {
-      specialized_ = needSpecialize;
-    } else {
-      specialized_ = true;
-    }
     mindspore::tensor::MetaTensorPtr tensor_ptr = nullptr;
-    if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
-      tensor_ptr = pyObj.cast<mindspore::tensor::MapTensorPtr>();
-    } else if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
-      tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
-    } else if (IsStubTensor(pyObj)) {
-      auto stub = PyObject_GetAttrString(obj, "stub");
-      if (stub != nullptr && stub != Py_None) {
+    PyObject *stubattr = GetAttrStubStr();
+    PyObject *stub = PyObject_HasAttr(obj, stubattr) ? PyObject_GetAttr(obj, stubattr) : nullptr;
+    if (stub != nullptr) {
+      if (stub != Py_None) {
         is_stubtensor_ = true;
-        Py_DECREF(stub);
       } else {
-        obj = PyObject_GetAttrString(obj, "tensor");
-        pyObj = py::cast<py::object>(obj);
+        PyObject *tensorattr = GetAttrTensorStr();
+        obj = PyObject_GetAttr(obj, tensorattr);
+        tensor_ptr = py::cast<mindspore::tensor::TensorPtr>(obj);
         Py_DECREF(obj);
-        tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
       }
+    } else if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
+      tensor_ptr = py::cast<mindspore::tensor::TensorPtr>(obj);
+    } else if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
+      tensor_ptr = py::cast<mindspore::tensor::MapTensorPtr>(obj);
     } else {
-      tensor_ptr = pyObj.cast<mindspore::tensor::MetaTensorPtr>();
+      tensor_ptr = py::cast<mindspore::tensor::MetaTensorPtr>(obj);
     }
     if (tensor_ptr != nullptr) {
       StoreTensor(tensor_ptr);
     } else {
-      obj = PyObject_GetAttrString(obj, "stub");
-      pyObj = py::cast<py::object>(obj);
-      auto ptr = pyObj.cast<mindspore::stub::StubNodePtr>();
+      auto ptr = py::cast<mindspore::stub::StubNodePtr>(stub);
       StoreStubTensor(ptr);
-      Py_DECREF(obj);
     }
+    Py_XDECREF(stub);
   }
 
   bool operator==(const ItemData &obj) const override {
@@ -933,6 +1039,8 @@ class MetaTensorData : public ItemData {
   }
 
  protected:
+  MetaTensorData(bool needSpecialize, int recurseDepth)
+      : ItemData(ItemType::MetaTensor, needSpecialize, recurseDepth) {}
   virtual std::string ToStringIntern() {
     std::string param_desc = ParamInfoData::ToStringAttr(param_);
     std::string shape = "";
@@ -957,7 +1065,7 @@ class MetaTensorData : public ItemData {
     host_format_ = info.host_format_;
     data_type_ = tensor_ptr->Dtype();
     is_parameter_ = tensor_ptr->is_parameter();
-    param_ = tensor_ptr->param_info() != nullptr ? tensor_ptr->param_info()->Clone() : nullptr;
+    param_ = tensor_ptr->param_info();
   }
 
   void StoreStubTensor(mindspore::stub::StubNodePtr stub_ptr) {
@@ -976,12 +1084,17 @@ class MetaTensorData : public ItemData {
     }
   }
 
+  void SubInfo(InfoPack *info) override {
+    (*info) << uint8_t(tid_) << format_ << host_format_ << data_type_ << is_parameter_ << shape_ << is_stubtensor_;
+    ParamInfoData::SubInfo(info, param_);
+  }
+
   mindspore::TypeId tid_;
   ShapeVector shape_;
   std::string format_;
   std::string host_format_;
   TypePtr data_type_;
-  bool is_parameter_;
+  bool is_parameter_ = false;
   bool is_stubtensor_ = false;
   mindspore::ParamInfoPtr param_;
 };
@@ -989,44 +1102,40 @@ class MetaTensorData : public ItemData {
 class TensorData : public MetaTensorData {
  public:
   TensorData(mindspore::tensor::TensorPtr tensor_ptr, bool needSpecialize, int recurseDepth)
-      : MetaTensorData(tensor_ptr, needSpecialize, recurseDepth) {
+      : MetaTensorData(needSpecialize, recurseDepth) {
     tp_ = ItemType::Tensor;
     StoreTensor(tensor_ptr);
   }
 
-  TensorData(PyObject *obj, bool needSpecialize, int recurseDepth) : MetaTensorData(obj, needSpecialize, recurseDepth) {
+  TensorData(PyObject *obj, bool needSpecialize, int recurseDepth) : MetaTensorData(needSpecialize, recurseDepth) {
     is_stubtensor_ = false;
     tp_ = ItemType::Tensor;
-    auto pyObj = py::cast<py::object>(obj);
     mindspore::tensor::TensorPtr tensor_ptr = nullptr;
-    if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
-      tensor_ptr = pyObj.cast<mindspore::tensor::MapTensorPtr>();
-    } else if (IsStubTensor(pyObj)) {
-      auto stub = PyObject_GetAttrString(obj, "stub");
-      if (stub != nullptr && stub != Py_None) {
-        if (OptStrategy::MakeCalcStrategyByShape(GetStubTensorInfo(py::cast<py::object>(obj)).first) !=
-            OptStrategy::CalcKind::kCalcValue) {
-          specialized_ = false;
-        }
+    PyObject *stubattr = GetAttrStubStr();
+    PyObject *stub = PyObject_HasAttr(obj, stubattr) ? PyObject_GetAttr(obj, stubattr) : nullptr;
+    if (stub != nullptr) {
+      if (stub != Py_None) {
+        specialized_ = false;
       }
       if (specialized_) {
-        pyObj = python_adapter::CallPyObjMethod(pyObj, "stub_sync");
-        tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
+        auto pyObj = python_adapter::CallPyObjMethod(py::cast<py::object>(obj), kPyMethodStubSync);
+        tensor_ptr = py::cast<mindspore::tensor::TensorPtr>(pyObj.ptr());
       } else {
-        if (stub != nullptr && stub != Py_None) {
+        if (stub != Py_None) {
           is_stubtensor_ = true;
         } else {
-          obj = PyObject_GetAttrString(obj, "tensor");
-          pyObj = py::cast<py::object>(obj);
+          PyObject *tensorattr = GetAttrTensorStr();
+          obj = PyObject_GetAttr(obj, tensorattr);
+          tensor_ptr = py::cast<mindspore::tensor::TensorPtr>(obj);
           Py_DECREF(obj);
-          tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
         }
       }
-      if (stub != nullptr && stub != Py_None) {
-        Py_DECREF(stub);
-      }
+    } else if (py::isinstance<mindspore::tensor::Tensor>(obj)) {
+      tensor_ptr = py::cast<mindspore::tensor::TensorPtr>(obj);
+    } else if (py::isinstance<mindspore::tensor::MapTensor>(obj)) {
+      tensor_ptr = py::cast<mindspore::tensor::MapTensorPtr>(obj);
     } else {
-      tensor_ptr = pyObj.cast<mindspore::tensor::TensorPtr>();
+      tensor_ptr = py::cast<mindspore::tensor::TensorPtr>(obj);
     }
     if (tensor_ptr != nullptr) {
       if (OptStrategy::MakeCalcStrategyByShape(tensor_ptr->shape()) != OptStrategy::CalcKind::kCalcValue) {
@@ -1034,12 +1143,10 @@ class TensorData : public MetaTensorData {
       }
       StoreTensor(tensor_ptr);
     } else {
-      obj = PyObject_GetAttrString(obj, "stub");
-      pyObj = py::cast<py::object>(obj);
-      auto ptr = pyObj.cast<mindspore::stub::StubNodePtr>();
+      auto ptr = py::cast<mindspore::stub::StubNodePtr>(stub);
       StoreStubTensor(ptr);
-      Py_DECREF(obj);
     }
+    Py_XDECREF(stub);
   }
 
   ~TensorData() override { data_ptr_.release(); }
@@ -1146,6 +1253,16 @@ class TensorData : public MetaTensorData {
     } else {
       data_ptr_.reset(nullptr);
       data_len_ = tensor_ptr->data_ptr()->nbytes();
+    }
+  }
+
+  void SubInfo(InfoPack *info) override {
+    MetaTensorData::SubInfo(info);
+    (*info) << is_forward_output_ << init_flag_ << graph_output_ << cast_dtype_ << base_shape_ptr_
+            << uint8_t(compression_type_) << tensor_name_;
+    (*info) << uint64_t(quant_params_.size());
+    for (auto qp : quant_params_) {
+      (*info) << qp;
     }
   }
 
@@ -1256,6 +1373,12 @@ class MapTensorData : public TensorData {
            DESC_TOSTRING(value_tensor_) + DESC_TOSTRING(status_tensor_) + DESC_END;
   }
 
+  void SubInfo(InfoPack *info) override {
+    TensorData::SubInfo(info);
+    (*info) << key_dtype_ << default_value_ << permit_filter_value_ << evict_filter_value_ << value_shape_
+            << key_tensor_->Info() << value_tensor_->Info() << status_tensor_->Info();
+  }
+
   mindspore::TypeId key_dtype_;
   ShapeVector key_shape_;
   TypePtr default_value_;
@@ -1294,6 +1417,7 @@ class RowTensorData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << indices_->Info() << values_->Info() << data_type_ << shape_; }
   TensorDataPtr indices_;
   TensorDataPtr values_;
   mindspore::TypeId data_type_;
@@ -1327,6 +1451,7 @@ class COOTensorData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << indices_->Info() << values_->Info() << data_type_ << shape_; }
   TensorDataPtr indices_;
   TensorDataPtr values_;
   mindspore::TypeId data_type_;
@@ -1363,6 +1488,9 @@ class CSRTensorData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << indices_->Info() << values_->Info() << indptr_->Info() << data_type_ << shape_;
+  }
   TensorDataPtr indices_;
   TensorDataPtr values_;
   TensorDataPtr indptr_;
@@ -1376,10 +1504,10 @@ class TensorDataData : public ItemData {
       : ItemData(ItemType::Tensordata, needSpecialize, recurseDepth) {
     auto pyObj = py::cast<py::object>(obj);
     auto data = pyObj.cast<mindspore::tensor::TensorDataPtr>();
-    size_ = data->size();
-    itemsize_ = data->itemsize();
-    nbytes_ = data->nbytes();
-    ndim_ = data->ndim();
+    size_ = (uint64_t)data->size();
+    itemsize_ = (uint64_t)data->itemsize();
+    nbytes_ = (uint64_t)data->nbytes();
+    ndim_ = (int64_t)data->ndim();
     if (specialized_) {
       data_ptr_ = std::make_unique<uint8_t[]>(nbytes_);
       if (data_ptr_ != nullptr) {
@@ -1412,11 +1540,12 @@ class TensorDataData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override { (*info) << size_ << itemsize_ << nbytes_ << ndim_; }
   std::unique_ptr<uint8_t[]> data_ptr_;
-  ssize_t size_;
-  ssize_t itemsize_;
-  ssize_t nbytes_;
-  ssize_t ndim_;
+  uint64_t size_;
+  uint64_t itemsize_;
+  uint64_t nbytes_;
+  int64_t ndim_;
 };
 
 class PrimitiveData : public ItemData {
@@ -1471,6 +1600,16 @@ class PrimitiveData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << uint64_t(listK_.size());
+    for (auto item : listK_) {
+      (*info) << item->Info();
+    }
+    (*info) << uint64_t(listV_.size());
+    for (auto item : listV_) {
+      (*info) << item->Info();
+    }
+  }
   std::vector<ItemDataPtr> listK_;
   std::vector<ItemDataPtr> listV_;
 };
@@ -1541,6 +1680,16 @@ class CellData : public ItemData {
   }
 
  protected:
+  void SubInfo(InfoPack *info) override {
+    (*info) << uint64_t(listK_.size());
+    for (auto item : listK_) {
+      (*info) << item->Info();
+    }
+    (*info) << uint64_t(listV_.size());
+    for (auto item : listV_) {
+      (*info) << item->Info();
+    }
+  }
   std::vector<ItemDataPtr> listK_;
   std::vector<ItemDataPtr> listV_;
 };
@@ -1662,7 +1811,7 @@ static ItemDataPtr CreateItem(PyObject *obj, bool need_specialize, int recurse_d
   return dp;
 }
 
-GuardItem::GuardItem(TracePtr tt) : var_(tt), type_(GIType::GTUnknown) {}
+GuardItem::GuardItem(TracePtr tt) : var_(tt), type_(GIType::GTUnknown), info_(nullptr) {}
 
 void GuardItem::Replace(TracePtr dst, TracePtr src) {
   if (!var_) {
@@ -1675,9 +1824,37 @@ void GuardItem::Replace(TracePtr dst, TracePtr src) {
   }
 }
 
+GuardItemPtr GuardItem::Optimize() {
+  auto trace = var_->Optimize();
+  if (trace != nullptr) {
+    var_ = trace;
+    info_ = nullptr;
+    Info();
+    return shared_from_this();
+  } else {
+    return nullptr;
+  }
+}
+
 TracePtr GuardItem::GetTrace() { return var_; }
 
 bool GuardItem::operator==(const GuardItem &obj) const { return type_ == obj.type_ && *var_ == *(obj.var_); }
+
+static constexpr int kGuardItemTotalStage = 2;
+static constexpr int kGuardItemRetrieveStage = 0;
+static constexpr int kGuardItemCompareStage = 1;
+
+static void GuardItemPerfStart(bool enable, int total) {
+  if (enable) {
+    OptGuardPerf::GetGuardPerf()->LogItemPerfStart(total);
+  }
+}
+
+static void GuardItemPerfStage(bool enable, GuardItem *item, int stage) {
+  if (enable) {
+    OptGuardPerf::GetGuardPerf()->LogItemPerfEnd(item, stage);
+  }
+}
 
 class EqGuard : public GuardItem {
  public:
@@ -1689,9 +1866,20 @@ class EqGuard : public GuardItem {
     type_ = GIType::GTEqual;
   }
 
-  virtual bool Check(const PyFrameObject *frame, std::map<std::string, PyObject *> *cache) {
-    PyObject *obj = GetObjectFromTrace(frame, var_, cache);
+  virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
+    if (var_->IsConst()) {
+      return true;
+    }
+    if (!var_->IsSpecialized() && var_->GetRelaxCount() > 0 && !RootTrace::Support(var_->GetTraceType()) &&
+        !specialized_) {
+      // it just needs to guard inputs instead of leaf node
+      return true;
+    }
+    GuardItemPerfStart(perf, kGuardItemTotalStage);
+    PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
+    GuardItemPerfStage(perf, this, kGuardItemRetrieveStage);
     bool ret = Check(obj);
+    GuardItemPerfStage(perf, this, kGuardItemCompareStage);
     if (obj != NULL) {
       Py_DECREF(obj);
     }
@@ -1703,7 +1891,27 @@ class EqGuard : public GuardItem {
     return *dp_ == *other;
   }
 
-  virtual std::string ToString() { return var_->ToString() + "==" + dp_->ToString(); }
+  virtual std::string ToString() {
+    if (strGuard_.size() > 0) {
+      return strGuard_;
+    }
+    strGuard_ = var_->ToString() + "==" + dp_->ToString();
+    strGuard_ = std::regex_replace(strGuard_, std::regex("(\n)"), "");
+    return strGuard_;
+  }
+
+  virtual const InfoPack &Info() {
+    if (info_ == nullptr) {
+      InfoPack info;
+      info << uint8_t(type_);
+      info.Begin();
+      info << var_->Info() << dp_->Info();
+      info.End();
+      info_ = std::make_shared<InfoPack>(info);
+      info_->Update();
+    }
+    return *info_;
+  }
 
   bool operator==(const GuardItem &obj) const override {
     if (GuardItem::operator==(obj)) {
@@ -1754,9 +1962,15 @@ class TypeGuard : public GuardItem {
     }
   }
 
-  virtual bool Check(const PyFrameObject *frame, std::map<std::string, PyObject *> *cache) {
-    PyObject *obj = GetObjectFromTrace(frame, var_, cache);
+  virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
+    if (var_->IsConst()) {
+      return true;
+    }
+    GuardItemPerfStart(perf, kGuardItemTotalStage);
+    PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
+    GuardItemPerfStage(perf, this, kGuardItemRetrieveStage);
     bool ret = Check(obj);
+    GuardItemPerfStage(perf, this, kGuardItemCompareStage);
     if (var_->GetTraceType() != TraceType::Type && obj != NULL) {
       Py_DECREF(obj);
     }
@@ -1781,11 +1995,29 @@ class TypeGuard : public GuardItem {
   }
 
   std::string ToString() override {
-    if (var_->GetTraceType() == TraceType::Type) {
-      return var_->ToString() + std::string("==") + refType_->tp_name;
-    } else {
-      return std::string("type(") + var_->ToString() + std::string(")==") + refType_->tp_name;
+    if (strGuard_.size() > 0) {
+      return strGuard_;
     }
+    if (var_->GetTraceType() == TraceType::Type) {
+      strGuard_ = var_->ToString() + std::string("==") + refType_->tp_name;
+    } else {
+      strGuard_ = std::string("type(") + var_->ToString() + std::string(")==") + refType_->tp_name;
+    }
+    strGuard_ = std::regex_replace(strGuard_, std::regex("(\n)"), "");
+    return strGuard_;
+  }
+
+  virtual const InfoPack &Info() {
+    if (info_ == nullptr) {
+      InfoPack info;
+      info << uint8_t(type_);
+      info.Begin();
+      info << var_->Info() << refType_->tp_name;
+      info.End();
+      info_ = std::make_shared<InfoPack>(info);
+      info_->Update();
+    }
+    return *info_;
   }
 
   bool operator==(const GuardItem &obj) const override {
@@ -1806,9 +2038,15 @@ class IdGuard : public GuardItem {
     refId_ = obj->GetObject();
   }
 
-  virtual bool Check(const PyFrameObject *frame, std::map<std::string, PyObject *> *cache) {
-    PyObject *obj = GetObjectFromTrace(frame, var_, cache);
+  virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
+    if (var_->IsConst()) {
+      return true;
+    }
+    GuardItemPerfStart(perf, kGuardItemTotalStage);
+    PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
+    GuardItemPerfStage(perf, this, kGuardItemRetrieveStage);
     bool ret = Check(obj);
+    GuardItemPerfStage(perf, this, kGuardItemCompareStage);
     if (obj != NULL) {
       Py_DECREF(obj);
     }
@@ -1829,7 +2067,25 @@ class IdGuard : public GuardItem {
   }
 
   std::string ToString() override {
-    return std::string("id(") + var_->ToString() + std::string(")==") + std::to_string((size_t)refId_);
+    if (strGuard_.size() > 0) {
+      return strGuard_;
+    }
+    strGuard_ = std::string("id(") + var_->ToString() + std::string(")==") + std::to_string((size_t)refId_);
+    strGuard_ = std::regex_replace(strGuard_, std::regex("(\n)"), "");
+    return strGuard_;
+  }
+
+  virtual const InfoPack &Info() {
+    if (info_ == nullptr) {
+      InfoPack info;
+      info << uint8_t(type_);
+      info.Begin();
+      info << var_->Info() << reinterpret_cast<void *>(refId_);
+      info.End();
+      info_ = std::make_shared<InfoPack>(info);
+      info_->Update();
+    }
+    return *info_;
   }
 
   bool operator==(const GuardItem &obj) const override {
@@ -1852,9 +2108,15 @@ class ReprGuard : public GuardItem {
 
   virtual ~ReprGuard() { Py_XDECREF(refRepr_); }
 
-  virtual bool Check(const PyFrameObject *frame, std::map<std::string, PyObject *> *cache) {
-    PyObject *obj = GetObjectFromTrace(frame, var_, cache);
+  virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
+    if (var_->IsConst()) {
+      return true;
+    }
+    GuardItemPerfStart(perf, kGuardItemTotalStage);
+    PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
+    GuardItemPerfStage(perf, this, kGuardItemRetrieveStage);
     bool ret = Check(obj);
+    GuardItemPerfStage(perf, this, kGuardItemCompareStage);
     if (obj != nullptr) {
       Py_DECREF(obj);
     }
@@ -1866,8 +2128,14 @@ class ReprGuard : public GuardItem {
     if (obj == nullptr) {
       return ret;
     }
-
-    auto repr = PyObject_Repr(obj);
+    PyObject *repr_flag = GetAttrReprCacheStr();
+    PyObject *repr;
+    if (PyObject_HasAttr(obj, repr_flag)) {
+      repr = PyObject_GetAttr(obj, repr_flag);
+    } else {
+      repr = PyObject_Repr(obj);
+      PyObject_SetAttr(obj, repr_flag, repr);
+    }
     if (PyUnicode_Compare(repr, refRepr_)) {
       ret = false;
     } else {
@@ -1877,7 +2145,14 @@ class ReprGuard : public GuardItem {
     return ret;
   }
 
-  std::string ToString() override { return std::string(PyUnicode_AsUTF8(refRepr_)); }
+  std::string ToString() override {
+    if (strGuard_.size() > 0) {
+      return strGuard_;
+    }
+    strGuard_ = std::string(PyUnicode_AsUTF8(refRepr_));
+    strGuard_ = std::regex_replace(strGuard_, std::regex("(\n)"), "");
+    return strGuard_;
+  }
 
   bool operator==(const GuardItem &obj) const override {
     if (GuardItem::operator==(obj)) {
@@ -1887,6 +2162,18 @@ class ReprGuard : public GuardItem {
   }
 
  protected:
+  virtual const InfoPack &Info() {
+    if (info_ == nullptr) {
+      InfoPack info;
+      info << uint8_t(type_);
+      info.Begin();
+      info << std::string(PyUnicode_AsUTF8(refRepr_));
+      info.End();
+      info_ = std::make_shared<InfoPack>(info);
+      info_->Update();
+    }
+    return *info_;
+  }
   PyObject *refRepr_;
 };
 
@@ -1922,9 +2209,15 @@ class AttrGuard : public GuardItem {
 
   ~AttrGuard() = default;
 
-  virtual bool Check(const PyFrameObject *frame, std::map<std::string, PyObject *> *cache) {
-    PyObject *obj = GetObjectFromTrace(frame, var_, cache);
+  virtual bool Check(const PyFrameObject *frame, std::map<size_t, PyObject *> *cache, bool perf) {
+    if (var_->IsConst()) {
+      return true;
+    }
+    GuardItemPerfStart(perf, kGuardItemTotalStage);
+    PyObject *obj = GetObjectFromTrace(frame, var_, cache, perf);
+    GuardItemPerfStage(perf, this, kGuardItemRetrieveStage);
     bool ret = CheckIntern(obj);
+    GuardItemPerfStage(perf, this, kGuardItemCompareStage);
     if (obj != NULL) {
       Py_DECREF(obj);
     }
@@ -1966,7 +2259,15 @@ class AttrGuard : public GuardItem {
     return ret;
   }
 
-  virtual std::string ToString() { return std::string("exist(") + var_->ToString() + std::string(")"); }
+  virtual std::string ToString() {
+    if (strGuard_.size() > 0) {
+      return strGuard_;
+    }
+    strGuard_ = std::string("exist(") + var_->ToString() + std::string(".") + nameAttr_ +
+                "==" + std::to_string(hasAttr_) + std::string(")");
+    strGuard_ = std::regex_replace(strGuard_, std::regex("(\n)"), "");
+    return strGuard_;
+  }
 
   bool operator==(const GuardItem &obj) const override {
     if (GuardItem::operator==(obj)) {
@@ -1976,6 +2277,18 @@ class AttrGuard : public GuardItem {
   }
 
  protected:
+  virtual const InfoPack &Info() {
+    if (info_ == nullptr) {
+      InfoPack info;
+      info << uint8_t(type_);
+      info.Begin();
+      info << var_->Info() << nameAttr_ << hasAttr_;
+      info.End();
+      info_ = std::make_shared<InfoPack>(info);
+      info_->Update();
+    }
+    return *info_;
+  }
   bool hasAttr_;
   std::string nameAttr_;
 };

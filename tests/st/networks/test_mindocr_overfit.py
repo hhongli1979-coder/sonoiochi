@@ -32,9 +32,9 @@ import mindspore as ms
 from mindspore import load_checkpoint, set_context
 
 workspace = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.abspath(os.path.join(workspace, "mindocr")))
-os.system(f"git submodule init {os.path.join(workspace, 'mindocr')}")
-os.system(f"git submodule update {os.path.join(workspace, 'mindocr')}")
+if os.path.exists(os.path.join(workspace, "mindocr/tests")):
+    os.rename(os.path.join(workspace, "mindocr/tests"), os.path.join(workspace, "mindocr/mindocr_tests"))
+sys.path.insert(0, os.path.join(workspace, "mindocr"))
 
 data_dir = "/home/workspace/mindspore_dataset/overfit_test_data/"
 
@@ -203,7 +203,7 @@ def main_test_process(args, cfg):
     return loss_start, loss_end, average_step_time, time_compile
 
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
 def test_db_r50_1p():

@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <string>
 #include "pipeline/jit/pi/graph_capture/graph.h"
+#include "pipeline/jit/pi/graph_capture/side_effect.h"
 #include "pipeline/jit/pi/graph_guard/cache.h"
 #include "pipeline/jit/pi/pi_jit_config.h"
 
@@ -26,11 +27,8 @@ namespace mindspore {
 namespace pijit {
 
 extern std::string PrintInstr(const std::vector<std::unique_ptr<Instr>> &list);
-extern std::vector<ValueNode *> CollectInterpretOutputs(const FrameStates &last_frame, const BitMap &alive,
-                                                        std::vector<int> *alive_locals);
 extern bool CheckMSConstexpr(const py::object &func);
 extern bool CheckJitConstexpr(const py::object &func);
-extern bool ApplyInlinePolicy(Graph *g);
 
 void BytecodeInliner::Run() {
   if (graph_->IsBreakAtLoop() && !graph_->RestoreLoopStatus()) {
@@ -141,16 +139,18 @@ void BytecodeInliner::Rebuild() {
   if (last_frame_ != nullptr) {
     BitMap alive = inline_partial_ ? cfg_->GetLiveness()->CollectAlive(0)
                                    : graph_->GetCFG()->GetLiveness()->CollectAlive(graph_->GetStopTraceBci());
-    ns.outputs = CollectInterpretOutputs(*last_frame_, alive, &alive_locals);
+    ns.outputs = Graph::CollectAliveNode(*last_frame_, &alive, &alive_locals);
   } else {
     ns.outputs.push_back(graph_->GetRetVal());
   }
+
   if (graph_->Config().GetBoolConfig(GraphJitConfig::kEnableEliminateUnusedOperation)) {
     // erase dead local between inline and code rebuild
     EraseDeadLocal(ns.outputs);
     EliminateClosureSideEffect();
   }
   Rebuild(&cg);
+
   if (last_frame_ != nullptr) {
     std::for_each(ns.outputs.begin(), ns.outputs.end(), [&cg](ValueNode *i) { cg.LoadValue(i); });
     std::for_each(alive_locals.rbegin(), alive_locals.rend(), [&cg](int i) { cg.NewInstr(STORE_FAST, i); });
@@ -182,6 +182,11 @@ void BytecodeInliner::CollectTracedNodes(Graph *graph) {
     }
     std::copy(call_node->GetParams().begin(), call_node->GetParams().end(), std::back_inserter(traced_nodes_));
     CollectTracedNodes(call_node->GetSubGraph());
+  }
+  if (graph != graph_) {
+    if (graph->GetSideEffect() != nullptr) {
+      graph_->GetSideEffect()->Merge(graph->GetSideEffect());
+    }
   }
 }
 
@@ -249,10 +254,19 @@ static bool CanIninePartial(Graph *top_graph, Graph *sub_graph) {
   if (sub_graph->IsBreakAtLoop()) {
     return false;
   }
+  if (top_graph->GetGlobals() == sub_graph->GetGlobals()) {
+    return true;
+  }
   if (!EliminateSideEffect(top_graph, sub_graph)) {
     return false;
   }
-  return ApplyInlinePolicy(sub_graph);
+  for (auto i : sub_graph->GetTracedNodes()) {
+    int op = i->GetOpcode();
+    if (op == MAKE_FUNCTION || op == STORE_GLOBAL || op == DELETE_GLOBAL) {
+      return false;
+    }
+  }
+  return true;
 }
 
 void BytecodeInliner::Reconstruct(ValueNode *node, int local_off) {
@@ -395,9 +409,6 @@ static bool IsEliminate(ValueNode *v) {
     return true;
   }
   if (Utils::IsGeneralNoSideEffectOp(op)) {
-    if (Utils::IsBinaryMathOp(op) || op == COMPARE_OP) {
-      return v->input(0)->GetVobj()->GetType() != AObject::kTypeAnyValue;
-    }
     return true;
   }
   if (Utils::IsBinaryMathOp(op)) {

@@ -12,7 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
-
+import pytest
 import numpy as np
 from mindspore.nn import Cell
 from mindspore.common import Tensor, Parameter
@@ -68,6 +68,32 @@ class Block(Cell):
         batch_matmul2 = self.batch_matmul2(dropout[0], transpose3)
         transpose4 = self.transpose4(batch_matmul2, (0, 2, 1, 3))
         return transpose4
+
+
+class TestBlock(Cell):
+    def __init__(self):
+        super(TestBlock, self).__init__()
+        self.y = Parameter(Tensor(5))
+
+    def construct(self, x):
+        x = x + self.y
+        x = x + self.y * 2
+        x = x - 9
+        return x
+
+
+class TestIfBlock(Cell):
+    def __init__(self):
+        super(TestIfBlock, self).__init__()
+        self.y = Parameter(Tensor(5))
+
+    def construct(self, x):
+        if x > 10:
+            x = x + self.y * 2
+        else:
+            x = x + self.y
+        x = x - 9
+        return x
 
 
 def test_recompute_block_recompute():

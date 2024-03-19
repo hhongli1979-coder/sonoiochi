@@ -38,7 +38,9 @@
 #include "mindspore/core/utils/file_utils.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
 #include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
-#include "acl/acl_base.h"
+#include "transform/symbol/acl_base_symbol.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -161,7 +163,7 @@ void GeDeviceContext::Initialize() {
                          : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
     auto overflow_mode = (is_sat) ? kSaturationMode : kINFNANMode;
     MS_LOG(INFO) << "The current overflow detection mode is " << overflow_mode << ".";
-    auto ret = aclrtSetDeviceSatMode(mode);
+    auto ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set " << overflow_mode << " mode failed.";
     }
@@ -311,13 +313,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
 
-  auto profiler_manager = profiler::ProfilerManager::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_manager);
-  (*ge_options)["ge.exec.profilingMode"] = std::to_string(static_cast<int>(profiler_manager->GetProfilingEnableFlag()));
-  if (profiler_manager->GetProfilingEnableFlag()) {
-    (*ge_options)["ge.exec.profilingOptions"] = profiler_manager->GetProfilingOptions();
-  }
-
   SetHcclOptions(ms_context_ptr, ge_options);
   SetDumpOptions(ge_options);
 
@@ -339,7 +334,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
       (*ge_options)["ge.opsProtoLibPath"] = proto_lib_path;
     }
   } else {
-    MS_LOG(INFO) << "Set proto lib path failed!";
+    MS_LOG(INFO) << "Got empty proto lib path, cannot set ge.opsProtoLibPath.";
   }
 
   SetAscendConfig(ms_context_ptr, ge_options);
@@ -371,7 +366,7 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
   // set up dump options
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
-  if (dump_parser.async_dump_enabled() && !dump_parser.IsKernelByKernel()) {
+  if (dump_parser.async_dump_enabled() && !dump_parser.IsAclDump()) {
     (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
     auto dump_path = FileUtils::CreateNotExistDirs(dump_parser.path());
     if (!dump_path.has_value()) {
@@ -513,7 +508,7 @@ DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
 
 uint32_t GeDeviceContext::GetDeviceCount() {
   uint32_t device_count = 0;
-  auto ret = aclrtGetDeviceCount(&device_count);
+  auto ret = CALL_ASCEND_API(aclrtGetDeviceCount, &device_count);
   if (ret != ACL_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount, ret[" << static_cast<int>(ret) << "]";
   }
@@ -521,18 +516,18 @@ uint32_t GeDeviceContext::GetDeviceCount() {
 }
 
 std::string GeDeviceContext::GetDeviceName(uint32_t) {
-  const char *name = aclrtGetSocName();
+  const char *name = CALL_ASCEND_API2(aclrtGetSocName);
   std::string device_name = (name == nullptr) ? "" : name;
   return device_name;
 }
 
 AscendDeviceProperties GeDeviceContext::GetDeviceProperties(uint32_t) {
   AscendDeviceProperties device_properties;
-  const char *name = aclrtGetSocName();
+  const char *name = CALL_ASCEND_API2(aclrtGetSocName);
   device_properties.name = (name == nullptr) ? "" : name;
 
   size_t free_size{0}, total_size{0};
-  auto ret = aclrtGetMemInfo(ACL_HBM_MEM, &free_size, &total_size);
+  auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &free_size, &total_size);
   if (ret != ACL_SUCCESS) {
     MS_LOG(WARNING) << "Failed get memory info for current device. Error number: " << ret;
   }
@@ -551,13 +546,14 @@ void SetContextSocVersion(MsContext *ctx) {
     {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
     {"Ascend910B4", "ascend910b"},  {"Ascend910C1", "ascend910c"},  {"Ascend910C2", "ascend910c"},
     {"Ascend910C3", "ascend910c"}};
-  const char *soc_name_c = aclrtGetSocName();
+  const char *soc_name_c = CALL_ASCEND_API2(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";
     return;
   }
   std::string version(soc_name_c);
   MS_LOG(INFO) << "The soc version :" << version;
+  ctx->set_ascend_soc_name(version);
   auto iter = kAscendSocVersions.find(version);
   if (iter == kAscendSocVersions.end()) {
     ctx->set_ascend_soc_version(version);
@@ -586,6 +582,7 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
     common::SetEnv("MS_FORMAT_MODE", "1");
   }
 
+  transform::LoadAscendApiSymbols();
   SetContextSocVersion(ctx);
 });
 #endif

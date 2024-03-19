@@ -126,7 +126,10 @@ mindspore
 .. mscnautosummary::
     :toctree: mindspore
 
+    mindspore.Layout
+    mindspore.parameter_broadcast
     mindspore.shard
+    mindspore.sync_pipeline_shared_parameters
 
 即时编译
 --------

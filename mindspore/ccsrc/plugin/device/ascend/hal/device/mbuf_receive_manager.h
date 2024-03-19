@@ -29,8 +29,9 @@
 #include <thread>
 #include <utility>
 #include <vector>
-#include "acl/acl_tdt.h"
 #include "ir/tensor.h"
+#include "transform/symbol/acl_tdt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 #ifndef SECUREC_MEM_MAX_LEN
 #define SECUREC_MEM_MAX_LEN 0x7fffffffUL
@@ -39,12 +40,6 @@
 namespace mindspore::device::ascend {
 
 using MbufFuncType = std::function<void(acltdtDataset *)>;
-
-enum class MbufReceiveError : int {
-  Success = 0,
-  Timeout = 1,
-  AclError = 2,
-};
 
 const std::map<aclDataType, TypeId> kAclDataTypeMap = {
   {ACL_INT8, TypeId::kNumberTypeInt8},       {ACL_UINT8, TypeId::kNumberTypeUInt8},
@@ -58,10 +53,10 @@ mindspore::tensor::TensorPtr acltdtDataItemToTensorPtr(acltdtDataItem *item);
 
 class ScopeAclTdtDataset {
  public:
-  ScopeAclTdtDataset() { acl_dataset_ = acltdtCreateDataset(); }
+  ScopeAclTdtDataset() { acl_dataset_ = CALL_ASCEND_API2(acltdtCreateDataset); }
   acltdtDataset *Get() const { return acl_dataset_; }
   ~ScopeAclTdtDataset() {
-    if (acl_dataset_ != nullptr && acltdtDestroyDataset(acl_dataset_) != ACL_SUCCESS) {
+    if (acl_dataset_ != nullptr && CALL_ASCEND_API(acltdtDestroyDataset, acl_dataset_) != ACL_SUCCESS) {
       MS_LOG(ERROR) << "AcltdtDestroyDataset failed.";
     } else {
       MS_LOG(INFO) << "AcltdtDestroyDataset succeed.";
@@ -74,8 +69,8 @@ class ScopeAclTdtDataset {
 
 class MbufDataHandler {
  public:
-  MbufDataHandler(MbufFuncType func, uint32_t device_id, string channel_name, size_t capacity = 128,
-                  int32_t timeout = 800);
+  MbufDataHandler(MbufFuncType func, uint32_t device_id, string channel_name, string op_name = "",
+                  size_t capacity = 128, int32_t timeout = 800);
   ~MbufDataHandler();
   string GetChannelName() { return channel_name_; }
   uint32_t GetDeviceId() { return device_id_; }
@@ -86,13 +81,12 @@ class MbufDataHandler {
   MbufFuncType func_;
   uint32_t device_id_;
   std::string channel_name_;
+  std::string prim_name_;
   size_t capacity_;
   int32_t timeout_;
   std::mutex mutex_;
   std::atomic_bool stop_receive_{false};
   std::thread thread_;
-  std::promise<MbufReceiveError> promise_;
-  std::future<MbufReceiveError> future_;
   acltdtChannelHandle *acl_handle_;
 
   void HandleData();

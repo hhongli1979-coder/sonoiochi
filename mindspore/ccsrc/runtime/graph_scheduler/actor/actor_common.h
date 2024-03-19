@@ -116,7 +116,10 @@ enum class KernelTransformType {
   // Memory actor type.
   kMemoryAllocActor,
   kMemoryFreeActor,
-  kMemorySwapActor
+  kMemorySwapActor,
+  // Inner control flow actor type.
+  kConditionGatherActor,
+  kConditionSwitchActor
 };
 
 #define SET_OPCONTEXT_FAIL_RET_WITH_ERROR(op_context, message) \
@@ -226,6 +229,14 @@ class ActorDispatcher {
   }
   static bool is_multi_thread_execution() { return is_multi_thread_execution_; }
 
+  static void set_enable_multi_stream(bool enable_multi_stream) { enable_multi_stream_ = enable_multi_stream; }
+  static bool enable_multi_stream() { return enable_multi_stream_; }
+
+  static bool has_kernel_need_user_data() { return has_kernel_need_user_data_; }
+  static void set_has_kernel_need_user_data(bool has_kernel_need_user_data) {
+    has_kernel_need_user_data_ = has_kernel_need_user_data;
+  }
+
   static bool is_memory_allocation_sync() { return is_memory_allocation_sync_; }
   static void set_is_memory_allocation_sync(bool is_memory_allocation_sync) {
     is_memory_allocation_sync_ = is_memory_allocation_sync;
@@ -264,6 +275,12 @@ class ActorDispatcher {
   // that of single thread, so single thread execution is required at this time.
   static bool is_multi_thread_execution_;
 
+  // Indicate whether use multi stream to execute.
+  static bool enable_multi_stream_;
+
+  // Indicate whether the actor set which is running contains kernel which need user data.
+  static bool has_kernel_need_user_data_;
+
   // Decide whether alloc and free memory synchronously.
   // The memory manager actor will not send and recv message if true.
   static bool is_memory_allocation_sync_;
@@ -296,6 +313,7 @@ bool IsSkippedKernelActor(const AnfNodePtr &node);
 
 bool IsRpcActor(const AnfNodePtr &node);
 
+bool IsInnerControlFlowActor(const AnfNodePtr &node);
 // Internal parameter is not the origin parameter of func graph, it is the output of previous kernel graph which is
 // related to the input of this kernel graph.
 bool IsInternalParameter(const AnfNodePtr &node, const KernelGraphPtr &graph);
@@ -313,13 +331,9 @@ bool IsSkippedLaunch(const CNodePtr &kernel, const KernelGraphPtr &kernel_graph)
 // Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
 bool EnableAsyncInfer();
 
-// Whether enable async launch kernel or infer->resize->launch pipeline.
-// Set ture will enable async launch, and also enable infer->resize->launch pipeline if actor set contains dynamic shape
-// kernel.
-bool EnableRuntimePipeline();
 // If enable async launch kernel, wait all kernels launch task finish.
 // If enable infer->resize->launch pipeline, also wait all infer, resize and launch task finish.
-void WaitRuntimePipelineFinish();
+bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, bool wait_kernel_launch_finish = true);
 
 // Copy data from src_device_tensor to dst_device_tensor.
 bool Copy(const DeviceTensor *dst_device_tensor, const DeviceTensor *src_device_tensor);

@@ -16,7 +16,7 @@
 
 #include "plugin/device/ascend/kernel/pyboost/customize/sigmoid_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "kernel/pyboost/py_boost_utils.h"
+#include "kernel/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
 
@@ -34,7 +34,6 @@ void SigmoidGradAscendCall(const std::shared_ptr<OpRunner> &op, const device::De
 tensor::TensorPtr SigmoidGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &y_tensor,
                                              const TensorPtr &dy_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, y_tensor);
-
   // Create device address for input/output tensors
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dy_tensor, y_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

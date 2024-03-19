@@ -14,8 +14,9 @@
  * limitations under the License.
  */
 #include "transform/acl_ir/acl_allocator.h"
-#include "acl/acl_rt_allocator.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "transform/symbol/acl_rt_allocator_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -23,10 +24,10 @@ void *AclAllocator::AllocFunc(void *obj, size_t size) {
   MS_EXCEPTION_IF_NULL(obj);
   auto allocator = static_cast<AclAllocator *>(obj);
   MS_EXCEPTION_IF_NULL(allocator);
-  MS_EXCEPTION_IF_NULL(allocator->mem_manager_);
   auto stream_ptr = allocator->stream();
   auto stream_id = device::ascend::AscendStreamMng::GetInstance().GetStreamId(stream_ptr);
-  auto block = allocator->mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
+  MS_EXCEPTION_IF_NULL(allocator->device_context_->device_res_manager_);
+  auto block = allocator->device_context_->device_res_manager_->AllocateMemory(size, stream_id);
   if (block == nullptr) {
     MS_LOG(EXCEPTION) << "Malloc Mem From Mem Pool failed, size:" << size;
   }
@@ -44,8 +45,8 @@ void AclAllocator::FreeFunc(void *obj, void *block) {
   MS_EXCEPTION_IF_NULL(obj);
   auto allocator = static_cast<AclAllocator *>(obj);
   MS_EXCEPTION_IF_NULL(allocator);
-  MS_EXCEPTION_IF_NULL(allocator->mem_manager_);
-  allocator->mem_manager_->FreeMemFromMemPool(block);
+  MS_EXCEPTION_IF_NULL(allocator->device_context_->device_res_manager_);
+  allocator->device_context_->device_res_manager_->FreeMemory(block);
 }
 
 void *AclAllocator::GetAddrFromBlock(void *block) {
@@ -53,34 +54,29 @@ void *AclAllocator::GetAddrFromBlock(void *block) {
   return block;
 }
 
-AclAllocatorPtr AclAllocatorRegister::NewAclAllocator(
-  void *stream, std::shared_ptr<device::ascend::AscendMemoryManager> mem_manager) {
-  auto allocator_obj = std::make_shared<AclAllocator>(stream, mem_manager);
+AclAllocatorPtr AclAllocatorRegister::NewAclAllocator(void *stream) {
+  auto allocator_obj = std::make_shared<AclAllocator>(stream);
   MS_EXCEPTION_IF_NULL(allocator_obj);
 
-  auto allocator_desc = aclrtAllocatorCreateDesc();
+  auto allocator_desc = CALL_ASCEND_API2(aclrtAllocatorCreateDesc);
   MS_EXCEPTION_IF_NULL(allocator_desc);
   allocator_obj->set_allocator_desc(allocator_desc);
-  (void)aclrtAllocatorSetObjToDesc(allocator_desc, allocator_obj.get());
-  (void)aclrtAllocatorSetAllocFuncToDesc(allocator_desc, AclAllocator::AllocFunc);
-  (void)aclrtAllocatorSetFreeFuncToDesc(allocator_desc, AclAllocator::FreeFunc);
-  (void)aclrtAllocatorSetAllocAdviseFuncToDesc(allocator_desc, AclAllocator::AllocAdviseFunc);
-  (void)aclrtAllocatorSetGetAddrFromBlockFuncToDesc(allocator_desc, AclAllocator::GetAddrFromBlock);
+  (void)CALL_ASCEND_API(aclrtAllocatorSetObjToDesc, allocator_desc, allocator_obj.get());
+  (void)CALL_ASCEND_API(aclrtAllocatorSetAllocFuncToDesc, allocator_desc, AclAllocator::AllocFunc);
+  (void)CALL_ASCEND_API(aclrtAllocatorSetFreeFuncToDesc, allocator_desc, AclAllocator::FreeFunc);
+  (void)CALL_ASCEND_API(aclrtAllocatorSetAllocAdviseFuncToDesc, allocator_desc, AclAllocator::AllocAdviseFunc);
+  (void)CALL_ASCEND_API(aclrtAllocatorSetGetAddrFromBlockFuncToDesc, allocator_desc, AclAllocator::GetAddrFromBlock);
   return allocator_obj;
 }
 
 void AclAllocatorRegister::FreeAclAllocatorRes(const AclAllocatorPtr &allocator_obj) {
-  (void)aclrtAllocatorDestroyDesc(allocator_obj->allocator_desc());
-  (void)aclrtAllocatorUnregister(allocator_obj->stream());
+  (void)CALL_ASCEND_API(aclrtAllocatorDestroyDesc, allocator_obj->allocator_desc());
+  (void)CALL_ASCEND_API(aclrtAllocatorUnregister, allocator_obj->stream());
 }
 
 AclAllocatorRegister::~AclAllocatorRegister() {
   for (const auto &allocator_iter : allocator_map_) {
     FreeAclAllocatorRes(allocator_iter.second);
-  }
-
-  if (mem_manager_ != nullptr) {
-    mem_manager_->Finalize();
   }
 }
 
@@ -91,13 +87,8 @@ AclAllocatorRegister &AclAllocatorRegister::Instance() {
 
 void AclAllocatorRegister::RegisterAllocator(void *stream) {
   if (allocator_map_.find(stream) == allocator_map_.end()) {
-    if (mem_manager_ == nullptr) {
-      mem_manager_ = std::make_shared<device::ascend::AscendMemoryManager>();
-      MS_EXCEPTION_IF_NULL(mem_manager_);
-      mem_manager_->Initialize();
-    }
-    const auto &allocator_obj = NewAclAllocator(stream, mem_manager_);
-    (void)aclrtAllocatorRegister(stream, allocator_obj->allocator_desc());
+    const auto &allocator_obj = NewAclAllocator(stream);
+    (void)CALL_ASCEND_API(aclrtAllocatorRegister, stream, allocator_obj->allocator_desc());
     allocator_map_[stream] = allocator_obj;
   }
 }

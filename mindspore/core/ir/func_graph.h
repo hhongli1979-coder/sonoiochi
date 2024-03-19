@@ -41,6 +41,7 @@
 #include "ir/func_graph_transform.h"
 #include "ir/func_graph_base.h"
 #include "abstract/abstract_value.h"
+#include "mindspore/core/symbolic_shape/symbol_engine.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -86,6 +87,7 @@ const char FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP[] = "primal_of_bprop";
 const char FUNC_GRAPH_FLAG_SPARSE_BPROP[] = "sparse_bprop";
 const char FUNC_GRAPH_FLAG_NO_INLINE[] = "no_inline";
 const char FUNC_GRAPH_FLAG_CELL_REUSE[] = "cell_reuse";
+const char FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER[] = "lazy_inline_order";
 const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_FLAG_K_GRAPH[] = "k_graph";
@@ -390,6 +392,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void set_stage(int64_t stage) { stage_ = stage; }
   int64_t segment() const { return segment_; }
   void set_segment(int64_t segment) { segment_ = segment; }
+  bool dynamic_shape() { return dynamic_shape_; }
+  void set_dynamic_shape(bool dynamic_shape) { dynamic_shape_ = dynamic_shape; }
 
   bool dropped() const { return dropped_; }
   void set_dropped(bool dropped) { dropped_ = dropped; }
@@ -422,6 +426,9 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   ValuePtr python_obj() const { return python_obj_; }
 
   const std::string &phase() const { return phase_; }
+
+  void set_symbol_engine(const SymbolEnginePtr &se) { symbol_engine_ = se; }
+  const SymbolEnginePtr &symbol_engine() const { return symbol_engine_; }
 
   // Only used for func_graph manager to control resource free.
   int attached_mng_cnt() const { return attached_mng_cnt_; }
@@ -506,6 +513,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   int64_t stage_;
   int64_t segment_;
+  bool dynamic_shape_ = false;
   std::unordered_map<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>
     func_graph_cache_;
@@ -529,6 +537,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   std::string phase_;
   // Own all nodes in the func graph.
   std::list<AnfNodePtr> own_nodes_;
+  // the manager of symbolic shape's symbols and operations.
+  SymbolEnginePtr symbol_engine_;
   // Reserve the func graph, not to release in manager.
   bool reserved_{false};
 };

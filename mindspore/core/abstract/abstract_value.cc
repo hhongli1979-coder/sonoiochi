@@ -30,6 +30,7 @@
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
+#include "utils/compile_config.h"
 
 namespace mindspore {
 namespace abstract {
@@ -784,19 +785,6 @@ bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const Abstra
                              << "The 0th element type is: " << TypeIdToString(first_element_type_id) << ". The " << i
                              << "th element type is: " << TypeIdToString(cur_element_type_id);
   }
-  auto first_element_shape = first_element->GetShape();
-  MS_EXCEPTION_IF_NULL(first_element_shape);
-  auto cur_element_shape = cur_element->GetShape();
-  MS_EXCEPTION_IF_NULL(cur_element_shape);
-  if (*first_element_shape != *cur_element_shape) {
-    if (!raise_exception) {
-      return false;
-    }
-    MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
-                             << "The element shape do not match, can not convert to dynamic length sequence. "
-                             << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
-                             << "th element shape is: " << cur_element_shape->ToString();
-  }
   if (!AbstractCanJoin(first_element, cur_element)) {
     if (!raise_exception) {
       return false;
@@ -915,7 +903,7 @@ std::string AbstractSequence::ToString(bool verbose) const {
 
 AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
   AnfNodeWeakPtrList sequence_nodes;
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   if (!enable_eliminate_unused_element || this->sequence_nodes() == nullptr) {
     return sequence_nodes;
   }
@@ -1100,7 +1088,7 @@ void AbstractSequence::CheckAndConvertToDynamicLenSequence(bool raise_exception)
         return;
       }
     }
-    set_dynamic_len_element_abs(first_element);
+    set_dynamic_len_element_abs(first_element->Broaden());
   } else if (input_len == 1) {
     set_dynamic_len_element_abs(elements()[0]);
   }

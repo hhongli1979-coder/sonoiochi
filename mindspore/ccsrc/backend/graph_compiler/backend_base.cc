@@ -26,6 +26,7 @@
 #include "pipeline/jit/ps/parse/data_converter.h"
 #include "backend/graph_compiler/transform.h"
 #include "backend/common/pass/erase_invalid_micro_depend.h"
+#include "backend/common/pass/switch_not_cut.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
 #include "include/common/utils/callbacks.h"
 #include "include/common/utils/scoped_long_running.h"
@@ -35,6 +36,7 @@
 #include "ops/sequence_ops.h"
 #include "ops/sparse_tensor_ops.h"
 #include "ops/nn_ops.h"
+#include "runtime/device/device_address_utils.h"
 #include "runtime/graph_scheduler/graph_compiler.h"
 #include "runtime/pynative/graph_adapter.h"
 #include "pybind_api/gil_scoped_long_running.h"
@@ -453,7 +455,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(INFO) << "Status record: start compile function graph: " << func_graph->ToString();
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 0);
-  PROF_START(compile_func_graph);
+  PROF_START(compile_backend_graph);
 
   auto root_graph = WrapPrimitives(func_graph);
   MS_EXCEPTION_IF_NULL(root_graph);
@@ -517,7 +519,7 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   }
   const ActorInfo &actor_info = graph_compiler_info->name_;
   (void)actor_to_graph_compiler_info_.emplace(graph_compiler_info->name_, std::move(graph_compiler_info));
-  PROF_END(compile_func_graph);
+  PROF_END(compile_backend_graph);
 
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 1);
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
@@ -526,19 +528,18 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
 }
 
 namespace {
-void DoUnifyMindIRPass(const FuncGraphPtr &graph) {
+void DoUnifyMindIRPass(const FuncGraphPtr &graph, const std::shared_ptr<opt::GraphOptimizer> &optimizer) {
+  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(optimizer);
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
+  MS_LOG(INFO) << "Do unify mindir pass for graph " << graph->ToString();
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
     std::string file_name = "hwopt_before_mindrt_unify_mindir_graph_" + graph->ToString() + ".ir";
     DumpIR(file_name, graph, true, kWholeStack);
   }
 #endif
-  auto optimizer = std::make_shared<opt::GraphOptimizer>();
-  auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
-  unify_mindir_pm->AddPass(std::make_shared<opt::EraseInvalidMicroDepend>());
-  optimizer->AddPassManager(unify_mindir_pm);
   (void)optimizer->Optimize(graph);
 #ifdef ENABLE_DUMP_IR
   if (context_ptr->CanDump(kIntroductory)) {
@@ -546,6 +547,44 @@ void DoUnifyMindIRPass(const FuncGraphPtr &graph) {
     DumpIR(file_name, graph, true, kWholeStack);
   }
 #endif
+}
+bool IsEnableControlFlowInline(const FuncGraphPtr &graph) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (!context->IsKByKExecutorMode()) {
+    return false;
+  }
+  MS_EXCEPTION_IF_NULL(graph);
+  if (std::any_of(graph->func_graphs_used_total().cbegin(), graph->func_graphs_used_total().cend(),
+                  [](const auto &sub_graph) { return sub_graph->recursive(); })) {
+    return false;
+  }
+
+  if (context->CellReuseLevel() == CellReuseLevel::kLazyInline) {
+  } else {
+    auto is_include_no_switch_call = [](const FuncGraphPtr &graph) {
+      MS_EXCEPTION_IF_NULL(graph);
+      const auto &nodes = TopoSort(graph->get_return());
+      for (const auto &node : nodes) {
+        MS_EXCEPTION_IF_NULL(node);
+        if (common::AnfAlgo::IsCallNode(node)) {
+          const auto &cnode = node->cast<CNodePtr>();
+          if (!common::AnfAlgo::CheckPrimitiveType(cnode->input(0), prim::kPrimSwitch)) {
+            return true;
+          }
+        }
+      }
+      return false;
+    };
+    if (is_include_no_switch_call(graph)) {
+      return false;
+    }
+    if (std::any_of(graph->func_graphs_used_total().begin(), graph->func_graphs_used_total().end(),
+                    is_include_no_switch_call)) {
+      return false;
+    }
+  }
+  return true;
 }
 }  // namespace
 
@@ -595,7 +634,21 @@ void MindRTBackendBase::UnifyMindIR(const FuncGraphPtr &root_graph) const {
       }
     }
   }
-  DoUnifyMindIRPass(root_graph);
+
+  auto optimizer = std::make_shared<opt::GraphOptimizer>();
+  auto unify_mindir_pm = std::make_shared<opt::PassManager>("unify_mindir_pm");
+  unify_mindir_pm->AddPass(std::make_shared<opt::EraseInvalidMicroDepend>());
+  if (IsEnableControlFlowInline(root_graph)) {
+    unify_mindir_pm->AddPass(std::make_shared<opt::SwitchNotCut>());
+  }
+  optimizer->AddPassManager(unify_mindir_pm);
+
+  DoUnifyMindIRPass(root_graph, optimizer);
+  const auto &sub_graphs = root_graph->manager()->func_graphs_used_total(root_graph);
+  for (const auto &sub_graph : sub_graphs) {
+    MS_EXCEPTION_IF_NULL(sub_graph);
+    DoUnifyMindIRPass(sub_graph, optimizer);
+  }
 }
 
 void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::RunMode run_mode) {
@@ -616,7 +669,8 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
   for (const auto &sub_graph : cand_graph) {
     MS_EXCEPTION_IF_NULL(sub_graph);
     bool skip_inline_graph =
-      sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && context->CellReuseLevel() == CellReuseLevel::kLazyInline;
+      (sub_graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE) && context->CellReuseLevel() == CellReuseLevel::kLazyInline) ||
+      sub_graph->has_flag(kFlagSwitchInline);
     if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph) &&
         !skip_inline_graph) {
       MS_LOG(INFO) << "Compile sub graph " << sub_graph->ToString();
@@ -867,29 +921,10 @@ void MindRTBackendBase::ConstructOutputs(runtime::ActorSet *actor_set, VectorRef
 }
 
 void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompilerInfo &graph_compiler_info) {
-  auto stream_id = kDefaultStreamIndex;
-  if (!graph_compiler_info.device_contexts_.empty()) {
-    auto device_context = graph_compiler_info.device_contexts_[0];
-    MS_EXCEPTION_IF_NULL(device_context);
-    stream_id = device_context->device_res_manager_->GetCurrentStreamId();
-  }
-
-  auto dispatch_contiguous_task = [stream_id, this](const tensor::TensorPtr &t) {
-    MS_EXCEPTION_IF_NULL(t);
-    if (t->storage_info() == nullptr) {
-      return;
-    }
-
-    GilReleaseWithCheck release_gil;
-    MS_LOG(DEBUG) << "Tensor storage_info is not nullptr, id:" << t->id();
-
-    RunContiguousTaskForArgs(t, stream_id, false);
-  };
-
   for (const auto &arg : args) {
     if (utils::isa<tensor::TensorPtr>(arg)) {
       auto value = utils::cast<tensor::TensorPtr>(arg);
-      dispatch_contiguous_task(value);
+      runtime::DeviceAddressUtils::ConvertContiguousTensorSync(value);
     } else if (utils::isa<ValuePtr>(arg)) {
       auto value = utils::cast<ValuePtr>(arg);
       MS_EXCEPTION_IF_NULL(value);
@@ -904,7 +939,7 @@ void MindRTBackendBase::ContiguousArgs(const VectorRef &args, const GraphCompile
           continue;
         }
         auto t = v->cast<tensor::TensorPtr>();
-        dispatch_contiguous_task(t);
+        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
       }
     }
   }
@@ -945,7 +980,6 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(graph_iter->second);
   const auto &graph_compiler_info = *(graph_iter->second);
   // For pynative and graph mix execution.
-  ContiguousArgs(args, graph_compiler_info);
   WaitTaskFinish();
   WaitMultiStream(graph_compiler_info);
 
@@ -953,6 +987,9 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   MS_EXCEPTION_IF_NULL(outputs);
   // There will be more than one kernel graph in heterogeneous scenario in a jit of PyNative Mode.
   if (ms_execution_mode_ == kPynativeMode && !pynative::GraphAdapter::IsPynativeGeGraphSink(root_graph_)) {
+    // The tensor needs to be converted to contiguous before being given to the actors.
+    // After the view feature is supported in the graph mode, the following code will be deleted.
+    ContiguousArgs(args, graph_compiler_info);
     RunGraphByCondition(actor_info, graph_compiler_info, args, outputs);
     return;
   }
@@ -963,6 +1000,13 @@ void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &a
   std::vector<std::vector<tensor::TensorPtr>> input_tensors;
   if (graph_compiler_info.exist_flatten_concat_) {
     input_tensors = GetRunGraphInputs(graph_compiler_info, args);
+    // The tensor needs to be converted to contiguous before being given to the actors.
+    // After the view feature is supported in the graph mode, the following code will be deleted.
+    (void)std::for_each(input_tensors.begin(), input_tensors.end(), [this](const auto &tensor_vec) {
+      (void)std::for_each(tensor_vec.begin(), tensor_vec.end(), [](const tensor::TensorPtr &t) {
+        runtime::DeviceAddressUtils::ConvertContiguousTensorSync(t);
+      });
+    });
   }
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventRunGraph, kStageGetInputs, 1, 0, 1);
   // Release python gil.

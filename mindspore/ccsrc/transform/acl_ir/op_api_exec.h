@@ -29,6 +29,9 @@
 #include "transform/acl_ir/op_api_cache.h"
 #include "transform/acl_ir/op_api_util.h"
 #include "transform/acl_ir/acl_allocator.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/acl_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace transform {
@@ -59,8 +62,13 @@ template <typename Tuple>
 class OpApiParams {
  public:
   explicit OpApiParams(Tuple &&converted_params) : converted_params_(std::move(converted_params)) {}
+  explicit OpApiParams(Tuple &&converted_params, bool mem_clear)
+      : converted_params_(std::move(converted_params)), mem_clear_(mem_clear) {}
   explicit OpApiParams(OpApiParams &&other) : converted_params_(std::move(other.converted_params_)) {
+    need_free_ = other.need_free_;
+    mem_clear_ = other.mem_clear_;
     other.need_free_ = false;
+    other.mem_clear_ = false;
   }
   OpApiParams &operator=(OpApiParams &&other) {
     if (this == &other) {
@@ -70,9 +78,12 @@ class OpApiParams {
     if (need_free_) {
       ReleaseConvertTypes(converted_params_);
     }
+
     converted_params_ = std::move(other.converted_params_);
-    need_free_ = true;
+    need_free_ = other.need_free_;
+    mem_clear_ = other.mem_clear_;
     other.need_free_ = false;
+    other.mem_clear_ = false;
     return *this;
   }
 
@@ -83,6 +94,16 @@ class OpApiParams {
   ~OpApiParams() {
     if (need_free_) {
       ReleaseConvertTypes(converted_params_);
+    }
+    if (mem_clear_) {
+      auto release_mem_func = transform::OpApiDefaultResource::GetInstance().release_mem_func();
+      if (release_mem_func) {
+        release_mem_func(nullptr, false);
+      }
+      auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();
+      if (uninit_mem_func) {
+        uninit_mem_func(nullptr, false);
+      }
     }
   }
 
@@ -96,6 +117,7 @@ class OpApiParams {
  private:
   Tuple converted_params_;
   bool need_free_{true};
+  bool mem_clear_{false};
 };
 
 template <typename Function, typename Tuple, size_t... I>
@@ -124,10 +146,6 @@ class ReleaseCall {
     auto release_mem_func = transform::OpApiDefaultResource::GetInstance().release_mem_func();
     if (release_mem_func) {
       release_mem_func(nullptr, false);
-    }
-    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();
-    if (uninit_mem_func) {
-      uninit_mem_func(nullptr, false);
     }
   }
 
@@ -186,13 +204,17 @@ class ApiCachePool {
     }                                                                                                             \
     auto releas_call = transform::ReleaseCall(std::move(converted_params));                                       \
     release_func = std::function<void()>(releas_call);                                                            \
+    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                      \
+    if (uninit_mem_func) {                                                                                        \
+      uninit_mem_func(nullptr, false);                                                                            \
+    }                                                                                                             \
     return std::make_tuple(workspace_size, executor, release_func);                                               \
   }                                                                                                               \
   (aclnn_api, aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
 
 // For custom generate executor.
-#define GEN_EXECUTOR_CUST(aclnn_api, ...)                                                                         \
-  [](const std::string &workspace_api_name, auto &... args) -> auto {                                             \
+#define GEN_EXECUTOR_CUST(aclnn_api, use_huge_pages, ...)                                                         \
+  [](const std::string &workspace_api_name, bool use_huge_pages, auto &... args) -> auto {                        \
     static const auto get_workspace_size_func_ptr = transform::GetOpApiFunc(workspace_api_name.c_str());          \
     if (get_workspace_size_func_ptr == nullptr) {                                                                 \
       MS_LOG(EXCEPTION) << workspace_api_name << " not in " << transform::GetOpApiLibName() << ", please check!"; \
@@ -210,6 +232,10 @@ class ApiCachePool {
     uint64_t *workspace_size_addr = &workspace_size;                                                              \
     transform::aclOpExecutor *executor = nullptr;                                                                 \
     transform::aclOpExecutor **executor_addr = &executor;                                                         \
+    auto init_mem_func = transform::OpApiDefaultResource::GetInstance().init_mem_func();                          \
+    if (use_huge_pages && init_mem_func) {                                                                        \
+      init_mem_func(nullptr, false);                                                                              \
+    }                                                                                                             \
     auto converted_params = transform::ConvertTypes(args..., workspace_size_addr, executor_addr);                 \
     static auto get_workspace_size_func =                                                                         \
       transform::ConvertToOpApiFunc(converted_params, get_workspace_size_func_ptr);                               \
@@ -218,9 +244,10 @@ class ApiCachePool {
       MS_LOG(EXCEPTION) << workspace_api_name << " call failed, please check!";                                   \
     }                                                                                                             \
     return std::make_tuple(workspace_size, executor,                                                              \
-                           transform::OpApiParams<decltype(converted_params)>(std::move(converted_params)));      \
+                           transform::OpApiParams<decltype(converted_params)>(std::move(converted_params)),       \
+                           use_huge_pages);                                                                       \
   }                                                                                                               \
-  (aclnn_api + "GetWorkspaceSize", __VA_ARGS__)
+  (aclnn_api + "GetWorkspaceSize", use_huge_pages, __VA_ARGS__)
 
 // For speed up generate executor.
 #define GEN_EXECUTOR_BOOST(aclnn_api, hash_id, ...)                                                               \
@@ -254,43 +281,47 @@ class ApiCachePool {
     }                                                                                                             \
     auto releas_call = transform::ReleaseCall(std::move(converted_params));                                       \
     release_func = std::function<void()>(releas_call);                                                            \
+    auto uninit_mem_func = transform::OpApiDefaultResource::GetInstance().uninit_mem_func();                      \
+    if (uninit_mem_func) {                                                                                        \
+      uninit_mem_func(nullptr, false);                                                                            \
+    }                                                                                                             \
     return std::make_tuple(workspace_size, executor, release_func, new_hash_id, false);                           \
   }                                                                                                               \
   (aclnn_api, aclnn_api + "GetWorkspaceSize", hash_id, __VA_ARGS__)
 
 // Async run op.
-#define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func)  \
-  do {                                                                                                   \
-    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                          \
-    if (op_api_func == nullptr) {                                                                        \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                    \
-    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
-    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
-    if (api_ret != 0) {                                                                                  \
-      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \
-    }                                                                                                    \
-    if (release_func != nullptr) {                                                                       \
-      release_func();                                                                                    \
-    }                                                                                                    \
+#define RUN_OP_API_ASYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream, release_func)        \
+  do {                                                                                                         \
+    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                                \
+    if (op_api_func == nullptr) {                                                                              \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!";       \
+    }                                                                                                          \
+    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                                  \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                         \
+    if (api_ret != 0) {                                                                                        \
+      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << CALL_ASCEND_API2(aclGetRecentErrMsg); \
+    }                                                                                                          \
+    if (release_func != nullptr) {                                                                             \
+      release_func();                                                                                          \
+    }                                                                                                          \
   } while (false)
 
 // Sync run op.
-#define RUN_OP_API_SYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream)                 \
-  do {                                                                                                   \
-    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                          \
-    if (op_api_func == nullptr) {                                                                        \
-      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!"; \
-    }                                                                                                    \
-    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                            \
-    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                   \
-    if (api_ret != 0) {                                                                                  \
-      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();           \
-    }                                                                                                    \
-    auto ret = aclrtSynchronizeStream(acl_stream);                                                       \
-    if (ret != 0) {                                                                                      \
-      MS_LOG(EXCEPTION) << "Sync stream " << aclnn_api << " failed, detail:" << aclGetRecentErrMsg();    \
-    }                                                                                                    \
+#define RUN_OP_API_SYNC(aclnn_api, workspace_addr, workspace_size, executor, acl_stream)                              \
+  do {                                                                                                                \
+    static const auto op_api_func = transform::GetOpApiFunc(aclnn_api.c_str());                                       \
+    if (op_api_func == nullptr) {                                                                                     \
+      MS_LOG(EXCEPTION) << aclnn_api << " not in " << transform::GetOpApiLibName() << ", please check!";              \
+    }                                                                                                                 \
+    auto run_api_func = reinterpret_cast<transform::RunApiFunc>(op_api_func);                                         \
+    auto api_ret = run_api_func(workspace_addr, workspace_size, executor, acl_stream);                                \
+    if (api_ret != 0) {                                                                                               \
+      MS_LOG(EXCEPTION) << "Call " << aclnn_api << " failed, detail:" << CALL_ASCEND_API2(aclGetRecentErrMsg);        \
+    }                                                                                                                 \
+    auto ret = CALL_ASCEND_API(aclrtSynchronizeStream, acl_stream);                                                   \
+    if (ret != 0) {                                                                                                   \
+      MS_LOG(EXCEPTION) << "Sync stream " << aclnn_api << " failed, detail:" << CALL_ASCEND_API2(aclGetRecentErrMsg); \
+    }                                                                                                                 \
   } while (false)
 }  // namespace transform
 }  // namespace mindspore

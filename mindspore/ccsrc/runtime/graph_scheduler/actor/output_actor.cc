@@ -187,7 +187,7 @@ void OutputActor::RunOpControl(AID *const, OpContext<DeviceTensor> *const contex
         }
       }
       outputs_[device_tensor_store_key.first] =
-        CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first);
+        CreateOutputTensor(device_tensor_store_key.second, 0, device_tensor_store_key.first, context);
       if (outputs_[device_tensor_store_key.first] == nullptr) {
         SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
       }
@@ -223,7 +223,10 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   MS_EXCEPTION_IF_NULL(context);
   MS_LOG(DEBUG) << "Actor(" << GetAID().Name()
                 << ") receive the input op data and output position:" << input_data->index_
-                << " device tensor:" << input_data->data_ << " ptr:" << input_data->data_->GetPtr();
+                << " device tensor:" << input_data->data_ << " ptr:" << input_data->data_->GetPtr()
+                << " ref count:" << input_data->data_->ref_count()
+                << " origin ref count:" << input_data->data_->original_ref_count()
+                << " dynamic ref count:" << input_data->data_->dynamic_ref_count();
   auto output_position = IntToSize(input_data->index_);
   if (output_position >= outputs_.size()) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "The input index is of range.");
@@ -239,7 +242,7 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
     return;
   }
 
-  auto tensor = CreateOutputTensor(node_with_index.first, node_with_index.second, output_position);
+  auto tensor = CreateOutputTensor(node_with_index.first, node_with_index.second, output_position, context);
   if (tensor == nullptr) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR(*context, "Create output tensor failed.");
   }
@@ -251,11 +254,31 @@ void OutputActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<De
   current_outputs_num_++;
 }
 
-TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position) {
+TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t output_index, size_t output_position,
+                                          OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(output_node);
-  if (ActorDispatcher::enable_runtime_multi_pipeline()) {
-    runtime::WaitRuntimePipelineFinish();
+  bool is_dynamic_shape_output =
+    common::AnfAlgo::IsDynamicShape(output_node) || common::AnfAlgo::IsDynamicSequence(output_node);
+  // Wait pipeline for dynamic shape output node if need.
+  // Note: In dynamic shape case, when actor thread number <= 3, maybe only enable async launch kernel, we should check
+  // weather enable async launch kernel rather than whether enable multi pipeline here.
+  if (ActorDispatcher::enable_async_launch_kernel() && is_dynamic_shape_output) {
+    // Need wait all kernel launch task finish to update output shape and size for computed depend kernel.
+    bool is_computed_depend_kernel = false;
+    if (!output_node->isa<CNode>()) {
+      is_computed_depend_kernel = false;
+    } else {
+      auto kernel_mod = AnfAlgo::GetKernelMod(output_node);
+      if (kernel_mod && kernel_mod->IsNeedUpdateOutputShapeAndSize()) {
+        is_computed_depend_kernel = true;
+      }
+    }
+
+    if (!WaitRuntimePipelineFinish(context, is_computed_depend_kernel)) {
+      MS_LOG(INFO) << "Run graph failed and please check error log.";
+    }
   }
+
   const auto &output_kernel_tensor = AnfAlgo::GetOutputKernelTensor(output_node, output_index);
   MS_EXCEPTION_IF_NULL(output_kernel_tensor);
   MS_LOG(DEBUG) << "Create output tensor, output node: " << output_node->fullname_with_scope()
@@ -334,6 +357,7 @@ TensorPtr OutputActor::CreateOutputTensor(const AnfNodePtr &output_node, size_t 
 }
 
 void OutputActor::UpdateOutputDeviceAddress() {
+  ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kOutputProcess, "UpdateOutputDeviceAddress");
   // In the running end, when the device ptr of graph output node is set into host tensor, the graph output node
   // need be set new device ptr, to avoid that the device ptr context of host tensor be rewritten in the next
   // step or next loop. But the graph output nodes corresponding to device tensor store need to be skipped, because
@@ -386,6 +410,8 @@ void OutputActor::UpdateOutputDeviceAddress() {
                           << output_node->fullname_with_scope() << ", alloc size: " << tensor_device_address->GetSize()
                           << "B.";
       }
+      MS_LOG(DEBUG) << "Sync device data from device tensor: " << device_tensor
+                    << ", to device tensor: " << tensor_device_address << ", size: " << device_tensor->GetSize();
       if (!tensor_device_address->SyncDeviceToDevice(device_tensor)) {
         MS_LOG(EXCEPTION) << "Sync device to device failed, device type: " << tensor_device_address->GetDeviceType()
                           << ", output node: " << output_node->fullname_with_scope();

@@ -357,7 +357,7 @@ std::bitset<kBitSize> MakeDimMask(std::vector<int64_t> dims, int64_t ndim) {
 abstract::ShapePtr ReduceExtInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape_ptr = input_args[0]->BuildShape();
   const auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_shape_ptr)[kShape];
-  int64_t ndim = input_shape.size();
+  int64_t ndim = static_cast<int64_t>(input_shape.size());
   auto dim = GetValue<std::vector<int64_t>>(input_args[1]->BuildValue());
   auto keepdim = GetValue<bool>(input_args[2]->BuildValue());
   std::bitset<kBitSize> mask = MakeDimMask(dim, ndim);
@@ -637,8 +637,9 @@ AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::
     abs->CheckAndConvertToDynamicLenSequence();
     return abs;
   }
-
-  if (!x_shape.empty()) {
+  if (x_shape.empty()) {
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
+  } else {
     for (int64_t i = 0; i < x_shape[0]; i++) {
       abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
     }
@@ -839,7 +840,9 @@ std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim) {
   // input as value depend.
   auto args = op_def->args_;
   for (size_t i = 0; i < args.size(); i++) {
-    if (args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_TENSOR) {
+    if (args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_TENSOR &&
+        args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_TUPLE_TENSOR &&
+        args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_LIST_TENSOR) {
       (void)depend_list.insert(i);
     }
   }
@@ -873,6 +876,11 @@ std::string GetInputNameByIndex(const std::string &op_name, size_t index) {
   }
   auto input = op_def->args_[index];
   return input.arg_name_;
+}
+
+bool HasOpDef(const std::string &op_name) {
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+  return op_def != nullptr;
 }
 
 size_t GetOpInputsNum(const std::string &op_name) {

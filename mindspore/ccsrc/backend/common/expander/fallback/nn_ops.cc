@@ -54,21 +54,6 @@ std::vector<int64_t> GetTransposeAxis(const std::vector<int64_t> &x_shape, int64
   return reverse_axis;
 }
 }  // namespace
-REG_FALLBACK_BUILDER("AddExt").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto y = ib->GetInput(kIndex1);
-  auto alpha = ib->GetInput(kIndex2);
-  auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha), y->dtype());
-  return {x + y * alpha_tensor};
-});
-
-REG_FALLBACK_BUILDER("SubExt").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto y = ib->GetInput(kIndex1);
-  auto alpha = ib->GetInput(kIndex2);
-  auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha), y->dtype());
-  return {x - y * alpha_tensor};
-});
 
 REG_FALLBACK_BUILDER("SiLU").SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
@@ -235,6 +220,28 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   auto reduce_string = iter->second;
   auto out = ib->Emit("TensorScatterElements", {input, index, src},
                       {{"reduction", MakeValue<string>(reduce_string)}, {"axis", dim_val}});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("Ones").SetBody(BODYFUNC(ib) {
+  auto size = ib->GetInput(kIndex0);
+  auto dtype = ib->GetInput(kIndex1);
+  auto dtype_ptr = dtype->BuildValue();
+  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
+  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
+  auto value = ib->Tensor(1, out_type);
+  auto out = ib->Emit("FillV2", {size, value});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("Zeros").SetBody(BODYFUNC(ib) {
+  auto size = ib->GetInput(kIndex0);
+  auto dtype = ib->GetInput(kIndex1);
+  auto dtype_ptr = dtype->BuildValue();
+  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
+  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
+  auto value = ib->Tensor(0, out_type);
+  auto out = ib->Emit("FillV2", {size, value});
   return {out};
 });
 }  // namespace expander

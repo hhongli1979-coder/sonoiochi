@@ -30,6 +30,16 @@ class GraphBuilder;
 class MindGraphBuilder;
 using GraphBuilderPtr = std::shared_ptr<GraphBuilder>;
 using MindGraphBuilderPtr = std::shared_ptr<MindGraphBuilder>;
+
+struct TryBlock {
+  int type;       /*what kind of block this is (SETUP_SETUP, SETUP_FINALLY, SETUP_EXCEPT)*/
+  int bci;        /*where to jump to find handler*/
+  int checkpoint; /*the handler to be rolled back*/
+  // int level;   /* value stack level to pop toe*/
+  bool IsFinallyBlock; /*record current block is in exception block or finally block*/
+};
+
+bool CheckSupportCreateInstance(CallNode *call_node);
 class GraphBuilder {
  public:
   static const char *ID___self__;
@@ -40,6 +50,7 @@ class GraphBuilder {
   explicit GraphBuilder(const PyFrameObject *f);
   GraphBuilder(GraphBuilder *r, GraphBuilder *p, PyCodeObject *co, PyObject *globals)
       : root_(r), parent_(p), graph_(NewGraph(co, globals)), frame_(), current_block_(nullptr) {}
+  explicit GraphBuilder(GraphBuilder *r) : root_(r), parent_(nullptr), graph_(nullptr), current_block_(nullptr) {}
   ~GraphBuilder() {
     for (auto i : graph_pool_) {
       delete i;
@@ -56,7 +67,7 @@ class GraphBuilder {
                       : std::make_shared<GraphBuilder>(r, p, co, globals);
   }
 
-  virtual StopTraceReason TraceRun(const std::vector<py::object> &args);
+  StopTraceReason TraceRun();
   virtual bool trace_flag() { return false; }
 
   void CollectInlineInfo(CallNode *node, int depth);
@@ -69,14 +80,21 @@ class GraphBuilder {
 
   static bool IsByteCodeImplemented(int bytecode);
 
+  // TryBlockStack operation
+  TryBlock &PeekStack(int p);
+  void PushStack(TryBlock tb) { tryBlockStacks_.push_back(tb); }
+  int StackSize() { return tryBlockStacks_.size(); }
+  std::vector<TryBlock> &GetTryBlockStacks() { return tryBlockStacks_; }
+  TryBlock &PopStack();
+
  protected:
-  std::vector<py::object> args_;  // inputs
   GraphBuilder *root_;
   GraphBuilder *parent_;
   Graph *graph_;
   FrameStates frame_;
   Block *current_block_;
   int cur_bci_;
+  std::vector<TryBlock> tryBlockStacks_{};
 
   // loop analyze
   void HandleLoop();
@@ -107,6 +125,7 @@ class GraphBuilder {
   void ResolveClosure(const py::object &func_info, ValueNode *callable_node, FrameStates *frame);
 
   std::pair<PyObject *, ValueNode *> SearchSelfPyObject(PyCodeObject *co);
+  bool HandleSuper(const Instr &instr, AObject *super);
   AObject *BuildSuperObject(PyCodeObject *co);
 
   /**
@@ -159,6 +178,15 @@ class GraphBuilder {
   bool PackKwParams(const py::object &func, std::vector<ValueNode *> *params, FrameStates *frame,
                     std::vector<ValueNode *> *kwvargs);
 
+  /**
+   * handle store subscr side effect
+   * Set parameters to frame
+   * \param[in] instr The function of call target
+   * \param[in] p This calling stack
+   * \return false if parameters is illegal
+   */
+  bool DoSideEffect(const Instr &instr, const std::vector<ValueNode *> &p);
+
   bool CheckAndSetDefaultParams(const py::object &func, FrameStates *frame, int pargc);
 
   /**
@@ -178,8 +206,14 @@ class GraphBuilder {
   // return false if has unsupported bytecode
   bool DoByteCode(const Instr &instr);
 
-  // general value node for UNPACK_SEQUENCE, UNPACK_EX
-  void GenIndexItemGeneral(ValueNode *iterable, int i, int j);
+  // unpack elements
+  bool UnpackElements(ValueNode *);
+
+  // unpack elements
+  bool UnpackSequenceElements(ValueNode *);
+
+  // unpack object elements as LOAD_CONST
+  std::vector<ValueNode *> UnpackConstObject(const py::object &);
 
   // return true if not inline
   virtual bool WhiteListFuncCheckAndInfer(CallNode *, const py::object &f);
@@ -200,7 +234,8 @@ class GraphBuilder {
 
   // pointers
   std::vector<Graph *> graph_pool_;
-  ValueNode *NewValueNode(AObject *o, int op, int arg, const std::vector<ValueNode *> &p = {});
+  ValueNode *NewValueNode(AObject *o, int op, int arg, const std::vector<ValueNode *> &p = {},
+                          const std::string &name = "");
   ValueNode *NewValueNode(AObject *o, const Instr &, const std::vector<ValueNode *> &p = {});
   Graph *NewGraph(PyCodeObject *co, PyObject *f_globals);
 
@@ -221,25 +256,31 @@ class GraphBuilder {
   bool DoCellAccess(const Instr &instr);
   bool DoGlobalAccess(const Instr &instr);
   bool DoAttrAccess(const Instr &instr);
-  bool DoGetItem(const Instr &instr);
+  virtual bool DoGetItem(const Instr &instr);
   bool DoItemAccess(const Instr &instr);
   bool DoStackOp(const Instr &instr);
   bool DoLoadConst(const Instr &instr);
   bool DoListToTuple(const Instr &instr);
   bool DoGetIter(const Instr &instr);
   bool DoMakeFunction(const Instr &instr);
-  bool DoUnary(const Instr &instr);
-  bool DoBinary(const Instr &instr);
-  bool DoBinaryMul(const Instr &instr);
-  bool DoCompare(const Instr &instr);
-  bool DoBuildOp(const Instr &instr);
+  AObject *InferUnary(ValueNode *, const Instr &instr);
+  virtual bool DoUnary(const Instr &instr);
+  AObject *InferBinary(ValueNode *, ValueNode *, const Instr &instr);
+  virtual bool DoBinary(const Instr &instr);
+  virtual bool DoIsOp(const Instr &instr);
+  virtual bool DoBinaryMul(const Instr &instr);
+  bool DoBinaryAdd(const Instr &instr);
+  bool DoInplaceAdd(const Instr &instr);
+  virtual bool DoCompare(const Instr &instr);
+  virtual bool DoBuildOp(const Instr &instr);
   bool DoMergeOp(const Instr &instr);
   bool DoFormatValue(const Instr &instr);
   bool DoImport(const Instr &instr);
   bool DoYieldValue(const Instr &instr);
+  bool DoException(const Instr &instr);
+  bool DoWith(const Instr &instr);
   bool NotImplementBytecode(const Instr &instr);
   static const std::unordered_map<int, bool (GraphBuilder::*)(const Instr &)> bytecode_meth_map_;
-  std::vector<py::object> GetNewArgs(CallNode *call_node);
 
   // check the function is special function that mindspore support and not inline,
   // the return values or type can be infer
@@ -253,19 +294,18 @@ class GraphBuilder {
 
 class MindGraphBuilder : public GraphBuilder {
  public:
-  explicit MindGraphBuilder(const PyFrameObject *f)
-      : GraphBuilder(f), fg_builder_(std::make_shared<FuncGraphBuilder>()) {}
+  explicit MindGraphBuilder(const PyFrameObject *f);
   MindGraphBuilder(GraphBuilder *r, GraphBuilder *p, PyCodeObject *co, PyObject *globals)
-      : GraphBuilder(r, p, co, globals), fg_builder_(std::make_shared<FuncGraphBuilder>()) {}
+      : GraphBuilder(r, p, co, globals) {
+    std::vector<std::string> comments;
+    auto location = std::make_shared<Location>(py::cast<std::string>(co->co_filename), co->co_firstlineno, 0,
+                                               co->co_firstlineno, 0, "", std::move(comments));
+    TraceGuard trace_guard(location);
+    fg_builder_ = std::make_shared<FuncGraphBuilder>();
+  }
   bool trace_flag() { return true; }
   mindspore::FuncGraphBuilderPtr FGBuilder() const { return fg_builder_; }
-  StopTraceReason TraceRun(const std::vector<py::object> &args) override {
-    FGAddInput(args);
-    auto res = GraphBuilder::TraceRun(args);
-    FGAddOutput();
-    return res;
-  }
-  void FGAddInput(const std::vector<py::object> &args);
+  void FGAddInputs(const std::vector<py::object> &args);
   py::object FGAddNode(CallNode *call_node, const py::object &callable_info, const std::vector<py::object> &args,
                        StopTraceReason *stop_reason);
   void FGAddOutput();
@@ -274,12 +314,28 @@ class MindGraphBuilder : public GraphBuilder {
   py::object ResolveCallable(CallNode *call_node, StopTraceReason *stop_reason) override;
   bool WhiteListFuncCheckAndInfer(CallNode *, const py::object &f) override;
 
+  LocationPtr GetLocation(CallNode *call_node) const;
+
+ protected:
+  bool DoGetItem(const Instr &instr) override;
+  bool DoUnary(const Instr &instr) override;
+  bool DoBinary(const Instr &instr) override;
+  bool DoIsOp(const Instr &instr) override;
+  bool DoBinaryMul(const Instr &instr) override;
+  bool DoCompare(const Instr &instr) override;
+  bool DoBuildOp(const Instr &instr) override;
+
  private:
+  std::vector<py::object> GetNewArgs(CallNode *call_node, AObject *vobj = nullptr);
   bool IsFuncInWhiteList(const py::object &f, std::string *special_func_key);
   bool HandleFuncInWhiteList(const std::string &key, CallNode *n) override;
+  bool AllConstantArgs(const std::vector<py::object> &args, const py::object &callable_info, CallNode *call_node);
 
  private:
   mindspore::FuncGraphBuilderPtr fg_builder_{nullptr};
+  std::string co_name_;
+  AObject *HandleMultiOp(const Instr &instr, const std::vector<ValueNode *> &p, bool is_compare);
+  AObject *HandleBuildOp(const Instr &instr, const std::vector<ValueNode *> &p);
 };
 }  // namespace pijit
 }  // namespace mindspore

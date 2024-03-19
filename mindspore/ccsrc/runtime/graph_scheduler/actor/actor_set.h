@@ -46,6 +46,8 @@
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/exit_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/stack_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_switch_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_gather_actor.h"
 #include "runtime/graph_scheduler/actor/memory/memory_swap_actor.h"
 
 #ifdef ENABLE_RPC_ACTOR
@@ -139,6 +141,7 @@ struct ActorSet {
 #ifdef ENABLE_RPC_ACTOR
   RpcActorSetPtr rpc_actors_{nullptr};
 #endif
+  std::vector<AbstractActorPtr> all_actors_;
   ActorInfo name_;
   // The related statistics information of multi thread and single thread to decide whether use the multi thread.
   bool is_multi_thread_execution_{true};
@@ -150,6 +153,8 @@ struct ActorSet {
   // Control variable for callback.
   CallbackCounterPtr callback_counter_ = std::make_shared<CallbackCounter>();
   bool has_dynamic_shape_{false};
+  bool has_kernel_need_user_data_{false};
+  bool enable_multi_stream_{false};
 };
 using ActorSetPtr = std::shared_ptr<ActorSet>;
 

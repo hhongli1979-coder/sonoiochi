@@ -16,7 +16,7 @@
 
 #include "plugin/device/ascend/kernel/pyboost/customize/gelu_grad.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "kernel/pyboost/py_boost_utils.h"
+#include "kernel/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "runtime/device/device_address_utils.h"
 
@@ -26,7 +26,6 @@ namespace pyboost {
 tensor::TensorPtr GeLUGradAscendCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &dy_tensor,
                                           const TensorPtr &x_tensor, const TensorPtr &y_tensor) {
   OpRunner::InferOpOutput(op, dy_tensor, x_tensor, y_tensor);
-
   // Create device address for input/output tensors
   PyBoostUtils::PrepareOpInputs(op->device_context(), op->stream_id(), dy_tensor, x_tensor, y_tensor);
   PyBoostUtils::PrepareOpOutputs(op->device_context(), op->stream_id(), op->outputs());

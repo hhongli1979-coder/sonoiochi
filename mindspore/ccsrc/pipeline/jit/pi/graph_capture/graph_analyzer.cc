@@ -16,16 +16,22 @@
 #include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
 #include <algorithm>
 #include <unordered_set>
+#include <utility>
+#include <string>
 #include <vector>
 #include "pipeline/jit/pi/pi_jit_config.h"
 #include "pipeline/jit/pi/graph_guard/infer.h"
 #include "pipeline/jit/pi/graph_capture/graph.h"
+#include "pipeline/jit/pi/graph_capture/special_func_infer.h"
+#include "pipeline/jit/pi/graph_capture/graph_build.h"
+#include "pipeline/jit/pi/graph_capture/side_effect.h"
 
 namespace mindspore {
 namespace pijit {
 
 extern bool CheckMSConstexpr(const py::object &func);
 extern bool CheckJitConstexpr(const py::object &func);
+extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
 
 const int kMsFlagSet = AObject::kMsFlagGradFunc | AObject::kMsFlagStandardFunc | AObject::kMsFlagShardFunc |
                        AObject::kMsFlagVmapFunc | AObject::kMsFlagJitFunc;
@@ -121,7 +127,15 @@ static bool CheckAttrItemSupport(ValueNode *v, bool repeat_op) {
   return true;
 }
 
-extern bool CheckJitConstexpr(const py::object &func);
+static bool CheckSideEffectedFunc(ValueNode *v) {
+  std::set<std::string> funcs = {"assign", "Assign"};
+  if (Utils::IsCallOp(v->GetOpcode())) {
+    py::object callable = v->input(0)->GetVobj() ? v->input(0)->GetVobj()->GetPyObject() : py::object();
+    return callable.ptr() != nullptr ? funcs.find(GetFuncName(callable)) != funcs.end() : true;
+  }
+  return false;
+}
+
 bool GraphAnalyzer::HandleCallableToGraph(AObject *f) {
   if (f == nullptr) {
     return false;
@@ -132,6 +146,13 @@ bool GraphAnalyzer::HandleCallableToGraph(AObject *f) {
   bool is_ms_support_func = f->TestMsFlag(kMsFlagSet);
   if (!is_known_func && !is_ms_support_func) {
     return false;
+  }
+  if (f->GetType() == AObject::kTypePrimitive) {
+    PyTypeObject *tp = f->GetTypeObject();
+    std::string name = (tp && tp->tp_name ? tp->tp_name : "");
+    if (name == "Assign") {
+      return false;
+    }
   }
   return true;
 }
@@ -161,8 +182,12 @@ bool GraphAnalyzer::AddToCaptured(ValueNode *v) {
     bool produced_in_graph = values.find(i) != values.end() || IsNonLocalValue(i);
     MS_EXCEPTION_IF_CHECK_FAIL(produced_in_graph || locals.find(i) != locals.end(),
                                "check values order, all input must be generate before this value " + i->ToString());
-    AObject::Type type = i->GetVobj() ? i->GetVobj()->GetType() : AObject::kTypeAnyValue;
-    if (type == AObject::kTypeAnyValue) {
+    if (i->GetVobj() == nullptr) {
+      return false;
+    }
+    AObject::Type type = i->GetVobj()->GetType();
+    PyTypeObject *tp = i->GetVobj()->GetTypeObject();
+    if (type == AObject::kTypeAnyValue && !IsMsClass(reinterpret_cast<PyObject *>(tp))) {
       // don't pass unknown object to graph
       return false;
     }
@@ -186,7 +211,27 @@ void GraphAnalyzer::AddToEscaped(ValueNode *v) {
 
 extern TracePtr GetTrace(ValueNode *node, bool strict, bool print, int depth, int max_depth);
 
+bool GraphAnalyzer::HandleSideEffectNodeForCapture(AbstractNode *capture_node) {
+  auto &replace_map = graph_->GetSideEffect()->GetReplaceMap();
+  bool find =
+    std::any_of(replace_map.begin(), replace_map.end(),
+                [&capture_node](std::pair<ValueNode *, ValueNode *> item) { return capture_node == item.second; });
+  if (find) {
+    return true;
+  }
+  for (auto &side_effect_node : graph_->GetSideEffect()->GetSideEffectNodes()) {
+    if (capture_node == side_effect_node && side_effect_node->GetOpcode() == CALL_FUNCTION) {
+      return true;
+    }
+  }
+  return false;
+}
+
 bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
+  if (HandleSideEffectNodeForCapture(n)) {
+    return true;
+  }
+
   ValueNode *v = static_cast<ValueNode *>(n);
   AObject *o = v->GetVobj();
   if (IsNonLocalValue(v)) {
@@ -206,6 +251,9 @@ bool GraphAnalyzer::TryToCapture(AbstractNode *n) {
     return true;
   }
   if (v->GetOpcode() == STORE_ATTR || v->GetOpcode() == STORE_DEREF) {
+    return false;
+  }
+  if (!GetCaptureInfo().captured_locals.values.empty() && CheckSideEffectedFunc(v)) {
     return false;
   }
   if (ProduceInterpretValue(v)) {
@@ -309,9 +357,13 @@ void GraphAnalyzer::Analyze() {
     CleanCapturedValue();
   }
   UseDefAnalyze();
+  if (graph_->GetStopTraceBci() != -1) {
+    graph_->GetSideEffect()->CleanSideEffects(graph_->GetStopTraceBci());
+  }
   CollectInputs();
 
   need_interpret_ = true;
+
   if (graph_->GetStopTraceBci() != -1 || !GetCaptureInfo().ordered_escaped_locals.empty()) {
     return;
   }
@@ -328,6 +380,12 @@ void GraphAnalyzer::Analyze() {
   if (iter == end) {
     need_interpret_ = false;
   }
+  if (!graph_->GetSideEffect()->GetSideEffectNodes().empty()) {
+    need_interpret_ = true;
+  }
+  if (!graph_->GetSideEffect()->GetGlobalList().empty()) {
+    need_interpret_ = true;
+  }
 }
 
 FrameStates buildLastFrame(Graph *g) { return g->GetFrame(g->GetStopTraceBci()); }
@@ -337,7 +395,7 @@ std::vector<ValueNode *> GraphAnalyzer::GetAliveLocals(Graph *g) {
   if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
     GRAPH_JIT_LOG_F("UD analyze: enter GetAliveLocals bci %d", bci);
   }
-  std::vector<ValueNode *> outputs = g->GetCFG()->GetLiveness()->CollectAliveNode(g, bci);
+  std::vector<ValueNode *> outputs = g->CollectAliveNode(bci);
   std::set<ValueNode *> uniques(outputs.begin(), outputs.end());
   outputs.assign(uniques.begin(), uniques.end());
   return outputs;
@@ -394,17 +452,27 @@ bool GraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
   return isAllNodesSupportOutput;
 }
 
+static bool SkipSpecialFuncOrPrimitive(const py::object &callable) {
+  if (callable.ptr() == nullptr) {
+    return false;
+  }
+  if (CheckJitConstexpr(callable) || CheckMSConstexpr(callable)) {
+    return true;
+  }
+  if (IsPrimitiveType<true>(Py_TYPE(callable.ptr()))) {
+    std::string name = callable.attr("name").cast<std::string>();
+    return GetSpecialPrimitiveInferFunc().find(name) != GetSpecialPrimitiveInferFunc().end();
+  }
+  return false;
+}
+
 bool GraphAnalyzer::HasTensorOperation() const {
   bool has_tensor_cal = false;
   for (auto i : info_.captured_locals.values) {
     AObject *value = i->GetVobj();
     int op = i->GetOpcode();
     if (Utils::IsCallOp(op)) {
-      py::object callable = i->input(0)->GetVobj()->GetPyObject();
-      if (callable.ptr() == nullptr) {
-        return true;
-      }
-      if (CheckJitConstexpr(callable) || CheckMSConstexpr(callable)) {
+      if (SkipSpecialFuncOrPrimitive(i->input(0)->GetVobj()->GetPyObject())) {
         continue;
       }
       if (value->GetType() == AObject::kTypeCFunction) {
@@ -453,6 +521,146 @@ bool ValidateGraphParameters(ValueNode *node) {
     return false;
   }
   return unsupported_parameter.find(info->GetType()) == unsupported_parameter.end();
+}
+
+void MindGraphAnalyzer::CollectInputs() {
+  auto &inputs = GetCaptureInfo().captured_locals.inputs;
+  const FrameStates &enter_frame = graph_->GetFrame(0);
+  PyCodeObject *co = graph_->GetCodeObj();
+  int argc = co->co_argcount + co->co_kwonlyargcount;
+  argc += (co->co_flags & CO_VARARGS) ? 1 : 0;
+  argc += (co->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  for (Py_ssize_t m = 0; m < argc; ++m) {
+    auto local = enter_frame.Local(m);
+    if (local != &ValueNode::kUnboundLocal) {
+      inputs.insert(enter_frame.Local(m));
+    } else {
+      const Py_ssize_t ncells = PyTuple_GET_SIZE(co->co_cellvars);
+      for (Py_ssize_t i = 0; co->co_cell2arg && i < ncells; ++i) {
+        Py_ssize_t argi = co->co_cell2arg[i];
+        if (argi != CO_CELL_NOT_AN_ARG) {
+          auto cell = enter_frame.Closure(i)->GetValue();
+          inputs.insert(cell);
+        }
+      }
+    }
+  }
+}
+
+void MindGraphAnalyzer::Analyze() {
+  auto origin_stop_bci = graph_->GetStopTraceBci();
+  UseDefAnalyze();
+  CollectInputs();
+
+  const FrameStates &enter_frame = graph_->GetFrame(0);
+  GetCaptureInfo().escaped_locals.insert(enter_frame.GetLocals().begin(), enter_frame.GetLocals().end());
+
+  auto mind_graph_builder = std::static_pointer_cast<MindGraphBuilder>(graph_builder_);
+  MS_EXCEPTION_IF_NULL(mind_graph_builder);
+  auto func_graph_builder = mind_graph_builder->FGBuilder();
+  if (func_graph_builder->graph() == nullptr) {
+    // Graph build failed, add all nodes to ordered_escaped_locals.
+    MS_LOG(DEBUG) << "Failed to build graph";
+    GetCaptureInfo().ordered_escaped_locals.clear();
+    for (const auto &traced_node : graph_->GetTracedNodes()) {
+      if (origin_stop_bci != -1 && traced_node->bci() >= origin_stop_bci) {
+        break;
+      }
+      AddToEscaped(traced_node);
+    }
+    graph_->StopTraceAt(origin_stop_bci, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+    need_interpret_ = true;
+    GetCaptureInfo().captured_locals.order.clear();
+    GetCaptureInfo().captured_locals.values.clear();
+    GetCaptureInfo().captured_locals.inputs.clear();
+    return;
+  }
+
+  need_interpret_ = true;
+  if (graph_->GetStopTraceBci() != -1 || !GetCaptureInfo().ordered_escaped_locals.empty()) {
+    return;
+  }
+  bool support_ret = graph_->GetRetVal()->GetVobj() && graph_->GetRetVal()->GetVobj()->IsMindSporeSupportedType();
+  if (!support_ret) {
+    return;
+  }
+  need_interpret_ = false;
+}
+
+bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) {
+  bool isAllNodesSupportOutput = true;
+  for (auto node : aliveNodes) {
+    // If the value can get from local, no need to add to graph output.
+    if (IsNonLocalValue(node)) {
+      MS_LOG(DEBUG) << "Skip non local value used as graph return.";
+      continue;
+    }
+    auto capturedLocals = info_.captured_locals.order;
+    if (std::find(capturedLocals.begin(), capturedLocals.end(), node) == capturedLocals.end()) {
+      continue;
+    }
+    AObject *o = node->GetVobj();
+    auto out_py_obj = o->GetPyObject();
+    auto mind_graph_builder = std::static_pointer_cast<MindGraphBuilder>(graph_builder_);
+    MS_EXCEPTION_IF_NULL(mind_graph_builder);
+    auto func_graph_builder = mind_graph_builder->FGBuilder();
+    if (func_graph_builder->AddOutput(out_py_obj, false)) {
+      MS_LOG(DEBUG) << "Add output success.";
+      continue;
+    }
+    MS_LOG(DEBUG) << "Add output failed.";
+    //  reset break graph point
+    isAllNodesSupportOutput = false;
+    int new_break_point = node->bci();
+    auto curNode = node;
+    if (new_break_point == -1) {
+      // No node is unsupported output since no node in captured output.
+      isAllNodesSupportOutput = true;
+      break;
+    }
+    MS_EXCEPTION_IF_NULL(curNode->GetGraph());
+    if (this->graph_->Config().GetBoolConfig(GraphJitConfig::kLogGraphBreak)) {
+      GRAPH_JIT_LOG_F("reset break point: %d", new_break_point);
+    }
+    this->graph_->StopTraceAt(new_break_point, StopTraceReason::kStopTraceDataDependsOnGraphOut);
+    break;
+  }
+  return isAllNodesSupportOutput;
+}
+
+void MindGraphAnalyzer::UpdateCapturedOrder() {
+  const auto &traced_nodes = graph_->GetTracedNodes();
+  auto stop_bci = graph_->GetStopTraceBci();
+  if (stop_bci == -1) {
+    GetCaptureInfo().captured_locals.order = traced_nodes;
+  } else {
+    GetCaptureInfo().captured_locals.order.clear();
+    for (const auto &traced_node : traced_nodes) {
+      if (traced_node->bci() >= stop_bci) {
+        break;
+      }
+      GetCaptureInfo().captured_locals.order.push_back(traced_node);
+    }
+  }
+  const auto &captured_local_order = GetCaptureInfo().captured_locals.order;
+  std::set<ValueNode *> new_capture_local_values(captured_local_order.begin(), captured_local_order.end());
+  GetCaptureInfo().captured_locals.values = new_capture_local_values;
+}
+
+void MindGraphAnalyzer::UseDefAnalyze() {
+  // UD analyze: alive nodes analysis
+  std::vector<ValueNode *> aliveLocals = GetAliveLocals(graph_);
+  if (!aliveLocals.empty()) {
+    bool stop_analyze = false;
+    while (!stop_analyze) {
+      UpdateCapturedOrder();
+      // Add graph output according to leaf nodes.
+      stop_analyze = AnalyzeAliveLocals(aliveLocals);
+      if (!stop_analyze) {
+        aliveLocals = GetAliveLocals(graph_);
+      }
+    }
+  }
 }
 
 }  // namespace pijit

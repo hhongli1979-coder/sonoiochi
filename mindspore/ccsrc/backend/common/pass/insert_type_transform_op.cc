@@ -30,6 +30,7 @@
 #include "ops/arithmetic_ops.h"
 #include "ops/nn_ops.h"
 #include "ops/sequence_ops.h"
+#include "ops/framework_ops.h"
 #include "ops/op_def.h"
 #include "ops/op_utils.h"
 
@@ -163,6 +164,7 @@ AnfNodePtr CreateRealMakeTupleByMakeTuple(const FuncGraphPtr &func_graph, const 
   inputs[kIndex0] = prim;
   CNodePtr real_make_tuple = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(real_make_tuple);
+  real_make_tuple->set_scope(make_tuple_node->scope());
   real_make_tuple->set_abstract(make_tuple_node->abstract());
 
   SetKernelInfoForNewCNode(real_make_tuple);
@@ -196,6 +198,7 @@ AnfNodePtr CreateRealMakeTupleByTupleUnfoldInput(const FuncGraphPtr &func_graph,
   AnfNodePtrList inputs = {prim, node_with_tuple_unfold_output};
   CNodePtr real_make_tuple = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(real_make_tuple);
+  real_make_tuple->set_scope(node_with_tuple_unfold_output->scope());
   // Inherit abstract from TupleUnfold output node.
   real_make_tuple->set_abstract(node_with_tuple_unfold_output->abstract());
 
@@ -492,6 +495,9 @@ const AnfNodePtr InsertTypeTransformOp::Process(const FuncGraphPtr &func_graph, 
   if (!node->isa<CNode>()) {
     return nullptr;
   }
+  if (IsPrimitiveCNode(node, prim::kPrimSwitch)) {
+    return nullptr;
+  }
   if ((node->kernel_info() == nullptr) ||
       (!dynamic_cast<device::KernelInfo *>(node->kernel_info())->has_build_info()) ||
       (common::AnfAlgo::GetCNodeName(node) == "MakeTuple")) {
@@ -582,8 +588,8 @@ bool InsertTypeTransformOp::IsInputUpdated(const AnfNodePtr &origin_input, const
   }
 
   if (new_input_list.size() == kSizeOne && new_input_list[kIndex0] == origin_input) {
-    MS_LOG(INFO) << "Input node " << origin_input->fullname_with_scope() << " " << origin_input->DebugString()
-                 << " should not be updated.";
+    MS_LOG(DEBUG) << "Input node " << origin_input->fullname_with_scope() << " " << origin_input->DebugString()
+                  << " should not be updated.";
     return false;
   }
   MS_LOG(DEBUG) << "Input node " << origin_input->fullname_with_scope() << " " << origin_input->DebugString()
@@ -659,7 +665,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleUnfoldToTensor(const FuncGraph
   AnfNodePtrList inputs = {prim, input, type_id_value_node};
   CNodePtr tuple_to_tensor = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(tuple_to_tensor);
-
+  tuple_to_tensor->set_scope(input->scope());
   // Set abstract for TupleToTensor op according to user node's input shape and type.
   auto abs = GenerateAbsByOpInfer(GetCNodePrimitive(tuple_to_tensor), {input, type_id_value_node});
   MS_EXCEPTION_IF_NULL(abs);
@@ -835,6 +841,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTupleToTensor(const FuncGraphPtr &f
   // Set abstract for TupleToTensor op according to user node's input shape and type.
   auto abs = GenerateAbsByOpInfer(GetCNodePrimitive(tuple_to_tensor), {input, type_id_value_node});
   MS_EXCEPTION_IF_NULL(abs);
+  tuple_to_tensor->set_scope(input->scope());
   MS_LOG(DEBUG) << "Abstract for TupleToTensor op is " << abs->ToString();
   tuple_to_tensor->set_abstract(abs);
   SetKernelInfoForNewCNode(tuple_to_tensor);
@@ -872,7 +879,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessScalarToTensor(const FuncGraphPtr &
   AnfNodePtrList inputs = {prim, input, type_id_value_node};
   CNodePtr scalar_to_tensor = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(scalar_to_tensor);
-
+  scalar_to_tensor->set_scope(input->scope());
   auto abs = GenerateAbsByOpInfer(GetCNodePrimitive(scalar_to_tensor), {input, type_id_value_node});
   MS_EXCEPTION_IF_NULL(abs);
   MS_LOG(DEBUG) << "Abstract for ScalarToTensor op is " << abs->ToString();
@@ -900,7 +907,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTensorToTuple(const FuncGraphPtr &f
   AnfNodePtrList inputs = {prim, input};
   CNodePtr tensor_to_tuple = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(tensor_to_tuple);
-
+  tensor_to_tuple->set_scope(input->scope());
   auto abs = GenerateAbsByOpInfer(GetCNodePrimitive(tensor_to_tuple), {input});
   MS_EXCEPTION_IF_NULL(abs);
   MS_LOG(DEBUG) << "Abstract for TensorToTuple op is " << abs->ToString();
@@ -925,7 +932,7 @@ AnfNodePtrList InsertTypeTransformOp::ProcessTensorToScalar(const FuncGraphPtr &
   AnfNodePtrList inputs = {prim, input};
   CNodePtr tensor_to_scalar = func_graph->NewCNode(inputs);
   MS_EXCEPTION_IF_NULL(tensor_to_scalar);
-
+  tensor_to_scalar->set_scope(input->scope());
   auto abs = GenerateAbsByOpInfer(GetCNodePrimitive(tensor_to_scalar), {input});
   MS_EXCEPTION_IF_NULL(abs);
   MS_LOG(DEBUG) << "Abstract for TensorToScalar op is " << abs->ToString();

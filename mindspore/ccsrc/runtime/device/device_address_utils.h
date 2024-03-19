@@ -22,6 +22,7 @@
 #include <memory>
 #include "runtime/hardware/device_context.h"
 #include "runtime/pynative/op_compiler.h"
+#include "kernel/kernel.h"
 
 namespace mindspore {
 using device::DeviceContext;
@@ -29,8 +30,8 @@ namespace runtime {
 // Extract the methods related to DeviceAddress in GraphCompiler to the DeviceAddressUtils class.
 class BACKEND_EXPORT DeviceAddressUtils {
  public:
-  static void CopyNonTensorDataToDevice(const device::DeviceContext *device_context,
-                                        const device::DeviceAddressPtr &device_address);
+  static void CopyNoneTensorDataToDevice(const device::DeviceContext *device_context,
+                                         const device::DeviceAddressPtr &device_address, const ShapeVector &shape = {});
   static void CreateParameterDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);
   static device::DeviceAddressPtrList CreateDeviceAddressForTensorValue(const DeviceContext *device_context,
                                                                         const ValuePtr &node_value, size_t output_idx,
@@ -101,7 +102,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     device_address->set_from_persistent_mem(true);
 
     if (device_address->GetPtr() == nullptr) {
-      CopyNonTensorDataToDevice(device_context, device_address);
+      CopyNoneTensorDataToDevice(device_context, device_address);
     }
     MS_LOG(DEBUG) << "Create input " << abs->ToString() << " device address for " << index
                   << "th input, Shape: " << shape->ToString() << ", Type: " << type->ToString()
@@ -109,18 +110,35 @@ class BACKEND_EXPORT DeviceAddressUtils {
     return device_address;
   }
 
-  static void CreateOutputTensorAddress(DeviceContext *device_context, size_t stream_id,
+  static void CreateOutputTensorAddress(const DeviceContext *device_context, size_t stream_id,
                                         const std::vector<tensor::TensorPtr> &outputs);
 
-  static void MallocForOutputs(DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
+  static void MallocForOutputs(const DeviceContext *device_context, const std::vector<tensor::TensorPtr> &outputs);
 
   static device::DeviceAddressPtr CreateWorkspaceAddress(const DeviceContext *device_context, size_t stream_id,
                                                          const size_t &workspace_size);
 
   static void UpdateDeviceAddressHostInfoByNode(const device::DeviceAddressPtr &addr, const AnfNodePtr &node,
                                                 size_t output_idx);
-  static device::DeviceAddressPtr CreateDeviceAddress(DeviceContext *device_context, const tensor::TensorPtr &tensor,
-                                                      const ShapeVector &real_shape, const size_t &stream_id);
+  static device::DeviceAddressPtr CreateDeviceAddress(const DeviceContext *device_context,
+                                                      const tensor::TensorPtr &tensor, const ShapeVector &real_shape,
+                                                      const size_t &stream_id);
+
+  // Convert tensor to contiguous tensor.
+  static void ConvertContiguousTensorSync(const tensor::TensorPtr &tensor);
+
+  // Convert old_device_address to contiguous device address.
+  static device::DeviceAddressPtr ConvertContiguousDeviceAddressSync(
+    const device::DeviceAddressPtr &old_device_address);
+
+ private:
+  static void UpdateKernelTensorHostInfoByNode(const kernel::KernelTensorPtr &kernel_tensor, const AnfNodePtr &node,
+                                               size_t output_idx);
+
+  // Whether device address of anf node is valid and device address type
+  // is consistent with device type, for example, device address type
+  // DeviceType::kGPU should be used on GPU device
+  static bool NodeDeviceAddressExist(const DeviceContext *device_context, const AnfNodePtr &node, size_t index);
 };
 }  // namespace runtime
 }  // namespace mindspore

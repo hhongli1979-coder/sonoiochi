@@ -44,7 +44,7 @@ const std::set<std::string> &GetConvertInputAttrOps() {
     prim::kPrimCumSum->name(),        prim::kPrimArgmin->name(),          prim::kPrimArgmax->name(),
     prim::kPrimBiasAdd->name(),       prim::kPrimBiasAddGrad->name(),     prim::kPrimLayerNorm->name(),
     prim::kPrimLayerNormGrad->name(), prim::kPrimLogSoftmax->name(),      prim::kPrimLogSoftmaxGrad->name(),
-    prim::kPrimBroadcastTo->name(),   prim::kPrimAdamWeightDecay->name(), prim::kPrimStridedSlice->name(),
+    prim::kPrimStridedSlice->name(),  prim::kPrimAdamWeightDecay->name(),
   };
   return convert_input_attr_ops;
 }
@@ -214,7 +214,7 @@ bool ConvertFrontEndToGraphKernel::Process(const CNodePtr &cnode, const ops::OpD
     cnode->set_inputs(new_inputs);
     auto cb = Callback::Instance();
     MS_EXCEPTION_IF_NULL(cb);
-    cb->ResetKernelInfoInputs(cnode);
+    cb->ResetKernelInfoInputs(cnode, false);
   }
   return changed;
 }
@@ -349,7 +349,7 @@ bool ConvertGraphKernelToFrontEnd::Process(const AnfNodePtr &node) {
   if (changed) {
     auto cb = Callback::Instance();
     MS_EXCEPTION_IF_NULL(cb);
-    cb->ResetKernelInfoInputs(cnode);
+    cb->ResetKernelInfoInputs(cnode, false);
   }
   return changed;
 }

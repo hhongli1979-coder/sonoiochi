@@ -25,6 +25,7 @@
 #include "kernel/format_utils.h"
 #include "kernel/common_utils.h"
 #include "utils/ms_context.h"
+#include "include/backend/device_synchronizer_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -530,6 +531,12 @@ const void *KernelTensor::GetValuePtr() {
 }
 
 bool KernelTensor::SyncDataFromDeviceToHost() const {
+  // Note: must release lock when wait async resize or launch kernel finish, because the kernels' resize and launch
+  // tasks which are waited maybe use this kernel's GetValue and try lock this mutex to avoid deadlock.
+  host_info_->value_mutex_.unlock();
+  WaitAsyncResizeAndLaunchFinish();
+  host_info_->value_mutex_.lock();
+
   void *device_ptr = this->device_ptr();
   if (device_ptr == nullptr) {
     MS_LOG(ERROR) << "Not malloc device memory yet, sync data from device to host side failed, size: "
@@ -635,6 +642,19 @@ std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensor *> &t
     shapes[idx] = tensors[idx]->GetShapeVector();
   }
   return shapes;
+}
+
+void ConvertLaunchInfoToAddr(const KernelLaunchInfo &launch_info, KernelLaunchAddr *mem_info) {
+  (mem_info->inputs_).clear();
+  (mem_info->outputs_).clear();
+  (mem_info->workspaces_).clear();
+  std::transform((launch_info.inputs_).begin(), (launch_info.inputs_).end(), std::back_inserter(mem_info->inputs_),
+                 [](const auto &input) { return std::make_shared<Address>(input->device_ptr(), input->size()); });
+  std::transform(
+    (launch_info.workspaces_).begin(), (launch_info.workspaces_).end(), std::back_inserter(mem_info->workspaces_),
+    [](const auto &workspace) { return std::make_shared<Address>(workspace->device_ptr(), workspace->size()); });
+  std::transform((launch_info.outputs_).begin(), (launch_info.outputs_).end(), std::back_inserter(mem_info->outputs_),
+                 [](const auto &output) { return std::make_shared<Address>(output->device_ptr(), output->size()); });
 }
 }  // namespace kernel
 }  // namespace mindspore

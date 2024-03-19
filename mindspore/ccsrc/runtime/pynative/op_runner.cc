@@ -170,42 +170,6 @@ void CopyTensorDataToDevice(const tensor::TensorPtr &tensor, const AnfNodePtr &n
   }
 }
 
-void CopyNodeValueToDevice(const device::DeviceAddressPtr &device_address, const AnfNodePtr &node,
-                           const device::DeviceContext *device_context) {
-  MS_EXCEPTION_IF_NULL(device_address);
-  // Break copy data to device address if has the device_address has flag ignore.
-  if (TEST_FLAG(device_address->flag(), device::kDeviceAddressFlagIgnoreDevicePtr)) {
-    MS_LOG(DEBUG) << "Node " << node->DebugString() << " with address " << device_address
-                  << " has flag ignore device address, so skip copy tensor to device";
-    return;
-  }
-
-  MS_EXCEPTION_IF_NULL(device_context);
-  MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  if ((device_address->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
-    MS_LOG(EXCEPTION) << "Allocate memory failed";
-  }
-
-  // Copy data from host to device.
-  const auto &kernel_tensor = device_address->kernel_tensor();
-  MS_EXCEPTION_IF_NULL(kernel_tensor);
-  auto data_size = kernel_tensor->size();
-  if (data_size == 0) {
-    MS_LOG(INFO) << "Node " << node->DebugString() << " is empty.";
-    return;
-  }
-  const void *node_value = kernel_tensor->GetValuePtr();
-  MS_EXCEPTION_IF_NULL(node_value);
-  auto data_type_id = kernel_tensor->dtype_id();
-  auto format = kernel_tensor->GetStringFormat();
-  MS_LOG(DEBUG) << "Copy to device, node:" << common::AnfAlgo::GetNodeDebugString(node);
-  if (!device_address->SyncHostToDevice(trans::GetRuntimePaddingShape(node, 0), data_size, data_type_id, node_value,
-                                        format)) {
-    MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
-  }
-}
-
 void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_LOG(DEBUG) << "Start";
@@ -226,8 +190,8 @@ void CopyValueNodeDataToDevice(const KernelGraphPtr &graph, const device::Device
     if (node_address->GetPtr() != nullptr) {
       continue;
     }
-
-    CopyNodeValueToDevice(node_address, value_node, device_context);
+    auto shape = trans::GetRuntimePaddingShape(value_node, 0);
+    runtime::DeviceAddressUtils::CopyNoneTensorDataToDevice(device_context, node_address, shape);
   }
   MS_LOG(DEBUG) << "End";
 }
@@ -580,11 +544,29 @@ void UpdateOutputShape(const std::vector<EdgePtr> &output_edges) {
   }
 }
 
+void FillHostInfoForInputTensor(const std::vector<tensor::TensorPtr> &input_tensors) {
+  MS_LOG(DEBUG) << "Start";
+
+  for (const auto &tensor : input_tensors) {
+    MS_EXCEPTION_IF_NULL(tensor);
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    if (!device_address->kernel_tensor()->host_info_exist()) {
+      // The tensor from PyBoost output.
+      device_address->kernel_tensor()->SetHostInfo(std::make_shared<abstract::TensorShape>(tensor->shape()),
+                                                   std::make_shared<TensorType>(tensor->Dtype()), nullptr);
+    }
+  }
+}
+
 void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *device_context,
-                   const session::BackendOpRunInfoPtr &op_run_info) {
+                   const session::BackendOpRunInfoPtr &op_run_info,
+                   const std::vector<tensor::TensorPtr> &input_tensors) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_LOG(DEBUG) << "Start";
+
+  // If node is dynamic, need to fill host info for kernel tensor.
+  bool need_refresh_host_info = true;
 
   // Get device address from OpRuntimeInfo
   const auto &execution_order = graph->execution_order();
@@ -600,6 +582,13 @@ void LaunchKernels(const KernelGraphPtr &graph, const device::DeviceContext *dev
     if (!MallocForKernelInput(runtime_info, device_context, node)) {
       MS_LOG(EXCEPTION) << "Malloc for kernel input failed, Memory isn't enough, node:" << node->fullname_with_scope();
     }
+
+    if (need_refresh_host_info && (is_dynamic_shape || is_dynamic_value)) {
+      // Host info is need when resize.
+      FillHostInfoForInputTensor(input_tensors);
+      need_refresh_host_info = false;
+    }
+
     auto inputs = GetInputKernelTensors(runtime_info, node);
     auto outputs = GetOutputKernelTensors(runtime_info);
     if (is_dynamic_shape) {
@@ -732,7 +721,7 @@ void UpdateAddressInfoByInputTensor(const OpCompilerInfoPtr &op_compiler_info, c
 std::vector<kernel::KernelTensor *> GetInputKernelTensors(const std::vector<EdgePtr> &edges) {
   std::vector<kernel::KernelTensor *> input_kernel_tensors;
   input_kernel_tensors.reserve(edges.size());
-  std::transform(edges.begin(), edges.end(), std::back_inserter(input_kernel_tensors), [](const EdgePtr &edge) {
+  (void)std::transform(edges.begin(), edges.end(), std::back_inserter(input_kernel_tensors), [](const EdgePtr &edge) {
     MS_EXCEPTION_IF_NULL(edge->address_);
     return edge->address_->kernel_tensor().get();
   });
@@ -742,7 +731,7 @@ std::vector<kernel::KernelTensor *> GetInputKernelTensors(const std::vector<Edge
 std::vector<abstract::AbstractBasePtr> GetInputInferAbstract(const std::vector<EdgePtr> &edges) {
   std::vector<abstract::AbstractBasePtr> input_abstracts;
   input_abstracts.reserve(edges.size());
-  std::transform(edges.begin(), edges.end(), std::back_inserter(input_abstracts), [](const EdgePtr &edge) {
+  (void)std::transform(edges.begin(), edges.end(), std::back_inserter(input_abstracts), [](const EdgePtr &edge) {
     MS_EXCEPTION_IF_NULL(edge->address_);
     return edge->address_->kernel_tensor();
   });
@@ -770,13 +759,13 @@ std::vector<tensor::TensorPtr> OpRunner::GetTensorWithoutValueMask(const session
   MS_EXCEPTION_IF_NULL(op_run_info);
   std::vector<tensor::TensorPtr> tensors_without_value_node;
   const auto &input_values = op_run_info->base_op_run_info.expanded_input_values;
-  const auto &input_masks = op_run_info->base_op_run_info.input_masks;
+  const auto &input_masks = op_run_info->base_op_run_info.input_types;
   if (input_values.size() != input_masks.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << input_values.size() << " should be equal to tensors mask size "
                       << input_masks.size();
   }
   for (size_t index = 0; index < input_masks.size(); ++index) {
-    if (input_masks.at(index) != kValueNodeMask) {
+    if (input_masks.at(index) != InputType::kConstant) {
       if (!input_values[index]->isa<tensor::Tensor>()) {
         MS_LOG(EXCEPTION) << "The " << index << "' input shoulde be a Tensor, but got "
                           << input_values[index]->ToString();
@@ -804,7 +793,7 @@ void OpRunner::RunSingleOpGraph(const session::BackendOpRunInfoPtr &op_run_info,
                                 const OpCompilerInfoPtr &op_compiler_info,
                                 const std::vector<tensor::TensorPtr> &input_tensors) {
   CopyDataToDevice(op_compiler_info->graph_, input_tensors, op_compiler_info->device_context_);
-  LaunchKernels(op_compiler_info->graph_, op_compiler_info->device_context_, op_run_info);
+  LaunchKernels(op_compiler_info->graph_, op_compiler_info->device_context_, op_run_info, input_tensors);
 }
 
 void OpRunner::LaunchKernelTask(const runtime::KernelTaskType &task_type, DeviceContext *device_context,
@@ -831,7 +820,7 @@ DeviceContext *OpRunner::GetDeviceContext(const std::string &device_type) {
   device_context->Initialize();
 
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
-  device_context->device_res_manager_->BindDeviceToCurrentThread(false);
+  (void)device_context->device_res_manager_->BindDeviceToCurrentThread(false);
   g_device_contexts[device_type] = device_context;
   MS_LOG(DEBUG) << "Get device context of " << device_type << " id " << device_id;
   return device_context;

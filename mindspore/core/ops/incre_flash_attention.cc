@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -196,7 +196,8 @@ void CheckPaddingAttenMaskShape(const PrimitivePtr &primitive, const std::vector
     }
   }
 
-  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputAttnMaskIndex])) {
+  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputAttnMaskIndex]) &&
+      IsOptionalInputNone(input_args[kIncreFlashAttentionInputBlockTable])) {
     std::vector<int64_t> atten_mask_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
       input_args[kIncreFlashAttentionInputAttnMaskIndex]->BuildShape())[kShape];
     size_t len_pa = atten_mask_shape.size();
@@ -244,8 +245,6 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBSH(const PrimitivePtr &primitiv
 
   if (IsDynamicRank(query_shape)) {
     query_shape = std::vector(kInputQueryBSHRank, abstract::Shape::kShapeDimAny);
-  } else if (query_shape[0] > 50) {
-    MS_LOG(EXCEPTION) << op_name << ": The batch must not be bigger than 50, but got " << query_shape[0];
   }
 
   if (CheckIsFrontend(input_args)) {
@@ -265,7 +264,12 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBSH(const PrimitivePtr &primitiv
   }
 
   ShapeVector attention_out_shape(kInputQueryBSHRank, abstract::Shape::kShapeDimAny);
-  attention_out_shape[0] = GetDimension({query_shape[0], key_shape[0], value_shape[0]}, op_name, "B");
+  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputBlockTable])) {
+    // kv: [num_blocks,block_size,hidden_size], q: [batch,seq_length,hidden_size]
+    attention_out_shape[0] = query_shape[0];
+  } else {
+    attention_out_shape[0] = GetDimension({query_shape[0], key_shape[0], value_shape[0]}, op_name, "B");
+  }
   attention_out_shape[1] = 1;
   attention_out_shape[2] = GetDimension({query_shape[2]}, op_name, "H");  // 2: h_index
   return std::make_shared<abstract::Shape>(attention_out_shape);
@@ -281,8 +285,6 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBNSD(const PrimitivePtr &primiti
   std::vector<int64_t> value_shape = GetIFADynInputShape(primitive, input_args, kIncreFlashAttentionInputValueIndex);
   if (IsDynamicRank(query_shape)) {
     query_shape = std::vector(kInputQueryBNSDRank, abstract::Shape::kShapeDimAny);
-  } else if (query_shape[0] > 50) {
-    MS_LOG(EXCEPTION) << op_name << ": The batch must not be bigger than 50, but got " << query_shape[0];
   }
 
   if (CheckIsFrontend(input_args)) {
@@ -404,17 +406,22 @@ TypePtr IncreFlashAttentionInferType(const PrimitivePtr &prim, const std::vector
     }
   }
 
-  std::map<std::string, TypePtr> qkv_types;
-  const std::set<TypePtr> qkv_valid_types = {kFloat16, kBFloat16};
-  (void)qkv_types.emplace("query", input_args[kIncreFlashAttentionInputQueryIndex]->BuildType());
+  std::map<std::string, TypePtr> q_types;
+  std::map<std::string, TypePtr> kv_types;
+  const std::set<TypePtr> q_valid_types = {kFloat16, kBFloat16};
+  const std::set<TypePtr> kv_valid_types = {kFloat16, kBFloat16, kInt8};
+  TypePtr type;
+  (void)q_types.emplace("query", input_args[kIncreFlashAttentionInputQueryIndex]->BuildType());
   if (CheckIsFrontend(input_args)) {
     AbstractBasePtrList elements =
       input_args[kIncreFlashAttentionInputKeyIndex]->cast<abstract::AbstractSequencePtr>()->elements();
-    (void)qkv_types.emplace("key", elements[0]->GetType());
+    (void)kv_types.emplace("key", elements[0]->GetType());
     elements = input_args[kIncreFlashAttentionInputValueIndex]->cast<abstract::AbstractSequencePtr>()->elements();
-    (void)qkv_types.emplace("value", elements[0]->GetType());
+    (void)kv_types.emplace("value", elements[0]->GetType());
+    type = CheckAndConvertUtils::CheckTensorTypeSame(kv_types, kv_valid_types, op_name);
+    MS_EXCEPTION_IF_NULL(type);
   }
-  auto type = CheckAndConvertUtils::CheckTensorTypeSame(qkv_types, qkv_valid_types, op_name);
+  type = CheckAndConvertUtils::CheckTensorTypeSame(q_types, q_valid_types, op_name);
   return type;
 }
 }  // namespace

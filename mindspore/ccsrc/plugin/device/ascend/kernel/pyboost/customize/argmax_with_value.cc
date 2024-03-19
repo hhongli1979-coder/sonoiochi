@@ -21,7 +21,7 @@
 #include <string>
 
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
-#include "kernel/pyboost/py_boost_utils.h"
+#include "kernel/pyboost/pyboost_utils.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 
 namespace mindspore {
@@ -32,7 +32,6 @@ std::tuple<tensor::TensorPtr, tensor::TensorPtr> ArgMaxWithValueAscendCustomize(
                                                                                 const Int64ImmPtr &axis,
                                                                                 const BoolImmPtr &keep_dims) {
   OpRunner::InferOpOutput(op, input_tensor, axis, keep_dims);
-
   // Convert ValuePtr to c++ scalar
   auto axis_imm = GetValue<int64_t>(axis);
   auto keep_dims_imm = GetValue<bool>(keep_dims);

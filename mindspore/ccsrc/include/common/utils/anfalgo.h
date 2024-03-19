@@ -65,7 +65,8 @@ class COMMON_EXPORT AnfAlgo {
   static std::vector<KernelWithIndex> GetAllOutputIndexByReturnTypes(const AnfNodePtr &node,
                                                                      const std::vector<PrimitivePtr> &return_types = {},
                                                                      bool need_make_tuple = false);
-  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node);
+  static std::vector<KernelWithIndex> GetAllOutputWithIndex(const AnfNodePtr &node,
+                                                            const std::vector<PrimitivePtr> &return_types = {});
   static std::vector<KernelWithIndex> GetAllOutputWithOutMonadAndParameter(const AnfNodePtr &node);
   // get cnode primitive
   static AnfNodePtr GetCNodePrimitiveNode(const CNodePtr &node);
@@ -185,7 +186,6 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsNodeOutputDynamicRank(const AnfNodePtr &node);
   static bool IsInputAnchorDynamicRank(const AnfNodePtr &node, size_t idx);
   static bool IsOutputAnchorDynamicRank(const AnfNodePtr &node, size_t idx);
-  static bool HasDynamicShapeFlag(const PrimitivePtr &prim);
   static bool IsCondControlKernel(const CNodePtr &node);
   static bool GetBooleanAttr(const AnfNodePtr &node, const std::string &attr);
   static std::optional<string> GetDumpFlag(const AnfNodePtr &node);
@@ -319,6 +319,7 @@ class COMMON_EXPORT AnfAlgo {
   static std::string GetInputName(const CNodePtr &origin_op, size_t input_index);
   static bool IsNoOuputNode(const AnfNodePtr &node);
   static ValuePtr ValueToScalar(const ValuePtr &value, TypeId type_id);
+  static std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref);
 };
 
 inline AnfNodePtr CreateShapeVectorNode(const ShapeVector &value) {
@@ -335,6 +336,7 @@ inline CNodePtr CreateReshapeNode(const FuncGraphPtr &graph, const AnfNodePtr &i
   AnfNodePtrList reshape_inputs = {NewValueNode(std::make_shared<Primitive>(kReshapeOpName)), input_node, shape_node};
   auto reshape_node = NewCNode(reshape_inputs, graph);
   MS_EXCEPTION_IF_NULL(reshape_node);
+  reshape_node->set_scope(input_node->scope());
   common::AnfAlgo::SetNodeAttr(kAttrVisited, MakeValue(true), reshape_node);
   common::AnfAlgo::SetNodeAttr(kAttrShape, MakeValue(shape), reshape_node);
   auto data_type = common::AnfAlgo::GetOutputInferDataType(input_node, kIndex0);

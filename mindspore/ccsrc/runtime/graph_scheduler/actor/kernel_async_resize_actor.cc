@@ -19,17 +19,33 @@
 
 namespace mindspore {
 namespace runtime {
+std::shared_ptr<KernelAsyncResizeActor> &KernelAsyncResizeActor::GetInstance() {
+  static std::shared_ptr<KernelAsyncResizeActor> instance =
+    std::shared_ptr<KernelAsyncResizeActor>(new KernelAsyncResizeActor());
+  return instance;
+}
+
+void KernelAsyncResizeActor::Initialize() {
+  Async(this->GetAID(), &KernelAsyncResizeActor::GetThreadId);
+  Wait();
+}
 
 void KernelAsyncResizeActor::ResizeKernelMod(OpContext<DeviceTensor> *const context, KernelActor *kernel_actor) {
   try {
     kernel_actor->ExecuteResizeKernelModTask(context);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();
+    MS_LOG(ERROR) << "Failed to resize kernelmod for kernel: " << kernel_actor->kernel()->fullname_with_scope()
+                  << " and catch exception: " << e.what();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), e.what());
   }
 }
 
 void KernelAsyncResizeActor::Wait() {
+  // To prevent deadlocks, you cannot wait again inside the processing of all messages received by this actor.
+  if (thread_id_ == std::this_thread::get_id()) {
+    return;
+  }
   MS_LOG(DEBUG) << "Begin wait kernel resize finish";
   ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kWaitKernelsResizeFinish, GetAID().Name());
   Future<bool> f = Async(this->GetAID(), &KernelAsyncResizeActor::OnTaskFinish);

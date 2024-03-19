@@ -69,6 +69,8 @@
 #include "include/common/profiler.h"
 #include "plugin/device/cpu/hal/device/cpu_kernel_task.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
+#include "ops/framework_ops.h"
+#include "kernel/oplib/oplib.h"
 
 namespace mindspore {
 namespace device {
@@ -261,6 +263,11 @@ void CPUKernelExecutor::UpdateKernelRefInfo(const KernelGraphPtr &graph) const {
   for (const auto &kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     const std::string &op_name = common::AnfAlgo::GetCNodeName(kernel);
+    if (IsPrimitiveCNode(kernel, prim::kPrimCustom) &&
+        mindspore::kernel::OpLib::FindOp(op_name, kernel::OpImplyType::kImplyCPU) == nullptr) {
+      MS_LOG(DEBUG) << "Not find operator information for Custom operator [" << op_name << "]";
+      return;
+    }
 
     auto kernel_attr_list = kernel::NativeCpuKernelMod::GetCpuSupportedList(op_name);
     if (kernel_attr_list.empty()) {
@@ -503,15 +510,11 @@ bool CPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
   const auto &profiler_inst = profiler::cpu::CPUProfiler::GetInstance();
   MS_EXCEPTION_IF_NULL(profiler_inst);
   if (profiler_inst->GetEnableFlag() && profiler_inst->GetOpTimeFlag()) {
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
     auto ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, kernel_mod);
-    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
     return ret;
   }
 #endif
-  MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
   auto ret = DoLaunchKernel(kernel, inputs, workspace, outputs, kernel_mod);
-  MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
   return ret;
 }
 

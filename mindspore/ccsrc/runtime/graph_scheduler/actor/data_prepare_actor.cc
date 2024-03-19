@@ -340,6 +340,9 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
   device_address->SetSize(device_address_size);
 }
 }  // namespace
+
+mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
+
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   strategy_ = graph_compiler_info_->strategy_;
@@ -504,7 +507,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   }
   try {
     auto mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-    if (first_step_ || mode == kPynativeMode) {
+    if (first_step_ || mode == kPynativeMode || !tensors_need_reprepare_.empty()) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
@@ -583,7 +586,11 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
                                              const VectorRef &args, const KernelWithIndex &front_node) const {
   if (!tensors.empty()) {
     MS_EXCEPTION_IF_CHECK_FAIL((tensor_index < tensors.size()), "The tensor index is out of range.");
-    return tensors[tensor_index];
+    auto tensor = tensors[tensor_index];
+    // The tensor needs to be converted to contiguous before being given to the actors.
+    // After the view feature is supported in the graph mode, the following code will be deleted.
+    DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+    return tensor;
   }
 
   MS_EXCEPTION_IF_NULL(front_node.first);
@@ -594,7 +601,11 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
     return nullptr;
   }
   auto arg_index = iter - graph_compiler_info_->origin_parameters_order_.begin();
-  return FetchInputTensorByArg(args, arg_index, front_node);
+  auto tensor = FetchInputTensorByArg(args, arg_index, front_node);
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  return tensor;
 }
 
 TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t arg_index,
@@ -612,7 +623,23 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
                  << flatten_tensors.size();
     return nullptr;
   }
-  return flatten_tensors[input_tensor_index];
+
+  auto tensor = flatten_tensors[input_tensor_index];
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+
+  if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
+    static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };
+    tensor->set_update_value_callback(callback);
+  }
+
+  if (tensor != nullptr && !tensors_need_reprepare_.empty() && tensor->is_parameter()) {
+    auto erased_num = tensors_need_reprepare_.erase(tensor.get());
+    MS_LOG(DEBUG) << "Erase " << erased_num << " tensor which is reprepared.";
+  }
+
+  return tensor;
 }
 
 size_t DataPrepareActor::FetchInputTensorIndex(const KernelWithIndex &front_node) const {

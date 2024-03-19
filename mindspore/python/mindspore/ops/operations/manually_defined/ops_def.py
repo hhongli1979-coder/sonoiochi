@@ -26,9 +26,8 @@ from mindspore.ops.auto_generate import gen_arg_handler as handler
 from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore.common._stub_tensor import _convert_stub
 from mindspore._c_expression import typing
-from mindspore._c_expression import pyboost_cast
 from mindspore._c_expression import Tensor as Tensor_
-from mindspore._c_expression import pyboost_tile
+from mindspore._c_expression import pyboost_cast, pyboost_tile, pyboost_zeros, pyboost_ones
 from mindspore.ops._tracefunc import PackFunc
 from mindspore.common import dtype as mstype
 from mindspore.common._utils import is_shape_unknown
@@ -552,77 +551,80 @@ class BatchNorm(Primitive):
 
     .. math::
 
-       y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
     where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon,
     :math:`mean` is the mean of :math:`x`,
     :math:`variance` is the variance of :math:`x`.
 
     .. warning::
-       - If the operation is used for inference, and outputs "reserve_space_1" and "reserve_space_2" are available,
-         then "reserve_space_1" has the same value as "mean" and "reserve_space_2" has the same value as "variance".
-       - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
+        - If the operation is used for inference, and outputs "reserve_space_1" and "reserve_space_2" are available,
+          then "reserve_space_1" has the same value as "mean" and "reserve_space_2" has the same value as "variance".
+        - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
 
     Args:
-       is_training (bool): If `is_training` is ``True`` , `mean` and `variance` are computed during training.
-           If `is_training` is ``False`` , they're loaded from checkpoint during inference. Default: ``False`` .
-       epsilon (float): A small value added for numerical stability. Default: ``1e-5``, value must be (0, 1] .
-       momentum (float): The hyper parameter to compute moving average for running_mean and running_var
-           (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
-           Momentum value must be [0, 1]. Default: ``0.1`` .
-       data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``, and the ``'NHWC'`` format
-           is only supported in GPU target. Default: ``"NCHW"`` .
+        is_training (bool): If `is_training` is ``True`` , `mean` and `variance` are computed during training.
+            If `is_training` is ``False`` , they're loaded from checkpoint during inference. Default: ``False`` .
+        epsilon (float): A small value added for numerical stability. Default: ``1e-5``, value must be (0, 1] .
+        momentum (float): The hyper parameter to compute moving average for running_mean and running_var
+            (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
+            Momentum value must be [0, 1]. Default: ``0.1`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``, and the ``'NHWC'`` format
+            is only supported in GPU target. Default: ``"NCHW"`` .
 
     Inputs:
-       If `is_training` is ``False`` , inputs are Tensors.
+        If `is_training` is ``False`` , inputs are Tensors.
 
-       - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-       - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
-       - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-       - **mean** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-       - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
 
-       If `is_training` is ``True`` , `scale`, `bias`, `mean` and `variance` are Parameters.
+        If `is_training` is ``True`` , `scale`, `bias`, `mean` and `variance` are Parameters.
 
-       - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-       - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
-       - **bias** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-       - **mean** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-       - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
 
     Outputs:
-       Tuple of 5 Tensors, the normalized inputs and the updated parameters.
+        Tuple of 5 Tensors, the normalized inputs and the updated parameters.
 
-       - **output_x** (Tensor) - The same type and shape as the input_x. The shape is :math:`(N, C)`.
-       - **batch_mean** (Tensor) - Tensor of shape :math:`(C,)`.
-       - **batch_variance** (Tensor) - Tensor of shape :math:`(C,)`.
-       - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
-       - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **output_x** (Tensor) - The same type and shape as the input_x. The shape is :math:`(N, C)`.
+        - **batch_mean** (Tensor) - The mean calculated per-dimension over the mini-batches, shape is :math:(C,).
+        - **batch_variance** (Tensor) - The variance calculated per-dimension over the mini-batches,
+          shape is :math:`(C,)`.
+        - **reserve_space_1** (Tensor) - The mean that needs to be reused when calculating gradients,
+          one-dimensional Tensor. The shape is :math:`(C,)`.
+        - **reserve_space_2** (Tensor) - The variance that needs to be reused when calculating gradients,
+          one-dimensional Tensor. The shape is :math:`(C,)`.
 
     Raises:
-       TypeError: If `is_training` is not a bool.
-       TypeError: If dtype of `epsilon` or `momentum` is not float.
-       TypeError: If `data_format` is not a str.
-       TypeError: If `input_x`, `scale`, `bias`, `mean` or `variance` is not a Tensor.
-       TypeError: If dtype of `input_x`, `scale` is neither float16 nor float32.
+        TypeError: If `is_training` is not a bool.
+        TypeError: If dtype of `epsilon` or `momentum` is not float.
+        TypeError: If `data_format` is not a str.
+        TypeError: If `input_x`, `scale`, `bias`, `mean` or `variance` is not a Tensor.
+        TypeError: If dtype of `input_x`, `scale` is neither float16 nor float32.
 
     Supported Platforms:
-       ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-       >>> import mindspore
-       >>> import numpy as np
-       >>> from mindspore import Tensor, ops
-       >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
-       >>> scale = Tensor(np.ones([2]), mindspore.float32)
-       >>> bias = Tensor(np.ones([2]), mindspore.float32)
-       >>> mean = Tensor(np.ones([2]), mindspore.float32)
-       >>> variance = Tensor(np.ones([2]), mindspore.float32)
-       >>> batch_norm = ops.BatchNorm()
-       >>> output = batch_norm(input_x, scale, bias, mean, variance)
-       >>> print(output[0])
-       [[1. 1.]
-        [1. 1.]]
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
+        >>> scale = Tensor(np.ones([2]), mindspore.float32)
+        >>> bias = Tensor(np.ones([2]), mindspore.float32)
+        >>> mean = Tensor(np.ones([2]), mindspore.float32)
+        >>> variance = Tensor(np.ones([2]), mindspore.float32)
+        >>> batch_norm = ops.BatchNorm()
+        >>> output = batch_norm(input_x, scale, bias, mean, variance)
+        >>> print(output[0])
+        [[1. 1.]
+         [1. 1.]]
     """
     __mindspore_signature__ = (sig.make_sig('input_x', dtype=sig.sig_dtype.T1),
                                sig.make_sig('scale',
@@ -1315,6 +1317,15 @@ def infer_value_for_BroadcastTo(x, shape):
         return isinstance(x, (tuple, list)) and None in x
     if shape is None or none_in_tuple_or_list(shape) or x is None:
         return None
+
+    if isinstance(shape, (Tensor, Tensor_)):
+        validator.check_tensor_dtype_valid("shape", mstype.TensorType(shape.dtype),
+                                           [mstype.int32, mstype.int64], "BroadcastTo")
+        shape = shape.asnumpy().tolist()
+    else:
+        validator.check_value_type("shape", shape, [tuple], "BroadcastTo")
+        shape = list(shape)
+
     np_data = np.broadcast_to(x.asnumpy(), shape)
     if 0 in shape:
         init_func = Zero()
@@ -1373,3 +1384,104 @@ def infer_value_for_Reshape(x, shape):
         else:
             out = Tensor(x.asnumpy().reshape(shape))
     return out
+
+
+class Ones(Primitive):
+    r"""
+    Creates a tensor filled with value ones.
+
+    Refer to :func:`mindspore.ops.ones` for more details.
+
+    .. warning::
+        For argument `size`, Tensor type input will be deprecated in the future version.
+
+    Inputs:
+        - **shape** (Union[tuple[int], List[int], int, Tensor]) - The specified shape of output tensor.
+        - **type** (:class:`mindspore.dtype`) - The specified type of output tensor.
+
+    Outputs:
+        Tensor, whose dtype and size are defined by input.
+
+    Raises:
+        TypeError: If `shape` is neither an int nor an tuple/list/Tensor of int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> ones = ops.Ones()
+        >>> output = ones((2, 2), mindspore.float32)
+        >>> print(output)
+        [[1. 1.]
+         [1. 1.]]
+        >>> output = ones((3, 3), mindspore.float32)
+        >>> print(output)
+        [[1. 1. 1.]
+         [1. 1. 1.]
+         [1. 1. 1.]]
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('size'),
+        sig.make_sig('type', default=None),
+    )
+
+    @prim_arg_register
+    def __init__(self):
+        pass
+
+    def __call__(self, size, type=None):
+        return _convert_stub(pyboost_ones(self, [size, type if type is None \
+            else handler.dtype_to_type_id('Ones', 'type', type)]))
+
+
+class Zeros(Primitive):
+    r"""
+    Zeros will be deprecated in the future. Please use class `mindspore.ops.zeros` instead.
+
+    Creates a tensor filled with value zeros.
+
+    Creates a tensor with shape described by the first argument and
+    fills it with value zeros in type of the second argument.
+
+    .. warning::
+        For argument `size`, Tensor type input will be deprecated in the future version.
+
+    Inputs:
+        - **shape** (tuple[int], List[int], int, Tensor) - The specified shape of output tensor.
+        - **type** (mindspore.dtype) - The specified type of output tensor.
+
+    Outputs:
+        Tensor, whose dtype and size are defined by input.
+
+    Raises:
+        TypeError: If `shape` is neither an int nor an tuple/list/Tensor of int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> zeros = ops.Zeros()
+        >>> output = zeros((2, 2), mindspore.float32)
+        >>> print(output)
+        [[0. 0.]
+         [0. 0.]]
+
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('size'),
+        sig.make_sig('type', default=None),
+    )
+
+    @prim_arg_register
+    def __init__(self):
+        pass
+
+    def __call__(self, size, type=None):
+        return _convert_stub(pyboost_zeros(self, [size, type if type is None else \
+            handler.dtype_to_type_id('Zeros', 'type', type)]))

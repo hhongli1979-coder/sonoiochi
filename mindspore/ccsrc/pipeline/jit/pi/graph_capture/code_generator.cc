@@ -19,9 +19,11 @@
 #include "pipeline/jit/pi/graph_capture/local_liveness.h"
 #include "pipeline/jit/pi/graph_capture/graph.h"
 #include "pipeline/jit/pi/graph_capture/cfg.h"
+#include "pipeline/jit/pi/graph_capture/side_effect.h"
 #include "pipeline/jit/pi/utils/utils.h"
 #include "pipeline/jit/pi/common.h"
 #include "pipeline/jit/pi/external.h"
+#include "pipeline/jit/pi/graph_compiler/compiler.h"
 
 #ifndef _Py_MAKECODEUNIT
 #ifdef WORDS_BIGENDIAN
@@ -102,6 +104,9 @@ static int GetOpcodeMaxStackEffect(int op, int arg, bool jump) {
   if (op == NOP || op == EXTENDED_ARG) {
     return 0;
   }
+  if (op == END_FINALLY) {
+    return -1;
+  }
 #else
   off = PyCompile_OpcodeStackEffectWithJump(op, arg, jump ? 1 : -1);
 #endif
@@ -138,6 +143,7 @@ int CodeGenerator::CalculateStackSize(const std::vector<std::unique_ptr<Instr>> 
   return sp < 0 ? -1 : max_depth;
 }
 
+// reset bci, reset jump offset
 static void CalculateOffset(const std::vector<std::unique_ptr<Instr>> &list) {
   constexpr auto InstrSize = [](unsigned arg) constexpr {
     return arg <= 0xff ? 1 : arg <= 0xffff ? 2 : arg <= 0xffffff ? 3 : 4;
@@ -171,12 +177,14 @@ std::pair<py::bytes, py::bytes> CodeGenerator::ConvertToCodeBytes(const std::vec
 
   CalculateOffset(list);
 
-  int line = first_line;
+  int line = first_line > 0 ? first_line : 0;
   int bci = 0;
   for (const auto &i : list) {
-    if (i->line() != -1 && i->line() != line) {
-      co_lnotab.push_back(sizeof(_Py_CODEUNIT) * (i->bci() - bci));
-      co_lnotab.push_back(i->line() - line);
+    int addr_off = sizeof(_Py_CODEUNIT) * (i->bci() - bci);
+    int line_off = i->line() - line;
+    if (i->line() != -1 && line_off > 0 && line_off < INT8_MAX && addr_off < INT8_MAX) {
+      co_lnotab.push_back(addr_off);
+      co_lnotab.push_back(line_off);
       bci = i->bci();
       line = i->line();
     }
@@ -369,7 +377,7 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::CopyInstr(const std::vector<s
   for (size_t bci = start_bci; bci < size; ++bci) {
     const auto &i = list[bci];
     size_t index = i->bci() - start_bci;
-    instrs.emplace_back(std::make_unique<Instr>(index, i->op(), i->arg(), i->line()));
+    instrs.emplace_back(std::make_unique<Instr>(i->op(), i->arg(), index, i->line()));
     instrs.back()->set_name(i->name());
     instrs.back()->set_cnst(i->cnst());
     if (i->op() == LOAD_METHOD) {
@@ -389,7 +397,7 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::CopyInstr(const std::vector<s
     }
   }
   if (insert_nop_to_end) {
-    instrs.emplace_back(std::make_unique<Instr>(instrs.size(), NOP));
+    instrs.emplace_back(std::make_unique<Instr>(NOP, 0, instrs.size()));
   }
   for (const auto &i : edges) {
     instrs[i.first]->set_extra_jump(instrs[i.second].get());
@@ -449,24 +457,24 @@ std::vector<std::unique_ptr<Instr>> CodeGenerator::RotStack(int stack) {
     case 0:  // optimize
       break;
     case 1:
-      res.push_back(std::make_unique<Instr>(0, ROT_TWO));
+      res.push_back(std::make_unique<Instr>(ROT_TWO));
       break;
     case 2:
-      res.push_back(std::make_unique<Instr>(0, ROT_THREE));
+      res.push_back(std::make_unique<Instr>(ROT_THREE));
       break;
 #if (PY_MINOR_VERSION > 7)
     case 3:
-      res.push_back(std::make_unique<Instr>(0, ROT_FOUR));
+      res.push_back(std::make_unique<Instr>(ROT_FOUR));
       break;
 #endif
 #endif
     default:
       MS_LOG(DEBUG) << ("too many stack value, will build tuple to process\n");
-      res.insert(res.begin(), std::make_unique<Instr>(0, BUILD_TUPLE, stack));
-      res.insert(res.begin(), std::make_unique<Instr>(0, UNPACK_SEQUENCE, stack));
-      res.insert(res.begin(), std::make_unique<Instr>(0, BUILD_TUPLE, stack));  // reverse tuple
-      res.push_back(std::make_unique<Instr>(0, ROT_TWO, 0));
-      res.push_back(std::make_unique<Instr>(0, UNPACK_SEQUENCE, stack));
+      res.insert(res.begin(), std::make_unique<Instr>(BUILD_TUPLE, stack));
+      res.insert(res.begin(), std::make_unique<Instr>(UNPACK_SEQUENCE, stack));
+      res.insert(res.begin(), std::make_unique<Instr>(BUILD_TUPLE, stack));  // reverse tuple
+      res.push_back(std::make_unique<Instr>(ROT_TWO));
+      res.push_back(std::make_unique<Instr>(UNPACK_SEQUENCE, stack));
       break;
   }
   return res;
@@ -530,7 +538,7 @@ int CodeGenerator::AllocLocal(ValueNode *node, int index) {
 }
 
 void CodeGenerator::NewInstr(int op, int arg, int line) {
-  code_.co_code.emplace_back(std::make_unique<Instr>(-1, op, arg, line));
+  code_.co_code.emplace_back(std::make_unique<Instr>(op, arg, -1, line));
 }
 
 void CodeGenerator::AddInstrs(std::vector<std::unique_ptr<Instr>> &&l) {
@@ -544,37 +552,58 @@ void CodeGenerator::LoadValue(ValueNode *node) {
     return;
   }
   if (node->GetType() == ValueNode::CellVar || node->GetType() == ValueNode::FreeVar) {
-    NewInstr(LOAD_CLOSURE, static_cast<CellVarNode *>(node)->GetIndex());
+    int index = static_cast<CellVarNode *>(node)->GetIndex();
+    if (index < 0) {
+      LoadConst(py::reinterpret_steal<py::object>(PyCell_New(nullptr)));
+    } else {
+      NewInstr(LOAD_CLOSURE, index);
+    }
     return;
   }
-
   int opcode = node->GetOpcode();
   if (opcode == LOAD_DEREF) {
     NewInstr(opcode, node->GetOparg());
     return;
   }
-
   std::string key = node->GetName();
-  py::object cnst = node->GetVobj()->GetPyObject();
-  if (opcode == LOAD_CONST) {
-    if (CheckConstPyObject(cnst.ptr())) {
-      NewInstr(LOAD_CONST);
-      code_.co_code.back()->set_cnst(cnst);
-      return;
-    }
-    key = GenerateObjectKey(cnst);
-    opcode = LOAD_GLOBAL;
-  }
-
   if (opcode == LOAD_GLOBAL) {
-    if (cnst.ptr() != nullptr) {
-      MapAdd(GetGlobals(), key, cnst, &key);
+    PyObject *globals = node->GetGraph() ? node->GetGraph()->GetGlobals().ptr() : nullptr;
+    MS_EXCEPTION_IF_NULL(globals);
+    if (globals != GetGlobals().ptr()) {
+      py::str key_object(key);
+      PyObject *value = PyObject_GetItem(globals, key_object.ptr());
+      if (value != nullptr) {
+        py::object handle_value = py::reinterpret_steal<py::object>(value);
+        MapAdd(GetGlobals(), key, handle_value, &key);
+      } else {
+        // name error, global undefined
+        PyErr_Clear();
+      }
     }
     NewInstr(LOAD_GLOBAL);
     code_.co_code.back()->set_name(key);
     return;
   }
+
+  py::object cnst = node->GetVobj()->GetPyObject();
+  if (opcode == LOAD_CONST) {
+    LoadConst(cnst);
+    return;
+  }
   MS_LOG(INTERNAL_EXCEPTION) << "missing value, [" << node->ToString() << "]";
+}
+
+void CodeGenerator::LoadConst(const py::object &cnst) {
+  MS_EXCEPTION_IF_NULL(cnst.ptr());
+  if (CheckConstPyObject(cnst.ptr())) {
+    NewInstr(LOAD_CONST);
+    code_.co_code.back()->set_cnst(cnst);
+    return;
+  }
+  std::string key = GenerateObjectKey(cnst);
+  MapAdd(GetGlobals(), key, cnst);
+  NewInstr(LOAD_GLOBAL);
+  code_.co_code.back()->set_name(key);
 }
 
 void CodeGenerator::BuildOper(ValueNode *node, int index) {
@@ -659,18 +688,16 @@ static bool IsNotNeedTrack(const std::vector<std::unique_ptr<Instr>> &list, int 
 static std::vector<std::unique_ptr<Instr>> MakeFunc(const py::object &code, const std::string &name, int closures) {
   std::vector<std::unique_ptr<Instr>> instrs;
   for (int i = 0; i < closures; ++i) {
-    instrs.emplace_back(std::make_unique<Instr>(0, LOAD_CLOSURE, i));
+    instrs.emplace_back(std::make_unique<Instr>(LOAD_CLOSURE, i));
   }
   int make_oparg = 0;
   if (closures != 0) {
     make_oparg |= 0x08;
-    instrs.emplace_back(std::make_unique<Instr>(0, BUILD_TUPLE, closures));
+    instrs.emplace_back(std::make_unique<Instr>(BUILD_TUPLE, closures));
   }
-  instrs.emplace_back(std::make_unique<Instr>(0, LOAD_CONST));
-  instrs.back()->set_cnst(code);
-  instrs.emplace_back(std::make_unique<Instr>(0, LOAD_CONST));
-  instrs.back()->set_cnst(py::str(name));
-  instrs.emplace_back(std::make_unique<Instr>(0, MAKE_FUNCTION, make_oparg));
+  instrs.emplace_back(std::make_unique<Instr>(LOAD_CONST, 0, code));
+  instrs.emplace_back(std::make_unique<Instr>(LOAD_CONST, 0, py::str(name)));
+  instrs.emplace_back(std::make_unique<Instr>(MAKE_FUNCTION, make_oparg));
   return instrs;
 }
 
@@ -772,7 +799,7 @@ void CodeBreakGenerator::RestoreLocals(CodeGenerator *code_gen, bool only_load) 
     }
     MS_EXCEPTION_IF_CHECK_FAIL(index_iter != alive_locals_.end(), "error alive local");
     code_gen->LoadValue(*node_iter);
-    st.push_back(std::make_unique<Instr>(0, STORE_FAST, *index_iter));
+    st.push_back(std::make_unique<Instr>(STORE_FAST, *index_iter));
   }
   std::reverse(st.begin(), st.end());
   code_gen->AddInstrs(std::move(st));
@@ -785,13 +812,13 @@ py::object CodeBreakGenerator::MakeUntrackedCode(int untracked_bci, int untracke
   std::vector<std::unique_ptr<Instr>> ld;
   std::vector<std::unique_ptr<Instr>> st;
   for (int i = 0; i < stack_count; ++i) {
-    ld.emplace_back(std::make_unique<Instr>(0, LOAD_FAST, i));
+    ld.emplace_back(std::make_unique<Instr>(LOAD_FAST, i));
   }
   int index = stack_count;
   for (auto iter = alive_locals_.begin(); iter != alive_locals_.end(); ++iter, ++index) {
     if (*iter != index) {
-      ld.emplace_back(std::make_unique<Instr>(0, LOAD_FAST, index));
-      st.emplace_back(std::make_unique<Instr>(0, STORE_FAST, *iter));
+      ld.emplace_back(std::make_unique<Instr>(LOAD_FAST, index));
+      st.emplace_back(std::make_unique<Instr>(STORE_FAST, *iter));
     }
   }
 
@@ -881,15 +908,24 @@ void CodeBreakGenerator::BreakAtIf(CodeGenerator *code_gen) const {
 void CodeBreakGenerator::BreakAtBlock(CodeGenerator *code_gen, int untracked_bci, int untracked_stack_effect) {
   RestoreStack(code_gen);
   RestoreLocals(code_gen, false);
-  code_gen->AddInstrs(CodeGenerator::CopyInstr(GetCFG()->instr_pool(), break_bci_, untracked_bci));
+  const auto &instr_list = GetCFG()->instr_pool();
+  code_gen->AddInstrs(CodeGenerator::CopyInstr(instr_list, break_bci_, untracked_bci));
 
   BitMap alive = GetCFG()->liveness()->CollectAlive(untracked_bci);
-  alive_locals_.clear();
-  for (size_t i = 0; i < alive.size(); ++i) {
-    if (alive.Get(i)) {
-      alive_locals_.push_back(i);
+  BitMap defined(alive.size());
+  for (int i = break_bci_; i < untracked_bci; ++i) {
+    if (instr_list[i]->op() == STORE_FAST) {
+      defined.Set(instr_list[i]->arg());
     }
   }
+  std::for_each(alive_locals_.begin(), alive_locals_.end(), [&defined](int i) { defined.Set(i); });
+  alive.And(defined);
+
+  alive_locals_.clear();
+  for (BitMap::Iter iter(&alive, true), end(&alive, false); iter != end; ++iter) {
+    alive_locals_.push_back(*iter);
+  }
+
   /**
    * TODO:
    * # check this bug for break at block
@@ -899,11 +935,9 @@ void CodeBreakGenerator::BreakAtBlock(CodeGenerator *code_gen, int untracked_bci
    *             y = 1
    *     except Exception:
    *         pass
-   *     if x == 2:
-   *         y = 2
    *     return y
    */
-  interpret_.outputs.resize(alive_locals_.size(), &ValueNode::UnboundLocal);
+  interpret_.outputs.resize(alive_locals_.size(), &ValueNode::kUnboundLocal);
   untracked_stack_effect = 0;
 
   py::object code = MakeUntrackedCode(untracked_bci, untracked_stack_effect);
@@ -967,62 +1001,7 @@ void CodeBreakGenerator::CallUntrackedCode(CodeGenerator *code_gen) {
   code_gen->NewInstr(RETURN_VALUE);
 }
 
-py::object MindCodeBreakGenerator::MakeCode(bool make_graph) {
-  auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
-
-  if (make_graph) {
-    // all parameters is graph supported
-    captured_.inputs.clear();
-    captured_.outputs.clear();
-    interpret_.operations = std::move(captured_.operations);
-  }
-
-  CodeGenerator code_gen(&interpret_);
-  code_gen.SetGlobals(GetGlobals());
-  code_gen.Init();
-  for (auto i : captured_.inputs) {
-    code_gen.MarkAlive(i);
-  }
-  code_gen.Build();
-
-  CallCapturedCode(&code_gen);
-  CallUntrackedCode(&code_gen);
-  MakeReturn(&code_gen);
-
-  std::string co_name = PyUnicode_AsUTF8(co_->co_name);
-  if (make_graph) {
-    co_name = MakeCompiledName(co_name);
-  }
-  co_name = std::to_string(jcr->IncCodeCount()) + "R." + co_name;
-
-  int nlocals = code_gen.GetLocalsMap().size();
-  nlocals = std::max(nlocals, co_->co_nlocals);
-  nlocals = std::max(nlocals, cfg_->GetLocalCount());
-
-  code_gen.SetArgsInfo(co_->co_argcount + co_->co_kwonlyargcount, 0);
-  code_gen.SetLocalsCount(nlocals);
-  code_gen.SetCodeFlags(co_->co_flags);
-  code_gen.SetFirstLineNumber(co_->co_firstlineno);
-  code_gen.SetVariableNames(py::cast<std::vector<std::string>>(co_->co_varnames));
-  code_gen.SetCellVariableNames(py::cast<std::vector<std::string>>(co_->co_cellvars));
-  code_gen.SetFreeVariableNames(py::cast<std::vector<std::string>>(co_->co_freevars));
-  code_gen.SetCodeName(co_name);
-  code_gen.SetFileName(py::reinterpret_borrow<py::object>(co_->co_filename));
-
-  code_gen.EraseUnusedInstr();
-  py::object result = CodeGenerator::Transform(code_gen.GetCode());
-  if (make_graph) {
-    JitCompileResults *child = getJitCompileResults(result.ptr());
-    MS_LOG(INFO) << "child->fg = " << FGBuilder()->graph();
-    // child->fg = FGBuilder()->graph();
-    child->stat = CodeExtra::GRAPH_CAPTURED;
-    child->conf = jcr->conf;
-    child->tbs = jcr->tbs;
-  }
-  return result;
-}
-
-py::object CodeBreakGenerator::MakeCode(bool make_graph) {
+py::object CodeBreakGenerator::MakeCode(bool make_graph, Graph *graph) {
   auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
 
   if (make_graph) {
@@ -1043,6 +1022,12 @@ py::object CodeBreakGenerator::MakeCode(bool make_graph) {
   CallCapturedCode(&code_gen);
   FixInterpretOuput(&code_gen);
   // ... handle side effects
+  if (make_graph == false) {
+    graph->GetSideEffect()->RestoreSideEffect(&code_gen);
+    auto vec = graph->GetSideEffect()->CollectSideEffectAliveNodes();
+    interpret_.outputs.resize(interpret_.outputs.size() - vec.size());
+  }
+
   CallUntrackedCode(&code_gen);
   MakeReturn(&code_gen);
 
@@ -1101,23 +1086,6 @@ void CodeBreakGenerator::MakeReturn(CodeGenerator *code_gen) const {
   code_gen->NewInstr(RETURN_VALUE);
 }
 
-// collect untracked bytecodes inputs
-std::vector<ValueNode *> CollectInterpretOutputs(const FrameStates &last_frame, const BitMap &alive,
-                                                 std::vector<int> *alive_locals) {
-  // stack values must be the first of outputs
-  std::vector<ValueNode *> outputs = last_frame.GetStacks();
-
-  // collect alive locals
-  for (size_t i = 0; i < alive.size(); ++i) {
-    // exclude undefined locals
-    if (alive.Get(i) && last_frame.Local(i) != &ValueNode::UnboundLocal) {
-      alive_locals->push_back(i);
-      outputs.push_back(last_frame.Local(i));
-    }
-  }
-  return outputs;
-}
-
 static std::vector<ValueNode *> CollectGraphOutputs(const std::set<ValueNode *> &interpret,
                                                     const std::vector<ValueNode *> &alive) {
   std::vector<ValueNode *> outputs;
@@ -1134,12 +1102,13 @@ static std::vector<ValueNode *> CollectGraphOutputs(const std::set<ValueNode *> 
 void CodeBreakGenerator::Init(const Graph *graph, const GraphAnalyzer::CapturedInfo *info) {
   break_bci_ = graph->GetStopTraceBci();
   cfg_ = graph->GetCFG().get();
-  auto liveness = graph->GetCFG()->GetLiveness();
-  std::vector<ValueNode *> alive_nodes = liveness->CollectAliveNode(graph, break_bci_, &alive_locals_);
+  std::vector<ValueNode *> alive_nodes = graph->CollectAliveNode(break_bci_, &alive_locals_);
+
   interpret_.inputs = graph->GetFrame(0).GetLocals();
   interpret_.outputs = std::move(alive_nodes);
   interpret_.operations = info->ordered_escaped_locals;
-
+  auto vec = graph->GetSideEffect()->CollectSideEffectAliveNodes();
+  interpret_.outputs.insert(interpret_.outputs.end(), vec.begin(), vec.end());
   captured_.inputs = std::vector<ValueNode *>(info->captured_locals.inputs.begin(), info->captured_locals.inputs.end());
   captured_.outputs = CollectGraphOutputs(info->escaped_locals, interpret_.outputs);
   captured_.operations = info->captured_locals.order;
@@ -1156,11 +1125,11 @@ void CodeBreakGenerator::BuildGraphParameters(const std::unordered_map<ValueNode
   ValueNode *vargs = nullptr;
   ValueNode *kwargs = nullptr;
   int arg_index = co_->co_argcount + co_->co_kwonlyargcount;
-  if ((co_->co_flags & CO_VARARGS) && interpret_.inputs[arg_index] != &ValueNode::UnboundLocal) {
+  if ((co_->co_flags & CO_VARARGS) && interpret_.inputs[arg_index] != &ValueNode::kUnboundLocal) {
     vargs = interpret_.inputs[arg_index];
   }
   arg_index += (co_->co_flags & CO_VARARGS) != 0;
-  if ((co_->co_flags & CO_VARKEYWORDS) && interpret_.inputs[arg_index] != &ValueNode::UnboundLocal) {
+  if ((co_->co_flags & CO_VARKEYWORDS) && interpret_.inputs[arg_index] != &ValueNode::kUnboundLocal) {
     kwargs = interpret_.inputs[arg_index];
   }
 
@@ -1180,10 +1149,11 @@ void CodeBreakGenerator::BuildGraphParameters(const std::unordered_map<ValueNode
 }
 
 std::string GraphParameterBuilder::Key(int index, ValueNode *n) {
+  static uint64_t kId = 0;
   PyTypeObject *tp = n->GetVobj() ? n->GetVobj()->GetTypeObject() : nullptr;
   std::string descr = AObject::GetTypeDesc(n->GetVobj() ? n->GetVobj()->GetType() : AObject::kTypeAnyValue);
   std::stringstream s;
-  s << "Parameter<" << index << ">" << (tp ? (tp->tp_name ? tp->tp_name : "<unnamed>") : descr);
+  s << "<" << index << ">" << (tp ? (tp->tp_name ? tp->tp_name : "<unnamed>") : descr) << "<" << (kId++) << ">";
   return s.str();
 }
 
@@ -1208,7 +1178,7 @@ void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &lo
   auto Load = [&locals](ValueNode *param) {
     auto iter = locals.find(param);
     MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
-    return std::make_unique<Instr>(0, LOAD_FAST, iter->second);
+    return std::make_unique<Instr>(LOAD_FAST, iter->second);
   };
 
   /**
@@ -1226,13 +1196,10 @@ void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &lo
   for (size_t i = 0; i < globals_.size(); ++i) {
     std::string name = GraphParameterBuilder::Key(i, globals_[i]);
     load_.emplace_back(Load(globals_[i]));
-    load_.emplace_back(std::make_unique<Instr>(0, STORE_GLOBAL));
-    load_.back()->set_name(name);
-    dele_.emplace_back(std::make_unique<Instr>(0, DELETE_GLOBAL));
-    dele_.back()->set_name(name);
-    sort_.emplace_back(std::make_unique<Instr>(0, LOAD_GLOBAL));
-    sort_.back()->set_name(name);
-    sort_.emplace_back(std::make_unique<Instr>(0, STORE_FAST, argc + i));
+    load_.emplace_back(std::make_unique<Instr>(STORE_GLOBAL, 0, name));
+    dele_.emplace_back(std::make_unique<Instr>(DELETE_GLOBAL, 0, name));
+    sort_.emplace_back(std::make_unique<Instr>(LOAD_GLOBAL, 0, name));
+    sort_.emplace_back(std::make_unique<Instr>(STORE_FAST, argc + i));
   }
   if (vargs_) {
     BuildVargs(locals);
@@ -1246,17 +1213,18 @@ void GraphParameterBuilder::BuildVargs(const std::unordered_map<ValueNode *, int
   auto iter = locals.find(vargs_);
   MS_EXCEPTION_IF_CHECK_FAIL(iter != locals.end(), "can't find graph parameters from interpret locals");
   if (args_.size() == 0) {
-    load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+    load_.push_back(std::make_unique<Instr>(LOAD_FAST, iter->second));
     return;
   }
 
-  load_.push_back(std::make_unique<Instr>(0, BUILD_LIST, args_.size()));
-  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+  load_.push_back(std::make_unique<Instr>(BUILD_LIST, args_.size()));
+  load_.push_back(std::make_unique<Instr>(LOAD_FAST, iter->second));
 #if PY_MAJOR_VERSION == 3 && PY_MINOR_VERSION < 9
-  load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE_UNPACK, 2));
+  const int tuple_unpack_arg = 2;
+  load_.push_back(std::make_unique<Instr>(BUILD_TUPLE_UNPACK, tuple_unpack_arg));
 #else
-  load_.push_back(std::make_unique<Instr>(0, LIST_EXTEND, 1));
-  load_.push_back(std::make_unique<Instr>(0, LIST_TO_TUPLE, 0));
+  load_.push_back(std::make_unique<Instr>(LIST_EXTEND, 1));
+  load_.push_back(std::make_unique<Instr>(LIST_TO_TUPLE, 0));
 #endif
 }
 
@@ -1266,9 +1234,9 @@ void GraphParameterBuilder::BuildKwVargs(const std::unordered_map<ValueNode *, i
 
   if (vargs_ == nullptr) {
     // only kwargs
-    load_.push_back(std::make_unique<Instr>(0, BUILD_TUPLE, args_.size()));
+    load_.push_back(std::make_unique<Instr>(BUILD_TUPLE, args_.size()));
   }
-  load_.push_back(std::make_unique<Instr>(0, LOAD_FAST, iter->second));
+  load_.push_back(std::make_unique<Instr>(LOAD_FAST, iter->second));
 }
 
 // e.g. while..., for..., while...else..., for...else...,
@@ -1397,8 +1365,20 @@ static int FindTryBlockEnd(int start, const CFG *cfg) {
   while (res < list.size() && list[res]->op() != RERAISE) {
     res = list[res + 2]->extra_jump()->bci();
   }
-  int normally_finally_block_start = res + 1;
-  return FindFinallyBlockEnd(reraise_finally_block_start, normally_finally_block_start, cfg);
+  /*
+    In the current situation:
+      try：
+        ...
+      else:
+        ...
+      finally:
+        ...
+      this codes have a else block, wo should find byteCode 'POP_BLOCK'
+  */
+  while (res < list.size() && list[res]->op() != POP_BLOCK) {
+    res++;
+  }
+  return FindFinallyBlockEnd(reraise_finally_block_start, res, cfg);
 }
 
 static bool FindBlock(int start_bci, const CFG *cfg, int *end_bci, int *stack_effect) {
@@ -1430,12 +1410,9 @@ py::object MakeCodeFromCodeGen(const GraphBuilderPtr &builder, const GraphAnalyz
   auto graph = builder->GetGraph();
   GraphAnalyzer::CapturedInfo info = analyzer->GetCaptureInfo();
   auto cg = CodeBreakGenerator::Creator(builder, graph->GetCodeObj());
-  if (builder->trace_flag()) {
-    info.captured_locals.order = graph->GetTracedNodes();
-  }
   cg->Init(graph, &info);
   cg->SetGlobals(py::cast<py::dict>(globals));
-  py::object code = cg->MakeCode(!analyzer->NeedInterpret());
+  py::object code = cg->MakeCode(!analyzer->NeedInterpret(), graph);
   return code;
 }
 
@@ -1462,6 +1439,108 @@ std::string PrintNodeSet(const NodeSet &nodes) {
     s << i->ToString() << "\n";
   }
   return s.str();
+}
+
+py::object MindCodeBreakGenerator::MakeCapturedCode(std::vector<std::unique_ptr<Instr>> &&, int argc,
+                                                    int code_flag) const {
+  int flags = co_->co_flags & ~(CO_VARARGS | CO_VARKEYWORDS);
+  return MakeCopyCode(AttachCodeID(MakeCompiledName(py::str(co_->co_name))), argc, 0, flags | code_flag);
+}
+
+py::object MindCodeBreakGenerator::MakeCopyCode(const std::string &co_name, int co_argcount, int co_kwonlyargcount,
+                                                int co_flags, bool make_graph) const {
+  py::str py_co_name(co_name);
+  PyCodeObject *new_code =
+    PyCode_New(co_argcount, co_kwonlyargcount, co_->co_nlocals, co_->co_stacksize, co_flags, co_->co_code,
+               co_->co_consts, co_->co_names, co_->co_varnames, co_->co_freevars, co_->co_cellvars, co_->co_filename,
+               py_co_name.ptr(), co_->co_firstlineno, co_->co_lnotab);
+  if (new_code == nullptr) {
+    throw py::error_already_set();
+  }
+  auto copy_code = py::reinterpret_steal<py::object>(reinterpret_cast<PyObject *>(new_code));
+  // Compile graph.
+  auto b = std::dynamic_pointer_cast<MindGraphBuilder>(builder_);
+  MS_EXCEPTION_IF_NULL(b);
+  FGBuilder()->ClearNodeAbstract();
+  auto func_graph = FGBuilder()->graph();
+  if (func_graph == nullptr) {
+    MS_LOG(EXCEPTION) << "Get function graph from function graph builder failed.";
+  }
+  std::string phase =
+    py::cast<std::string>(co_->co_filename) + "_" + std::to_string(co_->co_firstlineno) + "_" + co_name;
+  const auto &parameters = func_graph->parameters();
+  py::tuple args(parameters.size() - func_graph->fv_param_count());
+  for (size_t i = 0; i < parameters.size(); ++i) {
+    auto para = parameters[i]->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(para);
+    if (para->has_default()) {
+      continue;
+    }
+    phase += "_" + para->abstract()->ToString();
+    args[i] = *(para->user_data<py::object>("pi_jit_py_obj"));
+  }
+  phase += ".pi_jit";
+  MindCompiler::CompileInfo compile_info{co_name, co_argcount, co_kwonlyargcount, co_flags};
+  CallableGraph callable = mindspore::pijit::MindCompiler::Compile(func_graph, args, py::dict(), phase, compile_info);
+  // Set NativeFunc.
+  auto parent = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
+  if (make_graph) {
+    parent->code->SetNativeFunc(phase, callable, nullptr);
+  } else {
+    JitCompileResults *child = getJitCompileResults(copy_code.ptr());
+    child->code = child->codehub->AddOptTarget(OptOption::CreateOptionByPoint(child));
+    child->code->SetNativeFunc(phase, callable, nullptr);
+    child->stat = CodeExtra::GRAPH_CALLABLE;
+    child->conf = parent->conf;
+    child->tbs = parent->tbs;
+  }
+
+  return copy_code;
+}
+
+py::object MindCodeBreakGenerator::MakeCode(bool make_graph, Graph *graph) {
+  auto jcr = getJitCompileResults(reinterpret_cast<PyObject *>(co_), false);
+
+  std::string co_name = PyUnicode_AsUTF8(co_->co_name);
+  if (make_graph) {
+    co_name = MakeCompiledName(co_name);
+    co_name = std::to_string(jcr->IncCodeCount()) + "R." + co_name;
+    return MakeCopyCode(AttachCodeID(co_name), co_->co_argcount + co_->co_kwonlyargcount, 0, co_->co_flags, true);
+  }
+
+  CodeGenerator code_gen(&interpret_);
+  code_gen.SetGlobals(GetGlobals());
+  code_gen.Init();
+  for (auto i : captured_.inputs) {
+    code_gen.MarkAlive(i);
+  }
+  code_gen.Build();
+
+  CallCapturedCode(&code_gen);
+  FixInterpretOuput(&code_gen);
+  // ... handle side effects
+  CallUntrackedCode(&code_gen);
+  MakeReturn(&code_gen);
+
+  co_name = std::to_string(jcr->IncCodeCount()) + "R." + co_name;
+
+  int nlocals = code_gen.GetLocalsMap().size();
+  nlocals = std::max(nlocals, co_->co_nlocals);
+  nlocals = std::max(nlocals, cfg_->GetLocalCount());
+
+  code_gen.SetArgsInfo(co_->co_argcount + co_->co_kwonlyargcount, 0);
+  code_gen.SetLocalsCount(nlocals);
+  code_gen.SetCodeFlags(co_->co_flags);
+  code_gen.SetFirstLineNumber(co_->co_firstlineno);
+  code_gen.SetVariableNames(py::cast<std::vector<std::string>>(co_->co_varnames));
+  code_gen.SetCellVariableNames(py::cast<std::vector<std::string>>(co_->co_cellvars));
+  code_gen.SetFreeVariableNames(py::cast<std::vector<std::string>>(co_->co_freevars));
+  code_gen.SetCodeName(co_name);
+  code_gen.SetFileName(py::reinterpret_borrow<py::object>(co_->co_filename));
+
+  code_gen.EraseUnusedInstr();
+  py::object result = CodeGenerator::Transform(code_gen.GetCode());
+  return result;
 }
 
 }  // namespace pijit

@@ -162,6 +162,9 @@ void GatherInfo(const ScalarPtr &scalar) {
   } else if (scalar->isa<FP64Imm>()) {
     auto value = GetValue<double>(scalar);
     MemcpyToBuf(&value, sizeof(double));
+  } else if (scalar->isa<BF16Imm>()) {
+    auto value = GetValue<bfloat16>(scalar);
+    MemcpyToBuf(&value, sizeof(int16_t));
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << scalar->ToString();
   }
@@ -274,7 +277,7 @@ void gen_hash_tmp(const uint64_t *blocks, const int block_num, const uint32_t se
   *rhax = hax;
 }
 
-uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0d7) {
+uint64_t gen_hash(const void *key, const int len, const uint32_t seed) {
   const uint8_t *data = (const uint8_t *)key;
   // the length of each block is 16 bytes
   const int block_num = len / 16;
@@ -366,9 +369,8 @@ uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0
       has ^= t1;
       [[fallthrough]];
       {}
-    default:
-      [[fallthrough]];
-      {}
+    default: {
+    }
   }
 
   has ^= static_cast<uint64_t>(len);

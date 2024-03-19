@@ -151,6 +151,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
     has_optimizer_ = graph.has_optimizer_;
     is_dynamic_shape_ = graph.is_dynamic_shape_;
     front_outputs_ = graph.front_outputs_;
+    has_kernel_need_user_data_ = graph.has_kernel_need_user_data_;
   }
 
   ~KernelGraph() override;
@@ -536,6 +537,30 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   void InferType();
   void PostNewCNode(const CNodePtr &cnode) const;
   void SetKernelInfoForNode(const AnfNodePtr &node) const;
+  void AddInlineSubgraphKernel(const AnfNodePtr &node, const std::string &graph_name) {
+    inline_sub_graph_kernels_[node] = graph_name;
+  }
+  const mindspore::HashMap<AnfNodePtr, std::string> &inline_sub_graph_kernels() const {
+    return inline_sub_graph_kernels_;
+  }
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> condition_gather_to_switch() const { return condition_gather_to_switch_; }
+  void AddConditionGatherSwitchPair(const AnfNodePtr &condition_gather, const AnfNodePtr &condition_switch) {
+    condition_gather_to_switch_[condition_gather] = condition_switch;
+  }
+  void RemoveConditionGatherSwitchPair(const AnfNodePtr &condition_gather) {
+    condition_gather_to_switch_.erase(condition_gather);
+  }
+
+  void set_is_from_pynative(const bool &from_pynative) { from_pynative_ = from_pynative; }
+  bool is_from_pynative() const { return from_pynative_; }
+
+  bool enable_multi_stream() const { return enable_multi_stream_; }
+  void set_enable_multi_stream(bool enable_multi_stream) { enable_multi_stream_ = enable_multi_stream; }
+
+  bool has_kernel_need_user_data() const { return has_kernel_need_user_data_; }
+  void set_has_kernel_need_user_data(bool has_kernel_need_user_data) {
+    has_kernel_need_user_data_ = has_kernel_need_user_data;
+  }
 
  private:
   AnfNodePtr MakeValueNode(const AnfNodePtr &node) const;
@@ -571,6 +596,10 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::map<std::string, std::pair<AnfNodePtr, int>> summary_nodes_;
   // parameters that will be updated when graph is executed
   mindspore::HashSet<ParameterPtr> updated_parameters_;
+  // Kernel in inline subgraph for switch node.
+  mindspore::HashMap<AnfNodePtr, std::string> inline_sub_graph_kernels_;
+  // Record the relationship between condition gather and condition switch.
+  mindspore::HashMap<AnfNodePtr, AnfNodePtr> condition_gather_to_switch_;
 
   // graph needn't execute
   bool executable_{false};
@@ -622,6 +651,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> send_recv_pairs_for_parallel_op_inputs_;
   // key:parallel op ptr, value:vector of <send op receive op > pairs
   mindspore::HashMap<CNodePtr, std::vector<std::pair<CNodePtr, CNodePtr>>> send_recv_pairs_for_parallel_op_outputs_;
+
   std::atomic<size_t> pre_graph_finished_count_{0};
   std::atomic<size_t> post_graph_finished_count_{0};
   bool first_step_{true};
@@ -655,6 +685,11 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::set<uint32_t> comm_sub_graph_ids_{};
   // graph info for single op
   std::string graph_info_;
+  bool from_pynative_{false};
+
+  bool enable_multi_stream_{false};
+  // Whether this graph contains kernel which need user data.
+  bool has_kernel_need_user_data_{false};
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;

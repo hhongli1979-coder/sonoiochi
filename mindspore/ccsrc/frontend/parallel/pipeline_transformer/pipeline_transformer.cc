@@ -40,15 +40,32 @@
 #include "frontend/parallel/graph_util/pipeline_split_utils.h"
 #include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/graph_util/graph_splitter.h"
+#include "frontend/parallel/tensor_layout/shared_parameter.h"
 #include "ir/anf.h"
 #include "ir/graph_utils.h"
 #include "include/common/utils/comm_manager.h"
 #include "utils/ms_context.h"
 #include "utils/tensor_construct_utils.h"
 #include "mindspore/core/utils/parallel_node_check.h"
+#include "include/common/debug/anf_ir_dump.h"
 
 namespace mindspore {
 namespace parallel {
+namespace {
+void SetMakeTupleAbstract(const CNodePtr &node) {
+  if (!IsPrimitiveCNode(node, prim::kPrimMakeTuple)) {
+    return;
+  }
+
+  AbstractBasePtrList abstract_list;
+  for (size_t i = 1; i < node->inputs().size(); i++) {
+    abstract_list.emplace_back(node->input(i)->abstract());
+  }
+  auto abs = std::make_shared<abstract::AbstractTuple>(abstract_list);
+  node->set_abstract(abs);
+}
+}  // namespace
+
 mindspore::HashMap<int64_t, int64_t> send_tag_map;
 mindspore::HashMap<int64_t, int64_t> recv_tag_map;
 const std::set<PrimitivePtr> WHITE_LIST = {prim::kPrimTupleGetItem, prim::kPrimMakeTuple, prim::kPrimCast};
@@ -71,6 +88,45 @@ static AbstractBasePtr GetRealAbstract(const AnfNodePtr &node) {
   return node->abstract();
 }
 
+void PipelineTransformer::UpdateParameterSharedInfo(const AnfNodePtr &node, const AnfNodePtr &communcate_op,
+                                                    bool is_send) {
+  MS_EXCEPTION_IF_NULL(node);
+  MS_EXCEPTION_IF_NULL(communcate_op);
+
+  if (!node->isa<Parameter>()) {
+    return;
+  }
+  auto root_param = node;
+  if (node->func_graph() != root_) {
+    root_param = GetArgumentsByParameter(node);
+    MS_EXCEPTION_IF_NULL(root_param);
+  }
+
+  // get communication info from cnode.
+  auto prim = GetCNodePrimitive(communcate_op);
+  MS_EXCEPTION_IF_NULL(prim);
+
+  auto sr_tag_attr = prim->GetAttr(SR_TAG);
+  MS_EXCEPTION_IF_NULL(sr_tag_attr);
+  auto sr_tag = GetValue<int64_t>(sr_tag_attr);
+  auto peer_rank_attr = is_send ? prim->GetAttr(DEST_RANK) : prim->GetAttr(SRC_RANK);
+  MS_EXCEPTION_IF_NULL(peer_rank_attr);
+  auto peer_rank = GetValue<int64_t>(peer_rank_attr);
+  auto group_attr = prim->GetAttr(GROUP);
+  MS_EXCEPTION_IF_NULL(group_attr);
+  auto group = GetValue<std::string>(group_attr);
+
+  // Use global rank since local group may not exist after loading checkpoint.
+  auto rank_list = g_device_manager->FindRankListByHashName(group);
+  peer_rank = rank_list.at(peer_rank);
+
+  // update tensor layout.
+  auto param = root_param->cast<ParameterPtr>();
+  MS_EXCEPTION_IF_NULL(param);
+  auto shared_parameters = std::make_shared<SharedParameter>(true, is_send, peer_rank, sr_tag);
+  param->set_user_data<SharedParameter>(shared_parameters);
+}
+
 TensorInfo PipelineTransformer::GetTensorInfo(const std::pair<OperatorInfoPtr, int> &op_info_pair, bool is_param) {
   if (is_param) {
     auto inputs_tensor_info = op_info_pair.first->inputs_tensor_info();
@@ -88,6 +144,9 @@ static void SeparateParamBorder(const std::vector<AnfNodePtr> &nodes, bool send,
     (void)std::transform(nodes.begin(), nodes.end(), std::back_inserter(real_comm_ops), [](const AnfNodePtr &n) {
       const auto &cnode = n->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(cnode);
+      if (cnode->inputs().size() <= INDEX_TWO) {
+        return cnode;
+      }
       const auto &real = cnode->input(INDEX_TWO)->cast<CNodePtr>();
       MS_EXCEPTION_IF_NULL(real);
       return real;
@@ -126,7 +185,17 @@ bool PipelineTransformer::MainGraph() {
     MS_LOG(WARNING) << "Can't find main graph, possible reason is can't find virtual dataset.";
     return false;
   }
+  for (auto &fg : manager_->func_graphs()) {
+    if (fg->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
+      shared_cell_ = fg;
+      break;
+    }
+  }
+  if (!shared_cell_) {
+    return true;
+  }
   auto value_nodes = main_graph_->value_nodes();
+  std::set<AnfNodePtr> shared_cell_nodes;
   for (auto value_pair = value_nodes.cbegin(); value_pair != value_nodes.cend(); ++value_pair) {
     auto node = (*value_pair).first;
     if (!IsValueNode<FuncGraph>(node)) {
@@ -134,24 +203,27 @@ bool PipelineTransformer::MainGraph() {
     }
     auto graph = GetValueNode<FuncGraphPtr>(node);
     MS_EXCEPTION_IF_NULL(graph);
-    if (!graph->has_flag(FUNC_GRAPH_FLAG_CELL_REUSE)) {
-      continue;
+    if (graph == shared_cell_) {
+      (void)(shared_cell_nodes.insert(node));
     }
-    shared_cell_ = graph;
+  }
+  if (shared_cell_nodes.empty()) {
+    return true;
+  }
+  for (auto node : shared_cell_nodes) {
     auto node_users = manager_->node_users()[node];
     for (auto &node_user : node_users) {
       auto user = node_user.first;
       if (user->func_graph() == main_graph_) {
-        shared_cell_users_.push_back(user);
+        if (std::find(shared_cell_users_.begin(), shared_cell_users_.end(), user) == shared_cell_users_.end()) {
+          shared_cell_users_.push_back(user);
+        }
       }
     }
-    break;
-  }
-  if (!shared_cell_) {
-    return true;
   }
   MS_LOG(INFO) << "Enable micro-fold, the folded cell is " << shared_cell_->ToString();
   enable_share_cell_ = true;
+
   return true;
 }
 
@@ -307,7 +379,7 @@ size_t PipelineTransformer::GetBatchAxisForInput(const AnfNodeIndexSet &input_no
       }
     }
   }
-  if (batch_axis_count != kSizeOne) {
+  if (is_train_ && batch_axis_count != kSizeOne) {
     MS_LOG(EXCEPTION)
       << "For pipeline parallelism, micro_size partitioning of the input along a certain dimension is and "
       << "is only allowed, but it is found that " << batch_axis_count << " to be partitioned.";
@@ -945,15 +1017,12 @@ SendAttr PipelineTransformer::InsertSend(const AnfNodePtr &parameter, int64_t us
   }
   send->AddPrimalAttr(MICRO, value);
   send->AddPrimalAttr(DEST_RANK, MakeValue(user_node_stage));
-  OperatorAttrs depend_attrs;
-  CNodePtr depend = CreateCNodeByInputsAndAttr(graph, DEPEND, DEPEND, AnfNodePtrList{parameter, send}, depend_attrs);
   auto abstract = parameter->abstract();
   if (care_node) {
     abstract = care_node->abstract();
   }
-  depend->set_abstract(abstract);
   send->set_abstract(abstract);
-  SendAttr send_out = {shape_type_pair.first, shape_type_pair.second, depend};
+  SendAttr send_out = {shape_type_pair.first, shape_type_pair.second, send};
 
   // for FetchSends
   send->set_user_data<int64_t>(DEST_RANK, std::make_shared<int64_t>(dest_rank));
@@ -1112,7 +1181,9 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
     }
     (void)parameter_color_map_[root_param].insert(user_stage);
     auto graph = enable_share_cell_ ? shared_cell_ : main_graph_;
-    return InsertReceive(graph, argument, use_node, SizeToInt(pos), user_stage, stage, micro, parameter);
+    auto recv_node = InsertReceive(graph, argument, use_node, SizeToInt(pos), user_stage, stage, micro, parameter);
+    UpdateParameterSharedInfo(root_param, recv_node, false);
+    return recv_node;
   }
   // insert send
   if (Reuse(argument, user_stage, ops, DEST_RANK)) {
@@ -1121,6 +1192,7 @@ AnfNodePtr PipelineTransformer::HandleParameterGraph(const AnfNodePtr &node, con
   auto send_out = InsertSend(argument, user_stage, stage_, micro);
   send_out.depend->set_user_data<Type>(DTYPE, send_out.type);
   send_out.depend->set_user_data<ValueList>(SHAPE, send_out.shape);
+  UpdateParameterSharedInfo(argument, send_out.depend, true);
   return send_out.depend;
 }
 
@@ -1213,11 +1285,49 @@ std::pair<std::vector<AnfNodePtr>, std::vector<AnfNodePtr>> PipelineTransformer:
   return std::make_pair(send_ops, receive_ops);
 }
 
-tensor::TensorPtr PipelineTransformer::CreateZeroseOutput(const AnfNodePtr &node, size_t index) {
+AnfNodePtr PipelineTransformer::CreateZeroseOutput(const AnfNodePtr &node, size_t index) {
   auto out_shapes = GetNodeShape(node);
-  auto out_shape_type = GetShapeType(node, out_shapes.at(index), index);
-  auto zero_tensor = TensorConstructUtils::CreateZerosTensor(out_shape_type.second, out_shapes.at(index));
-  return zero_tensor;
+  if (out_shapes.size() <= index) {
+    MS_LOG(EXCEPTION) << "the index is out of range, the size of output_shapes is " << out_shapes.size()
+                      << ", but the index is " << index;
+  }
+  auto out_shape = out_shapes.at(index);
+  if (std::count(out_shape.cbegin(), out_shape.cend(), DYNAMIC_DIM_VAL) > 0) {
+    MS_LOG(EXCEPTION) << "it is not supported that loss is not a scalar in dynamic shape and pipeline parallel "
+                         "scenarios, the output shape is "
+                      << out_shape;
+  }
+
+  // Modify output dimension when enable data parallel since only the last stage enable VirtualOutput redistribution.
+  bool full_batch = ParallelContext::GetInstance()->full_batch();
+  int64_t dev_num = full_batch ? 1 : g_device_manager->stage_device_num();
+  if (dev_num == 0) {
+    MS_LOG(EXCEPTION) << "Device num must be larger than 0, but get 0.";
+  }
+
+  if (!is_train_ && !out_shape.empty() && out_shape[0] % dev_num != 0) {
+    out_shape[0] /= dev_num;
+  }
+
+  auto out_shape_type = GetShapeType(node, out_shape, index);
+  auto zero_tensor = TensorConstructUtils::CreateZerosTensor(out_shape_type.second, out_shape);
+  MS_EXCEPTION_IF_NULL(zero_tensor);
+
+  auto value_node = NewValueNode(zero_tensor);
+  MS_EXCEPTION_IF_NULL(value_node);
+
+  // Build abstract from node to prevent confusion between Scalar and 0D-Tensor.
+  auto abs = node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  if (abs->isa<abstract::AbstractSequence>()) {
+    auto elements = abs->cast<abstract::AbstractSequencePtr>()->elements();
+    abs = elements.at(index)->Clone();
+    MS_EXCEPTION_IF_NULL(abs);
+    abs->set_shape(std::make_shared<abstract::Shape>(out_shape));
+  }
+
+  value_node->set_abstract(abs);
+  return value_node;
 }
 
 AnfNodePtr PipelineTransformer::GetZeroOutputs(const FuncGraphPtr &graph) {
@@ -1236,12 +1346,12 @@ AnfNodePtr PipelineTransformer::GetZeroOutputs(const FuncGraphPtr &graph) {
         (void)out_tuple_inputs.emplace_back(temp_tuple);
         continue;
       }
-      (void)out_tuple_inputs.emplace_back(NewValueNode(CreateZeroseOutput(real_out_cnode->input(i), 0)));
+      (void)out_tuple_inputs.emplace_back(CreateZeroseOutput(real_out_cnode->input(i), 0));
     }
   }
   if (out_tuple_inputs.size() > INDEX_ONE) {
     auto out_tuple = main_graph_->NewCNode(out_tuple_inputs);
-    out_tuple->set_abstract(real_out->abstract());
+    SetMakeTupleAbstract(out_tuple);
     return out_tuple;
   } else {
     auto real_out_shapes = GetNodeShape(real_out);
@@ -1250,9 +1360,8 @@ AnfNodePtr PipelineTransformer::GetZeroOutputs(const FuncGraphPtr &graph) {
     if (real_out_shapes.size() > 1 && real_kernel.second == -1) {
       out_tensor = CreateTupleZeroTensor(real_out, real_out_shapes.size());
     } else {
-      out_tensor = NewValueNode(CreateZeroseOutput(real_out, 0));
+      out_tensor = CreateZeroseOutput(real_out, 0);
     }
-    out_tensor->set_abstract(real_out->abstract());
     return out_tensor;
   }
   return nullptr;
@@ -1337,19 +1446,12 @@ AnfNodePtr PipelineTransformer::GenNewSendFromOld(const AnfNodePtr &node, const 
     send->set_user_data<OperatorInfo>(op_info);
   }
   send->AddPrimalAttr(MICRO, value);
-
-  OperatorAttrs depend_attrs;
-  std::vector<AnfNodePtr> depend_input = {send_input[INDEX_ZERO], send};
-  auto depend = CreateCNodeByInputsAndAttr(main_graph_, DEPEND, DEPEND, depend_input, depend_attrs);
   auto abstract = input->abstract();
   if (care_node) {
     abstract = care_node->abstract();
   }
-  depend->set_abstract(abstract);
   send->set_abstract(abstract);
-  depend->set_user_data<ValueList>(SHAPE, shape_type_pair.first);
-  depend->set_user_data<Type>(DTYPE, shape_type_pair.second);
-  return depend;
+  return send;
 }
 
 std::vector<AnfNodePtr> PipelineTransformer::FetchSend(const AnfNodePtr &node, bool pipeline_param,
@@ -1381,7 +1483,7 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchSend(const AnfNodePtr &node, b
   for (auto &user : shared_cell_users_) {
     auto cuser = user->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cuser);
-    auto value = cuser->GetPrimalAttr(MICRO);
+    auto value = shared_cell_users_.size() > 1 ? cuser->GetPrimalAttr(MICRO) : MakeValue(int64_t(0));
     MS_EXCEPTION_IF_NULL(value);
     send_input = single_pipeline_end ? user : CreateTupleGetItemNode(main_graph_, user, end_index);
     (void)(depends.emplace_back(GenNewSendFromOld(node, send_input, value)));
@@ -1395,6 +1497,11 @@ void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &node
   SeparateParamBorder(nodes, true, &pipeline_params, &pipeline_ends);
   std::vector<AnfNodePtr> sends;
   SetNodeAbstract(pipeline_ends);
+
+  // Create root graph output before modify subgraph(shared cell).
+  // This process order is crucial when the output of subgraph is directly used as root graph.
+  auto zero_outputs = GetZeroOutputs(main_graph_);
+
   size_t ends_size = pipeline_ends.size();
   bool single_pipeline_end = ends_size == 1;
   if (single_pipeline_end) {
@@ -1415,7 +1522,9 @@ void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &node
   }
   for (auto &node : pipeline_params) {
     auto params = FetchSend(node, true, false, 0);
-    (void)std::copy(params.begin(), params.end(), std::back_inserter(sends));
+    if (is_train_) {
+      (void)std::copy(params.begin(), params.end(), std::back_inserter(sends));
+    }
   }
   for (size_t i = 0; i < ends_size; i++) {
     auto node = pipeline_ends[i];
@@ -1423,7 +1532,6 @@ void PipelineTransformer::HandleGraphOutputs(const std::vector<AnfNodePtr> &node
     (void)std::copy(ends.begin(), ends.end(), std::back_inserter(sends));
   }
   auto make_tuple = CreateMakeTupleNode(main_graph_, sends);
-  auto zero_outputs = GetZeroOutputs(main_graph_);
   std::vector<AnfNodePtr> out = {NewValueNode(prim::kPrimDepend), zero_outputs, make_tuple};
   auto out_node = main_graph_->NewCNode(out);
   out_node->set_abstract(zero_outputs->abstract());
@@ -1493,7 +1601,11 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchRecv(const AnfNodePtr &node, b
       recv_input = user->input(input_pos);
       recv = GenNewRecvFromOld(node, recv_input, value);
       for (auto &share_user : shared_cell_users_) {
-        manager_->SetEdge(share_user, input_pos, recv);
+        if (is_train_) {
+          manager_->SetEdge(share_user, input_pos, recv);
+        } else {
+          manager_->SetEdge(share_user, input_pos, recv_input);
+        }
       }
       node->set_user_data<bool>(ORIGIN_INPUT_IS_PARAM, std::make_shared<bool>(true));
     } else {
@@ -1508,7 +1620,7 @@ std::vector<AnfNodePtr> PipelineTransformer::FetchRecv(const AnfNodePtr &node, b
   for (auto &user : shared_cell_users_) {
     auto cuser = user->cast<CNodePtr>();
     MS_EXCEPTION_IF_NULL(cuser);
-    auto value = cuser->GetPrimalAttr(MICRO);
+    auto value = shared_cell_users_.size() > 1 ? cuser->GetPrimalAttr(MICRO) : MakeValue(int64_t(0));
     MS_EXCEPTION_IF_NULL(value);
     if (enable_share_cell_ || !is_train_) {
       auto recv_tensor = TensorConstructUtils::CreateZerosTensor(kFloat16, {1});
@@ -1556,6 +1668,7 @@ void PipelineTransformer::ResetSharedCellParamAndArgu(
   MS_LOG(DEBUG) << "The shared cell origin params size is " << params.size() << ", new params size is "
                 << new_params.size();
   manager_->SetParameters(shared_cell_, new_params);
+  shared_cell_->set_fv_param_count(new_params.size());
   // set call inputs
   size_t user_index = 0;
   for (auto &user : shared_cell_users_) {
@@ -1656,9 +1769,10 @@ AnfNodePtr PipelineTransformer::CreateTupleZeroTensor(const AnfNodePtr &node, si
   std::vector<AnfNodePtr> temp_tuple_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   auto out_shapes = GetNodeShape(node);
   for (size_t ele = 0; ele < out_shapes.size(); ++ele) {
-    temp_tuple_inputs.emplace_back(NewValueNode(CreateZeroseOutput(node, ele)));
+    temp_tuple_inputs.emplace_back(CreateZeroseOutput(node, ele));
   }
   auto temp_tuple = main_graph_->NewCNode(temp_tuple_inputs);
+  SetMakeTupleAbstract(temp_tuple);
   return temp_tuple;
 }
 
@@ -1861,8 +1975,7 @@ void PipelineTransformer::ElimParameter() {
         continue;
       }
       if (root_->has_flag(NO_UPDATE) && IsPrimitiveCNode(make_tuple_user, prim::kPrimAddN)) {
-        auto zeros = CreateZeroseOutput(input, 0);
-        new_inputs.push_back(NewValueNode(zeros));
+        new_inputs.push_back(CreateZeroseOutput(input, 0));
       }
     }
     auto new_make_tuple = fg->NewCNode(new_inputs);

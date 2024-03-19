@@ -365,6 +365,9 @@ constexpr const char kNameRange[] = "Range";
 constexpr const char kNameSquareSumAll[] = "SquareSumAll";
 constexpr const char kNameAscendQuant[] = "Quant";
 constexpr const char kNameAscendDequant[] = "Dequant";
+constexpr const char kNameQuantBatchMatmul[] = "QuantBatchMatmul";
+constexpr const char kNameWeightQuantBatchMatmul[] = "WeightQuantBatchMatmul";
+constexpr const char kNameAscendAntiQuantV2[] = "AntiQuant";
 constexpr const char kNameAscendAntiQuant[] = "AscendAntiQuant";
 constexpr const char kNameCropAndResize[] = "CropAndResize";
 constexpr const char kNameReverseSequence[] = "ReverseSequence";
@@ -524,6 +527,9 @@ constexpr const char kNameLogUniformCandidateSampler[] = "LogUniformCandidateSam
 constexpr const char kNameCoalesce[] = "Coalesce";
 constexpr const char kNameFFTWithSize[] = "FFTWithSize";
 constexpr const char kNameCumulativeLogsumexp[] = "CumulativeLogsumexp";
+constexpr const char kNameMatmulReduceScatter[] = "MatmulReduceScatter";
+constexpr const char kNameAllGatherMatmul[] = "AllGatherMatmul";
+constexpr const char kSilentCheck[] = "SilentCheck";
 
 class OpAdapterDesc;
 

@@ -22,6 +22,7 @@
 #include <stack>
 #include <string>
 #include <vector>
+#include <map>
 #include "utils/hash_map.h"
 #include "utils/hash_set.h"
 #include "utils/convert_utils_base.h"
@@ -94,6 +95,10 @@ COMMON_EXPORT std::vector<ShapeVector> BaseShapeToShapeVector(const abstract::Ba
 COMMON_EXPORT ShapeVector BaseShapeToShape(const abstract::BaseShapePtr &base_shape);
 
 COMMON_EXPORT ValuePtr UpdateValueByAttrDataType(const ValuePtr &value, const std::string &attr_data_type);
+
+COMMON_EXPORT std::map<SignatureEnumDType, std::pair<TypeId, bool>> GetSignatureTypeMap(
+  const std::vector<SignatureEnumDType> &dtypes, const std::vector<TypeId> &args_type_id,
+  const std::vector<bool> &args_is_tensor);
 }  // namespace mindspore
 
 #endif  // MINDSPORE_CCSRC_INCLUDE_COMMON_UTILS_CONVERT_UTILS_H_
