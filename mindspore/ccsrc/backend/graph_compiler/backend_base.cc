@@ -31,6 +31,7 @@
 #include "include/common/utils/callbacks.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "include/common/utils/compile_cache_context.h"
 #include "ir/anf.h"
 #include "ops/framework_ops.h"
 #include "ops/sequence_ops.h"
@@ -658,7 +659,6 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
   }
   MS_EXCEPTION_IF_NULL(root_graph);
   auto manager = root_graph->manager();
-  CompileGraph(root_graph, run_mode);
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(manager);
@@ -666,6 +666,19 @@ void MindRTBackendBase::CompileSubGraph(const FuncGraphPtr &func_graph, device::
   std::vector<FuncGraphPtr> cand_graph(sub_graphs.begin(), sub_graphs.end());
   std::sort(cand_graph.begin(), cand_graph.end(),
             [](const FuncGraphPtr &a, const FuncGraphPtr &b) { return a->ToString() < b->ToString(); });
+  // Add func graphs into cache.
+  auto &cache_context = CompileCacheContext::GetInstance();
+  if (cache_context.UseCompileCache()) {
+    MS_LOG(INFO) << "Use compile cache, add root graph : " << root_graph->ToString() << ".";
+    (void)cache_context.front_graph_map().emplace(root_graph->ToString(), root_graph);
+    for (const auto &sub_graph : cand_graph) {
+      if (sub_graph != func_graph && sub_graph != nullptr && !sub_graph->has_flag(kFlagJitCallGraph)) {
+        MS_LOG(INFO) << "Use compile cache, add sub graph : " << sub_graph->ToString() << ".";
+        (void)cache_context.front_graph_map().emplace(sub_graph->ToString(), sub_graph);
+      }
+    }
+  }
+  CompileGraph(root_graph, run_mode);
   for (const auto &sub_graph : cand_graph) {
     MS_EXCEPTION_IF_NULL(sub_graph);
     bool skip_inline_graph =
@@ -737,21 +750,20 @@ void MindRTBackendBase::CompileGraphFromSegment(const GraphSegmentPtr &segment, 
     AnfNodePtrList outputs;
     std::tie(fg, inputs, outputs) = TransformSegmentToAnfGraph(segment->nodes_);
 
-    // Get segment run mode.
-    auto seg_run_mode = run_mode;
-    for (auto &node : outputs) {
-      if (node->isa<CNode>()) {
-        if (common::AnfAlgo::GetGraphSplitGroup(node) == kKernelGroup) {
-          seg_run_mode = device::RunMode::kKernelMode;
-          break;
-        }
-      }
-    }
-
     GraphId graph_id;
     if (root_graph_->has_flag(kFlagEnableRunGraphBySingleOp)) {
       graph_id = graph_compiler_->CompileDynamicGraph(segment, outputs, device_context);
     } else {
+      // Get segment run mode.
+      auto seg_run_mode = run_mode;
+      for (auto &node : outputs) {
+        if (node->isa<CNode>()) {
+          if (common::AnfAlgo::GetGraphSplitGroup(node) == kKernelGroup) {
+            seg_run_mode = device::RunMode::kKernelMode;
+            break;
+          }
+        }
+      }
       graph_id = graph_compiler_->CompileGraph(segment, std::make_pair(inputs, outputs), device_context, seg_run_mode,
                                                ms_execution_mode_ == kPynativeMode);
       if (graph_compiler_->Fetch(graph_id)->has_flag(kFlagEnableRunGraphBySingleOp)) {

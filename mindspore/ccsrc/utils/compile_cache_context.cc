@@ -15,6 +15,7 @@
  */
 
 #include "include/common/utils/compile_cache_context.h"
+#include "include/common/debug/common.h"
 #include "utils/ms_context.h"
 #include "utils/log_adapter.h"
 
@@ -108,6 +109,10 @@ CachedIOSizeInfo CompileCacheContext::GetIOSizeInfo(const std::string &fullname)
 void CompileCacheContext::Clear() {
   front_name_to_front_node_.clear();
   back_name_to_back_node_.clear();
+  ClearForSegments();
+}
+
+void CompileCacheContext::ClearForSegments() {
   front_graph_ = nullptr;
   use_compile_cache_ = false;
   fusion_op_build_info_flag_ = false;

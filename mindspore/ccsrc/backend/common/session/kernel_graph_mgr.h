@@ -66,10 +66,13 @@ class BACKEND_EXPORT KernelGraphMgr {
                                                     DeviceType device_target);
 
   std::shared_ptr<KernelGraph> ConstructKernelGraph(std::vector<KernelGraphPtr> *all_out_graph);
+  KernelGraphPtr ConstructKernelGraphWithCompliationCache(const FuncGraphPtr &func_graph,
+                                                          const GraphSegmentPtr &segment);
   std::shared_ptr<KernelGraph> ConstructPackKernelGraph(const FuncGraphPtr &func_graph,
                                                         std::vector<KernelGraphPtr> *all_out_graph,
                                                         DeviceType device_target);
 
+  void CacheKernelGraph(const FuncGraphPtr &func_graph, int segment_id, const KernelGraphPtr &kernel_graph);
   void SetInputNodeUsage(const KernelGraphPtr &graph, const FuncGraphManagerPtr &manager) const;
 
   CNodePtr CreateNewCNode(const CNodePtr &cnode, KernelGraph *graph,

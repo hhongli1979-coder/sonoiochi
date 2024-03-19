@@ -135,7 +135,11 @@ const AnfNodePtr AdamWeightDecayUnifyMindIR::CreateAdamApplyOneWithDecay(const F
     MS_LOG(INTERNAL_EXCEPTION) << "The output size of node " << new_cnode->DebugString() << " should be "
                                << kAdamApplyOneOutputNum << trace::DumpSourceLines(node);
   }
-
+  if (func_graph->isa<session::KernelGraph>()) {
+    auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(func_graph);
+    auto &front_node = kernel_graph->backend_front_anf_map().at(node);
+    kernel_graph->AddBackFrontMap(front_node, new_cnode);
+  }
   // Create assign.
   auto update_param =
     CreateCastNode(func_graph, new_cnode_outputs[kIndex2], common::AnfAlgo::GetOutputInferDataType(ori_param, 0));
