@@ -947,7 +947,6 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   actor_set->rpc_actors_ = rpc_node_scheduler_->Build(actor_set.get());
 #endif
-  actor_set->InitCallbackCounter();
   return actor_set;
 }
 

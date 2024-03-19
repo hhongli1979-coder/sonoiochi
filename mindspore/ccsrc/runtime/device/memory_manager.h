@@ -22,6 +22,7 @@
 #include <map>
 #include <queue>
 #include "backend/common/mem_reuse/mem_reuse.h"
+#include "include/backend/mem_reuse/mem_dynamic_allocator.h"
 #include "runtime/device/common_somas_allocator.h"
 
 namespace mindspore {
@@ -81,6 +82,33 @@ class BACKEND_EXPORT MemoryManager {
     return 0;
   }
 
+  bool RecordEvent(int64_t task_id_on_stream,
+                   std::vector<std::tuple<uint32_t, uint32_t, DeviceMemPtr>> &user_memory_stream_addresses,
+                   DeviceEventPtr &event) {
+    if (memory_pool_ == nullptr) {
+      return false;
+    }
+    return memory_pool_->RecordEvent(task_id_on_stream, user_memory_stream_addresses, event);
+  }
+  bool ReleaseEvents(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id) {
+    if (memory_pool_ == nullptr) {
+      return false;
+    }
+    return memory_pool_->ReleaseEvents(task_id_on_stream, user_stream_id, memory_stream_id);
+  }
+  bool ReleaseEvents(int64_t task_id_on_stream, uint32_t memory_stream_id) {
+    if (memory_pool_ == nullptr) {
+      return false;
+    }
+    return memory_pool_->ReleaseEvents(task_id_on_stream, memory_stream_id);
+  }
+  bool WaitEvents() {
+    if (memory_pool_ == nullptr) {
+      return false;
+    }
+    return memory_pool_->WaitEvents();
+  }
+
  protected:
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem, uint32_t graph_id) = 0;
   virtual uint8_t *MallocStaticMem(size_t size, bool communication_mem) {
@@ -88,6 +116,9 @@ class BACKEND_EXPORT MemoryManager {
   }
   virtual uint8_t *MallocDynamicMem(size_t size, bool communication_mem);
   SomasAllocatorPtr somas_allocator_ptr_{nullptr};
+
+  // Hold memory pool for common operations on memory.
+  DynamicMemPoolBestFit *memory_pool_{nullptr};
 };
 }  // namespace device
 }  // namespace mindspore
