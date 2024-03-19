@@ -38,6 +38,7 @@
 #include "utils/check_convert_utils.h"
 #include "utils/log_adapter.h"
 #include "utils/tensor_construct_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -46,16 +47,53 @@ namespace {
 abstract::ShapePtr ZerosInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
-  // check
+  // check static shape valid.
   auto shape_value = input_args[0]->GetValue();
   MS_EXCEPTION_IF_NULL(shape_value);
-  if (shape_value->isa<ValueList>()) {
-    MS_EXCEPTION(TypeError) << "For '" << prim_name << "' input must be a Int or a tuple of Int elements, but got "
-                            << shape_value->ToString() << ".";
+  if (!shape_value->isa<ValueAny>()) {
+    if (shape_value->isa<ValueList>()) {
+      MS_EXCEPTION(TypeError) << "For '" << prim_name << "' input must be a Int or a tuple of Int elements, but got "
+                              << shape_value->ToString() << ".";
+    }
+    std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
+    (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
   }
-  std::vector<int64_t> out_shape = CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", shape_value, prim_name);
-  (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
-  return std::make_shared<abstract::Shape>(out_shape);
+
+  if (CheckAndConvertUtils::IsTuple(input_args[0])) {
+    auto shape_value_opt = GetArrayValue<int64_t>(input_args[0]);
+    // output is dynamic rank
+    if (!shape_value_opt.has_value()) {
+      return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    }
+    // output is dynamic shape
+    auto shape_value = shape_value_opt.value();
+    if (shape_value.HasUnknownValue()) {
+      auto abs_tuple = input_args[0]->cast<abstract::AbstractTuplePtr>();
+      std::vector<ShapeValueDType> out_shape;
+      for (const auto &elem : abs_tuple->elements()) {
+        auto elem_value = elem->GetValue();
+        if (elem_value->isa<ValueAny>()) {
+          (void)out_shape.emplace_back(abstract::Shape::kShapeDimAny);
+        } else {
+          (void)out_shape.emplace_back(GetValue<int64_t>(elem_value));
+        }
+      }
+      return std::make_shared<abstract::Shape>(out_shape);
+    }
+    // output is static shape
+    auto out_shape = shape_value.ToVector();
+    return std::make_shared<abstract::Shape>(out_shape);
+  }
+  if (CheckAndConvertUtils::IsScalar(input_args[0])) {
+    // output is dynamic shape
+    auto shape_value_opt = GetScalarValue<int64_t>(input_args[0]->GetValue());
+    if (!shape_value_opt.has_value()) {
+      return std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeDimAny});
+    }
+    // output is static shape
+    return std::make_shared<abstract::Shape>(ShapeVector{shape_value_opt.value()});
+  }
+  MS_LOG(INTERNAL_EXCEPTION) << "Unexpected shape value: " << input_args[0]->ToString();
 }
 
 TypePtr ZerosInferType(const PrimitivePtr &prim, const std::vector<AbstractBasePtr> &input_args) {
