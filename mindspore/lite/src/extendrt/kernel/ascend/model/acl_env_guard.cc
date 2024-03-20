@@ -38,7 +38,6 @@ aclError AclInitAdapter::AclInit(const char *config_file) {
   }
 
   init_flag_ = true;
-  transform::LoadAscendApiSymbols();
   auto ret = CALL_ASCEND_API(aclInit, config_file);
   if (ret == ACL_ERROR_REPEAT_INITIALIZE) {
     MS_LOG(WARNING) << "acl is repeat init";
