@@ -18,6 +18,7 @@ mindspore_add_pkg(c-ares
         -DHAVE_LIBNSL:BOOL=OFF
         PATCHES ${TOP_DIR}/third_party/patch/c-ares/CVE-2021-3672.patch
         PATCHES ${TOP_DIR}/third_party/patch/c-ares/CVE-2022-4904.patch)
+        PATCHES ${TOP_DIR}/third_party/patch/c-ares/CVE-2024-25629.patch)
 
 include_directories(${c-ares_INC})
 add_library(mindspore::cares ALIAS c-ares::cares)
