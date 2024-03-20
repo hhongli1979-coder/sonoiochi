@@ -199,7 +199,10 @@ class MS_CORE_API AnfNode : public Base {
   /// \brief Obtain detailed information about scope namespace.
   ///
   /// \return Detailed information about scope namespace.
-  virtual std::string fullname_with_scope();
+  std::string fullname_with_scope();
+
+  /// \brief Generate detailed information about scope namespace.
+  virtual void GenerateFullnameWithScope();
 
   /// \brief Obtain the unique name of this AnfNode.
   ///
@@ -422,7 +425,7 @@ class MS_CORE_API CNode final : public AnfNode, public EffectInfoHolder {
   /// \param[in] stop_gradient Boolean.
   void set_stop_gradient(bool stop_gradient);
 
-  std::string fullname_with_scope() override;
+  void GenerateFullnameWithScope() override;
 
   /// \brief Set fullname_with_scope for this CNode.
   ///
@@ -671,7 +674,7 @@ class MS_CORE_API Parameter final : public ANode {
   /// \param[in] The name.
   void set_name(const std::string &name);
 
-  std::string fullname_with_scope() override;
+  void GenerateFullnameWithScope() override;
 
   /// \brief Check if there is a default parameter.
   ///
@@ -870,7 +873,7 @@ class MS_CORE_API ValueNode final : public ANode {
   /// \return The value.
   const ValuePtr &value() const;
 
-  std::string fullname_with_scope() override;
+  void GenerateFullnameWithScope() override;
 
   /// \brief Set whether this ValueNode has a new value.
   ///
