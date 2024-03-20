@@ -1227,12 +1227,6 @@ void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePt
     }
   }
 
-  MS_LOG(DEBUG) << "before parallel symbol";
-  parallel::PrintSymbolInfo(symbol_infos);
-  symbol_infos = parallel::ParallelSymbolInfo(symbol_infos);
-  MS_LOG(DEBUG) << "after parallel symbol";
-  parallel::PrintSymbolInfo(symbol_infos);
-
   auto symbolic_shape_list = symshape::ops::BuildSymbolicShapeBySymbolInfo(*args_abs, symbol_infos);
   for (size_t i = 0; i < symbolic_shape_list.size(); i++) {
     // when the same tensor object is used in set_inputs interface, the inputs may shared a same Abstract object.
