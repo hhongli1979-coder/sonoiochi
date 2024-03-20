@@ -45,7 +45,7 @@ ShapeValueDType GetDimension(const std::vector<ShapeValueDType> &dimensions, con
       for (const auto &dim : dimensions) {
         buffer << dim << ", ";
       }
-      MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], the " << input_name << " should not be equal -1 or equal"
+      MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], the " << input_name << " should not be equal -1 or equal "
                         << baseValue << " but got " << buffer.str();
     }
   }
