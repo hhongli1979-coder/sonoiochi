@@ -1226,7 +1226,6 @@ void GraphExecutorPy::ConvertSymbolicShape(const py::tuple &args, AbstractBasePt
       }
     }
   }
-
   MS_LOG(DEBUG) << "before parallel symbol";
   parallel::PrintSymbolInfo(symbol_infos);
   symbol_infos = parallel::ParallelSymbolInfo(symbol_infos);
