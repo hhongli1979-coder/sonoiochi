@@ -51,23 +51,34 @@ Status TensorRedistribution::Init(const TensorLayout &from, const TensorLayout &
   return Status::SUCCESS;
 }
 
-CNodePtr UpdateShapeNodeInput(const CNodePtr &current_cnode, const CNodePtr &dst_cnode) {
-  auto is_virtual_dataset_next_func = [&dst_cnode](const CNodePtr &cnode) -> bool {
-    for (size_t j = 1; j < cnode->inputs().size(); ++j) {
-      if (cnode->input(j)->isa<CNode>() && cnode->input(j)->UniqueId() == dst_cnode->UniqueId()) {
-        return true;
-      }
-    }
+bool IsVirtualDatasetNextInput(const CNodePtr &cnode, const CNodePtr &dst_cnode, size_t depth = 0) {
+  if (depth >= MAX_RECURSIVE_DEPTH) {
     return false;
-  };
+  }
+  for (size_t j = 1; j < cnode->inputs().size(); ++j) {
+    auto cur_cnode = cnode->input(j)->cast<CNodePtr>();
+    if (cur_cnode == nullptr) {
+      continue;
+    }
+    if (cur_cnode->UniqueId() == dst_cnode->UniqueId()) {
+      return true;
+    }
+    if (IsVirtualDatasetNextInput(cur_cnode, dst_cnode, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
 
-  for (size_t i = 1; i < current_cnode->inputs().size(); ++i) {
-    auto prev_cnode = current_cnode->input(i)->cast<CNodePtr>();  // tupleGetItem
+CNodePtr UpdateShapeNodeInput(const CNodePtr &current_cnode, const CNodePtr &dst_cnode, size_t redistribution_index) {
+  for (size_t i = redistribution_index; i < current_cnode->inputs().size(); ++i) {
+    auto prev_cnode = current_cnode->input(i)->cast<CNodePtr>();
     if (prev_cnode == nullptr) {
       continue;
     }
-    bool found = is_virtual_dataset_next_func(prev_cnode);
+    bool found = IsVirtualDatasetNextInput(prev_cnode, dst_cnode);
     if (found) {
+      MS_LOG(DEBUG) << "Change to " << current_cnode->input(i)->fullname_with_scope() << std::endl;
       return prev_cnode;
     }
   }
@@ -192,7 +203,7 @@ void TensorRedistribution::UnifyAssembledMapping() {
 }
 
 void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cnode, const AnfNodePtr &pre_cnode,
-                                                         const FuncGraphPtr &func_graph) {
+                                                         const FuncGraphPtr &func_graph, int64_t redistribution_index) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_LOG(DEBUG) << "Start to create assembled dynamic shape mapping for " << pre_cnode->fullname_with_scope() << "->"
                 << cur_cnode->fullname_with_scope();
@@ -201,7 +212,7 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
   AnfNodePtr shape_root = pre_cnode;
   if (pre_cnode->isa<CNode>() && IsPrimitiveCNode(pre_cnode, std::make_shared<Primitive>(VIRTUAL_DATA_SET))) {
     // Find VirtualDataset successor.
-    auto shape_input = UpdateShapeNodeInput(cur_cnode, pre_cnode->cast<CNodePtr>());
+    auto shape_input = UpdateShapeNodeInput(cur_cnode, pre_cnode->cast<CNodePtr>(), redistribution_index);
     if (shape_input == nullptr) {
       MS_LOG(WARNING) << "Cannot find real input of shape node.";
     } else {
@@ -209,6 +220,8 @@ void TensorRedistribution::CreateAssembledDynamicMapping(const CNodePtr &cur_cno
     }
   }
 
+  MS_LOG(DEBUG) << "Start to create assembled dynamic shape mapping: " << pre_cnode->fullname_with_scope() << "->"
+                << cur_cnode->fullname_with_scope() << ", shape_root=" << shape_root->fullname_with_scope();
   ReplacementMemo from_layout_memo = this->layout_transfer_.FromLayoutDimsReplacementMemo();
   // 1. New shape and set pre_cnode to its inputs.
   auto shape_cnode = CreateShape(shape_root, func_graph, "assemble_dynamic_shape_op");
