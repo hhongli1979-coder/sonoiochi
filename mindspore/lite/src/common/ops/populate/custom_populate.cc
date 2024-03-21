@@ -139,7 +139,6 @@ OpParameter *PopulateCustomParameter(const void *prim) {
     MS_LOG(ERROR) << "the value is nullptr.";
     return nullptr;
   }
-  MS_CHECK_TRUE_RET(value->type() != nullptr, nullptr);
   std::string type = value->type()->c_str();
   if (type == "ShapeFusion") {
     return CreateParam(PrimType_Inner_ShapeFusion);
