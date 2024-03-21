@@ -131,10 +131,27 @@ bool HcclKernel::Init(const std::vector<KernelTensor *> &inputs, const std::vect
   }
   if (common::GetEnv(kSimulationLevel).empty() && !common::IsNeedProfileMemory()) {
     // pynative with ranktable also need hccl_comm
-    comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_);
-    if (common::UseHostCollective() && !hccl::HcclAdapter::GetInstance().UseHcclCM()) {
-      MS_EXCEPTION_IF_NULL(comm_);
-      primitive_->set_attr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)));
+    if (!common::GetEnv("ENABLE_LCCL").empty()) {
+      std::string lowlatency_comm_lib_name = "liblowlatency_collective.so";
+      auto loader = std::make_shared<CollectiveCommLibLoader>(lowlatency_comm_lib_name);
+      MS_EXCEPTION_IF_NULL(loader);
+      if (!loader->Initialize()) {
+        MS_LOG(EXCEPTION) << "Loading LCCL collective library failed.";
+        return false;
+      }
+      void *collective_comm_lib_handle = loader->collective_comm_lib_ptr();
+      MS_EXCEPTION_IF_NULL(collective_comm_lib_handle);
+
+      auto instance_func = DlsymFuncObj(communication_lib_instance, collective_comm_lib_handle);
+      collective_comm_lib_ = dynamic_cast<LowlatencyCollectiveCommLib *>(instance_func());
+      MS_EXCEPTION_IF_NULL(collective_comm_lib_);
+      lccl_comm_ = collective_comm_lib_->LcclCommunicator(group_);
+    } else {
+      comm_ = AscendCollectiveCommLib::GetInstance().HcclCommunicator(group_);
+      if (common::UseHostCollective() && !hccl::HcclAdapter::GetInstance().UseHcclCM()) {
+        MS_EXCEPTION_IF_NULL(comm_);
+        primitive_->set_attr(kAttrComm, MakeValue<int64_t>(reinterpret_cast<int64_t>(comm_)));
+      }
     }
   }
   CalLoopSize();

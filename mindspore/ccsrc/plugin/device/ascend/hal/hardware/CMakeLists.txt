@@ -7,6 +7,17 @@ set_property(SOURCE ${ASCEND_COLLECTIVE_SRCS} PROPERTY COMPILE_DEFINITIONS
 add_library(d_collective STATIC ${ASCEND_COLLECTIVE_SRCS})
 target_link_libraries(d_collective PRIVATE ${HCCL})
 
+include_directories(${ASCEND_PATH}/latest/lccl/include)
+link_directories(${ASCEND_PATH}/latest/lccl/lib)
+set(LOWLATENCY_COLLECTIVE_SRCS "lowlatency_collective_comm_lib.cc"
+        "lowlatency_communication_group.cc"
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/collective/collective_communication_lib.cc
+        ${CMAKE_SOURCE_DIR}/mindspore/ccsrc/runtime/collective/communication_group.cc)
+set_property(SOURCE ${LOWLATENCY_COLLECTIVE_SRCS} PROPERTY COMPILE_DEFINITIONS
+        SUBMODULE_ID=mindspore::SubModuleId::SM_DEVICE)
+add_library(lowlatency_collective SHARED ${LOWLATENCY_COLLECTIVE_SRCS})
+target_link_libraries(lowlatency_collective PRIVATE lcal)
+
 if(${CMAKE_SYSTEM_NAME} MATCHES "Darwin")
     set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-delete-abstract-non-virtual-dtor")
 endif()

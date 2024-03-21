@@ -28,9 +28,15 @@
 #include "hccl/hcom.h"
 #include "hccl/hccl_types.h"
 #include "utils/ms_utils.h"
+#include "plugin/device/ascend/hal/hardware/lowlatency_collective_comm_lib.h"
+#include "runtime/collective/collective_comm_lib_loader.h"
 
 namespace mindspore {
 namespace kernel {
+using LcclPtr = mindspore::device::ascend::LcclPtr;
+using CollectiveCommunicationLib = mindspore::device::CollectiveCommunicationLib;
+using LowlatencyCollectiveCommLib = mindspore::device::ascend::LowlatencyCollectiveCommLib;
+using CollectiveCommLibLoader = mindspore::device::CollectiveCommLibLoader;
 class HcclKernel : public KernelMod {
  public:
   // =========================================New interface==========================================================
@@ -65,10 +71,14 @@ class HcclKernel : public KernelMod {
   uint32_t dest_rank_;
   std::string group_;
   HcclComm comm_;
+  LcclPtr lccl_comm_;
   std::mutex hccl_mutex_;
   std::condition_variable cond_;
   ulong loop_size_{0};
   bool is_graph_mode_{false};
+
+  // The collective communication library.
+  LowlatencyCollectiveCommLib *collective_comm_lib_{nullptr};
 };
 
 extern int64_t op_tag;
