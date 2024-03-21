@@ -18,6 +18,7 @@
 #include "src/litert/kernel/cpu/base/custom_masked_fill.h"
 #include "src/common/tensor_util.h"
 #include "nnacl/op_base.h"
+#include "nnacl/base/broadcast_to.h"
 
 using mindspore::lite::KernelRegistrar;
 using mindspore::lite::RET_ERROR;
@@ -57,17 +58,35 @@ int CustomMaskedFillCPUKernel::Run() {
   CHECK_NULL_RETURN(value);
   CHECK_NULL_RETURN(output);
 
-  if (input->shape() != mask->shape()) {
-    MS_LOG(ERROR) << "Not support broadcast mask to input";
+  auto mask_data = reinterpret_cast<bool *>(mask->data());
+  auto in_shape = input->shape();
+  auto mask_shape = mask->shape();
+  if (in_shape.size() != mask_shape.size()) {
+    MS_LOG(ERROR) << "Mask's shape doesn't match input's.";
     return RET_ERROR;
   }
-
+  if (in_shape != mask_shape) {
+    BroadcastShapeInfo broadcast_shape_info;
+    for (size_t i = 0; i < in_shape.size(); ++i) {
+      broadcast_shape_info.input_shape_[i] = mask_shape[i];
+      broadcast_shape_info.output_shape_[i] = in_shape[i];
+    }
+    broadcast_shape_info.input_shape_size_ = static_cast<int>(mask_shape.size());
+    broadcast_shape_info.output_shape_size_ = static_cast<int>(in_shape.size());
+    MS_CHECK_TRUE_MSG(ms_context_ != nullptr && ms_context_->allocator != nullptr, lite::RET_NULL_PTR,
+                      "Exist var is nullptr.");
+    mask_data = static_cast<bool *>(ms_context_->allocator->Malloc(input->ElementsNum()));
+    if (mask_data == nullptr) {
+      MS_LOG(ERROR) << "MaskedFill: malloc for mask failed.";
+      return lite::RET_NULL_PTR;
+    }
+    BroadcastToSize8(mask->data(), &broadcast_shape_info, mask_data);
+  }
   auto value_data = reinterpret_cast<float *>(value->data());
   auto fill_value = value_data[0];
 
   auto data_num = input->ElementsNum();
   auto input_data = reinterpret_cast<float *>(input->data());
-  auto mask_data = reinterpret_cast<bool *>(mask->data());
   auto output_data = reinterpret_cast<float *>(output->data());
   for (int64_t i = 0; i < data_num; i++) {
     if (mask_data[i]) {
@@ -75,6 +94,9 @@ int CustomMaskedFillCPUKernel::Run() {
     } else {
       output_data[i] = input_data[i];
     }
+  }
+  if (in_shape != mask_shape) {
+    ms_context_->allocator->Free(mask_data);
   }
 
   return RET_OK;
