@@ -148,6 +148,10 @@ class Graph {
   }
 
   bool GuardValueNode(ValueNode *);
+  bool GuardType(ValueNode *);
+  bool GuardSequenceNodeLength(ValueNode *, Py_ssize_t);
+  bool GuardInlinedFunc(CallNode *call_node);
+
   TracePtr TraceValueNode(ValueNode *, int max_trace_depth = -1);
   int GetPruneBranchCount() const { return prune_branch_count_; }
   void SetPruneBranchCount(int count) { prune_branch_count_ = count; }
@@ -163,7 +167,6 @@ class Graph {
 
   std::string ToString(int depth = 0) const;
 
-  std::string DumpLoops() const;
   std::string DumpBreakInfo() const;
 
   void SetParent(Graph *parent) { parent_ = parent; }
@@ -187,6 +190,12 @@ class Graph {
   }
   void SetOldBreakBci(int bci) { old_break_bci_ = bci; }
   int GetOldBreakBci() { return old_break_bci_; }
+
+  // collect alive node, output bitmap
+  std::vector<ValueNode *> CollectAliveNode(int bci, std::vector<int> * = nullptr, BitMap * = nullptr) const;
+
+  // collect alive node, clear the bit if alive local is unbound
+  static std::vector<ValueNode *> CollectAliveNode(const FrameStates &, BitMap *, std::vector<int> * = nullptr);
 
  private:
   std::unique_ptr<CFG> cfg_;
