@@ -253,6 +253,7 @@ Transforms
     mindspore.dataset.audio.BandrejectBiquad
     mindspore.dataset.audio.BassBiquad
     mindspore.dataset.audio.Biquad
+    mindspore.dataset.text.to_str
     mindspore.dataset.audio.ComplexNorm
     mindspore.dataset.audio.ComputeDeltas
     mindspore.dataset.audio.Contrast

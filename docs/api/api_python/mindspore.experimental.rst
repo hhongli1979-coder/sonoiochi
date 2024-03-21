@@ -21,6 +21,7 @@ mindspore.experimental
     mindspore.experimental.optim.NAdam
     mindspore.experimental.optim.RAdam
     mindspore.experimental.optim.RMSprop
+    mindspore.experimental.optim.lr_scheduler.ExponentialLR
     mindspore.experimental.optim.Rprop
     mindspore.experimental.optim.SGD
 
