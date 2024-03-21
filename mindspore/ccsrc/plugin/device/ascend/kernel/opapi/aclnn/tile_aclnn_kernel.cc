@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,19 +14,8 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/kernel/opapi/aclnn/tile_aclnn_kernel.h"
-#include <algorithm>
-#include <cstdint>
-#include <vector>
-#include <map>
-#include <memory>
 #include <functional>
-#include "ir/tensor.h"
-#include "runtime/stream.h"
-#include "runtime/device/kernel_runtime.h"
-#include "transform/acl_ir/acl_helper.h"
-#include "transform/acl_ir/op_api_convert.h"
-#include "abstract/ops/primitive_infer_map.h"
-#include "utils/log_adapter.h"
+#include "transform/acl_ir/acl_convert.h"
 
 namespace mindspore {
 namespace kernel {
@@ -57,7 +46,7 @@ bool TileAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::ve
                         const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto dims = GetAdaptedMultiples(inputs[kIndex0], inputs[kIndex1]);
-  ParseGenExecutor(GEN_EXECUTOR(op_type_, inputs[kIndex0], dims, outputs[kIndex0]));
+  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], dims, outputs[kIndex0]));
   RunOp(stream_ptr, workspace);
   return true;
 }
