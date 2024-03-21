@@ -12,7 +12,7 @@ mindspore.dataset.Dataset.batch
     .. image:: batch_cn.png
 
     .. note::
-        执行 `repeat` 和 `batch` 操作的先后顺序，会影响批处理数据的数量及 `per_batch_map` 的结果。建议在 `batch` 操作完成后执行 `repeat` 操作。
+        执行 `repeat` 和 `batch` 操作的先后顺序，会影响批处理数据的数量及 `per_batch_map` 的结果。
 
     参数：
         - **batch_size** (Union[int, Callable]) - 指定每个批处理数据包含的数据条目。

@@ -56,7 +56,7 @@ class AutoBoost:
     Provide auto accelerating for network.
 
     Args:
-        level (str): Boost config level. Default: ``"O0"`` .
+        level (str): Boost config level.
         boost_config_dict (dict): User config hyperparameter dict, recommended config format:
 
             .. code-block::
@@ -245,7 +245,7 @@ class AutoBoost:
         Boost network train.
 
         Args:
-            network (Cell): The training network.
+            network (Cell): The training.
             optimizer (Cell): Optimizer for updating the weights.
         """
         if self.boost_config.get("dim_reduce"):

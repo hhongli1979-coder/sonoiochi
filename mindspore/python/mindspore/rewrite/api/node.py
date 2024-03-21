@@ -65,7 +65,7 @@ class Node:
             targets (List[Union[ScopedValue, str]]): Indicate output names. Used as targets of an assign statement in
                 source code.
             args (List[ScopedValue]): Indicate input names. Used as args of a call expression of an assign statement in
-                source code. Default: ``None`` , which indicates the `cell` has no args inputs.
+                source code. Default: ``None`` .
             kwargs (Dict[str, ScopedValue]): Type of key must be `str` and type of value must be `ScopedValue`.
                 Indicate keyword input names. Used as kwargs of a call expression of an assign statement in source
                 code. Default: ``None`` , which indicates the `cell` has no kwargs inputs.

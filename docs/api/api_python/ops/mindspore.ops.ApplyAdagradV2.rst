@@ -20,6 +20,9 @@ mindspore.ops.ApplyAdagradV2
     .. note::
         `ApplyAdagradV2` 与 `ApplyAdagrad` 不同点在于 `ApplyAdagradV2` 多一个较小的常量值 :math:`\epsilon` 。
 
+    .. note::
+        `ApplyAdagradV2` 与 `ApplyAdagrad` 不同点在于 `ApplyAdagradV2` 多一个较小的常量值 :math:`\epsilon` 。
+
     参数：
         - **epsilon** (float) - 添加到分母上的较小值，以确保数值的稳定性。
         - **update_slots** (bool) - 如果为 ``True`` ，则将更新 `accum` 。默认值： ``True`` 。

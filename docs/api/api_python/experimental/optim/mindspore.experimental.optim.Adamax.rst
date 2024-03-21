@@ -38,6 +38,7 @@ mindspore.experimental.optim.Adamax
         - **betas** (Tuple[float, float], 可选) - 梯度及其平方的运行平均值的系数。默认值：``(0.9, 0.999)``。
         - **eps** (float, 可选) - 加在分母上的值，以确保数值稳定。必须大于0。默认值：``1e-8``。
         - **weight_decay** (float, 可选) - 权重衰减（L2 penalty）。默认值：``0.``。
+        - **eps** (float, 可选) - 加在分母上的值，以确保数值稳定。必须大于0。默认值：``1e-8``。
 
     关键字参数：
         - **maximize** (bool, 可选) - 是否根据目标函数最大化网络参数。默认值：``False``。

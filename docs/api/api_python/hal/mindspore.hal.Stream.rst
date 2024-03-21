@@ -4,7 +4,6 @@ mindspore.hal.Stream
 .. py:class:: mindspore.hal.Stream(priority=0, **kwargs)
 
     基于设备流的封装器。
-    设备流是属于特定设备的线性执行序列，流之间相互独立。
 
     参数：
         - **priority** (int, 可选) - 流的优先级，较低的数字表示较高的优先级。默认情况下，流的优先级为 ``0``。

@@ -83,7 +83,7 @@ def minimize(func, x0, args=(), method=None, jac=None, hess=None, hessp=None, bo
           multi-dimensional Tensor, but support for both is planned.
 
         - `minimize` is not supported on Windows platform yet.
-        -  `LAGRANGE` method is only supported on "GPU".
+        - `LAGRANGE` method is only supported on "GPU".
 
     Args:
         func (Callable): the objective function to be minimized, :math:`fun(x, *args) -> float`,

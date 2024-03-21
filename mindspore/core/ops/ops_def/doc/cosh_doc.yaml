@@ -7,8 +7,7 @@ cosh:
             out_i = \cosh(input_i)
     
         Args:
-            input (Tensor): The input tensor of hyperbolic cosine function, its data type
-                must be float16, float32, float64, complex64 or complex128.
+            input (Tensor): The input tensor of hyperbolic cosine function.
     
         Returns:
             Tensor, has the same shape as `input`.

@@ -36,7 +36,7 @@ class Bijector(Cell):
     Args:
         is_constant_jacobian (bool): Whether the Bijector has constant derivative. Default: ``False`` .
         is_injective (bool): Whether the Bijector is a one-to-one mapping. Default: ``True`` .
-        name (str): The name of the Bijector. Default: ``None`` .
+        name (str): The name of the Bijector.
         dtype (mindspore.dtype): The type of the distributions that the Bijector can operate on. Default: ``None`` .
         param (dict): The parameters used to initialize the Bijector. Default: ``None`` .
 
@@ -48,8 +48,6 @@ class Bijector(Cell):
         Specifically, the parameter type will follow the dtype of the input value, i.e. parameters of the bijector
         will be casted into the same type as input value when `dtype` is None.
         When `dtype` is specified, it is forcing the parameters and input value to be the same dtype as `dtype`.
-        When the type of parameters or the type of the input value is not the same as `dtype`, a TypeError will be
-        raised. Only subtype of mindspore.float_type can be used to specify bijector's `dtype`.
 
     Supported Platforms:
         ``Ascend`` ``GPU``

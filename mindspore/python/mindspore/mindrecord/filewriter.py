@@ -49,7 +49,6 @@ class FileWriter:
     Args:
         file_name (str): File name of MindRecord file.
         shard_num (int, optional): The Number of MindRecord files.
-            It should be between [1, 1000]. Default: ``1`` .
         overwrite (bool, optional): Whether to overwrite if the file already exists. Default: ``False`` .
 
     Raises:

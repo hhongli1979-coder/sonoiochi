@@ -18,7 +18,6 @@ mindspore.train.ConvertModelUtils
             - **metrics** (Union[dict, set]) - 在训练期间由模型评估的词典或一组度量。例如：{'accuracy', 'recall'}。默认值： ``None`` 。
             - **amp_level** (str) - 混合精度训练的级别。支持["O0", "O2", "O3", "auto"]。默认值： ``"O0"`` 。
 
-              - **O0** - 不改变。
               - **O2** - 将网络转换为float16，使用动态loss scale保持BN在float32中运行。
               - **O3** - 将网络强制转换为float16，并使用附加属性 `keep_batchnorm_fp32=False` 。
               - **auto** - 在不同设备中，将级别设置为建议级别。GPU上建议使用O2，Ascend上建议使用O3。建议级别基于专家经验，不能总是一概而论。对于特殊网络，用户需要指定对应的混合精度训练级别。

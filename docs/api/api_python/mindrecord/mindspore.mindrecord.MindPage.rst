@@ -16,9 +16,6 @@
 
         返回用于数据分组的候选category字段。
 
-        .. note::
-            请参考 :class:`mindspore.mindrecord.MindPage` 类的样例代码。
-
         返回：
             list[str]，候选category 字段。
 
