@@ -642,7 +642,7 @@ bool GraphKernelSplitter::Run(const FuncGraphPtr &func_graph) {
   bool changed = false;
   for (auto iter = todos.crbegin(); iter != todos.crend(); ++iter) {
     auto node = (*iter)->cast<CNodePtr>();
-    if (node != nullptr && AnfUtils::IsGraphKernel(node)) {
+    if (node != nullptr && AnfUtils::IsGraphKernel(node) && !GkUtils::IsAkgCceLibNode(node)) {
       changed = TrySplit(node) || changed;
     }
   }
