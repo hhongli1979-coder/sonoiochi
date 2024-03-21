@@ -38,6 +38,7 @@ bool InferCheckerAll(const std::vector<Tensor *> &inputs, const std::vector<Tens
   if (outputs.empty()) {
     return false;
   }
+
   auto out = outputs.front();
   if (out == nullptr) {
     return false;
