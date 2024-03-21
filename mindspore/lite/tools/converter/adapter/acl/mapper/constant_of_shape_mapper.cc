@@ -57,6 +57,18 @@ STATUS ConstantOfShapeMapper::Mapper(const CNodePtr &cnode) {
         value_param = opt::BuildIntVecParameterNode(func_graph, dst_values, cnode->fullname_with_scope() + "_values");
       }
     } break;
+    case kNumberTypeFloat16: {
+      if (values.size() == 1) {
+        value_param =
+          opt::BuildFloat16ValueParameterNode(func_graph, values[0], cnode->fullname_with_scope() + "_value", true);
+      } else {
+        std::vector<float16> dst_values;
+        std::transform(values.begin(), values.end(), std::back_inserter(dst_values),
+                       [](float ele) { return float16(ele); });
+        value_param =
+          opt::BuildFloat16VecParameterNode(func_graph, dst_values, cnode->fullname_with_scope() + "_values");
+      }
+    } break;
     default:
       MS_LOG(ERROR) << "Unsupported data type: " << data_type;
       return RET_ERROR;
