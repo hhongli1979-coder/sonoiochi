@@ -45,10 +45,12 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
   if (step_count == 1 && is_dataset_sink == 1) {
     step_count_num = 0;
   }
+  MS_LOG(WARNING) << "step_count_num is" << step_count_num;
   if (!graphs.empty()) {
     auto graph = graphs[0];
     is_dataset_sink = graph->IsDatasetGraph();
   }
+  MS_LOG(WARNING) << "is_dataset_sink is" << is_dataset_sink;
   if (DumpJsonParser::GetInstance().async_dump_enabled() &&
       ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) ||
        (env_enable_str == dump_enable_str && !is_kbyk))) {
