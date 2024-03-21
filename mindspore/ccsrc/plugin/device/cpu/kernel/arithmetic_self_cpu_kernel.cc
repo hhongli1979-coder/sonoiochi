@@ -818,6 +818,8 @@ void ArithmeticSelfCpuKernelFuncBool<T, S>::LaunchKernel(const std::vector<Kerne
     return LogicalNot<T, S>(this, input, output, lens);
   } else if (this->kernel_name_ == kReLU) {
     return ReluBool<T, S>(this, input, output, lens);
+  } else if (this->kernel_name_ == kSqrt) {
+    return Sqrt<T, S>(this, input, output, lens);
   } else {
     MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', it does not support " << this->kernel_name_ << " with bool as input.";
   }
