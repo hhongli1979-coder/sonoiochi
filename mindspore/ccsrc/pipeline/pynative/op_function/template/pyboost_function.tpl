@@ -22,7 +22,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
           // Create op
           auto op = CREATE_PYBOOST_OP(${op_name}, op_run_info->base_op_run_info.device_target);
           if (op_run_info->requires_grad) {
-            op->set_grad_func([op_run_info]() { PyNativeAlgo::PyBoost::DoGrad(op_run_info); });
+            op->set_need_grad(true);
           }
           op->set_stream_id(op_run_info->base_op_run_info.stream_id);
 
@@ -40,7 +40,7 @@ py::object ${func_name}_Base(const PrimitivePtr &prim, const py::list &args) {
 
           // Do auto grad
           if (op_run_info->requires_grad) {
-            op->DoGrad();
+            PyNativeAlgo::PyBoost::DoGrad(op_run_info);
           }
 
           MS_LOG(DEBUG) << "Run frontend task ${func_name} end";

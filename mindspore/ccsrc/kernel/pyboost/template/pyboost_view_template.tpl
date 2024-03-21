@@ -19,7 +19,7 @@
     );
 
     // Need input abstract to generate grad op.
-    if (grad_func_ != nullptr) {
+    if (need_grad_) {
       GenerateAbstract(${call_args});
     }
     output_abs_ = output(0)->ToAbstract();

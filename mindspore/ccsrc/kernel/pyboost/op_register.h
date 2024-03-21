@@ -64,7 +64,7 @@ class OpRegister {
 #define MS_REG_PYBOOST_OP(DEVICE, clazz)                                                                      \
   static_assert(std::is_base_of<OpRunner, clazz>::value, " must be base of OpRunner");                        \
   static const OpRegister<clazz> g_##clazz##DEVICE##_##_PyBoost_reg(#DEVICE, []() {                           \
-    return std::make_shared<clazz##DEVICE>(prim::kPrim##clazz, runtime::OpRunner::GetDeviceContext(#DEVICE)); \
+    return std::make_shared<clazz##DEVICE>(runtime::OpRunner::GetDeviceContext(#DEVICE), prim::kPrim##clazz); \
   });
 
 #define CREATE_PYBOOST_OP(NAME, DEVICE) \
