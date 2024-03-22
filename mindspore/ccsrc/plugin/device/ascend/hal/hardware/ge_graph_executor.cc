@@ -1296,18 +1296,34 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(
   for (auto &kv : iter->second.need_update_input) {
     auto input_node = kv.first.lock();
     MS_EXCEPTION_IF_NULL(input_node);
+    DeviceAddress *device_address = nullptr;
     auto iter = inputs.find(input_node);
     if (iter == inputs.end()) {
-      MS_LOG(EXCEPTION) << "Cannot find node in map, input node " << input_node->fullname_with_scope();
-    }
-    auto device_address = iter->second;
-    if (device_address == nullptr) {
-      MS_LOG(EXCEPTION) << "For input node " << input_node->fullname_with_scope() << ", the device_address is null";
+      MS_LOG(WARNING) << "Cannot find node in map, input node " << input_node->fullname_with_scope();
+      device_address = (AnfAlgo::GetMutableOutputAddr(input_node, 0, false)).get();
+    } else {
+      device_address = iter->second;
     }
 
+    MS_EXCEPTION_IF_NULL(device_address);
+
     if (device_address->GetMutablePtr() == nullptr) {
-      MS_LOG(EXCEPTION) << "For input node " << input_node->fullname_with_scope()
-                        << ", the device_address ptr is null, device_address: " << device_address;
+      MS_LOG(INFO) << "For input node " << input_node->fullname_with_scope()
+                   << ", the device_address ptr is null, device_address: " << device_address;
+      // alloc static memory for unused inputs
+      // error in ge when set nullptr into ge tensor
+      std::vector<size_t> shape = Convert2SizeT(common::AnfAlgo::GetOutputInferShape(input_node, 0));
+      size_t type_size = GetTypeByte(TypeIdToType(common::AnfAlgo::GetOutputInferDataType(input_node, 0)));
+      size_t memory_size = std::accumulate(shape.begin(), shape.end(), type_size, std::multiplies<size_t>{});
+      MS_EXCEPTION_IF_NULL(ResManager());
+      auto memory = ResManager()->AllocateMemory(memory_size);
+      device_address->set_ptr(memory);
+      device_address->SetSize(memory_size);
+      if (common::IsNeedProfileMemory()) {
+        MS_LOG(WARNING) << "Need Profile Memory, alloc type: UnusedInput, size:" << memory_size
+                        << ", graph: " << kernel_graph->ToString() << ", node: " << input_node->fullname_with_scope()
+                        << ", device address addr: " << memory;
+      }
     }
 
     if (kv.second >= ge_inputs.size()) {
@@ -1351,21 +1367,24 @@ std::vector<GeTensor> GeGraphExecutor::GenerateOutputGeTensor(
     auto index = output.second;
     MS_EXCEPTION_IF_NULL(output_node);
 
+    DeviceAddress *output_device_addr = nullptr;
     auto iter = outputs.find({output_node, index});
     if (iter == outputs.end()) {
-      MS_LOG(EXCEPTION) << "Cannot find node in map, output node " << output_node->fullname_with_scope()
-                        << ", index: " << index;
+      MS_LOG(WARNING) << "Cannot find node in map, output node " << output_node->fullname_with_scope()
+                      << ", index: " << index;
+      output_device_addr = (AnfAlgo::GetMutableOutputAddr(output_node, index, false)).get();
+    } else {
+      output_device_addr = iter->second;
     }
+    MS_EXCEPTION_IF_NULL(output_device_addr);
 
-    auto output_device_addr = iter->second;
-    if (output_device_addr == nullptr) {
-      MS_LOG(EXCEPTION) << "For output node " << output_node->fullname_with_scope() << ", index: " << index
-                        << ", the device_address is null";
-    }
-
+    MS_LOG(INFO) << "Output addr " << output_device_addr->GetMutablePtr();
     if (output_device_addr->GetMutablePtr() == nullptr) {
-      MS_LOG(EXCEPTION) << "For output node " << output_node->fullname_with_scope() << ", index: " << index
-                        << ", the device_address ptr is null, device_address: " << output_device_addr;
+      MS_LOG(EXCEPTION) << "Output " << output_node->fullname_with_scope() << ", index: " << index
+                        << " address is nullptr, kernel graph: " << kernel_graph->ToString()
+                        << ", addr memory size: " << output_device_addr->GetSize()
+                        << "\n Maybe memory is not enough, memory statistics:"
+                        << AscendMemAdapter::GetInstance().DevMemStatistics();
     }
 
     MS_LOG(INFO) << "[ZeroCopy] For Graph " << kernel_graph->ToString() << ", update output "
