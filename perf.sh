@@ -5,6 +5,10 @@ export DEVICE_ID=0
 
 export GLOG_v=3
 
+export CONTEXT_MODE=PYNATIVE_MODE
+export CONTEXT_DEVICE_TARGET=Ascend
+export GRAPH_OP_RUN=1
+
 export PYTEST_ARGS="-q --disable-warnings"
 
 cp read_csv.py /home/opsdev/zouwenxiang/test/MindSporeTest_add
