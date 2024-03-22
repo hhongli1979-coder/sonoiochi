@@ -29,6 +29,7 @@
 #include "mindspore/core/ops/conv_pool_ops.h"
 #include "mindspore/core/ops/math_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/anf_utils.h"
 #include "utils/ms_context.h"
@@ -350,6 +351,8 @@ inner::LiteGraphPtr GkUtils::AnfGraph2LiteGraph(const FuncGraphPtr &func_graph,
       constexpr size_t idx = 2;
       inner::NodePtr input_node;
       if (IsPrimitiveCNode(cnode, prim::kPrimTupleGetItem) && i == idx) {
+        input_node = std::make_shared<inner::ConstScalarNode>(input_value);
+      } else if (IsPrimitiveCNode(cnode, prim::kPrimCast) && i == idx) {
         input_node = std::make_shared<inner::ConstScalarNode>(input_value);
       } else {
         auto tensor = InputValue2Tensor(input_value);

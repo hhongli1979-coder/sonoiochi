@@ -77,6 +77,9 @@ std::vector<int64_t> GetReduceAxis(const AnfNodePtr &node);
 CNodePtr CreateCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph, const DataInfo &out_info,
                      bool use_fake_abstract = false);
 void SetNodeAttrSafely(const std::string &key, const ValuePtr &value, const AnfNodePtr &node);
+void SetNodeKernelInfo(const AnfNodePtr &node, const DataInfo &info);
+ValueNodePtr CreateTypeNode(const TypeId type_id);
+
 template <typename T>
 ValueNodePtr CreateScalarTensorValueNode(const DataInfo &info, T value, size_t data_length) {
   // Create tensor value.
@@ -98,14 +101,15 @@ ValueNodePtr CreateScalarTensorValueNode(const DataInfo &info, T value, size_t d
   // Create value node.
   ValueNodePtr new_value_node = std::make_shared<ValueNode>(tensor);
   new_value_node->set_abstract(tensor->ToAbstract());
-  auto kernel_info = std::make_shared<device::KernelInfo>();
-  new_value_node->set_kernel_info(kernel_info);
-  auto kernel_build_info_builder = std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>();
-  kernel_build_info_builder->SetOutputsFormat(std::vector<std::string>{info.format});
-  std::vector<TypeId> types = {info.type->type_id()};
-  kernel_build_info_builder->SetOutputsDeviceType(types);
-  AnfAlgo::SetSelectKernelBuildInfo(kernel_build_info_builder->Build(), new_value_node.get());
+  SetNodeKernelInfo(new_value_node, info);
+  return new_value_node;
+}
 
+template <typename T>
+ValueNodePtr CreateValueNode(const DataInfo &info, T value, size_t data_length) {
+  ValueNodePtr new_value_node = NewValueNode(value);
+  new_value_node->set_abstract(new_value_node->value()->ToAbstract());
+  SetNodeKernelInfo(new_value_node, info);
   return new_value_node;
 }
 

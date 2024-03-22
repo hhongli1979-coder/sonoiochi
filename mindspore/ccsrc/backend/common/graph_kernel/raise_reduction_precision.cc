@@ -38,9 +38,8 @@ AnfNodePtr RaiseReductionPrecision::CreateCast(const AnfNodePtr &input, const Ty
                                                const std::string &format) const {
   auto func_graph = input->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  AnfNodePtrList inputs = {NewValueNode(prim::kPrimCast), input};
+  AnfNodePtrList inputs = {NewValueNode(prim::kPrimCast), input, CreateTypeNode(dst_type->type_id())};
   auto cnode = CreateCNode(inputs, func_graph, {format, GetShape(input), dst_type});
-  SetNodeAttrSafely(kAttrDstType, dst_type, cnode);
   common::AnfAlgo::SetNodeAttr(kIsBackendCast, MakeValue(true), cnode);
   return cnode;
 }
