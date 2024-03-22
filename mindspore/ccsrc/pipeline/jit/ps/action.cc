@@ -386,8 +386,8 @@ FuncGraphPtr Renormalize(const ResourcePtr &resource, const FuncGraphPtr &func_g
   MsProfile::StatTime("renormalize.specialize", t3 - t2);
 #endif
 
+  abstract::AnalysisResultCacheMgr::GetInstance().Clear();  // Release the nodes.
   MS_LOG(DEBUG) << "Renormalize end";
-
   return res;
 }
 
@@ -888,6 +888,7 @@ bool AbstractSpecializeAction(const ResourcePtr &resource) {
   }
 
   UpdateFuncGraphParameter(new_fg, resource->arguments());
+  abstract::AnalysisResultCacheMgr::GetInstance().Clear();  // Release the nodes.
   MS_LOG(DEBUG) << "End graph: " << new_fg->ToString() << ", return: " << new_fg->get_return()->DebugString(true);
   return true;
 }
