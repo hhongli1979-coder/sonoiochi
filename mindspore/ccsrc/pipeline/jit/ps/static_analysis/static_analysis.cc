@@ -444,7 +444,7 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
     ResetStackFrameDepth();
     // Create a new root dummy context for the new analysis session.
     AnalysisContextPtr dummy_context = AnalysisContext::NewDummyContext();
-    MS_LOG(DEBUG) << func_graph->ToString() << ": Run begin.";
+    MS_LOG(ERROR) << func_graph->ToString() << ": Run begin.";
     AnalysisContextPtr root_context = Run(func_graph, dummy_context, args_conf_list);
     AnalysisSchedule::GetInstance().Wait();
     MS_EXCEPTION_IF_NULL(root_context);
@@ -462,10 +462,10 @@ AnalysisResult AnalysisEngine::Run(const FuncGraphPtr &func_graph, const Abstrac
     AnalysisSchedule::GetInstance().HandleException(ex);
   }
   AnalysisSchedule::GetInstance().Wait();
-  MS_LOG(DEBUG) << func_graph->ToString() << ": Run end.";
+  MS_LOG(ERROR) << func_graph->ToString() << ": Run end.";
   // Set the sequence nodes' elements use flags all true.
   SetSequenceElementsUseFlagsRecursively(result.eval_result->abstract(), true);
-  MS_LOG(DEBUG) << func_graph->ToString() << ":SetSequenceElementsUseFlagsRecursively Run end.";
+  MS_LOG(ERROR) << func_graph->ToString() << ":SetSequenceElementsUseFlagsRecursively Run end.";
   return result;
 }
 

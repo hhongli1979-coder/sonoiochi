@@ -701,12 +701,13 @@ bool OptPassGroup(const ResourcePtr &resource, const std::string &name) {
   }
 
   FuncGraphPtr func_graph = resource->func_graph();
-  MS_LOG(DEBUG) << "Start " << name << " func graph:" << func_graph->ToString() << ", "
+  MS_LOG(ERROR) << "Start " << name << " func graph:" << func_graph->ToString() << ", "
                 << func_graph->get_return()->DebugString(true);
   InitOpt(resource);
   if (g_pass_opts.find(name) != g_pass_opts.end()) {
     resource->set_func_graph(g_pass_opts[name]->step(func_graph));
   }
+  MS_LOG(ERROR) << "End " << name << " func graph:" << func_graph->ToString();
   // Note: StepParallel may modify the AbstractValue of the parameters of func_graph, but they are not updated to
   // resource->args_abs_ yet. So if any later pass or action want to use that variable, it should be set here.
   return true;
