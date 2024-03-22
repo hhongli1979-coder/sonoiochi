@@ -1,0 +1,24 @@
+#operator dense
+dense:
+  args:
+    x:
+      dtype: tensor
+    w:
+      dtype: tensor
+    b:
+      dtype: tensor
+      default: None
+  args_signature:
+    dtype_group: (x, w, b)
+  returns:
+    output:
+      dtype: tensor
+  dispatch:
+    enable: True
+    Ascend: DenseAscend
+    GPU: DenseGPU
+    CPU: DenseCPU
+
+
+
+

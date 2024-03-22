@@ -154,14 +154,11 @@ REG_FALLBACK_BUILDER("Dense").SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   NodePtrList reshape_shapes;
-  auto has_bias = ib->GetAttr<bool>("has_bias");
   auto x_shape = x->shape();
   auto w_shape = w->shape();
   bool is_empty_tensor = x_shape.size() == 1 && w_shape.size() == 1 && x_shape[0] == 0 && w_shape[0] == 0;
   if (is_empty_tensor) {
-    if (has_bias) {
-      return {ib->GetInput(kIndex2)};
-    }
+    return {ib->GetInput(kIndex2)};
     return {ib->Tensor(0, x->dtype())};
   }
   bool is_dynamic_rank = IsDynamicRank(x_shape) || IsDynamicRank(w_shape);
@@ -173,10 +170,8 @@ REG_FALLBACK_BUILDER("Dense").SetBody(BODYFUNC(ib) {
   }
   auto ret = ib->MatMul(x, w, false, true);
   ret = ib->Cast(ret, x->dtype());
-  if (has_bias) {
-    auto b = ib->GetInput(kIndex2);
-    ret = ib->Add(ret, b);
-  }
+  auto b = ib->GetInput(kIndex2);
+  ret = ib->Add(ret, b);
   if (need_reshape) {
     ret = ib->Reshape(ret, reshape_shapes[kIndex2]);
   }
