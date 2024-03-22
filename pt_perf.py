@@ -19,11 +19,11 @@ op = torch.add
 
 if op_name == "add" or op_name == "sub":
     args = [
-               torch.tensor(np.random.randn(100, 100, 100), torch.float32).npu()
+               torch.tensor(np.random.randn(100, 100, 100), dtype=torch.float32).npu()
            ] * 2
 elif op_name == "gelu":
     args = [
-        torch.tensor(np.random.randn(100, 100, 100), torch.float32).npu()
+        torch.tensor(np.random.randn(100, 100, 100), dtype=torch.float32).npu()
     ]
 
 for _ in range(10):
