@@ -8,15 +8,24 @@ export MS_ENABLE_RUNTIME_PROFILER=1
 
 python -c "import mindspore; print(mindspore.__file__)"
 
-function test_timeline()
+function test_mindspore()
 {
-    echo "start to test $1"
+    echo "mindspore start to test $1"
     rm -rf $1
-    taskset -c 0-23 python timeline.py $1
+    taskset -c 0-23 python ms_perf.py $1
     ls -l $1/RuntimeProfilerJson*.json
 }
 
-test_timeline add
-test_timeline sub
-test_timeline gelu
+function test_torch()
+{
+    echo "torch start to test $1"
+    python pt_perf.py $1
+}
+
+test_mindspore add
+test_mindspore sub
+test_mindspore gelu
+test_torch add
+test_torch sub
+test_torch gelu
 
