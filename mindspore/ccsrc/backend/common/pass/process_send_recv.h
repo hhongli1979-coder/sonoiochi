@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,16 +13,20 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#ifndef MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_PROCESS_SEND_RECV_FOR_GE_H_
-#define MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_PROCESS_SEND_RECV_FOR_GE_H_
-
-#include "ir/func_graph.h"
+#ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_PROCESS_SEND_RECV_H_
+#define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_PROCESS_SEND_RECV_H_
+#include <string>
+#include "include/backend/optimizer/pass.h"
 
 namespace mindspore {
-/* namespace to support opt */
 namespace opt {
-void ProcessSendRecvForGE(const FuncGraphPtr &graph);
+class ProcessSendRecv : public Pass {
+ public:
+  explicit ProcessSendRecv(const std::string &name = "process_send_recv") : Pass(name) {}
+  ~ProcessSendRecv() override = default;
+  bool Run(const FuncGraphPtr &graph) override;
+};
 }  // namespace opt
 }  // namespace mindspore
-#endif  // MINDSPORE_CCSRC_FRONTEND_OPTIMIZER_PROCESS_SEND_RECV_FOR_GE_H_
+
+#endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_PASS_PROCESS_SEND_RECV_H_
