@@ -22,4 +22,6 @@ pytest $PYTEST_ARGS operations_1/test_f_add_perf.py::$TESTCASE
 
 OP_SUMMARY=`ls -l operations/${TESTCASE}*/profiler/PROF_*/device_$DEVICE_ID/summary/op_summary*.csv | awk '{print $9}'`
 
+tail -n 1 operations/performance_data_Ascend.csv
+
 python read_csv.py $OP_SUMMARY
