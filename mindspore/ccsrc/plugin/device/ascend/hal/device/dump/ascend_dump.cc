@@ -456,8 +456,8 @@ void AscendAsyncDump::DumpOpDebugToFile(const std::string &dump_path, const debu
  * 4) Dump to disk based on configuration.
  */
 int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
-  MS_LOG(DEBUG) << "ADX DumpDataCallBack is called";
-  MS_LOG(DEBUG) << "The dump_chunk size is: " << size;
+  MS_LOG(WARNING) << "ADX DumpDataCallBack is called";
+  MS_LOG(WARNING) << "The dump_chunk size is: " << size;
   MS_EXCEPTION_IF_NULL(dump_chunk);
   string file_name = dump_chunk->fileName;
   uint32_t isLastChunk = dump_chunk->isLastChunk;
@@ -474,6 +474,7 @@ int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
   }
 
   if (isLastChunk == 1) {
+    MS_LOG(WARNING) << "isLastChunk ";
     auto context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(context);
     std::string backend = context->backend_policy();
@@ -493,6 +494,7 @@ int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
       // save overflow data
       AscendAsyncDump::DumpOpDebugToFile(file_name, dump_data, data_buf.data());
     } else if (backend == "ge") {
+      MS_LOG(WARNING) << "DumpTensorToFileDumpTensorToFile ";
       AscendAsyncDump::DumpTensorToFile(file_name, dump_data, data_buf.data());
     } else {
       // save tensor data
