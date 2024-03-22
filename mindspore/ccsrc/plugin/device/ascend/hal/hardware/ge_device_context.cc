@@ -407,8 +407,8 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
                  << ", dump step is " << dump_parser.iteration_string() << ".";
   }
   MS_LOG(WARNING) << "The new enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
-                << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
-                << ", dump step is " << dump_parser.iteration_string() << ".";
+                  << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
+                  << ", dump step is " << dump_parser.iteration_string() << ".";
 }
 
 void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_context,
