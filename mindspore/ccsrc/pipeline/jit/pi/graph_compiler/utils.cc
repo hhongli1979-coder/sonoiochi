@@ -103,7 +103,25 @@ bool GraphUtils::IsTensor(const py::object &obj) {
          py::isinstance<mindspore::tensor::COOTensor>(obj) || py::isinstance<mindspore::tensor::RowTensor>(obj);
 }
 
+void UnsetValueAbstractCache(const ValuePtr &value) {
+  if (value->isa<tensor::Tensor>()) {
+    auto tensor = value->cast<tensor::TensorPtr>();
+    tensor->set_abstract(std::weak_ptr<abstract::AbstractBase>());
+  } else if (value->isa<ValueSequence>()) {
+    const auto seq = value->cast<ValueSequencePtr>();
+    for (const auto &element : seq->value()) {
+      UnsetValueAbstractCache(element);
+    }
+  } else if (value->isa<ValueDictionary>()) {
+    const auto value_dict = value->cast<ValueDictionaryPtr>();
+    for (const auto &val : value_dict->value()) {
+      UnsetValueAbstractCache(val.second);
+    }
+  }
+}
+
 AbstractBasePtr GraphUtils::ArgsToAbstract(const py::object &arg, const ValuePtr &value, bool enable_tuple_broaden) {
+  UnsetValueAbstractCache(value);
   auto ret = abstract::ToAbstract(value, nullptr, nullptr);
   if (EnableArgBroaden(arg, value, enable_tuple_broaden)) {
     ret = AbstractBroaden(ret);
