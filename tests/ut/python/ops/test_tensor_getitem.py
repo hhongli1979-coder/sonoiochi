@@ -20,6 +20,7 @@ from mindspore import Tensor
 from mindspore import context
 from mindspore import dtype as mstype
 from mindspore.nn import Cell
+from mindspore.ops.composite import GradOperation
 from ....mindspore_test_framework.mindspore_test import mindspore_test
 from ....mindspore_test_framework.pipeline.forward.compile_forward \
     import pipeline_for_compile_forward_ge_graph_for_case_by_case_config, \
@@ -54,6 +55,23 @@ def test_tensor_fancy_index_integer_list():
     input_np = np.arange(60).reshape(3, 4, 5)
     input_me = Tensor(input_np, dtype=mstype.float32)
     net(input_me)
+
+def test_tensor_fancy_index_integer_list_negative():
+    """
+    Feature: Test fancy index
+    Description: Test fancy index with negative index
+    Expectation: Success
+    """
+    context.set_context(mode=context.GRAPH_MODE)
+    index = [-3, 0, 2, -1, -1]
+    net = NetWorkFancyIndex(index)
+    input_np = np.array([1, 2, 3])
+    input_me = Tensor(input_np, dtype=mstype.float32)
+    out_ms = net(input_me)
+    assert np.allclose(out_ms.asnumpy(), [1, 1, 3, 3, 3])
+    out_grad = Tensor([1, 2, 3, 4, 5], dtype=mstype.float32)
+    grad_ms = GradOperation(sens_param=True)(net)(input_me, out_grad)
+    assert np.allclose(grad_ms.asnumpy(), [3, 0, 12])
 
 
 def test_tensor_fancy_index_boolean_list():
