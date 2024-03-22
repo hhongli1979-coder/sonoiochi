@@ -15,7 +15,7 @@ ops_dict = {
     "gelu": torch.nn.functional.gelu,
 }
 
-op = torch.add
+op = ops_dict[op_name]
 
 if op_name == "add" or op_name == "sub":
     args = [
