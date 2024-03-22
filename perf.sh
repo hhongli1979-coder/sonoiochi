@@ -18,6 +18,7 @@ cd /home/opsdev/zouwenxiang/test/MindSporeTest_add
 export TESTCASE="test_e2e_f_add_float32_7d_77x10x10x2x10x10x12_random"
 
 rm -rf operations/test_kernel_f*
+rm -rf operations/test_e2e_f*
 
 pytest $PYTEST_ARGS operations_1/test_f_add_perf.py::$TESTCASE
 
