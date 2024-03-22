@@ -49,4 +49,5 @@ end = time.time()
 _framework_profiler_step_end()
 
 print("Op: ", op_name)
-print("Cost: ", end - start)
+print("MINDSPORE Cost: ", end - start)
+
