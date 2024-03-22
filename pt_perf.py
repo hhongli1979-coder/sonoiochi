@@ -3,8 +3,9 @@ import time
 
 import numpy as np
 import torch
+import torch_npu
 
-input = torch.Tensor(np.ones([10, 10], np.float32)).npu()
+print(torch_npu.__file__)
 
 op_name = sys.argv[1]
 
