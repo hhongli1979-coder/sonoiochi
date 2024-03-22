@@ -14,7 +14,8 @@ export PYTEST_ARGS="-q --disable-warnings"
 cp read_csv.py /home/opsdev/zouwenxiang/test/MindSporeTest_add
 cd /home/opsdev/zouwenxiang/test/MindSporeTest_add
 
-export TESTCASE="test_kernel_f_add_float32_6d_787x11x2x10x10x11_random"
+# export TESTCASE="test_kernel_f_add_float32_6d_787x11x2x10x10x11_random"
+export TESTCASE="test_e2e_f_add_float32_7d_77x10x10x2x10x10x12_random"
 
 rm -rf operations/test_kernel_f*
 
