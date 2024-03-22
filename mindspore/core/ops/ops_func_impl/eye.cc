@@ -54,7 +54,6 @@ int32_t EyeFuncImpl::CheckValidation(const PrimitivePtr &primitive,
   auto n_ptr = GetScalarValue<int64_t>(input_args[kInputIndex0]->GetValue());
   auto m_ptr = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
   auto dtype_ptr = GetScalarValue<int64_t>(input_args[kInputIndex2]->GetValue());
-
   if (!n_ptr.has_value() || !m_ptr.has_value() || !dtype_ptr.has_value()) {
     return OP_CHECK_RETRY;
   }
