@@ -1,0 +1,21 @@
+clear
+
+npu-smi info
+export DEVICE_ID=0
+
+export GLOG_v=3
+
+export PYTEST_ARGS="-q --disable-warnings"
+
+cp read_csv.py /home/opsdev/zouwenxiang/test/MindSporeTest_add
+cd /home/opsdev/zouwenxiang/test/MindSporeTest_add
+
+export TESTCASE="test_kernel_f_add_float32_6d_787x11x2x10x10x11_random"
+
+rm -rf operations/test_kernel_f*
+
+pytest $PYTEST_ARGS operations_1/test_f_add_perf.py::$TESTCASE
+
+OP_SUMMARY=`ls -l operations/${TESTCASE}*/profiler/PROF_*/device_$DEVICE_ID/summary/op_summary*.csv | awk '{print $9}'`
+
+python read_csv.py $OP_SUMMARY
