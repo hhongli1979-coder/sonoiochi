@@ -12,9 +12,8 @@ function test_timeline()
 {
     echo "start to test $1"
     rm -rf $1
-    python timeline.py $1
+    taskset -c 0-23 python timeline.py $1
     ls -l $1/RuntimeProfilerJson*.json
-
 }
 
 test_timeline add
