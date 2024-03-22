@@ -5,6 +5,8 @@ export DEVICE_ID=2
 export GLOG_v=3
 
 export MS_ENABLE_RUNTIME_PROFILER=1
+unset ASCEND_GLOBAL_LOG_LEVEL
+unset ASCEND_SLOG_PRINT_TO_STDOUT
 
 python -c "import mindspore; print(mindspore.__file__)"
 
