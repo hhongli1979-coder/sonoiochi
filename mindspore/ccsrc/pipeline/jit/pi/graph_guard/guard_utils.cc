@@ -354,7 +354,7 @@ class ListData : public ItemData {
       (*info) << v->Info();
     }
   }
-  bool CompareList(const ListData &list) {
+  bool CompareList(const ListData &list) const {
     if (!inOrder_) {
       std::vector<ItemDataPtr> listCpy = list.listVar_;
       for (size_t i = 0, j; i < listVar_.size(); ++i) {
@@ -598,7 +598,7 @@ class DictData : public ItemData {
       (*info) << i->Info();
     }
   }
-  bool CompareKV(const DictData &other) {
+  bool CompareKV(const DictData &other) const {
     std::vector<ItemDataPtr> listCpK = other.listK_;
     std::vector<ItemDataPtr> listCpV = other.listV_;
     size_t listSize = listK_.size();
@@ -799,7 +799,7 @@ class NumpyData : public ItemData {
       if (needSpecialize) {
         buf_ = std::make_unique<uint8_t[]>(nbytes_);
         if (buf_ != NULL) {
-          memcpy_s(buf_.get(), nbytes_, reinterpret_cast<uint8_t *>(arr.data()), nbytes_);
+          memcpy_s(buf_.get(), nbytes_, reinterpret_cast<uint8_t *>(arr.mutable_data()), nbytes_);
         }
       } else {
         buf_.reset(nullptr);
@@ -1263,14 +1263,14 @@ class TensorData : public MetaTensorData {
     if (specialized_) {
       tensor_ptr->data_sync(true);
       auto data = tensor_ptr->data_ptr();
-      data_len_ = reinterpret_cast<size_t>(data->nbytes());
+      data_len_ = size_t(data->nbytes());
       data_ptr_ = std::make_unique<uint8_t[]>(data_len_);
       if (data_ptr_ != nullptr) {
         memcpy_s(data_ptr_.get(), data_len_, reinterpret_cast<uint8_t *>(data->data()), data_len_);
       }
     } else {
       data_ptr_.reset(nullptr);
-      data_len_ = reinterpret_cast<size_t>(tensor_ptr->data_ptr()->nbytes());
+      data_len_ = size_t(tensor_ptr->data_ptr()->nbytes());
     }
   }
 
