@@ -325,6 +325,7 @@ void MemoryTrackerEnabled::Dump() {
 
   Common::CreatePrefixPath(block_csv_path);
   Common::CreatePrefixPath(task_csv_path);
+  
 
   MS_LOG(INFO) << "MemoryTracker Dump start";
 
