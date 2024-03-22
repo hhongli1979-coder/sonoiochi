@@ -12,7 +12,7 @@ from mindspore import Tensor
 
 op_name = sys.argv[1]
 
-mindspore.context.set_context(save_graphs_path=op_name)
+mindspore.context.set_context(save_graph_path=op_name)
 
 ops_dict = {
     "add": add,

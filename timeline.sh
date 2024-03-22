@@ -12,7 +12,7 @@ function test_timeline()
     echo "start to test $1"
     rm -rf $1
     python timeline.py $1
-    ls -l $1/RuntimeProfilerSummary*.json
+    ls -l $1/RuntimeProfilerJson*.json
 
 }
 
