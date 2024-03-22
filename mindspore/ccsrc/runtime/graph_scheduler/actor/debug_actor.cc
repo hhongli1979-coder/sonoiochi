@@ -38,6 +38,10 @@
 namespace mindspore {
 namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
+  std::string exception_dump_str = common::GetEnv("NPU_COLLECT_PATH");
+  std::string exception_dump_str_1 = common::GetEnv("NPU_COLLECT_PATH_EXE");
+  MS_LOG(WARNING) << "exception_dump_str_NPU_COLLECT_PATH" << exception_dump_str;
+  MS_LOG(WARNING) << "exception_dump_str_NPU_COLLECT_PATH_EXE" << exception_dump_str_1;
   std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
   std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
   auto step_count_num = 0;
@@ -45,10 +49,12 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
   if (step_count == 1 && is_dataset_sink == 1) {
     step_count_num = 0;
   }
+  MS_LOG(WARNING) << "step_count_num is" << step_count_num;
   if (!graphs.empty()) {
     auto graph = graphs[0];
     is_dataset_sink = graph->IsDatasetGraph();
   }
+  MS_LOG(WARNING) << "is_dataset_sink is" << is_dataset_sink;
   if (DumpJsonParser::GetInstance().async_dump_enabled() &&
       ((DumpJsonParser::GetInstance().IsDumpIter(step_count_num) && is_kbyk) ||
        (env_enable_str == dump_enable_str && !is_kbyk))) {
@@ -273,6 +279,10 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   step_count = total_running_count_;
+  std::string exception_dump_str = common::GetEnv("NPU_COLLECT_PATH");
+  std::string exception_dump_str_1 = common::GetEnv("NPU_COLLECT_PATH_EXE");
+  MS_LOG(WARNING) << "exception_dump_str_NPU_COLLECT_PATH end" << exception_dump_str;
+  MS_LOG(WARNING) << "exception_dump_str_NPU_COLLECT_PATH_EXE end" << exception_dump_str_1;
   if (dump_flag == true) {
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
     if (registered_dumper != nullptr) {

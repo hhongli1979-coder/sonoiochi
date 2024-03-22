@@ -299,6 +299,7 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
 
   auto ge_exception_dump = ms_context_ptr->get_param<std::string>(MS_CTX_ENABLE_EXCEPTION_DUMP);
   (*ge_options)["ge.exec.enable_exception_dump"] = ge_exception_dump;
+  MS_LOG(WARNING) << "GE OPTION EXCEPTION DUMP" << (*ge_options)["ge.exec.enable_exception_dump"];
 
   SetAscendHF32Config(ms_context_ptr, ge_options);
 
@@ -405,6 +406,9 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
                  << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
                  << ", dump step is " << dump_parser.iteration_string() << ".";
   }
+  MS_LOG(WARNING) << "The new enable dump state is " << (*ge_options)["ge.exec.enableDump"] << ", save dump path is "
+                  << (*ge_options)["ge.exec.dumpPath"] << ", dump mode is " << kGeDumpMode[dump_parser.input_output()]
+                  << ", dump step is " << dump_parser.iteration_string() << ".";
 }
 
 void GeDeviceContext::SetHcclOptions(const std::shared_ptr<MsContext> &inst_context,
