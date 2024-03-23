@@ -69,4 +69,6 @@ class GradExecutor {
 }  // namespace pijit
 }  // namespace mindspore
 
+void TestAsyncTask();
+
 #endif  // MINDSPORE_PI_JIT_GRAD_EXECUTOR_H_

@@ -55,6 +55,8 @@
 #error "undefined PY_MAJOR_VERSION"
 #endif  // PY_MAJOR_VERSION
 
+extern void TestAsyncTask();
+
 namespace mindspore {
 namespace pijit {
 static Py_tss_t *tss = NULL;
@@ -100,7 +102,7 @@ static void PrintGuardPerf() {
 }
 
 // jit compiler initialize
-static void ensureInitialize() {
+static void ensureInitialize() {]
   static bool init = false;
   if (init) {
     return;
@@ -110,6 +112,7 @@ static void ensureInitialize() {
     tss = PyThread_tss_alloc();
     PyThread_tss_create(tss);
   }
+  //TestAsyncTask();
   std::atexit([]() {
     if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf)) {
       return;

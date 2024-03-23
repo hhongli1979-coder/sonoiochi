@@ -29,9 +29,53 @@ namespace pijit {
 namespace py = pybind11;
 using AsyncTask = runtime::AsyncTask;
 using AsyncTaskPtr = std::shared_ptr<runtime::AsyncTask>;
-using AsyncQueue = runtime::AsyncRQueue;
-using AsyncQueuePtr = AsyncRQueuePtr;
+//using AsyncQueue = runtime::AsyncRQueue;
+//using AsyncQueuePtr = AsyncRQueuePtr;
 using RecordFunc = std::function<void(const py::object &prim, const py::object &out, const py::list &inputs)>;
+
+class AsyncQueueMultiWorker {
+ public:
+  AsyncQueueMultiWorker(std::string name, runtime::kThreadWaitLevel wait_level, size_t worker_count = 8);
+  virtual ~AsyncQueueMultiWorker();
+
+  void Push(const AsyncTaskPtr &task);
+  void Wait();
+  bool Empty();
+  void Clear();
+  void WorkerJoin();
+
+ protected:
+  AsyncTaskPtr Pop();
+  void WorkerLoop();
+  std::vector<std::unique_ptr<std::thread>> workers_;
+  std::mutex mutex_;
+  std::condition_variable ready_cv_;
+  std::condition_variable task_cv_;
+  std::vector<AsyncTaskPtr> tasks_queue_;
+  std::string name_;
+  runtime::kThreadWaitLevel wait_level_;
+  size_t worker_cnt_;
+  size_t ready_cnt_;
+  bool terminate_;
+};
+using AsyncQueue = AsyncQueueMultiWorker;
+using AsyncQueuePtr = std::shared_ptr<AsyncQueueMultiWorker>;
+
+class TestTask : public AsyncTask {
+ public:
+  TestTask(int flag) : AsyncTask(runtime::kBpropTask), flag_(flag) {}
+  ~TestTask() override = default;
+  void Run() override {
+    {
+      static std::mutex print_mutex_;
+      std::unique_lock<std::mutex> lock(print_mutex_);
+      std::cout << "Work for " << flag_ << " in " << std::this_thread::get_id() << std::endl;
+    }
+    sleep(1);
+  }
+ protected:
+  int flag_;
+};
 
 class RecordTask : public AsyncTask {
  public:
@@ -74,7 +118,7 @@ class RunBpropTask : public AsyncTask {
   ValuePtr value_;
 };
 
-using RunAccumulationTaskPtr = std::shared_ptr<RunBpropTask>;
+using RunBpropTaskPtr = std::shared_ptr<RunBpropTask>;
 
 using Level = runtime::kThreadWaitLevel;
 class AsyncTaskManager {
@@ -82,7 +126,8 @@ class AsyncTaskManager {
   AsyncTaskManager()
       : record_task_queue_(std::make_shared<AsyncQueue>("record_task_queue", Level::kLevelGrad)),
         generate_task_queue_(std::make_shared<AsyncQueue>("generate_task_queue", Level::kLevelGrad)),
-        run_task_queue_(std::make_shared<AsyncQueue>("run_task_queue", Level::kLevelGrad)) {}
+        run_task_queue_(std::make_shared<AsyncQueue>("run_task_queue", Level::kLevelGrad, 1)),
+        test_queue_(std::make_shared<AsyncQueue>("run_task_queue", Level::kLevelGrad)) {}
   virtual ~AsyncTaskManager() = default;
 
   const AsyncQueuePtr &GetRecordTaskQueue() const { return record_task_queue_; }
@@ -91,11 +136,19 @@ class AsyncTaskManager {
   void DispatchRecordTask(const AsyncTaskPtr &task) const { record_task_queue_->Push(task); }
   void DispatchGenerateTask(const AsyncTaskPtr &task) const { generate_task_queue_->Push(task); }
   void DispatchRunTask(const AsyncTaskPtr &task) const { run_task_queue_->Push(task); }
+  void Test() {
+    for (int i = 0;i < 100; ++i) {
+      test_queue_->Push(std::make_shared<TestTask>(i));
+    }
+    test_queue_->Wait();
+    std::cout<<"End for test"<<std::endl;
+  }
 
  private:
   AsyncQueuePtr record_task_queue_;
   AsyncQueuePtr generate_task_queue_;
   AsyncQueuePtr run_task_queue_;
+  AsyncQueuePtr test_queue_;
 };
 
 using AsyncTaskManagerPtr = std::shared_ptr<AsyncTaskManager>;

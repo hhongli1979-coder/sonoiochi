@@ -102,3 +102,8 @@ FuncGraphPtr GradExecutor::GetFuncGraphBpropGraph(const std::string &phase, cons
 }  // namespace grad
 }  // namespace pijit
 }  // namespace mindspore
+
+void TestAsyncTask() {
+  mindspore::pijit::grad::GradExecutor::GetInstance()->GetAsyncTaskManager()->Test();
+}
+
