@@ -966,5 +966,42 @@ REG_FALLBACK_BUILDER("GroupNormGrad").SetBody(BODYFUNC(ib) {
   auto dbeta = ib->Cast(ib->ReduceSum(db, ShapeVector{0}), input->dtype());
   return {ib->MakeTuple({dx, dgamma, dbeta})};
 });
+
+REG_FALLBACK_BUILDER("BatchNormGradExt").SetBody(BODYFUNC(ib) {
+  auto dout = ib->GetInput(kIndex0);
+  auto input = ib->GetInput(kIndex1);
+  auto weight = ib->GetInput(kIndex2);
+  auto running_var = ib->GetInput(kIndex4);
+  auto saved_mean = ib->GetInput(kIndex5);
+  auto saved_rstd = ib->GetInput(kIndex6);
+  auto training = ib->GetInput(kIndex7);
+  auto eps = ib->GetInput(kIndex8);
+
+  auto eps_ptr = eps->BuildValue();
+  auto eps_value = GetValue<float>(eps_ptr);
+  auto training_ptr = training->BuildValue();
+  auto training_value = GetValue<bool>(training_ptr);
+  NodePtrList res{};
+  auto bn_update_grad_outputs =
+    ib->Emit("BNTrainingUpdateGrad", {dout, input, saved_mean, saved_rstd}, {{"epsilon", MakeValue(eps_value)}});
+  auto diff_scale = ib->TupleGetItem(bn_update_grad_outputs, 0);
+  auto diff_offset = ib->TupleGetItem(bn_update_grad_outputs, 1);
+
+  if (training_value) {
+    auto bn_reduce_grad_outputs =
+      ib->Emit("BNTrainingReduceGrad", {dout, input, diff_scale, diff_offset, weight, saved_mean, saved_rstd},
+               {{"epsilon", MakeValue(eps_value)}});
+    (void)res.emplace_back(std::move(bn_reduce_grad_outputs));
+    (void)res.emplace_back(diff_scale);
+    (void)res.emplace_back(diff_offset);
+  } else {
+    auto bn_infer_grad_outputs =
+      ib->Emit("BNInferGrad", {dout, weight, running_var}, {{"epsilon", MakeValue(eps_value)}});
+    (void)res.emplace_back(std::move(bn_infer_grad_outputs));
+    (void)res.emplace_back(diff_scale);
+    (void)res.emplace_back(diff_offset);
+  }
+  return {ib->MakeTuple(res)};
+});
 }  // namespace expander
 }  // namespace mindspore

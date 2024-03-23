@@ -42,7 +42,7 @@ from mindspore.ops.operations.nn_ops import LayerNormExt
 from mindspore.ops.operations._sequence_ops import TupleToTensor, TensorToTuple, ListToTensor
 from mindspore.common.api import _function_forbid_reuse
 from mindspore.ops.auto_generate import log_softmax, dense, prelu, celu, relu, fast_gelu, silu, elu, sigmoid, relu6
-from mindspore.ops.auto_generate.gen_ops_prim import GroupNorm
+from mindspore.ops.auto_generate.gen_ops_prim import GroupNorm, BatchNorm
 from mindspore.ops.auto_generate import (reflection_pad_1d_op, reflection_pad_2d_op, reflection_pad_3d_op,
                                          replication_pad_1d_op, replication_pad_2d_op, replication_pad_3d_op,
                                          constant_pad_nd_op, dropout_ext_op)
@@ -6121,26 +6121,27 @@ def batch_norm(input_x, running_mean, running_var, weight, bias, training=False,
         - If `training` is `True`, `weight`, `bias`, `running_mean` and `running_var` are Parameters.
 
     Args:
-        input_x (Tensor): Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        input_x (Tensor): Tensor of shape :math:`(N, C, *)` where :math:`*` means, any number of additional dimensions.
+            with bfloat16, float16 or float32 data type. For GE mode, the rank of `input_x` must be between 2 and 4.
         running_mean (Union[Tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
         running_var (Union[Tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
-        weight (Union[Tensor, Parameter]): The shape :math:`(C,)`, with float16 or float32 data type.
+        weight (Union[Tensor, Parameter]): The shape :math:`(C,)`, with bfloat16, float16 or float32 data type.
         bias (Union[Tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
         training (bool, optional): If `training` is `True`, `mean` and `variance` are computed during training.
             If `training` is `False`, they're loaded from checkpoint during inference. Default: ``False`` .
         momentum (float, optional): The hyper parameter to compute moving average for `running_mean` and `running_var`
             (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
-            Momentum value must be `[0, 1]`. Default: ``0.1`` .
-        eps (float, optional): A small value added for numerical stability. Default: ``1e-5``, value must be `(0, 1]` .
+            Default: ``0.1`` .
+        eps (float, optional): A small value added for numerical stability. Default: ``1e-5``.
 
     Returns:
-        output_x (Tensor) - The same type and shape as the `input_x`. The shape is :math:`(N, C)`.
+        output_x (Tensor) - The same type and shape as the `input_x`. The shape is :math:`(N, C, *)`.
 
     Raises:
         TypeError: If `training` is not a bool.
         TypeError: If dtype of `eps` or `momentum` is not float.
         TypeError: If `input_x`, `weight`, `bias`, `running_mean` or `running_var` is not a Tensor.
-        TypeError: If dtype of `input_x`, `weight` is neither float16 nor float32.
+        TypeError: If dtype of `input_x`, `weight` is not bfloat16, float16 or float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``

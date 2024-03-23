@@ -1676,58 +1676,131 @@ REG_BPROP_BUILDER("InstanceNorm").SetUnusedInputs({i2, i3, i4}).SetBody(BODYFUNC
 
 REG_BPROP_BUILDER("BatchNorm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
-  auto scale = ib->GetInput(kIndex1);
+  auto weight = ib->GetInput(kIndex1);
   auto bias = ib->GetInput(kIndex2);
-  auto mean = ib->GetInput(kIndex3);
-  auto variance = ib->GetInput(kIndex4);
-  auto is_training = ib->GetInput(kIndex5);
-  auto epsilon = ib->GetInput(kIndex6);
+  auto running_mean = ib->GetInput(kIndex3);
+  auto running_var = ib->GetInput(kIndex4);
+  auto training = ib->GetInput(kIndex5);
+  auto eps = ib->GetInput(kIndex6);
   auto momentum = ib->GetInput(kIndex7);
   auto data_format = ib->GetInput(kIndex8);
   auto out = ib->GetInput(kIndex9);
   auto dout = ib->GetInput(kIndex10);
-
+  auto target = ib->GetTargetFromContext();
   NodePtr saved_mean{nullptr};
   NodePtr saved_variance{nullptr};
-  auto is_training_value_ptr = is_training->BuildValue();
+  auto is_training_value_ptr = training->BuildValue();
+  if (target == "Ascend") {
+    auto result = ib->Emit("BatchNormGradExt",
+                           {ib->TupleGetItem(dout, 0), x, weight, running_mean, running_var, ib->TupleGetItem(out, 3),
+                            ib->TupleGetItem(out, 4), training, eps},
+                           {});
+    auto d_x = x->need_compute_grad_out() ? ib->TupleGetItem(result, 0) : ib->OutZeros(x);
+    auto d_weight = weight->need_compute_grad_out() ? ib->TupleGetItem(result, 1) : ib->OutZeros(weight);
+    auto d_bias = bias->need_compute_grad_out() ? ib->TupleGetItem(result, 2) : ib->OutZeros(bias);
+    return {d_x,
+            d_weight,
+            d_bias,
+            ib->OutZeros(running_mean),
+            ib->OutZeros(running_var),
+            ib->OutZeros(training),
+            ib->OutZeros(momentum),
+            ib->OutZeros(eps),
+            ib->OutZeros(data_format)};
+  }
   if (!is_training_value_ptr->isa<ValueAny>()) {
     auto is_traing_value = GetValue<bool>(is_training_value_ptr);
     if (is_traing_value) {
       saved_mean = ib->TupleGetItem(out, 3);
       saved_variance = ib->TupleGetItem(out, 4);
     } else {
-      saved_mean = mean;
-      saved_variance = variance;
+      saved_mean = running_mean;
+      saved_variance = running_var;
     }
   } else {
     auto cond_out = ib->Conditional(
-      is_training,
+      training,
       [&out](Emitter *e) -> NodePtrList {
         return {e->TupleGetItem(out, 3), e->TupleGetItem(out, 4)};
       },
-      [&mean, &variance](Emitter *e) -> NodePtrList {
-        return {mean, variance};
+      [&running_mean, &running_var](Emitter *e) -> NodePtrList {
+        return {running_mean, running_var};
       });
     saved_mean = ib->TupleGetItem(cond_out, 0);
     saved_variance = ib->TupleGetItem(cond_out, 1);
   }
   auto reserve = ib->TupleGetItem(out, 2);
-  bool is_scale_or_bias_grad = (scale->need_compute_grad_out() || bias->need_compute_grad_out());
+  bool is_weight_or_bias_grad = (weight->need_compute_grad_out() || bias->need_compute_grad_out());
   out = ib->BatchNormGrad(
-    {ib->TupleGetItem(dout, 0), x, scale, saved_mean, saved_variance, reserve, is_training, epsilon, data_format},
-    is_scale_or_bias_grad);
-  auto dx = ib->TupleGetItem(out, 0);
-  auto dscale = ib->TupleGetItem(out, 1);
-  auto dbias = ib->TupleGetItem(out, 2);
-  return {dx,
-          dscale,
-          dbias,
-          ib->OutZeros(mean),
-          ib->OutZeros(variance),
-          ib->OutZeros(is_training),
-          ib->OutZeros(epsilon),
+    {ib->TupleGetItem(dout, 0), x, weight, saved_mean, saved_variance, reserve, training, eps, data_format},
+    is_weight_or_bias_grad);
+  auto d_x = ib->TupleGetItem(out, 0);
+  auto d_weight = ib->TupleGetItem(out, 1);
+  auto d_bias = ib->TupleGetItem(out, 2);
+  return {d_x,
+          d_weight,
+          d_bias,
+          ib->OutZeros(running_mean),
+          ib->OutZeros(running_var),
+          ib->OutZeros(training),
           ib->OutZeros(momentum),
+          ib->OutZeros(eps),
           ib->OutZeros(data_format)};
+});
+
+REG_BPROP_BUILDER("BatchNormGradExt").SetUnusedInputs({i3, i4, i9}).SetBody(BODYFUNC(ib) {
+  auto dy = ib->GetInput(kIndex0);
+  auto x = ib->GetInput(kIndex1);
+  auto weight = ib->GetInput(kIndex2);
+  auto running_mean = ib->GetInput(kIndex3);
+  auto running_var = ib->GetInput(kIndex4);
+  auto saved_mean = ib->GetInput(kIndex5);
+  auto saved_rstd = ib->GetInput(kIndex6);
+  auto training = ib->GetInput(kIndex7);
+  auto eps = ib->GetInput(kIndex8);
+  auto dout = ib->GetInput(kIndex10);
+  auto format = ib->EmitValue(MakeValue<int64_t>(Format::NCHW));
+
+  NodePtr mean{nullptr};
+  NodePtr var{nullptr};
+  auto training_value_ptr = training->BuildValue();
+  if (!training_value_ptr->isa<ValueAny>()) {
+    auto training_value = GetValue<bool>(training_value_ptr);
+    if (training_value) {
+      mean = saved_mean;
+      var = saved_rstd;
+    } else {
+      mean = running_mean;
+      var = running_var;
+    }
+  } else {
+    auto cond_out = ib->Conditional(
+      training,
+      [&saved_mean, &saved_rstd](Emitter *e) -> NodePtrList {
+        return {saved_mean, saved_rstd};
+      },
+      [&running_mean, &running_var](Emitter *e) -> NodePtrList {
+        return {running_mean, running_var};
+      });
+    mean = ib->TupleGetItem(cond_out, 0);
+    var = ib->TupleGetItem(cond_out, 1);
+  }
+
+  auto tmp =
+    ib->Emit("BatchNormGradGrad", {x, dy, weight, mean, var, ib->TupleGetItem(dout, 0), ib->TupleGetItem(dout, 1),
+                                   ib->TupleGetItem(dout, 2), training, eps, format});
+  auto dx = ib->TupleGetItem(tmp, 0);
+  auto ddy = ib->TupleGetItem(tmp, 1);
+  auto dweight = ib->TupleGetItem(tmp, 2);
+  return {ddy,
+          dx,
+          dweight,
+          ib->OutZeros(running_mean),
+          ib->OutZeros(running_var),
+          ib->OutZeros(saved_mean),
+          ib->OutZeros(saved_rstd),
+          ib->OutZeros(training),
+          ib->OutZeros(eps)};
 });
 
 REG_BPROP_BUILDER("BatchNormGrad").SetUnusedInputs({i5, i9}).SetBody(BODYFUNC(ib) {

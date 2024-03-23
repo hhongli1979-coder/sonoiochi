@@ -1,3 +1,4 @@
+#operator batch_norm
 batch_norm:
     args:
         input_x:
@@ -39,6 +40,9 @@ batch_norm:
         reserve_space_2:
             dtype: tensor
     class:
-        disable: True
+        name: BatchNorm
     function:
         disable: True
+    dispatch:
+        enable: True
+        Ascend: BatchNormAscend
