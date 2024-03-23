@@ -71,8 +71,10 @@ if(NOT MSLITE_TARGET_SITEAI)
     set(MSLITE_SIMPLEST_CLOUD_INFERENCE off)
 endif()
 
-if(MSLITE_DEPS_OPENSSL)
-    add_compile_definitions(ENABLE_OPENSSL)
+if(NOT MSLITE_DEPS_OPENSSL OR MSC_VER OR WIN32)
+    LIST(REMOVE_ITEM CORE_SRC_LIST utils/crypto_ssl.cc)
+else()
+    LIST(REMOVE_ITEM CORE_SRC_LIST utils/crypto_without_ssl.cc)
 endif()
 
 if(NOT ONLY_BUILD_DEVICE_PLUGINS)

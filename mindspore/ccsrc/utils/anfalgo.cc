@@ -42,7 +42,9 @@
 #include "utils/anf_utils.h"
 #include "include/common/utils/parallel_context.h"
 #include "utils/ms_context.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pybind_api/ir/primitive_py.h"
+#endif
 #include "kernel/kernel_build_info.h"
 #include "include/backend/anf_runtime_algorithm.h"
 
@@ -534,7 +536,11 @@ void AnfAlgo::SetNodeAttrSafely(const std::string &key, const ValuePtr &value, c
   }
   auto prim = common::AnfAlgo::GetCNodePrimitive(cnode);
   if (prim != nullptr) {
+#ifndef MSLITE_DISABLE_PYBIND11
     auto new_prim = prim->isa<PrimitivePy>() ? prim : prim->Clone();
+#else
+    auto new_prim = prim->Clone();
+#endif
     cnode->set_input(0, NewValueNode(new_prim));
   }
 

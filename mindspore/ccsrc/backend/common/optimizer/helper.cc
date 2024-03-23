@@ -42,9 +42,12 @@
 #include "backend/operator/ops_backend_infer_function.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "mindspore/ccsrc/plugin/device/cpu/kernel/pyexecute/py_execute_cpu_kernel.h"
+#endif
 #include "include/common/profiler.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "mindspore/ccsrc/kernel/common_utils.h"
 
 namespace mindspore {
 namespace opt {
