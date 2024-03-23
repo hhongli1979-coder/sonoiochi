@@ -90,7 +90,12 @@ Status SkipPushdownPass::SkipNodes::Visit(std::shared_ptr<MappableSourceNode> no
   MS_LOG(INFO) << "Adding SkipFirstEpochSampler(" << skip_count_ << ")";
   auto sampler = node->Sampler();
   if (sampler != nullptr) {
-    RETURN_IF_NOT_OK(new_sampler->AddChildSampler(sampler));
+    // If the current sampler is a full sequence sampler and has no child samplers, replace it directly.
+    // Otherwise, add it as a child sampler of SkipFirstEpochSampler.
+    auto sequential_sampler = std::dynamic_pointer_cast<SequentialSamplerObj>(sampler);
+    if (sequential_sampler == nullptr || !sampler->GetChild().empty() || !sequential_sampler->IsFullSequence()) {
+      RETURN_IF_NOT_OK(new_sampler->AddChildSampler(sampler));
+    }
   }
   node->SetSampler(new_sampler);
   skip_count_ = 0;
