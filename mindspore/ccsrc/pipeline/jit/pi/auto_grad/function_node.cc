@@ -218,7 +218,11 @@ void FunctionNode::SyncGradToPyObject() {
 void FunctionNode::Apply(const py::object &grad) {
   MS_LOG_DEBUG << ToString();
   GradExecutor::GetInstance()->Clear();
+#ifdef USE_ASYNC_SINGLE_WORKER
   ApplyInner(Convert::PyObjToValue(grad));
+#else
+  ApplyInnerParallel(Convert::PyObjToValue(grad));
+#endif
   SyncGradToPyObject();
 }
 
@@ -244,6 +248,81 @@ void FunctionNode::ApplyInner(const ValuePtr &dout) {
     dout);
 
   GradExecutor::GetInstance()->DispatchRunTask(run_task);
+  {
+    py::gil_scoped_release release;
+    GradExecutor::GetInstance()->GetAsyncTaskManager()->GetRunTaskQueue()->Wait();
+  }
+}
+
+void FunctionNode::ApplyInnerParallel(const ValuePtr &dout) {
+  MS_LOG_DEBUG << "Start run apply() of " << this << ", tensor is " << tensor_.ptr();
+  MS_LOG_DEBUG << "Prim is " << GetFunction()->ToString() << ", dout is " << dout->ToString();
+  // Build graph
+  std::map<FunctionNodePtr, RunBpropParallelTaskPtr> tasks;
+  RunBpropParallelTaskPtr root = std::make_shared<RunBpropParallelTask>();
+  root->SetFunc([root, this, dout]() {
+    AccumulateGradient(dout);
+    if (grad_fn_ == nullptr) {
+      return;
+    }
+    // gil for PyObject accessing
+    py::gil_scoped_acquire gil_acquire;
+    auto ret = GradExecutor::GetInstance()->RunGraph(grad_fn_, GetInputs(), GetOutput(), dout);
+    if (!ret->isa<ValueTuple>()) {
+      return;
+    }
+    auto tuple = ret->cast<ValueTuplePtr>();
+    root->SetValue(tuple);
+  });
+  tasks[shared_from_base<FunctionNode>()] = root;
+  std::vector<std::pair<RunBpropParallelTaskPtr, EdgePtr>> edges_pair;
+  std::transform(edges_.begin(), edges_.end(), std::back_inserter(edges_pair),
+                 [root](const auto &edge) { return std::make_pair(root, edge); });
+  while (edges_pair.size() > 0) {
+    auto pair = edges_pair.front();
+    edges_pair.erase(edges_pair.begin());
+    auto func = pair.second->GetFunction();
+    if (func != nullptr) {
+      RunBpropParallelTaskPtr cur;
+      if (tasks.find(func) == tasks.end()) {
+        cur = std::make_shared<RunBpropParallelTask>();
+        tasks[func] = cur;
+      } else {
+        cur = tasks[func];
+      }
+      cur->Depend(pair.first);
+      cur->SetFunc([cur, func]() {
+        std::vector<AsyncTaskPtr> tasks;
+        cur->DependOn(&tasks);
+        ValuePtr dout;
+        if (tasks.size() > 0) {
+          // TODO: multi-output
+          RunBpropParallelTaskPtr prev = std::static_pointer_cast<RunBpropParallelTask>(tasks[0]);
+          dout = prev->GetValue();
+          prev->NotifyTo(&tasks);
+          dout = dout->cast<ValueTuplePtr>()->value()[(std::find(tasks.begin(), tasks.end(), cur) - tasks.begin())];
+          func->AccumulateGradient(dout);
+        }
+        if (func->grad_fn_ == nullptr) {
+          return;
+        }
+        // gil for PyObject accessing
+        py::gil_scoped_acquire gil_acquire;
+        auto ret = GradExecutor::GetInstance()->RunGraph(func->grad_fn_, func->GetInputs(), func->GetOutput(), dout);
+        if (!ret->isa<ValueTuple>()) {
+          return;
+        }
+        auto tuple = ret->cast<ValueTuplePtr>();
+        cur->SetValue(tuple);
+      });
+      std::transform(func->edges_.begin(), func->edges_.end(), std::back_inserter(edges_pair),
+                     [cur](const auto &edge) { return std::make_pair(cur, edge); });
+    }
+  }
+  // Run graph
+  for (auto task : tasks) {
+    GradExecutor::GetInstance()->DispatchRunTask(task.second);
+  }
   {
     py::gil_scoped_release release;
     GradExecutor::GetInstance()->GetAsyncTaskManager()->GetRunTaskQueue()->Wait();

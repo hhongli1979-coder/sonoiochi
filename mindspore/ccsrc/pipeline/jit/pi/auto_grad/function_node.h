@@ -124,6 +124,7 @@ class FunctionNode : public FunctionContext {
   ///
   /// \param[in] dout The gradient of the output.
   void ApplyInner(const ValuePtr &dout);
+  void ApplyInnerParallel(const ValuePtr &dout);
 
   /// \brief Accumulate the delta of the gradient.
   ///

@@ -27,9 +27,23 @@ void AsyncTaskMultiWorker::Depend(std::shared_ptr<AsyncTaskMultiWorker> task) {
   }
 }
 
+void AsyncTaskMultiWorker::DependOn(std::vector<std::shared_ptr<AsyncTaskMultiWorker>> *tasks) {
+  if (tasks != nullptr) {
+    tasks->clear();
+    tasks->insert(tasks->begin(), depends_.begin(), depends_.end());
+  }
+}
+
 void AsyncTaskMultiWorker::Notify() {
   for (auto task : notifies_) {
     task->comp_count_++;
+  }
+}
+
+void AsyncTaskMultiWorker::NotifyTo(std::vector<std::shared_ptr<AsyncTaskMultiWorker>> *tasks) {
+  if (tasks != nullptr) {
+    tasks->clear();
+    tasks->insert(tasks->begin(), notifies_.begin(), notifies_.end());
   }
 }
 
@@ -139,7 +153,6 @@ void AsyncQueueMultiWorker::WorkerLoop() {
   while (!terminate_) {
     auto task = Pop();
     if (task != nullptr) {
-      std::cout << "Task:" << task << std::endl;
       task->RunWrapper();
     }
     std::unique_lock<std::mutex> lock(mutex_);
@@ -147,7 +160,6 @@ void AsyncQueueMultiWorker::WorkerLoop() {
       for (size_t i = 0; i < wait_queue_.size(); ++i) {
         auto task = wait_queue_[i];
         if (task->Available()) {
-          std::cout << "Move " << task << std::endl;
           tasks_queue_.push_back(task);
           wait_queue_.erase(wait_queue_.begin() + i);
           i--;

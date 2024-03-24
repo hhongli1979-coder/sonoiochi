@@ -36,7 +36,9 @@ class AsyncTaskMultiWorker : public std::enable_shared_from_this<AsyncTaskMultiW
   virtual void Run() = 0;
   runtime::TaskType task_type() const { return task_type_; }
   void Depend(std::shared_ptr<AsyncTaskMultiWorker> task);
+  void DependOn(std::vector<std::shared_ptr<AsyncTaskMultiWorker>> *tasks);
   void Notify();
+  void NotifyTo(std::vector<std::shared_ptr<AsyncTaskMultiWorker>> *tasks);
   bool Available();
   void Reset();
   void RunWrapper();
@@ -156,6 +158,22 @@ class RunBpropTask : public mindspore::pijit::AsyncTask {
 };
 
 using RunBpropTaskPtr = std::shared_ptr<RunBpropTask>;
+
+class RunBpropParallelTask : public mindspore::pijit::AsyncTask {
+ public:
+  explicit RunBpropParallelTask() : mindspore::pijit::AsyncTask(runtime::kBpropTask) {}
+  ~RunBpropParallelTask() override = default;
+  void Run() override;
+  void SetFunc(std::function<void()> func) { run_task_ = func; }
+  void SetValue(ValuePtr val) { value_ = val; }
+  ValuePtr GetValue() { return value_; }
+
+ private:
+  std::function<void()> run_task_;
+  ValuePtr value_;
+};
+
+using RunBpropParallelTaskPtr = std::shared_ptr<RunBpropParallelTask>;
 
 using Level = runtime::kThreadWaitLevel;
 class AsyncTaskManager {
