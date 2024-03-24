@@ -128,7 +128,8 @@ void StorageFormatConvertor::SetStorageFormatFromConfig(const AnfGraphPtr &anf_g
     MS_LOG(INFO) << "Update desc format from config, graph: " << anf_graph->ToString()
                  << ", used node: " << user_node.first->DebugString() << ", full name: " << user_node.first->ToString()
                  << ",input idx: " << user_node.second << ", storage format: " << storage_format_info.format_
-                 << ", pre param: " << param->DebugString() << ", full name: " << param->ToString();
+                 << ", pre param: " << param->DebugString() << ", full name: " << param->ToString()
+                 << ", op_type: " << op_type << ", input_index: " << user_node.second;
     UpdateTensorDesc(desc, format);
     if (!storage_format_info.expand_dims_.empty()) {
       MS_LOG(INFO) << "Set expand dims rule stub.";
