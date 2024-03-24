@@ -19,15 +19,34 @@
 namespace mindspore {
 namespace pijit {
 
-AsyncQueueMultiWorker::AsyncQueueMultiWorker(std::string name, runtime::kThreadWaitLevel wait_level, size_t worker_count)
-  : name_(name), wait_level_(wait_level), worker_cnt_(worker_count), ready_cnt_(0), terminate_(false) {}
-
-AsyncQueueMultiWorker::~AsyncQueueMultiWorker() {
-  WorkerJoin();
+void AsyncTaskMultiWorker::Depend(std::shared_ptr<AsyncTaskMultiWorker> task) {
+  depends_.push_back(task);
+  task->notifies_.push_back(shared_from_this());
 }
 
+void AsyncTaskMultiWorker::Notify() {
+  for (auto task : notifies_) {
+    task->comp_count_++;
+  }
+}
+
+bool AsyncTaskMultiWorker::Available() { return comp_count_ == depends_.size(); }
+
+void AsyncTaskMultiWorker::Reset() { comp_count_ = 0; }
+
+void AsyncTaskMultiWorker::RunWrapper() {
+  Run();
+  Notify();
+}
+
+AsyncQueueMultiWorker::AsyncQueueMultiWorker(std::string name, runtime::kThreadWaitLevel wait_level,
+                                             size_t worker_count)
+    : name_(name), wait_level_(wait_level), worker_cnt_(worker_count), ready_cnt_(0), terminate_(false) {}
+
+AsyncQueueMultiWorker::~AsyncQueueMultiWorker() { WorkerJoin(); }
+
 void AsyncQueueMultiWorker::Push(const AsyncTaskPtr &task) {
-  while(workers_.size() < worker_cnt_) {
+  while (workers_.size() < worker_cnt_) {
     workers_.emplace_back(std::make_unique<std::thread>(&AsyncQueueMultiWorker::WorkerLoop, this));
   }
   std::unique_lock<std::mutex> lock(mutex_);
@@ -41,12 +60,10 @@ void AsyncQueueMultiWorker::Wait() {
     return;
   }
   std::unique_lock<std::mutex> lock(mutex_);
-  ready_cv_.wait(lock, [this]{return tasks_queue_.size() == 0 && ready_cnt_ == worker_cnt_;});
+  ready_cv_.wait(lock, [this] { return tasks_queue_.size() == 0 && ready_cnt_ == worker_cnt_; });
 }
 
-bool AsyncQueueMultiWorker::Empty() {
-  return tasks_queue_.size() == 0;
-}
+bool AsyncQueueMultiWorker::Empty() { return tasks_queue_.size() == 0; }
 
 void AsyncQueueMultiWorker::Clear() {
   std::unique_lock<std::mutex> lock(mutex_);
@@ -59,39 +76,46 @@ void AsyncQueueMultiWorker::WorkerJoin() {
   terminate_ = true;
   lock.unlock();
   task_cv_.notify_all();
-  for (size_t w = 0; w <  workers_.size(); ++w) {
+  for (size_t w = 0; w < workers_.size(); ++w) {
     if (workers_[w]->joinable()) {
       workers_[w]->join();
     }
   }
 }
 
+bool AsyncQueueMultiWorker::Available() {
+  return std::find_if(tasks_queue_.begin(), tasks_queue_.end(), [](auto &task) { return task->Available(); }) !=
+         tasks_queue_.end();
+}
+
+AsyncTaskPtr AsyncQueueMultiWorker::PopAvailable() {
+  auto iter = std::find_if(tasks_queue_.begin(), tasks_queue_.end(), [](auto &task) { return task->Available(); });
+  if (iter != tasks_queue_.end()) {
+    tasks_queue_.erase(iter);
+    return *iter;
+  } else {
+    return nullptr;
+  }
+}
+
 AsyncTaskPtr AsyncQueueMultiWorker::Pop() {
   std::unique_lock<std::mutex> lock(mutex_);
-  if (tasks_queue_.size() > 0) {
-    auto ret = tasks_queue_.front();
-    tasks_queue_.erase(tasks_queue_.begin());
-    return ret;
+  auto task = PopAvailable();
+  if (task != nullptr) {
+    return task;
   } else {
     ready_cnt_++;
-    printf("R%ld\n", ready_cnt_);
     if (ready_cnt_ == worker_cnt_) {
-      ready_cv_.notify_all();
+      ready_cv_.notify_one();
     }
-    task_cv_.wait(lock, [this]{return tasks_queue_.size() > 0 || terminate_;});
-    AsyncTaskPtr ret;
-    if (tasks_queue_.size() > 0) {
-      ret = tasks_queue_.front();
-    } else {
-      ret = nullptr;
-    }
+    task_cv_.wait(lock, [this] { return Available() || terminate_; });
+    AsyncTaskPtr ret = PopAvailable();
     if (ret != nullptr) {
       ready_cnt_--;
-      tasks_queue_.erase(tasks_queue_.begin());
     } else {
       if (ready_cnt_ == worker_cnt_) {
         lock.unlock();
-        ready_cv_.notify_all();
+        ready_cv_.notify_one();
       }
     }
     return ret;
@@ -102,7 +126,7 @@ void AsyncQueueMultiWorker::WorkerLoop() {
   while (!terminate_) {
     auto task = Pop();
     if (task != nullptr) {
-      task->Run();
+      task->RunWrapper();
     }
   }
 }

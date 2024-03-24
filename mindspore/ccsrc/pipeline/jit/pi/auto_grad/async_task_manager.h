@@ -20,6 +20,7 @@
 #include <functional>
 #include <memory>
 #include <utility>
+#include <atomic>
 #include "ir/anf.h"
 #include "runtime/pipeline/async_rqueue.h"
 #include "pybind11/stl.h"
@@ -27,11 +28,32 @@
 namespace mindspore {
 namespace pijit {
 namespace py = pybind11;
+using RecordFunc = std::function<void(const py::object &prim, const py::object &out, const py::list &inputs)>;
+class AsyncTaskMultiWorker : public std::enable_shared_from_this<AsyncTaskMultiWorker> {
+ public:
+  AsyncTaskMultiWorker(runtime::TaskType task_type) : comp_count_(0), task_type_(task_type) {}
+  virtual ~AsyncTaskMultiWorker() = default;
+  virtual void Run() = 0;
+  runtime::TaskType task_type() const { return task_type_; }
+  void Depend(std::shared_ptr<AsyncTaskMultiWorker> task);
+  void Notify();
+  bool Available();
+  void Reset();
+  void RunWrapper();
+
+ protected:
+  std::vector<std::shared_ptr<AsyncTaskMultiWorker>> depends_;
+  std::vector<std::shared_ptr<AsyncTaskMultiWorker>> notifies_;
+  std::atomic<size_t> comp_count_;
+  runtime::TaskType task_type_;
+};
+#ifdef USE_ASYNC_SINGLE_WORKER
 using AsyncTask = runtime::AsyncTask;
 using AsyncTaskPtr = std::shared_ptr<runtime::AsyncTask>;
-//using AsyncQueue = runtime::AsyncRQueue;
-//using AsyncQueuePtr = AsyncRQueuePtr;
-using RecordFunc = std::function<void(const py::object &prim, const py::object &out, const py::list &inputs)>;
+#else
+using AsyncTask = AsyncTaskMultiWorker;
+using AsyncTaskPtr = std::shared_ptr<AsyncTaskMultiWorker>;
+#endif
 
 class AsyncQueueMultiWorker {
  public:
@@ -45,6 +67,8 @@ class AsyncQueueMultiWorker {
   void WorkerJoin();
 
  protected:
+  bool Available();
+  AsyncTaskPtr PopAvailable();
   AsyncTaskPtr Pop();
   void WorkerLoop();
   std::vector<std::unique_ptr<std::thread>> workers_;
@@ -58,12 +82,17 @@ class AsyncQueueMultiWorker {
   size_t ready_cnt_;
   bool terminate_;
 };
+#ifdef USE_ASYNC_SINGLE_WORKER
+using AsyncQueue = runtime::AsyncRQueue;
+using AsyncQueuePtr = AsyncRQueuePtr;
+#else
 using AsyncQueue = AsyncQueueMultiWorker;
 using AsyncQueuePtr = std::shared_ptr<AsyncQueueMultiWorker>;
+#endif
 
-class TestTask : public AsyncTask {
+class TestTask : public mindspore::pijit::AsyncTask {
  public:
-  TestTask(int flag) : AsyncTask(runtime::kBpropTask), flag_(flag) {}
+  TestTask(int flag) : mindspore::pijit::AsyncTask(runtime::kBpropTask), flag_(flag) {}
   ~TestTask() override = default;
   void Run() override {
     {
@@ -73,14 +102,19 @@ class TestTask : public AsyncTask {
     }
     sleep(1);
   }
+
  protected:
   int flag_;
 };
 
-class RecordTask : public AsyncTask {
+class RecordTask : public mindspore::pijit::AsyncTask {
  public:
   explicit RecordTask(RecordFunc task, const py::object &prim, const py::object &out, const py::list &inputs)
-      : AsyncTask(runtime::kBpropTask), run_task_(std::move(task)), prim_(prim), out_(out), inputs_(inputs) {}
+      : mindspore::pijit::AsyncTask(runtime::kBpropTask),
+        run_task_(std::move(task)),
+        prim_(prim),
+        out_(out),
+        inputs_(inputs) {}
   ~RecordTask() override = default;
   void Run() override;
 
@@ -93,10 +127,10 @@ class RecordTask : public AsyncTask {
 
 using RecordTaskPtr = std::shared_ptr<RecordTask>;
 
-class RunGenerateBpropTask : public AsyncTask {
+class RunGenerateBpropTask : public mindspore::pijit::AsyncTask {
  public:
   explicit RunGenerateBpropTask(std::function<void()> task)
-      : AsyncTask(runtime::kBpropTask), run_task_(std::move(task)) {}
+      : mindspore::pijit::AsyncTask(runtime::kBpropTask), run_task_(std::move(task)) {}
   ~RunGenerateBpropTask() override = default;
   void Run() override;
 
@@ -106,10 +140,10 @@ class RunGenerateBpropTask : public AsyncTask {
 
 using RunGenerateBpropTaskPtr = std::shared_ptr<RunGenerateBpropTask>;
 
-class RunBpropTask : public AsyncTask {
+class RunBpropTask : public mindspore::pijit::AsyncTask {
  public:
   explicit RunBpropTask(std::function<void(const ValuePtr &value)> task, const ValuePtr &value)
-      : AsyncTask(runtime::kBpropTask), run_task_(std::move(task)), value_(value) {}
+      : mindspore::pijit::AsyncTask(runtime::kBpropTask), run_task_(std::move(task)), value_(value) {}
   ~RunBpropTask() override = default;
   void Run() override;
 
@@ -137,11 +171,18 @@ class AsyncTaskManager {
   void DispatchGenerateTask(const AsyncTaskPtr &task) const { generate_task_queue_->Push(task); }
   void DispatchRunTask(const AsyncTaskPtr &task) const { run_task_queue_->Push(task); }
   void Test() {
-    for (int i = 0;i < 100; ++i) {
-      test_queue_->Push(std::make_shared<TestTask>(i));
+    std::cout << "Begin to test" << std::endl;
+    std::vector<std::shared_ptr<TestTask>> queue;
+    std::shared_ptr<TestTask> prev = nullptr;
+    for (int i = 0; i < 100; ++i) {
+      auto cur = std::make_shared<TestTask>(i);
+      if (prev != nullptr) cur->Depend(prev);
+      prev = cur;
+      queue.push_back(prev);
     }
+    for (int i = queue.size() - 1; i >= 0; i--) test_queue_->Push(queue[i]);
     test_queue_->Wait();
-    std::cout<<"End for test"<<std::endl;
+    std::cout << "End for test" << std::endl;
   }
 
  private:
