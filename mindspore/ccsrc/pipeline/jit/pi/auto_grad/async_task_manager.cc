@@ -22,6 +22,9 @@ namespace pijit {
 void AsyncTaskMultiWorker::Depend(std::shared_ptr<AsyncTaskMultiWorker> task) {
   depends_.push_back(task);
   task->notifies_.push_back(shared_from_this());
+  if (task->Done()) {
+    comp_count_++;
+  }
 }
 
 void AsyncTaskMultiWorker::Notify() {
@@ -32,10 +35,14 @@ void AsyncTaskMultiWorker::Notify() {
 
 bool AsyncTaskMultiWorker::Available() { return comp_count_ == depends_.size(); }
 
-void AsyncTaskMultiWorker::Reset() { comp_count_ = 0; }
+void AsyncTaskMultiWorker::Reset() {
+  comp_count_ = 0;
+  done_ = false;
+}
 
 void AsyncTaskMultiWorker::RunWrapper() {
   Run();
+  done_ = true;
   Notify();
 }
 
@@ -50,7 +57,11 @@ void AsyncQueueMultiWorker::Push(const AsyncTaskPtr &task) {
     workers_.emplace_back(std::make_unique<std::thread>(&AsyncQueueMultiWorker::WorkerLoop, this));
   }
   std::unique_lock<std::mutex> lock(mutex_);
-  tasks_queue_.push_back(task);
+  if (task->Available()) {
+    tasks_queue_.push_back(task);
+  } else {
+    wait_queue_.push_back(task);
+  }
   lock.unlock();
   task_cv_.notify_one();
 }
@@ -84,15 +95,17 @@ void AsyncQueueMultiWorker::WorkerJoin() {
 }
 
 bool AsyncQueueMultiWorker::Available() {
-  return std::find_if(tasks_queue_.begin(), tasks_queue_.end(), [](auto &task) { return task->Available(); }) !=
-         tasks_queue_.end();
+  // return std::find_if(tasks_queue_.begin(), tasks_queue_.end(), [](auto &task) { return task->Available(); }) !=
+  //        tasks_queue_.end();
+  return tasks_queue_.size() > 0;
 }
 
 AsyncTaskPtr AsyncQueueMultiWorker::PopAvailable() {
   auto iter = std::find_if(tasks_queue_.begin(), tasks_queue_.end(), [](auto &task) { return task->Available(); });
   if (iter != tasks_queue_.end()) {
+    AsyncTaskPtr ret = *iter;
     tasks_queue_.erase(iter);
-    return *iter;
+    return ret;
   } else {
     return nullptr;
   }
@@ -126,7 +139,20 @@ void AsyncQueueMultiWorker::WorkerLoop() {
   while (!terminate_) {
     auto task = Pop();
     if (task != nullptr) {
+      std::cout << "Task:" << task << std::endl;
       task->RunWrapper();
+    }
+    std::unique_lock<std::mutex> lock(mutex_);
+    if (tasks_queue_.size() == 0) {
+      for (size_t i = 0; i < wait_queue_.size(); ++i) {
+        auto task = wait_queue_[i];
+        if (task->Available()) {
+          std::cout << "Move " << task << std::endl;
+          tasks_queue_.push_back(task);
+          wait_queue_.erase(wait_queue_.begin() + i);
+          i--;
+        }
+      }
     }
   }
 }

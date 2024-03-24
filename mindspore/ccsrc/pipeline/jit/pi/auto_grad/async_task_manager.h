@@ -31,7 +31,7 @@ namespace py = pybind11;
 using RecordFunc = std::function<void(const py::object &prim, const py::object &out, const py::list &inputs)>;
 class AsyncTaskMultiWorker : public std::enable_shared_from_this<AsyncTaskMultiWorker> {
  public:
-  AsyncTaskMultiWorker(runtime::TaskType task_type) : comp_count_(0), task_type_(task_type) {}
+  AsyncTaskMultiWorker(runtime::TaskType task_type) : comp_count_(0), task_type_(task_type), done_(false) {}
   virtual ~AsyncTaskMultiWorker() = default;
   virtual void Run() = 0;
   runtime::TaskType task_type() const { return task_type_; }
@@ -40,12 +40,14 @@ class AsyncTaskMultiWorker : public std::enable_shared_from_this<AsyncTaskMultiW
   bool Available();
   void Reset();
   void RunWrapper();
+  bool Done() const { return done_; }
 
  protected:
   std::vector<std::shared_ptr<AsyncTaskMultiWorker>> depends_;
   std::vector<std::shared_ptr<AsyncTaskMultiWorker>> notifies_;
   std::atomic<size_t> comp_count_;
   runtime::TaskType task_type_;
+  bool done_;
 };
 #ifdef USE_ASYNC_SINGLE_WORKER
 using AsyncTask = runtime::AsyncTask;
@@ -76,6 +78,7 @@ class AsyncQueueMultiWorker {
   std::condition_variable ready_cv_;
   std::condition_variable task_cv_;
   std::vector<AsyncTaskPtr> tasks_queue_;
+  std::vector<AsyncTaskPtr> wait_queue_;
   std::string name_;
   runtime::kThreadWaitLevel wait_level_;
   size_t worker_cnt_;
@@ -98,7 +101,7 @@ class TestTask : public mindspore::pijit::AsyncTask {
     {
       static std::mutex print_mutex_;
       std::unique_lock<std::mutex> lock(print_mutex_);
-      std::cout << "Work for " << flag_ << " in " << std::this_thread::get_id() << std::endl;
+      std::cout << "Work " << this << " for " << flag_ << " in " << std::this_thread::get_id() << std::endl;
     }
     sleep(1);
   }
@@ -177,8 +180,12 @@ class AsyncTaskManager {
     for (int i = 0; i < 100; ++i) {
       auto cur = std::make_shared<TestTask>(i);
       if (prev != nullptr) cur->Depend(prev);
-      prev = cur;
-      queue.push_back(prev);
+      if (i % 10 == 0) {
+        prev = nullptr;
+      } else {
+        prev = cur;
+      }
+      queue.push_back(cur);
     }
     for (int i = queue.size() - 1; i >= 0; i--) test_queue_->Push(queue[i]);
     test_queue_->Wait();
