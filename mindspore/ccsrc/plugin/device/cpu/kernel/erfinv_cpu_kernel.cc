@@ -56,12 +56,13 @@ bool ErfinvCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> 
     const T d[2] = {T(3.543889200), T(1.637067800)};
 
     for (size_t i = start; i < end; i++) {
-      if (input[i] > 1.0 || input[i] < -1.0) {
+      if (input[i] > static_cast<T>(1.0) || input[i] < static_cast<T>(-1.0)) {
         // special case when abs(y)>1, erfinv(y)=None
         output[i] = std::numeric_limits<T>::quiet_NaN();
-      } else if (std::abs(input[i]) == 1) {
+      } else if (abs(input[i]) == static_cast<T>(1)) {
         // spaecail case when abs(y)=1: erfinv(y)=inf, y=1; erfinv(y)=-inf, y=-1.
-        output[i] = std::copysign(std::numeric_limits<T>::infinity(), input[i]);
+        output[i] = static_cast<T>(
+          std::copysign(static_cast<double>(std::numeric_limits<T>::infinity()), static_cast<double>(input[i])));
       } else {
         // Other case, using rational approximation on erfinv, firstly
         T w, nm, dm;
@@ -74,19 +75,17 @@ bool ErfinvCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> 
         } else {
           // w = sqrt(-log(1-y)/2), erfinv(y) = (c0 + c1*w + c2*w^2 + c3*w^3) / (1 + d0*w+ d1*w^2); 0<=y<0.7
           // w = sqrt(-log(1+y)/2), erfinv(y) = (-c0 - c1*w - c2*w^2 - c3*w^3) / (1 + d0*w + d1*w^2); -0.7<y<0
-          w = sqrt(-std::log((static_cast<T>(1.0) - std::abs(input[i])) / static_cast<T>(2.0)));
+          w = sqrt(-log((static_cast<T>(1.0) - abs(input[i])) / static_cast<T>(2.0)));
           nm = ((c[3] * w + c[2]) * w + c[1]) * w + c[0];
           dm = (d[1] * w + d[0]) * w + static_cast<T>(1.0);
-          output[i] = std::copysign(nm, input[i]) / dm;
+          output[i] = static_cast<T>(std::copysign(static_cast<double>(nm), static_cast<double>(input[i]))) / dm;
         }
         // Secondly, two steps of Newton-Raphson correction to obtain full accuracy, here x = erfinv(y), y=erf(x).
         // x = x-(erf(x)-y)/((2/sqrt(pi)*e^(-x^2))
-        output[i] =
-          output[i] - (std::erf(output[i]) - input[i]) /
-                        ((static_cast<T>(2.0) / static_cast<T>(std::sqrt(PI))) * std::exp(-output[i] * output[i]));
-        output[i] =
-          output[i] - (std::erf(output[i]) - input[i]) /
-                        ((static_cast<T>(2.0) / static_cast<T>(std::sqrt(PI))) * std::exp(-output[i] * output[i]));
+        output[i] = output[i] - (static_cast<T>(std::erf(static_cast<double>(output[i]))) - input[i]) /
+                                  ((static_cast<T>(2.0) / static_cast<T>(std::sqrt(PI))) * exp(-output[i] * output[i]));
+        output[i] = output[i] - (static_cast<T>(std::erf(static_cast<double>(output[i]))) - input[i]) /
+                                  ((static_cast<T>(2.0) / static_cast<T>(std::sqrt(PI))) * exp(-output[i] * output[i]));
       }
     }
   };
@@ -96,6 +95,8 @@ bool ErfinvCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> 
 
 const std::vector<std::pair<KernelAttr, ErfinvCpuKernelMod::KernelRunFunc>> &ErfinvCpuKernelMod::GetFuncList() const {
   static const std::vector<std::pair<KernelAttr, ErfinvCpuKernelMod::KernelRunFunc>> func_list = {
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &ErfinvCpuKernelMod::LaunchKernel<float16>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &ErfinvCpuKernelMod::LaunchKernel<float>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
