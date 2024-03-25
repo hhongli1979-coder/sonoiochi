@@ -39,6 +39,7 @@
 #include "backend/common/optimizer/dynamic_shape/dynamic_shape_helper.h"
 
 #include "runtime/pynative/ir_converter.h"
+#include "pybind_api/gil_scoped_long_running.h"
 
 using mindspore::profiler::ProfilerManager;
 #endif
@@ -46,6 +47,7 @@ using EdgePtr = mindspore::pynative::EdgePtr;
 
 namespace mindspore::runtime {
 namespace {
+static std::mutex device_context_mutex_;
 std::unordered_map<std::string, DeviceContext *> g_device_contexts;
 
 // 1. Device type is different in heterogeneous scenes.
@@ -808,6 +810,8 @@ void OpRunner::LaunchKernelTask(const runtime::KernelTaskType &task_type, Device
 }
 
 DeviceContext *OpRunner::GetDeviceContext(const std::string &device_type) {
+  GilReleaseWithCheck release_gil;
+  std::lock_guard<std::mutex> lock(device_context_mutex_);
   auto iter = g_device_contexts.find(device_type);
   if (iter != g_device_contexts.end()) {
     return iter->second;
