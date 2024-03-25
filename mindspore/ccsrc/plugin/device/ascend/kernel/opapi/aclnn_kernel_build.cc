@@ -66,6 +66,9 @@ bool IsRegisteredAclnnOp(const AnfNodePtr &anf_node) {
 bool IsEnabledAclnnDispatch(const AnfNodePtr &anf_node) {
   MS_EXCEPTION_IF_NULL(anf_node);
   std::string op_name = common::AnfAlgo::GetCNodeName(anf_node);
+  if (op_name == "FlashAttentionScore" || op_name == "FlashAttentionScoreGrad") {
+    return true;
+  }
   mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
   if (op_def == nullptr) {
     MS_LOG(INFO) << op_name << " is not defined in opdef.";
