@@ -110,7 +110,5 @@ def _logical_not_list(x):
 
 @logical_not.register_default()
 def default_logical_not(x):
-    """
-    Default function for logical not.
-   """
+    """Default function for logical not."""
     return not x

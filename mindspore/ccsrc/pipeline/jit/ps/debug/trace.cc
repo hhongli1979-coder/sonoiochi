@@ -126,8 +126,7 @@ void TraceGraphEval() {
 
 class AnalyzeFailExporter {
  public:
-  AnalyzeFailExporter() {
-    is_top_graph_ = false;
+  AnalyzeFailExporter() : is_top_graph_(false) {
     exported_.clear();
   }
   ~AnalyzeFailExporter() {}

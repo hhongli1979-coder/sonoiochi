@@ -119,7 +119,7 @@ using ParamIndexMap = OrderedMap<AnfNodePtr, int, ParamPtrHasher, ParamPtrEqual,
 class AnfExporter {
  public:
   explicit AnfExporter(bool export_used = true, bool check_integrity = false)
-      : param_index_(1), export_used_(export_used), check_integrity_(check_integrity) {
+      : param_index_(1), export_used_(export_used), check_integrity_(check_integrity), is_top_graph_(false) {
     func_graph_set_.clear();
     exported_.clear();
   }
