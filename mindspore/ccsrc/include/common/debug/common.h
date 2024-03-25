@@ -72,7 +72,7 @@ class COMMON_EXPORT Common {
 
   inline static bool debugger_terminate_ = false;
   inline static bool exit_success_ = false;
-  inline static size_t g_id_ = 0;
+  inline static int g_id_ = 0;
 #if defined(SYSTEM_ENV_POSIX)
   inline static std::mutex random_data_lock_;
 #endif

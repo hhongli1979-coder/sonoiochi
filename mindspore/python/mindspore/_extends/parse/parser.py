@@ -1233,7 +1233,6 @@ class Parser:
         except:
             value_str = str(value)
             logger.debug(f"value: {type(value)}, '{value_str}'.")
-        return value_str
 
 
     def is_builtin_function_name(self, var):
