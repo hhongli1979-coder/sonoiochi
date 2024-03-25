@@ -1168,7 +1168,7 @@ def logical_not(input):
         out_{i} = \\neg input_{i}
 
     Args:
-        input (Tensor): The input tensor, the dtype must be bool.
+        input (Tensor): The input tensor.
 
     Returns:
         Tensor, the shape is the same as the `input`, and the dtype is bool.
