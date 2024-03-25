@@ -88,6 +88,20 @@ void GetMeRetDataType(const AbstractBasePtr &cnode_data, std::vector<TypeId> *me
   }
 }
 
+namespace {
+bool IsEqual(const ShapeVector &r, const ShapeVector &l) {
+  if (r.size() != l.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < r.size(); ++i) {
+    if (r[i] != l[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace
+
 transform::TensorOrderMap GetParams(const FuncGraphPtr &anf_graph, std::map<std::string, ShapeVector> *m_origin_shape) {
   MS_EXCEPTION_IF_NULL(anf_graph);
   transform::TensorOrderMap res;
@@ -104,6 +118,15 @@ transform::TensorOrderMap GetParams(const FuncGraphPtr &anf_graph, std::map<std:
       // need ref shape when auto parallel
       auto build_shape = para->abstract()->BuildShape();
       if (build_shape != nullptr) {
+        if (!IsEqual(build_shape->cast<abstract::ShapePtr>()->shape(), tensor->shape_c())) {
+          MS_LOG(ERROR) << "param name: " << para->fullname_with_scope();
+          MS_LOG(ERROR) << "build shape: " << build_shape->cast<abstract::ShapePtr>()->shape();
+          MS_LOG(ERROR) << "tensor shape: " << tensor->shape_c();
+        } else {
+          MS_LOG(WARNING) << "==== param name: " << para->fullname_with_scope();
+          MS_LOG(WARNING) << "==== build shape: " << build_shape->cast<abstract::ShapePtr>()->shape();
+          MS_LOG(WARNING) << "==== tensor shape: " << tensor->shape_c();
+        }
         (void)tensor->MetaTensor::set_shape(build_shape->cast<abstract::ShapePtr>()->shape());
         MS_LOG(INFO) << "ref abstract Parameter: " << para->name() << ", tensor: " << tensor->ToString();
       }
@@ -1144,20 +1167,6 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
 
   return anf_graph;
 }
-
-namespace {
-bool IsEqual(const ShapeVector &r, const ShapeVector &l) {
-  if (r.size() != l.size()) {
-    return false;
-  }
-  for (size_t i = 0; i < r.size(); ++i) {
-    if (r[i] != l[i]) {
-      return false;
-    }
-  }
-  return true;
-}
-}  // namespace
 
 std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
