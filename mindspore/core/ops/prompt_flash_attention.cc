@@ -100,14 +100,21 @@ void CheckActuaSeqLength(AbstractBasePtr input_arg, int64_t input_s, int64_t dim
         CheckAndConvertUtils::CheckInteger(input_name, seq_length_vec[i], kLessEqual, input_s, op_name);
       }
     } else {
+      MS_LOG(ERROR) << "input_arg->GetType()->type_id(): " << input_arg->GetType()->type_id();
+      MS_LOG(ERROR) << "input_arg->GetType()->type_name(): " << input_arg->GetType()->type_name();
+      // MS_LOG(ERROR) << "input_arg->GetValue()->ToAbstract(): " << input_arg->GetValue()->ToAbstract();
+      MS_LOG(ERROR) << "input_arg->GetValue()->ToString(): " << input_arg->GetValue()->ToString();
       auto actual_seq_length_shape = input_arg->GetShape()->GetShapeVector();
       CheckAndConvertUtils::CheckInteger("dim of " + input_name, actual_seq_length_shape.size(), kEqual, 1, op_name);
       if (!IsDynamic(actual_seq_length_shape) && dim_b != abstract::Shape::kShapeDimAny) {
         CheckAndConvertUtils::CheckInteger("size of " + input_name, actual_seq_length_shape[0], kEqual, dim_b, op_name);
       }
     }
+  } else {
+    MS_LOG(ERROR) << "CheckActuaSeqLength is None: ";
   }
 }
+
 
 void CheckOptinalInputShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                             ShapeValueDType b, ShapeValueDType q_s, ShapeValueDType kv_s) {
@@ -125,6 +132,8 @@ void CheckOptinalInputShape(const PrimitivePtr &primitive, const std::vector<Abs
   }
   auto atten_mask_ptr = input_args[kPromptFlashAttentionInputAttnMaskIndex];
   if (atten_mask_ptr->GetType()->type_id() != kMetaTypeNone) {
+    MS_LOG(ERROR) << "input_arg->GetType()->type_id(): " << atten_mask_ptr->GetType()->type_id();
+    MS_LOG(ERROR) << "input_arg->GetType()->type_name(): " << atten_mask_ptr->GetType()->type_name();
     auto atten_mask_shape = atten_mask_ptr->GetShape()->GetShapeVector();
     if (!atten_mask_shape.empty() && !IsDynamicRank(atten_mask_shape)) {
       if (!CheckTenSorShape(atten_mask_shape, expect_mask_shapes)) {
@@ -142,6 +151,9 @@ void CheckOptinalInputShape(const PrimitivePtr &primitive, const std::vector<Abs
 
 abstract::TupleShapePtr GetInputsShape(const std::vector<AbstractBasePtr> &input_args, const std::string &input_layout,
                                        const std::string &op_name) {
+  MS_LOG(ERROR) << "query_shape->GetType()->type_id(): " << input_args[kPromptFlashAttentionInputQueryIndex]->GetType()->type_id();
+  MS_LOG(ERROR) << "key_shape->GetType()->type_id(): " << input_args[kPromptFlashAttentionInputKeyIndex]->GetType()->type_id();
+  MS_LOG(ERROR) << "value_shape->GetType()->type_id(): " << input_args[kPromptFlashAttentionInputValueIndex]->GetType()->type_id();
   auto query_shape = input_args[kPromptFlashAttentionInputQueryIndex]->GetShape()->GetShapeVector();
   auto key_shape = input_args[kPromptFlashAttentionInputKeyIndex]->GetShape()->GetShapeVector();
   auto value_shape = input_args[kPromptFlashAttentionInputValueIndex]->GetShape()->GetShapeVector();
@@ -231,6 +243,7 @@ ShapeVector InferShapeBSH(const PrimitivePtr &primitive, const std::vector<Abstr
   auto query_dtype = input_args[kPromptFlashAttentionInputQueryIndex]->GetType();
   CheckShapeAlign(query_dtype, dim_d, op_name);
   CheckOptinalInputShape(primitive, input_args, dim_b, dim_q_s, dim_kv_s);
+  MS_LOG(ERROR) << "BSH infer shape: " << ShapeVector{dim_b, dim_q_s, q_h};
   return ShapeVector{dim_b, dim_q_s, q_h};
 }
 
@@ -274,6 +287,7 @@ ShapeVector InferShapeBNSD(const PrimitivePtr &primitive, const std::vector<Abst
   auto query_dtype = input_args[kPromptFlashAttentionInputQueryIndex]->GetType();
   CheckShapeAlign(query_dtype, dim_d, op_name);
   CheckOptinalInputShape(primitive, input_args, dim_b, dim_q_s, dim_kv_s);
+  MS_LOG(ERROR) << "BNSD infer shape: " << ShapeVector{dim_b, q_n, dim_q_s, dim_d};
   return ShapeVector{dim_b, q_n, dim_q_s, dim_d};
 }
 
