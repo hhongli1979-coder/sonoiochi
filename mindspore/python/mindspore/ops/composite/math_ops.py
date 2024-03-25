@@ -113,8 +113,8 @@ def mm(input, mat2):
         >>> import mindspore as ms
         >>> import mindspore.ops as ops
         >>> import numpy as np
-        >>> x1 = ms.Tensor(np.random.rand(2, 3))
-        >>> x2 = ms.Tensor(np.random.rand(3, 4))
+        >>> x1 = ms.Tensor(np.random.rand(2, 3), ms.float32)
+        >>> x2 = ms.Tensor(np.random.rand(3, 4), ms.float32)
         >>> out = ops.mm(x1, x2)
         >>> print(out.shape)
         (2, 4)
