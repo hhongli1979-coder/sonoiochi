@@ -2,7 +2,7 @@ set(protobuf_USE_STATIC_LIBS ON)
 set(ENABLE_NATIVE_PROTOBUF "off")
 if(EXISTS ${TOP_DIR}/mindspore/lite/providers/protobuf/native_protobuf.cfg)
     set(ENABLE_NATIVE_PROTOBUF "on")
-    file(STRINGS ${TOP_DIR}/mindspore/lite/providers/protobuffer/native_protobuffer.cfg native_protobuffer_path)
+    file(STRINGS ${TOP_DIR}/mindspore/lite/providers/protobuf/native_protobuf.cfg native_protobuf_path)
 endif()
 if(BUILD_LITE)
     if(MSVC)
@@ -55,12 +55,14 @@ set(CMAKE_CXX_FLAGS ${_ms_tmp_CMAKE_CXX_FLAGS})
 string(REPLACE " -Wall" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 string(REPLACE " -Werror" "" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
 
-if(ENABLE_GITEE OR ENABLE_GITEE_EULER) # Channel GITEE_EULER is NOT supported now, use GITEE instead.
-    set(REQ_URL "https://gitee.com/mirrors/protobuf_source/repository/archive/v3.13.0.tar.gz")
-    set(SHA256 "ab9b39e7053a6fb06b01bf75fb6ec6a71a1ada5a5f8e2446f927336e97b9e7bb")
-else()
-    set(REQ_URL "https://github.com/protocolbuffers/protobuf/archive/v3.13.0.tar.gz")
-    set(SHA256 "9b4ee22c250fe31b16f1a24d61467e40780a3fbb9b91c3b65be2a376ed913a1a")
+if(NOT ENABLE_NATIVE_PROTOBUF)
+    if(ENABLE_GITEE OR ENABLE_GITEE_EULER) # Channel GITEE_EULER is NOT supported now, use GITEE instead.
+        set(REQ_URL "https://gitee.com/mirrors/protobuf_source/repository/archive/v3.13.0.tar.gz")
+        set(SHA256 "ab9b39e7053a6fb06b01bf75fb6ec6a71a1ada5a5f8e2446f927336e97b9e7bb")
+    else()
+        set(REQ_URL "https://github.com/protocolbuffers/protobuf/archive/v3.13.0.tar.gz")
+        set(SHA256 "9b4ee22c250fe31b16f1a24d61467e40780a3fbb9b91c3b65be2a376ed913a1a")
+    endif()
 endif()
 
 if(BUILD_LITE)
@@ -81,6 +83,16 @@ mindspore_add_pkg(protobuf
             -Dprotobuf_MSVC_STATIC_RUNTIME=OFF
         PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2021-22570.patch
         PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch)
+elseif(ENABLE_NATIVE_PROTOBUF)
+    set(PROTOC ${native_protobuffer_path}/bin/protoc)
+    set(PROTOBUF_LIB ${native_protobuf_path}/lib/libprotobuf.so)
+    set(protobuf_LIBPATH ${native_protobuf_path}/lib)
+    set(protobuf_INC ${native_protobuf_path}/include)
+
+    include_directories(${protobuf_INC})
+    message("protobuf_INC : ${protobuf_INC}")
+    set(CMAKE_CXX_FLAGS  ${_ms_tmp_CMAKE_CXX_FLAGS})
+    set(protobuf_CXXFLAGS "${protobuf_CXXFLAGS} -D_GLIBCXX_USE_CXX11_ABI=1")
 else()
 mindspore_add_pkg(protobuf
         VER 3.13.0
@@ -92,7 +104,6 @@ mindspore_add_pkg(protobuf
         CMAKE_OPTION -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_SHARED_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
         PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2021-22570.patch
         PATCHES ${PROTOBUF_PATCH_ROOT}/CVE-2022-1941.patch)
-endif()
 include_directories(${protobuf_INC})
 include_directories(${CMAKE_BINARY_DIR}/proto_py)
 add_library(mindspore::protobuf ALIAS protobuf::protobuf)
@@ -101,17 +112,8 @@ set(CMAKE_CXX_FLAGS  ${_ms_tmp_CMAKE_CXX_FLAGS})
 if(MSVC)
     set(CMAKE_STATIC_LIBRARY_PREFIX, ${_ms_tmp_CMAKE_STATIC_LIBRARY_PREFIX})
 endif()
-
-if(ENABLE_NATIVE_PROTOBUF)
-    set(PROTOC ${native_protobuffer_path}/bin/protoc)
-    set(PROTOBUF_LIB ${native_protobuffer_path}/lib/libprotobuf.so.3.13.0.0)
-    set(protobuf_LIBPATH ${native_protobuffer_path}/lib)
-    set(protobuf_INC ${native_protobuffer_path}/include)
-
-    include_directories(${protobuf_INC})
-    message("protobuf_INC : ${protobuf_INC}")
-    set(CMAKE_CXX_FLAGS  ${_ms_tmp_CMAKE_CXX_FLAGS})
 endif()
+
 function(common_protobuf_generate path c_var h_var)
     if(NOT ARGN)
         message(SEND_ERROR "Error: ms_protobuf_generate() called without any proto files")
