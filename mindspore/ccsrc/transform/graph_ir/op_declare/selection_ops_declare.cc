@@ -170,7 +170,7 @@ REG_ADPT_DESC(Select, prim::kPrimSelect->name(), ADPT_DESC(Select))
 
 // StridedSliceGrad
 INPUT_MAP(StridedSliceGrad) = {
-  {1, INPUT_DESC(dy)}, {2, INPUT_DESC(shape)}, {3, INPUT_DESC(begin)}, {4, INPUT_DESC(end)}, {5, INPUT_DESC(strides)}};
+  {1, INPUT_DESC(strides)}, {2, INPUT_DESC(shape)}, {3, INPUT_DESC(begin)}, {4, INPUT_DESC(end)}, {5, INPUT_DESC(dy)}};
 ATTR_MAP(StridedSliceGrad) = {{"begin_mask", ATTR_DESC(begin_mask, AnyTraits<int64_t>())},
                               {"end_mask", ATTR_DESC(end_mask, AnyTraits<int64_t>())},
                               {"ellipsis_mask", ATTR_DESC(ellipsis_mask, AnyTraits<int64_t>())},
