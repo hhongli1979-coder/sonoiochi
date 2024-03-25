@@ -804,11 +804,11 @@ class Parameter(Tensor_):
         if incoming_tensor_is_init and not current_tensor_is_init:
             raise TypeError("The original tensor data is initialized, but the argument 'data' is not initialized."
                             "Please initialize 'data' before call this method.")
-        if tuple(current_shape) != tuple(data_shape):
-            # If Slice create Parameter shape can be change.
-            if not slice_shape and slice_num == 1:
-                raise ValueError(f"Can not change the shape of Parameter which has been initialized."
-                                 f" Current shape is {current_shape}, and incoming is {data_shape}.")
+        # if tuple(current_shape) != tuple(data_shape):
+        #     # If Slice create Parameter shape can be change.
+        #     if not slice_shape and slice_num == 1:
+        #         raise ValueError(f"Can not change the shape of Parameter which has been initialized."
+        #                          f" Current shape is {current_shape}, and incoming is {data_shape}.")
 
     @staticmethod
     def _from_tensor(tensor, *args, **kwargs):

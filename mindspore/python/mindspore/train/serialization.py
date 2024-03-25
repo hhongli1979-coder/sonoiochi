@@ -133,10 +133,10 @@ def _special_process_par(par, new_par):
     return True
 
 
-def _update_param(param, new_param, strict_load):
+def _update_param(param, new_param, strict_load, check_shape=True):
     """Updates param's data from new_param's data."""
     if isinstance(param.data, Tensor) and isinstance(new_param.data, Tensor):
-        if param.data.shape != new_param.data.shape:
+        if check_shape and (param.data.shape != new_param.data.shape):
             if not _special_process_par(param, new_param):
                 logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
                 msg = (f"For 'load_param_into_net', {param.name} in the argument 'net' should have the same shape "
@@ -166,7 +166,7 @@ def _update_param(param, new_param, strict_load):
         return
 
     if isinstance(param.data, Tensor) and not isinstance(new_param.data, Tensor):
-        if param.data.shape != (1,) and param.data.shape != ():
+        if check_shape and param.data.shape != (1,) and param.data.shape != ():
             logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
             msg = (f"For 'load_param_into_net', {param.name} in the argument 'parameter_dict' is "
                    f"scalar, then the shape of {param.name} in the argument 'net' should be "
@@ -1370,7 +1370,7 @@ def _init_parameter_data_in_parallel_mode(net, parameter_dict):
             param._update_tensor_data(new_tensor)
 
 
-def load_param_into_net(net, parameter_dict, strict_load=False):
+def load_param_into_net(net, parameter_dict, strict_load=False, check_shape=True):
     """
     Load parameters into network, return parameter list that are not loaded in the network.
 
@@ -1442,13 +1442,13 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
             if not hasattr(parameter_dict[param.name], "data"):
                 continue
             new_param = copy.deepcopy(parameter_dict[param.name])
-            _update_param(param, new_param, strict_load)
+            _update_param(param, new_param, strict_load, check_shape)
             ckpt_not_load.remove(param.name)
         else:
             param_not_load.append(param.name)
 
     if param_not_load and not strict_load:
-        _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load)
+        _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load, check_shape)
 
     logger.info("Loading parameters into net is finished.")
     if param_not_load:
@@ -1526,7 +1526,7 @@ def _warm_up_host_cache_post_process(is_worker, net_dict, warm_up_dict):
     _set_checkpoint_load_status(True)
 
 
-def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
+def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load, check_shape=True):
     """When some net parameter did not load, try to continue loading."""
     prefix_name = ""
     longest_name = param_not_load[0]
@@ -1548,7 +1548,7 @@ def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_loa
                 new_param_name = prefix_name + param.name
                 if param.name in param_not_load and new_param_name in parameter_dict:
                     new_param = parameter_dict[new_param_name]
-                    _update_param(param, new_param, strict_load)
+                    _update_param(param, new_param, strict_load, check_shape)
                     param_not_load.remove(param.name)
 
 
