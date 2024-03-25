@@ -374,10 +374,17 @@ bool AscendKernelRuntime::Init() {
     }
     const uint32_t reserve_time = 180;
     uint32_t op_wait_timeout = notify_wait_timeout + reserve_time;
+    std::string event_wait_timeout = common::GetEnv("EVENT_WAIT_TIMEOUT");
+    if (!event_wait_timeout.empty()) {
+      MS_LOG(WARNING) << "Print event_wait_timeout: " << event_wait_timeout;
+      op_wait_timeout = static_cast<uint32_t>(std::stoi(event_wait_timeout));
+    }
+    MS_LOG(WARNING) << "Print op_wait_timeout: " << op_wait_timeout;
     auto acl_ret = aclrtSetOpWaitTimeout(op_wait_timeout);
     if (acl_ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set op wait timeout failed, error: " << acl_ret;
     }
+    MS_LOG(WARNING) << "Print op_execute_timeout: " << op_execute_timeout;
     acl_ret = aclrtSetOpExecuteTimeOut(op_execute_timeout);
     if (acl_ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set op execute timeout failed, error: " << acl_ret;
