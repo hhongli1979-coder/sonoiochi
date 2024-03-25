@@ -1145,6 +1145,20 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
   return anf_graph;
 }
 
+namespace {
+bool IsEqual(const ShapeVector &r, const ShapeVector &l) {
+  if (r.size() != l.size()) {
+    return false;
+  }
+  for (size_t i = 0; i < r.size(); ++i) {
+    if (r[i] != l[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+}  // namespace
+
 std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPtr &kernel_graph) const {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   std::vector<GeTensor> ge_inputs;
@@ -1158,6 +1172,23 @@ std::vector<GeTensor> GeGraphExecutor::GenerateInputGeTensor(const KernelGraphPt
   for (auto &kv : iter->second.need_update_input) {
     auto input_node = kv.first.lock();
     MS_EXCEPTION_IF_NULL(input_node);
+    auto para = input_node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(para);
+    if (para->has_default()) {
+      auto value = para->default_param();
+      MS_EXCEPTION_IF_NULL(value);
+      auto tensor = value->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      auto build_shape = para->abstract()->BuildShape();
+      if (build_shape != nullptr) {
+        if (!IsEqual(build_shape->cast<abstract::ShapePtr>()->shape(), tensor->shape_c())) {
+          MS_LOG(ERROR) << "param name: " << para->fullname_with_scope();
+          MS_LOG(ERROR) << "build shape: " << build_shape->cast<abstract::ShapePtr>()->shape();
+          MS_LOG(ERROR) << "tensor shape: " << tensor->shape_c();
+        }
+        MS_LOG(INFO) << "ref abstract Parameter: " << para->name() << ", tensor: " << tensor->ToString();
+      }
+    }
     auto output_addr = AnfAlgo::GetMutableOutputAddr(input_node, 0, false);
     MS_EXCEPTION_IF_NULL(output_addr);
     auto shapes = trans::GetRuntimePaddingShape(input_node, 0);

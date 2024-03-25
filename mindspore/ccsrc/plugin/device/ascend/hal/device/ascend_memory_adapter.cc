@@ -293,6 +293,18 @@ uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
                  << " bytes, address start: " << reinterpret_cast<void *>(ptr)
                  << " end: " << reinterpret_cast<void *>(ptr + size);
   }
+  if (!common::GetEnv("SET0").empty()) {
+    ret = aclrtMemset(reinterpret_cast<void *>(ptr), size, 0, size);
+    if (ret != ACL_RT_SUCCESS) {
+      MS_LOG(EXCEPTION) << "aclrtMemset mem [" << ptr << "] fail, ret[" << ret << "]";
+    }
+  }
+  if (!common::GetEnv("SETX").empty()) {
+    ret = aclrtMemset(reinterpret_cast<void *>(ptr), size, 0xcf, size);
+    if (ret != ACL_RT_SUCCESS) {
+      MS_LOG(EXCEPTION) << "aclrtMemset mem [" << ptr << "] fail, ret[" << ret << "]";
+    }
+  }
   return ptr;
 }
 
