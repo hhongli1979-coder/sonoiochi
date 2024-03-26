@@ -21,7 +21,9 @@
 #include <string>
 #include <memory>
 #include "ir/func_graph.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pybind11/pytypes.h"
+#endif
 #include "utils/ms_context.h"
 #include "include/api/types.h"
 #include "nlohmann/json.hpp"
@@ -34,6 +36,7 @@ class DeprecatedInterface {
 
   // ge
   virtual void DoExecNonInputGraph(const std::string &phase) {}
+#ifndef MSLITE_DISABLE_PYBIND11
   virtual void ExportDFGraph(const std::string &file_name, const std::string &phase, const pybind11::object &encrypt,
                              char *key) {}
 
@@ -41,6 +44,7 @@ class DeprecatedInterface {
     return nullptr;
   }
   virtual void RunInitGraph(const FuncGraphPtr &anf_graph, const pybind11::dict &init_params) {}
+#endif
   virtual void ClearGraphWrapper() {}
   virtual void ClearOpAdapterMap() {}
   virtual void UnregisterExternalAllocator() {}

@@ -19,9 +19,11 @@
 #include "transform/graph_ir/df_graph_manager.h"
 #include "transform/graph_ir/aoe_util.h"
 #include "utils/ms_context.h"
+#ifndef MSLITE_DISABLE_PYBIND11
 #include "pipeline/jit/ps/base.h"
+#endif
 #include "utils/phase.h"
-#ifndef ENABLE_LITE_ACL
+#if !defined(MSLITE_DISABLE_PYBIND11) && !defined(ENABLE_LITE_ACL)
 #include "include/common/utils/python_adapter.h"
 #endif
 #include "include/common/utils/compile_cache_context.h"
@@ -56,11 +58,11 @@ DfGraphManager::DfGraphManager() {
 }
 
 DfGraphManager::~DfGraphManager() {
-  // in python first destroy after atexit but in c++ destoy before atexit
+  // in python first destroy after atexit but in c++ destroy before atexit
   DeleteGraphRunner();
   DeleteGeSession();
   ClearGraph();
-#ifndef ENABLE_LITE_ACL
+#if !defined(MSLITE_DISABLE_PYBIND11) && !defined(ENABLE_LITE_ACL)
   python_adapter::set_python_env_flag(false);
 #endif
 }
@@ -94,6 +96,7 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
 
   int id = GenerateId();
   OptionMap new_options = options;
+#ifndef MSLITE_DISABLE_PYBIND11
   auto ms_context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   auto soc_version = ms_context_ptr->ascend_soc_version();
@@ -113,6 +116,7 @@ Status DfGraphManager::AddGraph(const std::string &name, const DfGraphPtr &graph
     (new_options)["ge.exec.precision_mode"] = "force_fp16";
     MS_LOG(INFO) << "Set precision_mode force_fp16, soc_version is " << soc_version << ".";
   }
+#endif
   auto &compile_cache_context = CompileCacheContext::GetInstance();
   auto init_compile_cache = compile_cache_context.init_compile_cache();
   if (CompileCacheEnable() && init_compile_cache) {
@@ -271,7 +275,7 @@ void DfGraphManager::AoeGeGraph() {
   }
   MS_LOG(DEBUG) << "start optimized graph";
   std::set<string> optimized_graph_names_;
-#ifndef ENABLE_LITE_ACL
+#if !defined(MSLITE_DISABLE_PYBIND11) && !defined(ENABLE_LITE_ACL)
   py::gil_scoped_release release;
 #endif
 

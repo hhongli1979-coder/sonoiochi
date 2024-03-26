@@ -1,5 +1,14 @@
 file(GLOB_RECURSE _PREACTIVATE_SRC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "*.cc")
 
+if(NOT MSLITE_TARGET_SITEAI)
+    set(MSLITE_DEPS_PYBIND11 on)
+endif()
+
+if(NOT MSLITE_DEPS_PYBIND11)
+    LIST(REMOVE_ITEM _PREACTIVATE_SRC_LIST "dynamic_shape/convert_custom_op.cc"
+        "dynamic_shape/dynamic_shape_helper.cc" "dynamic_shape/link_custom_op.cc" "helper.cc")
+endif()
+
 if("${ENABLE_HIDDEN}" STREQUAL "OFF" AND NOT MSVC)
     string(REPLACE " -Werror " " " CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
     string(REPLACE " -fvisibility=hidden" " -fvisibility=default" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")

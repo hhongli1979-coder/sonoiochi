@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 #ifndef MINDSPORE_CCSRC_PYBIND_API_IR_BASE_REF_PY_H_
 #define MINDSPORE_CCSRC_PYBIND_API_IR_BASE_REF_PY_H_
+#ifndef MSLITE_DISABLE_PYBIND11
 
 #include <memory>
 #include <string>
@@ -51,4 +52,5 @@ class PyObjectRef : public BaseRef {
 };
 }  // namespace mindspore
 
+#endif  // MSLITE_DISABLE_PYBIND11
 #endif  // MINDSPORE_CCSRC_PYBIND_API_IR_BASE_REF_PY_H_
