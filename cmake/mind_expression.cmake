@@ -21,6 +21,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/external_libs/json.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/dependency_securec.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/protobuf.cmake)
 include(${CMAKE_SOURCE_DIR}/cmake/external_libs/pocketfft.cmake)
+include(${CMAKE_SOURCE_DIR}/cmake/external_libs/openblas.cmake)
 
 if(MS_BUILD_GRPC)
     # build dependencies of gRPC
