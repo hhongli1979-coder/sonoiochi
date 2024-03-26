@@ -1906,7 +1906,7 @@ KernelGraphPtr KernelGraphMgr::ConstructKernelGraph(const AnfNodePtrList &lst, c
     MS_LOG(INFO) << "Set zero copy flag for graph:" << graph->ToString();
     graph->set_flag(kFlagEnableZeroCopyInGraph, true);
   }
-  MS_LOG(INFO) << "Create graph: " << graph->graph_id();
+  MS_LOG(WARNING) << "Create graph: " << graph->graph_id() << ", node size: " << lst.size();
   graph->set_device_target(device_target);
   for (const auto &node : lst) {
     MS_EXCEPTION_IF_NULL(node);

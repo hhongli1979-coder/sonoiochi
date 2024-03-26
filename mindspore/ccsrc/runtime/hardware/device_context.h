@@ -247,6 +247,8 @@ class GraphExecutor {
   }
   virtual std::string GetRandomStatus(const std::vector<FuncGraphPtr> &graphs) { return ""; }
   virtual size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const { return 0; }
+  virtual void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights) {}
+  virtual void SyncCopyStream() {}
 
  protected:
   DeviceContext *device_context_{nullptr};

@@ -139,6 +139,8 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
 
   MS_DECLARE_PARENT(KernelGraph, FuncGraph);
 
+  void CacheRootWeight(const std::vector<AnfNodePtr> &weights);
+  std::vector<AnfNodePtr> GetRootWeights() { return root_weights_; }
   const std::vector<AnfNodePtr> &inputs() const;
   std::vector<AnfNodePtr> *MutableInputs() const { return inputs_.get(); }
   void SetGraphInputs(const std::vector<AnfNodePtr> &inputs) {
@@ -637,6 +639,7 @@ class BACKEND_EXPORT KernelGraph : public FuncGraph {
   std::set<uint32_t> comm_sub_graph_ids_{};
   // graph info for single op
   std::string graph_info_;
+  std::vector<AnfNodePtr> root_weights_;
 };
 }  // namespace session
 using KernelGraphPtr = std::shared_ptr<session::KernelGraph>;
