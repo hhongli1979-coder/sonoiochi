@@ -40,6 +40,7 @@ mindspore::HashMap<std::string, std::string> IOFormatMap::io_format_map_ = {{"BN
                                                                             {"Conv3D", "format"},
                                                                             {"MaxPool3D", "NCDHW"},
                                                                             {"MaxPool3DGrad", "NCDHW"},
+                                                                            {"MaxPool3DWithArgmax", "NCDHW"},
                                                                             {"AvgPool3D", "NCDHW"},
                                                                             {"AvgPool3DGrad", "NCDHW"},
                                                                             {"Conv3DBackpropFilter", "format"},
