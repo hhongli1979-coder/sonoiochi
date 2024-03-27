@@ -22,7 +22,7 @@ Array Operators
 from mindspore.ops.operations.array_ops import ArgMaxWithValue, ArgMinWithValue
 from mindspore.ops._primitive_cache import _get_cache_prim
 from mindspore.ops.auto_generate.gen_ops_prim import gather_d_op
-
+from mindspore.ops.auto_generate.gen_ops_def import one_hot_ext as one_hot
 # define Primitive global variables
 
 
@@ -149,4 +149,4 @@ def min(input, dim, keepdim=False):
     indices, values = argmin_with_value_op(input)
     return values, indices
 
-__all__ = ['gather', 'max', 'min']
+__all__ = ['gather', 'max', 'min', 'one_hot']
