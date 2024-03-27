@@ -228,6 +228,7 @@ mindspore.set_context
               - 1: 仅对前向节点使能通算融合。
               - 2: 仅对反向节点使能通算融合。
               - 3: 对所有节点使能通算融合。
+            - **enable_flash_attention_load_balance** (bool): 为 ``True`` 时表示开启FlashAttention序列并行负载均衡，仅在FlashAttention算子使能序列并行的场景下生效。默认值： ``False``。
           - **host_scheduling_max_threshold** (int): 控制静态小图（根图）执行时是否使用动态shape调度的最大阈值，默认阈值为0。如果静态根图节点个数小于最大阈值，则使用动态shape调度。大模型场景，该方式可以节约stream资源。如果静态根图节点个数大于最大阈值，则保持原有流程不变。
 
         - **jit_syntax_level** (int) - 当通过GRAPH_MODE或者@jit装饰器触发图编译时，此选项用于设置JIT语法支持级别。

@@ -1429,6 +1429,8 @@ def set_context(**kwargs):
                 - 1: Apply fusion to forward nodes.
                 - 2: Apply fusion to backward nodes.
                 - 3: Apply fusion to all nodes.
+              - enable_flash_attention_load_balance (bool): Enable FlashAttention sequence parallel load balance.
+                Take effect only when sequence parallel is enabled. Default: False.
 
             - host_scheduling_max_threshold(int): The max threshold to control whether the dynamic shape process is
               used when run the static graph, the default value is 0. When the number of operations in the static graph
