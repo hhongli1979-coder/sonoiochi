@@ -112,6 +112,14 @@ if(ENABLE_MINDDATA)
                 COMPONENT mindspore
         )
     endif()
+    file(GLOB_RECURSE OPENBLAS_LIB_LIST
+        ${openblas_LIBPATH}/libopenblas*
+        )
+    install(
+        FILES ${OPENBLAS_LIB_LIST}
+        DESTINATION ${INSTALL_LIB_DIR}
+        COMPONENT mindspore
+    )
 endif()
 
 # CPU mode
