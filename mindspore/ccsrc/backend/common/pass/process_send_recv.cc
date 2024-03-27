@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -13,13 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
-#include "frontend/optimizer/process_send_recv_for_ge.h"
+#include "backend/common/pass/process_send_recv.h"
 
 #include <memory>
 #include <vector>
 #include <string>
 #include <queue>
+#include <tuple>
+#include <algorithm>
+#include <map>
+#include <set>
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
@@ -29,7 +32,8 @@
 #include "ops/framework_ops.h"
 #include "utils/ms_context.h"
 
-namespace mindspore::opt {
+namespace mindspore {
+namespace opt {
 namespace {
 
 bool IsSendRecvOps(const AnfNodePtr &node) {
@@ -319,22 +323,22 @@ void ProcessSpecialNodes(const FuncGraphPtr &graph, const std::vector<AnfNodePtr
 }
 }  // namespace
 
-void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
+bool ProcessSendRecv::Run(const FuncGraphPtr &graph) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   static const bool is_enable_ge = (context->backend_policy() == "ge");
   const auto no_cell_reuse = context->CellReuseLevel() == CellReuseLevel::kNoCellReuse;
   if (!is_enable_ge || no_cell_reuse) {
-    return;
+    return false;
   }
-  if (context->IsKByKExecutorMode()) {
-    return;
+  if (context->IsKByKExecutorMode() || !context->get_param<bool>(MS_CTX_ENABLE_TASK_SINK)) {
+    return false;
   }
   auto parallel_context = parallel::ParallelContext::GetInstance();
   MS_EXCEPTION_IF_NULL(parallel_context);
   auto stages = parallel_context->pipeline_stage_split_num();
   if (stages <= 1) {
-    return;
+    return false;
   }
   // pipeline optimizer allgather exec before micro 0 recv;
   AddAllGatherRecvDepend(graph);
@@ -376,7 +380,8 @@ void ProcessSendRecvForGE(const FuncGraphPtr &graph) {
       last_need_depend = node;
     }
   }
-
   ProcessSpecialNodes(graph, all_nodes, send_cnt);
+  return true;
 }
-}  // namespace mindspore::opt
+}  // namespace opt
+}  // namespace mindspore
