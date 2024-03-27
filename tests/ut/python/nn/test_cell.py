@@ -1,4 +1,4 @@
-# Copyright 2020 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -321,8 +321,7 @@ class ModelName(nn.Cell):
 def test_cell_names():
     ta = Tensor(np.ones([2, 3]))
     mn = ModelName(ta)
-    with pytest.raises(ValueError):
-        _cell_graph_executor.compile(mn)
+    _cell_graph_executor.compile(mn)
 
 
 class TestKwargsNet(nn.Cell):

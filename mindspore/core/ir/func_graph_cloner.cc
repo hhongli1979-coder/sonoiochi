@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -97,6 +97,7 @@ void Cloner::CloneParameter(const AnfNodePtr &node, const FuncGraphPtr &target, 
     new_param->set_abstract(old_param->abstract());
   }
   new_param->set_name(old_param->name());
+  new_param->set_fullname_with_scope(old_param->fullname_with_scope());
   if (old_param->has_default()) {
     // Default parameter can be shared since it is readonly.
     new_param->set_default_param(old_param->default_param());
@@ -366,6 +367,7 @@ void Cloner::CloneParameter(const ParameterPtr &param, const AnfNodePtr &node) c
       param->set_default_param(old_param->default_param());
     }
     param->set_name(old_param->name());
+    param->set_fullname_with_scope(old_param->fullname_with_scope());
     constexpr char lifted_user_data_key[] = "lifted_from_fv";
     auto lifted = param->user_data<bool>(lifted_user_data_key);
     if (lifted != nullptr && *lifted) {

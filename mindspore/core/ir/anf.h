@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -673,6 +673,11 @@ class MS_CORE_API Parameter final : public ANode {
 
   std::string fullname_with_scope() override;
 
+  /// \brief Set fullname_with_scope for this Parameter.
+  ///
+  /// \param[in] full_name The fullname_with_scope.
+  void set_fullname_with_scope(const std::string full_name);
+
   /// \brief Check if there is a default parameter.
   ///
   /// \return True if this Parameter has a default parameter, otherwise false.
@@ -784,6 +789,7 @@ class MS_CORE_API Parameter final : public ANode {
   // Dynamic len is a flag indicating whether the parameter is dynamic sequence.
   bool is_dynamic_len_ = false;
   bool is_top_graph_param_ = false;
+  std::string fullname_with_scope_;
 };
 using ParameterPtr = std::shared_ptr<Parameter>;
 using ParameterWeakPtr = std::weak_ptr<Parameter>;
