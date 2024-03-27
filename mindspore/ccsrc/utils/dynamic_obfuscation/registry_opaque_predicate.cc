@@ -98,12 +98,6 @@ bool CustomizedOpaquePredicate::run_function(float x, float y) {
     MS_EXCEPTION(ValueError) << "Computing result of customized_func is None, please check it.";
   }
   bool bool_result = py::cast<bool>(result);
-  int even_num = 2;
-  if (func_name_code_[calling_count_ % func_name_code_.size()] % even_num == 0) {
-    calling_count_ += 1;
-    return bool_result;
-  }
-  calling_count_ += 1;
   return !bool_result;
 }
 
