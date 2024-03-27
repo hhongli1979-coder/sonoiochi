@@ -18,7 +18,7 @@ import mindspore.nn as nn
 from mindspore import context
 from mindspore import Tensor, ops
 from mindspore.ops import operations as P
-from mindspore.common.parameter import Parameter
+from mindspore.common.parameter import Parameter, ParameterTuple
 from mindspore.common.initializer import initializer
 from mindspore.nn.wrap.grad_reducer import PipelineGradReducer
 
@@ -115,7 +115,7 @@ def test_pipeline_functional_stage0():
         loss = net(inputs, target)
         return loss
 
-    params = net.network.cell1.trainable_params()
+    params = ParameterTuple(net.network.cell1.trainable_params())
     grad_fn = ops.value_and_grad(forward_fn, None, params)
     optimizer = nn.SGD(params, learning_rate=0.01)
     pp_grad_reducer = PipelineGradReducer(optimizer.parameters)
