@@ -54,6 +54,8 @@ class GeGraphExecutor : public GraphExecutor {
                                    bool export_air);
   void PreprocessBeforeRun(const KernelGraphPtr &graph);
   size_t GetGraphFeatureMemory(const FuncGraphPtr &graph) const override;
+  void SavePrevStepWeight(const std::vector<AnfNodePtr> &weights) override;
+  void SyncCopyStream() override;
 
  private:
   bool RunGraphRefMode(const FuncGraphPtr &graph, const std::vector<tensor::Tensor> &inputs) const;

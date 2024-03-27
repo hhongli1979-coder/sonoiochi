@@ -69,6 +69,7 @@ class AscendKernelRuntime : public KernelRuntime {
   std::shared_ptr<DeviceEvent> CreateDeviceEvent() override;
   std::shared_ptr<DeviceEvent> CreateDeviceTimeEvent() override;
   void *compute_stream() const override { return stream_; }
+  void *copy_data_stream() const override { return copy_data_stream_; }
   void *communication_stream() const override { return communication_stream_; }
   void *GetModelStream(uint32_t graph_id) const override;
   virtual void *GetModelStreamCore(uint32_t graph_id) const { return nullptr; }
