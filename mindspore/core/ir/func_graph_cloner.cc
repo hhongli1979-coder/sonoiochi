@@ -397,6 +397,7 @@ void FilterMonadInput(const AnfNodeWeakPtrList &old_inputs, AnfNodeWeakPtrList *
                      [&local_u_monad, &local_io_monad](const auto &weak_input) -> bool {
                        auto input = weak_input.lock();
                        MS_EXCEPTION_IF_NULL(input);
+                       MS_LOG(ERROR) << "input:" << input->ToString();
                        if (HasAbstractUMonad(input)) {
                          if (local_u_monad != nullptr) {
                            MS_LOG(INTERNAL_EXCEPTION)
@@ -632,18 +633,23 @@ void Cloner::AddInputs(const FuncGraphPtr &func_graph_user, const FuncGraphPtr &
     AnfNodeWeakPtrList cnode_inputs{value_node, fg_value};
     auto partial_node = func_graph_user->NewCNodeWeak(std::move(cnode_inputs));
     iter->second = partial_node;
+    MS_LOG(ERROR) << "partial_node:" << partial_node->DebugString();
   }
   auto cnode = dyn_cast<CNode>(iter->second);
   if (cnode == nullptr) {
     return;
   }
+  MS_LOG(ERROR) << "func_graph_user:" << func_graph_user->ToString();
+  MS_LOG(ERROR) << "func_graph:" << func_graph->ToString();
   AnfNodePtr input_u_monad;
   AnfNodePtr input_io_monad;
   AnfNodePtr param_u_monad;
   AnfNodePtr param_io_monad;
   AnfNodeWeakPtrList inputs;
   AnfNodeWeakPtrList add_params;
+  MS_LOG(ERROR) << "cnode:" << cnode->DebugString();
   FilterMonadInput(cnode->weak_inputs(), &inputs, &input_u_monad, &input_io_monad);
+  MS_LOG(ERROR) << "----test";
   FilterMonadInput(params, &add_params, &param_u_monad, &param_io_monad);
 
   // Append new inputs from free variable.
