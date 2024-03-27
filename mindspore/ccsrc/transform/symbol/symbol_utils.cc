@@ -22,6 +22,7 @@
 #include "transform/symbol/acl_rt_allocator_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/acl_symbol.h"
+#include "transform/symbol/acl_dump_symbol.h"
 #include "transform/symbol/acl_tdt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 
@@ -68,6 +69,7 @@ void LoadAscendApiSymbols() {
   LoadAclRtApiSymbol(ascend_path);
   LoadAclApiSymbol(ascend_path);
   LoadAcltdtApiSymbol(ascend_path);
+  LoadAclDumpApiSymbol(ascend_path);
   load_ascend_api = true;
   MS_LOG(INFO) << "Load ascend api success!";
 }
