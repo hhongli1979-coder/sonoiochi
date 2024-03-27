@@ -288,7 +288,7 @@ class _Context:
             'cur_step_num': (int,),
             'save_checkpoint_steps': (int,),
             'need_ckpt': (bool,),
-            'last_triggered_step':(int,),
+            'last_triggered_step': (int,),
             'topo_order': (dict,)
         }
         ascend_cfg_setters = {
@@ -303,7 +303,7 @@ class _Context:
             'cur_step_num': self._set_cur_step_num,
             'save_checkpoint_steps': self._set_save_checkpoint_steps,
             'need_ckpt': self._set_need_ckpt,
-            'save_checkpoint_steps':self._ste_save_checkpoint_steps,
+            'last_triggered_step': self._set_last_triggered_step,
             'topo_order': self._set_topo_order
         }
         ascend_cfg_set = tuple(ascend_cfg_modes.keys())
@@ -668,7 +668,7 @@ class _Context:
             raise TypeError(f"For step num, the value type should be int, but got {type(steps)}, {steps}")
         self.set_param(ms_ctx_param.save_checkpoint_steps, steps)
 
-    def _ste_save_checkpoint_steps(self, step):
+    def _set_last_triggered_step(self, step):
         """set last triggered save ckpt steps before run"""
         if not isinstance(step, int):
             raise TypeError(f"For step num, the value type should be int, but got {type(step)}, {step}")

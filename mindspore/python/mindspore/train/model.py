@@ -623,8 +623,6 @@ class Model:
             epoch = 1
         cb_params.last_save_ckpt_step = None
         cb_params.latest_ckpt_file = None
-        cb_params.need_ckpt, cb_params.save_checkpoint_steps,\
-        cb_params.last_triggered_step = self._check_need_ckpt(callbacks)
 
         # build callback list
         with _CallbackManager(callbacks) as list_callback:
@@ -690,8 +688,6 @@ class Model:
         self._check_need_load_ckpt(cb_params, dataset_size, sink_size)
         # Check whether this process is embedding cache server.
         is_embedding_cache_server = _is_role_pserver() and _cache_enable()
-        mindspore.context.set_context(ascend_config={"need_ckpt": cb_params.need_ckpt and not (sink_size > 1),
-                                                     "save_checkpoint_steps": cb_params.save_checkpoint_steps})
 
         while self.epoch_iter < (epoch - initial_epoch):
             cb_params.cur_epoch_num = self.epoch_iter + 1 + initial_epoch
@@ -720,8 +716,12 @@ class Model:
                 else:
                     cb_params.cur_step_num += 1
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
-                mindspore.context.set_context(ascend_config={"cur_step_num": cb_params.cur_step_num,
-                                                             "last_triggered_step": cb_params.last_triggered_step})
+                cb_params.need_ckpt, cb_params.save_checkpoint_steps, \
+                cb_params.last_triggered_step = self._check_need_ckpt(cb_params.list_callback)
+                context.set_context(ascend_config={"need_ckpt": cb_params.need_ckpt,
+                                                   "save_checkpoint_steps": cb_params.save_checkpoint_steps,
+                                                   "cur_step_num": cb_params.cur_step_num,
+                                                   "last_triggered_step": cb_params.last_triggered_step})
                 cb_params.train_dataset_element = inputs
                 list_callback.on_train_step_begin(run_context)
                 train_network = self._check_network_mode(train_network, True)
