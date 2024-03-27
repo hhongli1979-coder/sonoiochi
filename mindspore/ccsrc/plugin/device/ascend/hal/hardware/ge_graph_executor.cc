@@ -1048,10 +1048,14 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   auto kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  if (ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && kg != nullptr) {
+  auto env = common::GetEnv("LBY_SAVE_PRE");
+  if (!env.empty() && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && kg != nullptr) {
     auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
     auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
     auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(WARNING) << "cur_step:" << cur_step;
+    MS_LOG(WARNING) << "save_steps: " << save_steps;
+    MS_LOG(WARNING) << "last_triggered_step:" << last_triggered_step;
     if (cur_step >= (last_triggered_step + save_steps)) {
       if (SkipOrResetCopyAction()) {
         MS_LOG(WARNING) << "Save pre step weight action";

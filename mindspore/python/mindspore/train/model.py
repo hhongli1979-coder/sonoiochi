@@ -718,6 +718,10 @@ class Model:
                 self._current_step_num = int((cb_params.cur_step_num - 1) % cb_params.batch_num + 1)
                 cb_params.need_ckpt, cb_params.save_checkpoint_steps, \
                 cb_params.last_triggered_step = self._check_need_ckpt(cb_params.list_callback)
+                logger.warning(f"need_ckpt:{cb_params.need_ckpt}")
+                logger.warning(f"save_checkpoint_steps:{cb_params.save_checkpoint_steps}")
+                logger.warning(f"cur_step_num:{cb_params.cur_step_num}")
+                logger.warning(f"last_triggered_step:{cb_params.last_triggered_step}")
                 context.set_context(ascend_config={"need_ckpt": cb_params.need_ckpt,
                                                    "save_checkpoint_steps": cb_params.save_checkpoint_steps,
                                                    "cur_step_num": cb_params.cur_step_num,
