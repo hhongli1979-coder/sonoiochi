@@ -100,25 +100,24 @@ std::vector<int64_t> CheckInputsShapePart4(const string &op_name, const std::vec
     CheckAndConvertUtils::CheckInteger("rank of lr_shape", lr_shape.size(), kEqual, 1, op_name);
   }
 
-  if (input_args[kInputIndex7]->GetType()->type_id() != kMetaTypeNone) {
-    auto sum_r_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex7]->BuildShape())[kShape];
+  if (input_args[kInputIndex10]->GetType()->type_id() != kMetaTypeNone) {
+    auto sum_r_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex10]->BuildShape())[kShape];
     if (!IsDynamicRank(sum_r_shape)) {
       CheckAndConvertUtils::CheckInteger("rank of sum_r", sum_r_shape.size(), kEqual, 1, op_name);
     }
   }
 
-  auto sum_u_r_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex8]->BuildShape())[kShape];
+  auto sum_u_r_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex7]->BuildShape())[kShape];
   if (!IsDynamicRank(sum_u_r_shape)) {
     CheckAndConvertUtils::CheckInteger("rank of sum_u_r", sum_u_r_shape.size(), kEqual, 1, op_name);
     n = CheckInputDimPart4(sum_u_r_shape[sum_u_r_shape.size() - 1], n, "last dim of sum_u_r_shape", op_name);
   }
-  auto sum_u_c_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex9]->BuildShape())[kShape];
+  auto sum_u_c_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex8]->BuildShape())[kShape];
   if (!IsDynamicRank(sum_u_c_shape)) {
     CheckAndConvertUtils::CheckInteger("rank of sum_u_c", sum_u_c_shape.size(), kEqual, 1, op_name);
     m = CheckInputDimPart4(sum_u_c_shape[sum_u_c_shape.size() - 1], m, "last dim of sum_u_c_shape", op_name);
   }
-  auto sum_u_rc_shape =
-    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex10]->BuildShape())[kShape];
+  auto sum_u_rc_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex9]->BuildShape())[kShape];
   if (!IsDynamicRank(sum_u_rc_shape)) {
     CheckAndConvertUtils::CheckInteger("rank of sum_u_rc", sum_u_rc_shape.size(), kEqual, 1, op_name);
   }
@@ -168,17 +167,17 @@ TypePtr ApplyCamePart4FuncImpl::InferType(const PrimitivePtr &prim,
   std::map<std::string, TypePtr> types{{"param", param_type}, {"m", m_type}, {"r", r_type}, {"c", c_type}};
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32, kBFloat16};
   auto type = CheckAndConvertUtils::CheckTensorTypeSame(types, valid_types, op_name);
-  auto sum_u_r_type = input_args[kInputIndex8]->BuildType();
-  auto sum_u_c_type = input_args[kInputIndex9]->BuildType();
-  auto sum_u_rc_type = input_args[kInputIndex10]->BuildType();
+  auto sum_u_r_type = input_args[kInputIndex7]->BuildType();
+  auto sum_u_c_type = input_args[kInputIndex8]->BuildType();
+  auto sum_u_rc_type = input_args[kInputIndex9]->BuildType();
 
   std::map<std::string, TypePtr> other_types{
     {"sum_u_r", sum_u_r_type}, {"sum_u_c", sum_u_c_type}, {"sum_u_rc", sum_u_rc_type}};
   const std::set<TypePtr> other_valid_types = {kFloat32};
   CheckAndConvertUtils::CheckTensorTypeSame(other_types, other_valid_types, op_name);
   CheckAndConvertUtils::CheckTensorTypeSame(other_param_types, other_valid_types, op_name);
-  if (input_args[kInputIndex7]->GetType()->type_id() != kMetaTypeNone) {
-    auto sum_r_type = input_args[kInputIndex7]->BuildType();
+  if (input_args[kInputIndex10]->GetType()->type_id() != kMetaTypeNone) {
+    auto sum_r_type = input_args[kInputIndex10]->BuildType();
     (void)CheckAndConvertUtils::CheckTensorTypeValid("sum_r", sum_r_type, other_valid_types, op_name);
   }
 
