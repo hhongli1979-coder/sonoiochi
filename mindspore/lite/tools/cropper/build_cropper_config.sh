@@ -340,6 +340,17 @@ getCommonFile() {
   done
 }
 
+getSecurecFile() {
+  echo "start get securec files"
+  all_files=()
+  while IFS='' read -r line; do all_files+=("$line"); done < <(ls third_party/securec/src/*.c)
+  for file in "${all_files[@]}"; do
+    # delete \n
+    out_file=$(echo ${file} | awk -F '/' '{print $NF}')
+    echo "CommonFile,common,${out_file}.o" >>${MAPPING_OUTPUT_FILE_NAME_TMP}
+  done
+}
+
 getTrainCommonFile() {
   # save train files
   train_files=()
@@ -414,6 +425,7 @@ generateOpsList() {
 echo "Start getting all file associations."
 generateOpsList
 getCommonFile
+getSecurecFile
 getTrainCommonFile
 # get src/common/ops
 getOpsFile "REG_POPULATE\(PrimitiveType_" "mindspore/lite/src/common/ops/populate" "prototype" &

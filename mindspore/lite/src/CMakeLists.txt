@@ -457,8 +457,8 @@ endif()
 # target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
 # target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid mindspore_core mindspore::protobuf)
 # else()
-target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid)
-target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid)
+target_link_libraries(mindspore-lite cpu_kernel_mid nnacl_mid cpu_ops_mid ${SECUREC_LIBRARY})
+target_link_libraries(mindspore-lite_static cpu_kernel_mid nnacl_mid cpu_ops_mid ${SECUREC_LIBRARY})
 # endif()
 
 # target_link_libraries(mindspore-lite mindspore-extendrt)
@@ -562,12 +562,12 @@ if(MSLITE_ENABLE_RUNTIME_CONVERT)
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core coder_mid
-            mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
+            mindir_serializer_mid mindspore::protobuf)
     target_link_libraries(mindspore-lite_static
             quantizer_mid fusion_mid proto_mid graph_pass_mid preprocess_mid
             cpu_kernel_mid ccsrc_src_mid converter_src_mid lite_exporter_mid
             config_parser_mid mslite_converter_plugin mindspore_core coder_mid
-            mindir_serializer_mid mindspore::protobuf ${SECUREC_LIBRARY})
+            mindir_serializer_mid mindspore::protobuf)
     target_link_libraries(mindspore-lite
             ccsrc_debug_common_mid_ mindir_proto_mid _mindspore_transform_express_ir_obj)
     target_link_libraries(mindspore-lite_static
