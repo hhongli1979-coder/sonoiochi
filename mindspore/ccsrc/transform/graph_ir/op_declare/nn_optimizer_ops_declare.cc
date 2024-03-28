@@ -51,9 +51,9 @@ REG_ADPT_DESC(ApplyCamePart3, "ApplyCamePart3", ADPT_DESC(ApplyCamePart3))
 
 // ApplyCamePart4
 INPUT_MAP(ApplyCamePart4) = {
-  {1, INPUT_DESC(param)},        {2, INPUT_DESC(m)},        {3, INPUT_DESC(r)},         {4, INPUT_DESC(c)},
-  {5, INPUT_DESC(weight_decay)}, {6, INPUT_DESC(lr)},       {7, INPUT_DESC(beta3)},     {8, INPUT_DESC(sum_r)},
-  {9, INPUT_DESC(sum_u_r)},      {10, INPUT_DESC(sum_u_c)}, {11, INPUT_DESC(sum_u_rc)}, {12, INPUT_DESC(global_shape)}};
+  {1, INPUT_DESC(param)},        {2, INPUT_DESC(m)},         {3, INPUT_DESC(r)},      {4, INPUT_DESC(c)},
+  {5, INPUT_DESC(weight_decay)}, {6, INPUT_DESC(lr)},        {7, INPUT_DESC(beta3)},  {8, INPUT_DESC(sum_u_r)},
+  {9, INPUT_DESC(sum_u_c)},      {10, INPUT_DESC(sum_u_rc)}, {11, INPUT_DESC(sum_r)}, {12, INPUT_DESC(global_shape)}};
 ATTR_MAP(ApplyCamePart4) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ApplyCamePart4) = {{0, OUTPUT_DESC(param)}, {1, OUTPUT_DESC(r)}, {2, OUTPUT_DESC(c)}};
 REG_ADPT_DESC(ApplyCamePart4, "ApplyCamePart4", ADPT_DESC(ApplyCamePart4));
