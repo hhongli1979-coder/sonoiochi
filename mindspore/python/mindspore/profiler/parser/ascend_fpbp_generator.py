@@ -34,6 +34,7 @@ class AscendFPBPGenerator:
 
     @property
     def indent(self):
+        """Indent of dump json file."""
         indent = 1 if self.pretty else None
         return indent
 
