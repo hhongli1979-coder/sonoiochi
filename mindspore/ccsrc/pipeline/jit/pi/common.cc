@@ -45,16 +45,6 @@
 #include "pipeline/jit/pi/graph_capture/code_generator.h"
 #include "pipeline/jit/pi/graph_capture/bytecode_inliner.h"
 
-#ifndef PY_MINOR_VERSION
-#define PY_MINOR_VERSION 3.7
-#error "undefined PY_MINOR_VERSION"
-#endif  // PY_MINOR_VERSION
-
-#ifndef PY_MAJOR_VERSION
-#define PY_MAJOR_VERSION 3.9
-#error "undefined PY_MAJOR_VERSION"
-#endif  // PY_MAJOR_VERSION
-
 namespace mindspore {
 namespace pijit {
 static Py_tss_t *tss = NULL;
@@ -284,8 +274,8 @@ std::string Tracebackes::DumpSummary() const {
 int Tracebackes::FindMaxNameLength(const std::list<Tracebacke> &tbs) const {
   int max_length = 15;
   for (const auto &tb : tbs) {
-    int len1 = tb.func_name_.length();
-    int len2 = tb.changed_func_.length();
+    int len1 = SizeToInt(tb.func_name_.length());
+    int len2 = SizeToInt(tb.changed_func_.length());
     max_length = std::max(max_length, std::max(len1, len2)) + 2;
   }
   max_length = std::min(max_length, 35);
@@ -335,14 +325,14 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
     code = PyFunction_GET_CODE(code);
   }
   if (!PyCode_Check(code)) {
-    return NULL;
+    return nullptr;
   }
   ensureInitialize();
   Py_ssize_t index = (Py_ssize_t)PyThread_tss_get(tss);
   if (index == 0) {
     index = _PyEval_RequestCodeExtraIndex(freeJitCompileResults);
     if (index == -1) {
-      return NULL;
+      return nullptr;
     }
     // ensure index is not 0
     PyThread_tss_set(tss, reinterpret_cast<void *>(index + 1));
@@ -350,17 +340,17 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
     index = index - 1;
   }
 
-  JitCompileResults *c = NULL;
+  JitCompileResults *c = nullptr;
   if (!_PyCode_GetExtra(code, index, reinterpret_cast<void **>(&c))) {
-    if (c != NULL) {
+    if (c != nullptr) {
       return c;
     }
     if (!alloc) {
-      return NULL;
+      return nullptr;
     }
     c = allocJitCompileResults();
-    if (c == NULL) {
-      return NULL;
+    if (c == nullptr) {
+      return nullptr;
     }
     if (!_PyCode_SetExtra(code, index, c)) {
       MS_LOG(DEBUG) << "allocJitCompileResults " << c << " for " << std::string(py::str(code));
@@ -369,7 +359,7 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
     freeJitCompileResults(c);
   }
   PyErr_Clear();
-  return NULL;
+  return nullptr;
 }
 
 static PyFrameObject *RebuildFrame(PyThreadState *tstate, PyCodeObject *co, const PyFrameObject *f) {
@@ -377,8 +367,8 @@ static PyFrameObject *RebuildFrame(PyThreadState *tstate, PyCodeObject *co, cons
   MS_ASSERT(co != nullptr && argc == co->co_argcount + co->co_kwonlyargcount);
   MS_ASSERT((f->f_code->co_flags & CO_VARARGS) == (co->co_flags & CO_VARARGS));
   MS_ASSERT((f->f_code->co_flags & CO_VARKEYWORDS) == (co->co_flags & CO_VARKEYWORDS));
-  argc += (f->f_code->co_flags & CO_VARARGS) ? 1 : 0;
-  argc += (f->f_code->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  argc += (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARARGS) ? 1 : 0;
+  argc += (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARKEYWORDS) ? 1 : 0;
 
   PyFrameObject *frame = PyFrame_New(tstate, co, f->f_globals, NULL);
   // copy arguments
@@ -497,12 +487,15 @@ static void MarkBreak(Graph *g) {
 
 std::vector<py::object> GetAllArgs(JitCompileResults *jcr) {
   auto all_args = PackArgs(jcr->origin_frame_);
-  auto args = py::cast<py::list>(all_args[0]);
-  if (all_args[1].ptr() != nullptr) {
-    PyList_Append(args.ptr(), all_args[1].ptr());  // args + vargs
+  int argIndex = 0;
+  auto args = py::cast<py::list>(all_args[argIndex]);
+  argIndex = 1;
+  if (all_args[argIndex].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[argIndex].ptr());  // args + vargs
   }
-  if (all_args[2].ptr() != nullptr) {
-    PyList_Append(args.ptr(), all_args[2].ptr());  // args + kwargs
+  argIndex = 2;
+  if (all_args[argIndex].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[argIndex].ptr());  // args + kwargs
   }
   return args.cast<std::vector<py::object>>();
 }
@@ -608,7 +601,7 @@ static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_g
   }
   std::string name = Utils::GetPyName(c->origin_frame_->f_code->co_name);
   std::string changed_name = Utils::GetPyName(code->co_name);
-  int code_size = (PyBytes_GET_SIZE(code->co_code)) / sizeof(_Py_CODEUNIT);
+  int code_size = SizeToInt((PyBytes_GET_SIZE(code->co_code)) / sizeof(_Py_CODEUNIT));
   c->tbs->PushTbs({name, changed_name, code_size, is_graph_mode});
 }
 
@@ -643,10 +636,10 @@ void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
   int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
   PyTupleObject *vargs = NULL;
   PyDictObject *kwargs = NULL;
-  if (f->f_code->co_flags & CO_VARARGS) {
+  if (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARARGS) {
     vargs = _PyTuple_CAST(f->f_localsplus[argc]);
   }
-  if (f->f_code->co_flags & CO_VARKEYWORDS) {
+  if (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARKEYWORDS) {
     kwargs = reinterpret_cast<PyDictObject *>(f->f_localsplus[argc + (vargs ? 1 : 0)]);
   }
   for (int i = 0; i < argc; ++i) {
@@ -699,8 +692,8 @@ void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
 void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
   PyCodeObject *co = f->f_code;
   const _Py_CODEUNIT *bytecodes = reinterpret_cast<_Py_CODEUNIT *>(PyBytes_AsString(co->co_code));
-  int size = (PyBytes_GET_SIZE(co->co_code)) / sizeof(_Py_CODEUNIT);
-  int exarg = 0;
+  int size = (PyBytes_GET_SIZE(co->co_code)) / SizeToInt(sizeof(_Py_CODEUNIT));
+  unsigned int exarg = 0;
   for (int bci = 0; bci < size; ++bci) {
     int opcode = _Py_OPCODE(bytecodes[bci]);
     int oparg = (exarg << 8) | _Py_OPARG(bytecodes[bci]);
@@ -728,7 +721,6 @@ void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) 
       level = GuardLevel::GId;
     } else if (t == AObject::kTypeTuple || t == AObject::kTypeList || t == AObject::kTypeDict) {
       /**
-       * TODO:
        * graph treat tuple, list, dict as constant variable.
        * add container guard and check it, check contains Tensor
        */
@@ -931,7 +923,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
 
 std::vector<py::object> PackArgs(const PyFrameObject *frame) {
   const Py_ssize_t argc = frame->f_code->co_argcount + frame->f_code->co_kwonlyargcount;
-  bool has_varg = frame->f_code->co_flags & CO_VARARGS;
+  bool has_varg = static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARARGS;
   py::list args(argc);
   py::object vargs;
   py::object kwvargs;
@@ -941,7 +933,7 @@ std::vector<py::object> PackArgs(const PyFrameObject *frame) {
   if (has_varg) {
     vargs = py::reinterpret_borrow<py::object>(frame->f_localsplus[argc]);
   }
-  if (frame->f_code->co_flags & CO_VARKEYWORDS) {
+  if (static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARKEYWORDS) {
     kwvargs = py::reinterpret_borrow<py::object>(frame->f_localsplus[argc + has_varg]);
   }
 
@@ -1279,20 +1271,21 @@ py::object test_graph_ir_code_gen(PyFrameObject *frame) {
   auto inliner = std::make_shared<mindspore::pijit::FuncInliner>(func_node);
   inliner->Run();
   int arg_cnt = frame->f_code->co_argcount + frame->f_code->co_kwonlyargcount;
-  if (frame->f_code->co_flags & CO_VARARGS) {
+  if (static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARARGS) {
     arg_cnt++;
   }
   py::list locals = py::reinterpret_steal<py::list>(PyDict_Values(frame->f_locals));
   py::tuple args = py::reinterpret_steal<py::tuple>(PyList_AsTuple(PyList_GetSlice(locals.ptr(), 0, arg_cnt)));
-  py::dict kwargs =
-    (frame->f_code->co_flags & CO_VARKEYWORDS) == 0x0 ? py::dict() : py::cast<py::dict>(locals[arg_cnt]);
+  py::dict kwargs = (static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARKEYWORDS) == 0x0
+                      ? py::dict()
+                      : py::cast<py::dict>(locals[arg_cnt]);
   args = EliminateStubTensor(args);
   mindspore::pijit::AbstractTypeDeducer::Deduce(func_node, args, kwargs);
   func_node->Sort();
   std::cout << func_node->ToString() << std::endl;
   auto func_obj = mindspore::pijit::ByteCodeGenerator::GenFunction(func_node);
   mindspore::pijit::Utils::DisFuncObject(func_obj.ptr());
-  if ((func_node->GetFlags() & CO_VARARGS) != 0) {
+  if ((static_cast<unsigned int>(func_node->GetFlags()) & CO_VARARGS) != 0) {
     auto pos_cnt = args.size() - 1;
     auto var_vargs = py::cast<py::tuple>(args[pos_cnt]);
     auto new_args = py::reinterpret_steal<py::tuple>(PyTuple_New(pos_cnt + var_vargs.size()));
@@ -1389,13 +1382,13 @@ py::list CollectGradientArguments(const PyFrameObject &frame) {
   }
 
   // Collect Variable Arguments
-  if ((frame.f_code->co_flags & CO_VARARGS) != 0x0) {
+  if ((static_cast<unsigned int>(frame.f_code->co_flags) & CO_VARARGS) != 0x0) {
     auto var_args = py::cast<py::tuple>(frame.f_localsplus[frame.f_code->co_argcount]);
     std::for_each(var_args.begin(), var_args.end(), [&arguments](const auto &arg) { arguments.append(arg); });
   }
 
   // Collect Variable Arguments
-  if ((frame.f_code->co_flags & CO_VARKEYWORDS) != 0x0) {
+  if ((static_cast<unsigned int>(frame.f_code->co_flags) & CO_VARKEYWORDS) != 0x0) {
     auto kw_args = py::cast<py::dict>(frame.f_localsplus[frame.f_code->co_argcount + 1]);
     std::for_each(kw_args.begin(), kw_args.end(), [&arguments](const auto &item) { arguments.append(item.second); });
   }
@@ -1470,7 +1463,6 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
   }
   return res.inc_ref().ptr();
 }
-
 }  // namespace pijit
 }  // namespace mindspore
 
@@ -1521,7 +1513,7 @@ py::bool_ pi_jit_should_compile(const py::object &funcHandle, const py::object &
     return true;
   }
 
-  int raw_code_size = (PyBytes_GET_SIZE(reinterpret_cast<PyCodeObject *>(code)->co_code)) / sizeof(_Py_CODEUNIT);
+  auto raw_code_size = (PyBytes_GET_SIZE(reinterpret_cast<PyCodeObject *>(code)->co_code)) / sizeof(_Py_CODEUNIT);
   std::string raw_func_info_name = py::str(code).cast<std::string>();
   std::string raw_func_name = "";
   if (PyFunction_Check(func)) {
