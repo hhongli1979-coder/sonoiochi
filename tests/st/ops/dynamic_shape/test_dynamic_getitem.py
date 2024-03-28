@@ -426,7 +426,6 @@ def test_dynamic_rank_getitem_with_single_basic_index():
     fact.grad_impl()
 
 
-@pytest.mark.skip(reason="Need to be fixed.")
 @pytest.mark.level1
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
