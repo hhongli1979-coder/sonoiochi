@@ -1228,6 +1228,13 @@ PrimitiveFunctionEvaluator::PrimitiveFunctionEvaluator(const PrimitivePtr &prim_
 
 void PrimitiveFunctionEvaluator::CheckArgsSizeAndType(const AbstractBasePtrList &abs_args) {
   auto op_args = op_def_->args_;
+  // Ignore Undetermined.
+  // Addn Op's inputs are grads with Undetermined type when formard inputs are row tensor,
+  // so type check will case error.
+  if (std::any_of(abs_args.cbegin(), abs_args.cend(),
+                  [](const AbstractBasePtr &arg) { return arg->isa<abstract::AbstractUndetermined>(); })) {
+    return;
+  }
   // Ignore monad.
   AbstractBasePtrList real_abs_args;
   (void)std::copy_if(abs_args.cbegin(), abs_args.cend(), std::back_inserter(real_abs_args),
