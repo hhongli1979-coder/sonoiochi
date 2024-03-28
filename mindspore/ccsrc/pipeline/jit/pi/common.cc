@@ -488,11 +488,11 @@ static void MarkBreak(Graph *g) {
 std::vector<py::object> GetAllArgs(JitCompileResults *jcr) {
   auto all_args = PackArgs(jcr->origin_frame_);
   auto args = py::cast<py::list>(all_args[0]);
-  if (all_args[1].ptr() != nullptr) {
-    PyList_Append(args.ptr(), all_args[1].ptr());  // args + vargs
+  if (all_args[kIndex1].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[kIndex1].ptr());  // args + vargs
   }
-  if (all_args[2].ptr() != nullptr) {
-    PyList_Append(args.ptr(), all_args[2].ptr());  // args + kwargs
+  if (all_args[kIndex2].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[kIndex2].ptr());  // args + kwargs
   }
   return args.cast<std::vector<py::object>>();
 }
