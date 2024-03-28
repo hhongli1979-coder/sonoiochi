@@ -125,6 +125,7 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
         kernel_tensor->set_stream_id(old_dev_addr->stream_id());
         auto new_dev_addr = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
         MS_LOG(DEBUG) << "Create device tensor:" << new_dev_addr << " type:" << new_dev_addr->type_id();
+        MS_LOG(ERROR) << "ZYX-----ENTER new_dev_addr->SyncDeviceToDevice.";
         (void)new_dev_addr->SyncDeviceToDevice(old_dev_addr.get());
         device_context->device_res_manager_->FreeMemory(old_dev_addr.get());
       }
