@@ -598,7 +598,7 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
                     << ", peak mem: " << UsedMemPeakStatistics() << ", in use mem: " << TotalUsedMemStatistics()
                     << ", device address addr: " << mem_buf->device_addr_ << ", size: " << mem_buf->size_;
   }
-  device::tracker::CALL_MEMORY_TRACKER(FreeMemBlock, device_addr);
+  device::tracker::CALL_MEMORY_TRACKER(FreeMemBlock, mem_buf->device_addr_);
 
   if (mem_buf->status_ != origin_status) {
     DumpDynamicMemPoolDebugInfo();
