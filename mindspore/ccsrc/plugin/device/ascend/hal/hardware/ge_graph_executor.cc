@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/ascend/hal/hardware/ge_graph_executor.h"
+#include "utils/profile.h"
 #include <tuple>
 #include <functional>
 #include <algorithm>
@@ -48,6 +49,7 @@
 #include "inc/ops/array_ops.h"
 #include "ops/nn_op_name.h"
 #include "ops/array_ops.h"
+#include "ops/framework_ops.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "include/common/utils/compile_cache_context.h"
 using InputNameAndType = std::vector<std::pair<std::string, bool>>;
@@ -1043,6 +1045,29 @@ bool GeGraphExecutor::RunGraph(const FuncGraphPtr &graph, const std::vector<tens
   MS_EXCEPTION_IF_NULL(graph);
   auto graph_name = GetGraphName(graph);
   MS_LOG(INFO) << "GE run graph " << graph_name << " start.";
+  auto kg = std::dynamic_pointer_cast<session::KernelGraph>(graph);
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  auto env = common::GetEnv("LBY_SAVE_PRE");
+  if (!env.empty() && ms_context->get_param<bool>(MS_CTX_NEED_CKPT) && kg != nullptr) {
+    auto cur_step = ms_context->get_param<int>(MS_CTX_CUR_STEP_NUM);
+    auto save_steps = ms_context->get_param<int>(MS_CTX_SAVE_CKPT_STEPS);
+    auto last_triggered_step = ms_context->get_param<int>(MS_CTX_LAST_TRIGGERED_STEP);
+    MS_LOG(WARNING) << "cur_step:" << cur_step;
+    MS_LOG(WARNING) << "save_steps: " << save_steps;
+    MS_LOG(WARNING) << "last_triggered_step:" << last_triggered_step;
+    if (cur_step >= (last_triggered_step + save_steps)) {
+      if (SkipOrResetCopyAction()) {
+        MS_LOG(WARNING) << "Save pre step weight action";
+        SavePrevStepWeight(kg->GetRootWeights());
+      }
+      if (kg->has_attr(kIsRefGraph) && GetValue<bool>(kg->get_attr(kIsRefGraph)) && SkipOrResetSyncAction()) {
+        MS_LOG(WARNING) << "Ref graph sync once action";
+        SyncCopyStream();
+      }
+    }
+  }
+
   if (IsEnableRefMode()) {
     if (!RunGraphRefMode(graph, inputs)) {
       return false;
@@ -1280,6 +1305,39 @@ void GeGraphExecutor::RunInitGraph(const std::string &graph_name) const {
       MS_LOG(EXCEPTION) << "Exec " << run_options.name << " graph failed.";
     }
     MS_LOG(INFO) << "Exec " << run_options.name << " graph success.";
+  }
+}
+
+void GeGraphExecutor::SyncCopyStream() {
+  MS_LOG(WARNING) << "Start sync copy data stream";
+  if (aclrtSynchronizeStreamWithTimeout(ResManager()->GetCopyDataStream(), -1) != ACL_SUCCESS) {
+    MS_LOG(EXCEPTION) << "Exec aclrtSynchronizeStreamWithTimeout failed";
+  }
+  MS_LOG(WARNING) << "End sync copy data stream";
+}
+
+void GeGraphExecutor::SavePrevStepWeight(const std::vector<AnfNodePtr> &weights) {
+  for (const auto &node : weights) {
+    if (!node->isa<Parameter>()) {
+      continue;
+    }
+    auto param = node->cast<ParameterPtr>();
+    MS_EXCEPTION_IF_NULL(param);
+    if (common::AnfAlgo::IsParameterWeight(param)) {
+      auto tensor = param->default_param()->cast<tensor::TensorPtr>();
+      MS_EXCEPTION_IF_NULL(tensor);
+      auto out_addr = AnfAlgo::GetOutputAddr(param, 0);
+      if (out_addr == nullptr || out_addr->GetPtr() == nullptr || out_addr->GetMutablePtr() == nullptr) {
+        continue;
+      }
+      auto size = LongToSize(tensor->data().nbytes());
+      auto ret = aclrtMemcpyAsync(tensor->data_c(), size, out_addr->GetMutablePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST,
+                                  ResManager()->GetCopyDataStream());
+      if (ret != ACL_ERROR_NONE) {
+        MS_LOG(EXCEPTION) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
+      }
+      tensor->set_copy_done_flag(true);
+    }
   }
 }
 }  // namespace ascend

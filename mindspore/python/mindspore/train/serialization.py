@@ -383,6 +383,10 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
     return ckpt_file_name
 
 
+init_tensor_time_ = 0
+sync_data_time_ = 0
+
+
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None, **kwargs):
     r"""
@@ -442,6 +446,9 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
         - `Saving and Loading the Model - Saving and Loading the Model Weight
           <https://mindspore.cn/tutorials/en/master/beginner/save_load.html#saving-and-loading-the-model-weight>`_
     """
+    global sync_data_time_
+    global init_tensor_time_
+    t1 = time.time()
     ckpt_file_name = _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name)
     integrated_save = Validator.check_bool(integrated_save)
     async_save = Validator.check_bool(async_save)
@@ -452,6 +459,10 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     logger.info("Execute the process of saving checkpoint files.")
 
     save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
+    
+    logger.warning(">>>first stage: sync_data_time_:{}, init_tensor_time_:{}".format(sync_data_time_, init_tensor_time_))
+    sync_data_time_ = 0
+    init_tensor_time_ = 0
 
     if append_dict:
         append_info_list = []
@@ -516,6 +527,8 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
                     data = param["data"].asnumpy().reshape(-1)
                 data_list[key].append(data)
 
+    t2 = time.time()
+    logger.warning(">>>>[save_checkpoint], gather all weight data before _exec_save, cost:{} ".format(t2 - t1))
     if async_save:
         data_copy = copy.deepcopy(data_list)
         thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode), name="asyn_save_ckpt")
@@ -626,7 +639,18 @@ def _convert_cell_to_param_list(save_obj, integrated_save, append_dict, choice_f
             param_data.append("BFloat16")
             param_data.append(value.key)
         else:
-            param_data = Tensor(value.data.asnumpy())
+            speed = os.environ.get("LBY_SAVE_PRE")
+            global sync_data_time_
+            if speed is None:
+                a1 = time.time()
+                param_data = Tensor(value.data.asnumpy())
+                a2 = time.time()
+                sync_data_time_ += (a2 - a1)
+            else:
+                a1 = time.time()
+                param_data = Tensor(value.data)   # .asnumpy()
+                a2 = time.time()
+                sync_data_time_ += (a2 - a1)
 
             # in automatic model parallel scenario, some parameters were split to all the devices,
             # which should be combined before saving

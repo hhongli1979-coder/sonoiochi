@@ -884,6 +884,9 @@ class MS_CORE_API Tensor : public MetaTensor {
   ///
   /// \return True if tensor memory is contiguous, false otherwise.
   bool is_contiguous() const;
+  void set_copy_done_flag(bool flag) { copy_done_flag_ = flag; }
+  bool get_copy_done_flag() const { return copy_done_flag_; }
+  bool copy_done_flag_{false};
 
  private:
   void ExecuteLazyTask() const;
