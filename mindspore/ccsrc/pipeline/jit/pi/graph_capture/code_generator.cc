@@ -208,7 +208,7 @@ static void SetNamedInstrIndex(const std::unique_ptr<Instr> &i, std::unordered_m
   if (iter != co_names->end()) {
     arg = iter->second;
   } else {
-    arg = co_names->size();
+    arg = static_cast<int>(co_names->size());
     co_names->insert({i->name(), arg});
   }
   i->set_arg(arg);
@@ -866,7 +866,7 @@ void CodeBreakGenerator::ReconstructStack(CodeGenerator *code_gen, int untracked
     return;
   }
 
-  // TODO(chaiyouheng): replace function call, mark function to compile ...
+  // (chaiyouheng): replace function call, mark function to compile ...
   RestoreStack(code_gen);
   code_gen->NewInstr(instr->op(), instr->arg(), instr->line());
 }
@@ -1170,7 +1170,6 @@ void GraphParameterBuilder::Build(const std::unordered_map<ValueNode *, int> &lo
   };
 
   /**
-   * TODO:
    * graph parameter treat tuple, list, dict as constant
    * must be unpack these parameters and pack it by graph
    * if param is tuple or param is list:

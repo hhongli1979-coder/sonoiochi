@@ -86,7 +86,7 @@ CallNode *Graph::NewCallNode(int op, int arg, const std::vector<ValueNode *> &in
 }
 
 /**
- * TODO: FindLoopEnd, FindLoopBegin, reset break bci
+ * FindLoopEnd, FindLoopBegin, reset break bci
  * restore graph status. clean the variable that loop produced
  * restore frame status of break bci that override by loop analyze
  */
@@ -172,7 +172,7 @@ static bool CheckDepthForTrace(TracePtr *ret, ValueNode *node, int depth, int ma
   }
   auto ct = node->GetTrace();
   if (ct != nullptr) {
-    if (ct->GetDepth() + depth > max_depth) {
+    if (ct->GetDepth() + depth > max_depth && max_depth != -1) {
       MS_LOG(DEBUG) << "too deep trace for guard";
       return false;
     } else {
