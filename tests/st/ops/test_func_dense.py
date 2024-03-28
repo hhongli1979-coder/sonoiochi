@@ -38,6 +38,8 @@ def test_ops_dense(mode):
     Expectation: success
     """
     ms.set_context(mode=mode)
+    if (mode == ms.GRAPH_MODE):
+        ms.set_context(ascend_config = {"precision_mode" : "force_fp32"})
     x = ms.Tensor([[[195, 41, 17],
                     [-15, 26, 160],
                     [-182, -95, 104]],
