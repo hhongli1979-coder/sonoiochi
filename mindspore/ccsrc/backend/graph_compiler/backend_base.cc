@@ -1206,6 +1206,7 @@ void MindRTBackendBase::ConstructOutputByTupleTensor(tensor::TensorPtr output_te
                                  << split_tensor_size << ", copy offset size:" << copy_offset_size
                                  << ", total size:" << tensor_device_size;
     }
+    MS_LOG(ERROR) << "ZYX-----ENTER split_device_tensor->SyncDeviceToDevice.";
     if (!split_device_tensor->SyncDeviceToDevice(split_tensor_shape, split_tensor_size, device_tensor->type_id(),
                                                  AddressOffset(tensor_device_ptr, copy_offset_size),
                                                  device_tensor->format())) {
