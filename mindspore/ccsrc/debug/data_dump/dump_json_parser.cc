@@ -51,6 +51,7 @@ constexpr auto kDumpInputAndOutput = 0;
 constexpr auto kDumpInputOnly = 1;
 constexpr auto kDumpOutputOnly = 2;
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
+constexpr auto kModel = "model_name";
 }  // namespace
 
 namespace mindspore {
@@ -370,6 +371,10 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   auto iteration = CheckJsonKeyExist(*common_dump_settings, kIteration);
   auto input_output = CheckJsonKeyExist(*common_dump_settings, kInputOutput);
   auto kernels = CheckJsonKeyExist(*common_dump_settings, kKernels);
+  if (IsAclDump()) {
+    auto model = CheckJsonKeyExist(*common_dump_settings, kModel);
+    ParseModel(*model);
+  }
   auto support_device = CheckJsonKeyExist(*common_dump_settings, kSupportDevice);
 
   nlohmann::detail::iter_impl<const nlohmann::json> op_debug_mode;
@@ -636,6 +641,11 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
       MS_LOG(WARNING) << "Duplicate dump kernel name:" << kernel_str;
     }
   }
+}
+
+void DumpJsonParser::ParseModel(const nlohmann::json &content) {
+  CheckJsonStringType(content, kModel);
+  model_json_ = content;
 }
 
 void DumpJsonParser::ParseSupportDevice(const nlohmann::json &content) {
