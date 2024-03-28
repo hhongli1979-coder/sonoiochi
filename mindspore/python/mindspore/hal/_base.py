@@ -35,23 +35,28 @@ class _HalBase():
         """
         Return device count of this backend.
         """
+        pass
 
     def get_device_capability(self, device_id):
         """
         Get device capability of the specified device id.
         """
+        pass
 
     def get_device_properties(self, device_id):
         """
         Get device properties of the specified device id.
         """
+        pass
 
     def get_device_name(self, device_id):
         """
         Get device name of the specified device id.
         """
+        pass
 
     def get_arch_list(self):
         """
         Get the architecture list this MindSpore was compiled for.
         """
+        pass
