@@ -395,6 +395,7 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
   }
 
   retval[kHostNames] = hostnames;
+  MS_LOG(INFO) << "Host names are " << retval.dump();
   auto response = CreateMessage(meta_server_addr_.GetUrl(), result, retval.dump());
   MS_EXCEPTION_IF_NULL(response);
   return response.release();

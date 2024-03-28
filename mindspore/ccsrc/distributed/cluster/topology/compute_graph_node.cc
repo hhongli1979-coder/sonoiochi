@@ -511,9 +511,11 @@ bool ComputeGraphNode::ExchangeMetadata(const std::string &biz, const size_t &ra
 }
 
 std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role) {
+  MS_LOG(INFO) << "start get host names";
   auto retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
   if (retval != nullptr) {
     nlohmann::json hostnames = nlohmann::json::parse(*retval);
+    MS_LOG(ERROR) << "Got host names " << *retval;
     return hostnames.at(kHostNames).get<std::vector<std::string>>();
   } else {
     return std::vector<std::string>();
