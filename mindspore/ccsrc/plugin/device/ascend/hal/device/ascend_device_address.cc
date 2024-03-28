@@ -679,6 +679,7 @@ bool AscendDeviceAddress::SyncDeviceToDeviceWithDiffFormatType(const DeviceSync 
 }
 
 bool AscendDeviceAddress::SyncDeviceToDevice(const DeviceSync *src_device_addr) const {
+  MS_LOG(ERROR) << "ZYX-----ENTER SyncDeviceToDevice.";
   MS_EXCEPTION_IF_NULL(src_device_addr);
   auto src_device_address = dynamic_cast<const AscendDeviceAddress *>(src_device_addr);
   MS_EXCEPTION_IF_NULL(src_device_address);
