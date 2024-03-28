@@ -620,6 +620,7 @@ void ControlActor::MergeDeviceAddress(OpContext<DeviceTensor> *const context,
     new_device_tensor->GetMutablePtr(), addr_list[0]->GetSize(), kernel::GetFormatFromStrToEnum(addr_list[0]->format()),
     addr_list[0]->type_id(), shape, device_context->device_context_key().device_name_,
     device_context->device_context_key().device_id_);
+  MS_LOG(ERROR) << "ZYX-----ENTER tmp_kernel_tensor->SyncDeviceToDevice.";
   tmp_kernel_tensor->set_stream_id(addr_list[0]->stream_id());
   const auto &tmp_device_tensor = device_context->device_res_manager_->CreateDeviceAddress(tmp_kernel_tensor);
   MS_EXCEPTION_IF_NULL(tmp_device_tensor);
