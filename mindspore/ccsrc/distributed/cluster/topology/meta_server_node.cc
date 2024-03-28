@@ -200,7 +200,8 @@ MessageBase *const MetaServerNode::ProcessRegister(MessageBase *const message) {
     (void)time(&(node_info->last_update));
     nodes_[node_id] = node_info;
     MS_LOG(WARNING) << "The new node: " << node_id << "(role: " << role << ")"
-                    << ", rank id: " << rank_id << " is registered successfully.";
+                    << ", rank id: " << rank_id << ", hostname: " << node_info->host_name
+                    << " is registered successfully.";
     (void)TransitionToInitialized();
 
     RegistrationRespMessage reg_resp_msg;
@@ -263,6 +264,7 @@ MessageBase *const MetaServerNode::ProcessUnregister(MessageBase *const message)
   auto response = CreateMessage(meta_server_addr_.GetUrl(), MessageName::kSuccess,
                                 std::to_string(static_cast<int>(MessageName::kSuccess)));
   MS_EXCEPTION_IF_NULL(response);
+  MS_LOG(WARNING) << "The node: " << node_id << " have unregiser.";
   return response.release();
 }
 
@@ -354,6 +356,7 @@ MessageBase *const MetaServerNode::ProcessDeleteMetadata(MessageBase *const mess
 }
 
 MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const message) {
+  std::unique_lock<std::shared_mutex> lock(nodes_mutex_);
   MS_ERROR_IF_NULL_W_RET_VAL(message, rpc::NULL_MSG);
   // Convert result to the message.
   nlohmann::json hostnames = nlohmann::json::array();
@@ -366,10 +369,8 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
     result = MessageName::kValidMetadata;
 
     auto node_role = message->body;
-
     // Collect all the hostnames from nodes info.
     std::vector<std::string> tmp_hostnames(nodes_.size(), "");
-    std::shared_lock<std::shared_mutex> lock(nodes_mutex_);
 
     // The hostnames must are sorted strictly by the rank id.
     for (auto iter = nodes_.begin(); iter != nodes_.end(); ++iter) {
@@ -380,6 +381,7 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
       }
       if (node_info->rank_id >= 0 && node_info->rank_id < tmp_hostnames.size()) {
         tmp_hostnames[node_info->rank_id] = node_info->host_name;
+        MS_LOG(INFO) << "Add hostname " << node_info->host_name << " for node index " << node_info->rank_id;
       } else {
         MS_LOG(ERROR) << "Invalid rank id: " << node_info->rank_id << " for node: " << node_info->node_id;
         continue;
@@ -395,6 +397,18 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
   }
 
   retval[kHostNames] = hostnames;
+  try {
+    MS_LOG(INFO) << "Host names are " << retval.dump();
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Failed to dump host names json " << e.what();
+  }
+  try {
+    MS_LOG(INFO) << "Try to parse result.";
+    nlohmann::json hostname_obj = nlohmann::json::parse(retval.dump());
+
+  } catch (const std::exception &e) {
+    MS_LOG(ERROR) << "Failed to parse hostname json " << e.what();
+  }
   auto response = CreateMessage(meta_server_addr_.GetUrl(), result, retval.dump());
   MS_EXCEPTION_IF_NULL(response);
   return response.release();
@@ -607,6 +621,7 @@ void MetaServerNode::ReassignNodeRank() {
       const std::shared_ptr<NodeInfo> &node_info = n.second;
       const std::string &role = node_info->role;
       (void)metadata_.insert(std::make_pair(role + node_info->node_id, std::to_string(node_info->rank_id)));
+      MS_LOG(INFO) << "Add metadata key " << role + node_info->node_id << " value " << node_info->rank_id;
     }
     return;
   }
