@@ -35,8 +35,6 @@
 #include "backend/common/graph_kernel/model/lite_graph.h"
 
 namespace mindspore::graphkernel {
-constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
-constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 constexpr auto kGraphKernelModule = "mindspore._extends.graph_kernel";
 constexpr auto kGraphKernelEstimateOps = "estimate_ops";
 constexpr auto kGraphKernelGetNodeCalAmount = "estimate_calculation_amount";

@@ -550,6 +550,8 @@ constexpr auto kBackendFrontAnf = "backend_front_anf";
 constexpr auto kInternalParameterToFrontNode = "internal_parameter_to_front_node";
 constexpr auto kOutInRef = "out_in_ref";
 constexpr auto kIsFeatureMap = "is_feature_map";
+constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
+constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
 constexpr auto kGraphValueNodes = "graph_value_nodes";
 constexpr auto kExecutionOrder = "execution_order";
 constexpr auto kChildGraphOrder = "child_graph_order";
@@ -615,6 +617,7 @@ constexpr auto kSummaryNodeExist = "summary_node_exist";
 constexpr auto kGeCache = "ge_cache";
 constexpr auto kGeGraphKey = "ge.graph_key";
 constexpr auto kGeGraphCompilerCacheDir = "ge.graph_compiler_cache_dir";
+constexpr auto kIsRefGraph = "is_ref_graph";
 
 constexpr auto kNcclWorldGroup = "nccl_world_group";
 constexpr auto kHcclWorldGroup = "hccl_world_group";
@@ -641,6 +644,11 @@ COMMON_EXPORT size_t GetSystemMemorySize(const std::string &key);
 COMMON_EXPORT size_t GetSystemFreeDiskSize(const std::string &path);
 
 COMMON_EXPORT bool IsEnableRefMode();
+
+// copy once flag, and reset copy flag when step end
+COMMON_EXPORT bool SkipOrResetCopyAction(bool need_reset=false);
+// only sync once flag
+COMMON_EXPORT bool SkipOrResetSyncAction(bool need_reset=false);
 
 // The map between kernel's output and input ref relationship.
 // Key is the output index while the value is input index which will be used as the reference of output.

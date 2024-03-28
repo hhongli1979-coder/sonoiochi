@@ -468,6 +468,13 @@ py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
     if (tensor.NeedWait()) {
       tensor.Wait();
     }
+    if (tensor.device_address() == nullptr || tensor.get_copy_done_flag()) {
+      const_cast<Tensor &>(tensor).set_copy_done_flag(false);
+      if (tensor.need_release_device_mem()) {
+        const_cast<Tensor &>(tensor).set_device_address(nullptr);
+      }
+      return AsNumpy(tensor);
+    }
     tensor.data_sync();
 
     // Release device address of graph output tensor.

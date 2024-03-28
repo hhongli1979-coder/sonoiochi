@@ -54,9 +54,6 @@ using graphkernel::kJsonKeyShape;
 using graphkernel::kJsonKeyTensorName;
 using graphkernel::kJsonKeyValue;
 
-constexpr auto kIsFeatureMapOutput = "IsFeatureMapOutput";
-constexpr auto kIsFeatureMapInputList = "IsFeatureMapInputList";
-
 class CNodeDecoder {
  public:
   explicit CNodeDecoder(std::map<std::string, AnfNodePtr> *nodes_map) : nodes_map_(*nodes_map) {}
