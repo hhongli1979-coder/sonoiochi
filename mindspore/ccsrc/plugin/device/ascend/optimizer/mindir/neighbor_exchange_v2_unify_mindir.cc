@@ -374,7 +374,11 @@ CNodePtr CreateAllToAllvNode(const FuncGraphPtr &graph, const CNodePtr &neighbor
     auto depend = graph->NewCNode(depend_input);
     MS_EXCEPTION_IF_NULL(depend);
     depend->set_scope(neighbor_exchange_v2_or_grad->scope());
-    depend->set_abstract(all_to_all_v->abstract());
+    if (shapes.empty()) {
+      depend->set_abstract(all_to_all_v_input[kNeighborExchangeV2InputIdx]->abstract());
+    } else {
+      depend->set_abstract(all_to_all_v->abstract());
+    }
     return depend;
   }
   MS_LOG(INFO) << "Create AllToAllv success, send rank size " << send_rank_ids.size() << ", recv rank size "
