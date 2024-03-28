@@ -5,7 +5,7 @@ split_with_size:
       dtype: tensor
     split_sections:
       dtype: tuple[int]
-      default: 0
+      type_cast: list[int]
     axis:
       dtype: int
       default: 0
@@ -13,7 +13,6 @@ split_with_size:
     output:
       dtype: tuple[tensor]
   dispatch:
-    Ascend: SplitWithSizeAscend
     enable: True
   function:
     disable: True

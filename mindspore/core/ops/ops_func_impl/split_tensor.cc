@@ -48,19 +48,42 @@ BaseShapePtr SplitTensorFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
   auto axis = CaculateSplitAxis(input_args[kIndex2]);
-  size_t pos = LongToSize(axis);
-  std::vector<abstract::BaseShapePtr> output_list;
 
+  std::vector<abstract::BaseShapePtr> output_list;
+  auto split_sections = CaculateSplitSections(input_args[kIndex1]);
   auto rank = SizeToLong(input_shape.size());
+
   (void)CheckAndConvertUtils::CheckInteger("rank", rank, kGreaterEqual, 1, prim_name);
+
+  CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeLeft, {-rank, rank}, prim_name);
   if (axis < 0) {
     axis += rank;
   }
-  CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeLeft, {-rank, rank}, prim_name);
+  size_t pos = LongToSize(axis);
 
-  auto split_sections = CaculateSplitSections(input_args[kIndex1]);
+  auto axis_opt = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());
+  if (MS_UNLIKELY(!axis_opt.has_value())) {
+    MS_LOG(ERROR) << "axis_opt: ";
+    for (int64_t i = 0; i < input_shape[pos] / split_sections; ++i) {
+      output_list.push_back(
+        std::make_shared<abstract::TensorShape>(std::vector<int64_t>(rank, abstract::Shape::kShapeDimAny)));
+    }
+    return std::make_shared<abstract::TupleShape>(std::move(output_list));
+  }
+
+  if (IsDynamicRank(input_shape)) {
+    MS_LOG(ERROR) << "input_shape: ";
+    for (int64_t i = 0; i < input_shape[pos] / split_sections; ++i) {
+      output_list.push_back(
+        std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny}));
+    }
+    return std::make_shared<abstract::TupleShape>(std::move(output_list));
+  }
+
   auto output_shape = input_shape;
-  output_shape[pos] = split_sections;
+  if (output_shape[pos] > 0) {
+    output_shape[pos] = split_sections;
+  }
   for (int64_t i = 0; i < input_shape[pos] / split_sections; ++i) {
     abstract::ShapePtr output = std::make_shared<abstract::Shape>(output_shape);
     (void)output_list.emplace_back(output);
@@ -80,8 +103,12 @@ TypePtr SplitTensorFuncImpl::InferType(const PrimitivePtr &primitive,
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
   auto axis = CaculateSplitAxis(input_args[kIndex2]);
-  size_t pos = LongToSize(axis);
 
+  auto rank = SizeToLong(input_shape.size());
+  if (axis < 0) {
+    axis += rank;
+  }
+  size_t pos = LongToSize(axis);
   auto split_sections = CaculateSplitSections(input_args[kIndex1]);
   auto output_num = (input_shape[pos] % split_sections) == 0 ? (input_shape[pos] / split_sections)
                                                              : (input_shape[pos] / split_sections) + 1;
@@ -96,5 +123,18 @@ TypePtr SplitTensorFuncImpl::InferType(const PrimitivePtr &primitive,
   }
   return std::make_shared<Tuple>(type_tuple);
 }
+
+int32_t SplitTensorFuncImpl::CheckValidation(const PrimitivePtr &primitive,
+                                        const std::vector<AbstractBasePtr> &input_args) const {
+  int32_t check_status = OP_CHECK_SUCCESS;
+  if (!input_args[kInputIndex1]->GetType()->isa<TypeNone>()) {
+    auto n_opt = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
+    if (n_opt.value() <= 0) {
+      check_status = OP_CHECK_RETRY;
+    }
+  }
+  return check_status;
+}
+
 }  // namespace ops
 }  // namespace mindspore

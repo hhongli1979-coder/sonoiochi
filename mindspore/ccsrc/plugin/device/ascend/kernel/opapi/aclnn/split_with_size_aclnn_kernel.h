@@ -26,6 +26,9 @@ class SplitWithSizeAscend : public AclnnKernelMod {
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
 
   int64_t GetDimValue(KernelTensor *axis_ptr) const noexcept;
+
+ protected:
+  std::vector<int64_t> dims_{};
 };
 }   // namespace kernel
 }   // namespace mindspore

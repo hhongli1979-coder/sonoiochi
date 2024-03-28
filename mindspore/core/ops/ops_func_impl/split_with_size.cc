@@ -48,21 +48,38 @@ BaseShapePtr SplitWithSizeFuncImpl::InferShape(const PrimitivePtr &primitive,
   auto prim_name = primitive->name();
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
-
   auto axis = CaculateAxis(input_args[kIndex2]);
-  size_t pos = LongToSize(axis);
-
   std::vector<abstract::BaseShapePtr> output_list;
+
   auto rank = SizeToLong(input_shape.size());
   (void)CheckAndConvertUtils::CheckInteger("rank", rank, kGreaterEqual, 1, prim_name);
+
+  CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeLeft, {-rank, rank}, prim_name);
   if (axis < 0) {
     axis += rank;
   }
-  CheckAndConvertUtils::CheckInRange("axis", axis, kIncludeLeft, {-rank, rank}, prim_name);
-
+  size_t pos = LongToSize(axis);
   auto split_size = CaculateSplitSize(input_args[kIndex1]);
   int64_t sum_split_size = std::accumulate(split_size.begin(), split_size.end(), 0);
   (void)CheckAndConvertUtils::CheckInteger("sum_split_size", sum_split_size, kEqual, input_shape[pos], prim_name);
+
+  auto axis_opt = GetScalarValue<int64_t>(input_args[kIndex2]->GetValue());
+  if (MS_UNLIKELY(!axis_opt.has_value())) {
+    for (int64_t i = 0; i < input_shape[pos] / sum_split_size; ++i) {
+      output_list.push_back(
+        std::make_shared<abstract::TensorShape>(std::vector<int64_t>(rank, abstract::Shape::kShapeDimAny)));
+    }
+    return std::make_shared<abstract::TupleShape>(std::move(output_list));
+  }
+
+  if (IsDynamicRank(input_shape)) {
+    for (int64_t i = 0; i < input_shape[pos] / sum_split_size; ++i) {
+      output_list.push_back(
+        std::make_shared<abstract::TensorShape>(std::vector<int64_t>{abstract::Shape::kShapeRankAny}));
+    }
+    return std::make_shared<abstract::TupleShape>(std::move(output_list));
+  }
+
   auto output_shape = input_shape;
   for (const int64_t &size : split_size) {
     output_shape[pos] = size;
@@ -88,5 +105,6 @@ TypePtr SplitWithSizeFuncImpl::InferType(const PrimitivePtr &primitive,
   }
   return std::make_shared<Tuple>(type_tuple);
 }
+
 }  // namespace ops
 }  // namespace mindspore

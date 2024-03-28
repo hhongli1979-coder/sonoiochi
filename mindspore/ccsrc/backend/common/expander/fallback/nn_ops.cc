@@ -239,93 +239,166 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   return {out};
 });
 
-//REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
-//  auto x = ib->GetInput(kIndex0);
-//  auto split_size_or_sections = ib->GetInput(kIndex1);
-//  auto axis = ib->GetInput(kIndex2);
-//}
-//REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
-//  auto x = ib->GetInput(kIndex0);
-//  auto split_size_or_sections = ib->GetInput(kIndex1);
-//  auto axis = ib->GetInput(kIndex2);
-//
-//  auto x_shape = x->shape();
-//  auto axis_shape = axis->shape();
-//
-//  std::vector<size_t> axis_shape_vec;
-//  for (const auto &i : axis_shape) {
-//    axis_shape_vec.push_back(static_cast<size_t>(i));
-//  }
-//  auto length_along_dim = x_shape[Convert2Int(axis_shape_vec)[0]];
-//  auto split_size_or_sections_int = GetValue<int64_t>(split_size_or_sections->BuildValue());
-//
-//  if (split_size_or_sections_int > length_along_dim) {
-//    auto out = ib->Emit("Split", {x, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(1))});
-//    return {out};
-//  } else if (length_along_dim % (uint64_t)split_size_or_sections_int == 0) {
-//    auto sections = length_along_dim / (uint64_t)split_size_or_sections_int;
-//    auto out = ib->Emit("Split", {x, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(sections))});
-//    return {out};
-//  } else {
-//    auto num_sections = length_along_dim / (uint64_t)split_size_or_sections_int;
-//    auto length1 = num_sections * (uint64_t)split_size_or_sections_int;
-//    auto length2 = length_along_dim - length1;
-//    auto rank = ib->Emit("rank", {x});
-//    std::vector<int> lst;
-//    if (rank > 0) {
-//      for (int i = 0; i < GetValue<int>(rank->BuildValue()); i++) {
-//        lst.push_back(i);
-//      }
-//    }
-//    auto start1 = lst;
-//    auto size1 = x_shape;
-//    size1[Convert2Int(axis_shape_vec)[0]] = length1;
-//    auto start2 = start1;
-//    auto size2 = x_shape;
-//    size2[Convert2Int(axis_shape_vec)[0]] = length2;
-//    auto slice1 = ib->Emit("Slice", {x, ib->Value(start1), ib->Value(size1)});
-//    auto slice2 = ib->Emit("Slice", {x, ib->Value(start2), ib->Value(size2)});
-//    auto split1 = ib->Emit("Split", {slice1, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(num_sections))});
-//    auto split2 = ib->Emit("Split", {slice2, ib->Value(axis->BuildValue()), ib->Value(MakeValue<int64_t>(1))});
-//    auto out = ib->Emit("Concat", {split1, split2});
-//    auto out1 = ib->MakeTuple(lst);
-//    return {out};
-//  }
-//});
-//
-//REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
-//  auto x = ib->GetInput(kIndex0);
-//  auto split_size_or_sections = ib->GetInput(kIndex1);
-//  auto axis = ib->GetInput(kIndex2);
-//
-//  auto x_shape = x->shape();
-//  auto split_size_or_sections_shape = split_size_or_sections->shape();
-//
-//  std::vector<int> newIndices = {0};
-//  for (int i = 0; i < static_cast<int64_t>(split_size_or_sections_shape.size()); i++) {
-//    int splitSize = split_size_or_sections_shape[i];
-//    newIndices.push_back(newIndices[i] + splitSize);
-//  }
-//  newIndices.erase(newIndices.begin());
-//  std::vector<mindspore::expander::NodePtr> subTensors;
-//  std::vector<int> strides(x_shape.size(), 1);
-//  std::vector<int> begin(x_shape.size(), 0);
-//  std::vector<int> lst;
-//  if (x_shape.size() > 0) {
-//    for (int i = 0; i < static_cast<int64_t>(x_shape.size()); i++) {
-//      lst.push_back(i);
-//    }
-//  }
-//  std::vector<int> end = lst;
-//  for (int i = 0; i < static_cast<int64_t>(newIndices.size()); i++) {
-//    int idx = newIndices[i];
-//    begin[GetValue<int>(axis->BuildValue())] = (i == 0) ? 0 : newIndices[i - 1];
-//    end[GetValue<int>(axis->BuildValue())] = idx;
-//    auto slicedTensor = ib->Emit("StridedSlice", {x, ib->Value(begin), ib->Value(end), ib->Value(strides)});
-//    subTensors.push_back(slicedTensor);
-//  }
-//  return {subTensors};
-//});
+REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
+  constexpr int64_t SPLIT_LOOP_SIZE = 32;
+  auto input = ib->GetInput(kIndex0);
+  auto split_int = ib->GetInput(kIndex1);
+  auto axis = ib->GetInput(kIndex2);
+  auto split_int_val = GetValue<int64_t>(split_int->BuildValue());
+  auto axis_val = GetValue<int64_t>(axis->BuildValue());
+  auto dimSize = input->shape()[axis_val];
+  if (!ops::IsValueKnown(axis->BuildValue()) || !ops::IsValueKnown(split_int->BuildValue())) {
+    MS_EXCEPTION(ValueError) << "For `SplitTensor` , the `split_int` and `axis` must currently be a constant!";
+  }
+  if (static_cast<int64_t>(split_int_val) == dimSize) {
+    MS_LOG(WARNING) << "split_int_val == dimSize ";
+    return {input};
+  } else {
+    int64_t numSplit = (split_int_val + dimSize - 1) / split_int_val;
+    int64_t lastSplitSize = split_int_val - (static_cast<int64_t>(split_int_val) * numSplit - dimSize);
+    std::vector<int64_t> splitVector(numSplit, static_cast<int64_t>(split_int_val));
+    splitVector[numSplit - 1] = lastSplitSize;
+    // 在SplitV算子的AiCore场景或者输出个数超过32个时,使用循环切分
+    if (splitVector.size() > SPLIT_LOOP_SIZE) {
+      MS_LOG(WARNING) << "splitVector: >32 ";
+      std::vector<mindspore::expander::NodePtr> subTensors;
+      const int64_t loopSize = (splitVector.size() + SPLIT_LOOP_SIZE - 1) / SPLIT_LOOP_SIZE;
+      const int64_t lastSize = splitVector.size() % SPLIT_LOOP_SIZE;
+      const size_t dim = input->shape().size();
+      // 根据loopSize和lastSize, 将splitSize构造为新的SplitSize
+      std::vector<int64_t> newSplitSize;
+      std::vector<int64_t> splitTmp;
+      std::vector<std::vector<int64_t>> splitList;
+      for (int64_t loopIndex = 0; loopIndex < loopSize; loopIndex++) {
+        int64_t newSplit = 0;
+        int64_t currentSplitVal = 0;
+        if (loopIndex != loopSize - 1) {
+          for (int64_t noLastIndex = 0; noLastIndex < SPLIT_LOOP_SIZE; noLastIndex++) {
+            currentSplitVal = *(splitVector.data() + loopIndex * SPLIT_LOOP_SIZE + noLastIndex);
+            splitTmp.emplace_back(currentSplitVal);
+            newSplit += currentSplitVal;
+          }
+        } else {
+          for (int64_t lastIndex = 0; lastIndex < lastSize; lastIndex++) {
+            currentSplitVal = *(splitVector.data() + loopIndex * SPLIT_LOOP_SIZE + lastIndex);
+            splitTmp.emplace_back(currentSplitVal);
+            newSplit += currentSplitVal;
+          }
+        }
+        splitList.emplace_back(splitTmp);
+        newSplitSize.emplace_back(newSplit);
+        splitTmp.clear();
+      }
+      // 循环调用Slice将self切成N个大块, 并对每个大块使用SplitV再次切分
+      int64_t offsetVal = 0;
+      for (size_t sliceIndex = 0; sliceIndex < newSplitSize.size(); sliceIndex++) {
+        // 计算offset, offset逐块递增
+        std::vector<int64_t> offsetVector(dim, 0);
+        offsetVal += sliceIndex == 0 ? 0 : newSplitSize[sliceIndex - 1];
+        offsetVector[static_cast<size_t>(axis_val)] = offsetVal;
+        // 计算size, size与输出块大小保持一致
+        std::vector<int64_t> sizeVector;
+        for (size_t selfIndex = 0; selfIndex < dim; selfIndex++) {
+          int64_t sizeValue = selfIndex == static_cast<size_t>(axis_val) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
+          sizeVector.emplace_back(sizeValue);
+        }
+        // 调用Slice对每一块进行处理
+        auto slice = ib->Emit("Slice", {input, ib->Value(offsetVector), ib->Value(sizeVector)});
+
+        // 调用SPlitV将slice进行切分
+        auto out = ib->Emit("SplitV", {slice}, {{"size_splits", MakeValue(splitList[sliceIndex])},
+                                                {"split_dim", axis->BuildValue()}, {"num_split", MakeValue<int64_t>(splitList[sliceIndex].size())}});
+        for (size_t i = 0; i < splitList[sliceIndex].size(); i++) {
+          subTensors.emplace_back(ib->TupleGetItem(out, i));
+        }
+      }
+      return {ib->MakeTuple(subTensors)};
+    } else {
+      MS_LOG(WARNING) << "splitVector: <32 ";
+      auto out = ib->Emit("SplitV", {input}, {{"size_splits", MakeValue(splitVector)},
+                                              {"split_dim", axis->BuildValue()}, {"num_split", MakeValue<int64_t>(splitVector.size())}});
+      return {out};
+    }
+  }
+});
+
+REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
+  constexpr int64_t SPLIT_LOOP_SIZE = 32;
+  auto input = ib->GetInput(kIndex0);
+  auto split_size = ib->GetInput(kIndex1);
+  auto axis = ib->GetInput(kIndex2);
+  auto split_size_shape = GetValue<std::vector<int64_t>>(split_size->BuildValue());
+  auto axis_val = GetValue<int64_t>(axis->BuildValue());
+  if (!ops::IsValueKnown(axis->BuildValue())) {
+    MS_EXCEPTION(ValueError) << "For `SplitTensor` , the `split_int` and `axis` must currently be a constant!";
+  }
+  if (split_size_shape.size() == 1) {
+    MS_LOG(WARNING) << "split_size_shape.size == 1 ";
+    return {input};
+  } else if (split_size_shape.size() > SPLIT_LOOP_SIZE) {
+    MS_LOG(WARNING) << "split_size_shape.size > 32 ";
+    std::vector<mindspore::expander::NodePtr> subTensors;
+    const int64_t loopSize = (split_size_shape.size() + SPLIT_LOOP_SIZE - 1) / SPLIT_LOOP_SIZE;
+    const int64_t lastSize = split_size_shape.size() % SPLIT_LOOP_SIZE;
+    const size_t dim = input->shape().size();
+    // 1. 根据loopSize和lastSize, 将splitSize构造为新的SplitSize
+    std::vector<int64_t> newSplitSize;
+    std::vector<int64_t> splitTmp;
+    std::vector<std::vector<int64_t>> splitList;
+    for (int64_t loopIndex = 0; loopIndex < loopSize; loopIndex++) {
+      int64_t newSplit = 0;
+      int64_t currentSplitVal = 0;
+      if (loopIndex != loopSize - 1) {
+        for (int64_t noLastIndex = 0; noLastIndex < SPLIT_LOOP_SIZE; noLastIndex++) {
+          currentSplitVal = *(split_size_shape.data() + loopIndex * SPLIT_LOOP_SIZE + noLastIndex);
+          splitTmp.emplace_back(currentSplitVal);
+          newSplit += currentSplitVal;
+        }
+      } else {
+        for (int64_t lastIndex = 0; lastIndex < lastSize; lastIndex++) {
+          currentSplitVal = *(split_size_shape.data() + loopIndex * SPLIT_LOOP_SIZE + lastIndex);
+          splitTmp.emplace_back(currentSplitVal);
+          newSplit += currentSplitVal;
+        }
+      }
+      splitList.emplace_back(splitTmp);
+      newSplitSize.emplace_back(newSplit);
+      splitTmp.clear();
+    }
+    // 2. 循环调用Slice将self切成N个大块, 并对每个大块使用SplitV再次切分
+    int64_t offsetVal = 0;
+    for (size_t sliceIndex = 0; sliceIndex < newSplitSize.size(); sliceIndex++) {
+      // 计算offset, offset逐块递增
+      std::vector<int64_t> offsetVector(dim, 0);
+      offsetVal += sliceIndex == 0 ? 0 : newSplitSize[sliceIndex - 1];
+      offsetVector[static_cast<size_t>(axis_val)] = offsetVal;
+      MS_LOG(WARNING) << "offsetVector: " << offsetVector;
+      // 计算size, size与输出块大小保持一致
+      std::vector<int64_t> sizeVector;
+      for (size_t selfIndex = 0; selfIndex < dim; selfIndex++) {
+        int64_t sizeValue = selfIndex == static_cast<size_t>(axis_val) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
+        sizeVector.emplace_back(sizeValue);
+      }
+      MS_LOG(WARNING) << "sizeVector: " << sizeVector;
+      // 调用Slice对每一块进行处理
+      auto slice = ib->Emit("Slice", {input, ib->Value(offsetVector), ib->Value(sizeVector)});
+      MS_LOG(WARNING) << "size_splits: " << splitList[sliceIndex];
+      // 调用SPlitV将slice进行切分
+      auto out = ib->Emit("SplitV", {slice}, {{"size_splits", MakeValue(splitList[sliceIndex])},
+                                              {"split_dim", axis->BuildValue()}, {"num_split", MakeValue<int64_t>(splitList[sliceIndex].size())}});
+      MS_LOG(WARNING) << "finish to SplitV ";
+      for (size_t i = 0; i < splitList[sliceIndex].size(); i++) {
+        subTensors.emplace_back(ib->TupleGetItem(out, i));
+      }
+    }
+    return {ib->MakeTuple(subTensors)};
+  } else {
+    MS_LOG(WARNING) << "split_size_shape.size < 32 ";
+    auto out = ib->Emit("SplitV", {input}, {{"size_splits", MakeValue(split_size->BuildValue())},
+                                            {"split_dim", axis->BuildValue()}, {"num_split", MakeValue<int64_t>(split_size_shape.size())}});
+    return {out};
+  }
+});
 
 }  // namespace expander
 }  // namespace mindspore

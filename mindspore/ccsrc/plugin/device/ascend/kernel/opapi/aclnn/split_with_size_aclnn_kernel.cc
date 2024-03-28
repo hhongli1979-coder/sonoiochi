@@ -22,23 +22,20 @@ int64_t SplitWithSizeAscend::GetDimValue(KernelTensor *axis_ptr) const noexcept 
   return dim;
 }
 
-//int64_t SplitwithsizeAscend::GetSectionValue(KernelTensor *axis_ptr) const noexcept {
-//  auto axis_vec = transform::ConvertKernelTensor<std::vector<int64_t>>(axis_ptr);
-//  return axis_vec;
-//}
-
 void SplitWithSizeAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                          const std::vector<KernelTensor *> &outputs) {
-  MS_LOG(ERROR) << "kernelMod" ;
+  MS_LOG(WARNING) << "kernelMod" ;
   auto axis = GetDimValue(inputs[kIndex2]);
-  GetWorkspaceForResize(inputs[kIndex0], inputs[kIndex1], axis, outputs);
+  dims_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex1]);
+  GetWorkspaceForResize(inputs[kIndex0], dims_, axis, outputs);
 }
 
 bool SplitWithSizeAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                                const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   auto axis = GetDimValue(inputs[kIndex2]);
-  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], inputs[kIndex1], axis, outputs));
+  dims_ = transform::ConvertKernelTensor<std::vector<int64_t>>(inputs[kIndex1]);
+  ParseGenExecutor(GEN_EXECUTOR_BOOST(op_type_, hash_id_, inputs[kIndex0], dims_, axis, outputs));
   RunOp(stream_ptr, workspace);
   return true;
 }

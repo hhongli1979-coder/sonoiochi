@@ -5,7 +5,6 @@ split_tensor:
       dtype: tensor
     split_int:
       dtype: int
-      default: 0
     axis:
       dtype: int
       default: 0
@@ -13,7 +12,6 @@ split_tensor:
     output:
       dtype: tuple[tensor]
   dispatch:
-    Ascend: SplitTensorAscend
     enable: True
   function:
     disable: True
