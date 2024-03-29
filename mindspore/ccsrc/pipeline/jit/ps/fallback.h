@@ -39,6 +39,9 @@ constexpr auto kCheckListDictInplace = "check_list_dict_inplace";
 constexpr auto kLocalDictCheck = "local_dict_check";
 constexpr auto kIsAdapter = "is_adapter";
 constexpr auto kAdapterTensor = "adapter_tensor";
+constexpr auto kInternalDictSelfStr = "__internal_dict_self__";
+constexpr auto kInternalDictKeyStr = "__internal_dict_key__";
+constexpr auto kInternalDictValueStr = "__internal_dict_value__";
 
 // Create a PyExecute CNode by old node or debug_info.
 CNodePtr CreatePyExecuteCNode(const FuncGraphPtr &fg, const AnfNodePtr &script, const AnfNodePtr &keys,
@@ -112,6 +115,9 @@ void SetPyObjectToNode(const AnfNodePtr &node, const py::object &obj);
 bool HasPyObjectInNode(const AnfNodePtr &node);
 void SetPyObjectToLocalVariable(const std::string &key, const py::object &value);
 py::object GetPyObjectFromNode(const AnfNodePtr &node);
+static int64_t GetElementIndex(const std::vector<abstract::AbstractElementPair> &attrs, const AnfNodePtr &name);
+AnfNodePtr ConvertDictGetItem(const CNodePtr &cnode);
+AnfNodePtr ConvertDictSetItem(const CNodePtr &cnode);
 
 template <typename T>
 bool HasRealType(const std::shared_ptr<T> &owner) {
