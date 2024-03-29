@@ -18,10 +18,6 @@
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_EXPERIMENT_OPS_DECLARE_H_
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 
-// GeGluV2
-DECLARE_OP_ADAPTER(GeGluV2)
-DECLARE_OP_USE_OUTPUT(GeGluV2)
-
 // BlendFaceBgPartOne
 DECLARE_OP_ADAPTER(BlendFaceBgPartOne)
 DECLARE_OP_USE_OUTPUT(BlendFaceBgPartOne)
