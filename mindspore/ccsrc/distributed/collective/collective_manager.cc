@@ -464,6 +464,7 @@ bool CollectiveManager::InitHostCommlib() {
 }
 
 bool CollectiveManager::InitDeviceCommLib() {
+  MS_LOG(ERROR) << "ZYX-- CollectiveManager::InitDeviceCommLib";
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // If library on device side is not supported, replace it with host library.
   if (!device_lib_supported_) {
