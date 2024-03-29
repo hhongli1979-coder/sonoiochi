@@ -717,7 +717,9 @@ bool AscendDeviceAddress::SyncDeviceToDevice(const ShapeVector &shape, size_t si
   if (!ret) {
     return ret;
   }
+  MS_LOG(ERROR) << "ZYX-----MID AscendDeviceAddress::SyncDeviceToDevice.";
   SyncStream();
+  MS_LOG(ERROR) << "ZYX-----END AscendDeviceAddress::SyncDeviceToDevice.";
   return true;
 }
 
