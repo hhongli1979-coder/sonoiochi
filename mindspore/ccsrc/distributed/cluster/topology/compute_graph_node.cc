@@ -246,7 +246,6 @@ bool ComputeGraphNode::Heartbeat() {
 
     MS_LOG(INFO) << "The heartbeat thread is started.";
     uint32_t interval = 3;
-    uint32_t timeout = 10;
 
     while (enable_hb_) {
       if (topo_state_ == TopoState::kInitializing && ElapsedTime(start_time_) > kTopoInitTimeout) {
@@ -260,7 +259,7 @@ bool ComputeGraphNode::Heartbeat() {
       auto message = CreateMessage(server_url, MessageName::kHeartbeat, content);
       MS_EXCEPTION_IF_NULL(message);
 
-      MessageBase *response = hb_client_->ReceiveSync(std::move(message), timeout);
+      MessageBase *response = hb_client_->ReceiveSync(std::move(message));
       if (response == nullptr) {
         MS_LOG(ERROR)
           << "Failed to send heartbeat message to meta server node and try to reconnect to the meta server.";
