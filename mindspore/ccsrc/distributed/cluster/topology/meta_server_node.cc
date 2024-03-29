@@ -404,8 +404,8 @@ MessageBase *const MetaServerNode::ProcessGetHostNames(MessageBase *const messag
   }
   try {
     MS_LOG(INFO) << "Try to parse result.";
-    nlohmann::json hostname_obj = nlohmann::json::parse(retval.dump());
-
+    auto ret = nlohmann::json::parse(retval.dump());
+    MS_LOG(INFO) << "Parse result success, ret : " << ret.dump();
   } catch (const std::exception &e) {
     MS_LOG(ERROR) << "Failed to parse hostname json " << e.what();
   }
