@@ -511,9 +511,24 @@ bool ComputeGraphNode::ExchangeMetadata(const std::string &biz, const size_t &ra
 }
 
 std::vector<std::string> ComputeGraphNode::GetHostNames(const std::string &role) {
-  auto retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
+  MS_LOG(INFO) << "Start get host names";
+  std::shared_ptr<std::string> retval =
+    RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
   if (retval != nullptr) {
-    nlohmann::json hostnames = nlohmann::json::parse(*retval);
+    MS_LOG(INFO) << "Worker gets host names " << *retval;
+    nlohmann::json hostnames;
+    size_t retry_num = 60;
+    do {
+      try {
+        hostnames = nlohmann::json::parse(*retval);
+        break;
+      } catch (const std::exception &e) {
+        MS_LOG(ERROR) << "Worker failed to parse hostname json " << e.what() << ". Retry number: " << retry_num;
+        retval = RetrieveMessageFromMSN(std::to_string(static_cast<int>(MessageName::kGetHostNames)), role);
+        retry_num--;
+        (void)sleep(kExecuteInterval);
+      }
+    } while (retry_num != 0);
     return hostnames.at(kHostNames).get<std::vector<std::string>>();
   } else {
     return std::vector<std::string>();

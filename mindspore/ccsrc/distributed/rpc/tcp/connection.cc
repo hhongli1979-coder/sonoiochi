@@ -18,6 +18,8 @@
 
 #include <memory>
 #include <utility>
+#include <sstream>
+#include <string>
 
 #include "distributed/rpc/tcp/tcp_socket_operation.h"
 #include "distributed/rpc/tcp/ssl_socket_operation.h"
@@ -485,6 +487,24 @@ size_t Connection::Flush() {
       send_message_queue.pop();
     }
     size_t sendLen = 0;
+    if (common::GetEnv("MS_DUMP_SEND_RECV") == "1") {
+      std::stringstream ss;
+      ss << "msg_namelen : " << send_kernel_msg.msg_namelen;
+      for (size_t i = 0; i < send_kernel_msg.msg_iovlen; i++) {
+        auto msg_iov = send_kernel_msg.msg_iov;
+        auto iov_len = msg_iov->iov_len;
+        ss << ", msg_iov[" << i << "] length : " << iov_len << ", content : ";
+        uint8_t *base = static_cast<uint8_t *>(msg_iov->iov_base);
+        for (size_t j = 0; j < iov_len; j++) {
+          ss << std::hex << static_cast<int>(*(base + i)) << " ";
+        }
+        ss << "\t";
+      }
+      ss << ", msg_controllen : " << send_kernel_msg.msg_controllen << ", msg_flags : " << send_kernel_msg.msg_flags;
+      auto dump_info_str = ss.str();
+      MS_LOG(WARNING) << "Dump send buf, size : " << dump_info_str.size() << ", content : " << dump_info_str;
+    }
+
     int retval = socket_operation->SendMessage(this, &send_kernel_msg, total_send_len, &sendLen);
     if (retval == IO_RW_OK && sendLen > 0) {
       total_send_len -= sendLen;
@@ -533,6 +553,15 @@ bool Connection::ParseMessage() {
     case State::kMsgHeader:
       recvBuf = reinterpret_cast<char *>(&recv_msg_header) + recv_len;
       retval = socket_operation->Receive(this, recvBuf, sizeof(MessageHeader) - recv_len, &recvLen);
+      if (common::GetEnv("MS_DUMP_SEND_RECV") == "1") {
+        std::stringstream ss;
+        ss << "recv head, size : " << recvLen << ", content : ";
+        for (size_t i = 0; i < recv_len; i++) {
+          ss << std::hex << static_cast<int>(*(recvBuf + i)) << " ";
+        }
+        auto dump_info_str = ss.str();
+        MS_LOG(WARNING) << "Dump recv buf, size : " << dump_info_str.size() << ", content : " << dump_info_str;
+      }
       if (retval != IO_RW_OK) {
         state = ConnectionState::kDisconnecting;
         recv_len += recvLen;
@@ -561,6 +590,23 @@ bool Connection::ParseMessage() {
     case State::kBody:
       recvLen = 0;
       retval = socket_operation->ReceiveMessage(this, &recv_kernel_msg, total_recv_len, &recvLen);
+      if (common::GetEnv("MS_DUMP_SEND_RECV") == "1") {
+        std::stringstream ss;
+        ss << "msg_namelen : " << recv_kernel_msg.msg_namelen;
+        for (size_t i = 0; i < recv_kernel_msg.msg_iovlen; i++) {
+          auto msg_iov = recv_kernel_msg.msg_iov;
+          auto iov_len = msg_iov->iov_len;
+          ss << ", msg_iov[" << i << "] length : " << iov_len << ", content : ";
+          uint8_t *base = static_cast<uint8_t *>(msg_iov->iov_base);
+          for (size_t j = 0; j < iov_len; j++) {
+            ss << std::hex << static_cast<int>(*(base + i)) << " ";
+          }
+          ss << "\t";
+        }
+        ss << ", msg_controllen : " << recv_kernel_msg.msg_controllen << ", msg_flags : " << recv_kernel_msg.msg_flags;
+        auto dump_info_str = ss.str();
+        MS_LOG(WARNING) << "Dump recv buf, size : " << dump_info_str.size() << ", content : " << dump_info_str;
+      }
       if (recvLen != total_recv_len) {
         if (retval != IO_RW_OK) {
           state = ConnectionState::kDisconnecting;
