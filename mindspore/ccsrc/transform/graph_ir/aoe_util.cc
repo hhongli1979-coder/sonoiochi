@@ -182,11 +182,18 @@ Status AoeUtil::AoeOnlineGeGraph(const std::shared_ptr<::ge::Session> &ge_sessio
     precision_mode = "must_keep_origin_dtype";
   }
 
-  std::map<::ge::AscendString, ::ge::AscendString> tuneOptions = {
-    {AoeOptions::FRAMEWORK, ::ge::AscendString("1")},
-    {AoeOptions::PRECISION_MODE, precision_mode},
-    {AoeOptions::LOG_LEVEL, ::ge::AscendString("error")},
-  };
+  std::map<::ge::AscendString, ::ge::AscendString> tuneOptions;
+  auto cfg_path = common::GetEnv("AOE_CFG_PATH");
+  if (!cfg_path.empty()) {
+    tuneOptions = {{AoeOptions::FRAMEWORK, ::ge::AscendString("1")},
+                   {AoeOptions::PRECISION_MODE, precision_mode},
+                   {AoeOptions::LOG_LEVEL, ::ge::AscendString("error")},
+                   {::ge::AscendString("tune_ops_file"), ::ge::AscendString(cfg_path.c_str())}};
+  } else {
+    tuneOptions = {{AoeOptions::FRAMEWORK, ::ge::AscendString("1")},
+                   {AoeOptions::PRECISION_MODE, precision_mode},
+                   {AoeOptions::LOG_LEVEL, ::ge::AscendString("error")}};
+  }
 
   if (AoeGeGraph(ge_session.get(), graph, tuneOptions) != SUCCESS) {
     MS_LOG(ERROR) << "Failed to call Aoe online tuning.";

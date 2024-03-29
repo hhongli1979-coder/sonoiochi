@@ -120,14 +120,14 @@ Status GraphRunner::AddGraph(const std::string &name) {
 
   graph_manager_.AddSavedGraphs(std::to_string(wrap_ptr->id_));
   if (!wrap_ptr->is_added_to_ge_session_) {
-    MS_LOG(INFO) << "Add the graph " << (*wrap_ptr).name_ << " to GE, it's id is: " << (*wrap_ptr).id_;
+    MS_LOG(ERROR) << "Add the graph " << (*wrap_ptr).name_ << " to GE, it's id is: " << (*wrap_ptr).id_;
     MS_EXCEPTION_IF_NULL(sess_);
-    auto ret = sess_->AddGraph(static_cast<uint32_t>(wrap_ptr->id_), *(wrap_ptr->graph_ptr_), wrap_ptr->options_);
-    if (ret != ge::GRAPH_SUCCESS) {
-      MS_LOG(ERROR) << "AddGraph to Ge Session failed, ret: " << ret;
-      return Status::FAILED;
-    }
-    wrap_ptr->is_added_to_ge_session_ = true;
+//    auto ret = sess_->AddGraph(static_cast<uint32_t>(wrap_ptr->id_), *(wrap_ptr->graph_ptr_), wrap_ptr->options_);
+//    if (ret != ge::GRAPH_SUCCESS) {
+//      MS_LOG(ERROR) << "AddGraph to Ge Session failed, ret: " << ret;
+//      return Status::FAILED;
+//    }
+//    wrap_ptr->is_added_to_ge_session_ = true;
   }
 #endif
   return Status::SUCCESS;

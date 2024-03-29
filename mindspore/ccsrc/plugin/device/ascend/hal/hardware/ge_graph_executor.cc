@@ -1393,6 +1393,13 @@ FuncGraphPtr GeGraphExecutor::BuildDFGraph(const FuncGraphPtr &anf_graph,
     return anf_graph;
   }
 
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if (ms_context->EnableAoeOnline()) {
+    transform::DfGraphManager::GetInstance().AoeGeGraph();
+    transform::DestroyAoeUtil();
+  }
+
   return anf_graph;
 }
 
