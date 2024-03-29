@@ -483,9 +483,16 @@ bool CollectiveManager::AssignLocalRank() {
     local_rank_id_ = MsContext::GetInstance()->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     return true;
   }
-  MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
-  RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->AllGatherHostHashName(host_hash, &all_host_hashs_),
-                           "AllGather for host names failed.");
+
+  // MS_EXCEPTION_IF_NULL(host_comm_lib_instance_);
+  // RETURN_IF_FALSE_WITH_LOG(host_comm_lib_instance_->AllGatherHostHashName(host_hash, &all_host_hashs_),
+  //                          "AllGather for host names failed.");
+  // Do not query host hash from scheduler in large scale cluster. Directly calculate local rank as 8 processes on each
+  // physical node.
+  size_t nnode_num = 8;
+  for (size_t i = 0; i < global_rank_size_; i++) {
+    all_host_hashs_[i] = i / nnode_num;
+  }
 
   // Accumulate rank id.
   // In disaster recovery scenario, this function will enter multiple times when the network is reconfigured, so old
@@ -500,8 +507,8 @@ bool CollectiveManager::AssignLocalRank() {
   // No need to reset device_id if library on device side is not supported, e.g., ascend.
   if (device_lib_supported_) {
     MsContext::GetInstance()->set_param_inner<uint32_t>(MS_CTX_DEVICE_ID, local_rank_id_);
-    MS_LOG(INFO) << "The local rank id assigned for this process is " << local_rank_id_
-                 << ". device_id of ms_context is set.";
+    MS_LOG(WARNING) << "The local rank id assigned for this process is " << local_rank_id_
+                    << ". device_id of ms_context is set.";
     common::SetEnv("RANK_ID", std::to_string(global_rank_id_).c_str());
     common::SetEnv("DEVICE_ID", std::to_string(local_rank_id_).c_str());
     common::SetEnv("RANK_SIZE", std::to_string(global_rank_size_).c_str());
