@@ -411,8 +411,20 @@ void LessBatchNormalization::IsRemoveNode(const CNodePtr &cnode, const std::vect
 AnfNodePtr LessBatchNormalization::operator()(const OptimizerPtr &optimizer, const AnfNodePtr &node) {
   const auto &fg = node->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  if (!fg->has_attr(kLessBatchNormalizationPassName)) {
+  auto cnode = node->cast<CNodePtr>();
+  if (cnode == nullptr) {
     return nullptr;
+  }
+
+  std::string boost_type;
+  if (common::AnfAlgo::HasNodeAttr("boost_type", cnode)) {
+    boost_type = common::AnfAlgo::GetNodeAttr<std::string>(node, "boost_type");
+  }
+
+  if (!fg->has_attr(kLessBatchNormalizationPassName) && boost_type != kLessBatchNormalizationPassName) {
+    if (common::GetEnv("LESS_BN").empty()) {
+      return nullptr;
+    }
   }
   match_pattern_ = 0;
   while (match_pattern_ < kNeedMatchPattern.size()) {
