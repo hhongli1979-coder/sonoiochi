@@ -464,7 +464,7 @@ bool CollectiveManager::InitHostCommlib() {
 }
 
 bool CollectiveManager::InitDeviceCommLib() {
-  MS_LOG(ERROR) << "ZYX-- CollectiveManager::InitDeviceCommLib";
+  MS_LOG(ERROR) << "ZYX-- ENTER CollectiveManager::InitDeviceCommLib";
   std::string device_type = MsContext::GetInstance()->get_param<std::string>(MS_CTX_DEVICE_TARGET);
   // If library on device side is not supported, replace it with host library.
   if (!device_lib_supported_) {
@@ -474,6 +474,7 @@ bool CollectiveManager::InitDeviceCommLib() {
   device_ctx_ = device::DeviceContextManager::GetInstance().GetOrCreateDeviceContext(device_key);
   MS_EXCEPTION_IF_NULL(device_ctx_);
   // We can initialize device context now because device id(local_rank_id_) is already assigned.
+  MS_LOG(ERROR) << "ZYX-- MID CollectiveManager::InitDeviceCommLib";
   device_ctx_->Initialize();
 
   MS_EXCEPTION_IF_NULL(device_ctx_->device_res_manager_);
@@ -486,6 +487,7 @@ bool CollectiveManager::InitDeviceCommLib() {
   RETURN_IF_FALSE_WITH_LOG(device_comm_lib_instance_->Initialize(global_rank_id_, global_rank_size_, local_rank_id_),
                            "Failed to initialize communication library on device side.");
   MS_LOG(INFO) << "Communication library on device side is successfully initialized.";
+  MS_LOG(ERROR) << "ZYX-- END CollectiveManager::InitDeviceCommLib";
   return true;
 }
 
