@@ -389,5 +389,12 @@ const std::vector<std::pair<KernelAttr, PadV3CpuKernelMod::KernelRunFunc>> &PadV
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, PadV3, PadV3CpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ConstantPadNd, PadV3CpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReflectionPad1d, PadV3CpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReflectionPad2d, PadV3CpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReflectionPad3d, PadV3CpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReplicationPad1d, PadV3CpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReplicationPad2d, PadV3CpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReplicationPad3d, PadV3CpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

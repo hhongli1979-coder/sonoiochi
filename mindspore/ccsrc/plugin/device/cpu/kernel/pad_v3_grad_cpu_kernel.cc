@@ -328,5 +328,11 @@ std::vector<KernelAttr> PadV3GradCpuKernelMod::GetOpSupport() {
 }
 
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, PadV3Grad, PadV3GradCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReflectionPad1dBackward, PadV3GradCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReflectionPad2dBackward, PadV3GradCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReflectionPad3dBackward, PadV3GradCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReplicationPad1dBackward, PadV3GradCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReplicationPad2dBackward, PadV3GradCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, ReplicationPad3dBackward, PadV3GradCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore
