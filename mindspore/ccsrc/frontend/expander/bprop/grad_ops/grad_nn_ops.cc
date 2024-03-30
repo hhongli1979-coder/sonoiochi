@@ -20,6 +20,7 @@
 #include "include/common/utils/utils.h"
 #include "ir/value.h"
 #include "ops/conv2d.h"
+#include "ops/topk.h"
 #include "ops/conv_pool_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
@@ -422,13 +423,31 @@ DEF_PURE_SHAPE_CALC(g_topk_2)
 
 REG_BPROP_BUILDER("TopK").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
+  auto input_k = ib->GetInput(kIndex1);
+  MS_LOG(ERROR) << "ib->GetInput(kIndex1)->BuildValue()->ToString(): " << ib->GetInput(kIndex1)->BuildValue()->ToString(); // ValueAny
   auto out = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex3);
   auto indices = ib->TupleGetItem(out, kIndex1);
   auto dout0 = ib->TupleGetItem(dout, kIndex0);
-  auto in_shape = ib->GetShape(input_x);
-  if (IsDynamic(in_shape)) {
+  auto dout0_shape = ib->GetShape(ib->TupleGetItem(dout, kIndex0));
+  MS_LOG(ERROR) << "dout0_shape: " << dout0_shape;
+  auto in_shape = ib->GetShape(input_x); // (4, 4)
+  MS_LOG(ERROR) << "in_shape: " << in_shape;
+  // auto indices_abs = indices->abstract();
+  auto indices_shape = ib->GetShape(indices); 
+  MS_LOG(ERROR) << "=======indices_shape: " << indices_shape; // {-2}
+
+  // auto prim = std::make_shared<Primitive>("TopK");
+  auto prim = std::make_shared<Primitive>("TopK", ib->GetAttrs());
+  auto infer_abs = ops::TopKInfer(nullptr, prim, {input_x->abstract(), input_k->abstract()});
+  auto infer_shape = infer_abs->GetShape()->ToString();
+  MS_LOG(ERROR) << "=======infer_shape: " << infer_shape; // {-2}, {-2} 两模式都一样
+
+  if (IsDynamic(in_shape) || IsDynamic(indices_shape)) {
+    MS_LOG(ERROR) << "=======IsDynamic: " << in_shape;
+    MS_LOG(ERROR) << "=======indices_shape: " << indices_shape;
     auto re0 = ib->ShapeCalc(g_topk_1, {indices})[0];
+
     NodePtr ind_2d = ib->Reshape(indices, re0);
     auto res = ib->ShapeCalc(g_topk_2, {input_x, ind_2d});
     auto in_shape_1d = res[0];
@@ -440,22 +459,34 @@ REG_BPROP_BUILDER("TopK").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
     auto grad_k = ib->OutZeros(ib->GetInput(kIndex1));
     return {out_grad, grad_k};
   } else {
-    auto shape = ib->GetShape(indices);
+    MS_LOG(ERROR) << "=======Static: " << in_shape; //  (4, 4)
+    auto shape = ib->GetShape(indices); //这里活需要换成infer出来的shape?
+    MS_LOG(ERROR) << "indices_shape: " << shape; // (-2)
     auto ind_lastdim = shape.back();
+    MS_LOG(ERROR) << "=======ind_lastdim: " << ind_lastdim; // -2
+    // auto ind_2d = ib->Reshape(indices, {-1, 1});
     auto ind_2d = ib->Reshape(indices, {-1, ind_lastdim});
+    MS_LOG(ERROR) << "=======ib->GetShape(ind_2d)" << ib->GetShape(ind_2d);
     auto in_lastdim = in_shape.back();
+    MS_LOG(ERROR) << "=======";
     auto outerdim = ib->GetShape(ind_2d)[0];  // k
     std::vector<int64_t> range_flatten_index_vec(LongToSize(outerdim));
+    MS_LOG(ERROR) << "=======";
     for (int64_t i = 0; i < outerdim; i++) {
       range_flatten_index_vec[static_cast<size_t>(i)] = i * in_lastdim;
     }
+    MS_LOG(ERROR) << "=======";
     auto range_flatten_index = ib->Tensor(range_flatten_index_vec, ib->GetDtype(indices));
     auto in_shape_1d =
       ib->Value(ShapeVector(1, std::accumulate(in_shape.begin(), in_shape.end(), 1, std::multiplies<int64_t>())));
+    MS_LOG(ERROR) << "=======";
     auto ind = ib->Reshape(ind_2d + ib->Reshape(range_flatten_index, {-1, 1}), {-1, 1});
+    MS_LOG(ERROR) << "=======";
     auto out_grad = ib->ScatterNd(ind, ib->Reshape(dout0, {-1}), in_shape_1d);
     out_grad = ib->Reshape(out_grad, in_shape);
+    MS_LOG(ERROR) << "=======";
     auto grad_k = ib->OutZeros(ib->GetInput(kIndex1));
+    MS_LOG(ERROR) << "=======";
     return {out_grad, grad_k};
   }
 });

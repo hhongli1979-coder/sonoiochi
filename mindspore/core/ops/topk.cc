@@ -35,47 +35,70 @@ bool TopK::get_sorted() const {
 
 namespace {
 abstract::TupleShapePtr TopKInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
+  MS_LOG(ERROR) << "=======";
   auto prim_name = primitive->name();
   auto shape_map = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kInputIndex0]->GetShape());
   auto x_shape = shape_map[kShape];
   if (IsDynamicRank(x_shape)) {
+    MS_LOG(ERROR) << "=======";
     abstract::BaseShapePtr out_shape_ptr =
       std::make_shared<abstract::Shape>(ShapeVector{abstract::Shape::kShapeRankAny});
+    MS_LOG(ERROR) << "=======";
     return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});
   }
   int64_t k_v = 0;
-  if ((IsDynamicRank(x_shape)) || !IsValueKnown(input_args[kInputIndex1])) {
-    auto unknown_shape_p = std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
-    return std::make_shared<abstract::TupleShape>(
-      std::vector<abstract::BaseShapePtr>{unknown_shape_p, unknown_shape_p});
-  }
+  MS_LOG(ERROR) << "=======";
+  // if ((IsDynamicRank(x_shape)) || !IsValueKnown(input_args[kInputIndex1])) {
+  //   MS_LOG(ERROR) << "=======";
+  //   auto unknown_shape_p = std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+  //   MS_LOG(ERROR) << "=======";
+  //   return std::make_shared<abstract::TupleShape>(
+  //     std::vector<abstract::BaseShapePtr>{unknown_shape_p, unknown_shape_p});
+  // }
 
   // 2rd input is a Tensor when TopK is a dynamic shape operator
   if (CheckAndConvertUtils::IsTensor(input_args[kInputIndex1])) {
+    MS_LOG(ERROR) << "=======";
     auto k_dim = input_args[kInputIndex1]->GetShape()->GetShapeVector().size();
     if (k_dim > 1) {
       MS_LOG(EXCEPTION) << "For '" << prim_name
                         << "', the dimension of 'k' should only be 0 or 1 when 'k' is a Tensor, but got: " << k_dim
                         << ".";
     }
+    if (!IsValueKnown(input_args[kInputIndex1])) {
+    MS_LOG(ERROR) << "=======";
+    auto unknown_shape_p = std::make_shared<abstract::Shape>(ShapeVector({abstract::Shape::kShapeRankAny}));
+    MS_LOG(ERROR) << "=======";
+    return std::make_shared<abstract::TupleShape>(
+      std::vector<abstract::BaseShapePtr>{unknown_shape_p, unknown_shape_p});
+  }
     auto k_val = CheckAndConvertUtils::CheckTensorIntValue("k", input_args[kInputIndex1]->GetValue(), prim_name,
                                                            input_args[kInputIndex1]->GetType());
     k_v = k_val[0];
+    MS_LOG(ERROR) << "=======k_v: " << k_v;
   } else if (CheckAndConvertUtils::IsScalar(input_args[kInputIndex1])) {
+    MS_LOG(ERROR) << "=======";
     k_v = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue()).value();
+    MS_LOG(ERROR) << "=======k_v: " << k_v;
   } else {
+    MS_LOG(ERROR) << "=======";
     MS_LOG(EXCEPTION) << "Invalid abstract type:" << input_args[kInputIndex1]->type_name();
   }
   if (!x_shape.empty()) {
+    MS_LOG(ERROR) << "=======k_v: " << k_v;
+    MS_LOG(ERROR) << "=======x_shape: " << x_shape;
     auto ndims = x_shape.size() - 1;
+    MS_LOG(ERROR) << "=======ndims: " << ndims;
     if (x_shape[ndims] != abstract::Shape::kShapeDimAny) {
       std::pair<int64_t, int64_t> k_range(0, x_shape[ndims]);
       CheckAndConvertUtils::CheckInRange<int64_t>("k", k_v, kIncludeRight, k_range, prim_name);
       x_shape[ndims] = k_v;
+      MS_LOG(ERROR) << "=======x_shape: " << x_shape;
     }
   }
 
   auto out_shape_ptr = std::make_shared<abstract::Shape>(x_shape);
+  MS_LOG(ERROR) << "=======x_shape: " << x_shape;
   return std::make_shared<abstract::TupleShape>(std::vector<abstract::BaseShapePtr>{out_shape_ptr, out_shape_ptr});
 }
 
