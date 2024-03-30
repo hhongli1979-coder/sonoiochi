@@ -62,6 +62,8 @@ class SequentialSamplerObj : public SamplerObj {
 
   Status ValidateParams() override;
 
+  bool IsFullSequence() const { return start_index_ == 0 && num_samples_ == 0; }
+
  protected:
   int64_t start_index_;
   int64_t num_samples_;
