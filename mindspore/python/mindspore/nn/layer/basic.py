@@ -574,9 +574,7 @@ class Dense(Cell):
             out_channels, "out_channels", self.cls_name)
         self.has_bias = Validator.check_bool(
             has_bias, "has_bias", self.cls_name)
-        self.reshape = P.Reshape()
-        self.shape_op = P.Shape()
-
+        self.dense = P.Dense()
         if isinstance(weight_init, Tensor):
             if weight_init.ndim != 2 or weight_init.shape[0] != out_channels or \
                     weight_init.shape[1] != in_channels:
@@ -601,9 +599,7 @@ class Dense(Cell):
                 bias_init = Uniform(scale=bound)
             self.bias = Parameter(initializer(
                 bias_init, [out_channels], dtype=dtype), name="bias")
-            self.bias_add = P.BiasAdd()
 
-        self.matmul = P.MatMul(transpose_b=True)
         self.activation = get_activation(activation) if isinstance(
             activation, str) else activation
         if activation is not None and not isinstance(self.activation, (Cell, Primitive)):
@@ -612,17 +608,9 @@ class Dense(Cell):
         self.activation_flag = self.activation is not None
 
     def construct(self, x):
-        x_shape = self.shape_op(x)
-        if len(x_shape) != 2:
-            x = self.reshape(x, (-1, x_shape[-1]))
-        x = self.matmul(x, self.weight)
-        if self.has_bias:
-            x = self.bias_add(x, self.bias)
+        x = self.dense(x, self.weight, self.bias)
         if self.activation_flag:
             x = self.activation(x)
-        if len(x_shape) != 2:
-            out_shape = x_shape[:-1] + (F.shape(x)[-1],)
-            x = self.reshape(x, out_shape)
         return x
 
     def extend_repr(self):
