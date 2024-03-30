@@ -467,8 +467,85 @@ bool AscendKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<Add
     }
   } else {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
+    for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(kernel); ++i) {
+      // process value node
+      if (common::AnfAlgo::GetCNodeName(kernel) == "InitDataSetQueue") {
+        break;
+      }
+      auto input = common::AnfAlgo::GetInputNode(kernel, i);
+      auto real_input = common::AnfAlgo::VisitKernel(input, 0);
+      MS_EXCEPTION_IF_NULL(real_input.first);
+      if (real_input.first->isa<ValueNode>()) {
+        auto value_node = real_input.first->cast<ValueNodePtr>();
+        auto value = value_node->value();
+        MS_EXCEPTION_IF_NULL(value);
+        if (value->isa<tensor::Tensor>()) {
+          auto tensor = value->cast<tensor::TensorPtr>();
+          tensor->data_sync();
+          MS_LOG(ERROR) << "[MS_TEST] " << kernel->fullname_with_scope()
+                        << " Before exec input node value: " << tensor->ToStringRepr()
+                        << " address: " << (void *)(inputs[i]->addr);
+          continue;
+        }
+      }
+
+      TypeId type_id = AnfAlgo::GetPrevNodeOutputDeviceDataType(kernel, i);
+      if (type_id == kTypeUnknown) {
+        type_id = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel, i);
+      }
+      std::string format = AnfAlgo::GetPrevNodeOutputFormat(kernel, i);
+      std::vector<int64_t> temp_shape;
+      auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel, i);
+      (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
+      auto tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
+
+      auto device_address_ptr = device_context_->device_res_manager_->CreateDeviceAddress(nullptr, inputs[i]->size,
+                                                                                          format, type_id, temp_shape);
+      device_address_ptr->set_ptr(inputs[i]->addr);
+      device_address_ptr->set_from_mem_pool(false);
+      tensor->set_device_address(device_address_ptr);
+      tensor->data_sync();
+      MS_LOG(ERROR) << "[MS_TEST] " << kernel->fullname_with_scope()
+                    << " Before exec input node value: " << tensor->ToStringRepr()
+                    << " address: " << (void *)(inputs[i]->addr);
+    }
+
     ret = kernel_mod->Launch(real_inputs, workspace, outputs, stream);
     MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
+    auto node = kernel;
+    for (size_t i = 0; i < common::AnfAlgo::GetOutputNumByAbstract(kernel->abstract()); ++i) {
+      if (common::AnfAlgo::GetCNodeName(kernel) == "InitDataSetQueue") {
+        break;
+      }
+      TypeId type_id = AnfAlgo::GetOutputDeviceDataType(kernel, i);
+      if (type_id == kTypeUnknown) {
+        type_id = common::AnfAlgo::GetOutputInferDataType(kernel, i);
+      }
+      if (type_id == kMetaTypeNone) {
+        continue;
+      }
+      std::string format = AnfAlgo::GetOutputFormat(kernel, i);
+      std::vector<int64_t> temp_shape;
+      auto shape = common::AnfAlgo::GetOutputInferShape(kernel, i);
+      if (IsDynamicShape(shape)) {
+        auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+        MS_EXCEPTION_IF_NULL(kernel_mod);
+        auto output_tensor = kernel_mod->RetrieveOutputShape();
+        shape = output_tensor[i]->GetShapeVector();
+      }
+      (void)std::copy(shape.begin(), shape.end(), std::back_inserter(temp_shape));
+      auto tensor = std::make_shared<tensor::Tensor>(type_id, temp_shape);
+
+      auto device_address_ptr = device_context_->device_res_manager_->CreateDeviceAddress(nullptr, outputs[i]->size,
+                                                                                          format, type_id, temp_shape);
+      device_address_ptr->set_ptr(outputs[i]->addr);
+      device_address_ptr->set_from_mem_pool(false);
+      tensor->set_device_address(device_address_ptr);
+      tensor->data_sync();
+      MS_LOG(ERROR) << "[MS_TEST] " << kernel->fullname_with_scope()
+                    << " After exec output node value: " << tensor->ToStringRepr()
+                    << " address: " << (void *)(outputs[i]->addr);
+    }
     if (!ret) {
       MS_LOG(ERROR) << "Launch kernel failed, kernel full name: " << kernel->fullname_with_scope();
       return false;
