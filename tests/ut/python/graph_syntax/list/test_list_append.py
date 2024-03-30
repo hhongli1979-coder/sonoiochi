@@ -13,11 +13,9 @@
 # limitations under the License.
 # ============================================================================
 """ test list append operation """
-import pytest
 import numpy as np
 from mindspore import jit, context, Tensor, dtype
 from mindspore.nn import Cell
-import mindspore.ops.operations as P
 
 
 context.set_context(mode=context.GRAPH_MODE)
@@ -52,33 +50,6 @@ def test_list_append_2():
         return Tensor(x)
 
     assert np.all(list_append().asnumpy() == np.array([1, 2, 3, 4, 6]))
-
-
-@pytest.mark.skip(reason='Not support list as parameter in while function yet')
-def test_while_list():
-    """
-    Feature: list in while.
-    Description: Infer list in while.
-    Expectation: Null.
-    """
-
-    class Net(Cell):
-        def __init__(self):
-            super().__init__()
-            self.addn = P.AddN()
-
-        def construct(self, x):
-            y = []
-            for _ in range(3):
-                while x < 10:
-                    y.append(x)
-                    x = self.addn(y)
-            return x
-
-    context.set_context(mode=context.GRAPH_MODE, save_graphs=True, save_graphs_path="./listir")
-    net = Net()
-    x = Tensor([1], dtype.float32)
-    print(net(x))
 
 
 def test_for_list():
