@@ -178,6 +178,9 @@ NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) {
   }
 
   auto node_shape = node->shape();
+  if (IsDynamicRank(node_shape)) {
+    return Emit(kReshapeOpName, {node, shape});
+  }
   if (dst_shape.size() != node_shape.size()) {
     return Emit(kReshapeOpName, {node, shape});
   }
@@ -190,19 +193,15 @@ NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) {
 }
 
 NodePtr Emitter::MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) {
-  return UnifyDtypeAndEmit(prim::kPrimMatMul->name(), a, b,
-                           {{"transpose_x1", MakeValue(transpose_a)},
-                            {"transpose_x2", MakeValue(transpose_b)},
-                            {"transpose_a", MakeValue(transpose_a)},
-                            {"transpose_b", MakeValue(transpose_b)}});
+  return Emit(prim::kPrimMatMul->name(), {a, b, Value(transpose_a), Value(transpose_b)});
 }
 
 NodePtr Emitter::BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_a, bool transpose_b) {
-  return UnifyDtypeAndEmit(prim::kPrimBatchMatMul->name(), a, b,
-                           {{"adj_x1", MakeValue(transpose_a)},
-                            {"adj_x2", MakeValue(transpose_b)},
-                            {"transpose_a", MakeValue(transpose_a)},
-                            {"transpose_b", MakeValue(transpose_b)}});
+  return Emit(prim::kPrimBatchMatMul->name(), {a, b, Value(transpose_a), Value(transpose_b)});
+}
+
+NodePtr Emitter::MatMulExt(const NodePtr &a, const NodePtr &b) {
+  return UnifyDtypeAndEmit(prim::kPrimMatMulExt->name(), a, b, {});
 }
 
 NodePtr Emitter::Transpose(const NodePtr &node, const NodePtr &perm) {
@@ -572,7 +571,7 @@ NodePtr CtrlFlowBlock::IfThenElse(const NodePtr &cond, const BlockFunc &true_cas
   auto fb = BuildSubgraph(false_case);
   auto s = emitter_->Emit("Switch", {cond, tb, fb});
 
-  auto cnode = func_graph_->NewCNode({s->get()});
+  auto cnode = func_graph_->FuncGraph::NewCNode({s->get()});
   cnode->set_abstract(out_abstract_);
   auto node = emitter_->NewIrNode(cnode->cast<AnfNodePtr>());
   return node;
@@ -657,7 +656,7 @@ NodePtr CtrlFlowBlock::While(const NodePtr &cond, const BlockFunc &while_body_fu
   cnode->set_abstract(out_abstract_);
   while_fg->set_output(cnode);
 
-  auto main_cnode = func_graph_->NewCNode(main_while_fg_inputs);
+  auto main_cnode = func_graph_->FuncGraph::NewCNode(main_while_fg_inputs);
   main_cnode->set_abstract(out_abstract_);
   return emitter_->NewIrNode(main_cnode);
 }

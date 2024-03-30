@@ -905,6 +905,17 @@ ParameterPtr BuildIntValueParameterNode(const FuncGraphPtr &func_graph, const in
   return param_node;
 }
 
+ValueNodePtr BuildIntVecValueNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto value = MakeValue(data);
+  MS_CHECK_TRUE_RET(value != nullptr, nullptr);
+  auto value_node = std::make_shared<ValueNode>(value);
+  value_node->set_abstract(value->ToAbstract());
+  MS_EXCEPTION_IF_NULL(value_node);
+  func_graph->AddValueNode(value_node);
+  return value_node;
+}
+
 ParameterPtr BuildIntVecParameterNode(const FuncGraphPtr &func_graph, const std::vector<int32_t> &data,
                                       const std::string &node_name) {
   MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
@@ -968,6 +979,27 @@ ParameterPtr BuildFloatValueParameterNode(const FuncGraphPtr &func_graph, const 
 
   ShapeVector shape = empty_shape ? std::vector<int64_t>{} : std::vector<int64_t>{1};
   auto tensor_info = lite::CreateTensorInfo(&data, sizeof(float), shape, kNumberTypeFloat32);
+  if (tensor_info == nullptr) {
+    MS_LOG(ERROR) << "Create tensor info failed";
+    return nullptr;
+  }
+  auto status = lite::InitParameterFromTensorInfo(param_node, tensor_info);
+  if (status != RET_OK) {
+    MS_LOG(ERROR) << "init parameter from tensor info failed";
+    return nullptr;
+  }
+  return param_node;
+}
+
+ParameterPtr BuildFloat16ValueParameterNode(const FuncGraphPtr &func_graph, const float &data,
+                                            const std::string &node_name, bool empty_shape) {
+  MS_CHECK_TRUE_RET(func_graph != nullptr, nullptr);
+  auto param_node = func_graph->add_parameter();
+  MS_CHECK_TRUE_RET(param_node != nullptr, nullptr);
+  param_node->set_name(node_name);
+
+  ShapeVector shape = empty_shape ? std::vector<int64_t>{} : std::vector<int64_t>{1};
+  auto tensor_info = lite::CreateTensorInfo(&data, sizeof(float16), shape, kNumberTypeFloat16);
   if (tensor_info == nullptr) {
     MS_LOG(ERROR) << "Create tensor info failed";
     return nullptr;
@@ -1648,5 +1680,54 @@ STATUS AdjustInputToCnode(const CNodePtr &cnode, size_t input_index) {
   manager->SetEdge(cnode, input_index, tensor_move_cnode);
   return RET_OK;
 }
+
+tensor::TensorPtr GetTensorFromParameterNode(const EquivPtr &equiv, const VarPtr &input) {
+  MS_CHECK_TRUE_RET(equiv != nullptr && input != nullptr, nullptr);
+  auto node = utils::cast<AnfNodePtr>((*equiv)[input]);
+  if (node == nullptr || !utils::isa<ParameterPtr>(node)) {
+    MS_LOG(ERROR) << "node is nullptr or node is not a parameter node.";
+    return nullptr;
+  }
+  auto parameter_node = node->cast<ParameterPtr>();
+  if (!parameter_node->has_default() || parameter_node->default_param() == nullptr) {
+    MS_LOG(ERROR) << "parameter_node has no default or its default_param() is nullptr.";
+    return nullptr;
+  }
+  auto param_value_lite = parameter_node->default_param()->cast<tensor::TensorPtr>();
+  return param_value_lite;
+}
+
+const int GetIntParameterValue(const EquivPtr &equiv, const VarPtr &input) {
+  MS_CHECK_TRUE_RET(equiv != nullptr && input != nullptr, INT_MIN);
+  auto param_value_lite = GetTensorFromParameterNode(equiv, input);
+  const int value = INT_MIN;
+  if (param_value_lite == nullptr) {
+    return value;
+  }
+  if (param_value_lite->data_type() != kNumberTypeInt32 && param_value_lite->data_type() != kNumberTypeInt) {
+    return value;
+  }
+  if (param_value_lite->Size() != sizeof(int)) {
+    return value;
+  }
+  return *static_cast<int *>(param_value_lite->data_c());
+}
+
+const float GetFloatParameterValue(const EquivPtr &equiv, const VarPtr &input) {
+  const float value = -1;
+  MS_CHECK_TRUE_RET(equiv != nullptr && input != nullptr, value);
+  auto param_value_lite = GetTensorFromParameterNode(equiv, input);
+  if (param_value_lite == nullptr) {
+    return value;
+  }
+  if (param_value_lite->data_type() != kNumberTypeFloat32 && param_value_lite->data_type() != kNumberTypeFloat) {
+    return value;
+  }
+  if (param_value_lite->Size() != sizeof(float)) {
+    return value;
+  }
+  return *static_cast<float *>(param_value_lite->data_c());
+}
+
 };  // namespace opt
 }  // namespace mindspore

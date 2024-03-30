@@ -21,7 +21,9 @@ import mindspore.ops.operations.manually_defined as F
 from tests.st.utils import test_utils
 
 
-@pytest.mark.level1
+context.set_context(grad_for_scalar=True)
+
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -56,12 +58,12 @@ def test_scalar_add(mode):
     if mode == ms.GRAPH_MODE:
         # In Pynative Mode, scalar op will be computed with __call__ function, leading to constant folding. Thus, there
         # is no backward procedure in this case.
-        expect_grad_out = (0, 0)
+        expect_grad_out = (1, 1)
         mutable_grad_output = scalar_add_backward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -93,12 +95,12 @@ def test_scalar_sub(mode):
         mutable_output = scalar_sub_forward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_output, expect_out)
     if mode == ms.GRAPH_MODE:
-        expect_grad_out = (0, 0)
+        expect_grad_out = (1, -1)
         mutable_grad_output = scalar_sub_backward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -129,12 +131,12 @@ def test_scalar_mul(mode):
         mutable_output = scalar_mul_forward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_output, expect_out)
     if mode == ms.GRAPH_MODE:
-        expect_grad_out = (0, 0)
+        expect_grad_out = (4, 3)
         mutable_grad_output = scalar_mul_backward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -165,12 +167,12 @@ def test_scalar_div(mode):
         mutable_output = scalar_div_forward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_output, expect_out)
     if mode == ms.GRAPH_MODE:
-        expect_grad_out = (0, 0)
+        expect_grad_out = (0.25, -0.1875)
         mutable_grad_output = scalar_div_backward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -201,12 +203,12 @@ def test_scalar_mod(mode):
         mutable_output = scalar_mod_forward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_output, expect_out)
     if mode == ms.GRAPH_MODE:
-        expect_grad_out = (0, 0)
+        expect_grad_out = (1, 0)
         mutable_grad_output = scalar_mod_backward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -242,7 +244,7 @@ def test_scalar_floordiv(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -278,7 +280,7 @@ def test_scalar_eq(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -314,7 +316,7 @@ def test_scalar_ge(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -350,7 +352,7 @@ def test_scalar_gt(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -386,7 +388,7 @@ def test_scalar_le(mode):
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -421,7 +423,7 @@ def test_scalar_lt(mode):
         mutable_grad_output = scalar_lt_backward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_grad_output, expect_grad_out)
 
-@pytest.mark.level1
+@pytest.mark.level0
 @pytest.mark.platform_x86_cpu
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
@@ -452,6 +454,6 @@ def test_scalar_pow(mode):
         mutable_output = scalar_pow_forward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_output, expect_out)
     if mode == ms.GRAPH_MODE:
-        expect_grad_out = (0, 0)
+        expect_grad_out = (108, 88.9875946044)
         mutable_grad_output = scalar_pow_backward_func(ms.mutable(input_x), ms.mutable(input_y))
         assert np.allclose(mutable_grad_output, expect_grad_out)

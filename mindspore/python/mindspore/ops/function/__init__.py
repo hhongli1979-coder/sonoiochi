@@ -1,4 +1,4 @@
-# Copyright 2022-2023 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -136,7 +136,6 @@ from .array_func import (
     index_fill,
     index_select,
     max,
-    argmax,
     min,
     population_count,
     topk,
@@ -175,6 +174,7 @@ from .math_func import (
     addn,
     absolute,
     abs,
+    argmax,
     argmin,
     angle,
     bincount,
@@ -464,6 +464,7 @@ from .nn_func import (
     dropout3d,
     dense,
     deformable_conv2d,
+    embedding,
     fast_gelu,
     flip,
     fliplr,

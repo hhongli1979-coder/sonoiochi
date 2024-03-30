@@ -55,8 +55,10 @@
 "mindspore/mindspore/ccsrc/frontend/expander/bprop/grad_ops/grad_sequence_ops.cc"                     "internalAstError"
 "mindspore/mindspore/ccsrc/frontend/expander/bprop/grad_ops/grad_comm_ops.cc"                         "internalAstError"
 "mindspore/mindspore/ccsrc/frontend/expander/bprop/grad_ops/grad_linalg_ops.cc"                       "internalAstError"
+"mindspore/mindspore/ccsrc/frontend/expander/bprop/grad_ops/grad_clip_ops.cc"                         "internalAstError"
 "mindspore/mindspore/ccsrc/backend/common/expander/fallback/inner_ops.cc"                             "internalAstError"
 "mindspore/mindspore/ccsrc/backend/common/expander/fallback/nn_ops.cc"                                "internalAstError"
+"mindspore/mindspore/ccsrc/backend/common/expander/fallback/math_ops.cc"                              "internalAstError"
 "mindspore/mindspore/ccsrc/backend/common/graph_kernel/expander/ops/"                                 "internalAstError"
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/arithmetic_cpu_kernel.cc"                         "internalAstError"
 "mindspore/mindspore/ccsrc/frontend/expander/bprop/grad_ops/grad_scalar_ops.cc"                       "internalAstError"
@@ -70,6 +72,7 @@
 "mindspore/mindspore/ccsrc/transform/graph_ir/op_declare/image_ops_declare.cc"                         "unknownMacro"
 "mindspore/mindspore/ccsrc/backend/common/expander/fallback/nn_ops.cc"                                           "unknownMacro"
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/eltwise_grad_cpu_kernel.cc"                        "compareBoolExpressionWithInt"
+"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/arithmetic_self_cpu_kernel.cc"                        "duplicateExpression"
 
 # MindData
 "mindspore/mindspore/ccsrc/minddata/dataset/engine/dataset_iterator.cc"                               "useStlAlgorithm"
@@ -104,7 +107,7 @@
 "mindspore/mindspore/lite/src/train/optimizer/fusion/gru_fusion_pass.cc"                              "stlFindInsert"
 "mindspore/mindspore/ccsrc/plugin/device/ascend/kernel/tbe/tbe_utils.cc"                      "knownConditionTrueFalse"
 "mindspore/mindspore/lite/tools/kernel_builder/ascend/tbe_and_aicpu/op_proto/"                        "syntaxError"
-"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/conv_sw_avx_fp32.c"                  "unknownMacro"          
+"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/nnacl/fp32/conv_sw_avx_fp32.c"                  "unknownMacro"
 "mindspore/mindspore/lite/src/litert/delegate/nnapi/op/gather_nnapi.cc"                  "nullPointerRedundantCheck"
 "mindspore/mindspore/lite/src/litert/delegate/nnapi/op/instance_norm_nnapi.cc"                  "nullPointerRedundantCheck"
 "mindspore/mindspore/lite/src/common/draw/drawer.cc"                                                  "duplicateCondition"
@@ -160,3 +163,6 @@
 "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/customize/op_proto/" "unreadVariable"
 "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/customize/op_proto/" "useStlAlgorithm"
 "mindspore/ccsrc/plugin/device/ascend/kernel/aicpu/aicpu_ops/customize/op_proto/" "internalAstError"
+
+# PIJit
+"mindspore/mindspore/ccsrc/pipeline/jit/pi/"                                      "stlIfStrFind"

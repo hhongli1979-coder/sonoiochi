@@ -70,10 +70,6 @@ void ConditionSwitchActor::SendOutput(OpContext<DeviceTensor> *const context, si
                       << " index size:" << output_data_branch_indexes_.size() << " for actor:" << GetAID();
   }
   for (size_t i = 0; i < output_data_branch_indexes_.size(); ++i) {
-    if (output_data_branch_indexes_[i] == index) {
-      ActorDispatcher::Send(output_data_arrows_[i]->to_op_id_, &OpActor::RunOpData, output_data_[i].first.get(),
-                            context);
-    }
     if (TEST_FLAG(output_data_[i].second, kOutputDataFlagToFusion)) {
       if (data_arrow_to_fusion_actor_indexs_.find(output_data_arrows_[i].get()) ==
           data_arrow_to_fusion_actor_indexs_.end()) {
@@ -82,6 +78,10 @@ void ConditionSwitchActor::SendOutput(OpContext<DeviceTensor> *const context, si
                           << " by actor:" << GetAID();
       }
       output_data_[i].first->index_ = SizeToInt(data_arrow_to_fusion_actor_indexs_.at(output_data_arrows_[i].get()));
+    }
+    if (output_data_branch_indexes_[i] == index) {
+      ActorDispatcher::Send(output_data_arrows_[i]->to_op_id_, &OpActor::RunOpData, output_data_[i].first.get(),
+                            context);
     }
   }
 
@@ -109,12 +109,18 @@ void ConditionSwitchActor::Run(OpContext<DeviceTensor> *const context) {
     MS_EXCEPTION_IF_NULL(input_device_tensors_[0]->kernel_tensor());
     bool index = input_device_tensors_[0]->kernel_tensor()->GetValueWithCheck<bool>();
     MS_LOG(DEBUG) << "Index:" << index << " for actor:" << GetAID();
+    if (index >= branch_names_.size()) {
+      std::string error_info = "Invalid index:" + std::to_string(index) +
+                               " and branch size:" + std::to_string(branch_names_.size()) +
+                               " for actor:" + GetAID().Name();
+      SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context), error_info);
+    }
     EraseInput(context);
     CollectMemoryFreeList(index);
     if (memory_free_list_.size() > 0) {
       SendMemoryFreeReq(context);
     }
-    MS_LOG(DEBUG) << "Launch kernel:" << kernel_->fullname_with_scope();
+    MS_LOG(DEBUG) << "Launch kernel:" << kernel_->fullname_with_scope() << " by index:" << index;
     SendOutput(context, index);
   } catch (const std::exception &e) {
     MsException::Instance().SetException();

@@ -51,6 +51,7 @@
 #include "transform/acl_ir/ge_adapter_info.h"
 #include "transform/symbol/acl_compiler_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/acl_symbol.h"
 #include "transform/symbol/symbol_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/backend/debug/data_dump/overflow_dumper.h"
@@ -313,6 +314,40 @@ CNodePtr GetBranchNode(const KernelGraphPtr &graph, const CNodePtr &old_branch_n
   return branch_node;
 }
 
+void CollectInputByBranchCNode(const CNodePtr &true_branch_cnode, const CNodePtr &false_branch_cnode,
+                               std::map<AnfNodePtr, size_t> *branch_input) {
+  MS_EXCEPTION_IF_NULL(true_branch_cnode);
+  MS_EXCEPTION_IF_NULL(false_branch_cnode);
+  MS_EXCEPTION_IF_NULL(branch_input);
+  std::set<AnfNodePtr> monad_inputs;
+  auto now_input_cnt = 0;
+  for (size_t i = 0; i < common::AnfAlgo::GetInputNum(true_branch_cnode); i++) {
+    auto input = common::AnfAlgo::GetInputNode(true_branch_cnode, i);
+    if (branch_input->find(input) != branch_input->end() || monad_inputs.find(input) != monad_inputs.end()) {
+      continue;
+    }
+    if (HasAbstractMonad(input)) {
+      monad_inputs.emplace(input);
+      continue;
+    }
+    (*branch_input)[input] = now_input_cnt++;
+  }
+  for (size_t i = 0; i < common::AnfAlgo::GetInputNum(false_branch_cnode); i++) {
+    auto input = common::AnfAlgo::GetInputNode(false_branch_cnode, i);
+    if (branch_input->find(input) != branch_input->end() || monad_inputs.find(input) != monad_inputs.end()) {
+      continue;
+    }
+    if (HasAbstractMonad(input)) {
+      monad_inputs.emplace(input);
+      continue;
+    }
+    (*branch_input)[input] = now_input_cnt++;
+  }
+  for (const auto &monad_input : monad_inputs) {
+    (*branch_input)[monad_input] = now_input_cnt++;
+  }
+}
+
 void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *const memo) {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
@@ -360,23 +395,8 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
     MS_EXCEPTION_IF_NULL(true_branch_cnode);
     MS_EXCEPTION_IF_NULL(false_branch_cnode);
     std::map<AnfNodePtr, size_t> branch_input;
+    CollectInputByBranchCNode(true_branch_cnode, false_branch_cnode, &branch_input);
     std::map<AnfNodePtr, AnfNodePtr> branch_tuple_getitem;
-    auto now_input_cnt = 0;
-    for (size_t i = 0; i < common::AnfAlgo::GetInputNum(true_branch_cnode); i++) {
-      auto input = common::AnfAlgo::GetInputNode(true_branch_cnode, i);
-      if (branch_input.find(input) != branch_input.end()) {
-        continue;
-      }
-      branch_input[input] = now_input_cnt++;
-    }
-    for (size_t i = 0; i < common::AnfAlgo::GetInputNum(false_branch_cnode); i++) {
-      auto input = common::AnfAlgo::GetInputNode(false_branch_cnode, i);
-      if (branch_input.find(input) != branch_input.end()) {
-        continue;
-      }
-      branch_input[input] = now_input_cnt++;
-    }
-
     auto cond_switch_node = GetCondSwitchNode(graph, branch_input, cond, &branch_tuple_getitem);
     auto true_branch_node = GetBranchNode(graph, true_branch_cnode, branch_tuple_getitem);
     auto false_branch_node = GetBranchNode(graph, false_branch_cnode, branch_tuple_getitem);
@@ -403,6 +423,12 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
     MS_LOG(DEBUG) << "Add new condition gather node:" << cond_gather_node->fullname_with_scope()
                   << " and condition switch actor:" << cond_switch_node->fullname_with_scope()
                   << " for graph:" << graph->ToString();
+    graph->FrontBackendlMapUpdate(kernel_cnode, cond_switch_node);
+    MS_LOG(DEBUG) << "Update backend from:" << kernel_cnode->DebugString() << " to:" << cond_switch_node->DebugString()
+                  << " for front node:"
+                  << (graph->GetFrontAnfByBackendAnf(cond_switch_node) == nullptr
+                        ? "null"
+                        : graph->GetFrontAnfByBackendAnf(cond_switch_node)->DebugString());
     (void)mng->Replace(kernel_cnode, cond_gather_node);
   }
 
@@ -426,30 +452,48 @@ void InlineSwitchGraph(const KernelGraphPtr &graph, std::set<KernelGraphPtr> *co
 
 // Flatten the input abstract, and record the index construct.
 // eg. tuple(tuple(1, 2), 3) -> {1, 2, 3}  ((-1, -1), -1)
-AbstractBasePtrList CollectAbstract(const abstract::AbstractBasePtr &abstract, ValuePtr *abstract_construct_index) {
+AbstractBasePtrList CollectAbstract(const abstract::AbstractBasePtr &abstract) {
   MS_EXCEPTION_IF_NULL(abstract);
-  MS_EXCEPTION_IF_NULL(abstract_construct_index);
   if (!abstract->isa<abstract::AbstractSequence>()) {
-    *abstract_construct_index = MakeValue(-1);
     return {abstract};
   }
   const auto &seq_abs = abstract->cast<abstract::AbstractSequencePtr>();
   MS_EXCEPTION_IF_NULL(seq_abs);
   if (seq_abs->dynamic_len()) {
-    *abstract_construct_index = MakeValue(-1);
     return {seq_abs};
   }
 
   AbstractBasePtrList abs_list;
+  for (const auto &sub_abs : seq_abs->elements()) {
+    AbstractBasePtrList sub_list = CollectAbstract(sub_abs);
+    abs_list.insert(abs_list.end(), sub_list.begin(), sub_list.end());
+  }
+  return abs_list;
+}
+
+size_t ConstructAbstructIndex(const abstract::AbstractBasePtr &abstract, ValuePtr *abstract_construct_index) {
+  MS_EXCEPTION_IF_NULL(abstract);
+  MS_EXCEPTION_IF_NULL(abstract_construct_index);
+  if (!abstract->isa<abstract::AbstractSequence>()) {
+    *abstract_construct_index = MakeValue(-1);
+    return 1;
+  }
+  const auto &seq_abs = abstract->cast<abstract::AbstractSequencePtr>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  if (seq_abs->dynamic_len()) {
+    *abstract_construct_index = MakeValue(-1);
+    return 1;
+  }
+
   ValuePtrList construct_index_list;
+  size_t index_num = 0;
   for (const auto &sub_abs : seq_abs->elements()) {
     ValuePtr sub_construct_index = nullptr;
-    AbstractBasePtrList sub_list = CollectAbstract(sub_abs, &sub_construct_index);
-    abs_list.insert(abs_list.end(), sub_list.begin(), sub_list.end());
+    index_num += ConstructAbstructIndex(sub_abs, &sub_construct_index);
     construct_index_list.emplace_back(sub_construct_index);
   }
   *abstract_construct_index = std::make_shared<ValueTuple>(construct_index_list);
-  return abs_list;
+  return index_num;
 }
 
 // Rebuild the output construct by construct index.
@@ -546,13 +590,30 @@ CNodePtr FlattenConditionGatherNodeInput(const CNodePtr &kernel, const KernelGra
   auto new_kernel = graph->NewCNode(new_inputs);
   MS_EXCEPTION_IF_NULL(new_kernel);
   ValuePtr abstract_construct_index = nullptr;
-  AbstractBasePtrList new_abstract_list = CollectAbstract(kernel->abstract(), &abstract_construct_index);
+  AbstractBasePtrList new_abstract_list = CollectAbstract(kernel->abstract());
+  auto front_abs = kernel->abstract();
+  const auto &switch_iter = graph->condition_gather_to_switch().find(kernel);
+  if (switch_iter == graph->condition_gather_to_switch().end() || switch_iter->second == nullptr) {
+    MS_LOG(WARNING) << "Failed to get condition switch node by condition gather:" << kernel->DebugString();
+  } else {
+    const auto &front_call = graph->GetFrontAnfByBackendAnf(switch_iter->second);
+    if (front_call == nullptr || front_call->abstract() == nullptr) {
+      MS_LOG(WARNING) << "Failed to get front call node by switch node:" << switch_iter->second->DebugString();
+    } else {
+      front_abs = front_call->abstract();
+      MS_LOG(DEBUG) << "Rebuild output by front call node:" << front_call->DebugString()
+                    << " abstract:" << front_abs->ToString()
+                    << " by condition switch node:" << switch_iter->second->fullname_with_scope();
+    }
+  }
+  size_t index_num = ConstructAbstructIndex(front_abs, &abstract_construct_index);
   MS_EXCEPTION_IF_NULL(abstract_construct_index);
   MS_LOG(INFO) << "Abstract construct index:" << abstract_construct_index->ToString()
                << " for rebuild the abstract of kernel:" << new_kernel->DebugString();
-  if (new_abstract_list.size() != output_num) {
+  if (new_abstract_list.size() != output_num || output_num != index_num) {
     MS_LOG(EXCEPTION) << "Invalid abstract list size:" << new_abstract_list.size() << " and output size:" << output_num
-                      << " for kernel:" << kernel->DebugString() << " abstract:" << kernel->abstract()->ToString();
+                      << " output index size:" << index_num << " for kernel:" << kernel->DebugString()
+                      << " abstract:" << kernel->abstract()->ToString();
   }
   new_kernel->set_abstract(std::make_shared<abstract::AbstractTuple>(new_abstract_list));
   SelectKernelInfo(graph, new_kernel);
@@ -681,7 +742,6 @@ void GeKernelExecutor::Initialize() {
   if (initialized_) {
     return;
   }
-  InitializeAcl();
   MS_EXCEPTION_IF_NULL(device_context_);
   res_manager_ = device_context_->device_res_manager_.get();
   MS_EXCEPTION_IF_NULL(res_manager_);
@@ -802,7 +862,11 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();
   MS_EXCEPTION_IF_NULL(kernel_graph);
-  DoStreamAssign(kernel_graph);
+  static const char kAscendEnableInternalKernels[] = "MS_ENABLE_INTERNAL_KERNELS";
+  static bool enable_runtime_pipeline = common::GetEnv(kAscendEnableInternalKernels) == "on";
+  if (!enable_runtime_pipeline) {
+    DoStreamAssign(kernel_graph);
+  }
   // somas
   MS_LOG(DEBUG) << "Status record: start do somas.";
   if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) != kOptimizeO0) {
@@ -825,7 +889,7 @@ void GeKernelExecutor::OptimizeExecutionOrder(const FuncGraphPtr &graph) const {
   MS_LOG(DEBUG) << "Status record: start optimize execution order. graph id: " << kernel_graph->graph_id();
   auto execution_order = kernel_graph->execution_order();
   kernel_graph->EnableRuntimeCache();
-  common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order));
+  common::AnfAlgo::ReorderExecList(NOT_NULL(&execution_order), kernel_graph->is_dynamic_shape());
   kernel_graph->DisableRuntimeCache();
   kernel_graph->set_execution_order(execution_order);
   MS_LOG(DEBUG) << "Status record: end optimize execution order. graph id: " << kernel_graph->graph_id();
@@ -930,6 +994,10 @@ bool GeKernelExecutor::LaunchKernel(const CNodePtr &kernel, const vector<KernelT
   profiler::ascend::ProfilingFrameworkData::RecordGETask(kernel);
   // for PyNative Sync Run mode
   auto ret = PySyncRuning(stream);
+  if (!ret) {
+    MS_LOG(EXCEPTION) << "Sync run failed, detail: " << CALL_ASCEND_API(aclGetRecentErrMsg)
+                      << trace::DumpSourceLines(kernel);
+  }
   PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
                kernel->fullname_with_scope(), false);
   return ret;
@@ -988,6 +1056,9 @@ bool GeKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_typ
     kernel::pyboost::CustomizeCopyAscend(device_context_, input_addr_list[0], output_addr_list[0], stream_id);
   }
 
-  return true;
+  auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
+  // for PyNative Sync Run mode
+  auto ret = PySyncRuning(stream);
+  return ret;
 }
 }  // namespace mindspore::device::ascend

@@ -22,6 +22,7 @@
 #include <set>
 #include "mindspore/core/ops/array_ops.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -286,13 +287,13 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
   switch (acl_err_type) {
     case transform::kUnknownOp: {
       ss << "The current operator needs to be supplemented with an adapter, please check in `transform` directory."
-         << " node is " << node->fullname_with_scope() << std::endl;
+         << " node is " << node->fullname_with_scope() << trace::DumpSourceLines(node) << std::endl;
       etype = NotSupportError;
       break;
     }
     case transform::kInValidType: {
       ss << "The supported input and output data types for the current operator are:"
-         << " node is " << node->fullname_with_scope() << std::endl;
+         << " node is " << node->fullname_with_scope() << trace::DumpSourceLines(node) << std::endl;
       std::string name = GetCNodeFuncName(node);
       const auto &info = transform::GeAdapterManager::GetInstance().GetInfo(name, true);
       const auto &input_supported_dtypes = info->input_supported_dtypes();
@@ -334,7 +335,7 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
     }
     case transform::kSpecialOp: {
       ss << "The current operator is specified not to select ACL. Please contact the relevant engineer for help."
-         << "node is " << node->fullname_with_scope() << std::endl;
+         << "node is " << node->fullname_with_scope() << trace::DumpSourceLines(node) << std::endl;
       etype = NotSupportError;
       break;
     }
@@ -344,13 +345,14 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
       auto build_info = kernel_info->select_kernel_build_info();
       MS_EXCEPTION_IF_NULL(build_info);
       ss << "Invalid Kernel Build Info! Kernel type: " << kernel::KernelTypeLabel(KernelType::HOST_KERNEL)
-         << ", node: " << node->fullname_with_scope() << KernelSelectDebugString(build_info, kernel_info_list);
+         << ", node: " << node->fullname_with_scope() << KernelSelectDebugString(build_info, kernel_info_list)
+         << trace::DumpSourceLines(node);
       etype = TypeError;
       break;
     }
     default: {
       ss << "The current [" << node->fullname_with_scope() << "] operator did not match any operator prototype library."
-         << std::endl;
+         << trace::DumpSourceLines(node) << std::endl;
       etype = NotSupportError;
       break;
     }
@@ -557,9 +559,9 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   static std::set<std::string> kInternalKernelSelectedSet;
   transform::ErrorAclType acl_err_type = transform::ErrorAclType::kNormalOp;
   std::tuple<bool, std::string, ExceptionType> result = std::make_tuple(true, "", NoExceptionType);
-  auto enable_internal = true;
-  if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "off") {
-    enable_internal = false;
+  auto enable_internal = false;
+  if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on") {
+    enable_internal = true;
   }
 
   std::string op_name = common::AnfAlgo::GetCNodeName(node);
@@ -581,7 +583,7 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
 
   // The shape op use the cpu kernel priorly.
   static const std::set<std::string> select_host_priorly = {kShapeOpName};
-  if (select_host_priorly.count(op_name) != 0) {
+  if ((select_host_priorly.count(op_name) != 0) && AnfAlgo::IsNodeSupportKernelSelectBackoff(node, graph)) {
     return {false, op_name + " select host kernel priorly.", NotSupportError};
   }
 
@@ -644,7 +646,7 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
     return false;
   }
 
-  static bool special_format = common::GetEnv("MS_FORMAT_MODE") == "0";
+  static bool special_format = GetFormatMode() == "0";
   if (special_format && !kernel_graph->is_dynamic_shape()) {
     return false;
   }

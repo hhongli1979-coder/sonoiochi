@@ -818,6 +818,7 @@ from mindspore.ops.auto_generate.gen_arg_dtype_cast import type_it
 from mindspore.ops.auto_generate.gen_arg_handler import *
 from mindspore._c_expression import OpDtype
 from mindspore.common._stub_tensor import _convert_stub
+from mindspore.common.tensor import Tensor
 """
 
 
@@ -829,6 +830,7 @@ from .pyboost_inner_prim import *
 from mindspore.ops.operations.manually_defined.ops_def import *
 from mindspore.ops._primitive_cache import _get_cache_prim
 """
+
 
 def generate_ops_prim_file(work_path, yaml_str, doc_str, file_pre):
     py_path = os.path.join(work_path, f'mindspore/python/mindspore/ops/auto_generate/{file_pre}_ops_prim.py')
@@ -917,6 +919,7 @@ def generate_op_arg_default_value(yaml_data):
     Generate python default value.
     """
     default_py_header = f"""\"\"\"Operator labels and args default value.\"\"\"
+from mindspore.common.tensor import Tensor
 from mindspore.common import dtype as mstype\n\n"""
 
     gen_default_py = default_py_header + f"""op_args_default_value = {{"""

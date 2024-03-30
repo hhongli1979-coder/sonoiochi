@@ -56,7 +56,8 @@ tensor::TensorPtr NonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op, co
   MS_LOG(DEBUG) << "Run update output shape start";
   auto output_real_shape = transform::UpdateOutputShape(all_acl_tensor->get<1>());
   outputs[0]->set_shape(output_real_shape);
-  op->set_output_abs(OpRunner::ConvertAbstract(outputs[0]));
+  // op->set_output_abs(OpRunner::ConvertAbstract(outputs[0]));
+  op->set_output_abs(outputs[0]->ToAbstract());
   MS_LOG(DEBUG) << "Run update output shape end";
 
   return op->output(0);

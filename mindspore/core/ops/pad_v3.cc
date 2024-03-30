@@ -45,13 +45,15 @@
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
+#include "utils/ms_context.h"
 
 namespace mindspore {
 namespace ops {
 namespace {
-constexpr int64_t nTwo = 2;
-constexpr int64_t kPaddingsSizeTwo = 2;
-constexpr int64_t kPaddingsSizeFour = 4;
+constexpr auto nTwo = 2;
+constexpr auto kPaddingsSizeTwo = 2;
+constexpr auto kPaddingsSizeFour = 4;
+constexpr auto kConstantInput = 3;
 void PaddingsSizeCheck(const PrimitivePtr &primitive, const int64_t paddings_size, const int64_t size) {
   constexpr int64_t kPaddingsSizeSix = 6;
   constexpr int64_t nThree = 3;
@@ -130,6 +132,15 @@ abstract::ShapePtr PaddingNoTensor(abstract::BaseShapePtr paddings_shape_ptr, co
   return std::make_shared<abstract::Shape>(out_shape);
 }
 
+void CheckAscendInputXDim(const size_t &x_dim, const std::string &prim_name) {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice && x_dim > kDim5) {
+    MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the dimension of 'x' must be no more than " << kDim5
+                             << " while running in Ascend.";
+  }
+}
+
 abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   constexpr int64_t kEdgeMaxDims = 5;
   constexpr int64_t kOtherMinDims = 3;
@@ -145,6 +156,7 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
   if (dim_size == 0) {
     MS_EXCEPTION(ValueError) << "For '" << prim_name << "', the dimension of 'x' must bigger than 0.";
   }
+  CheckAscendInputXDim(dim_size, prim_name);
   if (input_shape_ptr->IsDynamic()) {
     return std::make_shared<abstract::Shape>(std::vector<int64_t>(dim_size, abstract::Shape::kShapeDimAny));
   }
@@ -176,14 +188,6 @@ abstract::ShapePtr PadV3InferShape(const PrimitivePtr &primitive, const std::vec
   if (mode != kConstant) {
     (void)CheckAndConvertUtils::CheckInteger("input dims for edge, reflect or circular mode", size, kGreaterEqual,
                                              kOtherMinDims, prim_name);
-    auto type_constant_value = input_args[kIndex2]->GetType();
-    if (!type_constant_value->isa<TypeNone>()) {
-      MS_EXCEPTION(ValueError)
-        << "For '" << prim_name
-        << "', the input[constant_value] is only valid when the attribute[mode] is `constant`. DO NOT set "
-           "it in ["
-        << mode << "] mode.";
-    }
     if (mode == kReflect) {
       ReflectModeCheck(prim_name, paddings_size, x_shape, paddings_arg, size);
     } else {
@@ -230,6 +234,17 @@ TypePtr PadV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
     MS_EXCEPTION_IF_NULL(item);
   }
 
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
+  if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+    auto paddings_value = input_args[kInputIndex1]->GetValue();
+    MS_EXCEPTION_IF_NULL(paddings_value);
+    if (paddings_value->isa<ValueAny>() || paddings_value->isa<None>()) {
+      MS_LOG(WARNING)
+        << "For now, while running in Ascend, the input [paddings] of " << prim->name()
+        << " is required to be constant, make sure that paddings is a list or tensor with const_arg=True.";
+    }
+  }
   std::map<std::string, TypePtr> args = {{"x", input_args[0]->GetType()}};
   auto mode = GetValue<string>(prim->GetAttr("mode"));
   if (mode == kConstant) {
@@ -249,13 +264,22 @@ TypePtr PadV3InferType(const PrimitivePtr &prim, const std::vector<AbstractBaseP
 
 AbstractBasePtr PadV3Infer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                            const std::vector<AbstractBasePtr> &input_args) {
-  constexpr int64_t kConstantInput = 3;
   constexpr int64_t kOtherInput = 2;
   auto mode = GetValue<string>(primitive->GetAttr("mode"));
   if (mode == kConstant) {
     CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kConstantInput, primitive->name());
   } else {
     CheckAndConvertUtils::CheckInputArgs(input_args, kGreaterEqual, kOtherInput, primitive->name());
+    if (input_args.size() == kConstantInput) {
+      auto type_constant_value = input_args[kIndex2]->GetType();
+      MS_EXCEPTION_IF_NULL(type_constant_value);
+      if (!type_constant_value->isa<TypeNone>()) {
+        MS_EXCEPTION(ValueError)
+          << "For '" << primitive->name()
+          << "', the input[constant_value] is only valid when the attribute[mode] is `constant`. DO NOT set it in ["
+          << mode << "] mode.";
+      }
+    }
   }
   auto infer_type = PadV3InferType(primitive, input_args);
   auto infer_shape = PadV3InferShape(primitive, input_args);

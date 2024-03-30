@@ -111,7 +111,7 @@ void DumpJsonParser::CheckGEBackend() {
   std::string backend = context->backend_policy();
   if (backend == "ge") {
     if (e2e_dump_enabled()) {
-      MS_LOG(EXCEPTION) << "E2e dump is not supported on 1980B. Please use async dump.";
+      MS_LOG(WARNING) << "E2e dump only support kernel by kernel mode on Ascend platform.";
     }
     if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
       MS_LOG(EXCEPTION) << "Cell dump is not supported on 1980B. Please set dump_mode to 0 or 1.";
@@ -289,7 +289,7 @@ bool DumpJsonParser::DumpEnabledForIter() const {
 bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
                                 TypeId type) {
   if (filename.empty() || data == nullptr || len == 0) {
-    MS_LOG(ERROR) << "Incorrect parameter.";
+    MS_LOG(WARNING) << "Incorrect parameter.";
     return false;
   }
   std::string npy_suffix = ".npy";
@@ -666,11 +666,7 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
     case static_cast<uint32_t>(DUMP_AICORE_OVERFLOW):
     case static_cast<uint32_t>(DUMP_ATOMIC_OVERFLOW):
     case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW):
-      if (IsAclDump()) {
-        MS_LOG(EXCEPTION) << "Overflow dump is not supported on ACL dump mode.";
-      } else {
-        break;
-      }
+      break;
     case static_cast<uint32_t>(DUMP_LITE_EXCEPTION):
       if (IsAclDump()) {
         break;

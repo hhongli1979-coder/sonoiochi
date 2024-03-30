@@ -31,6 +31,7 @@
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/tensor_future.h"
+#include "mindspore/core/utils/simple_info.h"
 #include "ops/op_def.h"
 
 namespace mindspore {
@@ -75,12 +76,8 @@ struct OpGradInfo {
   std::vector<ValuePtr> input_value{};
   ValuePtr out_value{nullptr};
   std::vector<InputType> input_value_grad_type{};
-  // Currently only packfunc will use the grad_graph_id, and it will not be used in other scenarios.
-  // Since the current grad process uses the prim in FrontendOpRunInfo, not the prim in BackendOpRunInfo,
-  // the grad_graph_id cannot be placed in the prim attr during the async run,
-  // and the grad_graph_id will be able to the prim attr later.
-  int64_t grad_graph_id{-1};
   size_t output_size;
+  ValueSimpleInfoPtr output_value_simple_info{nullptr};
 };
 using OpGradInfoPtr = std::shared_ptr<OpGradInfo>;
 

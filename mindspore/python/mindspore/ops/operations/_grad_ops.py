@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -23,22 +23,19 @@ from mindspore.ops.operations.nn_ops import _check_positive_int_or_tuple
 from mindspore.ops import signature as sig
 from mindspore.ops._utils import get_concat_offset
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, prim_attr_register
-from mindspore.ops.auto_generate import MaximumGrad, MaximumGradGrad
 import mindspore.context as context
 from mindspore import _checkparam as validator
 from mindspore.common import dtype as mstype
 from mindspore.communication.management import GlobalComm
 from mindspore.common._utils import is_shape_unknown, is_dim_unknown
-from ..auto_generate import (AbsGrad, ACosGrad, LogitGrad, AcoshGrad,
-                             AsinGrad, AsinhGrad, ReciprocalGrad, RsqrtGrad,
-                             SqrtGrad, BatchNormGrad, BatchNormGradGrad,
-                             BiasAddGrad, GeLUGrad, FastGeLUGrad, AvgPoolGrad,
-                             MinimumGrad, LogSoftmaxGrad, PReLUGrad, ReluGrad,
-                             ReLU6Grad, EluGrad, GatherDGradV2, ResizeBilinearGrad,
-                             ResizeLinear1DGrad, ResizeNearestNeighborV2Grad,
-                             SigmoidGrad, HSwishGrad, NLLLossGrad, AtanGrad, GridSampler3DGrad,
-                             GridSampler2DGrad, ResizeBicubicGrad, HSigmoidGrad, CholeskyGrad,
-                             ResizeNearestNeighborGrad, LayerNormGrad, HShrinkGrad, LayerNormGradGrad, SiLUGrad)
+from ..auto_generate import (AbsGrad, ACosGrad, LogitGrad, AcoshGrad, AsinGrad, AsinhGrad, ReciprocalGrad, RsqrtGrad,
+                             DropoutGrad, SqrtGrad, BatchNormGrad, BatchNormGradGrad, BiasAddGrad, GeLUGrad,
+                             FastGeLUGrad, AvgPoolGrad, MinimumGrad, LogSoftmaxGrad, PReLUGrad, ReluGrad, ReLU6Grad,
+                             EluGrad, GatherDGradV2, ResizeBilinearGrad, ResizeLinear1DGrad,
+                             ResizeNearestNeighborV2Grad, SigmoidGrad, HSwishGrad, NLLLossGrad, AtanGrad,
+                             GridSampler3DGrad, GridSampler2DGrad, ResizeBicubicGrad, HSigmoidGrad, CholeskyGrad,
+                             ResizeNearestNeighborGrad, LayerNormGrad, HShrinkGrad, LayerNormGradGrad, SiLUGrad,
+                             FlashAttentionScoreGrad, MaximumGrad, MaximumGradGrad)
 
 
 class SparseFillEmptyRowsGrad(Primitive):
@@ -70,6 +67,7 @@ class SoftmaxGrad(Primitive):
     def __init__(self):
         """Initialize SoftmaxGrad"""
         self.init_prim_io_names(inputs=['y', 'dy'], outputs=['z'])
+
 
 class SyncBatchNormGrad(Primitive):
     """Performs grad of SyncBatchNorm operation."""
@@ -455,32 +453,6 @@ class DepthwiseConv2dNativeBackpropInput(PrimitiveWithInfer):
             'dtype': dout['dtype'],
         }
         return out
-
-
-class DropoutGrad(Primitive):
-    """
-    The gradient of Dropout. During training, randomly zeroes some of the elements
-    of the input tensor with probability.
-
-    Args:
-        keep_prob (float): The keep rate, between 0 and 1, e.g. keep_prob = 0.9,
-          means dropping out 10% of input units. Default: 0.5.
-
-    Inputs:
-        - **shape** (tuple[int]) - The shape of target mask.
-
-    Outputs:
-        Tensor, the value of generated mask for input shape.
-
-    Examples:
-        >>> dropout_grad = ops.DropoutGrad(keep_prob=0.5)
-        >>> in = Tensor((20, 16, 50, 50))
-        >>> out = dropout_grad(in)
-    """
-
-    @prim_attr_register
-    def __init__(self, keep_prob=0.5):
-        self.keep_prob = validator.check_float_range(keep_prob, 0, 1, validator.INC_RIGHT, "keep_prob", self.name)
 
 
 class FlattenGrad(PrimitiveWithInfer):
@@ -2498,6 +2470,9 @@ class MultiMarginLossGrad(Primitive):
         self.reduction = validator.check_string(reduction, ['none', 'sum', 'mean'], 'reduction', self.name)
         self.init_prim_io_names(inputs=['y_grad', 'x', 'target', 'weight'], outputs=['x_grad'])
 
+    def __call__(self, y_grad, x, target, weight=None):
+        return super().__call__(y_grad, x, target, weight)
+
 
 class UpsampleTrilinear3DGrad(Primitive):
     r"""
@@ -3130,38 +3105,6 @@ class WKVGrad(Primitive):
         self.init_prim_io_names(inputs=["time_first", "time_decay", "key", "value", "gy"],
                                 outputs=["gw", "gu", "gk", "gv"])
 
-
-class FlashAttentionScoreGrad(Primitive):
-    r"""
-    Calculates the gradient of FlashAttentionScore operation.
-    .. warning::
-        This is an experimental API that is subject to change or deletion.
-
-    Supported Platforms:
-        ``Ascend``
-    """
-    @prim_attr_register
-    def __init__(self, head_num, keep_prob=1.0, scale_value=1.0, pre_tokens=65536, next_tokens=65536, inner_precise=1,
-                 input_layout='BSH', sparse_mode=0):
-        """Initialize FlashAttentionScoreGrad."""
-        validator.check_value_type('head_num', head_num, [int], self.name)
-        validator.check_value_type('keep_prob', keep_prob, [int, float], self.name)
-        validator.check_float(keep_prob, 0.0, validator.GE, "keep_prob", self.name)
-        validator.check_float(keep_prob, 1.0, validator.LE, "keep_prob", self.name)
-        validator.check_value_type('scale_value', scale_value, [float], self.name)
-        validator.check_value_type('pre_tokens', pre_tokens, [int], self.name)
-        validator.check_value_type('next_tokens', next_tokens, [int], self.name)
-        validator.check_value_type('inner_precise', inner_precise, [int], self.name)
-        validator.check_value_type('sparse_mode', sparse_mode, [int], self.name)
-        if inner_precise not in [0, 1]:
-            raise ValueError(f"Attribute 'inner_precise' must be either 0 or 1, but got {inner_precise}")
-        validator.check_value_type('input_layout', input_layout, [str], self.name)
-        if input_layout not in ["BSH", "BNSD"]:
-            raise ValueError(f"Attribute 'input_layout' must be either 'BSH' or 'BNSD', but got {input_layout}")
-        self.init_prim_io_names(inputs=['query', 'key', 'value', 'dy', 'pse_shift', 'drop_mask', "padding_mask",
-                                        'attn_mask', 'softmax_max', 'softmax_sum', 'softmax_out', 'attention_in',
-                                        'prefix'],
-                                outputs=['dq', 'dk', 'dv', 'dpse'])
 
 class RmsNormGrad(Primitive):
     r"""

@@ -19,6 +19,7 @@
 #include <utility>
 #include <algorithm>
 #include <map>
+#include <limits>
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "utils/ms_context.h"
@@ -32,8 +33,8 @@ constexpr int kAiCoreInfoSize = 256;
 constexpr int kDhaAtomicAddStatusSize = 256;
 constexpr int kL2AtomicAddStatusSize = 256;
 constexpr int kUint64Size = sizeof(uint64_t);
-using ProtoFormat = debugger::dump::OutputFormat;
-using ProtoDataType = debugger::dump::OutputDataType;
+using ProtoFormat = toolkit::dumpdata::OutputFormat;
+using ProtoDataType = toolkit::dumpdata::OutputDataType;
 const std::set<std::pair<std::string, std::string>> kSuppTransFormatPair = {
   // {device format, host format}
   {kOpFormat_FRAC_Z, kOpFormat_NCHW},      {kOpFormat_FRAC_NZ, kOpFormat_NCHW},
@@ -337,12 +338,12 @@ bool AscendAsyncDump::DumpTensorDataIfNeeded(const dump_data_t &dump_tensor_info
  * Description: This function is for ascend A+M dump only. It parses and converts each slot of tensor in DumpData object
  * and dump the tensor data in npy file or statistic data in csv file.
  */
-void AscendAsyncDump::DumpTensorToFile(const std::string &dump_path, const debugger::dump::DumpData &dump_data,
+void AscendAsyncDump::DumpTensorToFile(const std::string &dump_path, const toolkit::dumpdata::DumpData &dump_data,
                                        char *data_ptr) {
   MS_EXCEPTION_IF_NULL(data_ptr);
   std::vector<dump_data_t> dump_tensor_vec;
   // dump input tensors
-  std::vector<debugger::dump::OpInput> input_tensors(dump_data.input().begin(), dump_data.input().end());
+  std::vector<toolkit::dumpdata::OpInput> input_tensors(dump_data.input().begin(), dump_data.input().end());
   uint64_t offset = 0;
   for (uint32_t slot = 0; slot < input_tensors.size(); slot++) {
     auto in_tensor = input_tensors[slot];
@@ -351,7 +352,7 @@ void AscendAsyncDump::DumpTensorToFile(const std::string &dump_path, const debug
   }
 
   // dump output tensors
-  std::vector<debugger::dump::OpOutput> output_tensors(dump_data.output().begin(), dump_data.output().end());
+  std::vector<toolkit::dumpdata::OpOutput> output_tensors(dump_data.output().begin(), dump_data.output().end());
   for (uint32_t slot = 0; slot < output_tensors.size(); slot++) {
     auto out_tensor = output_tensors[slot];
     dump_tensor_vec.push_back(ParseAttrsFromDumpData(dump_path, data_ptr + offset, out_tensor, "output", slot));
@@ -403,11 +404,11 @@ void AscendAsyncDump::DumpTensorToFile(const std::string &dump_path, const debug
  * Runtime category: Old runtime, MindRT.
  * Description: This function is for Ascend A+M dump. It parses and dump op overflow info in json file.
  */
-void AscendAsyncDump::DumpOpDebugToFile(const std::string &dump_path, const debugger::dump::DumpData &dump_data,
+void AscendAsyncDump::DumpOpDebugToFile(const std::string &dump_path, const toolkit::dumpdata::DumpData &dump_data,
                                         const char *data_ptr) {
   MS_EXCEPTION_IF_NULL(data_ptr);
   std::string out_path = dump_path + ".output.";
-  std::vector<debugger::dump::OpOutput> op_debug(dump_data.output().begin(), dump_data.output().end());
+  std::vector<toolkit::dumpdata::OpOutput> op_debug(dump_data.output().begin(), dump_data.output().end());
   for (uint32_t slot = 0; slot < op_debug.size(); slot++) {
     uint32_t index = 0;
     // parse DHA Atomic Add info
@@ -474,11 +475,8 @@ int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
   }
 
   if (isLastChunk == 1) {
-    auto context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(context);
-    std::string backend = context->backend_policy();
     // construct dump data object
-    debugger::dump::DumpData dump_data;
+    toolkit::dumpdata::DumpData dump_data;
     std::vector<char> data_buf;
     if (!dump_data_build->ConstructDumpData(&dump_data, &data_buf)) {
       MS_LOG(ERROR) << "Failed to parse data for node " << file_name;
@@ -487,36 +485,12 @@ int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
 
     // convert and save to files
     auto separator = file_name.rfind("/");
-    auto path_name = file_name.substr(0, separator);
     auto file_base_name = file_name.substr(separator + 1);
     if (file_base_name.rfind("Opdebug.Node_OpDebug.") == 0) {
       // save overflow data
       AscendAsyncDump::DumpOpDebugToFile(file_name, dump_data, data_buf.data());
-    } else if (backend == "ge") {
-      AscendAsyncDump::DumpTensorToFile(file_name, dump_data, data_buf.data());
     } else {
-      // save tensor data
-      // generate fully qualified file name
-      // before: op_type.op_name.task_id.stream_id.timestamp
-      // after: op_type.op_name_no_scope.task_id.stream_id.timestamp
-      size_t first_dot = file_base_name.find(".");
-      size_t second_dot = file_base_name.size();
-      const int kNumDots = 3;
-      int nth_dot_from_back = 0;
-      while (nth_dot_from_back != kNumDots && second_dot != std::string::npos) {
-        second_dot = file_base_name.rfind(".", second_dot - 1);
-        nth_dot_from_back++;
-      }
-      if (first_dot == std::string::npos || second_dot == std::string::npos) {
-        MS_LOG(ERROR) << "Failed to generate fully qualified file name for " << file_name;
-        return 0;
-      }
-      auto op_type = file_base_name.substr(0, first_dot);
-      auto task_stream_timestamp = file_base_name.substr(second_dot);
-      std::string op_name = dump_data.op_name();
-      auto op_name_no_scope = GetOpNameWithoutScope(op_name, "/");
-      AscendAsyncDump::DumpTensorToFile(path_name + "/" + op_type + "." + op_name_no_scope + task_stream_timestamp,
-                                        dump_data, data_buf.data());
+      AscendAsyncDump::DumpTensorToFile(file_name, dump_data, data_buf.data());
     }
     manager.ClearDumpDataBuilder(file_name);
   }
@@ -557,7 +531,7 @@ void AscendAsyncDumpManager::ClearDumpDataBuilder(const std::string &node_name) 
  * for 500ms and check again.
  */
 void AscendAsyncDumpManager::WaitForWriteFileFinished() const {
-  const int kRetryTimeInMilliseconds = 500;
+  const int kRetryTimeInMilliseconds = 3000;
   const int kMaxRecheckCount = 10;
   int recheck_cnt = 0;
   while (recheck_cnt < kMaxRecheckCount && !dump_data_construct_map_.empty()) {
@@ -566,6 +540,9 @@ void AscendAsyncDumpManager::WaitForWriteFileFinished() const {
                  << std::to_string(kMaxRecheckCount);
     std::this_thread::sleep_for(std::chrono::milliseconds(kRetryTimeInMilliseconds));
     recheck_cnt++;
+  }
+  if (!dump_data_construct_map_.empty()) {
+    MS_LOG(WARNING) << "There's still some dump data processing not finished, please wait until all of them is saved.";
   }
 }
 }  // namespace ascend

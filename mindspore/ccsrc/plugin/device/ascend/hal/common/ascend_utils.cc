@@ -119,7 +119,7 @@ bool ErrorManagerAdapter::Init() {
 }
 
 std::string ErrorManagerAdapter::GetErrorMessage(bool add_title) {
-  const char *message = CALL_ASCEND_API2(aclGetRecentErrMsg);
+  const char *message = CALL_ASCEND_API(aclGetRecentErrMsg);
   const string error_message = message == nullptr ? "" : message;
   if (error_message.empty() || error_message.find(kUnknowErrorString) != string::npos) {
     return "";
@@ -170,12 +170,33 @@ void InitializeAcl() {
     return;
   }
 
-  if (CALL_ASCEND_API(aclInit, nullptr) != ACL_ERROR_NONE) {
-    MS_LOG(WARNING) << "Call aclInit failed, acl data dump function will be unusable.";
+  auto ret_init = CALL_ASCEND_API(aclInit, nullptr);
+  if (ret_init != ACL_ERROR_NONE) {
+    if (ret_init == ACL_ERROR_REPEAT_INITIALIZE) {
+      MS_LOG(EXCEPTION) << "Can't call aclInit multiple times within the same process. "
+                        << "In the Ascend NPU environment, please do not use multiple training frameworks "
+                        << "(such as MindSpore, Torch, Tensorlfow) within a single process.";
+    }
+    MS_LOG(EXCEPTION) << "Call aclInit failed. The acl data dump function will be unusable. Error flag is " << ret_init;
   } else {
     MS_LOG(INFO) << "Call aclInit successfully";
   }
   g_acl_initialized = true;
+}
+
+std::string GetFormatMode() {
+  auto format_mode = common::GetEnv("MS_FORMAT_MODE");
+  if (format_mode.empty()) {
+    // default set "0" for 910a graph sink, otherwise "1"
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->ascend_soc_version() == "ascend910" && ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+      format_mode = "0";
+    } else {
+      format_mode = "1";
+    }
+  }
+  return format_mode;
 }
 }  // namespace ascend
 }  // namespace device

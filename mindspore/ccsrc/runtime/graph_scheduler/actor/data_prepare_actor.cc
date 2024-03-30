@@ -267,9 +267,10 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
       // address can be modified. And need set `ref_count` to `SIZE_MAX` for avoiding clean. So only support the
       // persistent device tensor.
       if (!IsPersistentDeviceTensor(input_pair.first)) {
-        MS_LOG(EXCEPTION) << "The input parameter: " << input_pair.first->fullname_with_scope()
-                          << " isn't the ref parameter which used by the ref node: "
-                          << output_pair.first->fullname_with_scope();
+        MS_LOG(INFO) << "The input parameter: " << input_pair.first->fullname_with_scope()
+                     << " isn't the ref parameter which used by the ref node: "
+                     << output_pair.first->fullname_with_scope();
+        continue;
       }
 
       MS_LOG(INFO) << "Update the ptr of ref node: " << output_pair.first->fullname_with_scope()
@@ -340,6 +341,9 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
   device_address->SetSize(device_address_size);
 }
 }  // namespace
+
+mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
+
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   strategy_ = graph_compiler_info_->strategy_;
@@ -504,7 +508,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   }
   try {
     auto mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-    if (first_step_ || mode == kPynativeMode) {
+    if (first_step_ || mode == kPynativeMode || !tensors_need_reprepare_.empty()) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
@@ -625,6 +629,17 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
   // The tensor needs to be converted to contiguous before being given to the actors.
   // After the view feature is supported in the graph mode, the following code will be deleted.
   DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+
+  if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
+    static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };
+    tensor->set_update_value_callback(callback);
+  }
+
+  if (tensor != nullptr && !tensors_need_reprepare_.empty() && tensor->is_parameter()) {
+    auto erased_num = tensors_need_reprepare_.erase(tensor.get());
+    MS_LOG(DEBUG) << "Erase " << erased_num << " tensor which is reprepared.";
+  }
+
   return tensor;
 }
 
@@ -786,7 +801,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
 
     auto iter = graph_compiler_info_->origin_parameters_to_backend_parameters_.find(origin_parameter);
     if (iter == graph_compiler_info_->origin_parameters_to_backend_parameters_.end()) {
-      MS_LOG(WARNING) << "Not find the parameter in the origin parameters: " << origin_parameter->fullname_with_scope();
+      MS_LOG(DEBUG) << "Not find the parameter in the origin parameters: " << origin_parameter->fullname_with_scope();
       continue;
     }
 

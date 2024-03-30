@@ -30,6 +30,7 @@ from mindspore.ops._vmap.vmap_base import vmap_rules_getters, vmap_general_prepr
     _vmap_clone_prim, _get_reduce_batch_axis
 from mindspore.ops.primitive import Primitive
 from mindspore.ops.auto_generate.gen_arg_handler import Format
+from mindspore.ops.auto_generate import Embedding
 
 
 @vmap_rules_getters.register(P.ApplyAdaMax)
@@ -1592,12 +1593,12 @@ def get_apply_adagrad_da_vmap_rule(prim, axis_size):
         l2 = _bdim_at_front(l2, l2_dim, axis_size)
         global_step = _bdim_at_front(global_step, global_step_dim, axis_size)
 
-        var, gradient_accumulator, gradient_squared_accumulator = batch_prim(var, gradient_accumulator,
-                                                                             gradient_squared_accumulator, grad, lr, l1,
-                                                                             l2,
-                                                                             global_step,
-                                                                             u_monad)  # High dimensional operator;
-        return (var, 0), (gradient_accumulator, 0), (gradient_squared_accumulator, 0)
+        var = batch_prim(var, gradient_accumulator,
+                         gradient_squared_accumulator, grad, lr, l1,
+                         l2,
+                         global_step,
+                         u_monad)  # High dimensional operator;
+        return (var, 0)
 
     return vmap_rule
 
@@ -2104,7 +2105,7 @@ def get_logit_vmap_rule(prim, axis_size):
 
     def vmap_rule(x_bdim, alpha_bdim):
         x_data, x_dim = x_bdim
-        alpha_data, alpha_dim = alpha_bdim
+        alpha_data, _ = alpha_bdim
         out = F.celu(x_data, alpha_data)
         return out, x_dim
 
@@ -2128,6 +2129,16 @@ def get_elu_vmap_rule(prim, axis_size):
         return out, dim
 
     return vmap_rule
+
+
+@vmap_rules_getters.register(Embedding)
+def get_embedding_vmap_rule(prim, axis_size):
+    """VmapRule for Embedding operations."""
+    if isinstance(prim, str):
+        prim_name = prim
+    else:
+        prim_name = prim.name
+    raise RuntimeError(f"THe {prim_name} does not support vmap.")
 
 
 # Unary vmap

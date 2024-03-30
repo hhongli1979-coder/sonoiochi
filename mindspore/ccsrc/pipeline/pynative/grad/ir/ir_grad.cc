@@ -238,6 +238,7 @@ bool IrGrad::KPynativeOp(const GradParamPtr &grad_param) {
     PyNativeAlgo::Common::ClearDeviceAddress(cloned_value);
   }
 
+  PyNativeAlgo::Common::CheckAndSetAbstract(grad_param->op_grad_info);
   // construct zeroslike placeholder, if need use in bprop, we replace it in backprogate.
   AnfNodePtr dout =
     PyNativeAlgo::AutoGrad::BuildSpecialNode(ad_param()->tape_, PyNativeAlgo::AutoGrad::GetFakeZeroTensor(),
@@ -380,6 +381,9 @@ CNodePtr IrGrad::GetBpropGraphCNode(const GradParamPtr &grad_param, const AnfNod
                                     AnfNodePtr *const tape_dout) {
   MS_EXCEPTION_IF_NULL(grad_param);
   auto [cache_hit, bprop_graph] = ir_bprop_->GetBpropGraph(grad_param);
+  if (grad_param->is_control_flow || grad_param->is_jit_self_dynamic_shape) {
+    need_do_manager_replace_ = true;
+  }
   return GetBPropCNode(grad_param, args, bprop_graph, cache_hit, tape_dout);
 }
 
@@ -524,6 +528,9 @@ void IrGrad::SetKNodeInfo(const ValuePtr &value, const AnfNodePtr &k_node, const
     const auto &value_sequence = value->cast<ValueSequencePtr>()->value();
     const auto &abs_seq = out_abs->cast<abstract::AbstractSequencePtr>();
     MS_EXCEPTION_IF_NULL(abs_seq);
+    if (abs_seq->dynamic_len()) {
+      return;
+    }
     if (value_sequence.size() != abs_seq->size()) {
       MS_LOG(EXCEPTION) << "Get value sequence size " << value_sequence.size() << " not equal to abstract size "
                         << abs_seq->size();
@@ -821,7 +828,7 @@ void IrGrad::DoParameterReplaceByUser(bool has_sens_arg, expander::bprop::UserTy
 
 void IrGrad::ReplacePrimalParameter(bool has_sens_arg) {
   PyNativeAlgo::Common::DumpGraphIR("replace_param.ir", ad_param()->tape_);
-  if (need_do_manager_replace_) {
+  if (need_do_manager_replace_ || ad_param()->tape_->has_flag(kFlagIsControlFlow)) {
     MS_LOG(DEBUG) << "Do parameter replace by manager.";
     DoParameterReplaceByManager(has_sens_arg);
     need_do_manager_replace_ = false;

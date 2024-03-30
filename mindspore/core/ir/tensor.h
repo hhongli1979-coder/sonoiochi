@@ -153,7 +153,6 @@ class FutureBase {
 // Tensor entity class
 class MS_CORE_API Tensor : public MetaTensor {
  public:
-  abstract::AbstractBasePtr ToAbstract() override;
   Tensor() = default;
 
   /// \brief Create tensor from another tensor, data is shared.
@@ -324,6 +323,17 @@ class MS_CORE_API Tensor : public MetaTensor {
   /// \param[in] tensor The Tensor object to be compared.
   /// \return True if having same type, shape and data address, otherwise false.
   bool operator==(const Tensor &tensor) const;
+
+  /// \brief Create Abstract for Tensor.
+  ///
+  /// \return Abstract of Tensor.
+  abstract::AbstractBasePtr ToAbstract() override;
+
+  /// \brief Get Abstract cache. The value of the abstract is null.
+  /// Only used by InferShape in PyNative mode.
+  ///
+  /// \return Abstract of tensor.
+  abstract::AbstractBasePtr GetAbstractCache();
 
   /// \brief It is different from 'operator==' which just compares shape/type/address,
   /// it does real value comparison.
@@ -650,14 +660,26 @@ class MS_CORE_API Tensor : public MetaTensor {
 
   /// \brief Set lazy callback function to this Tensor
   ///
-  /// \param[in] lazy_callback The callback from backend when lazy build is enabled
-  void set_lazy_callback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
+  /// \param[in] lazy_callback Wait for async tasks finish before data_sync.
+  static void RegisterLazyCallback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
 
   /// \brief Set contiguous callback function to this Tensor
   ///
   /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
   void set_contiguous_callback(const std::function<DeviceSyncPtr(const DeviceSyncPtr &)> &contiguous_callback) {
     contiguous_callback_ = contiguous_callback;
+  }
+
+  /// \brief Get callback need to execute when value is updated of Tensor.
+  ///
+  /// \return The callback need to execute when value is updated of Tensor.
+  const std::function<void(const Tensor *)> &update_value_callback() const { return update_value_callback_; }
+
+  /// \brief Set callback need to execute when value is updated of Tensor.
+  ///
+  /// \param[in] update_value_callback The callback need to execute when value is updated of Tensor.
+  void set_update_value_callback(const std::function<void(const Tensor *)> &update_value_callback) {
+    update_value_callback_ = update_value_callback;
   }
 
   /// \brief Get the memory chunk pointer and offset if memory chunk for this tensor exists.
@@ -795,6 +817,9 @@ class MS_CORE_API Tensor : public MetaTensor {
  private:
   void ExecuteLazyTask() const;
 
+  // Really execute callback function when host value is updated of Tensor.
+  void ExecuteUpdateValueCallback() const;
+
   bool init_flag_{false};
   bool adapter_flag_{false};
   bool is_forward_output_{false};
@@ -815,14 +840,16 @@ class MS_CORE_API Tensor : public MetaTensor {
   std::shared_ptr<Tensor> hashmap_tensor_ptr_{nullptr};
   TypePtr cast_dtype_{nullptr};
   std::shared_ptr<DeviceEvent> device_event_{nullptr};
-  std::function<void(void)> lazy_callback_{nullptr};
+  inline static std::function<void(void)> lazy_callback_{nullptr};
   std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
+  std::function<void(const Tensor *)> update_value_callback_{nullptr};
   PinnedMemRegister *pin_mem_register_{nullptr};
   AutoGradMetaDataPtr auto_grad_meta_data_{nullptr};
   TensorCompressionType compression_type_{kNoCompression};
   std::vector<std::shared_ptr<QuantizationParam>> quant_params_;
   std::string tensor_name_;
   mutable std::shared_ptr<FutureBase<DeviceSync>> address_future_{};
+  // Abstract cache for PyNative InferShape.
   std::weak_ptr<abstract::AbstractBase> abstract_;
 };
 

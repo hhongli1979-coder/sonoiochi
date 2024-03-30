@@ -70,7 +70,9 @@ tensor::TensorPtr NonZeroGPUCustomize(const std::shared_ptr<OpRunner> &op,
   auto output_tensor_kernel = output_address_info.first;
   auto output_real_shape = output_tensor_kernel[0]->GetDeviceShapeVector();
   outputs[0]->set_shape(output_real_shape);
-  op->set_output_abs(OpRunner::ConvertAbstract(outputs[0]));
+  // op->set_output_abs(OpRunner::ConvertAbstract(outputs[0]));
+  // op->set_output_abs(AbstractConvertFunc::ConvertAbstract(outputs[0]));
+  op->set_output_abs(outputs[0]->ToAbstract());
 
   return outputs[0];
 }

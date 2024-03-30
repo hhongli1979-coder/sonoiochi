@@ -171,7 +171,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsSwitchCall(const CNodePtr &call_node);
   static bool IsScalarInput(const CNodePtr &cnode, size_t index);
   static bool IsScalarOutput(const CNodePtr &cnode, size_t index);
-  static void ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list);
+  static void ReorderExecList(NotNull<std::vector<CNodePtr> *> node_list, bool is_dynamic_shape);
   static void ReorderPosteriorExecList(NotNull<std::vector<CNodePtr> *> node_list);
   // get fix output precision of cnode.
   static TypeId GetCNodeOutputPrecision(const AnfNodePtr &node);
@@ -320,6 +320,7 @@ class COMMON_EXPORT AnfAlgo {
   static bool IsNoOuputNode(const AnfNodePtr &node);
   static ValuePtr ValueToScalar(const ValuePtr &value, TypeId type_id);
   static std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref);
+  static bool HasIncorporateCallNode(const CNodePtr &cnode);
 };
 
 inline AnfNodePtr CreateShapeVectorNode(const ShapeVector &value) {

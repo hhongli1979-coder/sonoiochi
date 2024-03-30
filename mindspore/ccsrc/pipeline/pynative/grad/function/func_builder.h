@@ -42,7 +42,7 @@ class FuncBuilder : public BpropBuilder {
   // Override Stack to flatten tuple input.
   NodePtr Stack(const NodePtr &x, const ValuePtr &axis) override;
   NodePtr Stack(const NodePtrList &x, int64_t axis) override;
-  NodePtr BatchNormGrad(const NodePtrList &inputs) override;
+  NodePtr BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) override;
   NodePtr SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const expander::DAttr &attrs,
                                               const NodePtr &out, const NodePtr &dout, bool is_graph_mode) override;
   NodePtr Depend(const NodePtr &value, const NodePtr &expr) override;
@@ -50,8 +50,9 @@ class FuncBuilder : public BpropBuilder {
   NodePtr TupleGetItem(const NodePtr &input, const NodePtr &index) override;
   NodePtr MakeTuple(const NodePtrList &inputs) override;
   NodePtr MakeList(const NodePtrList &inputs) override;
+  NodePtr Conditional(const NodePtr &cond, const BlockFunc &true_case, const BlockFunc &false_case) override;
+  NodePtr ScalarEq(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type) override;
   NodePtr OutZeros(const NodePtr &node) override;
-
   ValuePtr Ones(const ValuePtr &value);
   ValuePtr Zeros(const ValuePtr &value);
   ValuePtr Add(const ValuePtr &input, const ValuePtr &other);

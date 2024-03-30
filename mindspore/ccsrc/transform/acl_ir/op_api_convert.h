@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -198,7 +198,7 @@ class OpApiTensorConverter : public AttrHelper<OpApiTensorConverter> {
   inline aclDataType GetDataType(const ValuePtr &value) { return AclConverter::ConvertType(value->type()->type_id()); }
 };
 
-inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
+inline aclTensor *ConvertType(const mindspore::kernel::KernelTensor *tensor) {
   static const auto aclCreateTensor = GET_OP_API_FUNC(aclCreateTensor);
   if (aclCreateTensor == nullptr) {
     return nullptr;
@@ -248,6 +248,10 @@ inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
   }
 
   return acl_tensor;
+}
+
+inline aclTensor *ConvertType(mindspore::kernel::KernelTensor *tensor) {
+  return ConvertType(static_cast<const mindspore::kernel::KernelTensor *>(tensor));
 }
 
 inline aclTensor *ConvertType(std::pair<mindspore::kernel::KernelTensor *, bool> tensor_and_trans) {
@@ -419,7 +423,10 @@ inline aclTensorList *ConvertType(const std::vector<mindspore::kernel::KernelTen
 }
 
 inline aclScalar *ConvertType(const ScalarPtr &value) {
-  MS_EXCEPTION_IF_NULL(value);
+  if (value == nullptr) {
+    // for None
+    return nullptr;
+  }
   aclScalar *acl_scalar;
   static OpApiTensorConverter converter;
   if (value->isa<BoolImm>()) {
@@ -448,6 +455,13 @@ inline aclScalar *ConvertType(const ScalarPtr &value) {
   return acl_scalar;
 }
 
+inline aclScalar *ConvertType(const std::optional<ScalarPtr> &value) {
+  if (value.has_value()) {
+    return ConvertType(value.value());
+  }
+  return nullptr;
+}
+
 inline aclDataType ConvertType(TypeId type_id) { return AclConverter::ConvertType(type_id); }
 
 inline aclDataType ConvertType(const TypePtr &type) { return AclConverter::ConvertType(type->type_id()); }
@@ -473,8 +487,48 @@ T ConvertKernelTensor(mindspore::kernel::KernelTensor *tensor) {
 template <>
 inline ScalarPtr ConvertKernelTensor<ScalarPtr>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->dtype_id() == kMetaTypeNone) {
+    // for None
+    return nullptr;
+  }
   auto value_ptr = tensor->GetValueTrack();
-  if (!value_ptr || !value_ptr->isa<Scalar>()) {
+
+  if (value_ptr == nullptr) {
+    if (tensor->dtype_id() == kNumberTypeBool) {
+      auto value = tensor->GetValueWithCheck<bool>();
+      value_ptr = std::make_shared<BoolImm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeInt64) {
+      auto value = tensor->GetValueWithCheck<int64_t>();
+      value_ptr = std::make_shared<Int64Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeDouble || tensor->dtype_id() == kNumberTypeFloat64) {
+      auto value = tensor->GetValueWithCheck<double>();
+      value_ptr = std::make_shared<FP64Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeFloat32) {
+      auto value = tensor->GetValueWithCheck<float>();
+      value_ptr = std::make_shared<FP32Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeInt32) {
+      auto value = tensor->GetValueWithCheck<int32_t>();
+      value_ptr = std::make_shared<Int32Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeInt8) {
+      auto value = tensor->GetValueWithCheck<int8_t>();
+      value_ptr = std::make_shared<Int8Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeInt16) {
+      auto value = tensor->GetValueWithCheck<int16_t>();
+      value_ptr = std::make_shared<Int16Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeUInt8) {
+      auto value = tensor->GetValueWithCheck<uint8_t>();
+      value_ptr = std::make_shared<UInt8Imm>(value);
+    } else if (tensor->dtype_id() == kNumberTypeBFloat16) {
+      auto value = tensor->GetValueWithCheck<bfloat16>();
+      value_ptr = std::make_shared<BF16Imm>(value);
+    } else {
+      MS_LOG(EXCEPTION) << "Currently not support value type: " << tensor->dtype_id();
+    }
+  }
+
+  MS_EXCEPTION_IF_NULL(value_ptr);
+
+  if (!value_ptr->isa<Scalar>()) {
     MS_LOG(EXCEPTION) << "Current tensor's must be a scalar, please check!";
   }
   auto scalar_ptr = value_ptr->cast<ScalarPtr>();
@@ -504,6 +558,42 @@ template <>
 inline TypeId ConvertKernelTensor<TypeId>(mindspore::kernel::KernelTensor *tensor) {
   MS_EXCEPTION_IF_NULL(tensor);
   return tensor->dtype_id();
+}
+
+template <>
+inline std::vector<mindspore::kernel::KernelTensor *>
+ConvertKernelTensor<std::vector<mindspore::kernel::KernelTensor *>>(mindspore::kernel::KernelTensor *tensor) {
+  MS_EXCEPTION_IF_NULL(tensor);
+  if (tensor->type_id() != kObjectTypeTuple && tensor->type_id() != kObjectTypeList) {
+    return {tensor};
+  }
+  auto shape = tensor->GetShapeVector();
+  if (shape.empty()) {
+    MS_LOG(EXCEPTION) << "Current tensor is a tuple of tensor, but get a empty shape!";
+  }
+  if (shape[kIndex0] <= 0) {
+    MS_LOG(EXCEPTION) << shape << " is an invalid shape, please check op infer!";
+  }
+
+  std::vector<mindspore::kernel::KernelTensor *> res;
+
+  auto split_num = shape[kIndex0];
+  auto offset = tensor->size() / split_num;
+  auto new_shape = shape;
+  new_shape.erase(new_shape.begin());
+
+  for (int i = 0; i < split_num; ++i) {
+    auto new_tensor = new KernelTensor(*tensor);
+    new_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(tensor->dtype_id())));
+    auto tensor_shape = std::make_shared<abstract::TensorShape>();
+    tensor_shape->SetShapeVector(new_shape);
+    new_tensor->SetShape(tensor_shape);
+    new_tensor->set_device_ptr(
+      reinterpret_cast<void *>(reinterpret_cast<uint8_t *>(tensor->device_ptr()) + offset * i));
+    new_tensor->set_size(offset);
+    (void)res.emplace_back(new_tensor);
+  }
+  return res;
 }
 
 inline void Release(aclTensor *p) {

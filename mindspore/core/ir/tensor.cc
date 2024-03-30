@@ -685,7 +685,6 @@ Tensor::Tensor(const Tensor &tensor)
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_),
       contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
@@ -712,7 +711,6 @@ Tensor::Tensor(const Tensor &tensor, TypeId data_type)
       cache_tensor_ptr_(tensor.cache_tensor_ptr_),
       hashmap_tensor_ptr_(tensor.hashmap_tensor_ptr_),
       device_event_(tensor.device_event_),
-      lazy_callback_(tensor.lazy_callback_),
       contiguous_callback_(tensor.contiguous_callback_),
       pin_mem_register_(tensor.pin_mem_register_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
@@ -741,7 +739,6 @@ Tensor &Tensor::operator=(const Tensor &tensor) {
   cache_tensor_ptr_ = tensor.cache_tensor_ptr_;
   hashmap_tensor_ptr_ = tensor.hashmap_tensor_ptr_;
   device_event_ = tensor.device_event_;
-  lazy_callback_ = tensor.lazy_callback_;
   pin_mem_register_ = tensor.pin_mem_register_;
   contiguous_callback_ = tensor.contiguous_callback_;
   user_data_ = tensor.user_data_;
@@ -900,6 +897,12 @@ void Tensor::ExecuteLazyTask() const {
   }
 }
 
+void Tensor::ExecuteUpdateValueCallback() const {
+  if (update_value_callback_ != nullptr) {
+    update_value_callback_(this);
+  }
+}
+
 bool Tensor::is_contiguous() const {
   const auto &storage = storage_info();
   return storage == nullptr || storage->is_contiguous;
@@ -960,7 +963,6 @@ void Tensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_upda
 // Assign value to this tensor.
 Tensor &Tensor::AssignValue(const Tensor &tensor) {
   if (this != &tensor) {
-    lazy_callback_ = tensor.lazy_callback_;
     ExecuteLazyTask();
     contiguous_callback_ = tensor.contiguous_callback_;
     MetaTensor::operator=(tensor);
@@ -984,16 +986,14 @@ Tensor &Tensor::AssignValue(const Tensor &tensor) {
     need_wait_ = tensor.need_wait_;
     sync_status_ = tensor.sync_status_;
     device_event_ = tensor.device_event_;
+
+    // Need execute callback when update host value of Tensor.
+    ExecuteUpdateValueCallback();
   }
   return *this;
 }
 
 abstract::AbstractBasePtr Tensor::ToAbstract() {
-  auto abs = abstract_.lock();
-  if (abs != nullptr) {
-    MS_LOG(DEBUG) << "Get cached abstract " << abs->ToString() << " real tensor shape is " << shape_;
-    return abs;
-  }
   auto tens = shared_from_base<Tensor>();
   auto dtype = tens->Dtype();
   if (!IsSubType(dtype, kNumber) && !IsSubType(dtype, kString) && !IsSubType(dtype, kTensorType)) {
@@ -1018,6 +1018,15 @@ abstract::AbstractBasePtr Tensor::ToAbstract() {
     abs_tensor->set_is_adapter(true);
   }
   return abs_tensor;
+}
+
+abstract::AbstractBasePtr Tensor::GetAbstractCache() {
+  auto abs = abstract_.lock();
+  if (abs != nullptr) {
+    MS_LOG(DEBUG) << "Get cached abstract " << abs->ToString() << " real tensor shape is " << shape_;
+    return abs;
+  }
+  return ToAbstract();
 }
 
 std::string Tensor::GetShapeAndDataTypeInfo() const {
@@ -1119,6 +1128,7 @@ TypeId Tensor::set_data_type(TypeId data_type) {
 }
 
 size_t Tensor::set_shape(const ShapeVector &shape) {
+  abstract_.reset();
   if (DataSize() != SizeOf(shape)) {
     data_ = MakeTensorData(data_type_, shape);
   }

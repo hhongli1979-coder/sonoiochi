@@ -210,12 +210,7 @@ std::pair<std::string, bool> GraphKernelFlags::GetGraphKernelConfig() {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
 
-  auto jit_level_iter = jit_config.find(kAttrJitLevel);
-  auto jit_level = (jit_level_iter != jit_config.end() ? jit_level_iter->second : "");
   bool enable_gk = context->get_param<bool>(MS_CTX_ENABLE_GRAPH_KERNEL);
-  if (!enable_gk && context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kGPUDevice) {
-    enable_gk = (jit_level == kAttrJitLevelO2);
-  }
   // use environ flags in priority
   auto flags_env = std::getenv("MS_DEV_GRAPH_KERNEL_FLAGS");
   if (flags_env != nullptr) {
@@ -366,6 +361,7 @@ void GraphKernelFlags::RegisterFlags(std::map<std::string, std::string> *flag_ma
   reg.AddFlag("enable_cce_lib_ops", &enable_cce_lib_ops);
   reg.AddFlag("enable_cce_lib_ops_only", &enable_cce_lib_ops_only);
   reg.AddFlag("disable_cce_lib_ops", &disable_cce_lib_ops);
+  reg.AddFlag("cce_lib_splitter_pattern", &cce_lib_splitter_pattern);
 
   if (enable_dynamic_shape_fusion && !is_ascend) {
     kernel_generator = "AKG_V2";
@@ -431,6 +427,7 @@ std::string GraphKernelFlags::DumpAllFlags() const {
   json["enable_cce_lib_ops"] = enable_cce_lib_ops_only;
   json["enable_cce_lib_ops_only"] = enable_cce_lib_ops_only;
   json["disable_cce_lib_ops"] = disable_cce_lib_ops;
+  json["cce_lib_splitter_pattern"] = cce_lib_splitter_pattern;
 
   return json.dump();
 }

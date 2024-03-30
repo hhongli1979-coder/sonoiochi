@@ -206,6 +206,7 @@ def generate_pyboost_op_source_code(work_path, op_proto, template_paths, convert
             call_impl = view_tpl.replace(op_name=op_proto.class_name,
                                          call_args=converter.call_args,
                                          call_tensors=call_args_tensor,
+                                         return_values=converter.call_func_outputs,
                                          input=converter.call_args[0])
             customize_include = "#include \"mindspore/core/ops/view/{}_strides_calc.h\"".format(proto_operator_name)
         else:
@@ -864,8 +865,7 @@ def gen_pyboost_py_func(work_path, op_yaml_data, doc_data):
     pathlib.Path(dir_path).mkdir(parents=True, exist_ok=True)
     dst_file_path = os.path.join(dir_path, "gen_extend_func.py")
     tmp_file_path = os.path.join(dir_path, "tmp_gen_extend_func.py")
-    with open(tmp_file_path, "w") as f:
-        f.write(py_header + gen_py)
+    write_file(tmp_file_path, py_header + gen_py)
     check_change_and_replace_file(dst_file_path, tmp_file_path)
 
 

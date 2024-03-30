@@ -101,6 +101,7 @@ class COMMON_EXPORT Emitter {
   NodePtr Mod(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Mod", lhs, rhs); }
   NodePtr Pow(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kPowOpName, lhs, rhs); }
   NodePtr MatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
+  NodePtr MatMulExt(const NodePtr &a, const NodePtr &b);
   NodePtr BatchMatMul(const NodePtr &a, const NodePtr &b, bool transpose_a = false, bool transpose_b = false);
   NodePtr Maximum(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kMaximumOpName, lhs, rhs); }
   NodePtr Minimum(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit(kMinimumOpName, lhs, rhs); }
@@ -133,9 +134,13 @@ class COMMON_EXPORT Emitter {
     if (abs->isa<abstract::AbstractTensor>()) {
       return CmpOpWithCast(kEqualOpName, lhs, rhs, dst_type);
     } else if (abs->isa<abstract::AbstractScalar>()) {
-      return CmpOpWithCast("ScalarEq", lhs, rhs, dst_type);
+      return ScalarEq(lhs, rhs, dst_type);
     }
     MS_LOG(EXCEPTION) << "'Equal' only support [Tensor] or [Scalar] input, but got: " << abs->ToString();
+  }
+  virtual NodePtr ScalarEq(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type) {
+    auto node = UnifyDtypeAndEmit("ScalarEq", lhs, rhs);
+    return dst_type == nullptr ? node : Cast(node, dst_type);
   }
   NodePtr NotEqual(const NodePtr &lhs, const NodePtr &rhs, const TypePtr &dst_type = nullptr) {
     return CmpOpWithCast("NotEqual", lhs, rhs, dst_type);
@@ -240,9 +245,15 @@ class COMMON_EXPORT Emitter {
   NodePtr GatherD(const NodePtr &x, const NodePtr &dim, const NodePtr &index) {
     return Emit("GatherD", {x, dim, index});
   }
-  virtual NodePtr BatchNormGrad(const NodePtrList &inputs) { return Emit("BatchNormGrad", inputs); }
+  virtual NodePtr BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) {
+    return Emit("BatchNormGrad", inputs);
+  }
   virtual NodePtr SparseSoftmaxCrossEntropyWithLogits(const NodePtrList &inputs, const DAttr &attrs, const NodePtr &out,
                                                       const NodePtr &dout, bool is_graph_mode);
+
+  // By comparing x with itself, test whether x is NaN
+  inline NodePtr IsNanFunc(const NodePtr &x) { return NotEqual(x, x); }
+
   /// \brief Emit a value node
   template <typename T>
   NodePtr Value(const T &value) {

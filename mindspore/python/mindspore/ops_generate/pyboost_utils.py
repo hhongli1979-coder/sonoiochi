@@ -50,22 +50,7 @@ def get_index(index: int):
     :param index:
     :return: str
     """
-    index_map = {
-        0: 'kIndex0',
-        1: 'kIndex1',
-        2: 'kIndex2',
-        3: 'kIndex3',
-        4: 'kIndex4',
-        5: 'kIndex5',
-        6: 'kIndex6',
-        7: 'kIndex7',
-        8: 'kIndex8',
-        9: 'kIndex9',
-        10: 'kIndex10',
-    }
-    if index in index_map:
-        return index_map[index]
-    raise TypeError(f"""Unsupported index {index} for index map.""")
+    return "kIndex" + str(index)
 
 
 def get_convert_type_str(dtype: str, optional):
@@ -226,7 +211,7 @@ def get_input_dtype(dtype: str, optional):
 
 
 def is_cube(class_name):
-    cube_set = {'Bmm', 'Baddbmm', 'MatMul'}
+    cube_set = {'Bmm', 'Baddbmm', 'MatMulExt'}
     if class_name in cube_set:
         return True
     return False
@@ -318,7 +303,7 @@ def convert_types(inputs):
             flag = True
         if 'tuple' in inputs_dtypes[i]:
             data_type = inputs_dtypes[i].split('[')[1].strip(']')
-            if  data_type == 'tensor':
+            if data_type == 'tensor':
                 logging.info("Not support tuple[tensor] input.")
             elif data_type == 'int':
                 inputs_dtypes[i] = 'std::vector<int64_t>'

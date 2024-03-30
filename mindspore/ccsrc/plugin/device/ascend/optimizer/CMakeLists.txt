@@ -30,6 +30,7 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./ir_fission/bn_split.cc"
         "./ir_fission/bn_grad_split.cc"
         "./ir_fission/seed_adapter.cc"
+        "./ir_fission/matmul_add_bias.cc"
         "./ir_fission/tensor_scatter_fission.cc"
         "./ir_fission/adam_weight_decay_fission.cc"
         "./ir_fission/batch_norm_grad_infer_fission.cc"
@@ -41,6 +42,7 @@ file(GLOB_RECURSE MS_OPTIMIZER_910B RELATIVE ${CMAKE_CURRENT_SOURCE_DIR}
         "./ir_fusion/flash_attention_fusion.cc"
         "./ir_fusion/mc2_fusion.cc"
         "./ir_fusion/add_layernorm_fusion.cc"
+        "./ir_fusion/shape_reshape_fusion.cc"
         "./enhancer/eliminate_maketuple_getitem.cc"
         )
 list(REMOVE_ITEM MS_OPTIMIZER_910B

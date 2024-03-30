@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -24,7 +24,6 @@ import mindspore.common._monad as monad
 from mindspore.common.sparse_tensor import RowTensorInner
 from mindspore.ops.composite.base import _append, _insert, _pop, _list_clear, _reverse, \
     _extend, _dict_setitem, _dict_clear, _haskey, _update, _fromkeys
-from mindspore.ops.composite import multitype_ops
 from mindspore.ops.operations._sequence_ops import TensorToTuple
 from mindspore.ops_generate.gen_ops_inner_prim import ListToTuple, TupleToList
 
@@ -36,7 +35,7 @@ from ...ops import operations as P
 from ...ops import composite
 from ...ops.operations import array_ops
 from ...ops.composite import MultitypeFuncGraph, env_get, hyper_add, \
-    zeros_like, ones_like, repeat_elements
+    zeros_like, ones_like, repeat_elements, multitype_ops
 from ...ops.composite.multitype_ops import _constexpr_utils as const_utils
 from ...ops.composite.multitype_ops import _compile_utils as compile_utils
 from ...ops.operations.math_ops import Median
@@ -71,7 +70,7 @@ itemsize_map = {mstype.bool_: 1, mstype.int8: 1, mstype.uint8: 1,
 nan_tensor = Tensor(float('nan'), dtype=mstype.float32)
 
 
-def mean(x, axis=None, keep_dims=False):
+def mean(x, axis=None, keep_dims=False, dtype=None):
     """
     Reduces a dimension of a tensor by averaging all elements in the dimension.
 
@@ -79,6 +78,7 @@ def mean(x, axis=None, keep_dims=False):
         axis (Union[None, int, tuple(int), list(int)]): Dimensions of reduction,
             when axis is None or empty tuple, reduce all dimensions. Default: ().
         keep_dims (bool): Whether to keep the reduced dimensions. Default: False.
+        dtype (:class:`mindspore.dtype`): The desired data type of returned Tensor. Default: ``None``.
 
     Returns:
         Tensor, has the same data type as input tensor.
@@ -94,7 +94,7 @@ def mean(x, axis=None, keep_dims=False):
         >>> print(output)
         2.0
     """
-    return F.mean(x, axis, keep_dims)
+    return F.mean(x, axis, keep_dims, dtype)
 
 
 def ndimension(x):
@@ -2090,13 +2090,6 @@ def sum(input, axis=None, dtype=None, keepdims=False, initial=None):  # pylint: 
 
 
 @_primexpr
-def _check_sum_to_size(size, input_dim, shape_input):
-    """Check the length of size of sum_to_size."""
-    if len(size) > input_dim:
-        raise ValueError(f"For sum_to_size, size {size} is not expandable to the tensor size {shape_input}.")
-
-
-@_primexpr
 def _count_axes(size, input_shape, shape_input):
     """Count the sum axes for sum_to_size."""
     axes = []
@@ -2116,7 +2109,6 @@ def sum_to_size(input, *size):
     if len(size) == 1 and isinstance(size[0], tuple):
         size = size[0]
     shape_input = input.shape
-    _check_sum_to_size(size, input.ndim, shape_input)
     if len(size) < input.ndim:
         pre_axis = tuple(axis for axis in range(input.ndim - len(size)))
         input = input.sum(pre_axis)
@@ -2196,7 +2188,6 @@ def repeat(x, repeats, axis=None):
         axis = 0
     if not isinstance(axis, int):
         const_utils.raise_type_error('axes should be integers')
-    check_axis_in_range(axis, x.ndim)
     axis = axis + x.ndim if axis < 0 else axis
 
     if len(repeats) == 1:
@@ -2205,9 +2196,6 @@ def repeat(x, repeats, axis=None):
             return empty_tensor(x.dtype)
         return repeat_elements(x, repeats, axis)
     size = x.shape[axis]
-    if len(repeats) != size:
-        const_utils.raise_value_error(
-            'operands could not be broadcast together')
     subs = P.Split(axis, size)(x)
     repeated_subs = []
     for sub_item, rep in zip(subs, repeats):
@@ -2274,8 +2262,10 @@ def hypot(x, other):
     '''
     return F.hypot(x, other)
 
+
 def softmax(input, axis, dtype=None):
     return F.softmax(input, axis, dtype=dtype)
+
 
 def soft_shrink(input, lambd=0.5):
     """Apply the soft shrink function for a tensor. Calculates the output according to the input elements."""
@@ -2420,11 +2410,11 @@ def float_func(*data):
             tensor_shape = F.shape(data)
             tensor_shape_len = len(tensor_shape)
             if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
-                data = F.cast(data, mstype.float64)
+                data = F.cast(data, mstype.float32)
                 return TensorToScalar()(data)
             raise ValueError(f"Can not convert Tensor with more than one element to Scalar, "
                              f"while the data's shape is: {tensor_shape}")
-        return F.scalar_cast(data, mstype.float64)
+        return F.scalar_cast(data, mstype.float32)
     if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
         const_utils.raise_type_error(
             "float() does not support sparse tensor input.")

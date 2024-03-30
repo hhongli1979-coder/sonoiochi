@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -25,6 +25,7 @@
 #include "ops/nn_optimizer_op_name.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ops/auto_generate/gen_ops_name.h"
 
 namespace mindspore::expander::bprop {
 namespace {
@@ -256,6 +257,23 @@ REG_BPROP_BUILDER("MaxPool").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("Embedding").SetUnusedInputs({i3, i4, i6}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto weight = ib->GetInput(kIndex1);
+  auto padding_idx = ib->GetInput(kIndex2);
+  auto norm_type = ib->GetInput(kIndex4);
+  auto scale_grad_by_freq = ib->GetInput(kIndex5);
+
+  auto dout = ib->GetInput(kIndex7);
+
+  auto weight_shape = ib->Shape(weight);
+  auto num_weights = ib->TupleGetItem(weight_shape, 0);
+  auto dx = ib->Emit(ops::kNameEmbeddingDenseBackward, {dout, input, num_weights, padding_idx, scale_grad_by_freq});
+  return {ib->OutZeros(input),       dx,
+          ib->OutZeros(padding_idx), ib->OutZeros(norm_type),
+          ib->OutZeros(norm_type),   ib->OutZeros(scale_grad_by_freq)};
+});
+
 REG_BPROP_BUILDER("BiasAdd").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
   auto input_x = ib->GetInput(kIndex0);
   auto bias = ib->GetInput(kIndex1);
@@ -409,7 +427,8 @@ REG_BPROP_BUILDER("TopK").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto indices = ib->TupleGetItem(out, kIndex1);
   auto dout0 = ib->TupleGetItem(dout, kIndex0);
   auto in_shape = ib->GetShape(input_x);
-  if (IsDynamic(in_shape)) {
+  auto indices_shape = ib->GetShape(indices);
+  if (IsDynamic(in_shape) || IsDynamic(indices_shape)) {
     auto re0 = ib->ShapeCalc(g_topk_1, {indices})[0];
     NodePtr ind_2d = ib->Reshape(indices, re0);
     auto res = ib->ShapeCalc(g_topk_2, {input_x, ind_2d});
@@ -508,7 +527,7 @@ REG_BPROP_BUILDER("Dropout").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex5);
   auto mask = ib->TupleGetItem(out, 1);
   auto dy = ib->TupleGetItem(dout, 0);
-  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask}, {{"keep_prob", ib->GetInput(kIndex1)->BuildValue()}});
+  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask, keep_prob});
   return {dx, ib->OutZeros(keep_prob), ib->OutZeros(seed0), ib->OutZeros(seed1)};
 });
 
@@ -521,12 +540,13 @@ REG_BPROP_BUILDER("BinaryCrossEntropy").SetUnusedInputs({i3}).SetBody(BODYFUNC(i
   return {dx, ib->OutZeros(y), ib->OutZeros(weight)};
 });
 
-REG_BPROP_BUILDER("DropoutGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("DropoutGrad").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto mask = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
+  auto keep_prob = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
   auto dy = dout;
-  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask}, {{"keep_prob", ib->GetAttr("keep_prob")}});
-  return {dx, ib->OutZeros(mask)};
+  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask, keep_prob});
+  return {dx, ib->OutZeros(mask), ib->OutZeros(keep_prob)};
 });
 
 REG_BPROP_BUILDER("DeformableOffsets").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -1375,6 +1395,7 @@ REG_BPROP_BUILDER("InstanceNorm").SetUnusedInputs({i2, i3, i4}).SetBody(BODYFUNC
 REG_BPROP_BUILDER("BatchNorm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto scale = ib->GetInput(kIndex1);
+  auto bias = ib->GetInput(kIndex2);
   auto mean = ib->GetInput(kIndex3);
   auto variance = ib->GetInput(kIndex4);
   auto is_training = ib->GetInput(kIndex5);
@@ -1409,9 +1430,10 @@ REG_BPROP_BUILDER("BatchNorm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
     saved_variance = ib->TupleGetItem(cond_out, 1);
   }
   auto reserve = ib->TupleGetItem(out, 2);
-
+  bool is_scale_or_bias_grad = (scale->need_compute_grad_out() || bias->need_compute_grad_out());
   out = ib->BatchNormGrad(
-    {ib->TupleGetItem(dout, 0), x, scale, saved_mean, saved_variance, reserve, is_training, epsilon, data_format});
+    {ib->TupleGetItem(dout, 0), x, scale, saved_mean, saved_variance, reserve, is_training, epsilon, data_format},
+    is_scale_or_bias_grad);
   auto dx = ib->TupleGetItem(out, 0);
   auto dscale = ib->TupleGetItem(out, 1);
   auto dbias = ib->TupleGetItem(out, 2);
@@ -1896,7 +1918,8 @@ REG_BPROP_BUILDER("MaxPool3DWithArgmax").SetBody(BODYFUNC(ib) {
                       {"pads", ib->GetAttr("pads")},
                       {"dilation", ib->GetAttr("dilation")},
                       {"ceil_mode", ib->GetAttr("ceil_mode")},
-                      {"format", ib->GetAttr("format")}});
+                      {"format", ib->GetAttr("format")},
+                      {"argmax_type", ib->GetAttr("argmax_type")}});
   return {dx};
 });
 
@@ -2163,35 +2186,50 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto padding_mask = ib->GetInput(kIndex5);
   auto attn_mask = ib->GetInput(kIndex6);
   auto prefix = ib->GetInput(kIndex7);
-  auto out = ib->GetInput(kIndex8);
+  auto actual_seq_qlen = ib->GetInput(kIndex8);
+  auto actual_seq_kvlen = ib->GetInput(kIndex9);
+  auto head_num = ib->GetInput(kIndex10);
+  auto keep_prob = ib->GetInput(kIndex11);
+  auto scale_value = ib->GetInput(kIndex12);
+  auto pre_tokens = ib->GetInput(kIndex13);
+  auto next_tokens = ib->GetInput(kIndex14);
+  auto inner_precise = ib->GetInput(kIndex15);
+  auto input_layout = ib->GetInput(kIndex16);
+  auto sparse_mode = ib->GetInput(kIndex17);
+  auto out = ib->GetInput(kIndex18);
   auto softmax_max = ib->TupleGetItem(out, kIndex0);
   auto softmax_sum = ib->TupleGetItem(out, kIndex1);
   auto softmax_out = ib->TupleGetItem(out, kIndex2);
   auto attention_out = ib->TupleGetItem(out, kIndex3);
-  auto dout = ib->GetInput(kIndex9);
+  auto dout = ib->GetInput(kIndex19);
   auto d_attention_out = ib->TupleGetItem(dout, kIndex3);
-  auto grad = ib->Emit("FlashAttentionScoreGrad",
-                       {query, key, value, d_attention_out, pse_shift, drop_mask, padding_mask, attn_mask, softmax_max,
-                        softmax_sum, softmax_out, attention_out, prefix},
-                       {
-                         {"head_num", ib->GetAttr("head_num")},
-                         {"keep_prob", ib->GetAttr("keep_prob")},
-                         {"scale_value", ib->GetAttr("scale_value")},
-                         {"pre_tokens", ib->GetAttr("pre_tokens")},
-                         {"next_tokens", ib->GetAttr("next_tokens")},
-                         {"inner_precise", ib->GetAttr("inner_precise")},
-                         {"input_layout", ib->GetAttr("input_layout")},
-                         {"sparse_mode", ib->GetAttr("sparse_mode")},
-                       });
+  auto grad =
+    ib->Emit("FlashAttentionScoreGrad", {query,         key,           value,       d_attention_out, pse_shift,
+                                         drop_mask,     padding_mask,  attn_mask,   softmax_max,     softmax_sum,
+                                         softmax_out,   attention_out, prefix,      actual_seq_qlen, actual_seq_kvlen,
+                                         head_num,      keep_prob,     scale_value, pre_tokens,      next_tokens,
+                                         inner_precise, input_layout,  sparse_mode});
   auto g_query = ib->TupleGetItem(grad, kIndex0);
   auto g_key = ib->TupleGetItem(grad, kIndex1);
   auto g_value = ib->TupleGetItem(grad, kIndex2);
   auto g_pse_shift = ib->TupleGetItem(grad, kIndex3);
-  auto g_drop_mask = ib->ZerosLike(drop_mask);
-  auto g_padding_mask = ib->ZerosLike(padding_mask);
-  auto g_attn_mask = ib->ZerosLike(attn_mask);
-  auto g_prefix = ib->ZerosLike(prefix);
-  return {g_query, g_key, g_value, g_pse_shift, g_drop_mask, g_padding_mask, g_attn_mask, g_prefix};
+  auto g_drop_mask = ib->OutZeros(drop_mask);
+  auto g_padding_mask = ib->OutZeros(padding_mask);
+  auto g_attn_mask = ib->OutZeros(attn_mask);
+  auto g_prefix = ib->OutZeros(prefix);
+  auto g_actual_seq_qlen = ib->OutZeros(actual_seq_qlen);
+  auto g_actual_seq_kvlen = ib->OutZeros(actual_seq_kvlen);
+  auto g_head_num = ib->OutZeros(head_num);
+  auto g_keep_prob = ib->OutZeros(keep_prob);
+  auto g_scale_value = ib->OutZeros(scale_value);
+  auto g_pre_tokens = ib->OutZeros(pre_tokens);
+  auto g_next_tokens = ib->OutZeros(next_tokens);
+  auto g_inner_precise = ib->OutZeros(inner_precise);
+  auto g_input_layout = ib->OutZeros(input_layout);
+  auto g_sparse_mode = ib->OutZeros(sparse_mode);
+  return {g_query,       g_key,        g_value,           g_pse_shift,        g_drop_mask,    g_padding_mask,
+          g_attn_mask,   g_prefix,     g_actual_seq_qlen, g_actual_seq_kvlen, g_head_num,     g_keep_prob,
+          g_scale_value, g_pre_tokens, g_next_tokens,     g_inner_precise,    g_input_layout, g_sparse_mode};
 }));
 
 REG_BPROP_BUILDER("RmsNorm").SetBody((BODYFUNC(ib) {

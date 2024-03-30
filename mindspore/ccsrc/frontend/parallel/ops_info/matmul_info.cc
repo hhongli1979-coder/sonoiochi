@@ -93,32 +93,16 @@ Shape MatMulBase::GetCommonShape(const Dimensions &mat_a_strategy, const Dimensi
 }
 
 Status MatMulBase::GetAttrs() {
-  if (attrs_.size() < MATMUL_ATTRS_SIZE) {
-    MS_LOG(ERROR) << name_ << ": The size of attrs small than 2, got " << attrs_.size();
+  auto transpose_a_value = GetScalarValueFromInputsWithCheck<bool>(input_value_, name_, TRANSPOSE_A);
+  if (!transpose_a_value.has_value()) {
     return FAILED;
   }
-
-  auto transpose_a_iter = attrs_.find(TRANSPOSE_A);
-  if (transpose_a_iter != attrs_.end()) {
-    MS_EXCEPTION_IF_NULL(transpose_a_iter->second);
-    if (transpose_a_iter->second->isa<BoolImm>()) {
-      transpose_a_ = transpose_a_iter->second->cast<BoolImmPtr>()->value();
-    } else {
-      MS_LOG(ERROR) << name_ << ": The value of transpose_a is not bool.";
-      return FAILED;
-    }
+  transpose_a_ = transpose_a_value.value();
+  auto transpose_b_value = GetScalarValueFromInputsWithCheck<bool>(input_value_, name_, TRANSPOSE_B);
+  if (!transpose_b_value.has_value()) {
+    return FAILED;
   }
-
-  auto transpose_b_iter = attrs_.find(TRANSPOSE_B);
-  if (transpose_b_iter != attrs_.end()) {
-    MS_EXCEPTION_IF_NULL(transpose_b_iter->second);
-    if (transpose_b_iter->second->isa<BoolImm>()) {
-      transpose_b_ = transpose_b_iter->second->cast<BoolImmPtr>()->value();
-    } else {
-      MS_LOG(ERROR) << name_ << ": The value of transpose_b is not bool.";
-      return FAILED;
-    }
-  }
+  transpose_b_ = transpose_b_value.value();
 
   auto field_size_iter = attrs_.find(FIELD_SIZE);
   if (field_size_iter != attrs_.end()) {
@@ -436,40 +420,33 @@ Status MatMul::CheckInputLayout() {
                   << " dose not equal to device_matrix of input1 " << in_layout1.device_arrangement_origin().array();
     return FAILED;
   }
-
+  std::vector<int64_t> map_verify;
   size_t axis0 = in_layout0.tensor_shape_before().array().size() - 1;
   if (transpose_a_) {
     axis0--;
   }
-  size_t axis1 = in_layout0.tensor_shape_before().array().size() - 2;
+  auto m_v =
+    in_layout0.tensor_map_before()[in_layout0.tensor_shape_before().array().size() * kSizeTwo - kIndex3 - axis0];
+  (void)std::copy(m_v.begin(), m_v.end(), std::back_inserter(map_verify));
+  size_t axis1 = in_layout1.tensor_shape_before().array().size() - 2;
   if (transpose_b_) {
     axis1++;
   }
+  auto n_v =
+    in_layout1.tensor_map_before()[in_layout1.tensor_shape_before().array().size() * kSizeTwo - kIndex3 - axis1];
+  (void)std::copy(n_v.begin(), n_v.end(), std::back_inserter(map_verify));
+
   if (in_layout0.tensor_map_before()[axis0] != in_layout1.tensor_map_before()[axis1]) {
     MS_LOG(ERROR) << "The shard size of reduce_dim is not equal for input0 and input1";
     return FAILED;
   }
-  std::vector<int64_t> map_verify;
-  for (size_t i = 0; i < in_layout0.tensor_map_before().size(); ++i) {
-    if (i == axis0) {
-      continue;
-    }
-    auto m_v = in_layout0.tensor_map_before()[i];
-    (void)std::copy(m_v.begin(), m_v.end(), std::back_inserter(map_verify));
-  }
-  for (size_t j = 0; j < in_layout1.tensor_map_before().size(); ++j) {
-    if (j == axis1) {
-      continue;
-    }
-    auto m_v = in_layout1.tensor_map_before()[j];
-    (void)std::copy(m_v.begin(), m_v.end(), std::back_inserter(map_verify));
-  }
+
   std::sort(map_verify.begin(), map_verify.end());
   for (size_t i = 0; i + 1 < map_verify.size(); ++i) {
-    if (map_verify[i] == map_verify[i + 1]) {
+    if (map_verify[i] == map_verify[i + 1] && map_verify[i] > 0) {
       MS_LOG(ERROR) << "The device_matrix " << in_layout0.device_arrangement_origin().array() << " axis "
                     << in_layout0.device_arrangement_origin().array().size() - 1 - map_verify[i]
-                    << "has been shard for more than once and not sharding the reduce_dim for matmul.";
+                    << " has been shard for more than once and not sharding the reduce_dim for matmul.";
       return FAILED;
     }
   }
@@ -973,10 +950,9 @@ ReplaceGraphPtr MatMul::replace_graph(const CNodePtr &cnode) {
   }
 
   // matmul
-  Attr transpose_a_attr = std::make_pair(TRANSPOSE_A, MakeValue(transpose_a_));
-  Attr transpose_b_attr = std::make_pair(TRANSPOSE_B, MakeValue(transpose_b_));
-  OperatorAttrs matmul_attrs = {transpose_a_attr, transpose_b_attr};
-  auto matmul = gen_g.PushBack({gen_g.NewOpInst(MATMUL, matmul_attrs), matmul_left_input, matmul_right_input});
+  auto trans_a = CreateBoolImm(transpose_a_);
+  auto trans_b = CreateBoolImm(transpose_b_);
+  auto matmul = gen_g.PushBack({gen_g.NewOpInst(MATMUL), matmul_left_input, matmul_right_input, trans_a, trans_b});
 
   std::pair<AnfNodePtr, int64_t> left_input_node, right_input_node;
   if (x_flag) {

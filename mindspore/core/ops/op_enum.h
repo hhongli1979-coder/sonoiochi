@@ -34,7 +34,7 @@ MIND_API int64_t StringToEnumImpl(const std::string &op_name, const std::string 
 // represented by `int`. The `enum` is more convenient than `enum class` compare with int.
 enum Direction : int64_t { UNIDIRECTIONAL = 0 };
 
-enum CellType : int64_t { LSTM = 0 };
+enum CellType : int64_t { CELL_TYPE_LSTM = 0 };
 
 enum Group : int64_t { SYNC_BN_GROUP0 = 0 };
 
@@ -45,6 +45,8 @@ enum NormMode : int64_t { BACKWARD = 0, FORWARD = 1, ORTHO = 2 };
 enum GridSamplerPaddingMode : int64_t { ZEROS = 0, BORDER = 1, REFLECTION = 2 };
 
 enum KVCacheAlignMode : int64_t { RIGHT = 0, LEFT = 1 };
+
+enum FASInputLayoutMode : int64_t { BSH = 0, BNSD = 1, SBH = 2, BSND = 3, TND = 4 };
 }  // namespace ops
 }  // namespace mindspore
 #endif  //  MINDSPORE_CORE_OPS_ENUM_H_
