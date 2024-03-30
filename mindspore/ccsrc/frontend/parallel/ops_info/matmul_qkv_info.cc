@@ -49,7 +49,7 @@ Status MatmulQkvInfo::CheckStrategy(const StrategyPtr &strategy) {
 
 Status MatmulQkvInfo::InferDevMatrixShape() {
   auto input_strategies = strategy()->GetInputDim();
-  auto x = input_strategies.at(0);  // (batch , seq_len (inc is 1), q_hidden_size)
+  auto x = input_strategies.at(0);  // (batch * seq_len, q_hidden_size)
   auto q = input_strategies.at(1);
   // dp   mp
   // 1    0
