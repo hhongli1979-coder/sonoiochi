@@ -231,3 +231,21 @@ def test_checkpointconfig_append_info_and_load_checkpoint():
                                                'param_3': 'param_string'}])
     ckpt_cb = ModelCheckpoint(prefix='ckptconfig_append_info', directory='./', config=config_ck)
     model.train(epoch=1, train_dataset=ds_train, callbacks=[LossMonitor(), ckpt_cb])
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.platform_arm_cpu
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_checkpointconfig_with_choice_func():
+    """
+    Feature: Save checkpoint for CheckpointConfig's with self-defined choice_func.
+    Description: Test modify the checkpoint with self-defined choice_func and save checkpoint.
+    Expectation: Checkpoint will be modified by tge choice_func.
+    """
+    config_ck = CheckpointConfig(save_checkpoint_steps=1, keep_checkpoint_max=1, choice_func=_choice_func)
+    assert config_ck.producer_name == "pandu11111"
+    assert config_ck.producer_version == "1.0"
+    assert config_ck.user_info["version"] == "1.0"
