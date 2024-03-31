@@ -25,6 +25,7 @@
 #include "include/common/utils/python_adapter.h"
 #include "mindspore/ccsrc/include/backend/distributed/embedding_cache/embedding_cache_utils.h"
 #include "pybind_api/ir/tensor_index_py.h"
+#include "pybind_api/hal/stream_py.h"
 #include "include/common/profiler.h"
 
 namespace mindspore {
@@ -545,6 +546,14 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
   return py::array(py::dtype(info), info.shape, info.strides, info.ptr, owner);
 }
 
+void TensorPy::RecordStream(const TensorPtr &tensor, const hal::StreamPyPtr &stream) {
+
+
+  MS_LOG(DEBUG) << "tensor:" << tensor->id() << ", tensor info:" << tensor->ToString()
+                << ", stream info:" << stream->ToStringRepr();
+  hal::RecordStream(tensor, stream);
+}
+
 void TensorPy::Offload(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
   if (tensor.NeedWait()) {
@@ -826,6 +835,7 @@ void RegMetaTensor(const py::module *m) {
                                  >>> data = mindspore.Tensor(np.ones((2000000000, 256)))
                                  >>> data.asnumpy_of_slice_persistent_data(0, 1)
                              )mydelimiter")
+    .def("record_stream", TensorPy::RecordStream)
     .def("is_init", &Tensor::is_init, R"mydelimiter(
                              Get tensor init_flag.
 

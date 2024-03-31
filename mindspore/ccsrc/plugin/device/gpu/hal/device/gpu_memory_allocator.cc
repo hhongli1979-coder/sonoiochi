@@ -16,7 +16,9 @@
 
 #include <algorithm>
 #include "plugin/device/gpu/hal/device/gpu_memory_allocator.h"
+#include "plugin/device/gpu/hal/device/gpu_event.h"
 #include "plugin/device/gpu/hal/device/cuda_driver.h"
+#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
@@ -105,6 +107,13 @@ size_t GPUMemoryAllocator::AlignMemorySize(size_t size) const {
     return MEM_ALIGN_SIZE;
   }
   return ((size + MEM_ALIGN_SIZE - 1) / MEM_ALIGN_SIZE) * MEM_ALIGN_SIZE;
+}
+
+DeviceEventPtr GPUMemoryAllocator::CreateEvent(uint32_t stream_id) {
+  auto event = std::make_shared<GpuEvent>(cudaEventDefault);
+  event->set_record_stream(GPUDeviceManager::GetInstance().GetStream(stream_id));
+  event->RecordEvent();
+  return event;
 }
 }  // namespace gpu
 }  // namespace device

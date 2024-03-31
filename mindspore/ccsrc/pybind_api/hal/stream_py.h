@@ -18,6 +18,7 @@
 #define MINDSPORE_CCSRC_PYBIND_API_HAL_STREAM_PY_H
 #include <string>
 #include <memory>
+#include "ir/tensor.h"
 #include "runtime/hardware/device_context.h"
 
 namespace mindspore {
@@ -75,6 +76,8 @@ void Synchronize();
 StreamPyPtr CurrentStream();
 
 StreamPyPtr DefaultStream();
+
+void RecordStream(const tensor::TensorPtr &tensor, const hal::StreamPyPtr &stream);
 }  // namespace hal
 }  // namespace mindspore
 

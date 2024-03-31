@@ -19,6 +19,7 @@
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
 #include "transform/symbol/acl_rt_symbol.h"
@@ -202,6 +203,13 @@ void AscendMemoryPool::ResetIdleMemBuf() const {
 size_t AscendMemoryPool::free_mem_size() { return AscendMemAdapter::GetInstance().FreeDevMemSize(); }
 
 uint64_t AscendMemoryPool::total_mem_size() const { return AscendMemAdapter::GetInstance().MaxHbmSizeForMs(); }
+
+DeviceEventPtr AscendMemoryPool::CreateEvent(uint32_t stream_id) {
+  auto event = std::make_shared<AscendEvent>(ACL_EVENT_DEFAULT);
+  event->set_record_stream(AscendStreamMng::GetInstance().GetStream(stream_id));
+  event->RecordEvent();
+  return event;
+}
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

@@ -26,8 +26,10 @@
 #include <thread>
 #include <mutex>
 #include <string>
+#include <deque>
 #include <tuple>
 #include "utils/ms_utils.h"
+#include "ir/device_event.h"
 #include "include/backend/visible.h"
 #include "include/common/utils/stream_util.h"
 #ifdef __APPLE__
@@ -86,6 +88,8 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // The main program entry of part memorys free and part memorys keep.
   void FreePartTensorMems(const std::vector<DeviceMemPtr> &free_addrs, const std::vector<DeviceMemPtr> &keep_addrs,
                           const std::vector<size_t> &keep_addr_sizes);
+
+  void RecordStream(const DeviceMemPtr &device_addr, uint32_t stream_id);
 
   // Release the real device memory.
   void ReleaseDeviceRes();
@@ -167,7 +171,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // Free memory inner with no lock, the caller need lock.
   void FreeTensorMemInner(const DeviceMemPtr &device_addr);
   // Combine the memory buf when memory free, to avoid the memory fragmentation.
-  void CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
+  bool CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
                      DynamicMemBufStatus target_status);
   // Fetch the mem info by the strict addr.
   std::tuple<DynamicMemBlockPtr, DeviceAddrMapMemBuf::iterator, MemStatusManagerPtr> FindByStrictAddr(
@@ -181,6 +185,13 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   std::tuple<DynamicMemBlockPtr, DynamicMemBufPtr, MemStatusManagerPtr> FindByKeepAddr(
     const DeviceMemPtr &device_addr) const;
   DynamicMemBufPtr FindMemBufByKeepAddr(const DeviceMemPtr &device_addr, const DynamicMemBlockPtr &mem_block) const;
+
+  virtual DeviceEventPtr CreateEvent(uint32_t stream_id) {return nullptr;}
+  bool CanMemBufBeConbined(const DynamicMemBufPtr &mem_buf);
+
+  void EventOfStreamEnqueue(const DynamicMemBufPtr &mem_buf);
+
+  void ProcessEvent();
 
 #ifdef __APPLE__
   // There are some problems with using mutex on Mac, use spinlocks instead.
@@ -196,6 +207,9 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t config_unit_size_{kDynamicMemAllocUnitSize};
   // Flag for eager free routine. This flag set to false when initializing, and set to true when triggering oom.
   bool is_trigger_eager_free_{false};
+
+  // Cache recorded event and mem buffer.
+  std::deque<std::pair<DeviceEventPtr, DynamicMemBufPtr>> event_with_mem_buf_queue_;
 };
 
 // Recording information for debugging the memory allocator.
@@ -243,6 +257,8 @@ struct DynamicMemBuf {
   // Debug info.
   std::string allocator_name_;
   AllocatorType allocator_type_{AllocatorType::kOther};
+  std::set<uint32_t> stream_uses_;
+  int32_t event_cnt_{0};
 };
 
 class DynamicMemBlock {

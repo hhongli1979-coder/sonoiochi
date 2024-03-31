@@ -45,6 +45,7 @@ class GPUMemoryAllocator : public DynamicMemPoolBestFit {
   GPUMemoryAllocator() = default;
   GPUMemoryAllocator(const GPUMemoryAllocator &) = delete;
   GPUMemoryAllocator &operator=(const GPUMemoryAllocator &) = delete;
+  DeviceEventPtr CreateEvent(uint32_t stream_id) override;
 
   // Used to track address of data buffer queue.
   DeviceMemPtr buffer_q_addr_{nullptr};

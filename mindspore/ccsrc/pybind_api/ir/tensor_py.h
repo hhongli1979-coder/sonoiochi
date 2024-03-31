@@ -24,6 +24,7 @@
 #include "pybind11/numpy.h"
 
 #include "ir/tensor.h"
+#include "pybind_api/hal/stream_py.h"
 
 namespace py = pybind11;
 
@@ -136,6 +137,8 @@ class TensorPy {
   static void FlushFromCache(const Tensor &tensor);
 
   static void Offload(const Tensor &tensor);
+
+  static void RecordStream(const TensorPtr &tensor, const hal::StreamPyPtr &stream);
 };
 
 // CSRTensor python wrapper and adapter class.

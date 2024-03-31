@@ -76,6 +76,8 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
   // Asynchronously copy device memory to host side.
   bool AsyncDeviceToHost(const ShapeVector &, size_t size, TypeId, void *host_ptr, size_t stream_id) const override;
   void ClearUserData() override;
+  
+  void RecordStream(uint32_t stream_id) override;
 
  protected:
   bool CopyDeviceToHost(void *dst, const void *src, size_t size, bool async, size_t stream_id) const override;

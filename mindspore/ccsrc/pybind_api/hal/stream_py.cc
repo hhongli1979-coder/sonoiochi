@@ -19,6 +19,10 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "utils/ms_context.h"
 #include "include/common/pybind_api/api_register.h"
+#include "pipeline/pynative/pynative_utils.h"
+#include "pipeline/pynative/forward/forward_task.h"
+#include "runtime/pynative/op_executor.h"
+#include "runtime/pipeline/task/device_task.h"
 
 namespace mindspore {
 namespace hal {
@@ -113,6 +117,38 @@ StreamPyPtr DefaultStream() {
   auto device_ctx = GetDeviceCtx();
   const auto &default_stream_id = device_ctx->device_res_manager_->DefaultStream();
   return std::make_shared<StreamPy>(device_ctx, default_stream_id);
+}
+
+void RecordStream(const tensor::TensorPtr &tensor, const hal::StreamPyPtr &stream) {
+  // Record event async.
+  pynative::DispatchOp(std::make_shared<pynative::PassthroughFrontendTask>([tensor, stream]() {
+    auto device_sync = tensor->device_address();
+    if (device_sync == nullptr) {
+      MS_LOG(WARNING) << "device_address of tensor:" << tensor->id()
+                      << "is not created yet, tensor info:" << tensor->ToString();
+      return;
+    }
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(device_sync);
+    MS_EXCEPTION_IF_NULL(device_address);
+    MS_EXCEPTION_IF_NULL(stream);
+
+    if (stream->device_name() != device_address->device_name()) {
+      MS_LOG(WARNING) << "device of device_address is:" << device_address->device_name()
+                      << ", device of stream is:" << stream->device_name();
+      return;
+    }
+
+    auto record_stream_fn = [device_address, stream_id = stream->stream_id()]() {
+      MS_LOG(DEBUG) << "record_stream_fn device_address:" << device_address << ", stream_id:" << stream_id;
+      device_address->RecordStream(static_cast<uint32_t>(stream_id));
+    };
+    if (!runtime::OpExecutor::NeedSync()) {
+      runtime::OpExecutor::GetInstance().PushSimpleOpRunTask(
+        std::make_shared<runtime::PassthroughDeviceTask>(record_stream_fn));
+    } else {
+      record_stream_fn();
+    }
+  }));
 }
 
 void RegStream(py::module *m) {

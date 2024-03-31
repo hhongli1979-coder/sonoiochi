@@ -244,6 +244,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   void set_stream_id(uint32_t stream_id) { kernel_tensor_->set_stream_id(stream_id); }
   const uint32_t stream_id() const { return kernel_tensor_->stream_id(); }
 
+  virtual void RecordStream(uint32_t stream_id) { return; }
+
   void AddHeldByNode(const std::weak_ptr<ValueNode> &value_node) { (void)held_by_nodes_.emplace_back(value_node); }
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes() const { return held_by_nodes_; }
   void ClearHeldByNodes() { held_by_nodes_.clear(); }

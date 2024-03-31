@@ -107,7 +107,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithCopySrc(void *dst, const voi
   };
   auto device_context = GetDeviceContext();
   MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, 0);
+  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }
@@ -153,7 +153,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
   };
   auto device_context = GetDeviceContext();
   MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, 0);
+  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }
@@ -308,6 +308,26 @@ bool AscendDeviceAddress::DeviceToFileDirectly(void *ptr, size_t size, const std
 bool AscendDeviceAddress::FileToDeviceDirectly(void *ptr, size_t size, const std::string &file_name,
                                                size_t stream_id) const {
   return CopyBetweenFileDeviceDirectly(ptr, file_name, size, stream_id, true);
+}
+
+void AscendDeviceAddress::RecordStream(uint32_t stream_id) {
+  if (this->stream_id() == stream_id) {
+    MS_LOG(DEBUG) << "Stream_id is same with cur stream id:" << stream_id;
+    return;
+  }
+
+  if (GetDevicePtr() == nullptr && communication_ptr_ == nullptr) {
+    MS_LOG(WARNING) << "Device ptr is nullptr, please RecordStream later.";
+    return;
+  }
+
+  if (!from_mem_pool()) {
+    MS_LOG(DEBUG) << "Device ptr is not from mem pool, no need to RecordStream.";
+    return;
+  }
+
+  auto device_ptr = (communication_ptr_ != nullptr ? communication_ptr_ : GetDevicePtr());
+  AscendMemoryPool::GetInstance().RecordStream(device_ptr, stream_id);
 }
 
 bool AscendDeviceAddress::CopyBetweenFileDeviceDirectly(void *ptr, const std::string &file_name, size_t size,
@@ -468,15 +488,12 @@ ShapeVector AscendDeviceAddress::GetDeviceShape(ShapeVector *host_shape) const {
 std::shared_ptr<LaunchTransData> AscendDeviceAddress::CreateLaunchTransData(const ShapeVector &host_shape,
                                                                             const std::string &ori_format,
                                                                             const std::string &dst_format) const {
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  auto stream = runtime_instance->compute_stream();
   int64_t groups = 1;
   if (format() == kOpFormat_FRAC_Z) {
     groups = GetGroupsWithCache();
   }
-  auto launch_trans_data =
-    std::make_shared<LaunchTransData>(stream, type_id(), GetSize(), ori_format, dst_format, host_shape, groups);
+  auto launch_trans_data = std::make_shared<LaunchTransData>(this->stream_id(), type_id(), GetSize(), ori_format,
+                                                             dst_format, host_shape, groups);
   MS_EXCEPTION_IF_NULL(launch_trans_data);
   return launch_trans_data;
 }

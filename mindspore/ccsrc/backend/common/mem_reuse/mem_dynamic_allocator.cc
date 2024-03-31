@@ -66,6 +66,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
 #else
   std::lock_guard<std::mutex> locker(mutex_);
 #endif
+  ProcessEvent();
   // Find the memory buf by tensor size, if not find, then add new memory block and memory buf.
   DeviceMemPtr device_addr = FindAvailableMemBuf(align_size, from_persistent_mem, stream_id);
   static bool init_recycle_memory = false;
@@ -408,6 +409,83 @@ size_t DynamicMemPoolBestFit::CalMemBlockAllocSize(size_t size, bool from_persis
   return alloc_mem_size;
 }
 
+void DynamicMemPoolBestFit::RecordStream(const DeviceMemPtr &device_addr, uint32_t stream_id) {
+  MS_EXCEPTION_IF_NULL(device_addr);
+#ifdef __APPLE__
+  std::lock_guard<SpinLock> spin_lock(spin_lock_);
+#else
+  std::lock_guard<std::mutex> locker(mutex_);
+#endif
+
+  auto mem_block = FindMemBlock(device_addr, common_mem_);
+  if (mem_block == nullptr) {
+    mem_block = FindMemBlock(device_addr, persistent_mem_);
+  }
+  if (mem_block == nullptr) {
+    // Maybe destroy the memory pool first, then destroy the address, so this is normal case.
+    MS_LOG(DEBUG) << "Can't find the mem_block of the device address[" << device_addr << "].";
+    return;
+  }
+
+  const auto &iter = mem_block->block_all_mem_buf_map_.find(device_addr);
+  if (iter == mem_block->block_all_mem_buf_map_.end()) {
+    MS_LOG(DEBUG) << "Can't find the mem_block of the device address[" << device_addr << "].";
+    return;
+  }
+  auto mem_buf = iter->second;
+  MS_EXCEPTION_IF_NULL(mem_buf);
+  if (common::IsNeedProfileMemory()) {
+    MS_LOG(WARNING) << "RecordStream the device address[" << device_addr << "], stream id[" << stream_id << "]";
+  }
+
+  if (mem_buf->status_ != DynamicMemBufStatus::kMemBufUsed) {
+    MS_LOG(DEBUG) << "Mem buf is not in used, device address:" << device_addr << ", status:" << mem_buf->status_;
+    return;
+  }
+
+  MS_LOG(DEBUG) << "device address[" << device_addr << "],  stream id[" << stream_id << "]";
+  (void)mem_buf->stream_uses_.insert(stream_id);
+}
+
+bool DynamicMemPoolBestFit::CanMemBufBeConbined(const DynamicMemBufPtr &mem_buf) {
+  return (mem_buf->status_ != DynamicMemBufStatus::kMemBufUsed || mem_buf->stream_uses_.empty());
+}
+
+void DynamicMemPoolBestFit::EventOfStreamEnqueue(const DynamicMemBufPtr &mem_buf) {
+  auto stream_uses = std::move(mem_buf->stream_uses_);
+  for (auto stream_id : stream_uses) {
+    auto device_event = CreateEvent(stream_id);
+    mem_buf->event_cnt_++;
+    (void)event_with_mem_buf_queue_.emplace_back(device_event, mem_buf);
+    MS_LOG(DEBUG) << "device address:" << mem_buf->device_addr_ << " is used in stream, stream id:" << stream_id
+                  << ", event_cnt:" << mem_buf->event_cnt_;
+  }
+}
+
+void DynamicMemPoolBestFit::ProcessEvent() {
+  while (!event_with_mem_buf_queue_.empty()) {
+    const auto &info = event_with_mem_buf_queue_.front();
+    auto event = info.first;
+    MS_EXCEPTION_IF_NULL(event);
+    auto mem_buf = info.second;
+    MS_EXCEPTION_IF_NULL(mem_buf);
+
+    if (!event->QueryEvent()) {
+      // Events are first in first out. The first one is not completed, the rest will be not completed.
+      break;
+    }
+
+    mem_buf->event_cnt_--;
+    MS_LOG(DEBUG) << "device address:" << mem_buf->device_addr_ << ", event_cnt:" << mem_buf->event_cnt_;
+    if (mem_buf->event_cnt_ == 0) {
+      // event_cnt_ is 0, mem_buf can be free
+      MS_LOG(DEBUG) << "device address:" << mem_buf->device_addr_ << ", all event is completed.";
+      FreeTensorMemInner(mem_buf->device_addr_);
+    }
+    event_with_mem_buf_queue_.pop_front();
+  }
+}
+
 const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
   auto eager_free_mem_func = [&](MemStatusManagerPtr &mem_mng) {
     size_t free_size = 0;
@@ -488,29 +566,36 @@ void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr) {
 }
 
 void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) {
-  CombineMemBuf(device_addr, DynamicMemBufStatus::kMemBufUsed, DynamicMemBufStatus::kMemBufIdle);
+  if (CombineMemBuf(device_addr, DynamicMemBufStatus::kMemBufUsed, DynamicMemBufStatus::kMemBufIdle)) {
+    MS_LOG(DEBUG) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
+                  << ", address:" << device_addr << ", total allocated mem:" << TotalMemStatistics()
+                  << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
+                  << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
+  }
 
   if (IsMemoryPoolRecycle()) {
     (void)mem_bufs_.erase(device_addr);
   }
-  MS_LOG(DEBUG) << "Free memory details, name:" << DynamicMemAllocatorDebugInfo::GetDebugInfo().name_
-                << ", address:" << device_addr << ", total allocated mem:" << TotalMemStatistics()
-                << "B, peak used mem:" << UsedMemPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
-                << "B, total idle mem:" << (TotalMemStatistics() - TotalUsedMemStatistics()) << "B.";
 }
 
-void DynamicMemPoolBestFit::CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
+bool DynamicMemPoolBestFit::CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
                                           DynamicMemBufStatus target_status) {
   MS_EXCEPTION_IF_NULL(device_addr);
   auto [mem_block, iter, mem_mng] = FindByStrictAddr(device_addr);
   if (mem_block == nullptr) {
     // Maybe destroy the memory pool first, then destroy the address, so this is normal case.
     MS_LOG(DEBUG) << "Can't find the mem_block of the device address[" << device_addr << "].";
-    return;
+    return false;
   }
   MS_EXCEPTION_IF_NULL(mem_mng);
   auto &mem_buf = iter->second;
   MS_EXCEPTION_IF_NULL(mem_buf);
+
+  if (!CanMemBufBeConbined(mem_buf)) {
+    // Mem buf is in used, and stream used is not empty. Need to record stream to ensure mem life cycle.
+    EventOfStreamEnqueue(mem_buf);
+    return false;
+  }
 
   if (common::IsNeedProfileMemory()) {
     MS_LOG(WARNING) << "Need Profile Memory, Memory pool free, total mem: " << TotalMemStatistics()
@@ -591,6 +676,7 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DeviceMemPtr &device_addr, Dynam
   } else {
     put_back_mem_buf_func(mem_buf);
   }
+  return true;
 }
 
 std::tuple<DynamicMemBlockPtr, DeviceAddrMapMemBuf::iterator, MemStatusManagerPtr>
@@ -754,6 +840,7 @@ void DynamicMemPoolBestFit::ReleaseDeviceRes() {
   std::lock_guard<std::mutex> locker(mutex_);
 #endif
   DumpDynamicMemPoolStateInfo();
+  event_with_mem_buf_queue_.clear();
 
   auto fn = [this](const MemStatusManagerPtr &mem_mng) {
     MS_EXCEPTION_IF_NULL(mem_mng);
