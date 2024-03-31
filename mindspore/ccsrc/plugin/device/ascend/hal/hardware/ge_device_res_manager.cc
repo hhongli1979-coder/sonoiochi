@@ -194,6 +194,10 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(const KernelTensorPtr &
   }
 }
 
+DeviceStoragePtr GeDeviceResManager::CreateDeviceStorage(size_t size) const {
+  return std::make_shared<AscendDeviceStorage>(size, device_context_);
+}
+
 void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
                                              transform::SessionOptions *options) {
   MS_EXCEPTION_IF_NULL(options);

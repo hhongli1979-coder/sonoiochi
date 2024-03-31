@@ -162,6 +162,21 @@ class AscendDeviceAddress : public LoadableDeviceAddress {
   uint8_t *communication_ptr_{nullptr};
 };
 using AscendDeviceAddressPtr = std::shared_ptr<AscendDeviceAddress>;
+
+class AscendDeviceStorage : public DeviceStorage {
+ public:
+  AscendDeviceStorage(size_t size, const DeviceContext *device_context)
+      : DeviceStorage(size), device_context_(device_context) {}
+  ~AscendDeviceStorage();
+
+  void AllocateMemory() override;
+
+  void SyncHostToDevice(size_t size, const void *host_ptr) override;
+  void SyncDeviceToHost(size_t size, void *host_ptr) override;
+
+ private:
+  const DeviceContext *device_context_{nullptr};
+};
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

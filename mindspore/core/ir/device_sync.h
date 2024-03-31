@@ -68,5 +68,23 @@ class DeviceSync {
   virtual void set_user_data(const UserDataPtr &user_data) { MS_LOG(EXCEPTION) << "Not implement exception"; }
 };
 using DeviceSyncPtr = std::shared_ptr<DeviceSync>;
+
+class DeviceStorage {
+ public:
+  explicit DeviceStorage(size_t size) : size_(size) {}
+  virtual ~DeviceStorage() = default;
+
+  virtual void AllocateMemory() = 0;
+
+  void *ptr() const { return ptr_; }
+  size_t size() const { return size_; }
+  virtual void SyncHostToDevice(size_t size, const void *host_ptr) {}
+  virtual void SyncDeviceToHost(size_t size, void *host_ptr) {}
+
+ protected:
+  void *ptr_{nullptr};
+  size_t size_{0};
+};
+using DeviceStoragePtr = std::shared_ptr<DeviceStorage>;
 }  // namespace mindspore
 #endif  // MINDSPORE_CORE_IR_DEVICE_SYNC_H_
