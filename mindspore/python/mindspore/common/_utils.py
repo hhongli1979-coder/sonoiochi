@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -120,3 +120,13 @@ def _jit_fallback_has_next_func(xs):
 def _jit_fallback_len_func(obj):
     """Calculate length for obj"""
     return len(obj)
+
+
+def _jit_fallback_tuple_func(obj):
+    """Convert obj to tuple"""
+    return tuple(obj)
+
+
+def _jit_fallback_list_func(obj):
+    """Convert obj to list"""
+    return list(obj)
