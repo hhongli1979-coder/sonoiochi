@@ -955,7 +955,6 @@ ActorSetPtr GraphScheduler::Build(const GraphCompilerInfo &graph_compiler_info) 
   MS_EXCEPTION_IF_NULL(rpc_node_scheduler_);
   actor_set->rpc_actors_ = rpc_node_scheduler_->Build(actor_set.get());
 #endif
-  actor_set->InitCallbackCounter();
   return actor_set;
 }
 
@@ -1298,6 +1297,8 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
       strategy = (is_single_op_graph ? strategy : GraphExecutionStrategy::kPipeline);
     }
 
+    // Stream recv node need task id on stream from send node. Here pass stream send actor to stream recv actor.
+    std::map<uint32_t, std::pair<KernelActorPtr, KernelActorPtr>> send_recv_node;
     for (auto &kernel : execution_order) {
       MS_EXCEPTION_IF_NULL(kernel);
       if (IsKernelActor(kernel, graph_compiler_info.strategy_) && (!IsSkippedKernelActor(kernel))) {
@@ -1323,9 +1324,35 @@ std::vector<KernelActorPtr> GraphScheduler::BuildKernelActor(const GraphCompiler
         kernel_actor->inputs_continuous_memory_ =
           common::AnfAlgo::IsCommunicationOp(kernel) && (common::AnfAlgo::GetInputTensorNum(kernel) > 1);
 
+        if (IsPrimitiveCNode(kernel, prim::kPrimStreamSend)) {
+          auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel);
+          auto event_pair_id = GetValue<uint32_t>(primitive->GetAttr(kAttrRecrodEventStreamPair));
+          auto &send_recv_actor = send_recv_node[event_pair_id];
+          if (send_recv_actor.first != nullptr) {
+            MS_LOG(WARNING) << "Stream send recv pair id : " << event_pair_id
+                            << " send actor is already set, send : " << send_recv_actor.first.get() << ".";
+          }
+          send_recv_actor.first = kernel_actor;
+        } else if (IsPrimitiveCNode(kernel, prim::kPrimStreamRecv)) {
+          auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel);
+          auto event_pair_id = GetValue<uint32_t>(primitive->GetAttr(kAttrRecrodEventStreamPair));
+          auto &send_recv_actor = send_recv_node[event_pair_id];
+          if (send_recv_actor.second != nullptr) {
+            MS_LOG(WARNING) << "Stream send recv pair id : " << event_pair_id
+                            << " recv actor is already set, recv : " << send_recv_actor.second.get() << ".";
+          }
+          send_recv_actor.second = kernel_actor;
+        }
+
         InsertActor(kernel_actor.get());
         (void)kernel_actors.emplace_back(kernel_actor);
       }
+    }
+    for (auto &[event_pair_id, send_recv_actor] : send_recv_node) {
+      auto [send_actor, recv_actor] = send_recv_actor;
+      MS_LOG(DEBUG) << "Stream send/recv pair : " << event_pair_id << ", send_actor : " << send_actor
+                    << ", recv_actor : " << recv_actor << ".";
+      recv_actor->set_stream_send_actor(send_actor.get());
     }
   }
   return kernel_actors;
