@@ -34,7 +34,7 @@ def linear_sum_assignment(cost_matrix, maximize, dimension_limit=Tensor(sys.maxs
         maximize (bool): Calculate a maximum weight matching if true, otherwise calculate a minimum weight matching.
         dimension_limit (Tensor, optional): A scalar used to limit the actual size of the 2nd dimension of
             ``cost_matrix``. Default is ``Tensor(sys.maxsize)``, which means no limitation. The type is 0-D int64
-            Tensor.
+            tensor.
 
     Returns:
         A tuple of tensors containing 'row_idx' and 'col_idx'.
