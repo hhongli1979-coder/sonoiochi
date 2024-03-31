@@ -297,7 +297,7 @@ constexpr const char kNameGreater[] = "Greater";
 constexpr const char kNameUnpack[] = "Unpack";
 constexpr const char kNameMerge[] = "Merge";
 constexpr const char kNameGeSwitch[] = "GeSwitch";
-
+constexpr const char kNameIndexPut[] = "IndexPut";
 constexpr const char kNameHuberLoss[] = "HuberLoss";
 constexpr const char kNameCumSum[] = "CumSum";
 constexpr const char kNameCumsumD[] = "CumsumD";

@@ -310,6 +310,13 @@ ATTR_MAP(SwinAttentionScore) = {{"keep_prob", ATTR_DESC(keep_prob, AnyTraits<flo
 OUTPUT_MAP(SwinAttentionScore) = {{0, OUTPUT_DESC(attention_score)}, {1, OUTPUT_DESC(softmax)}};
 REG_ADPT_DESC(SwinAttentionScore, kNameSwinAttentionScore, ADPT_DESC(SwinAttentionScore));
 
+// IndexPut
+INPUT_MAP(IndexPut) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
+INPUT_ATTR_MAP(IndexPut) = {{3, ATTR_DESC(indices, AnyTraits<std::vector<int64_t>>())}};
+ATTR_MAP(IndexPut) = {{"accumulate", ATTR_DESC(accumulate, AnyTraits<int64_t>())}};
+OUTPUT_MAP(IndexPut) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IndexPut, kNameIndexPut, ADPT_DESC(IndexPut));
+
 // SparseTensorDenseMatMul
 INPUT_MAP(SparseTensorDenseMatMul) = {
   {1, INPUT_DESC(x1_indices)}, {2, INPUT_DESC(x1_values)}, {3, INPUT_DESC(x1_shape)}, {4, INPUT_DESC(x2)}};
