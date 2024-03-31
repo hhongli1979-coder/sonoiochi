@@ -12,6 +12,7 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ============================================================================
+import os
 import pytest
 import numpy as np
 from mindspore.nn import Cell
@@ -288,3 +289,19 @@ def test_lazy_inline_default_value():
     x = Tensor(10)
     net = Net1()
     net(x)
+
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_single
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE])
+def test_lazy_inline_parameter_color(mode):
+    """
+    Feature: lazy inline
+    Description: test lazy inline parameter color
+    Expectation: success
+    """
+    cmd = "mpirun -n 8 --allow-run-as-root pytest -s -v lazy_inline.py::test_matmul_net"
+    ret = os.system(cmd)
+    assert ret == 0
