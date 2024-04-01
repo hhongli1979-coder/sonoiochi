@@ -2410,8 +2410,6 @@ static void ParallelCommunication(const FuncGraphPtr &root, const std::vector<An
       StepSplitTensor(node, manager);
     }
   }
-  // StepReplace
-  StepReplace(all_nodes);
 }
 
 static bool IsGatherInfo(const std::string &name) {
@@ -3122,6 +3120,8 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   if (StrategyCheckpoint::GetInstance().SaveCheckPointOn()) {
     CheckpointStrategy(all_nodes_after_pp, root);
   }
+  // StepReplace
+  StepReplace(all_nodes);
   return;
 }
 
