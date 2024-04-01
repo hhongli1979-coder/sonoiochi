@@ -24,7 +24,6 @@
 #include "utils/ms_context.h"
 #include "include/transform/graph_ir/types.h"
 #include "plugin/device/ascend/hal/hardware/ascend_collective_comm_lib.h"
-#include "plugin/device/ascend/hal/hardware/dummy_ascend_collective_comm_lib.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "runtime/device/kernel_runtime_manager.h"
 
@@ -73,8 +72,6 @@ class GeDeviceResManager : public DeviceResManager {
   bool LoadCollectiveCommLib() override {
     if (common::GetEnv(kSimulationLevel).empty()) {
       collective_comm_lib_ = &AscendCollectiveCommLib::GetInstance();
-    } else {
-      collective_comm_lib_ = &DummyAscendCollectiveCommLib::GetInstance();
     }
     return true;
   }
