@@ -62,9 +62,9 @@ class ListToTupleEliminator : public AnfVisitor {
   }
 
   void Visit(const CNodePtr &cnode) override {
-    real_node = cnode;
-    while (IsPrimitiveCNode(real_node, prim::kPrimDepend)) {
-      auto depend = real_node->cast<CNodePtr>();
+    CNodePtr visit_node = cnode;
+    while (IsPrimitiveCNode(visit_node, prim::kPrimDepend)) {
+      auto depend = visit_node->cast<CNodePtr>();
       real_node = depend->input(1)->cast<CNodePtr>();
     }
   }
@@ -102,9 +102,9 @@ class TupleToListEliminator : public AnfVisitor {
   }
 
   void Visit(const CNodePtr &cnode) override {
-    real_node = cnode;
-    while (IsPrimitiveCNode(real_node, prim::kPrimDepend)) {
-      auto depend = real_node->cast<CNodePtr>();
+    CNodePtr visit_node = cnode;
+    while (IsPrimitiveCNode(visit_node, prim::kPrimDepend)) {
+      auto depend = visit_node->cast<CNodePtr>();
       real_node = depend->input(1)->cast<CNodePtr>();
     }
   }
