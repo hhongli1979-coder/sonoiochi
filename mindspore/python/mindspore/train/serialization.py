@@ -202,6 +202,7 @@ def _type_convert(param, new_param, strict_load):
 def _save_weight(checkpoint_dir, model_name, iteration, params):
     """Save model weight into checkpoint."""
     logger.debug(f"Checkpoint dir is: '{checkpoint_dir}'")
+    logger.info(f"Checkpoint dir is: '{checkpoint_dir}'")
     exist_ckpt_file_list = []
     if os.path.exists(checkpoint_dir):
         for exist_ckpt_name in os.listdir(checkpoint_dir):
