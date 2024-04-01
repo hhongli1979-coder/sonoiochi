@@ -157,22 +157,29 @@ FunctionNodePtr FunctionNode::CreateFunctionNode(const py::object &tensor, const
 
 void FunctionNode::RecordPrimitive(const py::object &prim, const py::object &out, const py::list &inputs) {
   MS_LOG_DEBUG << "Record " << out.ptr() << " for auto gradient.";
-  if (!py::isinstance<py::tuple>(out)) {
-    (void)GetOrCreateFunctionNode(out, prim, out, inputs);
-  } else {
-    auto func_node = CreateFunctionNode(out, prim, out, inputs);
-    std::for_each(out.begin(), out.end(), [&out, &func_node](const auto &obj) {
-      if (!HasAttrReqGrad(obj) || HasGradFunc(obj)) {
-        return;
+  auto record_task = std::make_shared<RecordTask>(
+    [](const py::object &prim, const py::object &out, const py::list &inputs) {
+      // gil for PyObject accessing
+      py::gil_scoped_acquire gil_acquire;
+      if (!py::isinstance<py::tuple>(out)) {
+        (void)GetOrCreateFunctionNode(out, prim, out, inputs);
+      } else {
+        auto func_node = CreateFunctionNode(out, prim, out, inputs);
+        std::for_each(out.begin(), out.end(), [&out, &func_node](const auto &obj) {
+          if (!HasAttrReqGrad(obj) || HasGradFunc(obj)) {
+            return;
+          }
+          auto tensor = py::cast<py::object>(obj);
+          auto temp_node = GetOrCreateFunctionNode(tensor, py::none(), tensor, py::list());
+          temp_node->index_ = std::distance(out.begin(), std::find(out.begin(), out.end(), tensor));
+          temp_node->AddNextEdge(func_node, 0);
+          py::setattr(tensor, "grad_fn", py::cast(temp_node));
+          py::setattr(tensor, "requires_grad", py::bool_(True));
+        });
       }
-      auto tensor = py::cast<py::object>(obj);
-      auto temp_node = GetOrCreateFunctionNode(tensor, py::none(), tensor, py::list());
-      temp_node->index_ = std::distance(out.begin(), std::find(out.begin(), out.end(), tensor));
-      temp_node->AddNextEdge(func_node, 0);
-      py::setattr(tensor, "grad_fn", py::cast(temp_node));
-      py::setattr(tensor, "requires_grad", py::bool_(True));
-    });
-  }
+    },
+    prim, out, inputs);
+  GradExecutor::GetInstance()->DispatchRecordTask(record_task);
 }
 
 void FunctionNode::SetInputs(const py::list &inputs) {
@@ -276,6 +283,10 @@ void FunctionNode::SyncGradToPyObject() {
 }
 
 void FunctionNode::Apply(const py::object &grad) {
+  {
+    py::gil_scoped_release release;
+    GradExecutor::GetInstance()->GetAsyncTaskManager()->GetRecordTaskQueue()->Wait();
+  }
   UpdateDependence();
   Notify(shared_from_base<FunctionNode>(), Convert::PyObjToValue(grad));
   SyncGradToPyObject();
