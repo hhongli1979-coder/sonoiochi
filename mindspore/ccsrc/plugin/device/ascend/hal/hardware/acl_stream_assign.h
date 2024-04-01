@@ -96,6 +96,9 @@ class AclStreamAssign {
   CNodePtr CreateSendApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
 
   CNodePtr CreateRecvApplyKernel(const NotNull<KernelGraphPtr> &graph_ptr, uint32_t event_id, uint32_t stream_id) const;
+
+  void AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &kernel_graph, uint32_t record_stream_id,
+                                 uint32_t wait_stream_id, std::vector<CNodePtr> *exec_order) const;
 };
 }  // namespace ascend
 }  // namespace device
