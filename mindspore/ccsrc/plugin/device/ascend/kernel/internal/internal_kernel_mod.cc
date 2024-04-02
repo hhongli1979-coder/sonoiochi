@@ -70,7 +70,8 @@ void InternalKernelMod::SetTilingInfo(const uint64_t key) {
     cache_info = this->impl_->GetCacheInfo();
     return ret;
   };
-  tiling_info_ = TilingCacheMgr::GetInstance().GetOrCreateTilingInfo(key, tiling_func, tiling_size);
+  tiling_info_ =
+    TilingCacheMgr::GetInstance().GetOrCreateTilingInfo(key, tiling_func, tiling_size, impl_->GetCacheInfo());
   impl_->SetCacheInfo(tiling_info_.cache_info_);
   impl_->SetDeviceTilingBuf(tiling_info_.device_buf_);
 }

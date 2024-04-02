@@ -41,12 +41,15 @@ uint64_t TilingCacheMgr::GenTilingCacheKey(const std::string &name, PrimitivePtr
 
 TilingInfo TilingCacheMgr::GetOrCreateTilingInfo(
   const uint64_t key, const std::function<int(internal::HostRawBuf &, internal::CacheInfo &)> &tiling_func,
-  size_t tiling_size) {
+  size_t tiling_size, internal::CacheInfo &current_info) {
   std::lock_guard<std::mutex> lock(cache_mtx_);
   // Check in cache_buf_
   auto iter = cache_buf_.find(key);
   if (iter != cache_buf_.end() && key != 0) {
-    return iter->second;
+    if (current_info.GetKernelInfo().GetTilingId() == iter->second.cache_info_.GetKernelInfo().GetTilingId() ||
+        current_info.GetKernelInfo().GetTilingId() == 0) {
+      return iter->second;
+    }
   }
   // Need free the dev mem after launch when the cache is full.
   FreeMemoryIfFull();

@@ -80,7 +80,7 @@ class TilingCacheMgr {
   // Generate tiling cache key by input, kernel should provide the specific data which will change
   // the tiling tactics.
   template <typename T, typename... Args>
-  uint64_t GenTilingCacheKey(const T &arg, const Args &... args) {
+  uint64_t GenTilingCacheKey(const T &arg, const Args &...args) {
     std::lock_guard<std::mutex> lock(key_mtx_);
     ResetCacheKey();
     GenCache(arg, args...);
@@ -96,7 +96,7 @@ class TilingCacheMgr {
   // Get the device tiling buffer form cache if exist, else create a new one.
   TilingInfo GetOrCreateTilingInfo(const uint64_t key,
                                    const std::function<int(internal::HostRawBuf &, internal::CacheInfo &)> &tiling_func,
-                                   size_t tiling_size);
+                                   size_t tiling_size, internal::CacheInfo &current_info);
   // Clear all the resource used in tiling cache.
   void Clear();
   // Set device context for bind device, otherwise aclrtMemcpy will hang in multi-threads.
@@ -238,7 +238,7 @@ class TilingCacheMgr {
   void GenCache(TypeId type_id) { ConcatKey(&type_id, sizeof(int)); }
   // cache input recursively
   template <typename T, typename... Args>
-  void GenCache(const T &arg, const Args &... args) {
+  void GenCache(const T &arg, const Args &...args) {
     GenCache(arg);
     GenCache(args...);
   }
