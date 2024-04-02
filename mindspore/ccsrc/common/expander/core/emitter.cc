@@ -156,6 +156,7 @@ NodePtr Emitter::Cast(const NodePtr &node, const TypePtr &type) {
 NodePtr Emitter::Reshape(const NodePtr &node, const NodePtr &shape) {
   MS_EXCEPTION_IF_NULL(node);
   auto [success, dst_shape] = GetIntList(shape);
+
   if (!success) {
     auto tuple_shape = TensorToTuple(shape);
     return Emit(kReshapeOpName, {node, tuple_shape});
