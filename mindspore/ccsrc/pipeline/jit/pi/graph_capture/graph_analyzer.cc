@@ -607,7 +607,7 @@ bool MindGraphAnalyzer::AnalyzeAliveLocals(std::vector<ValueNode *> aliveNodes) 
     }
     AObject *o = node->GetVobj();
     auto out_py_obj = o->GetPyObject();
-    if (func_graph_builder->AddOutput(out_py_obj, false)) {
+    if (func_graph_builder->AddOutput(out_py_obj, true)) {
       MS_LOG(DEBUG) << "Add output success.";
       continue;
     }
