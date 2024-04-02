@@ -198,10 +198,12 @@ const VectorRef GroupNormSiluFusion::DefineGroupNormSiluPatternForSDWithCast() c
   return mul_2;
 }
 
-CNodePtr GroupNormSiluFusion::ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node) const {
-  // reshape [x, 1, 1] to [x]
+CNodePtr GroupNormSiluFusion::ReshapeCNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
+                                           const string &node_name) const {
+  // reshape [x, 1, 1] to [x], node_name is unique and used to avoid repeat name
   std::vector<int32_t> shape_1d = {0};
-  auto shape_param_node = BuildIntVecParameterNode(func_graph, shape_1d, node->fullname_with_scope() + "_shape_param");
+  auto shape_param_node =
+    BuildIntVecParameterNode(func_graph, shape_1d, node_name + node->fullname_with_scope() + "_shape_param");
   MS_CHECK_TRUE_MSG(shape_param_node != nullptr, nullptr, "create shape_param_node return nullptr");
 
   std::vector<AnfNodePtr> op_inputs;
@@ -220,24 +222,25 @@ CNodePtr GroupNormSiluFusion::ReshapeCNode(const FuncGraphPtr &func_graph, const
   auto reshape_node = func_graph->NewCNode(reshape_prim_c, op_inputs);
   MS_CHECK_TRUE_MSG(reshape_node != nullptr, nullptr, "create node return nullptr");
 
-  reshape_node->set_fullname_with_scope(node->fullname_with_scope() + "_GNS_reshape");
+  reshape_node->set_fullname_with_scope(node_name + node->fullname_with_scope() + "_GNS_reshape");
   if (node->abstract() != nullptr) {
     reshape_node->set_abstract(node->abstract()->Clone());
   }
-  auto manager = Manage(func_graph);
-  (void)manager->Replace(node, reshape_node);
   MS_LOG(INFO) << "GroupNormSiluFusion create reshape node end.";
   return reshape_node;
 }
 
 CNodePtr GroupNormSiluFusion::CreateGroupNormSiluNode(const FuncGraphPtr &func_graph, const AnfNodePtr &node,
-                                                      const AnfNodePtr &conv, const AnfNodePtr &gamma_3D,
-                                                      const AnfNodePtr &beta_3D, int64_t num_groups) const {
+                                                      const AnfNodePtr &conv, const CNodePtr &mul, const CNodePtr &add,
+                                                      int64_t num_groups) const {
   MS_LOG(INFO) << "create GroupNormSilu node";
-
-  auto gamma_1D = ReshapeCNode(func_graph, gamma_3D);
+  auto gamma_3D = mul->input(kNumIndex2);
+  MS_CHECK_TRUE_RET(gamma_3D != nullptr, nullptr);
+  auto beta_3D = add->input(kNumIndex2);
+  MS_CHECK_TRUE_RET(beta_3D != nullptr, nullptr);
+  auto gamma_1D = ReshapeCNode(func_graph, gamma_3D, mul->fullname_with_scope());
   MS_CHECK_TRUE_RET(gamma_1D != nullptr, nullptr);
-  auto beta_1D = ReshapeCNode(func_graph, beta_3D);
+  auto beta_1D = ReshapeCNode(func_graph, beta_3D, add->fullname_with_scope());
   MS_CHECK_TRUE_RET(beta_1D != nullptr, nullptr);
 
   auto groupnorm_silu_prim = std::make_shared<ops::GroupNormSilu>();
@@ -292,13 +295,7 @@ CNodePtr GroupNormSiluFusion::CreateGroupNormSiluNodeForSD15(const std::string &
   auto conv = reshape_1->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(conv != nullptr, nullptr);
 
-  auto gamma_3D = mul_1->input(kNumIndex2);
-  MS_CHECK_TRUE_RET(gamma_3D != nullptr, nullptr);
-
-  auto beta_3D = add->input(kNumIndex2);
-  MS_CHECK_TRUE_RET(beta_3D != nullptr, nullptr);
-
-  // get instancenorm input2 scale shape
+  // get instanceNorm input2 scale shape
   auto num_groups = GetInstanceNormGroups(instance_normalization);
   if (num_groups == -1) {
     MS_LOG(ERROR) << "get num_groups failed";
@@ -307,7 +304,7 @@ CNodePtr GroupNormSiluFusion::CreateGroupNormSiluNodeForSD15(const std::string &
   auto conv_output_shape = GetTensorShape(reshape_1, kNumIndex1);
   MS_LOG(INFO) << "num_groups: " << num_groups << ", conv_output_shape: " << conv_output_shape;
 
-  auto groupnorm_silu_cnode = CreateGroupNormSiluNode(func_graph, node, conv, gamma_3D, beta_3D, num_groups);
+  auto groupnorm_silu_cnode = CreateGroupNormSiluNode(func_graph, node, conv, mul_1, add, num_groups);
   if (groupnorm_silu_cnode == nullptr) {
     MS_LOG(WARNING) << "create groupnorm_silu_cnode failed";
     return nullptr;
@@ -351,13 +348,7 @@ CNodePtr GroupNormSiluFusion::CreateGroupNormSiluNodeForSDWithCast(const std::st
   auto conv = cast_1->input(kNumIndex1)->cast<CNodePtr>();
   MS_CHECK_TRUE_RET(conv != nullptr, nullptr);
 
-  auto gamma_3D = mul_1->input(kNumIndex2);
-  MS_CHECK_TRUE_RET(gamma_3D != nullptr, nullptr);
-
-  auto beta_3D = add->input(kNumIndex2);
-  MS_CHECK_TRUE_RET(beta_3D != nullptr, nullptr);
-
-  // get instancenorm input2 scale shape
+  // get instanceNorm input2 scale shape
   auto num_groups = GetInstanceNormGroups(instance_normalization);
   if (num_groups == -1) {
     MS_LOG(ERROR) << "get num_groups failed";
@@ -366,7 +357,7 @@ CNodePtr GroupNormSiluFusion::CreateGroupNormSiluNodeForSDWithCast(const std::st
   auto conv_output_shape = GetTensorShape(reshape_1, kNumIndex1);
   MS_LOG(INFO) << "num_groups: " << num_groups << ", conv_output_shape: " << conv_output_shape;
 
-  auto groupnorm_silu_cnode = CreateGroupNormSiluNode(func_graph, node, conv, gamma_3D, beta_3D, num_groups);
+  auto groupnorm_silu_cnode = CreateGroupNormSiluNode(func_graph, node, conv, mul_1, add, num_groups);
   if (groupnorm_silu_cnode == nullptr) {
     MS_LOG(WARNING) << "create groupnorm_silu_cnode failed";
     return nullptr;
