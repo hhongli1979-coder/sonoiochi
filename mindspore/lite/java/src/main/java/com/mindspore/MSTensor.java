@@ -460,14 +460,6 @@ public class MSTensor {
 
     private native float[] getFloat16Data(long tensorPtr);
 
-    private native boolean setByteData(long tensorPtr, byte[] data, long dataLen);
-
-    private native boolean setFloatData(long tensorPtr, float[] data, long dataLen);
-
-    private native boolean setIntData(long tensorPtr, int[] data, long dataLen);
-
-    private native boolean setLongData(long tensorPtr, long[] data, long dataLen);
-
     private native boolean setShape(long tensorPtr, int[] tensorShape);
 
     private native boolean setByteBufferData(long tensorPtr, ByteBuffer buffer);
