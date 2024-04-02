@@ -117,7 +117,7 @@ uint32_t GluCpuKernel::SplitCompute(CpuKernelContext &ctx, T *input_data_ptr, T 
     for (int64_t i = start; i < end; ++i) {
       auto sharder_input_data = input_data_ptr + (i) * (subfix * midfix);
       auto sharder_input_copy = input_copy_ptr + (i) * (subfix * midfix);
-      auto sharder_output = output_data_ptr + (i)*copy_num;
+      auto sharder_output = output_data_ptr + (i) * copy_num;
       for (int64_t k = 0; k < copy_num; k++) {
         T val = *(sharder_input_data + k);
         *(sharder_output + k) = (T(1) / (T(1) + exp(-val))) * (*(sharder_input_copy + k));
