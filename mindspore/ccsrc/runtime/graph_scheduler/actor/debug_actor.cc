@@ -169,7 +169,7 @@ void DebugActor::AscendStepStart(const std::vector<KernelGraphPtr> &graphs,
         device_ctx_ = device_contexts[i];
         device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
         MS_LOG(INFO) << "Dot step start timestamp.";
-        profiler->StepStart(current_step++, device_contexts[i]->device_res_manager_->GetStream());
+        // profiler->StepStart(current_step++, device_contexts[i]->device_res_manager_->GetStream());
         profile_started_ = true;
       }
     }
@@ -188,7 +188,7 @@ void DebugActor::AscendStepEnd() {
     device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
     device_ctx_->device_res_manager_->SyncAllStreams();
     MS_LOG(INFO) << "Dot step end timestamp.";
-    profiler->StepStop();
+    // profiler->StepStop();
     profile_started_ = false;
   }
 }
