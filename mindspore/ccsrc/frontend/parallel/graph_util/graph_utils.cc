@@ -757,7 +757,7 @@ Status UpdateShapeNode(const CNodePtr &cnode, const FuncGraphPtr &func_graph) {
                  next_node.second,               // shape_user_user[input_index] = scalar_mul_op
                  shape_user,                     // insert scalar_mul_op between previous and current
                  shape_user_user->func_graph(),  // current func_graph
-                 "instance_name", "", nullptr);
+                 "update_partial_shape", "", nullptr);
     }
   }
   return Status::SUCCESS;
