@@ -504,7 +504,8 @@ void GraphScheduler::BuildAndScheduleGlobalActor() {
   if (debugger_actor_need) {
     auto debug_actor = std::make_shared<DebugActor>();
     MS_EXCEPTION_IF_NULL(debug_actor);
-    debug_aid_ = &(debug_actor->GetAID());
+    // debug_aid_ = &(debug_actor->GetAID());
+    MS_LOG(WARNING) << "uncomment evalue debug_aid_";
     auto base_debug_actor = static_cast<ActorReference>(debug_actor);
     (void)actor_manager->Spawn(base_debug_actor, true);
   }
