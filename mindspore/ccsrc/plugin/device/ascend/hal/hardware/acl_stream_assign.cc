@@ -118,6 +118,19 @@ void AclStreamAssign::GenKernelIoExecInfoMap(
   }
 }
 
+void AclStreamAssign::AddBoundarySendRecvKernel(const NotNull<KernelGraphPtr> &kernel_graph, uint32_t record_stream_id,
+                                                uint32_t wait_stream_id, std::vector<CNodePtr> *exec_order) const {
+  auto &resource_manager = AscendStreamMng::GetInstance();
+  uint32_t event_id = resource_manager.ApplyNewEvent();
+  auto event = resource_manager.ApplyRtEvent();
+  auto send_node = CreateSendApplyKernel(kernel_graph, event_id, record_stream_id);
+  common::AnfAlgo::SetNodeAttr(kAttrRecordEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), send_node);
+  auto recv_node = CreateRecvApplyKernel(kernel_graph, event_id, wait_stream_id);
+  common::AnfAlgo::SetNodeAttr(kAttrWaitEvent, MakeValue(reinterpret_cast<uintptr_t>(event)), recv_node);
+  exec_order->push_back(send_node);
+  exec_order->push_back(recv_node);
+}
+
 void AclStreamAssign::UpdateEventsToExecutionOrder(
   const NotNull<KernelGraphPtr> &kernel_graph,
   const mindspore::HashMap<AnfNodePtr, std::vector<CNodePtr>> &send_after_node,
@@ -125,6 +138,16 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   MS_LOG(DEBUG) << "Start UpdateEventsToExecutionOrder...";
   auto exec_kernels = kernel_graph->execution_order();
   std::vector<CNodePtr> new_exec_orders;
+  std::set<size_t> streams_set;
+  for (auto &kernel : exec_kernels) {
+    auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+    if (process_stream_id != kDefaultStreamIndex) {
+      streams_set.insert(process_stream_id);
+    }
+  }
+  for (const auto &stream : streams_set) {
+    AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, stream, &new_exec_orders);
+  }
   for (auto &kernel : exec_kernels) {
     auto before_iter = recv_before_node.find(kernel);
     if (before_iter != recv_before_node.end()) {
@@ -141,6 +164,9 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   if (graph_output_iter != recv_before_node.end()) {
     (void)std::copy(graph_output_iter->second.begin(), graph_output_iter->second.end(),
                     std::back_inserter(new_exec_orders));
+  }
+  for (const auto &stream : streams_set) {
+    AddBoundarySendRecvKernel(kernel_graph, stream, kDefaultStreamIndex, &new_exec_orders);
   }
 
   kernel_graph->set_execution_order(new_exec_orders);
@@ -207,11 +233,6 @@ void AclStreamAssign::InsertEventsForOutputs(const NotNull<KernelGraphPtr> &kern
       continue;
     }
     InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, output_exec.second->node);
-  }
-
-  // parallel op has output tensor, and it didn't connect to other kernel, it's output is graph output, sync it.
-  if (output_exec_info_list.empty() && (AnfAlgo::GetOutputTensorNum(kernel) != 0)) {
-    InsertEvents(kernel_graph, kernel, kernel, kernel_send, kernel_recv, kernel_graph->output());
   }
 }
 
