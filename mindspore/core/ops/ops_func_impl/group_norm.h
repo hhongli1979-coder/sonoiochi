@@ -14,22 +14,21 @@
  * limitations under the License.
  */
 
-#include <memory>
+#ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GROUP_NORM_H_
+#define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GROUP_NORM_H_
+
 #include <vector>
-#include "backend/common/graph_kernel/expanders/op_desc_registry.h"
 
-namespace mindspore::graphkernel::expanders {
-class Identity : public OpDesc {
+#include "ops/ops_func_impl/op_func_impl.h"
+
+namespace mindspore {
+namespace ops {
+class MIND_API GroupNormFuncImpl : public OpFuncImpl {
  public:
-  Identity() = default;
-  ~Identity() = default;
-
- protected:
-  NodePtrList Expand(const NodePtrList &inputs) override {
-    const auto &input_x = inputs[0];
-    auto result = gb.Reshape(input_x, input_x->shape);
-    return {result};
-  }
+  BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
+  TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
-EXPANDER_OP_DESC_REGISTER("Identity", Identity);
-}  // namespace mindspore::graphkernel::expanders
+}  // namespace ops
+}  // namespace mindspore
+
+#endif  // MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_GROUP_NORM_H_

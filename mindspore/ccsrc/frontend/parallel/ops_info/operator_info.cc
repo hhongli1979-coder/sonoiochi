@@ -685,8 +685,7 @@ Operator CreateScalarMulOp(int64_t scalar) {
   OperatorAttrs operator_attrs;
   OperatorParams operator_param;
   constexpr size_t parameter_pos = 2;
-  mindspore::tensor::TensorPtr tensor_ptr = std::make_shared<mindspore::tensor::Tensor>(scalar);
-  ValuePtr scale_value = MakeValue(tensor_ptr);
+  ValuePtr scale_value = MakeValue(std::make_shared<Int64Imm>(scalar));
   (void)operator_param.emplace_back(std::make_pair(std::make_pair(Y, scale_value), parameter_pos));
   OperatorArgs operator_arg = std::make_pair(operator_attrs, operator_param);
 
@@ -961,12 +960,12 @@ Status OperatorInfo::CreateGroupForOptShard(TensorLayout *tensor_layout, std::ve
     MS_LOG(INFO) << name_ << ": The dev size is 1, no need to create group.";
     return SUCCESS;
   }
+  int64_t repeated_size = SizeToLong(group_devices.size());
   int64_t optimizer_weight_shard_size = ParallelContext::GetInstance()->optimizer_weight_shard_size();
   MS_EXCEPTION_IF_ZERO("optimizer_weight_shard_size", optimizer_weight_shard_size);
-  if (optimizer_weight_shard_size != -1) {
+  if (optimizer_weight_shard_size != -1 && repeated_size > optimizer_weight_shard_size) {
     // not fully use opt shard
     int64_t index = std::find(group_devices.begin(), group_devices.end(), rank) - group_devices.begin();
-    int64_t repeated_size = SizeToLong(group_devices.size());
     if (repeated_size % optimizer_weight_shard_size != 0 || repeated_size < optimizer_weight_shard_size) {
       MS_LOG(WARNING) << "Parallel optimizer:"
                       << " optimizer_weight_shard_size " << optimizer_weight_shard_size

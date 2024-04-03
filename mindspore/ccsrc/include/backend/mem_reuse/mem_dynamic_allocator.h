@@ -17,19 +17,25 @@
 #ifndef MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_DYNAMIC_ALLOCATOR_H_
 #define MINDSPORE_CCSRC_BACKEND_OPTIMIZER_MEM_REUSE_MEM_DYNAMIC_ALLOCATOR_H_
 
-#include <memory>
-#include <map>
-#include <set>
-#include <vector>
 #include <algorithm>
-#include <utility>
-#include <thread>
+#include <functional>
+#include <list>
+#include <map>
+#include <memory>
 #include <mutex>
+#include <set>
+#include <thread>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+#include <random>
 #include <string>
 #include <tuple>
+
 #include "utils/ms_utils.h"
 #include "include/backend/visible.h"
 #include "include/common/utils/stream_util.h"
+#include "ir/device_event.h"
 #ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
 #endif
@@ -37,7 +43,7 @@
 namespace mindspore {
 namespace device {
 // The status of memory buf.
-enum class DynamicMemBufStatus : int { kMemBufIdle, kMemBufUsed, kMemBufEagerFree };
+enum class DynamicMemBufStatus : int { kMemBufIdle, kMemBufUsed, kMemBufEagerFree, kMemBufUsedByEvent };
 // Memory allocator type is used to record the memory classification statistics information.
 enum class AllocatorType : int { kWeight, kConstantValue, kKernelOutput, kGraphOutput, kOther };
 constexpr int kAllocatorTypeNum = 5;
@@ -101,6 +107,7 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t TotalIdleMemStatistics() const;
   size_t TotalEagerFreeMemStatistics() const;
   size_t UsedMemPeakStatistics() const;
+  size_t ActualPeakStatistics() const;
 
   // Display the brief state information of memory block and memory buf.
   void DumpDynamicMemPoolStateInfo();
@@ -115,19 +122,27 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   // Set mem pool block size
   virtual void SetMemPoolBlockSize(size_t available_device_mem_size);
   virtual size_t GetMaxUsedMemSize() const { return 0; }
+  virtual std::string GetMemoryPoolType() const { return "Other"; }
+
+  // Element in vector : memory_stream_id, address
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id,
+                   const std::vector<std::pair<uint32_t, DeviceMemPtr>> &memory_stream_addresses,
+                   const DeviceEventPtr &event);
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t user_stream_id, uint32_t memory_stream_id);
+  bool WaitEvent(int64_t task_id_on_stream, uint32_t memory_stream_id);
+  bool WaitAllEvents();
 #ifdef WITH_BACKEND
 
  protected:
 #endif
   const MemStatusManagerPtr &common_mem() const { return common_mem_; }
   const MemStatusManagerPtr &persistent_mem() const { return persistent_mem_; }
-  void *GetMinUsedMemoryAddr() const;
+  void *GetMinUsingMemoryAddr() const;
   // The real size by memory alloc aligned.
   virtual size_t AlignMemorySize(size_t size) const;
   // Calculate memory block required alloc size when adding the memory block.
   virtual size_t CalMemBlockAllocSize(size_t size, bool from_persistent_mem, bool need_recycle = false);
   std::set<DeviceMemPtr> mem_bufs_;
-
   // The related interface of device memory eager free.
   virtual const bool IsEnableEagerFree() const { return false; }
   virtual const bool SyncAllStreams() { return false; }
@@ -166,8 +181,12 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
 
   // Free memory inner with no lock, the caller need lock.
   void FreeTensorMemInner(const DeviceMemPtr &device_addr);
+  // Pre combine mem buf, return false when mem buf can not combine.
+  bool PreCombineMemBuf(const DynamicMemBufPtr &mem_buf, const DynamicMemBlockPtr &mem_block,
+                        DynamicMemBufStatus target_status);
   // Combine the memory buf when memory free, to avoid the memory fragmentation.
-  void CombineMemBuf(const DeviceMemPtr &device_addr, DynamicMemBufStatus origin_status,
+  void CombineMemBuf(const DynamicMemBlockPtr &mem_block, const DeviceAddrMapMemBuf::iterator &iter,
+                     const MemStatusManagerPtr &mem_mng, DynamicMemBufStatus origin_status,
                      DynamicMemBufStatus target_status);
   // Fetch the mem info by the strict addr.
   std::tuple<DynamicMemBlockPtr, DeviceAddrMapMemBuf::iterator, MemStatusManagerPtr> FindByStrictAddr(
@@ -196,6 +215,18 @@ class BACKEND_EXPORT DynamicMemPoolBestFit {
   size_t config_unit_size_{kDynamicMemAllocUnitSize};
   // Flag for eager free routine. This flag set to false when initializing, and set to true when triggering oom.
   bool is_trigger_eager_free_{false};
+
+  struct stream_pair_hash {
+    template <class L, class R>
+    std::size_t operator()(const std::pair<L, R> &param) const {
+      auto h1 = std::hash<L>{}(param.first);
+      auto h2 = std::hash<R>{}(param.second);
+      return h1 ^ h2;
+    }
+  };
+  // key : <user_stream_id, memory_stream_id>
+  std::unordered_map<std::pair<uint32_t, uint32_t>, std::set<DynamicMemBufPtr>, stream_pair_hash>
+    stream_pair_addresses_;
 };
 
 // Recording information for debugging the memory allocator.
@@ -226,23 +257,45 @@ class DynamicMemAllocatorDebugInfo {
   static thread_local AllocatorDebugInfo debug_info_;
 };
 
+using TaskIdOnStreamEvent = std::pair<int64_t, DeviceEventPtr>;
 struct DynamicMemBuf {
-  DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size)
-      : device_addr_(addr), status_(status), size_(size) {}
-  DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size, const std::string &allocator_name,
-                AllocatorType allocator_type)
+  DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size, uint32_t stream_id)
+      : device_addr_(addr), status_(status), size_(size), stream_id_(stream_id) {}
+  DynamicMemBuf(DeviceMemPtr addr, DynamicMemBufStatus status, size_t size, uint32_t stream_id,
+                const std::string &allocator_name, AllocatorType allocator_type)
       : device_addr_(addr),
         status_(status),
         size_(size),
+        stream_id_(stream_id),
         allocator_name_(allocator_name),
         allocator_type_{allocator_type} {}
+  DynamicMemBuf(const DynamicMemBuf &) = delete;
+  DynamicMemBuf &operator=(const DynamicMemBuf &) = delete;
+
+  // Record event on mem buf.
+  bool RecordEvent(int64_t task_id_on_stream, uint32_t user_stream_id, const DeviceEventPtr &event);
+
+  // Release events on mem buf.
+  bool WaitEvent(uint32_t task_id_on_stream, uint32_t user_stream_id);
+
+  // Indidates if mem buf used by event, return true when no event bind on mem buf.
+  bool IsEventNotUsed();
+
+  // Wait all events that bound on mem buf.
+  bool WaitAllEvents();
+
   DeviceMemPtr device_addr_;
   DynamicMemBufStatus status_;
   size_t size_;
 
+  uint32_t stream_id_{0};
+
   // Debug info.
   std::string allocator_name_;
   AllocatorType allocator_type_{AllocatorType::kOther};
+
+  // Parameter: user_stream_id, list of <task_id_on_stream, event>.
+  std::shared_ptr<std::unordered_map<uint32_t, std::shared_ptr<std::list<TaskIdOnStreamEvent>>>> events_{nullptr};
 };
 
 class DynamicMemBlock {
@@ -253,6 +306,9 @@ class DynamicMemBlock {
   ~DynamicMemBlock() { block_all_mem_buf_map_.clear(); }
   const DeviceMemPtr &device_addr() const { return device_addr_base_; }
   size_t size() const { return mem_block_size_; }
+  void update_border_addr(DeviceMemPtr left_addr, DeviceMemPtr right_addr);
+  size_t get_actual_peak();
+
 #ifdef WITH_BACKEND
 
  private:
@@ -263,6 +319,11 @@ class DynamicMemBlock {
   DeviceAddrMapMemBuf block_all_mem_buf_map_;
 
   DeviceMemPtr device_addr_base_{nullptr};
+
+  // Max addr
+  DeviceMemPtr max_addr_ = nullptr;
+  // Min addr
+  DeviceMemPtr min_addr_ = nullptr;
 
   size_t mem_block_size_{0};
   const uint32_t stream_id_;
@@ -286,6 +347,7 @@ struct MemStatusManager {
 
   void AddMemBlock(const DynamicMemBlockPtr &mem_block, uint32_t stream_id);
   void DoAddMemBlock(const DynamicMemBlockPtr &mem_block, std::vector<DynamicMemBlockPtr> *mem_block_list);
+  size_t CalActualPeak();
 
   SizeMapMemBuf &GetIdleMemBufMap(uint32_t stream_id) { return GetOrCreateSizeMapMemBuf(&idle_mem_bufs_, stream_id); }
 
@@ -320,6 +382,7 @@ struct MemStatusManager {
   DeviceState mps_;
 
   std::vector<DynamicMemBlockPtr> mem_block_list_;
+  std::vector<DynamicMemBlockPtr> mem_block_insertion_order_;
   std::map<uint32_t, std::vector<DynamicMemBlockPtr>> mem_blocks_;
 
   std::map<uint32_t, SizeMapMemBuf> idle_mem_bufs_;

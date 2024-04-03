@@ -14,8 +14,15 @@
  * limitations under the License.
  */
 #include "backend/common/graph_kernel/expander/base/ir_builder.h"
+#include "backend/common/graph_kernel/expander/base/utils.h"
 
 namespace mindspore::graphkernel::expander {
+REG_EXPANDER_FUNC("Identity").SetBody(BODYFUNC(ib) {
+  const auto &input_x = ib->input(0);
+  auto result = ib->Reshape(input_x, ib->Tensor(input_x->GetShape()));
+  return {result};
+});
+
 REG_EXPANDER_FUNC("ZerosLike").SetBody(BODYFUNC(ib) {
   const auto &input_x = ib->input(kIndex0);
   auto shape = ib->Value(input_x->GetShape());
