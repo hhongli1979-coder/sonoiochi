@@ -203,6 +203,15 @@ Value Range:
 """
 TRACE_LABEL_WITH_UNIQUE_ID = ''
 
+"""
+Name: AUTO_MONAD_TARJAN_ITER
+Function: Whether to use Tarjan iterative implementation.
+Value Range:
+    1: Use Tarjan iterative implementation.
+    Default: Use recursive version.
+"""
+AUTO_MONAD_TARJAN_ITER = ''
+
 
 __all__ = [
     "COMPILE_PROFILE",
@@ -226,4 +235,5 @@ __all__ = [
     "ENABLE_FIX_CODE_LINE",
     "RECORD_MEMORY",
     "TRACE_LABEL_WITH_UNIQUE_ID",
+    "AUTO_MONAD_TARJAN_ITER",
 ]

@@ -361,6 +361,95 @@ class SccFinder {
   SccMap scc_map_;
 };
 
+// ---------------------------------------------------------------------
+// RecursiveSccFinder find SCCs using Tarjan's algorithm.
+// ---------------------------------------------------------------------
+class RecursiveSccFinder {
+ public:
+  explicit RecursiveSccFinder(const FuncGraphPtr &root) : root_(root) {}
+  ~RecursiveSccFinder() = default;
+  void Run() { (void)Search(root_); }
+  SccMap scc_map() { return std::move(scc_map_); }
+
+ private:
+  // Save state of a func graph.
+  struct State {
+    size_t index = 0;
+    size_t lowlink = 0;
+    bool in_stack = false;
+    explicit State(size_t index) : index(index), lowlink(index), in_stack(false) {}
+    ~State() = default;
+  };
+
+  // Search SCCs from the given graph.
+  State &Search(const FuncGraphPtr &graph) {
+    // Create graph state, set it as visited.
+    MS_EXCEPTION_IF_NULL(graph);
+    auto [inserted, ok] = visited_.emplace(graph, std::make_unique<State>(index_++));
+    if (!ok) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Already visited: " << graph->ToString();
+    }
+    auto &state = *(inserted->second);
+    // Push visited graph to stack.
+    stack_.push(graph);
+    state.in_stack = true;
+    // Search successor graphs.
+    for (auto &used : graph->func_graphs_used()) {
+      auto &sg = used.first;
+      auto iter = visited_.find(sg);
+      if (iter == visited_.end()) {
+        // Successor graph has not yet been visited, recurse on it.
+        auto &sg_state = Search(sg);
+        state.lowlink = std::min(state.lowlink, sg_state.lowlink);
+      } else if (iter->second && iter->second->in_stack) {
+        // Successor graph is in stack and hence in the current SCC.
+        state.lowlink = std::min(state.lowlink, iter->second->index);
+      }
+    }
+    // If index == lowlink, this means it is the root of SCC.
+    if (state.index == state.lowlink) {
+      // Pop members of the SCC from stack, they are on top of its root.
+      auto scc = std::make_shared<SccVector>();
+      while (!stack_.empty()) {
+        auto g = stack_.top();
+        stack_.pop();
+        auto found = visited_.find(g);
+        if (found == visited_.end()) {
+          MS_LOG(INTERNAL_EXCEPTION) << "Unexpected graph: " << g->ToString();
+        }
+        MS_EXCEPTION_IF_NULL(found->second);
+        found->second->in_stack = false;
+        // Add graph to SCC, and create the map from graph to SCC.
+        scc->insert(g);
+        (void)scc_map_.emplace(g, scc);
+        if (g == graph) {
+          break;
+        }
+      }
+      // SCC should not be empty.
+      if (scc->empty()) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Invalid SCC for: " << graph->ToString();
+      }
+    }
+    return state;
+  }
+
+  // The root graph.
+  FuncGraphPtr root_;
+
+  // Current index by DFS order.
+  size_t index_ = 1;
+
+  // Visited graphs and their states.
+  mindspore::HashMap<FuncGraphPtr, std::unique_ptr<State>> visited_;
+
+  // The stack for Tarjan algorithm.
+  std::stack<FuncGraphPtr> stack_;
+
+  // The result SCC map, from graph to its SCC.
+  SccMap scc_map_;
+};
+
 struct SwitchLayerCall {
   CNodePtr caller;
   EffectInfo effect_info;
@@ -459,9 +548,16 @@ class SideEffectFinder {
 
   // Generate SCC map by SccFinder.
   void GenerateSccMap() {
-    SccFinder scc_finder(root_);
-    scc_finder.Run();
-    scc_map_ = std::move(scc_finder.scc_map());
+    static const auto scc_iter = common::GetCompileConfig("AUTO_MONAD_TARJAN_ITER") == "1";
+    if (scc_iter) {
+      SccFinder scc_finder(root_);
+      scc_finder.Run();
+      scc_map_ = std::move(scc_finder.scc_map());
+    } else {
+      RecursiveSccFinder scc_finder(root_);
+      scc_finder.Run();
+      scc_map_ = std::move(scc_finder.scc_map());
+    }
   }
 
   // Gets branch graph from a switch cnode at given input index.
