@@ -116,7 +116,7 @@ TypePtr AddNInferType(const PrimitivePtr &primitive, const std::vector<AbstractB
   (void)CheckAndConvertUtils::CheckInteger("concat element num", SizeToLong(elements.size()), kGreaterEqual, 1,
                                            prim_name);
   std::map<std::string, TypePtr> types;
-  (void)types.emplace("element_0", elements[0]->BuildType());
+  (void)types.emplace("element_0", elements[0]->BuildShape());
   for (size_t i = 0; i < elements.size(); ++i) {
     if (elements[i]->BuildType()->type_id() == kObjectTypeUndeterminedType) {
       return elements[0]->BuildType();
