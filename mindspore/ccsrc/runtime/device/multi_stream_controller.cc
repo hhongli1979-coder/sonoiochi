@@ -46,7 +46,7 @@ void MultiStreamController::Initialize(const DeviceContext *device_context) {
   if (event_pools_.count(device_context) == 0) {
     (void)event_pools_.emplace(device_context, std::make_shared<EventPool>([device_context]() {
                                  // Event in pool need to do synchronization between streams, need to enable blocking.
-                                 return device_context->device_res_manager_->CreateEvent(true, false);
+                                 return device_context->device_res_manager_->CreateRuntimeEvent(true, false);
                                }));
   }
 }
@@ -82,8 +82,7 @@ bool MultiStreamController::RecordEvent(const DeviceContext *device_context, int
     return false;
   }
 
-  DeviceEvent *raw_event = device_context->device_res_manager_->CreateEvent(false, true);
-  auto event = std::shared_ptr<DeviceEvent>(raw_event);
+  auto event = device_context->device_res_manager_->CreateRuntimeEvent(false, true);
   event->RecordEvent(user_stream_id);
   // Record event on mem buf.
   return mem_manager->RecordEvent(task_id_on_stream, user_stream_id, memory_stream_addresses, event);
@@ -132,7 +131,7 @@ bool MultiStreamController::SyncAllStreams(const DeviceContext *device_context) 
   bool ret = device_res_manager->SyncAllStreams();
   auto mem_manager = device_res_manager->mem_manager();
   if (mem_manager != nullptr) {
-    mem_manager->WaitEvents();
+    mem_manager->WaitAllEvents();
   }
   return ret;
 }
@@ -186,15 +185,13 @@ int64_t TaskIdOnStreamManager::Launch(uint32_t stream_id) { return ++generator_[
 
 int64_t TaskIdOnStreamManager::Get(uint32_t stream_id) { return generator_[stream_id].value_; }
 
-EventPool::EventPool(std::function<DeviceEvent *(void)> event_creator) : event_creator_(std::move(event_creator)) {}
+EventPool::EventPool(std::function<DeviceEventPtr(void)> event_creator) : event_creator_(std::move(event_creator)) {}
 
 EventPool::~EventPool() {
   std::lock_guard<std::mutex> lock(mutex_);
   expired_ = true;
-  for (auto e : events_) {
-    delete e;
-  }
   events_.clear();
+  cached_events_.clear();
 }
 
 DeviceEventPtr EventPool::Get() {
@@ -203,12 +200,11 @@ DeviceEventPtr EventPool::Get() {
   DeviceEvent *event = nullptr;
   // Try to create event firstly before reached core size.
   if (size_ < core_size_) {
-    event = event_creator_();
-    if (event->IsReady()) {
+    auto created_event = event_creator_();
+    if (created_event->IsReady()) {
+      cached_events_.push_back(created_event);
       size_++;
-    } else {
-      delete event;
-      event = nullptr;
+      event = created_event.get();
     }
   }
   // Try to reuse event.
@@ -229,12 +225,12 @@ DeviceEventPtr EventPool::Get() {
   }
   // Reuse failed, try to create more event.
   if (event == nullptr) {
-    event = event_creator_();
-    if (event->IsReady()) {
+    auto created_event = event_creator_();
+    if (created_event->IsReady()) {
+      cached_events_.push_back(created_event);
+      event = created_event.get();
       size_++;
     } else {
-      delete event;
-      event = nullptr;
       MS_LOG(INTERNAL_EXCEPTION) << "Get event failed.";
     }
   }
@@ -246,8 +242,7 @@ DeviceEventPtr EventPool::Get() {
       MS_LOG(DEBUG) << "Return event : " << e << ".";
       events_.push_back(e);
     } else {
-      MS_LOG(DEBUG) << "Return event : " << e << "failed, delete it.";
-      delete e;
+      MS_LOG(DEBUG) << "Return event : " << e << "failed.";
     }
   });
   return event_ptr;

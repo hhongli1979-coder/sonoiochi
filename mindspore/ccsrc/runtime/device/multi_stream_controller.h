@@ -68,7 +68,7 @@ class BACKEND_EXPORT TaskIdOnStreamManager {
 // Event pool recycled with ref count, pool will reuse event when cannot create more events.
 class BACKEND_EXPORT EventPool {
  public:
-  explicit EventPool(std::function<DeviceEvent *(void)> event_creator);
+  explicit EventPool(std::function<DeviceEventPtr(void)> event_creator);
   ~EventPool();
 
   EventPool() = delete;
@@ -84,8 +84,10 @@ class BACKEND_EXPORT EventPool {
   // Pool will just create event before reach core size, use half of size limits as core size.
   size_t core_size_{32768};
   size_t size_{0};
-  std::function<DeviceEvent *(void)> event_creator_;
+  std::function<DeviceEventPtr(void)> event_creator_;
   std::list<DeviceEvent *> events_;
+  // cached_events_ hold shared ptr of event, since device res manager return a smart pointer.
+  std::list<DeviceEventPtr> cached_events_;
 };
 using EventPoolPtr = std::shared_ptr<EventPool>;
 
