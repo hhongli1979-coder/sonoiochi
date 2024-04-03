@@ -199,6 +199,15 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "padding_mode",
      "align_corners",
    }},
+  {"Stack",
+   {
+     "axis",
+   }},
+  {"Unstack",
+   {
+     "axis",
+     "num",
+   }},
   {"WeightQuantBatchMatmul",
    {
      "transpose_x",

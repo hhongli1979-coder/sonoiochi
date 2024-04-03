@@ -34,7 +34,6 @@
 #include "mindapi/src/helper.h"
 #include "ops/op_name.h"
 #include "ops/primitive_c.h"
-#include "ops/stack_comm.h"
 #include "utils/check_convert_utils.h"
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"

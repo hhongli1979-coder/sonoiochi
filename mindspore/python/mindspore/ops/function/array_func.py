@@ -59,7 +59,7 @@ from mindspore.ops._utils.utils import ms_arrange
 
 from mindspore.ops.auto_generate import cat, range, scatter_nd, deepcopy, masked_fill, diagonal, expand_dims, \
     nonzero, flip, transpose, tril, unsorted_segment_sum, diag, gather, gather_d, gather_nd, reshape, broadcast_to, \
-    strided_slice, ones, zeros, max_, min_, select
+    strided_slice, ones, zeros, stack, max_, min_, select
 from mindspore.ops.operations.manually_defined import tile, rank, scalar_cast
 
 arg_max_with_value_ = ArgMaxWithValue()
@@ -1578,46 +1578,6 @@ def slice(input_x, begin, size):
         [[[3 3]]]
     """
     return tensor_slice(input_x, begin, size)
-
-
-def stack(tensors, axis=0):
-    r"""
-    Stacks a list of tensors in specified axis.
-
-    Stacks the list of input tensors with the same rank `R`, output is a tensor of rank `(R+1)`.
-
-    Given input tensors of shape :math:`(x_1, x_2, ..., x_R)`. Set the number of input tensors as `N`.
-    If :math:`axis \ge 0`, the shape of the output tensor is
-    :math:`(x_1, x_2, ..., x_{axis}, N, x_{axis+1}, ..., x_R)`.
-
-    Args:
-        tensors (Union[tuple, list]): A Tuple or list of Tensor objects with the same shape and type.
-        axis (int): Dimension to stack. The range is [-(R+1), R+1). Default: ``0`` .
-
-    Returns:
-        Tensor. A stacked Tensor with the same type as `tensors`.
-
-    Raises:
-        TypeError: If the data types of elements in `tensors` are not the same.
-        ValueError: If the length of `tensors` is not greater than zero;
-                    or if axis is out of the range [-(R+1), R+1);
-                    or if the shapes of elements in tensors are not the same.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> input_x1 = Tensor(np.array([0, 1]).astype(np.float32))
-        >>> input_x2 = Tensor(np.array([2, 3]).astype(np.float32))
-        >>> output = ops.stack((input_x1, input_x2), 0)
-        >>> print(output)
-        [[0. 1.]
-         [2. 3.]]
-    """
-    _stack = _get_cache_prim(P.Stack)(axis)
-    return _stack(tensors)
 
 
 def unstack(input_x, axis=0):

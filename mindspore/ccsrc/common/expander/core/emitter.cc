@@ -300,6 +300,28 @@ NodePtr Emitter::Fill(int64_t value, const ShapeVector &shape, TypeId data_type)
   return Tensor(data_type, shape, &data[0], TypeId::kNumberTypeInt64);
 }
 
+class UnstackShapeCalc : public ShapeCalcFunctor {
+ public:
+  MS_DECLARE_PARENT(UnstackShapeCalc, ShapeCalcFunctor)
+  UnstackShapeCalc() : ShapeCalcFunctor("ShapeCalc_Unstack") {}
+  ValuePtr ToValue() const override { return nullptr; }
+  void FromValue(const ValuePtr &value) override {}
+  ShapeArray Calc(const ShapeArray &inputs) const override {
+    auto x_shp = inputs.at(0);
+    auto axis = inputs.at(1);
+    return {{x_shp[axis[0]]}};
+  }
+  std::vector<int64_t> Infer(const ShapeArray &inputs, const HashSet<size_t> &) const override { return {1}; }
+};
+REG_FUNCTOR("ShapeCalc_Unstack", UnstackShapeCalc);
+
+NodePtr Emitter::Unstack(const NodePtr &input, const NodePtr &axis) {
+  auto res = ShapeCalc(std::make_shared<UnstackShapeCalc>(), {input, axis}, {1})[0];
+  auto num = TupleGetItem(res, 0);
+  auto ret = Emit("Unstack", {input, axis, num});
+  return ret;
+}
+
 NodePtr Emitter::ScalarToTensor(const NodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   auto value = node->BuildValue();

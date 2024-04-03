@@ -21,6 +21,7 @@
 #include <memory>
 #include <vector>
 
+#include "frontend/parallel/status.h"
 #include "utils/hash_map.h"
 #include "ir/value.h"
 #include "frontend/parallel/auto_parallel/operator_costmodel.h"
@@ -46,6 +47,7 @@ class StackInfo : public OperatorInfo {
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferDevMatrixShape() override;
   Status InferTensorMap() override;
+  Status InferMirrorOps() override;
 
  private:
   size_t axis_ = 0;

@@ -30,10 +30,10 @@ REG_ADPT_DESC(Flatten, prim::kPrimFlatten->name(), ADPT_DESC(Flatten))
 
 // Unpack
 INPUT_MAP(Unpack) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Unpack) = {{"axis", ATTR_DESC(axis, AnyTraits<int64_t>())}, {"num", ATTR_DESC(num, AnyTraits<int64_t>())}};
+INPUT_ATTR_MAP(Unpack) = {{2, ATTR_DESC(axis, AnyTraits<int64_t>())}, {3, ATTR_DESC(num, AnyTraits<int64_t>())}};
+ATTR_MAP(Unpack) = EMPTY_ATTR_MAP;
 DYN_OUTPUT_MAP(Unpack) = {{0, DYN_OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Unstack, mindspore::kUnstackOpName, ADPT_DESC(Unpack))
-REG_ADPT_DESC(Unpack, mindspore::kUnpackOpName, ADPT_DESC(Unpack))
 
 // ExtractImagePatches
 INPUT_MAP(ExtractImagePatches) = {{1, INPUT_DESC(x)}};

@@ -749,8 +749,9 @@ std::unordered_map<std::string, OpDefPtr> gOpDefTable = {{"""
         args = operator_data.get('args')
         returns = operator_data.get('returns')
         dispatch = operator_data.get("dispatch")
+        is_view = operator_data.get("view")
         # dispatch not defined in yaml or dispatch.enable==False
-        if not dispatch or not dispatch.get("enable"):
+        if not dispatch or not dispatch.get("enable") or is_view:
             dispatch = "false"
         else:
             dispatch = "true"

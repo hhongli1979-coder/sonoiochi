@@ -20,16 +20,17 @@
 #include <string>
 #include <map>
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
-#include "mindspore/core/ops/stack.h"
 
 namespace mindspore {
 namespace kernel {
 namespace {
+using complex64 = std::complex<float>;
+using complex128 = std::complex<double>;
+constexpr size_t kPackMinmumInputsNum = 2;
 constexpr size_t kPackOutputsNum = 1;
 }  // namespace
 
 bool PackFwdCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
-  input_num_ = inputs.size();
   auto kernel_attr = GetKernelAttrFromTensors(inputs, outputs);
   auto [is_match, index] = MatchKernelAttr(kernel_attr, GetOpSupport());
   if (!is_match) {
@@ -45,15 +46,19 @@ int PackFwdCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
     return ret;
   }
 
-  axis_ = GetValue<int64_t>(primitive_->GetAttr(ops::kAxis));
+  if (inputs.size() < kPackMinmumInputsNum) {
+    MS_LOG(ERROR) << "For Stack, the size of inputs should be >= 2, but got " << inputs.size();
+    return KRET_RESIZE_FAILED;
+  }
+  input_num_ = inputs.size() - 1;
+  auto first_input_shape = inputs[kIndex0]->GetShapeVector();
+  axis_ = inputs[input_num_]->GetValueWithCheck<int64_t>();
   if (axis_ < 0) {
-    auto input_shape = inputs.at(kIndex0)->GetShapeVector();
-    axis_ += (SizeToInt(input_shape.size()) + 1);
+    axis_ += (SizeToInt(first_input_shape.size()) + 1);
   }
 
   dims_behind_axis_ = 1;
   // calculate elements while dim >= axis
-  auto first_input_shape = inputs.at(kIndex0)->GetShapeVector();
   for (size_t i = IntToSize(axis_); i < first_input_shape.size(); i++) {
     if (first_input_shape[i] > 0) {
       dims_behind_axis_ *= static_cast<size_t>(first_input_shape[i]);
@@ -70,11 +75,11 @@ int PackFwdCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
 template <typename T>
 bool PackFwdCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
                                        const std::vector<kernel::KernelTensor *> &outputs) {
-  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_, kernel_name_);
+  CHECK_KERNEL_INPUTS_NUM(inputs.size(), input_num_ + 1, kernel_name_);
   CHECK_KERNEL_OUTPUTS_NUM(outputs.size(), kPackOutputsNum, kernel_name_);
   auto *output = reinterpret_cast<char *>(outputs[0]->device_ptr());
   std::vector<char *> inputs_host;
-  for (size_t i = 0; i < inputs.size(); i++) {
+  for (size_t i = 0; i < input_num_; i++) {
     (void)inputs_host.emplace_back(reinterpret_cast<char *>(inputs[i]->device_ptr()));
   }
 
@@ -98,40 +103,31 @@ bool PackFwdCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
   return true;
 }
 
+#define PACK_CPU_KERNEL_ATTR(type_name, data_type)       \
+  {                                                      \
+    KernelAttr()                                         \
+      .AddAllSameAttr(true, 1)                           \
+      .AddInputAttr(type_name)                           \
+      .AddInputAttr(kObjectTypeNumber, kNumberTypeInt64) \
+      .AddOutputAttr(type_name),                         \
+      &PackFwdCpuKernelMod::LaunchKernel<data_type>      \
+  }
+
 std::vector<std::pair<KernelAttr, PackFwdCpuKernelMod::PackFunc>> PackFwdCpuKernelMod::func_list_ = {
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
-   &PackFwdCpuKernelMod::LaunchKernel<float16>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
-   &PackFwdCpuKernelMod::LaunchKernel<float>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
-   &PackFwdCpuKernelMod::LaunchKernel<double>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
-   &PackFwdCpuKernelMod::LaunchKernel<int8_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeInt16),
-   &PackFwdCpuKernelMod::LaunchKernel<int16_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32),
-   &PackFwdCpuKernelMod::LaunchKernel<int32_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
-   &PackFwdCpuKernelMod::LaunchKernel<int64_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-   &PackFwdCpuKernelMod::LaunchKernel<uint8_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
-   &PackFwdCpuKernelMod::LaunchKernel<uint16_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
-   &PackFwdCpuKernelMod::LaunchKernel<uint32_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
-   &PackFwdCpuKernelMod::LaunchKernel<uint64_t>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
-   &PackFwdCpuKernelMod::LaunchKernel<complex64>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-   &PackFwdCpuKernelMod::LaunchKernel<complex128>},
-  {KernelAttr().AddAllSameAttr(true).AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool),
-   &PackFwdCpuKernelMod::LaunchKernel<bool>}};
+  PACK_CPU_KERNEL_ATTR(kNumberTypeFloat16, float16),       PACK_CPU_KERNEL_ATTR(kNumberTypeFloat32, float),
+  PACK_CPU_KERNEL_ATTR(kNumberTypeFloat64, double),        PACK_CPU_KERNEL_ATTR(kNumberTypeInt8, int8_t),
+  PACK_CPU_KERNEL_ATTR(kNumberTypeInt16, int16_t),         PACK_CPU_KERNEL_ATTR(kNumberTypeInt32, int32_t),
+  PACK_CPU_KERNEL_ATTR(kNumberTypeInt64, int64_t),         PACK_CPU_KERNEL_ATTR(kNumberTypeUInt8, uint8_t),
+  PACK_CPU_KERNEL_ATTR(kNumberTypeUInt16, uint16_t),       PACK_CPU_KERNEL_ATTR(kNumberTypeUInt32, uint32_t),
+  PACK_CPU_KERNEL_ATTR(kNumberTypeUInt64, uint64_t),       PACK_CPU_KERNEL_ATTR(kNumberTypeComplex64, complex64),
+  PACK_CPU_KERNEL_ATTR(kNumberTypeComplex128, complex128), PACK_CPU_KERNEL_ATTR(kNumberTypeBool, bool)};
 
 std::vector<KernelAttr> PackFwdCpuKernelMod::GetOpSupport() {
-  std::vector<KernelAttr> support_list;
-  (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
-                       [](const std::pair<KernelAttr, PackFunc> &pair) { return pair.first; });
+  static std::vector<KernelAttr> support_list;
+  if (support_list.empty()) {
+    (void)std::transform(func_list_.begin(), func_list_.end(), std::back_inserter(support_list),
+                         [](const std::pair<KernelAttr, PackFunc> &pair) { return pair.first; });
+  }
   return support_list;
 }
 

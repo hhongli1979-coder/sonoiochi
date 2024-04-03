@@ -577,6 +577,28 @@ void AclConverter::ConvertToAclOutput(const std::string &kernel_name, const std:
     output_str_.clear();
     output_str_.resize(num_max_outputs);
   }
+  size_t split_num = GetTupleSize(outputs[kIndex0]);
+  if (outputs.size() == 1 && split_num > 1) {
+    AclDumpString dump_str;
+    auto opt_ge_output_info = info->GetOptGeOutputByMsOutputIndex(0);
+    runner_.ResizeOpOutputs(split_num);
+    auto ms_tensor = outputs[kIndex0];
+    auto new_output_param = output_params[kIndex0];
+    new_output_param.ori_shape.erase(new_output_param.ori_shape.begin());
+    new_output_param.dev_shape.erase(new_output_param.dev_shape.begin());
+    AclDumpString *dump_str_pointer = transform::AclHelper::IsPrintDebugString() ? &dump_str : nullptr;
+    for (size_t i = 0; i < split_num; ++i) {
+      auto new_address = UpdateKernelTensorAddress(ms_tensor, split_num, i);
+      std::string arg_name = opt_ge_output_info.value().name + std::to_string(i);
+      auto [acl_desc, acl_data] = ConvertTensorToAclDesc(new_address, new_output_param, arg_name, dump_str_pointer);
+      runner_.SetOutput(i, acl_desc, acl_data);
+      if (transform::AclHelper::IsPrintDebugString()) {
+        output_str_[i] = dump_str;
+      }
+    }
+    return;
+  }
+
   runner_.ResizeOpOutputs(num_max_outputs);
 
   if ((flags & GeTensorInfo::kEmptyParam) != 0) {

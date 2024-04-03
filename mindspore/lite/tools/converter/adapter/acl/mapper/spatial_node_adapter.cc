@@ -30,7 +30,6 @@
 #include "ops/instance_norm.h"
 #include "ops/add_layernorm.h"
 #include "ops/nn_op_name.h"
-#include "ops/stack.h"
 #include "ops/op_name.h"
 #include "ops/tuple_get_item.h"
 #include "ops/make_tuple.h"

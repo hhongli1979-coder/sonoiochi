@@ -762,19 +762,6 @@ def get_bprop_sparse_gather_v2(self):
     return bprop
 
 
-@bprop_getters.register(P.Unstack)
-def get_bprop_unstack(self):
-    """Generate bprop for Unstack"""
-    axis = self.axis
-
-    def bprop(x, out, dout):
-        unstack_grad = P.Stack(axis)
-        out = unstack_grad(dout)
-        return (out,)
-
-    return bprop
-
-
 @bprop_getters.register(P.Eye)
 def get_bprop_eye(self):
     """Generate bprop for Eye"""

@@ -19,7 +19,6 @@
 #include <vector>
 #include "src/extendrt/delegate/tensorrt/op/tensorrt_op.h"
 #include "ops/auto_generate/gen_lite_ops.h"
-#include "ops/stack.h"
 
 namespace mindspore::lite {
 class ConcateTensorRT : public TensorRTOp {

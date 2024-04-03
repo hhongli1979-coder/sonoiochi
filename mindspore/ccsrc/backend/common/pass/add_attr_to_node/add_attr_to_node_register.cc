@@ -57,6 +57,7 @@ AddAttrToNodeImplRegistry::AddAttrToNodeImplRegistry() {
   Register(prim::kPrimHShrinkGrad->name(), HShrinkModifyLambd);
   Register(prim::kPrimExtractVolumePatches->name(), ExtractVolumePatchesFormatTranspose);
   Register(prim::kPrimImag->name(), ImagFusionProcess);
+  Register(prim::kPrimUnstack->name(), UnstackFusionProcess);
 }
 
 AddAttrToNodeImplRegistry &AddAttrToNodeImplRegistry::GetInstance() {

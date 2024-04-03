@@ -22,8 +22,8 @@
 #include "ops/op_utils.h"
 
 namespace mindspore::ops {
-constexpr size_t kUnstackCalcInputsNum = 1;
-TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
+constexpr size_t kUnstackCalcInputsNum = 2;
+MS_CORE_API TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector<ValuePtr> &inputs) {
   if (CheckInputsNull(inputs, kUnstackCalcInputsNum) || !inputs[0]->isa<tensor::BaseTensor>()) {
     return {};
   }
@@ -32,9 +32,7 @@ TensorStorageInfoPtrList UnstackCalc(const PrimitivePtr &prim, const std::vector
   MS_EXCEPTION_IF_NULL(tensor);
   auto type = tensor->Dtype();
   (void)CheckAndConvertUtils::CheckTypeValid("input_x", type, common_valid_types_with_complex_and_bool, "Unstack");
-  auto axis_value_ptr = prim->GetAttr(kAxis);
-  MS_EXCEPTION_IF_NULL(axis_value_ptr);
-  auto dim = GetValue<int64_t>(axis_value_ptr);
+  auto dim = GetValue<int64_t>(inputs[1]);
 
   auto old_tensor_info = GetOldTensorInfo(tensor);
   auto oldShape = old_tensor_info->old_shape;

@@ -112,6 +112,7 @@ class COMMON_EXPORT Emitter {
   NodePtr Xdivy(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Xdivy", lhs, rhs); }
   NodePtr Xlogy(const NodePtr &lhs, const NodePtr &rhs) { return UnifyDtypeAndEmit("Xlogy", lhs, rhs); }
 
+  NodePtr Unstack(const NodePtr &input, const NodePtr &axis);
   NodePtr Select(const NodePtr &cond, const NodePtr &lhs, const NodePtr &rhs) {
     auto [a, b] = UnifyDtype2(lhs, rhs);
     return Emit(kSelectOpName, {cond, a, b});
@@ -157,8 +158,8 @@ class COMMON_EXPORT Emitter {
   NodePtr ScatterNd(const NodePtr &indices, const NodePtr &update, const NodePtr &shape) {
     return Emit("ScatterNd", {indices, update, shape});
   }
-  virtual NodePtr Stack(const NodePtr &x, const ValuePtr &axis) { return Emit("Stack", {x}, {{"axis", axis}}); }
-  virtual NodePtr Stack(const NodePtrList &x, int64_t axis) { return Stack(MakeTuple(x), MakeValue(axis)); }
+  NodePtr Stack(const NodePtr &x, const NodePtr &axis) { return Emit("Stack", {x, axis}); }
+  NodePtr Stack(const NodePtrList &x, int64_t axis) { return Stack(MakeTuple(x), Value(axis)); }
   NodePtr TensorScatterUpdate(const NodePtr &input_x, const NodePtr &indices, const NodePtr &updates) {
     return Emit("TensorScatterUpdate", {input_x, indices, updates});
   }
