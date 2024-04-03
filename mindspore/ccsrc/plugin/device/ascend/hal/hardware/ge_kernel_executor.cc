@@ -882,7 +882,14 @@ void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph) {
   static const char kAscendEnableInternalKernels[] = "MS_ENABLE_INTERNAL_KERNELS";
   static bool enable_runtime_pipeline = common::GetEnv(kAscendEnableInternalKernels) == "on";
   if (!enable_runtime_pipeline) {
-    DoStreamAssign(kernel_graph);
+    if (common::GetEnv("ms_enable_single_stream") != "1") {
+      MS_LOG(ERROR) << "Enable multi stream";
+      DoStreamAssign(kernel_graph);
+    } else {
+      MS_LOG(ERROR) << "Enable single stream";
+    }
+  } else {
+    MS_LOG(ERROR) << "Enable single stream";
   }
   // somas
   MS_LOG(DEBUG) << "Status record: start do somas.";
