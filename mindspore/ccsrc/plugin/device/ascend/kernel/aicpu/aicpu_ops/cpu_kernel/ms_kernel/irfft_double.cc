@@ -34,14 +34,14 @@ const std::string op_prefix = "Cust";
 constexpr float kDoubleFactor = 2.0;
 constexpr int kOnsideDivisor = 2;
 
-#define IRFFTDOUBLE_COMPUTE_CASE(DTYPE, TYPE, CTX)            \
-  case (DTYPE): {                                             \
-    uint32_t result = IRFFTDoubleCompute<TYPE>(CTX);          \
-    if (result != KERNEL_STATUS_OK) {                         \
-      KERNEL_LOG_ERROR("IRFFTDouble kernel compute failed."); \
-      return result;                                          \
-    }                                                         \
-    break;                                                    \
+#define IRFFTDOUBLE_COMPUTE_CASE(DTYPE, TYPE, CTX)                                                           \
+  case (DTYPE): {                                                                                            \
+    uint32_t result = IRFFTDoubleCompute<TYPE>(CTX);                                                         \
+    if (result != KERNEL_STATUS_OK) {                                                                        \
+      CUST_KERNEL_LOG_ERROR(ctx, "IRFFTDouble kernel data type [%s] not support.", DTypeStr(DTYPE).c_str()); \
+      return result;                                                                                         \
+    }                                                                                                        \
+    break;                                                                                                   \
   }
 
 template <typename T>
@@ -82,13 +82,14 @@ uint32_t IRFFTDoubleCpuKernel::Compute(CpuKernelContext &ctx) {
   if (op_name_.find(op_prefix) == 0) {
     op_name_.erase(op_name_.begin(), op_name_.begin() + op_prefix.size());
   }
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", op_name_.c_str());
+  CUST_KERNEL_HANDLE_ERROR(ctx, NormalCheck(ctx, kInputNum, kOutputNum),
+                           "IRFFTDouble check input and output number failed.");
   auto x_type = ctx.Input(kIndex0)->GetDataType();
   switch (x_type) {
     IRFFTDOUBLE_COMPUTE_CASE(DT_COMPLEX64, std::complex<float>, ctx)
     IRFFTDOUBLE_COMPUTE_CASE(DT_COMPLEX128, std::complex<double>, ctx)
     default:
-      KERNEL_LOG_ERROR("[%s] kernel data type [%s] not support.", op_name_.c_str(), DTypeStr(x_type).c_str());
+      CUST_KERNEL_LOG_ERROR(ctx, "IRFFTDouble kernel data type [%s] not support.", DTypeStr(x_type).c_str());
       return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
@@ -108,13 +109,13 @@ uint32_t IRFFTDoubleCpuKernel::IRFFTDoubleCompute(CpuKernelContext &ctx) {
 
   int64_t n;
   if ((ctx.Input(kNIndex) == nullptr) || (CpuKernelUtils::GetTensorName(ctx.Input(kNIndex)) != kInputNName)) {
-    KERNEL_LOG_ERROR("IRFFTDouble kernel compute failed: param [n] cannot be None");
+    CUST_KERNEL_LOG_ERROR(ctx, "IRFFTDouble kernel compute failed: param [n] cannot be None.");
   }
   n = reinterpret_cast<int64_t *>(ctx.Input(kNIndex)->GetData())[0];
 
   auto output_nums = ctx.Output(kIndex0)->NumElements();
   auto ret = memset_s(output_ptr, output_nums * sizeof(T), 0, output_nums * sizeof(T));
-  KERNEL_CHECK_FALSE((ret == EOK), KERNEL_STATUS_PARAM_INVALID, "IRFFTDouble memset_s failed.");
+  CUST_KERNEL_CHECK_FALSE(ctx, (ret == EOK), KERNEL_STATUS_PARAM_INVALID, "memset_s failed.");
 
   PartialDouble<T>(input_ptr, output_ptr, tensor_shape, n, dim);
   return KERNEL_STATUS_OK;
