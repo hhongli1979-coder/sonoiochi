@@ -81,6 +81,7 @@ const std::map<std::string, OperatorType> DictOpType{
   {RELU, OperatorType::kRecReLU},
   {"ReLU6", OperatorType::kRecReLU},
   {"ReLUV2", OperatorType::kRecReLU},
+  {SILU, OperatorType::kRecReLU},
   {SIGMOID, OperatorType::kRecReLU},
   {SIGMOID_CROSS_ENTROPY_WITH_LOGITS, OperatorType::kRecReLU},
   {"HSigmoid", OperatorType::kRecReLU},
