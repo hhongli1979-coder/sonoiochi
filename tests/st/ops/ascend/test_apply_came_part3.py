@@ -17,7 +17,6 @@ import pytest
 
 
 import mindspore as ms
-import mindspore.context as context
 import mindspore.nn as nn
 from mindspore.ops.operations import _inner_ops as P
 from mindspore import Tensor
@@ -28,21 +27,19 @@ class Net(nn.Cell):
         super(Net, self).__init__()
         self.apply_came_part3 = P.ApplyCamePart3()
 
-
     def construct(self, *inputs):
         return self.apply_came_part3(*inputs)
 
-@pytest.mark.skip(reason="only for testing stuck scenario")
-# @pytest.mark.level0
-# @pytest.mark.platform_arm_ascend910b_training
-# @pytest.mark.env_onecard
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
 def test_net():
     """
     Feature: test apply_came_part3 tensor api.
     Description: test inputs given their dtype.
     Expectation: execute without error.
     """
-    context.set_context(mode=context.GRAPH_MODE, device_target="Ascend")
     apply_came_part3 = Net()
     u = Tensor(np.ones([1024, 64]), dtype=ms.float32)
     m = Tensor(np.ones([1024, 64]), dtype=ms.float32)
@@ -51,7 +48,8 @@ def test_net():
     clip_threshold = 0.5
     sum_square_u = Tensor(np.array([128]), dtype=ms.float32)
     global_shape = (1024, 64)
-    use_first_moment = False
-    inputs = [u, m, eps, beta1, clip_threshold, sum_square_u, global_shape, use_first_moment]
+    use_first_moment = True
+    inputs = [u, m, eps, beta1, clip_threshold,
+              sum_square_u, global_shape, use_first_moment]
     output = apply_came_part3(*inputs)
     print(output[0].float().asnumpy())
