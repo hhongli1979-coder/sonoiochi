@@ -55,7 +55,7 @@ std::string GetAscendPath() {
 
 void LoadAscendApiSymbols() {
   if (load_ascend_api) {
-    MS_LOG(INFO) << "Ascend api is already loaded.";
+    MS_LOG(INFO) << "Ascend api is already loaded." << getpid();
     return;
   }
   std::string ascend_path = GetAscendPath();
@@ -69,7 +69,7 @@ void LoadAscendApiSymbols() {
   LoadAclApiSymbol(ascend_path);
   LoadAcltdtApiSymbol(ascend_path);
   load_ascend_api = true;
-  MS_LOG(INFO) << "Load ascend api success!";
+  MS_LOG(INFO) << "Load ascend api success!" << getpid() << ", address: " << &load_ascend_api;
 }
 
 }  // namespace transform
