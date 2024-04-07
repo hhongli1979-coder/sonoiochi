@@ -29,7 +29,7 @@ const uint32_t kNIndex = 1;
 const uint32_t kDimIndex = 2;
 const uint32_t kNormIndex = 3;
 const int kRealFFTSideNum = 2;
-const char *kIRFFT = "IRFFT";
+//const char *kIRFFT = "IRFFT";
 const std::string op_prefix = "Cust";
 
 using complex64 = std::complex<float>;
@@ -244,5 +244,5 @@ uint32_t IRFFTCpuKernel::IRFFTCompute(CpuKernelContext &ctx) {
   return KERNEL_STATUS_OK;
 };
 
-REGISTER_MS_CPU_KERNEL(kIRFFT, IRFFTCpuKernel);
+//REGISTER_MS_CPU_KERNEL(kIRFFT, IRFFTCpuKernel);
 }  // namespace aicpu

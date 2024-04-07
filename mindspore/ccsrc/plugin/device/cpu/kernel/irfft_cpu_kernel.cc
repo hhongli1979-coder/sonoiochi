@@ -235,6 +235,6 @@ std::vector<KernelAttr> IRFFTCpuKernelMod::GetOpSupport() {
   return support_list;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IRFFT, IRFFTCpuKernelMod);
+//MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IRFFT, IRFFTCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

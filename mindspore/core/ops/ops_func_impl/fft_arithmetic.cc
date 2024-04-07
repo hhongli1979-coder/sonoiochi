@@ -27,9 +27,21 @@ namespace ops {
 BaseShapePtr FFTInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
+
+  // When input is a dynamic rank, it needs to be processed in the kernel
   if (IsDynamicRank(input_shape)) {
     ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
     return std::make_shared<abstract::TensorShape>(dyn_output);
+  }
+  auto dim_opt = GetScalarValue<int64_t>(input_args[kInputIndex2]->GetValue());
+  auto x_rank = input_shape.size();
+
+  int64_t tmp_pos;
+  if (dim_opt.has_value()) {
+    int64_t dim = dim_opt.value();
+    tmp_pos = dim < 0 ? x_rank + dim : dim;
+  } else {
+    tmp_pos = x_rank - 1;
   }
 
   auto y_shape = input_shape;
@@ -37,17 +49,17 @@ BaseShapePtr FFTInferShape(const PrimitivePtr &primitive, const std::vector<Abst
     auto n_opt = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
     if (n_opt.has_value()) {
       auto n = n_opt.value();
-      auto dim_opt = GetScalarValue<int64_t>(input_args[kInputIndex2]->GetValue());
-      auto x_rank = SizeToLong(input_shape.size());
 
-      int64_t tmp_pos;
-      if (dim_opt.has_value()) {
-        int64_t dim = dim_opt.value();
-        tmp_pos = dim < 0 ? x_rank + dim : dim;
-      } else {
-        tmp_pos = x_rank - 1;
-      }
       y_shape[tmp_pos] = n;
+      if (primitive->name() == prim::kPrimIHFFT->name() || primitive->name() == prim::kPrimRFFT->name()) {
+        y_shape[tmp_pos] = n / 2 + 1;
+      }
+    }
+  } else {
+    if (primitive->name() == prim::kPrimHFFT->name() || primitive->name() == prim::kPrimIRFFT->name()) {
+      y_shape[tmp_pos] = (y_shape[tmp_pos] - 1) * 2;
+    } else if (primitive->name() == prim::kPrimIHFFT->name() || primitive->name() == prim::kPrimRFFT->name()) {
+      y_shape[tmp_pos] = y_shape[tmp_pos] / 2 + 1;
     }
   }
 
@@ -57,40 +69,91 @@ BaseShapePtr FFTInferShape(const PrimitivePtr &primitive, const std::vector<Abst
 BaseShapePtr FFTNInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape_ptr = input_args[kIndex0]->GetShape();
   auto input_shape = input_shape_ptr->GetShapeVector();
+
   if (IsDynamicRank(input_shape)) {
     ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
     return std::make_shared<abstract::TensorShape>(dyn_output);
   }
 
+  std::string op_name = primitive->name();
+  static const std::vector<std::string> same_shape_prim = {prim::kPrimFFT2->name(), prim::kPrimFFTN->name(),
+                                                           prim::kPrimIFFT2->name(), prim::kPrimIFFTN->name()};
+  static const std::vector<std::string> half_shape_prim = {prim::kPrimIHFFT2->name(), prim::kPrimIHFFTN->name(),
+                                                           prim::kPrimRFFT2->name(), prim::kPrimRFFTN->name()};
+  static const std::vector<std::string> double_shape_prim = {prim::kPrimHFFT2->name(), prim::kPrimHFFTN->name(),
+                                                             prim::kPrimIRFFT2->name(), prim::kPrimIRFFTN->name()};
+
+  bool is_same_shape_prim = std::find(same_shape_prim.begin(), same_shape_prim.end(), op_name) != same_shape_prim.end();
+  bool is_half_shape_prim = std::find(half_shape_prim.begin(), half_shape_prim.end(), op_name) != half_shape_prim.end();
+  bool is_double_shape_prim =
+    std::find(double_shape_prim.begin(), double_shape_prim.end(), op_name) != double_shape_prim.end();
+  bool s_is_none = input_args[kInputIndex1]->GetType()->isa<TypeNone>();
+  bool dim_is_none = input_args[kInputIndex2]->GetType()->isa<TypeNone>();
+
   auto y_shape = input_shape;
-  auto x_rank = SizeToLong(input_shape.size());
-  if (input_args[kInputIndex1]->GetType()->isa<TypeNone>()) {
+  auto x_rank = input_shape.size();
+
+  if (s_is_none && is_same_shape_prim) {
     return std::make_shared<abstract::TensorShape>(y_shape);
   }
 
-  auto s_opt = GetArrayValue<int64_t>(input_args[kInputIndex1]->GetValue());
-  if (!s_opt.has_value()) {
-    return std::make_shared<abstract::TensorShape>(y_shape);
+  std::vector<int64_t> s;
+  s.clear();
+  if (!s_is_none) {
+    auto s_opt = GetArrayValue<int64_t>(input_args[kInputIndex1]->GetValue());
+    if (s_opt.has_value()) {
+      s = s_opt.value().ToVector();
+    } else {
+      ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
+      return std::make_shared<abstract::TensorShape>(dyn_output);
+    }
   }
-  std::vector<int64_t> s = s_opt.value().ToVector();
 
   std::vector<int64_t> dim;
-  if (!input_args[kInputIndex2]->GetType()->isa<TypeNone>()) {
+  dim.clear();
+  if (!dim_is_none) {
     auto dim_opt = GetArrayValue<int64_t>(input_args[kInputIndex2]->GetValue());
     if (dim_opt.has_value()) {
       dim = dim_opt.value().ToVector();
-      for (size_t i = 0; i < s.size(); i++) {
-        dim[i] = dim[i] < 0 ? SizeToLong(x_rank) + dim[i] : dim[i];
+      for (size_t i = 0; i < dim.size(); i++) {
+        dim[i] = dim[i] < 0 ? x_rank + dim[i] : dim[i];
       }
+    } else {
+      ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
+      return std::make_shared<abstract::TensorShape>(dyn_output);
     }
   }
-  if (dim.empty()) {
+
+  if (!dim.size() && s.size()) {
     for (size_t i = 0; i < s.size(); i++) {
       (void)dim.emplace_back(x_rank - s.size() + i);
     }
   }
+  if (!s.size() && dim.size()) {
+    for (size_t i = 0; i < dim.size(); i++) {
+      (void)s.emplace_back(input_shape[dim[i]]);
+    }
+  }
+  if (!s.size() && !dim.size()) {
+    for (size_t i = 0; i < x_rank; i++) {
+      (void)dim.emplace_back(i);
+      (void)s.emplace_back(input_shape[i]);
+    }
+  }
+
   for (size_t i = 0; i < s.size(); i++) {
     y_shape[dim[i]] = s[i];
+  }
+
+  if (is_double_shape_prim && s_is_none) {
+    y_shape[dim.back()] = (y_shape[dim.back()] - 1) * 2;
+  }
+
+  if (is_half_shape_prim && s_is_none) {
+    y_shape[dim.back()] = y_shape[dim.back()] / 2 + 1;
+  }
+  if (is_half_shape_prim && !s_is_none) {
+    y_shape[dim.back()] = s.back() / 2 + 1;
   }
   return std::make_shared<abstract::TensorShape>(y_shape);
 }
@@ -98,28 +161,32 @@ BaseShapePtr FFTNInferShape(const PrimitivePtr &primitive, const std::vector<Abs
 TypePtr FFTInferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_type = input_args[kIndex0]->GetType();
   auto input_type_id = input_type->cast<TensorTypePtr>()->element()->type_id();
+  std::string op_name = primitive->name();
 
   static const std::vector<TypeId> double_type = {kNumberTypeFloat64, kNumberTypeComplex128};
   bool is_double_type = std::any_of(double_type.begin(), double_type.end(),
                                     [&input_type_id](const TypeId &type_id) { return input_type_id == type_id; });
-  if (is_double_type) {
-    return std::make_shared<TensorType>(kComplex128);
-  } else {
-    return std::make_shared<TensorType>(kComplex64);
-  }
-}
 
-void FFTCheckInputShape(const PrimitivePtr &primitive, std::vector<int64_t> x_shape_vec, int64_t x_rank) {
-  const int64_t kMinRank = 1;
-  const int64_t kMaxRank = 8;
+  static const std::vector<std::string> float_prim = {prim::kPrimHFFT->name(),   prim::kPrimHFFT2->name(),
+                                                      prim::kPrimHFFTN->name(),  prim::kPrimIRFFT->name(),
+                                                      prim::kPrimIRFFT2->name(), prim::kPrimIRFFTN->name()};
+  bool is_float_prim = std::find(float_prim.begin(), float_prim.end(), op_name) != float_prim.end();
 
-  if (x_shape_vec.size() < kMinRank || x_shape_vec.size() > kMaxRank) {
-    MS_EXCEPTION(ValueError) << CheckAndConvertUtils::FormatCheckInRangeMsg("rank of input", x_rank, kIncludeBoth,
-                                                                            {kMinRank, kMaxRank}, primitive);
+  TypePtr output_type;
+  if (is_double_type && is_float_prim) {
+    output_type = kFloat64;
   }
-  if (std::find(x_shape_vec.begin(), x_shape_vec.end(), 0) != x_shape_vec.end()) {
-    MS_EXCEPTION(ValueError) << "Unsupported input shape dimension. The shape should not be empty.";
+  if (is_double_type && !is_float_prim) {
+    output_type = kComplex128;
   }
+  if (!is_double_type && is_float_prim) {
+    output_type = kFloat32;
+  }
+  if (!is_double_type && !is_float_prim) {
+    output_type = kComplex64;
+  }
+
+  return std::make_shared<TensorType>(output_type);
 }
 
 /*
@@ -132,11 +199,23 @@ int32_t FFTCheckValidation(const PrimitivePtr &primitive, const std::vector<Abst
   auto check_status = OP_CHECK_SUCCESS;
   const auto &input_x_shape = input_args[kIndex0]->GetShape();
   auto x_shape_vec = input_x_shape->GetShapeVector();
+
   if (MS_UNLIKELY(IsDynamicRank(x_shape_vec))) {
     check_status = OP_CHECK_RETRY;
   }
+
+  const int64_t kMinRank = 1;
+  const int64_t kMaxRank = 8;
   int64_t x_rank = SizeToLong(x_shape_vec.size());
-  FFTCheckInputShape(primitive, x_shape_vec, x_rank);
+
+  if (x_shape_vec.size() < kMinRank || x_shape_vec.size() > kMaxRank) {
+    MS_EXCEPTION(ValueError) << CheckAndConvertUtils::FormatCheckInRangeMsg("rank of input", x_rank, kIncludeBoth,
+                                                                            {kMinRank, kMaxRank}, primitive);
+  }
+
+  if (std::accumulate(x_shape_vec.begin(), x_shape_vec.end(), 0) == 0) {
+    MS_EXCEPTION(ValueError) << "Unsupported input shape dimension. The shape should not be empty.";
+  }
 
   if (!input_args[kInputIndex1]->GetType()->isa<TypeNone>()) {
     auto n_opt = GetScalarValue<int64_t>(input_args[kInputIndex1]->GetValue());
@@ -154,6 +233,7 @@ int32_t FFTCheckValidation(const PrimitivePtr &primitive, const std::vector<Abst
                                                                               {-x_rank, x_rank - 1}, primitive);
     }
   }
+
   return check_status;
 }
 
@@ -169,11 +249,22 @@ int32_t FFTNCheckValidation(const PrimitivePtr &primitive, const std::vector<Abs
   auto check_status = OP_CHECK_SUCCESS;
   const auto &input_x_shape = input_args[kIndex0]->GetShape();
   auto x_shape_vec = input_x_shape->GetShapeVector();
+
   if (MS_UNLIKELY(IsDynamicRank(x_shape_vec))) {
     check_status = OP_CHECK_RETRY;
   }
+  const int64_t kMinRank = 1;
+  const int64_t kMaxRank = 8;
   int64_t x_rank = SizeToLong(x_shape_vec.size());
-  FFTCheckInputShape(primitive, x_shape_vec, x_rank);
+
+  if (x_shape_vec.size() < kMinRank || x_shape_vec.size() > kMaxRank) {
+    MS_EXCEPTION(ValueError) << CheckAndConvertUtils::FormatCheckInRangeMsg("rank of input", x_rank, kIncludeBoth,
+                                                                            {kMinRank, kMaxRank}, primitive);
+  }
+
+  if (std::accumulate(x_shape_vec.begin(), x_shape_vec.end(), 0) == 0) {
+    MS_EXCEPTION(ValueError) << "Unsupported input shape dimension. The shape should not be empty.";
+  }
 
   std::vector<int64_t> s;
   if (!input_args[kInputIndex1]->GetType()->isa<TypeNone>()) {
@@ -198,12 +289,11 @@ int32_t FFTNCheckValidation(const PrimitivePtr &primitive, const std::vector<Abs
       }
     }
   }
-  if (std::set<int64_t>(dim.begin(), dim.end()).size() != dim.size()) {
-    MS_EXCEPTION(ValueError) << "The dims must be unique.";
-  }
+
   if (!s.empty() && !dim.empty() && s.size() != dim.size()) {
-    MS_EXCEPTION(ValueError) << "When givec, dim and s arguuments must have the same length.";
+    MS_EXCEPTION(ValueError) << "Unsupported input shape dimension. The shape should not be empty.";
   }
+
   return check_status;
 }
 }  // namespace ops
