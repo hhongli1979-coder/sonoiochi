@@ -436,7 +436,8 @@ OptPassGroupMap GetOptPassesA(const opt::irpass::OptimizeIRPassLib &irpass) {
       irpass.split_environ_get_set_with_tuple_value_,
     },
     false, true);
-  opt::OptPassConfig accelerated_algorithm = opt::OptPassConfig({irpass.less_batch_normalization_});
+  opt::OptPassConfig accelerated_algorithm =
+    opt::OptPassConfig({irpass.add_less_bn_flag_, irpass.less_batch_normalization_});
   opt::OptPassConfig virtual_dataset = opt::OptPassConfig({irpass.virtual_dataset_eliminate_});
   opt::OptPassConfig after_resolve_pass = opt::OptPassConfig({irpass.replace_old_param_});
   // Disable after_resolve_pass if Pre-Lift is enabled.
