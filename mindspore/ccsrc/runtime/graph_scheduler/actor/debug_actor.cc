@@ -42,6 +42,7 @@ void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &
   std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
   auto step_count_num = 0;
   step_count_num = step_count;
+  MS_LOG(WARNING) << "zjx ACLDump is running!!!";
   if (step_count == 1 && is_dataset_sink == 1) {
     step_count_num = 0;
   }
@@ -86,6 +87,7 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
+  MS_LOG(WARNING) << "zjx Debug is running!!!";
   if (!node->isa<CNode>()) {
     return;
   }
@@ -187,7 +189,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                                   const std::vector<AnfNodePtr> &origin_parameters_order,
                                   std::vector<DeviceContext *> device_contexts,
                                   OpContext<DeviceTensor> *const op_context, const AID *) {
-  MS_LOG(INFO) << "Debug on step begin.";
+  MS_LOG(WARNING) << "Debug on step begin.";
   auto context = MsContext::GetInstance();
   auto is_kbyk = context->IsKByKExecutorMode();
   MS_EXCEPTION_IF_NULL(context);
@@ -248,7 +250,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  * Ascend and update step number of online debugger GPU.
  */
 void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *, int total_running_count_) {
-  MS_LOG(INFO) << "Debug on step begin.";
+  MS_LOG(WARNING) << "Debug on step begin.";
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
@@ -270,6 +272,7 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
       return;
     }
 #endif
+    return;
   }
   MS_EXCEPTION_IF_NULL(op_context);
   std::lock_guard<std::mutex> locker(debug_mutex_);
