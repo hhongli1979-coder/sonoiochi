@@ -120,9 +120,6 @@ Context
     mindspore.set_ps_context
     mindspore.get_ps_context
     mindspore.reset_ps_context
-    mindspore.set_algo_parameters
-    mindspore.get_algo_parameters
-    mindspore.reset_algo_parameters
     mindspore.set_offload_context
     mindspore.get_offload_context
 
@@ -155,16 +152,12 @@ Serialization
     mindspore.load_distributed_checkpoint
     mindspore.load_mindir
     mindspore.load_param_into_net
-    mindspore.merge_pipeline_strategys
     mindspore.merge_sliced_parameter
     mindspore.obfuscate_model
     mindspore.parse_print
-    mindspore.rank_list_for_transform
     mindspore.restore_group_info_list
     mindspore.save_checkpoint
     mindspore.save_mindir
-    mindspore.transform_checkpoint_by_rank
-    mindspore.transform_checkpoints
 
 Automatic Differentiation
 ---------------------------------
@@ -182,11 +175,8 @@ Automatic Differentiation
     mindspore.jvp
     mindspore.vjp
 
-Parallel Optimization
------------------------
-
 Automatic Vectorization
-^^^^^^^^^^^^^^^^^^^^^^^^^
+---------------------------
 
 .. autosummary::
     :toctree: mindspore
@@ -196,17 +186,24 @@ Automatic Vectorization
     mindspore.vmap
 
 Parallel
-^^^^^^^^^^
+------------
 
 .. autosummary::
     :toctree: mindspore
     :nosignatures:
     :template: classtemplate.rst
 
+    mindspore.get_algo_parameters
     mindspore.Layout
+    mindspore.merge_pipeline_strategys
     mindspore.parameter_broadcast
+    mindspore.rank_list_for_transform
+    mindspore.reset_algo_parameters
+    mindspore.set_algo_parameters
     mindspore.shard
     mindspore.sync_pipeline_shared_parameters
+    mindspore.transform_checkpoint_by_rank
+    mindspore.transform_checkpoints
 
 JIT
 ---
