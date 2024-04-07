@@ -18,7 +18,9 @@
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
 #include "ops/op_utils.h"
-#include "mindspore/core/utils/convert_utils_base.h"
+#include "ops/auto_generate/gen_ops_name.h"
+#include "ops/renorm.h"
+#include "ops/scatter_update.h"
 
 namespace mindspore {
 namespace expander {
@@ -55,20 +57,37 @@ std::vector<int64_t> GetTransposeAxis(const std::vector<int64_t> &x_shape, int64
   return reverse_axis;
 }
 }  // namespace
-REG_FALLBACK_BUILDER("AddExt").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto y = ib->GetInput(kIndex1);
-  auto alpha = ib->GetInput(kIndex2);
-  auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha), y->dtype());
-  return {x + y * alpha_tensor};
-});
 
-REG_FALLBACK_BUILDER("SubExt").SetBody(BODYFUNC(ib) {
-  auto x = ib->GetInput(kIndex0);
-  auto y = ib->GetInput(kIndex1);
-  auto alpha = ib->GetInput(kIndex2);
-  auto alpha_tensor = ib->Cast(ib->ScalarToTensor(alpha), y->dtype());
-  return {x - y * alpha_tensor};
+REG_FALLBACK_BUILDER("ArgMaxExt").SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto dim = ib->GetInput(kIndex1);
+  auto keepdim = ib->GetInput(kIndex2);
+  if (input_x->dtype() == kBool) {
+    input_x = ib->Cast(input_x, kInt32);
+  }
+  bool is_dim_none = True;
+  auto dim_value = ib->Value(0);
+  auto dim_value_ptr = dim->BuildValue();
+  if (dim_value_ptr->isa<None>()) {
+    input_x = ib->Reshape(input_x, {-1});
+  } else {
+    dim_value = dim;
+    is_dim_none = False;
+  }
+  auto res = ib->Emit("Argmax", {input_x, dim_value, ib->Value<int64_t>(kInt64->type_id())});
+  auto keepdim_value = ops::GetScalarValue<bool>(keepdim->BuildValue());
+  if (!keepdim_value.has_value()) {
+    auto true_case = [&res, &dim](Emitter *e) -> NodePtrList { return {e->Emit("ExpandDims", {res, dim})}; };
+    auto false_case = [&res](Emitter *e) -> NodePtrList { return {res}; };
+    if (!is_dim_none) {
+      res = ib->Conditional(keepdim, true_case, false_case);
+    }
+  } else {
+    if (keepdim_value.value() && !is_dim_none) {
+      res = ib->Emit("ExpandDims", {res, dim});
+    }
+  }
+  return {res};
 });
 
 REG_FALLBACK_BUILDER("SiLU").SetBody(BODYFUNC(ib) {
@@ -239,6 +258,129 @@ REG_FALLBACK_BUILDER("Scatter").SetBody(BODYFUNC(ib) {
   return {out};
 });
 
+REG_FALLBACK_BUILDER("Ones").SetBody(BODYFUNC(ib) {
+  auto size = ib->GetInput(kIndex0);
+  auto dtype = ib->GetInput(kIndex1);
+  auto dtype_ptr = dtype->BuildValue();
+  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
+  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
+  auto value = ib->Tensor(1, out_type);
+  auto out = ib->Emit("FillV2", {size, value});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("Zeros").SetBody(BODYFUNC(ib) {
+  auto size = ib->GetInput(kIndex0);
+  auto dtype = ib->GetInput(kIndex1);
+  auto dtype_ptr = dtype->BuildValue();
+  auto dtype_val = ops::GetValueWithCheck<int64_t>(dtype_ptr);
+  auto out_type = TypeIdToType(static_cast<TypeId>(dtype_val));
+  auto value = ib->Tensor(0, out_type);
+  auto out = ib->Emit("FillV2", {size, value});
+  return {out};
+});
+
+REG_FALLBACK_BUILDER("ClampTensor").SetBody(BODYFUNC(ib) {
+  // clamp equation: output = minimum(maximum(x, min), max)
+  auto x = ib->GetInput(kIndex0);
+  auto min = ib->GetInput(kIndex1);
+  auto max = ib->GetInput(kIndex2);
+
+  auto min_type_none = ib->GetDtype(min)->isa<TypeNone>();
+  auto max_type_none = ib->GetDtype(max)->isa<TypeNone>();
+
+  auto output = x;
+  if (!min_type_none) {
+    if (ib->GetDtype(x)->type_id() != ib->GetDtype(min)->type_id()) {
+      min = ib->Cast(min, ib->GetDtype(x)->type_id());
+    }
+    output = ib->Maximum(output, min);
+  }
+
+  if (!max_type_none) {
+    if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
+      max = ib->Cast(max, ib->GetDtype(x)->type_id());
+    }
+    output = ib->Minimum(output, max);
+  }
+
+  return {output};
+});
+
+REG_FALLBACK_BUILDER("ClampScalar").SetBody(BODYFUNC(ib) {
+  // clamp equation: output = minimum(maximum(x, min), max)
+  auto x = ib->GetInput(kIndex0);
+  auto min = ib->GetInput(kIndex1);
+  auto max = ib->GetInput(kIndex2);
+
+  auto min_type_none = ib->GetDtype(min)->isa<TypeNone>();
+  auto max_type_none = ib->GetDtype(max)->isa<TypeNone>();
+
+  auto output = x;
+  if (!min_type_none) {
+    min = ib->ScalarToTensor(min, ib->GetDtype(min));
+    if (ib->GetDtype(x)->type_id() != ib->GetDtype(min)->type_id()) {
+      min = ib->Cast(min, ib->GetDtype(x)->type_id());
+    }
+    output = ib->Maximum(output, min);
+  }
+
+  if (!max_type_none) {
+    max = ib->ScalarToTensor(max, ib->GetDtype(max));
+    if (ib->GetDtype(x)->type_id() != ib->GetDtype(max)->type_id()) {
+      max = ib->Cast(max, ib->GetDtype(x)->type_id());
+    }
+    output = ib->Minimum(output, max);
+  }
+
+  return {output};
+});
+
+REG_FALLBACK_BUILDER("Embedding").SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto weight = ib->GetInput(kIndex1);
+  auto padding_idx = ib->GetInput(kIndex2);
+  auto max_norm = ib->GetInput(kIndex3);
+  auto norm_type = ib->GetInput(kIndex4);
+
+  auto max_norm_value = max_norm->BuildValue();
+
+  if (max_norm_value != nullptr && !max_norm_value->isa<None>()) {
+    auto norm_type_value = norm_type->BuildValue();
+    if (!ops::IsValueKnown(max_norm_value) || !ops::IsValueKnown(norm_type_value)) {
+      MS_INTERNAL_EXCEPTION(ValueError) << "For `Embedding` op, max_norm and norm_type must be constant!";
+    }
+
+    auto max_norm_double = static_cast<double>(GetValue<float>(max_norm_value));
+    auto norm_type_double = static_cast<double>(GetValue<float>(norm_type_value));
+
+    // do EmbeddingRenorm
+    auto new_input = ib->Emit(ops::kNameReshape, {input, ib->Value(std::vector<int64_t>{-1})});
+    auto gather_out = ib->Emit(ops::kNameGather, {weight, new_input, ib->Value((int64_t)0), ib->Value((int64_t)0)});
+    auto renorm_out = ib->Emit(ops::kNameRenorm, {gather_out},
+                               {{"p", MakeValue<float>(norm_type_double)},
+                                {"dim", MakeValue<int64_t>(0)},
+                                {"maxnorm", MakeValue<float>(max_norm_double)}});
+
+    if (IsDynamic(input->shape())) {
+      MS_INTERNAL_EXCEPTION(ValueError)
+        << "For `Embedding` op, dynamic_shape is not support on Fallback path, but got input shape: " << input->shape()
+        << ".";
+    }
+
+    auto indices_size = SizeOf(input->shape());
+    constexpr int64_t kMaxRangeSize = 1000000;
+    auto indices = ib->Emit(ops::kNameRange, {ib->Value((int64_t)0), ib->Value(static_cast<int64_t>(indices_size)),
+                                              ib->Value((int64_t)1), ib->Value(kMaxRangeSize)});
+    auto gather_out2 = ib->Emit(ops::kNameGather, {renorm_out, indices, ib->Value((int64_t)0), ib->Value((int64_t)0)});
+    auto mul_out = ib->Emit(ops::kNameMul, {gather_out, gather_out2});
+    weight = ib->Emit(ops::kNameScatterUpdate, {weight, new_input, mul_out});
+  }
+
+  auto out = ib->Emit(ops::kNameGather, {weight, input, ib->Value((int64_t)0), ib->Value((int64_t)0)});
+  return {out};
+});
+
 REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
   constexpr int64_t SPLIT_LOOP_SIZE = 32;
   auto input = ib->GetInput(kIndex0);
@@ -258,14 +400,14 @@ REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
     int64_t lastSplitSize = split_int_val - (static_cast<int64_t>(split_int_val) * numSplit - dimSize);
     std::vector<int64_t> splitVector(numSplit, static_cast<int64_t>(split_int_val));
     splitVector[numSplit - 1] = lastSplitSize;
-    // ÔÚSplitVËã×ÓµÄAiCore³¡¾°»òÕßÊä³ö¸öÊı³¬¹ı32¸öÊ±,Ê¹ÓÃÑ­»·ÇĞ·Ö
+    // åœ¨SplitVç®—å­çš„AiCoreåœºæ™¯æˆ–è€…è¾“å‡ºä¸ªæ•°è¶…è¿‡32ä¸ªæ—¶,ä½¿ç”¨å¾ªç¯åˆ‡åˆ†
     if (splitVector.size() > SPLIT_LOOP_SIZE) {
       MS_LOG(WARNING) << "splitVector: >32 ";
       std::vector<mindspore::expander::NodePtr> subTensors;
       const int64_t loopSize = (splitVector.size() + SPLIT_LOOP_SIZE - 1) / SPLIT_LOOP_SIZE;
       const int64_t lastSize = splitVector.size() % SPLIT_LOOP_SIZE;
       const size_t dim = input->shape().size();
-      // ¸ù¾İloopSizeºÍlastSize, ½«splitSize¹¹ÔìÎªĞÂµÄSplitSize
+      // æ ¹æ®loopSizeå’ŒlastSize, å°†splitSizeæ„é€ ä¸ºæ–°çš„SplitSize
       std::vector<int64_t> newSplitSize;
       std::vector<int64_t> splitTmp;
       std::vector<std::vector<int64_t>> splitList;
@@ -289,23 +431,23 @@ REG_FALLBACK_BUILDER("SplitTensor").SetBody(BODYFUNC(ib) {
         newSplitSize.emplace_back(newSplit);
         splitTmp.clear();
       }
-      // Ñ­»·µ÷ÓÃSlice½«selfÇĞ³ÉN¸ö´ó¿é, ²¢¶ÔÃ¿¸ö´ó¿éÊ¹ÓÃSplitVÔÙ´ÎÇĞ·Ö
+      // å¾ªç¯è°ƒç”¨Sliceå°†selfåˆ‡æˆNä¸ªå¤§å—, å¹¶å¯¹æ¯ä¸ªå¤§å—ä½¿ç”¨SplitVå†æ¬¡åˆ‡åˆ†
       int64_t offsetVal = 0;
       for (size_t sliceIndex = 0; sliceIndex < newSplitSize.size(); sliceIndex++) {
-        // ¼ÆËãoffset, offsetÖğ¿éµİÔö
+        // è®¡ç®—offset, offseté€å—é€’å¢
         std::vector<int64_t> offsetVector(dim, 0);
         offsetVal += sliceIndex == 0 ? 0 : newSplitSize[sliceIndex - 1];
         offsetVector[static_cast<size_t>(axis_val)] = offsetVal;
-        // ¼ÆËãsize, sizeÓëÊä³ö¿é´óĞ¡±£³ÖÒ»ÖÂ
+        // è®¡ç®—size, sizeä¸è¾“å‡ºå—å¤§å°ä¿æŒä¸€è‡´
         std::vector<int64_t> sizeVector;
         for (size_t selfIndex = 0; selfIndex < dim; selfIndex++) {
           int64_t sizeValue = selfIndex == static_cast<size_t>(axis_val) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
           sizeVector.emplace_back(sizeValue);
         }
-        // µ÷ÓÃSlice¶ÔÃ¿Ò»¿é½øĞĞ´¦Àí
+        // è°ƒç”¨Sliceå¯¹æ¯ä¸€å—è¿›è¡Œå¤„ç†
         auto slice = ib->Emit("Slice", {input, ib->Value(offsetVector), ib->Value(sizeVector)});
 
-        // µ÷ÓÃSPlitV½«slice½øĞĞÇĞ·Ö
+        // è°ƒç”¨SPlitVå°†sliceè¿›è¡Œåˆ‡åˆ†
         auto out = ib->Emit("SplitV", {slice}, {{"size_splits", MakeValue(splitList[sliceIndex])},
                                                 {"split_dim", axis->BuildValue()}, {"num_split", MakeValue<int64_t>(splitList[sliceIndex].size())}});
         for (size_t i = 0; i < splitList[sliceIndex].size(); i++) {
@@ -341,7 +483,7 @@ REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
     const int64_t loopSize = (split_size_shape.size() + SPLIT_LOOP_SIZE - 1) / SPLIT_LOOP_SIZE;
     const int64_t lastSize = split_size_shape.size() % SPLIT_LOOP_SIZE;
     const size_t dim = input->shape().size();
-    // 1. ¸ù¾İloopSizeºÍlastSize, ½«splitSize¹¹ÔìÎªĞÂµÄSplitSize
+    // 1. æ ¹æ®loopSizeå’ŒlastSize, å°†splitSizeæ„é€ ä¸ºæ–°çš„SplitSize
     std::vector<int64_t> newSplitSize;
     std::vector<int64_t> splitTmp;
     std::vector<std::vector<int64_t>> splitList;
@@ -365,25 +507,25 @@ REG_FALLBACK_BUILDER("SplitWithSize").SetBody(BODYFUNC(ib) {
       newSplitSize.emplace_back(newSplit);
       splitTmp.clear();
     }
-    // 2. Ñ­»·µ÷ÓÃSlice½«selfÇĞ³ÉN¸ö´ó¿é, ²¢¶ÔÃ¿¸ö´ó¿éÊ¹ÓÃSplitVÔÙ´ÎÇĞ·Ö
+    // 2. å¾ªç¯è°ƒç”¨Sliceå°†selfåˆ‡æˆNä¸ªå¤§å—, å¹¶å¯¹æ¯ä¸ªå¤§å—ä½¿ç”¨SplitVå†æ¬¡åˆ‡åˆ†
     int64_t offsetVal = 0;
     for (size_t sliceIndex = 0; sliceIndex < newSplitSize.size(); sliceIndex++) {
-      // ¼ÆËãoffset, offsetÖğ¿éµİÔö
+      // è®¡ç®—offset, offseté€å—é€’å¢
       std::vector<int64_t> offsetVector(dim, 0);
       offsetVal += sliceIndex == 0 ? 0 : newSplitSize[sliceIndex - 1];
       offsetVector[static_cast<size_t>(axis_val)] = offsetVal;
       MS_LOG(WARNING) << "offsetVector: " << offsetVector;
-      // ¼ÆËãsize, sizeÓëÊä³ö¿é´óĞ¡±£³ÖÒ»ÖÂ
+      // è®¡ç®—size, sizeä¸è¾“å‡ºå—å¤§å°ä¿æŒä¸€è‡´
       std::vector<int64_t> sizeVector;
       for (size_t selfIndex = 0; selfIndex < dim; selfIndex++) {
         int64_t sizeValue = selfIndex == static_cast<size_t>(axis_val) ? newSplitSize[sliceIndex] : input->shape()[selfIndex];
         sizeVector.emplace_back(sizeValue);
       }
       MS_LOG(WARNING) << "sizeVector: " << sizeVector;
-      // µ÷ÓÃSlice¶ÔÃ¿Ò»¿é½øĞĞ´¦Àí
+      // è°ƒç”¨Sliceå¯¹æ¯ä¸€å—è¿›è¡Œå¤„ç†
       auto slice = ib->Emit("Slice", {input, ib->Value(offsetVector), ib->Value(sizeVector)});
       MS_LOG(WARNING) << "size_splits: " << splitList[sliceIndex];
-      // µ÷ÓÃSPlitV½«slice½øĞĞÇĞ·Ö
+      // è°ƒç”¨SPlitVå°†sliceè¿›è¡Œåˆ‡åˆ†
       auto out = ib->Emit("SplitV", {slice}, {{"size_splits", MakeValue(splitList[sliceIndex])},
                                               {"split_dim", axis->BuildValue()}, {"num_split", MakeValue<int64_t>(splitList[sliceIndex].size())}});
       MS_LOG(WARNING) << "finish to SplitV ";

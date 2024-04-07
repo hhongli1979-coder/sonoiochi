@@ -134,10 +134,6 @@ def test_f_split_dynamic(mode):
     Description: test auto grad of op Split.
     Expectation: expect correct result.
     """
-    # ms.context.set_context(runtime_num_threads=1)
-    # input_case1 = Tensor(np.random.rand(10, 1).astype(np.float32))
-    # input_case2 = Tensor(np.random.rand(5, 2).astype(np.float32))
-    # TEST_OP(split_dyn_shape_func, [[input_case1, 0, 2], [input_case2, 0, 2]], mode=mode, grad=True)
     np_x1 = np.arange(4 * 4).reshape(4, 4)
     x1 = ms.Tensor(np_x1, ms.float32)
     np_x2 = np.arange(4 * 6).reshape(4, 6)

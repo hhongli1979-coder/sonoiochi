@@ -18,13 +18,10 @@
       )
     );
 
-    // Need input abstract to generate grad op.
-    if (grad_func_ != nullptr) {
-      GenerateAbstract(${call_args});
-    }
-    output_abs_ = output(0)->ToAbstract();
+    // Stub tensor need output abstract
+    ${set_output_abs}
   } else {
     MS_LOG_EXCEPTION << "View unsupported:" << primitive_->name() <<" or input ERROR";
   }
   MS_LOG(DEBUG) << "View ${op_name} Call end";
-  return output(0);
+  return ${return_values};
