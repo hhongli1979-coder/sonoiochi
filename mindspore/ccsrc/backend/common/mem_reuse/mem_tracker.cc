@@ -137,13 +137,14 @@ void MemoryTrackerEnabled::BindDevicePtr(KernelTensorPtr kernel_tensor, DeviceMe
 }
 
 void MemoryTrackerEnabled::AllocMemBlock(DeviceMemPtr device_addr, size_t size, const std::string &pool_name,
-                                         uint32_t stream_id) {
+                                         size_t actual_peak_memory, uint32_t stream_id) {
   std::lock_guard<std::mutex> lock(mutex_);
   time_stamp_++;
   auto mem_block = std::make_shared<MemBlockInfo>();
   MS_EXCEPTION_IF_NULL(mem_block);
   mem_block->device_addr = device_addr;
   mem_block->start_time_stamp = time_stamp_;
+  mem_block->actual_peak_memory = actual_peak_memory;
   mem_block->size = size;
   mem_block->pool_name = pool_name;
   mem_block->stream_id = stream_id;
@@ -205,6 +206,8 @@ const std::vector<std::pair<std::string, std::function<void(const MemBlockInfoPt
   {"stream_id", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->stream_id; }},
   {"pool_type", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->pool_name; }},
   {"size", [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->size; }},
+  {"actual_peak_memory",
+   [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) { oss << mem_block->actual_peak_memory; }},
   {"file_name",
    [](const MemBlockInfoPtr &mem_block, std::ofstream &oss) {
      auto mem_info = mem_block->mem_info.lock();
