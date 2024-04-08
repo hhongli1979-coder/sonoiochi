@@ -302,6 +302,8 @@ void FlashAttentionScoreInfo::InitSplittableInputs() {
                            splittable_inputs_.end());
 }
 
+Status FlashAttentionScoreInfo::InitAttrs() { return GetAttrs(); }
+
 Status FlashAttentionScoreInfo::GetAttrs() {
   InitIsInputPassed();
   head_num_ = GetIntAttr(kAttrHeadNum);
