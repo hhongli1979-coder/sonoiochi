@@ -674,18 +674,20 @@ bool E2eDump::DumpSingleNodeData(const CNodePtr &node, uint32_t graph_id, uint32
 }
 
 template <typename T>
-bool CheckInfNan(const char *data_ptr, int elements_num) {
-  T *current_ptr = static_cast<T *> data_ptr;
-  for (i = 0; i < elements_num; ++i) {
+bool CheckInfNan(const T *data_ptr, int elements_num) {
+  T *current_ptr = data_ptr;
+  for (int i = 0; i < elements_num; ++i) {
     T value = current_ptr[i];
     if (std::isinf(static_cast<double>(value))) {
-      MS_LOG(WARNING) << "Inf value is detected." return true;
+      MS_LOG(WARNING) << "Inf value is detected.";
+      return true;
     }
     if (std::isnan(static_cast<double>(value))) {
-      MS_LOG(WARNING) << "Nan value is detected." return true;
+      MS_LOG(WARNING) << "Nan value is detected.";
+      return true;
     }
   }
-  return true;
+  return false;
 }
 
 /*
@@ -707,55 +709,55 @@ bool E2eDump::CheckInfNan(const mindspore::CNodePtr &node, const Debugger *debug
     MS_EXCEPTION_IF_NULL(tensor_data);
     auto elements_num = tensor_data->GetNumElements();
     int data_type = tensor_data->GetType();
-    switch (data_dtype) {
+    switch (data_type) {
       case DbgDataType::DT_UINT8: {
-        is_overflow = CheckInfNan<uint8_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<uint8_t>(static_cast<uint8_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_INT8: {
-        is_overflow = CheckInfNan<int8_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<int8_t>(static_cast<int8_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_UINT16: {
-        is_overflow = CheckInfNan<uint16_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<uint16_t>(static_cast<uint16_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_INT16: {
-        is_overflow = CheckInfNan<int16_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<int16_t>(static_cast<int16_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_UINT32: {
-        is_overflow = CheckInfNan<uint32_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<uint32_t>(static_cast<uint32_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_INT32:
       case DbgDataType::DT_BASE_INT: {
-        is_overflow = CheckInfNan<int32_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<int32_t>(static_cast<int32_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_UINT64: {
-        is_overflow = CheckInfNan<uint64_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<uint64_t>(static_cast<uint64_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_INT64: {
-        is_overflow = CheckInfNan<int64_t>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<int64_t>(static_cast<int64_t *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_FLOAT16: {
-        is_overflow = CheckInfNan<float16>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<float16>(static_cast<float16 *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_FLOAT32:
       case DbgDataType::DT_BASE_FLOAT: {
-        is_overflow = CheckInfNan<float>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<float>(static_cast<float *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_FLOAT64: {
-        is_overflow = CheckInfNan<double>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<double>(static_cast<double *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       case DbgDataType::DT_BOOL: {
-        is_overflow = CheckInfNan<bool>(tensor_data->GetDataPtr(), elements_num);
+        is_overflow = CheckInfNan<bool>(static_cast<bool *>(tensor_data->GetDataPtr()), elements_num);
         break;
       }
       default:
