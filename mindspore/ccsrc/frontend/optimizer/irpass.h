@@ -106,6 +106,7 @@ class OptimizeIRPassLib {
 
   // Accelerated Algorithm
   SubstitutionPtr less_batch_normalization_;
+  SubstitutionPtr add_less_bn_flag_;
 
   // Gradient irpasses
   SubstitutionPtr minmaximum_grad_;
