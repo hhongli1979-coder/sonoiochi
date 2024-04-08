@@ -21,10 +21,10 @@ mindspore.ops.batch_norm
 
     参数：
         - **input_x** (Tensor) - 数据输入，shape为 :math:`(N, C)` 的Tensor，数据类型为float16或float32。
-        - **running_mean** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，具有与 `weight` 相同的数据类型。
-        - **running_var** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，具有与 `weight` 相同的数据类型。
-        - **weight** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，数据类型为float16或float32。
-        - **bias** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，具有与 `weight` 相同的数据类型。
+        - **running_mean** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，数据类型为float32。
+        - **running_var** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，数据类型为float32。
+        - **weight** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，数据类型为float32。
+        - **bias** (Union[Tensor, Parameter]) - shape为 :math:`(C,)` ，数据类型为float32。
         - **training** (bool, 可选) - 如果 `training` 为 `True`，`running_mean` 和 `running_var` 会在训练过程中进行计算。
           如果 `training` 为 `False` ，它们会在推理阶段从checkpoint中加载。默认值： ``False`` 。
         - **momentum** (float, 可选) - 动态均值和动态方差所使用的动量。（例如 :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`）。动量值必须为[0, 1]。默认值： ``0.1`` 。
