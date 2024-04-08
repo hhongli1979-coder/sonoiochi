@@ -1306,6 +1306,34 @@ bool GeGraphExecutor::CreateGeGraphOffline(const FuncGraphPtr &anf_graph,
   return true;
 }
 
+
+static bool SplitRenameFullnameWithScope(const FuncGraphPtr &func_graph) {
+  MS_EXCEPTION_IF_NULL(func_graph);
+  bool changed = false;
+  std::unordered_map<std::string, int> names;
+  auto nodes = TopoSort(func_graph->get_return());
+  for (auto &node : nodes) {
+    if (node->isa<CNode>()) {
+      auto cnode = node->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(cnode);
+      auto name_scope = cnode->fullname_with_scope();
+      if (name_scope.empty()) {
+        continue;
+      }
+      if (names.find(name_scope) == names.end()) {
+        names[name_scope] = 1;
+      } else {
+        // node with same name
+        names[name_scope]++;
+        auto new_name_scope = name_scope + "-" + std::to_string(names[name_scope]);
+        cnode->set_fullname_with_scope(new_name_scope);
+        changed = true;
+      }
+    }
+  }
+  return changed;
+}
+
 transform::DfGraphPtr GeGraphExecutor::CompileGraphCommon(const FuncGraphPtr &anf_graph,
                                                           std::map<std::string, std::string> *ge_options_ptr) {
   if (!CreateSession()) {
@@ -1348,6 +1376,8 @@ transform::DfGraphPtr GeGraphExecutor::CompileGraphCommon(const FuncGraphPtr &an
   }
 
   opt::UpdateManager(anf_graph);
+
+  SplitRenameFullnameWithScope(anf_graph);
 
   transform::DfGraphPtr df_graph = nullptr;
   auto func_type = anf_graph->get_attr(kAttrFuncType);
