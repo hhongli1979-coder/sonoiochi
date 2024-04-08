@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -95,7 +95,8 @@ TypePtr BNTrainingReduceInferType(const PrimitivePtr &primitive, const std::vect
   auto input_type = input_args[0]->GetType();
   std::set<TypePtr> check_list = {kFloat16, kFloat32};
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x", input_type, check_list, primitive->name());
-  return std::make_shared<Tuple>(std::vector<TypePtr>{input_type, input_type});
+  auto output_type = std::make_shared<TensorType>(kFloat32);
+  return std::make_shared<Tuple>(std::vector<TypePtr>{output_type, output_type});
 }
 }  // namespace
 
