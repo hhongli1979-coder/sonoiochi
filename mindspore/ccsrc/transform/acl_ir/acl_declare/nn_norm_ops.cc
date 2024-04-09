@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,23 +15,9 @@
  */
 
 #include "transform/acl_ir/acl_adapter_info.h"
-#include "include/backend/anf_runtime_algorithm.h"
 
 namespace mindspore {
 namespace transform {
-namespace {
-constexpr size_t kReduceSumInputSize = 4;
-}
-
-bool IsNeedSkipExecute(const std::vector<KernelTensor *> &inputs) {
-  if (inputs.size() != kReduceSumInputSize) {
-    MS_LOG(EXCEPTION) << "For Reducesum input size must be 4, but got " << inputs.size();
-  }
-  auto is_real_skip =
-    AnfAlgo::IsDynamicShapeSkipExecute(inputs[kIndex3]->GetValueWithCheck<bool>(), inputs[kIndex1]->GetShapeVector());
-  return is_real_skip;
-}
-
-REGISTER_ACL_OP(ReduceSum).InputCheckSelector(&IsNeedSkipExecute);
+REGISTER_ACL_OP(RmsNormGrad).set_run_mode(false);
 }  // namespace transform
 }  // namespace mindspore
