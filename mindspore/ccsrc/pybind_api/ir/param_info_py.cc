@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -29,6 +29,7 @@ void RegParamInfo(const py::module *m) {
     .def_property("name", &ParamInfo::name, &ParamInfo::set_name)
     .def_property("key", &ParamInfo::key, &ParamInfo::set_key)
     .def_property("requires_grad", &ParamInfo::requires_grad, &ParamInfo::set_requires_grad)
+    .def_property("obj_id", &ParamInfo::obj_id, &ParamInfo::set_obj_id)
     .def_property("init_in_server", &ParamInfo::init_in_server, &ParamInfo::set_init_in_server)
     .def_property("layerwise_parallel", &ParamInfo::layerwise_parallel, &ParamInfo::set_layerwise_parallel)
     .def_property("parallel_optimizer", &ParamInfo::parallel_optimizer, &ParamInfo::set_parallel_optimizer)
@@ -44,17 +45,22 @@ void RegParamInfo(const py::module *m) {
     .def_property("param_strategy", &ParamInfo::param_strategy, &ParamInfo::set_param_strategy)
     .def(py::pickle(
       [](const ParamInfo &p) {  // __getstate__
-        return py::make_tuple(p.name(), p.requires_grad(), p.layerwise_parallel());
+        return py::make_tuple(p.name(), p.requires_grad(), p.layerwise_parallel(), p.obj_id());
       },
       [](const py::tuple &t) {  // __setstate__
         constexpr size_t expect_size = 6;
+        constexpr size_t name_index = 1;
+        constexpr size_t requires_grad_index = 2;
+        constexpr size_t layerwise_parallel_index = 3;
+        constexpr size_t obj_id_index = 4;
         if (t.size() != expect_size) {
           std::runtime_error("Invalid state for ParamInfo!");
         }
         ParamInfoPtr p = std::make_shared<ParamInfo>();
-        p->set_name(t[1].cast<std::string>());
-        p->set_requires_grad(t[2].cast<bool>());
-        p->set_layerwise_parallel(t[3].cast<bool>());
+        p->set_name(t[name_index].cast<std::string>());
+        p->set_requires_grad(t[requires_grad_index].cast<bool>());
+        p->set_layerwise_parallel(t[layerwise_parallel_index].cast<bool>());
+        p->set_obj_id(t[obj_id_index].cast<std::string>());
         return p;
       }));
 }

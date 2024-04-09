@@ -341,3 +341,48 @@ def test_parameter_argument_grad(mode):
     assert np.array_equal(param.asnumpy(), bparam.asnumpy())
     assert np.array_equal(x.asnumpy(), bx.asnumpy())
     assert np.array_equal(y.asnumpy(), by.asnumpy())
+
+
+out_param_a = Parameter(Tensor([1], ms.float32), name="out_name_a")
+out_param_b = Parameter(Tensor([2], ms.float32), name="out_name_a")
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_out_parameter_1(mode):
+    """
+    Feature: Parameters with the same name are supported
+    Description: Parameters with the same name are supported
+    Expectation: No exception.
+    """
+
+    class ParamNet(Cell):
+        def construct(self):
+            return out_param_a + out_param_b
+
+    context.set_context(mode=mode)
+    net = ParamNet()
+    out = net()
+    assert out == 3
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_cpu
+@pytest.mark.env_onecard
+@pytest.mark.parametrize('mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])
+def test_out_parameter_2(mode):
+    """
+    Feature: Parameters with the same name are supported
+    Description: Parameters with the same name are supported
+    Expectation: No exception.
+    """
+
+    class ParamNet(Cell):
+        def construct(self, x, y):
+            return x + y
+
+    net = ParamNet()
+    out = net(out_param_a, out_param_b)
+    assert out == 3
