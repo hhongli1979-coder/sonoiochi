@@ -46,6 +46,17 @@ class FlashAttentionScoreInfo : public OperatorInfo {
   void ReComputeBatchSplitFlagList() override;
   ReplaceGraphPtr replace_graph(const CNodePtr &cnode) override;
 
+  int64_t InputLayout() { return input_layout_; }
+  bool KvSplit() { return kv_split_; }
+  bool RealShiftHaveS1Dim() { return real_shift_have_s1_dim_; }
+  bool RealShiftHaveBatchDim() { return real_shift_have_batch_dim_; }
+  bool IsAttnMaskCompressed() { return is_attn_mask_compressed_; }
+  bool AttnMaskHaveN1Dim() { return attn_mask_have_n1_dim_; }
+  bool AttnMaskHaveBatchDim() { return attn_mask_have_batch_dim_; }
+  std::vector<bool> IsInputPassed() { return is_input_passed_; }
+  size_t GetStrategyRealIndex(size_t index);
+  Status InitAttrs();
+
  protected:
   Status InferForwardCommunication() override { return SUCCESS; }
   Status InferDevMatrixShape() override;
@@ -59,10 +70,11 @@ class FlashAttentionScoreInfo : public OperatorInfo {
  private:
   void UpdateDropoutGenMaskSliceShapeAndSeed(const CNodePtr &reshape_cnode);
   void InitIsInputPassed();
-  void InitInputsTensorMap();
-  void InitSplittableInputs();
-  void InitExpectedStrategies();
-  size_t GetStrategyRealIndex(size_t index);
+  Status InitQKVTensorMap();
+  Status InitInputsTensorMap();
+  Status InitSplittableInputs();
+  Status InitExpectedStrategies();
+  Status InitQKVHeadAndSeqDimFromInputLayout();
   std::vector<int64_t> GetSplitIdAndRank();
   std::tuple<int64_t, int64_t> GetAttentionMaskAttrs(const int64_t split_id, const int64_t split_num);
   void LoadBalanceSplitAlongSeqDim(size_t input_index, GenerateGraph *gen_g, AnfNodePtr *split_node,
