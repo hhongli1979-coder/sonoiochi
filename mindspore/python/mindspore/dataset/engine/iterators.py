@@ -51,10 +51,13 @@ ITERATORS_LIST = list()
 
 def _cleanup():
     """Release all the Iterator."""
+    logger.warning("_cleanup _cleanup")
     _set_iterator_cleanup()
     for itr_ref in reversed(ITERATORS_LIST):
         itr = itr_ref()
         if itr is not None:
+            import traceback
+            traceback.print_stack()
             itr.release()
 
 

@@ -117,6 +117,7 @@ bool DestroyHandle() {
       if (item.second != nullptr && item.second->joinable()) {
         item.second->join();
       }
+      MS_LOG(WARNING) << "acltdtDestroyChannel START DestroyHandle.";
       if (CALL_ASCEND_API(acltdtDestroyChannel, *handle) != ACL_SUCCESS) {
         MS_LOG(INFO) << "acltdtDestroyChannel failed.";
         destroy_all = false;
@@ -224,13 +225,14 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
       data_queue_capacity = env_capacity;
     }
     // Create device channel
+    MS_LOG(WARNING) << "channel_name_ is " << channel_name_;
     acl_handle_ =
       CALL_ASCEND_API(acltdtCreateChannelWithCapacity, device_id_, channel_name_.c_str(), data_queue_capacity);
     if (acl_handle_ != nullptr) {
-      MS_LOG(INFO) << "Select MBUF channel, the capacity of data queue is: " << data_queue_capacity;
+      MS_LOG(WARNING) << "Select MBUF channel, the capacity of data queue is: " << data_queue_capacity;
       queue_type_ = "Ascend_MBUF";
     } else {
-      MS_LOG(INFO) << "Select TDT channel.";
+      MS_LOG(WARNING) << "Select TDT channel.";
       acl_handle_ = CALL_ASCEND_API(acltdtCreateChannel, device_id_, channel_name_.c_str());
       queue_type_ = "Ascend_TDT";
       if (acl_handle_ == nullptr) {
@@ -254,6 +256,7 @@ AscendTdtQueue::AscendTdtQueue(const std::string &channel_name) : DataQueue(chan
 
 AscendTdtQueue::~AscendTdtQueue() {
   if (acl_handle_ != nullptr) {
+    MS_LOG(WARNING) << "acltdtDestroyChannel START AscendTdtQueue::~AscendTdtQueue().";
     if (CALL_ASCEND_API(acltdtDestroyChannel, acl_handle_) != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Failed to destroy channel for tdt queue. The details refer to 'Ascend Error Message'.";
     } else {
