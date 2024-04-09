@@ -1,4 +1,4 @@
-# Copyright 2022 Huawei Technologies Co., Ltd
+# Copyright 2022-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -12,7 +12,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 # ==============================================================================
-import pytest
 import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor, context
@@ -47,9 +46,8 @@ def test_inner_out_net_1():
     Description: Check the name of parameter in two network.
     Expectation: No exception.
     """
-    with pytest.raises(RuntimeError, match="its name 'name_a' already exists."):
-        net1 = InnerNet()
-        net2 = InnerNet()
-        out_net = OutNet1(net1, net2)
-        res = out_net(Tensor([1], ms.float32))
-        print("res:", res)
+    net1 = InnerNet()
+    net2 = InnerNet()
+    out_net = OutNet1(net1, net2)
+    res = out_net(Tensor([1], ms.float32))
+    print("res:", res)

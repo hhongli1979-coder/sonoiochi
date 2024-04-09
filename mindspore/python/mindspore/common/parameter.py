@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -427,8 +427,16 @@ class Parameter(Tensor_):
     @param_info.setter
     def param_info(self, param_info_):
         param_info_.obj = self
+        param_info_.obj_id = str(id(self))
         self._param_info = param_info_
         Tensor_.param_info.fset(self, param_info_)
+
+    @property
+    def obj_id(self):
+        """
+        Get the id of the parameter.
+        """
+        return self.param_info.obj_id
 
     @property
     def name(self):

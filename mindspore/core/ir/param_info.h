@@ -1,5 +1,5 @@
 /**
- * Copyright 2020 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -39,6 +39,12 @@ class ParamInfo {
 
   const std::string &name() const { return name_; }
   void set_name(const std::string &name) { name_ = name; }
+
+  const std::string &obj_id() const { return obj_id_; }
+  void set_obj_id(const std::string &obj_id) { obj_id_ = obj_id; }
+
+  const std::string &fullname_with_scope() const { return fullname_with_scope_; }
+  void set_fullname_with_scope(const std::string &fullname_with_scope) { fullname_with_scope_ = fullname_with_scope; }
 
   bool requires_grad() const { return requires_grad_; }
   void set_requires_grad(bool requires_grad) { requires_grad_ = requires_grad; }
@@ -121,6 +127,8 @@ class ParamInfo {
 
  private:
   std::string name_{"Parameter"};
+  std::string fullname_with_scope_{"Parameter"};
+  std::string obj_id_{"0"};
   bool requires_grad_{true};
   bool init_in_server_{false};
   bool layerwise_parallel_{false};
