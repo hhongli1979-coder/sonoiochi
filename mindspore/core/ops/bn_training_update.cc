@@ -1,5 +1,5 @@
 /**
- * Copyright 2021 Huawei Technologies Co., Ltd
+ * Copyright 2021-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -129,6 +129,7 @@ TuplePtr BNTrainingUpdateInferType(const PrimitivePtr &primitive, const std::vec
   auto offset_type = input_args[kInputIndex4]->GetType();
   auto mean_type = input_args[kInputIndex5]->GetType();
   auto variance_type = input_args[kInputIndex6]->GetType();
+  auto output_type = std::make_shared<TensorType>(kFloat32);
   const std::set<TypePtr> valid_types = {kFloat16, kFloat32};
   // input_x type must be valid
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x type", input_x_type, valid_types, prim_name);
@@ -145,7 +146,7 @@ TuplePtr BNTrainingUpdateInferType(const PrimitivePtr &primitive, const std::vec
   // variance type must be valid
   (void)CheckAndConvertUtils::CheckTensorTypeValid("variance_type", variance_type, valid_types, prim_name);
   return std::make_shared<Tuple>(
-    std::vector<TypePtr>{input_x_type, variance_type, variance_type, variance_type, variance_type});
+    std::vector<TypePtr>{input_x_type, output_type, output_type, output_type, output_type});
 }
 }  // namespace
 
