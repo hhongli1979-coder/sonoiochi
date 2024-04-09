@@ -60,7 +60,7 @@ def run_check():
         _check_mul()
     # pylint: disable=broad-except
     except Exception as e:
-        print("MindSpore running check failed.")
+        print("MindSpore running check failed....")
         print(str(e))
     finally:
         pass
