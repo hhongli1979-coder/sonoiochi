@@ -84,6 +84,11 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profiler->IsInitialized()) {
+    MS_LOG(WARNING) << "DebugActor::Debug profiler RETURN";
+    return;
+  }
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
   if (!node->isa<CNode>()) {
@@ -133,9 +138,14 @@ void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext 
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profiler->IsInitialized()) {
+    MS_LOG(WARNING) << "DebugActor::DebugForGraph profiler RETURN";
+    return;
+  }
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-  MS_LOG(DEBUG) << "Super kernel debug for graph: " << graph->graph_id() << ".";
+  MS_LOG(WARNING) << "Super kernel debug for graph: " << graph->graph_id() << ".";
 #ifdef ENABLE_DEBUGGER
   auto debugger = Debugger::GetInstance();
   if (debugger != nullptr) {
