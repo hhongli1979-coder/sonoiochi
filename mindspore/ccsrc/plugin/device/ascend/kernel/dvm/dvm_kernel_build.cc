@@ -75,6 +75,7 @@ static std::unordered_map<std::string, std::pair<OpType, int>> op_type_map = {
   {"Sub", {OP_BINARY, dvm::BinaryOpType::kSub}},
   {"Mul", {OP_BINARY, dvm::BinaryOpType::kMul}},
   {"Div", {OP_BINARY, dvm::BinaryOpType::kDiv}},
+  {"Pow", {OP_BINARY, dvm::BinaryOpType::kPow}},
   {"RealDiv", {OP_BINARY, dvm::BinaryOpType::kDiv}},
   {"Greater", {OP_BINARY, dvm::BinaryOpType::kGreater}},
   {"Maximum", {OP_BINARY, dvm::BinaryOpType::kMaximum}},
@@ -278,6 +279,12 @@ class OpBuilder {
 
  private:
   void HandlerReduceOp(const CNodePtr &node, const PrimitivePtr &prim, int op_type) {
+    auto shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(node->input(1)->Shape())[kShape];
+    if (shape.empty()) {
+      auto op = kernel_->Copy(GetInput(node->input(1)));
+      EmitOp(node, op);
+      return;
+    }
     auto keep_dims_attr = prim->GetAttr(kAttrKeepDims);
     MS_EXCEPTION_IF_NULL(keep_dims_attr);
     auto keep_dims = GetValue<bool>(keep_dims_attr);
