@@ -90,6 +90,7 @@ class AscendAsyncDump {
 
 // Callback function to dump ascend async mode
 int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size);
+int32_t DumpDataCallBackSleep(const DumpChunk *dump_chunk, int32_t size);
 }  // namespace ascend
 }  // namespace mindspore
 
