@@ -732,11 +732,11 @@ static inline double GetCurrentUSec() {
 }
 
 #define PROF_START(stage) double start_usec_##stage = mindspore::GetCurrentUSec()
-#define PROF_END(stage)                                                                           \
-  do {                                                                                            \
-    double end_usec_##stage = mindspore::GetCurrentUSec();                                        \
-    MS_LOG(INFO) << "[PROF]" << #stage << " costs "                                               \
-                 << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit << " msec."; \
+#define PROF_END(stage)                                                                                              \
+  do {                                                                                                               \
+    double end_usec_##stage = mindspore::GetCurrentUSec();                                                           \
+    std::cout << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit \
+              << " msec." << std::endl;                                                                              \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)       \
