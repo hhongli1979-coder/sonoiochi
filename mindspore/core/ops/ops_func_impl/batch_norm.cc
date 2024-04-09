@@ -129,7 +129,6 @@ TypePtr BatchNormFuncImpl::InferType(const PrimitivePtr &prim, const std::vector
   (void)CheckAndConvertUtils::CheckTensorTypeValid("input_x", x_type, valid_types, prim_name);
 
   std::map<std::string, TypePtr> check_types;
-  auto scale_type = input_args[kInputIndex1]->GetType();
   (void)check_types.emplace("scale", input_args[kInputIndex1]->GetType());
   (void)check_types.emplace("bias", input_args[kInputIndex2]->GetType());
   if (MeanAndVarianceValid(input_args)) {
@@ -139,7 +138,9 @@ TypePtr BatchNormFuncImpl::InferType(const PrimitivePtr &prim, const std::vector
   (void)CheckAndConvertUtils::CheckTensorTypeSame(check_types, valid_types, prim_name);
 
   std::vector<TypePtr> out_types{x_type->Clone()};
-  MultiTimesClone<TypePtr>(&out_types, scale_type, 4);
+  constexpr size_t input_num = 4;
+  auto valid_type = std::make_shared<TensorType>(kFloat32);
+  MultiTimesClone<TypePtr>(&out_types, valid_type, input_num);
   return std::make_shared<Tuple>(std::move(out_types));
 }
 
