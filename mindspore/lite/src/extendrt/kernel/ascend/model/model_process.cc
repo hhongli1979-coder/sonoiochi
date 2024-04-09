@@ -1165,10 +1165,13 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensor *> &inputs,
     MS_LOG(ERROR) << "Model has not been loaded";
     return false;
   }
+  auto time_begin = lite::GetTimeUs();
   if (!CheckAndInitInput(inputs)) {
     MS_LOG(ERROR) << "Check or init input failed";
     return false;
   }
+  auto time_end = lite::GetTimeUs();
+  MS_LOG(DEBUG) << "Check and init input time: " << double(time_end - time_begin) / 1000 << " ms.";
   for (size_t i = 0; i < outputs.size(); i++) {
     if (user_defined_output_buf_.size() < outputs.size()) {
       user_defined_output_buf_.push_back(true);
@@ -1176,11 +1179,13 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensor *> &inputs,
       user_defined_output_buf_[i] = true;
     }
   }
+  time_begin = lite::GetTimeUs();
   if (!CheckAndInitOutput(outputs)) {
     MS_LOG(ERROR) << "Check output tensor failed";
     return false;
   }
-
+  time_end = lite::GetTimeUs();
+  MS_LOG(DEBUG) << "Check and init output time: " << double(time_end - time_begin) / 1000 << " ms.";
   aclError acl_ret;
   struct timeval start_time;
   auto env = std::getenv("GLOG_v");
@@ -1218,10 +1223,13 @@ bool ModelProcess::PredictFromHost(const std::vector<KernelTensor *> &inputs,
       return false;
     }
   }
+  time_begin = lite::GetTimeUs();
   if (!GetOutputs(outputs)) {
     MS_LOG(ERROR) << "Build outputs failed";
     return false;
   }
+  time_end = lite::GetTimeUs();
+  MS_LOG(DEBUG) << "Get outputs time: " << double(time_end - time_begin) / 1000 << " ms.";
   // The device_data is malloced by acl, user need to free the addr
   if (is_dynamic_output_) {
     FreeResourceOutput(&output_infos_, outputs);
