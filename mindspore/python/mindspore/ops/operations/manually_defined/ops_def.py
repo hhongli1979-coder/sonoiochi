@@ -1,4 +1,4 @@
-# Copyright 2023 Huawei Technologies Co., Ltd
+# Copyright 2023-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -579,18 +579,18 @@ class BatchNorm(Primitive):
         If `is_training` is ``False`` , inputs are Tensors.
 
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-        - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
-        - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-        - **mean** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-        - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float32 data type.
+        - **bias** (Tensor) - Tensor of shape :math:`(C,)`, with float32 data type.
+        - **mean** (Tensor) - Tensor of shape :math:`(C,)`, with float32 data type.
+        - **variance** (Tensor) - Tensor of shape :math:`(C,)`, with float32 data type.
 
         If `is_training` is ``True`` , `scale`, `bias`, `mean` and `variance` are Parameters.
 
         - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-        - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
-        - **bias** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-        - **mean** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-        - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float32 data type.
+        - **bias** (Parameter) - Parameter of shape :math:`(C,)`, with float32 data type.
+        - **mean** (Parameter) - Parameter of shape :math:`(C,)`, with float32 data type.
+        - **variance** (Parameter) - Parameter of shape :math:`(C,)`, with float32 data type.
 
     Outputs:
         Tuple of 5 Tensors, the normalized inputs and the updated parameters.
@@ -704,10 +704,10 @@ def batch_norm_(input_x,
 
     Args:
         input_x (tensor): tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-        scale (Union[tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
-        bias (Union[tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
-        mean (Union[tensor, Parameter]): The shape :math:`(C,)`, with float16 or float32 data type.
-        variance (Union[tensor, Parameter]): The shape :math:`(C,)`, has the same data type with `weight`.
+        scale (Union[tensor, Parameter]): The shape :math:`(C,)`, with float32 data type.
+        bias (Union[tensor, Parameter]): The shape :math:`(C,)`, with float32 data type.
+        mean (Union[tensor, Parameter]): The shape :math:`(C,)`, with float32 data type.
+        variance (Union[tensor, Parameter]): The shape :math:`(C,)`, with float32 data type.
         is_training (bool, optional): If `training` is `True`, `mean` and `variance` are computed during training.
             If `training` is `False`, they're loaded from checkpoint during inference. Default: False.
         epsilon (float): A small value added for numerical stability.
