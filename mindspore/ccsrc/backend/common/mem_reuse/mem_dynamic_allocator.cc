@@ -19,6 +19,7 @@
 #include "include/backend/mem_reuse/mem_tracker.h"
 
 #include <algorithm>
+#include <chrono>
 #include <numeric>
 #include <ostream>
 #include <utility>
@@ -80,8 +81,31 @@ size_t DynamicMemBlock::get_actual_peak() {
   return actual_memory;
 }
 
+uint64_t GetClockSyscnt() {
+  uint64_t cycles;
+#if defined(__aarch64__)
+  asm volatile("mrs %0, cntvct_el0" : "=r"(cycles));
+#elif defined(__x86_64__)
+  constexpr uint32_t uint32Bits = 32U;
+  uint32_t hi = 0;
+  uint32_t lo = 0;
+  __asm__ __volatile__("rdtsc" : "=a"(lo), "=d"(hi));
+  cycles = (static_cast<uint64_t>(lo)) | ((static_cast<uint64_t>(hi)) << uint32Bits);
+#elif defined(__arm__)
+  const uint32_t uint32Bits = 32U;
+  uint32_t hi = 0;
+  uint32_t lo = 0;
+  asm volatile("mrrc p15, 1, %0, %1, c14" : "=r"(lo), "=r"(hi));
+  cycles = (static_cast<uint64_t>(lo)) | ((static_cast<uint64_t>(hi)) << uint32Bits);
+#else
+  cycles = 0;
+#endif
+  return cycles;
+}
+
 DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persistent_mem, bool need_recycle,
                                                    uint32_t stream_id) {
+  uint64_t start = GetClockSyscnt();
   if (stream_id == UINT32_MAX) {
     MS_LOG(DEBUG) << "Rewrite stream id from INT32 MAX to 0.";
     stream_id = kDefaultStreamIndex;
@@ -152,6 +176,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
                 << "B, actual peak used mem:" << ActualPeakStatistics() << "B, in used mem:" << TotalUsedMemStatistics()
                 << "B, used by event mem:" << TotalUsedByEventMemStatistics()
                 << "B, total idle mem:" << TotalIdleMemStatistics() << "B.";
+  uint64_t cost = GetClockSyscnt() - start;
+  MS_LOG(WARNING) << "[TEST] alloc tensor mem cost : " << cost;
   return device_addr;
 }
 
@@ -544,12 +570,15 @@ DynamicMemBlockPtr DynamicMemPoolBestFit::FindMemBlock(const DeviceMemPtr &devic
 }
 
 void DynamicMemPoolBestFit::FreeTensorMem(const DeviceMemPtr &device_addr, bool from_free_tensor_mem) {
+  uint64_t start = GetClockSyscnt();
 #ifdef __APPLE__
   std::lock_guard<SpinLock> spin_lock(spin_lock_);
 #else
   std::lock_guard<std::mutex> locker(mutex_);
 #endif
   FreeTensorMemInner(device_addr);
+  uint64_t cost = GetClockSyscnt() - start;
+  MS_LOG(WARNING) << "[TEST] free tensor mem cost : " << cost;
 }
 
 void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) {
