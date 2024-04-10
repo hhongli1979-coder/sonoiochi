@@ -898,6 +898,7 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
                   << total_used_size_list[static_cast<int>(AllocatorType::kKernelOutput)] / kMBToByte
                   << "M, other used size:" << total_used_size_list[static_cast<int>(AllocatorType::kOther)] / kMBToByte
                   << "M.";
+  DumpDynamicMemPoolDebugInfo();
 }
 
 void DynamicMemPoolBestFit::DumpDynamicMemPoolDebugInfo() {
