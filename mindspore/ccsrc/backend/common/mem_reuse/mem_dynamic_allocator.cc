@@ -574,10 +574,11 @@ void DynamicMemPoolBestFit::FreeTensorMemInner(const DeviceMemPtr &device_addr) 
 bool DynamicMemPoolBestFit::PreCombineMemBuf(const DynamicMemBufPtr &mem_buf, const MemStatusManagerPtr &mem_mng) {
   auto device_addr = mem_buf->device_addr_;
   if (mem_buf->status_ == DynamicMemBufStatus::kMemBufUsed && !mem_buf->IsEventNotUsed()) {
-    MS_LOG(DEBUG) << "Combine mem buf exit since mem buf is used by event, device_addr : " << device_addr << ".";
     mem_buf->status_ = DynamicMemBufStatus::kMemBufUsedByEvent;
     mem_mng->mps_.total_used_mem_size_ -= mem_buf->size_;
     mem_mng->mps_.total_used_by_event_mem_size_ += mem_buf->size_;
+    MS_LOG(INFO) << "Combine mem buf exit since mem buf is used by event, device_addr : " << device_addr
+                 << ", event used size : " << mem_mng->mps_.total_used_by_event_mem_size_ << ".";
     return false;
   }
 
@@ -623,6 +624,8 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
                         << " is less than the size of membuf : " << mem_buf->size_ << ".";
     }
     mem_mng->mps_.total_used_by_event_mem_size_ -= mem_buf->size_;
+    MS_LOG(INFO) << "Combine mem buf, addr : " << mem_buf->device_addr_
+                 << ", event used size : " << mem_mng->mps_.total_used_by_event_mem_size_;
   } else if (origin_status == DynamicMemBufStatus::kMemBufIdle) {
     if (mem_mng->mps_.total_idle_mem_size_ < mem_buf->size_) {
       DumpDynamicMemPoolDebugInfo();
