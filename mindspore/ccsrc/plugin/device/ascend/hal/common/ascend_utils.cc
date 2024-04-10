@@ -156,17 +156,30 @@ std::string GetErrorMsg(uint32_t rt_error_code) {
 void *callback_thread_func(void *data) {
   pthread_setcancelstate(PTHREAD_CANCEL_ENABLE, nullptr);
   pthread_setcanceltype(PTHREAD_CANCEL_ASYNCHRONOUS, nullptr);
-#ifdef WITH_BACKEND
+  // Wait to start subscribe.
+  MS_LOG(INFO) << "Wait start subscribe.";
   auto callback_thread = reinterpret_cast<CallbackThread *>(data);
-  while (callback_thread->flag_.load()) {
+  // Call aclrtProcessReport once.
+  callback_thread->err_ = CALL_ASCEND_API(aclrtProcessReport, callback_thread->default_timeout_);
+  {
+    std::unique_lock<std::mutex> lock(callback_thread->mutex_);
+    callback_thread->cond_var_.wait(lock, [&callback_thread] { return callback_thread->start_subscribe_; });
+  }
+  MS_LOG(INFO) << "Enter subscribe cycle.";
+#ifdef WITH_BACKEND
+  while (!callback_thread->cancelled_.load()) {
     try {
-      CALL_ASCEND_API(aclrtProcessReport, callback_thread->default_timeout_);
+      callback_thread->err_ = CALL_ASCEND_API(aclrtProcessReport, callback_thread->default_timeout_);
+      if (callback_thread->err_ && callback_thread->err_ != ACL_ERROR_WAIT_CALLBACK_TIMEOUT &&
+          callback_thread->err_ != ACL_ERROR_RT_REPORT_TIMEOUT) {
+        MS_LOG(WARNING) << "aclrtProcessReport err : " << callback_thread->err_ << ".";
+      }
     } catch (const std::exception &ex) {
       MS_LOG(ERROR) << "aclrtProcessReport exception : " << ex.what() << ".";
       break;
     }
   }
-  MS_LOG(INFO) << "Exit callback thread loop.";
+  MS_LOG(INFO) << "Exit subscribe.";
 #endif
   return data;
 }

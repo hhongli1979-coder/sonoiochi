@@ -124,8 +124,12 @@ void AscendStreamMng::RegCallback(aclrtStream stream) {
     }
 
     auto callback_thread = std::make_shared<CallbackThread>();
-    callback_thread->create();
-    auto ret = CALL_ASCEND_API(aclrtSubscribeReport, callback_thread->thread_, (aclrtStream)callback_cached_stream);
+    auto ret = callback_thread->Create();
+    auto ret_acl = CALL_ASCEND_API(aclrtSubscribeReport, callback_thread->thread_, callback_cached_stream);
+    if (ret_acl != ACL_ERROR_NONE) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Call aclrtSubscribeReport failed, ret : " << ret_acl << ".";
+    }
+    callback_thread->StartSubscribe();
     if (!ret) {
       MS_LOG(INFO) << "Register callback thread success, stream : " << callback_cached_stream << ".";
       (void)stream_call_backs_.emplace(callback_cached_stream, callback_thread);
@@ -150,7 +154,7 @@ void AscendStreamMng::UnRegCallback(aclrtStream stream) {
   }
   auto callback_thread = stream_call_backs_.at(stream);
   // Cannot call aclrtUnSubscribeReport.
-  callback_thread->cancel();
+  callback_thread->Cancel();
   stream_call_backs_.erase(stream);
 #endif
 }
