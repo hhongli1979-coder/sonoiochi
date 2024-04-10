@@ -34,6 +34,8 @@ TEST_F(TestSymbolEngine, conv2d_samepad_1) {
                                  {"dilation", MakeValue<ShapeVector>({1, 1, 1, 1})}});
   auto out_shape = helper_->BuildSymbolicShape(node);
   UT_CHECK_NULL(out_shape);
+  helper_->GetGraph()->set_output(node);
+  UT_CHECK_NULL(helper_->GetGraph()->symbol_engine());
   DumpIR("conv2d_graphs.ir", helper_->GetGraph(), true);
   ASSERT_EQ(*helper_->ConvertSymbolToShape(node), *node->abstract()->GetShape());
 }
