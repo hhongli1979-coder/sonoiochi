@@ -26,13 +26,13 @@
 namespace mindspore::symshape {
 using test::ConstructGraph;
 // private inherit from SymbolEngineImpl, only make some interfaces public.
-class SymbolEngineImplTestHelper : public ConstructGraph, private SymbolEngineImpl {
+class SymbolEngineImplTestHelper : public ConstructGraph {
  public:
   SymbolEngineImplTestHelper() : SymbolEngineImpl(this->GetGraph()) {}
   ~SymbolEngineImplTestHelper() = default;
   // "this" object hold a FuncGraph from ConstructGraph, set the symbol engine to FuncGraph will cause loop reference of
   // shared pointer, so it's necessary to reset the symbol engine in TearDown.
-  void SetUp() { GetGraph()->set_symbol_engine(this->cast<SymbolEngineImpl>()); }
+  void SetUp() { GetGraph()->set_symbol_engine(symbol_engine_); }
   void TearDown() { GetGraph()->set_symbol_engine(nullptr); }
 
   ListSymbolPtr BuildSymbolicShape(const CNodePtr &cnode);
@@ -40,6 +40,14 @@ class SymbolEngineImplTestHelper : public ConstructGraph, private SymbolEngineIm
   using SymbolEngineImpl::SupportInfer;
   BaseShapePtr ConvertSymbolToShape(const AnfNodePtr &node);
   ValuePtr ConvertSymbolToValue(const AnfNodePtr &node);
+
+ private:
+  // Use a inner class to make the testsuite can visit the protected functions of SymbolEngineImpl
+  class InnerSymbolEngine : public SymbolEngineImpl {
+   public:
+    friend class SymbolEngineImplTestHelper;
+  };
+  std::shared_ptr<InnerSymbolEngine> symbol_engine_{nullptr};
 };
 
 class TestSymbolEngine : public UT::Common {
