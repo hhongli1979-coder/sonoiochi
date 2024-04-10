@@ -1,9 +1,7 @@
-#operator irfft_grad
-irfft_grad:
+#operator irfft_double
+irfft_double:
   args:
-    input1:
-      dtype: tensor
-    input2:
+    input:
       dtype: tensor
     n:
       dtype: int
@@ -11,14 +9,10 @@ irfft_grad:
     dim:
       dtype: int
       default: -1
-    norm:
-      dtype: int
-      arg_handler: str_to_enum
-      default: None
   returns:
     output:
       dtype: tensor
   class:
-    name: IRFFTGrad
+    name: IRFFTDouble
   function:
     disable: True
