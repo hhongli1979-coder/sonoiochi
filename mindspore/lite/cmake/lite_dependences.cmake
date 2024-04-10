@@ -81,3 +81,7 @@ endif()
 if(MSLITE_DEPS_DIRENT)
     include(${TOP_DIR}/cmake/external_libs/dirent.cmake)
 endif()
+
+if(MSLITE_DEPS_POCKETFFT)
+    include(${TOP_DIR}/cmake/external_libs/pocketfft.cmake)
+endif()
