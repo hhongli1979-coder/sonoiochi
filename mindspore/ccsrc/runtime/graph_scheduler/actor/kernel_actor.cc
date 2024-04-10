@@ -110,8 +110,7 @@ void KernelActor::Init() {
     MS_LOG(WARNING) << "cnode is not a func graph value node : " << kernel_->DebugString() << ".";
     return;
   }
-  auto primitive = common::AnfAlgo::GetCNodePrimitive(kernel_);
-  auto multi_stream_safe_value = primitive->GetAttr(kAttrMultiStreamSafe);
+  auto multi_stream_safe_value = cnode->GetAttr(kAttrInputMultiStreamSafe);
   if (multi_stream_safe_value != nullptr) {
     is_multi_stream_safe_ = GetValue<bool>(multi_stream_safe_value);
   }
