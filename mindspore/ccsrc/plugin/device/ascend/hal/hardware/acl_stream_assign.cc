@@ -58,6 +58,7 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph) 
       }
     }
     if (input_multi_graph_safe) {
+      MS_LOG(ERROR) << "node : " << node->DebugString() << " set thread safe.";
       node->AddAttr(kAttrInputMultiStreamSafe, MakeValue(true));
     }
     if (common::AnfAlgo::IsCommunicationOp(node)) {

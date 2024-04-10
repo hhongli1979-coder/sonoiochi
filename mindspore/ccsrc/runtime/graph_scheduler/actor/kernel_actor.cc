@@ -113,6 +113,7 @@ void KernelActor::Init() {
   auto multi_stream_safe_value = cnode->GetAttr(kAttrInputMultiStreamSafe);
   if (multi_stream_safe_value != nullptr) {
     is_multi_stream_safe_ = GetValue<bool>(multi_stream_safe_value);
+    MS_LOG(ERROR) << "cnode : " << cnode->DebugString() << " is thread safe.";
   }
 }
 
