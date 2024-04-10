@@ -105,6 +105,11 @@ DeviceMemPtr DynamicMemPoolBestFit::AllocTensorMem(size_t size, bool from_persis
     device_addr = AddMemBlockAndMemBuf(align_size, from_persistent_mem, need_recycle, stream_id);
   }
 
+  // TODO: test code, need to be removed later
+  if (!device_addr) {
+    DumpDynamicMemPoolStateInfo();
+  }
+
   if (device_addr == nullptr) {
     MS_LOG(WARNING) << "Malloc failed and try to wait events to release more memory.";
     // Since address may be duplicate, use set.
@@ -577,8 +582,8 @@ bool DynamicMemPoolBestFit::PreCombineMemBuf(const DynamicMemBufPtr &mem_buf, co
     mem_buf->status_ = DynamicMemBufStatus::kMemBufUsedByEvent;
     mem_mng->mps_.total_used_mem_size_ -= mem_buf->size_;
     mem_mng->mps_.total_used_by_event_mem_size_ += mem_buf->size_;
-    MS_LOG(INFO) << "Combine mem buf exit since mem buf is used by event, device_addr : " << device_addr
-                 << ", event used size : " << mem_mng->mps_.total_used_by_event_mem_size_ << ".";
+    MS_LOG(DEBUG) << "Combine mem buf exit since mem buf is used by event, device_addr : " << device_addr
+                  << ", event used size : " << mem_mng->mps_.total_used_by_event_mem_size_ << ".";
     return false;
   }
 
@@ -624,8 +629,8 @@ void DynamicMemPoolBestFit::CombineMemBuf(const DynamicMemBlockPtr &mem_block,
                         << " is less than the size of membuf : " << mem_buf->size_ << ".";
     }
     mem_mng->mps_.total_used_by_event_mem_size_ -= mem_buf->size_;
-    MS_LOG(INFO) << "Combine mem buf, addr : " << mem_buf->device_addr_
-                 << ", event used size : " << mem_mng->mps_.total_used_by_event_mem_size_;
+    MS_LOG(DEBUG) << "Combine mem buf, addr : " << mem_buf->device_addr_
+                  << ", event used size : " << mem_mng->mps_.total_used_by_event_mem_size_;
   } else if (origin_status == DynamicMemBufStatus::kMemBufIdle) {
     if (mem_mng->mps_.total_idle_mem_size_ < mem_buf->size_) {
       DumpDynamicMemPoolDebugInfo();
@@ -870,7 +875,8 @@ void DynamicMemPoolBestFit::DumpDynamicMemPoolStateInfo() {
           total_used_size_list[static_cast<int>(mb->second->allocator_type_)] += mb->second->size_;
         }
       }
-      buf << ", block[" << i << "] block size:" << mem_mng->mem_block_list_[i]->mem_block_size_ / kMBToByte
+      buf << ", block[" << i << "] stream id:" << mem_mng->mem_block_list_[i]->stream_id_
+          << " block size:" << mem_mng->mem_block_list_[i]->mem_block_size_ / kMBToByte
           << "M idle size:" << (mem_mng->mem_block_list_[i]->mem_block_size_ - mem_block_used_size) / kMBToByte << "M";
     }
 
@@ -1256,7 +1262,7 @@ const DeviceState MemStatusManager::DumpMemBlockDebugInfo(const std::string &mem
     auto mem_buf_map = (*iter)->block_all_mem_buf_map_;
     MS_LOG(WARNING) << " MemBlock info: number[" << iter - mem_block_list_.begin() << "] mem_buf_counts["
                     << mem_buf_map.size() << "] base_address[" << (*iter)->device_addr() << "] block_size["
-                    << (*iter)->size() << "].";
+                    << (*iter)->size() << "] stream id[" << (*iter)->stream_id_ << "].";
     for (auto iter_mem_buf = mem_buf_map.begin(); iter_mem_buf != mem_buf_map.end(); ++iter_mem_buf) {
       auto mem_buf = iter_mem_buf->second;
       MS_EXCEPTION_IF_NULL(mem_buf);
@@ -1274,7 +1280,8 @@ const DeviceState MemStatusManager::DumpMemBlockDebugInfo(const std::string &mem
       MS_LOG(INFO) << "  MemBuf info: address[" << mem_buf->device_addr_ << "] size[" << mem_buf->size_ << "] status["
                    << kBufStatusString.at(mem_buf->status_) << "] name["
                    << (mem_buf->allocator_name_.empty() ? "Unknown" : mem_buf->allocator_name_) << "] type["
-                   << kAllocatorTypeString.at(mem_buf->allocator_type_) << "].";
+                   << kAllocatorTypeString.at(mem_buf->allocator_type_) << "] stream id[" << mem_buf->stream_id_
+                   << "].";
     }
   }
   return device_state;
