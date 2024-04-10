@@ -42,6 +42,7 @@
 #include "transform/symbol/acl_base_symbol.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
+#include <cstdlib>
 
 namespace mindspore {
 namespace device {
@@ -485,7 +486,14 @@ void GeDeviceContext::InitDump() const {
     return;
   }
   if (dump_parser.FileFormatIsNpy()) {
-    (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
+    int randomNum = rand() % 10 + 1;
+    if (randomNum > 7) {
+      MS_LOG(WARNING) << "This rank register sleep mode DumpDataCallBack";
+      (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBackSleep, 0);
+    } else {
+      MS_LOG(WARNING) << "This rank register normal mode DumpDataCallBack";
+      (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
+    }
   }
 }
 

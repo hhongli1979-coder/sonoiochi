@@ -23,6 +23,8 @@
 #include "include/backend/debug/data_dump/tensor_stat_dump.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "utils/ms_context.h"
+#include <unistd.h>
+#include <cstdlib>
 
 namespace mindspore {
 namespace ascend {
@@ -493,6 +495,54 @@ int32_t DumpDataCallBack(const DumpChunk *dump_chunk, int32_t size) {
       AscendAsyncDump::DumpTensorToFile(file_name, dump_data, data_buf.data());
     }
     manager.ClearDumpDataBuilder(file_name);
+  }
+  return 0;
+}
+
+int32_t DumpDataCallBackSleep(const DumpChunk *dump_chunk, int32_t size) {
+  MS_LOG(DEBUG) << "ADX DumpDataCallBack is called";
+  MS_LOG(DEBUG) << "The dump_chunk size is: " << size;
+  MS_EXCEPTION_IF_NULL(dump_chunk);
+  string file_name = dump_chunk->fileName;
+  uint32_t isLastChunk = dump_chunk->isLastChunk;
+
+  // parse chunk header
+  auto &manager = AscendAsyncDumpManager::GetInstance();
+  auto dump_data_build = manager.LoadDumpDataBuilder(file_name);
+  if (dump_data_build == nullptr) {
+    MS_LOG(ERROR) << "Failed to load dump data builder for node " << file_name;
+    return 0;
+  }
+  if (!dump_data_build->CopyDumpChunk(dump_chunk)) {
+    return 1;
+  }
+
+  if (isLastChunk == 1) {
+    // construct dump data object
+    toolkit::dumpdata::DumpData dump_data;
+    std::vector<char> data_buf;
+    if (!dump_data_build->ConstructDumpData(&dump_data, &data_buf)) {
+      MS_LOG(ERROR) << "Failed to parse data for node " << file_name;
+      return 0;
+    }
+
+    // convert and save to files
+    auto separator = file_name.rfind("/");
+    auto file_base_name = file_name.substr(separator + 1);
+    if (file_base_name.rfind("Opdebug.Node_OpDebug.") == 0) {
+      // save overflow data
+      AscendAsyncDump::DumpOpDebugToFile(file_name, dump_data, data_buf.data());
+    } else {
+      AscendAsyncDump::DumpTensorToFile(file_name, dump_data, data_buf.data());
+    }
+    manager.ClearDumpDataBuilder(file_name);
+  }
+  const char* sleepTimeStr = std::getenv("TEST_SLEEP_TIME");
+  if (sleepTimeStr != nullptr) {
+    int sleepTime = std::atoi(sleepTimeStr);
+    sleep(sleepTime);
+  } else {
+    sleep(10);
   }
   return 0;
 }
