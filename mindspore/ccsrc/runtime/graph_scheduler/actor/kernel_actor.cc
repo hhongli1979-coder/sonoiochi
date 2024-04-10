@@ -924,7 +924,7 @@ void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
     if (stream_id == input_kernel_tensor->stream_id()) {
       continue;
     }
-    if (input_kernel_tensor->pointer_ref_count()->ref_count() == SIZE_MAX ||
+    if (input_kernel_tensor->pointer_ref_count()->ref_count() == SIZE_MAX &&
         input_kernel_tensor->pointer_ref_count()->dynamic_ref_count() == INT32_MAX) {
       continue;
     }
