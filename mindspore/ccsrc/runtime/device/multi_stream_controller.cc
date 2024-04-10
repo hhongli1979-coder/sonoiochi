@@ -99,6 +99,10 @@ bool MultiStreamController::WaitEvent(const DeviceContext *device_context, int64
   if (!UpdateTaskIdOnStream(device_context, task_id_on_stream, user_stream_id, memory_stream_id)) {
     return false;
   }
+  if (common::GetEnv("ms_disable_wait_event") == "1") {
+    MS_LOG(ERROR) << "disable wait";
+    return false;
+  }
   return mem_manager->WaitEvent(task_id_on_stream, user_stream_id, memory_stream_id);
 }
 
