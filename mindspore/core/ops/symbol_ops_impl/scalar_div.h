@@ -50,7 +50,7 @@ class MS_CORE_API ScalarFloorDiv : public ScalarOp {
   SymbolPtr Eval() override;
   void EvalOnRun() override { output_as<IntSymbol>()->SetValue(FloorDiv(AsInt(input(0)), AsInt(input(1)))); }
   inline int64_t FloorDiv(int64_t x, int64_t y) const {
-    return DoubleToLong(std::floor(LongToDouble(x), LongToDouble(y)));
+    return DoubleToLong(std::floor(LongToDouble(x) / LongToDouble(y)));
   }
 };
 
@@ -64,7 +64,7 @@ class MS_CORE_API ScalarCeilDiv : public ScalarOp {
   SymbolPtr Eval() override;
   void EvalOnRun() override { output_as<IntSymbol>()->SetValue(CeilDiv(AsInt(input(0)), AsInt(input(1)))); }
   inline int64_t CeilDiv(int64_t x, int64_t y) const {
-    return DoubleToLong(std::ceil(LongToDouble(x), LongToDouble(y)));
+    return DoubleToLong(std::ceil(LongToDouble(x) / LongToDouble(y)));
   }
 };
 }  // namespace ops
