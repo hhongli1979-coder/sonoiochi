@@ -30,6 +30,11 @@ class SymbolEngineImplTestHelper : public ConstructGraph, private SymbolEngineIm
  public:
   SymbolEngineImplTestHelper() : SymbolEngineImpl(this->GetGraph()) {}
   ~SymbolEngineImplTestHelper() = default;
+  // "this" object hold a FuncGraph from ConstructGraph, set the symbol engine to FuncGraph will cause loop reference of
+  // shared pointer, so it's necessary to reset the symbol engine in TearDown.
+  void SetUp() { GetGraph()->set_symbol_engine(this->cast<SymbolEngineImpl>()); }
+  void TearDown() { GetGraph()->set_symbol_engine(nullptr); }
+
   ListSymbolPtr BuildSymbolicShape(const CNodePtr &cnode);
   SymbolPtr BuildSymbolicValue(const CNodePtr &cnode);
   using SymbolEngineImpl::SupportInfer;
@@ -39,8 +44,14 @@ class SymbolEngineImplTestHelper : public ConstructGraph, private SymbolEngineIm
 
 class TestSymbolEngine : public UT::Common {
  public:
-  void SetUp() override { helper_ = std::make_shared<SymbolEngineImplTestHelper>(); }
-  void TearDown() override { helper_ = nullptr; }
+  void SetUp() override {
+    helper_ = std::make_shared<SymbolEngineImplTestHelper>();
+    helper_->SetUp();
+  }
+  void TearDown() override {
+    helper_->TearDown();
+    helper_ = nullptr;
+  }
 
   std::shared_ptr<SymbolEngineImplTestHelper> helper_{nullptr};
 };
