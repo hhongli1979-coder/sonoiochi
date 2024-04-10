@@ -104,7 +104,7 @@ device::DeviceAddressPtr CreateValueNodeAddress(const ValueNodePtr &value_node,
   const auto &kernel_tensor = AnfAlgo::CreateOutputKernelTensorWithDeviceInfo(
     {value_node, 0}, nullptr, tensor_size, output_format, data_type, trans::GetRuntimePaddingShape(value_node, 0),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
-  kernel_tensor->set_stream_id(common::AnfAlgo::GetStreamId(value_node));
+  kernel_tensor->set_stream_id(AnfAlgo::GetStreamId(value_node));
   return device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
 }
 
