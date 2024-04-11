@@ -25,7 +25,10 @@
 namespace mindspore::symshape {
 class SymbolEngineImplTestHelper {
  public:
-  void InitSymbolEngine(const FuncGraphPtr &fg) { symbol_engine_ = std::make_shared<InnerSymbolEngine>(fg); }
+  void InitSymbolEngine(const FuncGraphPtr &fg) {
+    symbol_engine_ = std::make_shared<InnerSymbolEngine>(fg);
+    fg->set_symbol_engine(symbol_engine_);
+  }
 
   ListSymbolPtr BuildSymbolicShape(const CNodePtr &cnode);
   SymbolPtr BuildSymbolicValue(const CNodePtr &cnode);

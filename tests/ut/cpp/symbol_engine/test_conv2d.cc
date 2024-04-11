@@ -37,6 +37,7 @@ TEST_F(TestSymbolEngine, conv2d_samepad_1) {
   helper_->InitSymbolEngine(cg.GetGraph());
   auto out_shape = helper_->BuildSymbolicShape(node);
   UT_CHECK_NULL(out_shape);
+  ASSERT_TRUE(helper_->SupportInfer());
   cg.GetGraph()->set_output(node);
   DumpIR("conv2d_graphs.ir", cg.GetGraph(), true);
   ASSERT_EQ(*helper_->ConvertSymbolToShape(node), *node->abstract()->GetShape());
