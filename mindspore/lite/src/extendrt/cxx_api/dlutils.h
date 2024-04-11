@@ -27,6 +27,8 @@
 #include <fstream>
 
 namespace mindspore {
+constexpr auto kEnvLDLIBRARYPATHKey = "LD_LIBRARY_PATH";
+
 inline std::string FindFileWithRecursion(const std::string &parent_dir, const std::string &target_so, int depth = 0) {
   constexpr int MAX_RECURSION_DEPTH = 5;
   if (depth == MAX_RECURSION_DEPTH) {
@@ -102,7 +104,25 @@ inline Status DLSoPath(const std::vector<std::string> &so_names, const std::stri
     return Status(kMEFailed, "Could not find target so " + target_so + " in check path " + cur_so_path);
   }
   std::string parent_dir = cur_so_path.substr(0, pos);
-  return FindSoPath(parent_dir, target_so, target_so_path);
+
+  if (FindSoPath(parent_dir, target_so, target_so_path) != kSuccess) {
+    // find target so from LD_LIBRARY_PATH env
+    auto ld_library_path_env = std::string(getenv(kEnvLDLIBRARYPATHKey));
+    auto split_token = ":";
+    auto ld_library_path_str = ld_library_path_env + split_token;
+    auto pos = ld_library_path_str.find(split_token);
+    while (pos != ld_library_path_str.npos) {
+      auto ld_library_path = ld_library_path_str.substr(0, pos) + "/";
+      if (FindSoPath(ld_library_path, target_so, target_so_path) == kSuccess) {
+        MS_LOG(WARNING) << "Load " << target_so << " from " << kEnvLDLIBRARYPATHKey
+                        << " env path, please make sure this so is what you want to load";
+        return kSuccess;
+      }
+      ld_library_path_str = ld_library_path_str.substr(pos + 1, ld_library_path_str.size());
+      pos = ld_library_path_str.find(split_token);
+    }
+  }
+  return kSuccess;
 }
 
 inline Status DLSoOpen(const std::string &dl_path, const std::string &func_name, void **handle, void **function,
