@@ -816,7 +816,7 @@ Status SortInfo::GetAttrs() {
   return SUCCESS;
 }
 
-Status GeLUInfo::CheckInputLayout() {
+Status ActivationOther::CheckInputLayout() {
   if (inputs_tensor_info_.size() != kSizeOne) {
     MS_LOG(ERROR) << "The size of input_tensor_layout for gelu is " << inputs_tensor_info_.size() << " rather than 1.";
     return FAILED;
@@ -824,7 +824,7 @@ Status GeLUInfo::CheckInputLayout() {
   return SUCCESS;
 }
 
-Status GeLUInfo::CheckOutputLayout() {
+Status ActivationOther::CheckOutputLayout() {
   if (outputs_tensor_info_.size() != kSizeOne) {
     MS_LOG(ERROR) << "The size of output_tensor_layout for gelu is " << outputs_tensor_info_.size()
                   << " rather than 1.";
@@ -838,14 +838,14 @@ Status GeLUInfo::CheckOutputLayout() {
   return SUCCESS;
 }
 
-Status GeLUInfo::InferOutputTensorInfo() {
+Status ActivationOther::InferOutputTensorInfo() {
   output_infer_tensor_layout_ = inputs_tensor_info_[kIndex0].tensor_layout();
   TensorInfo output_tensor_info(output_infer_tensor_layout_);
   outputs_tensor_info_.push_back(output_tensor_info);
   return SUCCESS;
 }
 
-Status GeLUInfo::InferForwardCommunicationByLayout() { return SUCCESS; }
+Status ActivationOther::InferForwardCommunicationByLayout() { return SUCCESS; }
 
 REGISTER(ActivationInfo);
 REGISTER(GeLUInfo);

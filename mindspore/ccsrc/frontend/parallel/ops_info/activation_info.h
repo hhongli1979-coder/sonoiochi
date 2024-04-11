@@ -77,6 +77,13 @@ class ActivationOther : public Activation {
 
  protected:
   Status GetAttrs() override;
+  Status InferForwardCommunicationByLayout() override;
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  Status InferOutputTensorInfo() override;
+
+ private:
+  TensorLayout output_infer_tensor_layout_;
 };
 
 class GeLUInfo : public ActivationOther {
@@ -85,15 +92,6 @@ class GeLUInfo : public ActivationOther {
            const PrimitiveAttrs &attrs)
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<GeLUCost>()) {}
   ~GeLUInfo() override = default;
-
- protected:
-  Status InferForwardCommunicationByLayout() override;
-  Status CheckInputLayout() override;
-  Status CheckOutputLayout() override;
-  Status InferOutputTensorInfo() override;
-
- private:
-  TensorLayout output_infer_tensor_layout_;
 };
 
 class FastGeLUInfo : public ActivationOther {
@@ -415,7 +413,7 @@ class IsFiniteInfo : public ActivationOther {
 class GenerateEodMaskInfo : public ActivationOther {
  public:
   GenerateEodMaskInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
-               const PrimitiveAttrs &attrs)
+           const PrimitiveAttrs &attrs)
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<IsFiniteCost>()) {}
   ~GenerateEodMaskInfo() = default;
 };
