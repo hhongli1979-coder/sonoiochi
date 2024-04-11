@@ -526,6 +526,11 @@ const ActorInfo &MindRTBackendBase::CompileGraphs(const FuncGraphPtr &func_graph
   (void)profiler::CollectHostInfo(kModelNameRuntime, kEventCompileGraph, kStageCompileGraphs, 1, 0, 1);
   MS_LOG(INFO) << "Status record: end compile function graph: " << func_graph->ToString()
                << ", produce actor: " << actor_info;
+  // Refresh multi stream controller.
+  for (const auto &graph_id_to_context : graph_id_to_device_context_) {
+    auto device_context = graph_id_to_context.second;
+    device::MultiStreamController::GetInstance()->Refresh(device_context);
+  }
   return actor_info;
 }
 
@@ -967,10 +972,6 @@ void MindRTBackendBase::WaitMultiStream(const GraphCompilerInfo &graph_compiler_
 void MindRTBackendBase::RunGraph(const ActorInfo &actor_info, const VectorRef &args, VectorRef *outputs) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kBackendGraphRunInner,
                                      actor_info, true);
-  for (const auto &graph_id_to_context : graph_id_to_device_context_) {
-    auto device_context = graph_id_to_context.second;
-    device::MultiStreamController::GetInstance()->Initialize(device_context);
-  }
   MS_EXCEPTION_IF_NULL(root_graph_);
   if (IsGraphOutputValueNodeOrParameter(root_graph_->output(), args, outputs)) {
     return;

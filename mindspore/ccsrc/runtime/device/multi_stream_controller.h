@@ -47,7 +47,7 @@ class BACKEND_EXPORT TaskIdOnStreamManager {
  public:
   TaskIdOnStreamManager() = default;
 
-  void Initialize(uint32_t stream_size);
+  void Refresh(uint32_t stream_size);
 
   int64_t Query(uint32_t user_stream_id, uint32_t memory_stream_id);
 
@@ -103,7 +103,7 @@ class BACKEND_EXPORT MultiStreamController {
 
   static MultiStreamControllerPtr &GetInstance();
 
-  void Initialize(const DeviceContext *device_context);
+  void Refresh(const DeviceContext *device_context);
   bool UpdateTaskIdOnStream(const DeviceContext *device_context, int64_t task_id_on_stream, uint32_t user_stream_id,
                             uint32_t memory_stream_id);
   int64_t QueryTaskIdOnStream(const DeviceContext *device_context, uint32_t user_stream_id, uint32_t memory_stream_id);

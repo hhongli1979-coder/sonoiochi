@@ -32,8 +32,7 @@ MultiStreamControllerPtr &MultiStreamController::GetInstance() {
   return multi_stream_controller;
 }
 
-// InitializeTaskIdOnStreamManager
-void MultiStreamController::Initialize(const DeviceContext *device_context) {
+void MultiStreamController::Refresh(const DeviceContext *device_context) {
   auto stream_size = device_context->device_res_manager_->QueryStreamSize();
   MS_LOG(INFO) << "Stream manager initialize, device_context : " << device_context << ", stream_size : " << stream_size
                << ".";
@@ -42,7 +41,7 @@ void MultiStreamController::Initialize(const DeviceContext *device_context) {
     MS_LOG(INFO) << "Stream size is 0, will exit initialization of stream manager.";
     return;
   }
-  task_id_on_stream_manager_[device_context].Initialize(stream_size);
+  task_id_on_stream_manager_[device_context].Refresh(stream_size);
   if (event_pools_.count(device_context) == 0) {
     (void)event_pools_.emplace(device_context, std::make_shared<EventPool>([device_context]() {
                                  // Event in pool need to do synchronization between streams, need to enable blocking.
@@ -154,7 +153,7 @@ bool MultiStreamController::SyncNotDefaultStreams(const DeviceContext *device_co
   return ret;
 }
 
-void TaskIdOnStreamManager::Initialize(uint32_t stream_size) {
+void TaskIdOnStreamManager::Refresh(uint32_t stream_size) {
   std::lock_guard<std::mutex> lock(mutex_);
   MS_LOG(INFO) << "Task id on stream manager initialize : " << initialized_ << ", stream_size : " << stream_size << ".";
   if (initialized_ && stream_size <= initialize_size_) {
