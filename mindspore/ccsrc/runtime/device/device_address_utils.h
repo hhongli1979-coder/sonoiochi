@@ -100,6 +100,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
     auto type = tmp_abs->GetType();
     auto value = tmp_abs->GetValue();
     auto kernel_tensor = std::make_shared<kernel::KernelTensor>(shape, type, value);
+    kernel_tensor->set_stream_id(stream_id);
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
     device_address->set_from_persistent_mem(true);
 

@@ -887,7 +887,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_);
 
   MS_EXCEPTION_IF_NULL(kernel_tensor);
-  kernel_tensor->set_stream_id(stream_id);
+  kernel_tensor->set_stream_id(stream_id);  // todo
   device::DeviceAddressPtr device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_from_persistent_mem(tensor->is_parameter());
