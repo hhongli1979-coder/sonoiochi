@@ -401,7 +401,8 @@ STATUS ConvertGraphInputs(const onnx::GraphProto &onnx_graph, const FuncGraphPtr
 }
 
 STATUS ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &anf_graph,
-                           const std::unordered_map<std::string, AnfNodePtr> &anf_nodes_map) {
+                           const std::unordered_map<std::string, AnfNodePtr> &anf_nodes_map,
+                           std::unordered_map<std::string, AnfNodePtr> *out_map) {
   MS_CHECK_TRUE_RET(anf_graph != nullptr, RET_NULL_PTR);
   std::vector<AnfNodePtr> return_inputs;
   if (onnx_graph.output_size() == 0) {
@@ -417,11 +418,11 @@ STATUS ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, const FuncGraphPt
       return RET_NULL_PTR;
     }
     for (const auto &graph_out : onnx_graph.output()) {
-      if (anf_nodes_map.find(graph_out.name()) == anf_nodes_map.end()) {
+      if (out_map->find(graph_out.name()) == out_map->end()) {
         MS_LOG(ERROR) << "graph output get failed.";
         return RET_ERROR;
       }
-      auto cnode = anf_nodes_map.at(graph_out.name());
+      auto cnode = out_map->at(graph_out.name());
       if (cnode == nullptr) {
         MS_LOG(ERROR) << "Can't find input node.";
         return RET_NOT_FIND_OP;
@@ -442,11 +443,11 @@ STATUS ConvertGraphOutputs(const onnx::GraphProto &onnx_graph, const FuncGraphPt
     return_inputs.emplace_back(make_tuple_cnode);
   } else {
     const auto &graph_out = onnx_graph.output(0);
-    if (anf_nodes_map.find(graph_out.name()) == anf_nodes_map.end()) {
+    if (out_map->find(graph_out.name()) == out_map->end()) {
       MS_LOG(ERROR) << "graph output get failed.";
       return RET_ERROR;
     }
-    auto cnode = anf_nodes_map.at(graph_out.name());
+    auto cnode = out_map->at(graph_out.name());
     if (cnode == nullptr) {
       MS_LOG(ERROR) << "Can't find input node.";
       return RET_NOT_FIND_OP;
@@ -737,15 +738,15 @@ STATUS OnnxModelParser::ConvertOnnxGraph(const onnx::GraphProto &onnx_graph, con
     MS_LOG(ERROR) << "convert graph inputs failed.";
     return RET_OK;
   }
-
-  status = ConvertNodes(onnx_graph, anf_graph, anf_nodes_map, extra_subgraph_inputs, root_node_name);
+  std::unordered_map<std::string, AnfNodePtr> out_map;
+  status = ConvertNodes(onnx_graph, anf_graph, anf_nodes_map, extra_subgraph_inputs, root_node_name, &out_map);
   if (RET_OK != status) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     MS_LOG(ERROR) << "convert nodes failed.";
     return RET_ERROR;
   }
 
-  status = ConvertGraphOutputs(onnx_graph, anf_graph, *anf_nodes_map);
+  status = ConvertGraphOutputs(onnx_graph, anf_graph, *anf_nodes_map, &out_map);
   if (RET_OK != status) {
     ReturnCode::GetSingleReturnCode()->UpdateReturnCode(status);
     MS_LOG(ERROR) << "convert graph outputs failed.";
@@ -823,7 +824,8 @@ std::vector<int> OnnxModelParser::SortOnnxNodeIndex(const onnx::GraphProto &onnx
 
 STATUS OnnxModelParser::ConvertNodes(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &anf_graph,
                                      std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
-                                     std::vector<AnfNodePtr> *graph_inputs, const std::string &root_node_name) {
+                                     std::vector<AnfNodePtr> *graph_inputs, const std::string &root_node_name,
+                                     std::unordered_map<std::string, AnfNodePtr> *out_map) {
   CHECK_NULL_RETURN(anf_graph);
   CHECK_NULL_RETURN(anf_nodes_map);
   auto sorted_node_index = SortOnnxNodeIndex(onnx_graph);
@@ -869,6 +871,9 @@ STATUS OnnxModelParser::ConvertNodes(const onnx::GraphProto &onnx_graph, const F
     status = BuildCNode(onnx_node, anf_graph, anf_nodes_map, graph_inputs, primitive_c, root_node_name);
     if (status != RET_OK) {
       MS_LOG(ERROR) << "build cnode " << onnx_node.op_type() << " failed.";
+    }
+    for (int i = 0; i < onnx_node.output_size(); ++i) {
+      out_map->emplace(onnx_node.output(i), anf_nodes_map->at(onnx_node.name()));
     }
 
     if (onnx_node.op_type() == "Loop") {

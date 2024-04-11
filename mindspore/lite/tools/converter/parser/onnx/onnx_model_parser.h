@@ -48,7 +48,7 @@ class OnnxModelParser : public converter::ModelParser {
   std::vector<int> SortOnnxNodeIndex(const onnx::GraphProto &onnx_graph);
   STATUS ConvertNodes(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
                       std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map, std::vector<AnfNodePtr> *graph_inputs,
-                      const std::string &root_node_name);
+                      const std::string &root_node_name, std::unordered_map<std::string, AnfNodePtr> *out_map);
   STATUS ConvertOnnxGraph(const onnx::GraphProto &onnx_graph, const FuncGraphPtr &func_graph_ptr,
                           std::unordered_map<std::string, AnfNodePtr> *anf_nodes_map,
                           std::vector<AnfNodePtr> *graph_inputs, const std::string &root_node_name);
