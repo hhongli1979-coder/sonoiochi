@@ -19,20 +19,20 @@
 
 namespace mindspore::symshape {
 ListSymbolPtr SymbolEngineImplTestHelper::BuildSymbolicShape(const CNodePtr &cnode) {
-  emitter_ = std::make_unique<OperationEmitter>(&ops_);
-  depend_status_map_[cnode].shape = true;
-  SymbolEngineImpl::BuildCNodeSymbol(cnode);
-  depend_status_map_.erase(cnode);
-  emitter_.reset(nullptr);
+  symbol_engine_->emitter_ = std::make_unique<OperationEmitter>(&ops_);
+  symbol_engine_->depend_status_map_[cnode].shape = true;
+  symbol_engine_->BuildCNodeSymbol(cnode);
+  symbol_engine_->depend_status_map_.erase(cnode);
+  symbol_engine_->emitter_.reset(nullptr);
   return cnode->abstract()->GetSymbolicShape();
 }
 
 SymbolPtr SymbolEngineImplTestHelper::BuildSymbolicValue(const CNodePtr &cnode) {
-  emitter_ = std::make_unique<OperationEmitter>(&ops_);
-  depend_status_map_[cnode].value = true;
-  SymbolEngineImpl::BuildCNodeSymbol(cnode);
-  depend_status_map_.erase(cnode);
-  emitter_.reset(nullptr);
+  symbol_engine_->emitter_ = std::make_unique<OperationEmitter>(&ops_);
+  symbol_engine_->depend_status_map_[cnode].value = true;
+  symbol_engine_->BuildCNodeSymbol(cnode);
+  symbol_engine_->depend_status_map_.erase(cnode);
+  symbol_engine_->emitter_.reset(nullptr);
   return cnode->abstract()->GetSymbolicValue();
 }
 

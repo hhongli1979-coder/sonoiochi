@@ -16,27 +16,29 @@
 
 #include "symbol_engine/symbolic_shape_test_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
+#include "backend/graph_optimizer_test_framework.h"
 
 namespace mindspore::symshape {
 TEST_F(TestSymbolEngine, conv2d_samepad_1) {
-  auto x = helper_->NewTensorInput("x", kFloat32, {4, 3, -1, -1});
-  auto w = helper_->NewTensorInput("w", kFloat32, {1280, 3, 14, 14});
-  auto node = helper_->NewCNode("Conv2D", {x, w},
-                                {{"kernel_size", MakeValue<ShapeVector>({14, 14})},
-                                 {"mode", MakeValue<int64_t>(1)},
-                                 {"out_channel", MakeValue<int64_t>(1280)},
-                                 {"pad", MakeValue<ShapeVector>({0, 0, 0, 0})},
-                                 {"pad_mode", MakeValue<int64_t>(1)},
-                                 {"format", MakeValue<std::string>("NCHW")},
-                                 {"groups", MakeValue<int64_t>(1)},
-                                 {"group", MakeValue<int64_t>(1)},
-                                 {"stride", MakeValue<ShapeVector>({1, 1, 14, 14})},
-                                 {"dilation", MakeValue<ShapeVector>({1, 1, 1, 1})}});
+  test::ConstructGraph cg;
+  auto x = cg.NewTensorInput("x", kFloat32, {4, 3, -1, -1});
+  auto w = cg.NewTensorInput("w", kFloat32, {1280, 3, 14, 14});
+  auto node = cg.NewCNode("Conv2D", {x, w},
+                          {{"kernel_size", MakeValue<ShapeVector>({14, 14})},
+                           {"mode", MakeValue<int64_t>(1)},
+                           {"out_channel", MakeValue<int64_t>(1280)},
+                           {"pad", MakeValue<ShapeVector>({0, 0, 0, 0})},
+                           {"pad_mode", MakeValue<int64_t>(1)},
+                           {"format", MakeValue<std::string>("NCHW")},
+                           {"groups", MakeValue<int64_t>(1)},
+                           {"group", MakeValue<int64_t>(1)},
+                           {"stride", MakeValue<ShapeVector>({1, 1, 14, 14})},
+                           {"dilation", MakeValue<ShapeVector>({1, 1, 1, 1})}});
+  helper_->InitSymbolEngine(cg.GetGraph());
   auto out_shape = helper_->BuildSymbolicShape(node);
   UT_CHECK_NULL(out_shape);
-  helper_->GetGraph()->set_output(node);
-  UT_CHECK_NULL(helper_->GetGraph()->symbol_engine());
-  DumpIR("conv2d_graphs.ir", helper_->GetGraph(), true);
+  cg.GetGraph()->set_output(node);
+  DumpIR("conv2d_graphs.ir", cg.GetGraph(), true);
   ASSERT_EQ(*helper_->ConvertSymbolToShape(node), *node->abstract()->GetShape());
 }
 }  // namespace mindspore::symshape

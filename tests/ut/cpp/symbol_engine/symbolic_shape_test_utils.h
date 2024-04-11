@@ -21,23 +21,16 @@
 #include "include/common/symbol_engine/symbol_engine_impl.h"
 
 #include "common/common_test.h"
-#include "backend/graph_optimizer_test_framework.h"
 
 namespace mindspore::symshape {
-using test::ConstructGraph;
-// private inherit from SymbolEngineImpl, only make some interfaces public.
-class SymbolEngineImplTestHelper : public ConstructGraph {
+class SymbolEngineImplTestHelper {
  public:
-  SymbolEngineImplTestHelper() : SymbolEngineImpl(this->GetGraph()) {}
-  ~SymbolEngineImplTestHelper() = default;
-  // "this" object hold a FuncGraph from ConstructGraph, set the symbol engine to FuncGraph will cause loop reference of
-  // shared pointer, so it's necessary to reset the symbol engine in TearDown.
-  void SetUp() { GetGraph()->set_symbol_engine(symbol_engine_); }
-  void TearDown() { GetGraph()->set_symbol_engine(nullptr); }
+  void InitSymbolEngine(const FuncGraphPtr &fg) { symbol_engine_ = std::make_shared<InnerSymbolEngine>(fg); }
 
   ListSymbolPtr BuildSymbolicShape(const CNodePtr &cnode);
   SymbolPtr BuildSymbolicValue(const CNodePtr &cnode);
-  using SymbolEngineImpl::SupportInfer;
+  bool SupportInfer() { return symbol_engine_->SupportInfer(); }
+
   BaseShapePtr ConvertSymbolToShape(const AnfNodePtr &node);
   ValuePtr ConvertSymbolToValue(const AnfNodePtr &node);
 
@@ -46,20 +39,15 @@ class SymbolEngineImplTestHelper : public ConstructGraph {
   class InnerSymbolEngine : public SymbolEngineImpl {
    public:
     friend class SymbolEngineImplTestHelper;
+    using SymbolEngineImpl::SymbolEngineImpl;
   };
   std::shared_ptr<InnerSymbolEngine> symbol_engine_{nullptr};
 };
 
 class TestSymbolEngine : public UT::Common {
  public:
-  void SetUp() override {
-    helper_ = std::make_shared<SymbolEngineImplTestHelper>();
-    helper_->SetUp();
-  }
-  void TearDown() override {
-    helper_->TearDown();
-    helper_ = nullptr;
-  }
+  void SetUp() override { helper_ = std::make_shared<SymbolEngineImplTestHelper>(); }
+  void TearDown() override { helper_ = nullptr; }
 
   std::shared_ptr<SymbolEngineImplTestHelper> helper_{nullptr};
 };

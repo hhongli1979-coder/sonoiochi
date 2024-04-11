@@ -17,6 +17,7 @@
 #include <string>
 
 #include "symbol_engine/symbolic_shape_test_utils.h"
+#include "backend/graph_optimizer_test_framework.h"
 
 namespace mindspore::symshape {
 struct ElemwiseBinOpDynShape {
@@ -30,9 +31,11 @@ class TestElemwiseBinOp : public TestSymbolEngine, public testing::WithParamInte
 
 TEST_P(TestElemwiseBinOp, dynshape) {
   const auto &param = GetParam();
-  auto a = helper_->NewTensorInput("a", kFloat32, param.shape1);
-  auto b = helper_->NewTensorInput("b", kFloat32, param.shape2);
-  auto node = helper_->NewCNode(param.opname, {a, b}, {});
+  test::ConstructGraph cg;
+  auto a = cg.NewTensorInput("a", kFloat32, param.shape1);
+  auto b = cg.NewTensorInput("b", kFloat32, param.shape2);
+  auto node = cg.NewCNode(param.opname, {a, b}, {});
+  helper_->InitSymbolEngine(cg.GetGraph());
   auto out_shape = helper_->BuildSymbolicShape(node);
   UT_CHECK_NULL(out_shape);
   ASSERT_TRUE(helper_->SupportInfer());
