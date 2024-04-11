@@ -19,11 +19,11 @@ mindspore.ops.ifftn
         - **dim** (tuple[int], 可选) - 指定进行 `ifftn` 的维度。
           默认值：``None`` ，如果 `s` 给定则对最后 `len(s)` 维度进行变换，否则对所有维度进行变换。
         - **norm** (str, 可选) - 标准化模式。默认值： ``None`` ，采用 ``'backward'`` 。
-          三种模式定义为：
+          三种模式定义如下，其中:math: `n = prod(s)`：
 
-          - ``'backward'`` 表示不进行标准化。
-          - ``'forward'`` 表示按 :math:`1*n` 标准化。
-          - ``'ortho'`` 表示按 :math:`1*\sqrt{n}` 标准化。
+          - ``'backward'`` 表示按 :math:`1/n` 标准化。
+          - ``'forward'`` 表示不进行标准化。
+          - ``'ortho'`` 表示按 :math:`1/\sqrt{n}` 标准化。
 
     返回： 
         Tensor，N维快速傅里叶逆变换的结果。默认与 `input` 同shape，如果给定 `s` ，则 `dim[i]` 轴的大小改为 `s[i]` 。
