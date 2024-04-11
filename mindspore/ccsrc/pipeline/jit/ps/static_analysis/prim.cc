@@ -1570,7 +1570,8 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   MS_EXCEPTION_IF_NULL(data_args);
   // Not check if the data is from PyExecute CNode.
   // Do not check the validity of the attribute in the variable scenario.
-  if (!IsPyExecuteData(data_args) && !raiseutils::HasVariableCondition(fg)) {
+  if (!IsPyExecuteData(data_args) && !raiseutils::HasVariableCondition(fg) &&
+      !data_args->isa<FuncGraphAbstractClosure>()) {
     TypePtr data_type = data_args->BuildType();
     MS_EXCEPTION_IF_NULL(data_type);
     auto item_args = args_abs_list[1];
@@ -1603,7 +1604,8 @@ EvalResultPtr InterpretGetAttrNode(const AbstractBasePtrList &args_abs_list, con
   auto obj_change = cnode->user_data<bool>(fallback::kObjectAttrChange);
   if (obj_change != nullptr && *obj_change) {
     // The object is changed by setattr node, directly convert it to PyExecute node.
-    getattr_node = fallback::ConvertCNodeToPyExecuteForPrim(cnode, "getattr");
+    getattr_node = fallback::ConvertCNodeToPyInterpretForPrim(cnode, "getattr");
+    getattr_node->set_user_data<bool>(fallback::kNeedConvertToPyexecute, std::make_shared<bool>(true));
     constexpr auto args_size = 3;
     if (args_abs_list.size() == args_size) {  // Has setattr node as input.
       auto getattr_cnode = getattr_node->cast<CNodePtr>();
@@ -1661,7 +1663,6 @@ EvalResultPtr InterpretSetAttrNode(const AbstractBasePtrList &args_abs_list, con
   script_buffer << "__import__('mindspore').common._utils._jit_fallback_set_attr(" << internal_setattr_owner_str << ", "
                 << attr_str->value() << ", " << internal_setattr_value_str << ")";
   MS_LOG(DEBUG) << "script: " << script_buffer.str();
-  const auto script_setattr_str = std::make_shared<StringImm>(script_buffer.str());
 
   std::vector<ValuePtr> key_list;
   (void)key_list.emplace_back(std::make_shared<StringImm>(internal_setattr_owner_str));
@@ -1676,8 +1677,12 @@ EvalResultPtr InterpretSetAttrNode(const AbstractBasePtrList &args_abs_list, con
   (void)value_list.emplace_back(cnode->input(value_node_index));
   const auto value_tuple_node = fg->NewCNode(value_list);
 
-  const auto setattr_node =
-    fallback::CreatePyExecuteCNode(cnode, NewValueNode(script_setattr_str), NewValueNode(key_tuple), value_tuple_node);
+  auto local_dict_node =
+    fg->NewCNodeInOrder({NewValueNode(prim::kPrimMakeDict), NewValueNode(key_tuple), value_tuple_node});
+  auto setattr_node =
+    fallback::CreatePyInterpretCNode(fg, script_buffer.str(), py::dict(), local_dict_node, cnode->debug_info());
+  setattr_node->set_user_data<bool>(fallback::kNeedConvertToPyexecute, std::make_shared<bool>(true));
+
   MS_LOG(DEBUG) << "setattr_node: " << setattr_node->DebugString(debug_recursive_level);
 
   // Save abstract for getattr.
@@ -2268,6 +2273,15 @@ EvalResultPtr StaticGetter(const AnalysisEnginePtr &engine, const AbstractBasePt
         MS_EXCEPTION(TypeError) << "For 'getattr', the third input 'default' can not be " << py::str(type_str)
                                 << " object " << py::str(obj);
       }
+    }
+  }
+
+  // If attr was set before, convert getattr to pyexecute directly.
+  auto obj_change = out_conf->node()->user_data<bool>(fallback::kObjectAttrChange);
+  if (obj_change) {
+    auto res = InterpretGetAttrNode(args_abs_list, out_conf);
+    if (res != nullptr) {
+      return res;
     }
   }
 
@@ -3243,6 +3257,7 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
     // If the interpret node contains FuncGraph node input, need to convert the Graph node to Interpreted object.
     AnfNodePtr converted_interpret_node = ConvertPyInterpretNode(node, args_abs_list);
     if (converted_interpret_node != nullptr) {
+      converted_interpret_node->CloneUserData(node);
       AnalysisEnginePtr eng = out_conf->engine();
       MS_EXCEPTION_IF_NULL(eng);
       AnfNodeConfigPtr fn_conf = eng->MakeConfig(converted_interpret_node, out_conf->context(), out_conf->func_graph());
@@ -3255,10 +3270,14 @@ class PyInterpretEvaluator : public TransitionPrimEvaluator {
 
     constexpr size_t script_index = 0;
     const std::string &script = GetScriptStr(args_abs_list[script_index]);
+    const bool need_convert = node->has_user_data(fallback::kNeedConvertToPyexecute);
     // Make global and local parameters.
-    py::tuple params = MakeParameters(args_abs_list, script);
+    py::tuple params;
+    if (!need_convert) {
+      params = MakeParameters(args_abs_list, script);
+    }
     // Would convert PyInterpret to PyExecute then.
-    if (non_const_err_ || fallback::GetJitAnnotationSideEffectFromComment(node)) {
+    if (non_const_err_ || fallback::GetJitAnnotationSideEffectFromComment(node) || need_convert) {
       // Make abstract by type and shape.
       AbstractBasePtr res = nullptr;
       // Support Tensor annotation type. Add list and tuple here later.

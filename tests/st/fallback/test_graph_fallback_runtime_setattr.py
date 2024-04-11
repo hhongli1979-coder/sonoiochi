@@ -988,3 +988,41 @@ def test_type_of_getattr_after_setattr():
     net = Net()
     res = net()
     assert np.all(res.asnumpy() == np.array([[1, 2, 8, 4, 8]]))
+
+
+@pytest.mark.level0
+@pytest.mark.platform_x86_gpu_training
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
+@pytest.mark.env_onecard
+def test_setattr_using_cell_as_target():
+    """
+    Feature: Feature setattr.
+    Description: Set attribute of another cell.
+    Expectation: No exception.
+    """
+
+    class ConstantPad2d(nn.Cell):
+        def __init__(self, padding, value):
+            super(ConstantPad2d, self).__init__()
+            self.padding = padding
+            self.value = value
+
+        def construct(self):
+            return self.value
+
+    class PadMaxPool2d(nn.Cell):
+
+        def __init__(self, stride):
+            super(PadMaxPool2d, self).__init__()
+            self.pad = ConstantPad2d(padding=0, value=0)
+            self.stride = stride
+
+        def construct(self):
+            self.pad.padding = 1
+            return self.pad.padding
+
+
+    net = PadMaxPool2d(stride=1)
+    out = net()
+    assert out == 1
