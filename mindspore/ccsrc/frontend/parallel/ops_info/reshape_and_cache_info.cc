@@ -111,8 +111,18 @@ Status ReshapeAndCacheInfo::InferDevMatrixShape() {
 
 Status ReshapeAndCacheInfo::InferTensorMap() {
   Shape kv_update_tensor_map{4, 1, 0};
-  Shape cache_tensor_map{-1, -1, 0, -1};
+  Shape cache_tensor_map;
   Shape slot_tensor_map{-1};
+
+  auto input_cache_shape = inputs_shape_.at(2);
+  auto head_num = input_cache_shape.at(2);
+  int64_t device_num = stage_device_size_;
+  MS_EXCEPTION_IF_ZERO("device_num", device_num);
+  if (head_num % device_num == 0) {
+    cache_tensor_map = {-1, -1, 0, -1};
+  } else {
+    cache_tensor_map = {-1, -1, -1, -1};
+  }
   inputs_tensor_map_.emplace_back(kv_update_tensor_map);
   inputs_tensor_map_.emplace_back(kv_update_tensor_map);
   inputs_tensor_map_.emplace_back(cache_tensor_map);
