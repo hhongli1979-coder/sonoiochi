@@ -19,7 +19,7 @@
 
 namespace mindspore::symshape {
 ListSymbolPtr SymbolEngineImplTestHelper::BuildSymbolicShape(const CNodePtr &cnode) {
-  symbol_engine_->emitter_ = std::make_unique<OperationEmitter>(&ops_);
+  symbol_engine_->emitter_ = std::make_unique<OperationEmitter>(&symbol_engine_->ops_);
   symbol_engine_->depend_status_map_[cnode].shape = true;
   symbol_engine_->BuildCNodeSymbol(cnode);
   symbol_engine_->depend_status_map_.erase(cnode);
@@ -28,7 +28,7 @@ ListSymbolPtr SymbolEngineImplTestHelper::BuildSymbolicShape(const CNodePtr &cno
 }
 
 SymbolPtr SymbolEngineImplTestHelper::BuildSymbolicValue(const CNodePtr &cnode) {
-  symbol_engine_->emitter_ = std::make_unique<OperationEmitter>(&ops_);
+  symbol_engine_->emitter_ = std::make_unique<OperationEmitter>(&symbol_engine_->ops_);
   symbol_engine_->depend_status_map_[cnode].value = true;
   symbol_engine_->BuildCNodeSymbol(cnode);
   symbol_engine_->depend_status_map_.erase(cnode);
