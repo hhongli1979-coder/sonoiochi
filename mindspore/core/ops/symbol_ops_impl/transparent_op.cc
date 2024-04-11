@@ -48,6 +48,7 @@ REG_SYMBOL_OP_BUILDER("Tril").SetShapeDepend({DependOn::kShape});
 REG_SYMBOL_OP_BUILDER("Sigmoid").SetShapeDepend({DependOn::kShape});
 REG_SYMBOL_OP_BUILDER("SigmoidGrad").SetShapeDepend({DependOn::kShape});
 REG_SYMBOL_OP_BUILDER("Square").SetShapeDepend({DependOn::kShape});
+REG_SYMBOL_OP_BUILDER("SiLU").SetShapeDepend({DependOn::kShape});
 
 REG_SYMBOL_OP_BUILDER("Shape").SetValueDepend({DependOn::kShape});
 REG_SYMBOL_OP_BUILDER("TensorShape").SetValueDepend({DependOn::kShape});
