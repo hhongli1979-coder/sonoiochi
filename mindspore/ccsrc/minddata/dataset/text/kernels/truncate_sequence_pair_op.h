@@ -24,6 +24,7 @@
 
 namespace mindspore {
 namespace dataset {
+constexpr int32_t kUnknownInputSize = 2;
 
 class TruncateSequencePairOp : public TensorOp {
  public:
@@ -36,10 +37,10 @@ class TruncateSequencePairOp : public TensorOp {
   std::string Name() const override { return kTruncateSequencePairOp; }
 
   // Unknown input size
-  uint32_t NumInput() override { return -1; }
+  uint32_t NumInput() override { return kUnknownInputSize; }
 
   // Unknown output size
-  uint32_t NumOutput() override { return -1; }
+  uint32_t NumOutput() override { return kUnknownInputSize; }
 
  private:
   dsize_t max_length_;
