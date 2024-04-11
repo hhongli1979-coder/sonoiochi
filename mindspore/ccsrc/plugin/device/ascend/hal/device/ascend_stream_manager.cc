@@ -297,7 +297,7 @@ bool AscendStreamMng::SyncExceptStreamsInList(const std::set<aclrtStream> &excep
   return res;
 }
 
-size_t AscendStreamMng::QueryStreamSize() const { return streams_size(); }
+size_t AscendStreamMng::QueryStreamSize() const { return streams_.size(); }
 
 bool AscendStreamMng::QueryStream(size_t stream_id) {
   if (stream_id >= streams_.size()) {
