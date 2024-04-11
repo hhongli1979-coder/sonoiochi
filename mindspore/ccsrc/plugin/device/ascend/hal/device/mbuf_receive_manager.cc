@@ -316,6 +316,7 @@ MbufDataHandler::~MbufDataHandler() {
     thread_.join();
   }
   if (acl_handle_) {
+    MS_LOG(WARNING) << "acltdtDestroyChannel START MbufDataHandler::~MbufDataHandler().";
     aclError status = CALL_ASCEND_API(acltdtDestroyChannel, acl_handle_);
     acl_handle_ = nullptr;
     if (status != ACL_SUCCESS) {
