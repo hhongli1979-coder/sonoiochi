@@ -321,6 +321,16 @@ bool SkipConcatEliminate(const std::vector<CNodePtr> &matmul_dw_nodes, const Anf
   sort(bg_concat_input_index->begin(), bg_concat_input_index->end(), std::greater<size_t>());
   return bg_concat_input_index->size() != matmul_dw_nodes.size();
 }
+
+void UpdatePartialInputs(const FuncGraphManagerPtr &manager, const CNodePtr &cnode,
+                         const std::vector<AnfNodePtr> &partial_cnode_inputs) {
+  cnode->set_inputs(partial_cnode_inputs);
+  auto tr = manager->Transact();
+  for (size_t i = 0; i < partial_cnode_inputs.size(); ++i) {
+    tr.SetEdge(cnode, SizeToInt(i), partial_cnode_inputs[i]);
+  }
+  tr.Commit();
+}
 }  // namespace
 
 void AssignAddOpt(const FuncGraphPtr &graph) {
@@ -400,9 +410,9 @@ void AssignAddOpt(const FuncGraphPtr &graph) {
       }
       (void)partial_cnode_inputs.insert(partial_cnode_inputs.begin() + bg_concat_input_index.back() + kPartialPreIndex,
                                         concat);
-      auto new_partial_cnode = fg->NewCNode(partial_cnode_inputs);
-      new_partial_cnode->set_abstract(cnode->abstract()->Clone());
-      (void)manager->Replace(cnode, new_partial_cnode);
+      // Keep the origin cnode to ensure consistency with the node in PartialAbstractClosure. The more correct way is
+      // to do renormalize later to make all abstracts related to it are correct.
+      UpdatePartialInputs(manager, cnode, partial_cnode_inputs);
       auto new_parameter = each_graph->add_parameter();
       new_parameter->set_abstract(concat->abstract()->Clone());
       (void)new_backward_parameters.insert(new_backward_parameters.begin() + bg_concat_input_index.back(),
