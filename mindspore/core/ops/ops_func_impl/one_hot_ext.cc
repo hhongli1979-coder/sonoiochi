@@ -29,9 +29,6 @@ namespace ops {
 BaseShapePtr OneHotExtFuncImpl::InferShape(const PrimitivePtr &primitive,
                                            const std::vector<AbstractBasePtr> &input_args) const {
   const auto &in_shape = input_args[kInputIndex0]->GetShape()->GetShapeVector();
-  if (std::any_of(in_shape.begin(), in_shape.end(), [](int64_t s) { return s == 0; })) {
-    MS_LOG(EXCEPTION) << "Shape of input should not contain 0, bug got shape: " << in_shape;
-  }
 
   ShapeVector output_shape = in_shape;
   if (IsDynamicRank(output_shape)) {
@@ -43,25 +40,10 @@ BaseShapePtr OneHotExtFuncImpl::InferShape(const PrimitivePtr &primitive,
     depth_value = abstract::Shape::kShapeDimAny;
   } else {
     depth_value = depth_opt.value();
-    MS_CHECK_VALUE(depth_value >= 0, CheckAndConvertUtils::FormatCheckIntegerMsg("num_classes value", depth_value,
-                                                                                 kGreaterEqual, 0, primitive));
+    MS_CHECK_VALUE(depth_value >= -1, CheckAndConvertUtils::FormatCheckIntegerMsg("num_classes value", depth_value,
+                                                                                 kGreaterEqual, -1, primitive));
   }
-
-  auto axis_opt = GetScalarValue<int64_t>(input_args[kInputIndex4]->GetValue());
-  if (!axis_opt.has_value()) {
-    output_shape = ShapeVector(in_shape.size() + 1, abstract::Shape::kShapeDimAny);
-  } else {
-    int64_t axis_value = axis_opt.value();
-    auto in_shape_size = SizeToLong(in_shape.size());
-    MS_CHECK_VALUE(axis_value >= -1 && axis_value <= in_shape_size,
-                   CheckAndConvertUtils::FormatCheckInRangeMsg("axis value", axis_value, kIncludeBoth,
-                                                               {-1, in_shape_size}, primitive));
-    if (axis_value >= 0) {
-      (void)output_shape.insert(output_shape.begin() + axis_value, depth_value);
-    } else {
-      output_shape.push_back(depth_value);
-    }
-  }
+  output_shape.push_back(depth_value);
   return std::make_shared<abstract::Shape>(output_shape);
 }
 
