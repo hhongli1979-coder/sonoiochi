@@ -21,6 +21,7 @@
 #include "runtime/graph_scheduler/actor/kernel_actor.h"
 #include "runtime/graph_scheduler/actor/loop_count_actor.h"
 #include "runtime/graph_scheduler/actor/debug_actor.h"
+#include "runtime/graph_scheduler/actor/profiler_actor.h"
 #include "runtime/hardware/device_context_manager.h"
 #include "runtime/device/auto_mem_offload.h"
 #include "runtime/device/device_address_utils.h"
@@ -531,6 +532,12 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
     SendDebugReq(context);
     return;
   }
+
+  if (profiler_aid_ != nullptr && strategy_ == GraphExecutionStrategy::kPipeline) {
+    SendProfilerReq(context);
+    return;
+  }
+
   PROFILER_END(start_time, runtime::ProfilerModule::kRuntime, runtime::ProfilerEvent::kPreLaunch, GetAID().Name(),
                false);
 
@@ -550,11 +557,22 @@ void DataPrepareActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
   OnDebugFinish(context);
 }
 
+void DataPrepareActor::SendProfilerReq(OpContext<DeviceTensor> *const context) {
+  MS_EXCEPTION_IF_NULL(graph_compiler_info_);
+  ActorDispatcher::SendSync(*profiler_aid_, &ProfilerActor::ProfilerOnStepBegin, graph_compiler_info_->graphs_,
+                            graph_compiler_info_->origin_parameters_order_, graph_compiler_info_->device_contexts_,
+                            context, &GetAID());
+  OnDebugFinish(context);
+}
+
 void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
+  MS_LOG(WARNING) << "OnDebugFinish Profiler";
   if (continuous_memory_alloc_list_list_.size() > 0) {
+    MS_LOG(WARNING) << "OnDebugFinish Profiler SendMemoryAllocReq" << continuous_memory_alloc_list_list_.size();
     SendMemoryAllocReq(context);
   } else {
+    MS_LOG(WARNING) << "OnDebugFinish Profiler PostRun";
     PostRun(context);
   }
 }
@@ -562,11 +580,13 @@ void DataPrepareActor::OnDebugFinish(OpContext<DeviceTensor> *const context) {
 void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
   // Allocate continuous memory in the begin of the step running.
   if (ActorDispatcher::is_memory_allocation_sync()) {
+    MS_LOG(WARNING) << "OnDebugFinish Profiler SendMemoryAllocReq ActorDispatcher::SendSync";
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
                               &continuous_memory_alloc_list_list_, &size_list_list_, &stream_id_list_,
                               &total_size_list_, &continuous_memory_device_contexts_, context, GetAID());
     OnMemoryAllocFinish(context);
   } else {
+    MS_LOG(WARNING) << "OnDebugFinish Profiler SendMemoryAllocReq ActorDispatcher::Send";
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::AllocateContinuousMemory,
                           &continuous_memory_alloc_list_list_, &size_list_list_, &stream_id_list_, &total_size_list_,
                           &continuous_memory_device_contexts_, context, GetAID());
@@ -574,12 +594,15 @@ void DataPrepareActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
 }
 
 void DataPrepareActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
+  MS_LOG(WARNING) << "OnDebugFinish Profiler SendMemoryAllocReq OnMemoryAllocFinish";
   MS_EXCEPTION_IF_NULL(context);
   if (IsRunningFailed(context)) {
+    MS_LOG(WARNING) << "OnDebugFinish Profiler SendMemoryAllocReq OnMemoryAllocFinish IsRunningFailed";
     return;
   }
 
   PostRun(context);
+  MS_LOG(WARNING) << "OnDebugFinish Profiler SendMemoryAllocReq OnMemoryAllocFinish PostRun";
 }
 
 TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tensors, size_t tensor_index,
