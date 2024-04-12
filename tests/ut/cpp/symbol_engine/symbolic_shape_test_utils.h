@@ -35,8 +35,8 @@ class SymbolEngineImplTestHelper {
     if (fg->symbol_engine() != nullptr) {
       CleanSymbols(fg);
     }
-    auto engine = std::make_shared<InnerSymbolEngine>(fg);
-    fg->set_symbol_engine(engine);
+    symbol_engine_ = std::make_shared<InnerSymbolEngine>(fg);
+    fg->set_symbol_engine(symbol_engine_);
     engine->PreBuild();
     engine->BuildImpl();
   }

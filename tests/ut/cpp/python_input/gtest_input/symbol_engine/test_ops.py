@@ -39,7 +39,7 @@ class FnDict:
 def test_conv2d(tag):
     """ test_conv2d """
     fns = FnDict()
-    conv2d = P.Conv2D(pad_mode="same", stride=14)
+    conv2d = P.Conv2D(pad_mode="same", stride=14, pad_mode="same", stride=14)
 
     @fns
     def before_1(x, y):

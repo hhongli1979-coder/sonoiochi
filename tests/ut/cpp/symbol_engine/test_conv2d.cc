@@ -17,6 +17,7 @@
 #include "symbol_engine/symbolic_shape_test_utils.h"
 #include "include/common/debug/anf_ir_dump.h"
 #include "backend/graph_optimizer_test_framework.h"
+#include "pipeline/jit/ps/action.h"
 
 namespace mindspore::symshape {
 TEST_F(TestSymbolEngine, conv2d_samepad_1) {
@@ -47,11 +48,16 @@ TEST_F(TestSymbolOps, conv2d_samepad_2) {
   auto fg = getPyFun.CallAndParseRet("test_conv2d", "before_1");
   UT_CHECK_NULL(fg);
   DumpIR("conv2d_graphs_1.ir", fg, true);
+  AbstractBasePtrList input_args = {std::make_shared<abstract::AbstractTensor>(kFloat32, ShapeVector{4, 3, -1, -1}),
+                                    std::make_shared<abstract::AbstractTensor>(kFloat32, ShapeVector{1280, 3, 14, 14})};
+  pipeline::ResourcePtr res = std::make_shared<pipeline::Resource>();
+  fg = pipeline::Renormalize(res, fg, input_args);
   helper_->BuildSymbolEngine(fg);
+  DumpIR("conv2d_graphs_2.ir", fg, true);
   ASSERT_TRUE(helper_->SupportInfer());
   auto out_shape = fg->output()->abstract()->GetSymbolicShape();
   UT_CHECK_NULL(out_shape);
-  DumpIR("conv2d_graphs_2.ir", fg, true);
+  DumpIR("conv2d_graphs_3.ir", fg, true);
   // ASSERT_EQ(*helper_->ConvertSymbolToShape(node), *node->abstract()->GetShape());
 }
 }  // namespace mindspore::symshape
