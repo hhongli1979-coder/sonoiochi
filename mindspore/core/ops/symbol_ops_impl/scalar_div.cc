@@ -106,7 +106,12 @@ SymbolPtr ScalarCeilDiv::Eval() {
     DoNotEvalOnRun();
     return Emit(std::make_shared<ScalarDiv>(lhs, rhs));
   }
-  return GenVInt();
+  // the CeilDiv has not math info, assume the lhs can be divisible by rhs now.
+  if (common::GetEnv("MS_DEV_SYMBOL_CEIL_DIV") == "on") {
+    return GenVInt();
+  }
+  MS_LOG(INFO) << "Assume the " << lhs->ToString() << " can be divide by " << rhs->ToString() << ".";
+  return Emit(std::make_shared<ScalarDiv>(lhs, rhs));
 }
 
 REG_SYMBOL_OP_BUILDER("ScalarDiv").SetValueFunc(DefaultBuilder<ScalarDiv, 2>);
