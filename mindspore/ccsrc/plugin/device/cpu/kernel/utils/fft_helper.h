@@ -24,6 +24,7 @@
 #include <numeric>
 #include <functional>
 #include "mindspore/core/mindapi/base/types.h"
+#include "pocketfft_hdronly.h"
 
 namespace mindspore {
 namespace kernel {
@@ -83,6 +84,76 @@ bool ShapeCopy(T_in *input, T_out *output, const std::vector<int64_t> input_shap
       output_pos[j]++;
     }
   }
+  return true;
+}
+
+template <typename T>
+bool PocketFFTC2R(std::complex<T> *calculate_input, T *output_ptr, bool forward, T fct,
+                  std::vector<int64_t> calculate_shape, std::vector<int64_t> dim_) {
+  pocketfft::shape_t shape(calculate_shape.begin(), calculate_shape.end());
+  pocketfft::stride_t stride_in(shape.size());
+  pocketfft::stride_t stride_out(shape.size());
+  size_t tmp_in = sizeof(std::complex<T>);
+  size_t tmp_out = sizeof(T);
+  for (int i = shape.size() - 1; i >= 0; --i) {
+    stride_in[i] = tmp_in;
+    tmp_in *= shape[i];
+    stride_out[i] = tmp_out;
+    tmp_out *= shape[i];
+  }
+  pocketfft::shape_t axes;
+  for (size_t i = 0; i < dim_.size(); i++) {
+    (void)axes.push_back(static_cast<size_t>(dim_[i]));
+  }
+  pocketfft::c2r(shape, stride_in, stride_out, axes, forward, calculate_input, output_ptr, fct);
+  return true;
+}
+
+template <typename T>
+bool PocketFFTR2C(T *calculate_input, std::complex<T> *output_ptr, bool forward_, T fct,
+                  std::vector<int64_t> calculate_shape_, std::vector<int64_t> dim_) {
+  pocketfft::shape_t shape(calculate_shape_.begin(), calculate_shape_.end());
+  pocketfft::stride_t stride_in(shape.size());
+  pocketfft::stride_t stride_out(shape.size());
+  size_t tmp_in = sizeof(T);
+  size_t tmp_out = sizeof(std::complex<T>);
+  for (int i = shape.size() - 1; i >= 0; --i) {
+    stride_in[i] = tmp_in;
+    tmp_in *= shape[i];
+    stride_out[i] = tmp_out;
+    if (i == dim_.back()) {
+      tmp_out *= shape[i] / 2 + 1;
+    } else {
+      tmp_out *= shape[i];
+    }
+  }
+  pocketfft::shape_t axes;
+  for (size_t i = 0; i < dim_.size(); i++) {
+    (void)axes.push_back(static_cast<size_t>(dim_[i]));
+  }
+  pocketfft::r2c(shape, stride_in, stride_out, axes, forward_, calculate_input, output_ptr, fct);
+  return true;
+}
+
+template <typename T>
+bool PocketFFTC2C(std::complex<T> *calculate_input, std::complex<T> *output_ptr, bool forward_, T fct,
+                  std::vector<int64_t> calculate_shape_, std::vector<int64_t> dim_) {
+  pocketfft::shape_t shape(calculate_shape_.begin(), calculate_shape_.end());
+  pocketfft::stride_t stride_in(shape.size());
+  pocketfft::stride_t stride_out(shape.size());
+  size_t tmp_in = sizeof(std::complex<T>);
+  size_t tmp_out = sizeof(std::complex<T>);
+  for (int i = shape.size() - 1; i >= 0; --i) {
+    stride_in[i] = tmp_in;
+    tmp_in *= shape[i];
+    stride_out[i] = tmp_out;
+    tmp_out *= shape[i];
+  }
+  pocketfft::shape_t axes;
+  for (size_t i = 0; i < dim_.size(); i++) {
+    (void)axes.push_back(static_cast<size_t>(dim_[i]));
+  }
+  pocketfft::c2c(shape, stride_in, stride_out, axes, forward_, calculate_input, output_ptr, fct);
   return true;
 }
 }  // namespace kernel

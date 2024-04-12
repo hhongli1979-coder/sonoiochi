@@ -20,9 +20,9 @@ mindspore.ops.ifft
         - **norm** (str, 可选) - 标准化模式。默认值： ``None`` ，采用 ``'backward'`` 。
           三种模式定义为：
 
-          - ``'backward'`` 表示不进行标准化。
-          - ``'forward'`` 表示按 :math:`1*n` 标准化。
-          - ``'ortho'`` 表示按 :math:`1*\sqrt{n}` 标准化。
+          - ``'backward'`` 表示按 :math:`1/n` 标准化。
+          - ``'forward'`` 表示不进行标准化。
+          - ``'ortho'`` 表示按 :math:`1/\sqrt{n}` 标准化。
 
     返回： 
         Tensor，一维快速傅里叶逆变换的结果。默认与 `input` 同shape，如果给定 `n` ，则 `dim` 轴的大小改为 `n` 。
