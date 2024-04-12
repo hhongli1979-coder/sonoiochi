@@ -31,6 +31,16 @@ class SymbolEngineImplTestHelper {
     symbol_engine_ = std::make_shared<InnerSymbolEngine>(fg);
     fg->set_symbol_engine(symbol_engine_);
   }
+  void BuildSymbolEngine(const FuncGraphPtr &fg) {
+    if (fg->symbol_engine() != nullptr) {
+      CleanSymbols(fg);
+    }
+    auto engine = std::make_shared<InnerSymbolEngine>(fg);
+    fg->set_symbol_engine(engine);
+    engine->PreBuild();
+    engine->BuildImpl();
+    return engine;
+  }
 
   ListSymbolPtr BuildSymbolicShape(const CNodePtr &cnode);
   SymbolPtr BuildSymbolicValue(const CNodePtr &cnode);
@@ -67,12 +77,10 @@ class TestSymbolOps : public TestSymbolEngine {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
-    helper_ = std::make_shared<SymbolEngineImplTestHelper>();
   }
   void TearDown() override { TestSymbolEngine::TearDown(); }
 
   UT::PyFuncGraphFetcher getPyFun;
-  std::shared_ptr<SymbolEngineImplTestHelper> helper_{nullptr};
 };
 }  // namespace mindspore::symshape
 #endif  // UT_CPP_SYMBOL_ENGINE_SYMBOLIC_SHAPE_TEST_UTILS_H_
