@@ -5,7 +5,6 @@ one_hot_ext:
             dtype: tensor
         num_classes:
             dtype: int
-            type_cast: tensor
         on_value:
             dtype: tensor
         off_value:
@@ -20,4 +19,5 @@ one_hot_ext:
     function:
         disable: True
     dispatch:
+        Ascend: OneHotExtAscend
         enable: True

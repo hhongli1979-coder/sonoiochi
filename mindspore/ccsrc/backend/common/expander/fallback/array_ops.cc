@@ -17,6 +17,7 @@
 #include "backend/common/expander/fallback/fallback_irbuilder.h"
 #include "include/common/utils/utils.h"
 #include "utils/shape_utils.h"
+#include "ops/op_utils.h"
 
 namespace mindspore {
 namespace expander {
@@ -26,6 +27,14 @@ REG_FALLBACK_BUILDER("OneHotExt").SetBody(BODYFUNC(ib) {
   auto on_value = ib->GetInput(kIndex2);
   auto off_value = ib->GetInput(kIndex3);
   auto axis = ib->Value<int64_t>(-1);
+  auto depth_opt = ops::GetScalarValue<int64_t>(depth->BuildValue());
+  if (depth_opt.value() == -1) {
+    auto max_depth = ib->Emit("Max", {x});
+    auto max_depth_add = ib->Add(ib->Tensor(1, x->dtype()), max_depth);
+    auto new_depth = ib->Maximum(ib->Tensor(1, x->dtype()), max_depth_add);
+    auto out = ib->Emit("OneHot", {x, new_depth, on_value, off_value, axis});
+    return {out};
+  }
   auto out = ib->Emit("OneHot", {x, depth, on_value, off_value, axis});
   return {out};
 });
