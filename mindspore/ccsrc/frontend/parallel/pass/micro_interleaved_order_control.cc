@@ -360,7 +360,7 @@ void MicroInterleavedOrderControlProcess(const FuncGraphManagerPtr &manager,
   InsertDependForEnd(manager, micro_interleaved_forward_node_list);
   InsertDependForBegin(manager, micro_interleaved_backward_node_list);
   InsertInterleavedNodesDepend(manager, micro_interleaved_backward_node_list);
-  InsertDependBetweenInterleavedNodes(manager, micro_interleaved_backward_node_list);
+  InsertDependBetweenInterleavedNodes(manager, micro_interleaved_backward_node_list, true);
   InsertDependForEnd(manager, micro_interleaved_backward_node_list);
 }
 
