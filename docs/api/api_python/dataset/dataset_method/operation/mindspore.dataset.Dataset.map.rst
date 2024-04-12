@@ -9,7 +9,7 @@ mindspore.dataset.Dataset.map
     第一个数据增强操作将 `input_columns` 中指定的列作为输入。
     如果数据增强列表中存在多个数据增强操作，则上一个数据增强的输出列将作为下一个数据增强的输入列。
 
-    最后一个数据增强的输出列的列名由 `output_columns` 指定，如果没有指定 `output_columns` ，输出列名与 `input_columns` 一致。
+    数据增强后的输出列的列名由 `output_columns` 指定，如果没有指定 `output_columns` ，输出列名与 `input_columns` 一致。
 
     - 如果使用的是 `mindspore` `dataset` 提供的数据增强（
       `vision类 <https://mindspore.cn/docs/zh-CN/r2.2/api_python/mindspore.dataset.transforms.html#视觉>`_ ，
@@ -24,8 +24,8 @@ mindspore.dataset.Dataset.map
 
     参数：
         - **operations** (Union[list[TensorOperation], list[functions]]) - 一组数据增强操作，支持数据集增强操作或者用户自定义的Python Callable对象。map操作将按顺序将一组数据增强作用在数据集对象上。
-        - **input_columns** (Union[str, list[str]], 可选) - 第一个数据增强操作的输入数据列。此列表的长度必须与 `operations` 列表中第一个数据增强的预期输入列数相匹配。默认值： ``None`` 。表示所有数据列都将传递给第一个数据增强操作。
-        - **output_columns** (Union[str, list[str]], 可选) - 最后一个数据增强操作的输出数据列。如果 `input_columns` 长度不等于 `output_columns` 长度，则必须指定此参数。列表的长度必须必须与最后一个数据增强的输出列数相匹配。默认值： ``None`` ，输出列将与输入列具有相同的名称。
+        - **input_columns** (Union[str, list[str]], 可选) - 数据增强操作的输入数据列的列名。此列表的长度必须与 `operations` 列表中第一个数据增强的预期输入列数相匹配。默认值： ``None`` 。表示所有数据列都将传递给第一个数据增强操作。
+        - **output_columns** (Union[str, list[str]], 可选) - 数据增强后的输出列的列名。用于对数据增强过的列进行重命名。如果 `input_columns` 长度不等于 `output_columns` 长度，则必须指定此参数。列表的长度必须必须与最后一个数据增强的输出列数相匹配。默认值： ``None`` ，输出列将与输入列具有相同的名称。
         - **num_parallel_workers** (int, 可选) - 指定map操作的多进程/多线程并发数，加快处理速度。默认值： ``None`` ，将使用 `set_num_parallel_workers` 设置的并发数。
         - **\*\*kwargs** - 其他参数。
 
