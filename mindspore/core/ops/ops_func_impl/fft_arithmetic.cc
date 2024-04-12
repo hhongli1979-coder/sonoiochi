@@ -40,14 +40,16 @@ BaseShapePtr FFTInferShape(const PrimitivePtr &primitive, const std::vector<Abst
       auto dim_opt = GetScalarValue<int64_t>(input_args[kInputIndex2]->GetValue());
       auto x_rank = SizeToLong(input_shape.size());
 
-      int64_t tmp_pos;
-      if (dim_opt.has_value()) {
-        int64_t dim = dim_opt.value();
-        tmp_pos = dim < 0 ? x_rank + dim : dim;
-      } else {
-        tmp_pos = x_rank - 1;
-      }
       y_shape[tmp_pos] = n;
+      if (primitive->name() == prim::kPrimIHFFT->name() || primitive->name() == prim::kPrimRFFT->name()) {
+        y_shape[tmp_pos] = n / 2 + 1;
+      }
+    }
+  } else {
+    if (primitive->name() == prim::kPrimHFFT->name() || primitive->name() == prim::kPrimIRFFT->name()) {
+      y_shape[tmp_pos] = (y_shape[tmp_pos] - 1) * 2;
+    } else if (primitive->name() == prim::kPrimIHFFT->name() || primitive->name() == prim::kPrimRFFT->name()) {
+      y_shape[tmp_pos] = y_shape[tmp_pos] / 2 + 1;
     }
   }
 
@@ -61,6 +63,21 @@ BaseShapePtr FFTNInferShape(const PrimitivePtr &primitive, const std::vector<Abs
     ShapeVector dyn_output{abstract::TensorShape::kShapeRankAny};
     return std::make_shared<abstract::TensorShape>(dyn_output);
   }
+
+  std::string op_name = primitive->name();
+  static const std::vector<std::string> same_shape_prim = {prim::kPrimFFT2->name(), prim::kPrimFFTN->name(),
+                                                           prim::kPrimIFFT2->name(), prim::kPrimIFFTN->name()};
+  static const std::vector<std::string> half_shape_prim = {prim::kPrimIHFFT2->name(), prim::kPrimIHFFTN->name(),
+                                                           prim::kPrimRFFT2->name(), prim::kPrimRFFTN->name()};
+  static const std::vector<std::string> double_shape_prim = {prim::kPrimHFFT2->name(), prim::kPrimHFFTN->name(),
+                                                             prim::kPrimIRFFT2->name(), prim::kPrimIRFFTN->name()};
+
+  bool is_same_shape_prim = std::find(same_shape_prim.begin(), same_shape_prim.end(), op_name) != same_shape_prim.end();
+  bool is_half_shape_prim = std::find(half_shape_prim.begin(), half_shape_prim.end(), op_name) != half_shape_prim.end();
+  bool is_double_shape_prim =
+    std::find(double_shape_prim.begin(), double_shape_prim.end(), op_name) != double_shape_prim.end();
+  bool s_is_none = input_args[kInputIndex1]->GetType()->isa<TypeNone>();
+  bool dim_is_none = input_args[kInputIndex2]->GetType()->isa<TypeNone>();
 
   auto y_shape = input_shape;
   auto x_rank = SizeToLong(input_shape.size());
@@ -92,6 +109,17 @@ BaseShapePtr FFTNInferShape(const PrimitivePtr &primitive, const std::vector<Abs
   for (size_t i = 0; i < s.size(); i++) {
     y_shape[dim[i]] = s[i];
   }
+
+  if (is_double_shape_prim && s_is_none) {
+    y_shape[dim.back()] = (y_shape[dim.back()] - 1) * 2;
+  }
+
+  if (is_half_shape_prim && s_is_none) {
+    y_shape[dim.back()] = y_shape[dim.back()] / 2 + 1;
+  }
+  if (is_half_shape_prim && !s_is_none) {
+    y_shape[dim.back()] = s.back() / 2 + 1;
+  }
   return std::make_shared<abstract::TensorShape>(y_shape);
 }
 
@@ -102,10 +130,15 @@ TypePtr FFTInferType(const PrimitivePtr &primitive, const std::vector<AbstractBa
   static const std::vector<TypeId> double_type = {kNumberTypeFloat64, kNumberTypeComplex128};
   bool is_double_type = std::any_of(double_type.begin(), double_type.end(),
                                     [&input_type_id](const TypeId &type_id) { return input_type_id == type_id; });
-  if (is_double_type) {
-    return std::make_shared<TensorType>(kComplex128);
-  } else {
-    return std::make_shared<TensorType>(kComplex64);
+
+  static const std::vector<std::string> float_prim = {prim::kPrimHFFT->name(),   prim::kPrimHFFT2->name(),
+                                                      prim::kPrimHFFTN->name(),  prim::kPrimIRFFT->name(),
+                                                      prim::kPrimIRFFT2->name(), prim::kPrimIRFFTN->name()};
+  bool is_float_prim = std::find(float_prim.begin(), float_prim.end(), op_name) != float_prim.end();
+
+  TypePtr output_type;
+  if (is_double_type && is_float_prim) {
+    output_type = kFloat64;
   }
 }
 
