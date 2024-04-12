@@ -39,7 +39,6 @@ class SymbolEngineImplTestHelper {
     fg->set_symbol_engine(engine);
     engine->PreBuild();
     engine->BuildImpl();
-    return engine;
   }
 
   ListSymbolPtr BuildSymbolicShape(const CNodePtr &cnode);
