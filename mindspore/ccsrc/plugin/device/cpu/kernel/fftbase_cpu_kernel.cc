@@ -68,7 +68,16 @@ int FFTBaseCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
   dim_ = dim_ < 0 ? x_rank_ + dim_ : dim_;
 
   auto n_opt = inputs[kIndex1]->GetOptionalValueWithCheck<int64_t>();
-  n_ = n_opt.has_value() ? n_opt.value() : tensor_shape_[dim_];
+  if (n_opt.has_value()) {
+    n_ = n_opt.value();
+  } else if (kernel_name_ == prim::kPrimHFFT->name()) {
+    n_ = (tensor_shape_[dim_] - 1) * 2;
+  } else {
+    n_ = tensor_shape_[dim_];
+    if (kernel_name_ == prim::kPrimIRFFT->name() || kernel_name_ == prim::kPrimHFFT->name()) {
+      n_ = kOnesideDivisor * (tensor_shape_[dim_] - 1);
+    }
+  }
 
   auto norm_opt = inputs[kIndex3]->GetOptionalValueWithCheck<int64_t>();
   if (norm_opt.has_value()) {
@@ -127,9 +136,42 @@ bool EigenFFTBase(T_in *input_ptr, T_out *output_ptr, bool forward, double norm_
   return true;
 }
 
-template <typename T_in, typename T_mid, typename T_out>
-bool FFTBaseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
-                                       const std::vector<kernel::KernelTensor *> &outputs) {
+template <typename T_in, typename T_out>
+bool FFTBaseCpuKernelMod::LaunchKernelR2C(const std::vector<kernel::KernelTensor *> &inputs,
+                                          const std::vector<kernel::KernelTensor *> &outputs) {
+  auto *input_ptr = reinterpret_cast<T_in *>(inputs[kIndex0]->device_ptr());
+  auto *output_ptr = reinterpret_cast<std::complex<T_out> *>(outputs[kIndex0]->device_ptr());
+
+  // Calculate the required memory based on s and dim.
+  T_out fct = static_cast<T_out>(norm_weight_);
+
+  // Allocate temporary memory of the required type and size and copy the input into this space.
+  T_out *calculate_input = static_cast<T_out *>(malloc(sizeof(T_out) * calculate_element_nums_));
+  auto ret =
+    memset_s(calculate_input, sizeof(T_out) * calculate_element_nums_, 0, sizeof(T_out) * calculate_element_nums_);
+  if (ret != EOK) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << "', memset_s failed, ret=" << ret;
+  }
+  ShapeCopy<T_in, T_out>(input_ptr, calculate_input, tensor_shape_, calculate_shape_);
+
+  // Run FFT according to parameters
+  std::vector<int64_t> dim(1, dim_);
+  forward_ = kernel_name_ == prim::kPrimIHFFT->name() ? !forward_ : forward_;
+  PocketFFTR2C<T_out>(calculate_input, output_ptr, forward_, fct, calculate_shape_, dim);
+
+  if (kernel_name_ == prim::kPrimIHFFT->name()) {
+    std::transform(output_ptr, output_ptr + calculate_element_nums_, output_ptr,
+                   [](std::complex<T_out> x) { return std::conj(x); });
+  }
+  // Release temporary memory
+  free(calculate_input);
+  calculate_input = nullptr;
+  return true;
+}
+
+template <typename T_in, typename T_out>
+bool FFTBaseCpuKernelMod::LaunchKernelC2R(const std::vector<kernel::KernelTensor *> &inputs,
+                                          const std::vector<kernel::KernelTensor *> &outputs) {
   auto *input_ptr = reinterpret_cast<T_in *>(inputs[kIndex0]->device_ptr());
   auto *output_ptr = reinterpret_cast<T_out *>(outputs[kIndex0]->device_ptr());
 
@@ -147,6 +189,11 @@ bool FFTBaseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
   }
   ShapeCopy<T_in, T_mid>(input_ptr, calculate_input, tensor_shape_, calculate_shape);
 
+  if (kernel_name_ == prim::kPrimHFFT->name()) {
+    std::transform(calculate_input, calculate_input + calculate_element_nums_, calculate_input,
+                   [](std::complex<T_out> x) { return std::conj(x); });
+    forward_ = !forward_;
+  }
   // Run FFT according to parameters
   EIGEN_FFT_INPUT_RANK_CASE(T_mid, T_out);
 
@@ -157,14 +204,20 @@ bool FFTBaseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *>
   return true;
 }
 
-#define ONE_DIM_CPU_REG(MS_Tin, MS_Tout, T_in, T_mid, T_out) \
-  KernelAttr()                                               \
-    .AddInputAttr(MS_Tin)                   /* x */          \
-    .AddOptionalInputAttr(kNumberTypeInt64) /* n */          \
-    .AddInputAttr(kNumberTypeInt64)         /* dim */        \
-    .AddOptionalInputAttr(kNumberTypeInt64) /* norm */       \
-    .AddOutputAttr(MS_Tout),                                 \
-    &FFTBaseCpuKernelMod::LaunchKernel<T_in, T_mid, T_out>
+template <typename T_in, typename T_out>
+bool FFTBaseCpuKernelMod::LaunchKernel(const std::vector<kernel::KernelTensor *> &inputs,
+                                       const std::vector<kernel::KernelTensor *> &outputs) {
+  if (kernel_name_ == prim::kPrimFFT->name() || kernel_name_ == prim::kPrimIFFT->name()) {
+    LaunchKernelC2C<T_in, T_out>(inputs, outputs);
+  }
+  if (kernel_name_ == prim::kPrimRFFT->name() || kernel_name_ == prim::kPrimIHFFT->name()) {
+    LaunchKernelR2C<T_in, T_out>(inputs, outputs);
+  }
+  if (kernel_name_ == prim::kPrimIRFFT->name() || kernel_name_ == prim::kPrimHFFT->name()) {
+    LaunchKernelC2R<T_in, T_out>(inputs, outputs);
+  }
+  return true;
+}
 
 std::vector<std::pair<KernelAttr, FFTBaseCpuKernelMod::FFTBaseFunc>> FFTBaseCpuKernelMod::func_list_ = {
   {ONE_DIM_CPU_REG(kNumberTypeInt16, kNumberTypeComplex64, int16_t, float, complex64)},
@@ -186,5 +239,8 @@ std::vector<KernelAttr> FFTBaseCpuKernelMod::GetOpSupport() {
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, FFT, FFTBaseCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IFFT, FFTBaseCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, RFFT, FFTBaseCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IRFFT, FFTBaseCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, HFFT, FFTBaseCpuKernelMod);
+MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, IHFFT, FFTBaseCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

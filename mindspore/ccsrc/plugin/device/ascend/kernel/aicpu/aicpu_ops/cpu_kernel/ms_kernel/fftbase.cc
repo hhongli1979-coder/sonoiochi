@@ -190,4 +190,7 @@ uint32_t FFTBaseCpuKernel::FFTBaseCompute(CpuKernelContext &ctx) {
 REGISTER_MS_CPU_KERNEL(kFFT, FFTBaseCpuKernel);
 REGISTER_MS_CPU_KERNEL(kIFFT, FFTBaseCpuKernel);
 REGISTER_MS_CPU_KERNEL(kRFFT, FFTBaseCpuKernel);
+REGISTER_MS_CPU_KERNEL(kIRFFT, FFTBaseCpuKernel);
+REGISTER_MS_CPU_KERNEL(kHFFT, FFTBaseCpuKernel);
+REGISTER_MS_CPU_KERNEL(kIHFFT, FFTBaseCpuKernel);
 }  // namespace aicpu
