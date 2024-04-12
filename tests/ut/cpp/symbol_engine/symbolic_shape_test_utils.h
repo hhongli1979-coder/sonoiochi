@@ -19,8 +19,10 @@
 
 #include "symbolic_shape/symbol.h"
 #include "include/common/symbol_engine/symbol_engine_impl.h"
-
 #include "common/common_test.h"
+#include "utils/ms_context.h"
+#include "common/py_func_graph_fetcher.h"
+#include "pipeline/jit/ps/parse/data_converter.h"
 
 namespace mindspore::symshape {
 class SymbolEngineImplTestHelper {
@@ -52,6 +54,24 @@ class TestSymbolEngine : public UT::Common {
   void SetUp() override { helper_ = std::make_shared<SymbolEngineImplTestHelper>(); }
   void TearDown() override { helper_ = nullptr; }
 
+  std::shared_ptr<SymbolEngineImplTestHelper> helper_{nullptr};
+};
+
+class TestSymbolOps : public TestSymbolEngine {
+ public:
+  TestSymbolOps() : getPyFun("gtest_input.symbol_engine.test_ops", true) {}
+  void SetUp() override {
+    TestSymbolEngine::SetUp();
+    UT::InitPythonPath();
+    parse::data_converter::ClearObjectCache();
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    ms_context->set_param<int>(MS_CTX_EXECUTION_MODE, kGraphMode);
+    helper_ = std::make_shared<SymbolEngineImplTestHelper>();
+  }
+  void TearDown() override { TestSymbolEngine::TearDown(); }
+
+  UT::PyFuncGraphFetcher getPyFun;
   std::shared_ptr<SymbolEngineImplTestHelper> helper_{nullptr};
 };
 }  // namespace mindspore::symshape
