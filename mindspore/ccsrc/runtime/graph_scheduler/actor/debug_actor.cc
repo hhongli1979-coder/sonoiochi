@@ -38,6 +38,10 @@
 namespace mindspore {
 namespace runtime {
 void DebugActor::ACLDump(uint32_t device_id, const std::vector<KernelGraphPtr> &graphs, bool is_kbyk) {
+  static int cnt = 0;
+  if (++cnt < 10) {
+    MS_LOG(WARNING) << "cnt = " << cnt;
+  }
   std::string env_enable_str = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
   std::string dump_enable_str = common::GetEnv("MINDSPORE_DUMP_CONFIG");
   auto step_count_num = 0;
@@ -95,7 +99,14 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
   if (device_context->GetDeviceType() == device::DeviceType::kAscend) {
     MS_LOG(DEBUG) << "On ascend, this funct is not need now.";
     return;
-  } else if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
+  }
+
+  static int cnt = 0;
+  if (++cnt < 10) {
+    MS_LOG(WARNING) << "cnt = " << cnt;
+  }
+
+  if (device_context->GetDeviceType() == device::DeviceType::kCPU) {
 #ifndef ENABLE_SECURITY
     if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
       auto kernel_graph = std::dynamic_pointer_cast<session::KernelGraph>(cnode->func_graph());
@@ -133,20 +144,27 @@ void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext 
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
-  std::lock_guard<std::mutex> locker(debug_mutex_);
-
-  MS_LOG(DEBUG) << "Super kernel debug for graph: " << graph->graph_id() << ".";
-#ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  if (debugger != nullptr) {
-    debugger->InsertExecutedGraph(graph);
+  static int cnt = 0;
+  ++cnt;
+  if (cnt < 10) {
+    MS_LOG(WARNING) << "cnt = " << cnt;
   }
-  LoadDataForDebugger(graph);
-  // This function updates graph history file and cur_dump_iter if dump is enabled.
-  // When e2e dump is enabled, this function dumps the graph.
-  SuperKernelE2eDump(graph);
+//   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-#endif
+//   MS_LOG(DEBUG) << "Super kernel debug for graph: " << graph->graph_id() << ".";
+// #ifdef ENABLE_DEBUGGER
+//   auto debugger = Debugger::GetInstance();
+//   if (debugger != nullptr) {
+//     debugger->InsertExecutedGraph(graph);
+//   }
+//   LoadDataForDebugger(graph);
+//   // This function updates graph history file and cur_dump_iter if dump is enabled.
+//   // When e2e dump is enabled, this function dumps the graph.
+//   SuperKernelE2eDump(graph);
+//   if (cnt < 10) {
+//     MS_LOG(WARNING) << "enf of DebugForGraph cnt = " << cnt;
+//   }
+// #endif
 }
 
 /*
@@ -156,24 +174,28 @@ void DebugActor::DebugForGraph(const KernelGraphPtr &graph, const DeviceContext 
  */
 void DebugActor::AscendStepStart(const std::vector<KernelGraphPtr> &graphs,
                                  std::vector<DeviceContext *> device_contexts) {
-  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
-  if (profiler == nullptr || !profiler->IsInitialized() || graphs.empty()) {
-    return;
+  static int cnt = 0;
+  if (++cnt < 10) {
+    MS_LOG(WARNING) << "cnt = " << cnt;
   }
-  if (profiler->GetEnableFlag() && !graphs[0]->IsDatasetGraph()) {
-    profile_started_ = false;
-    for (size_t i = 0; i < graphs.size(); ++i) {
-      MS_EXCEPTION_IF_NULL(graphs[i]);
-      MS_EXCEPTION_IF_NULL(device_contexts[i]);
-      if (device_contexts[i]->GetDeviceType() == device::DeviceType::kAscend && !profile_started_) {
-        device_ctx_ = device_contexts[i];
-        device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
-        MS_LOG(INFO) << "Dot step start timestamp.";
-        profiler->StepStart(current_step++, device_contexts[i]->device_res_manager_->GetStream());
-        profile_started_ = true;
-      }
-    }
-  }
+  // auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  // if (profiler == nullptr || !profiler->IsInitialized() || graphs.empty()) {
+  //   return;
+  // }
+  // if (profiler->GetEnableFlag() && !graphs[0]->IsDatasetGraph()) {
+  //   profile_started_ = false;
+  //   for (size_t i = 0; i < graphs.size(); ++i) {
+  //     MS_EXCEPTION_IF_NULL(graphs[i]);
+  //     MS_EXCEPTION_IF_NULL(device_contexts[i]);
+  //     if (device_contexts[i]->GetDeviceType() == device::DeviceType::kAscend && !profile_started_) {
+  //       device_ctx_ = device_contexts[i];
+  //       device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
+  //       MS_LOG(INFO) << "Dot step start timestamp.";
+  //       profiler->StepStart(current_step++, device_contexts[i]->device_res_manager_->GetStream());
+  //       profile_started_ = true;
+  //     }
+  //   }
+  // }
 }
 
 /*
@@ -182,15 +204,19 @@ void DebugActor::AscendStepStart(const std::vector<KernelGraphPtr> &graphs,
  * Description: Add step end timestamp when profiler is end.
  */
 void DebugActor::AscendStepEnd() {
-  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
-  if (profile_started_ && profiler != nullptr && profiler->GetEnableFlag()) {
-    MS_EXCEPTION_IF_NULL(device_ctx_);
-    device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
-    device_ctx_->device_res_manager_->SyncAllStreams();
-    MS_LOG(INFO) << "Dot step end timestamp.";
-    profiler->StepStop();
-    profile_started_ = false;
+  static int cnt = 0;
+  if (++cnt < 10) {
+    MS_LOG(WARNING) << "cnt = " << cnt;
   }
+  // auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  // if (profile_started_ && profiler != nullptr && profiler->GetEnableFlag()) {
+  //   MS_EXCEPTION_IF_NULL(device_ctx_);
+  //   device_ctx_->device_res_manager_->BindDeviceToCurrentThread(false);
+  //   device_ctx_->device_res_manager_->SyncAllStreams();
+  //   MS_LOG(INFO) << "Dot step end timestamp.";
+  //   profiler->StepStop();
+  //   profile_started_ = false;
+  // }
 }
 
 /*
@@ -204,6 +230,8 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                                   std::vector<DeviceContext *> device_contexts,
                                   OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_LOG(INFO) << "Debug on step begin.";
+  static int cnt = 0;
+  cnt ++;
   auto context = MsContext::GetInstance();
   auto is_kbyk = context->IsKByKExecutorMode();
   MS_EXCEPTION_IF_NULL(context);
@@ -214,46 +242,56 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
       device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
     auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
     if (common::GetEnv("MS_ACL_DUMP_CFG_PATH") == common::GetEnv("MINDSPORE_DUMP_CONFIG")) {
+    if (cnt < 10) {
+      MS_LOG(WARNING) << "cnt = " << cnt;
+    }
       ACLDump(device_id, graphs, is_kbyk);
     }
   }
   if (backend == "ge") {
-    AscendStepStart(graphs, device_contexts);
+    // AscendStepStart(graphs, device_contexts);
+    if (cnt < 10) {
+      MS_LOG(WARNING) << "cnt = " << cnt;
+    }
     return;
   }
-  MS_EXCEPTION_IF_NULL(op_context);
-  std::lock_guard<std::mutex> locker(debug_mutex_);
-#ifdef ENABLE_DEBUGGER
-  if (!graphs.empty()) {
-    // First graph is the dataset graph when dataset_sink_mode = True
-    auto graph = graphs[0];
-    std::string error_info = CheckDatasetSinkMode(graph);
-    if (!error_info.empty()) {
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
-    }
+  if (cnt < 10) {
+    MS_LOG(WARNING) << "end cnt = " << cnt;
   }
-  auto debugger = Debugger::GetInstance();
-  if (debugger != nullptr && debugger->DebuggerBackendEnabled()) {
-    debugger->PreExecuteGraphDebugger(graphs, origin_parameters_order);
-  }
-#endif
-#ifndef ENABLE_SECURITY
-  if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
-    DumpJsonParser::GetInstance().ClearGraph();
-    if (graphs.size() != device_contexts.size()) {
-      SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), "Graph num:" + std::to_string(graphs.size()) +
-                                                         " is not equal to device context size:" +
-                                                         std::to_string(device_contexts.size()) + " for debug actor.");
-    }
-    for (size_t i = 0; i < graphs.size(); ++i) {
-      MS_EXCEPTION_IF_NULL(graphs[i]);
-      MS_EXCEPTION_IF_NULL(device_contexts[i]);
-      if (device_contexts[i]->GetDeviceType() == device::DeviceType::kCPU) {
-        DumpJsonParser::GetInstance().SaveGraph(graphs[i].get());
-      }
-    }
-  }
-#endif
+
+//   MS_EXCEPTION_IF_NULL(op_context);
+//   std::lock_guard<std::mutex> locker(debug_mutex_);
+// #ifdef ENABLE_DEBUGGER
+//   if (!graphs.empty()) {
+//     // First graph is the dataset graph when dataset_sink_mode = True
+//     auto graph = graphs[0];
+//     std::string error_info = CheckDatasetSinkMode(graph);
+//     if (!error_info.empty()) {
+//       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), error_info);
+//     }
+//   }
+//   auto debugger = Debugger::GetInstance();
+//   if (debugger != nullptr && debugger->DebuggerBackendEnabled()) {
+//     debugger->PreExecuteGraphDebugger(graphs, origin_parameters_order);
+//   }
+// #endif
+// #ifndef ENABLE_SECURITY
+//   if (DumpJsonParser::GetInstance().e2e_dump_enabled()) {
+//     DumpJsonParser::GetInstance().ClearGraph();
+//     if (graphs.size() != device_contexts.size()) {
+//       SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*op_context), "Graph num:" + std::to_string(graphs.size()) +
+//                                                          " is not equal to device context size:" +
+//                                                          std::to_string(device_contexts.size()) + " for debug actor.");
+//     }
+//     for (size_t i = 0; i < graphs.size(); ++i) {
+//       MS_EXCEPTION_IF_NULL(graphs[i]);
+//       MS_EXCEPTION_IF_NULL(device_contexts[i]);
+//       if (device_contexts[i]->GetDeviceType() == device::DeviceType::kCPU) {
+//         DumpJsonParser::GetInstance().SaveGraph(graphs[i].get());
+//       }
+//     }
+//   }
+// #endif
 }
 
 /*
@@ -265,6 +303,8 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
  */
 void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const AID *, int total_running_count_) {
   MS_LOG(INFO) << "Debug on step begin.";
+  static int cnt = 0;
+  cnt ++;
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
@@ -272,39 +312,47 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   if (dump_flag == true) {
     auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
     if (registered_dumper != nullptr) {
+      if (cnt < 10) {
+        MS_LOG(WARNING) << "cnt = " << cnt;
+      }
       device_ctx_->device_res_manager_->SyncAllStreams();
       registered_dumper->Finalize();
     }
     dump_flag = false;
   }
   if (backend == "ge") {
-    AscendStepEnd();
-    MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
+    // AscendStepEnd();
+    if (cnt < 10) {
+      MS_LOG(WARNING) << "On GE backend, debug_actor is not supported. cnt=" << cnt;
+    }
     return;
   }
-  MS_EXCEPTION_IF_NULL(op_context);
-  std::lock_guard<std::mutex> locker(debug_mutex_);
-
-#ifndef ENABLE_SECURITY
-  if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
-    CPUE2eDump::DumpParametersData();
-    CPUE2eDump::DumpConstantsData();
+  if (cnt < 10) {
+    MS_LOG(WARNING) << "end cnt = " << cnt;
   }
-#endif
+//   MS_EXCEPTION_IF_NULL(op_context);
+//   std::lock_guard<std::mutex> locker(debug_mutex_);
 
-#ifdef ENABLE_DEBUGGER
-  auto debugger = Debugger::GetInstance();
-  if (debugger != nullptr) {
-    // Reset exec_order for the next step
-    exec_order_ = 0;
-    debugger->Debugger::PostExecuteGraphDebugger();
-    debugger->Debugger::UpdateStepNumGPU();
-  }
-#else
-#ifndef ENABLE_SECURITY
-  DumpJsonParser::GetInstance().UpdateDumpIter();
-#endif
-#endif
+// #ifndef ENABLE_SECURITY
+//   if (DumpJsonParser::GetInstance().GetIterDumpFlag()) {
+//     CPUE2eDump::DumpParametersData();
+//     CPUE2eDump::DumpConstantsData();
+//   }
+// #endif
+
+// #ifdef ENABLE_DEBUGGER
+//   auto debugger = Debugger::GetInstance();
+//   if (debugger != nullptr) {
+//     // Reset exec_order for the next step
+//     exec_order_ = 0;
+//     debugger->Debugger::PostExecuteGraphDebugger();
+//     debugger->Debugger::UpdateStepNumGPU();
+//   }
+// #else
+// #ifndef ENABLE_SECURITY
+//   DumpJsonParser::GetInstance().UpdateDumpIter();
+// #endif
+// #endif
 }
 }  // namespace runtime
 }  // namespace mindspore
