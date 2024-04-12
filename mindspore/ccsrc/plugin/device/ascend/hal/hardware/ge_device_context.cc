@@ -17,6 +17,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_device_context.h"
 #include <tuple>
 #include <algorithm>
+#include <cstdlib>
 #include <sstream>
 #include <map>
 #include <set>
@@ -369,6 +370,10 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
   if (dump_parser.async_dump_enabled() && !dump_parser.IsAclDump()) {
+    const char *control = std::getenv("GE_CONTROL_DATA");
+    if (control != nullptr) {
+      (*ge_options)["ge.exec.dumpData"] = "stats";
+    }
     (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
     auto dump_path = FileUtils::CreateNotExistDirs(dump_parser.path());
     if (!dump_path.has_value()) {
