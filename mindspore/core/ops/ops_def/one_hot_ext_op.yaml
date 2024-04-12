@@ -20,4 +20,5 @@ one_hot_ext:
     function:
         disable: True
     dispatch:
+        Ascend: OheHotAscend
         enable: True
