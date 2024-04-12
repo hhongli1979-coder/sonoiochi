@@ -2207,6 +2207,16 @@ bool ReAutoMonad(const FuncGraphPtr &func_graph) {
   for (auto &fg : func_graph->func_graphs_used_total()) {
     MS_EXCEPTION_IF_NULL(fg);
     if (fg->has_flag(mindspore::kFuncGraphFlagReAutoMonad)) {
+      // Update the order_list of the func graphs which back propogators have side effects.
+      auto nodes = TopoSort(fg->get_return());
+      std::list<CNodeWeakPtr> new_order_list;
+      for (auto &node : nodes) {
+        if (node->isa<CNode>()) {
+          auto cnode = node->cast<CNodePtr>();
+          new_order_list.emplace_back(CNodeWeakPtr(cnode));
+        }
+      }
+      fg->set_order_list(std::move(new_order_list));
       auto_monaded_fg.push_back(fg);
       for (auto &used_fg : fg->func_graphs_used_total()) {
         MS_EXCEPTION_IF_NULL(used_fg);
