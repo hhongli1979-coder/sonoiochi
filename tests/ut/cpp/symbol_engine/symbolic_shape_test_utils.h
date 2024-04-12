@@ -37,8 +37,8 @@ class SymbolEngineImplTestHelper {
     }
     symbol_engine_ = std::make_shared<InnerSymbolEngine>(fg);
     fg->set_symbol_engine(symbol_engine_);
-    engine->PreBuild();
-    engine->BuildImpl();
+    symbol_engine_->PreBuild();
+    symbol_engine_->BuildImpl();
   }
 
   ListSymbolPtr BuildSymbolicShape(const CNodePtr &cnode);
