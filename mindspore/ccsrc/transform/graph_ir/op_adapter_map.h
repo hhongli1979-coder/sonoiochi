@@ -550,6 +550,8 @@ constexpr const char kNameEmbeddingComputeVarExport[] = "EmbeddingComputeVarExpo
 constexpr const char kNameEmbeddingComputeVarImport[] = "EmbeddingComputeVarImport";
 constexpr const char kNameEmbeddingTableExport[] = "EmbeddingTableExport";
 constexpr const char kNameFakeRemoteLookupUniqued[] = "FakeRemoteLookupUniqued";
+constexpr const char kNameMultiScaleDeformableAttnFunctionV2[] = "MultiScaleDeformableAttnFunctionV2";
+constexpr const char kNameMultiScaleDeformableAttentionV2Grad[] = "MultiScaleDeformableAttentionV2Grad";
 
 class OpAdapterDesc;
 
