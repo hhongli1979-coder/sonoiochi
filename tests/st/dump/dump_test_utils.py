@@ -110,6 +110,7 @@ async_dump_dict_acl = {
         "net_name": "Net",
         "iteration": "0",
         "input_output": 0,
+        "model_name": [],
         "kernels": [],
         "support_device": [0, 1, 2, 3, 4, 5, 6, 7],
         "op_debug_mode": 0
