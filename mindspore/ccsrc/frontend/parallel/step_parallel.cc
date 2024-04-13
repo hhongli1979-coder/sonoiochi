@@ -3052,6 +3052,41 @@ static void MoveMicroMirrorOutCallFunc(const FuncGraphPtr &root) {
   }
 }
 
+static void MergeMicroMirrorForSharedParameter(const FuncGraphPtr &root) {
+  AnfNodePtr ret_after = root->get_return();
+  MS_EXCEPTION_IF_NULL(ret_after);
+  auto all_nodes = TopoSort(ret_after, SuccDeeperSimple);
+  auto manager = root->manager();
+  std::unordered_map<ParameterPtr, std::vector<CNodePtr>> param_mirror_map;
+  for (const auto &node : all_nodes) {
+    if (!IsPrimitiveCNode(node, prim::kPrimMirrorMicroStep)) {
+      continue;
+    }
+    auto micro_mirror = node->cast<CNodePtr>();
+    auto param_anf_node = GetInputNodeWithFilter(micro_mirror, [&](const CNodePtr &cnode) {
+      bool filter = IsPrimitiveCNode(cnode, prim::kPrimMirrorMicroStep) || IsPrimitiveCNode(cnode, prim::kPrimLoad) ||
+                    IsPrimitiveCNode(cnode, prim::kPrimDepend) ||
+                    IsPrimitiveCNode(cnode, prim::kPrimMicroStepAllGather);
+      return std::make_pair(filter, 1);
+    });
+    if (!param_anf_node->isa<Parameter>()) {
+      continue;
+    }
+    auto param = param_anf_node->cast<ParameterPtr>();
+    param_mirror_map[param].push_back(micro_mirror);
+  }
+  for (const auto &parm_pair : param_mirror_map) {
+    if (parm_pair.second.size() <= 1) {
+      continue;
+    }
+    MS_LOG(INFO) << "Parameter " << parm_pair.first->name() << " still has multi mirror user, merge those mirror.";
+    auto mirror0 = parm_pair.second.front();
+    for (size_t i = 1; i < parm_pair.second.size(); ++i) {
+      (void)manager->Replace(parm_pair.second[i], mirror0);
+    }
+  }
+}
+
 static void HandleSilentCheck(const FuncGraphPtr &root, const FuncGraphManagerPtr &mng) {
   auto env = common::GetEnv(NPU_ASD_ENABLE);
   if (env != "1") {
@@ -3126,6 +3161,7 @@ static void ParallelPartProcess(const std::vector<AnfNodePtr> &all_nodes, const 
   StrategyCheckpoint::GetInstance().set_common_mirror_group(comm_group);
   HandleGlobalNormScale(root, manager);
   MoveMicroMirrorOutCallFunc(root);
+  MergeMicroMirrorForSharedParameter(root);
   if (pipeline_stages > 1 && is_pp_interleave) {
     pipeline_processor->HandleSendParam();
     MarkForwardCNode(root);
