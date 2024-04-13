@@ -371,7 +371,10 @@ Status MatMulBase::InferForwardCommunication() {
     MS_LOG(INFO) << name_ << ": Forward all reduce is not required.";
     return SUCCESS;
   }
-
+  static const auto enable_fp32_comm = (common::GetEnv("ENABLE_FP32_COMM") == "1");
+  if (enable_fp32_comm) {
+    (void)forward_op_.push_back(CreateCastOp(kFloat32));
+  }
   Operator op;
   if (forward_reduce_scatter_) {
     op = CreateReduceScatterOp(REDUCE_OP_SUM, group_list[0].name());
@@ -380,6 +383,9 @@ Status MatMulBase::InferForwardCommunication() {
   }
 
   forward_op_.push_back(op);
+  if (enable_fp32_comm) {
+    (void)forward_op_.emplace_back(CreateCastOp(kBFloat16));
+  }
   MS_LOG(INFO) << name_ << ": The group name of forward communication is " << group_list[0].name();
   return SUCCESS;
 }
