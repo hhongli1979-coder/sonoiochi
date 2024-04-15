@@ -430,6 +430,7 @@ Status DeviceManager::CreateGroup(const std::string &group_name,
     MS_LOG(ERROR) << "Create communication group failed, the rank list is: " << rank_list;
     return FAILED;
   }
+  MS_LOG(ERROR) << "Create communication, the rank list is: " << rank_list << "group name is:" << group_name;
   if (gm_.CreateGroup(group_name, devices, comm_group) != SUCCESS) {
     return FAILED;
   }
