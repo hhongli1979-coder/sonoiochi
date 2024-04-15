@@ -65,14 +65,14 @@ void CopyActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context) {
 void CopyActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   if (ActorDispatcher::is_memory_free_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensor_,
-                              device_contexts_[kInputDeviceContextIndex], context, GetAID());
+                              device_contexts_[kInputDeviceContextIndex], context, GetAID(), true, nullptr);
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &output_device_tensor_,
-                              device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+                              device_contexts_[kOutputDeviceContextIndex], context, GetAID(), true, nullptr);
   } else {
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &input_device_tensor_,
-                          device_contexts_[kInputDeviceContextIndex], context, GetAID());
+                          device_contexts_[kInputDeviceContextIndex], context, GetAID(), true, nullptr);
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &output_device_tensor_,
-                          device_contexts_[kOutputDeviceContextIndex], context, GetAID());
+                          device_contexts_[kOutputDeviceContextIndex], context, GetAID(), true, nullptr);
   }
 }
 

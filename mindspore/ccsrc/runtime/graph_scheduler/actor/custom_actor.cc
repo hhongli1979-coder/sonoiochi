@@ -100,10 +100,10 @@ void CustomActor::Run(OpContext<DeviceTensor> *const ctx) {
 void CustomActor::SendMemoryFreeReq(OpContext<DeviceTensor> *const context) {
   if (ActorDispatcher::is_memory_free_sync()) {
     ActorDispatcher::SendSync(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &memory_free_list_,
-                              device_contexts_[0], context, GetAID());
+                              device_contexts_[0], context, GetAID(), true, nullptr);
   } else {
     ActorDispatcher::Send(memory_manager_aid_, &MemoryManagerActor::FreeMemory, &memory_free_list_, device_contexts_[0],
-                          context, GetAID());
+                          context, GetAID(), true, nullptr);
   }
 }
 }  // namespace runtime
