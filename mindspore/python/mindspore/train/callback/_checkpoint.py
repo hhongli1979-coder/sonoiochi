@@ -157,6 +157,7 @@ class CheckpointConfig:
                  enc_key=None,
                  enc_mode='AES-GCM',
                  exception_save=False,
+                 md5_file_save=False,
                  **kwargs):
 
         if save_checkpoint_steps is not None:
@@ -179,6 +180,8 @@ class CheckpointConfig:
                              "'keep_checkpoint_max' and 'keep_checkpoint_per_n_minutes' can't be all None or 0.")
         Validator.check_bool(exception_save)
         self.exception_save = exception_save
+        Validator.check_bool(md5_file_save)
+        self.md5_file_save = md5_file_save
 
         self._save_checkpoint_steps = save_checkpoint_steps
         self._save_checkpoint_seconds = save_checkpoint_seconds
@@ -577,7 +580,7 @@ class ModelCheckpoint(Callback):
             network = self._config.saved_network if self._config.saved_network is not None else cb_params.train_network
             save_checkpoint(network, cur_file, self._config.integrated_save, self._config.async_save,
                             self._append_dict, self._config.enc_key, self._config.enc_mode,
-                            incremental=self._map_param_inc)
+                            incremental=self._map_param_inc, md5_file_save=self._config.md5_file_save)
 
             self._latest_ckpt_file_name = cur_file
 

@@ -133,7 +133,7 @@ def rank_list_for_transform(rank_id, src_strategy_file=None, dst_strategy_file=N
 
 
 def transform_checkpoint_by_rank(rank_id, checkpoint_files_map, save_checkpoint_file_name,
-                                 src_strategy_file=None, dst_strategy_file=None):
+                                 src_strategy_file=None, dst_strategy_file=None, md5_file_save=False):
     """
     Transform distributed checkpoint from source sharding strategy to destination sharding strategy by rank
     for a network. For more details about converting distributed Checkpoint, please refer to
@@ -213,7 +213,7 @@ def transform_checkpoint_by_rank(rank_id, checkpoint_files_map, save_checkpoint_
     local_rank_id = rank_id % dst_stage_device_num
     transform_param_list = _transform_parallel_checkpoint(local_rank_id, param_total_dict,
                                                           param_attr_dict, src_strategy_list, dst_strategy_list)
-    ms.save_checkpoint(transform_param_list, save_checkpoint_file_name)
+    ms.save_checkpoint(transform_param_list, save_checkpoint_file_name, md5_file_save=md5_file_save)
 
 
 def transform_checkpoints(src_checkpoints_dir, dst_checkpoints_dir, ckpt_prefix, src_strategy_file=None,
