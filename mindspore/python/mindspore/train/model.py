@@ -28,7 +28,7 @@ import numpy as np
 import mindspore
 import mindspore.dataset as ds
 from mindspore import log as logger
-from mindspore.train.serialization import save_checkpoint, load_checkpoint
+from mindspore.train.serialization import save_checkpoint, load_checkpoint, load_param_into_net
 from mindspore.train.callback._checkpoint import ModelCheckpoint, _chg_ckpt_file_name_if_same_exist
 from mindspore.common.tensor import Tensor
 from mindspore.train.metrics import get_metrics, get_metric_fn
@@ -53,6 +53,7 @@ from mindspore.dataset.core.config import get_debug_mode
 from mindspore.dataset.engine.datasets import _set_training_dataset, _reset_training_dataset
 from mindspore.train import amp
 from mindspore._c_expression import _framework_profiler_step_start, _framework_profiler_step_end
+from mindspore.train.rollback import SocketListenerThread, ServerConfig
 
 
 def _transfer_tensor_to_tuple(inputs):
@@ -240,7 +241,108 @@ class Model:
         self._mindspore_lite = None
         self._lite_infer = True  # if backend lite infer fails, set False
         self._mindspore_lite_model_group_id = id(self) & 0xFFFF
+        self.listener_thread = None
+        self.running = True
+        self._recovery_epoch = 0
+        self._recovery_step = 0
+        self.d2h_copy_success = True
 
+    def _start_listener_thread(self):
+        if not self.listener_thread or not self.listener_thread.is_alive():
+            self.listener_thread = SocketListenerThread(ServerConfig.HOST_PORT["HOST"], ServerConfig.HOST_PORT["PORT"])
+            self.listener_thread.start()
+
+    def stop_listener_thread(self):
+        """Stop listener thread"""
+        if self.listener_thread:
+            self.listener_thread.reset_running_flag(False)
+            self.listener_thread.join()
+            self.listener_thread = None
+
+    def _check_need_d2h_flag(self):
+        return self.listener_thread.get_d2h_start_flag()
+
+    def _reset_d2h_flag(self, flag):
+        self.listener_thread.reset_d2h_start_flag(flag)
+
+    def _check_reload_ckpt_flag(self):
+        return self.listener_thread.get_reload_ckpt_flag()
+
+    def _reset_reload_ckpt_flag(self, flag):
+        return self.listener_thread.reset_reload_ckpt_flag(flag)
+
+    def _check_recovery_status(self):
+        return self.listener_thread.get_recovery_status()
+
+    def _reset_recovery_status(self, flag):
+        self.listener_thread.reset_recovery_flag(flag)
+
+    def _send_msg(self, msg):
+        self.listener_thread.send_msg(msg)
+
+    def _do_d2h_copy(self, cb_params, run_context):
+        """
+        start dh2 copy, ckpt不落盘，仅拷贝；需要保存epoch， step信息重置数据，若d2h拷贝失败，则加载最近一次保存的ckpt
+        :return:
+        """
+        if not self._check_need_d2h_flag():
+            return
+        try:
+            self._recovery_epoch = self._current_epoch_num
+            self._recovery_step = cb_params.cur_step_num
+            self.weights_dict = save_checkpoint(cb_params.train_network, need_save=False)
+            msg = {"type": ServerConfig.D2H_DONE,
+                   "msg": "d2h copy done",
+                   "status": True}
+            self._send_msg(msg)
+        except Exception as e:
+            detail = "d2h copy failed, error:" + e.__str__() + ", it will use latest saved ckpt at recovery status."
+            msg = {"type": ServerConfig.D2H_DONE,
+                   "msg": detail,
+                   "status": False}
+            self.d2h_copy_success = False
+            self._send_msg(msg)
+        self._reset_d2h_flag(False)
+
+    def _do_normal_process(self, enable_recovery):
+        # 1 load ckpt into net
+        # 2 reset dataset
+        if not self.d2h_copy_success:
+            """D2H拷贝失败，使用最近一次保存的checkpoint"""
+            # TODO()
+        pass
+
+    def _do_abnormal_process(self, enable_recovery, cb_params, dataset_helper):
+        # 1 load ckpt into net
+        # 2 reset dataset
+        if not self.d2h_copy_success:
+            """D2H拷贝失败，使用最近一次保存的checkpoint"""
+            # TODO()
+            pass
+
+        if enable_recovery:
+            load_param_into_net(cb_params.net, self.weights_dict, False)
+            _reset_training_dataset(cb_params.cur_step_num, dataset_helper.iter.dataset.get_dataset_size())
+
+    def _do_recovery(self, cb_params, dataset_helper):
+        """
+        重新加载ckpt， 重置数据集
+        :return:
+        """
+        if not self._check_reload_ckpt_flag():
+            return
+        # enable_recovery =
+        # _get_recovery_context("enable_recovery") and context.get_context("mode") == context.GRAPH_MODE
+        enable_recovery = True
+        logger.info(f"start load ckpt and reset dataset")
+        self._do_abnormal_process(enable_recovery, cb_params, dataset_helper)
+        # self._do_normal_process(enable_recovery)
+        msg = {"type": ServerConfig.RESET_DONE,
+               "msg": "load ckpt and reset dataset done",
+               "status": True}
+        self._send_msg(msg)
+        self._reset_reload_ckpt_flag(False)
+        self._reset_recovery_status(False)
 
     def _check_for_graph_cell(self, kwargs):
         """Check for graph cell"""
@@ -614,6 +716,7 @@ class Model:
         if self._parameter_broadcast:
             self._train_network.set_broadcast_flag()
 
+        self._start_listener_thread()
         cb_params = _InternalCallbackParam()
         cb_params.train_network = self._train_network
         cb_params.epoch_num = epoch - initial_epoch
@@ -728,6 +831,7 @@ class Model:
 
             # For data sink dataset_helper only iter once, other wise iter epoch_size times.
             for inputs in dataset_helper:
+                self._do_recovery(cb_params, dataset_helper)
                 if is_graph:
                     cb_params.cur_step_num += dataset_helper.sink_size()
                 else:
@@ -744,6 +848,11 @@ class Model:
                 if need_exec_callback_step_end:
                     list_callback.on_train_step_end(run_context)
 
+                if self._check_need_d2h_flag():
+                    self._do_d2h_copy(cb_params, run_context)
+                    while not self._check_recovery_status():
+                        logger.info(f"waiting for recovery flag...")
+                        time.sleep(1)
                 # Embedding cache server only run one step.
                 if is_embedding_cache_server:
                     break
