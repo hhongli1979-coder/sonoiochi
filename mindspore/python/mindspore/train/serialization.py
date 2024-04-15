@@ -26,6 +26,7 @@ import threading
 from threading import Thread, RLock
 from collections import defaultdict, OrderedDict
 from io import BytesIO
+import hashlib
 
 import math
 import sys
@@ -221,7 +222,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
 
 
-def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False):
+def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False, md5_file_save=False):
     """Execute the process of saving checkpoint into file."""
     try:
         with _ckpt_mutex:
@@ -267,6 +268,12 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                         block_data = plain_data.read(max_block_size)
 
                 os.chmod(ckpt_file_name, stat.S_IRUSR)
+
+            if md5_file_save:
+                calculated_md5 = _calculate_md5(ckpt_file_name)
+                md5_file_name = ckpt_file_name[:-5] + ".md5"
+                with open(md5_file_name, "w") as md5_file:
+                    md5_file.write(calculated_md5)
 
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
@@ -384,7 +391,8 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
 
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
-                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None, **kwargs):
+                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
+                    md5_file_save=False, **kwargs):
     r"""
     Save checkpoint to a specified file.
 
@@ -449,6 +457,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     enc_key = Validator.check_isinstance('enc_key', enc_key, (type(None), bytes))
     enc_mode = Validator.check_isinstance('enc_mode', enc_mode, str)
     map_param_inc = kwargs.get('incremental', False)
+    md5_file_save = Validator.check_bool(md5_file_save)
     logger.info("Execute the process of saving checkpoint files.")
 
     save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
@@ -518,10 +527,11 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
     if async_save:
         data_copy = copy.deepcopy(data_list)
-        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode), name="asyn_save_ckpt")
+        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode, False, md5_file_save),
+                     name="asyn_save_ckpt")
         thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc)
+        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, md5_file_save)
 
     logger.info("Saving checkpoint process is finished.")
 
@@ -1002,8 +1012,27 @@ def obfuscate_model(obf_config, **kwargs):
     export(obf_net, *model_inputs, file_name=saved_path, file_format="MINDIR", **kwargs)
 
 
+def _calculate_md5(file_path):
+    """Calculate the MD5 value of the file."""
+    md5_hash = hashlib.md5()
+    with open(file_path, "rb") as file:
+        for chunk in iter(lambda: file.read(4096), b""):
+            md5_hash.update(chunk)
+    return md5_hash.hexdigest()
+
+
+def _verify_file_integrity(file_path, md5_file_path):
+    """Verify file integrity by comparing with the previously saved MD5 file."""
+    calculated_md5 = _calculate_md5(file_path)
+    with open(md5_file_path, 'r') as md5_file:
+        saved_md5 = md5_file.read().strip()
+    if calculated_md5 != saved_md5:
+        raise ValueError(
+            f"The MD5 value of this file {calculated_md5} is inconsistent with the original MD5 value {saved_md5}")
+
+
 def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=None,
-                    dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None):
+                    dec_key=None, dec_mode="AES-GCM", specify_prefix=None, choice_func=None, check_md5_value=False):
     """
     Load checkpoint info from a specified file.
 
@@ -1085,6 +1114,9 @@ def load_checkpoint(ckpt_file_name, net=None, strict_load=False, filter_prefix=N
     dec_mode = Validator.check_isinstance('dec_mode', dec_mode, str)
     logger.info("Execute the process of loading checkpoint files.")
     checkpoint_list = _parse_ckpt_proto(ckpt_file_name, dec_key, dec_mode)
+    if check_md5_value:
+        md5_file_name = ckpt_file_name[:-5] + ".md5"
+        _verify_file_integrity(ckpt_file_name, md5_file_name)
 
     parameter_dict = {}
     try:
@@ -2407,7 +2439,8 @@ def merge_sliced_parameter(sliced_parameters, strategy=None):
 
 
 def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=None,
-                                train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM'):
+                                train_strategy_filename=None, strict_load=False, dec_key=None, dec_mode='AES-GCM',
+                                check_md5_value=False):
     """
     Load checkpoint into net for distributed predication. Used in the case of distributed inference.
 
@@ -2558,7 +2591,7 @@ def load_distributed_checkpoint(network, checkpoint_filenames, predict_strategy=
 
     param_total_dict = defaultdict(dict)
     for file_index, file_name in enumerate(checkpoint_filenames):
-        ckpt_dict = load_checkpoint(file_name, dec_key=dec_key, dec_mode=dec_mode)
+        ckpt_dict = load_checkpoint(file_name, dec_key=dec_key, dec_mode=dec_mode, check_md5_value=check_md5_value)
         for param_name, param in ckpt_dict.items():
             param_total_dict[param_name][file_index] = param
 
