@@ -245,6 +245,11 @@ class ActorDispatcher {
   static bool is_memory_free_sync() { return is_memory_free_sync_; }
   static void set_is_memory_free_sync(bool is_memory_free_sync) { is_memory_free_sync_ = is_memory_free_sync; }
 
+  static bool enable_manage_memory_in_resize_pipeline() { return enable_manage_memory_in_resize_pipeline_; }
+  static void set_enable_manage_memory_in_resize_pipeline(bool enable_manage_memory_in_resize_pipeline) {
+    enable_manage_memory_in_resize_pipeline_ = enable_manage_memory_in_resize_pipeline;
+  }
+
   static void set_enable_runtime_multi_pipeline(bool enable_runtime_multi_pipeline) {
     enable_runtime_multi_pipeline_ = enable_runtime_multi_pipeline;
   }
@@ -285,6 +290,7 @@ class ActorDispatcher {
   // The memory manager actor will not send and recv message if true.
   static bool is_memory_allocation_sync_;
   static bool is_memory_free_sync_;
+  static bool enable_manage_memory_in_resize_pipeline_;
 
   static bool enable_runtime_multi_pipeline_;
   static bool enable_async_launch_kernel_;
@@ -342,7 +348,8 @@ void UpdateRefCount(DeviceTensor *const device_tensor, bool is_max_ref_count = f
 // Update the reference count of device tensor by the output index of node.
 void UpdateRefCount(const AnfNodePtr &node, size_t output_idx, bool is_max_ref_count = false);
 
-void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context);
+void FreeMemoryByDeviceContext(DeviceTensor *const device_tensor, const DeviceContext *device_context,
+                               bool reset_ptr = true);
 // The memory free for the pynative bprop graph which is managed by the value node.
 void FreeMemoryByValueNode(const std::vector<std::weak_ptr<ValueNode>> &held_by_nodes, DeviceTensor *device_tensor);
 
