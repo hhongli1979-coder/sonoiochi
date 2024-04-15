@@ -26,6 +26,7 @@ import threading
 from threading import Thread, RLock
 from collections import defaultdict, OrderedDict
 from io import BytesIO
+import hashlib
 
 import math
 import sys
@@ -133,10 +134,10 @@ def _special_process_par(par, new_par):
     return True
 
 
-def _update_param(param, new_param, strict_load):
+def _update_param(param, new_param, strict_load, check_shape=True):
     """Updates param's data from new_param's data."""
     if isinstance(param.data, Tensor) and isinstance(new_param.data, Tensor):
-        if param.data.shape != new_param.data.shape:
+        if check_shape and (param.data.shape != new_param.data.shape):
             if not _special_process_par(param, new_param):
                 logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
                 msg = (f"For 'load_param_into_net', {param.name} in the argument 'net' should have the same shape "
@@ -166,7 +167,7 @@ def _update_param(param, new_param, strict_load):
         return
 
     if isinstance(param.data, Tensor) and not isinstance(new_param.data, Tensor):
-        if param.data.shape != (1,) and param.data.shape != ():
+        if check_shape and param.data.shape != (1,) and param.data.shape != ():
             logger.critical("Failed to combine the net and the parameters for param %s.", param.name)
             msg = (f"For 'load_param_into_net', {param.name} in the argument 'parameter_dict' is "
                    f"scalar, then the shape of {param.name} in the argument 'net' should be "
@@ -233,7 +234,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
 
 
-def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False):
+def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False, md5_file_save=False):
     """Execute the process of saving checkpoint into file."""
     try:
         with _ckpt_mutex:
@@ -279,6 +280,16 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                         block_data = plain_data.read(max_block_size)
 
                 os.chmod(ckpt_file_name, stat.S_IRUSR)
+
+        if md5_file_save:
+            md5_hash = hashlib.md5()
+            with open(ckpt_file_name, "rb") as f:
+                for chunk in iter(lambda: f.read(4096), b""):
+                    md5_hash.update(chunk)
+            md5_value = md5_hash.hexdigest()
+            md5_file_name = ckpt_file_name[:-5] + ".md5"
+            with open(md5_file_name, "w") as md5_file:
+                md5_file.write(md5_value)
 
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
@@ -401,7 +412,8 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
 
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
-                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None, **kwargs):
+                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
+                    md5_file_save=False, **kwargs):
     r"""
     Save checkpoint to a specified file.
 
@@ -466,6 +478,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     enc_key = Validator.check_isinstance('enc_key', enc_key, (type(None), bytes))
     enc_mode = Validator.check_isinstance('enc_mode', enc_mode, str)
     map_param_inc = kwargs.get('incremental', False)
+    md5_file_save = Validator.check_bool(md5_file_save)
     logger.info("Execute the process of saving checkpoint files.")
 
     save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
@@ -516,10 +529,11 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
     if async_save:
         data_copy = copy.deepcopy(data_list)
-        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode), name="asyn_save_ckpt")
+        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode, False, md5_file_save),
+                     name="asyn_save_ckpt")
         thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc)
+        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, md5_file_save)
 
     logger.info("Saving checkpoint process is finished.")
 
@@ -1011,7 +1025,7 @@ def obfuscate_model(obf_config, **kwargs):
     obf_net = nn.GraphCell(obf_graph)
     if obf_random_seed != 0:
         append_y_tensor = Tensor(np.ones((1, 1)).astype(np.int32))
-        model_inputs += [append_y_tensor,]
+        model_inputs += [append_y_tensor, ]
     export(obf_net, *model_inputs, file_name=saved_path, file_format="MINDIR", **kwargs)
 
 
@@ -1371,7 +1385,7 @@ def _init_parameter_data_in_parallel_mode(net, parameter_dict):
             param._update_tensor_data(new_tensor)
 
 
-def load_param_into_net(net, parameter_dict, strict_load=False):
+def load_param_into_net(net, parameter_dict, strict_load=False, check_shape=True):
     """
     Load parameters into network, return parameter list that are not loaded in the network.
 
@@ -1443,13 +1457,13 @@ def load_param_into_net(net, parameter_dict, strict_load=False):
             if not hasattr(parameter_dict[param.name], "data"):
                 continue
             new_param = copy.deepcopy(parameter_dict[param.name])
-            _update_param(param, new_param, strict_load)
+            _update_param(param, new_param, strict_load, check_shape)
             ckpt_not_load.remove(param.name)
         else:
             param_not_load.append(param.name)
 
     if param_not_load and not strict_load:
-        _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load)
+        _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load, check_shape)
 
     logger.info("Loading parameters into net is finished.")
     if param_not_load:
@@ -1527,7 +1541,7 @@ def _warm_up_host_cache_post_process(is_worker, net_dict, warm_up_dict):
     _set_checkpoint_load_status(True)
 
 
-def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load):
+def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_load, check_shape=True):
     """When some net parameter did not load, try to continue loading."""
     prefix_name = ""
     longest_name = param_not_load[0]
@@ -1549,7 +1563,7 @@ def _load_dismatch_prefix_params(net, parameter_dict, param_not_load, strict_loa
                 new_param_name = prefix_name + param.name
                 if param.name in param_not_load and new_param_name in parameter_dict:
                     new_param = parameter_dict[new_param_name]
-                    _update_param(param, new_param, strict_load)
+                    _update_param(param, new_param, strict_load, check_shape)
                     param_not_load.remove(param.name)
 
 
