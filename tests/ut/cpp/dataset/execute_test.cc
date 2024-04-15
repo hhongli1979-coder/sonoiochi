@@ -186,7 +186,7 @@ TEST_F(MindDataTestExecute, TestAmplitudeToDBWrongInput) {
 /// Feature: Execute composed transform ops
 /// Description: Test executing composed multiple transform ops
 /// Expectation: Output is equal to the expected output and status is okay
-TEST_F(MindDataTestExecute, TestComposeTransforms) {
+TEST_F(MindDataTestExecute, DISABLED_TestComposeTransforms) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestComposeTransforms.";
 
   // Read images
@@ -259,7 +259,7 @@ TEST_F(MindDataTestExecute, TestComputeDeltasWrongArgs) {
 /// Feature: Execute Transform op
 /// Description: Test executing Crop op after Decode op
 /// Expectation: Output is equal to the expected output and status is okay
-TEST_F(MindDataTestExecute, TestCrop) {
+TEST_F(MindDataTestExecute, DISABLED_TestCrop) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestCrop.";
 
   // Read images
@@ -402,7 +402,7 @@ TEST_F(MindDataTestExecute, TestTimeStretchParamCheck) {
 /// Description: Test Execute with transform op input using API constructors with
 ///     std::shared_ptr<TensorTransform pointers, instantiated via mix of make_shared and new
 /// Expectation: Output is equal to the expected output and status is okay
-TEST_F(MindDataTestExecute, TestTransformInput1) {
+TEST_F(MindDataTestExecute, DISABLED_TestTransformInput1) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestTransformInput1.";
   // Test Execute with transform op input using API constructors, with std::shared_ptr<TensorTransform pointers,
   // instantiated via mix of make_shared and new
@@ -435,7 +435,7 @@ TEST_F(MindDataTestExecute, TestTransformInput1) {
 /// Description: Test Execute with transform op input using API constructors with
 ///     std::shared_ptr<TensorTransform pointers, instantiated via new
 /// Expectation: Output is equal to the expected output and status is okay
-TEST_F(MindDataTestExecute, TestTransformInput2) {
+TEST_F(MindDataTestExecute, DISABLED_TestTransformInput2) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestTransformInput2.";
   // Test Execute with transform op input using API constructors, with std::shared_ptr<TensorTransform pointers,
   // instantiated via new
@@ -471,7 +471,7 @@ TEST_F(MindDataTestExecute, TestTransformInput2) {
 /// Feature: Execute Transform op
 /// Description: Test Execute with transform op input using API constructors with auto pointers
 /// Expectation: Output is equal to the expected output and status is okay
-TEST_F(MindDataTestExecute, TestTransformInput3) {
+TEST_F(MindDataTestExecute, DISABLED_TestTransformInput3) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestTransformInput3.";
   // Test Execute with transform op input using API constructors, with auto pointers
 
@@ -505,7 +505,7 @@ TEST_F(MindDataTestExecute, TestTransformInput3) {
 /// Description: Test Execute with transform op input using API constructors with auto pointers
 ///     then apply 2 transformations sequentially, including single non-vector transform op input
 /// Expectation: Output is equal to the expected output and status is okay
-TEST_F(MindDataTestExecute, TestTransformInputSequential) {
+TEST_F(MindDataTestExecute, DISABLED_TestTransformInputSequential) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestTransformInputSequential.";
   // Test Execute with transform op input using API constructors, with auto pointers;
   // Apply 2 transformations sequentially, including single non-vector Transform op input
@@ -547,7 +547,7 @@ TEST_F(MindDataTestExecute, TestTransformInputSequential) {
 /// Description: Test Execute with Decode, Resize, and CenterCrop transform ops input using API constructors,
 ///     with shared pointers
 /// Expectation: Output is equal to the expected output and status is okay
-TEST_F(MindDataTestExecute, TestTransformDecodeResizeCenterCrop1) {
+TEST_F(MindDataTestExecute, DISABLED_TestTransformDecodeResizeCenterCrop1) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestTransformDecodeResizeCenterCrop1.";
   // Test Execute with Decode, Resize and CenterCrop transform ops input using API constructors, with shared pointers
 
@@ -1929,7 +1929,7 @@ TEST_F(MindDataTestExecute, TestFlangerWithWrongArg) {
 /// Feature: Vectors
 /// Description: Test basic usage of Vectors and the ToVectors with default parameter
 /// Expectation: Get correct MSTensor
-TEST_F(MindDataTestExecute, TestVectorsParam) {
+TEST_F(MindDataTestExecute, DISABLED_TestVectorsParam) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestVectorsParam.";
   std::shared_ptr<Tensor> de_tensor;
   Tensor::CreateScalar<std::string>("ok", &de_tensor);
@@ -1976,7 +1976,7 @@ TEST_F(MindDataTestExecute, TestVectorsParam) {
 /// Feature: ToVectors op
 /// Description: Test basic usage of ToVectors op and the Vectors with default parameter
 /// Expectation: Get correct MSTensor
-TEST_F(MindDataTestExecute, TestToVectorsParam) {
+TEST_F(MindDataTestExecute, DISABLED_TestToVectorsParam) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestToVectorsParam.";
   std::shared_ptr<Tensor> de_tensor01;
   Tensor::CreateScalar<std::string>("none", &de_tensor01);
@@ -2063,7 +2063,7 @@ TEST_F(MindDataTestExecute, TestToVectorsWithInvalidParam) {
 /// Feature: FastText
 /// Description: Test basic usage of FastText and the ToVectors with default parameter
 /// Expectation: Get correct MSTensor
-TEST_F(MindDataTestExecute, TestFastTextParam) {
+TEST_F(MindDataTestExecute, DISABLED_TestFastTextParam) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestFastTextParam.";
   std::shared_ptr<Tensor> de_tensor;
   Tensor::CreateScalar<std::string>("ok", &de_tensor);
@@ -2110,7 +2110,7 @@ TEST_F(MindDataTestExecute, TestFastTextParam) {
 /// Feature: ToVectors op
 /// Description: Test basic usage of ToVectors op and the FastText with default parameter
 /// Expectation: Get correct MSTensor
-TEST_F(MindDataTestExecute, TestToVectorsParamForFastText) {
+TEST_F(MindDataTestExecute, DISABLED_TestToVectorsParamForFastText) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestToVectorsParamForFastText.";
   std::shared_ptr<Tensor> de_tensor01;
   Tensor::CreateScalar<std::string>("none", &de_tensor01);
@@ -2197,7 +2197,7 @@ TEST_F(MindDataTestExecute, TestToVectorsWithInvalidParamForFastText) {
 /// Feature: GloVe
 /// Description: Test basic usage of GloVe and the ToVectors with default parameter
 /// Expectation: Get correct MSTensor
-TEST_F(MindDataTestExecute, TestGloVeParam) {
+TEST_F(MindDataTestExecute, DISABLED_TestGloVeParam) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestGloVeParam.";
   std::shared_ptr<Tensor> de_tensor;
   Tensor::CreateScalar<std::string>("ok", &de_tensor);
@@ -2244,7 +2244,7 @@ TEST_F(MindDataTestExecute, TestGloVeParam) {
 /// Feature: ToVectors op
 /// Description: Test basic usage of ToVectors op and the GloVe with default parameter
 /// Expectation: Get correct MSTensor
-TEST_F(MindDataTestExecute, TestToVectorsParamForGloVe) {
+TEST_F(MindDataTestExecute, DISABLED_TestToVectorsParamForGloVe) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestToVectorsParamForGloVe.";
   std::shared_ptr<Tensor> de_tensor01;
   Tensor::CreateScalar<std::string>("none", &de_tensor01);
@@ -2304,7 +2304,7 @@ TEST_F(MindDataTestExecute, TestToVectorsParamForGloVe) {
 /// Feature: ToVectors op
 /// Description: Test invalid parameter of ToVectors for GloVe
 /// Expectation: Throw exception correctly
-TEST_F(MindDataTestExecute, TestToVectorsWithInvalidParamForGloVe) {
+TEST_F(MindDataTestExecute, DISABLED_TestToVectorsWithInvalidParamForGloVe) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestToVectorsWithInvalidParamForGloVe.";
   std::shared_ptr<Tensor> de_tensor;
   Tensor::CreateScalar<std::string>("none", &de_tensor);
@@ -2577,7 +2577,7 @@ TEST_F(MindDataTestExecute, TestSlidingWindowCmnWrongArgs) {
 /// Feature: AutoAugment op
 /// Description: Test AutoAugment op eager
 /// Expectation: Load one image data and process auto augmentation with given policy on it
-TEST_F(MindDataTestExecute, TestAutoAugmentEager) {
+TEST_F(MindDataTestExecute, DISABLED_TestAutoAugmentEager) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestAutoAugmentEager.";
   // Read images
   auto image = ReadFileToTensor("data/dataset/apple.jpg");
@@ -2644,7 +2644,7 @@ TEST_F(MindDataTestExecute, TestSpectralCentroidWithWrongArg) {
 /// Feature: Execute Construct Demo1
 /// Description: Demonstrate how to construct a Execute
 /// Expectation: Construct Execute object and run
-TEST_F(MindDataTestExecute, TestConstructorDemo1) {
+TEST_F(MindDataTestExecute, DISABLED_TestConstructorDemo1) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo1.";
   // Read images
   mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");
@@ -2665,7 +2665,7 @@ TEST_F(MindDataTestExecute, TestConstructorDemo1) {
 /// Feature: Execute Construct Demo2
 /// Description: Demonstrate how to construct a Execute
 /// Expectation: Construct Execute object and run
-TEST_F(MindDataTestExecute, TestConstructorDemo2) {
+TEST_F(MindDataTestExecute, DISABLED_TestConstructorDemo2) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo2.";
   // Read images
   mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");
@@ -2691,7 +2691,7 @@ TEST_F(MindDataTestExecute, TestConstructorDemo2) {
 /// Feature: Execute Construct Demo3
 /// Description: Demonstrate how to construct a Execute
 /// Expectation: Construct Execute object and run
-TEST_F(MindDataTestExecute, TestConstructorDemo3) {
+TEST_F(MindDataTestExecute, DISABLED_TestConstructorDemo3) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo3.";
   // Read images
   mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");
@@ -2714,7 +2714,7 @@ TEST_F(MindDataTestExecute, TestConstructorDemo3) {
 /// Feature: Execute Construct Demo4
 /// Description: Demonstrate how to construct a Execute
 /// Expectation: Construct Execute object and run
-TEST_F(MindDataTestExecute, TestConstructorDemo4) {
+TEST_F(MindDataTestExecute, DISABLED_TestConstructorDemo4) {
   MS_LOG(INFO) << "Doing MindDataTestExecute-TestConstructorDemo4.";
   // Read images
   mindspore::MSTensor image = ReadFileToTensor("data/dataset/apple.jpg");

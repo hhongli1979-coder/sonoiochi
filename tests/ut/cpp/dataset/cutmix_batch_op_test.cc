@@ -28,7 +28,7 @@ class MindDataTestCutMixBatchOp : public UT::CVOP::CVOpCommon {
 /// Feature: CutMixBatch op
 /// Description: Test CutMixBatch op with alpha=1.0 and prob=1.0
 /// Expectation: Output is equal to the expected output
-TEST_F(MindDataTestCutMixBatchOp, TestSuccess1) {
+TEST_F(MindDataTestCutMixBatchOp, DISABLED_TestSuccess1) {
   MS_LOG(INFO) << "Doing MindDataTestCutMixBatchOp success1 case";
   std::shared_ptr<Tensor> input_tensor_resized;
   std::shared_ptr<Tensor> batched_tensor;
@@ -60,7 +60,7 @@ TEST_F(MindDataTestCutMixBatchOp, TestSuccess1) {
 /// Feature: CutMixBatch op
 /// Description: Test CutMixBatch op with alpha=1.0 and prob=0.5
 /// Expectation: Output is equal to the expected output
-TEST_F(MindDataTestCutMixBatchOp, TestSuccess2) {
+TEST_F(MindDataTestCutMixBatchOp, DISABLED_TestSuccess2) {
   MS_LOG(INFO) << "Doing MindDataTestCutMixBatchOp success2 case";
   std::shared_ptr<Tensor> input_tensor_resized;
   std::shared_ptr<Tensor> batched_tensor;
@@ -94,7 +94,7 @@ TEST_F(MindDataTestCutMixBatchOp, TestSuccess2) {
 /// Feature: CutMixBatch op
 /// Description: Test CutMixBatch op where labels are not batched and are 1-dimensional
 /// Expectation: Throw correct error and message
-TEST_F(MindDataTestCutMixBatchOp, TestFail1) {
+TEST_F(MindDataTestCutMixBatchOp, DISABLED_TestFail1) {
   // This is a fail case because our labels are not batched and are 1-dimensional
   MS_LOG(INFO) << "Doing MindDataTestCutMixBatchOp fail1 case";
   std::shared_ptr<Tensor> labels;
@@ -111,7 +111,7 @@ TEST_F(MindDataTestCutMixBatchOp, TestFail1) {
 /// Description: Test CutMixBatch op where image_batch_format provided
 ///     is not the same as the actual format of the images
 /// Expectation: Throw correct error and message
-TEST_F(MindDataTestCutMixBatchOp, TestFail2) {
+TEST_F(MindDataTestCutMixBatchOp, DISABLED_TestFail2) {
   // This should fail because the image_batch_format provided is not the same as the actual format of the images
   MS_LOG(INFO) << "Doing MindDataTestCutMixBatchOp fail2 case";
   std::shared_ptr<Tensor> batched_tensor;

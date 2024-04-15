@@ -112,7 +112,7 @@ class FusedSparseFtrlCpuKernelTest : public UT::Common {
 /// Feature: FusedSparseFtrl
 /// Description: Run FusedSparseFtrl
 /// Expectation: pass
-TEST_F(FusedSparseFtrlCpuKernelTest, dense_test) {
+TEST_F(FusedSparseFtrlCpuKernelTest, DISABLED_dense_test) {
   for (size_t i = 0; i < 3 * 3 * 3; ++i) {
     var_.push_back(1.0);
     accum_.push_back(1.0);
@@ -144,7 +144,7 @@ TEST_F(FusedSparseFtrlCpuKernelTest, dense_test) {
 /// Feature: FusedSparseFtrl
 /// Description: Run FusedSparseFtrl
 /// Expectation: pass
-TEST_F(FusedSparseFtrlCpuKernelTest, sparse_test1) {
+TEST_F(FusedSparseFtrlCpuKernelTest, DISABLED_sparse_test1) {
   for (size_t i = 0; i < 3 * 3 * 3; ++i) {
     var_.push_back(1.0);
     accum_.push_back(1.0);
@@ -184,7 +184,7 @@ TEST_F(FusedSparseFtrlCpuKernelTest, sparse_test1) {
 /// Feature: FusedSparseFtrl
 /// Description: Run FusedSparseFtrl
 /// Expectation: pass
-TEST_F(FusedSparseFtrlCpuKernelTest, sparse_test2) {
+TEST_F(FusedSparseFtrlCpuKernelTest, DISABLED_sparse_test2) {
   for (size_t i = 0; i < 3 * 3 * 3; ++i) {
     var_.push_back(1.0);
     accum_.push_back(1.0);

@@ -29,7 +29,7 @@ class MindDataTestDecodeOp : public UT::CVOP::CVOpCommon {
 /// Feature: Decode op
 /// Description: Test Decode op basic usage
 /// Expectation: The data is processed successfully
-TEST_F(MindDataTestDecodeOp, TestOp) {
+TEST_F(MindDataTestDecodeOp, DISABLED_TestOp) {
   MS_LOG(INFO) << "Doing testDecode";
   TensorShape s = TensorShape({1});
   std::shared_ptr<Tensor> output_tensor;

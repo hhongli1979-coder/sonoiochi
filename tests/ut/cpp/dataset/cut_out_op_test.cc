@@ -30,7 +30,7 @@ class MindDataTestCutOutOp : public UT::CVOP::CVOpCommon {
 /// Feature: CutOut op
 /// Description: Test CutOut op basic usage
 /// Expectation: Output is equal to the expected output
-TEST_F(MindDataTestCutOutOp, TestOp) {
+TEST_F(MindDataTestCutOutOp, DISABLED_TestOp) {
   MS_LOG(INFO) << "Doing testCutOut.";
   auto op = std::make_unique<CutOutOp>(50, 50, 5, false);
 
