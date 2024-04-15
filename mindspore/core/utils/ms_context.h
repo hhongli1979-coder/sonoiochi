@@ -24,6 +24,7 @@
 #include <functional>
 #include <mutex>
 #include <vector>
+#include <optional>
 #include "utils/log_adapter.h"
 #include "utils/ms_utils.h"
 
