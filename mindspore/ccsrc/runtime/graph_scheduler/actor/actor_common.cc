@@ -238,6 +238,17 @@ bool EnableAsyncInfer() {
   return ret;
 }
 
+bool EnableKbkSubGraphExecute() {
+  static const char kEnableKbkSubGraphExecutedEnv[] = "MS_ENABLE_KBK_SUBGRAPH_EXECUTE";
+  static bool disable_sub_graph_execute_mode = common::GetEnv(kEnableKbkSubGraphExecutedEnv) == "0";
+  if (disable_sub_graph_execute_mode) {
+    return false;
+  }
+  // Only support sub graph execution mode for inference.
+  static const bool enable_internal_kernels = common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on";
+  return enable_internal_kernels;
+}
+
 bool WaitRuntimePipelineFinish(const OpContext<DeviceTensor> *context, bool wait_kernel_launch_finish) {
 #ifndef BUILD_LITE
   if (ActorDispatcher::enable_runtime_multi_pipeline()) {
