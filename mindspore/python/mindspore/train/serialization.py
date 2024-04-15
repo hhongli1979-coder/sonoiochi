@@ -26,6 +26,7 @@ import threading
 from threading import Thread, RLock
 from collections import defaultdict, OrderedDict
 from io import BytesIO
+import hashlib
 
 import math
 import sys
@@ -233,7 +234,7 @@ def _save_weight(checkpoint_dir, model_name, iteration, params):
         logger.warning(f"Checkpoint dir: '{checkpoint_dir}' is not existed.")
 
 
-def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False):
+def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_param_inc=False, md5_file_save=False):
     """Execute the process of saving checkpoint into file."""
     try:
         with _ckpt_mutex:
@@ -279,6 +280,16 @@ def _exec_save(ckpt_file_name, data_list, enc_key=None, enc_mode="AES-GCM", map_
                         block_data = plain_data.read(max_block_size)
 
                 os.chmod(ckpt_file_name, stat.S_IRUSR)
+
+        if md5_file_save:
+            md5_hash = hashlib.md5()
+            with open(ckpt_file_name, "rb") as f:
+                for chunk in iter(lambda: f.read(4096), b""):
+                    md5_hash.update(chunk)
+            md5_value = md5_hash.hexdigest()
+            md5_file_name = ckpt_file_name[:-5] + ".md5"
+            with open(md5_file_name, "w") as md5_file:
+                md5_file.write(md5_value)
 
     except BaseException as e:
         logger.critical("Failed to save the checkpoint file %s. Maybe don't have the permission to write files, "
@@ -401,7 +412,8 @@ def _check_save_obj_and_ckpt_file_name(save_obj, ckpt_file_name):
 
 
 def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
-                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None, **kwargs):
+                    async_save=False, append_dict=None, enc_key=None, enc_mode="AES-GCM", choice_func=None,
+                    md5_file_save=False, **kwargs):
     r"""
     Save checkpoint to a specified file.
 
@@ -466,6 +478,7 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
     enc_key = Validator.check_isinstance('enc_key', enc_key, (type(None), bytes))
     enc_mode = Validator.check_isinstance('enc_mode', enc_mode, str)
     map_param_inc = kwargs.get('incremental', False)
+    md5_file_save = Validator.check_bool(md5_file_save)
     logger.info("Execute the process of saving checkpoint files.")
 
     save_obj = _convert_save_obj_to_param_list(save_obj, integrated_save, append_dict, choice_func)
@@ -516,10 +529,11 @@ def save_checkpoint(save_obj, ckpt_file_name, integrated_save=True,
 
     if async_save:
         data_copy = copy.deepcopy(data_list)
-        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode), name="asyn_save_ckpt")
+        thr = Thread(target=_exec_save, args=(ckpt_file_name, data_copy, enc_key, enc_mode, False, md5_file_save),
+                     name="asyn_save_ckpt")
         thr.start()
     else:
-        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc)
+        _exec_save(ckpt_file_name, data_list, enc_key, enc_mode, map_param_inc, md5_file_save)
 
     logger.info("Saving checkpoint process is finished.")
 
@@ -1011,7 +1025,7 @@ def obfuscate_model(obf_config, **kwargs):
     obf_net = nn.GraphCell(obf_graph)
     if obf_random_seed != 0:
         append_y_tensor = Tensor(np.ones((1, 1)).astype(np.int32))
-        model_inputs += [append_y_tensor,]
+        model_inputs += [append_y_tensor, ]
     export(obf_net, *model_inputs, file_name=saved_path, file_format="MINDIR", **kwargs)
 
 
