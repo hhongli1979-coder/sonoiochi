@@ -103,6 +103,42 @@ class MinMaxUpdatePerChannelInfo : public MinMaxUpdatePerLayerInfo {
   Status InferForwardGroup();
   int64_t channel_axis_ = -1;
 };
+
+class QuantInfoBase : public ActivationOther {
+ public:
+  QuantInfoBase(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<identityCost>()) {}
+  ~QuantInfoBase() override = default;
+};
+
+class AntiQuantInfo : public ArithmeticBase {
+ public:
+  AntiQuantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<identityCost>()) {}
+  ~AntiQuantInfo() override = default;
+
+ protected:
+  Status InferTensorMap() override;
+};
+
+class QuantInfo : public QuantInfoBase {
+ public:
+  QuantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+            const PrimitiveAttrs &attrs)
+      : QuantInfoBase(name, inputs_shape, outputs_shape, attrs) {}
+  ~QuantInfo() override = default;
+};
+
+class DequantInfo : public ArithmeticBase {
+ public:
+  DequantInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+              const PrimitiveAttrs &attrs)
+      : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<identityCost>()) {}
+  ~DequantInfo() override = default;
+};
+>>>>>>> befe4bcdb82... quant and dequant api enhance
 }  // namespace parallel
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_FRONTEND_PARALLEL_OPS_INFO_QUANT_INFO_H_
