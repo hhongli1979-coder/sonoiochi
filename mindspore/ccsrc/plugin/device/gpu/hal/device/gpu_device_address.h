@@ -49,6 +49,11 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
       : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id) {
     SetDevicePtrDeleter();
   }
+  GPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
+                   uint32_t device_id, uint32_t stream_id)
+      : LoadableDeviceAddress(ptr, size, format, type_id, device_name, device_id, stream_id) {
+    SetDevicePtrDeleter();
+  }
   ~GPUDeviceAddress() override;
 
   bool SyncDeviceToHost(size_t size, void *host_ptr) const override;

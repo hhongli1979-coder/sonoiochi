@@ -215,6 +215,18 @@ DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
   return device_address;
 }
 
+DeviceAddressPtr CPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id,
+                                                          const std::string &device_name, uint32_t device_id,
+                                                          uint32_t stream_id) const {
+  return std::make_shared<CPUDeviceAddress>(ptr, size, format, type_id, device_name, device_id, stream_id);
+}
+
+void CPUDeviceResManager::CreateDeviceSynchronizerDefault(const DeviceAddressPtr &device_address) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_NULL(device_address->kernel_tensor());
+  device_address->set_device_synchronizer(std::make_shared<CPUDeviceSynchronizer>());
+}
+
 void CPUKernelExecutor::OptimizeGraph(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();

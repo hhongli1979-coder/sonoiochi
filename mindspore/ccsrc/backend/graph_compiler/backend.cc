@@ -581,10 +581,56 @@ bool DisableRunOpAsync(const OpCompilerInfoPtr &op_compiler_info, const session:
 }
 }  // namespace
 
+void CreateKernelTensor(const std::vector<std::vector<tensor::TensorPtr>> &input_tensors,
+                        std::vector<DeviceContext *> device_contexts) {
+  if (input_tensors.size() < device_contexts.size()) {
+    MS_LOG(EXCEPTION) << "Invalid input_tensors size " << input_tensors.size() << " device_contexts size "
+                      << device_contexts.size();
+  }
+  for (size_t i = 0; i < device_contexts.size(); ++i) {
+    auto tensors = input_tensors[i];
+    auto device_context = device_contexts[i];
+    MS_EXCEPTION_IF_NULL(device_context);
+    for (auto &tensor : tensors) {
+      if (tensor != nullptr && tensor->device_address() != nullptr) {
+        auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+        MS_EXCEPTION_IF_NULL(device_address);
+        if (device_address->kernel_tensor() == nullptr) {
+          runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+        }
+      }
+    }
+  }
+}
+
+void CreateKernelTensor(const BaseRef &arg) {
+  if (utils::isa<tensor::BaseTensor>(arg)) {
+    const auto &tensor = std::make_shared<tensor::Tensor>(*utils::cast<tensor::BaseTensorPtr>(arg));
+    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+    if (device_address != nullptr) {
+      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+    }
+  } else if (utils::isa<ValueSequencePtr>(arg)) {
+    auto value_sequence = utils::cast<ValueSequencePtr>(arg);
+    MS_EXCEPTION_IF_NULL(value_sequence);
+    auto sequence_value = value_sequence->value();
+    for (auto &value : sequence_value) {
+      CreateKernelTensor(value);
+    }
+  }
+}
+
+void CreateKernelTensor(const VectorRef &args) {
+  for (const auto &arg : args) {
+    CreateKernelTensor(arg);
+  }
+}
+
 runtime::ActorSet *MindRTBackend::RealCompileGraphBeforeRunActor(const GraphCompilerInfo &graph_compiler_info,
                                                                  const VectorRef &args, bool no_multi_graph) {
   auto graphs = graph_compiler_info.graphs_;
   auto device_contexts = graph_compiler_info.device_contexts_;
+  CreateKernelTensor(args);
 
   for (size_t i = 0; i < graphs.size(); ++i) {
     const auto &graph = graphs[i];
@@ -672,6 +718,7 @@ void MindRTBackend::RunGraphByActors(const ActorInfo &actor_info, const GraphCom
                       << " should less than or equal to inputs size " << input_tensors.size();
   }
   pynative::GraphAdapter::HandleHeterogeneousTensors(input_tensors, device_contexts);
+  CreateKernelTensor(input_tensors, device_contexts);
 
   // Release GIL and run actor DAG.
   GilReleaseWithCheck release_gil;

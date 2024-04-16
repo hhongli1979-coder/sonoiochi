@@ -370,6 +370,18 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(const KernelTensorPtr 
   return device_address;
 }
 
+DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id,
+                                                          const std::string &device_name, uint32_t device_id,
+                                                          uint32_t stream_id) const {
+  return std::make_shared<GPUDeviceAddress>(ptr, size, format, type_id, device_name, device_id, stream_id);
+}
+
+void GPUDeviceResManager::CreateDeviceSynchronizerDefault(const DeviceAddressPtr &device_address) {
+  MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_NULL(device_address->kernel_tensor());
+  device_address->set_device_synchronizer(std::make_shared<GPUDeviceSynchronizer>());
+}
+
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();

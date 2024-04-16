@@ -184,7 +184,7 @@ bool CPUDeviceAddress::SyncDeviceToHost(const ShapeVector &, size_t size, TypeId
 
 bool CPUDeviceAddress::SyncHostToDevice(const ShapeVector &, size_t size, TypeId type, const void *host_ptr,
                                         const std::string &) const {
-  if (user_data() != nullptr && user_data()->has(kUserDataType)) {
+  if (kernel_tensor() != nullptr && user_data() != nullptr && user_data()->has(kUserDataType)) {
     return SyncUserDataToDevice(user_data(), host_ptr, size);
   }
 

@@ -49,6 +49,12 @@ class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
     SetDevicePtrDeleter();
   }
 
+  CPUDeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id, const std::string &device_name,
+                   uint32_t device_id, uint32_t stream_id)
+      : DeviceAddress(ptr, size, format, type_id, device_name, device_id, stream_id) {
+    SetDevicePtrDeleter();
+  }
+
   ~CPUDeviceAddress() override = default;
 
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;

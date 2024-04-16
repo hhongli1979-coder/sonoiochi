@@ -226,22 +226,12 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
   input_device_address->set_is_view(true);
 
   // Create view output address
-  auto kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    nullptr, input_device_address->GetSize(), Format::DEFAULT_FORMAT, output_tensor->data_type(),
-    output_tensor->shape(), device_context->device_context_key().device_name_,
-    device_context->device_context_key().device_id_);
-  if (input_device_address->GetDeviceType() != device::DeviceType::kAscend) {
-    // Not transmitting host shape information under Ascend for better performance.
-    kernel_tensor->SetType(std::make_shared<TensorType>(TypeIdToType(output_tensor->data_type())));
-    kernel_tensor->SetShape(std::make_shared<abstract::TensorShape>(output_tensor->shape()));
-  }
-  kernel_tensor->set_tensor_storage_info(storage_info);
-  kernel_tensor->set_size(input_device_address->GetSize());
-  kernel_tensor->set_stream_id(input_device_address->stream_id());
-
-  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
+  auto output_device_address = device_context->device_res_manager_->CreateDeviceAddress(
+    nullptr, input_device_address->GetSize(), kOpFormat_DEFAULT, output_tensor->data_type(),
+    device_context->device_context_key().device_name_, device_context->device_context_key().device_id_,
+    input_device_address->stream_id());
   MS_EXCEPTION_IF_NULL(output_device_address);
-
+  output_device_address->set_tensor_storage_info(storage_info);
   output_device_address->set_pointer_ref_count(input_device_address->pointer_ref_count());
   output_tensor->set_device_address(output_device_address);
   (void)outputs->emplace_back(output_tensor);
@@ -314,7 +304,9 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   (void)device_address_list->emplace_back(device_address);
-  const auto &kernel_tensor = device_address->kernel_tensor();
+  runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
+  auto kernel_tensor = device_address->kernel_tensor();
+  MS_EXCEPTION_IF_NULL(kernel_tensor);
   (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
 }
 

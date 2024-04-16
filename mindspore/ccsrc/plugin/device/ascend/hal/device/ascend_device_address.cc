@@ -230,22 +230,22 @@ bool AscendDeviceAddress::SyncDeviceToHostAndFloatToFloat64(void *dst, size_t ds
 }
 
 void AscendDeviceAddress::SetDevicePtrDeleter() {
-  const auto &kernel_tensor = this->kernel_tensor();
-  if (!kernel_tensor) {
+  if (!address_common_) {
     return;
   }
 
-  kernel_tensor->set_deleter([communication_ptr = this->communication_ptr_](void *ptr, bool from_mem_pool) {
-    if (ptr == nullptr || !from_mem_pool) {
-      return;
-    }
+  address_common_->pointer_ref_count_->set_deleter(
+    [communication_ptr = this->communication_ptr_](void *ptr, bool from_mem_pool) {
+      if (ptr == nullptr || !from_mem_pool) {
+        return;
+      }
 
-    if (communication_ptr != nullptr) {
-      AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr);
-    } else {
-      AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
-    }
-  });
+      if (communication_ptr != nullptr) {
+        AscendMemoryPool::GetInstance().FreeTensorMem(communication_ptr);
+      } else {
+        AscendMemoryPool::GetInstance().FreeTensorMem(ptr);
+      }
+    });
 }
 
 void AscendDeviceAddress::BindDevice() const {
