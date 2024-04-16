@@ -431,6 +431,7 @@ def main(args):
             s = time()
             loss, cond, _ = train_net(*data)
             loss = loss.asnumpy()
+            print("loss is ", loss, flush=True)
             assert not np.any(np.isnan(loss)), "loss is nan"
             t = (time() - s) * 1000
             if i == 0 and epoch == 0:
@@ -441,9 +442,10 @@ def main(args):
                 "epoch: %d step: %d loss: %f overflow: %s cost %f ms",
                 epoch, i + 1, float(loss), bool(cond.asnumpy()), t
             )
+        print("cost list ", cost_list, flush=True)
         min_cost = float(np.array(cost_list).min())
-        assert min_cost < 700, "min cost need less than 1000 ms"
         logger.info("epoch: %d avg time %f", epoch, float(np.array(cost_list).mean()))
+        assert min_cost < 700, "min cost need less than 1000 ms"
     os.environ.pop("GRAPH_OP_RUN")
     os.environ.pop("MS_ENABLE_ACLNN")
 
@@ -469,6 +471,32 @@ def test_sd2_1p():
             f"--pretrained_model_path={CKPT_PATH}",
             "--unet_initialize_random=True",
             "--enable_flash_attention=False",
+        ]
+    )
+    main(args)
+
+@pytest.mark.level0
+@pytest.mark.platform_arm_ascend910b_training
+@pytest.mark.env_onecard
+def test_sd2_pynative_1p():
+    """
+    Feature: Stable diffusion 2.0 1p test
+    Description: Test Stable diffusion 2.0 1p overfit training, check the start loss and end loss
+    Expectation: No exception.
+    """
+    logger.info("process id: %d", os.getpid())
+    args = parse_args(
+        [
+            f"--train_config={workspace}/mindone/examples/stable_diffusion_v2/"
+            f"configs/train/train_config_vanilla_v2.yaml",
+            f"--model_config={workspace}/v2-train-small.yaml",
+            "--epochs=2",
+            f"--data_path={DATA_PATH}",
+            "--output_path=./output",
+            f"--pretrained_model_path={CKPT_PATH}",
+            "--unet_initialize_random=True",
+            "--enable_flash_attention=False",
+            "--mode=1",
         ]
     )
     main(args)
