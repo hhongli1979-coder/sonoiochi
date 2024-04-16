@@ -63,7 +63,8 @@ enum OperatorType {
   kRecStandAlone,
   kRecBatchParallel,
   kRecPadV3,
-  kRecVirtual
+  kRecVirtual,
+  kRecRmsNorm
 };
 
 enum InfoType { kApplication, kConstant };
