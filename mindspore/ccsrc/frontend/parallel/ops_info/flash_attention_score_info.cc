@@ -337,8 +337,10 @@ void FlashAttentionScoreInfo::InitSplittableInputs() {
       // attn_mask_shape: (B, N1, S1, S2) or (B, 1, S1, S2)
       auto attn_mask_n1_group = attn_mask_shape[kIndex1] == 1 ? 0 : n1_group;
       splittable_inputs_[ops::kFlashAttentionScoreInputAttnMaskIndex] = {batch_group, attn_mask_n1_group, s1_group, 1};
+    } else {
+      MS_LOG(EXCEPTION) << name_ << ": The dimension of attention must be either 2 or 4, but got "
+                        << attn_mask_shape.size();
     }
-    splittable_inputs_[ops::kFlashAttentionScoreInputAttnMaskIndex] = {1, 0, 0, 0};
   }
   if (is_input_passed_[ops::kFlashAttentionScoreInputPrefixIndex]) {
     splittable_inputs_[ops::kFlashAttentionScoreInputPrefixIndex] = {batch_group};
