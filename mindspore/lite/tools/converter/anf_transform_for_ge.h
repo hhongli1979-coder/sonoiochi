@@ -39,6 +39,10 @@ class AnfTransformForGe {
  private:
   static int RunGeFusionPass(const FuncGraphPtr &old_graph, const std::shared_ptr<ConverterPara> &param);
   FuncGraphManagerPtr manager_ = nullptr;
+  
+  //void EnableKVCacheFusion(std::vector<opt::PassPtr> *fusions);
+  //void EnableMatMulAllReduceFusion(std::vector<opt::PassPtr> *fusions);
+  //void EnableFlashAttentionFusion(std::vector<opt::PassPtr> *fusions);
 };
 }  // namespace lite
 }  // namespace mindspore
