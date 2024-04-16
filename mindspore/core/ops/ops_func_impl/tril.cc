@@ -28,8 +28,9 @@ BaseShapePtr TrilFuncImpl::InferShape(const PrimitivePtr &primitive,
   }
   const int64_t kMinShapeSize = 2;
   auto input_shape_rank = SizeToLong(input_shape_vec.size());
-  (void)CheckAndConvertUtils::CheckInteger("input's rank", input_shape_rank, kGreaterEqual, kMinShapeSize,
-                                           primitive->name());
+  MS_CHECK_VALUE(input_shape_rank >= kMinShapeSize,
+                 CheckAndConvertUtils::FormatCheckIntegerMsg("rank of input", input_shape_rank, kGreaterEqual,
+                                                             kMinShapeSize, primitive));
   return std::make_shared<abstract::Shape>(input_shape_vec);
 }
 
