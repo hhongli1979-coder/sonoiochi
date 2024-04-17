@@ -15,6 +15,7 @@
 import pytest
 import numpy as np
 from tests.st.utils import test_utils
+from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
 import mindspore as ms
 from mindspore import ops
 from mindspore.ops import log
@@ -30,6 +31,10 @@ def generate_expect_forward_output(x):
 
 def generate_expect_backward_output(x):
     return np.reciprocal(x)
+
+
+def log_func(x):
+    return log(x)
 
 
 @test_utils.run_with_cell
@@ -53,7 +58,7 @@ def log_vmap_func(x):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_log_forward(context_mode):
+def test_ops_log_normal(context_mode):
     """
     Feature: pyboost function.
     Description: test function log forward.
@@ -65,21 +70,7 @@ def test_ops_log_forward(context_mode):
     expect = generate_expect_forward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
 
-
-@pytest.mark.level0
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_log_backward(context_mode):
-    """
-    Feature: pyboost function.
-    Description: test function log backward.
-    Expectation: expect correct result.
-    """
-    ms.context.set_context(mode=context_mode)
-    x = generate_random_input((2, 3, 4, 5), np.float32)
+    x = generate_random_input((2, 3, 4), np.float32)
     output = log_backward_func(ms.Tensor(x))
     expect = generate_expect_backward_output(x)
     np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
@@ -110,111 +101,14 @@ def test_ops_log_vmap(context_mode):
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_log_forward_dynamic_shape(context_mode):
+def test_ops_log_dynamic(context_mode):
     """
     Feature: pyboost function.
-    Description: test function log forward with dynamic shape.
+    Description: test function log with dynamic shape and dynamic rank.
     Expectation: expect correct result.
     """
     ms.context.set_context(mode=context_mode)
 
-    x_dyn = ms.Tensor(shape=[None, None, None, None], dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(log_forward_func)
-    test_cell.set_inputs(x_dyn)
-
-    x1 = generate_random_input((2, 3, 4, 5), np.float32)
-    output = test_cell(ms.Tensor(x1))
-    expect = generate_expect_forward_output(x1)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-
-    x2 = generate_random_input((3, 4, 5, 6), np.float32)
-    output = test_cell(ms.Tensor(x2))
-    expect = generate_expect_forward_output(x2)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_log_forward_dynamic_rank(context_mode):
-    """
-    Feature: pyboost function.
-    Description: test function log forward with dynamic rank.
-    Expectation: expect correct result.
-    """
-    ms.context.set_context(mode=context_mode)
-
-    x_dyn = ms.Tensor(shape=None, dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(log_forward_func)
-    test_cell.set_inputs(x_dyn)
-
-    x1 = generate_random_input((2, 3, 4, 5), np.float32)
-    output = test_cell(ms.Tensor(x1))
-    expect = generate_expect_forward_output(x1)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-
-    x2 = generate_random_input((3, 4, 5, 6), np.float32)
-    output = test_cell(ms.Tensor(x2))
-    expect = generate_expect_forward_output(x2)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_log_backward_dynamic_shape(context_mode):
-    """
-    Feature: pyboost function.
-    Description: test function log backward with dynamic shape.
-    Expectation: expect correct result.
-    """
-    ms.context.set_context(mode=context_mode)
-
-    x_dyn = ms.Tensor(shape=[None, None, None, None], dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(log_backward_func)
-    test_cell.set_inputs(x_dyn)
-
-    x1 = generate_random_input((2, 3, 4, 5), np.float32)
-    output = test_cell(ms.Tensor(x1))
-    expect = generate_expect_backward_output(x1)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-
-    x2 = generate_random_input((3, 4, 5, 6), np.float32)
-    output = test_cell(ms.Tensor(x2))
-    expect = generate_expect_backward_output(x2)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-
-
-@pytest.mark.level1
-@pytest.mark.env_onecard
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize("context_mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_log_backward_dynamic_rank(context_mode):
-    """
-    Feature: pyboost function.
-    Description: test function log backward with dynamic rank.
-    Expectation: expect correct result.
-    """
-    ms.context.set_context(mode=context_mode)
-
-    x_dyn = ms.Tensor(shape=None, dtype=ms.float32)
-    test_cell = test_utils.to_cell_obj(log_backward_func)
-    test_cell.set_inputs(x_dyn)
-
-    x1 = generate_random_input((2, 3, 4, 5), np.float32)
-    output = test_cell(ms.Tensor(x1))
-    expect = generate_expect_backward_output(x1)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
-
-    x2 = generate_random_input((3, 4, 5, 6), np.float32)
-    output = test_cell(ms.Tensor(x2))
-    expect = generate_expect_backward_output(x2)
-    np.testing.assert_allclose(output.asnumpy(), expect, rtol=1e-3)
+    input1 = generate_random_input((2, 3, 4, 5), np.float32)
+    input2 = generate_random_input((3, 3, 4, 4), np.float32)
+    TEST_OP(log_func, [[ms.Tensor(input1)], [ms.Tensor(input2)]], mode=context_mode, grad=True)
