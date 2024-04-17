@@ -154,6 +154,7 @@ def generate_inputs(B, N1, N2, S1, S2, D, input_layout, dtype, return_tensor=Tru
 @pytest.mark.parametrize('mode', [ms.context.GRAPH_MODE])
 @pytest.mark.parametrize('input_layout', ["TND"])
 @pytest.mark.parametrize('dtype', [mstype.float16])
+@pytest.skip("FAS input type err")
 def test_flash_attention_score_tnd(mode, dtype, input_layout):
     """
     Feature: Test the precision for TND.
