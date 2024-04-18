@@ -13,6 +13,15 @@
 #include "utils/vector_proto_profiling.h"
 
 namespace ge {
+// ----------------Cumprod-------------------
+IMPLEMT_COMMON_INFERFUNC(CumprodInferShape) {
+  TensorDesc desc = op.GetInputDescByName("x");
+  return op.UpdateOutputDesc("y", desc);
+}
+
+COMMON_INFER_FUNC_REG(Cumprod, CumprodInferShape);
+// ----------------Cumprod END-------------------
+
 // ----------------CumulativeLogsumexp-------------------
 IMPLEMT_COMMON_INFERFUNC(CumulativeLogsumexpInferShape) {
   TensorDesc output_desc = op.GetOutputDescByName("y");

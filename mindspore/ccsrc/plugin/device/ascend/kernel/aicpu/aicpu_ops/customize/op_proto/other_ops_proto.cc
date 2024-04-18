@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "inc/generate_eod_mask.h"
+#include "custom_op_proto/cust_other_ops.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 
