@@ -96,8 +96,7 @@ def sort_forward_dyn_func(input_tensor):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize('mode', ['pynative', 'KBK'])
-def test_sort_dynamic_shape(mode):
+def test_sort_dynamic_shape():
     """
     Feature: Test sort with dynamic shape.
     Description: call mint.sort with valid input and index.
@@ -109,8 +108,4 @@ def test_sort_dynamic_shape(mode):
     x2 = np.array([1, 0, 3, 4]).astype(np.float32)
     tensor_2 = ms.Tensor(x2)
     test_cell = test_utils.to_cell_obj(sort_forward_dyn_func)
-    if mode == 'pynative':
-        ms.context.set_context(mode=ms.PYNATIVE_MODE)
-        TEST_OP(test_cell, [[tensor_1], [tensor_2]], grad=True, mode=ms.PYNATIVE_MODE)
-    else:
-        TEST_OP(test_cell, [[tensor_1], [tensor_2]], grad=True, jit_level='O0')
+    TEST_OP(test_cell, [[tensor_1], [tensor_2]], '', disable_yaml_check=True, disable_mode=['GRAPH_MODE'])

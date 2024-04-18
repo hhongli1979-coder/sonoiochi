@@ -72,8 +72,7 @@ def test_fold(mode):
 @pytest.mark.level1
 @pytest.mark.platform_arm_ascend910b_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_fold_dynamic(mode):
+def test_fold_dynamic():
     """
     Feature: test dynamic by TEST_OP.
     Description: test op Col2ImExt and Im2ColExt.
@@ -90,6 +89,5 @@ def test_fold_dynamic(mode):
             [input_case1, (12, 16), (6, 5), (3, 2), (2, 3), (2, 5)],
             [input_case2, (8, 8), (3, 3), (2, 2), (1, 1), (3, 3)],
         ],
-        mode=mode,
-        grad=True,
+        '', disable_input_check=True, disable_yaml_check=True
     )

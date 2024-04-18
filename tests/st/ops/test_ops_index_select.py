@@ -80,22 +80,18 @@ def test_func_index_select_normal(context_mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_arm_ascend910b_training
-@pytest.mark.parametrize('context_mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_func_index_select_dynamic(context_mode):
+def test_func_index_select_dynamic():
     """
     Feature: pyboost function.
     Description: test function dropout dynamic.
     Expectation: expect correct result.
     """
     input1 = ms.Tensor(generate_random_input((2, 2, 3, 4), np.float32))
-    axis1 = 2
+    axis1 = 3
     index1 = ms.Tensor(np.array([0, 1, 2, 1, 2]).astype(np.int64))
     input2 = ms.Tensor(generate_random_input((3, 4, 5), np.float32))
     axis2 = 2
     index2 = ms.Tensor(np.array([0, 1, 2, 1, 2, 3]).astype(np.int64))
 
-    if context_mode == ms.GRAPH_MODE:
-        TEST_OP(index_select, [[input1, axis1, index1], [input2, axis2, index2]], mode=context_mode, grad=True,
-                jit_level="O0")
-    else:
-        TEST_OP(index_select, [[input1, axis1, index1], [input2, axis2, index2]], mode=context_mode, grad=True)
+    TEST_OP(index_select, [[input1, axis1, index1], [input2, axis2, index2]], 'index_select', disable_input_check=True,
+            disable_mode=['GRAPH_MODE'])

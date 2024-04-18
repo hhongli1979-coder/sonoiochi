@@ -132,11 +132,10 @@ def test_ops_trace_backward(mode):
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.platform_x86_gpu_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
-def test_ops_trace_forward_dynamic(jit_level):
+def test_ops_trace_dynamic():
     """
     Feature: numpy.trace
-    Description: test function trace forward with dynamic input.
+    Description: test function trace with dynamic input.
     Expectation: success
     """
     A1 = generate_random_input((6, 5, 5), np.float32)
@@ -152,36 +151,4 @@ def test_ops_trace_forward_dynamic(jit_level):
     inputs1 = [ms.Tensor(A1), offset1, axis1, axis2]
     inputs2 = [ms.Tensor(A2), offset2, axis3, axis4]
 
-    TEST_OP(trace_forward_func, [inputs1, inputs2],
-            grad=False, jit_level=jit_level)
-
-
-@pytest.mark.level0
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.env_onecard
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
-def test_ops_trace_backward_dynamic(jit_level):
-    """
-    Feature: numpy.trace
-    Description: test function trace backward with dynamic input.
-    Expectation: success
-    """
-    A1 = generate_random_input((6, 5, 5), np.float32)
-    offset1 = 0
-    axis1 = 0
-    axis2 = 1
-
-    A2 = generate_random_input((3, 6, 8), np.float32)
-    offset2 = 0
-    axis3 = -1
-    axis4 = 0
-
-    inputs1 = [ms.Tensor(A1), offset1, axis1, axis2]
-    inputs2 = [ms.Tensor(A2), offset2, axis3, axis4]
-
-    TEST_OP(trace_forward_func, [inputs1, inputs2],
-            grad=True, jit_level=jit_level)
+    TEST_OP(trace_forward_func, [inputs1, inputs2], '', disable_input_check=True, disable_yaml_check=True)

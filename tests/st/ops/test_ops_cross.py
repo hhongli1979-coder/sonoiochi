@@ -99,14 +99,12 @@ def test_ops_cross_backward_uint8(mode):
 @pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
-@pytest.mark.parametrize('context_mode', [ms.PYNATIVE_MODE])
-def test_ops_cross_forward_dynamic(context_mode):
+def test_ops_cross_forward_dynamic():
     """
     Feature: pyboost function.
     Description: test function cross forward with dynamic shape.
     Expectation: expect correct result.
     """
-    ms.context.set_context(mode=context_mode)
     test_cell = test_utils.to_cell_obj(cross_forward_func)
     input1 = Tensor(np.array([[-0.3956, 1.1455, 1.6895],
                               [-0.5849, 1.3672, 0.3599],
@@ -116,4 +114,5 @@ def test_ops_cross_forward_dynamic(context_mode):
                              [-1.1479, -0.7005, -1.9757],
                              [-1.3904, 0.3726, -1.1836],
                              [-0.9688, -0.7153, 0.2159]]).astype(np.float32))
-    TEST_OP(test_cell, [[input1, other], [other, input1]], grad=True, jit_level="O0")
+    TEST_OP(test_cell, [[input1, other], [other, input1]], '', disable_input_check=True, disable_yaml_check=True,
+            disable_mode=['GRAPH_MODE'])

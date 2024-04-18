@@ -134,8 +134,7 @@ def test_ops_lstsq_backward(mode):
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
-@pytest.mark.parametrize('jit_level', ["O0", "O2"])
-def test_ops_lstsq_dynamic(jit_level):
+def test_ops_lstsq_dynamic():
     """
     Feature: scipy.linalg.lstsq
     Description: test function lstsq with dynamic shape/rank.
@@ -148,7 +147,4 @@ def test_ops_lstsq_dynamic(jit_level):
     inputs1 = [Tensor(A1), Tensor(B1)]
     inputs2 = [Tensor(A2), Tensor(B2)]
 
-    TEST_OP(lstsq_forward_func, [inputs1, inputs2],
-            grad=False, jit_level=jit_level)
-    TEST_OP(lstsq_forward_func, [inputs1, inputs2],
-            grad=True, jit_level=jit_level)
+    TEST_OP(lstsq_forward_func, [inputs1, inputs2], '', disable_input_check=True, disable_yaml_check=True)

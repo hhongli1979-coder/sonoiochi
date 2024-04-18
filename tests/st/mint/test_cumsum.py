@@ -128,18 +128,15 @@ def test_cumsum_backward(mode):
 @pytest.mark.env_onecard
 @pytest.mark.platform_arm_ascend_training
 @pytest.mark.platform_x86_ascend_training
-@pytest.mark.parametrize("mode", [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_cumsum_dynamic_shape(mode):
+def test_cumsum_dynamic_shape():
     """
     Feature: Test dynamic shape.
     Description: test function div dynamic feature.
     Expectation: expect correct result.
     """
-    os.environ['GRAPH_OP_RUN'] = '1'
     dim1 = 0
     ms_data1, _ = generate_random_input((2, 3, 4), dim1)
     dim2 = 1
     ms_data2, _ = generate_random_input((3, 4, 5, 6), dim2)
-    TEST_OP(cumsum_forward_func, [[ms.Tensor(ms_data1), dim1], [ms.Tensor(ms_data2), dim2]],
-            nontensor_dynamic_type='None', grad=True, mode=mode)
-    del os.environ['GRAPH_OP_RUN']
+    TEST_OP(cumsum_forward_func, [[ms.Tensor(ms_data1), dim1], [ms.Tensor(ms_data2), dim2]], '',
+            disable_yaml_check=True, disable_mode=['GRAPH_MODE'], disable_nontensor_dynamic_type='BOTH')
