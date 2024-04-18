@@ -32,7 +32,7 @@
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_build.h"
 #include "plugin/device/ascend/kernel/pyboost/customize/customize_copy.h"
 #include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
-
+#include "kernel/graph_kernel/kernel_packet/kernel_packet_kernel_mod.h"
 #ifdef ENABLE_DVM
 #include "plugin/device/ascend/kernel/dvm/dvm_kernel_build.h"
 #endif
@@ -83,11 +83,41 @@ std::string GetKernelTypeStr(const KernelType &kernel_type) {
   return type;
 }
 
+void CreateKernelPacketKernelMods(const std::vector<CNodePtr> &kernels) {
+  for (auto &kernel : kernels) {
+    MS_LOG(DEBUG) << "kernel name: " << kernel->DebugString();
+    auto real_node = kernel::GetKernelPacketRealNode(kernel);
+    auto kernel_mod = std::make_shared<kernel::KernelPacketKernelMod>(
+      [](void *dst, const void *src, size_t count, void *stream) -> bool {
+        aclError status = CALL_ASCEND_API(aclrtMemcpyAsync, dst, count, src, count, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+        if (status != ACL_ERROR_NONE) {
+          MS_LOG(ERROR) << "MemCpyAsync op aclrtMemcpyAsync failed, ret:" << status;
+          return false;
+        }
+        return true;
+      });
+    std::vector<KernelTensor *> input_kernel_tensors = AnfAlgo::GetOrCreateAllInputKernelTensors(kernel);
+    std::vector<KernelTensor *> output_kernel_tensors = AnfAlgo::GetOrCreateAllOutputKernelTensors(kernel);
+    if (!kernel_mod->KernelMod::Init(common::AnfAlgo::GetCNodePrimitive(kernel), input_kernel_tensors,
+                                     output_kernel_tensors) ||
+        !kernel::kernelpacket::Init(kernel_mod.get(), real_node)) {
+      MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize gpu kernel op[" << kernel->fullname_with_scope()
+                        << "] failed.";
+    }
+    session::AnfRuntimeAlgorithm::SetKernelMod(kernel_mod, kernel.get());
+  }
+}
+
 bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
-  for (const auto &kernel : kernels) {
+  std::vector<CNodePtr> kernel_packet_nodes;
+  for (auto kernel : kernels) {
     MS_EXCEPTION_IF_NULL(kernel);
     if (AnfAlgo::GetKernelMod(kernel)) {
       continue;
+    }
+    if (IsPrimitiveCNode(kernel, prim::kPrimKernelPacket)) {
+      kernel_packet_nodes.push_back(kernel);
+      kernel = kernel::GetKernelPacketRealNode(kernel);
     }
     if (AnfAlgo::IsKernelSelectBackoffOp(kernel)) {
       continue;
@@ -119,6 +149,7 @@ bool GenerateKernelMod(const std::vector<CNodePtr> &kernels) {
     MS_EXCEPTION_IF_NULL(kernel_mod_ptr);
     AnfAlgo::SetKernelMod(kernel_mod_ptr, kernel.get());
   }
+  CreateKernelPacketKernelMods(kernel_packet_nodes);
   return true;
 }
 
