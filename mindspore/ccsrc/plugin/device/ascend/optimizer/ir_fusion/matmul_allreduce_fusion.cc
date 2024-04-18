@@ -104,6 +104,9 @@ const AnfNodePtr MatMulAllReduceFusion::Process(const mindspore::FuncGraphPtr &f
   if (func_graph == nullptr || node == nullptr) {
     return nullptr;
   }
+  if (common::GetEnv("ENABLE_MATMUL_ALLREDUCE_FUSION") != "on" || common::GetEnv("IS_PREFILL_PHASE") != "True") {
+    return nullptr;
+  }
   auto allreduce_cnode = node->cast<CNodePtr>();
   if (allreduce_cnode->size() != 2) {
     return nullptr;
