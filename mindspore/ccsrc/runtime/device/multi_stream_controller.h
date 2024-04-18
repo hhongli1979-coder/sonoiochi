@@ -120,9 +120,9 @@ class BACKEND_EXPORT MultiStreamController {
   bool WaitEvent(const DeviceContext *device_context, int64_t task_id_on_stream, uint32_t user_stream_id);
   bool DispatchRecordWaitEvent(const DeviceContext *device_context, uint32_t user_stream_id, uint32_t memory_stream_id);
 
-  bool SyncStream(const DeviceContext *device_context, size_t stream_id);
-  bool SyncAllStreams(const DeviceContext *device_context);
-  bool SyncNotDefaultStreams(const DeviceContext *device_context);
+  bool SyncStreamAndWaitEvent(const DeviceContext *device_context, size_t stream_id);
+  bool SyncAllStreamsAndWaitEvents(const DeviceContext *device_context);
+  bool SyncNotDefaultStreamsAndWaitEvent(const DeviceContext *device_context);
 
  private:
   std::unordered_map<const DeviceContext *, TaskIdOnStreamManager> task_id_on_stream_manager_;

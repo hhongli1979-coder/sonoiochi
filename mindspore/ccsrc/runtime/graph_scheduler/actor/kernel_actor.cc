@@ -874,15 +874,15 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
   std::lock_guard<std::mutex> lock(
     multi_stream_controller->GetStreamMutex(device_contexts_[0], kernel_info_->stream_id()));
   // Here should process multi stream first to make inputs is memory safe.
-  ProcessMultiStream(context);
+  ProcessMultiStreamBeforeLaunchKernel(context);
   MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
   auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
     kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
-  MS_LOG(DEBUG) << "End launch kernel: " << kernel_->fullname_with_scope();
+  ProcessMultiStreamAfterLaunchKernel(context);
   return ret;
 }
 
-void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
+void KernelActor::ProcessMultiStreamBeforeLaunchKernel(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kProcessMultiStream, GetAID().Name());
   auto device_context = device_contexts_[0];
   auto stream_id = kernel_info_->stream_id();
@@ -918,7 +918,7 @@ void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
     return;
   }
 
-  std::vector<std::pair<uint32_t, void *>> cross_stream_addresses;
+  cross_stream_addresses_.clear();
   std::vector<KernelTensor *> cross_stream_kernel_tensors;
   for (const auto &input_kernel_tensor : input_kernel_tensors_) {
     if (stream_id == input_kernel_tensor->stream_id()) {
@@ -928,7 +928,7 @@ void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
         input_kernel_tensor->pointer_ref_count()->dynamic_ref_count() == INT32_MAX) {
       continue;
     }
-    (void)cross_stream_addresses.emplace_back(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr());
+    (void)cross_stream_addresses_.emplace_back(input_kernel_tensor->stream_id(), input_kernel_tensor->device_ptr());
     (void)cross_stream_kernel_tensors.emplace_back(input_kernel_tensor);
   }
 
@@ -967,13 +967,16 @@ void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
                                                memory_stream_id);
     }
   }
+}
 
+void KernelActor::ProcessMultiStreamAfterLaunchKernel(OpContext<DeviceTensor> *const context) {
   // Record event.
-  if (!cross_stream_addresses.empty()) {
+  if (!cross_stream_addresses_.empty()) {
     MS_LOG(DEBUG) << "Record event for kernel : " << kernel_->fullname_with_scope()
-                  << ", addresses size : " << cross_stream_addresses.size() << ".";
-    // Record event on stream.
-    multi_stream_controller->RecordEvent(device_context, task_id_on_stream, stream_id, cross_stream_addresses);
+                  << ", addresses size : " << cross_stream_addresses_.size() << ".";
+    auto device_context = device_contexts_[0];
+    auto stream_id = kernel_info_->stream_id();
+    multi_stream_controller->RecordEvent(device_context, *task_id_on_stream_, stream_id, cross_stream_addresses_);
   }
 }
 
