@@ -6,6 +6,7 @@
 
 #include "op_proto/inc/matrix_calculation_ops.h"
 #include "custom_op_proto/cust_math_ops.h"
+#include "custom_op_proto/cust_matrix_ops.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 #include "utils/common_shape_fns.h"
@@ -265,6 +266,6 @@ VERIFY_FUNC_REG(Trace, TraceVerify);
 // ---------------------Trace END----------------------
 
 // ----------------IndexPut-------------------
-ONE_IN_ONE_OUT_INFER(IndexPut, x1, y);
+CUST_ONE_IN_ONE_OUT_INFER(IndexPut, x1, y);
 // ----------------IndexPut END-------------------
 }  // namespace ge

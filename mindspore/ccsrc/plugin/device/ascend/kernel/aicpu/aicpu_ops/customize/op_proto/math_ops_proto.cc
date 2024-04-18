@@ -43,6 +43,201 @@ IMPLEMT_INFERFUNC(Angle, AngleInfer) {
 INFER_FUNC_REG(Angle, AngleInfer);
 // ----------------Angle End-------------------
 
+// ----------------Betainc-------------------
+IMPLEMT_INFERFUNC(Betainc, BetaincInfer) {
+  const int num_inputs = 3;
+  Shape output(UNKNOWN_RANK);
+  int num_scalars = 0;
+  Shape some_non_scalar;
+  for (int i = 0; i < num_inputs; ++i) {
+    TensorDesc input_desc = op.GetInputDesc(i);
+    Shape input_shape = input_desc.GetShape();
+    if (!RankKnown(input_shape)) {
+      some_non_scalar = input_shape;
+    } else if (input_shape.GetDimNum() == 0) {
+      ++num_scalars;
+    } else {
+      if (Merge(output, input_shape, output, op) != GRAPH_SUCCESS) {
+        std::string err_msg =
+          ConcatString("failed to call Merge function to merge", i, "th input shape",
+                       DebugString(input_shape.GetDims()), " and output[z] shape", DebugString(output.GetDims()));
+        AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), err_msg);
+        return GRAPH_FAILED;
+      }
+      some_non_scalar = output;
+    }
+  }
+
+  if (num_scalars == num_inputs - 1) {
+    output = some_non_scalar;
+  } else if (num_scalars == num_inputs) {
+    TensorDesc a_desc = op.GetInputDescByName("a");
+    output = a_desc.GetShape();
+  }
+  DataType a_type = op.GetInputDescByName("a").GetDataType();
+  TensorDesc z_desc = op.GetOutputDescByName("z");
+  z_desc.SetShape(output);
+  z_desc.SetDataType(a_type);
+  if (op.UpdateOutputDesc("z", z_desc) != GRAPH_SUCCESS) {
+    AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), string("fail to update output[z] desc."));
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+INFER_FUNC_REG(Betainc, BetaincInfer);
+// ----------------Betainc End-------------------
+
+// ----------------Bincount-------------------
+IMPLEMT_INFERFUNC(Bincount, BincountInfer) {
+  SetOpInferDepends(op, {"size"});
+
+  Shape unused;
+  auto size_desc = op.GetInputDesc(1);
+  if (WithRank(size_desc, 0, unused, op) != GRAPH_SUCCESS) {
+    std::string err_msg = GetShapeErrMsg(1, DebugString(size_desc.GetShape().GetDims()), "scalar");
+    err_msg = string("failed to call WithRank function, ") + err_msg;
+    AICPU_INFER_SHAPE_CALL_ERR_REPORT(TbeGetName(op), err_msg);
+    return GRAPH_FAILED;
+  }
+
+  Tensor tensor;
+  int64_t bins = 0;
+  if (op.GetInputConstData("size", tensor) != GRAPH_SUCCESS) {
+    bins = UNKNOWN_DIM;
+  }
+
+  if (bins != UNKNOWN_DIM) {
+    if (MakeDimForScalarInput(tensor, bins, op) != GRAPH_SUCCESS) {
+      AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), string("fail to get dim from tensor of input[size]."));
+      return GRAPH_FAILED;
+    }
+  }
+
+  Shape bins_shape;
+  if (Vector(bins, bins_shape) != GRAPH_SUCCESS) {
+    AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), string("fail to gen vector shape according dim bins."));
+    return GRAPH_FAILED;
+  }
+
+  auto bins_desc = op.GetOutputDesc(0);
+  bins_desc.SetShape(Shape(bins_shape.GetDims()));
+  bins_desc.SetDataType(op.GetInputDesc(2).GetDataType());
+  op.UpdateOutputDesc("bins", bins_desc);
+  return GRAPH_SUCCESS;
+}
+
+INFER_FUNC_REG(Bincount, BincountInfer);
+// ----------------Bincount End-------------------
+
+// ---------Bucketize------------------
+IMPLEMT_INFERFUNC(Bucketize, BucketizeInfer) {
+  std::string str_name = TbeGetName(op);
+  const char *opname = str_name.c_str();
+  OP_LOGD(opname, "Enter Bucketize inferfunction!");
+
+  // set output shape
+  std::vector<int64_t> x_shape = op.GetInputDesc("x").GetShape().GetDims();
+  auto output_desc = op.GetOutputDesc(0);
+  output_desc.SetShape(Shape(x_shape));
+
+  // set output dtype
+  DataType dtype;
+  if (op.GetAttr("dtype", dtype) != GRAPH_SUCCESS) {
+    std::string err_msg = GetInputInvalidErrMsg("dtype");
+    AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), string("get attr[dtype] failed"));
+    return GRAPH_FAILED;
+  }
+  if ((dtype != DT_INT32) && (dtype != DT_INT64)) {
+    std::string err_msg = GetInputInvalidErrMsg("dtype");
+    AICPU_INFER_SHAPE_INNER_ERR_REPORT(TbeGetName(op), string("The attr [dtype] must be one of DT_INT32 or DT_INT64"));
+    return GRAPH_FAILED;
+  }
+  output_desc.SetDataType(dtype);
+  op.UpdateOutputDesc("y", output_desc);
+  return GRAPH_SUCCESS;
+}
+
+IMPLEMT_VERIFIER(Bucketize, BucketizeVerify) { return GRAPH_SUCCESS; }
+INFER_FUNC_REG(Bucketize, BucketizeInfer);
+VERIFY_FUNC_REG(Bucketize, BucketizeVerify);
+// ---------Bucketize End-------------------
+
+// ---------Cauchy-------------------
+CUST_IMPLEMT_VERIFIER(Cauchy, CauchyVerify) {
+  OP_LOGI(TbeGetName(op).c_str(), "Enter CauchyVerify.");
+  return GRAPH_SUCCESS;
+}
+CUST_VERIFY_FUNC_REG(Cauchy, CauchyVerify);
+
+IMPLEMT_COMMON_INFERFUNC(CauchyInferShape) {
+  TensorDesc output_desc = op.GetOutputDescByName("y");
+  std::vector<int64_t> shape_size{};
+  if (op.GetAttr("size", shape_size) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Get attr size failed");
+    return GRAPH_FAILED;
+  }
+  output_desc.SetShape(ge::Shape(shape_size));
+  (void)op.UpdateOutputDesc("y", output_desc);
+  return GRAPH_SUCCESS;
+}
+
+CUST_COMMON_INFER_FUNC_REG(Cauchy, CauchyInferShape);
+// ---------Cauchy End-------------------
+
+// ----------------------CholeskySlove Starts----------------------
+CUST_IMPLEMT_VERIFIER(CholeskySolve, CholeskySolveVerify) {
+  if (!CheckTwoInputDtypeSame(op, "x1", "x2")) {
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+CUST_IMPLEMT_INFERFUNC(CholeskySolve, CholeskySolveInfer) {
+  DataType x1_type = op.GetInputDescByName("x1").GetDataType();
+  Shape x1_shape = op.GetInputDescByName("x1").GetShape();
+  Shape x2_shape = op.GetInputDescByName("x2").GetShape();
+  if (x1_shape.GetDimNum() != 2 && x1_shape.GetDimNum() != 3) {
+    // OP_LOGE(TbeGetName(op), "Op CholeskySolve's inputs must be rank 2 or 3.");
+    return GRAPH_FAILED;
+  }
+  if (x1_shape.GetDimNum() != x2_shape.GetDimNum()) {
+    // OP_LOGE(TbeGetName(op), "Op CholeskySolve's two inputs cannot match.");
+    return GRAPH_FAILED;
+  }
+  size_t rank = x1_shape.GetDimNum();
+  if (rank == 2) {
+    if (x1_shape.GetDim(0) != x2_shape.GetDim(0)) {
+      // OP_LOGE(TbeGetName(op), "Op CholeskySolve's two inputs cannot match.");
+      return GRAPH_FAILED;
+    }
+    if (x2_shape.GetDim(0) != x2_shape.GetDim(1)) {
+      // OP_LOGE(TbeGetName(op), "Op CholeskySolve's second input should be batch square.");
+      return GRAPH_FAILED;
+    }
+  } else {
+    if (x1_shape.GetDim(0) != x2_shape.GetDim(0) || x1_shape.GetDim(1) != x2_shape.GetDim(1)) {
+      // OP_LOGE(TbeGetName(op), "Op CholeskySolve's two inputs cannot match.");
+      return GRAPH_FAILED;
+    }
+    if (x2_shape.GetDim(1) != x2_shape.GetDim(2)) {
+      // OP_LOGE(TbeGetName(op), "Op CholeskySolve's second input should be batch square.");
+      return GRAPH_FAILED;
+    }
+  }
+  TensorDesc y_desc = op.GetOutputDescByName("y");
+  y_desc.SetShape(x1_shape);
+  y_desc.SetDataType(x1_type);
+  op.UpdateOutputDesc("y", y_desc);
+  return GRAPH_SUCCESS;
+}
+
+// Registered inferfunction
+CUST_INFER_FUNC_REG(CholeskySolve, CholeskySolveInfer);
+// Registered verify function
+CUST_VERIFY_FUNC_REG(CholeskySolve, CholeskySolveVerify);
+// ----------------------CholeskySolve End----------------------
+
 // ----------------ComplexAbs-------------------
 IMPLEMT_INFERFUNC(ComplexAbs, ComplexAbsInfer) {
   TensorDesc x_desc = op.GetInputDescByName("x");
@@ -93,6 +288,122 @@ IMPLEMT_INFERFUNC(Complex, ComplexInfer) {
 INFER_FUNC_REG(Complex, ComplexInfer);
 // ----------------Complex End-------------------
 
+// ----------------DCT-------------------
+IMPLEMT_COMMON_INFERFUNC(DCTInferShape) {
+  Shape x_shape = op.GetInputDescByName("x").GetShape();
+  DataType x_dtype = op.GetInputDescByName("x").GetDataType();
+  DataType y_dtype;
+  TensorDesc output_desc = op.GetOutputDescByName("y");
+
+  // infer data type
+  if (x_dtype == DT_DOUBLE || x_dtype == DT_COMPLEX128 || x_dtype == DT_INT64 || x_dtype == DT_UINT64) {
+    y_dtype = DT_DOUBLE;
+  } else {
+    y_dtype = DT_FLOAT;
+  }
+  output_desc.SetDataType(y_dtype);
+
+  int64_t type;
+  if (op.GetAttr("type", type) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "For DCT, get attr type failed!");
+    return GRAPH_FAILED;
+  }
+  int64_t n;
+  if (op.GetAttr("n", n) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "For DCT, get attr n failed!");
+    return GRAPH_FAILED;
+  }
+  int64_t axis;
+  if (op.GetAttr("axis", axis) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "For DCT, get attr axis failed!");
+    return GRAPH_FAILED;
+  }
+  int64_t rank = static_cast<int64_t>(x_shape.GetDimNum());
+  vector<int64_t> x_shape_list = x_shape.GetDims();
+  // check the value of axis and n
+  if (axis < -rank || axis >= rank) {
+    OP_LOGE(TbeGetName(op).c_str(), "For DCT, axis must be in range [-x.rank, x.rank).");
+    return GRAPH_FAILED;
+  }
+  if (n != -1 && n < 0) {
+    OP_LOGE(TbeGetName(op).c_str(), "For DCT, n must be greater than 0.");
+    return GRAPH_FAILED;
+  }
+
+  std::vector<int64_t> out_shape_list = {};
+  out_shape_list.assign(x_shape_list.begin(), x_shape_list.end());
+  if (n != -1) {
+    auto positive_axis = axis < 0 ? axis + rank : axis;
+    out_shape_list[positive_axis] = n;
+  }
+
+  Shape out_shape(out_shape_list);
+  output_desc.SetShape(out_shape);
+  if (op.UpdateOutputDesc("y", output_desc) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Failed to update output desc.");
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+CUST_COMMON_INFER_FUNC_REG(DCT, DCTInferShape);
+// ----------------DCT End-------------------
+
+// -----------------------Eig Starts----------------------
+IMPLEMT_COMMON_INFERFUNC(EigInferShape) {
+  Shape x_shape = op.GetInputDescByName("x").GetShape();
+  DataType x_dtype = op.GetInputDescByName("x").GetDataType();
+  DataType y_dtype;
+  if (x_dtype != DT_FLOAT && x_dtype != DT_DOUBLE && x_dtype != DT_COMPLEX64 && x_dtype != DT_COMPLEX128) {
+    OP_LOGE(TbeGetName(op).c_str(),
+            "For Eig, input x's data type should be either of float, double, complex64, complex128.");
+    return GRAPH_FAILED;
+  }
+  if (x_dtype == DT_FLOAT || x_dtype == DT_COMPLEX64) {
+    y_dtype = DT_COMPLEX64;
+  } else {
+    y_dtype = DT_COMPLEX128;
+  }
+  bool compute_v;
+  if (op.GetAttr("compute_v", compute_v) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "For Eig, get attr compute_v failed!");
+    return GRAPH_FAILED;
+  }
+  int64_t rank = static_cast<int64_t>(x_shape.GetDimNum());
+  vector<int64_t> x_shape_list = x_shape.GetDims();
+  if (rank < 2) {
+    OP_LOGE(TbeGetName(op).c_str(), "For Eig, rank of input x must be equal to or greater than 2.");
+    return GRAPH_FAILED;
+  }
+  if (x_shape_list[rank - 1] != x_shape_list[rank - 2]) {
+    OP_LOGE(TbeGetName(op).c_str(), "For Eig, input x must be square or batch squares.");
+    return GRAPH_FAILED;
+  }
+  TensorDesc val_desc = op.GetOutputDescByName("eigen_values");
+  TensorDesc vec_desc = op.GetOutputDescByName("eigen_vectors");
+  val_desc.SetDataType(y_dtype);
+  vec_desc.SetDataType(y_dtype);
+  std::vector<int64_t> vec_shape_list = {};
+  std::vector<int64_t> val_shape_list = {};
+  val_shape_list.assign(x_shape_list.begin(), x_shape_list.end());
+  val_shape_list.pop_back();
+  if (compute_v) {
+    vec_shape_list.assign(x_shape_list.begin(), x_shape_list.end());
+  }
+  Shape vec_shape(vec_shape_list);
+  Shape val_shape(val_shape_list);
+  vec_desc.SetShape(vec_shape);
+  val_desc.SetShape(val_shape);
+  if (op.UpdateOutputDesc("eigen_values", val_desc) != GRAPH_SUCCESS ||
+      op.UpdateOutputDesc("eigen_vectors", vec_desc) != GRAPH_SUCCESS) {
+    OP_LOGE(TbeGetName(op).c_str(), "Failed to update output desc.");
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+CUST_COMMON_INFER_FUNC_REG(Eig, EigInferShape);
+
 // ----------------IsNan-------------------
 IMPLEMT_INFERFUNC(IsNan, IsNanInfer) {
   TensorDesc out_desc = op.GetOutputDescByName("y");
@@ -106,6 +417,32 @@ IMPLEMT_INFERFUNC(IsNan, IsNanInfer) {
 
 INFER_FUNC_REG(IsNan, IsNanInfer);
 // ----------------IsNan End-------------------
+
+// -----------------------------Real-----------------------------
+CUST_IMPLEMT_INFERFUNC(Real, RealInfer) {
+  TensorDesc input_desc = op.GetInputDescByName("input");
+  DataType input_type = input_desc.GetDataType();
+  Shape input_shape = input_desc.GetShape();
+  if (input_type != DT_COMPLEX64 && input_type != DT_COMPLEX128) {
+    OP_LOGE(TbeGetName(op).c_str(), "the data type of 'input' should be DT_COMPLEX64 or DT_COMPLEX128.");
+    return GRAPH_FAILED;
+  }
+
+  DataType input_dtype = input_desc.GetDataType();
+  TensorDesc td = op.GetOutputDescByName("output");
+  td.SetShape(ge::Shape(input_shape));
+  if (input_dtype == DT_COMPLEX64) {
+    td.SetDataType(DT_FLOAT);
+  } else {
+    td.SetDataType(DT_DOUBLE);
+  }
+
+  (void)op.UpdateOutputDesc("output", td);
+  return GRAPH_SUCCESS;
+}
+
+CUST_INFER_FUNC_REG(Real, RealInfer);
+// -----------------------------Real END-----------------------------
 
 // ----------------NextAfter-------------------
 IMPLEMT_INFERFUNC(NextAfter, NextAfterInfer) {
@@ -245,6 +582,85 @@ IMPLEMT_INFERFUNC(IsInf, IsInfInfer) {
 
 INFER_FUNC_REG(IsInf, IsInfInfer);
 // ----------------IsInf END------------------------
+
+// --------------------PdistGrad----------------------
+IMPLEMT_COMMON_INFERFUNC(PdistGradInferShape) {
+  TensorDesc output_desc = op.GetOutputDescByName("x_grad");
+  DataType input_dtype = op.GetInputDescByName("x").GetDataType();
+  Format input_format = op.GetInputDescByName("x").GetFormat();
+
+  ge::Shape grad_shape = op.GetInputDescByName("y_grad").GetShape();
+  ge::Shape pdist_shape = op.GetInputDescByName("pdist").GetShape();
+  ge::Shape input_shape = op.GetInputDescByName("x").GetShape();
+
+  std::vector<int64_t> grad_dim = grad_shape.GetDims();
+  std::vector<int64_t> pdist_dim = pdist_shape.GetDims();
+  std::vector<int64_t> input_dim = input_shape.GetDims();
+  if (input_dim.size() != 2) {
+    OP_LOGE(TbeGetName(op).c_str(), "The shape of input x must be 2.");
+    return GRAPH_FAILED;
+  }
+  if ((pdist_dim.size() != 1) || (grad_dim.size() != 1)) {
+    OP_LOGE(TbeGetName(op).c_str(), "The shape of pdist and grad must both be 1.");
+    return GRAPH_FAILED;
+  }
+  ge::Shape output_shape = ge::Shape(input_dim);
+  output_desc.SetShape(output_shape);
+  output_desc.SetDataType(input_dtype);
+  output_desc.SetFormat(input_format);
+  op.UpdateOutputDesc("x_grad", output_desc);
+  return GRAPH_SUCCESS;
+}
+
+CUST_IMPLEMT_VERIFIER(PdistGrad, PdistGradVerify) {
+  DataType input_dtype = op.GetInputDescByName("x").GetDataType();
+  DataType grad_dtype = op.GetInputDescByName("y_grad").GetDataType();
+  DataType pdist_dtype = op.GetInputDescByName("pdist").GetDataType();
+  if ((grad_dtype != input_dtype) || (pdist_dtype != input_dtype)) {
+    OP_LOGE(TbeGetName(op).c_str(), "The three input datatype must be the same.");
+    return GRAPH_FAILED;
+  }
+  return GRAPH_SUCCESS;
+}
+
+CUST_COMMON_INFER_FUNC_REG(PdistGrad, PdistGradInferShape);
+CUST_VERIFY_FUNC_REG(PdistGrad, PdistGradVerify);
+// --------------------PdistGrad END----------------------
+
+// -----------------------------Polar-----------------------------
+CUST_IMPLEMT_INFERFUNC(Polar, PolarInfer) {
+  if (!CheckTwoInputDtypeSame(op, "abs", "angle")) {
+    return GRAPH_FAILED;
+  }
+  TensorDesc abs_desc = op.GetInputDescByName("abs");
+  TensorDesc angle_desc = op.GetInputDescByName("angle");
+  DataType abs_type = abs_desc.GetDataType();
+  Shape abs_shape = abs_desc.GetShape();
+  Shape angle_shape = angle_desc.GetShape();
+  if (abs_type != DT_FLOAT && abs_type != DT_DOUBLE) {
+    OP_LOGE(TbeGetName(op).c_str(), "the data type of 'abs' should be DT_FLOAT or DT_DOUBLE.");
+    return GRAPH_FAILED;
+  }
+  if (abs_shape.GetDims() != angle_shape.GetDims()) {
+    OP_LOGE(TbeGetName(op).c_str(), "the shape of 'abs' and 'angle' should be the same.");
+    return GRAPH_FAILED;
+  }
+
+  DataType input_dtype = abs_desc.GetDataType();
+  TensorDesc td = op.GetOutputDescByName("y");
+  td.SetShape(ge::Shape(abs_shape));
+  if (input_dtype == DT_FLOAT) {
+    td.SetDataType(DT_COMPLEX64);
+  } else {
+    td.SetDataType(DT_COMPLEX128);
+  }
+
+  (void)op.UpdateOutputDesc("y", td);
+  return GRAPH_SUCCESS;
+}
+
+CUST_INFER_FUNC_REG(Polar, PolarInfer);
+// -----------------------------Polar END-----------------------------
 
 // ----------------ReduceOp-------------------
 static bool InferReduceShapeProcess(Operator op, const int64_t input_x_idx, const int64_t output_y_idx,
