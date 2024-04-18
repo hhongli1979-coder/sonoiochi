@@ -975,9 +975,9 @@ class Cell(Cell_):
             kwargs (dict): Kwargs of the Cell object.
         """
         if self.phase == "prefill":
-            os.environ["ENABLE_MATMUL_ALLREDUCE"] = "on"
+            os.environ["IS_PREFILL_PHASE"] = "True"
         else:
-            os.environ["ENABLE_MATMUL_ALLREDUCE"] = ""
+            os.environ["IS_PREFILL_PHASE"] = "False"
         self._compile_args = self._get_compile_args(args)
         _cell_graph_executor.compile(self, *self._compile_args, phase=self.phase,
                                      jit_config_dict=self._jit_config_dict, **kwargs)
