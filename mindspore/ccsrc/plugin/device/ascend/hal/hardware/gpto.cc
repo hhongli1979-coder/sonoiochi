@@ -686,7 +686,6 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const size_t graph_id, co
   MS_LOG(INFO) << "Start loop multiple scheduling functions";
   for (size_t task_sort = 0; task_sort < static_cast<size_t>(kNumTaskSort); ++task_sort) {
     for (size_t pes_sort = 0; pes_sort < static_cast<size_t>(PEsSort::kNumPEsSort); ++pes_sort) {
-      // Etienne: Add variable here to force algo
       if (common::GetEnv("MS_ENABLE_GPTO_ALGO") != "") {  // force specific heuristic
         if (common::GetEnv("MS_ENABLE_GPTO_ALGO") != TASK_SORT_NAMES[task_sort]) {
           continue;
@@ -1794,9 +1793,6 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   MS_LOG(INFO) << "End ExtractSchedulingInput";
   if (scheduling_input.tasks.size() == 0) {
     MS_LOG(WARNING) << "Scheduling input doesn't have tasks to continue... skip";
-    MS_LOG(WARNING) << "Etienne PrintGraphExecuteOrder start";
-    kernel_graph->PrintGraphExecuteOrder();
-    MS_LOG(WARNING) << "Etienne PrintGraphExecuteOrder end";
     return events;
   }
 
