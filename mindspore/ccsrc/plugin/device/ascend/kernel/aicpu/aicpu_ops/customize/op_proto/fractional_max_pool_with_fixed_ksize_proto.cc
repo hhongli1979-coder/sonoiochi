@@ -14,13 +14,22 @@
  * limitations under the License.
  */
 
-#include "inc/fractional_max_pool_with_fixed_ksize_op.h"
+#include "op_proto_macro.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 
 namespace ge {
-// ---------------------------------FractionalMaxPoolWithFixedKsize start-------------------------------------------
-CUST_IMPLEMT_INFERFUNC(FractionalMaxPoolWithFixedKsize, FractionalMaxPoolWithFixedKsizeInfer) {
+REG_CUST_OP(FractionalMaxPoolWithFixedKsize)
+  .INPUT(x, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_INT32, DT_INT64}))
+  .INPUT(random_samples, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE}))
+  .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_INT32, DT_INT64}))
+  .OUTPUT(argmax, TensorType({DT_INT32, DT_INT64}))
+  .REQUIRED_ATTR(ksize, ListInt)
+  .REQUIRED_ATTR(output_shape, ListInt)
+  .ATTR(data_format, String, "NCHW")
+  .CUST_OP_END_FACTORY_REG(FractionalMaxPoolWithFixedKsize)
+  // ---------------------------------FractionalMaxPoolWithFixedKsize start-------------------------------------------
+  CUST_IMPLEMT_INFERFUNC(FractionalMaxPoolWithFixedKsize, FractionalMaxPoolWithFixedKsizeInfer) {
   TensorDesc input_x = op.GetInputDescByName("x");
   DataType input_x_dtype = input_x.GetDataType();
   std::vector<int64_t> input_x_dims = input_x.GetShape().GetDims();

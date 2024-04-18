@@ -14,13 +14,20 @@
  * limitations under the License.
  */
 
-#include "inc/fractional_max_pool_grad_with_fixed_ksize_op.h"
+#include "op_proto_macro.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 
 namespace ge {
-// -----------------------FractionalMaxPoolGradWithFixedKsize start-------------------------------------
-CUST_IMPLEMT_INFERFUNC(FractionalMaxPoolGradWithFixedKsize, FractionalMaxPoolGradWithFixedKsizeInfer) {
+REG_CUST_OP(FractionalMaxPoolGradWithFixedKsize)
+  .INPUT(origin_input, TensorType({DT_INT32, DT_INT64}))
+  .INPUT(out_backprop, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_INT32, DT_INT64}))
+  .INPUT(argmax, TensorType({DT_INT32, DT_INT64}))
+  .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_INT32, DT_INT64}))
+  .ATTR(data_format, String, "NCHW")
+  .CUST_OP_END_FACTORY_REG(FractionalMaxPoolGradWithFixedKsize)
+  // -----------------------FractionalMaxPoolGradWithFixedKsize start-------------------------------------
+  CUST_IMPLEMT_INFERFUNC(FractionalMaxPoolGradWithFixedKsize, FractionalMaxPoolGradWithFixedKsizeInfer) {
   std::string data_format;
   if (ge::GRAPH_SUCCESS == op.GetAttr("data_format", data_format)) {
     if (data_format.compare("NCHW") != 0) {

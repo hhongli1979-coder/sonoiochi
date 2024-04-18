@@ -14,12 +14,20 @@
  * limitations under the License.
  */
 
-#include "inc/tridiagonal_mat_mul_op.h"
+#include "op_proto_macro.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 #include "utils/common_shape_fns.h"
 
 namespace ge {
+REG_CUST_OP(TridiagonalMatMul)
+  .INPUT(superdiag, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+  .INPUT(maindiag, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+  .INPUT(subdiag, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+  .INPUT(rhs, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+  .OUTPUT(y, TensorType({DT_FLOAT16, DT_FLOAT, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+  .CUST_OP_END_FACTORY_REG(TridiagonalMatMul)
+
 CUST_IMPLEMT_INFERFUNC(TridiagonalMatMul, TridiagonalMatMulInfer) {
   std::string error_msg;
   TensorDesc superdiag_desc = op.GetInputDesc(0);

@@ -14,12 +14,22 @@
  * limitations under the License.
  */
 
-#include "inc/dense_to_csr_sparse_matrix_op.h"
+#include "op_proto_macro.h"
 #include "register/op_impl_registry.h"
 #include "utils/util.h"
 
 namespace ge {
-CUST_IMPLEMT_VERIFIER(DenseToCSRSparseMatrix, DenseToCSRSparseMatrixVerify) {
+REG_CUST_OP(DenseToCSRSparseMatrix)
+  .INPUT(dense_input, TensorType({DT_FLOAT, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+  .INPUT(indices, TensorType({DT_INT64, DT_INT32}))
+  .OUTPUT(y_dense_shape, TensorType({DT_INT64, DT_INT32}))
+  .OUTPUT(y_batch_pointers, TensorType({DT_INT64, DT_INT32}))
+  .OUTPUT(y_row_pointers, TensorType({DT_INT64, DT_INT32}))
+  .OUTPUT(y_col_indices, TensorType({DT_INT64, DT_INT32}))
+  .OUTPUT(y_values, TensorType({DT_FLOAT, DT_DOUBLE, DT_COMPLEX64, DT_COMPLEX128}))
+  .CUST_OP_END_FACTORY_REG(DenseToCSRSparseMatrix)
+
+    CUST_IMPLEMT_VERIFIER(DenseToCSRSparseMatrix, DenseToCSRSparseMatrixVerify) {
   string err_msg;
   DataType dense_type = op.GetInputDescByName("dense_input").GetDataType();
   DataType indices_type = op.GetInputDescByName("indices").GetDataType();
