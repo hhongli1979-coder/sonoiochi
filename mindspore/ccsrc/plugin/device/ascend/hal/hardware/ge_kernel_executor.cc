@@ -908,7 +908,8 @@ void CreateEventKernelMod(const KernelGraphPtr &kernel_graph) {
 }
 }  // namespace
 
-void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph, const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph,
+                                      const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
   MS_LOG(DEBUG) << "Status record: start stream assign.";
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
@@ -929,7 +930,8 @@ void GeKernelExecutor::DoStreamAssign(const KernelGraphPtr &kernel_graph, const 
   MS_LOG(DEBUG) << "Status record: end stream assign.";
 }
 
-void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph, const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
+void GeKernelExecutor::DoSomas(const FuncGraphPtr &graph,
+                               const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events) {
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
   MS_EXCEPTION_IF_NULL(graph);

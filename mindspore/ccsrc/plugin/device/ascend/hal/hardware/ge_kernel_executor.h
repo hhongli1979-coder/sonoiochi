@@ -72,7 +72,8 @@ class GeKernelExecutor : public KernelExecutor {
 
  private:
   static void DoSomas(const FuncGraphPtr &graph, const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
-  static void DoStreamAssign(const KernelGraphPtr &kernel_graph, const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
+  static void DoStreamAssign(const KernelGraphPtr &kernel_graph,
+                             const std::vector<std::pair<CNodePtr, CNodePtr>> &sched_events);
   // launch
   bool MemoryCopyAsync(const CNodePtr &node, const vector<KernelTensor *> &inputs,
                        const vector<KernelTensor *> &outputs) const;
