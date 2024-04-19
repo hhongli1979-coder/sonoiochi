@@ -143,10 +143,10 @@ class DeviceAddress : public mindspore::DeviceSync {
     kernel_tensor_->SetStringFormat(format);
     kernel_tensor_->set_device_id(device_id);
   }
-  explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id, const std::string &device_name,
-                         uint32_t device_id, uint32_t stream_id) {
-    address_common_ = std::make_shared<AddressCommon>(ptr, size, kernel::GetFormatFromStrToEnum(format), type_id,
-                                                      device_name, device_id, stream_id);
+  explicit DeviceAddress(void *ptr, size_t size, const ShapeVector &shape_vector, const string &format, TypeId type_id,
+                         const std::string &device_name, uint32_t device_id, uint32_t stream_id) {
+    address_common_ = std::make_shared<AddressCommon>(ptr, size, shape_vector, kernel::GetFormatFromStrToEnum(format),
+                                                      type_id, device_name, device_id, stream_id);
   }
   explicit DeviceAddress(void *ptr, size_t size, const std::string &format, TypeId type_id,
                          const KernelWithIndex &node_index, const std::string &device_name, uint32_t device_id)
@@ -245,6 +245,8 @@ class DeviceAddress : public mindspore::DeviceSync {
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     return GetDevicePtr();
   }
+  // Get the shape vector for Tensor/Sequence/Scalar.
+  const ShapeVector &GetShapeVector() const { return address_common_->shape_vector_; }
 
   const TensorStorageInfoPtr GetTensorStorageInfo() const override {
     if (address_common_ == nullptr) {

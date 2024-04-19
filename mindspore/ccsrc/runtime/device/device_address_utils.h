@@ -40,6 +40,7 @@ class BACKEND_EXPORT DeviceAddressUtils {
  public:
   static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const tensor::BaseTensorPtr &tensor);
   static void CreateKernelTensor(const device::DeviceAddressPtr &device_address, const AbstractBasePtr &abs);
+  static void CreateKernelTensor(const ValuePtr &input_value);
   static void CopyNoneTensorDataToDevice(const device::DeviceContext *device_context,
                                          const device::DeviceAddressPtr &device_address, const ShapeVector &shape = {});
   static void CreateParameterDeviceAddress(const DeviceContext *device_context, const KernelGraphPtr &graph);

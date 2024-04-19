@@ -883,7 +883,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   auto tensor_size = LongToSize(tensor->data().nbytes());
   const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, tensor_size, kernel::GetFormatFromEnumToStr(format), tensor->data_type(),
+    nullptr, tensor_size, tensor->shape(), kernel::GetFormatFromEnumToStr(format), tensor->data_type(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
 
   MS_EXCEPTION_IF_NULL(device_address);
@@ -951,6 +951,7 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
 void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
                                             const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(device_address);
+  MS_EXCEPTION_IF_NULL(tensor);
   if (device_address->kernel_tensor() != nullptr) {
     return;
   }
@@ -961,6 +962,17 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
     device_address->GetMutablePtr(), device_address->GetSize(), device_address->format(), tensor->data_type(),
     tensor->shape(), address_common->device_name_, address_common->device_id_);
   device_address->set_kernel_tensor(real_kernel_tensor);
+}
+
+void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
+  if (input_value->isa<tensor::BaseTensor>()) {
+    auto tensor = input_value->cast<tensor::BaseTensorPtr>();
+    if (tensor->device_address() != nullptr) {
+      auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
+      MS_EXCEPTION_IF_NULL(device_address);
+      CreateKernelTensor(device_address, tensor);
+    }
+  }
 }
 
 void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &device_address,
@@ -1021,12 +1033,12 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
     MS_LOG(EXCEPTION) << "Allocate memory failed";
   }
-  if (!device_address->SyncHostToDevice(tensor->shape(), kernel_tensor->size(), tensor->data_type(),
-                                        kernel::GetFormatFromEnumToStr(kernel_tensor->format()), tensor->data_ptr())) {
+  if (!device_address->SyncHostToDevice(tensor->shape(), tensor_size, tensor->data_type(),
+                                        kernel::GetFormatFromEnumToStr(format), tensor->data_ptr())) {
     MS_LOG(EXCEPTION) << "SyncHostToDevice failed";
   }
   MS_LOG(DEBUG) << "Create input tensor device address " << device_address << " for " << index
-                << "th input, Shape: " << kernel_tensor->GetShape()->ToString()
+                << "th input, Shape: " << shape->ToString()
                 << ", Type: " << TypeIdToType(tensor->data_type())->ToString() << ", host shape: " << tensor->shape()
                 << ", dev ptr " << device_address->GetPtr();
   return device_address;
@@ -1125,7 +1137,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
     auto tensor_size = LongToSize(tensor->data().nbytes());
     const auto &format = GetFormatByTensorShape(device_context, tensor->shape());
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-      nullptr, tensor_size, kernel::GetFormatFromEnumToStr(format), tensor->data_type(),
+      nullptr, tensor_size, tensor->shape(), kernel::GetFormatFromEnumToStr(format), tensor->data_type(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
 
     MS_EXCEPTION_IF_NULL(device_address);
@@ -1142,7 +1154,7 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
   MS_EXCEPTION_IF_NULL(output_tensor);
   const auto &format = GetFormatByTensorShape(device_context, output_tensor->shape());
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
-    nullptr, size, kernel::GetFormatFromEnumToStr(format), output_tensor->data_type(),
+    nullptr, size, output_tensor->shape(), kernel::GetFormatFromEnumToStr(format), output_tensor->data_type(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
   MS_EXCEPTION_IF_NULL(device_address);
   output_tensor->set_device_address(device_address);

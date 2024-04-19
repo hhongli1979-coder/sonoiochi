@@ -66,7 +66,6 @@ void TransposeNHWCShape(const ShapeVector *host_shape_vector, ShapeVector *devic
 }  // namespace
 
 KernelHostInfo::KernelHostInfo(const KernelHostInfo &other) {
-  shape_vector_ = other.shape_vector_;
   shape_vector_after_format_trasform_ = other.shape_vector_after_format_trasform_;
   type_id_ = other.type_id_;
   kernel_tensor_value_ = other.kernel_tensor_value_;
@@ -202,13 +201,13 @@ void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
       // The shape type check will affect the performance. The following check will be deleted after the framework is
       // stable.
       if (shape_->isa<abstract::NoShape>()) {
-        host_info_->shape_vector_ = {};
+        address_common_->shape_vector_ = {};
       } else {
         if (!shape_->isa<abstract::TensorShape>()) {
           MS_LOG(EXCEPTION) << "Expected TensorShape for SetShape, but got: " << shape_->type_name() << ", "
                             << shape_->ToString();
         }
-        host_info_->shape_vector_ = shape_->GetShapeVector();
+        address_common_->shape_vector_ = shape_->GetShapeVector();
       }
 
       break;
@@ -217,7 +216,7 @@ void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
     case kObjectTypeList:
     case kObjectTypeTuple: {
       if (shape->isa<abstract::DynamicSequenceShape>()) {
-        host_info_->shape_vector_ = {-1};
+        address_common_->shape_vector_ = {-1};
         break;
       }
       const auto &seq_shape = shape_->cast<abstract::SequenceShapePtr>();
@@ -225,8 +224,8 @@ void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
         MS_LOG(EXCEPTION) << "Expected SequenceShape for SetShape, but got: " << shape_->type_name() << ", "
                           << shape_->ToString();
       }
-      host_info_->shape_vector_.clear();
-      host_info_->shape_vector_.push_back(seq_shape->size());
+      address_common_->shape_vector_.clear();
+      address_common_->shape_vector_.push_back(seq_shape->size());
       const auto &shapes = seq_shape->shape();
       if (shapes.empty()) {
         break;
@@ -235,12 +234,12 @@ void KernelTensor::SetShape(const abstract::BaseShapePtr &shape) {
       MS_EXCEPTION_IF_NULL(element_shape);
       if (element_shape->isa<abstract::TensorShape>()) {
         const ShapeVector &element_shape_vector = element_shape->GetShapeVector();
-        host_info_->shape_vector_.insert(host_info_->shape_vector_.end(), element_shape_vector.begin(),
-                                         element_shape_vector.end());
+        address_common_->shape_vector_.insert(address_common_->shape_vector_.end(), element_shape_vector.begin(),
+                                              element_shape_vector.end());
       } else if (element_shape->isa<abstract::SequenceShape>()) {
         const ShapeVector &element_shape_vector = GetShapeVectorByBaseShape(element_shape);
-        host_info_->shape_vector_.insert(host_info_->shape_vector_.end(), element_shape_vector.begin(),
-                                         element_shape_vector.end());
+        address_common_->shape_vector_.insert(address_common_->shape_vector_.end(), element_shape_vector.begin(),
+                                              element_shape_vector.end());
       }
 
       break;
@@ -264,8 +263,8 @@ void KernelTensor::CalculateMemSize() {
   MS_EXCEPTION_IF_NULL(host_info_);
   if (host_info_->type_id_ == kObjectTypeTensorType || host_info_->type_id_ == kObjectTypeTuple ||
       host_info_->type_id_ == kObjectTypeList) {
-    // If host_info_->shape_vector_ is a dynamic shape, device_info_->size_ will be 0.
-    size_t element_num = SizeOf(host_info_->shape_vector_);
+    // If address_common_->shape_vector_ is a dynamic shape, device_info_->size_ will be 0.
+    size_t element_num = SizeOf(address_common_->shape_vector_);
     address_common_->size_ = element_num * UnitSizeInBytes(address_common_->dtype_id_);
   } else if (host_info_->type_id_ == kObjectTypeNumber) {
     address_common_->size_ = UnitSizeInBytes(address_common_->dtype_id_);
@@ -275,9 +274,9 @@ void KernelTensor::CalculateMemSize() {
 void KernelTensor::SetShapeVector(const ShapeVector &shape_vector) {
   CheckHostInfoValid();
   if (host_info_->type_id_ == kObjectTypeTensorType || host_info_->type_id_ == kObjectTypeMapTensorType) {
-    host_info_->shape_vector_ = shape_vector;
+    address_common_->shape_vector_ = shape_vector;
     MS_EXCEPTION_IF_NULL(shape_);
-    shape_->SetShapeVector(host_info_->shape_vector_);
+    shape_->SetShapeVector(address_common_->shape_vector_);
 
     MS_LOG(DEBUG) << "Set shape vector: " << shape_vector
                   << ", the format: " << GetFormatFromEnumToStr(address_common_->format_);
@@ -298,9 +297,9 @@ void KernelTensor::SetShapeVector(const ShapeVector &shape_vector) {
 void KernelTensor::SetShapeVector(ShapeVector &&shape_vector) {
   CheckHostInfoValid();
   if (host_info_->type_id_ == kObjectTypeTensorType || host_info_->type_id_ == kObjectTypeMapTensorType) {
-    host_info_->shape_vector_ = std::move(shape_vector);
+    address_common_->shape_vector_ = std::move(shape_vector);
     MS_EXCEPTION_IF_NULL(shape_);
-    shape_->SetShapeVector(host_info_->shape_vector_);
+    shape_->SetShapeVector(address_common_->shape_vector_);
 
     MS_LOG(DEBUG) << "Set shape vector: " << shape_vector
                   << ", the format: " << GetFormatFromEnumToStr(address_common_->format_);
@@ -335,9 +334,9 @@ const ShapeVector &KernelTensor::TransposeToDeviceShape() const {
                       << GetFormatFromEnumToStr(address_common_->format_);
   }
 
-  // The shape of the device corresponding to 'host_info_->shape_vector_'. For example, if format is NHWC, the shape of
-  // the device and host may be different.
-  iter->second(&host_info_->shape_vector_, &host_info_->shape_vector_after_format_trasform_);
+  // The shape of the device corresponding to 'address_common_->shape_vector_'. For example, if format is NHWC, the
+  // shape of the device and host may be different.
+  iter->second(&address_common_->shape_vector_, &host_info_->shape_vector_after_format_trasform_);
   return host_info_->shape_vector_after_format_trasform_;
 }
 
@@ -353,7 +352,7 @@ const ShapeVector &KernelTensor::GetDeviceShapeVector() const {
     std::lock_guard<std::mutex> lock(host_info_->shape_transform_mutex_);
     return TransposeToDeviceShape();
   }
-  return host_info_->shape_vector_;
+  return address_common_->shape_vector_;
 }
 
 void KernelTensor::SetType(const TypePtr &type) {
@@ -570,7 +569,7 @@ bool KernelTensor::SyncDataFromDeviceToHost() const {
   MS_EXCEPTION_IF_NULL(device_synchronizer_);
   if (!device_synchronizer_->SyncDeviceToHost(
         host_ptr, device_ptr, address_common_->size_, address_common_->device_name_, address_common_->device_id_,
-        address_common_->format_, host_info_->shape_vector_, address_common_->stream_id_, user_data_)) {
+        address_common_->format_, address_common_->shape_vector_, address_common_->stream_id_, user_data_)) {
     MS_LOG(EXCEPTION) << "Sync data from device to host side failed";
   }
   return true;

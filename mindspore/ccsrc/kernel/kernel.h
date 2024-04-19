@@ -251,16 +251,6 @@ struct KernelHostInfo {
 
   KernelHostInfo(const KernelHostInfo &other);
 
-  // The origin flatten shape vector for Tensor/Scalar/Tuple/List.
-  // 1. For Tensor type, means its shape. For example, a Tensor with shape (8, 16), shape_vector_ is {8, 16}.
-  // 2. For Scalar type, shape_vector_ is an empty ShapeVector, i.e. {}.
-  // 3. For Tuple/List (all elements must be Tensor with same shape or Scalar) type, the shape_vector_
-  // consists of the element number and the shape of element in Tuple/List. For example, if a Tuple of the structure
-  // ((8,16), (8,16)) contains two Tensors of shape (8, 16), then shape_vector_ is {2, 8, 16}, 2 means elements
-  // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
-  // this Tuple is {2}.
-  ShapeVector shape_vector_{};
-
   // The shape vector transformed according `shape_vector_` and `format_` is generally used on the operator side.
   // Operators on different platforms may require different format and shape information.
   ShapeVector shape_vector_after_format_trasform_{};
@@ -300,6 +290,16 @@ struct AddressCommon {
   AddressCommon() { pointer_ref_count_ = std::make_shared<PointerRefCount>(); };
   AddressCommon(void *device_ptr, size_t size)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)), size_(size) {}
+  AddressCommon(void *device_ptr, size_t size, const ShapeVector &shape_vector, const Format &format, TypeId dtype_id,
+                const std::string &device_name, uint32_t device_id, uint32_t stream_id = 0)
+      : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)),
+        stream_id_(stream_id),
+        size_(size),
+        format_(format),
+        dtype_id_(dtype_id),
+        device_name_(device_name),
+        device_id_(device_id),
+        shape_vector_(shape_vector) {}
   AddressCommon(void *device_ptr, size_t size, const Format &format, TypeId dtype_id, const std::string &device_name,
                 uint32_t device_id, uint32_t stream_id = 0)
       : pointer_ref_count_(std::make_shared<PointerRefCount>(device_ptr)),
@@ -321,6 +321,7 @@ struct AddressCommon {
     dtype_id_ = other.dtype_id_;
     device_name_ = other.device_name_;
     dtype_id_ = other.dtype_id_;
+    shape_vector_ = other.shape_vector_;
   }
   PointerRefCountPtr pointer_ref_count_;
   TensorStorageInfoPtr tensor_storage_info_{nullptr};
@@ -333,6 +334,15 @@ struct AddressCommon {
   std::string device_name_;
   // Represents the device card id associated with the KernelTensor.
   uint32_t device_id_{0};
+  // The origin flatten shape vector for Tensor/Scalar/Tuple/List.
+  // 1. For Tensor type, means its shape. For example, a Tensor with shape (8, 16), shape_vector_ is {8, 16}.
+  // 2. For Scalar type, shape_vector_ is an empty ShapeVector, i.e. {}.
+  // 3. For Tuple/List (all elements must be Tensor with same shape or Scalar) type, the shape_vector_
+  // consists of the element number and the shape of element in Tuple/List. For example, if a Tuple of the structure
+  // ((8,16), (8,16)) contains two Tensors of shape (8, 16), then shape_vector_ is {2, 8, 16}, 2 means elements
+  // number in Tuple/List. A Tuple with a structure such as ((), ()) that contains two Scalar, the shape_vector_ of
+  // this Tuple is {2}.
+  ShapeVector shape_vector_{};
 };
 using AddressCommonPtr = std::shared_ptr<AddressCommon>;
 
@@ -378,10 +388,7 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void SetShape(const abstract::BaseShapePtr &shape);
 
   // Get the shape vector for Tensor/Sequence/Scalar.
-  const ShapeVector &GetShapeVector() const {
-    MS_EXCEPTION_IF_NULL(host_info_);
-    return host_info_->shape_vector_;
-  }
+  const ShapeVector &GetShapeVector() const { return address_common_->shape_vector_; }
 
   // Set the shape vector for Tensor/Sequence/Scalar.
   void SetShapeVector(const ShapeVector &shape_vector);

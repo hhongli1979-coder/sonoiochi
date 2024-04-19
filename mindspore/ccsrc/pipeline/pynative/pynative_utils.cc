@@ -659,17 +659,6 @@ ValuePtr StubNodeToValueInner(const ValuePtr &v) {
   }
 }
 
-void CreateKernelTensor(const ValuePtr &input_value) {
-  if (input_value->isa<tensor::BaseTensor>()) {
-    auto tensor = input_value->cast<tensor::BaseTensorPtr>();
-    if (tensor->device_address() != nullptr) {
-      auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-      MS_EXCEPTION_IF_NULL(device_address);
-      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
-    }
-  }
-}
-
 void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info->op_grad_info);
   for (size_t i = 0; i < op_run_info->input_size; i++) {
@@ -678,7 +667,7 @@ void Common::StubNodeToValue(const FrontendOpRunInfoPtr &op_run_info) {
       op_run_info->op_grad_info->input_value[i] =
         ConvertToContiguousValue(op_run_info->op_grad_info->input_value[i], op_run_info->requires_grad);
     }
-    CreateKernelTensor(op_run_info->op_grad_info->input_value[i]);
+    runtime::DeviceAddressUtils::CreateKernelTensor(op_run_info->op_grad_info->input_value[i]);
   }
 }
 
