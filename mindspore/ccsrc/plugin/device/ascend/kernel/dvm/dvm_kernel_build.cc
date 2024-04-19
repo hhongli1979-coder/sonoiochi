@@ -147,7 +147,9 @@ class OpBuilder {
     switch (op_type->second.first) {
       case OP_CAST: {
         auto dst_dtype = AnfAlgo::GetOutputDeviceDataType(node, 0);
-        auto op = EmitCast(GetInput(node->input(1)), dst_dtype);
+        auto src_dtype = AnfAlgo::GetOutputDeviceDataType(node->input(1), 0);
+        auto obj = GetInput(node->input(1));
+        auto op = dst_dtype == src_dtype ? kernel_->Copy(obj) : EmitCast(obj, dst_dtype);
         EmitOp(anf_node, op);
         break;
       }
