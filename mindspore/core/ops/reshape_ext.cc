@@ -21,6 +21,7 @@
 #include "ops/scalar_graph_holder.h"
 #include "abstract/ops/primitive_infer_map.h"
 #include "ops/array_ops.h"
+#include "ops/op_name.h"
 #include "utils/check_convert_utils.h"
 #include "ops/primitive_c.h"
 #include "mindapi/src/helper.h"
@@ -104,6 +105,14 @@ void CalScalarValueForGraph(const ScalarGraphHolderPtr &graph, const std::vector
 
 abstract::ShapePtr ReshapeExtInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
+  if (!primitive->HasAttr("graph")) {
+    auto base_shape = input_args[kInputIndex1]->GetShape();
+    MS_EXCEPTION_IF_NULL(base_shape);
+    auto shape = base_shape->cast<abstract::ShapePtr>();
+    MS_EXCEPTION_IF_NULL(shape);
+    return shape;
+  }
+
   auto attr = primitive->GetAttr("graph");
   MS_EXCEPTION_IF_NULL(attr);
   auto graph = attr->cast<ScalarGraphHolderPtr>();
