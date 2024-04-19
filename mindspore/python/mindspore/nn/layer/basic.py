@@ -163,12 +163,9 @@ class Dropout(Cell):
         (2, 2, 3)
     """
 
-    def __init__(self, keep_prob=0.5, p=None, dtype=mstype.float32):
+    def __init__(self, keep_prob=0.5, p=None):
         """Initialize Dropout."""
         super(Dropout, self).__init__()
-        if dtype != mstype.float32:
-            logger.warning(
-                "This parameter `dtype` will be deleted or invisible in the future. Please don't use it.")
         if p is None:
             logger.warning("For Dropout, this parameter `keep_prob` will be deprecated, please use `p` instead.")
             Validator.check_value_type('keep_prob', keep_prob, [float], self.cls_name)
