@@ -101,6 +101,33 @@ def get_loss_data_list(log_path, search_str="loss is", cmd=None):
     return loss_list
 
 
+def get_data_list(log_path, search_str="loss is", cmd=None, data_name="loss", data_type=float):
+    print(f'getting [{data_name}] from path: [{log_path}]')
+    if not os.path.exists(log_path):
+        raise FileNotFoundError(f"get [{data_name}] from [{log_path}] failed")
+    if cmd is None:
+        value_cmd = """ grep -a '{}' {}| awk '{{print $NF}}' """.format(search_str, log_path)
+    else:
+        value_cmd = cmd
+    print(f'cmd: {value_cmd}')
+    sub = subprocess.Popen(args="{}".format(value_cmd), shell=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                           stderr=subprocess.PIPE, universal_newlines=True)
+    stdout, _ = sub.communicate()
+    if sub.returncode != 0:
+        raise RuntimeError("get [{}] from [{}] failed".format(data_name, log_path))
+    print("execute [{}] success".format(cmd))
+    stdout = stdout.strip().split("\n")
+    loss_list = list(map(float, stdout))
+    if data_type != float:
+        loss_list = [data_type(l) for l in loss_list]
+
+    if not loss_list:
+        cmd = "cat {}".format(log_path)
+        os.system(cmd)
+        raise RuntimeError(f"{data_name} list is empty")
+    return loss_list
+
+
 def parse_log_file(pattern, log_path):
     value_list = []
     with open(log_path, "r") as file:
@@ -158,3 +185,35 @@ def get_num_from_log(log_path, search_str, cmd=None, is_loss=False):
     if is_loss:
         return res[0]
     return np.mean(res)
+
+
+class EnvManager:
+    def __init__(self, kbk=False, stats_memory=False, overflow_saturation=True):
+        self.kbk = kbk
+        self.stats_memory = stats_memory
+        self.overflow_saturation = overflow_saturation
+
+    def __enter__(self):
+        os.environ.pop("GRAPH_OP_RUN", None)
+        if self.kbk:
+            os.environ["GRAPH_OP_RUN"] = "1"
+            print(f"setting env: GRAPH_OP_RUN=1")
+
+        os.environ.pop("MS_MEMORY_STATISTIC", None)
+        if self.stats_memory:
+            os.environ["MS_MEMORY_STATISTIC"] = "1"
+            print(f"setting env: MS_MEMORY_STATISTIC=1")
+
+        os.environ.pop("MS_ASCEND_CHECK_OVERFLOW_MODE", None)
+        if self.overflow_saturation:
+            os.environ["MS_ASCEND_CHECK_OVERFLOW_MODE"] = "SATURATION_MODE"
+            print(f"setting env: MS_ASCEND_CHECK_OVERFLOW_MODE=SATURATION_MODE")
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        print("clearing env")
+        if self.kbk:
+            os.environ.pop("GRAPH_OP_RUN", None)
+        if self.stats_memory:
+            os.environ.pop("MS_MEMORY_STATISTIC", None)
+        if self.overflow_saturation:
+            os.environ.pop("MS_ASCEND_CHECK_OVERFLOW_MODE", None)

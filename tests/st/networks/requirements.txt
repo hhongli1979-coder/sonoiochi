@@ -7,3 +7,4 @@ pandas              # for st test
 imagesize           # for st test
 toolz               # for st test
 tqdm                # for st test
+transformers        # for st test
