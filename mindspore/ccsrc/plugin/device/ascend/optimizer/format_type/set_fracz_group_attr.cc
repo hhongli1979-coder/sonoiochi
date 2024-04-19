@@ -283,6 +283,9 @@ bool SetFraczGroupAttr::Run(const FuncGraphPtr &func_graph) {
         continue;
       }
       auto node_name = common::AnfAlgo::GetCNodeName(cnode);
+      if (node_name == kConv2DOpName) {
+        common::AnfAlgo::SetNodeAttr(kAttrGroups, GetValueNode(cnode->input(kIndex11)), cnode);
+      }
       if (kNeedSetGroupNodes.count(node_name) != 0) {
         changed = SetAttrFraczGroup(func_graph, cnode) || changed;
       }

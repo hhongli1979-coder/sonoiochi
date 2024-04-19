@@ -1,0 +1,71 @@
+
+conv_2d_grad:
+  args:
+    dout:
+      dtype: tensor
+    x:
+      dtype: tensor
+    weight:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+    out_channel:
+      dtype: int
+      prim_init: True
+    kernel_size:
+      dtype: tuple[int]
+      default: 1
+      prim_init: True
+      arg_handler: to_kernel_size
+    mode:
+      dtype: int
+      default: 1
+      prim_init: True
+    pad_mode:
+      dtype: int
+      default: "'VALID'"
+      prim_init: True
+      arg_handler: str_to_enum
+    pad:
+      dtype: tuple[int]
+      default: 0
+      prim_init: True
+      arg_handler: to_paddings
+    stride:
+      dtype: tuple[int]
+      default: 1
+      prim_init: True
+      arg_handler: to_strides
+    dilation:
+      dtype: tuple[int]
+      default: 1
+      prim_init: True
+      arg_handler: to_dilations
+    group:
+      dtype: int
+      default: 1
+      prim_init: True
+    data_format:
+      dtype: int
+      default: "'NCHW'"
+      prim_init: True
+      arg_handler: str_to_enum
+    output_mask:
+      dtype: tuple[int]
+      default: [True, True, True]
+      prim_init: True
+  returns:
+    dx:
+      dtype: tensor
+    dw:
+      dtype: tensor
+    dbias:
+      dtype: tensor
+  class:
+      name: Conv2DGrad
+  function:
+      disable: True
+  dispatch:
+    enable: True
+    Ascend: Conv2DGradAscend

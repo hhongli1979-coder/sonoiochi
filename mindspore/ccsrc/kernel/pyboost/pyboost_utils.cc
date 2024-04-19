@@ -501,7 +501,8 @@ bool IsObjectDtypeWeaklyMatched(const std::vector<TypeId> &object_dtypes,
   // only support CPU
   for (size_t i = 0; i < object_dtypes.size(); i++) {
     // For optional input, the real input object type can be a None.
-    if (!InputDtypeMatch(kernel_data_types[i].dtype, object_dtypes[i])) {
+    if (!InputDtypeMatch(kernel_data_types[i].dtype, object_dtypes[i]) &&
+        !(object_dtypes[i] == kMetaTypeNone && kernel_data_types[i].is_optional)) {
       return false;
     }
   }

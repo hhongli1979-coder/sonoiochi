@@ -24,7 +24,7 @@ from mindspore import ops, nn, Tensor
 
 class Net(nn.Cell):
     def construct(self, x, w):
-        return ops.conv2d(x, w, None, (1, 1), 'pad', (1, 1), (1, 1), 1)
+        return ops.conv2d(x, w, None, 1, 'pad', 1, 1, 1)
 
 
 @pytest.mark.level0

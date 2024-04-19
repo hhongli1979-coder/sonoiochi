@@ -125,7 +125,6 @@ bool ConvCpuKernelMod::Launch(const std::vector<kernel::KernelTensor *> &inputs,
   return true;
 }
 
-MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Conv2D, ConvCpuKernelMod);
 MS_KERNEL_FACTORY_REG(NativeCpuKernelMod, Conv3D, ConvCpuKernelMod);
 }  // namespace kernel
 }  // namespace mindspore

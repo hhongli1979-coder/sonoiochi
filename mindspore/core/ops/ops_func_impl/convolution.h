@@ -19,8 +19,11 @@
 
 #include <memory>
 #include <vector>
-#include "mindapi/base/types.h"
+
+#include "ops/op_name.h"
 #include "ops/ops_func_impl/op_func_impl.h"
+#include "utils/check_convert_utils.h"
+#include "utils/shape_utils.h"
 
 namespace mindspore {
 namespace ops {
@@ -29,6 +32,7 @@ class MIND_API ConvolutionFuncImpl : public OpFuncImpl {
   BaseShapePtr InferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override;
 };
+
 }  // namespace ops
 }  // namespace mindspore
 

@@ -24,6 +24,7 @@
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/grad/conv2d_backprop_input.h"
+#include "ops/grad/conv2d_grad_utils.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
@@ -38,17 +39,21 @@ constexpr auto kPadSize = 4;
 
 ShapeVector CalPadListForSameMode(const ShapeVector &dout_shape_norm, const ShapeVector &x_size_v,
                                   const ShapeVector &kernel_size, const ShapeVector &stride,
-                                  const ShapeVector &dilation) {
+                                  const ShapeVector &dilation, Format format) {
   ShapeVector pad_list(kPadSize, Shape::kShapeDimAny);
   if (IsDynamicRank(dout_shape_norm) || IsDynamicRank(x_size_v)) {
     return pad_list;
   }
-  const auto stride_h = stride[kIndex2];
-  const auto stride_w = stride[kIndex3];
+
+  auto h_idx = format == Format::NHWC ? kIndex1 : kIndex2;
+  auto w_idx = format == Format::NHWC ? kIndex2 : kIndex3;
+
+  const auto stride_h = stride[h_idx];
+  const auto stride_w = stride[w_idx];
   const auto kernel_h = kernel_size[kIndex0];
   const auto kernel_w = kernel_size[kIndex1];
-  const auto dilation_h = dilation[kIndex2];
-  const auto dilation_w = dilation[kIndex3];
+  const auto dilation_h = dilation[h_idx];
+  const auto dilation_w = dilation[w_idx];
   constexpr auto pad_divisor = 2;
   if (dout_shape_norm[kInputIndex2] != Shape::kShapeDimAny && x_size_v[kInputIndex2] != Shape::kShapeDimAny) {
     auto pad_needed_h =
@@ -68,7 +73,7 @@ ShapeVector CalPadListForSameMode(const ShapeVector &dout_shape_norm, const Shap
 }
 
 void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_shape_norm,
-                const std::vector<int64_t> &x_size_v) {
+                const std::vector<int64_t> &x_size_v, Format format) {
   MS_EXCEPTION_IF_NULL(primitive);
   auto prim_name = primitive->name();
   // check
@@ -78,25 +83,25 @@ void SetPadList(const PrimitivePtr &primitive, const std::vector<int64_t> &dout_
   auto dilation =
     CheckAndConvertUtils::CheckIntOrTupleInt("attribute[dilation]", primitive->GetAttr(kDilation), prim_name);
 
-  auto attr_pad_list_prt = primitive->GetAttr(kPadList);
-  MS_EXCEPTION_IF_NULL(attr_pad_list_prt);
+  auto attr_pad_list_ptr = primitive->GetAttr(kPadList);
+  MS_EXCEPTION_IF_NULL(attr_pad_list_ptr);
   int64_t pad_mode;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode, true);
 
   ShapeVector pad_list(kPadSize, Shape::kShapeDimAny);
-  auto is_valid_pad_attr = [&attr_pad_list_prt]() -> bool {
-    if (attr_pad_list_prt->isa<None>()) {
+  auto is_valid_pad_attr = [&attr_pad_list_ptr]() -> bool {
+    if (attr_pad_list_ptr->isa<None>()) {
       return false;
     }
-    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_ptr);
     return std::all_of(attr_pad_list.begin(), attr_pad_list.end(), [](int64_t val) { return val >= 0; });
   };
   if (is_valid_pad_attr()) {
-    pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    pad_list = GetValue<ShapeVector>(attr_pad_list_ptr);
   } else if (pad_mode == VALID) {
     std::fill(pad_list.begin(), pad_list.end(), 0);
   } else if (pad_mode == SAME) {
-    pad_list = CalPadListForSameMode(dout_shape_norm, x_size_v, kernel_size, stride, dilation);
+    pad_list = CalPadListForSameMode(dout_shape_norm, x_size_v, kernel_size, stride, dilation, format);
   } else if (pad_mode == PAD) {
     pad_list = GetValue<std::vector<int64_t>>(primitive->GetAttr(kPad));
   }
@@ -113,15 +118,19 @@ BaseShapePtr Conv2DBackpropInputInferShape(const PrimitivePtr &primitive,
   auto dout_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropInputDoutIndex]->GetShape())[kShape];
 
-  constexpr size_t kRank = 4;
-  if (!IsDynamicRank(dout_shape) && dout_shape.size() < kRank) {
-    MS_LOG(EXCEPTION) << "For " << primitive->name() << ", the rank of input[0] can't be less than " << kRank
-                      << ", but got a invalid shape: " << ShapeVectorToStr(dout_shape);
+  auto weight_shape =
+    CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropInputInputIndex]->GetShape())[kShape];
+  FixKernelSizeAndChannel(primitive, weight_shape);
+
+  if (!IsDynamic(dout_shape) && !IsDynamic(out_shape)) {
+    constexpr size_t kRank = 4;
+    if (!IsDynamicRank(dout_shape) && dout_shape.size() < kRank) {
+      MS_LOG(EXCEPTION) << "For " << primitive->name() << ", the rank of input[0] can't be less than " << kRank
+                        << ", but got a invalid shape: " << ShapeVectorToStr(dout_shape);
+    }
+    auto format = static_cast<Format>(CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat)));
+    SetPadList(primitive, NormalizeShape(dout_shape, format), NormalizeShape(out_shape, format), format);
   }
-  auto format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat));
-  ShapeVector tmp_shape = {dout_shape[0], dout_shape[2], dout_shape[3], dout_shape[1]};
-  auto dout_shape_norm = format == Format::NCHW ? dout_shape : tmp_shape;
-  SetPadList(primitive, dout_shape_norm, out_shape);
   return ret_shape;
 }
 

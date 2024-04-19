@@ -199,6 +199,18 @@ static const std::map<std::string, std::vector<string>> kAttrMapNeedAdjust = {
      "padding_mode",
      "align_corners",
    }},
+  {"Conv2D",
+   {
+     "out_channel",
+     "kernel_size",
+     "mode",
+     "pad_mode",
+     "pad",
+     "stride",
+     "dilation",
+     "group",
+     "data_format",
+   }},
 };
 
 constexpr size_t kMatMulInputSizeWithoutBias = 3;  // primitive, x1, x2

@@ -28,6 +28,7 @@
 #include "plugin/device/gpu/kernel/gpu_kernel_factory.h"
 #include "plugin/device/gpu/kernel/kernel_constants.h"
 #include "plugin/device/gpu/kernel/nn/convolution/conv_kernel_factory.h"
+#include "plugin/device/gpu/kernel/nn/bias_add_gpu_kernel.h"
 
 namespace mindspore {
 namespace kernel {
@@ -56,10 +57,14 @@ class Conv2dFwdGpuKernelMod : public NativeGpuKernelMod, public MatchKernelHelpe
   void InitResource() override;
   void ResetResource() noexcept;
 
+  void ResizeBiasInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs);
+
   std::string kernel_name_{"Conv2d"};
   std::shared_ptr<AbstractConvolutionGpuKernel> conv_kernel_ptr{nullptr};
   ConvolutionArgs conv_args_;
   void *stream_ptr_{nullptr};
+  bool with_bias_{false};
+  std::shared_ptr<BiasAddGpuKernelMod> bias_add_kernel_ptr;
 };
 }  // namespace kernel
 }  // namespace mindspore

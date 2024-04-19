@@ -21,6 +21,7 @@
 #include "mindapi/src/helper.h"
 #include "mindspore/core/ops/conv_pool_ops.h"
 #include "ops/grad/conv2d_backprop_filter.h"
+#include "ops/grad/conv2d_grad_utils.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
@@ -32,6 +33,7 @@ constexpr size_t kConv2DBackpropFilterDoutIndex = 0;
 constexpr size_t kConv2DBackpropFilterInputIndex = 1;
 constexpr size_t kConv2DBackpropFilterSizeIndex = 2;
 constexpr auto kCon2dPadSize = 4;
+constexpr auto kCon2dInputShapeSize = 4;
 
 ShapeVector CalcPadListForSameMode(const ShapeVector &dout_shape_norm, const ShapeVector &x_size_v,
                                    const ShapeVector &kernel_size, const ShapeVector &stride,
@@ -40,6 +42,7 @@ ShapeVector CalcPadListForSameMode(const ShapeVector &dout_shape_norm, const Sha
   if (IsDynamicRank(dout_shape_norm) || IsDynamicRank(x_size_v)) {
     return pad_list;
   }
+
   const auto stride_h = stride[kIndex2];
   const auto stride_w = stride[kIndex3];
   const auto kernel_h = kernel_size[kIndex0];
@@ -75,22 +78,22 @@ void SetConv2dPadList(const PrimitivePtr &primitive, const std::vector<int64_t> 
   auto dilation =
     CheckAndConvertUtils::CheckIntOrTupleInt("attribute[dilation]", primitive->GetAttr(kDilation), prim_name);
 
-  auto attr_pad_list_prt = primitive->GetAttr(kPadList);
-  MS_EXCEPTION_IF_NULL(attr_pad_list_prt);
+  auto attr_pad_list_ptr = primitive->GetAttr(kPadList);
+  MS_EXCEPTION_IF_NULL(attr_pad_list_ptr);
   int64_t pad_mode_value;
   CheckAndConvertUtils::GetPadModEnumValue(primitive->GetAttr(kPadMode), &pad_mode_value, true);
   PadMode pad_mode{pad_mode_value};
 
   ShapeVector pad_list(kCon2dPadSize, Shape::kShapeDimAny);
-  auto is_valid_pad_attr = [&attr_pad_list_prt]() -> bool {
-    if (attr_pad_list_prt->isa<None>()) {
+  auto is_valid_pad_attr = [&attr_pad_list_ptr]() -> bool {
+    if (attr_pad_list_ptr->isa<None>()) {
       return false;
     }
-    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    auto attr_pad_list = GetValue<ShapeVector>(attr_pad_list_ptr);
     return std::all_of(attr_pad_list.begin(), attr_pad_list.end(), [](int64_t val) { return val >= 0; });
   };
   if (is_valid_pad_attr()) {
-    pad_list = GetValue<ShapeVector>(attr_pad_list_prt);
+    pad_list = GetValue<ShapeVector>(attr_pad_list_ptr);
   } else if (pad_mode == VALID) {
     pad_list.assign(pad_list.size(), 0);
   } else if (pad_mode == SAME) {
@@ -112,16 +115,15 @@ abstract::ShapePtr Conv2DBackpropFilterInferShape(const PrimitivePtr &primitive,
   auto input_shape =
     CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_args[kConv2DBackpropFilterInputIndex]->GetShape())[kShape];
 
-  auto format = CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat));
-  // normalize shape to NCHW format
-  auto normalize_shape = [&format](const ShapeVector &shape) -> ShapeVector {
-    if (format == static_cast<int64_t>(Format::NCHW)) {
-      return shape;
+  auto format = static_cast<Format>(CheckAndConvertUtils::GetAndCheckFormat(primitive->GetAttr(kFormat)));
+  FixKernelSizeAndChannel(primitive, out_shape);
+  if (!IsDynamic(dout_shape) && !IsDynamic(input_shape)) {
+    if (dout_shape.size() != kCon2dInputShapeSize || input_shape.size() != kCon2dInputShapeSize) {
+      MS_LOG(EXCEPTION) << "dout_shape or input_shape is invalid, dout_shape:" << dout_shape
+                        << ", input_shape:" << input_shape << ", out_shape:" << out_shape;
     }
-    // convert NHWC to NCHW format
-    return {shape[0], shape[3], shape[1], shape[2]};
-  };
-  SetConv2dPadList(primitive, normalize_shape(dout_shape), normalize_shape(input_shape));
+    SetConv2dPadList(primitive, NormalizeShape(dout_shape, format), NormalizeShape(input_shape, format));
+  }
 
   return ret_shape;
 }

@@ -37,7 +37,18 @@ def to_kernel_size(op_name, arg_name, kernel_size):
         if len(kernel_size) == 4:
             return (kernel_size[2], kernel_size[3])
         return kernel_size
-    raise ValueError(arg_invalid_info(op_name, arg_name, kernel_size))
+    raise TypeError(arg_invalid_info(op_name, arg_name, kernel_size))
+
+
+def to_2d_kernel_size(op_name, arg_name, kernel_size):
+    """
+    convert kernel_size: int/tuple[int*2] -> tuple[int*2].
+    """
+    if isinstance(kernel_size, int):
+        return (kernel_size, kernel_size)
+    if isinstance(kernel_size, (tuple, list)):
+        return kernel_size
+    raise TypeError(arg_invalid_info(op_name, arg_name, kernel_size))
 
 
 def to_strides(op_name, arg_name, stride):
@@ -50,7 +61,7 @@ def to_strides(op_name, arg_name, stride):
         if len(stride) == 4:
             return (stride[2], stride[3])
         return stride
-    raise ValueError(arg_invalid_info(op_name, arg_name, stride))
+    raise TypeError(arg_invalid_info(op_name, arg_name, stride))
 
 
 def to_rates(op_name, arg_name, rates):
@@ -63,7 +74,7 @@ def to_rates(op_name, arg_name, rates):
         if len(rates) == 4:
             return (rates[2], rates[3])
         return rates
-    raise ValueError(arg_invalid_info(op_name, arg_name, rates))
+    raise TypeError(arg_invalid_info(op_name, arg_name, rates))
 
 
 def to_dilations(op_name, arg_name, dilation):
@@ -76,7 +87,7 @@ def to_dilations(op_name, arg_name, dilation):
         if len(dilation) == 4:
             return (dilation[2], dilation[3])
         return dilation
-    raise ValueError(arg_invalid_info(op_name, arg_name, dilation))
+    raise TypeError(arg_invalid_info(op_name, arg_name, dilation))
 
 
 def to_output_padding(op_name, arg_name, output_padding):
@@ -111,7 +122,7 @@ def to_paddings(op_name, arg_name, pad):
         return (pad,) * 4
     if isinstance(pad, (tuple, list)):
         return pad
-    raise ValueError(arg_invalid_info(op_name, arg_name, pad))
+    raise TypeError(arg_invalid_info(op_name, arg_name, pad))
 
 
 def to_3d_kernel_size(op_name, arg_name, kernel_size):
@@ -124,7 +135,7 @@ def to_3d_kernel_size(op_name, arg_name, kernel_size):
         if len(kernel_size) == 5:
             return (kernel_size[2], kernel_size[3], kernel_size[4])
         return kernel_size
-    raise ValueError(arg_invalid_info(op_name, arg_name, kernel_size))
+    raise TypeError(arg_invalid_info(op_name, arg_name, kernel_size))
 
 
 def to_3d_strides(op_name, arg_name, stride):
@@ -137,7 +148,7 @@ def to_3d_strides(op_name, arg_name, stride):
         if len(stride) == 5:
             return (stride[2], stride[3], stride[4])
         return stride
-    raise ValueError(arg_invalid_info(op_name, arg_name, stride))
+    raise TypeError(arg_invalid_info(op_name, arg_name, stride))
 
 
 def to_3d_dilations(op_name, arg_name, dilation):
@@ -150,7 +161,7 @@ def to_3d_dilations(op_name, arg_name, dilation):
         if len(dilation) == 5:
             return (dilation[2], dilation[3], dilation[4])
         return dilation
-    raise ValueError(arg_invalid_info(op_name, arg_name, dilation))
+    raise TypeError(arg_invalid_info(op_name, arg_name, dilation))
 
 
 def to_3d_paddings(op_name, arg_name, pad):
@@ -161,7 +172,7 @@ def to_3d_paddings(op_name, arg_name, pad):
         return (pad,) * 6
     if isinstance(pad, (tuple, list)):
         return pad
-    raise ValueError(arg_invalid_info(op_name, arg_name, pad))
+    raise TypeError(arg_invalid_info(op_name, arg_name, pad))
 
 dtype_to_type_id = DtypeToEnum()
 

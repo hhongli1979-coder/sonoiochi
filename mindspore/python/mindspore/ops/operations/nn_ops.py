@@ -20,7 +20,7 @@ from __future__ import division
 import math
 from functools import partial
 from mindspore import log as logger
-from mindspore._checkparam import _check_3d_int_or_tuple
+from mindspore._checkparam import _check_3d_int_or_tuple, check_positive_int_or_tuple
 from mindspore import context
 from mindspore.ops import signature as sig
 from mindspore import _checkparam as validator
@@ -36,42 +36,7 @@ from ..auto_generate import (CeLU, Flatten, LogSoftmax, ReLU, ReLU6, Dense,
                              GridSampler3D, GridSampler2D, LayerNorm, LayerNormExt, HShrink, AdamWeightDecay, Dropout,
                              ApplyRotaryPosEmb, PagedAttention, PagedAttentionMask, ReshapeAndCache,
                              FlashAttentionScore, Embedding)
-from .manually_defined import BatchNorm
-
-
-def _check_positive_int_or_tuple(arg_name, arg_value, prim_name, allow_four=False,
-                                 ret_four=False, strict_positive=True):
-    """
-    Checks whether an argument is a positive int or tuple with 2 or 4(when allow_four is True) positive int elements.
-    """
-
-    def _raise_message():
-        raise ValueError(f"For '{prim_name}' attr '{arg_name}' must be an positive int number or a tuple of two "
-                         f"{'or four ' if allow_four else ''}positive int numbers, but got {arg_value}")
-
-    def _get_return_value():
-        if isinstance(arg_value, int):
-            ret = (1, 1, arg_value, arg_value) if ret_four else (arg_value, arg_value)
-        elif len(arg_value) == 2:
-            ret = (1, 1, arg_value[0], arg_value[1]) if ret_four else arg_value
-        elif len(arg_value) == 4:
-            if not allow_four:
-                _raise_message()
-            ret = arg_value if ret_four else (arg_value[2], arg_value[3])
-        else:
-            _raise_message()
-        return ret
-
-    validator.check_value_type(arg_name, arg_value, (int, tuple), prim_name)
-    ret_value = _get_return_value()
-    for item in ret_value:
-        if isinstance(item, int) and not isinstance(item, bool):
-            if item > 0:
-                continue
-            if not strict_positive and item == 0:
-                continue
-        _raise_message()
-    return ret_value
+from .manually_defined import BatchNorm, Conv2D
 
 
 def _check_shape(arg_name, arg_value, prim_name):
@@ -809,223 +774,6 @@ class InstanceNormV2(Primitive):
         validator.check_bool(is_training, "is_training", self.name)
 
 
-class Conv2D(Primitive):
-    r"""
-    2D convolution layer.
-
-    Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
-    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is feature height, :math:`W` is feature width.
-
-    The output is calculated based on formula:
-
-    .. math::
-
-        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
-        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
-
-    where :math:`bias` is the output channel bias, :math:`ccor` is
-    the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
-    , :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
-
-    Here are the indices' meanings:
-
-    - :math:`i` corresponds to the batch number, the range is :math:`[0, N-1]`,
-      where :math:`N` is the batch size of the input.
-
-    - :math:`j` corresponds to the output channel, the range is :math:`[0, C_{out}-1]`,
-      where :math:`C_{out}` is the number of
-      output channels, which is also equal to the number of kernels.
-
-    - :math:`k` corresponds to the input channel, the range is :math:`[0, C_{in}-1]`,
-      where :math:`C_{in}` is the number of
-      input channels, which is also equal to the number of channels in the convolutional kernels.
-
-    Therefore, in the above formula, :math:`{bias}(C_{\text{out}_j})` represents the bias of the :math:`j`-th
-    output channel, :math:`{weight}(C_{\text{out}_j}, k)` represents the slice of the :math:`j`-th convolutional
-    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
-    channel in the :math:`i`-th batch of the input feature map.
-
-    The shape of the convolutional kernel is given by :math:`(\text{kernel_size[0]},\text{kernel_size[1]})`,
-    where :math:`\text{kernel_size[0]}`
-    and :math:`\text{kernel_size[1]}` are the height and width of the kernel, respectively.
-    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
-    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
-    where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
-
-    For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
-    <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
-
-    Note:
-        On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
-        That is, when `group>1`, condition `in\_channels` = `out\_channels` = `group` must be satisfied.
-
-    Args:
-        out_channel (int): Specifies output channel :math:`C_{out}`.
-        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
-            It can be a single int or a tuple of 2 integers. A single int means the value is for both the height
-            and the width. A tuple of 2 ints means the first value is for the height and the other is for the width.
-        mode (int, optional): Modes for different convolutions. The value is currently not used. Default: ``1`` .
-        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
-            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
-
-            - ``"same"``: Pad the input around its edges so that the shape of input and output
-              are the same when `stride` is set to ``1``.
-              The amount of padding to is calculated by the operator internally, If the amount is even, it is
-              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
-              If this mode is set, `pad` must be 0.
-            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
-              possible height and width. Extra pixels that could not complete a full stride will
-              be discarded. If this mode is set, `pad` must be 0.
-            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
-              in the height and width directions is determined by the `pad` parameter.
-              If this mode is set, `pad` must be greater than or equal to 0.
-
-        pad (Union(int, tuple[int]), optional): Specifies the amount of padding to apply on input
-            when `pad_mode` is set to ``"pad"``. It can be a single int or a tuple of 4 ints.
-            If `pad` is one integer, the paddings of top, bottom, left and right are the same, equal to `pad`.
-            If `pad` is a tuple with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
-            pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
-        stride (Union(int, tuple[int]), optional): Specifies the stride of the convolution kernel's movement.
-            It can be a single int or a tuple of two or four ints. A single int means the stride is the same in
-            both the height and width directions. A tuple of two ints indicates the strides in the height and
-            width directions, respectively. For a tuple of four ints, the two ints correspond to (N, C) dimension
-            are treated as 1, and the two correspond to (H, W) dimensions is the step size in the height
-            and width directions respectively. Default: ``1`` .
-        dilation (Union(int, tuple[int]), optional): Specifies the dilation rate to use for dilated convolution.
-            It can be a single int or a tuple of 2 or 4 integers. A single int means the dilation size is the same
-            in both the height and width directions. A tuple of two ints represents the dilation size in
-            the height and width directions, respectively. For a tuple of four ints, the two ints correspond
-            to (N, C) dimension are treated as 1, and the two correspond to (H, W) dimensions is the
-            dilation size in the height and width directions respectively.
-            Assuming :math:`dilation=(d0, d1)`, the convolutional kernel samples the input with a
-            spacing of :math:`d0-1` elements in the height direction and :math:`d1-1` elements in the width direction.
-            The values in the height and width dimensions are in the ranges [1, H] and [1, W], respectively.
-            Default: ``1`` .
-        group (int, optional): Specifies the number of groups dividing `x`'s input channel when applying
-            group convolution. Default: ``1`` .
-        data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
-            Default: ``"NCHW"``. (NHWC is only supported in GPU now.)
-
-    Inputs:
-        - **x** (Tensor) - Input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or
-          :math:`(N, H_{in}, W_{in}, C_{in}, )` depending on `data_format` .
-        - **weight** (Tensor) - The convolutional kernel value, it should has shape
-          :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` .
-
-    Outputs:
-        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`
-        or :math:`(N, H_{out}, W_{out}, C_{out}, )`.
-        To see how different pad modes affect the output shape, please refer to
-        :class:`mindspore.nn.Conv2d` for more details.
-
-    Raises:
-        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
-        TypeError: If `out_channel` or `group` is not an int.
-        ValueError: If `kernel_size`, `stride` or `dilation` is less than 1.
-        ValueError: If `pad_mode` is not one of ``'same'``, ``'valid'`` or ``'pad'``.
-        ValueError: If `pad` is a tuple whose length is not equal to 4.
-        ValueError: If `pad_mode` it not equal to ``'pad'`` and `pad` is not equal to ``(0, 0, 0, 0)``.
-        ValueError: If `data_format` is neither ``'NHWC'`` nor ``'NCHW'`` .
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> # case 1: All parameters use default values.
-        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3)
-        >>> output = conv2d(x, weight)
-        >>> print(output.shape)
-        (10, 32, 30, 30)
-        >>> # case 2: pad_mode="pad", other parameters being default.
-        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, pad_mode="pad", pad=(4, 10, 4, 10))
-        >>> output = conv2d(x, weight)
-        >>> print(output.shape)
-        (10, 32, 44, 44)
-        >>> # case 3: stride=(2, 4), other parameters being default.
-        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, stride=(2, 4))
-        >>> output = conv2d(x, weight)
-        >>> print(output.shape)
-        (10, 32, 15, 8)
-        >>> # case 4: dilation=2, other parameters being default.
-        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, dilation=2)
-        >>> output = conv2d(x, weight)
-        >>> print(output.shape)
-        (10, 32, 28, 28)
-        >>> # case 5: group=2, other parameters being default.
-        >>> x = Tensor(np.ones([10, 64, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, group=2)
-        >>> output = conv2d(x, weight)
-        >>> print(output.shape)
-        (10, 32, 30, 30)
-        >>> # case 6: All parameters are specified.
-        >>> x = Tensor(np.ones([10, 64, 32, 32]), mindspore.float32)
-        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
-        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, pad_mode="pad",
-        ...                     pad=(4, 10, 4, 10), stride=(2, 4), dilation=2,  group=2)
-        >>> output = conv2d(x, weight)
-        >>> print(output.shape)
-        (10, 32, 21, 11)
-    """
-
-    @prim_attr_register
-    def __init__(self,
-                 out_channel,
-                 kernel_size,
-                 mode=1,
-                 pad_mode="valid",
-                 pad=0,
-                 stride=1,
-                 dilation=1,
-                 group=1,
-                 data_format="NCHW"):
-        """Initialize Conv2D"""
-        self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
-        self.add_prim_attr('stride', self.stride)
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
-        self.add_prim_attr('dilation', self.dilation)
-        validator.check_value_type('pad', pad, (int, tuple), self.name)
-        validator.check_value_type('pad_mode', pad_mode, [str], self.name)
-        if isinstance(pad, int):
-            pad = (pad,) * 4
-        else:
-            validator.check_equal_int(len(pad), 4, 'pad size', self.name)
-        self.pad_mode = validator.check_string(pad_mode, ['valid', 'same', 'pad'], 'pad_mode', self.name)
-
-        if pad_mode != 'pad' and pad != (0, 0, 0, 0):
-            raise ValueError(f"For '{self.name}', the 'pad' must be zero when 'pad_mode' is not 'pad', "
-                             f"but got 'pad': {self.pad} and 'pad_mode': {self.pad_mode}.")
-        self.add_prim_attr("pad", pad)
-        self.padding = pad
-        if self.pad_mode == 'pad':
-            for item in pad:
-                validator.check_non_negative_int(item, 'pad item', self.name)
-
-        self.mode = validator.check_equal_int(mode, 1, 'mode', self.name)
-        self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
-        if context.get_context("device_target") != "GPU" and self.format == "NHWC":
-            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
-                             f"but got the 'data_format' is {self.format} "
-                             f"and platform is {context.get_context('device_target')}.")
-        self.add_prim_attr('data_format', self.format)
-        self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
-        self.group = validator.check_positive_int(group, 'group', self.name)
-        self.add_prim_attr('groups', self.group)
-
-
 class DataFormatVecPermute(Primitive):
     r"""
     Converts the input tensor from the `src_format` to the `dst_format` by permuting its dimensions.
@@ -1098,14 +846,14 @@ class DepthwiseConv2dNative(PrimitiveWithInfer):
         logger.warning("WARN_DEPRECATED: The usage of DepthwiseConv2dNative is deprecated."
                        " Please use nn.Conv2D.")
         self.init_prim_io_names(inputs=['x', 'w'], outputs=['output'])
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name)
+        self.kernel_size = check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.stride = check_positive_int_or_tuple('stride', stride, self.name)
         if self.stride[0] != self.stride[1]:
             raise ValueError("The height and width of 'stride' must be equal,"
                              f"but got height:{self.stride[0]},  width:{self.stride[1]}")
         self.add_prim_attr('stride', (1, 1, self.stride[0], self.stride[1]))
 
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name)
+        self.dilation = check_positive_int_or_tuple('dilation', dilation, self.name)
         if self.dilation[0] != self.dilation[1]:
             raise ValueError("The height and width of 'dilation' must be equal,"
                              f"but got height:{self.dilation[0]},  width:{self.dilation[1]}")
@@ -1215,13 +963,13 @@ class _Pool(PrimitiveWithInfer):
         if not self.is_maxpoolwithargmax:
             self.add_prim_attr('data_format', self.format)
 
-        self.kernel_size = _check_positive_int_or_tuple(
+        self.kernel_size = check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
         if self.is_maxpoolwithargmax:
             self.kernel_size = (1, self.kernel_size[-2], self.kernel_size[-1], 1)
         self.add_prim_attr("kernel_size", self.kernel_size)
 
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
+        self.strides = check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
         if self.is_maxpoolwithargmax:
             self.strides = (1, self.strides[-2], self.strides[-1], 1)
         self.add_prim_attr("strides", self.strides)
@@ -1431,9 +1179,9 @@ class MaxPoolV1(Primitive):
             data_format, ['NCHW', 'NHWC'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
 
-        self.kernel_size = _check_positive_int_or_tuple(
+        self.kernel_size = check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
-        self.strides = _check_positive_int_or_tuple(
+        self.strides = check_positive_int_or_tuple(
             "strides", strides, self.name, allow_four=False, ret_four=True)
 
         kernel_size_adapted = self.kernel_size if self.format == 'NCHW' else (
@@ -1652,11 +1400,11 @@ class MaxUnpool2D(Primitive):
     def __init__(self, ksize, strides=0, pads=0, output_shape=(), data_format="NCHW"):
         """Initialize MaxUnpool2D."""
         self.init_prim_io_names(inputs=['x', 'argmax'], outputs=['y'])
-        self.ksize = _check_positive_int_or_tuple('ksize', ksize, self.name, ret_four=True)
+        self.ksize = check_positive_int_or_tuple('ksize', ksize, self.name, ret_four=True)
         if strides in (0, (0, 0)):
             strides = ksize
-        self.strides = _check_positive_int_or_tuple('strides', strides, self.name, ret_four=True)
-        self.pads = _check_positive_int_or_tuple('pads', pads, self.name, ret_four=True, strict_positive=False)
+        self.strides = check_positive_int_or_tuple('strides', strides, self.name, ret_four=True)
+        self.pads = check_positive_int_or_tuple('pads', pads, self.name, ret_four=True, strict_positive=False)
         self.data_format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'data_format', self.name)
 
         if data_format == "NHWC":
@@ -1857,9 +1605,9 @@ class AvgPoolV1(Primitive):
         self.format = validator.check_string(
             data_format, ['NCHW', 'NHWC'], 'format', self.name)
         self.add_prim_attr('data_format', self.format)
-        self.kernel_size = _check_positive_int_or_tuple(
+        self.kernel_size = check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
-        self.strides = _check_positive_int_or_tuple(
+        self.strides = check_positive_int_or_tuple(
             "strides", strides, self.name, allow_four=False, ret_four=True)
 
         # adapt data_format
@@ -1900,7 +1648,7 @@ class Conv2DBackpropInput(Primitive):
         """Initialize Conv2DBackpropInput"""
         self.init_prim_io_names(inputs=['out_backprop', 'filter', 'input_sizes'], outputs=['output'])
         self.out_channel = validator.check_positive_int(out_channel, 'out_channel', self.name)
-        self.kernel_size = _check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
+        self.kernel_size = check_positive_int_or_tuple('kernel_size', kernel_size, self.name)
         self.add_prim_attr('kernel_size', self.kernel_size)
         self.format = validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
         if context.get_context("device_target") != "GPU" and self.format == "NHWC":
@@ -1908,10 +1656,10 @@ class Conv2DBackpropInput(Primitive):
                              f"but got the 'data_format' is {self.format} and "
                              f"the platform is {context.get_context('device_target')}.")
         self.add_prim_attr('data_format', self.format)
-        self.stride = _check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
+        self.stride = check_positive_int_or_tuple('stride', stride, self.name, allow_four=True, ret_four=True)
         self.stride = _update_attr_by_format(self.stride, self.format)
         self.add_prim_attr('stride', self.stride)
-        self.dilation = _check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
+        self.dilation = check_positive_int_or_tuple('dilation', dilation, self.name, allow_four=True, ret_four=True)
         self.dilation = _update_attr_by_format(self.dilation, self.format)
         self.add_prim_attr('dilation', self.dilation)
         validator.check_value_type('pad', pad, (int, tuple), self.name)
@@ -9629,11 +9377,11 @@ class FractionalMaxPoolWithFixedKsize(Primitive):
     def __init__(self, ksize, output_shape, data_format="NCHW"):
         """Initialize FractionalMaxPoolWithFixedKsize."""
         validator.check_value_type('ksize', ksize, [int, tuple], self.name)
-        self.ksize = _check_positive_int_or_tuple(
+        self.ksize = check_positive_int_or_tuple(
             "ksize", ksize, self.name, allow_four=False, ret_four=False)
         self.add_prim_attr("ksize", self.ksize)
         validator.check_value_type('output_shape', output_shape, [int, tuple], self.name)
-        self.output_shape = _check_positive_int_or_tuple(
+        self.output_shape = check_positive_int_or_tuple(
             "output_shape", output_shape, self.name, allow_four=False, ret_four=False)
         self.add_prim_attr("output_shape", self.output_shape)
         self.data_format = validator.check_string(data_format, ['NCHW'], 'data_format', self.name)
@@ -9785,12 +9533,12 @@ class MaxPoolWithArgmaxV2(Primitive):
         else:
             raise ValueError(
                 f"For '{self.name}', the 'argmax_type' must be mstype.int32 or mstype.int64, but got {argmax_type}.")
-        self.kernel_size = _check_positive_int_or_tuple("kernel_size", kernel_size, self.name, ret_four=True)
+        self.kernel_size = check_positive_int_or_tuple("kernel_size", kernel_size, self.name, ret_four=True)
         if strides is None:
             strides = kernel_size
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, ret_four=True)
-        self.pads = _check_positive_int_or_tuple("pads", pads, self.name, ret_four=True, strict_positive=False)
-        self.dilation = _check_positive_int_or_tuple("dilation", dilation, self.name, ret_four=True)
+        self.strides = check_positive_int_or_tuple("strides", strides, self.name, ret_four=True)
+        self.pads = check_positive_int_or_tuple("pads", pads, self.name, ret_four=True, strict_positive=False)
+        self.dilation = check_positive_int_or_tuple("dilation", dilation, self.name, ret_four=True)
         self.add_prim_attr("kernel_size", self.kernel_size)
         self.add_prim_attr("strides", self.strides)
         self.add_prim_attr("pads", self.pads)

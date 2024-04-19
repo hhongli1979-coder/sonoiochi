@@ -27,7 +27,7 @@ from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore.common._stub_tensor import _convert_stub
 from mindspore._c_expression import typing
 from mindspore._c_expression import Tensor as Tensor_
-from mindspore._c_expression import pyboost_cast, pyboost_tile, pyboost_zeros, pyboost_ones
+from mindspore._c_expression import pyboost_cast, pyboost_tile, pyboost_zeros, pyboost_ones, pyboost_conv_2d
 from mindspore.common import dtype as mstype
 from mindspore.common._utils import is_shape_unknown
 from mindspore import _checkparam as validator
@@ -36,6 +36,7 @@ from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum
 from mindspore.common.initializer import Zero
 from mindspore.common.parameter import Parameter
 from mindspore.ops.auto_generate.gen_ops_prim import FlashAttentionScore
+from mindspore import context
 
 
 dtype_to_type_id = DtypeToEnum()
@@ -755,6 +756,221 @@ def batch_norm_(input_x,
     batch_norm_op = _get_cache_prim(BatchNorm)(is_training, epsilon, momentum,
                                                data_format)
     return batch_norm_op(input_x, scale, bias, mean, variance)
+
+
+class Conv2D(Primitive):
+    r"""
+    2D convolution layer.
+
+    Applies a 2D convolution over an input tensor which is typically of shape :math:`(N, C_{in}, H_{in}, W_{in})`,
+    where :math:`N` is batch size, :math:`C` is channel number, :math:`H` is feature height, :math:`W` is feature width.
+
+    The output is calculated based on formula:
+
+    .. math::
+
+        \text{out}(N_i, C_{\text{out}_j}) = \text{bias}(C_{\text{out}_j}) +
+        \sum_{k = 0}^{C_{in} - 1} \text{ccor}({\text{weight}(C_{\text{out}_j}, k), \text{X}(N_i, k)})
+
+    where :math:`bias` is the output channel bias, :math:`ccor` is
+    the `cross-correlation <https://en.wikipedia.org/wiki/Cross-correlation>`_,
+    , :math:`weight` is the convolution kernel value and :math:`X` represents the input feature map.
+
+    Here are the indices' meanings:
+    - :math:`i` corresponds to the batch number, ranging from 0 to N-1, where N is the batch size of the input.
+
+    - :math:`j` corresponds to the output channel, ranging from 0 to C_{out}-1, where C_{out} is the number of
+      output channels, which is also equal to the number of kernels.
+
+    - :math:`k` corresponds to the input channel, ranging from 0 to C_{in}-1, where C_{in} is the number of
+      input channels, which is also equal to the number of channels in the convolutional kernels.
+
+    Therefore, in the above formula, :math:`{bias}(C_{out_j})` represents the bias of the :math:`j`-th
+    output channel, :math:`{weight}(C_{out_j}, k)` represents the slice of the :math:`j`-th convolutional
+    kernel in the :math:`k`-th channel, and :math:`{X}(N_i, k)` represents the slice of the :math:`k`-th input
+    channel in the :math:`i`-th batch of the input feature map.
+
+    The shape of the convolutional kernel is given by :math:`(kernel\_size[0], kernel\_size[1])`,
+    where :math:`kernel\_size[0]` and :math:`kernel\_size[1]` are the height and width of the kernel, respectively.
+    If we consider the input and output channels as well as the `group` parameter, the complete kernel shape
+    will be :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})`,
+    where `group` is the number of groups dividing `x`'s input channel when applying group convolution.
+
+    For more details about convolution layer, please refer to `Gradient Based Learning Applied to Document Recognition
+    <http://vision.stanford.edu/cs598_spring07/papers/Lecun98.pdf>`_.
+
+    Note:
+        On Ascend platform, only group convolution in depthwise convolution scenarios is supported.
+        That is, when `group>1`, condition `in\_channels` = `out\_channels` = `group` must be satisfied.
+
+    Args:
+        out_channel (int): Specifies output channel :math:`C_{out}`.
+        kernel_size (Union[int, tuple[int]]): Specifies the height and width of the 2D convolution kernel.
+            It can be a single int or a tuple of 2 integers. A single int means the value is for both the height
+            and the width. A tuple of 2 ints means the first value is for the height and the other is for the width.
+        mode (int, optional): Modes for different convolutions. The value is currently not used. Default: ``1`` .
+        pad_mode (str, optional): Specifies the padding mode with a padding value of 0. It can be set to:
+            ``"same"`` , ``"valid"`` or ``"pad"`` . Default: ``"valid"`` .
+
+            - ``"same"``: Pad the input around its edges so that the shape of input and output
+              are the same when `stride` is set to ``1``.
+              The amount of padding to is calculated by the operator internally, If the amount is even, it is
+              uniformly distributed around the input, if it is odd, the excess amount goes to the right/bottom side.
+              If this mode is set, `pad` must be 0.
+            - ``"valid"``: No padding is applied to the input, and the output returns the maximum
+              possible height and width. Extra pixels that could not complete a full stride will
+              be discarded. If this mode is set, `pad` must be 0.
+            - ``"pad"``: Pad the input with a specified amount. In this mode, the amount of padding
+              in the height and width directions is determined by the `pad` parameter.
+              If this mode is set, `pad` must be greater than or equal to 0.
+
+        pad (Union(int, tuple[int]), optional): Specifies the amount of padding to apply on input
+            when `pad_mode` is set to ``"pad"``. It can be a single int or a tuple of 4 ints.
+            If `pad` is one integer, the paddings of top, bottom, left and right are the same, equal to `pad`.
+            If `pad` is a tuple with four integers, the paddings of top, bottom, left and right will be equal to pad[0],
+            pad[1], pad[2], and pad[3] accordingly. Default: ``0`` .
+        stride (Union(int, tuple[int]), optional): Specifies the stride of the convolution kernel's movement.
+            It can be a single int or a tuple of two or four ints. A single int means the stride is the same in
+            both the height and width directions. A tuple of two ints indicates the strides in the height and
+            width directions, respectively. For a tuple of four ints, the two ints correspond to (N, C) dimension
+            are treated as 1, and the two correspond to (H, W) dimensions is the step size in the height
+            and width directions respectively. Default: ``1`` .
+        dilation (Union(int, tuple[int]), optional): Specifies the dilation rate to use for dilated convolution.
+            It can be a single int or a tuple of 2 or 4 integers. A single int means the dilation size is the same
+            in both the height and width directions. A tuple of two ints represents the dilation size in
+            the height and width directions, respectively. For a tuple of four ints, the two ints correspond
+            to (N, C) dimension are treated as 1, and the two correspond to (H, W) dimensions is the
+            dilation size in the height and width directions respectively.
+            Assuming :math:`dilation=(d0, d1)`, the convolutional kernel samples the input with a
+            spacing of :math:`d0-1` elements in the height direction and :math:`d1-1` elements in the width direction.
+            The values in the height and width dimensions are in the ranges [1, H] and [1, W], respectively.
+            Default: ``1`` .
+        group (int, optional): Specifies the number of groups dividing `x`'s input channel when applying
+            group convolution. Default: ``1`` .
+        data_format (str, optional): The optional value for data format, is ``'NHWC'`` or ``'NCHW'`` .
+            Default: ``"NCHW"``. (NHWC is only supported in GPU now.)
+
+    Inputs:
+        - **x** (Tensor) - Input tensor of shape :math:`(N, C_{in}, H_{in}, W_{in})` or
+          :math:`(N, H_{in}, W_{in}, C_{in}, )` depending on `data_format` .
+        - **weight** (Tensor) - The convolutional kernel value, it should has shape
+          :math:`(C_{out}, C_{in} / \text{group}, \text{kernel_size[0]}, \text{kernel_size[1]})` .
+        - **bias** (Tensor, optional): Bias Tensor with shape :math:`(C_{out})`.
+          When bias is ``None`` , zeros will be used. Default: ``None`` .
+
+    Outputs:
+        Tensor, the value that applied 2D convolution. The shape is :math:`(N, C_{out}, H_{out}, W_{out})`
+        or :math:`(N, H_{out}, W_{out}, C_{out}, )`.
+        To see how different pad modes affect the output shape, please refer to
+        :class:`mindspore.nn.Conv2d` for more details.
+
+    Raises:
+        TypeError: If `kernel_size`, `stride`, `pad` or `dilation` is neither an int nor a tuple.
+        TypeError: If `out_channel` or `group` is not an int.
+        ValueError: If  the shape of `bias` is not :math:`(C_{out})` .
+        ValueError: If `kernel_size`, `stride` or `dilation` is less than 1.
+        ValueError: If `pad_mode` is not one of ``'same'``, ``'valid'`` or ``'pad'``.
+        ValueError: If `pad` is a tuple whose length is not equal to 4.
+        ValueError: If `pad_mode` it not equal to ``'pad'`` and `pad` is not equal to ``(0, 0, 0, 0)``.
+        ValueError: If `data_format` is neither ``'NHWC'`` nor ``'NCHW'`` .
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> # case 1: All parameters use default values.
+        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3)
+        >>> output = conv2d(x, weight)
+        >>> print(output.shape)
+        (10, 32, 30, 30)
+        >>> # case 2: pad_mode="pad", other parameters being default.
+        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, pad_mode="pad", pad=(4, 10, 4, 10))
+        >>> output = conv2d(x, weight)
+        >>> print(output.shape)
+        (10, 32, 44, 44)
+        >>> # case 3: stride=(2, 4), other parameters being default.
+        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, stride=(2, 4))
+        >>> output = conv2d(x, weight)
+        >>> print(output.shape)
+        (10, 32, 15, 8)
+        >>> # case 4: dilation=2, other parameters being default.
+        >>> x = Tensor(np.ones([10, 32, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, dilation=2)
+        >>> output = conv2d(x, weight)
+        >>> print(output.shape)
+        (10, 32, 28, 28)
+        >>> # case 5: group=2, other parameters being default.
+        >>> x = Tensor(np.ones([10, 64, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, group=2)
+        >>> output = conv2d(x, weight)
+        >>> print(output.shape)
+        (10, 32, 30, 30)
+        >>> # case 6: All parameters are specified.
+        >>> x = Tensor(np.ones([10, 64, 32, 32]), mindspore.float32)
+        >>> weight = Tensor(np.ones([32, 32, 3, 3]), mindspore.float32)
+        >>> conv2d = ops.Conv2D(out_channel=32, kernel_size=3, pad_mode="pad",
+        ...                     pad=(4, 10, 4, 10), stride=(2, 4), dilation=2,  group=2)
+        >>> output = conv2d(x, weight)
+        >>> print(output.shape)
+        (10, 32, 21, 11)
+    """
+
+    @prim_arg_register
+    def __init__(self, out_channel, kernel_size=1, mode=1, pad_mode='VALID', pad=0, stride=1, dilation=1,
+                 group=1, data_format='NCHW'):
+        validator.check_positive_int(out_channel, 'out_channel', self.name)
+        self._set_prim_arg("out_channel", out_channel)
+
+        self._set_prim_arg_with_handler("kernel_size", kernel_size, handler.to_kernel_size)
+        validator.check_positive_int_sequence(self.kernel_size, "kernel_size", self.name)
+
+        validator.check_equal_int(mode, 1, 'mode', self.name)
+        self._set_prim_arg("mode", mode)
+        self._set_prim_arg_with_handler("pad_mode", pad_mode, handler.str_to_enum)
+
+        validator.check_value_type('pad', pad, (int, tuple), self.name)
+        if isinstance(pad, int):
+            pad = (pad,) * 4
+        else:
+            validator.check_equal_int(len(pad), 4, 'pad size', self.name)
+        self._set_prim_arg("pad", pad)
+
+        if pad_mode != 'pad' and self.pad != (0, 0, 0, 0):
+            raise ValueError(f"For '{self.name}', the 'pad' must be zero when 'pad_mode' is not 'pad', "
+                             f"but got 'pad': {self.pad} and 'pad_mode': {pad_mode}.")
+        validator.check_non_negative_int_sequence(self.pad, "pad", self.name)
+
+        self._set_prim_arg_with_handler("stride", stride, handler.to_strides)
+        validator.check_positive_int_sequence(self.stride, "stride", self.name)
+
+        self._set_prim_arg_with_handler("dilation", dilation, handler.to_dilations)
+        validator.check_positive_int_sequence(self.dilation, "dilation", self.name)
+
+        validator.check_positive_int(group, 'group', self.name)
+        self._set_prim_arg("group", group)
+
+        validator.check_string(data_format, ['NCHW', 'NHWC'], 'format', self.name)
+        if context.get_context("device_target") != "GPU" and data_format == "NHWC":
+            raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
+                             f"but got the 'data_format' is {data_format} "
+                             f"and platform is {context.get_context('device_target')}.")
+        self._set_prim_arg_with_handler("data_format", data_format, handler.str_to_enum)
+
+    def __call__(self, x, weight, bias=None):
+        return _convert_stub(pyboost_conv_2d(self, [x, weight, bias, self.out_channel, self.kernel_size, self.mode,
+                                                    self.pad_mode, self.pad, self.stride, self.dilation, self.group,
+                                                    self.data_format]))
 
 
 class Rank(Primitive):

@@ -5257,20 +5257,9 @@ def conv2d(input, weight, bias=None, stride=1, pad_mode="valid", padding=0, dila
     weight_shape = weight.shape
     out_channel = weight_shape[0]
     kernel_size = weight_shape[2:4]
-    input_shape = input.shape
-    in_channel = input_shape[1]
-    if not (in_channel % groups == 0 and out_channel % groups == 0):
-        raise ValueError(f"The argument 'groups' should be divisible by 'in_channel' " \
-                         f"and 'out_channel', but got group:{groups}, in_channel:{in_channel}, " \
-                         f"out_channel:{out_channel}.")
     conv = _get_cache_prim(P.Conv2D)(out_channel, kernel_size, 1, pad_mode, padding, stride, dilation, groups, "NCHW")
-    if bias is None:
-        return conv(input, weight)
-    if not isinstance(bias, Tensor):
-        raise TypeError(f"For 'conv2d', the 'bias' must be a Tensor, but got {type(bias)}.")
-    conv_result = conv(input, weight)
-    output = bias_add(conv_result, bias)
-    return output
+    conv_result = conv(input, weight, bias)
+    return conv_result
 
 
 def conv_transpose2d(input, weight, bias=None, stride=1, padding=0, output_padding=0, groups=1, dilation=1):

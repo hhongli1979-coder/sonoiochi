@@ -44,6 +44,7 @@ constexpr size_t k2DHeightIndexNCHW = 2;
 constexpr size_t k2DHeightIndexNHWC = 1;
 constexpr size_t kAlgoCacheSize = 100;
 constexpr int64_t kHashMagicNum = 0x9e3779b9;
+constexpr size_t kNcLen = 2;
 
 struct VectorLongHash {
   std::size_t operator()(const std::vector<int64_t> &v) const {

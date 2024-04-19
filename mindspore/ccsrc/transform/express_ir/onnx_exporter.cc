@@ -932,14 +932,7 @@ OPERATOR_ONNX_CONVERT_DEFINE(Div, Div, OpNameInfo())
 
 OPERATOR_ONNX_CONVERT_DEFINE(Flatten, Flatten, OpNameInfo())
 
-OPERATOR_ONNX_CONVERT_DEFINE(
-  Conv2D, Conv,
-  OpNameInfo()
-    .Attr("dilation", "dilations", onnx::AttributeProto_AttributeType_INTS, SetAttrTupleValueToProto<2>)
-    .Attr("group", "group", onnx::AttributeProto_AttributeType_INT, SetAttrValueToProto<Int64Imm>)
-    .Attr("kernel_size", "kernel_shape", onnx::AttributeProto_AttributeType_INTS, SetAttrTupleValueToProto<0>)
-    .Attr("pad_mode", "auto_pad", onnx::AttributeProto_AttributeType_STRING, SetConvPadding)
-    .Attr("stride", "strides", onnx::AttributeProto_AttributeType_INTS, SetAttrTupleValueToProto<2>))
+OPERATOR_ONNX_CONVERT_DEFINE(Conv2D, Conv, OpNameInfo())
 OPERATOR_ONNX_CONVERT_DEFINE(
   Conv3D, Conv,
   OpNameInfo()

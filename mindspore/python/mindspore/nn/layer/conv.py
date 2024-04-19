@@ -362,9 +362,10 @@ class Conv2d(_Conv):
         self.bias_add = P.BiasAdd(data_format=self.data_format)
 
     def construct(self, x):
-        output = self.conv2d(x, self.weight)
         if self.has_bias:
-            output = self.bias_add(output, self.bias)
+            output = self.conv2d(x, self.weight, self.bias)
+        else:
+            output = self.conv2d(x, self.weight)
         return output
 
 

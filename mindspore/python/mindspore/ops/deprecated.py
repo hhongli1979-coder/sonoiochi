@@ -22,7 +22,6 @@ from mindspore import _checkparam as validator
 from mindspore.ops import signature as sig
 from mindspore.ops.primitive import Primitive, prim_attr_register
 from mindspore.ops.operations.math_ops import _MathBinaryOp
-from mindspore.ops.operations.nn_ops import _check_positive_int_or_tuple
 
 
 class BNTrainingReduce(Primitive):
@@ -90,12 +89,13 @@ class MaxPoolWithArgmax(Primitive):
             raise ValueError(f"For '{self.name}', the 'NHWC' format is only supported in GPU target, "
                              f"but got the 'data_format' is {self.format} and "
                              f"the platform is {context.get_context('device_target')}.")
-        self.kernel_size = _check_positive_int_or_tuple(
+        self.kernel_size = validator.check_positive_int_or_tuple(
             "kernel_size", kernel_size, self.name, allow_four=False, ret_four=True)
         self.kernel_size = (1, self.kernel_size[-2], self.kernel_size[-1], 1)
         self.add_prim_attr("kernel_size", self.kernel_size)
 
-        self.strides = _check_positive_int_or_tuple("strides", strides, self.name, allow_four=False, ret_four=True)
+        self.strides = validator.check_positive_int_or_tuple("strides", strides, self.name, allow_four=False,
+                                                              ret_four=True)
         self.strides = (1, self.strides[-2], self.strides[-1], 1)
         self.add_prim_attr("strides", self.strides)
 

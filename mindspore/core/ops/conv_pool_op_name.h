@@ -59,6 +59,7 @@ constexpr auto kConv2DBackpropFilterDOpName = "Conv2DBackpropFilterD";
 constexpr auto kConv2DBackpropInputOpName = "Conv2DBackpropInput";
 constexpr auto kConv2DBackpropInputDOpName = "Conv2DBackpropInputD";
 constexpr auto kConv2DOpName = "Conv2D";
+constexpr auto kConv2DGradOpName = "Conv2DGrad";
 constexpr auto kConv3DBackpropFilterOpName = "Conv3DBackpropFilter";
 constexpr auto kConv3DBackpropFilterDOpName = "Conv3DBackpropFilterD";
 constexpr auto kConv3DBackpropInputOpName = "Conv3DBackpropInput";
