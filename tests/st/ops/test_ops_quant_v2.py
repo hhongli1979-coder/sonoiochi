@@ -28,23 +28,23 @@ def generate_random_input(shape, dtype):
     return Tensor(np.random.randn(*shape).astype(dtype))
 
 
-def generate_expect_output(input, scale, offset, round_mode):
+def generate_expect_output(x, scale, offset, round_mode):
     if round_mode == "ROUND":
-        out = np.around(input * scale + offset)
+        y = np.around(x * scale + offset)
     elif round_mode == "FLOOR":
-        out = np.floor(input * scale + offset)
+        y = np.floor(x * scale + offset)
     elif round_mode == "CEIL":
-        out = np.ceil(input * scale + offset)
+        y = np.ceil(x * scale + offset)
     elif round_mode == "TRUNC":
-        out = np.trunc(input * scale + offset)
+        y = np.trunc(x * scale + offset)
     else:
-        out = np.around(input * scale + offset)
-    return out.astype(np.int8)
+        y = np.around(x * scale + offset)
+    return y.astype(np.int8)
 
 
 @test_utils.run_with_cell
-def quant_forward_func(input, scale, offset, sqrt_mode, round_mode, out_type):
-    return quant_v2(input, scale, offset, sqrt_mode, round_mode, out_type)
+def quant_forward_func(x, scale, offset, sqrt_mode, round_mode, out_type):
+    return quant_v2(x, scale, offset, sqrt_mode, round_mode, out_type)
 
 
 @pytest.mark.level0
@@ -59,20 +59,20 @@ def test_quant_static_shape(mode, rounding):
     Description: call ops.quant_v2 with valid input and index.
     Expectation: return the correct value.
     """
-    x = generate_random_input((2, 3, 4, 5), np.float32)
+    data = generate_random_input((2, 3, 4, 5), np.float32)
     scale = generate_random_input((5,), np.float32)
     offset = generate_random_input((5,), np.float32)
 
     if mode == 'pynative':
-        ms_out = quant_forward_func(x, scale, offset, False, rounding, mstype.int8)
+        ms_out = quant_forward_func(data, scale, offset, False, rounding, mstype.int8)
     elif mode == 'KBK':
         ms_out = (jit(quant_forward_func, jit_config=JitConfig(jit_level="O0")))\
-            (x, scale, offset, False, rounding, mstype.int8)
+            (data, scale, offset, False, rounding, mstype.int8)
     else:
         ms_out = (jit(quant_forward_func, jit_config=JitConfig(jit_level="O2")))\
-            (x, scale, offset, False, rounding, mstype.int8)
+            (data, scale, offset, False, rounding, mstype.int8)
 
-    expect = generate_expect_output(x.asnumpy(), scale.asnumpy(), offset.asnumpy(), rounding)
+    expect = generate_expect_output(data.asnumpy(), scale.asnumpy(), offset.asnumpy(), rounding)
     assert np.allclose(ms_out.asnumpy(), expect, rtol=5e-3)
 
 
@@ -87,17 +87,17 @@ def test_quant_dynamic_shape(rounding):
     Description: call ops.quant_v2 with valid input and index.
     Expectation: return the correct value.
     """
-    x = generate_random_input((2, 3, 4, 5), np.float32)
+    data = generate_random_input((2, 3, 4, 5), np.float32)
     scale = generate_random_input((5,), np.float32)
     offset = generate_random_input((5,), np.float32)
 
-    x_dyn = Tensor(shape=[None, None, None, None], dtype=mstype.float32)
+    data_dyn = Tensor(shape=[None, None, None, None], dtype=mstype.float32)
     scale_dyn = Tensor(shape=[None], dtype=mstype.float32)
     offset_dyn = Tensor(shape=[None], dtype=mstype.float32)
 
     test_cell = test_utils.to_cell_obj(quant_forward_func)
-    test_cell.set_inputs(x_dyn, scale_dyn, offset_dyn, False, rounding, mstype.int8)
-    ms_out = test_cell(x, scale, offset, False, rounding, mstype.int8)
+    test_cell.set_inputs(data_dyn, scale_dyn, offset_dyn, False, rounding, mstype.int8)
+    ms_out = test_cell(data, scale, offset, False, rounding, mstype.int8)
 
-    expect = generate_expect_output(x.asnumpy(), scale.asnumpy(), offset.asnumpy(), rounding)
+    expect = generate_expect_output(data.asnumpy(), scale.asnumpy(), offset.asnumpy(), rounding)
     assert np.allclose(ms_out.asnumpy(), expect, rtol=5e-3)
