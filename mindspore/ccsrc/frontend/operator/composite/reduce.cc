@@ -19,6 +19,8 @@
 #include <memory>
 #include <utility>
 #include <vector>
+#include <typeinfo>
+#include <type_traits>
 
 #include "mindspore/core/ops/sequence_ops.h"
 #include "ir/anf.h"
@@ -44,76 +46,82 @@ enum IndexOfSquence : size_t{kSquenceFirstElemIndex = 0,kSquenceSecondElemIndex 
 
 enum SquenceSize : size_t{kNoneElem = 0,kOneElem = 1,kTwoElems = 2};
 
-// Only lists without initial value.
-AnfNodePtr Reduce::ListReduceNoInit(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs){
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(type);
-  size_t size = type->elements().size();
-  //Legitimacy verification of input arguments.
-  auto lhs = std::dynamic_pointer_cast<List>(arg_pairs[0].second);
-  if (lhs == nullptr) {
-    MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a List, but got "
-                      <<arg_pairs[0].second->ToString()<<".";
-  }
-  if (lhs->dynamic_len()) {
-    MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
-  }
-  if(size == kNoneElem){
-  MS_LOG(EXCEPTION)<<"For 'reduce', if there are no initial value, the size of list is 0, which is not allowed.";
-  }
-  CNodePtr call_node = nullptr;
-  //List has only one element.
-  if(size == kOneElem){
-    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
-                          arg_pairs[0].first, NewValueNode(SizeToLong(0))});
-  }else if(size >= kTwoElems){
-    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
-                          arg_pairs[0].first, NewValueNode(SizeToLong(0))});
-    for(size_t i = 1;i < size;i++){
-      std::vector<AnfNodePtr> inputs;
-      inputs.push_back(fn_arg);
-      inputs.push_back(call_node);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
-                          arg_pairs[0].first, NewValueNode(SizeToLong(i))}));
-      call_node = func_graph->NewCNodeInOrder(inputs);
-      inputs.clear();
-    }
-  }
-  return call_node;
+template PrimitivePtr Reduce::GetPrimSquenceGetItem<ListPtr>();
+
+template PrimitivePtr Reduce::GetPrimSquenceGetItem<TuplePtr>();
+
+template AnfNodePtr Reduce::SequenceReduceNoInit<ListPtr>(const ListPtr &type, const FuncGraphPtr &func_graph,
+                                    const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+
+template AnfNodePtr Reduce::SequenceReduceNoInit<TuplePtr>(const TuplePtr &type, const FuncGraphPtr &func_graph,
+                                    const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+
+template AnfNodePtr Reduce::SequenceReduce<ListPtr>(const ListPtr &type, const FuncGraphPtr &func_graph,
+                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+
+template AnfNodePtr Reduce::SequenceReduce<TuplePtr>(const TuplePtr &type, const FuncGraphPtr &func_graph,
+                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);                           
+
+
+template<typename T>
+PrimitivePtr Reduce::GetPrimSquenceGetItem(){
+  if(typeid(T) == typeid(ListPtr)){
+    return prim::kPrimListGetItem;
+  }else if(typeid(T) == typeid(TuplePtr)){
+    return prim::kPrimTupleGetItem;
+  }else return nullptr;
 }
 
 // Only tuples without initial value.
-AnfNodePtr Reduce::TupleReduceNoInit(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph,
+// T is ListPtr or TuplePtr.
+template<typename T>
+AnfNodePtr Reduce::SequenceReduceNoInit(const T &type, const FuncGraphPtr &func_graph,
                                     const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs){
+  static_assert(std::is_same<T, TuplePtr>::value || std::is_same<T, ListPtr>::value,
+                "The input type T must either be TuplePtr or ListPtr.");
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
   size_t size = type->elements().size();
   //Legitimacy verification of input arguments.
-  auto lhs = std::dynamic_pointer_cast<Tuple>(arg_pairs[0].second);
-  if (lhs == nullptr) {
-    MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a Tuple, but got "
+  if(typeid(T) == typeid(TuplePtr)){
+    auto lhs = std::dynamic_pointer_cast<Tuple>(arg_pairs[0].second);
+    if (lhs == nullptr) {
+      MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a Tuple, but got "
                       <<arg_pairs[0].second->ToString()<<".";
-  }
-  if (lhs->dynamic_len()) {
-    MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
+    }
+    if (lhs->dynamic_len()) {
+      MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
+    }
+  }else if(typeid(T) == typeid(ListPtr)){
+    auto lhs = std::dynamic_pointer_cast<List>(arg_pairs[0].second);
+    if (lhs == nullptr) {
+      MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a List, but got "
+                      <<arg_pairs[0].second->ToString()<<".";
+    }
+    if (lhs->dynamic_len()) {
+      MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
+    }
+  }else{
+    MS_EXCEPTION(TypeError)<<"The input type is not supported in Reduce.";
   }
   if(size == kNoneElem){
-    MS_LOG(EXCEPTION)<<"For 'reduce', if there are no initial value, the size of tuple is 0, which is not allowed.";
+   if(typeid(T) == typeid(TuplePtr)) MS_LOG(EXCEPTION)<<"For 'reduce', if there are no initial value, the size of tuple is 0, which is not allowed.";
+   else if(typeid(T) == typeid(ListPtr)) MS_LOG(EXCEPTION)<<"For 'reduce', if there are no initial value, the size of list is 0, which is not allowed.";
   }
   CNodePtr call_node = nullptr;
   //Tuple has only one element.
+  auto prim_squence_get_item = GetPrimSquenceGetItem<T>();
   if(size == kOneElem){
-    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
+    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
                           arg_pairs[0].first, NewValueNode(SizeToLong(0))});
   }else if(size >= kTwoElems){
-    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
+    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
                           arg_pairs[0].first, NewValueNode(SizeToLong(0))});
     for(size_t i = 1;i < size;i++){
       std::vector<AnfNodePtr> inputs;
       inputs.push_back(fn_arg);
       inputs.push_back(call_node);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
+      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
                           arg_pairs[0].first, NewValueNode(SizeToLong(i))}));
       call_node = func_graph->NewCNodeInOrder(inputs);
       inputs.clear();
@@ -122,76 +130,53 @@ AnfNodePtr Reduce::TupleReduceNoInit(const std::shared_ptr<Tuple> &type, const F
   return call_node;
 }
 
-// Lists and initial value.
-AnfNodePtr Reduce::ListReduce(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs) {
+template<typename T>
+AnfNodePtr Reduce::SequenceReduce(const T &type, const FuncGraphPtr &func_graph,
+                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs){
+  static_assert(std::is_same<T, TuplePtr>::value || std::is_same<T, ListPtr>::value,
+                "The input type T must either be TuplePtr or ListPtr.");
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
   size_t size = type->elements().size();
   //Legitimacy verification of input arguments.
-  auto lhs = std::dynamic_pointer_cast<List>(arg_pairs[0].second);
-  if(lhs == nullptr){
-    MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a List, but got "
-                  <<arg_pairs[0].second->ToString()<<".";
-  }
-  if(lhs->dynamic_len()){
-    MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
-  }
-  CNodePtr call_node = nullptr;
-  //List has no elements.
-  if(size == kNoneElem){
-    return arg_pairs[1].first;
-  }
-  for(size_t i = 0;i < size;i++){
-    std::vector<AnfNodePtr> inputs;
-    inputs.push_back(fn_arg);
-    if(i == kSquenceFirstElemIndex){
-      inputs.push_back(arg_pairs[1].first);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
-                          arg_pairs[0].first, NewValueNode(SizeToLong(i))}));;
-      call_node = func_graph->NewCNodeInOrder(inputs);
-    }else if(i >= kSquenceSecondElemIndex){
-      inputs.push_back(call_node);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
-                          arg_pairs[0].first, NewValueNode(SizeToLong(i))}));;
-      call_node = func_graph->NewCNodeInOrder(inputs);
+  if(typeid(T) == typeid(TuplePtr)){
+    auto lhs = std::dynamic_pointer_cast<Tuple>(arg_pairs[0].second);
+    if (lhs == nullptr) {
+      MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a Tuple, but got "
+                      <<arg_pairs[0].second->ToString()<<".";
     }
+    if (lhs->dynamic_len()) {
+      MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
+    }
+  }else if(typeid(T) == typeid(ListPtr)){
+    auto lhs = std::dynamic_pointer_cast<List>(arg_pairs[0].second);
+    if (lhs == nullptr) {
+      MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a List, but got "
+                      <<arg_pairs[0].second->ToString()<<".";
+    }
+    if (lhs->dynamic_len()) {
+      MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
+    }
+  }else{
+    MS_LOG(EXCEPTION)<<"The input type is not supported in Reduce.";
   }
-  return call_node;
-}
 
-
-// Tuples and initial value.
-AnfNodePtr Reduce::TupleReduce(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs) {
-  MS_EXCEPTION_IF_NULL(func_graph);
-  MS_EXCEPTION_IF_NULL(type);
-  size_t size = type->elements().size();
-  //Legitimacy verification of input arguments.
-  auto lhs = std::dynamic_pointer_cast<Tuple>(arg_pairs[0].second);
-  if(lhs == nullptr){
-    MS_LOG(EXCEPTION)<<"The first element in Reduce has wrong type, expected a Tuple, but got "
-                  <<arg_pairs[0].second->ToString()<<".";
-  }
-  if(lhs->dynamic_len()){
-    MS_LOG(EXCEPTION)<<"For 'reduce', the dynamic length input is unsupported in graph mode";
-  }
   CNodePtr call_node = nullptr;
-  //List has no elements.
   if(size == kNoneElem){
     return arg_pairs[1].first;
   }
+  auto prim_squence_get_item = GetPrimSquenceGetItem<T>();
   for(size_t i = 0;i < size;i++){
     std::vector<AnfNodePtr> inputs;
     inputs.push_back(fn_arg);
     if(i == kSquenceFirstElemIndex){
       inputs.push_back(arg_pairs[1].first);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
+      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
                           arg_pairs[0].first, NewValueNode(SizeToLong(i))}));;
       call_node = func_graph->NewCNodeInOrder(inputs);
     }else if(i >= kSquenceSecondElemIndex){
       inputs.push_back(call_node);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimListGetItem), 
+      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
                           arg_pairs[0].first, NewValueNode(SizeToLong(i))}));;
       call_node = func_graph->NewCNodeInOrder(inputs);
     }
@@ -213,11 +198,11 @@ AnfNodePtr Reduce::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg
     switch(id){
       case kObjectTypeList:{
         auto type_list = std::static_pointer_cast<List>(arg_pair_squence.second);//转成list类型
-        return ListReduceNoInit(type_list, func_graph, fn_arg, arg_pairs);
+        return SequenceReduceNoInit(type_list, func_graph, fn_arg, arg_pairs);
       }
       case kObjectTypeTuple:{
         auto type_tuple = std::static_pointer_cast<Tuple>(arg_pair_squence.second);//转成tuple类型
-        return TupleReduceNoInit(type_tuple, func_graph, fn_arg, arg_pairs);
+        return SequenceReduceNoInit(type_tuple, func_graph, fn_arg, arg_pairs);
       }
       default:
         MS_LOG(EXCEPTION) << "Reduce can only be applied to list, tuple, but got " << arg_pair_squence.second->ToString() << ".";
@@ -226,11 +211,11 @@ AnfNodePtr Reduce::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg
     switch(id){
       case kObjectTypeList:{
         auto type_list = std::static_pointer_cast<List>(arg_pair_squence.second);//转成list类型
-        return ListReduce(type_list, func_graph, fn_arg, arg_pairs);
+        return SequenceReduce(type_list, func_graph, fn_arg, arg_pairs);
       }
       case kObjectTypeTuple:{
         auto type_tuple = std::static_pointer_cast<Tuple>(arg_pair_squence.second);//转成tuple类型
-        return TupleReduce(type_tuple, func_graph, fn_arg, arg_pairs);
+        return SequenceReduce(type_tuple, func_graph, fn_arg, arg_pairs);
       }
       default:
         MS_LOG(EXCEPTION) << "Reduce can only be applied to list, tuple, but got " << arg_pair_squence.second->ToString() << ".";

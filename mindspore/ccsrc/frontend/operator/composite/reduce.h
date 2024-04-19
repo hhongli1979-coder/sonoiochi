@@ -40,15 +40,15 @@ class Reduce : public MetaFuncGraph {
   MS_DECLARE_PARENT(Reduce, MetaFuncGraph);
   FuncGraphPtr GenerateFromTypes(const TypePtrList &args_abs_list) override;
  private:
-  AnfNodePtr TupleReduceNoInit(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
-  AnfNodePtr TupleReduce(const std::shared_ptr<Tuple> &type, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
-  AnfNodePtr ListReduceNoInit(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
-  AnfNodePtr ListReduce(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
   AnfNodePtr Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+  template<typename T>
+  AnfNodePtr SequenceReduce(const T &type, const FuncGraphPtr &func_graph,
+                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+  template<typename T>
+  AnfNodePtr SequenceReduceNoInit(const T &type, const FuncGraphPtr &func_graph,
+                                    const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+  template<typename T>
+  PrimitivePtr GetPrimSquenceGetItem();
 };
 }  // namespace prim
 }  // namespace mindspore
