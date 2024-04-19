@@ -720,6 +720,7 @@ class Model:
                 train_network = self._check_network_mode(train_network, True)
                 outputs = train_network(*inputs)
                 cb_params.net_outputs = outputs
+                logger.warning(f"profiler20240419 outputs: {outputs}")
 
                 # In disaster recovery scenarios, need not to execute callbacks if this step executes failed.
                 need_exec_callback_step_end = not (self.enable_recovery and _get_recovery_context("need_reset"))
@@ -761,10 +762,16 @@ class Model:
             if need_reset_to_beginning:
                 self.epoch_iter = 0
                 cb_params.cur_step_num = 0
+            logger.warning(f"profiler20240419 epoch_iter: {self.epoch_iter}")
+
+        logger.warning(f"profiler20240419 ======stop_send: {self.epoch_iter}")
 
         dataset_helper.stop_send()
+        logger.warning(f"profiler20240419 ======release: begin")
+        import time
+        time.sleep(5*60)
         dataset_helper.release()
-
+        logger.warning(f"profiler20240419 ======release: end")
         list_callback.on_train_end(run_context)
 
     def _eval_during_train(self, valid_infos, cb_params, list_callback):
