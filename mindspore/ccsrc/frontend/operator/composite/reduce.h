@@ -49,13 +49,6 @@ class Reduce : public MetaFuncGraph {
   AnfNodePtr ListReduce(const std::shared_ptr<List> &type, const FuncGraphPtr &func_graph,
                               const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
   AnfNodePtr Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
-  //void Init(){
-    //name_ = "reduce";
-    //signatures_ =
-      // def reduce(func:read, *args:ref):
-      //std::vector<Signature>({{"func", SignatureEnumRW::kRWRead, SignatureEnumKind::kKindDefault},
-                              //{"args", SignatureEnumRW::kRWRef, SignatureEnumKind::kKindVarPositional}});
-  //}
 };
 }  // namespace prim
 }  // namespace mindspore
