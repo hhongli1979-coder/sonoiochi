@@ -2649,6 +2649,27 @@ size_t ControlNodeParser::ParseControlNodeLevel(const AnfNodePtr &node, std::set
   return level;
 }
 
+namespace {
+AnfNodePtr GetRealOutputNode(const KernelWithIndex &front_pair, const KernelWithIndex &backend_pair) {
+  if (front_pair.first == nullptr || backend_pair.first == nullptr) {
+    return nullptr;
+  }
+  if (common::AnfAlgo::CheckPrimitiveType(backend_pair.first, prim::kPrimLoad) &&
+      common::AnfAlgo::CheckPrimitiveType(front_pair.first, prim::kPrimLoad)) {
+    const auto &backend_cnode = backend_pair.first->cast<CNodePtr>();
+    const auto &front_cnode = front_pair.first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(backend_cnode);
+    MS_EXCEPTION_IF_NULL(front_cnode);
+    if (backend_cnode->inputs().size() > 1 && backend_cnode->input(1) != nullptr &&
+        backend_cnode->input(1)->isa<CNode>() && front_cnode->inputs().size() > 1 && front_cnode->input(1) != nullptr &&
+        front_cnode->input(1)->isa<CNode>()) {
+      return front_cnode->input(1);
+    }
+  }
+  return nullptr;
+}
+}  // namespace
+
 void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_nodes) {
   size_t level = 0;
   // 1. Parse levels of control nodes.
@@ -2698,6 +2719,10 @@ void ControlNodeParser::ParseNodeLevel(const std::vector<AnfNodePtr> &control_no
       MS_EXCEPTION_IF_NULL(output_node);
       MS_LOG(DEBUG) << "Add level:" << level << " for node:" << output_node->DebugString();
       node_to_level_[output_node] = level;
+      const auto &real_output_node = GetRealOutputNode(front_output_node.first, front_output_node.second.first);
+      if (real_output_node != nullptr && node_to_level_.find(real_output_node) == node_to_level_.end()) {
+        node_to_level_[real_output_node] = level;
+      }
     }
   }
 
