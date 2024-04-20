@@ -133,3 +133,4 @@ def test_div_dynamic_shape(mode):
                                                                                             ms.float32)
     ms_x1, ms_y1 = ms.Tensor(np.array([[1, 2, 3], [5, 6, 7]]), ms.float32), ms.Tensor(np.array([[1, 2, 3]]), ms.float32)
     TEST_OP(div_forward_dyn, [[ms_x0, ms_y0], [ms_x1, ms_y1]], grad=True, mode=mode)
+    
