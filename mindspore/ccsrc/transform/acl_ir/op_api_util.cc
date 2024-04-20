@@ -16,12 +16,17 @@
 #include "transform/acl_ir/op_api_util.h"
 #include <dlfcn.h>
 #include <unordered_map>
+#include <unordered_set>
 #include "acl/error_codes/rt_error_codes.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/utils.h"
+#include "ops/math_op_name.h"
 #include "utils/ms_context.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/acl_compiler_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore::transform {
 namespace {
@@ -46,10 +51,10 @@ static const std::unordered_map<uint8_t, aclCubeMathType> kSelectMoreMathType = 
 
 std::mutex set_opt_mutex;
 
-aclError SetCompileopt(aclCompileOpt opt, const char *value) { return aclSetCompileopt(opt, value); }
+aclError SetCompileopt(aclCompileOpt opt, const char *value) { return CALL_ASCEND_API(aclSetCompileopt, opt, value); }
 
 void *GetAclFunc(const std::string &lib_path, const std::string &func_name) {
-  static auto ascend_path = device::ascend::GetAscendPath();
+  static auto ascend_path = mindspore::transform::GetAscendPath();
   auto load_path = ascend_path + "/lib64/" + lib_path;
 
   auto handler = dlopen(load_path.c_str(), RTLD_LAZY);
@@ -106,10 +111,12 @@ void OpApiUtil::GetValidKernelBuildInfo(const AnfNodePtr &node, std::vector<std:
   output_reshape_types->assign(output_num, "");
 
   std::vector<size_t> special_inputs;
+  std::unordered_set<std::string> matmul_ops = {kMatMulOpName, kMatMulV2OpName, kBatchMatMulOpName};
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
     std::string input_format = AnfAlgo::GetOutputFormat(kernel_with_index.first, kernel_with_index.second);
-    if (!AclHelper::CheckDefaultSupportFormat(input_format)) {
+    if (!AclHelper::CheckDefaultSupportFormat(input_format) &&
+        matmul_ops.find(AnfUtils::GetCNodeName(kernel_with_index.first)) == matmul_ops.end()) {
       (void)special_inputs.emplace_back(i);
     }
   }
@@ -122,7 +129,7 @@ uint8_t AclUtil::KeepOriginDType() {
   static std::string version = "";
   static uint8_t need_keep_dtype = 0;
   if (version.empty()) {
-    const char *soc_name_c = aclrtGetSocName();
+    const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
     if (soc_name_c != nullptr) {
       version = soc_name_c;
     }

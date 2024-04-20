@@ -52,9 +52,12 @@ void GatherInfo(mindspore::kernel::KernelTensor *);
 void GatherInfo(const std::pair<mindspore::kernel::KernelTensor *, bool> &);
 void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &);
 
+void GatherInfo(const mindspore::tensor::BaseTensorPtr &);
+void GatherInfo(const std::optional<tensor::BaseTensorPtr> &);
+void GatherInfo(const std::vector<tensor::BaseTensorPtr> &);
 void GatherInfo(const mindspore::tensor::TensorPtr &);
-void GatherInfo(const std::optional<TensorPtr> &);
-void GatherInfo(const std::vector<TensorPtr> &);
+void GatherInfo(const std::optional<tensor::TensorPtr> &);
+void GatherInfo(const std::vector<tensor::TensorPtr> &);
 
 template <typename T>
 void GatherInfo(const T &value) {
@@ -107,6 +110,7 @@ void RefreshAddr(const T &arg, const Args &... args) {
 }
 
 uint64_t calc_hash_id();
+uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0d7);
 
 template <typename... Args>
 bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspace_size, const Args &... args) {
@@ -136,9 +140,9 @@ bool HitCache(const char *aclnn_api, aclOpExecutor **executor, uint64_t *workspa
 }
 
 template <typename... Args>
-uint64_t CalcOpApiHash(const Args &... args) {
+uint64_t CalcOpApiHash(const std::string &arg, const Args &... args) {
   g_hash_offset = 0;
-  GatherInfo(args...);
+  GatherInfo(arg, args...);
   return calc_hash_id();
 }
 

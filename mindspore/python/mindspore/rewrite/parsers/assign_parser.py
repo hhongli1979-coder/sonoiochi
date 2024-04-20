@@ -15,7 +15,6 @@
 """Parse ast.Assign in construct function to node of SymbolTree."""
 from typing import Union, List, Dict
 import types
-import os
 import ast
 import sys
 import inspect
@@ -32,7 +31,7 @@ from ..node import Node, TreeNode, NodeManager, CallFunction, CellContainer, Con
 from ..api.scoped_value import ScopedValue
 from ..ast_helpers import AstFlattener, AstConverter, AstFinder
 from ..common.error_log import error_str
-from ..common.namespace import is_subtree, is_ms_function, is_third_party
+from ..common.namespace import is_subtree, is_ms_function, is_third_party, normalize_path
 from ..common.namer import FunctionNamer
 
 
@@ -57,7 +56,7 @@ class AssignParser(Parser):
     # Keys are ids of the instance object
     _cached_trees: Dict[int, SymbolTree] = {}
     _cached_functions: Dict[int, Node] = {}
-    _cahced_cell_containers: Dict[int, Node] = {}
+    _cached_cell_containers: Dict[int, Node] = {}
 
     def __init__(self):
         super().__init__()
@@ -169,10 +168,10 @@ class AssignParser(Parser):
         """Get module where the node manager is located"""
         # get module where function object is used
         func_path = AssignParser._get_path_of_node_manager(node_manager)
-        func_path = os.path.normcase(os.path.normpath(func_path))
+        func_path = normalize_path(func_path)
         modules = list(sys.modules.values())
         for m in modules:
-            if hasattr(m, "__file__") and m.__file__ is not None and func_path == os.path.normcase(m.__file__):
+            if hasattr(m, "__file__") and m.__file__ is not None and func_path == normalize_path(m.__file__):
                 return m, func_path
         return None, func_path
 
@@ -406,7 +405,7 @@ class AssignParser(Parser):
     def cell_container_process(self, func_name: str, node_name: str, container_obj: object):
         """ parse cell container object."""
         # create unparsable node if container is already parsed when sharing one implementation
-        if AssignParser._share_one_implementation and id(container_obj) in AssignParser._cahced_cell_containers:
+        if AssignParser._share_one_implementation and id(container_obj) in AssignParser._cached_cell_containers:
             cell_container = Node.create_call_buildin_op(container_obj, self.ast_assign, self.targets,
                                                          func_name, self.args, self.kwargs, node_name)
             return cell_container
@@ -441,7 +440,7 @@ class AssignParser(Parser):
             cell_container.append(sub_node, False)
         # save the node if container is firstly parsed when sharing one implementation
         if AssignParser._share_one_implementation:
-            AssignParser._cahced_cell_containers[id(container_obj)] = cell_container
+            AssignParser._cached_cell_containers[id(container_obj)] = cell_container
         return cell_container
 
     def process_cell(self, func_scope_name: ScopedValue, node_name: str, cell_inst: Cell):

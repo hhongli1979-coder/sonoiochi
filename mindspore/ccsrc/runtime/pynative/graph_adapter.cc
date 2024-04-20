@@ -24,18 +24,20 @@
 #include "include/common/utils/anfalgo.h"
 #include "include/common/utils/parallel_context.h"
 #include "include/backend/anf_runtime_algorithm.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "runtime/device/ms_device_shape_transfer.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/scheduler_helper.h"
 #include "runtime/device/device_address_utils.h"
+#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore::pynative {
 namespace {
 constexpr auto kAttrBpropValueNodeRefCount = "bprop_value_node_ref_count";
 constexpr auto kAttrValueNodeForwardOuputFlags = "value_node_forward_output_flags";
 
-tensor::TensorPtr GetTensorFromValueNode(const AnfNodePtr &node) {
+tensor::BaseTensorPtr GetTensorFromValueNode(const AnfNodePtr &node) {
   MS_EXCEPTION_IF_NULL(node);
   if (!node->isa<ValueNode>()) {
     return nullptr;
@@ -45,12 +47,12 @@ tensor::TensorPtr GetTensorFromValueNode(const AnfNodePtr &node) {
   auto value = value_node->value();
   MS_EXCEPTION_IF_NULL(value);
   // ValueTuple is already expanded into tensors in backend.
-  if (!value->isa<tensor::Tensor>()) {
+  if (!value->isa<tensor::BaseTensor>()) {
     MS_LOG(DEBUG) << "Only need to process forward output tensor. value:" << value->ToString();
     return nullptr;
   }
 
-  auto tensor = value->cast<tensor::TensorPtr>();
+  auto tensor = value->cast<tensor::BaseTensorPtr>();
   return tensor;
 }
 
@@ -106,7 +108,7 @@ device::DeviceAddressPtr CreateValueNodeAddress(const ValueNodePtr &value_node,
   return device_context->device_res_manager_->CreateDeviceAddress(kernel_tensor);
 }
 
-bool CopyTensorData(const tensor::TensorPtr &tensor, const device::DeviceAddressPtr &device_address,
+bool CopyTensorData(const tensor::BaseTensorPtr &tensor, const device::DeviceAddressPtr &device_address,
                     const AnfNodePtr &node, const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(device_address);
@@ -115,10 +117,14 @@ bool CopyTensorData(const tensor::TensorPtr &tensor, const device::DeviceAddress
   MS_EXCEPTION_IF_NULL(device_context->device_res_manager_);
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
                                                      0);
-  if ((device_address->GetPtr() == nullptr) &&
-      (!device_context->device_res_manager_->AllocateMemory(device_address.get()))) {
-    MS_LOG(ERROR) << "Allocate memory failed, allocate size " << device_address->GetSize();
-    return false;
+  if (device_address->GetPtr() == nullptr) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "CopyTensorData", "", "");
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "CopyTensorData", device::tracker::MemType::kOther,
+                                                   device_address->GetSize(), device_address->kernel_tensor().get());
+    if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
+      MS_LOG(ERROR) << "Allocate memory failed, allocate size " << device_address->GetSize();
+      return false;
+    }
   }
 
   // Copy data from host tensor to device.
@@ -136,7 +142,8 @@ bool CopyTensorData(const tensor::TensorPtr &tensor, const device::DeviceAddress
   return true;
 }
 
-device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::TensorPtr &tensor, const ValueNodePtr &value_node,
+device::DeviceAddressPtr HandleAddressForHeterogeneous(const tensor::BaseTensorPtr &tensor,
+                                                       const ValueNodePtr &value_node,
                                                        const device::DeviceContext *device_context) {
   MS_EXCEPTION_IF_NULL(tensor);
   MS_EXCEPTION_IF_NULL(value_node);
@@ -183,8 +190,8 @@ void GraphAdapter::ClearForwardOutputValueNodeDeviceAddress(const KernelGraphPtr
     MS_EXCEPTION_IF_NULL(value_node);
     auto value = value_node->value();
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<tensor::Tensor>()) {
-      auto tensor = value->cast<tensor::TensorPtr>();
+    if (value->isa<tensor::BaseTensor>()) {
+      auto tensor = value->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       if (!tensor->is_forward_output()) {
         continue;
@@ -230,7 +237,7 @@ void GraphAdapter::GenerateRefCountForBpropValueNode(const KernelGraphPtr &graph
     }
 
     (void)value_node_ref_count_list.emplace_back(iter->second);
-    value_node_forward_output_flags.emplace_back(true);
+    (void)value_node_forward_output_flags.emplace_back(true);
     MS_LOG(DEBUG) << "ValueNode " << value_node->DebugString() << " ref_count " << iter->second;
   }
   graph->set_attr(kAttrBpropValueNodeRefCount, MakeValue(value_node_ref_count_list));
@@ -247,7 +254,7 @@ void GraphAdapter::GenerateBackoffValueNodeOwners(const KernelGraphPtr &graph) {
       const auto &real_input_node = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, false).first;
       MS_EXCEPTION_IF_NULL(real_input_node);
       if (real_input_node->isa<ValueNode>()) {
-        node_to_backoff_kernels_[real_input_node.get()].insert(kernel);
+        (void)node_to_backoff_kernels_[real_input_node.get()].insert(kernel);
         MS_LOG(DEBUG) << "Generate backoff ValueNode " << real_input_node->DebugString() << " with kernel "
                       << kernel->DebugString();
       }
@@ -321,6 +328,8 @@ void GraphAdapter::UpdateForwardOutputInBpropGraph(const KernelGraphPtr &graph,
     MS_EXCEPTION_IF_NULL(tensor);
 
     auto device_address = HandleAddressForHeterogeneous(tensor, value_node, device_context);
+    device_address = std::dynamic_pointer_cast<device::DeviceAddress>(
+      kernel::pyboost::PyBoostUtils::ContiguousByDeviceAddress(device_address));
     tensor->set_device_address(device_address);
     auto front_node = AnfAlgo::FetchFrontNodeByBackendNode(value_node, *graph);
     MS_EXCEPTION_IF_NULL(front_node);
@@ -427,11 +436,6 @@ bool GraphAdapter::IsPynativeGeGraphSink(const FuncGraphPtr &func_graph) {
     return false;
   }
 
-  auto enable_ge = common::GetEnv("MS_PYNATIVE_GE");
-  if (enable_ge != "1") {
-    return false;
-  }
-
   MS_EXCEPTION_IF_NULL(func_graph);
   if (func_graph->has_flag(kFlagEnableRunGraphBySingleOp)) {
     return false;
@@ -480,7 +484,7 @@ bool GraphAdapter::PyNativeEnableTaskSink(const FuncGraphPtr &func_graph) {
   return !is_auto_parallel && !has_comm_op && !is_cut_graph;
 }
 
-void UpdateValueNodeAbstractFromTensor(const ValueNodePtr &value_node, const tensor::TensorPtr &tensor) {
+void UpdateValueNodeAbstractFromTensor(const ValueNodePtr &value_node, const tensor::BaseTensorPtr &tensor) {
   MS_EXCEPTION_IF_NULL(value_node);
   MS_EXCEPTION_IF_NULL(tensor);
   auto real_shape = tensor->shape();
@@ -504,8 +508,8 @@ void GraphAdapter::UpdateDynamicValueNodeAbstract(const KernelGraphPtr &graph) {
     MS_EXCEPTION_IF_NULL(value_node);
     const auto &value = value_node->value();
     MS_EXCEPTION_IF_NULL(value);
-    if (value->isa<tensor::Tensor>()) {
-      auto tensor = value->cast<tensor::TensorPtr>();
+    if (value->isa<tensor::BaseTensor>()) {
+      auto tensor = value->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       if (tensor->is_forward_output()) {
         UpdateValueNodeAbstractFromTensor(value_node, tensor);
@@ -524,7 +528,7 @@ void GraphAdapter::SensTensorToDevice(const KernelGraphPtr &graph, const device:
     MS_EXCEPTION_IF_NULL(value_node);
     auto value = value_node->value();
     MS_EXCEPTION_IF_NULL(value);
-    std::vector<tensor::TensorPtr> tensors;
+    std::vector<tensor::BaseTensorPtr> tensors;
     TensorValueToTensor(value, &tensors);
     for (const auto &tensor : tensors) {
       MS_EXCEPTION_IF_NULL(tensor);

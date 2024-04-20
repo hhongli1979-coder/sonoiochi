@@ -54,6 +54,7 @@ const char kOutput[] = "output";
 const char kPynativeGraphId[] = "graph_id";
 const char kActorInfo[] = "actor_info";
 const char kCompiler[] = "Compiler";
+const char kBootstrap[] = "bootstrap";
 const char kParse[] = "parse";
 const char kSymbolResolve[] = "symbol_resolve";
 const char kSetMixedPrecisionFlag[] = "set_mixed_precision_flag";
@@ -76,7 +77,7 @@ const char kValidate[] = "validate";
 const char kLoadMindir[] = "load_mindir";
 const char kInferMindir[] = "infer_mindir";
 const char kModifyMindirGraph[] = "modify_mindir_graph";
-const char kDistribtuedSplit[] = "distribtued_split";
+const char kDistributedSplit[] = "distribtued_split";
 const char kTaskEmit[] = "task_emit";
 const char kExecute[] = "execute";
 const char kAbstractAnalyze[] = "AbstractAnalyze";
@@ -115,8 +116,8 @@ class Resource : public ResourceBase {
   const abstract::AbstractBasePtrList &args_abs() const { return args_abs_; }
   void set_args_abs(const abstract::AbstractBasePtrList &args_abs) { args_abs_ = args_abs; }
 
-  const std::vector<ValuePtr> &arguments() const { return arguments_; }
-  void set_arguments(const std::vector<ValuePtr> &arguments) { arguments_ = arguments; }
+  const ValuePtrList &arguments() const { return arguments_; }
+  void set_arguments(const ValuePtrList &arguments) { arguments_ = arguments; }
 
   void set_vm_loop(const bool &flag, const int64_t size) {
     vm_loop_flag_ = flag;

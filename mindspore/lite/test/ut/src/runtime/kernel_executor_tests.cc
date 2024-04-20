@@ -20,14 +20,11 @@
 #include "src/litert/cxx_api/kernel_executor/kernel_executor.h"
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/conv2d.h"
-#include "ops/mat_mul.h"
 #include "ops/topk.h"
 #include "ops/conv2d_transpose.h"
 #include "ops/max_pool.h"
 #include "ops/pad.h"
-#include "ops/strided_slice.h"
 #include "ops/base_operator.h"
-#include "ops/addn.h"
 
 namespace mindspore {
 class KernelExecutorTest : public mindspore::CommonTest {

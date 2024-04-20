@@ -26,12 +26,15 @@
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/fused_batch_norm.h"
 #include "ops/fusion/layer_norm_fusion.h"
+#include "ops/fusion/gegluv2.h"
 #include "ops/instance_norm.h"
+#include "ops/add_layernorm.h"
 #include "ops/nn_op_name.h"
 #include "ops/stack.h"
 #include "ops/op_name.h"
 #include "ops/tuple_get_item.h"
 #include "ops/make_tuple.h"
+#include "ops/group_norm_silu.h"
 #include "tools/common/tensor_util.h"
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/adapter/acl/mapper/tbe_op_def.h"
@@ -43,9 +46,10 @@ namespace {
 constexpr size_t kCnodeInputMinNum = 2;
 constexpr auto kAnfPrimitiveIndex = 0;
 constexpr auto kNamewiEltwise = "Eltwise";
-const std::set<std::string> kCNodeWithMultiOutputs = {kBatchNormOpName,          ops::kNameFusedBatchNorm,
-                                                      ops::kNameInstanceNorm,    ops::kNameLayerNorm,
-                                                      ops::kNameLayerNormFusion, ops::kNameArgMaxWithValue};
+const std::set<std::string> kCNodeWithMultiOutputs = {
+  kBatchNormOpName,          ops::kNameFusedBatchNorm,  ops::kNameInstanceNorm, ops::kNameLayerNorm,
+  ops::kNameLayerNormFusion, ops::kNameArgMaxWithValue, ops::kNameGeGluV2,      ops::kNameGroupNormSilu,
+};
 
 const std::set<std::string> kCNodeWithDynamicInput = {kNamewiEltwise, ops::kNameConcat, ops::kNameStack,
                                                       acl::kNameConcatV2};
@@ -76,7 +80,10 @@ static STATUS AdapteNodeWithDynamicInput(const CNodePtr &cnode) {
   cnode->set_inputs(new_inputs);
   // add kAttrDynInputSizes for multi-input operator.
   int64_t input_num = tuple_node->size() - 1;
-  prim->AddAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{input_num, -1}));
+  auto dst_prim = prim->Clone();
+  dst_prim->AddAttr(kAttrDynInputSizes, MakeValue(std::vector<int64_t>{input_num, -1}));
+  ValueNodePtr value_node = cnode->input(0)->cast<ValueNodePtr>();
+  value_node->set_value(dst_prim);
   return lite::RET_OK;
 }
 

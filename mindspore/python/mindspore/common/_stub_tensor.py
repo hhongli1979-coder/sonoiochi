@@ -61,13 +61,15 @@ class StubTensor:
     index_of_parent_ = _stub_member("index_of_parent_", None)
     slice_num_of_persistent_data_ = _stub_member("slice_num_of_persistent_data_", None)
     slice_shape_of_persistent_data_ = _stub_member("slice_shape_of_persistent_data_", None)
+    # auto gradient information
+    _grad = _stub_member("_grad", None)
+    _grad_fn = _stub_member("_grad_fn", None)
+    _requires_grad = _stub_member("_requires_grad", False)
+    _retain_grad = _stub_member("_retain_grad", False)
 
     def __init__(self, stub=None, tensor=None):
         self.stub = stub
         self.tensor = tensor
-        self.grad_ = None
-        self.grad_fn_ = None
-        self.requires_grad_ = False
 
     __str__ = _stub_method(Tensor.__str__)
     __repr__ = _stub_method(Tensor.__repr__)
@@ -140,57 +142,6 @@ class StubTensor:
         Alias for :func:`mindspore.Tensor.ndim`.
         """
         return self.ndim
-
-    @property
-    def grad_fn(self):
-        r"""
-        function for backward.
-        """
-        return self.grad_fn_
-
-    @grad_fn.setter
-    def grad_fn(self, grad_fn):
-        r"""
-        set function for backward.
-        """
-        self.grad_fn_ = grad_fn
-
-    @property
-    def grad(self):
-        r"""
-        get grad value.
-        """
-        if self.grad_fn_ is not None:
-            self.grad_fn_.get_grad()
-        return self.grad_
-
-    @grad.setter
-    def grad(self, grad):
-        r"""
-        set grad value.
-        """
-        self.grad_ = grad
-
-    @property
-    def requires_grad(self):
-        r"""
-        whether the stub tensor need requires grad.
-        """
-        return self.requires_grad_
-
-    @requires_grad.setter
-    def requires_grad(self, requires_grad):
-        r"""
-        mark this stub tensor need requires grad.
-        """
-        self.requires_grad_ = requires_grad
-
-    def backward(self, grad=None):
-        r"""
-        calculate the gradient.
-        """
-        if self.grad_fn_ is not None:
-            self.grad_fn_.apply(grad)
 
     asnumpy = _stub_method(Tensor.asnumpy)
     is_persistent_data = _stub_method(Tensor.is_persistent_data)

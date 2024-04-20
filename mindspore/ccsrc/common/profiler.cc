@@ -46,7 +46,7 @@ static const char kDetailInfoFileName[] = "RuntimeProfilerDetail";
 static const std::map<ProfilerStage, std::string> kProfilerStageString = {
   {ProfilerStage::kDefault, "Default"},           {ProfilerStage::kPython, "Python"},
   {ProfilerStage::kCapture, "Capture"},           {ProfilerStage::kRunGraph, "RunGraph"},
-  {ProfilerStage::kRunGradGraph, "RunGradGraph"}, {ProfilerStage::kRunOp, "RunOp"},
+  {ProfilerStage::kRunGrad, "RunGrad"},           {ProfilerStage::kRunOp, "RunOp"},
   {ProfilerStage::kAsnumpy, "Asnumpy"},           {ProfilerStage::kCompileGradGraph, "CompileGradGraph"},
   {ProfilerStage::kWaitPipeline, "WaitPipeline"}, {ProfilerStage::kSyncStream, "SyncStream"},
 };
@@ -81,6 +81,10 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kMemoryFree, "MemoryFree"},
   {ProfilerEvent::kCopyData, "CopyData"},
   {ProfilerEvent::kStreamSync, "StreamSync"},
+  {ProfilerEvent::kProcessMultiStream, "ProcessMultiStream"},
+  {ProfilerEvent::kWaitKernelsInferFinish, "WaitKernelsInferFinish"},
+  {ProfilerEvent::kWaitKernelsResizeFinish, "WaitKernelsResizeFinish"},
+  {ProfilerEvent::kWaitKernelsLaunchFinish, "WaitKernelsLaunchFinish"},
   // Inner event.
   {ProfilerEvent::kKernelInferInner, "KernelInferInner"},
   {ProfilerEvent::kKernelInferDataSync, "KernelInferDataSync"},
@@ -90,6 +94,7 @@ static const std::map<ProfilerEvent, std::string> kProfilerEventString = {
   {ProfilerEvent::kPyNativeFrontendTask, "FrontendTask"},
   {ProfilerEvent::kPyNativeBackendTask, "BackendTask"},
   {ProfilerEvent::kPyNativeDeviceTask, "DeviceTask"},
+  {ProfilerEvent::kPyNativeLaunchTask, "LaunchTask"},
   {ProfilerEvent::kPyNativeBpropTask, "BpropTask"},
   {ProfilerEvent::kPyNativeGilAcquire, "AcquireGil"},
   {ProfilerEvent::kPyNativeCast, "PyNativeCast"},
@@ -149,7 +154,10 @@ ProfilerRecorder::~ProfilerRecorder() {
 }
 
 PythonProfilerRecorder::PythonProfilerRecorder(const std::string &record_name)
-    : record_name_(record_name), module_(ProfilerModule::kPython), event_(ProfilerEvent::kPythonObserved) {}
+    : start_time_(0),
+      record_name_(record_name),
+      module_(ProfilerModule::kPython),
+      event_(ProfilerEvent::kPythonObserved) {}
 
 void PythonProfilerRecorder::record_start() {
   if (runtime::ProfilerAnalyzer::GetInstance().profiler_enable()) {

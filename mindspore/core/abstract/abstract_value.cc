@@ -30,6 +30,7 @@
 #include "abstract/utils.h"
 #include "utils/ms_context.h"
 #include "utils/trace_base.h"
+#include "utils/compile_config.h"
 
 namespace mindspore {
 namespace abstract {
@@ -789,13 +790,7 @@ bool CheckElementAbstractSame(const AbstractBasePtr &first_element, const Abstra
   auto cur_element_shape = cur_element->GetShape();
   MS_EXCEPTION_IF_NULL(cur_element_shape);
   if (*first_element_shape != *cur_element_shape) {
-    if (!raise_exception) {
-      return false;
-    }
-    MS_EXCEPTION(ValueError) << "In graph mode, the element shape of dynamic length array must be the same."
-                             << "The element shape do not match, can not convert to dynamic length sequence. "
-                             << "The 0th element shape is: " << first_element_shape->ToString() << ". The " << i
-                             << "th element shape is: " << cur_element_shape->ToString();
+    return false;
   }
   if (!AbstractCanJoin(first_element, cur_element)) {
     if (!raise_exception) {
@@ -915,7 +910,7 @@ std::string AbstractSequence::ToString(bool verbose) const {
 
 AnfNodeWeakPtrList AbstractSequence::SequenceNodesJoin(const AbstractBasePtr &other) {
   AnfNodeWeakPtrList sequence_nodes;
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   if (!enable_eliminate_unused_element || this->sequence_nodes() == nullptr) {
     return sequence_nodes;
   }
@@ -1055,11 +1050,11 @@ bool AbstractSequence::PurifyElements() {
   }
   if (elements_use_flags_ptr == nullptr) {
     if (not_free_node == nullptr) {
-      MS_LOG(WARNING) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
-                      << sequence_nodes_->size();
+      MS_LOG(INFO) << "Check if all sequence nodes are released, or none elements use flags in them. nodes size: "
+                   << sequence_nodes_->size();
     } else {
-      MS_LOG(WARNING) << "Check if none elements use flags in sequence ndoes. one of node: "
-                      << not_free_node->DebugString();
+      MS_LOG(INFO) << "Check if none elements use flags in sequence ndoes. one of node: "
+                   << not_free_node->DebugString();
     }
     return false;
   }

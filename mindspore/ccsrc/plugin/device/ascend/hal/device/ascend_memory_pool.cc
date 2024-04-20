@@ -21,7 +21,8 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "utils/log_adapter.h"
 #include "utils/convert_utils_base.h"
-#include "acl/acl_rt.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -144,7 +145,7 @@ DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_per
   }
   DeviceMemPtr overflow_memory_ptr = AllocTensorMem(align_size, from_persistent_mem);
   MS_EXCEPTION_IF_NULL(overflow_memory_ptr);
-  auto acl_ret = aclrtMemset(overflow_memory_ptr, align_size, 0, align_size);
+  auto acl_ret = CALL_ASCEND_API(aclrtMemset, overflow_memory_ptr, align_size, 0, align_size);
   if (acl_ret != ACL_RT_SUCCESS) {
     MS_LOG(EXCEPTION) << "Clear overflow memory failed, aclrtMemset size = " << align_size << ", ret = " << acl_ret;
   }
@@ -153,7 +154,7 @@ DeviceMemPtr AscendMemoryPool::AllocOverflowTensorMem(size_t size, bool from_per
 }
 
 size_t AscendMemoryPool::GetMaxUsedMemSize() const {
-  void *min_used_addr = GetMinUsedMemoryAddr();
+  void *min_used_addr = GetMinUsingMemoryAddr();
   if (min_used_addr == nullptr) {
     return 0;
   }
@@ -178,6 +179,12 @@ size_t AscendMemoryPool::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const
 
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   MS_EXCEPTION_IF_NULL(addr);
+  int64_t max_actual = ActualPeakStatistics();
+  MS_LOG(INFO) << "Max actual used memory size is " << max_actual;
+  AscendMemAdapter::GetInstance().UpdateActualPeakMemory(max_actual);
+  int64_t max_peak = UsedMemPeakStatistics();
+  MS_LOG(INFO) << "Max peak used memory size is " << max_peak;
+  AscendMemAdapter::GetInstance().UpdateUsedPeakMemory(max_peak);
   return AscendMemAdapter::GetInstance().FreeStaticDevMem(addr);
 }
 
@@ -187,10 +194,18 @@ void AscendMemoryPool::ResetIdleMemBuf() const {
     if (mem_mng->mem_block_list_.empty()) {
       return;
     }
-    for (const auto &idle_mem_buf : mem_mng->idle_mem_bufs_) {
-      for (const auto &it : idle_mem_buf.second) {
-        MS_EXCEPTION_IF_NULL(it.second);
-        (void)aclrtMemset(it.second->device_addr_, it.first, 0, it.first);
+    const auto &stream_ids = mem_mng->GetStreamIds();
+    for (const auto stream_id : stream_ids) {
+      auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufIdle);
+      const auto &&iter = mem_mng->mem_bufs_.find(key);
+      if (iter == mem_mng->mem_bufs_.end()) {
+        continue;
+      }
+      const auto &mem_buf_map = iter->second;
+      for (auto &&idle_iter = mem_buf_map.begin(); idle_iter != mem_buf_map.end(); idle_iter++) {
+        auto &mem_buf = idle_iter->second;
+        MS_EXCEPTION_IF_NULL(mem_buf);
+        (void)CALL_ASCEND_API(aclrtMemset, mem_buf->device_addr_, mem_buf->size_, 0, mem_buf->size_);
       }
     }
   };

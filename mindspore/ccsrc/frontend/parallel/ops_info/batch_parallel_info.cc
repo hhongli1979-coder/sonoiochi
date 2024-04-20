@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -48,6 +48,15 @@ Status BatchParallelInfo::CheckStrategy(const StrategyPtr &strategy) {
         flag = true;
       }
     }
+  }
+  return SUCCESS;
+}
+
+Status BatchParallelInfo::CheckStrategyForDynamicShape(const StrategyPtr &) {
+  if (need_replace_input_) {
+    MS_LOG(ERROR) << name_ << ": it does not support dynamic shape if it need to replace input, the inputs's shape: "
+                  << ShapesToString(inputs_shape_);
+    return FAILED;
   }
   return SUCCESS;
 }
@@ -203,8 +212,15 @@ Status CheckValidInfo::InferDevMatrixShape() {
 
 void CheckValidInfo::ReComputeBatchSplitFlagList() { split_flag_list_[0] = true; }
 
+void SolveTriangularInfo::ReComputeBatchSplitFlagList() {
+  for (size_t i = 0; i < inputs_shape_.size(); i++) {
+    split_flag_list_[i] = true;
+  }
+}
+
 REGISTER(BatchParallelInfo);
 REGISTER(SparseSoftmaxCrossEntropyWithLogitsInfo);
 REGISTER(CheckValidInfo);  // has not bprop
+REGISTER(SolveTriangularInfo);
 }  // namespace parallel
 }  // namespace mindspore

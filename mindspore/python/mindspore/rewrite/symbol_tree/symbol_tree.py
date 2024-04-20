@@ -37,6 +37,7 @@ from ..common.namer import TargetNamer, NodeNamer, ClassNamer
 from ..common.observer import Observer
 from ..common.observable import Observable
 from ..common.event import Event
+from ..common.namespace import normalize_path, is_ms_file
 
 if sys.version_info >= (3, 9):
     import ast as astunparse # pylint: disable=reimported, ungrouped-imports
@@ -173,18 +174,28 @@ class SymbolTree(Observer, Observable, NodeManager):
     @staticmethod
     def _remove_unused_import(module_ast):
         """remove unused import in self._module_ast"""
-        str_checker = StrChecker(module_ast)
-        for body in module_ast.body[:]:
-            if not isinstance(body, (ast.Import, ast.ImportFrom)):
-                continue
-            for alias in body.names[:]:
-                name = alias.asname if alias.asname else alias.name
-                if name == '*':
-                    continue
-                if not str_checker.check(name):
-                    body.names.remove(alias)
-            if not body.names:
-                module_ast.body.remove(body)
+        import_nodes: List[Union[ast.Import, ast.ImportFrom]] = []
+
+        def is_divider(ast_node):
+            """judge if ast node is divider of new class or function by checking ast.Expr of '#'."""
+            return isinstance(ast_node, ast.Expr) and isinstance(ast_node.value, ast.Name) and ast_node.value.id == '#'
+
+        for ast_node in module_ast.body[:]:
+            if isinstance(ast_node, (ast.Import, ast.ImportFrom)):
+                import_nodes.append(ast_node)
+            if isinstance(ast_node, (ast.ClassDef, ast.FunctionDef)):
+                str_checker = StrChecker(ast_node)
+                for import_node in import_nodes:
+                    for alias in import_node.names[:]:
+                        name = alias.asname if alias.asname else alias.name
+                        if name == '*':
+                            continue
+                        if not str_checker.check(name):
+                            import_node.names.remove(alias)
+                    if not import_node.names:
+                        module_ast.body.remove(import_node)
+            if is_divider(ast_node):
+                import_nodes.clear()
 
     @staticmethod
     def _remove_duplicated_import(module_ast):
@@ -284,8 +295,7 @@ class SymbolTree(Observer, Observable, NodeManager):
     @staticmethod
     def _process_relative_import(import_node: Union[ast.Import, ast.ImportFrom], file_path: str):
         """Process relative imports"""
-        file_path = os.path.normcase(file_path)
-        file_path = os.path.normpath(file_path)
+        file_path = normalize_path(file_path)
         if isinstance(import_node, ast.ImportFrom):
             # pad the ImportFrom with parent path
             # e.g. from ..C import xxx -> from A.B.C import xxx
@@ -361,10 +371,10 @@ class SymbolTree(Observer, Observable, NodeManager):
         setattr(stree.get_origin_network(), new_node.get_name(), new_node.get_instance())
         # Insert ast to __init__ function
         if isinstance(new_node, TreeNode):
-            init_code = f"self.{new_node.get_name()} = " \
+            init_code = f"{new_node.get_func_name()} = " \
                         f"{new_node.symbol_tree.get_opt_cls_name()}(obj.{new_node.get_name()})"
         else:
-            init_code = f"self.{new_node.get_name()} = obj.{new_node.get_name()}"
+            init_code = f"{new_node.get_func_name()} = obj.{new_node.get_name()}"
         init_ast = ast.parse(init_code).body[0]
         AstModifier.insert_ast_to_function(stree.get_init_func_ast(), init_ast)
         # Insert ast to construct_function/class_internal_function
@@ -1296,15 +1306,18 @@ class SymbolTree(Observer, Observable, NodeManager):
     def init_code_bodies(self, code_bodies: list) -> int:
         """Init code bodied"""
         # Add basic imports
+        code_bodies.append(ast.Import([ast.alias(name='sys', asname=None)]))
         code_bodies.append(ast.Import([ast.alias(name='mindspore', asname=None)]))
         code_bodies.append(ast.ImportFrom(module='mindspore', names=[ast.alias(name='nn', asname=None)], level=0))
         code_bodies.append(ast.ImportFrom(module='mindspore.nn', names=[ast.alias(name='Cell', asname=None)], level=0))
         code_bodies.append(ast.ImportFrom(module='mindspore.ops',
                                           names=[ast.alias(name='functional', asname='F')], level=0))
+        code_bodies.append(ast.Expr(ast.Name("#", ast.Load())))
         # Add user custom codes into code_bodies
         custom_codes = self.get_custom_codes()
         for code_ast in custom_codes:
             code_bodies.append(code_ast)
+        code_bodies.append(ast.Expr(ast.Name("#", ast.Load())))
         return len(code_bodies)
 
     def convert_stree_to_code_bodies(self, stree: 'SymbolTree', code_bodies: list, dividing_pos=0) -> int:
@@ -1403,8 +1416,9 @@ class SymbolTree(Observer, Observable, NodeManager):
             gencode_module = ast.Module(body=code_bodies, type_ignores=[])
         else:
             gencode_module = ast.Module(body=code_bodies)
-        SymbolTree._remove_duplicated_import(gencode_module)
         SymbolTree._remove_unused_import(gencode_module)
+        self._process_duplicate_name_modules(gencode_module)
+        SymbolTree._remove_duplicated_import(gencode_module)
         SymbolTree._remove_arg_annotations(gencode_module)
         ast.fix_missing_locations(self._module_ast)
         code = astunparse.unparse(gencode_module)
@@ -1494,7 +1508,7 @@ class SymbolTree(Observer, Observable, NodeManager):
         file_path = inspect.getfile(type(self.get_origin_network()))
         module = None
         for m in list(sys.modules.values()):
-            if hasattr(m, "__file__") and m.__file__ and os.path.normcase(m.__file__) == os.path.normcase(file_path):
+            if hasattr(m, "__file__") and m.__file__ and normalize_path(m.__file__) == normalize_path(file_path):
                 module = m
                 break
         if not module:
@@ -1550,8 +1564,7 @@ class SymbolTree(Observer, Observable, NodeManager):
         When level_num = 2(e.g. from ..xxx import yyy), the path one level above the current path will be saved.
         """
         file_path = os.path.dirname(os.path.abspath(file_path))
-        file_path = os.path.normcase(file_path)
-        file_path = os.path.normpath(file_path)
+        file_path = normalize_path(file_path)
         if level_num > 1:
             for _ in range(level_num - 1):
                 file_path = os.path.dirname(file_path)
@@ -1563,7 +1576,10 @@ class SymbolTree(Observer, Observable, NodeManager):
 
     def save_imports_from_file(self, file_path, belonging_ast: ast.AST = None):
         """Save imports from file"""
-        self.save_file_path_to_sys(0, file_path, belonging_ast)
+        # Save path of current file into sys.path to support import other files under current path.
+        # The files under the mindspore module do not need to be saved because full import paths are used.
+        if not is_ms_file(file_path):
+            self.save_file_path_to_sys(0, file_path, belonging_ast)
         if not os.path.exists(file_path):
             raise RuntimeError(f"For MindSpore Rewrite, in module parser, file {file_path} not exist.")
         with open(file_path, "r", encoding="utf-8") as f:
@@ -1574,15 +1590,6 @@ class SymbolTree(Observer, Observable, NodeManager):
         # add imports to import_asts of belonging_ast
         import_asts = self._get_imports_list_of_ast(belonging_ast)
         for import_node in import_nodes:
-            # remove unused imports
-            if belonging_ast and isinstance(import_node, (ast.Import, ast.ImportFrom)):
-                str_checker = StrChecker(belonging_ast)
-                for alias in import_node.names[:]:
-                    name = alias.asname if alias.asname else alias.name
-                    if name != '*' and not str_checker.check(name):
-                        import_node.names.remove(alias)
-                if not import_node.names:
-                    continue
             import_node = SymbolTree._process_relative_import(import_node, file_path)
             if import_node:
                 import_asts.append(import_node)
@@ -1607,10 +1614,10 @@ class SymbolTree(Observer, Observable, NodeManager):
         else:
             # add import of obj to ast
             func_file_path = inspect.getabsfile(module)
-            func_file_path = os.path.normcase(func_file_path)
+            func_file_path = normalize_path(func_file_path)
             prefix_paths = []
             for path in sys.path:
-                path = os.path.normcase(path)
+                path = normalize_path(path)
                 if func_file_path.startswith(path):
                     prefix_paths.append(path)
             prefix_paths.sort(key=len, reverse=True)
@@ -1744,3 +1751,71 @@ class SymbolTree(Observer, Observable, NodeManager):
         primitives = self._cal_difference_set(self._origin_network._primitives.keys(), new_net._primitives.keys())
         for p in primitives:
             new_net._primitives[p] = self._origin_network._primitives[p] # pylint: disable=protected-access
+
+    def _process_duplicate_name_modules(self, module_ast: ast.Module):
+        """Adjust names of imported modules with same name and different import path."""
+        # {name1: [path1, path2, ...], ...}
+        name_path_dict: Dict[str, List[str]] = {}
+        # names of modules need to be suffixed: {name1: suffixed_name1, ...}
+        name_need_suffix: Dict[str, str] = {}
+        # used to record replace actions in ast.ImportFrom
+        import_replacer = AstReplacer(None)
+        self._tmp_replacers.append(import_replacer)
+
+        def suffix_alias(alias: ast.alias, suffix: int):
+            """suffix the name of alias in ast.ImportFrom"""
+            new_name = f"{alias.asname}_{suffix}" if alias.asname else f"{alias.name}_{suffix}"
+            import_replacer._trace.append((alias, 'asname', alias.asname, new_name)) # pylint: disable=protected-access
+            alias.asname = new_name
+            return new_name
+
+        def is_divider(ast_node):
+            """judge if ast node is divider of new class or function by checking ast.Expr of '#'."""
+            return isinstance(ast_node, ast.Expr) and isinstance(ast_node.value, ast.Name) and ast_node.value.id == '#'
+
+        def record_imports(ast_node: ast.ImportFrom):
+            """record name and path of imported modules to find the duplicate name modules."""
+            for alias in ast_node.names[:]:
+                name = alias.asname if alias.asname else alias.name
+                if name == '*':
+                    continue
+                # current name is firstly imported, just record it
+                if name not in name_path_dict:
+                    name_path_dict[name] = [ast_node.module]
+                    continue
+                # current name is imported before, check whether it is a duplicated name
+                for idx, path in enumerate(name_path_dict[name]):
+                    if path.startswith(ast_node.module):
+                        # e.g. origin code is 'from a.b.c import A' and new code is 'from a.b import A'
+                        # then we update name_path_dict[name][idx] from 'a.b.c' to 'a.b' and update name to A_{idx}
+                        name_path_dict[name][idx] = ast_node.module
+                        if idx > 0:
+                            name_need_suffix[name] = suffix_alias(alias, idx)
+                        break
+                    elif ast_node.module.startswith(path):
+                        # e.g. origin code is 'from a.b import A' and new code is 'from a.b.c import A'
+                        # then we just need to update name to A_{idx}
+                        if idx > 0:
+                            name_need_suffix[name] = suffix_alias(alias, idx)
+                        break
+                else:
+                    # current name is imported from a new path, save the path and update the name
+                    name_path_dict[name].append(ast_node.module)
+                    name_need_suffix[name] = suffix_alias(alias, len(name_path_dict[name]) - 1)
+
+        def suffix_names_in_ast(ast_node: Union[ast.ClassDef, ast.FunctionDef]):
+            """suffix names in ast.ClassDef or ast.FunctionDef"""
+            if not name_need_suffix:
+                return
+            name_replacer = AstReplacer(ast_node)
+            self._tmp_replacers.append(name_replacer)
+            for name, new_name in name_need_suffix.items():
+                name_replacer.replace_all(name, new_name)
+
+        for ast_node in module_ast.body:
+            if isinstance(ast_node, ast.ImportFrom):
+                record_imports(ast_node)
+            if isinstance(ast_node, (ast.ClassDef, ast.FunctionDef)):
+                suffix_names_in_ast(ast_node)
+            if is_divider(ast_node):
+                name_need_suffix.clear()

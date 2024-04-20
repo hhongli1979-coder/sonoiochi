@@ -31,6 +31,7 @@
 #include "abstract/abstract_value.h"
 #include "include/common/utils/stub_tensor.h"
 #include "include/common/utils/tensor_future.h"
+#include "mindspore/core/utils/simple_info.h"
 #include "ops/op_def.h"
 
 namespace mindspore {
@@ -55,7 +56,7 @@ struct BaseOpRunInfo {
   size_t next_input_index = 0;
 #endif
   std::vector<ValuePtr> expanded_input_values;
-  std::vector<int64_t> input_masks;
+  std::vector<InputType> input_types;
   AbstractBasePtr abstract;
   std::vector<size_t> output_indexes;
   std::vector<int64_t> dyn_input_sizes;
@@ -74,17 +75,14 @@ struct OpGradInfo {
   abstract::AbstractBasePtr out_abs{nullptr};
   std::vector<ValuePtr> input_value{};
   ValuePtr out_value{nullptr};
-  std::vector<TensorGradType> input_value_grad_type{};
-  // Currently only packfunc will use the grad_graph_id, and it will not be used in other scenarios.
-  // Since the current grad process uses the prim in FrontendOpRunInfo, not the prim in BackendOpRunInfo,
-  // the grad_graph_id cannot be placed in the prim attr during the async run,
-  // and the grad_graph_id will be able to the prim attr later.
-  int64_t grad_graph_id{-1};
+  std::vector<InputType> input_value_grad_type{};
+  size_t output_size;
+  ValueSimpleInfoPtr output_value_simple_info{nullptr};
 };
 using OpGradInfoPtr = std::shared_ptr<OpGradInfo>;
 
 struct GradParam {
-  GradParam(OpGradInfoPtr op_grad_info, bool use_dynamic_shape_process)
+  GradParam(const OpGradInfoPtr &op_grad_info, bool use_dynamic_shape_process)
       : op_grad_info(op_grad_info), use_dynamic_shape_process(use_dynamic_shape_process) {
     input_size = op_grad_info->input_value.size();
   }
@@ -97,11 +95,13 @@ struct GradParam {
   // For other used
   bool out_used_in_bporp_graph{false};
   bool is_control_flow{false};
+  bool is_func_grad{false};
   size_t input_size{0};
 
   // For jit domain
   bool has_added_v{false};
   bool is_jit_graph{false};
+  bool jit_out_has_dict{false};
   bool is_jit_self_dynamic_shape{false};
 
   // For KPynativeWithFProp used
@@ -144,7 +144,6 @@ struct FrontendOpRunInfo {
   std::vector<ops::OP_DTYPE> source_type{};
   AsyncStatus async_status;
   mindspore::HashSet<size_t> input_to_attr{};
-  std::vector<DeviceAddressPromisePtr> device_sync_promises;
 };
 using FrontendOpRunInfoPtr = std::shared_ptr<FrontendOpRunInfo>;
 
@@ -201,7 +200,7 @@ class FastValue {
   const std::vector<int64_t> &vec_value() const { return vec_value_; }
 
  private:
-  int64_t int_value_;
+  int64_t int_value_{0};
   std::vector<int64_t> vec_value_;
   bool is_int_{false};
 };
@@ -216,6 +215,21 @@ struct SliceOpInfo {
 };
 using SliceOpInfoPtr = std::shared_ptr<SliceOpInfo>;
 
+struct GraphCallCondition {
+  GraphCallCondition(bool is_control_flow, bool is_jit_graph, bool is_dynamic_shape_process, bool jit_out_has_dict,
+                     bool is_func_grad)
+      : is_control_flow_(is_control_flow),
+        is_jit_graph_(is_jit_graph),
+        is_dynamic_shape_process_(is_dynamic_shape_process),
+        jit_out_has_dict_(jit_out_has_dict),
+        is_func_grad_(is_func_grad) {}
+
+  bool is_control_flow_;
+  bool is_jit_graph_;
+  bool is_dynamic_shape_process_;
+  bool jit_out_has_dict_;
+  bool is_func_grad_;
+};
 }  // namespace pynative
 }  // namespace mindspore
 

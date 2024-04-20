@@ -46,6 +46,8 @@
 #include "runtime/graph_scheduler/actor/control_flow/entrance_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/exit_actor.h"
 #include "runtime/graph_scheduler/actor/control_flow/stack_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_switch_actor.h"
+#include "runtime/graph_scheduler/actor/control_flow/condition_gather_actor.h"
 #include "runtime/graph_scheduler/actor/memory/memory_swap_actor.h"
 
 #ifdef ENABLE_RPC_ACTOR
@@ -102,22 +104,7 @@ using RpcActorSetWeakPtr = std::weak_ptr<RpcActorSet>;
 // The output actor is used to receive the output result of actor which represents the graph output.
 struct ActorSet {
   explicit ActorSet(const ActorInfo &name) : name_(name) {}
-  ~ActorSet() { callback_counter_->set_expired(true); }
-
-  void InitCallbackCounter() {
-    if (loop_count_actor_ != nullptr) {
-      loop_count_actor_->set_callback_counter(callback_counter_);
-    }
-    for (auto &kernel_actor : kernel_actors_) {
-      kernel_actor->set_callback_counter(callback_counter_);
-    }
-    if (control_actors_ != nullptr) {
-      auto &exit_actors = control_actors_->exit_actors_;
-      for (auto &exit_actor : exit_actors) {
-        exit_actor->set_callback_counter(callback_counter_);
-      }
-    }
-  }
+  ~ActorSet() = default;
 
   DataPrepareActorPtr data_prepare_actor_{nullptr};
   std::vector<DataSourceActorPtr> data_source_actors_;
@@ -139,6 +126,7 @@ struct ActorSet {
 #ifdef ENABLE_RPC_ACTOR
   RpcActorSetPtr rpc_actors_{nullptr};
 #endif
+  std::vector<AbstractActorPtr> all_actors_;
   ActorInfo name_;
   // The related statistics information of multi thread and single thread to decide whether use the multi thread.
   bool is_multi_thread_execution_{true};
@@ -147,8 +135,9 @@ struct ActorSet {
   double single_thread_execution_time_{0};
   // Record the execution state.
   bool is_execution_failed_{false};
-  // Control variable for callback.
-  CallbackCounterPtr callback_counter_ = std::make_shared<CallbackCounter>();
+  bool has_dynamic_shape_{false};
+  bool has_kernel_need_user_data_{false};
+  bool enable_multi_stream_{false};
 };
 using ActorSetPtr = std::shared_ptr<ActorSet>;
 

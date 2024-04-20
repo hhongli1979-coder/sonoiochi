@@ -49,7 +49,7 @@ OptStrategy::ExecKind OptStrategy::MakeExecStrategyByPerf(OptPerfPtr graph_perf,
 OptStrategy::ExecKind OptStrategy::MakeExecStrategyByComplex(PyCodeObject *co, int threshold) {
   // currently just use instruction count to judge whether to use graph build
   // later it need cost model to make judgement here
-  if (co != nullptr && static_cast<int>(PyBytes_GET_SIZE(co->co_code) / sizeof(_Py_CODEUNIT)) < threshold) {
+  if (co != nullptr && SizeToInt(PyBytes_GET_SIZE(co->co_code) / sizeof(_Py_CODEUNIT)) < threshold) {
     return ExecKind::kExecPyNative;
   } else {
     return ExecKind::kExecGraph;
@@ -124,9 +124,9 @@ void OptStrategy::MakeGCStrategy(OptCodeHubPtr hub, int limit_size, int limit_co
         std::string phase = item->GetPhase();
         if (phase.size() > 0) {
           FuncGraphPtr ms_func_graph = graph_executor->GetFuncGraph(phase);
-          int node_count = static_cast<int>(ms_func_graph->nodes().size());
+          int node_count = SizeToInt(ms_func_graph->nodes().size());
           for (auto fg : ms_func_graph->func_graphs_used_total()) {
-            node_count += static_cast<int>(fg->nodes().size());
+            node_count += SizeToInt(fg->nodes().size());
           }
           if (limit_size > node_count) {
             limit_size -= node_count;
@@ -186,10 +186,16 @@ static OptStrategy::CalcKind StubTensorComputable(PyObject *obj, ssize_t max_dim
 }
 
 static OptStrategy::CalcKind ObjectComputable(PyObject *obj, ssize_t max_dim = kMaxCalcDim) {
+  static const std::vector<bool (*)(PyObject *)> computable = {
+    [](PyObject *op) { return op == Py_None || op == Py_True || op == Py_False || op == Py_Ellipsis; },
+    CheckScalar,
+    CheckContainer,
+    [](PyObject *op) { return IsMsClass(reinterpret_cast<PyObject *>(Py_TYPE(op))); },
+    IsNumpyObject,
+  };
   if (obj == nullptr) {
     return OptStrategy::CalcKind::kCalcUnsupported;
-  } else if (obj == Py_None || obj == Py_True || obj == Py_False || obj == Py_Ellipsis || CheckScalar(obj) ||
-             CheckContainer(obj)) {
+  } else if (std::any_of(computable.begin(), computable.end(), [&obj](auto check) { return check(obj); })) {
     return OptStrategy::CalcKind::kCalcValue;
   } else if (IsTensorPyObject(obj)) {
     return TensorComputable(obj, max_dim);
@@ -287,6 +293,18 @@ OptStrategy::CalcKind OptStrategy::MakeCalcStrategyByShape(const ShapeVector &sh
   } else {
     return CalcKind::kCalcShape;
   }
+}
+
+OptCodeSet OptStrategy::MakeGuardListStrategyByFrame(const PyFrameObject *frame, const OptCodeSet &codes) {
+  OptCodeSet ret;
+  std::transform(codes.begin(), codes.end(), std::back_inserter(ret), [](const OptCodePtr &code) { return code; });
+  return ret;
+}
+
+GuardItemVector OptStrategy::MakeGuardItemListStrategyByFrame(const PyFrameObject *frame, const GuardItemVector &list) {
+  GuardItemVector ret;
+  std::transform(list.begin(), list.end(), std::back_inserter(ret), [](const GuardItemPtr &code) { return code; });
+  return ret;
 }
 }  // namespace pijit
 }  // namespace mindspore

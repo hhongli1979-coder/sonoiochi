@@ -375,8 +375,7 @@ class GradOperation(GradOperation_):
             @_wrap_func
             def after_grad(*args, **kwargs):
                 self._pynative_forward_run(fn, grad_, weights, args, kwargs)
-                _pynative_executor.grad(fn, grad_, weights, self.grad_position, *args, **kwargs)
-                out = _pynative_executor()
+                out = _pynative_executor.grad(fn, grad_, weights, self.grad_position, *args, **kwargs)
                 out = _grads_divided_by_device_num_if_recomputation(out)
                 return out
         else:
@@ -600,8 +599,7 @@ class _Grad(GradOperation_):
             @_wrap_func
             def after_grad(*args, **kwargs):
                 res = self._pynative_forward_run(fn, grad_, weights, args, kwargs)
-                _pynative_executor.grad(fn, grad_, weights, grad_position, *args, **kwargs)
-                out = _pynative_executor()
+                out = _pynative_executor.grad(fn, grad_, weights, grad_position, *args, **kwargs)
                 out = _grads_divided_by_device_num_if_recomputation(out)
                 if self.return_ids and out:
                     out = _combine_with_ids(grad_position, weights, out)
@@ -1240,6 +1238,7 @@ class _StarredUnpackMerge(StarredUnpackMerge_):
 starred_unpack_merge = _StarredUnpackMerge('starred_unpack_merge')
 """`starred_unpack_merge` will generate a tuple of starred unpack merge for inputs."""
 
+
 class _IterConverter(IterConverter_):
     """Convert input to interable object"""
 
@@ -1254,6 +1253,7 @@ class _IterConverter(IterConverter_):
 iter_converter = _IterConverter('iter_converter')
 """`iter_converter` will convert input to ietrable object"""
 
+
 class _HasNext(HasNext_):
     """Check whether the input has next value"""
 
@@ -1267,6 +1267,7 @@ class _HasNext(HasNext_):
 
 ms_hasnext = _HasNext('has_next')
 """`ms_hasnext` will check whether the input has next value"""
+
 
 class _Next(Next_):
     """Get next element and res elements for input"""

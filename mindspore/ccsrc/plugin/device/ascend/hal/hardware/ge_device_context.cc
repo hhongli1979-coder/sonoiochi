@@ -27,8 +27,8 @@
 #include "include/common/debug/anf_ir_dump.h"
 #include "include/common/utils/scoped_long_running.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/hardware/ge_utils.h"
-#include "include/backend/debug/data_dump/acl_dump_json_writer.h"
 #include "plugin/device/cpu/hal/device/cpu_device_address.h"
 #include "plugin/device/cpu/hal/device/cpu_memory_manager.h"
 #include "include/backend/debug/profiler/profiling.h"
@@ -38,7 +38,9 @@
 #include "include/common/utils/compile_cache_context.h"
 #include "mindspore/core/utils/file_utils.h"
 #include "plugin/device/ascend/hal/device/dump/ascend_dump.h"
-#include "acl/acl_base.h"
+#include "plugin/device/ascend/optimizer/ge_backend_optimization.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -68,8 +70,6 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
   auto context_ptr = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context_ptr);
   if (IsDynamicShapeFuncGraph(func_graph)) {
-    return false;
-    /*
     // dynamic shape default kernel be kernel before ge support
     if (GetRunMode(func_graph) == RunMode::kKernelMode) {
       return true;
@@ -118,7 +118,6 @@ bool GeDeviceContext::PartitionGraph(const FuncGraphPtr &func_graph) const {
       context_ptr->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, false);
     }
     return all_support;
-    */
   }
   return context_ptr->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK);
 }
@@ -127,7 +126,18 @@ RunMode GeDeviceContext::GetRunMode(const FuncGraphPtr &func_graph) const {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   if (IsDynamicShapeFuncGraph(func_graph)) {
+    if (common::GetEnv("GRAPH_OP_RUN") == "0") {
+      MS_LOG(INFO) << "dynamic shape default RunMode::kGraphMode";
+      return RunMode::kGraphMode;
+    }
     MS_LOG(INFO) << "dynamic shape default RunMode::kKernelMode";
+    // Dynamic shape runs in kbk mode, not support ge graph sink mode.
+    auto set_ctx = [&context](bool task_sink, bool is_multi_graph_sink, bool enable_loop_sink) {
+      context->set_param<bool>(MS_CTX_ENABLE_TASK_SINK, task_sink);
+      context->set_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK, is_multi_graph_sink);
+      context->set_param<bool>(MS_CTX_ENABLE_LOOP_SINK, enable_loop_sink);
+    };
+    set_ctx(false, false, false);
     return RunMode::kKernelMode;
   }
 
@@ -160,7 +170,7 @@ void GeDeviceContext::Initialize() {
                          : aclrtFloatOverflowMode::ACL_RT_OVERFLOW_MODE_INFNAN;
     auto overflow_mode = (is_sat) ? kSaturationMode : kINFNANMode;
     MS_LOG(INFO) << "The current overflow detection mode is " << overflow_mode << ".";
-    auto ret = aclrtSetDeviceSatMode(mode);
+    auto ret = CALL_ASCEND_API(aclrtSetDeviceSatMode, mode);
     if (ret != ACL_SUCCESS) {
       MS_LOG(EXCEPTION) << "Set " << overflow_mode << " mode failed.";
     }
@@ -172,6 +182,7 @@ void GeDeviceContext::Initialize() {
   // set MS_CTX_ENABLE_GE_HETEROGENOUS true according to  heterogeneous mode
   ms_context->set_param<bool>(MS_CTX_ENABLE_GE_HETEROGENOUS, false);
   InitGe(ms_context);
+  InitializeAcl();
 
   MS_EXCEPTION_IF_NULL(GetKernelExecutor(false));
   GetKernelExecutor(false)->Initialize();
@@ -279,6 +290,8 @@ void GeDeviceContext::SetAscendConfig(const std::shared_ptr<MsContext> &ms_conte
     topo_sorting_mode = "2";
   }
   (*ge_options)["ge.topoSortingMode"] = topo_sorting_mode;
+  // disable RemoveSameConstPass, it will be caused the communication failed on multi-card.
+  (*ge_options)["ge.disableOptimizations"] = "RemoveSameConstPass";
 
   (*ge_options)["ge.exec.memoryOptimizationPolicy"] = "MemoryPriority";
   MS_LOG(INFO) << "Set GE topo mode to memory-priority.";
@@ -310,13 +323,6 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
   MS_EXCEPTION_IF_NULL(ms_context_ptr);
   MS_EXCEPTION_IF_NULL(ge_options);
 
-  auto profiler_manager = profiler::ProfilerManager::GetInstance();
-  MS_EXCEPTION_IF_NULL(profiler_manager);
-  (*ge_options)["ge.exec.profilingMode"] = std::to_string(static_cast<int>(profiler_manager->GetProfilingEnableFlag()));
-  if (profiler_manager->GetProfilingEnableFlag()) {
-    (*ge_options)["ge.exec.profilingOptions"] = profiler_manager->GetProfilingOptions();
-  }
-
   SetHcclOptions(ms_context_ptr, ge_options);
   SetDumpOptions(ge_options);
 
@@ -338,7 +344,7 @@ void GeDeviceContext::GetGeOptions(const std::shared_ptr<MsContext> &ms_context_
       (*ge_options)["ge.opsProtoLibPath"] = proto_lib_path;
     }
   } else {
-    MS_LOG(INFO) << "Set proto lib path failed!";
+    MS_LOG(INFO) << "Got empty proto lib path, cannot set ge.opsProtoLibPath.";
   }
 
   SetAscendConfig(ms_context_ptr, ge_options);
@@ -370,7 +376,7 @@ void GeDeviceContext::SetDumpOptions(std::map<std::string, std::string> *ge_opti
   // set up dump options
   auto &dump_parser = DumpJsonParser::GetInstance();
   dump_parser.Parse();
-  if (dump_parser.async_dump_enabled() && !dump_parser.IsKernelByKernel()) {
+  if (dump_parser.async_dump_enabled() && !dump_parser.IsAclDump()) {
     (*ge_options)["ge.exec.enableDump"] = std::to_string(static_cast<int>(dump_parser.async_dump_enabled()));
     auto dump_path = FileUtils::CreateNotExistDirs(dump_parser.path());
     if (!dump_path.has_value()) {
@@ -484,7 +490,7 @@ void GeDeviceContext::InitDump() const {
     return;
   }
   if (dump_parser.FileFormatIsNpy()) {
-    (void)Adx::AdxRegDumpProcessCallBack(mindspore::ascend::DumpDataCallBack);
+    (void)acldumpRegCallback(mindspore::ascend::DumpDataCallBack, 0);
   }
 }
 
@@ -496,9 +502,6 @@ void GeDeviceContext::FinalizeDump() const {
   }
   if (dump_parser.FileFormatIsNpy() && dump_parser.IsTensorDump()) {
     mindspore::ascend::AscendAsyncDumpManager::GetInstance().WaitForWriteFileFinished();
-  }
-  if (dump_parser.FileFormatIsNpy()) {
-    Adx::AdxUnRegDumpProcessCallBack();
   }
 }
 
@@ -512,7 +515,7 @@ DeprecatedInterface *GeDeviceContext::GetDeprecatedInterface() {
 
 uint32_t GeDeviceContext::GetDeviceCount() {
   uint32_t device_count = 0;
-  auto ret = aclrtGetDeviceCount(&device_count);
+  auto ret = CALL_ASCEND_API(aclrtGetDeviceCount, &device_count);
   if (ret != ACL_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "Call rtGetDeviceCount, ret[" << static_cast<int>(ret) << "]";
   }
@@ -520,18 +523,18 @@ uint32_t GeDeviceContext::GetDeviceCount() {
 }
 
 std::string GeDeviceContext::GetDeviceName(uint32_t) {
-  const char *name = aclrtGetSocName();
+  const char *name = CALL_ASCEND_API(aclrtGetSocName);
   std::string device_name = (name == nullptr) ? "" : name;
   return device_name;
 }
 
 AscendDeviceProperties GeDeviceContext::GetDeviceProperties(uint32_t) {
   AscendDeviceProperties device_properties;
-  const char *name = aclrtGetSocName();
+  const char *name = CALL_ASCEND_API(aclrtGetSocName);
   device_properties.name = (name == nullptr) ? "" : name;
 
   size_t free_size{0}, total_size{0};
-  auto ret = aclrtGetMemInfo(ACL_HBM_MEM, &free_size, &total_size);
+  auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &free_size, &total_size);
   if (ret != ACL_SUCCESS) {
     MS_LOG(WARNING) << "Failed get memory info for current device. Error number: " << ret;
   }
@@ -550,13 +553,14 @@ void SetContextSocVersion(MsContext *ctx) {
     {"Ascend910B2", "ascend910b"},  {"Ascend910B2C", "ascend910b"}, {"Ascend910B3", "ascend910b"},
     {"Ascend910B4", "ascend910b"},  {"Ascend910C1", "ascend910c"},  {"Ascend910C2", "ascend910c"},
     {"Ascend910C3", "ascend910c"}};
-  const char *soc_name_c = aclrtGetSocName();
+  const char *soc_name_c = CALL_ASCEND_API(aclrtGetSocName);
   if (soc_name_c == nullptr) {
     MS_LOG(ERROR) << "Get soc name failed.";
     return;
   }
   std::string version(soc_name_c);
   MS_LOG(INFO) << "The soc version :" << version;
+  ctx->set_ascend_soc_name(version);
   auto iter = kAscendSocVersions.find(version);
   if (iter == kAscendSocVersions.end()) {
     ctx->set_ascend_soc_version(version);
@@ -579,12 +583,7 @@ MSCONTEXT_REGISTER_INIT_FUNC(kAscendDevice, [](MsContext *ctx) -> void {
     common::SetEnv("MS_FORMAT_MODE", format_mode.c_str());
   }
 
-  // if format not set, user default format.
-  format_mode = common::GetEnv("MS_FORMAT_MODE");
-  if (format_mode.empty()) {
-    common::SetEnv("MS_FORMAT_MODE", "1");
-  }
-
+  transform::LoadAscendApiSymbols();
   SetContextSocVersion(ctx);
 });
 #endif

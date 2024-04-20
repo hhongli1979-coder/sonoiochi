@@ -436,8 +436,8 @@ KernelTensorValuePtr ConvertValueToKernelTensorValue(const ValuePtr &value) {
   } else if (value->isa<ValueSequence>()) {
     auto value_seq = value->cast<ValueSequencePtr>();
     return ConvertSequenceToKernelTensorValue(value_seq);
-  } else if (value->isa<tensor::Tensor>()) {
-    auto tensor_ptr = value->cast<tensor::TensorPtr>();
+  } else if (value->isa<tensor::BaseTensor>()) {
+    auto tensor_ptr = value->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor_ptr);
     return std::make_shared<KernelTensorValue>(tensor_ptr->data_ptr(), tensor_ptr->type());
   } else if (value->isa<StringImm>()) {
@@ -547,11 +547,11 @@ ValuePtr CreateValueFromTensor(const tensor::TensorPtr &tensor) {
   return ret;
 }
 
-void TensorValueToTensor(const ValuePtr &value, std::vector<tensor::TensorPtr> *tensors) {
+void TensorValueToTensor(const ValuePtr &value, std::vector<tensor::BaseTensorPtr> *tensors) {
   MS_EXCEPTION_IF_NULL(value);
   MS_EXCEPTION_IF_NULL(tensors);
-  if (value->isa<tensor::Tensor>()) {
-    auto tensor = value->cast<tensor::TensorPtr>();
+  if (value->isa<tensor::BaseTensor>()) {
+    auto tensor = value->cast<tensor::BaseTensorPtr>();
     MS_EXCEPTION_IF_NULL(tensor);
     tensors->emplace_back(tensor);
   } else if (value->isa<Scalar>()) {
@@ -689,5 +689,219 @@ ValuePtr UpdateValueByAttrDataType(const ValuePtr &value, const std::string &att
     }
   }
   return ret;
+}
+
+namespace {
+static const std::map<std::pair<TypeId, TypeId>, TypeId> tensor_tensor_convert_map = {
+  // Bool
+  {std::make_pair(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
+  {std::make_pair(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Int8
+  {std::make_pair(kNumberTypeInt8, kNumberTypeInt8), kNumberTypeInt8},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeInt16), kNumberTypeInt16},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeInt32), kNumberTypeInt32},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeInt64), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeUInt8), kNumberTypeInt16},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Int16
+  {std::make_pair(kNumberTypeInt16, kNumberTypeInt16), kNumberTypeInt16},
+  {std::make_pair(kNumberTypeInt16, kNumberTypeInt32), kNumberTypeInt32},
+  {std::make_pair(kNumberTypeInt16, kNumberTypeInt64), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeInt16, kNumberTypeUInt8), kNumberTypeInt16},
+  {std::make_pair(kNumberTypeInt16, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeInt16, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeInt16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeInt16, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Int32
+  {std::make_pair(kNumberTypeInt32, kNumberTypeInt32), kNumberTypeInt32},
+  {std::make_pair(kNumberTypeInt32, kNumberTypeInt64), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeInt32, kNumberTypeUInt8), kNumberTypeInt32},
+  {std::make_pair(kNumberTypeInt32, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeInt32, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeInt32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeInt32, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Int64
+  {std::make_pair(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  // UInt8
+  {std::make_pair(kNumberTypeUInt8, kNumberTypeUInt8), kNumberTypeUInt8},
+  {std::make_pair(kNumberTypeUInt8, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeUInt8, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeUInt8, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeUInt8, kNumberTypeFloat64), kNumberTypeFloat64},
+  // UInt16
+  {std::make_pair(kNumberTypeUInt16, kNumberTypeUInt16), kNumberTypeUInt16},
+  // UInt32
+  {std::make_pair(kNumberTypeUInt32, kNumberTypeUInt32), kNumberTypeUInt32},
+  // UInt64
+  {std::make_pair(kNumberTypeUInt64, kNumberTypeUInt64), kNumberTypeUInt64},
+  // Float16
+  {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeFloat16, kNumberTypeBFloat16), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  // BFloat16
+  {std::make_pair(kNumberTypeBFloat16, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeBFloat16, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeBFloat16, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Float32
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Float64
+  {std::make_pair(kNumberTypeFloat64, kNumberTypeFloat64), kNumberTypeFloat64},
+};
+
+static const std::map<std::pair<TypeId, TypeId>, TypeId> scalar_tensor_convert_map = {
+  // Scalar is bool.
+  {std::make_pair(kNumberTypeBool, kNumberTypeBool), kNumberTypeBool},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt8), kNumberTypeInt8},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt16), kNumberTypeInt16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt32), kNumberTypeInt32},
+  {std::make_pair(kNumberTypeBool, kNumberTypeInt64), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt8), kNumberTypeUInt8},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt16), kNumberTypeUInt16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt32), kNumberTypeUInt32},
+  {std::make_pair(kNumberTypeBool, kNumberTypeUInt64), kNumberTypeUInt64},
+  {std::make_pair(kNumberTypeBool, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeBool, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeBool, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Scalar is int.
+  {std::make_pair(kNumberTypeInt64, kNumberTypeBool), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeInt8), kNumberTypeInt8},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeInt16), kNumberTypeInt16},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeInt32), kNumberTypeInt32},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeInt64), kNumberTypeInt64},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeUInt8), kNumberTypeUInt8},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeInt64, kNumberTypeFloat64), kNumberTypeFloat64},
+  // Scalar is float.
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeBool), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt8), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt16), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeInt64), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeUInt8), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat16), kNumberTypeFloat16},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeBFloat16), kNumberTypeBFloat16},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat32), kNumberTypeFloat32},
+  {std::make_pair(kNumberTypeFloat32, kNumberTypeFloat64), kNumberTypeFloat64},
+};
+
+TypeId ConvertTypeForTensorsOrScalars(const TypeId &current, const TypeId &other) {
+  auto iter = tensor_tensor_convert_map.find(std::make_pair(current, other));
+  if (iter != tensor_tensor_convert_map.end()) {
+    return iter->second;
+  }
+  auto iter_reverse = tensor_tensor_convert_map.find(std::make_pair(other, current));
+  if (iter_reverse != tensor_tensor_convert_map.end()) {
+    return iter_reverse->second;
+  }
+  MS_EXCEPTION(TypeError) << "Type implicit conversion between " << TypeIdToString(current) << " and "
+                          << TypeIdToString(other) << " is not supported.";
+}
+
+TypeId ConvertTypeBetweenTensorAndScalar(const TypeId &tensor_type_id, const TypeId &scalar_type_id) {
+  auto iter = scalar_tensor_convert_map.find(std::make_pair(scalar_type_id, tensor_type_id));
+  if (iter != scalar_tensor_convert_map.end()) {
+    return iter->second;
+  }
+  MS_EXCEPTION(TypeError) << "Type implicit conversion between Tensor[" << TypeIdToString(tensor_type_id) << "] and "
+                          << TypeIdToString(scalar_type_id) << " is not supported.";
+}
+
+TypeId GetConversionType(const TypeId &current, const TypeId &saved_type_id, bool arg_is_tensor, bool has_tensor) {
+  if (current == saved_type_id) {
+    return current;
+  }
+  if (current == kTypeUnknown || saved_type_id == kTypeUnknown || current == kNumberTypeComplex64 ||
+      current == kNumberTypeComplex128 || saved_type_id == kNumberTypeComplex64 ||
+      saved_type_id == kNumberTypeComplex128) {
+    return kTypeUnknown;
+  }
+  // Tensor + Scalar
+  if (arg_is_tensor && !has_tensor) {
+    return ConvertTypeBetweenTensorAndScalar(current, saved_type_id);
+  }
+  // Scalar + Tensor
+  if (!arg_is_tensor && has_tensor) {
+    return ConvertTypeBetweenTensorAndScalar(saved_type_id, current);
+  }
+  // Tensor + Tensor, Scalar + Scalar
+  return ConvertTypeForTensorsOrScalars(current, saved_type_id);
+}
+}  // namespace
+
+std::map<SignatureEnumDType, std::pair<TypeId, bool>> GetSignatureTypeMap(const std::vector<SignatureEnumDType> &dtypes,
+                                                                          const std::vector<TypeId> &args_type_id,
+                                                                          const std::vector<bool> &args_is_tensor) {
+  // {T0: (target_type_id=Int32, has_tensor=true), T1: (target_type_id=Float32, has_tensor=false), ...}
+  std::map<SignatureEnumDType, std::pair<TypeId, bool>> sig_type_map;
+  size_t args_size = args_type_id.size();
+  for (size_t i = 0; i < args_size; ++i) {
+    const auto &it = sig_type_map.find(dtypes[i]);
+    if (it == sig_type_map.end()) {
+      (void)sig_type_map.insert(std::make_pair(dtypes[i], std::make_pair(args_type_id[i], args_is_tensor[i])));
+    } else {
+      TypeId saved_type_id = (it->second).first;
+      bool has_tensor = (it->second).second;
+      TypeId target_type_id = GetConversionType(args_type_id[i], saved_type_id, args_is_tensor[i], has_tensor);
+      it->second = std::make_pair(target_type_id, args_is_tensor[i] || has_tensor);
+    }
+  }
+  return sig_type_map;
+}
+
+std::string ValueSimpleInfoToString(const ValueSimpleInfo &value_simple_info) {
+  std::ostringstream buf;
+  buf << "Value simple info element size : " << value_simple_info.size;
+  for (size_t i = 0; i < value_simple_info.size; ++i) {
+    buf << ". The " << i << "th shape: " << value_simple_info.shape_vector_[i] << ", dtype "
+        << value_simple_info.dtype_vector_[i];
+    if (!value_simple_info.object_type_vector_.empty()) {
+      buf << ", object type " << value_simple_info.object_type_vector_[i];
+    }
+  }
+  return buf.str();
+}
+
+abstract::AbstractBasePtr TransformValueSimpleInfoToAbstract(const ValueSimpleInfo &value_simple_info) {
+  if (value_simple_info.size < 1) {
+    MS_LOG(EXCEPTION) << "Simple infer info size must greater than 1, but got " << value_simple_info.size;
+  }
+  abstract::AbstractBasePtr out_abs;
+  if (value_simple_info.size == 1) {
+    out_abs = std::make_shared<abstract::AbstractTensor>(value_simple_info.dtype_vector_[kIndex0],
+                                                         value_simple_info.shape_vector_[kIndex0]);
+  } else {
+    AbstractBasePtrList out_abs_list;
+    out_abs_list.resize(value_simple_info.size);
+    for (size_t i = 0; i < value_simple_info.size; ++i) {
+      out_abs_list[i] = std::make_shared<abstract::AbstractTensor>(value_simple_info.dtype_vector_[i],
+                                                                   value_simple_info.shape_vector_[i]);
+    }
+    out_abs = std::make_shared<abstract::AbstractTuple>(out_abs_list);
+  }
+  return out_abs;
 }
 }  // namespace mindspore

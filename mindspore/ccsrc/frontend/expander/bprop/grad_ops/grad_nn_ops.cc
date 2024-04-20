@@ -1,5 +1,5 @@
 /**
- * Copyright 2022-2023 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,22 +14,26 @@
  * limitations under the License.
  */
 #include <cstdint>
+#include <memory>
 #include "frontend/expander/bprop/bprop_irbuilder.h"
 #include "frontend/expander/bprop/grad_ops/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "ir/value.h"
+#include "ops/conv2d.h"
 #include "ops/conv_pool_op_name.h"
 #include "ops/nn_op_name.h"
 #include "ops/nn_optimizer_op_name.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
+#include "ops/auto_generate/gen_ops_name.h"
+#include "utils/ms_context.h"
 
 namespace mindspore::expander::bprop {
 namespace {
 const int kConstNumberTwo = 2;
 }  // namespace
 
-NodePtrList Dropout2DBpropExpander(BpropIRBuilder *ib) {
+NodePtrList Dropout2DBpropExpander(BpropBuilder *ib) {
   auto keep_prob = GetValue<float>(ib->GetAttr("keep_prob"));
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
@@ -45,7 +49,7 @@ NodePtrList Dropout2DBpropExpander(BpropIRBuilder *ib) {
   return {dy};
 }
 
-NodePtrList GeLUBpropExpander(BpropIRBuilder *ib) {
+NodePtrList GeLUBpropExpander(BpropBuilder *ib) {
   auto x = ib->GetInput(kIndex0);
   auto out = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex2);
@@ -53,44 +57,46 @@ NodePtrList GeLUBpropExpander(BpropIRBuilder *ib) {
   return {dx};
 }
 
-NodePtrList FastGeLUBpropExpander(BpropIRBuilder *ib) {
+NodePtrList FastGeLUBpropExpander(BpropBuilder *ib) {
   auto x = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex2);
   auto dx = ib->Emit("FastGeLUGrad", {dout, x});
   return {dx};
 }
 
-NodePtrList Conv2DTransposeBpropExpander(BpropIRBuilder *ib) {
+NodePtrList Conv2DTransposeBpropExpander(BpropBuilder *ib) {
   auto x = ib->GetInput(kIndex0);
   auto w = ib->GetInput(kIndex1);
   auto f_sizes = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto w_shape = ib->Shape(w);
-  auto dx = ib->Emit(kConv2DOpName, {dout, w},
-                     {{"pad_mode", ib->GetAttr("pad_mode")},
-                      {"pad", ib->GetAttr("pad")},
-                      {"dilation", ib->GetAttr("dilation")},
-                      {"stride", ib->GetAttr("stride")},
-                      {"group", ib->GetAttr("group")},
-                      {"groups", ib->GetAttr("group")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"out_channel", ib->GetAttr("out_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"mode", MakeValue(1)}});
-  auto dw = ib->Emit(kConv2DBackpropFilterOpName, {x, dout, w_shape},
-                     {{"mode", ib->GetAttr("mode")},
-                      {"dilation", ib->GetAttr("dilation")},
-                      {"stride", ib->GetAttr("stride")},
-                      {"group", ib->GetAttr("group")},
-                      {"groups", ib->GetAttr("group")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"out_channel", ib->GetAttr("out_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"pad_mode", ib->GetAttr("pad_mode")},
-                      {"pad", ib->GetAttr("pad")},
-                      {"pad_list", ib->GetAttr("pad_list")}});
+  auto dx = x->need_compute_grad_out() ? ib->Emit(kConv2DOpName, {dout, w},
+                                                  {{"pad_mode", ib->GetAttr("pad_mode")},
+                                                   {"pad", ib->GetAttr("pad")},
+                                                   {"dilation", ib->GetAttr("dilation")},
+                                                   {"stride", ib->GetAttr("stride")},
+                                                   {"group", ib->GetAttr("group")},
+                                                   {"groups", ib->GetAttr("group")},
+                                                   {"format", ib->GetAttr("format")},
+                                                   {"data_format", ib->GetAttr("format")},
+                                                   {"out_channel", ib->GetAttr("out_channel")},
+                                                   {"kernel_size", ib->GetAttr("kernel_size")},
+                                                   {"mode", MakeValue(1)}})
+                                       : ib->OutZeros(x);
+  auto dw = w->need_compute_grad_out() ? ib->Emit(kConv2DBackpropFilterOpName, {x, dout, w_shape},
+                                                  {{"mode", ib->GetAttr("mode")},
+                                                   {"dilation", ib->GetAttr("dilation")},
+                                                   {"stride", ib->GetAttr("stride")},
+                                                   {"group", ib->GetAttr("group")},
+                                                   {"groups", ib->GetAttr("group")},
+                                                   {"format", ib->GetAttr("format")},
+                                                   {"data_format", ib->GetAttr("format")},
+                                                   {"out_channel", ib->GetAttr("out_channel")},
+                                                   {"kernel_size", ib->GetAttr("kernel_size")},
+                                                   {"pad_mode", ib->GetAttr("pad_mode")},
+                                                   {"pad", ib->GetAttr("pad")},
+                                                   {"pad_list", ib->GetAttr("pad_list")}})
+                                       : ib->OutZeros(w);
   return {dx, dw, ib->OutZeros(f_sizes)};
 }
 
@@ -194,33 +200,75 @@ REG_BPROP_BUILDER("Conv2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto format = GetValue<std::string>(ib->GetAttr("format"));
   auto dilation = GetValue<ShapeVector>(ib->GetAttr("dilation"));
   auto stride = GetValue<ShapeVector>(ib->GetAttr("stride"));
-  auto dx = ib->Emit(kConv2DBackpropInputOpName, {dout, w, x_shape},
-                     {{"mode", ib->GetAttr("mode")},
-                      {"dilation", MakeValue(format == "NHWC" ? ConvToNHWC(dilation) : dilation)},
-                      {"stride", MakeValue(format == "NHWC" ? ConvToNHWC(stride) : stride)},
-                      {"group", ib->GetAttr("group")},
-                      {"groups", ib->GetAttr("group")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"out_channel", ib->GetAttr("out_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"pad_mode", ib->GetAttr("pad_mode")},
-                      {"pad", ib->GetAttr("pad")},
-                      {"pad_list", ib->GetAttr("pad_list")}});
-  auto dw = ib->Emit("Conv2DBackpropFilter", {dout, x, w_shape},
-                     {{"mode", ib->GetAttr("mode")},
-                      {"dilation", MakeValue(dilation)},
-                      {"stride", MakeValue(stride)},
-                      {"group", ib->GetAttr("group")},
-                      {"groups", ib->GetAttr("group")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"out_channel", ib->GetAttr("out_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"pad_mode", ib->GetAttr("pad_mode")},
-                      {"pad", ib->GetAttr("pad")},
-                      {"pad_list", ib->GetAttr("pad_list")}});
+  auto pad_list = ib->GetAttr("pad_list");
+  if (pad_list == nullptr) {
+    auto prim = std::make_shared<Primitive>("Conv2D", ib->GetAttrs());
+    (void)ops::Conv2dInfer(nullptr, prim, {x->abstract(), w->abstract()});
+    pad_list = prim->GetAttr("pad_list");
+  }
+  auto dx = x->need_compute_grad_out()
+              ? ib->Emit(kConv2DBackpropInputOpName, {dout, w, x_shape},
+                         {{"mode", ib->GetAttr("mode")},
+                          {"dilation", MakeValue(format == "NHWC" ? ConvToNHWC(dilation) : dilation)},
+                          {"stride", MakeValue(format == "NHWC" ? ConvToNHWC(stride) : stride)},
+                          {"group", ib->GetAttr("group")},
+                          {"groups", ib->GetAttr("group")},
+                          {"format", ib->GetAttr("format")},
+                          {"data_format", ib->GetAttr("format")},
+                          {"out_channel", ib->GetAttr("out_channel")},
+                          {"kernel_size", ib->GetAttr("kernel_size")},
+                          {"pad_mode", ib->GetAttr("pad_mode")},
+                          {"pad", ib->GetAttr("pad")},
+                          {"pad_list", pad_list}})
+              : ib->OutZeros(x);
+  auto dw = w->need_compute_grad_out() ? ib->Emit("Conv2DBackpropFilter", {dout, x, w_shape},
+                                                  {{"mode", ib->GetAttr("mode")},
+                                                   {"dilation", MakeValue(dilation)},
+                                                   {"stride", MakeValue(stride)},
+                                                   {"group", ib->GetAttr("group")},
+                                                   {"groups", ib->GetAttr("group")},
+                                                   {"format", ib->GetAttr("format")},
+                                                   {"data_format", ib->GetAttr("format")},
+                                                   {"out_channel", ib->GetAttr("out_channel")},
+                                                   {"kernel_size", ib->GetAttr("kernel_size")},
+                                                   {"pad_mode", ib->GetAttr("pad_mode")},
+                                                   {"pad", ib->GetAttr("pad")},
+                                                   {"pad_list", pad_list}})
+                                       : ib->OutZeros(w);
   return {dx, dw};
+});
+
+REG_BPROP_BUILDER("Convolution").SetUnusedInputs({i9}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto w = ib->GetInput(kIndex1);
+  auto bias = ib->GetInput(kIndex2);
+  auto pad_value = ib->GetInput(kIndex3);
+  auto stride_value = ib->GetInput(kIndex4);
+  auto dilation_value = ib->GetInput(kIndex5);
+  auto transposed_value = ib->GetInput(kIndex6);
+  auto output_padding_value = ib->GetInput(kIndex7);
+  auto group_value = ib->GetInput(kIndex8);
+
+  auto bias_type = bias->abstract()->BuildType();
+  bool bias_mask = bias_type->isa<TypeNone>() ? false : bias->need_compute_grad_out();
+  std::vector<int64_t> output_mask_vec = {x->need_compute_grad_out(), w->need_compute_grad_out(), bias_mask};
+  auto output_mask = ib->EmitValue(MakeValue(output_mask_vec));
+
+  auto conv2d_grad_out =
+    ib->Emit(kConvolutionGradOpName, {ib->GetInput(kIndex10), x, w, bias, pad_value, stride_value, dilation_value,
+                                      transposed_value, output_padding_value, group_value, output_mask});
+  auto dx = ib->TupleGetItem(conv2d_grad_out, 0);
+  auto dw = ib->TupleGetItem(conv2d_grad_out, 1);
+  auto dbias = ib->TupleGetItem(conv2d_grad_out, 2);
+  return {dx,
+          dw,
+          dbias,
+          ib->OutZeros(pad_value),
+          ib->OutZeros(stride_value),
+          ib->OutZeros(dilation_value),
+          ib->OutZeros(transposed_value),
+          ib->OutZeros(output_padding_value),
+          ib->OutZeros(group_value)};
 });
 
 REG_BPROP_BUILDER("MaxPool").SetBody(BODYFUNC(ib) {
@@ -243,38 +291,99 @@ REG_BPROP_BUILDER("MaxPool").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("Embedding").SetUnusedInputs({i3, i4, i6}).SetBody(BODYFUNC(ib) {
+  auto input = ib->GetInput(kIndex0);
+  auto weight = ib->GetInput(kIndex1);
+  auto padding_idx = ib->GetInput(kIndex2);
+  auto norm_type = ib->GetInput(kIndex4);
+  auto scale_grad_by_freq = ib->GetInput(kIndex5);
+
+  auto dout = ib->GetInput(kIndex7);
+
+  auto weight_shape = ib->Shape(weight);
+  auto num_weights = ib->TupleGetItem(weight_shape, 0);
+  auto dx = ib->Emit(ops::kNameEmbeddingDenseBackward, {dout, input, num_weights, padding_idx, scale_grad_by_freq});
+  return {ib->OutZeros(input),       dx,
+          ib->OutZeros(padding_idx), ib->OutZeros(norm_type),
+          ib->OutZeros(norm_type),   ib->OutZeros(scale_grad_by_freq)};
+});
+
 REG_BPROP_BUILDER("BiasAdd").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto bias = ib->GetInput(kIndex1);
   auto format = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto format_value = format->BuildValue();
   auto format_int_opt = ops::GetScalarValue<int64_t>(format_value);
-  if (format_int_opt.has_value()) {
-    if (format_int_opt.value() == Format::NCDHW) {
-      auto format_new = ib->EmitValue(MakeValue<int64_t>(Format::NCHW));
-      return {dout, ib->Emit(kBiasAddGradOpName, {dout, format_new}), ib->OutZeros(format)};
+  NodePtr dx = input_x->need_compute_grad_out() ? dout : ib->OutZeros(input_x);
+  NodePtr grad_bias;
+  if (bias->need_compute_grad_out()) {
+    if (format_int_opt.has_value()) {
+      if (format_int_opt.value() == Format::NCDHW) {
+        auto format_new = ib->EmitValue(MakeValue<int64_t>(Format::NCHW));
+        grad_bias = ib->Emit(kBiasAddGradOpName, {dout, format_new});
+      } else {
+        grad_bias = ib->Emit(kBiasAddGradOpName, {dout, format});
+      }
+    } else {
+      auto true_branch = [](Emitter *e) -> NodePtrList { return {e->EmitValue(MakeValue<int64_t>(Format::NCHW))}; };
+      auto false_branch = [&format](const Emitter *e) -> NodePtrList { return {format}; };
+      auto cond = ib->Equal(format, ib->Value<int64_t>(Format::NCDHW));
+      auto cond_block = ib->Conditional(cond, true_branch, false_branch);
+      grad_bias = ib->Emit(kBiasAddGradOpName, {dout, cond_block});
     }
-
-    return {dout, ib->Emit(kBiasAddGradOpName, {dout, format}), ib->OutZeros(format)};
+  } else {
+    grad_bias = ib->OutZeros(bias);
   }
-
-  auto true_branch = [](Emitter *e) -> NodePtrList { return {e->EmitValue(MakeValue<int64_t>(Format::NCHW))}; };
-  auto false_branch = [&format](const Emitter *e) -> NodePtrList { return {format}; };
-  auto cond = ib->Equal(format, ib->Value<int64_t>(Format::NCDHW));
-  auto cond_block = ib->Conditional(cond, true_branch, false_branch);
-  return {dout, ib->Emit(kBiasAddGradOpName, {dout, cond_block}), ib->OutZeros(format)};
+  return {dx, grad_bias, ib->OutZeros(format)};
 });
 
 DEF_PURE_SHAPE_CALC(g_dense_shapecalc0)
   .SetCalc([](const ShapeArray &inputs) -> ShapeArray {
-    auto &b_shape = inputs.at(kIndex0);
-    ShapeVector ret_shape;
-    if (b_shape.size() > 0) {
-      ret_shape.push_back(0);
+    auto &x_shape = inputs.at(kIndex0);
+    auto &w_shape = inputs.at(kIndex1);
+    auto &b_shape = inputs.at(kIndex2);
+    auto &dout_shape = inputs.at(kIndex3);
+    ShapeVector x_2d_shape = {-1, x_shape.back()};
+    ShapeVector w_2d_shape = {-1, w_shape.back()};
+    ShapeVector dout_2d_shape;
+    if (dout_shape.size() == 0) {
+      dout_2d_shape = {1, 1};
+    } else if (w_shape.size() == 1) {
+      dout_2d_shape = {-1, 1};
+    } else {
+      dout_2d_shape = {-1, dout_shape.back()};
     }
-    return {ret_shape};
+    ShapeVector b_reduce_shape;
+    if (b_shape.size() > 0) {
+      b_reduce_shape.push_back(0);
+    }
+
+    return {x_2d_shape, w_2d_shape, dout_2d_shape, b_reduce_shape, x_shape, w_shape};
   })
   .SetInfer([](const ShapeArray &inputs, const HashSet<size_t> &) -> std::vector<int64_t> {
-    return {IsDynamicRank(inputs[0]) ? -1LL : static_cast<int64_t>(inputs[0].size())};
+    auto &x_shape = inputs[0];
+    auto &w_shape = inputs[1];
+    auto &b_shape = inputs[2];
+    auto &dout_shape = inputs[3];
+
+    auto b_reduce_rank = -1LL;
+    if (!IsDynamicRank(b_shape)) {
+      if (b_shape.size() > 0) {
+        b_reduce_rank = 1;
+      } else {
+        b_reduce_rank = 0;
+      }
+    }
+
+    return {
+      IsDynamicRank(x_shape) ? -1LL : 2LL,
+      IsDynamicRank(w_shape) ? -1LL : 2LL,
+      IsDynamicRank(dout_shape) ? -1LL : 2LL,
+      b_reduce_rank,
+      IsDynamicRank(x_shape) ? -1LL : static_cast<int64_t>(x_shape.size()),
+      IsDynamicRank(w_shape) ? -1LL : static_cast<int64_t>(w_shape.size()),
+    };
   });
 
 REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
@@ -285,49 +394,88 @@ REG_BPROP_BUILDER("Dense").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto dtype = ib->GetDtype(x);
   bool is_complex = (*dtype) == (*kComplex64) || (*dtype) == (*kComplex128);
   NodePtr dx, dw, db;
-  auto dout_shp = dout->shape();
-  if (dout_shp.size() == 0) {
-    db = dout;
-    if (is_complex) {
-      dout = ib->Emit("Conj", {dout});
+
+  if (!IsDynamic(x->shape()) && !IsDynamic(w->shape())) {
+    if (ib->GetRank(x) == 1 && ib->GetRank(w) == 1) {
+      if (x->need_compute_grad_out()) {
+        if (is_complex) {
+          dx = ib->Mul(dout, ib->Emit("Conj", {w}));
+        } else {
+          dx = ib->Mul(dout, w);
+        }
+      } else {
+        dx = ib->OutZeros(x);
+      }
+      if (w->need_compute_grad_out()) {
+        if (is_complex) {
+          dw = ib->Mul(dout, ib->Emit("Conj", {x}));
+        } else {
+          dw = ib->Mul(dout, x);
+        }
+      } else {
+        dw = ib->OutZeros(w);
+      }
+      db = b->need_compute_grad_out() ? dout : ib->OutZeros(b);
+      return {dx, dw, db};
+    } else if (ib->GetRank(x) == 2 && ib->GetRank(w) == 1) {
+      if (x->need_compute_grad_out()) {
+        ShapeVector dout_reshape = {dout->shape()[0], 1};
+        ShapeVector w_reshape = {1, w->shape()[0]};
+        dx = ib->Mul(ib->Reshape(dout, dout_reshape), ib->Reshape(w, w_reshape));
+        if (is_complex) {
+          dx = ib->Emit("Conj", {dx});
+        }
+      } else {
+        dx = ib->OutZeros(x);
+      }
+      if (w->need_compute_grad_out()) {
+        dw = ib->Emit("Mv", {ib->Transpose(x, ib->Value(ShapeVector{1, 0})), dout});
+        if (is_complex) {
+          dw = ib->Emit("Conj", {dw});
+        }
+      } else {
+        dw = ib->OutZeros(w);
+      }
+      db = b->need_compute_grad_out() ? dout : ib->OutZeros(b);
+      return {dx, dw, db};
     }
-    dw = ib->Mul(dout, x);
-    dx = ib->Mul(dout, w);
-    if (is_complex) {
-      dx = ib->Emit("Conj", {dx});
-      dw = ib->Emit("Conj", {dw});
-    }
-    return {dx, dw, db};
   }
-  ShapeVector dout_2d_shape = {-1, dout_shp.back()};
-  ShapeVector x_shape = dout_shp;
-  if (w->shape().back() == -2) {
-    x_shape.back() = -1;
-  } else {
-    x_shape.back() = w->shape().back();
-  }
+
+  NodePtrList ret_shape = ib->ShapeCalc(g_dense_shapecalc0, {x, w, b, dout});
+
+  auto x_2d_shape = ret_shape[kIndex0];
+  auto w_2d_shape = ret_shape[kIndex1];
+  auto dout_2d_shape = ret_shape[kIndex2];
+  auto b_reduce_shape = ret_shape[kIndex3];
+  auto x_shape = ret_shape[kIndex4];
+  auto w_shape = ret_shape[kIndex5];
+
   dout = ib->Reshape(dout, dout_2d_shape);
-  NodePtrList ret_shape = ib->ShapeCalc(g_dense_shapecalc0, {b});
-  db = ib->ReduceSum(dout, ret_shape[kIndex0]);
+  db = b->need_compute_grad_out() ? ib->Emit("SumExt", {dout, b_reduce_shape, ib->Value(false), ib->EmitValue(kNone)})
+                                  : ib->OutZeros(b);
   if (is_complex) {
     dout = ib->Emit("Conj", {dout});
   }
-  dx = ib->MatMul(dout, w, false, false);
-  if (is_complex) {
-    dx = ib->Emit("Conj", {dx});
-  }
-  if (x_shape.size() != 2) {
-    dx = ib->Reshape(dx, x_shape);
-    int64_t first_dim = 1;
-    for (size_t i = 0; i < x_shape.size() - 1; ++i) {
-      first_dim *= x_shape[i];
+  if (x->need_compute_grad_out()) {
+    w = ib->Reshape(w, w_2d_shape);
+    dx = ib->MatMul(dout, w, false, false);
+    if (is_complex) {
+      dx = ib->Emit("Conj", {dx});
     }
-    ShapeVector x_2d_shape = {first_dim, x_shape.back()};
-    x = ib->Reshape(x, x_2d_shape);
+    dx = ib->Reshape(dx, x_shape);
+  } else {
+    dx = ib->OutZeros(x);
   }
-  dw = ib->MatMul(dout, x, true, false);
-  if (is_complex) {
-    dw = ib->Emit("Conj", {dw});
+
+  if (w->need_compute_grad_out()) {
+    x = ib->Reshape(x, x_2d_shape);
+    dw = ib->MatMul(dout, x, true, false);
+    if (is_complex) {
+      dw = ib->Emit("Conj", {dw});
+    }
+    dw = ib->Reshape(dw, w_shape);
+  } else {
+    dw = ib->OutZeros(w);
   }
   return {dx, dw, db};
 });
@@ -365,7 +513,8 @@ REG_BPROP_BUILDER("TopK").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
   auto indices = ib->TupleGetItem(out, kIndex1);
   auto dout0 = ib->TupleGetItem(dout, kIndex0);
   auto in_shape = ib->GetShape(input_x);
-  if (IsDynamic(in_shape)) {
+  auto indices_shape = ib->GetShape(indices);
+  if (IsDynamic(in_shape) || IsDynamic(indices_shape)) {
     auto re0 = ib->ShapeCalc(g_topk_1, {indices})[0];
     NodePtr ind_2d = ib->Reshape(indices, re0);
     auto res = ib->ShapeCalc(g_topk_2, {input_x, ind_2d});
@@ -464,7 +613,7 @@ REG_BPROP_BUILDER("Dropout").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex5);
   auto mask = ib->TupleGetItem(out, 1);
   auto dy = ib->TupleGetItem(dout, 0);
-  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask}, {{"keep_prob", ib->GetInput(kIndex1)->BuildValue()}});
+  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask, keep_prob});
   return {dx, ib->OutZeros(keep_prob), ib->OutZeros(seed0), ib->OutZeros(seed1)};
 });
 
@@ -477,12 +626,13 @@ REG_BPROP_BUILDER("BinaryCrossEntropy").SetUnusedInputs({i3}).SetBody(BODYFUNC(i
   return {dx, ib->OutZeros(y), ib->OutZeros(weight)};
 });
 
-REG_BPROP_BUILDER("DropoutGrad").SetUnusedInputs({i0, i2}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("DropoutGrad").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
   auto mask = ib->GetInput(kIndex1);
-  auto dout = ib->GetInput(kIndex3);
+  auto keep_prob = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
   auto dy = dout;
-  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask}, {{"keep_prob", ib->GetAttr("keep_prob")}});
-  return {dx, ib->OutZeros(mask)};
+  auto dx = ib->Emit(kDropoutGradOpName, {dy, mask, keep_prob});
+  return {dx, ib->OutZeros(mask), ib->OutZeros(keep_prob)};
 });
 
 REG_BPROP_BUILDER("DeformableOffsets").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
@@ -555,7 +705,7 @@ REG_BPROP_BUILDER("LSTM").SetBody(BODYFUNC(ib) {
   auto dx = ib->TupleGetItem(res1, kIndex0);
   auto dhx = ib->TupleGetItem(res1, kIndex1);
   auto dcx = ib->TupleGetItem(res1, kIndex2);
-  auto dw = ib->Emit("LSTMGradWeight", {ib->Emit("Depend", {x, dx}), hx, y, reserve, state},
+  auto dw = ib->Emit("LSTMGradWeight", {ib->Depend(x, dx), hx, y, reserve, state},
                      {{"input_size", input_size},
                       {"hidden_size", hidden_size},
                       {"num_layers", num_layers},
@@ -592,13 +742,14 @@ REG_BPROP_BUILDER("CudnnGRU.NotReady").SetBody(BODYFUNC(ib) {
                         {"dropout", dropout}});
   auto dx = ib->TupleGetItem(res1, kIndex0);
   auto dhx = ib->TupleGetItem(res1, kIndex1);
-  auto dw = ib->Emit("GruGradWeight", {ib->Emit("Depend", {x, dx}), hx, y, reserve, state},
-                     {{"input_size", input_size},
-                      {"hidden_size", hidden_size},
-                      {"num_layers", num_layers},
-                      {"has_bias", has_bias},
-                      {"bidirectional", bidirectional},
-                      {"dropout", dropout}});
+  auto dw = w->need_compute_grad_out() ? ib->Emit("GruGradWeight", {ib->Depend(x, dx), hx, y, reserve, state},
+                                                  {{"input_size", input_size},
+                                                   {"hidden_size", hidden_size},
+                                                   {"num_layers", num_layers},
+                                                   {"has_bias", has_bias},
+                                                   {"bidirectional", bidirectional},
+                                                   {"dropout", dropout}})
+                                       : ib->OutZeros(w);
   return {dx, dhx, dw};
 });
 
@@ -630,6 +781,102 @@ REG_BPROP_BUILDER("MaxPoolWithArgmaxV2").SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("MaxPoolWithMask").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto strides = ib->GetInput(kIndex2);
+  auto pads = ib->GetInput(kIndex3);
+  auto dilation = ib->GetInput(kIndex4);
+  auto ceil_mode = ib->GetInput(kIndex5);
+  auto argmax_type = ib->GetInput(kIndex6);
+  auto out = ib->GetInput(kIndex7);
+  auto dout = ib->GetInput(kIndex8);
+  auto dx = ib->Emit("MaxPoolGradWithMask", {x, ib->TupleGetItem(dout, i0), ib->TupleGetItem(out, i1), kernel_size,
+                                             strides, pads, dilation, ceil_mode, argmax_type});
+  auto g_kernel_size = ib->OutZeros(kernel_size);
+  auto g_strides = ib->OutZeros(strides);
+  auto g_pads = ib->OutZeros(pads);
+  auto g_dilation = ib->OutZeros(dilation);
+  auto g_ceil_mode = ib->OutZeros(ceil_mode);
+  auto g_argmax_type = ib->OutZeros(argmax_type);
+  return {dx, g_kernel_size, g_strides, g_pads, g_dilation, g_ceil_mode, g_argmax_type};
+});
+
+REG_BPROP_BUILDER("MaxPoolWithIndices").SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto kernel_size = ib->GetInput(kIndex1);
+  auto strides = ib->GetInput(kIndex2);
+  auto pads = ib->GetInput(kIndex3);
+  auto dilation = ib->GetInput(kIndex4);
+  auto ceil_mode = ib->GetInput(kIndex5);
+  auto argmax_type = ib->GetInput(kIndex6);
+  auto out = ib->GetInput(kIndex7);
+  auto dout = ib->GetInput(kIndex8);
+  auto dx = ib->Emit("MaxPoolGradWithIndices", {x, ib->TupleGetItem(dout, i0), ib->TupleGetItem(out, i1), kernel_size,
+                                                strides, pads, dilation, ceil_mode, argmax_type});
+  auto g_kernel_size = ib->OutZeros(kernel_size);
+  auto g_strides = ib->OutZeros(strides);
+  auto g_pads = ib->OutZeros(pads);
+  auto g_dilation = ib->OutZeros(dilation);
+  auto g_ceil_mode = ib->OutZeros(ceil_mode);
+  auto g_argmax_type = ib->OutZeros(argmax_type);
+  return {dx, g_kernel_size, g_strides, g_pads, g_dilation, g_ceil_mode, g_argmax_type};
+});
+
+REG_BPROP_BUILDER("GroupNorm").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto num_groups = ib->GetInput(kIndex1);
+  auto gamma = ib->GetInput(kIndex2);
+  auto beta = ib->GetInput(kIndex3);
+  auto epsilon = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+
+  auto result =
+    ib->Emit("GroupNormGrad",
+             {ib->TupleGetItem(dout, 0), x, ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2), gamma, num_groups,
+              ib->Value<bool>(x->need_compute_grad_out()), ib->Value<bool>(gamma->need_compute_grad_out()),
+              ib->Value<bool>(beta->need_compute_grad_out())},
+             {{"data_format", MakeValue("NCHW")}});
+
+  auto d_x = ib->TupleGetItem(result, 0);
+  auto d_gamma = ib->TupleGetItem(result, 1);
+  auto d_beta = ib->TupleGetItem(result, 2);
+  auto grad_group = ib->OutZeros(num_groups);
+  auto grad_epsilon = ib->OutZeros(epsilon);
+  return {d_x, grad_group, d_gamma, d_beta, grad_epsilon};
+});
+
+REG_BPROP_BUILDER("LayerNormExt").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto normalized_shape = ib->GetInput(kIndex1);
+  auto gamma = ib->GetInput(kIndex2);
+  auto beta = ib->GetInput(kIndex3);
+  auto eps = ib->GetInput(kIndex4);
+  auto out = ib->GetInput(kIndex5);
+  auto dout = ib->GetInput(kIndex6);
+  auto normalized_shape_ptr = normalized_shape->BuildValue();
+  bool is_shape_mutable = true;
+  if (normalized_shape_ptr != nullptr &&
+      (normalized_shape_ptr->isa<ValueSequence>() || normalized_shape_ptr->isa<Scalar>() ||
+       normalized_shape_ptr->isa<tensor::Tensor>())) {
+    is_shape_mutable = false;
+  }
+  auto result = ib->Emit(
+    "LayerNormGradExt",
+    {ib->TupleGetItem(dout, 0), x, normalized_shape, ib->TupleGetItem(out, 1), ib->TupleGetItem(out, 2), gamma, beta},
+    {});
+  auto d_x = x->need_compute_grad_out() ? ib->TupleGetItem(result, 0) : ib->OutZeros(x);
+  auto d_gamma = gamma->need_compute_grad_out() ? ib->TupleGetItem(result, 1) : ib->OutZeros(gamma);
+  auto d_beta = beta->need_compute_grad_out() ? ib->TupleGetItem(result, 2) : ib->OutZeros(beta);
+  auto grad_normalized_shape = ib->OutZeros(normalized_shape);
+  auto grad_eps = ib->OutZeros(eps);
+  if (is_shape_mutable) {
+    return {d_x, d_gamma, d_beta, grad_normalized_shape, grad_eps};
+  }
+  return {d_x, grad_normalized_shape, d_gamma, d_beta, grad_eps};
+});
+
 REG_BPROP_BUILDER("LayerNorm").SetUnusedInputs({i2, i5}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto gamma = ib->GetInput(kIndex1);
@@ -642,6 +889,29 @@ REG_BPROP_BUILDER("LayerNorm").SetUnusedInputs({i2, i5}).SetBody(BODYFUNC(ib) {
   attrs.push_back(std::make_pair("epsilon", epsilon->BuildValue()));
   auto result = ib->Emit("LayerNormGrad",
                          {x, ib->TupleGetItem(dout, 0), ib->TupleGetItem(out, 2), ib->TupleGetItem(out, 1), gamma,
+                          begin_norm_axis, begin_params_axis},
+                         attrs);
+  auto d_x = ib->TupleGetItem(result, 0);
+  auto d_gamma = ib->TupleGetItem(result, 1);
+  auto d_beta = ib->TupleGetItem(result, 2);
+  auto grad_begin_norm_axis = ib->OutZeros(begin_norm_axis);
+  auto grad_begin_params_axis = ib->OutZeros(begin_params_axis);
+  auto grad_epsilon = ib->OutZeros(epsilon);
+  return {d_x, d_gamma, d_beta, grad_begin_norm_axis, grad_begin_params_axis, grad_epsilon};
+});
+
+REG_BPROP_BUILDER("LayerNormV3").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto gamma = ib->GetInput(kIndex1);
+  auto begin_norm_axis = ib->GetInput(kIndex3);
+  auto begin_params_axis = ib->GetInput(kIndex4);
+  auto epsilon = ib->GetInput(kIndex5);
+  auto out = ib->GetInput(kIndex6);
+  auto dout = ib->GetInput(kIndex7);
+  DAttr attrs;
+  attrs.push_back(std::make_pair("epsilon", epsilon->BuildValue()));
+  auto result = ib->Emit("LayerNormGradV3",
+                         {ib->TupleGetItem(dout, 0), x, ib->TupleGetItem(out, 2), ib->TupleGetItem(out, 1), gamma,
                           begin_norm_axis, begin_params_axis},
                          attrs);
   auto d_x = ib->TupleGetItem(result, 0);
@@ -726,16 +996,32 @@ REG_BPROP_BUILDER("OneHot").SetUnusedInputs({i0, i1, i2, i3, i5, i6}).SetBody(BO
           ib->OutZeros(off_value), ib->OutZeros(axis)};
 });
 
+REG_BPROP_BUILDER("OneHotExt").SetUnusedInputs({i0, i1, i2, i3, i5, i6}).SetBody(BODYFUNC(ib) {
+  auto indices = ib->GetInput(kIndex0);
+  auto depth = ib->GetInput(kIndex1);
+  auto on_value = ib->GetInput(kIndex2);
+  auto off_value = ib->GetInput(kIndex3);
+  auto axis = ib->GetInput(kIndex4);
+  return {ib->OutZeros(indices), ib->OutZeros(ib->Tensor(0, ib->GetDtype(depth))), ib->OutZeros(on_value),
+          ib->OutZeros(off_value), ib->OutZeros(axis)};
+});
+
 REG_BPROP_BUILDER("SmoothL1Loss").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto prediction = ib->GetInput(kIndex0);
   auto target = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto dx =
-    ib->Emit("SmoothL1LossGrad", {prediction, target, dout},
-             {{"beta", ib->GetAttr("beta")}, {"sigma", ib->GetAttr("beta")}, {"reduction", ib->GetAttr("reduction")}});
+    prediction->need_compute_grad_out()
+      ? ib->Emit(
+          "SmoothL1LossGrad", {prediction, target, dout},
+          {{"beta", ib->GetAttr("beta")}, {"sigma", ib->GetAttr("beta")}, {"reduction", ib->GetAttr("reduction")}})
+      : ib->OutZeros(prediction);
   auto dy =
-    ib->Emit("SmoothL1LossGrad", {target, prediction, dout},
-             {{"beta", ib->GetAttr("beta")}, {"sigma", ib->GetAttr("beta")}, {"reduction", ib->GetAttr("reduction")}});
+    target->need_compute_grad_out()
+      ? ib->Emit(
+          "SmoothL1LossGrad", {target, prediction, dout},
+          {{"beta", ib->GetAttr("beta")}, {"sigma", ib->GetAttr("beta")}, {"reduction", ib->GetAttr("reduction")}})
+      : ib->OutZeros(target);
   return {dx, dy};
 });
 
@@ -761,37 +1047,43 @@ REG_BPROP_BUILDER("Conv3D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto dout = ib->GetInput(kIndex3);
   auto x_shape = ib->Shape(x);
   auto w_shape = ib->Shape(w);
-  auto dx = ib->Emit("Conv3DBackpropInput", {w, dout, x_shape},
-                     {{"pad_mode", ib->GetAttr("pad_mode")},
-                      {"pad", ib->GetAttr("pad")},
-                      {"strides", ib->GetAttr("strides")},
-                      {"dilations", ib->GetAttr("dilations")},
-                      {"stride", ib->GetAttr("strides")},
-                      {"dilation", ib->GetAttr("dilations")},
-                      {"group", ib->GetAttr("groups")},
-                      {"groups", ib->GetAttr("groups")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"out_channel", ib->GetAttr("out_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"input_size", MakeValue(ib->GetShape(x))},
-                      {"mode", ib->GetAttr("mode")}});
-  auto dw = ib->Emit("Conv3DBackpropFilter", {x, dout, w_shape},
-                     {{"pad_mode", ib->GetAttr("pad_mode")},
-                      {"pad", ib->GetAttr("pad")},
-                      {"strides", ib->GetAttr("strides")},
-                      {"dilations", ib->GetAttr("dilations")},
-                      {"stride", ib->GetAttr("strides")},
-                      {"dilation", ib->GetAttr("dilations")},
-                      {"group", ib->GetAttr("groups")},
-                      {"groups", ib->GetAttr("groups")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")},
-                      {"out_channel", ib->GetAttr("out_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"filter_size", MakeValue(ib->GetShape(w))},
-                      {"mode", ib->GetAttr("mode")}});
-  dw = ib->Cast(dw, ib->GetDtype(x));
+  auto dx = x->need_compute_grad_out() ? ib->Emit("Conv3DBackpropInput", {w, dout, x_shape},
+                                                  {{"pad_mode", ib->GetAttr("pad_mode")},
+                                                   {"pad", ib->GetAttr("pad")},
+                                                   {"strides", ib->GetAttr("strides")},
+                                                   {"dilations", ib->GetAttr("dilations")},
+                                                   {"stride", ib->GetAttr("strides")},
+                                                   {"dilation", ib->GetAttr("dilations")},
+                                                   {"group", ib->GetAttr("groups")},
+                                                   {"groups", ib->GetAttr("groups")},
+                                                   {"format", ib->GetAttr("format")},
+                                                   {"data_format", ib->GetAttr("format")},
+                                                   {"out_channel", ib->GetAttr("out_channel")},
+                                                   {"kernel_size", ib->GetAttr("kernel_size")},
+                                                   {"input_size", MakeValue(ib->GetShape(x))},
+                                                   {"mode", ib->GetAttr("mode")}})
+                                       : ib->OutZeros(x);
+  NodePtr dw;
+  if (w->need_compute_grad_out()) {
+    dw = ib->Emit("Conv3DBackpropFilter", {x, dout, w_shape},
+                  {{"pad_mode", ib->GetAttr("pad_mode")},
+                   {"pad", ib->GetAttr("pad")},
+                   {"strides", ib->GetAttr("strides")},
+                   {"dilations", ib->GetAttr("dilations")},
+                   {"stride", ib->GetAttr("strides")},
+                   {"dilation", ib->GetAttr("dilations")},
+                   {"group", ib->GetAttr("groups")},
+                   {"groups", ib->GetAttr("groups")},
+                   {"format", ib->GetAttr("format")},
+                   {"data_format", ib->GetAttr("format")},
+                   {"out_channel", ib->GetAttr("out_channel")},
+                   {"kernel_size", ib->GetAttr("kernel_size")},
+                   {"filter_size", MakeValue(ib->GetShape(w))},
+                   {"mode", ib->GetAttr("mode")}});
+    dw = ib->Cast(dw, ib->GetDtype(x));
+  } else {
+    dw = ib->OutZeros(w);
+  }
   return {dx, dw};
 });
 
@@ -804,36 +1096,38 @@ REG_BPROP_BUILDER("Conv3DTranspose").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) 
   auto w = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
   auto w_shape = ib->Shape(w);
-  auto dx = ib->Emit("Conv3D", {dout, w},
-                     {{"out_channel", ib->GetAttr("in_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"mode", ib->GetAttr("mode")},
-                      {"pad_mode", MakeValue("pad")},
-                      {"pad", ib->GetAttr("pad_list")},
-                      {"strides", ib->GetAttr("strides")},
-                      {"dilations", ib->GetAttr("dilations")},
-                      {"stride", MakeValue(stride)},
-                      {"dilation", MakeValue(dilation)},
-                      {"group", ib->GetAttr("groups")},
-                      {"groups", ib->GetAttr("groups")},
-                      {"offset_x", MakeValue<int64_t>(0)},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")}});
-  auto dw = ib->Emit("Conv3DBackpropFilter", {dout, x, w_shape},
-                     {{"out_channel", ib->GetAttr("in_channel")},
-                      {"kernel_size", ib->GetAttr("kernel_size")},
-                      {"filter_size", MakeValue(ib->GetShape(w))},
-                      {"mode", ib->GetAttr("mode")},
-                      {"pad_mode", MakeValue("pad")},
-                      {"pad", ib->GetAttr("pad_list")},
-                      {"strides", ib->GetAttr("strides")},
-                      {"dilations", ib->GetAttr("dilations")},
-                      {"stride", ib->GetAttr("strides")},
-                      {"dilation", ib->GetAttr("dilations")},
-                      {"group", ib->GetAttr("groups")},
-                      {"groups", ib->GetAttr("groups")},
-                      {"format", ib->GetAttr("format")},
-                      {"data_format", ib->GetAttr("format")}});
+  auto dx = x->need_compute_grad_out() ? ib->Emit("Conv3D", {dout, w},
+                                                  {{"out_channel", ib->GetAttr("in_channel")},
+                                                   {"kernel_size", ib->GetAttr("kernel_size")},
+                                                   {"mode", ib->GetAttr("mode")},
+                                                   {"pad_mode", MakeValue("pad")},
+                                                   {"pad", ib->GetAttr("pad_list")},
+                                                   {"strides", ib->GetAttr("strides")},
+                                                   {"dilations", ib->GetAttr("dilations")},
+                                                   {"stride", MakeValue(stride)},
+                                                   {"dilation", MakeValue(dilation)},
+                                                   {"group", ib->GetAttr("groups")},
+                                                   {"groups", ib->GetAttr("groups")},
+                                                   {"offset_x", MakeValue<int64_t>(0)},
+                                                   {"format", ib->GetAttr("format")},
+                                                   {"data_format", ib->GetAttr("format")}})
+                                       : ib->OutZeros(x);
+  auto dw = w->need_compute_grad_out() ? ib->Emit("Conv3DBackpropFilter", {dout, x, w_shape},
+                                                  {{"out_channel", ib->GetAttr("in_channel")},
+                                                   {"kernel_size", ib->GetAttr("kernel_size")},
+                                                   {"filter_size", MakeValue(ib->GetShape(w))},
+                                                   {"mode", ib->GetAttr("mode")},
+                                                   {"pad_mode", MakeValue("pad")},
+                                                   {"pad", ib->GetAttr("pad_list")},
+                                                   {"strides", ib->GetAttr("strides")},
+                                                   {"dilations", ib->GetAttr("dilations")},
+                                                   {"stride", ib->GetAttr("strides")},
+                                                   {"dilation", ib->GetAttr("dilations")},
+                                                   {"group", ib->GetAttr("groups")},
+                                                   {"groups", ib->GetAttr("groups")},
+                                                   {"format", ib->GetAttr("format")},
+                                                   {"data_format", ib->GetAttr("format")}})
+                                       : ib->OutZeros(w);
   return {dx, dw};
 });
 
@@ -941,6 +1235,48 @@ REG_BPROP_BUILDER("MaxPoolGrad").SetUnusedInputs({i2, i3}).SetBody(BODYFUNC(ib) 
   return {dx1, dx2, dgrad};
 });
 
+REG_BPROP_BUILDER("UpsampleNearest1D").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->Shape(x);
+  auto output_size = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ib->Emit("UpsampleNearest1DGrad", {dout, x_shape, output_size, scales});
+  return {dx, ib->OutZeros(output_size), ib->OutZeros(scales)};
+});
+
+REG_BPROP_BUILDER("UpsampleLinear1D").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->Shape(x);
+  auto output_size = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+  auto align_corners = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = ib->Emit("UpsampleLinear1DGrad", {dout, x_shape, output_size, scales, align_corners});
+  return {dx, ib->OutZeros(output_size), ib->OutZeros(scales), ib->OutZeros(align_corners)};
+});
+
+REG_BPROP_BUILDER("UpsampleNearest2D").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->Shape(x);
+  auto output_size = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ib->Emit("UpsampleNearest2DGrad", {dout, x_shape, output_size, scales});
+  return {dx, ib->OutZeros(output_size), ib->OutZeros(scales)};
+});
+
+REG_BPROP_BUILDER("UpsampleBilinear2D").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto x_shape = ib->Shape(x);
+  auto output_size = ib->GetInput(kIndex1);
+  auto scales = ib->GetInput(kIndex2);
+  auto align_corners = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = ib->Emit("UpsampleBilinear2DGrad", {dout, x_shape, output_size, scales, align_corners});
+  return {dx, ib->OutZeros(output_size), ib->OutZeros(scales), ib->OutZeros(align_corners)};
+});
+
 REG_BPROP_BUILDER("UpsampleNearest3D").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto x_shape = ib->Shape(x);
@@ -951,15 +1287,15 @@ REG_BPROP_BUILDER("UpsampleNearest3D").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib
   return {dx, ib->OutZeros(output_size), ib->OutZeros(scales)};
 });
 
-REG_BPROP_BUILDER("UpsampleTrilinear3D").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+REG_BPROP_BUILDER("UpsampleTrilinear3D").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto x_shape = ib->Shape(x);
   auto output_size = ib->GetInput(kIndex1);
   auto scales = ib->GetInput(kIndex2);
-  auto dout = ib->GetInput(kIndex4);
-  auto dx = ib->Emit("UpsampleTrilinear3DGrad", {dout, x_shape, output_size, scales},
-                     {{"align_corners", ib->GetAttr("align_corners")}});
-  return {dx, ib->OutZeros(output_size), ib->OutZeros(scales)};
+  auto align_corners = ib->GetInput(kIndex3);
+  auto dout = ib->GetInput(kIndex5);
+  auto dx = ib->Emit("UpsampleTrilinear3DGrad", {dout, x_shape, output_size, scales, align_corners});
+  return {dx, ib->OutZeros(output_size), ib->OutZeros(scales), ib->OutZeros(align_corners)};
 });
 
 REG_BPROP_BUILDER("Dropout2D").SetUnusedInputs({i0}).SetBody(Dropout2DBpropExpander);
@@ -1117,8 +1453,7 @@ REG_BPROP_BUILDER("ExtractImagePatches").SetUnusedInputs({i0, i5}).SetBody(BODYF
     x_idx_patch = ib->Transpose(x_idx_patch, {0, 2, 3, 1});
     auto out_idx = ib->Cast(ib->Range(ib->TupleGetItem(res[2], 0)), kInt32);
     out_idx = ib->Reshape(out_idx, res[3]);
-    auto idx_tensor = ib->Emit("Concat", {ib->MakeTuple({ib->ExpandDims(x_idx_patch, -1), ib->ExpandDims(out_idx, -1)}),
-                                          ib->Value<int64_t>(-1)});
+    auto idx_tensor = ib->Concat({ib->ExpandDims(x_idx_patch, -1), ib->ExpandDims(out_idx, -1)}, -1);
     idx_tensor = ib->Reshape(idx_tensor, {-1, 2});
     auto ones = ib->Fill(1.0, res[2], ib->GetDtype(dout)->type_id());
     auto sp_tensor = ib->ScatterNd(idx_tensor, ones, res[4]);
@@ -1146,8 +1481,7 @@ REG_BPROP_BUILDER("ExtractImagePatches").SetUnusedInputs({i0, i5}).SetBody(BODYF
     auto out_indices_num = ((out_row * out_col) * ksizes_row) * ksizes_col;
     auto out_idx = ib->Tensor(Range(out_indices_num), kInt32);
     out_idx = ib->Reshape(out_idx, {1, out_row, out_col, ksizes_row * ksizes_col});
-    auto idx_tensor = ib->Emit("Concat", {ib->MakeTuple({ib->ExpandDims(x_idx_patch, -1), ib->ExpandDims(out_idx, -1)}),
-                                          ib->Value<int64_t>(-1)});
+    auto idx_tensor = ib->Concat({ib->ExpandDims(x_idx_patch, -1), ib->ExpandDims(out_idx, -1)}, -1);
     idx_tensor = ib->Reshape(idx_tensor, {-1, 2});
     std::vector<int64_t> sp_shape = {x_indices_num, out_indices_num};
     std::vector<int64_t> ones(out_indices_num, 1);
@@ -1198,9 +1532,11 @@ REG_BPROP_BUILDER("SigmoidGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(kIndex0);
   auto grad = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dy = ib->Mul((ib->Mul(dout, grad)),
-                    (ib->Sub(ib->Tensor(1, ib->GetDtype(grad)), (ib->Mul(ib->Tensor(2, ib->GetDtype(y)), y)))));
-  auto dgrad = ib->Emit("SigmoidGrad", {y, dout});
+  auto dy = y->need_compute_grad_out()
+              ? ib->Mul((ib->Mul(dout, grad)),
+                        (ib->Sub(ib->Tensor(1, ib->GetDtype(grad)), (ib->Mul(ib->Tensor(2, ib->GetDtype(y)), y)))))
+              : ib->OutZeros(y);
+  auto dgrad = grad->need_compute_grad_out() ? ib->Emit("SigmoidGrad", {y, dout}) : ib->OutZeros(grad);
   return {dy, dgrad};
 });
 
@@ -1219,13 +1555,24 @@ REG_BPROP_BUILDER("Softplus").SetUnusedInputs({i1}).SetBody(BODYFUNC(ib) {
   return {dx};
 });
 
+REG_BPROP_BUILDER("SoftplusExt").SetUnusedInputs({i3}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
+  auto beta = ib->GetInput(kIndex1);
+  auto threshold = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dx = ib->Emit("SoftplusGradExt", {dout, x, beta, threshold});
+  return {dx, ib->OutZeros(beta), ib->OutZeros(threshold)};
+});
+
 REG_BPROP_BUILDER("SoftplusGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto dy = ib->GetInput(kIndex0);
   auto x = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto ddy = ib->Emit("SoftplusGrad", {dout, x});
-  auto d2x = ib->Div(ib->Mul(dout, dy),
-                     ib->Add(ib->Add(ib->Tensor(kConstNumberTwo, ib->GetDtype(dy)), ib->Exp(x)), ib->Exp(-x)));
+  auto ddy = dy->need_compute_grad_out() ? ib->Emit("SoftplusGrad", {dout, x}) : ib->OutZeros(dy);
+  auto d2x = x->need_compute_grad_out()
+               ? ib->Div(ib->Mul(dout, dy),
+                         ib->Add(ib->Add(ib->Tensor(kConstNumberTwo, ib->GetDtype(dy)), ib->Exp(x)), ib->Exp(-x)))
+               : ib->OutZeros(x);
   return {ddy, d2x};
 });
 
@@ -1258,8 +1605,10 @@ REG_BPROP_BUILDER("TanhGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto y = ib->GetInput(kIndex0);
   auto grad = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dy = ib->Mul((ib->Mul((ib->Mul(dout, ib->Tensor(-2.0, ib->GetDtype(dout)))), grad)), y);
-  auto dgrad = ib->TanhGrad(y, dout);
+  auto dy = y->need_compute_grad_out()
+              ? ib->Mul((ib->Mul((ib->Mul(dout, ib->Tensor(-2.0, ib->GetDtype(dout)))), grad)), y)
+              : ib->OutZeros(y);
+  auto dgrad = grad->need_compute_grad_out() ? ib->TanhGrad(y, dout) : ib->OutZeros(grad);
   return {dy, dgrad};
 });
 
@@ -1289,6 +1638,7 @@ REG_BPROP_BUILDER("InstanceNorm").SetUnusedInputs({i2, i3, i4}).SetBody(BODYFUNC
 REG_BPROP_BUILDER("BatchNorm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto scale = ib->GetInput(kIndex1);
+  auto bias = ib->GetInput(kIndex2);
   auto mean = ib->GetInput(kIndex3);
   auto variance = ib->GetInput(kIndex4);
   auto is_training = ib->GetInput(kIndex5);
@@ -1316,17 +1666,17 @@ REG_BPROP_BUILDER("BatchNorm").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
       [&out](Emitter *e) -> NodePtrList {
         return {e->TupleGetItem(out, 3), e->TupleGetItem(out, 4)};
       },
-      [&mean, &variance, &out](Emitter *e) -> NodePtrList {
+      [&mean, &variance](Emitter *e) -> NodePtrList {
         return {mean, variance};
       });
     saved_mean = ib->TupleGetItem(cond_out, 0);
     saved_variance = ib->TupleGetItem(cond_out, 1);
   }
   auto reserve = ib->TupleGetItem(out, 2);
-
-  out = ib->Emit(
-    "BatchNormGrad",
-    {ib->TupleGetItem(dout, 0), x, scale, saved_mean, saved_variance, reserve, is_training, epsilon, data_format}, {});
+  bool is_scale_or_bias_grad = (scale->need_compute_grad_out() || bias->need_compute_grad_out());
+  out = ib->BatchNormGrad(
+    {ib->TupleGetItem(dout, 0), x, scale, saved_mean, saved_variance, reserve, is_training, epsilon, data_format},
+    is_scale_or_bias_grad);
   auto dx = ib->TupleGetItem(out, 0);
   auto dscale = ib->TupleGetItem(out, 1);
   auto dbias = ib->TupleGetItem(out, 2);
@@ -1411,11 +1761,8 @@ REG_BPROP_BUILDER("SparseSoftmaxCrossEntropyWithLogits").SetBody(BODYFUNC(ib) {
   // is_grad is false
   auto logits = ib->GetInput(kIndex0);
   auto dout = ib->GetInput(kIndex3);
-  auto grad = ib->Emit(kSparseSoftmaxCrossEntropyWithLogitsOpName, {logits, labels}, {{kAttrIsGrad, MakeValue(true)}});
-  if (ib->IsGraphMode()) {
-    grad = ib->Depend(grad, out);
-  }
-  grad = ib->Mul(grad, dout);
+  auto grad = ib->SparseSoftmaxCrossEntropyWithLogits({logits, labels}, {{kAttrIsGrad, MakeValue(true)}}, out, dout,
+                                                      ib->IsGraphMode());
   return {grad, ib->OutZeros(labels)};
 });
 
@@ -1554,31 +1901,33 @@ REG_BPROP_BUILDER("Conv2DBackpropFilter").SetUnusedInputs({i2, i3}).SetBody(BODY
   auto filter_size = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto x_shape = ib->Shape(x);
-  auto dw_dx = ib->Emit(kConv2DBackpropInputOpName, {dy, dout, x_shape},
-                        {{"mode", ib->GetAttr("mode")},
-                         {"dilation", ib->GetAttr("dilation")},
-                         {"stride", ib->GetAttr("stride")},
-                         {"group", ib->GetAttr("group")},
-                         {"groups", ib->GetAttr("group")},
-                         {"format", ib->GetAttr("format")},
-                         {"data_format", ib->GetAttr("format")},
-                         {"out_channel", ib->GetAttr("out_channel")},
-                         {"kernel_size", ib->GetAttr("kernel_size")},
-                         {"pad_mode", ib->GetAttr("pad_mode")},
-                         {"pad", ib->GetAttr("pad")},
-                         {"pad_list", ib->GetAttr("pad_list")}});
-  auto dw_dy = ib->Emit(kConv2DOpName, {x, dout},
-                        {{"pad_mode", ib->GetAttr("pad_mode")},
-                         {"pad", ib->GetAttr("pad")},
-                         {"dilation", ib->GetAttr("dilation")},
-                         {"stride", ib->GetAttr("stride")},
-                         {"group", ib->GetAttr("group")},
-                         {"groups", ib->GetAttr("group")},
-                         {"format", ib->GetAttr("format")},
-                         {"data_format", ib->GetAttr("format")},
-                         {"out_channel", ib->GetAttr("out_channel")},
-                         {"kernel_size", ib->GetAttr("kernel_size")},
-                         {"mode", MakeValue(1)}});
+  auto dw_dx = dy->need_compute_grad_out() ? ib->Emit(kConv2DBackpropInputOpName, {dy, dout, x_shape},
+                                                      {{"mode", ib->GetAttr("mode")},
+                                                       {"dilation", ib->GetAttr("dilation")},
+                                                       {"stride", ib->GetAttr("stride")},
+                                                       {"group", ib->GetAttr("group")},
+                                                       {"groups", ib->GetAttr("group")},
+                                                       {"format", ib->GetAttr("format")},
+                                                       {"data_format", ib->GetAttr("format")},
+                                                       {"out_channel", ib->GetAttr("out_channel")},
+                                                       {"kernel_size", ib->GetAttr("kernel_size")},
+                                                       {"pad_mode", ib->GetAttr("pad_mode")},
+                                                       {"pad", ib->GetAttr("pad")},
+                                                       {"pad_list", ib->GetAttr("pad_list")}})
+                                           : ib->OutZeros(dy);
+  auto dw_dy = x->need_compute_grad_out() ? ib->Emit(kConv2DOpName, {x, dout},
+                                                     {{"pad_mode", ib->GetAttr("pad_mode")},
+                                                      {"pad", ib->GetAttr("pad")},
+                                                      {"dilation", ib->GetAttr("dilation")},
+                                                      {"stride", ib->GetAttr("stride")},
+                                                      {"group", ib->GetAttr("group")},
+                                                      {"groups", ib->GetAttr("group")},
+                                                      {"format", ib->GetAttr("format")},
+                                                      {"data_format", ib->GetAttr("format")},
+                                                      {"out_channel", ib->GetAttr("out_channel")},
+                                                      {"kernel_size", ib->GetAttr("kernel_size")},
+                                                      {"mode", MakeValue(1)}})
+                                          : ib->OutZeros(x);
   return {dw_dy, dw_dx, ib->OutZeros(filter_size)};
 });
 
@@ -1590,27 +1939,39 @@ REG_BPROP_BUILDER("BCEWithLogitsLoss").SetUnusedInputs({i4}).SetBody(BODYFUNC(ib
   auto pos_weight = ib->GetInput(kIndex3);
   auto dout = ib->GetInput(kIndex5);
   auto sigmoid_input = ib->Emit("Sigmoid", {predict});
-
-  auto t = ib->Mul(target, pos_weight);
-  auto dx =
-    ib->Mul(ib->Sub(ib->Mul(ib->Sub(ib->Add(t, ib->Tensor(1, ib->GetDtype(t))), target), sigmoid_input), t), dout);
-  auto grad_target = ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(sigmoid_input)), sigmoid_input)),
-                                     ib->Mul(pos_weight, ib->Log(sigmoid_input))),
-                             dout);
-
-  dx = ib->Mul(dx, weight);
-  grad_target = ib->Mul(grad_target, weight);
-
-  if (reduction == "mean") {
-    if (IsDynamic(ib->GetShape(dx))) {
-      auto res = ib->DynSize(dx, ib->GetDtype(dx));
-      dx = ib->RealDiv(dx, res);
-      auto res2 = ib->DynSize(target, ib->GetDtype(grad_target));
-      grad_target = ib->RealDiv(grad_target, res2);
-    } else {
-      dx = ib->RealDiv(dx, ib->Tensor(ib->GetSize(dx), ib->GetDtype(dx)));
-      grad_target = ib->RealDiv(grad_target, ib->Tensor(ib->GetSize(target), ib->GetDtype(grad_target)));
+  NodePtr dx;
+  if (predict->need_compute_grad_out()) {
+    auto t = ib->Mul(target, pos_weight);
+    dx = ib->Mul(ib->Sub(ib->Mul(ib->Sub(ib->Add(t, ib->Tensor(1, ib->GetDtype(t))), target), sigmoid_input), t), dout);
+    dx = ib->Mul(dx, weight);
+    if (reduction == "mean") {
+      if (IsDynamic(ib->GetShape(dx))) {
+        auto res = ib->DynSize(dx, ib->GetDtype(dx));
+        dx = ib->RealDiv(dx, res);
+      } else {
+        dx = ib->RealDiv(dx, ib->Tensor(ib->GetSize(dx), ib->GetDtype(dx)));
+      }
     }
+  } else {
+    dx = ib->OutZeros(predict);
+  }
+
+  NodePtr grad_target;
+  if (target->need_compute_grad_out()) {
+    grad_target = ib->Mul(ib->Sub(ib->Log(ib->Sub(ib->Tensor(1, ib->GetDtype(sigmoid_input)), sigmoid_input)),
+                                  ib->Mul(pos_weight, ib->Log(sigmoid_input))),
+                          dout);
+    grad_target = ib->Mul(grad_target, weight);
+    if (reduction == "mean") {
+      if (IsDynamic(ib->GetShape(dx))) {
+        auto res2 = ib->DynSize(target, ib->GetDtype(grad_target));
+        grad_target = ib->RealDiv(grad_target, res2);
+      } else {
+        grad_target = ib->RealDiv(grad_target, ib->Tensor(ib->GetSize(target), ib->GetDtype(grad_target)));
+      }
+    }
+  } else {
+    grad_target = ib->OutZeros(target);
   }
   return {dx, grad_target, ib->OutZeros(weight), ib->OutZeros(pos_weight)};
 });
@@ -1654,8 +2015,12 @@ REG_BPROP_BUILDER("SoftMarginLoss").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto predict = ib->GetInput(kIndex0);
   auto label = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = ib->Emit("SoftMarginLossGrad", {predict, label, dout}, {{"reduction", ib->GetAttr("reduction")}});
-  auto dy = ib->Emit("SoftMarginLossGrad", {label, predict, dout}, {{"reduction", ib->GetAttr("reduction")}});
+  auto dx = predict->need_compute_grad_out()
+              ? ib->Emit("SoftMarginLossGrad", {predict, label, dout}, {{"reduction", ib->GetAttr("reduction")}})
+              : ib->OutZeros(predict);
+  auto dy = label->need_compute_grad_out()
+              ? ib->Emit("SoftMarginLossGrad", {label, predict, dout}, {{"reduction", ib->GetAttr("reduction")}})
+              : ib->OutZeros(label);
   return {dx, dy};
 });
 
@@ -1673,16 +2038,18 @@ REG_BPROP_BUILDER("Dilation2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
   auto _filter = ib->GetInput(kIndex1);
   auto dout = ib->GetInput(kIndex3);
-  auto dx = ib->Emit("Dilation2DBackpropInput", {x, _filter, dout},
-                     {{"stride", ib->GetAttr("stride")},
-                      {"dilation", ib->GetAttr("dilation")},
-                      {"pad_mode", ib->GetAttr("pad_mode")},
-                      {"format", ib->GetAttr("format")}});
-  auto dfilter = ib->Emit("Dilation2DBackpropFilter", {x, _filter, dout},
-                          {{"stride", ib->GetAttr("stride")},
-                           {"dilation", ib->GetAttr("dilation")},
-                           {"pad_mode", ib->GetAttr("pad_mode")},
-                           {"format", ib->GetAttr("format")}});
+  auto dx = x->need_compute_grad_out() ? ib->Emit("Dilation2DBackpropInput", {x, _filter, dout},
+                                                  {{"stride", ib->GetAttr("stride")},
+                                                   {"dilation", ib->GetAttr("dilation")},
+                                                   {"pad_mode", ib->GetAttr("pad_mode")},
+                                                   {"format", ib->GetAttr("format")}})
+                                       : ib->OutZeros(x);
+  auto dfilter = _filter->need_compute_grad_out() ? ib->Emit("Dilation2DBackpropFilter", {x, _filter, dout},
+                                                             {{"stride", ib->GetAttr("stride")},
+                                                              {"dilation", ib->GetAttr("dilation")},
+                                                              {"pad_mode", ib->GetAttr("pad_mode")},
+                                                              {"format", ib->GetAttr("format")}})
+                                                  : ib->OutZeros(_filter);
   return {dx, dfilter};
 });
 
@@ -1794,7 +2161,8 @@ REG_BPROP_BUILDER("MaxPool3DWithArgmax").SetBody(BODYFUNC(ib) {
                       {"pads", ib->GetAttr("pads")},
                       {"dilation", ib->GetAttr("dilation")},
                       {"ceil_mode", ib->GetAttr("ceil_mode")},
-                      {"format", ib->GetAttr("format")}});
+                      {"format", ib->GetAttr("format")},
+                      {"argmax_type", ib->GetAttr("argmax_type")}});
   return {dx};
 });
 
@@ -2017,10 +2385,29 @@ REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
   if (mode == "constant") {
     MS_EXCEPTION_IF_NULL(paddings);
     auto pad_value = GetIntList(paddings);
-    (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
-    auto constant_values = ib->GetInput(kIndex2);
-    dx = ib->Emit("PadV3", {dout, ib->Tensor(pad_value), ib->ZerosLike(constant_values)},
-                  {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
+    auto context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(context);
+    if (context->get_param<std::string>(MS_CTX_DEVICE_TARGET) == kAscendDevice) {
+      (void)CheckAndConvertUtils::CheckPositiveVector("paddings", pad_value, "PadV3Grad");
+      auto x = ib->GetInput(kIndex0);
+      auto x_shape = ib->GetShape(x);
+      std::vector<std::vector<int64_t>> ordered_paddings(x_shape.size(), {0, 0});
+      const size_t step_2 = 2;
+      for (size_t i = 0; i < pad_value.size(); i += step_2) {
+        std::vector<int64_t> split_paddings = {pad_value[i], pad_value[i + 1]};
+        ordered_paddings[x_shape.size() - (i / step_2) - 1] = split_paddings;
+      }
+      std::vector<int64_t> begin;
+      for (const auto &item : ordered_paddings) {
+        begin.emplace_back(item[0]);
+      }
+      dx = ib->Slice(dout, ib->EmitValue(MakeValue(begin)), ib->EmitValue(MakeValue(x_shape)));
+    } else {
+      (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
+      auto constant_values = ib->GetInput(kIndex2);
+      dx = ib->Emit("PadV3", {dout, ib->Tensor(pad_value), ib->ZerosLike(constant_values)},
+                    {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
+    }
   } else {
     dx = ib->Emit("PadV3Grad", {dout, paddings},
                   {{"mode", ib->GetAttr("mode")}, {"paddings_contiguous", ib->GetAttr("paddings_contiguous")}});
@@ -2031,6 +2418,82 @@ REG_BPROP_BUILDER("PadV3").SetUnusedInputs({i0, i1, i3}).SetBody(BODYFUNC(ib) {
   } else {
     return {dx, ib->OutZeros(paddings)};
   }
+});
+
+REG_BPROP_BUILDER("ConstantPadND").SetUnusedInputs({i0, i3}).SetBody(BODYFUNC(ib) {
+  auto paddings = ib->GetInput(kIndex1);
+  bool has_constant_values = ib->GetInputs().size() == kDim5;
+  auto dout = has_constant_values ? ib->GetInput(kIndex4) : ib->GetInput(kIndex3);
+  NodePtr neg_pad;
+
+  MS_EXCEPTION_IF_NULL(paddings);
+  auto pad_opt = ops::GetArrayValue<int64_t>(paddings->BuildValue());
+  if (pad_opt.has_value()) {
+    auto pad_value = pad_opt.value().ToVector();
+    (void)std::transform(pad_value.begin(), pad_value.end(), pad_value.begin(), [](const int64_t &c) { return -c; });
+    neg_pad = ib->Value<ShapeVector>(pad_value);
+  } else {
+    auto pad_tensor = ib->SequenceToTensor(paddings);
+    auto neg_pad_tensor = ib->Emit("Neg", {pad_tensor});
+    neg_pad = ib->TensorToTuple(neg_pad_tensor);
+  }
+
+  auto constant_values = ib->GetInput(kIndex2);
+  auto dx = ib->Emit("ConstantPadND", {dout, neg_pad, ib->ZerosLike(constant_values)});
+  if (has_constant_values) {
+    auto constant_values = ib->GetInput(kIndex2);
+    return {dx, ib->OutZeros(paddings), ib->OutZeros(constant_values)};
+  } else {
+    return {dx, ib->OutZeros(paddings)};
+  }
+});
+
+REG_BPROP_BUILDER("ReflectionPad1D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReflectionPad1DGrad", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReflectionPad2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReflectionPad2DGrad", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReflectionPad3D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReflectionPad3DGrad", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReplicationPad1D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReplicationPad1DGrad", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReplicationPad2D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReplicationPad2DGrad", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
+});
+
+REG_BPROP_BUILDER("ReplicationPad3D").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
+  auto input_x = ib->GetInput(kIndex0);
+  auto paddings = ib->GetInput(kIndex1);
+  auto dout = ib->GetInput(kIndex3);
+  NodePtr dx = ib->Emit("ReplicationPad3DGrad", {dout, input_x, paddings});
+  return {dx, ib->OutZeros(paddings)};
 });
 
 REG_BPROP_BUILDER("WKV").SetBody(BODYFUNC(ib) {
@@ -2045,10 +2508,10 @@ REG_BPROP_BUILDER("WKV").SetBody(BODYFUNC(ib) {
   auto dy = ib->TupleGetItem(dout, kIndex0);
   auto grad = ib->Emit("WKVGrad", {w, u, k, v, dy});
   std::vector<int64_t> axis = {0};
-  auto gw = ib->ReduceSum(ib->TupleGetItem(grad, kIndex0), axis);
-  auto gu = ib->ReduceSum(ib->TupleGetItem(grad, kIndex1), axis);
-  auto gk = ib->TupleGetItem(grad, kIndex2);
-  auto gv = ib->TupleGetItem(grad, kIndex3);
+  auto gw = w->need_compute_grad_out() ? ib->ReduceSum(ib->TupleGetItem(grad, kIndex0), axis) : ib->OutZeros(w);
+  auto gu = u->need_compute_grad_out() ? ib->ReduceSum(ib->TupleGetItem(grad, kIndex1), axis) : ib->OutZeros(u);
+  auto gk = k->need_compute_grad_out() ? ib->TupleGetItem(grad, kIndex2) : ib->OutZeros(k);
+  auto gv = v->need_compute_grad_out() ? ib->TupleGetItem(grad, kIndex3) : ib->OutZeros(v);
   return {gw, gu, gk, gv, ib->ZerosLike(sp), ib->ZerosLike(sq), ib->ZerosLike(sm)};
 });
 
@@ -2061,35 +2524,50 @@ REG_BPROP_BUILDER("FlashAttentionScore").SetBody((BODYFUNC(ib) {
   auto padding_mask = ib->GetInput(kIndex5);
   auto attn_mask = ib->GetInput(kIndex6);
   auto prefix = ib->GetInput(kIndex7);
-  auto out = ib->GetInput(kIndex8);
+  auto actual_seq_qlen = ib->GetInput(kIndex8);
+  auto actual_seq_kvlen = ib->GetInput(kIndex9);
+  auto head_num = ib->GetInput(kIndex10);
+  auto keep_prob = ib->GetInput(kIndex11);
+  auto scale_value = ib->GetInput(kIndex12);
+  auto pre_tokens = ib->GetInput(kIndex13);
+  auto next_tokens = ib->GetInput(kIndex14);
+  auto inner_precise = ib->GetInput(kIndex15);
+  auto input_layout = ib->GetInput(kIndex16);
+  auto sparse_mode = ib->GetInput(kIndex17);
+  auto out = ib->GetInput(kIndex18);
   auto softmax_max = ib->TupleGetItem(out, kIndex0);
   auto softmax_sum = ib->TupleGetItem(out, kIndex1);
   auto softmax_out = ib->TupleGetItem(out, kIndex2);
   auto attention_out = ib->TupleGetItem(out, kIndex3);
-  auto dout = ib->GetInput(kIndex9);
+  auto dout = ib->GetInput(kIndex19);
   auto d_attention_out = ib->TupleGetItem(dout, kIndex3);
-  auto grad = ib->Emit("FlashAttentionScoreGrad",
-                       {query, key, value, d_attention_out, pse_shift, drop_mask, padding_mask, attn_mask, softmax_max,
-                        softmax_sum, softmax_out, attention_out, prefix},
-                       {
-                         {"head_num", ib->GetAttr("head_num")},
-                         {"keep_prob", ib->GetAttr("keep_prob")},
-                         {"scale_value", ib->GetAttr("scale_value")},
-                         {"pre_tokens", ib->GetAttr("pre_tokens")},
-                         {"next_tokens", ib->GetAttr("next_tokens")},
-                         {"inner_precise", ib->GetAttr("inner_precise")},
-                         {"input_layout", ib->GetAttr("input_layout")},
-                         {"sparse_mode", ib->GetAttr("sparse_mode")},
-                       });
+  auto grad =
+    ib->Emit("FlashAttentionScoreGrad", {query,         key,           value,       d_attention_out, pse_shift,
+                                         drop_mask,     padding_mask,  attn_mask,   softmax_max,     softmax_sum,
+                                         softmax_out,   attention_out, prefix,      actual_seq_qlen, actual_seq_kvlen,
+                                         head_num,      keep_prob,     scale_value, pre_tokens,      next_tokens,
+                                         inner_precise, input_layout,  sparse_mode});
   auto g_query = ib->TupleGetItem(grad, kIndex0);
   auto g_key = ib->TupleGetItem(grad, kIndex1);
   auto g_value = ib->TupleGetItem(grad, kIndex2);
   auto g_pse_shift = ib->TupleGetItem(grad, kIndex3);
-  auto g_drop_mask = ib->ZerosLike(drop_mask);
-  auto g_padding_mask = ib->ZerosLike(padding_mask);
-  auto g_attn_mask = ib->ZerosLike(attn_mask);
-  auto g_prefix = ib->ZerosLike(prefix);
-  return {g_query, g_key, g_value, g_pse_shift, g_drop_mask, g_padding_mask, g_attn_mask, g_prefix};
+  auto g_drop_mask = ib->OutZeros(drop_mask);
+  auto g_padding_mask = ib->OutZeros(padding_mask);
+  auto g_attn_mask = ib->OutZeros(attn_mask);
+  auto g_prefix = ib->OutZeros(prefix);
+  auto g_actual_seq_qlen = ib->OutZeros(actual_seq_qlen);
+  auto g_actual_seq_kvlen = ib->OutZeros(actual_seq_kvlen);
+  auto g_head_num = ib->OutZeros(head_num);
+  auto g_keep_prob = ib->OutZeros(keep_prob);
+  auto g_scale_value = ib->OutZeros(scale_value);
+  auto g_pre_tokens = ib->OutZeros(pre_tokens);
+  auto g_next_tokens = ib->OutZeros(next_tokens);
+  auto g_inner_precise = ib->OutZeros(inner_precise);
+  auto g_input_layout = ib->OutZeros(input_layout);
+  auto g_sparse_mode = ib->OutZeros(sparse_mode);
+  return {g_query,       g_key,        g_value,           g_pse_shift,        g_drop_mask,    g_padding_mask,
+          g_attn_mask,   g_prefix,     g_actual_seq_qlen, g_actual_seq_kvlen, g_head_num,     g_keep_prob,
+          g_scale_value, g_pre_tokens, g_next_tokens,     g_inner_precise,    g_input_layout, g_sparse_mode};
 }));
 
 REG_BPROP_BUILDER("RmsNorm").SetBody((BODYFUNC(ib) {
@@ -2104,6 +2582,25 @@ REG_BPROP_BUILDER("RmsNorm").SetBody((BODYFUNC(ib) {
   auto dx = ib->TupleGetItem(grad, kIndex0);
   auto dgamma = ib->TupleGetItem(grad, kIndex1);
   return {dx, dgamma};
+}));
+
+REG_BPROP_BUILDER("MultiScaleDeformableAttnFunctionV2").SetBody((BODYFUNC(ib) {
+  auto value = ib->GetInput(kIndex0);
+  auto value_spatial_shapes = ib->GetInput(kIndex1);
+  auto value_level_start_index = ib->GetInput(kIndex2);
+  auto sampling_locations = ib->GetInput(kIndex3);
+  auto attention_weights = ib->GetInput(kIndex4);
+  auto dout = ib->GetInput(kIndex6);
+  sampling_locations = ib->Transpose(sampling_locations, {0, 1, 2, 3, 5, 4});
+  auto grad = ib->Emit("MultiScaleDeformableAttentionV2Grad", {value, value_spatial_shapes, value_level_start_index,
+                                                               sampling_locations, attention_weights, dout});
+  auto grad_value = ib->TupleGetItem(grad, kIndex0);
+  auto grad_spatial_shapes = ib->ZerosLike(value_spatial_shapes);
+  auto grad_level_start_index = ib->ZerosLike(value_level_start_index);
+  auto grad_sampling_loc = ib->TupleGetItem(grad, kIndex1);
+  auto grad_attn_weight = ib->TupleGetItem(grad, kIndex2);
+  grad_sampling_loc = ib->Transpose(grad_sampling_loc, {0, 1, 2, 3, 5, 4});
+  return {grad_value, grad_spatial_shapes, grad_level_start_index, grad_sampling_loc, grad_attn_weight};
 }));
 
 REG_BPROP_BUILDERS_END

@@ -27,7 +27,6 @@ from mindspore.ops import operations as P
 from mindspore.ops.operations import nn_ops as NN_OPS
 from mindspore.nn.cell import Cell
 from mindspore import ops
-from mindspore.ops.primitive import _primexpr
 
 __all__ = ['Softmin',
            'Softmax',
@@ -64,11 +63,15 @@ __all__ = ['Softmin',
 
 class CELU(Cell):
     r"""
+    CELU Activation Operator.
+
     Applies the continuously differentiable exponential linear units function element-wise.
 
     .. math::
 
         \text{CELU}(x) = \max(0,x) + \min(0, \alpha * (\exp(x/\alpha) - 1))
+
+    For more details, refer to `CELU <https://arxiv.org/abs/1704.07483>`_ .
 
     CELU Activation Function Graph:
 
@@ -89,7 +92,7 @@ class CELU(Cell):
         TypeError: If `alpha` is not a float.
         ValueError: If `alpha` has the value of 0.
         TypeError: If `x` is not a Tensor.
-        TypeError: If the dtype of 'input_x' is neither float16 nor float32.
+        TypeError: If the dtype of `x` is neither float16 nor float32.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -208,16 +211,7 @@ class Softmax2d(Cell):
         self.softmax = P.Softmax(axis=-3)
         self.shape = P.Shape()
 
-    @staticmethod
-    @_primexpr
-    def _check_input_dim(shape, cls_name):
-        dim = len(shape)
-        if dim not in (3, 4):
-            raise ValueError(f"For '{cls_name}', the in_shape must have 3 or 4 dims, but got {dim}.")
-
     def construct(self, x):
-        x_shape = self.shape(x)
-        self._check_input_dim(x_shape, self.cls_name)
         return self.softmax(x)
 
 
@@ -569,7 +563,7 @@ class RReLU(Cell):
         TypeError: If `lower` is not a float or an int.
         TypeError: If `upper` is not a float or an int.
         TypeError: If `x` is not a Tensor.
-        TypeError: If `x` is not a Tensor of mindspore.float16 or mindpore.float32.
+        TypeError: If `x` is not a Tensor of mindspore.float16 or mindspore.float32.
         ValueError: If `lower` is greater than upper.
 
     Supported Platforms:
@@ -668,8 +662,8 @@ class SiLU(Cell):
         :align: center
 
     Inputs:
-        - **input** (Tensor) - `input` is `x` in the preceding formula.
-          Input with the data type float16 or float32.
+        - **input** (Tensor) - `input` is :math:`x` in the preceding formula.
+          Input with the data type float16 or float32. Tensor of any dimension.
 
     Outputs:
         Tensor, with the same type and shape as the `input`.
@@ -773,7 +767,7 @@ class Tanhshrink(Cell):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-        >>> import mindspore
+        >>> import mindspore as ms
         >>> from mindspore import Tensor, nn
         >>> import numpy as np
         >>> x = Tensor(np.array([1, 2, 3, 2, 1]), ms.float16)
@@ -887,14 +881,14 @@ class GELU(Cell):
             :math:`x * P(X <= x) = 0.5 * x * (1 + erf(x / \sqrt(2)))`, where P(X) ~ N(0, 1).
 
     Inputs:
-        - **x** (Tensor) - The input of GELU with data type of float16 or float32.
+        - **x** (Tensor) - The input of GELU with data type of float16, float32, or float64.
           The shape is :math:`(N,*)` where :math:`*` means, any number of additional dimensions.
 
     Outputs:
         Tensor, with the same type and shape as the `x`.
 
     Raises:
-        TypeError: If dtype of `x` is neither float16 nor float32.
+        TypeError: If dtype of `x` is not one of float16, float32, or float64.
 
     Supported Platforms:
         ``Ascend`` ``GPU`` ``CPU``
@@ -998,7 +992,7 @@ class Sigmoid(Cell):
         :align: center
 
     Inputs:
-        - **input** (Tensor) - `input` is `x` in the preceding formula. Tensor of any dimension,
+        - **input** (Tensor) - `input` is :math:`x` in the preceding formula. Tensor of any dimension,
           the data type is float16, float32, float64, complex64 or complex128.
 
     Outputs:
@@ -1481,7 +1475,7 @@ class Threshold(Cell):
         - **input_x** (Tensor) - The input of Threshold with data type of float16 or float32.
 
     Outputs:
-        Tensor, the same shape and data type as the input.
+        Tensor, the same shape and data type as the `input_x`.
 
     Raises:
         TypeError: If `threshold` is not a float or an int.

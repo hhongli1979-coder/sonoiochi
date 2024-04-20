@@ -25,6 +25,7 @@
 #include "pipeline/jit/pi/graph_capture/graph_analyzer.h"
 #include "pipeline/jit/pi/graph_capture/graph_build.h"
 #include "pipeline/jit/pi/graph_build/func_graph_builder.h"
+#include "utils/convert_utils_base.h"
 
 namespace mindspore {
 namespace pijit {
@@ -40,6 +41,13 @@ struct NodeSet {
   std::vector<ValueNode *> inputs;  // index is parameters index
   std::vector<ValueNode *> outputs;
   std::vector<ValueNode *> operations;
+};
+
+struct GraphInputInfo {
+  std::vector<ValueNode *> args;
+  std::vector<ValueNode *> globals;
+  ValueNode *vargs = nullptr;
+  ValueNode *kwargs = nullptr;
 };
 
 class CodeGenerator {
@@ -64,12 +72,21 @@ class CodeGenerator {
   std::vector<std::unique_ptr<Instr>> MoveCode() { return std::move(code_.co_code); }
   const py::dict &GetGlobals() const { return globals_; }
   const std::unordered_map<ValueNode *, int> &GetLocalsMap() const { return locals_map_; }
+  bool EarseLocal(ValueNode *item) {
+    auto it = GetLocalsMap().find(item);
+    if (it != GetLocalsMap().end()) {
+      locals_map_.erase(it);
+    } else {
+      return false;
+    }
+    return true;
+  }
   const Code &GetCode() const { return code_; }
   void SetArgsInfo(int argcount, int kwonlyargcount) {
     code_.co_argcount = argcount;
     code_.co_kwonlyargcount = kwonlyargcount;
   }
-  void SetCodeFlags(int flags) { code_.co_flags |= flags; }
+  void SetCodeFlags(unsigned flags) { code_.co_flags |= flags; }
   void SetLocalsCount(int nlocals) { code_.co_nlocals = std::max(nlocals, code_.co_nlocals); }
   void SetFirstLineNumber(int line) { code_.co_firstlineno = line; }
   void SetVariableNames(const std::vector<std::string> &names) { code_.co_varnames = names; }
@@ -98,6 +115,8 @@ class CodeGenerator {
 
   // generator local operations of node
   void LoadValue(ValueNode *node);
+
+  void LoadConst(const py::object &);
 
   // add node to locals map
   int AllocLocal(ValueNode *node, int index = INT_MAX);
@@ -181,10 +200,10 @@ class CodeBreakGenerator {
   void SetGlobals(const py::dict &dict) { globals_ = dict; }
   const py::dict &GetGlobals() const { return globals_; }
 
-  // TODO(chaiyouheng): collect nodes inputs and outputs at graph analyze
-  void Init(const Graph *, const GraphAnalyzer::CapturedInfo *);
+  // (chaiyouheng): collect nodes inputs and outputs at graph analyze
+  void Init(const Graph *, const GraphAnalyzer &);
 
-  virtual py::object MakeCode(bool make_graph);
+  virtual py::object MakeCode(bool make_graph, Graph *graph);
   const CFG *GetCFG() const;
 
  protected:
@@ -192,7 +211,7 @@ class CodeBreakGenerator {
   void BuildGraphParameters(const std::unordered_map<ValueNode *, int> &locals, GraphParameterBuilder *);
 
   // rebuild captured nodes to bytecode, build parameters load operations
-  py::object MakeCapturedCode(std::vector<std::unique_ptr<Instr>> &&sort, int argc, int flag) const;
+  virtual py::object MakeCapturedCode(std::vector<std::unique_ptr<Instr>> &&sort, int argc, unsigned flag) const;
 
   // make call operations of graph, build parameters load operations
   void CallCapturedCode(CodeGenerator *code_gen);
@@ -241,6 +260,8 @@ class CodeBreakGenerator {
   // followed interpret execute node
   NodeSet captured_;
 
+  GraphInputInfo graph_inputs_info_;
+
   // break bci alive locals
   std::vector<int> alive_locals_;
 
@@ -255,12 +276,17 @@ class MindCodeBreakGenerator : public CodeBreakGenerator {
  public:
   MindCodeBreakGenerator(const GraphBuilderPtr &builder, PyCodeObject *co)
       : CodeBreakGenerator(co), builder_(builder) {}
-  py::object MakeCode(bool make_graph) override;
+  py::object MakeCode(bool make_graph, Graph *graph) override;
   mindspore::FuncGraphBuilderPtr FGBuilder() const {
     return std::dynamic_pointer_cast<MindGraphBuilder>(builder_)->FGBuilder();
   }
 
+  py::object MakeCapturedCode(std::vector<std::unique_ptr<Instr>> &&, int argc, unsigned code_flag) const override;
+
  private:
+  py::object MakeCopyCode(const std::string &co_name, int co_argcount, int co_kwonlyargcount, int co_flags,
+                          bool make_graph = false) const;
+
   GraphBuilderPtr builder_;
 };
 // add a key and value to py::dict, check key conflict or rename the key

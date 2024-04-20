@@ -72,16 +72,29 @@ abstract::ShapePtr RandomStandardNormalInferShape(const PrimitivePtr &primitive,
   auto shape_value = input_args[kInputIndex0]->GetValue();
   MS_EXCEPTION_IF_NULL(shape_value);
   if (CheckAndConvertUtils::IsTuple(input_args[kInputIndex0])) {
-    std::vector<int64_t> out_shape =
-      CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", input_args[kInputIndex0], prim_name);
     if (IsValueKnown(shape_value)) {
+      // Static Shape.
+      std::vector<int64_t> out_shape =
+        CheckAndConvertUtils::CheckIntOrTupleInt("input[shape]", input_args[kInputIndex0], prim_name);
       (void)CheckAndConvertUtils::CheckPositiveVector("shape", out_shape, prim_name);
       return std::make_shared<abstract::Shape>(out_shape);
-    } else {
-      constexpr int dynamic_rank_value = -2;
-      ShapeVector shape = {dynamic_rank_value};
-      return std::make_shared<abstract::Shape>(shape);
     }
+    auto shape_value_opt = ops::GetArrayValue<ShapeValueDType>(input_args[kInputIndex0]);
+    // Dynamic rank.
+    if (!shape_value_opt.has_value()) {
+      return std::make_shared<abstract::TensorShape>(ShapeVector{abstract::TensorShape::kShapeRankAny});
+    }
+    // Dynamic shape.
+    auto array_value = shape_value_opt.value();
+    ShapeVector shape;
+    for (size_t i = 0; i < array_value.size(); ++i) {
+      if (array_value.IsValueUnknown(i)) {
+        shape.push_back(abstract::TensorShape::kShapeDimAny);
+      } else {
+        shape.push_back(array_value[i]);
+      }
+    }
+    return std::make_shared<abstract::Shape>(shape);
   } else if (CheckAndConvertUtils::IsTensor(input_args[kInputIndex0])) {
     if (IsValueKnown(shape_value)) {
       auto shape_ptr = input_args[kInputIndex0]->GetShape();
@@ -116,7 +129,7 @@ TypePtr RandomStandardNormalInferType(const PrimitivePtr &primitive, const std::
     MS_EXCEPTION_IF_NULL(elements_type);
     const std::set<TypePtr> valid_shape_types = {kInt32, kInt64};
     for (const auto &input_dtype : elements_type->elements()) {
-      (void)CheckAndConvertUtils::CheckTypeValid("shape", input_dtype, valid_shape_types, prim_name);
+      (void)CheckAndConvertUtils::CheckSubClass("shape", input_dtype, valid_shape_types, prim_name);
     }
   } else if (CheckAndConvertUtils::IsTensor(input_args[kInputIndex0])) {
     const std::set<TypePtr> valid_shape_types = {kInt32, kInt64};

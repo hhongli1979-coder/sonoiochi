@@ -45,8 +45,7 @@ from mindspore.common.parameter import Parameter
 from mindspore.common import mutable
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore._checkparam import is_stub_tensor
-from mindspore.ops._tracefunc import _PackSourceBuilder
-from .namespace import Namespace, CellNamespace, ClosureNamespace, ClassMemberNamespace
+from .namespace import Namespace, ModuleNamespace, ClosureNamespace, ClassMemberNamespace
 from .resources import parse_object_map, ops_symbol_map, convert_object_map, convert_class_to_function_map, trope_ns
 from .resources import SYMBOL_UNDEFINE, constant_fold_functions
 from ...common.api import _convert_python_data
@@ -181,8 +180,10 @@ def check_attr_is_property(obj, attr_name):
     logger.debug(f"attr_name:{attr_name}")
     logger.debug(f"obj.__class__.__dict__.keys():{obj.__class__.__dict__.keys()}")
     if attr_name in obj.__class__.__dict__.keys() and isinstance(obj.__class__.__dict__[attr_name], property):
-        logger.debug(f'The attribute {attr_name} is decorated by @property.')
-        return True
+        attr_obj = obj.__class__.__dict__[attr_name]
+        if (hasattr(attr_obj, 'fget')) and hasattr(attr_obj.fget, '__code__'):
+            logger.debug(f'The attribute {attr_name} is decorated by @property.')
+            return True
     return False
 
 
@@ -545,7 +546,7 @@ def get_module_namespace(obj):
     logger.debug("get module namespace, module: %r", obj)
     mod_namespace = None
     if isinstance(obj, types.ModuleType):
-        mod_namespace = CellNamespace(obj.__name__)
+        mod_namespace = ModuleNamespace(obj.__name__)
     else:
         logger.warning("Module(%r) is invalid, get namespace failure!", obj)
     return mod_namespace
@@ -1048,10 +1049,17 @@ def get_const_len(obj):
 
 def get_method_info(obj):
     """Get the class name of the object from its method."""
-    if not (inspect.ismethod(obj) or 'built-in method' in repr(obj) or 'method-wrapper' in repr(obj)):
+    if not (inspect.ismethod(obj) or 'built-in method' in repr(obj)):
         return None, None
     class_name_and_method_name = obj.__qualname__.split('.')
     return class_name_and_method_name[0], class_name_and_method_name[1]
+
+
+def is_ms_tensor_method(obj):
+    """Check if the obj is a method of MindSpore Tensor"""
+    if not hasattr(obj, '__name__') or not hasattr(Tensor, obj.__name__):
+        return False
+    return obj == getattr(Tensor, obj.__name__)
 
 
 def can_constant_fold(obj):
@@ -1072,13 +1080,12 @@ class Parser:
 
     def __init__(self, fn: (types.FunctionType, types.MethodType), parse_method=None) -> None:
         self.fn = inspect.unwrap(fn.__func__ if isinstance(fn, types.MethodType) else fn)
-        self.pack_builder = _PackSourceBuilder(fn) if hasattr(fn, "pack_fn") else None
         self.parse_method = parse_method
         self.line_offset = 0
         self.filename: str = self.fn.__code__.co_filename
 
         # Used to resolve the function's globals namespace.
-        self.global_namespace = CellNamespace(self.fn.__module__)
+        self.global_namespace = ModuleNamespace(self.fn.__module__)
         self.global_namespace.dicts[0]["__ms_tensor_func__"] = tensor
 
         self.function_module = self.fn.__module__
@@ -1202,8 +1209,6 @@ class Parser:
                 logger.debug("Get source: %s", src)
                 self.check_lambda(src)
                 try:
-                    if self.pack_builder:
-                        src = self.pack_builder.get_code_source()
                     ast_tokens = asttokens.ASTTokens(src, parse=True)
                 except IndentationError as idt_err:
                     idt_err.filename = self.filename

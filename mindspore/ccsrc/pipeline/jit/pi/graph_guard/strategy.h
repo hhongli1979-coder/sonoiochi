@@ -21,6 +21,7 @@
 #include "pipeline/jit/pi/graph_guard/perf.h"
 #include "pipeline/jit/pi/graph_guard/cache.h"
 #include "mindapi/base/shape_vector.h"
+#include "utils/convert_utils_base.h"
 
 using PyObjectArray = std::vector<PyObject *>;
 
@@ -47,6 +48,8 @@ class OptStrategy {
   } CalcKind;
   static CalcKind MakeCalcStrategyByInputs(int bytecode, int opargs, const PyObjectArray &objs);
   static CalcKind MakeCalcStrategyByShape(const ShapeVector &shape);
+  static OptCodeSet MakeGuardListStrategyByFrame(const PyFrameObject *frame, const OptCodeSet &codes);
+  static GuardItemVector MakeGuardItemListStrategyByFrame(const PyFrameObject *frame, const GuardItemVector &list);
 };
 
 }  // namespace pijit

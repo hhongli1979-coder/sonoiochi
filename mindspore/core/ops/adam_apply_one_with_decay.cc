@@ -28,11 +28,12 @@
 #include "ops/primitive_c.h"
 #include "utils/check_convert_utils.h"
 #include "ops/ops_func_impl/mul.h"
-#include "ops/sub.h"
 #include "ops/ops_func_impl/real_div.h"
 #include "ops/ops_func_impl/add.h"
+#include "ops/ops_func_impl/sub.h"
 #include "ops/ops_func_impl/sqrt.h"
 #include "ops/nn_optimizer_ops.h"
+#include "ops/base_operator.h"
 
 namespace mindspore {
 namespace ops {
@@ -42,6 +43,13 @@ auto AdamDecayAddInfer = [](const abstract::AnalysisEnginePtr &, const Primitive
                             const AbstractBasePtrList &input_args) {
   auto add_op = AddFuncImpl();
   return abstract::MakeAbstract(add_op.InferShape(primitive, input_args), add_op.InferType(primitive, input_args));
+};
+
+// Apply ops will have a refractor and sub_infer is just a temp modify
+auto AdamDecaySubInfer = [](const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
+                            const AbstractBasePtrList &input_args) {
+  auto sub_op = SubFuncImpl();
+  return abstract::MakeAbstract(sub_op.InferShape(primitive, input_args), sub_op.InferType(primitive, input_args));
 };
 
 auto AdamDecaySqrtInfer = [](const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
@@ -75,7 +83,7 @@ std::vector<AbstractBasePtr> AdamDecayInferOutputs(const PrimitivePtr &primitive
 
   auto mul0 = ops::AdamDecayMulInfer(primitive, mul0_x, input2);
   auto mul1 = ops::AdamDecayMulInfer(primitive, mul1_x, input0);
-  auto square0 = abstract::InferAbstractByFuncImpl(primitive, {input0});
+  auto square0 = abstract::InferAbstractByFuncImpl(prim::kPrimSquare, {input0});
   auto add0 = ops::AdamDecayAddInfer(nullptr, primitive, {mul0, mul1});
   auto mul2 = ops::AdamDecayMulInfer(primitive, mul2_x, input1);
   auto mul3 = ops::AdamDecayMulInfer(primitive, mul3_x, square0.value());
@@ -89,7 +97,7 @@ std::vector<AbstractBasePtr> AdamDecayInferOutputs(const PrimitivePtr &primitive
   auto real_div0 = MakeAbstract(infer_shape, infer_type);
   auto add3 = ops::AdamDecayAddInfer(nullptr, primitive, {mul4, real_div0});
   auto mul5 = ops::AdamDecayMulInfer(primitive, input4, add3);
-  auto sub0 = ops::SubInfer(nullptr, primitive, {input3, mul5});
+  auto sub0 = ops::AdamDecaySubInfer(nullptr, primitive, {input3, mul5});
   return {add1, add0, sub0};
 }
 }  // namespace
@@ -121,7 +129,16 @@ class MIND_API AdamApplyOneWithDecay : public BaseOperator {
   AdamApplyOneWithDecay() : BaseOperator("AdamApplyOneWithDecay") {}
 };
 
+class MIND_API AdamApplyOneWithDecayAssign : public BaseOperator {
+ public:
+  MIND_API_BASE_MEMBER(AdamApplyOneWithDecayAssign);
+  /// \brief Constructor.
+  AdamApplyOneWithDecayAssign() : BaseOperator("AdamApplyOneWithDecayAssign") {}
+};
+
 REGISTER_PRIMITIVE_OP_INFER_IMPL(AdamApplyOneWithDecay, prim::kPrimAdamApplyOneWithDecay, AdamApplyOneWithDecayInfer,
                                  false);
+REGISTER_PRIMITIVE_OP_INFER_IMPL(AdamApplyOneWithDecayAssign, prim::kPrimAdamApplyOneWithDecayAssign,
+                                 AdamApplyOneWithDecayInfer, false);
 }  // namespace ops
 }  // namespace mindspore

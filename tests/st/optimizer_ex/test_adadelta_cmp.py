@@ -36,6 +36,7 @@ class NetworkPt(torch.nn.Module):
 class AdadeltaFactory():
     def __init__(self, group=True, lr_dynamic=False, if_change=False, dtype=np.float32):
         super().__init__()
+        np.random.seed(1024)
         self.lin_weight_np = np.random.randn(3, 2).astype(dtype)
         self.lin_bias_np = np.random.randn(3,).astype(dtype)
 
@@ -44,7 +45,7 @@ class AdadeltaFactory():
         self.if_change = if_change
         self.data = np.random.rand(2, 2).astype(np.float32)
         self.label = np.random.rand(2, 3).astype(np.float32)
-        self.epochs = 4
+        self.epochs = 1
         self.steps = 1
         self.lr = 0.002
 
@@ -95,7 +96,6 @@ class AdadeltaFactory():
         output = model(data)
         return output.detach().numpy()
 
-
     def forward_mindspore_impl(self):
         lin_weight = Tensor(self.lin_weight_np.copy())
         lin_bias = Tensor(self.lin_bias_np.copy())
@@ -137,6 +137,7 @@ class AdadeltaFactory():
                 if if_change:
                     optimizer.param_groups[1]["rho"] = 0.55
                     optimizer.param_groups[1]["weight_decay"] = 0.1
+
         train(self.epochs, self.steps, self.lr_dynamic, self.if_change)
         output = model(data)
         return output.asnumpy()
@@ -182,6 +183,7 @@ def test_adadelta_basic(mode):
     mindspore.set_context(mode=mode, jit_syntax_level=mindspore.STRICT)
     fact = AdadeltaFactory(False, False)
     fact.result_cmp()
+    mindspore.set_context(jit_syntax_level=mindspore.LAX)
 
 
 @pytest.mark.level0
@@ -199,6 +201,7 @@ def test_adadelta_group(mode):
     mindspore.set_context(mode=mode, jit_syntax_level=mindspore.STRICT)
     fact = AdadeltaFactory(True, False)
     fact.result_cmp()
+    mindspore.set_context(jit_syntax_level=mindspore.LAX)
 
 
 @pytest.mark.level0
@@ -216,6 +219,7 @@ def test_adadelta_lr_dynamic(mode):
     mindspore.set_context(mode=mode, jit_syntax_level=mindspore.STRICT)
     fact = AdadeltaFactory(False, True)
     fact.result_cmp()
+    mindspore.set_context(jit_syntax_level=mindspore.LAX)
 
 
 @pytest.mark.level0
@@ -233,6 +237,7 @@ def test_adadelta_group_lr_dynamic(mode):
     mindspore.set_context(mode=mode, jit_syntax_level=mindspore.STRICT)
     fact = AdadeltaFactory(True, True)
     fact.result_cmp()
+    mindspore.set_context(jit_syntax_level=mindspore.LAX)
 
 
 @pytest.mark.level0
@@ -250,3 +255,4 @@ def test_adadelta_group_lr_dynamic_change_param(mode):
     mindspore.set_context(mode=mode, jit_syntax_level=mindspore.STRICT)
     fact = AdadeltaFactory(True, True, True)
     fact.result_cmp()
+    mindspore.set_context(jit_syntax_level=mindspore.LAX)

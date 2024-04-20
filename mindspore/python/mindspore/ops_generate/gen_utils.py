@@ -18,6 +18,7 @@ Generate operator utils function
 import os
 import glob
 import hashlib
+import stat
 import yaml
 
 
@@ -52,6 +53,7 @@ cc_license_str = f"""/**
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */"""
+
 
 def convert_dtype_str(dtype_str):
     """
@@ -127,9 +129,8 @@ def merge_files_to_one_file(file_paths, merged_file_path):
         with open(file_path, 'r') as file:
             merged_content += file.read()
             merged_content += '\n'
-    one_file = open(merged_file_path, 'w')
-    one_file.write(merged_content)
-    one_file.close()
+    with open(merged_file_path, 'w') as file:
+        file.write(merged_content)
 
 
 def merge_files(origin_dir, merged_file_path, file_format):
@@ -171,3 +172,17 @@ def get_assign_str_by_type_it(class_name, arg_info, arg_name, dtype):
     else:
         assign_str = arg_name
     return assign_str
+
+
+def write_file(path, data):
+    """
+    write data to path
+    :param path:
+    :param data:
+    :return:
+    """
+    flags = os.O_RDWR | os.O_CREAT
+    mode = stat.S_IWUSR | stat.S_IRUSR
+    fd = os.open(path, flags, mode)
+    with os.fdopen(fd, "w") as f:
+        f.write(data)

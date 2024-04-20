@@ -34,6 +34,7 @@ from mindspore._c_expression import Tensor as Tensor_
 from mindspore import _checkparam as validator
 from mindspore._checkparam import check_is_number, is_stub_tensor
 from mindspore._check_jit_forbidden_api import jit_forbidden_register
+from mindspore.common.symbol import Symbol
 
 np_types = (np.int8, np.int16, np.int32, np.int64,
             np.uint8, np.uint16, np.uint32, np.uint64, np.float16,
@@ -114,12 +115,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     Tensor is a data structure that stores an n-dimensional array.
 
     Note:
-        If 'init' interface is used to initialize Tensor, the `Tensor.init_data` API needs to be called to load the
+        If `init` interface is used to initialize `Tensor`, the `Tensor.init_data` API needs to be called to load the
         actual data to `Tensor`.
 
     Warning:
-          To convert dtype of a Tensor, it is recommended to use `Tensor.astype()` rather than
-          Tensor(sourceTensor, dtype=newDtype)
+          To convert dtype of a `Tensor`, it is recommended to use `Tensor.astype()` rather than
+          `Tensor(sourceTensor, dtype=newDtype)`.
 
     Args:
         input_data (Union[Tensor, float, int, bool, tuple, list, numpy.ndarray]): The data to be stored. It can be
@@ -127,13 +128,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         dtype (:class:`mindspore.dtype`): Used to indicate the data type of the output Tensor. The argument should
             be defined in `mindspore.dtype`. If it is ``None`` , the data type of the output Tensor will be the same
             as the `input_data`. Default: ``None`` .
-        shape (Union[tuple, list, int]): Used to indicate the shape of the output Tensor. The argument should be
-            a list of integers, a tuple of integers or an integer. If `input_data` is available,
-            `shape` doesn't need to be set. If None in shape, a tensor of dynamic shape is created, `input_data`
-            doesn't need to be set; if None not in shape, a tensor of static shape is created, `input_data` or `init`
-            must be set. Default: ``None`` .
+        shape (Union[tuple, list, int, :class:`mindspore.Symbol`]): Used to indicate the shape of the output Tensor.
+            If `input_data` is available, `shape` doesn't need to be set. If ``None`` or `Symbol` exists in `shape` ,
+            a tensor of dynamic shape is created, `input_data` doesn't need to be set; if only integers exist in
+            `shape`, a tensor of static shape is created, `input_data` or `init` must be set. Default: ``None`` .
         init (Initializer): The information of init data.
-            'init' is used for delayed initialization in parallel mode, when using init, `dtype` and `shape` must be
+            `init` is used for delayed initialization in parallel mode, when using init, `dtype` and `shape` must be
             set. Default: ``None`` .
         internal (bool): Whether it is created by the framework.
             ``'True'`` means that the tensor is created by framework.
@@ -146,9 +146,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Tensor.
 
     Note:
-        The default value None of `input_data` works as a placeholder, it does not mean that we can create a NoneType
+        The default value ``None`` of `input_data` works as a placeholder,
+        it does not mean that we can create a NoneType
         Tensor.
-        Tensor with shape contains 0 is not fully tested and supported.
+        Tensor with `shape` contains 0 is not fully tested and supported.
 
     Examples:
         >>> import numpy as np
@@ -227,8 +228,16 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
                 if isinstance(input_data, np_types):
                     input_data = np.array(input_data)
 
-                if isinstance(shape, numbers.Number):
-                    shape = (shape,)
+                if shape is not None:
+                    if isinstance(shape, numbers.Number):
+                        shape = (shape,)
+                    elif isinstance(shape, Symbol):
+                        self.symbolic_shape = [shape]
+                        shape = (None,)
+                    elif isinstance(shape, (list, tuple)) and any(isinstance(s, Symbol) for s in shape):
+                        self.symbolic_shape = [item.to_dict() if isinstance(item, Symbol) else item for item in shape]
+                        shape_without_symbol = (None if isinstance(item, Symbol) else item for item in shape)
+                        shape = list(shape_without_symbol) if isinstance(shape, list) else tuple(shape_without_symbol)
 
                 _check_tensor_input(input_data, dtype, shape, init)
 
@@ -267,6 +276,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         self.slice_num_of_persistent_data_ = None
         self.slice_shape_of_persistent_data_ = None
 
+        # the auto gradient information
+        self._grad = None
+        self._grad_fn = None
+        self._requires_grad = False
+        self._retain_grad = False
+
     @classmethod
     def __subclasshook__(cls, sub):
         """
@@ -304,19 +319,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
     def __eq__(self, other):
         if not isinstance(other, (int, float, Tensor)):
             return False
-        # bool type is not supported for `Equal` operator in backend.
-        if self.dtype == mstype.bool_ or (isinstance(other, Tensor) and other.dtype == mstype.bool_):
-            if isinstance(other, Tensor):
-                return Tensor(np.array(self.asnumpy() == other.asnumpy()))
-            return Tensor(np.array(self.asnumpy() == other))
         return tensor_operator_registry.get('__eq__')(self, other)
 
     def __ne__(self, other):
         if not isinstance(other, (int, float, Tensor)):
             return True
-        #  bool type is not supported for `NotEqual` operator in backend.
-        if self.dtype == mstype.bool_ or (isinstance(other, Tensor) and other.dtype == mstype.bool_):
-            return Tensor(np.array(self.asnumpy() != other.asnumpy()))
         return tensor_operator_registry.get('__ne__')(self, other)
 
     def __hash__(self):
@@ -335,7 +342,10 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         return out
 
     def __bool__(self):
-        data = self.asnumpy()
+        if self.dtype == mstype.bfloat16:
+            data = self.float().asnumpy()
+        else:
+            data = self.asnumpy()
         if data.shape == ():
             return bool(data)
         if data.shape == (1,):
@@ -351,15 +361,24 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         raise ValueError(message)
 
     def __int__(self):
-        data = self.asnumpy()
+        if self.dtype == mstype.bfloat16:
+            data = self.float().asnumpy()
+        else:
+            data = self.asnumpy()
         return self._convert_scalar_(data, int, "Only one element tensors can be converted to Python scalars")
 
     def __float__(self):
-        data = self.asnumpy()
+        if self.dtype == mstype.bfloat16:
+            data = self.float().asnumpy()
+        else:
+            data = self.asnumpy()
         return self._convert_scalar_(data, float, "Only one element tensors can be converted to Python scalars")
 
     def __index__(self):
-        data = self.asnumpy()
+        if self.dtype == mstype.bfloat16:
+            data = self.float().asnumpy()
+        else:
+            data = self.asnumpy()
         if data.dtype not in ["int8", "int16", "int32", "int64", "bool"]:
             raise ValueError("Only integer tensors of a single element can be converted to an index.")
         return self._convert_scalar_(data, int,
@@ -551,6 +570,83 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             2
         """
         return len(self._shape)
+
+    @property
+    def grad(self):
+        r"""
+        Get the gradient value.
+        """
+        return self._grad
+
+    @grad.setter
+    def grad(self, grad):
+        r"""
+        Set the gradient value.
+        """
+        self._grad = grad
+
+    @property
+    def grad_fn(self):
+        r"""
+        The function for backward.
+        """
+        return self._grad_fn
+
+    @grad_fn.setter
+    def grad_fn(self, grad_fn):
+        r"""
+        Set the function for backward.
+        """
+        self._grad_fn = grad_fn
+
+    @property
+    def is_leaf(self):
+        r"""
+        Whether the stub tensor is leaf.
+        They will be a leaf if they have requires_grad and requires_grad is False,
+        Or they were created by user.
+        """
+        return self._requires_grad is False or self._grad_fn is None
+
+    @property
+    def requires_grad(self):
+        r"""
+        Whether the stub tensor need requires grad.
+        """
+        return self._requires_grad
+
+    @requires_grad.setter
+    def requires_grad(self, requires_grad):
+        r"""
+        Mark the stub tensor whether need requires gradient.
+        """
+        self._requires_grad = requires_grad
+
+    def retain_grad(self):
+        r"""
+        Enable the stub tensor which is not non-leaf to have the grad during backward().
+        """
+        if not self._requires_grad:
+            RuntimeError("can't retain_grad on Tensor that has requires_grad = False.")
+        self._retain_grad = self._grad_fn is not None
+
+    @property
+    def retains_grad(self):
+        r"""
+        Is True if the stub tensor is non-leaf and its grad is enabled to be populated during backward().
+        """
+        return self._retain_grad
+
+    def backward(self, grad=None):
+        r"""
+        Calculate the gradient.
+        """
+        if grad is None:
+            grad = Tensor(np.ones(self.shape), self.dtype)
+        if self._grad_fn is not None:
+            self._grad_fn.apply(grad)
+        elif self._requires_grad:
+            self._grad = grad
 
     @property
     def H(self):
@@ -961,8 +1057,6 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         if self.has_init:
             self.init_data()
-        if self.dtype == mstype.bfloat16:
-            raise TypeError(f"For asnumpy, the type of tensor cannot be BFloat16, but got {self.dtype}.")
         return Tensor_.asnumpy(self)
 
     def numpy(self):
@@ -1102,10 +1196,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns:
             Int, the stride of tensor.
 
+        Raises:
+            TypeError: `dim` is not an int.
+
         Examples:
             >>> import mindspore as ms
             >>> x = ms.Tensor([[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]], dtype=ms.float32)
-            >>> ret = x.stride()
+            >>> x.stride()
             [5, 1]
         """
         stride = Tensor_.stride(self)
@@ -1702,11 +1799,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('log2')(self)
 
-    def mean(self, axis=None, keep_dims=False):
+    def mean(self, axis=None, keep_dims=False, dtype=None):
         """
         For details, please refer to :func:`mindspore.ops.mean`.
         """
-        return tensor_operator_registry.get('mean')(self, axis, keep_dims)
+        return tensor_operator_registry.get('mean')(self, axis, keep_dims, dtype)
 
     def amin(self, axis=None, keepdims=False, *, initial=None, where=None):
         """
@@ -1718,9 +1815,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
 
     def reverse(self, axis):
         """
-        For details, please refer to :func:`mindspore.ops.reverse`.
+        For details, please refer to :func:`mindspore.ops.flip`.
         """
-        return tensor_operator_registry.get('reverse')(self, axis)
+        return tensor_operator_registry.get('flip')(self, axis)
 
     def amax(self, axis=None, keepdims=False, *, initial=None, where=None):
         """
@@ -1742,11 +1839,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get("reverse_sequence")(self, seq_lengths, seq_dim, batch_dim)
 
-    def prod(self, axis=None, keep_dims=False):
+    def prod(self, axis=None, keep_dims=False, dtype=None):
         """
         For details, please refer to :func:`mindspore.ops.prod`.
         """
-        return tensor_operator_registry.get('prod')(self, axis, keep_dims)
+        return tensor_operator_registry.get('prod')(self, axis, keep_dims, dtype)
 
     def select(self, condition, y):
         r"""
@@ -1854,13 +1951,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns:
             Tensor, a 1-D tensor, containing the same elements of the input.
 
+        See also:
+            - :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
+            - :func:`mindspore.Tensor.flatten`: Return a copy of the tensor collapsed into one dimension.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
-
-            :func:`mindspore.Tensor.flatten`: Return a copy of the tensor collapsed into one dimension.
 
         Examples:
             >>> import numpy as np
@@ -2296,15 +2392,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Raises:
             TypeError: If arguments have types not specified above.
 
+        See also:
+            - :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an axis.
+            - :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an axis.
+            - :func:`mindspore.Tensor.min`: Return the minimum of a tensor or minimum along an axis.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an axis.
-
-            :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an axis.
-
-            :func:`mindspore.Tensor.min`: Return the minimum of a tensor or minimum along an axis.
 
         Examples:
             >>> import numpy as np
@@ -2366,15 +2460,13 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Raises:
             TypeError: If arguments have types not specified above.
 
+        See also:
+            - :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an axis.
+            - :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an axis.
+            - :func:`mindspore.Tensor.max`: Return the minimum of a tensor or minimum along an axis.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.argmin`: Return the indices of the minimum values along an axis.
-
-            :func:`mindspore.Tensor.argmax`: Return the indices of the maximum values along an axis.
-
-            :func:`mindspore.Tensor.max`: Return the minimum of a tensor or minimum along an axis.
 
         Examples:
             >>> import numpy as np
@@ -2733,13 +2825,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns:
             Tensor.
 
+        See also:
+            - :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
+            - :func:`mindspore.Tensor.repeat`: Repeat elements of a tensor.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
-
-            :func:`mindspore.Tensor.repeat`: Repeat elements of a tensor.
 
         Examples:
             >>> import numpy as np
@@ -2853,11 +2944,11 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Raises:
             ValueError: If the input tensor has less than two dimensions.
 
+        See also:
+            - :func:`mindspore.Tensor.diagonal`: Return specified diagonals.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.diagonal`: Return specified diagonals.
 
         Examples:
             >>> import numpy as np
@@ -3119,13 +3210,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Returns:
             Variance tensor.
 
+        See also:
+            - :func:`mindspore.Tensor.mean`: Reduce a dimension of a tensor by averaging all elements in the dimension.
+            - :func:`mindspore.Tensor.std`: Compute the standard deviation along the specified axis.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.mean`: Reduce a dimension of a tensor by averaging all elements in the dimension.
-
-            :func:`mindspore.Tensor.std`: Compute the standard deviation along the specified axis.
 
         Examples:
             >>> import numpy as np
@@ -3172,39 +3262,39 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         Return sum of tensor elements over a given axis.
 
         Note:
-            Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and
-            `extobj` are not supported.
+            Numpy arguments `out`, `where`, `casting`, `order`, `subok`, `signature`, and `extobj` are not supported.
+            The `axis` with tensor type is only used for compatibility with older versions and is not recommended.
 
         Args:
-            axis (Union[None, int, tuple(int), list(int)]): Axis or axes along which a sum is performed.
+            axis (Union[None, int, tuple(int), list(int), Tensor]): Axis or axes along which a sum is performed.
                 Default: ``None`` .
-                If None, sum all the elements of the input tensor.
-                If the axis is negative, it counts from the last to the first axis.
-                If the axis is a tuple or list of ints, a sum is performed on all the axes specified in the tuple
-                or list instead of a single axis or all the axes as before.
+                If ``None`` , sum all the elements of the input tensor.
+                If the `axis` is negative, it counts from the last to the first `axis`.
+                If the `axis` is a tuple or list of ints, a sum is performed on all the axes specified in the tuple
+                or list instead of a single `axis` or all the axes as before.
             dtype (:class:`mindspore.dtype`, optional): defaults to ``None`` . Overrides the dtype of the
                 output Tensor.
             keepdims (bool): If this is set to ``True`` , the axes which are reduced are left in the result as
                 dimensions with size one. With this option, the result will broadcast correctly against the input
-                array. If the default value is passed, then keepdims will not be passed through to the sum method
+                array. If the default value is passed, then `keepdims` will not be passed through to the sum method
                 of sub-classes of ndarray, however any non-default value will be. If the sub-class method does not
-                implement keepdims any exceptions will be raised. Default: ``False`` .
+                implement `keepdims` any exceptions will be raised. Default: ``False`` .
             initial (scalar): Starting value for the sum. Default: ``None`` .
 
         Returns:
-            Tensor. A tensor with the same shape as input, with the specified axis removed.
-            If the input tensor is a 0-d array, or if the axis is ``None`` , a scalar is returned.
+            Tensor. A tensor with the same shape as input, with the specified `axis` removed.
+            If the input tensor is a 0-d array, or if the `axis` is ``None`` , a scalar is returned.
 
         Raises:
-            TypeError: If input is not array_like, or `axis` is not int, tuple of ints or list of ints,
+            TypeError: If input is not array_like, or `axis` is not int, tuple of ints, list of ints or Tensor,
                 or `keepdims` is not integer, or `initial` is not scalar.
-            ValueError: If any axis is out of range or duplicate axes exist.
+            ValueError: If any `axis` is out of range or duplicate axes exist.
+
+        See also:
+            - :func:`mindspore.Tensor.cumsum`: Return the cumulative sum of the elements along a given `axis`.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.cumsum`: Return the cumulative sum of the elements along a given axis.
 
         Examples:
             >>> import numpy as np
@@ -3216,14 +3306,9 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             >>> print(input_x.sum(axis=1))
             [10. 35.]
         """
-        if initial is not None and not isinstance(initial, (int, float, bool)):
-            raise TypeError(f"For Tensor.sum, initial must be int, float or bool, but got {type(initial)}.")
-        res = tensor_operator_registry.get("sum")(self, axis, keepdims)
-        if initial is not None:
-            res += initial
-        if dtype is not None:
-            res = res.astype(dtype)
-        return res
+        if initial is None:
+            return tensor_operator_registry.get("sum")(self, axis, keepdims, dtype=dtype)
+        return tensor_operator_registry.get("sum")(self, axis, keepdims, dtype=dtype) + initial
 
     def sum_to_size(self, *size):
         r"""
@@ -3304,13 +3389,12 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             ValueError: If the axis is out of range.
             TypeError: If arguments have types not specified above.
 
+        See also:
+            - :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
+            - :func:`mindspore.Tensor.resize`: Changes shape and size of tensor in-place.
+
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
-
-        See also:
-            :func:`mindspore.Tensor.reshape`: Give a new shape to a tensor without changing its data.
-
-            :func:`mindspore.Tensor.resize`: Changes shape and size of tensor in-place.
 
         Examples:
             >>> import numpy as np
@@ -4304,14 +4388,15 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
         """
         return tensor_operator_registry.get('not_equal')(self, other)
 
-    def new_zeros(self, size, *, dtype=None):
+    def new_zeros(self, size, dtype=None):
         r"""
         Return a tensor of `size` filled with zeros.
 
-        Args:
-            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+        .. warning::
+            For argument `size`, Tensor type input will be deprecated in the future version.
 
-        Keyword Args:
+        Args:
+            size (Union[int, tuple, list, Tensor]): An int, list or tuple of integers defining the output shape.
             dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, the returned tensor has
                 thesame dtype as `self`. Default: ``None``.
 
@@ -4319,7 +4404,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Tensor, the shape and dtype is defined above and filled with zeros.
 
         Raises:
-            TypeError: If `size` is not an int, list or tuple of integers.
+            TypeError: If `size` is neither an int nor an tuple/list/Tensor of int.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -4334,20 +4419,17 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [[0. 0.]
              [0. 0.]]
         """
-        validator.check_value_type('size', size, [list, int, tuple], 'Tensor.new_zeros')
-        if isinstance(size, list):
-            size = tuple(size)
-        _dtype = self.dtype if dtype is None else dtype
-        return tensor_operator_registry.get('zeros')(size, _dtype)
+        return tensor_operator_registry.get('zeros')(size, dtype)
 
-    def new_ones(self, size, *, dtype=None):
+    def new_ones(self, size, dtype=None):
         r"""
         Return a tensor of `size` filled with ones.
 
-        Args:
-            size (Union[int, tuple, list]): An int, list or tuple of integers defining the output shape.
+        .. warning::
+            For argument `size`, Tensor type input will be deprecated in the future version.
 
-        Keyword Args:
+        Args:
+            size (Union[int, tuple, list, Tensor]): An int, list or tuple of integers defining the output shape.
             dtype (mindspore.dtype, optional): The desired dtype of the output tensor. If None, the returned
                 tensor has the same dtype as `self`. Default: ``None``.
 
@@ -4355,7 +4437,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             Tensor, the shape and dtype is defined above and filled with ones.
 
         Raises:
-            TypeError: If `size` is not an int, list or tuple of integers.
+            TypeError: If `size` is neither an int nor an tuple/list/Tensor of int.
 
         Supported Platforms:
             ``Ascend`` ``GPU`` ``CPU``
@@ -4370,11 +4452,7 @@ class Tensor(Tensor_, metaclass=_TensorMeta):
             [[1. 1.]
              [1. 1.]]
         """
-        validator.check_value_type('size', size, [list, int, tuple], 'Tensor.new_zeros')
-        if isinstance(size, list):
-            size = tuple(size)
-        _dtype = self.dtype if dtype is None else dtype
-        return tensor_operator_registry.get('ones')(size, _dtype)
+        return tensor_operator_registry.get('ones')(size, dtype)
 
     def sign(self):
         r"""

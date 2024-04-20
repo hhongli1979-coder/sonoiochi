@@ -17,28 +17,12 @@
 #include <mutex>
 #include "debug/data_dump/data_dumper.h"
 #include "utils/ms_utils.h"
-#include "acl/acl.h"
 #include "include/backend/debug/data_dump/acl_dump_json_writer.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
-
-namespace {
-bool g_acl_initialized = false;
-std::mutex g_acl_init_mutex;
-
-void InitializeAcl() {
-  std::lock_guard<std::mutex> lock(g_acl_init_mutex);
-  if (g_acl_initialized) {
-    return;
-  }
-
-  if (aclInit(nullptr) != ACL_ERROR_NONE) {
-    MS_LOG(WARNING) << "Call aclInit failed, acl data dump function will be unusable.";
-  } else {
-    MS_LOG(DEBUG) << "Call aclInit successfully";
-  }
-  g_acl_initialized = true;
-}
-}  // namespace
+#include "transform/symbol/acl_mdl_symbol.h"
+#include "transform/symbol/acl_symbol.h"
+#include "transform/symbol/symbol_utils.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 namespace mindspore {
 namespace datadump {
@@ -47,32 +31,36 @@ class AclDataDumper : public DataDumper {
   void Initialize() override {
     // NOTE: function `aclmdlInitDump` must be called after `aclInit` to take effect, MindSpore never call `aclInit`
     // before, so here call it once
-    InitializeAcl();
+    mindspore::device::ascend::InitializeAcl();
 
-    if (aclmdlInitDump() != ACL_ERROR_NONE) {
-      MS_LOG(WARNING) << "Call aclmdlInitDump failed, acl data dump function will be unusable.";
+    if (CALL_ASCEND_API(aclmdlInitDump) != ACL_ERROR_NONE) {
+      MS_LOG(INFO) << "Call aclmdlInitDump failed, acl data dump function will be unusable.";
     }
   }
-  void EnableDump(uint32_t device_id, uint32_t step_id) override {
+  void EnableDump(uint32_t device_id, uint32_t step_id, bool is_init) override {
     auto &dump_parser = DumpJsonParser::GetInstance();
     dump_parser.Parse();
     if (dump_parser.async_dump_enabled()) {
       auto &acl_json_writer = AclDumpJsonWriter::GetInstance();
       acl_json_writer.Parse();
-      acl_json_writer.WriteToFile(device_id, step_id);
+      acl_json_writer.WriteToFile(device_id, step_id, is_init);
       auto acl_dump_file_path = acl_json_writer.GetAclDumpJsonPath();
       std::string json_file_name = acl_dump_file_path + +"/acl_dump_" + std::to_string(device_id) + ".json";
-      if (aclmdlSetDump(json_file_name.c_str()) != ACL_ERROR_NONE) {
+      if (CALL_ASCEND_API(aclmdlSetDump, json_file_name.c_str()) != ACL_ERROR_NONE) {
         MS_LOG(WARNING)
           << "Call aclmdlSetDump failed, acl data dump function will be unusable. Please check whether the config file"
           << json_file_name;
+      } else {
+        MS_LOG(INFO) << "Call aclmdlSetDump successfully";
       }
     }
   }
 
   void Finalize() override {
-    if (aclmdlFinalizeDump() != ACL_ERROR_NONE) {
+    if (CALL_ASCEND_API(aclmdlFinalizeDump) != ACL_ERROR_NONE) {
       MS_LOG(WARNING) << "Call aclmdlFinalizeDump failed.";
+    } else {
+      MS_LOG(INFO) << "Call aclmdlFinalizeDump successfully";
     }
   }
 };
@@ -80,7 +68,7 @@ class AclDataDumper : public DataDumper {
 class AclDumpRegister {
  public:
   AclDumpRegister() {
-    MS_LOG(WARNING) << " Register AclDataDumper for ascend backend\n";
+    MS_LOG(INFO) << " Register AclDataDumper for ascend backend\n";
     DataDumperRegister::Instance().RegistDumper(device::DeviceType::kAscend, std::make_shared<AclDataDumper>());
   }
 

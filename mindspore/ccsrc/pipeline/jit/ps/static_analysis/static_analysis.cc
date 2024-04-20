@@ -1,7 +1,7 @@
 /**
  * This is the C++ adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
  *
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -34,6 +34,7 @@
 #include "pipeline/jit/ps/static_analysis/prim.h"
 #include "frontend/operator/ops.h"
 #include "utils/ms_exception.h"
+#include "utils/compile_config.h"
 #include "ir/func_graph_cloner.h"
 #include "pipeline/jit/ps/static_analysis/evaluator.h"
 #include "pipeline/jit/ps/debug/trace.h"
@@ -44,6 +45,7 @@
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 #include "frontend/operator/ops_front_infer_function.h"
 #include "ops/op_def.h"
+#include "frontend/operator/composite/composite.h"
 
 namespace mindspore {
 namespace abstract {
@@ -166,7 +168,7 @@ AbstractBasePtr BuildAsyncAbstractRecursively(const AbstractBasePtr &orig_abs,
         new_elements.push_back(orig_elements[i]);
       }
     }
-    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
     AbstractBasePtr new_abs;
     if (orig_abs->isa<AbstractTuple>()) {
       new_abs = std::make_shared<AbstractTuple>(
@@ -240,7 +242,6 @@ EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfi
   auto out_node = conf->node();
   MS_EXCEPTION_IF_NULL(out_node);
   std::stringstream script_buffer;
-  const auto &cnode_inputs = cnode->inputs();
   AnfNodePtrList local_key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
   AnfNodePtrList local_value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
 
@@ -249,12 +250,12 @@ EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfi
   constexpr size_t call_func_index = 0;
   script_buffer << call_func_str << "(";
   (void)local_key_inputs.emplace_back(NewValueNode(call_func_str));
-  (void)local_value_inputs.emplace_back(cnode_inputs[call_func_index]);
+  (void)local_value_inputs.emplace_back(cnode->input(call_func_index));
 
   // Handle inputs.
   const std::string call_prefix = "__input_";
-  for (size_t i = 1; i < cnode_inputs.size(); ++i) {
-    auto cur_node = cnode_inputs[i];
+  for (size_t i = 1; i < cnode->size(); ++i) {
+    auto cur_node = cnode->input(i);
     if (IsPrimitiveCNode(cur_node, prim::kPrimMakeKeywordArg)) {
       const std::string value_cur_str = call_prefix + "_value_" + std::to_string(i - 1) + "__";
       constexpr size_t key_inputs_index = 1;
@@ -297,17 +298,20 @@ EvalResultPtr ConvertToPyInterpretCall(const CNodePtr &cnode, const AnfNodeConfi
 }
 
 EvalResultPtr ParsePyObjToFunc(const py::object &py_fn, const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
-  auto list_func_fg = parse::ParsePythonCode(py_fn);
-  if (list_func_fg != nullptr) {
+  FuncGraphPtr func_fg = nullptr;
+  {
+    MS_LOG_TRY_CATCH_SCOPE;
+    func_fg = parse::ParsePythonCode(py_fn);
+  }
+  if (func_fg != nullptr) {
     auto fg = cnode->func_graph();
     MS_EXCEPTION_IF_NULL(fg);
-    list_func_fg->set_manager(fg->manager());
+    func_fg->set_manager(fg->manager());
 
-    auto &inputs = cnode->inputs();
     std::vector<AnfNodePtr> new_cnode_inputs;
-    (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
-    for (std::size_t i = 1; i < inputs.size(); ++i) {
-      (void)new_cnode_inputs.emplace_back(inputs[i]);
+    (void)new_cnode_inputs.emplace_back(NewValueNode(func_fg));
+    for (std::size_t i = 1; i < cnode->size(); ++i) {
+      (void)new_cnode_inputs.emplace_back(cnode->input(i));
     }
     auto new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
     new_cnode->set_debug_info(cnode->debug_info());
@@ -317,11 +321,7 @@ EvalResultPtr ParsePyObjToFunc(const py::object &py_fn, const CNodePtr &cnode, c
     AnfNodeConfigPtr fn_conf = eng->MakeConfig(new_cnode, conf->context(), conf->func_graph());
     return eng->ForwardConfig(conf, fn_conf);
   } else {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
-    if (allow_fallback_runtime) {
-      return ConvertToPyInterpretCall(cnode, conf);
-    }
-    MS_LOG(EXCEPTION) << "The input parameter is a function which MindSpore cannot be compiled, please check the code.";
+    return ConvertToPyInterpretCall(cnode, conf);
   }
 }
 
@@ -342,11 +342,19 @@ EvalResultPtr ConvertCallPyObjCallFunc(const CNodePtr &cnode, const AbstractBase
   MS_EXCEPTION_IF_NULL(warp_obj);
   py::object cls_obj = warp_obj->obj();
   auto class_name = GetClassName(cls_obj);
-  const std::string call_func_name = "__call__";
-  if (!py::hasattr(cls_obj, common::SafeCStr(call_func_name))) {
+  py::object call_obj = py::none();
+  const std::string construct_func_name = "construct";
+  if (py::hasattr(cls_obj, common::SafeCStr(construct_func_name)) && py::isinstance<Cell>(cls_obj)) {
+    call_obj = py::getattr(cls_obj, common::SafeCStr(construct_func_name));
+  } else {
+    const std::string call_func_name = "__call__";
+    if (py::hasattr(cls_obj, common::SafeCStr(call_func_name))) {
+      call_obj = py::getattr(cls_obj, common::SafeCStr(call_func_name));
+    }
+  }
+  if (py::isinstance<py::none>(call_obj)) {
     MS_EXCEPTION(ValueError) << class_name << "is not a callable object";
   }
-  py::object call_obj = py::getattr(cls_obj, common::SafeCStr(call_func_name));
   return ParsePyObjToFunc(call_obj, cnode, conf);
 }
 
@@ -522,7 +530,7 @@ void AnalysisEngine::SaveEvalResultInCache(const AnfNodeConfigPtr &conf, const E
     MS_LOG(DEBUG) << "Found previous result for NodeConfig: " << conf->ToString()
                   << ", result: " << iter->second->abstract().get() << "/" << iter->second->abstract()->ToString();
     // Update sequence nodes info, if matched in cache.
-    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
     if (enable_eliminate_unused_element) {
       auto new_sequence = dyn_cast<AbstractSequence>(result->abstract());
       auto old_sequence = dyn_cast<AbstractSequence>(iter->second->abstract());
@@ -552,9 +560,8 @@ void SynchronizeSequenceElementsUseFlagsForFuncGraphArgs(const AnalysisEnginePtr
   MS_EXCEPTION_IF_NULL(evaluator);
 
   AbstractBasePtrList args_abs_list;
-  auto &inputs = cnode->inputs();
-  for (std::size_t i = 1; i < inputs.size(); i++) {
-    auto config = engine->MakeConfig(inputs[i], fg_context, fg);
+  for (std::size_t i = 1; i < cnode->size(); i++) {
+    auto config = engine->MakeConfig(cnode->input(i), fg_context, fg);
     auto result = config->ObtainEvalResult();
     MS_EXCEPTION_IF_NULL(result);
     auto abs = result->abstract();
@@ -656,13 +663,12 @@ AnfNodeConfigPtr AnalysisEngine::GetForwardConfig(const AnfNodeConfigPtr &conf) 
 
 EvalResultPtr AnalysisEngine::InterpretedNodeCall(const CNodePtr &cnode, const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(cnode);
-  auto &inputs = cnode->inputs();
-  if (inputs.empty()) {
+  if (cnode->empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "CNode inputs should not be empty, CNode: " << cnode->DebugString();
   }
 
   // Check if the operator input is PyExecute CNode.
-  auto &func_node = inputs[0];
+  const auto &func_node = cnode->input(0);
   MS_EXCEPTION_IF_NULL(func_node);
   constexpr auto recursive_level = 2;
   MS_LOG(DEBUG) << "Current CNode: " << cnode->DebugString(recursive_level)
@@ -688,11 +694,10 @@ EvalResultPtr AnalysisEngine::InterpretedNodeCall(const CNodePtr &cnode, const A
 AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, const AnalysisContextPtr &context,
                                                          const FuncGraphPtr &func_graph) {
   MS_EXCEPTION_IF_NULL(cnode);
-  auto &inputs = cnode->inputs();
-  if (inputs.empty()) {
+  if (cnode->empty()) {
     MS_LOG(INTERNAL_EXCEPTION) << "CNode inputs should not be empty, CNode: " << cnode->DebugString();
   }
-  auto &func_node = inputs[0];
+  auto &func_node = cnode->input(0);
   MS_EXCEPTION_IF_NULL(func_node);
   MS_LOG(DEBUG) << "Current CNode function: " << func_node->DebugString();
   AnfNodeConfigPtr func_conf = MakeConfig(func_node, context, func_graph);
@@ -710,12 +715,11 @@ AbstractBasePtr AnalysisEngine::GetCNodeOperatorAbstract(const CNodePtr &cnode, 
 EvalResultPtr AnalysisEngine::ConvertClassTypeToFunc(const CNodePtr &cnode, const AbstractBasePtr &abs,
                                                      const AnfNodeConfigPtr &conf) {
   MS_EXCEPTION_IF_NULL(cnode);
-  auto &inputs = cnode->inputs();
-  const auto inputs_size = inputs.size();
+  const auto inputs_size = cnode->size();
   AbstractBasePtrList input_abs;
   input_abs.reserve(inputs_size - 1);
   for (std::size_t i = 1; i < inputs_size; ++i) {
-    const AnfNodePtr &node = inputs[i];
+    const AnfNodePtr &node = cnode->input(i);
     auto cur_config = MakeConfig(node, conf->context(), conf->func_graph());
     const auto &cur_eval_result = cur_config->ObtainEvalResult();
     MS_EXCEPTION_IF_NULL(cur_eval_result);
@@ -736,22 +740,32 @@ EvalResultPtr AnalysisEngine::ConvertClassTypeToFunc(const CNodePtr &cnode, cons
   auto class_val = dyn_cast_ptr<parse::ClassType>(val);
   MS_EXCEPTION_IF_NULL(class_val);
   const auto &class_name = class_val->name();
-  auto class_obj = class_val->obj();
-  py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-  auto py_fn =
-    python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name), class_obj);
-  if (py::isinstance<py::none>(py_fn)) {
-    return ConvertToPyInterpretCall(cnode, conf);
-  }
-  auto list_func_fg = parse::ParsePythonCode(py_fn);
-  MS_EXCEPTION_IF_NULL(list_func_fg);
+  std::vector<AnfNodePtr> new_cnode_inputs;
   auto fg = cnode->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
-  list_func_fg->set_manager(fg->manager());
-  std::vector<AnfNodePtr> new_cnode_inputs;
-  (void)new_cnode_inputs.emplace_back(NewValueNode(list_func_fg));
-  for (std::size_t i = 1; i < inputs.size(); ++i) {
-    (void)new_cnode_inputs.emplace_back(inputs[i]);
+
+  std::map<std::string, ValueNodePtr> list_or_tuple_func_map = {
+    {"class 'list'", NewValueNode(std::make_shared<prim::ListFunc>("list_func"))},
+    {"class 'tuple'", NewValueNode(std::make_shared<prim::TupleFunc>("tuple_func"))}};
+  auto iter = list_or_tuple_func_map.find(class_name);
+  if (iter != list_or_tuple_func_map.end()) {
+    (void)new_cnode_inputs.emplace_back(iter->second);
+  } else {
+    auto class_obj = class_val->obj();
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    auto py_fn =
+      python_adapter::CallPyModFn(mod, parse::PYTHON_MOD_CONVERT_CLASS_TO_FUNCTION, py::str(class_name), class_obj);
+    if (py::isinstance<py::none>(py_fn)) {
+      return ConvertToPyInterpretCall(cnode, conf);
+    }
+    auto func_fg = parse::ParsePythonCode(py_fn);
+    MS_EXCEPTION_IF_NULL(func_fg);
+    func_fg->set_manager(fg->manager());
+    (void)new_cnode_inputs.emplace_back(NewValueNode(func_fg));
+  }
+
+  for (std::size_t i = 1; i < cnode->size(); ++i) {
+    (void)new_cnode_inputs.emplace_back(cnode->input(i));
   }
   auto new_cnode = fg->NewCNodeInOrder(new_cnode_inputs);
   new_cnode->set_debug_info(cnode->debug_info());
@@ -794,10 +808,7 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
   }
 
   if (possible_func->isa<AbstractAny>()) {
-    const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() == kLax);
-    if (allow_fallback_runtime) {
-      return ConvertToPyInterpretCall(cnode, conf);
-    }
+    return ConvertToPyInterpretCall(cnode, conf);
   }
 
   auto func = dyn_cast_ptr<AbstractFunction>(possible_func);
@@ -809,13 +820,12 @@ EvalResultPtr AnalysisEngine::EvalCNode(const CNodePtr &cnode, const AnfNodeConf
 
   // Make arguments config list.
   bool contains_side_effect = false;
-  auto &inputs = cnode->inputs();
-  const auto inputs_size = inputs.size();
+  const auto inputs_size = cnode->size();
   ConfigPtrList args_conf_list;
   args_conf_list.reserve(inputs_size - 1);
   // Ignore the first node which is function name.
   for (std::size_t i = 1; i < inputs_size; ++i) {
-    const AnfNodePtr &node = inputs[i];
+    const AnfNodePtr &node = cnode->input(i);
     (void)args_conf_list.emplace_back(MakeConfig(node, conf->context(), conf->func_graph()));
     if (check_side_effect()) {
       auto input_cnode = dyn_cast_ptr<CNode>(node);
@@ -967,7 +977,7 @@ EvaluatorPtr GetPrimEvaluator(const PrimitivePtr &prim, const AnalysisEnginePtr 
   if (IsPrimitiveEquals(prim, prim::kPrimPyExecute)) {
     return std::make_shared<PyExecuteEvaluator>();
   }
-  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+  static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
   if (enable_pre_lift && IsPrimitiveEquals(prim, prim::kPrimSwitch)) {
     return std::make_shared<SwitchEvaluator>();
   }
@@ -1045,7 +1055,7 @@ EvaluatorPtr AnalysisEngine::_GetEvaluatorFor(const std::shared_ptr<PrimitiveAbs
   }
   auto prim_without_tracking_id = std::make_shared<PrimitiveAbstractClosure>(primitive, 0);
   EvaluatorPtr prim_evaluator = _GetEvaluatorFor(prim_without_tracking_id);
-  static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+  static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
   if (enable_pre_lift && IsPrimitiveEquals(primitive, prim::kPrimSwitch)) {
     auto result = evaluators_.emplace(func, prim_evaluator);
     return result.first->second;
@@ -1198,7 +1208,7 @@ EvalResultPtr AnalysisEngine::ExecuteEvaluators(const std::vector<EvaluatorPtr> 
     MS_EXCEPTION_IF_NULL(eval);
     return eval->Run(shared_from_this(), args_conf_list, out_conf);
   }
-  static const bool enable_single_thread = (common::GetEnv("MS_DEV_SINGLE_EVAL") == "1");
+  static const bool enable_single_thread = (common::GetCompileConfig("SINGLE_EVAL") == "1");
   if (enable_single_thread) {
     return ExecuteMultipleEvaluators(evaluators, out_conf, args_conf_list);
   }
@@ -1310,33 +1320,35 @@ std::string JoinBranchesFailedInfo(const AbstractBasePtr &abs, const AbstractBas
          << abs->ToString() << ",\n and that of the previous branch is:\n"
          << last_out_abs->ToString() << ".\n"
          << "The node is " << node->DebugString(recursive_level);
-  if (node->isa<CNode>()) {
-    auto cnode = node->cast_ptr<CNode>()->input(0);
-    if (IsPrimitiveCNode(cnode, prim::kPrimSwitch)) {
-      // {prim::kPrimSwitch, cond, true_branch, false_branch}
-      const auto &inputs = cnode->cast_ptr<CNode>()->inputs();
-      auto true_out = GetFuncGraphFromBranchNode(inputs[kSwitchTrueBranchIndex])->get_return();
-      auto false_out = GetFuncGraphFromBranchNode(inputs[kSwitchFalseBranchIndex])->get_return();
-      buffer << ", true branch: " << inputs.at(kSwitchTrueBranchIndex)->ToString() << "\n"
-             << trace::GetDebugInfoStr(true_out->debug_info())
-             << "\n, false branch: " << inputs.at(kSwitchFalseBranchIndex)->ToString() << "\n"
-             << trace::GetDebugInfoStr(false_out->debug_info());
-    } else if (IsPrimitiveCNode(cnode, prim::kPrimSwitchLayer)) {
-      // {prim::kPrimSwitchLayer, X, {prim::kPrimMakeTuple, branch1, branch2, ...}}
-      constexpr int branch_index = 2;
-      const auto &tuple_node = cnode->cast_ptr<CNode>()->input(branch_index);
-      if (IsPrimitiveCNode(tuple_node, prim::kPrimMakeTuple)) {
-        const auto &tuple_inputs = tuple_node->cast_ptr<CNode>()->inputs();
-        for (size_t i = 1; i < tuple_inputs.size(); i++) {
-          auto out_node = GetValueNode<FuncGraphPtr>(tuple_inputs.at(i))->get_return();
-          MS_EXCEPTION_IF_NULL(out_node);
-          buffer << ", branch" << i << ": " << tuple_inputs.at(i)->ToString() << "\n"
-                 << trace::GetDebugInfoStr(out_node->debug_info());
-        }
+  if (!node->isa<CNode>()) {
+    buffer << "\n";
+    return buffer.str();
+  }
+  auto input_node = node->cast_ptr<CNode>()->input(0);
+  if (IsPrimitiveCNode(input_node, prim::kPrimSwitch)) {
+    // {prim::kPrimSwitch, cond, true_branch, false_branch}
+    const auto &cnode = input_node->cast_ptr<CNode>();
+    auto true_out = GetFuncGraphFromBranchNode(cnode->input(kSwitchTrueBranchIndex))->get_return();
+    auto false_out = GetFuncGraphFromBranchNode(cnode->input(kSwitchFalseBranchIndex))->get_return();
+    buffer << ", true branch: " << cnode->input(kSwitchTrueBranchIndex)->ToString() << "\n"
+           << trace::GetDebugInfoStr(true_out->debug_info())
+           << "\n, false branch: " << cnode->input(kSwitchFalseBranchIndex)->ToString() << "\n"
+           << trace::GetDebugInfoStr(false_out->debug_info());
+  } else if (IsPrimitiveCNode(input_node, prim::kPrimSwitchLayer)) {
+    // {prim::kPrimSwitchLayer, X, {prim::kPrimMakeTuple, branch1, branch2, ...}}
+    constexpr int branch_index = 2;
+    const auto &tuple_node = input_node->cast_ptr<CNode>()->input(branch_index);
+    if (IsPrimitiveCNode(tuple_node, prim::kPrimMakeTuple)) {
+      const auto &cnode = tuple_node->cast_ptr<CNode>();
+      for (size_t i = 1; i < cnode->size(); i++) {
+        auto out_node = GetValueNode<FuncGraphPtr>(cnode->input(i))->get_return();
+        MS_EXCEPTION_IF_NULL(out_node);
+        buffer << ", branch" << i << ": " << cnode->input(i)->ToString() << "\n"
+               << trace::GetDebugInfoStr(out_node->debug_info());
       }
-    } else {
-      buffer << trace::GetDebugInfoStr(node->debug_info());
     }
+  } else {
+    buffer << trace::GetDebugInfoStr(node->debug_info());
   }
   buffer << "\n";
   return buffer.str();
@@ -1643,7 +1655,7 @@ AbstractBasePtr ToAbstract(const ValuePtr &value, const AnalysisContextPtr &cont
     MS_LOG(DEBUG) << "Attach python list object " << fallback::GetPyObjectPtrStr(py_list_obj)
                   << " to new abstract: " << abs->ToString();
     // Set sequence node for new AbstractSequence.
-    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
     if (enable_eliminate_unused_element) {
       auto sequence_abs = abs->cast<AbstractSequencePtr>();
       MS_EXCEPTION_IF_NULL(sequence_abs);
@@ -1710,8 +1722,8 @@ AbstractBasePtr EvalFunctionValue(const ValuePtr &func, const AbstractBasePtrLis
   } else {
     auto infer_graph = std::make_shared<FuncGraph>();
     std::vector<AnfNodePtr> inputs = {std::make_shared<ValueNode>(func)};
-    std::transform(args_spec.begin(), args_spec.end(), std::back_inserter(inputs),
-                   [infer_graph](const AbstractBasePtr &) -> AnfNodePtr { return infer_graph->add_parameter(); });
+    (void)std::transform(args_spec.begin(), args_spec.end(), std::back_inserter(inputs),
+                         [infer_graph](const AbstractBasePtr &) -> AnfNodePtr { return infer_graph->add_parameter(); });
     auto infer_node = infer_graph->NewCNode(inputs);
     infer_graph->set_return(infer_node);
     auto manager = Manage(infer_graph, true);
@@ -1719,6 +1731,28 @@ AbstractBasePtr EvalFunctionValue(const ValuePtr &func, const AbstractBasePtrLis
     auto res = engine->Run(infer_graph, args_spec);
     return res.eval_result->abstract();
   }
+}
+
+AnalysisContextPtr NewContext(const AnalysisContextPtr &current_context, const FuncGraphPtr &fg,
+                              const AbstractBasePtrList &args_abs_list) {
+  MS_EXCEPTION_IF_NULL(fg);
+  auto new_context = current_context->NewContext(fg, args_abs_list);
+  if (new_context == nullptr) {  // Not obtain context for fg->parent() during create context.
+    FuncGraphPtr parent_graph = fg->parent();
+    const auto no_parent = parent_graph == nullptr;
+#ifdef ENABLE_DUMP_IR
+    DumpIR(std::string("EXCEPTION_NEW_CONTEXT_CURRENT_") + (no_parent ? "0" : "1") + "_" + fg->ToString() + ".ir", fg);
+    if (!no_parent) {
+      DumpIR("EXCEPTION_NEW_CONTEXT_PARENT_" + parent_graph->ToString() + ".ir", parent_graph);
+    }
+#endif
+    // If parent context is not found, we'll raise exception.
+    MS_LOG(INTERNAL_EXCEPTION) << "BUG: Failed to find parent context in current context: "
+                               << current_context->ToString() << ", func_graph: " << fg->ToString()
+                               << ", parent_graph: " << (no_parent ? "null" : parent_graph->ToString()) << ",\n"
+                               << trace::GetDebugInfoStr(fg->debug_info());
+  }
+  return new_context;
 }
 }  // namespace abstract
 }  // namespace mindspore

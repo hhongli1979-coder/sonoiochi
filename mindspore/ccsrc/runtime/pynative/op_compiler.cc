@@ -129,19 +129,24 @@ KernelGraphPtr OpCompiler::GenerateKernelGraph(const session::BackendOpRunInfoPt
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_run_info->op_prim);
   KernelGraphPtr graph;
-  if (op_run_info->op_prim->name() == "PackFunc") {
-    auto recent_graph = op_run_info->op_prim->GetAttr("recent_graph");
-    MS_EXCEPTION_IF_NULL(recent_graph);
-    auto func_graph = recent_graph->cast<FuncGraphPtr>();
-    std::vector<KernelGraphPtr> all_out_graph;
-    graph = session_->ConstructPackKernelGraph(func_graph, &all_out_graph, device_context->GetDeviceType());
-    graph->set_attr(kAttrPackFunction, MakeValue(True));
-  } else {
-    graph = session_->ConstructSingleOpGraph(op_run_info, op_run_info->base_op_run_info.expanded_input_values,
-                                             op_run_info->base_op_run_info.input_masks);
-  }
+  graph = session_->ConstructSingleOpGraph(op_run_info, op_run_info->base_op_run_info.expanded_input_values,
+                                           op_run_info->base_op_run_info.input_types);
   graph->set_is_from_single_op(true);
   return graph;
+}
+
+void OpCompiler::AssignStreamIdForSingleOpGraph(const KernelGraphPtr &graph, uint32_t stream_id) {
+  MS_EXCEPTION_IF_NULL(graph);
+
+  for (const auto &cnode : graph->execution_order()) {
+    MS_EXCEPTION_IF_NULL(cnode);
+    AnfAlgo::SetStreamId(stream_id, cnode.get());
+    size_t input_num = common::AnfAlgo::GetInputTensorNum(cnode);
+    for (size_t index = 0; index < input_num; ++index) {
+      const auto &input_node = common::AnfAlgo::GetInputNode(cnode, index);
+      AnfAlgo::SetStreamId(stream_id, input_node.get());
+    }
+  }
 }
 
 OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run_info, bool *single_op_cache_hit,
@@ -186,7 +191,7 @@ OpCompilerInfoPtr OpCompiler::Compile(const session::BackendOpRunInfoPtr &op_run
   kernel_executor->OptimizeGraph(graph);
 
   UpdateRefInfoBeforeCreateKernel(op_run_info, graph);
-
+  AssignStreamIdForSingleOpGraph(graph, op_run_info->base_op_run_info.stream_id);
   // Create device address for all anf nodes of graph.
   CreateDeviceAddressWithoutWorkspace(graph, device_context, op_run_info->is_gradient_out);
 
@@ -274,7 +279,7 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
       std::vector<ShapeVector> input_shapes;
       (void)std::transform(op_info.expanded_input_values.begin(), op_info.expanded_input_values.end(),
                            std::back_inserter(input_shapes), [&first_dtype](const ValuePtr &value) -> ShapeVector {
-                             auto tensor = value->cast<tensor::TensorPtr>();
+                             auto tensor = value->cast<tensor::BaseTensorPtr>();
                              if (tensor != nullptr) {
                                if (first_dtype == TypeId::kTypeUnknown) {
                                  first_dtype = tensor->data_type();
@@ -287,20 +292,20 @@ std::string GetGraphInfoForAscendSpecial(const pynative::BaseOpRunInfo &op_info,
       auto in_func_map = acl_info.input_selector();
       for (auto [index, in_func] : in_func_map) {
         MS_EXCEPTION_IF_NULL(in_func);
-        auto tensor = op_info.expanded_input_values[index]->cast<tensor::TensorPtr>();
+        auto tensor = op_info.expanded_input_values[index]->cast<tensor::BaseTensorPtr>();
         MS_EXCEPTION_IF_NULL(tensor);
         ascend_special_info += in_func(tensor->data_type(), input_shapes);
       }
 
       auto out_func = acl_info.output_selector();
       if (out_func != nullptr) {
-        auto tensor = op_info.expanded_input_values[0]->cast<tensor::TensorPtr>();
+        auto tensor = op_info.expanded_input_values[0]->cast<tensor::BaseTensorPtr>();
         MS_EXCEPTION_IF_NULL(tensor);
         auto out_format = out_func(tensor->data_type(), input_shapes);
         ascend_special_info += out_format;
       }
       MS_EXCEPTION_IF_NULL(out_func);
-      auto tensor = op_info.expanded_input_values[0]->cast<tensor::TensorPtr>();
+      auto tensor = op_info.expanded_input_values[0]->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(tensor);
       auto out_format = out_func(tensor->data_type(), input_shapes);
       ascend_special_info += out_format;
@@ -325,7 +330,7 @@ inline std::set<int64_t> GetDependList(const pynative::BaseOpRunInfo &op_info, c
           bias += op_info.dyn_input_sizes[idx];
         }
       }
-      depend_list.emplace(bias);
+      (void)depend_list.emplace(bias);
       MS_LOG(DEBUG) << "Adjust depend list from " << item << " to " << bias << " for op: " << op_prim->name();
     }
   }
@@ -336,9 +341,9 @@ inline std::set<int64_t> GetDependList(const pynative::BaseOpRunInfo &op_info, c
 std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_info,
                                              const PrimitivePtr &op_prim) const {
   MS_EXCEPTION_IF_NULL(op_prim);
-  if (op_info.expanded_input_values.size() != op_info.input_masks.size()) {
+  if (op_info.expanded_input_values.size() != op_info.input_types.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << op_info.expanded_input_values.size()
-                      << " should be equal to tensors mask size " << op_info.input_masks.size();
+                      << " should be equal to tensors mask size " << op_info.input_types.size();
   }
   std::string graph_info = op_info.device_target;
 
@@ -370,22 +375,20 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
   const auto &depend_list = GetDependList(op_info, op_prim);
   for (size_t index = 0; index < op_info.expanded_input_values.size(); ++index) {
     auto const &value = op_info.expanded_input_values[index];
-    if (value->isa<tensor::Tensor>()) {
-      const auto &input_tensor = value->cast<tensor::TensorPtr>();
+    if (value->isa<tensor::BaseTensor>()) {
+      const auto &input_tensor = value->cast<tensor::BaseTensorPtr>();
       MS_EXCEPTION_IF_NULL(input_tensor);
       if (op_info.use_dynamic_shape_process) {
         graph_info += GetNumString(static_cast<int>(input_tensor->shape().size()));
       } else {
         if (input_tensor->base_shape_ptr() != nullptr) {
           graph_info += input_tensor->base_shape_ptr()->ToString();
-        } else {
-          if (!input_tensor->shape().empty()) {
-            const auto &shape_str =
-              std::accumulate(std::next(input_tensor->shape().begin()), input_tensor->shape().end(),
-                              std::to_string(input_tensor->shape()[0]),
-                              [](std::string cur, size_t n) { return cur.append("-").append(std::to_string(n)); });
-            graph_info += shape_str;
-          }
+        } else if (!input_tensor->shape().empty()) {
+          const auto &shape_str =
+            std::accumulate(std::next(input_tensor->shape().begin()), input_tensor->shape().end(),
+                            std::to_string(input_tensor->shape()[0]),
+                            [](std::string cur, size_t n) { return cur.append("-").append(std::to_string(n)); });
+          graph_info += shape_str;
         }
       }
 
@@ -399,7 +402,7 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
         graph_info += p_address->padding_type();
       }
 
-      if (op_info.input_masks[index] == kValueNodeMask || depend_list.find(index) != depend_list.end()) {
+      if (op_info.input_types[index] == InputType::kConstant || depend_list.find(index) != depend_list.end()) {
         graph_info += common::AnfAlgo::GetTensorValueString(input_tensor);
       }
     } else {
@@ -408,6 +411,8 @@ std::string OpCompiler::GetSingleOpGraphInfo(const pynative::BaseOpRunInfo &op_i
 
     graph_info += "_";
   }
+
+  graph_info += std::to_string(op_info.stream_id);
 
   // Operator with hidden side effect.
   if (has_hidden_side_effect) {

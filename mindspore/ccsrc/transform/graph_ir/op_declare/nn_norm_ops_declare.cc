@@ -99,6 +99,33 @@ OUTPUT_MAP(LogSoftmaxV2) = {{0, OUTPUT_DESC(logsoftmax)}};
 REG_ADPT_DESC(LogSoftmax, prim::kPrimLogSoftmax->name(), ADPT_DESC(LogSoftmaxV2))
 REG_ADPT_DESC(LogSoftmaxV2, kLogSoftmaxV2OpName, ADPT_DESC(LogSoftmaxV2))
 
+// GroupNorm
+INPUT_MAP(GroupNorm) = {{1, INPUT_DESC(x)}, {3, INPUT_DESC(gamma)}, {4, INPUT_DESC(beta)}};
+ATTR_MAP(GroupNorm) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(GroupNorm) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mean)}, {2, OUTPUT_DESC(variance)}};
+INPUT_ATTR_MAP(GroupNorm) = {{kIndex2, ATTR_DESC(num_groups, AnyTraits<int64_t>())},
+                             {kIndex5, ATTR_DESC(eps, AnyTraits<float>())}};
+REG_ADPT_DESC(GroupNorm, prim::kPrimGroupNorm->name(), ADPT_DESC(GroupNorm))
+
+// GroupNormGrad
+INPUT_MAP(GroupNormGrad) = {
+  {1, INPUT_DESC(dy)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(mean)}, {4, INPUT_DESC(rstd)}, {5, INPUT_DESC(gamma)}};
+ATTR_MAP(GroupNormGrad) = {{"data_format", ATTR_DESC(data_format, AnyTraits<string>())}};
+OUTPUT_MAP(GroupNormGrad) = {{0, OUTPUT_DESC(dx)}, {1, OUTPUT_DESC(dgamma)}, {2, OUTPUT_DESC(dbeta)}};
+INPUT_ATTR_MAP(GroupNormGrad) = {{kIndex6, ATTR_DESC(num_groups, AnyTraits<int64_t>())},
+                                 {kIndex7, ATTR_DESC(dx_is_require, AnyTraits<bool>())},
+                                 {kIndex8, ATTR_DESC(dgamma_is_require, AnyTraits<bool>())},
+                                 {kIndex9, ATTR_DESC(dbeta_is_require, AnyTraits<bool>())}};
+REG_ADPT_DESC(GroupNormGrad, prim::kPrimGroupNormGrad->name(), ADPT_DESC(GroupNormGrad))
+
+// LayerNorm
+INPUT_MAP(LayerNormV4) = {
+  {1, INPUT_DESC(x)}, {2, INPUT_DESC(normalized_shape)}, {3, INPUT_DESC(gamma)}, {4, INPUT_DESC(beta)}};
+ATTR_MAP(LayerNormV4) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(LayerNormV4) = {{5, ATTR_DESC(epsilon, AnyTraits<float>())}};
+OUTPUT_MAP(LayerNormV4) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mean)}, {2, OUTPUT_DESC(rstd)}};
+REG_ADPT_DESC(LayerNormExt, prim::kPrimLayerNormExt->name(), ADPT_DESC(LayerNormV4))
+
 // LayerNorm
 INPUT_MAP(LayerNorm) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(gamma)}, {3, INPUT_DESC(beta)}};
 ATTR_MAP(LayerNorm) = EMPTY_ATTR_MAP;
@@ -109,12 +136,47 @@ INPUT_ATTR_MAP(LayerNorm) = {{4, ATTR_DESC(begin_norm_axis, AnyTraits<int64_t>()
 OUTPUT_MAP(LayerNorm) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mean)}, {2, OUTPUT_DESC(variance)}};
 REG_ADPT_DESC(LayerNorm, prim::kPrimLayerNorm->name(), ADPT_DESC(LayerNorm))
 
+// AddLayerNorm
+INPUT_MAP(AddLayerNorm) = {
+  {1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(gamma)}, {4, INPUT_DESC(beta)}, {5, INPUT_DESC(bias)},
+};
+ATTR_MAP(AddLayerNorm) = {{"epsilon", ATTR_DESC(epsilon, AnyTraits<float>())},
+                          {"additional_output", ATTR_DESC(additional_output, AnyTraits<bool>())}};
+INPUT_ATTR_MAP(AddLayerNorm) = {
+  {6, ATTR_DESC(epsilon, AnyTraits<float>())},
+  {7, ATTR_DESC(additional_output, AnyTraits<bool>())},
+};
+OUTPUT_MAP(AddLayerNorm) = {
+  {0, OUTPUT_DESC(y)},
+  {1, OUTPUT_DESC(mean)},
+  {2, OUTPUT_DESC(rstd)},
+  {3, OUTPUT_DESC(x)},
+};
+REG_ADPT_DESC(AddLayerNorm, prim::kPrimAddLayerNorm->name(), ADPT_DESC(AddLayerNorm))
+
 // LayerNormGrad
 INPUT_MAP(LayerNormGrad) = {
   {1, INPUT_DESC(x)}, {2, INPUT_DESC(dy)}, {3, INPUT_DESC(variance)}, {4, INPUT_DESC(mean)}, {5, INPUT_DESC(gamma)}};
 ATTR_MAP(LayerNormGrad) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(LayerNormGrad) = {{0, OUTPUT_DESC(pd_x)}, {1, OUTPUT_DESC(pd_gamma)}, {2, OUTPUT_DESC(pd_beta)}};
 REG_ADPT_DESC(LayerNormGrad, prim::kPrimLayerNormGrad->name(), ADPT_DESC(LayerNormGrad))
+
+// LayerNormV3
+INPUT_MAP(LayerNormV3) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(gamma)}, {3, INPUT_DESC(beta)}};
+ATTR_MAP(LayerNormV3) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(LayerNormV3) = {{4, ATTR_DESC(begin_norm_axis, AnyTraits<int64_t>())},
+                               {5, ATTR_DESC(begin_params_axis, AnyTraits<int64_t>())},
+                               {6, ATTR_DESC(epsilon, AnyTraits<float>())}};
+
+OUTPUT_MAP(LayerNormV3) = {{0, OUTPUT_DESC(y)}, {1, OUTPUT_DESC(mean)}, {2, OUTPUT_DESC(rstd)}};
+REG_ADPT_DESC(LayerNormV3, prim::kPrimLayerNormV3->name(), ADPT_DESC(LayerNormV3))
+
+// LayerNormGradV3
+INPUT_MAP(LayerNormGradV3) = {
+  {1, INPUT_DESC(dy)}, {2, INPUT_DESC(x)}, {3, INPUT_DESC(rstd)}, {4, INPUT_DESC(mean)}, {5, INPUT_DESC(gamma)}};
+ATTR_MAP(LayerNormGradV3) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(LayerNormGradV3) = {{0, OUTPUT_DESC(pd_x)}, {1, OUTPUT_DESC(pd_gamma)}, {2, OUTPUT_DESC(pd_beta)}};
+REG_ADPT_DESC(LayerNormGradV3, prim::kPrimLayerNormGradV3->name(), ADPT_DESC(LayerNormGradV3))
 
 // LayerNormGradGrad
 CUST_INPUT_MAP(LayerNormGradGrad) = {{1, INPUT_DESC(x)},

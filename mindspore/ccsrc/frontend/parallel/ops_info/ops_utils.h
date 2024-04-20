@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2023 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -38,11 +38,16 @@ constexpr size_t SLICE_BEGIN_INDEX = 1;
 constexpr size_t SLICE_SIZE_INDEX = 2;
 constexpr size_t SLICE_INPUTS_SIZE = 3;
 constexpr size_t STRIDED_SLICE_ATTRS_SIZE = 5;
-constexpr size_t STRIDED_SLICE_INPUTS_SIZE = 4;
+constexpr size_t STRIDED_SLICE_INPUTS_SIZE = 9;
 constexpr size_t STRIDED_SLICE_ARGS_SIZE = 3;
 constexpr size_t STRIDED_SLICE_BEGIN_INDEX = 1;
 constexpr size_t STRIDED_SLICE_END_INDEX = 2;
 constexpr size_t STRIDED_SLICE_STRIDES_INDEX = 3;
+constexpr size_t STRIDED_SLICE_BEGIN_MASK_INDEX = 4;
+constexpr size_t STRIDED_SLICE_END_MASK_INDEX = 5;
+constexpr size_t STRIDED_SLICE_ELLIPSIS_MASK_INDEX = 6;
+constexpr size_t STRIDED_SLICE_NEW_AXIS_MASK_INDEX = 7;
+constexpr size_t STRIDED_SLICE_SHRINK_AXIS_MASK_INDEX = 8;
 constexpr size_t MATMUL_INPUTS_SIZE = 2;
 constexpr size_t MATMUL_OUTPUTS_SIZE = 1;
 constexpr size_t LAYERNORM_INPUTS_SIZE = 3;
@@ -114,6 +119,7 @@ constexpr char AUTO_PARALLEL_FINISH_PRE_ACTION[] = "auto_parallel_finish_pre_act
 constexpr char AUTO_PARALLEL_RUN_ONCE_ONLY[] = "auto_parallel_run_once_only";
 constexpr char SEMI_AUTO_PARALLEL_RUN_ONCE_ONLY[] = "semi_auto_parallel_run_once_only";
 constexpr char CHECK_SET_STRATEGY_VALID_ONCE_ONLY[] = "check_set_strategy_valid_once_only";
+constexpr char REPEATED_NUM_IN_DEV_MATRIX_RIGHT[] = "repeated_num_in_dev_matrix_right_";
 constexpr char IN_STRATEGY[] = "in_strategy";
 constexpr char OUT_STRATEGY[] = "out_strategy";
 constexpr char LAYOUT[] = "layout";
@@ -132,6 +138,7 @@ constexpr char OP_PATH[] = "mindspore.ops.operations";
 constexpr char INNER_OP_PATH[] = "mindspore.ops.operations._inner_ops";
 constexpr char GRAD_OP_PATH[] = "mindspore.ops.operations._grad_ops";
 constexpr char FUNCTIONAL_OP_PATH[] = "mindspore.ops.functional";
+constexpr char NN_OPS_PATH[] = "mindspore.ops.operations.nn_ops";
 constexpr char GET_OP_FUNCTION_PATH[] = "mindspore.parallel._utils";
 constexpr char GET_OP_FUNCTION[] = "_get_python_op";
 constexpr char KEEP_DIMS[] = "keep_dims";
@@ -146,6 +153,9 @@ constexpr char RESHAPEINFO[] = "ReshapeInfo";
 constexpr char GETNEXTINFO[] = "GetNextInfo";
 constexpr char VIRTUALDATASETINFO[] = "VirtualDatasetInfo";
 constexpr char FUNC_PARAM[] = "func_param";
+constexpr char IN_LAYOUT[] = "in_layout";
+constexpr char OUT_LAYOUT[] = "out_layout";
+constexpr char DEVICE_MATRIX[] = "device_matrix";
 
 constexpr char RELU_TYPE[] = "relu";
 constexpr char RELU6_TYPE[] = "relu6";
@@ -199,6 +209,8 @@ constexpr char DELTA[] = "delta";
 constexpr char OUTPUT_NUM[] = "output_num";
 constexpr char SPLIT_COUNT[] = "split_count";
 constexpr char SPLIT_DIM[] = "split_dim";
+constexpr char SPLIT_OUTPUT_INDEX[] = "SPLIT_OUTPUT_INDEX";
+constexpr char SPLIT_INSERT_LATER[] = "SPLIT_INSERT_LATER";
 constexpr char CONCAT_DIM[] = "concat_dim";
 constexpr char FORWARD[] = "forward";
 constexpr char BACKWARD[] = "backward";
@@ -309,6 +321,13 @@ constexpr char CONSTANT[] = "constant";
 constexpr char CHANNEL_AXIS[] = "channel_axis";
 constexpr char EMA[] = "ema";
 constexpr char EMA_DECAY[] = "ema_decay";
+constexpr char HEAD_NUM[] = "head_num";
+constexpr char SCALE_VALUE[] = "scale_value";
+constexpr char PRE_TOKENS[] = "pre_tokens";
+constexpr char NEXT_TOKENS[] = "next_tokens";
+constexpr char INNER_PRECISE[] = "inner_precise";
+constexpr char INPUT_LAYOUT[] = "input_layout";
+constexpr char SPARSE_MODE[] = "sparse_mode";
 
 // Operator
 constexpr char VIRTUAL_DIV[] = "_VirtualDiv";
@@ -372,7 +391,10 @@ constexpr char BIAS_ADD[] = "BiasAdd";
 constexpr char SUB[] = "Sub";
 constexpr char MUL[] = "Mul";
 constexpr char DIV[] = "Div";
+constexpr char SCALAR_MUL[] = "ScalarMul";
+constexpr char SCALAR_DIV[] = "ScalarDiv";
 constexpr char REAL_DIV[] = "RealDiv";
+constexpr char SCALAR_FLOOR_DIV[] = "ScalarFloorDiv";
 constexpr char ASSIGN_SUB[] = "AssignSub";
 constexpr char GREATER[] = "Greater";
 constexpr char UNIFORM_CANDIDATE_SAMPLER[] = "UniformCandidateSampler";
@@ -415,6 +437,7 @@ constexpr char FUSE_BATCH_NORM_EX[] = "FusedBatchNormEx";
 constexpr char BATCH_NORM[] = "BatchNorm";
 constexpr char SYNC_BATCH_NORM[] = "SyncBatchNorm";
 constexpr char LAYER_NORM[] = "LayerNorm";
+constexpr char RMS_NORM[] = "RmsNorm";
 constexpr char POOLING[] = "Pooling";
 constexpr char CAST[] = "Cast";
 constexpr char MAX_POOL_WITH_ARGMAX[] = "MaxPoolWithArgmax";
@@ -548,6 +571,7 @@ constexpr char MASKED_FILL[] = "MaskedFill";
 constexpr char ROI_ALIGN[] = "ROIAlign";
 constexpr char SQUARE_SUM_ALL[] = "SquareSumAll";
 constexpr char IS_FINITE[] = "IsFinite";
+constexpr char GENERATEEODMASK[] = "GenerateEodMask";
 constexpr char RINT[] = "Rint";
 constexpr char HSHRINK[] = "HShrink";
 constexpr char HSIGMOID[] = "HSigmoid";
@@ -593,6 +617,20 @@ constexpr char WKV[] = "WKV";
 constexpr char FFN[] = "FFN";
 constexpr char FLASH_ATTENTION_SCORE[] = "FlashAttentionScore";
 constexpr char KV_CACHE_MGR[] = "KVCacheMgr";
+constexpr char TUPLE_GETITEM_OP[] = "TupleGetItem";
+constexpr char FFTSHIFT[] = "FFTShift";
+constexpr char IFFTSHIFT[] = "IFFTShift";
+constexpr char FFT[] = "FFT";
+constexpr char IFFT[] = "IFFT";
+constexpr char FFT2[] = "FFT2";
+constexpr char IFFT2[] = "IFFT2";
+constexpr char FFTN[] = "FFTN";
+constexpr char IFFTN[] = "IFFTN";
+constexpr char RFFT[] = "RFFT";
+constexpr char IRFFT[] = "IRFFT";
+constexpr char DCT[] = "DCT";
+constexpr char IDCT[] = "IDCT";
+constexpr char SOLVE_TRIANGULAR[] = "SolveTriangular";
 
 // pipeline
 constexpr size_t PIPELINE_FUSTION_OFFSET = 100;
@@ -633,6 +671,7 @@ constexpr char SEND_REC_DEPEND[] = "send_receive_depend";
 constexpr char USER_NODE_STAGE[] = "user_node_stage";
 constexpr char NODE_STAGE[] = "node_stage";
 constexpr char SLICE_SHAPE[] = "slice_shape";
+constexpr char FULL_SHAPE[] = "full_shape";
 constexpr char SLICE_DTYPE[] = "slice_dtype";
 constexpr char INPUT_PARAM[] = "input_param";
 constexpr char ORIGIN_INPUT_IS_PARAM[] = "origin_input_is_param";
@@ -689,10 +728,15 @@ constexpr char UPDATESTATE[] = "UpdateState";
 constexpr char LOAD[] = "Load";
 constexpr char OPPOSITE_RANK[] = "opposite_rank";
 constexpr char TARGET_PARAM[] = "target_param";
+constexpr char ASCEND_QUANT[] = "Quant";
+constexpr char ASCEND_DEQUANT[] = "Dequant";
+constexpr char ANTI_QUANT[] = "AntiQuant";
 
 // Batch parallel black list
 constexpr char TENSOR_SCATTER_UPDATE[] = "TensorScatterUpdate";
+constexpr char TENSOR_SCATTER_ELEMENTS[] = "TensorScatterElements";
 constexpr char STACK[] = "Stack";
+constexpr char GRID_SAMPLER_2D[] = "GridSampler2D";
 
 constexpr size_t LAST_INDEX(size_t s) {
   if (s < 1) {

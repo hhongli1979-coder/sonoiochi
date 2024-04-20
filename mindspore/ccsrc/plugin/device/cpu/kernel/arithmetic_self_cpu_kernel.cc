@@ -56,6 +56,7 @@ constexpr auto kInv = "Inv";
 constexpr auto kInvert = "Invert";
 constexpr auto kGeLU = "GeLU";
 constexpr auto kLogicalNot = "LogicalNot";
+constexpr auto kLogicalEqual = "LogicalEqual";
 constexpr auto kAsin = "Asin";
 constexpr auto kACos = "ACos";
 constexpr auto kAtan = "Atan";
@@ -176,6 +177,16 @@ void LogicalNot(ArithmeticSelfCpuKernelFuncBool<T, S> *content, const T *in, S *
   auto task = [&in, &out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = !in[i];
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T, typename S>
+void Ceil(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<S>(ceil(in[i]));
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -487,6 +498,7 @@ void Cosh(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_
 template <typename T, typename S>
 void Tanh(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
+#if !defined(__APPLE__)
     if constexpr (std::is_same<T, float>::value) {
       (void)::Tanh(in + start, SizeToInt(end - start), out + start);
       return;
@@ -494,6 +506,11 @@ void Tanh(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_
     for (size_t i = start; i < end; i++) {
       out[i] = static_cast<S>(tanh(in[i]));
     }
+#else
+    for (size_t i = start; i < end; i++) {
+      out[i] = static_cast<S>(tanh(in[i]));
+    }
+#endif
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
 }
@@ -602,7 +619,7 @@ void ComplexLog(ArithmeticSelfCpuKernelFuncComplex<T, S> *content, const T *in, 
 template <typename T, typename S>
 void Sqrt(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_t size) {
   auto task = [&in, &out](size_t start, size_t end) {
-    if constexpr (std::is_same_v<T, float>) {
+    if constexpr (std::is_same_v<T, float> && std::is_same_v<S, float>) {
       auto ret = ::ElementSqrt(in + start, out + start, SizeToInt(end - start));
       if (ret == NNACL_ERRCODE_SQRT_NEGATIVE) {
         for (size_t i = start; i < end; i++) {
@@ -658,6 +675,26 @@ void Relu(ArithmeticSelfCpuKernelFunc<T, S> *content, const T *in, S *out, size_
   auto task = [in, out](size_t start, size_t end) {
     for (size_t i = start; i < end; i++) {
       out[i] = std::greater<T>()(in[i], 0) ? in[i] : 0;
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T, typename S>
+void ReluFloat16(ArithmeticSelfCpuKernelFuncFloat16<T, S> *content, const T *in, S *out, size_t size) {
+  auto task = [in, out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = in[i] > T(0) ? in[i] : T(0);
+    }
+  };
+  ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
+}
+
+template <typename T, typename S>
+void ReluBool(ArithmeticSelfCpuKernelFuncBool<T, S> *content, const T *in, S *out, size_t size) {
+  auto task = [&in, &out](size_t start, size_t end) {
+    for (size_t i = start; i < end; i++) {
+      out[i] = in[i];
     }
   };
   ParallelLaunchAutoSearch(task, size, content, &content->parallel_search_info_);
@@ -777,8 +814,14 @@ void ArithmeticSelfCpuKernelFuncBool<T, S>::LaunchKernel(const std::vector<Kerne
     return LogicalEqual<T, S>(this, input, output, lens);
   } else if (this->kernel_name_ == kReciprocal) {
     return Reciprocal<T, S>(this, input, output, lens);
-  } else {
+  } else if (this->kernel_name_ == kLogicalNot) {
     return LogicalNot<T, S>(this, input, output, lens);
+  } else if (this->kernel_name_ == kReLU) {
+    return ReluBool<T, S>(this, input, output, lens);
+  } else if (this->kernel_name_ == kSqrt) {
+    return Sqrt<T, S>(this, input, output, lens);
+  } else {
+    MS_LOG(EXCEPTION) << "For 'ArithmeticSelf', it does not support " << this->kernel_name_ << " with bool as input.";
   }
 }
 
@@ -790,41 +833,25 @@ void ArithmeticSelfCpuKernelFuncCommon<T, S>::LaunchKernel(const std::vector<Ker
   const size_t lens = outputs[0]->size() / sizeof(S);
   static const std::unordered_map<
     std::string, std::function<void(ArithmeticSelfCpuKernelFuncCommon<T, S> *, const T *, S *, size_t)>>
-    arithmeticSelfFuncMap{{prim::kPrimSquare->name(), Square<T, S>},
-                          {prim::kPrimSign->name(), Sign<T, S>},
-                          {prim::kPrimNeg->name(), Neg<T, S>},
-                          {prim::kPrimAtanh->name(), Atanh<T, S>},
-                          {prim::kPrimAcosh->name(), Acosh<T, S>},
-                          {prim::kPrimFloor->name(), Floor<T, S>},
-                          {prim::kPrimSin->name(), Sin<T, S>},
-                          {prim::kPrimGeLU->name(), Gelu<T, S>},
-                          {prim::kPrimCos->name(), Cos<T, S>},
-                          {prim::kPrimLog->name(), Log<T, S>},
-                          {prim::kPrimTan->name(), Tan<T, S>},
-                          {prim::kPrimAsin->name(), Asin<T, S>},
-                          {prim::kPrimACos->name(), ACos<T, S>},
-                          {prim::kPrimAtan->name(), Atan<T, S>},
-                          {prim::kPrimSinh->name(), Sinh<T, S>},
-                          {prim::kPrimCosh->name(), Cosh<T, S>},
-                          {prim::kPrimTanh->name(), Tanh<T, S>},
-                          {prim::kPrimAsinh->name(), Asinh<T, S>},
-                          {prim::kPrimReciprocal->name(), Reciprocal<T, S>},
-                          {prim::kPrimInv->name(), Inv<T, S>},
-                          {prim::kPrimInvert->name(), Invert<T, S>},
-                          {prim::kPrimRint->name(), Rint<T, S>},
-                          {prim::kPrimRound->name(), Round<T, S>},
-                          {prim::kPrimAbs->name(), Abs<T, S>},
-                          {prim::kPrimSqrt->name(), Sqrt<T, S>},
-                          {prim::kPrimRsqrt->name(), Rsqrt<T, S>},
-                          {prim::kPrimErf->name(), Erf<T, S>},
-                          {prim::kPrimErfc->name(), Erfc<T, S>},
-                          {prim::kPrimSoftsign->name(), Softsign<T, S>},
-                          {prim::kPrimReLU->name(), Relu<T, S>},
-                          {prim::kPrimReLU6->name(), Relu6<T, S>},
-                          {prim::kPrimSoftplus->name(), Softplus<T, S>},
-                          {prim::kPrimMish->name(), Mish<T, S>},
-                          {prim::kPrimSigmoid->name(), Sigmoid<T, S>},
-                          {prim::kPrimExp->name(), Exp<T, S>}};
+    arithmeticSelfFuncMap{
+      {prim::kPrimSquare->name(), Square<T, S>},     {prim::kPrimSign->name(), Sign<T, S>},
+      {prim::kPrimNeg->name(), Neg<T, S>},           {prim::kPrimAtanh->name(), Atanh<T, S>},
+      {prim::kPrimAcosh->name(), Acosh<T, S>},       {prim::kPrimCeil->name(), Ceil<T, S>},
+      {prim::kPrimFloor->name(), Floor<T, S>},       {prim::kPrimSin->name(), Sin<T, S>},
+      {prim::kPrimGeLU->name(), Gelu<T, S>},         {prim::kPrimCos->name(), Cos<T, S>},
+      {prim::kPrimLog->name(), Log<T, S>},           {prim::kPrimTan->name(), Tan<T, S>},
+      {prim::kPrimAsin->name(), Asin<T, S>},         {prim::kPrimACos->name(), ACos<T, S>},
+      {prim::kPrimAtan->name(), Atan<T, S>},         {prim::kPrimSinh->name(), Sinh<T, S>},
+      {prim::kPrimCosh->name(), Cosh<T, S>},         {prim::kPrimTanh->name(), Tanh<T, S>},
+      {prim::kPrimAsinh->name(), Asinh<T, S>},       {prim::kPrimReciprocal->name(), Reciprocal<T, S>},
+      {prim::kPrimInv->name(), Inv<T, S>},           {prim::kPrimInvert->name(), Invert<T, S>},
+      {prim::kPrimRint->name(), Rint<T, S>},         {prim::kPrimRound->name(), Round<T, S>},
+      {prim::kPrimAbs->name(), Abs<T, S>},           {prim::kPrimSqrt->name(), Sqrt<T, S>},
+      {prim::kPrimRsqrt->name(), Rsqrt<T, S>},       {prim::kPrimErf->name(), Erf<T, S>},
+      {prim::kPrimErfc->name(), Erfc<T, S>},         {prim::kPrimSoftsign->name(), Softsign<T, S>},
+      {prim::kPrimReLU->name(), Relu<T, S>},         {prim::kPrimReLU6->name(), Relu6<T, S>},
+      {prim::kPrimSoftplus->name(), Softplus<T, S>}, {prim::kPrimMish->name(), Mish<T, S>},
+      {prim::kPrimSigmoid->name(), Sigmoid<T, S>},   {prim::kPrimExp->name(), Exp<T, S>}};
 
   const auto func_pair = arithmeticSelfFuncMap.find(this->kernel_name_);
   if (arithmeticSelfFuncMap.find(this->kernel_name_) == arithmeticSelfFuncMap.end()) {
@@ -886,15 +913,16 @@ void ArithmeticSelfCpuKernelFuncFloat16<T, S>::LaunchKernel(const std::vector<Ke
   static const std::unordered_map<
     std::string, std::function<void(ArithmeticSelfCpuKernelFuncFloat16<T, S> *, const T *, S *, size_t)>>
     arithmeticSelfFuncMap{
-      {prim::kPrimNeg->name(), Neg<T, S>},         {prim::kPrimAcosh->name(), Acosh<T, S>},
-      {prim::kPrimSin->name(), Sin<T, S>},         {prim::kPrimCos->name(), Cos<T, S>},
-      {prim::kPrimAsin->name(), Asin<T, S>},       {prim::kPrimACos->name(), ACos<T, S>},
-      {prim::kPrimSinh->name(), Sinh<T, S>},       {prim::kPrimCosh->name(), Cosh<T, S>},
-      {prim::kPrimAsinh->name(), Asinh<T, S>},     {prim::kPrimErfc->name(), Erfc<T, S>},
-      {prim::kPrimRsqrt->name(), Rsqrt<T, S>},     {prim::kPrimErf->name(), Erf<T, S>},
-      {prim::kPrimSign->name(), Sign<T, S>},       {prim::kPrimRint->name(), Rint<T, S>},
-      {prim::kPrimAtan->name(), Atan<T, S>},       {prim::kPrimSqrt->name(), Sqrt<T, S>},
-      {prim::kPrimSigmoid->name(), Sigmoid<T, S>}, {prim::kPrimLog->name(), Log<T, S>},
+      {prim::kPrimNeg->name(), Neg<T, S>},          {prim::kPrimAcosh->name(), Acosh<T, S>},
+      {prim::kPrimSin->name(), Sin<T, S>},          {prim::kPrimCos->name(), Cos<T, S>},
+      {prim::kPrimAsin->name(), Asin<T, S>},        {prim::kPrimACos->name(), ACos<T, S>},
+      {prim::kPrimSinh->name(), Sinh<T, S>},        {prim::kPrimCosh->name(), Cosh<T, S>},
+      {prim::kPrimAsinh->name(), Asinh<T, S>},      {prim::kPrimErfc->name(), Erfc<T, S>},
+      {prim::kPrimRsqrt->name(), Rsqrt<T, S>},      {prim::kPrimErf->name(), Erf<T, S>},
+      {prim::kPrimSign->name(), Sign<T, S>},        {prim::kPrimRint->name(), Rint<T, S>},
+      {prim::kPrimAtan->name(), Atan<T, S>},        {prim::kPrimSqrt->name(), Sqrt<T, S>},
+      {prim::kPrimSigmoid->name(), Sigmoid<T, S>},  {prim::kPrimLog->name(), Log<T, S>},
+      {prim::kPrimReLU->name(), ReluFloat16<T, S>},
     };
   const auto func_pair = arithmeticSelfFuncMap.find(this->kernel_name_);
   if (arithmeticSelfFuncMap.find(this->kernel_name_) == arithmeticSelfFuncMap.end()) {
@@ -997,6 +1025,11 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
      &CreateArithSelfFuncComplex<complex64, complex64>},
     {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
      &CreateArithSelfFuncComplex<complex128, complex128>}}},
+  {ops::kNameCeil,
+   {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<float, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
+     &CreateArithSelfFuncCommon<double, double>}}},
   {ops::kNameFloor,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &CreateArithSelfFuncCommon<float, float>},
@@ -1086,7 +1119,25 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
      &CreateArithSelfFuncCommon<double, double>}}},
   {kLogicalNot,
-   {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), &CreateArithSelfFuncBool<bool, bool>}}},
+   {{KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), &CreateArithSelfFuncBool<bool, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<int64_t, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeBool), &CreateArithSelfFuncBool<int, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<int16_t, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeBool), &CreateArithSelfFuncBool<int8_t, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<uint8_t, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<uint16_t, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<uint32_t, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<uint64_t, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<float, bool>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeBool),
+     &CreateArithSelfFuncBool<double, bool>}}},
   {kAsin,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
      &CreateArithSelfFuncFloat16<float16, float16>},
@@ -1242,7 +1293,25 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeComplex64).AddOutputAttr(kNumberTypeComplex64),
      &CreateArithSelfFuncComplex<complex64, complex64>},
     {KernelAttr().AddInputAttr(kNumberTypeComplex128).AddOutputAttr(kNumberTypeComplex128),
-     &CreateArithSelfFuncComplex<complex128, complex128>}}},
+     &CreateArithSelfFuncComplex<complex128, complex128>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<int64_t, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<int, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt16).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<int16_t, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<int8_t, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<uint8_t, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<uint16_t, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<uint32_t, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncCommon<uint64_t, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeFloat32),
+     &CreateArithSelfFuncBool<bool, float>}}},
   {kLog,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat64).AddOutputAttr(kNumberTypeFloat64),
      &CreateArithSelfFuncCommon<double, double>},
@@ -1278,6 +1347,8 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
      &CreateArithSelfFuncCommon<double, double>},
     {KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &CreateArithSelfFuncCommon<float, float>},
+    {KernelAttr().AddInputAttr(kNumberTypeFloat16).AddOutputAttr(kNumberTypeFloat16),
+     &CreateArithSelfFuncFloat16<float16, float16>},
     {KernelAttr().AddInputAttr(kNumberTypeInt64).AddOutputAttr(kNumberTypeInt64),
      &CreateArithSelfFuncCommon<int64_t, int64_t>},
     {KernelAttr().AddInputAttr(kNumberTypeInt32).AddOutputAttr(kNumberTypeInt32), &CreateArithSelfFuncCommon<int, int>},
@@ -1286,7 +1357,14 @@ static std::map<std::string, std::vector<std::pair<KernelAttr, ArithFuncCreator>
     {KernelAttr().AddInputAttr(kNumberTypeInt8).AddOutputAttr(kNumberTypeInt8),
      &CreateArithSelfFuncCommon<int8_t, int8_t>},
     {KernelAttr().AddInputAttr(kNumberTypeUInt8).AddOutputAttr(kNumberTypeUInt8),
-     &CreateArithSelfFuncCommon<uint8_t, uint8_t>}}},
+     &CreateArithSelfFuncCommon<uint8_t, uint8_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt16).AddOutputAttr(kNumberTypeUInt16),
+     &CreateArithSelfFuncCommon<uint16_t, uint16_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt32).AddOutputAttr(kNumberTypeUInt32),
+     &CreateArithSelfFuncCommon<uint32_t, uint32_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeUInt64).AddOutputAttr(kNumberTypeUInt64),
+     &CreateArithSelfFuncCommon<uint64_t, uint64_t>},
+    {KernelAttr().AddInputAttr(kNumberTypeBool).AddOutputAttr(kNumberTypeBool), &CreateArithSelfFuncBool<bool, bool>}}},
   {kReLU6,
    {{KernelAttr().AddInputAttr(kNumberTypeFloat32).AddOutputAttr(kNumberTypeFloat32),
      &CreateArithSelfFuncCommon<float, float>}}},
@@ -1417,6 +1495,7 @@ ARITHMETIC_SELF_CPU_REGISTER(Rsqrt, kRsqrt);
 ARITHMETIC_SELF_CPU_REGISTER(Square, kSquare);
 ARITHMETIC_SELF_CPU_REGISTER(Neg, kNeg);
 ARITHMETIC_SELF_CPU_REGISTER(Sign, kSign);
+ARITHMETIC_SELF_CPU_REGISTER(Ceil, ops::kNameCeil);
 ARITHMETIC_SELF_CPU_REGISTER(Floor, ops::kNameFloor);
 ARITHMETIC_SELF_CPU_REGISTER(Rint, kRint);
 ARITHMETIC_SELF_CPU_REGISTER(Round, kRound);

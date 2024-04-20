@@ -34,48 +34,36 @@ static const char kDynamicLengthAttr[] = "__ms_dynamic_len__";
 static const char kMsClassAttr[] = "__ms_class__";
 
 std::string GetStopTraceReasonDesc(StopTraceReason res) {
-  switch (res) {
 #define STOP_TRACE_REASON_KIND(kind, description) \
-  case k##kind: {                                 \
+  if (res == k##kind) {                           \
     return description;                           \
   }
 #include "stop_trace_reason.def"
 #undef STOP_TRACE_REASON_KIND
-    default: {
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined STOP_TRACE_REASON");
-      return "";
-    }
-  }
+  MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined STOP_TRACE_REASON");
+  return "";
 }
 
 std::string GetInlineReasonDesc(InlineReason res) {
-  switch (res) {
 #define INLINE_REASON_KIND(kind, description) \
-  case k##kind: {                             \
+  if (res == k##kind) {                       \
     return description;                       \
   }
 #include "inline_reason.def"
 #undef INLINE_REASON_KIND
-    default: {
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined INLINE_REASON");
-      return "";
-    }
-  }
+  MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined INLINE_REASON");
+  return "";
 }
 
 std::string GetLoopUnrollingReasonDesc(LoopUnrollingReason res) {
-  switch (res) {
 #define LOOP_UNROLLING_REASON_KIND(kind, description) \
-  case k##kind: {                                     \
+  if (res == k##kind) {                               \
     return description;                               \
   }
 #include "loop_unrolling_reason.def"
 #undef LOOP_UNROLLING_REASON_KIND
-    default: {
-      MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined LOOP_UNROLLING_REASON");
-      return "";
-    }
-  }
+  MS_EXCEPTION_IF_CHECK_FAIL(false, "Undefined LOOP_UNROLLING_REASON");
+  return "";
 }
 
 std::string Utils::GetPyName(PyObject *obj) {
@@ -161,14 +149,25 @@ py::object Utils::GetModuleAttr(const std::string &mod_name, const std::string &
     attr = PyObject_GetAttrString(mod, attr_name.c_str());
     Py_DECREF(mod);
   }
-  if (attr == nullptr) {
-    if (_throw) {
-      throw py::error_already_set();
-    }
-    Utils::ReportPythonException();
-    PyErr_Clear();
+  if (attr != nullptr) {
+    return py::reinterpret_steal<py::object>(attr);
   }
-  return py::reinterpret_steal<py::object>(attr);
+  if (!_throw) {
+    PyErr_Clear();
+    return py::object();
+  }
+  if (!PyErr_Occurred()) {
+    if (mod == nullptr) {
+      if (_import) {
+        PyErr_Format(PyExc_ModuleNotFoundError, "No module named %s", mod_name.c_str());
+      } else {
+        PyErr_Format(PyExc_KeyError, "sys.modules[%s]", mod_name.c_str());
+      }
+    } else if (attr == nullptr) {
+      PyErr_Format(PyExc_AttributeError, "%S no attribute %s", mod, attr_name.c_str());
+    }
+  }
+  throw py::error_already_set();
 }
 
 std::string Utils::ReportPythonException() {
@@ -214,11 +213,10 @@ static std::pair<py::object, py::object> PackExArgs(const std::vector<py::object
       PyObject *vals = PyDict_Values(kwargs.ptr());
       PyObject *keys = PyDict_Keys(kwargs.ptr());
       PyObject *new_args = PySequence_Concat(pargs.ptr(), vals);
-      pargs = py::reinterpret_steal<py::object>(new_args);
-      kwargs = py::reinterpret_steal<py::object>(keys);
       Py_DECREF(vals);
+      pargs = py::reinterpret_steal<py::tuple>(new_args);
+      kwargs = py::reinterpret_steal<py::tuple>(keys);
     }
-    break;
   } while (0);
   return {pargs, kwargs};
 }
@@ -359,6 +357,15 @@ bool IsMsClass(PyObject *obj) {
   return py::hasattr(py_obj, kMsClassAttr) && py::cast<bool>(py::getattr(py_obj, kMsClassAttr));
 }
 
+bool IsNumpyObject(PyObject *op) {
+  if (op == nullptr) {
+    return false;
+  }
+  PyTypeObject *tp = Py_TYPE(op);
+  constexpr const char numpy[] = "numpy";
+  return tp->tp_name ? strncmp(tp->tp_name, numpy, sizeof(numpy) - 1) == 0 : false;
+}
+
 std::string GetTopModule(const py::object &o) {
   PyObject *mod = PyObject_GetAttrString(o.ptr(), "__module__");
   const char *module_name = "";
@@ -403,6 +410,29 @@ py::object GetPyCodeObject(const py::object &any, bool exact_func) {
   // self reference self at __call__, recursive call self.
   // just call once
   return GetPyCodeObject(py::reinterpret_steal<py::object>(call), true);
+}
+
+const char *GetFuncName(const py::object &f) {
+  PyObject *func = f.ptr();
+  if (func == nullptr) {
+    return "";
+  }
+  if (PyMethod_Check(func)) {
+    func = PyMethod_GET_FUNCTION(func);
+  }
+  if (PyCFunction_Check(func)) {
+    return reinterpret_cast<PyCFunctionObject *>(func)->m_ml->ml_name;
+  }
+  PyCodeObject *co = nullptr;
+  if (PyFunction_Check(func)) {
+    co = reinterpret_cast<PyCodeObject *>(PyFunction_GET_CODE(func));
+  }
+  if (co) {
+    return PyUnicode_AsUTF8(co->co_name);
+  }
+  PyTypeObject *tp = PyType_Check(func) ? reinterpret_cast<PyTypeObject *>(func) : Py_TYPE(func);
+  const char *res = strrchr(tp->tp_name, '.');
+  return res ? res + 1 : tp->tp_name;
 }
 
 bool CheckConstPyObject(PyObject *cnst) {

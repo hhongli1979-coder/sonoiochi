@@ -57,8 +57,8 @@ namespace pijit {
 
 // mindspore graph can accept these value
 static const std::set<AObject::Type> kMsSupportedType = {
-  AObject::kTypeInt,  AObject::kTypeBool,   AObject::kTypeFloat,
-  AObject::kTypeNone, AObject::kTypeString, AObject::kTypeTensor,
+  AObject::kTypeInt,    AObject::kTypeBool,   AObject::kTypeFloat,     AObject::kTypeNone,
+  AObject::kTypeString, AObject::kTypeTensor, AObject::kTypeTraceNode,
 };
 
 MemPool<AbstractObjectBase> AbstractObjectBase::aobject_mem_pool_(__FILE__, __LINE__, "AObject");
@@ -102,14 +102,13 @@ static const int fast_type_mask = Py_TPFLAGS_LONG_SUBCLASS | Py_TPFLAGS_LIST_SUB
                                   Py_TPFLAGS_UNICODE_SUBCLASS | Py_TPFLAGS_DICT_SUBCLASS | Py_TPFLAGS_TYPE_SUBCLASS;
 
 const char *AbstractObjectBase::GetTypeDesc(AObject::Type type) {
-  switch (type) {
-#define ABSTRACT_TYPE_DEF(unit) \
-  case AObject::kType##unit:    \
-    return "kType" #unit;
+#define ABSTRACT_TYPE_DEF(unit)       \
+  if (type == AObject::kType##unit) { \
+    return "kType" #unit;             \
+  }
 #include "abstract_type_kind.def"
 #undef ABSTRACT_TYPE_DEF
-  }
-  return nullptr;
+  return "unknown type";
 }
 
 bool AbstractObjectBase::IsMindSporeSupportedType() {
@@ -190,6 +189,9 @@ std::string AbstractObjectBase::ToString() const {
 }
 
 AbstractObjectBase::Type AbstractObjectBase::GetPyType(PyTypeObject *tp) {
+  if (tp == nullptr) {
+    return kTypeAnyValue;
+  }
   FIND_MAP_CACHE(exact_type_map, tp);
   // fast sub type check
   // __builtin_clz(tp->tp_flags & fast_type_mask), or std::countl_zero
@@ -233,7 +235,7 @@ AbstractObjectBase::Type AbstractObjectBase::GetMsType(PyTypeObject *tp) {
     {IsStubTensorType<true>, kTypeStubTensor}, {IsTensorType<true>, kTypeTensor},
     {IsCellListType<false>, kTypeNNCellList},  {IsCellType<true>, kTypeCell},
     {IsPrimitiveType<true>, kTypePrimitive},   {IsMetaFuncGraphType<true>, kTypeMetaFuncGraph},
-    {IsMSDTypeType<true>, kTypeMSDType},
+    {IsMSDTypeType<true>, kTypeMSDType},       {IsPrimitiveFunctionType<true>, kTypePrimitiveFunction},
   };
   if (tp == nullptr) {
     return kTypeAnyValue;
@@ -297,21 +299,21 @@ AObject *AbstractObjectBase::MakeFunction(const std::vector<AObject *> &args, co
   py::object f_handle = py::reinterpret_steal<py::object>(PyFunction_NewWithQualName(code, globals.ptr(), qualname));
   PyFunctionObject *func = reinterpret_cast<PyFunctionObject *>(f_handle.ptr());
   MS_EXCEPTION_IF_CHECK_FAIL(func, "MAKE_FUNCTION failed");
-  if (oparg & 0x08) {
+  if (IntToSize(oparg) & 0x08) {
     func->func_closure = (*iter--).inc_ref().ptr();
     Py_ssize_t nfrees = PyTuple_GET_SIZE(reinterpret_cast<PyCodeObject *>(code)->co_freevars);
     bool is_valid = func->func_closure && nfrees == PyTuple_GET_SIZE(func->func_closure);
     MS_EXCEPTION_IF_CHECK_FAIL(is_valid, "must be has python objects, and it is tuple of cell objects");
   }
-  if (oparg & 0x04) {
+  if (IntToSize(oparg) & 0x04) {
     func->func_annotations = (*iter--).inc_ref().ptr();
     MS_EXCEPTION_IF_CHECK_FAIL(func->func_annotations, "must be has python objects, and it is const key map");
   }
-  if (oparg & 0x02) {
+  if (IntToSize(oparg) & 0x02) {
     func->func_kwdefaults = (*iter--).inc_ref().ptr();
     MS_EXCEPTION_IF_CHECK_FAIL(func->func_kwdefaults, "must be has python objects, and it is const key map");
   }
-  if (oparg & 0x01) {
+  if (IntToSize(oparg) & 0x01) {
     func->func_defaults = (*iter--).inc_ref().ptr();
     MS_EXCEPTION_IF_CHECK_FAIL(func->func_defaults, "must be has python objects, and it is const tuple");
   }
@@ -395,7 +397,7 @@ AObject *AbstractObjectBase::BuildOperations(const std::vector<AObject *> &input
       res = MakeAObject(kTypeDict);
       keys = inputs.back()->GetPyObject().ptr();
       err = static_cast<Py_ssize_t>(inputs.size() - 1) != PyTuple_GET_SIZE(keys);
-      for (Py_ssize_t i = inputs.size() - 2; !err && i >= 0; --i) {
+      for (Py_ssize_t i = IntToSize(inputs.size() - 2); !err && i >= 0; --i) {
         err = !static_cast<AbstractDict *>(res)->MapAdd(Convert(PyTuple_GET_ITEM(keys, i)), inputs[i]);
       }
       break;
@@ -927,6 +929,7 @@ AbstractTuple::AbstractTuple(Type type, py::object seq, RecMap *rec)
       element_type_(kTypeAnyValue),
       element_valid_(false),
       modify_(false) {
+  type_object_ = (type == kTypeList) ? &PyList_Type : &PyTuple_Type;
   if (!seq.ptr()) {
     return;
   }
@@ -956,6 +959,7 @@ AbstractDict::AbstractDict(Type type, py::object seq, RecMap *rec)
       v_type_(kTypeAnyValue),
       element_valid_(false),
       modify_(false) {
+  type_object_ = &PyDict_Type;
   if (!seq.ptr()) {
     return;
   }
@@ -1302,13 +1306,11 @@ bool AbstractTuple::Update() {
   // copy it
   PyObject *c = (this->type_ == kTypeTuple) ? PyTuple_New(items_.size()) : PyList_New(items_.size());
   modify_ = false;
-  type_object_ = Py_TYPE(c);
   value_ = py::reinterpret_steal<py::object>(c);
   for (size_t i = 0; i < items_.size(); i++) {
     py::object item = (items_[i] != nullptr) ? items_[i]->GetPyObject() : py::object();
     if (item.ptr() == nullptr) {
       value_ = py::object();
-      type_object_ = nullptr;
       return false;
     }
     if (this->type_ == kTypeTuple) {
@@ -1479,7 +1481,6 @@ mindspore::abstract::AbstractTensorPtr InferWithPrim(const AbstractBasePtr &left
 
   auto func = prim_func.find(opcode)->second;
   auto infer_res = mindspore::abstract::TryInferAbstract(func, {left, right});
-
   if (infer_res.has_value()) {
     MS_EXCEPTION_IF_NULL(infer_res.value());
     return dyn_cast<mindspore::abstract::AbstractTensor>(infer_res.value());
@@ -1585,6 +1586,9 @@ AObject *AbstractTensor::GetItem(AObject *key) {
 }
 
 AObject *AbstractTensor::Unary(int op) const {
+  if (this->value_.ptr() != nullptr) {
+    return this->AbstractObject::UnaryValue(op);
+  }
   switch (op) {
     case UNARY_POSITIVE:
       return const_cast<AbstractTensor *>(this);

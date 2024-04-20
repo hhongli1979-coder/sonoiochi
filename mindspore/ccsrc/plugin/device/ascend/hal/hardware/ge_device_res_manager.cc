@@ -23,8 +23,14 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
+#include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "include/transform/graph_ir/utils.h"
+#include "graph/types.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
+#include "transform/acl_ir/op_api_util.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #include "graph/def_types.h"
 
 namespace mindspore {
@@ -54,6 +60,10 @@ void GeDeviceResManager::Initialize() {
   }
   mem_manager_ = runtime_instance_->GetMemoryManager();
   MS_EXCEPTION_IF_NULL(mem_manager_);
+  if (ms_context->get_param<bool>(MS_CTX_ENABLE_MEM_OFFLOAD)) {
+    swap_manager_ = std::make_shared<SwapManager>(kDefaultStreamIndex, &AscendMemoryPool::GetInstance(),
+                                                  &AscendPinMemPool::GetInstance());
+  }
 }
 
 void GeDeviceResManager::SetCPUMemManager() {
@@ -98,14 +108,22 @@ bool GeDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   }
   auto size =
     address->type_id() == kObjectTypeString ? address->GetSize() + sizeof(ge::StringHead) : address->GetSize();
-  void *device_ptr = mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(),
-                                                        address->stream_id());
+  void *device_ptr = nullptr;
+
+  if (swap_manager_ != nullptr) {
+    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), address->stream_id());
+  } else {
+    device_ptr = mem_manager_->MallocMemFromMemPool(size, address->from_persistent_mem(), address->need_recycle(),
+                                                    address->stream_id());
+  }
+
   if (!device_ptr) {
     return false;
   }
 
   address->set_ptr(device_ptr);
   address->set_from_mem_pool(true);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, address->kernel_tensor().get(), device_ptr);
   return true;
 }
 
@@ -211,7 +229,9 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
     options["ge.constLifecycle"] = "graph";
 
     options["ge.exec.formatMode"] = "0";
-    if (common::GetEnv("MS_FORMAT_MODE") == "1") {
+    auto format_mode = common::GetEnv("MS_FORMAT_MODE");
+    if (format_mode == "1" || (format_mode.empty() && ms_context->ascend_soc_version() != "ascend910")) {
+      MS_LOG(INFO) << "Set GE option ge.exec.formatMode to 1.";
       options["ge.exec.formatMode"] = "1";
     }
 
@@ -223,9 +243,6 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
 
   transform::GraphRunnerOptions options;
   options.sess_ptr = sess;
-  if (ms_context->EnableAoeOnline()) {
-    transform::DfGraphManager::GetInstance().AoeGeGraph();
-  }
   auto graph_runner = transform::NewGraphRunner(options);
   transform::SetGraphRunner(graph_runner);
 }
@@ -236,10 +253,11 @@ bool GeDeviceResManager::BindDeviceToCurrentThread(bool force_bind) const {
     auto ms_context = MsContext::GetInstance();
     MS_EXCEPTION_IF_NULL(ms_context);
     auto device_id = ms_context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    auto ret = aclrtSetDevice(static_cast<int32_t>(device_id));
+    auto ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(device_id));
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret:" << static_cast<int>(ret);
     }
+    transform::AclUtil::SetDeterministic();
   });
 
   if (runtime_instance_ != nullptr) {
@@ -276,6 +294,10 @@ bool GeDeviceResManager::CreateStreamWithPriority(size_t *stream_id, int32_t pri
                                                        IntToUint(priority));
   return true;
 }
+
+size_t GeDeviceResManager::QueryStreamSize() const { return AscendStreamMng::GetInstance().QueryStreamSize(); }
+
+std::vector<uint32_t> GeDeviceResManager::GetStreamIds() const { return AscendStreamMng::GetInstance().GetStreamIds(); }
 
 bool GeDeviceResManager::single_op_multi_stream_enable() const {
   return AscendStreamMng::GetInstance().single_op_multi_stream_enable();
@@ -347,6 +369,27 @@ size_t GeDeviceResManager::DefaultStream() const {
     return SIZE_MAX;
   }
   return AscendStreamMng::GetInstance().default_stream_id();
+}
+
+// ACL_EVENT_TIME_LINE: indicates that the number of created events is not limited, and the created events can be used
+//  to compute the elapsed time between events, which may cause lost some performance.
+// ACL_EVENT_SYNC: indicates that the number of created events is limited, and the created events can be used for
+//  synchronization between multiple streams.
+// ACL_EVENT_CAPTURE_STREAM_PROGRESS: indicates that the number of created events is not limited and high performance,
+//  and the created events can not be used for timing and synchronization.
+DeviceEventPtr GeDeviceResManager::CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) {
+  if (!enable_blocking && !enable_record_wait) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Bad parameters, enable_blocking is false and enable_record_wait is false.";
+  }
+
+  uint32_t flag = 0;
+  if (enable_blocking) {
+    flag |= ACL_EVENT_SYNC;
+  }
+  if (enable_record_wait) {
+    flag |= ACL_EVENT_CAPTURE_STREAM_PROGRESS;
+  }
+  return std::make_shared<AscendEvent>(flag);
 }
 
 DeviceEventPtr GeDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {

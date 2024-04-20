@@ -22,8 +22,6 @@
 #include "ops/nn_op_name.h"
 #include "ops/framework_op_name.h"
 #include "ops/ops_frontend_func_impl.h"
-#include "frontend/expander/pack/packfunc.h"
-#include "frontend/expander/pack/packfunc_grad.h"
 
 namespace mindspore {
 namespace pynative {
@@ -90,45 +88,6 @@ std::optional<abstract::StandardPrimitiveImplReg> GetPyNativePrimitiveInferImpl(
 
   return abstract::GetPrimitiveInferImpl(primitive);
 }
-
-void AddWeightsToInput(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &graph) {
-  const auto &original_params = graph->parameters();
-  for (const auto &param_node : original_params) {
-    if (param_node->abstract()->isa<abstract::AbstractRefTensor>()) {
-      // Must weight param
-      const auto &param = param_node->cast<ParameterPtr>();
-      const auto tensor_value = PyNativeAlgo::Common::GetTensorFromParam(param_node);
-      MS_EXCEPTION_IF_NULL(tensor_value);
-      (void)op_run_info->op_grad_info->input_value.emplace_back(tensor_value);
-      op_run_info->input_value_id.push_back(PyNativeAlgo::Common::GetIdByValue(tensor_value));
-      if (op_run_info->requires_grad) {
-        (void)op_run_info->op_grad_info->input_value_grad_type.emplace_back(
-          PyNativeAlgo::Common::SetTensorGradInfo(tensor_value, nullptr));
-      }
-      (void)op_run_info->op_grad_info->input_abs.emplace_back(param->abstract());
-      MS_LOG(DEBUG) << "Set graph weight parameter " << param->DebugString() << ". Its default value is "
-                    << tensor_value->ToString() << ". Its name is: " << param->name();
-    }
-  }
-  op_run_info->input_size = op_run_info->op_grad_info->input_value.size();
-}
-
-void SetGradInfo(const FrontendOpRunInfoPtr &op_run_info, const FuncGraphPtr &graph) {
-  const auto &graph_id = graph->debug_info()->get_id();
-  op_run_info->op_grad_info->grad_graph_id = graph_id;
-  // SetInputUnusedInBprop
-  static mindspore::HashMap<int64_t, std::vector<bool>> graph_unused_inputs;
-  if (graph_unused_inputs.find(graph_id) != graph_unused_inputs.end()) {
-    op_run_info->input_unused_in_bprop = graph_unused_inputs[graph_id];
-    return;
-  }
-  const auto &unused_inputs = expander::GetUnusedInputs(graph);
-  op_run_info->input_unused_in_bprop.resize(op_run_info->input_size, false);
-  for (size_t i = 0; i < op_run_info->input_size; ++i) {
-    op_run_info->input_unused_in_bprop[i] = (unused_inputs.find(i) != unused_inputs.end());
-  }
-  graph_unused_inputs[graph_id] = op_run_info->input_unused_in_bprop;
-}
 }  // namespace
 
 bool InferByOpDef(const FrontendOpRunInfoPtr &op_run_info) {
@@ -166,21 +125,6 @@ void InferOperation::PynativeInfer(const FrontendOpRunInfoPtr &op_run_info) cons
   op_run_info->base_op_run_info.abstract = nullptr;
 
   prim->BeginRecordAddAttr();
-
-  if (prim->name() == kPackFuncOpName) {
-    const auto &func_graph =
-      expander::ExpandPackFuncPynative(prim, op_run_info->op_grad_info->input_abs, op_run_info->requires_grad);
-    MS_EXCEPTION_IF_NULL(func_graph);
-    op_run_info->base_op_run_info.abstract = func_graph->output()->abstract();
-    prim->set_attr("recent_graph", func_graph);
-    AddWeightsToInput(op_run_info, func_graph);
-    if (op_run_info->requires_grad) {
-      SetGradInfo(op_run_info, func_graph);
-    }
-
-    prim->EndRecordAddAttr();
-    return;
-  }
 
   if (InferByOpDef(op_run_info)) {
     prim->EndRecordAddAttr();
@@ -248,7 +192,7 @@ AbstractBasePtr InferOperation::GetInputValueAbs(const FrontendOpRunInfoPtr &op_
                                                  size_t input_index) {
   // Get tuple or list abs
   MS_EXCEPTION_IF_NULL(input_value);
-  if (input_value->isa<tensor::Tensor>()) {
+  if (input_value->isa<tensor::BaseTensor>()) {
     op_run_info->input_value_id[input_index] = PyNativeAlgo::Common::GetIdByValue(input_value);
   }
   if (input_value->isa<ValueSequence>()) {
@@ -270,7 +214,7 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
   abstract::AbstractBasePtrList abs_list(tuple_value_size);
   for (size_t i = 0; i < tuple_value_size; ++i) {
     const auto &item = tuple_value->value()[i];
-    const auto &item_id = (item->isa<tensor::Tensor>() ? PyNativeAlgo::Common::GetIdByValue(item) : "");
+    const auto &item_id = (item->isa<tensor::BaseTensor>() ? PyNativeAlgo::Common::GetIdByValue(item) : "");
     abs_list[i] = GetAbstractByValue(item, input_index, item_id);
   }
   // Create output abstract by value type.
@@ -288,7 +232,7 @@ AbstractBasePtr InferOperation::GetInputTupleValueAbstract(const FrontendOpRunIn
 AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t input_index,
                                                    const std::string &input_id) {
   MS_EXCEPTION_IF_NULL(value);
-  if (value->isa<tensor::Tensor>()) {
+  if (value->isa<tensor::BaseTensor>()) {
     auto cache_abs = GetNodeAbsById(input_id);
     if (cache_abs != nullptr) {
       MS_LOG(DEBUG) << "The abstract of input " << input_index << " hits cache.";
@@ -298,7 +242,7 @@ AbstractBasePtr InferOperation::GetAbstractByValue(const ValuePtr &value, size_t
 
   // Get abstract by input value.
   const auto &abs = value->ToAbstract();
-  if (value->isa<tensor::Tensor>()) {
+  if (value->isa<tensor::BaseTensor>()) {
     SetNodeAbsById(input_id, PyNativeAlgo::Common::SetAbstractValueToAnyValue(abs));
   }
   return abs;
@@ -394,7 +338,7 @@ void InferOperation::SetNodeAbsCacheByValue(const FrontendOpRunInfoPtr &op_run_i
   }
   // If Just call run op and have no cell or function running, node_abs_cache_ will not be clear.
   // So, set a threshold for clear it.
-  if (only_single_op_run_ && node_abs_cache_.size() > kCacheThreshold) {
+  if (node_abs_cache_.size() > kCacheThreshold) {
     std::unique_lock lock(abs_mutex_);
     node_abs_cache_.clear();
   }

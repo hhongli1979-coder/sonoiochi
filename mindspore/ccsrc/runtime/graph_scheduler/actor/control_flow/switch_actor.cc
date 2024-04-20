@@ -44,7 +44,7 @@ void SwitchActor::FetchInput(OpContext<DeviceTensor> *const context) {
   size_t index = GetIndex(context);
   if (common::IsNeedProfileMemory()) {
     // dry run switch index is always 0.
-    index = 0;
+    index = input_partials_.size() - kSwitchCondPos - 1;
   }
   if (!output_partial_arrows_.empty()) {
     if (index + kSwitchCondPos >= input_partials_.size()) {
@@ -106,8 +106,10 @@ size_t SwitchActor::GetIndex(const OpContext<DeviceTensor> *const context) const
     MS_LOG(DEBUG) << "Index:" << index << " for actor:" << GetAID();
   } else if (type_id == TypeId::kNumberTypeBool) {
     bool cond = (static_cast<bool *>(static_cast<void *>(buf)))[0];
-    MS_LOG(DEBUG) << "Condition:" << cond << " for actor:" << GetAID();
-    index = static_cast<int64_t>(cond ? 1 : 0);
+    if (cond) {
+      index = 1;
+    }
+    MS_LOG(DEBUG) << "Condition:" << cond << ", index:" << index << " for actor:" << GetAID();
   } else {
     MS_LOG(ERROR) << "Index must be Int type.";
     return 0;

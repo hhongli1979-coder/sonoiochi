@@ -31,6 +31,7 @@
 #include "ir/primitive.h"
 #include "utils/ms_context.h"
 #include "utils/anf_utils.h"
+#include "utils/compile_config.h"
 #include "ops/op_def.h"
 
 namespace mindspore {
@@ -55,6 +56,19 @@ std::pair<bool, PrimitivePtr> IsNeedCheckPrimitiveNode(const AnfNodePtr &prim_no
   return {true, prim};
 }
 
+void PrintErrorInfo(const AnfNodeWeakPtrList &inputs, const PrimitivePtr &prim, size_t input_tensor_num,
+                    const ops::OpDefPtr &op_def) {
+  std::stringstream ss;
+  size_t i = 0;
+  ss << "Inputs are as follows: \n";
+  for (const auto &input : inputs) {
+    ss << "Input[" << i++ << "]: " << input.lock()->DebugString() << "\n";
+  }
+  MS_LOG(DEBUG) << "Primitive<" << prim->name() << "> inputs num: " << input_tensor_num
+                << " is not equal to expect input num: " << op_def->args_.size() << "\n"
+                << ss.str();
+}
+
 void CheckCNodeInputsNum(const AnfNodeWeakPtrList &inputs) {
   if (!IS_OUTPUT_ON(mindspore::kDebug) || inputs.empty()) {
     return;
@@ -66,19 +80,19 @@ void CheckCNodeInputsNum(const AnfNodeWeakPtrList &inputs) {
   }
 
   auto op_def = mindspore::ops::GetOpDef(prim->name());
+  if (op_def == nullptr) {
+    return;
+  }
   bool input_num_err = false;
   constexpr size_t prim_num = 1;
   size_t input_tensor_num = inputs.size() - prim_num;
   if (prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_MEM) || prim->HasAttr(GRAPH_FLAG_SIDE_EFFECT_IO)) {
-    size_t monad_num = std::count_if(inputs.cbegin() + 1, inputs.end(), [](const AnfNodeWeakPtr &weak_input) {
-      const auto &input = weak_input.lock();
-      if (HasAbstractMonad(input)) {
-        return true;
-      }
-      return IsPrimitiveCNode(input, prim::kPrimUpdateState) || IsValueNode<UMonad>(input) ||
-             IsValueNode<IOMonad>(input);
-    });
-
+    size_t monad_num =
+      static_cast<size_t>(std::count_if(inputs.cbegin() + 1, inputs.end(), [](const AnfNodeWeakPtr &weak_input) {
+        const auto &input = weak_input.lock();
+        return HasAbstractMonad(input) || (IsPrimitiveCNode(input, prim::kPrimUpdateState) ||
+                                           IsValueNode<UMonad>(input) || IsValueNode<IOMonad>(input));
+      }));
     // If monad input is parameter_monad, monad num is 0, actual monad num should be 1. And monad num is 0 if monad
     // pass has not been executed.
     if (monad_num == 0) {
@@ -100,17 +114,8 @@ void CheckCNodeInputsNum(const AnfNodeWeakPtrList &inputs) {
       input_num_err = true;
     }
   }
-
   if (input_num_err) {
-    std::stringstream ss;
-    size_t i = 0;
-    ss << "Inputs are as follows: \n";
-    for (const auto &input : inputs) {
-      ss << "Input[" << i++ << "]: " << input.lock()->DebugString() << "\n";
-    }
-    MS_LOG(DEBUG) << "Primitive<" << prim->name() << "> inputs num: " << input_tensor_num
-                  << " is not equal to expect input num: " << op_def->args_.size() << "\n"
-                  << ss.str();
+    PrintErrorInfo(inputs, prim, input_tensor_num, op_def);
   }
 }
 }  // namespace
@@ -411,7 +416,7 @@ const AnfNodePtr CNode::input(size_t i) const {
   }
   auto res = weak_inputs_.at(i).lock();
   if (res == nullptr) {
-    MS_LOG(INTERNAL_EXCEPTION) << "The input[" << i << "] is released, cnode: " << DebugString();
+    MS_LOG(ERROR) << "The input[" << i << "] is released, cnode: " << DebugString();
   }
   return res;
 }
@@ -711,6 +716,13 @@ ValueNode::ValueNode(const ValuePtr &value) : value_(value) {
   if (value->ContainsValueAny()) {
     MS_LOG(EXCEPTION) << "Value of value node cannot be ValueAny. Value: " << value->ToString();
   }
+#ifdef DEBUG
+  // Check if the func graph is release too early.
+  const auto &fg = dyn_cast<FuncGraph>(value);
+  if (fg != nullptr && fg->get_return() == nullptr) {
+    MS_LOG(WARNING) << fg->ToString() << "(ptr: " << fg << ") maybe released early, or not set return yet."
+  }
+#endif
 }
 
 ValueNode::ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
@@ -719,6 +731,13 @@ ValueNode::ValueNode(const ValuePtr &value, NodeDebugInfoPtr &&debug_info)
   if (value->ContainsValueAny()) {
     MS_LOG(EXCEPTION) << "Value of value node cannot be ValueAny. Value: " << value->ToString();
   }
+#ifdef DEBUG
+  // Check if the func graph is release too early.
+  const auto &fg = dyn_cast<FuncGraph>(value);
+  if (fg != nullptr && fg->get_return() == nullptr) {
+    MS_LOG(WARNING) << fg->ToString() << "(ptr: " << fg << ") maybe released early, or not set return yet."
+  }
+#endif
 }
 
 void ValueNode::set_func_graph(const FuncGraphPtr &) {
@@ -791,7 +810,9 @@ bool IsPrimitiveCNode(const AnfNodePtr &node, const PrimitivePtr &value) {
   if (cnode == nullptr || cnode->size() == 0) {
     return false;
   }
-  auto prim = GetValuePtr<Primitive>(cnode->input(0));
+  const auto &input = cnode->input(0);
+  MS_EXCEPTION_IF_NULL(input);
+  auto prim = GetValuePtr<Primitive>(input);
   if (prim == nullptr) {
     return false;
   }
@@ -1279,7 +1300,7 @@ bool IsOneOfPrimitiveCNode(const AnfNodePtr &node, const PrimitiveSet &prim_set)
 
 // Set the sequence nodes' elements use flags to 'new_flag' at specific 'index' position.
 void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, std::size_t index, bool new_flag) {
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   if (!enable_eliminate_unused_element) {
     return;
   }
@@ -1313,7 +1334,7 @@ void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, std::size_t index, 
 
 // Set the sequence nodes' elements use flags all to 'new_flag'.
 void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag) {
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   if (!enable_eliminate_unused_element) {
     return;
   }
@@ -1342,7 +1363,7 @@ void SetSequenceElementsUseFlags(const AbstractBasePtr &abs, bool new_flag) {
 
 // Set the sequence nodes' elements use flags all to 'new_flag' recursively.
 void SetSequenceElementsUseFlagsRecursively(const AbstractBasePtr &abs, bool new_flag) {
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   if (!enable_eliminate_unused_element) {
     return;
   }

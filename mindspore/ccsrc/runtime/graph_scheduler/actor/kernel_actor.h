@@ -25,6 +25,9 @@
 #include "utils/hash_map.h"
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/actor/debug_aware_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_launch_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_infer_actor.h"
+#include "runtime/graph_scheduler/actor/kernel_async_resize_actor.h"
 #include "runtime/hardware/device_context.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "kernel/kernel.h"
@@ -36,7 +39,7 @@ namespace runtime {
 using mindspore::device::DeviceContext;
 using mindspore::device::KernelInfo;
 using mindspore::kernel::Address;
-using mindspore::kernel::KernelLaunchInfo;
+using mindspore::kernel::KernelLaunchAddr;
 using mindspore::kernel::KernelMod;
 using mindspore::kernel::KernelTensor;
 using mindspore::kernel::KernelTensorPtr;
@@ -65,20 +68,26 @@ class KernelActor : public DebugAwareActor {
       : DebugAwareActor(name, type, recorder_aid, memory_manager_aid, debug_aid),
         kernel_(kernel),
         is_dynamic_value_(false),
+        is_dynamic_type_(false),
         has_dynamic_(false),
         enable_async_infer_(false),
         kernel_info_(nullptr),
+        kernel_mod_(nullptr),
+        somas_info_(nullptr),
         real_input_num_(0),
         strategy_(strategy),
         modifiable_ref_input_indexes_(modifiable_ref_input_indexes),
         modifiable_ref_output_indexes_(modifiable_ref_output_indexes),
         is_launch_skipped_(false),
-        inputs_continuous_memory_(false),
-        somas_info_(nullptr) {
+        inputs_continuous_memory_(false) {
     (void)device_contexts_.emplace_back(device_context);
     is_dynamic_shape_ = common::AnfAlgo::IsDynamicShape(kernel_) || common::AnfAlgo::IsDynamicSequence(kernel_);
-    enable_callback_ = common::GetEnv("GRAPH_OP_RUN") == "1";
+
+    kernel_async_infer_aid_ = KernelAsyncInferActor::GetInstance()->GetAID();
+    kernel_async_resize_aid_ = KernelAsyncResizeActor::GetInstance()->GetAID();
+    kernel_async_launch_aid_ = KernelAsyncLaunchActor::GetInstance()->GetAID();
   }
+
   ~KernelActor() override = default;
 
   // The memory related operation interface.
@@ -95,10 +104,17 @@ class KernelActor : public DebugAwareActor {
   bool inputs_continuous_memory() const { return inputs_continuous_memory_; }
   SomasInfo *somas_info() const { return somas_info_; }
   const std::set<size_t> &somas_graph_output_indexes() const { return somas_graph_output_indexes_; }
-  CallbackCounterPtr callback_counter() const { return callback_counter_; }
-  void set_callback_counter(const CallbackCounterPtr &callback_counter) { callback_counter_ = callback_counter; }
 
   void set_enable_async_infer(bool enable_async_infer) { enable_async_infer_ = enable_async_infer; }
+
+  // Really do infer shape and update kernel tensor shape.
+  void ExecuteInferShapeTask(OpContext<DeviceTensor> *const context);
+  // Really do resize kernel mod and update new size into output and workspace kernel tensors.
+  void ExecuteResizeKernelModTask(OpContext<DeviceTensor> *const context);
+  // Really do launch kernel with memory allocate and free.
+  void ExecuteLaunchKernelTask(OpContext<DeviceTensor> *const context);
+
+  void set_stream_send_actor(KernelActor *stream_send_actor) { stream_send_actor_ = stream_send_actor; }
 
  protected:
   void Init() override;
@@ -107,11 +123,17 @@ class KernelActor : public DebugAwareActor {
 
   // Do kernel launching in this method after 'PreLaunchKernel' and 'PostLaunchKernel'.
   virtual bool LaunchKernel(OpContext<DeviceTensor> *const context);
+  // Execute kernel actor multi stream produre to make sure safety of memory.
+  virtual void ProcessMultiStream(OpContext<DeviceTensor> *const context);
 
-  virtual void LaunchCallback(OpContext<DeviceTensor> *const context);
+  // Execute infer shape, resize and launch kernel by runtime pipeline which executes by KernelAsyncInferActor,
+  // KernelAsyncResizeActor and KernelAsyncLaunchActor.
+  void RunWithMultiPipeline(OpContext<DeviceTensor> *const context);
+  // Execute launch kernel asynchronously in KernelAsyncLaunchActor.
+  void RunWithAsyncLaunchKernel(OpContext<DeviceTensor> *const context);
 
   // Infer shape(and type) and resize kernel mod.
-  void InferAndResize();
+  void InferAndResize(OpContext<DeviceTensor> *const context);
 
   // Re-Infer shape, type and resize before kernel launch in dynamic scenarios.
   void InferShapeAndType();
@@ -124,14 +146,22 @@ class KernelActor : public DebugAwareActor {
   // Update input_device_tensors by input op data.
   void UpdateInputDeviceTensor(const OpData<DeviceTensor> *input_data, OpContext<DeviceTensor> *const context);
 
+  // Set the memory address for the tensors which use the somas.
+  void SetSomasMemory(OpContext<DeviceTensor> *const context) const;
+
   // The info of kernel.
   CNodePtr kernel_;
   bool is_dynamic_shape_;
   bool is_dynamic_value_;
   bool is_dynamic_type_;
   bool has_dynamic_;
+  // whether the kernel has input node which is a computed depend kernel.
+  bool has_computed_depend_input_{false};
   // Whether enable asynchronously infer shape and resize kernel mod by KernelInferActor and KernelResizeActor.
   bool enable_async_infer_;
+  AID kernel_async_infer_aid_;
+  AID kernel_async_resize_aid_;
+  AID kernel_async_launch_aid_;
   KernelInfo *kernel_info_;
   KernelMod *kernel_mod_;
 
@@ -147,8 +177,8 @@ class KernelActor : public DebugAwareActor {
   std::vector<KernelTensor *> output_kernel_tensors_;
   std::vector<KernelTensor *> workspace_kernel_tensors_;
 
-  // The received input device type and format may be different from the formal parameter in the control flow scenarios,
-  // so it needs to be copied from the input data to real data that kernel launch needs.
+  // The received input device type and format may be different from the formal parameter in the control flow
+  // scenarios, so it needs to be copied from the input data to real data that kernel launch needs.
   std::vector<DeviceTensorPtr> copy_input_device_tensors_;
   // Real data info that kernel launch needs, used to check the consistency of received input data.
   std::vector<std::shared_ptr<InputDataInfo>> real_input_data_infos_;
@@ -158,12 +188,27 @@ class KernelActor : public DebugAwareActor {
   std::vector<DeviceTensor *> memory_alloc_list_;
   // input + output + workspace
   std::vector<DeviceTensor *> memory_free_list_;
-  // The device tensor of external reference is not the real data of this kernel, but need add to the memory_free_list_.
+  // The device tensor of external reference is not the real data of this kernel, but need add to the
+  // memory_free_list_.
   std::vector<DeviceTensor *> external_reference_tensors_;
+
+  // The information used for integration of dynamic and static memory.
+  SomasInfo *somas_info_;
+  // The graph output node and index use somas info.
+  std::set<size_t> somas_graph_output_indexes_;
+  // Task id on stream, use for events.
+  std::shared_ptr<int64_t> task_id_on_stream_ = std::make_shared<int64_t>(0L);
+  // Send actor ref, point to the send actor when current actor is recv actor.
+  KernelActor *stream_send_actor_{nullptr};
+  // Flag for stream recv actor.
+  bool is_stream_recv_actor_{false};
+  // Flag for indicating if current actor is multi-thread safe, which was generate at compile time.
+  bool is_multi_stream_safe_{false};
 
  private:
   friend class GraphScheduler;
   friend class ControlNodeScheduler;
+  friend class InlineControlFlowScheduler;
   friend class SchedulerHelper;
 #ifdef ENABLE_RPC_ACTOR
   friend class RpcNodeScheduler;
@@ -188,8 +233,6 @@ class KernelActor : public DebugAwareActor {
   // Back refresh the dynamic device tensor stores that have been triggered copy.
   void RefreshDeviceTensorCopyStore(OpContext<DeviceTensor> *const context);
 
-  // Set the memory address for the tensors which use the somas.
-  void SetSomasMemory(OpContext<DeviceTensor> *const context) const;
   void *GetSomasDevicePtr(size_t offset) const;
 
   // The real input number of kernel launch.
@@ -207,19 +250,14 @@ class KernelActor : public DebugAwareActor {
   // Whether skip the kernel launch.
   bool is_launch_skipped_;
 
+  // Recoreded mem info.
+  KernelLaunchAddr mem_info_;
+
   // The ignore input addresses when the kernel launch.
   std::vector<size_t> launch_ignored_inputs_;
 
   // Whether the inputs need continuous memory, used to check the inputs legitimacy.
   bool inputs_continuous_memory_;
-
-  // The information used for integration of dynamic and static memory.
-  SomasInfo *somas_info_;
-  // The graph output node and index use somas info.
-  std::set<size_t> somas_graph_output_indexes_;
-
-  bool enable_callback_{false};
-  CallbackCounterPtr callback_counter_;
 
   // The stream resource of the KernelActor to launch kernel.
   void *stream_{nullptr};

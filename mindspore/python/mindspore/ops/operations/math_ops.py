@@ -1,4 +1,4 @@
-# Copyright 2020-2022 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -30,7 +30,7 @@ from mindspore.ops._utils import get_broadcast_shape
 from mindspore.ops.primitive import Primitive, PrimitiveWithInfer, PrimitiveWithCheck, prim_attr_register, _run_op
 from mindspore._c_expression import Tensor as Tensor_
 from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, ReduceAll, ReduceAny,
-                             ReduceMax, ReduceMin, ReduceProd, Betainc, Neg,
+                             ReduceMax, ReduceMin, ReduceProd, Betainc, Neg, MatMul, BatchMatMul,
                              Mul, Square, Rsqrt, Sqrt, Reciprocal, Pow, Exp,
                              Logit, ReduceStd, Expm1, Log, Log1p, Erf, Erfc,
                              Minimum, RealDiv, FloorDiv, Floor, FloorMod, Ceil,
@@ -39,8 +39,9 @@ from ..auto_generate import (Add, Addcdiv, Addcmul, ReduceMean, ReduceSum, Reduc
                              LogicalXor, Cos, ACos, Sin, Asin, Abs, Round, Atan, Atanh, Atan2,
                              LinSpace, MatrixDeterminant, LogMatrixDeterminant, Erfinv, Conj,
                              Real, Complex, Angle, MatrixExp, CholeskyInverse, Trace, Cholesky,
-                             FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, CumProd,
-                             CumSum, Less, LessEqual, AssignAdd)
+                             FFTWithSize, NextAfter, NanToNum, Eig, Qr, Roll, Maximum, Div, DivMod, CumProd,
+                             CumSum, Less, LessEqual, AssignAdd, IsFinite)
+
 
 def _infer_shape_reduce(x, axis, keep_dims, prim_name):
     """Common infer for reduce operator"""
@@ -134,6 +135,64 @@ class _MathBinaryOp(_BinaryOp):
             return shape_value
         real_shape = [dim if cmp_dim > 0 else cmp_dim for dim, cmp_dim in zip(shape_value, cmp_shape)]
         return tuple(real_shape)
+
+class SilentCheck(Primitive):
+    """
+    Implement SilentCheck on `pre_val`, `min_val`, `max_val`, `result` and
+    update them inplace with given parameters.
+
+    Args:
+        c_min_steps (int): an int determines...
+
+        c_thresh_l1 (float): a float determines...
+
+        c_coeff_l1 (float): a float determines...
+
+        c_thresh_l2 (float): a float determines...
+
+        c_coeff_l2 (float): a float determines...
+
+    Inputs:
+        - **val** (Tensor) - Tensor with dtype float32.
+        - **input_grad** (Parameter) - Tensor with dtype float32.
+        - **pre_val** (Parameter) - Input Parameter with dtype float32.
+        - **min_val** (Parameter) - Input Parameter with dtype float32.
+        - **max_val** (Parameter) - Input Parameter with dtype float32.
+        - **val_counter** (Parameter) - Input Parameter with dtype int32.
+
+    Outputs:
+        Tuple of 5 Tensors, the updated parameters.
+        - **input_grad** (Tensor) - Tensor with dtype float32.
+        - **pre_val** (Tensor) - Tensor with dtype float32.
+        - **min_val** (Tensor) - Tensor with dtype float32.
+        - **max_val** (Tensor) - Tensor with dtype float32.
+        - **result** (Tensor) - Tensor with dtype int32.
+
+    Raises:
+        TypeError: If `val` is not Tensor with dtype float32.
+        TypeError: If `result` is not Tensor with dtype int32.
+        TypeError: If `pre_val`, `min_val`, `max_val`, `input_grad` are not all Parameter type with dtype float32.
+        TypeError: If `c_thresh_l1` or `c_coeff_l1` is not a float number.
+        TypeError: If `c_min_steps` is not an int number.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> from mindspore.ops.operations.math_ops import SilentCheck
+        >>> silent_check = SilentCheck()
+        xxx
+    """
+
+    @prim_attr_register
+    def __init__(self, c_min_steps, c_thresh_l1, c_coeff_l1, c_thresh_l2, c_coeff_l2):
+        """Initialize SilentCheck."""
+        validator.check_value_type("c_min_steps", c_min_steps, [int], self.name)
+        validator.check_value_type("c_thresh_l1", c_thresh_l1, [float], self.name)
+        validator.check_value_type("c_coeff_l1", c_coeff_l1, [float], self.name)
+        validator.check_value_type("c_thresh_l2", c_thresh_l2, [float], self.name)
+        validator.check_value_type("c_coeff_l2", c_coeff_l2, [float], self.name)
+        self.add_prim_attr('side_effect_mem', True)
 
 
 class _BitwiseBinaryOp(_MathBinaryOp):
@@ -271,6 +330,7 @@ class AssignSub(Primitive):
         >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops, nn
+        >>> from mindspore.common.initializer import initializer
         >>> class Net(nn.Cell):
         ...     def __init__(self):
         ...         super(Net, self).__init__()
@@ -656,129 +716,6 @@ class LpNorm(Primitive):
         self.init_prim_io_names(inputs=['input'], outputs=['output'])
 
 
-class MatMul(Primitive):
-    r"""
-    Multiplies matrix `a` and matrix `b`.
-
-    .. math::
-
-        (Output)_{i j}=\sum_{k=1}^{p} a_{i k} b_{k j}=a_{i 1} b_{1 j}+a_{i 2} b_{2 j}+\cdots+a_{i p} b_{p j}, p\in N
-
-    where the :math:`i,j` indicates the output of the i-th row and j-th column element.
-
-    Note:
-        If :math:`N * M` cannot be divided by 16, the performance will be poor in ascend environment.
-        The dtype of inputs must be same.
-
-    Args:
-        transpose_a (bool): If ``True`` , `a` is transposed before multiplication. Default: ``False`` .
-        transpose_b (bool): If ``True`` , `b` is transposed before multiplication. Default: ``False`` .
-
-    Inputs:
-        - **a** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(N, C)`. If
-          `transpose_a` is ``True`` , its shape must be :math:`(C, N)` after transpose.
-        - **b** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(C, M)`. If
-          `transpose_b` is ``True`` , its shape must be :math:`(M, C)` after transpose.
-
-    Outputs:
-        Tensor, the shape of the output tensor is :math:`(N, M)`.
-
-    Raises:
-        TypeError: If `transpose_a` or `transpose_b` is not a bool.
-        TypeError: If the dtype of `a` and the dtype of `b` are not the same.
-        ValueError: If the column of matrix dimensions of `a` is not equal to
-                    the row of matrix dimensions of `b`.
-        ValueError: If length of shape of `a` or `b` is not equal to 2.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> a = Tensor(np.ones(shape=[1, 3]), mindspore.float32)
-        >>> b = Tensor(np.ones(shape=[3, 4]), mindspore.float32)
-        >>> matmul = ops.MatMul()
-        >>> output = matmul(a, b)
-        >>> print(output)
-        [[3. 3. 3. 3.]]
-    """
-
-    @prim_attr_register
-    def __init__(self, transpose_a=False, transpose_b=False):
-        """Initialize MatMul."""
-        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
-        cls_name = self.name
-        validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
-        validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
-        self.add_prim_attr('transpose_x1', self.transpose_a)
-        self.add_prim_attr('transpose_x2', self.transpose_b)
-
-
-class BatchMatMul(Primitive):
-    r"""
-    Computes matrix multiplication between two tensors by batch.
-
-    .. math::
-
-        \text{output}[..., :, :] = \text{matrix}(x[..., :, :]) * \text{matrix}(y[..., :, :])
-
-    The rank of both two input tensors must be same and not less than `2`.
-
-    Args:
-        transpose_a (bool): If ``True`` , the last two dimensions of `x` is transposed before multiplication.
-            Default: ``False`` .
-        transpose_b (bool): If ``True`` , the last two dimensions of `y` is transposed before multiplication.
-            Default: ``False`` .
-
-    Inputs:
-        - **x** (Tensor) - The first tensor to be multiplied. The shape of the tensor is :math:`(*B, N, C)`,
-          where :math:`*B` represents the batch size which can be multidimensional, :math:`N` and :math:`C` are the
-          size of the last two dimensions. If `transpose_a` is ``True`` , its shape must be :math:`(*B, C, N)`.
-        - **y** (Tensor) - The second tensor to be multiplied. The shape of the tensor is :math:`(*B, C, M)`. If
-          `transpose_b` is ``True`` , its shape must be :math:`(*B, M, C)`.
-
-    Outputs:
-        Tensor, the shape of the output tensor is :math:`(*B, N, M)`.
-
-    Raises:
-        TypeError: If `transpose_a` or `transpose_b` is not a bool.
-        ValueError: If length of shape of `x` is not equal to length of shape of `y` or
-                    length of shape of inputs is less than 2.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> x = Tensor(np.ones(shape=[2, 4, 1, 3]), mindspore.float32)
-        >>> y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
-        >>> batmatmul = ops.BatchMatMul()
-        >>> output = batmatmul(x, y)
-        >>> print(output.shape)
-        (2, 4, 1, 4)
-        >>> x = Tensor(np.ones(shape=[2, 4, 3, 1]), mindspore.float32)
-        >>> y = Tensor(np.ones(shape=[2, 4, 3, 4]), mindspore.float32)
-        >>> batmatmul = ops.BatchMatMul(transpose_a=True)
-        >>> output = batmatmul(x, y)
-        >>> print(output.shape)
-        (2, 4, 1, 4)
-    """
-
-    @prim_attr_register
-    def __init__(self, transpose_a=False, transpose_b=False):
-        """Initialize BatchMatMul."""
-        self.init_prim_io_names(inputs=['x1', 'x2'], outputs=['output'])
-        cls_name = self.name
-        validator.check_value_type("transpose_a", transpose_a, [bool], cls_name)
-        validator.check_value_type("transpose_b", transpose_b, [bool], cls_name)
-        self.add_prim_attr('adj_x1', self.transpose_a)
-        self.add_prim_attr('adj_x2', self.transpose_b)
-
-
 class AddN(Primitive):
     """
     Computes addition of all input tensors element-wise.
@@ -1095,8 +1032,7 @@ class Sub(_MathBinaryOp):
     Refer to :func:`mindspore.ops.sub` for more details.
 
     Note:
-        - One of the two inputs must be a Tensor, when the two inputs have different shapes,
-          they must be able to broadcast to a common shape.
+        - When the two inputs have different shapes, they must be able to broadcast to a common shape.
         - The two inputs can not be bool type at the same time,
           [True, Tensor(True, bool\_), Tensor(np.array([True]), bool\_)] are all considered bool type.
         - The two inputs comply with the implicit type conversion rules to make the data types
@@ -1109,7 +1045,6 @@ class Sub(_MathBinaryOp):
           `bool_ <https://www.mindspore.cn/docs/en/master/api_python/mindspore.html#mindspore.dtype>`_.
         - **y** (Union[Tensor, number.Number, bool]) - The second input, when the first input is a Tensor,
           the second input should be a number.Number or bool value, or a Tensor whose data type is number or bool.
-          When the first input is Scalar, the second input must be a Tensor whose data type is number or bool.
 
     Outputs:
         Tensor, the shape is the same as the two inputs after broadcasting,
@@ -2176,32 +2111,6 @@ class IsInf(Primitive):
     @prim_attr_register
     def __init__(self):
         """Initialize IsInf"""
-        self.init_prim_io_names(inputs=['x'], outputs=['output'])
-
-
-class IsFinite(Primitive):
-    r"""
-    Determines which elements are finite for each position.
-
-    Refer to :func:`mindspore.ops.isfinite` for more details.
-
-    Supported Platforms:
-        ``Ascend`` ``GPU`` ``CPU``
-
-    Examples:
-        >>> import mindspore
-        >>> import numpy as np
-        >>> from mindspore import Tensor, ops
-        >>> is_finite = ops.IsFinite()
-        >>> x = Tensor(np.array([np.log(-1), 1, np.log(0)]), mindspore.float32)
-        >>> output = is_finite(x)
-        >>> print(output)
-        [False  True False]
-    """
-
-    @prim_attr_register
-    def __init__(self):
-        """Initialize IsFinite"""
         self.init_prim_io_names(inputs=['x'], outputs=['output'])
 
 
@@ -3910,6 +3819,7 @@ class Igamma(Primitive):
 
     Examples:
         >>> import numpy as np
+        >>> import mindspore
         >>> from mindspore import Tensor, ops
         >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
         >>> x = Tensor(np.array([2.0, 3.0, 4.0, 5.0]).astype(np.float32))
@@ -3948,6 +3858,7 @@ class Igammac(Primitive):
         ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
+        >>> import mindspore
         >>> import numpy as np
         >>> from mindspore import Tensor, ops
         >>> a = Tensor(np.array([2.0, 4.0, 6.0, 8.0]).astype(np.float32))
@@ -5402,7 +5313,7 @@ class Ormqr(Primitive):
         TypeError: If dtype of `x` or `tau` or `other` is not one of: float64, float32, complex64, complex128.
         ValueError: If `x` or `other` is less than 2D.
         ValueError: If rank(x) - rank(tau) != 1.
-        ValueError: If tau.shape[:-2] != x.shape[:-2]
+        ValueError: If tau.shape[:-1] != x.shape[:-2]
         ValueError: If other.shape[:-2] != x.shape[:-2]
         ValueError: If left == True, other.shape[-2] < tau.shape[-1].
         ValueError: If left == True, other.shape[-2] != x.shape[-2].

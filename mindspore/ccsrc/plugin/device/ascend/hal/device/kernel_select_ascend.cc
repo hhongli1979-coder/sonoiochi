@@ -22,6 +22,7 @@
 #include <set>
 #include "mindspore/core/ops/array_ops.h"
 #include "plugin/device/ascend/kernel/hccl/hccl_kernel_metadata.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
@@ -31,6 +32,7 @@
 #include "plugin/device/ascend/kernel/acl/acl_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_build.h"
 #include "plugin/device/ascend/kernel/host/host_kernel_metadata.h"
+#include "plugin/device/ascend/kernel/internal/internal_kernel_build.h"
 #include "kernel/kernel_build_info.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "transform/acl_ir/op_api_util.h"
@@ -192,7 +194,7 @@ bool RefreshCastAndParamWeightFormat(const AnfNodePtr &input_node, const string 
   auto info_builder =
     std::make_shared<kernel::KernelBuildInfo::KernelBuildInfoBuilder>(AnfAlgo::GetSelectKernelBuildInfo(input_node));
   MS_EXCEPTION_IF_NULL(info_builder);
-  info_builder->SetInputsFormat({format});
+  info_builder->SetInputsFormat({format, kOpFormat_DEFAULT});
   info_builder->SetOutputsFormat({format});
   AnfAlgo::SetSelectKernelBuildInfo(info_builder->Build(), cast_node.get());
   auto cast_input_node = common::AnfAlgo::VisitKernel(common::AnfAlgo::GetInputNode(cast_node, 0), 0);
@@ -285,13 +287,13 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
   switch (acl_err_type) {
     case transform::kUnknownOp: {
       ss << "The current operator needs to be supplemented with an adapter, please check in `transform` directory."
-         << " node is " << node->fullname_with_scope() << std::endl;
+         << " node is " << node->fullname_with_scope() << trace::DumpSourceLines(node) << std::endl;
       etype = NotSupportError;
       break;
     }
     case transform::kInValidType: {
       ss << "The supported input and output data types for the current operator are:"
-         << " node is " << node->fullname_with_scope() << std::endl;
+         << " node is " << node->fullname_with_scope() << trace::DumpSourceLines(node) << std::endl;
       std::string name = GetCNodeFuncName(node);
       const auto &info = transform::GeAdapterManager::GetInstance().GetInfo(name, true);
       const auto &input_supported_dtypes = info->input_supported_dtypes();
@@ -333,7 +335,7 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
     }
     case transform::kSpecialOp: {
       ss << "The current operator is specified not to select ACL. Please contact the relevant engineer for help."
-         << "node is " << node->fullname_with_scope() << std::endl;
+         << "node is " << node->fullname_with_scope() << trace::DumpSourceLines(node) << std::endl;
       etype = NotSupportError;
       break;
     }
@@ -343,13 +345,14 @@ std::pair<std::string, ExceptionType> CollectNotMatchMessage(
       auto build_info = kernel_info->select_kernel_build_info();
       MS_EXCEPTION_IF_NULL(build_info);
       ss << "Invalid Kernel Build Info! Kernel type: " << kernel::KernelTypeLabel(KernelType::HOST_KERNEL)
-         << ", node: " << node->fullname_with_scope() << KernelSelectDebugString(build_info, kernel_info_list);
+         << ", node: " << node->fullname_with_scope() << KernelSelectDebugString(build_info, kernel_info_list)
+         << trace::DumpSourceLines(node);
       etype = TypeError;
       break;
     }
     default: {
       ss << "The current [" << node->fullname_with_scope() << "] operator did not match any operator prototype library."
-         << std::endl;
+         << trace::DumpSourceLines(node) << std::endl;
       etype = NotSupportError;
       break;
     }
@@ -401,6 +404,7 @@ bool ReadAclnnEnableEnv(const AnfNodePtr &node) {
   }
 
   static auto read_config = !enable_aclnn_env.empty() && enable_aclnn_env != "0";
+  std::string op_name = common::AnfAlgo::GetCNodeName(node);
   if (read_config) {
     std::call_once(kAclnnEnableListInit, []() {
       std::ifstream in_file(enable_aclnn_env);
@@ -415,10 +419,14 @@ bool ReadAclnnEnableEnv(const AnfNodePtr &node) {
       in_file.close();
     });
 
-    std::string op_name = common::AnfAlgo::GetCNodeName(node);
     if (kAclnnEnableList.count(op_name) != 0) {
       return kernel::IsRegisteredAclnnOp(node);
     }
+  }
+
+  static std::set<std::string> kAscendcKernelList = {"AllFinite"};
+  if (kAscendcKernelList.count(op_name) != 0) {
+    return true;
   }
 
   return false;
@@ -459,7 +467,7 @@ void GenerateKernelBuildInfo(const CNodePtr &kernel, const KernelType &kernel_ty
     } else if (cnode_output_object_type == kernel::KernelObjectType::SCALAR) {
       output_object_type = cnode_output_object_type;
     }
-  } else if (kernel_type == OPAPI_KERNEL) {
+  } else if (kernel_type == OPAPI_KERNEL || kernel_type == INTERNAL_KERNEL) {
     transform::OpApiUtil::GetValidKernelBuildInfo(kernel, &input_formats, &output_formats, &input_reshape_types,
                                                   &output_reshape_types);
   } else {
@@ -536,20 +544,54 @@ void HandleKernelSelectFailure(const KernelGraphPtr &graph, const CNodePtr &node
   }
 }
 
+std::vector<std::string> SplitString(const std::string &str, char delim) {
+  std::stringstream ss(str);
+  std::string item;
+  std::vector<std::string> elems;
+  while (std::getline(ss, item, delim)) {
+    if (!item.empty()) {
+      elems.push_back(item);
+    }
+  }
+  return elems;
+}
+
 std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const KernelGraphPtr &graph,
                                                                      const CNodePtr &node) {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
+  static std::vector<std::set<std::string>> op_selected_type(4);
+  static std::set<std::string> kInternalKernelSelectedSet;
+  transform::ErrorAclType acl_err_type = transform::ErrorAclType::kNormalOp;
+  std::tuple<bool, std::string, ExceptionType> result = std::make_tuple(true, "", NoExceptionType);
+  auto enable_internal = false;
+  if (common::GetEnv("MS_ENABLE_INTERNAL_KERNELS") == "on") {
+    enable_internal = true;
+  }
+
+  std::string op_name = common::AnfAlgo::GetCNodeName(node);
+  std::string disable_name_list = common::GetEnv("MS_DISABLE_INTERNAL_KERNELS_LIST");
+  std::vector<std::string> op_name_vec = SplitString(disable_name_list, ',');
+  if (std::any_of(op_name_vec.begin(), op_name_vec.end(),
+                  [&op_name](const std::string &name) { return name == op_name; })) {
+    enable_internal = false;
+  }
+
+  if (enable_internal && kernel::IsRegisteredInternalKernel(node)) {
+    GenerateKernelBuildInfo(node, KernelType::INTERNAL_KERNEL);
+    if (kInternalKernelSelectedSet.count(op_name) == 0) {
+      (void)kInternalKernelSelectedSet.insert(op_name);
+      MS_LOG(INFO) << op_name << " select internal kernel.";
+    }
+    return result;
+  }
+
   // The shape op use the cpu kernel priorly.
   static const std::set<std::string> select_host_priorly = {kShapeOpName};
-  std::string op_name = common::AnfAlgo::GetCNodeName(node);
-  if (select_host_priorly.count(op_name) != 0) {
+  if ((select_host_priorly.count(op_name) != 0) && AnfAlgo::IsNodeSupportKernelSelectBackoff(node, graph)) {
     return {false, op_name + " select host kernel priorly.", NotSupportError};
   }
 
-  static std::vector<std::set<std::string>> op_selected_type(4);
-  transform::ErrorAclType acl_err_type = transform::ErrorAclType::kNormalOp;
-  std::tuple<bool, std::string, ExceptionType> result = std::make_tuple(true, "", NoExceptionType);
   if (IsEnableAclnn(graph, node)) {
     GenerateKernelBuildInfo(node, KernelType::OPAPI_KERNEL);
     if (op_selected_type[kAclnnOpSelect].count(op_name) == 0) {
@@ -560,8 +602,9 @@ std::tuple<bool, std::string, ExceptionType> SelectKernelInfoWithMsg(const Kerne
   }
 
   // for backend inline
-  if (IsPrimitiveCNode(node, prim::kPrimCallInline)) {
-    GenerateKernelBuildInfo(node, KernelType::UNKNOWN_KERNEL_TYPE);
+  if (IsOneOfPrimitiveCNode(node, {prim::kPrimCallInline, prim::kPrimSwitch, prim::kPrimPartialInline,
+                                   prim::kPrimConditionSwitch, prim::kPrimConditionGather})) {
+    GenerateKernelBuildInfo(node, KernelType::RT_KERNEL);
     return result;
   }
 
@@ -608,7 +651,7 @@ bool IsEnableAclnn(const KernelGraphPtr &kernel_graph, const AnfNodePtr &node) {
     return false;
   }
 
-  static bool special_format = common::GetEnv("MS_FORMAT_MODE") == "0";
+  static bool special_format = GetFormatMode() == "0";
   if (special_format && !kernel_graph->is_dynamic_shape()) {
     return false;
   }
@@ -642,6 +685,25 @@ void SetKernelInfoBeforeCreateKernel(const std::vector<CNodePtr> &nodes) {
     }
   }
 }
+
+class AscendGraphKernelInfo : public GraphKernelInfo {
+ public:
+  AscendGraphKernelInfo() = default;
+  virtual ~AscendGraphKernelInfo() = default;
+  void SetKernelInfo(const CNodePtr &kernel_node, KernelType) override {
+    MS_EXCEPTION_IF_NULL(kernel_node);
+    const auto &kernel_graph = AnfAlgo::FetchKernelGraph(kernel_node.get());
+    MS_EXCEPTION_IF_NULL(kernel_graph);
+    auto [select_res, msg, etype] = SelectKernelInfoWithMsg(kernel_graph, kernel_node);
+    if (select_res) {
+      return;
+    }
+    MS_LOG(INFO) << "node is " << kernel_node->fullname_with_scope() << " should backoff";
+    std::pair<std::string, ExceptionType> failure_info = std::make_pair(msg, etype);
+    HandleKernelSelectFailure(kernel_graph, kernel_node, failure_info);
+  }
+};
+REG_GRAPH_KERNEL_INFO(kAscendDevice, AscendGraphKernelInfo);
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

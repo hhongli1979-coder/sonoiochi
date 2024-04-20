@@ -27,6 +27,7 @@
 #include "abstract/utils.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "utils/ms_context.h"
+#include "utils/compile_config.h"
 #include "pipeline/jit/ps/static_analysis/stack_frame.h"
 #include "pipeline/jit/ps/static_analysis/async_eval_result.h"
 #include "frontend/expander/bprop/bprop_meta_func_graph.h"
@@ -399,7 +400,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
   const AnfNodePtr &func_node = fg->get_return();
   const auto &all_nodes = TopoSort(func_node, SuccIncoming, [](const AnfNodePtr &node) -> IncludeType {
     MS_EXCEPTION_IF_NULL(node);
-    static const bool enable_pre_lift = (common::GetEnv("MS_DEV_PRE_LIFT") == "1");
+    static const bool enable_pre_lift = (common::GetCompileConfig("PRE_LIFT") == "1");
     if (node->isa<ValueNode>() || node->isa<Parameter>() ||
         (enable_pre_lift && IsPrimitiveCNode(node, prim::kPrimPartial))) {
       return EXCLUDE;
@@ -419,7 +420,7 @@ AbstractBasePtr BaseFuncGraphEvaluator::LaunchRecursiveEval(const AnalysisEngine
     } else {
       node_eval_result = ObtainEvalResultFromCache(node_conf);
       if (node_eval_result != nullptr) {
-        static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+        static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
         if (enable_eliminate_unused_element) {
           const auto &cnode = node->cast<CNodePtr>();
           MS_EXCEPTION_IF_NULL(cnode);
@@ -486,7 +487,7 @@ EvalResultPtr BaseFuncGraphEvaluator::Eval(AnalysisEnginePtr engine, const Abstr
   FuncGraphPtr fg = GetFuncGraph(engine, args_abs_list);
   MS_EXCEPTION_IF_NULL(fg);
   MS_EXCEPTION_IF_NULL(parent_context_);
-  auto context = parent_context_->NewContext(fg, args_abs_list);
+  auto context = NewContext(parent_context_, fg, args_abs_list);
   trace::TraceGraphEvalEnter(context, out_conf);
 
   std::size_t nargs = fg->parameters().size();
@@ -652,7 +653,6 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   if (scope_ != nullptr) {
     meta_func_graph_->set_scope_name(scope_->name());
   }
-  FuncGraphPtr generated_func_graph;
   if (this->bound_node() != nullptr) {
     auto node_debug_info = bound_node()->debug_info();
     TraceGuard trace_guard(std::make_shared<TraceGenMetaFuncGraph>(node_debug_info));
@@ -660,9 +660,9 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
     if (node_location != nullptr) {
       meta_func_graph_->set_node_expr_src(node_location->expr_src());
     }
-    generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
+    generated_func_graph_ = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   } else {
-    generated_func_graph = meta_func_graph_->GenerateFuncGraph(args_abs_list);
+    generated_func_graph_ = meta_func_graph_->GenerateFuncGraph(args_abs_list);
   }
 
   FuncGraphPtr cloned_func_graph;
@@ -673,9 +673,9 @@ FuncGraphPtr MetaFuncGraphEvaluator::GetFuncGraph(AnalysisEnginePtr engine, cons
   if (meta_func_graph_->isa<expander::bprop::BpropMetaFuncGraph>()) {
     auto method = "-expand";
     auto new_scope = std::make_shared<Scope>(scope_->name() + method);
-    cloned_func_graph = GetCloneBpropGraph(meta_func_graph_, generated_func_graph, this->bound_node(), new_scope);
+    cloned_func_graph = GetCloneBpropGraph(meta_func_graph_, generated_func_graph_, this->bound_node(), new_scope);
   } else {
-    cloned_func_graph = BasicClone(generated_func_graph, false, std::make_shared<UpdateInfo>(scope_, debug_info));
+    cloned_func_graph = BasicClone(generated_func_graph_, false, std::make_shared<UpdateInfo>(scope_, debug_info));
   }
   func_graph_cache_[args_abs_list] = cloned_func_graph;
   MS_EXCEPTION_IF_NULL(engine);
@@ -717,7 +717,7 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
     MS_LOG(DEBUG) << "[" << this << "/" << evaluator_name
                   << "] cache hit. result: " << eval_result->abstract()->ToString() << ", args: " << args_abs_list;
     // Update inputs sequence nodes info, if matched in cache.
-    static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+    static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
     if (enable_eliminate_unused_element) {
       for (size_t i = 0; i < args_abs_list.size(); ++i) {
         auto new_sequence = dyn_cast<AbstractSequence>(args_abs_list[i]);
@@ -735,6 +735,17 @@ EvalResultPtr Evaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args
     }
   }
   return eval_result;
+}
+
+EvalResultPtr Evaluator::EvalUndeterminedArgs(const AbstractBasePtrList &args_abs_list) {
+  auto is_undetermined = std::any_of(args_abs_list.begin(), args_abs_list.end(), [](auto &arg) -> bool {
+    return arg->BuildType()->type_id() == kObjectTypeUndeterminedType;
+  });
+  if (is_undetermined) {
+    MS_LOG(DEBUG) << "Eval " << identifier_ << " return undetermined abstract result";
+    return std::make_shared<EvalResult>(std::make_shared<AbstractUndetermined>(), std::make_shared<AttrValueMap>());
+  }
+  return nullptr;
 }
 
 EvalResultPtr TrivialPrimEvaluator::Run(AnalysisEnginePtr engine, const ConfigPtrList &args_conf_list,
@@ -1175,7 +1186,7 @@ EvalResultPtr VirtualEvaluator::Eval(AnalysisEnginePtr, const AbstractBasePtrLis
   if (this->bound_node()->isa<CNode>()) {
     sense_param_flag = this->bound_node()->cast<CNodePtr>()->HasAttr("sens_param_");
   }
-  static const auto enable_eliminate_unused_element = (common::GetEnv("MS_DEV_ENABLE_DDE") != "0");
+  static const auto enable_eliminate_unused_element = (common::GetCompileConfig("ENABLE_DDE") != "0");
   // Check each parameter and argument match;
   for (std::size_t i = 0; i < args_abs_list.size(); i++) {
     MS_EXCEPTION_IF_NULL(args_abs_list[i]);

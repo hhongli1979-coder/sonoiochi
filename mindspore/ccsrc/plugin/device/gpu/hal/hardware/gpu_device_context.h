@@ -23,7 +23,6 @@
 #include <string>
 #include "runtime/hardware/device_context.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "runtime/device/memory_manager.h"
 #include "plugin/device/gpu/hal/hardware/gpu_deprecated_interface.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/cuda_device_info.h"
 
@@ -33,7 +32,7 @@ namespace gpu {
 class GPUKernelExecutor;
 class GPUDeviceResManager : public DeviceResManager {
  public:
-  GPUDeviceResManager() : mem_manager_(nullptr) {}
+  GPUDeviceResManager() {}
   ~GPUDeviceResManager() override = default;
 
   // Set device id and initialize device resource, such as stream, cudnn and cublas handle.
@@ -55,6 +54,8 @@ class GPUDeviceResManager : public DeviceResManager {
 
   bool CreateStream(size_t *stream_id) const override;
   bool CreateStreamWithPriority(size_t *stream_id, int32_t priority) const override;
+  size_t QueryStreamSize() const override;
+  std::vector<uint32_t> GetStreamIds() const override;
   void *GetStream(size_t stream_id) const;
   bool DestroyStream(size_t stream_id) const override;
   void SetCurrentStreamId(size_t stream_id) override;
@@ -65,6 +66,9 @@ class GPUDeviceResManager : public DeviceResManager {
   bool SyncNotDefaultStreams() const override;
   size_t DefaultStream() const override;
 
+  // Create device event for runtime.
+  DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) override;
+
   DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) override;
 
   bool LoadCollectiveCommLib() override;
@@ -74,7 +78,7 @@ class GPUDeviceResManager : public DeviceResManager {
 
  protected:
   // Relevant function to allocate and free device memory of raw ptr.
-  void *AllocateMemory(size_t size, uint32_t stream_id = UINT32_MAX) const override;
+  void *AllocateMemory(size_t size, uint32_t stream_id = kDefaultStreamIndex) const override;
   void FreeMemory(void *ptr) const override;
   void FreePartMemorys(const std::vector<void *> &free_addrs, const std::vector<void *> &keep_addrs,
                        const std::vector<size_t> &keep_addr_sizes) const override;
@@ -84,7 +88,6 @@ class GPUDeviceResManager : public DeviceResManager {
  private:
   friend class GPUKernelExecutor;
   bool InitDevice();
-  std::shared_ptr<MemoryManager> mem_manager_;
 };
 
 class GPUKernelExecutor : public KernelExecutor {

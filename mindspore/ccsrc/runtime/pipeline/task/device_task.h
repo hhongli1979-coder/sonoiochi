@@ -71,9 +71,8 @@ class BACKEND_EXPORT DeviceOpTask : public AsyncTask {
 class BACKEND_EXPORT DeviceOpRunTask : public DeviceOpTask {
  public:
   DeviceOpRunTask(std::shared_ptr<OpTaskContext> context,
-                  std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func)
-      : DeviceOpTask(std::move(context), kDeviceOpTask), run_func_(std::move(run_func)) {}
-  ~DeviceOpRunTask() override = default;
+                  std::function<void(const std::shared_ptr<OpTaskContext> &context)> run_func);
+  ~DeviceOpRunTask() override;
   void Run() override;
 
  private:
@@ -84,6 +83,17 @@ class BACKEND_EXPORT PyBoostDeviceTask : public AsyncTask {
  public:
   explicit PyBoostDeviceTask(std::function<void()> run_func) : AsyncTask(kPyBoostOpTask), run_func_(run_func) {}
   ~PyBoostDeviceTask() = default;
+
+  void Run() override;
+
+ private:
+  std::function<void()> run_func_;
+};
+
+class BACKEND_EXPORT DeviceLaunchTask : public AsyncTask {
+ public:
+  explicit DeviceLaunchTask(std::function<void()> run_func) : AsyncTask(kKernelTask), run_func_(std::move(run_func)) {}
+  ~DeviceLaunchTask() = default;
 
   void Run() override;
 

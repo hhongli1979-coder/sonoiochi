@@ -52,7 +52,6 @@
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/profiler/profiling.h"
 #endif
-#include "frontend/expander/pack/pack_expander.h"
 #include "include/common/profiler.h"
 
 #include "pipeline/jit/pi/external.h"
@@ -110,7 +109,9 @@ void RegProfilerManager(const py::module *m) {
 void RegHostProfile(py::module *m) {
   m->def("_collect_host_info", &CollectHostInfo, py::arg("module_name"), py::arg("event"), py::arg("stage"),
          py::arg("level") = py::int_(0), py::arg("profile_framework") = py::int_(0),
-         py::arg("start_end") = py::int_(PROFILER_RECORD_STAMP), py::arg("custom_info") = py::dict());
+         py::arg("start_end") = py::int_(PROFILER_RECORD_STAMP), py::arg("custom_info") = py::dict())
+    .def("get_clock_time", &GetClockTime)
+    .def("get_clock_syscnt", &GetClockSyscnt);
 }
 
 void RegFrameworkProfiler(py::module *m) {
@@ -172,7 +173,6 @@ void RegModule(py::module *m) {
 #ifdef _MSC_VER
   mindspore::abstract::RegPrimitiveFrontEval();
 #endif
-  mindspore::expander::RegPackExpanderPy(m);
   mindspore::ops::RegOpEnum(m);
 }
 
@@ -247,7 +247,9 @@ PYBIND11_MODULE(_c_expression, m) {
     .def("get_optimize_graph_proto", &GraphExecutorPy::GetOptimizeGraphProto, py::arg("phase") = py::str(""),
          "Get the optimize graph proto string.")
     .def("set_jit_config", &GraphExecutorPy::SetJitConfig, py::arg("jit_config") = py::dict(), "Set the jit config.")
-    .def("generate_arguments_key", &GraphExecutorPy::GenerateArgumentsKey, "Generate unique key of argument.");
+    .def("generate_arguments_key", &GraphExecutorPy::GenerateArgumentsKey, "Generate unique key of argument.")
+    .def("clear_compile_arguments_resource", &GraphExecutorPy::ClearCompileArgumentsResource,
+         "Clear resource when phase cached.");
 
   (void)m.def("reset_op_id", &mindspore::pipeline::ResetOpId, "Reset Operator Id");
   (void)m.def("reset_op_id_with_offset", &mindspore::pipeline::ResetOpIdWithOffset, "Reset Operator Id With Offset");

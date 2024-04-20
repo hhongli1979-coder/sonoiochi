@@ -44,6 +44,11 @@
 
 namespace mindspore {
 namespace parse {
+static std::unordered_map<std::string, std::string> param_obj_ids;  // param_name : obj_id
+void CleanParameterNameCache() {
+  MS_LOG(DEBUG) << "Clean parameter name cache.";
+  param_obj_ids.clear();
+}
 namespace {
 std::string ReplaceSpecialChar(const std::string &str) {
   std::ostringstream oss;
@@ -240,15 +245,31 @@ AnfNodePtr ConvertObjectToNode(const AnfNodePtr &origin_node, const py::object &
                                bool is_element_obj) {
   // When the cell is set recomputed, it should not use old scope from cache.
   MS_EXCEPTION_IF_NULL(origin_node);
+  auto origin_cnode = dyn_cast<CNode>(origin_node);
+  MS_EXCEPTION_IF_NULL(origin_cnode);
+  bool is_resolve = IsPrimitiveCNode(origin_node, prim::kPrimResolve);
   auto scope = origin_node->scope();
   bool has_recompute_scope =
     (scope != nullptr && scope->name().compare(0, strlen(kAttrRecompute), kAttrRecompute) == 0);
   ValuePtr convert_result = nullptr;
-  bool converted =
-    ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
-  if (!converted) {
-    MS_LOG(ERROR) << "Convert data failed";
-    return nullptr;
+  constexpr auto resolve_with_args_inputs_size = 4;
+  if (is_resolve && origin_cnode->size() == resolve_with_args_inputs_size) {  // (resolve, namespace, symbol, arguments)
+    constexpr auto args_input_pos = 3;
+    auto args_node = origin_cnode->input(args_input_pos);
+    auto args_value = GetValueNode<ValueTuplePtr>(args_node);
+    MS_EXCEPTION_IF_NULL(args_value);
+    parse::DataConverter data_converter(args_value->value(), python_adapter::UseSignatureInResolve());
+    convert_result = data_converter.ConvertData(obj);
+    if (convert_result == nullptr) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Convert error with Python object: " << std::string(py::str(obj));
+    }
+  } else {  // (resolve/getattr, namespace, symbol, optional[getattr])
+    bool converted =
+      ConvertData(obj, &convert_result, python_adapter::UseSignatureInResolve(), nullptr, has_recompute_scope);
+    if (!converted) {
+      MS_LOG(ERROR) << "Convert data failed";
+      return nullptr;
+    }
   }
 
   // If obj is an element, do not convert InterpretedObj.
@@ -348,6 +369,12 @@ AnfNodePtr ResolveObjectAndAddToManager(const FuncGraphManagerPtr &manager, cons
   }
   if (IsValueNode<FuncGraph>(resolved_node)) {
     auto new_fg = GetValueNode<FuncGraphPtr>(resolved_node);
+    auto fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(fg);
+    // If it's the sub func graph resolved in a reserved func graph.
+    if (fg->reserved()) {
+      new_fg->set_reserved(true);
+    }
     manager->AddFuncGraph(new_fg);
   }
 
@@ -367,41 +394,31 @@ bool IsParameterObject(const py::object &obj) {
   return py::hasattr(obj, "__parameter__") && py::isinstance<tensor::MetaTensor>(obj);
 }
 
-std::pair<bool, bool> ContainsParameter(const py::object &obj) {
-  // The output is {has_parameter, all_parameter_sequence}.
-  if (IsParameterObject(obj)) {
-    return {true, false};
-  }
-  if (py::hasattr(obj, "__parameter_tuple__")) {
-    return {true, true};
+bool ContainsParameter(const py::object &obj) {
+  if (IsParameterObject(obj) || py::hasattr(obj, "__parameter_tuple__")) {
+    return true;
   }
   if ((py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj)) && py::len(obj) != 0) {
     // NamedTuple
     if (py::hasattr(obj, "_fields")) {
-      return {false, false};
+      return false;
     }
     auto tuple = obj.cast<py::tuple>();
-    bool has_parameter = false;
-    bool all_parameter_sequence = true;
     for (size_t i = 0; i < tuple.size(); ++i) {
-      if (!IsParameterObject(tuple[i])) {
-        all_parameter_sequence = false;
-      }
-      if (ContainsParameter(tuple[i]).first) {
-        has_parameter = true;
+      if (ContainsParameter(tuple[i])) {
+        return true;
       }
     }
-    return {has_parameter, all_parameter_sequence};
   } else if (py::isinstance<py::dict>(obj)) {
     auto dict = obj.cast<py::dict>();
     for (auto item : dict) {
       auto item_value = py::cast<py::object>(item.second);
-      if (ContainsParameter(item_value).first) {
-        return {true, false};
+      if (ContainsParameter(item_value)) {
+        return true;
       }
     }
   }
-  return {false, false};
+  return false;
 }
 }  // namespace
 
@@ -410,8 +427,7 @@ bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, A
   MS_EXCEPTION_IF_NULL(origin_node);
   auto func_graph = origin_node->func_graph();
   MS_EXCEPTION_IF_NULL(func_graph);
-  auto [contains_param, all_parameter_sequence] = ContainsParameter(obj);
-  if (!contains_param) {
+  if (!ContainsParameter(obj)) {
     auto output = ConvertObjectToNode(origin_node, obj, func_graph, is_element_obj);
     if (output == nullptr) {
       return false;
@@ -430,14 +446,13 @@ bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, A
     return true;
   }
   if (py::isinstance<py::tuple>(obj) || py::isinstance<py::list>(obj) || py::hasattr(obj, "__parameter_tuple__")) {
+    bool all_parameter_sequence = true;
     std::vector<AnfNodePtr> args;
-    if (py::isinstance<py::list>(obj) && !all_parameter_sequence) {
-      args.push_back(NewValueNode(prim::kPrimMakeList));
-    } else {
-      args.push_back(NewValueNode(prim::kPrimMakeTuple));
-    }
     auto tuple = obj.cast<py::tuple>();
     for (size_t i = 0; i < tuple.size(); ++i) {
+      if (!IsParameterObject(tuple[i])) {
+        all_parameter_sequence = false;
+      }
       AnfNodePtr out = nullptr;
       bool success = ResolveObjectToNode(origin_node, tuple[i], &out, true);
       if (!success) {
@@ -445,6 +460,13 @@ bool ResolveObjectToNode(const AnfNodePtr &origin_node, const py::object &obj, A
         return false;
       }
       args.push_back(out);
+    }
+    // Convert [param1, param2, ..., paramN] to tuple.
+    bool need_convert_to_tuple = !is_element_obj && all_parameter_sequence && py::isinstance<py::list>(obj);
+    if (py::isinstance<py::tuple>(obj) || py::hasattr(obj, "__parameter_tuple__") || need_convert_to_tuple) {
+      (void)args.insert(args.begin(), NewValueNode(prim::kPrimMakeTuple));
+    } else {
+      (void)args.insert(args.begin(), NewValueNode(prim::kPrimMakeList));
     }
     // The ParameterTuple/tuple/list will not be added in order list,
     // since we don't want to deal with its RefTensor elements during auto_monad procedure.
@@ -503,7 +525,9 @@ py::object GetSymbolObject(const NameSpacePtr &name_space, const SymbolPtr &symb
   if (node->func_graph() == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "Node " << node->DebugString() << " graph is nullptr.";
   }
-  if (name_space->module() == RESOLVE_NAMESPACE_NAME_CLASS_OBJECT) {
+  if (name_space->module() == RESOLVE_NAMESPACE_NAME_ENTRY) {
+    return name_space->module_obj();
+  } else if (name_space->module() == RESOLVE_NAMESPACE_NAME_CLASS_OBJECT) {
     MS_LOG(DEBUG) << "namespace: " << py::str(name_space->namespace_obj()) << ", symbol: " << symbol;
     return name_space->namespace_obj();
   }
@@ -535,6 +559,16 @@ AnfNodePtr ResolveSymbol(const FuncGraphManagerPtr &manager, const NameSpacePtr 
     nameptr->set_module_obj(name_space->module_obj());
   }
   fallback::SetPyObjectToNode(resolved_node, obj);
+  // Update top graph debug info with user top graph's
+  if (name_space->module() == RESOLVE_NAMESPACE_NAME_ENTRY && IsValueNode<FuncGraph>(resolved_node)) {
+    auto user_top_fg = GetValueNode<FuncGraphPtr>(resolved_node);
+    MS_EXCEPTION_IF_NULL(user_top_fg);
+    auto top_fg = node->func_graph();
+    MS_EXCEPTION_IF_NULL(top_fg);
+    top_fg->set_debug_info(user_top_fg->debug_info());
+    MS_LOG(DEBUG) << "Update top graph's debug info with user's top graph. top_fg: " << top_fg->ToString()
+                  << ", user_top_fg: " << user_top_fg->ToString();
+  }
   return resolved_node;
 }
 
@@ -565,6 +599,20 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
   MS_EXCEPTION_IF_NULL(attr);
   MS_EXCEPTION_IF_NULL(manager);
   MS_LOG(DEBUG) << "obj: " << py::str(obj) << ", attr: " << attr->ToString();
+  if (IsValueNode<StringImm>(attr)) {
+    const auto &attr_name = GetValue<std::string>(GetValueNode(attr));
+    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
+    bool is_property =
+      (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, obj, attr_name)).cast<bool>();
+    if (is_property) {
+      auto get_attr_cnode = get_attr_node->cast<CNodePtr>();
+      AnfNodePtr node = get_attr_cnode->input(1);
+      auto cur_func = get_attr_node->func_graph();
+      auto call_func_node = parse::TransPropertyToFunc(cur_func, node, obj, attr_name);
+      MS_LOG(DEBUG) << "call_func_node:" << call_func_node->DebugString();
+      return call_func_node;
+    }
+  }
   TraceGuard trace_guard(std::make_shared<TraceResolve>(get_attr_node->debug_info()));
   if (!data_converter::IsCellInstance(obj)) {
     AnfNodePtr resolved_node = ResolveObjectAndAddToManager(manager, obj, resolve_node);
@@ -575,18 +623,6 @@ AnfNodePtr ResolveCellWithAttr(const FuncGraphManagerPtr &manager, const py::obj
     res_node->set_debug_info(get_attr_node->debug_info());
     cur_func->ReplaceInOrder(get_attr_node, res_node);
     return res_node;
-  }
-
-  if (IsValueNode<StringImm>(attr)) {
-    const auto &attr_name = GetValue<std::string>(GetValueNode(attr));
-    py::module mod = python_adapter::GetPyModule(parse::PYTHON_MOD_PARSE_MODULE);
-    bool is_property =
-      (python_adapter::CallPyModFn(mod, parse::PYTHON_PARSE_CHECK_ATTR_IS_PROPERTY, obj, attr_name)).cast<bool>();
-    MS_LOG(DEBUG) << "is_property: " << is_property;
-    if (is_property) {
-      MS_LOG(INFO) << "The property decorator is not supported in graph mode.\n"
-                      "You can remove the property decorator and call the function as a method.\n";
-    }
   }
 
   constexpr auto tensors_queue_attr = "__is_tensors_queue__";
@@ -865,7 +901,6 @@ AnfNodePtr ResolveParameterObj(const FuncGraphPtr &func_graph, const py::object 
     MS_LOG(EXCEPTION) << "Parameter object should have name attribute";
   }
   auto obj_id = GetPyObjId(obj);
-  static std::unordered_map<std::string, std::string> param_obj_ids;  // param_name : obj_id
   auto param_name = py::cast<std::string>(name_attr);
   auto top_func_graph = Parser::GetTopFuncGraph();
   // If the parameter node has been created , return it.

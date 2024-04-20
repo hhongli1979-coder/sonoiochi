@@ -24,12 +24,16 @@ void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<
   MS_EXCEPTION_IF_NULL(input_data);
   MS_EXCEPTION_IF_NULL(input_data->data_);
   // The unused data may be invalid ptr.
-  if (!input_data->data_->IsPtrValid() && !TEST_FLAG(input_data->data_->flag(), device::kDeviceAddressFlagNotUsed)) {
-    MS_LOG(EXCEPTION) << "The input_data does not have a valid ptr of actor:" << GetAID().Name()
-                      << " with index:" << input_data->index_ << ", flag:" << input_data->data_->flag()
-                      << " device address:" << input_data->data_ << " ref count:" << input_data->data_->ref_count()
-                      << " dynamic ref count:" << input_data->data_->dynamic_ref_count()
-                      << " origin ref count:" << input_data->data_->original_ref_count();
+  if (!ActorDispatcher::enable_async_launch_kernel() && !input_data->data_->IsPtrValid() &&
+      !TEST_FLAG(input_data->data_->flag(), device::kDeviceAddressFlagNotUsed)) {
+    std::string error_info = "The input_data does not have a valid ptr of actor:" + GetAID().Name() +
+                             " with index:" + std::to_string(input_data->index_) +
+                             ", flag:" + std::to_string(input_data->data_->flag()) +
+                             " device address:" + std::to_string((int64_t)(input_data->data_)) +
+                             " ref count:" + std::to_string(input_data->data_->ref_count()) +
+                             " dynamic ref count:" + std::to_string(input_data->data_->dynamic_ref_count()) +
+                             " origin ref count:" + std::to_string(input_data->data_->original_ref_count());
+    SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), error_info);
   }
   auto &sequential_num = context->sequential_num_;
   (void)input_op_datas_[sequential_num].emplace_back(input_data);
@@ -42,7 +46,8 @@ void AbstractActor::RunOpData(OpData<DeviceTensor> *const input_data, OpContext<
                 << ", origin ref count:" << input_data->data_->original_ref_count()
                 << ", current ref count:" << input_data->data_->ref_count()
                 << ", dynamic ref count:" << input_data->data_->dynamic_ref_count()
-                << ", flag:" << input_data->data_->flag() << " user data:" << input_data->data_->user_data();
+                << ", flag:" << input_data->data_->flag() << " user data:" << input_data->data_->user_data()
+                << " from memory pool:" << input_data->data_->from_mem_pool();
 
   if (is_run) {
     Run(context);
@@ -286,7 +291,7 @@ bool AbstractActor::IsOutputAddressPersisted(const DeviceTensor *output_device_t
   // Ref node need check the origin node.
   const auto &graph = AnfAlgo::FetchKernelGraph(output_node.first.get());
   if ((graph != nullptr) && graph->IsInRefOutputMap(output_node)) {
-    const auto &origin_node = graph->GetRefCorrespondOutput(output_node).first;
+    const auto &origin_node = graph->GetRefNodeRecursive(output_node).first;
     MS_EXCEPTION_IF_NULL(origin_node);
     if (origin_node->isa<ValueNode>() || origin_node->isa<Parameter>()) {
       return true;

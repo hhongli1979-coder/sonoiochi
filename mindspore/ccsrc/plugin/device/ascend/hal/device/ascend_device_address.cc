@@ -19,8 +19,7 @@
 #include <unordered_map>
 #include <utility>
 #include <set>
-#include "graph/def_types.h"
-#include "runtime/mem.h"
+#include "graph/types.h"
 #include "pybind_api/gil_scoped_long_running.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "runtime/device/memory_manager.h"
@@ -38,6 +37,8 @@
 #ifdef ENABLE_DEBUGGER
 #include "debug/tensor_load.h"
 #endif
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace py = pybind11;
 namespace mindspore {
@@ -94,7 +95,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithCopySrc(void *dst, const voi
     ConvertSameType(buffer.get(), src, size, type_id());
   }
 
-  const auto stream = AscendStreamMng::GetInstance().GetStream(0);
+  const auto stream = AscendStreamMng::GetInstance().GetStream(this->stream_id());
   auto ret = runtime_instance->MemcpyAsync(dst, buffer.get(), size, static_cast<int32_t>(kind), stream);
   if (!ret) {
     MS_LOG(EXCEPTION) << "MemcpyAsync failed!";
@@ -106,7 +107,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithCopySrc(void *dst, const voi
   };
   auto device_context = GetDeviceContext();
   MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, 0);
+  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }
@@ -120,14 +121,14 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceForTensorFromNumpy(void *dst, co
 
   runtime_instance->SetContextForce();
   // Memcpy needs to be synchronized firstm, if tensor data is from numpy.
-  const auto stream = AscendStreamMng::GetInstance().GetStream(0);
+  const auto stream = AscendStreamMng::GetInstance().GetStream(this->stream_id());
   // cppcheck-suppress unreadVariable
   auto lock = device::KernelRuntime::LockRuntime(stream);
   if (!AscendStreamMng::GetInstance().SyncStream(stream)) {
     MS_EXCEPTION(DeviceProcessError) << "Sync stream error!";
   }
 
-  auto ret_rt_memcpy = aclrtMemcpy(dst, size, src, size, kind);
+  auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
   MS_LOG(DEBUG) << "tensor is_from_numpy, sync it first";
   if (ret_rt_memcpy != ACL_ERROR_NONE) {
     MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
@@ -141,7 +142,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
   MS_EXCEPTION_IF_NULL(runtime_instance);
 
   MS_LOG(DEBUG) << "Begin, size:" << size;
-  const auto stream = AscendStreamMng::GetInstance().GetStream(0);
+  const auto stream = AscendStreamMng::GetInstance().GetStream(this->stream_id());
   auto ret = runtime_instance->MemcpyAsync(dst, src, size, static_cast<int32_t>(kind), stream);
   if (!ret) {
     MS_LOG(EXCEPTION) << "MemcpyAsync failed!";
@@ -152,7 +153,7 @@ void AscendDeviceAddress::SyncHostMemoryToDeviceWithTensorData(void *dst, const 
   };
   auto device_context = GetDeviceContext();
   MS_EXCEPTION_IF_NULL(device_context);
-  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, 0);
+  auto callback_ret = device_context->GetKernelExecutor(false)->LaunchCallback(callback_func, this->stream_id());
   if (!callback_ret) {
     MS_LOG(EXCEPTION) << "LaunchCallback failed";
   }
@@ -183,9 +184,11 @@ void AscendDeviceAddress::SyncMemory(void *dst, const void *src, uint64_t size, 
     if (!ret) {
       MS_LOG(EXCEPTION) << "Sync stream error!";
     }
-    auto ret_rt_memcpy = aclrtMemcpy(dst, size, src, size, kind);
-    if (ret_rt_memcpy != ACL_ERROR_NONE) {
-      MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+    if (!common::IsNeedProfileMemory()) {
+      auto ret_rt_memcpy = CALL_ASCEND_API(aclrtMemcpy, dst, size, src, size, kind);
+      if (ret_rt_memcpy != ACL_ERROR_NONE) {
+        MS_EXCEPTION(DeviceProcessError) << "aclrtMemcpy failed";
+      }
     }
   } else {
     if (tensor_data == nullptr) {
@@ -360,7 +363,7 @@ void AscendDeviceAddress::DeviceToDevice(void *dst, void *src, size_t size, size
   const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_EXCEPTION_IF_NULL(stream);
   BindDevice();
-  auto ret = aclrtMemcpyAsync(dst, size, src, size, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
+  auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, dst, size, src, size, ACL_MEMCPY_DEVICE_TO_DEVICE, stream);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Call aclrtMemcpyAsync device to device failed, the error num[" << ret << "].";
   }
@@ -467,15 +470,12 @@ ShapeVector AscendDeviceAddress::GetDeviceShape(ShapeVector *host_shape) const {
 std::shared_ptr<LaunchTransData> AscendDeviceAddress::CreateLaunchTransData(const ShapeVector &host_shape,
                                                                             const std::string &ori_format,
                                                                             const std::string &dst_format) const {
-  auto runtime_instance = device::KernelRuntimeManager::Instance().GetCurrentKernelRuntime();
-  MS_EXCEPTION_IF_NULL(runtime_instance);
-  auto stream = runtime_instance->compute_stream();
   int64_t groups = 1;
   if (format() == kOpFormat_FRAC_Z) {
     groups = GetGroupsWithCache();
   }
-  auto launch_trans_data =
-    std::make_shared<LaunchTransData>(stream, type_id(), GetSize(), ori_format, dst_format, host_shape, groups);
+  auto launch_trans_data = std::make_shared<LaunchTransData>(this->stream_id(), type_id(), GetSize(), ori_format,
+                                                             dst_format, host_shape, groups);
   MS_EXCEPTION_IF_NULL(launch_trans_data);
   return launch_trans_data;
 }
@@ -779,7 +779,7 @@ bool AscendDeviceAddress::AsyncHostToDevice(const ShapeVector & /* shape */, siz
   }
   MS_ERROR_IF_NULL(stream);
 
-  auto ret = aclrtMemcpyAsync(GetDevicePtr(), size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+  auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, GetDevicePtr(), size, host_ptr, size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync host to device failed, the error num[" << ret << "]";
     return false;
@@ -798,7 +798,19 @@ bool AscendDeviceAddress::AsyncDeviceToHost(const ShapeVector & /* shape */, siz
   MS_ERROR_IF_NULL(GetDevicePtr());
   const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_ERROR_IF_NULL(stream);
-  auto ret = aclrtMemcpyAsync(host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";
+    return false;
+  }
+  return true;
+}
+
+// Asynchronously copy device memory to host side.
+bool AscendDeviceAddress::AsyncDeviceToHost(void *host_ptr, size_t size, void *stream) const {
+  MS_ERROR_IF_NULL(host_ptr);
+  MS_ERROR_IF_NULL(stream);
+  auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, size, GetDevicePtr(), size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";
     return false;
@@ -893,18 +905,25 @@ void AscendDeviceAddress::CopyDeviceToHost(void *dst, uint64_t size) const {
 void AscendDeviceAddress::CopyHostToDevice(const void *src, uint64_t size,
                                            const tensor::TensorDataPtr &tensor_data) const {
   MS_EXCEPTION_IF_NULL(src);
+
   if (mem_offloaded()) {
     MS_EXCEPTION_IF_NULL(offload_ptr_);
     SyncMemory(offload_ptr_, src, size, ACL_MEMCPY_HOST_TO_HOST, tensor_data);
   } else {
     MS_EXCEPTION_IF_NULL(GetDevicePtr());
     if (type_id() == kObjectTypeString) {
-      ge::StringHead head{.addr = sizeof(ge::StringHead), static_cast<int64_t>(size)};
+      // NOTE: For string type, ge::StringHead.len does not include '\0', since kernel_tensor allocated size including
+      // '\0', see method `CreateDeviceAddressForScalarAndString` defined in `device_address_utils.cc`, and method
+      // `PrepareDataForStringValue` defined in `device_address_utils.cc`, so here pass `size - 1` to `head.len`.
+      ge::StringHead head{.addr = sizeof(ge::StringHead), .len = static_cast<int64_t>(size) - 1};
       // sync string head info from device to host
       SyncMemory(GetDevicePtr(), &head, sizeof(ge::StringHead), ACL_MEMCPY_HOST_TO_DEVICE, nullptr);
       // sync string body (real contents) from device to host
       SyncMemory(static_cast<void *>(static_cast<char *>(GetDevicePtr()) + sizeof(ge::StringHead)), src, size,
                  ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
+      MS_LOG(DEBUG) << "Copy string info to device, ge::StringHead.len=" << head.len
+                    << ", text=" << std::string(static_cast<const char *>(src), head.len)
+                    << ", device_addr=" << GetDevicePtr();
     } else {
       SyncMemory(GetDevicePtr(), src, size, ACL_MEMCPY_HOST_TO_DEVICE, tensor_data);
     }
@@ -919,7 +938,7 @@ bool AscendDeviceAddress::CopyBetweenHostDevice(void *dst, const void *src, size
   const auto stream = AscendStreamMng::GetInstance().GetStream(stream_id);
   MS_EXCEPTION_IF_NULL(stream);
   BindDevice();
-  auto ret = aclrtMemcpyAsync(dst, size, src, size, copy_kind, stream);
+  auto ret = CALL_ASCEND_API(aclrtMemcpyAsync, dst, size, src, size, copy_kind, stream);
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Call aclrtMemcpyAsync device to host failed, the error num[" << ret << "]";
     return false;
@@ -997,7 +1016,8 @@ bool AscendDeviceAddress::DumpMemToFile(const std::string &filepath, const std::
     auto host_tmp = std::vector<uint8_t>(GetSize());
     BindDevice();
     SyncStream();
-    auto ret_rt_memcpy = aclrtMemcpy(host_tmp.data(), GetSize(), GetDevicePtr(), GetSize(), ACL_MEMCPY_DEVICE_TO_HOST);
+    auto ret_rt_memcpy =
+      CALL_ASCEND_API(aclrtMemcpy, host_tmp.data(), GetSize(), GetDevicePtr(), GetSize(), ACL_MEMCPY_DEVICE_TO_HOST);
     if (ret_rt_memcpy != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "SyncDeviceToHost: aclrtMemcpy mem size[" << GetSize() << "] fail, ret[" << ret_rt_memcpy << "]";
       return false;

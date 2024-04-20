@@ -287,7 +287,6 @@ bool InferBroadcastshapeForStatic(const Shape &shape_x, const Shape &shape_y, Sh
     // when inputx len >= inputy len
     // input_x = [128, 128, 128] Vs input_y = [128]
     auto len_sub = shape_x_len - shape_y_len;
-    //    shape_output.SetDimNum(shape_x_len);
     for (size_t i = 0; i < len_sub; i++) {
       (void)output_shape.emplace_back(shape_x.GetDim(i));
     }
@@ -849,8 +848,7 @@ static std::map<ge::Format, std::string> kFormatToStringMap = {
   {ge::Format::FORMAT_FRACTAL_ZN_RNN, "FRACTAL_ZN_RNN"},
   {ge::Format::FORMAT_NYUV, "NYUV"},
   {ge::Format::FORMAT_NYUV_A, "NYUV_A"},
-  {ge::Format::FORMAT_NCL, "NCL"},
-  {ge::Format::FORMAT_FRACTAL_Z_WINO, "FRACTAL_Z_WINO"}};
+  {ge::Format::FORMAT_NCL, "NCL"}};
 
 std::string GeDataTypeToString(const ge::DataType datatype) {
   auto iter = kDataTypeToStringMap.find(datatype);

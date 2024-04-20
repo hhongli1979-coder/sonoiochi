@@ -36,7 +36,9 @@ mindspore::HashMap<std::string, std::string> IOFormatMap::io_format_map_ = {{"BN
                                                                             {"PReLU", "NCHW"},
                                                                             {"Scale", "NCHW"},
                                                                             {"GridSampler2D", "NCHW"},
+                                                                            {"GridSampler3D", "NCDHW"},
                                                                             {"ResizeBilinearV2", "NCHW"},
+                                                                            {"ResizeNearestNeighborV2", "NCHW"},
                                                                             {"Conv3D", "format"},
                                                                             {"MaxPool3D", "NCDHW"},
                                                                             {"MaxPool3DGrad", "NCDHW"},
@@ -45,7 +47,9 @@ mindspore::HashMap<std::string, std::string> IOFormatMap::io_format_map_ = {{"BN
                                                                             {"Conv3DBackpropFilter", "format"},
                                                                             {"Conv3DBackpropInput", "format"},
                                                                             {"Conv3DTranspose", "format"},
-                                                                            {"DepthToSpace", "format"}};
+                                                                            {"DepthToSpace", "format"},
+                                                                            {"DeformableOffsetsGrad", "format"},
+                                                                            {"ExtractVolumePatches", "format"}};
 mindspore::HashMap<std::string, std::string> &IOFormatMap::get() { return io_format_map_; }
 }  // namespace transform
 }  // namespace mindspore

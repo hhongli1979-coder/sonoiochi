@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2022 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -22,11 +22,11 @@
 #include <vector>
 #include <string>
 #include <algorithm>
-#include "mindspore/core/ops/array_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 #include "include/common/utils/utils.h"
 #include "frontend/parallel/tensor_layout/construct_operator.h"
+#include "frontend/parallel/graph_util/graph_utils.h"
 #include "frontend/parallel/step_parallel.h"
 
 namespace mindspore {
@@ -175,9 +175,9 @@ void InsertSliceAllGatherNode(const std::vector<std::pair<std::shared_ptr<AnfNod
 
   std::vector<AnfNodePtr> depend_inputs{NewValueNode(prim::kPrimDepend), forward_node_user.first, slice_cnode};
   auto depend_node = node->func_graph()->NewCNode(depend_inputs);
+  MS_EXCEPTION_IF_NULL(depend_node);
   depend_node->set_abstract(forward_node_user.first->abstract()->Clone());
   depend_node->AddAttr("slice_forward_depend", MakeValue(true));
-  MS_EXCEPTION_IF_NULL(depend_node);
   (void)manager->Replace(forward_node_user.first, depend_node);
 }
 

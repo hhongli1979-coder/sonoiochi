@@ -30,6 +30,7 @@ from mindspore.nn.wrap.cell_wrapper import PipelineCell, MicroBatchInterleaved, 
 from mindspore import lazy_inline
 from mindspore import ParameterTuple
 
+
 class SimpleNet(nn.Cell):
     def __init__(self, matmul_weight):
         super().__init__()
@@ -45,7 +46,6 @@ class SimpleNet(nn.Cell):
 
 
 class StageSimpleNet(nn.Cell):
-    @lazy_inline
     def __init__(self, w_l, micro, stage_num=2):
         super().__init__()
         self.micro_size = micro
@@ -66,6 +66,39 @@ class StageSimpleNet(nn.Cell):
             self.relu_block.append(relu)
             self.block.append(cell)
             self.add_list.append(Parameter(Tensor(np.full((1, 16), 0.1, dtype=np.float32)), name=f"weight{i}"))
+        self.add_tuple = ParameterTuple(self.add_list)
+
+    def construct(self, x):
+        for i in range(self.micro_size):
+            x = self.block[i](x)
+            x = self.relu_block[i](x)
+            x = self.add(x, self.add_tuple[i])
+        return x
+
+
+class StageSimpleWithLazyInlineNet(nn.Cell):
+    @lazy_inline
+    def __init__(self, w_l, micro, stage_num=2):
+        super().__init__()
+        self.micro_size = micro
+        self.block = nn.CellList()
+        self.add = P.TensorAdd()
+        self.w_l = w_l
+        self.add_list = []
+        self.relu_block = nn.CellList()
+        for i in range(self.micro_size):
+            cell = SimpleNet(w_l[i])
+            relu = nn.ReLU()
+            if self.micro_size > stage_num:
+                cell.pipeline_stage = i // 2
+                relu.pipline_stage = i // 2
+            else:
+                cell.pipeline_stage = i
+                relu.pipline_stage = i
+            self.relu_block.append(relu)
+            self.block.append(cell)
+            self.add_list.append(
+                Parameter(Tensor(np.full((1, 16), 0.1, dtype=np.float32)), name=f"weight{i}"))
         self.add_tuple = ParameterTuple(self.add_list)
 
     def construct(self, x):
@@ -547,7 +580,7 @@ class TestPipelineSplitWithNoOptimizer:
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=2)
         self.cat_fp16_from_ir(pattern='Cast(',
-                              target_count=14)
+                              target_count=6)
 
     def test_pipeline_with_micro_batch_no_parallel_optimizer(self):
         """
@@ -566,7 +599,7 @@ class TestPipelineSplitWithNoOptimizer:
         self.cat_fp16_from_ir(pattern='grad_mirror_MirrorMicroStepOperator',
                               target_count=2)
         self.cat_fp16_from_ir(pattern='Cast(',
-                              target_count=42)
+                              target_count=26)
 
     def test_pipeline_parallel_optimizer_cast_opt_lazy_inline(self):
         """
@@ -669,6 +702,29 @@ def test_pipeline_split_stage1_lazy_inline():
     w4 = Tensor(0.1 * np.random.randn(16, 16).astype(np.float32))
     w_l = [[w1, w2], [w3, w4]]
     net = StageSimpleNet(w_l, 2)
+    pipeline_net = PipelineCell(net, 2)
+    data = Tensor(np.ones([16, 16]), dtype=ms.float32)
+    pipeline_net(data)
+
+
+def test_pipeline_split_stage1_lazy_inline_2():
+    """
+    Feature: test PipelineSplit with 8 devices in auto parallel with lazy inline.
+    Description: net with pipeline parallel in auto parallel mode using 8 devices, stage0 with lazy inline.
+    Expectation: success.
+    """
+    context.set_auto_parallel_context(
+        device_num=8, global_rank=4, pipeline_stages=2)
+    context.set_auto_parallel_context(
+        parallel_mode="auto_parallel", search_mode="recursive_programming")
+    context.set_context(device_target="Ascend")
+
+    w1 = Tensor(0.1 * np.random.randn(16, 16).astype(np.float32))
+    w2 = Tensor(0.1 * np.random.randn(16, 16).astype(np.float32))
+    w3 = Tensor(0.1 * np.random.randn(16, 16).astype(np.float32))
+    w4 = Tensor(0.1 * np.random.randn(16, 16).astype(np.float32))
+    w_l = [[w1, w2], [w3, w4]]
+    net = StageSimpleWithLazyInlineNet(w_l, 2)
     pipeline_net = PipelineCell(net, 2)
     data = Tensor(np.ones([16, 16]), dtype=ms.float32)
     pipeline_net(data)

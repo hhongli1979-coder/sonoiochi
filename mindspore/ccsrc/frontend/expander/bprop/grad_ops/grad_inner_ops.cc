@@ -23,7 +23,7 @@
 
 namespace mindspore::expander::bprop {
 
-NodePtr GetMatrixDiagPartAssit(BpropIRBuilder *ib, const ShapeVector &x_shape, TypePtr x_dtype) {
+NodePtr GetMatrixDiagPartAssit(BpropBuilder *ib, const ShapeVector &x_shape, const TypePtr &x_dtype) {
   auto base_eye = ib->Emit(
     "Eye", {ib->Value(x_shape[x_shape.size() - i2]), ib->Value(x_shape[x_shape.size() - 1]), ib->EmitValue(x_dtype)});
   base_eye = ib->Reshape(base_eye, {-1});
@@ -33,7 +33,7 @@ NodePtr GetMatrixDiagPartAssit(BpropIRBuilder *ib, const ShapeVector &x_shape, T
   return assist;
 }
 
-NodePtr GetMatrixDiagAssit(BpropIRBuilder *ib, const ShapeVector &x_shape, TypePtr x_dtype) {
+NodePtr GetMatrixDiagAssit(BpropBuilder *ib, const ShapeVector &x_shape, const TypePtr &x_dtype) {
   auto base_eye = ib->Emit(
     "Eye", {ib->Value(x_shape[x_shape.size() - 1]), ib->Value(x_shape[x_shape.size() - 1]), ib->EmitValue(x_dtype)});
   base_eye = ib->Reshape(base_eye, {-1});
@@ -113,24 +113,46 @@ REG_BPROP_BUILDER("FillV2").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(ib) {
   return {ib->OutZeros(shape), ib->Cast(dvalue, dout_typeptr)};
 });
 
+REG_BPROP_BUILDER("FillScalar").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+  auto size = ib->GetInput(kIndex0);
+  auto type = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dvalue = ib->ReduceSum(dout);
+  return {ib->OutZeros(size), dvalue, ib->OutZeros(type)};
+});
+
+REG_BPROP_BUILDER("FillTensor").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
+  auto size = ib->GetInput(kIndex0);
+  auto value = ib->GetInput(kIndex1);
+  auto type = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  auto dout_shape = dout->shape();
+  auto dvalue = ib->Emit("SumExt", {dout, ib->EmitValue(kNone), ib->Value(false), ib->EmitValue(kNone)});
+  if (IsDynamicRank(dout_shape)) {
+    auto value_shape = ib->Shape(value);
+    auto input_dtype = ib->GetDtype(value)->type_id();
+    auto value_dtype = ib->Value(static_cast<int64_t>(input_dtype));
+    auto dvalue_out = ib->Emit("FillTensor", {value_shape, dvalue, value_dtype});
+    return {ib->OutZeros(size), dvalue_out, ib->OutZeros(type)};
+  }
+  if (!value->shape().empty()) {
+    return {ib->OutZeros(size), ib->Reshape(dvalue, {1}), ib->OutZeros(type)};
+  }
+  return {ib->OutZeros(size), dvalue, ib->OutZeros(type)};
+});
+
 REG_BPROP_BUILDER("TensorCopySlices").SetUnusedInputs({i0, i5}).SetBody(BODYFUNC(ib) {
+  auto x = ib->GetInput(kIndex0);
   auto update = ib->GetInput(kIndex1);
   auto begin = ib->GetInput(kIndex2);
   auto end = ib->GetInput(kIndex3);
   auto stride = ib->GetInput(kIndex4);
   auto dout = ib->GetInput(kIndex6);
-  auto x_grad = ib->Emit(kTensorCopySlicesOpName, {dout, ib->ZerosLike(update), begin, end, stride});
-  constexpr int64_t begin_mask = 0;
-  constexpr int64_t end_mask = 0;
-  constexpr int64_t ellipsis_mask = 0;
-  constexpr int64_t new_axis_mask = 0;
-  constexpr int64_t shrink_axis_mask = 0;
-  auto update_grad = ib->Emit(kStridedSliceOpName, {dout, begin, end, stride},
-                              {{kAttrBeginMask, MakeValue(begin_mask)},
-                               {kAttrEndMask, MakeValue(end_mask)},
-                               {kAttrEllipsisMask, MakeValue(ellipsis_mask)},
-                               {kAttrNewAxisMask, MakeValue(new_axis_mask)},
-                               {kAttrShrinkAxisMask, MakeValue(shrink_axis_mask)}});
+  auto x_grad = x->need_compute_grad_out()
+                  ? ib->Emit(kTensorCopySlicesOpName, {dout, ib->ZerosLike(update), begin, end, stride})
+                  : ib->OutZeros(x);
+  auto update_grad =
+    update->need_compute_grad_out() ? ib->StridedSlice(dout, begin, end, stride) : ib->OutZeros(update);
   return {x_grad, update_grad, ib->OutZeros(begin), ib->OutZeros(end), ib->OutZeros(stride)};
 });
 
@@ -219,19 +241,30 @@ REG_BPROP_BUILDER("SiLUGrad").SetUnusedInputs({i2}).SetBody(BODYFUNC(ib) {
   auto sig = ib->Emit("Sigmoid", {y});
   auto mul0 = ib->Mul(grad, y);
   auto sig_grad1 = ib->Emit("SigmoidGrad", {sig, dout});
-  auto mul1 = ib->Mul(grad, sig_grad1);
-  auto mul2 = ib->Mul(mul0, dout);
-  auto mul3 = ib->Mul(ib->Tensor(2, ib->GetDtype(sig)), sig);
-  auto sub1 = ib->Sub(ib->Tensor(1, ib->GetDtype(mul3)), mul3);
-  auto mul4 = ib->Mul(mul2, sub1);
-  auto mul5 = ib->Mul(grad, dout);
-  auto add1 = ib->Add(mul4, mul5);
-  auto sig_grad2 = ib->Emit("SigmoidGrad", {sig, add1});
-  auto add2 = ib->Add(mul1, sig_grad2);
-  auto mul6 = ib->Mul(sig, dout);
-  auto mul7 = ib->Mul(y, sig_grad1);
-  auto add3 = ib->Add(mul6, mul7);
-  return {add3, add2};
+  NodePtr dy;
+  if (y->need_compute_grad_out()) {
+    auto mul1 = ib->Mul(grad, sig_grad1);
+    auto mul2 = ib->Mul(mul0, dout);
+    auto mul3 = ib->Mul(ib->Tensor(2, ib->GetDtype(sig)), sig);
+    auto sub1 = ib->Sub(ib->Tensor(1, ib->GetDtype(mul3)), mul3);
+    auto mul4 = ib->Mul(mul2, sub1);
+    auto mul5 = ib->Mul(grad, dout);
+    auto add1 = ib->Add(mul4, mul5);
+    auto sig_grad2 = ib->Emit("SigmoidGrad", {sig, add1});
+    dy = ib->Add(mul1, sig_grad2);
+  } else {
+    dy = ib->OutZeros(y);
+  }
+
+  NodePtr dgrad;
+  if (grad->need_compute_grad_out()) {
+    auto mul6 = ib->Mul(sig, dout);
+    auto mul7 = ib->Mul(y, sig_grad1);
+    dgrad = ib->Add(mul6, mul7);
+  } else {
+    dgrad = ib->OutZeros(grad);
+  }
+  return {dgrad, dy};
 });
 
 REG_BPROP_BUILDER("_VirtualPipelineEnd").SetUnusedInputs({i0, i1}).SetBody(BODYFUNC(ib) {
@@ -297,6 +330,7 @@ REG_BPROP_BUILDER("MatrixDiag").SetUnusedInputs({i0, i1, i2}).SetBody(BODYFUNC(i
 
 REG_BPROP_BUILDER("MatrixSetDiag").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BODYFUNC(ib) {
   auto x = ib->GetInput(kIndex0);
+  auto y = ib->GetInput(kIndex1);
   auto z = ib->GetInput(kIndex2);
   auto dout = ib->GetInput(kIndex4);
   auto input_shape = ib->GetShape(x);
@@ -312,8 +346,10 @@ REG_BPROP_BUILDER("MatrixSetDiag").SetUnusedInputs({i0, i1, i2, i3}).SetBody(BOD
   auto grad_dtype = ib->GetDtype(dout);
   auto assist = GetMatrixDiagPartAssit(ib, grad_shape, grad_dtype);
   auto dx =
-    ib->Emit("MatrixSetDiag", {dout, ib->Emit("Zeros", {ib->Value(diag_shape), ib->EmitValue(grad_dtype)}), assist});
-  auto dy = ib->Emit("MatrixDiagPart", {dout, assist});
+    x->need_compute_grad_out()
+      ? ib->Emit("MatrixSetDiag", {dout, ib->Emit("Zeros", {ib->Value(diag_shape), ib->EmitValue(grad_dtype)}), assist})
+      : ib->OutZeros(x);
+  auto dy = y->need_compute_grad_out() ? ib->Emit("MatrixDiagPart", {dout, assist}) : ib->OutZeros(y);
   auto dz = ib->OutZeros(z);
   return {dx, dy, dz};
 });

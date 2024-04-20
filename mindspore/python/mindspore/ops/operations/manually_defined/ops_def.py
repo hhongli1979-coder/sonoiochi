@@ -1,4 +1,4 @@
-# Copyright 2023 Huawei Technologies Co., Ltd
+# Copyright 2023-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -26,10 +26,8 @@ from mindspore.ops.auto_generate import gen_arg_handler as handler
 from mindspore.common import Tensor, CSRTensor, COOTensor
 from mindspore.common._stub_tensor import _convert_stub
 from mindspore._c_expression import typing
-from mindspore._c_expression import pyboost_cast
 from mindspore._c_expression import Tensor as Tensor_
-from mindspore._c_expression import pyboost_tile
-from mindspore.ops._tracefunc import PackFunc
+from mindspore._c_expression import pyboost_cast, pyboost_tile, pyboost_zeros, pyboost_ones
 from mindspore.common import dtype as mstype
 from mindspore.common._utils import is_shape_unknown
 from mindspore import _checkparam as validator
@@ -37,6 +35,10 @@ from mindspore.ops.operations.manually_defined._inner import ScalarCast
 from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum
 from mindspore.common.initializer import Zero
 from mindspore.common.parameter import Parameter
+from mindspore.ops.auto_generate.gen_ops_prim import FlashAttentionScore
+
+
+dtype_to_type_id = DtypeToEnum()
 
 
 class ScalarDiv(Primitive):
@@ -552,77 +554,82 @@ class BatchNorm(Primitive):
 
     .. math::
 
-       y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
+        y = \frac{x - mean}{\sqrt{variance + \epsilon}} * \gamma + \beta
 
     where :math:`\gamma` is scale, :math:`\beta` is bias, :math:`\epsilon` is epsilon,
     :math:`mean` is the mean of :math:`x`,
     :math:`variance` is the variance of :math:`x`.
 
     .. warning::
-       - If the operation is used for inference, and outputs "reserve_space_1" and "reserve_space_2" are available,
-         then "reserve_space_1" has the same value as "mean" and "reserve_space_2" has the same value as "variance".
-       - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
+        - If the operation is used for inference, and outputs "reserve_space_1" and "reserve_space_2" are available,
+          then "reserve_space_1" has the same value as "mean" and "reserve_space_2" has the same value as "variance".
+        - For Ascend 310, the result accuracy fails to reach 1‰ due to the square root instruction.
+        - In PyNative mode, the input type is float16, which may have accuracy issues, so float32 is recommended.
 
     Args:
-       is_training (bool): If `is_training` is ``True`` , `mean` and `variance` are computed during training.
-           If `is_training` is ``False`` , they're loaded from checkpoint during inference. Default: ``False`` .
-       epsilon (float): A small value added for numerical stability. Default: ``1e-5``, value must be (0, 1] .
-       momentum (float): The hyper parameter to compute moving average for running_mean and running_var
-           (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
-           Momentum value must be [0, 1]. Default: ``0.1`` .
-       data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``, and the ``'NHWC'`` format
-           is only supported in GPU target. Default: ``"NCHW"`` .
+        is_training (bool): If `is_training` is ``True`` , `mean` and `variance` are computed during training.
+            If `is_training` is ``False`` , they're loaded from checkpoint during inference. Default: ``False`` .
+        epsilon (float): A small value added for numerical stability. Default: ``1e-5``, value must be (0, 1] .
+        momentum (float): The hyper parameter to compute moving average for running_mean and running_var
+            (e.g. :math:`new\_running\_mean = (1 - momentum) * running\_mean + momentum * current\_mean`).
+            Momentum value must be [0, 1]. Default: ``0.1`` .
+        data_format (str): The optional value for data format, is ``'NHWC'`` or ``'NCHW'``, and the ``'NHWC'`` format
+            is only supported in GPU target. Default: ``"NCHW"`` .
 
     Inputs:
-       If `is_training` is ``False`` , inputs are Tensors.
+        If `is_training` is ``False`` , inputs are Tensors.
 
-       - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-       - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
-       - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-       - **mean** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
-       - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        - **scale** (Tensor) - Tensor of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
+        - **variance** (Tensor) - Tensor of shape :math:`(C,)`, has the same data type with `scale`.
 
-       If `is_training` is ``True`` , `scale`, `bias`, `mean` and `variance` are Parameters.
+        If `is_training` is ``True`` , `scale`, `bias`, `mean` and `variance` are Parameters.
 
-       - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
-       - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
-       - **bias** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-       - **mean** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
-       - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **input_x** (Tensor) - Tensor of shape :math:`(N, C)`, with float16 or float32 data type.
+        - **scale** (Parameter) - Parameter of shape :math:`(C,)`, with float16 or float32 data type.
+        - **bias** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **mean** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
+        - **variance** (Parameter) - Parameter of shape :math:`(C,)`, has the same data type with `scale`.
 
     Outputs:
-       Tuple of 5 Tensors, the normalized inputs and the updated parameters.
+        Tuple of 5 Tensors, the normalized inputs and the updated parameters.
 
-       - **output_x** (Tensor) - The same type and shape as the input_x. The shape is :math:`(N, C)`.
-       - **batch_mean** (Tensor) - Tensor of shape :math:`(C,)`.
-       - **batch_variance** (Tensor) - Tensor of shape :math:`(C,)`.
-       - **reserve_space_1** (Tensor) - Tensor of shape :math:`(C,)`.
-       - **reserve_space_2** (Tensor) - Tensor of shape :math:`(C,)`.
+        - **output_x** (Tensor) - The same type and shape as the input_x. The shape is :math:`(N, C)`.
+        - **batch_mean** (Tensor) - The mean calculated per-dimension over the mini-batches,
+          shape is :math:`(C,)`.
+        - **batch_variance** (Tensor) - The variance calculated per-dimension over the mini-batches,
+          shape is :math:`(C,)`.
+        - **reserve_space_1** (Tensor) - The mean that needs to be reused when calculating gradients,
+          one-dimensional Tensor. The shape is :math:`(C,)`.
+        - **reserve_space_2** (Tensor) - The variance that needs to be reused when calculating gradients,
+          one-dimensional Tensor. The shape is :math:`(C,)`.
 
     Raises:
-       TypeError: If `is_training` is not a bool.
-       TypeError: If dtype of `epsilon` or `momentum` is not float.
-       TypeError: If `data_format` is not a str.
-       TypeError: If `input_x`, `scale`, `bias`, `mean` or `variance` is not a Tensor.
-       TypeError: If dtype of `input_x`, `scale` is neither float16 nor float32.
+        TypeError: If `is_training` is not a bool.
+        TypeError: If dtype of `epsilon` or `momentum` is not float.
+        TypeError: If `data_format` is not a str.
+        TypeError: If `input_x`, `scale`, `bias`, `mean` or `variance` is not a Tensor.
+        TypeError: If dtype of `input_x`, `scale` is neither float16 nor float32.
 
     Supported Platforms:
-       ``Ascend`` ``GPU`` ``CPU``
+        ``Ascend`` ``GPU`` ``CPU``
 
     Examples:
-       >>> import mindspore
-       >>> import numpy as np
-       >>> from mindspore import Tensor, ops
-       >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
-       >>> scale = Tensor(np.ones([2]), mindspore.float32)
-       >>> bias = Tensor(np.ones([2]), mindspore.float32)
-       >>> mean = Tensor(np.ones([2]), mindspore.float32)
-       >>> variance = Tensor(np.ones([2]), mindspore.float32)
-       >>> batch_norm = ops.BatchNorm()
-       >>> output = batch_norm(input_x, scale, bias, mean, variance)
-       >>> print(output[0])
-       [[1. 1.]
-        [1. 1.]]
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import Tensor, ops
+        >>> input_x = Tensor(np.ones([2, 2]), mindspore.float32)
+        >>> scale = Tensor(np.ones([2]), mindspore.float32)
+        >>> bias = Tensor(np.ones([2]), mindspore.float32)
+        >>> mean = Tensor(np.ones([2]), mindspore.float32)
+        >>> variance = Tensor(np.ones([2]), mindspore.float32)
+        >>> batch_norm = ops.BatchNorm()
+        >>> output = batch_norm(input_x, scale, bias, mean, variance)
+        >>> print(output[0])
+        [[1. 1.]
+         [1. 1.]]
     """
     __mindspore_signature__ = (sig.make_sig('input_x', dtype=sig.sig_dtype.T1),
                                sig.make_sig('scale',
@@ -929,7 +936,7 @@ class Tile(Primitive):
     Refer to :func:`mindspore.ops.tile` for more details.
 
     Inputs:
-        - **input** (Tensor) - 1-D or higher dimensional Tensor. Set the shape of input tensor as
+        - **input** (Tensor) - The tensor whose elements need to be repeated. Set the shape of input tensor as
           :math:`(x_1, x_2, ..., x_S)` .
         - **dims** (tuple[int]) - The parameter that specifies the number of replications,
           the parameter type is tuple, and the data type is int, i.e., :math:`(y_1, y_2, ..., y_S)`.
@@ -993,13 +1000,12 @@ class Tile(Primitive):
     def __call__(self, input, dims):
         return _convert_stub(pyboost_tile(self, [input, dims]))
 
+    # pylint: disable=missing-docstring
     def check_elim(self, *args):
         base_tensor, dims = args
         if not isinstance(base_tensor, Tensor):
             raise TypeError(f"For '{self.name}', the type of 'input' must be Tensor, "
                             f"but got {type(base_tensor).__name__}.")
-        if PackFunc.is_tracing() and not PackFunc.current.is_pynative_mode:
-            return (False, None)
         if not isinstance(dims, tuple):
             raise TypeError(f"For '{self.name}', the type of 'dims' must be tuple, "
                             f"but got {type(dims).__name__}.")
@@ -1018,7 +1024,7 @@ def tile(input, dims):
     are replicated `dims[i]` times along the i'th dimension.
 
     Args:
-        input (Tensor): 1-D or higher dimensional Tensor. Set the shape of input tensor as
+        input (Tensor): The tensor whose elements need to be repeated. Set the shape of input tensor as
             :math:`(x_1, x_2, ..., x_S)` .
 
         dims (tuple[int]): The parameter that specifies the number of replications,
@@ -1159,7 +1165,7 @@ class Cast(Primitive):
                 data = x.data
                 if data.dtype == dtype:
                     return (True, x)
-            if isinstance(x, Tensor) and x.dtype == dtype and not PackFunc.is_tracing():
+            if isinstance(x, Tensor) and x.dtype == dtype:
                 x = Tensor(x)
                 x.set_cast_dtype()
                 return (True, x)
@@ -1171,7 +1177,7 @@ class Cast(Primitive):
         should_elim, output = self.check_elim(input_x, dtype)
         if should_elim:
             return output
-        return _convert_stub(pyboost_cast(self, [input_x, DtypeToEnum()('Cast', 'dtype', dtype)]))
+        return _convert_stub(pyboost_cast(self, [input_x, dtype_to_type_id('Cast', 'dtype', dtype)]))
 
 # Following is Python Infer Value.
 # A valid infer value function should be:
@@ -1190,9 +1196,11 @@ def infer_value_for_Tile(input, dims):
 
 def infer_value_for_Concat(tensors, axis):
     """Infer value for Concat op."""
-    if tensors is None or None in tensors or axis is None:
+    if not tensors or None in tensors or axis is None:
         return None
-    return Tensor(np.concatenate([x.asnumpy() for x in tensors], axis))
+
+    tensor_to_concat = [x.asnumpy() if x.dtype != mstype.bfloat16 else x.float().asnumpy() for x in tensors]
+    return Tensor(np.concatenate(tensor_to_concat, axis), dtype=tensors[0].dtype)
 
 
 def infer_value_for_ReduceSum(input_x, axis, keep_dims, skip_mode):
@@ -1242,6 +1250,54 @@ def _infer_value_for_Reduce(input_x, axis, keep_dims, prim_name):
     return value
 
 
+def _infer_value_for_ReduceExtand(input_x, axis, keep_dims, dtype, prim_name):
+    """Infer value for Common ReduceExtand op."""
+    value = None
+    if input_x is not None:
+        prim_map = {
+            'MeanExt': np.mean,
+            'SumExt': np.sum,
+            'ProdExt': np.prod,
+        }
+        np_reduce_extand_func = prim_map.get(prim_name, None)
+
+        if np_reduce_extand_func is not None:
+            value = input_x.asnumpy()
+            if isinstance(axis, int):
+                pass
+            elif axis:
+                axis = tuple(set(axis))
+            else:
+                axis = tuple(range(len(value.shape)))
+            if dtype is not None:
+                np_dtype = mstype.dtype_to_nptype(typing.type_id_to_type(dtype))
+                value = np_reduce_extand_func(value, axis, dtype=np_dtype, keepdims=keep_dims)
+            else:
+                value = np_reduce_extand_func(value, axis, keepdims=keep_dims)
+
+            value = np.array(value)
+            value = Tensor(value)
+    return value
+
+
+def _infer_value_for_MaxMin(input_x, prim_name):
+    """Infer value for Max/Min op."""
+    value = None
+    if input_x is not None:
+        prim_map = {
+            'Max': np.max,
+            'Min': np.min,
+        }
+        np_reduce_func = prim_map.get(prim_name, None)
+
+        if np_reduce_func is not None:
+            value = input_x.asnumpy()
+            value = np_reduce_func(value, None, keepdims=False)
+            value = np.array(value)
+            value = Tensor(value)
+    return value
+
+
 def infer_value_for_Cast(x, dst_type_enum):
     """Infer value for Cast op."""
     if x is None:
@@ -1260,9 +1316,10 @@ def infer_value_for_Cast(x, dst_type_enum):
     np_dst_type = mstype.dtype_to_nptype(dst_type)
     if isinstance(x, (int, float)):
         value = Tensor(np.array(x).astype(np_dst_type), dtype=dst_type)
-    elif x.dtype == mstype.bfloat16:
-        value = Tensor_(x.float().asnumpy().astype(np_dst_type), dtype=dst_type)
     else:
+        if x.dtype == mstype.bfloat16:
+            cpu_cast = Cast().set_device("CPU")
+            x = cpu_cast(x, mstype.float32)
         value = Tensor_(x.asnumpy().astype(np_dst_type), dtype=dst_type)
     return value
 
@@ -1271,10 +1328,19 @@ def infer_value_for_ReduceMax(input_x, axis, keep_dims):
     """Infer value for ReduceMax op."""
     return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMax')
 
+def infer_value_for_Max(input_x):
+    """Infer value for Max op."""
+    return _infer_value_for_MaxMin(input_x, 'Max')
+
 
 def infer_value_for_ReduceMin(input_x, axis, keep_dims):
     """Infer value for ReduceMin op."""
     return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceMin')
+
+
+def infer_value_for_Min(input_x):
+    """Infer value for Max op."""
+    return _infer_value_for_MaxMin(input_x, 'Min')
 
 
 def infer_value_for_ReduceProd(input_x, axis, keep_dims):
@@ -1297,6 +1363,21 @@ def infer_value_for_ReduceAny(input_x, axis, keep_dims):
     return _infer_value_for_Reduce(input_x, axis, keep_dims, 'ReduceAny')
 
 
+def infer_value_for_MeanExt(input_x, axis, keep_dims, dtype):
+    """Infer value for MeanExt op."""
+    return _infer_value_for_ReduceExtand(input_x, axis, keep_dims, dtype, 'MeanExt')
+
+
+def infer_value_for_SumExt(input_x, axis, keep_dims, dtype):
+    """Infer value for SumExt op."""
+    return _infer_value_for_ReduceExtand(input_x, axis, keep_dims, dtype, 'SumExt')
+
+
+def infer_value_for_ProdExt(input_x, axis, keep_dims, dtype):
+    """Infer value for ProdExt op."""
+    return _infer_value_for_ReduceExtand(input_x, axis, keep_dims, dtype, 'ProdExt')
+
+
 def infer_value_for_Diag(input_x):
     """Infer value for Diag op."""
     if input_x is None:
@@ -1314,6 +1395,15 @@ def infer_value_for_BroadcastTo(x, shape):
         return isinstance(x, (tuple, list)) and None in x
     if shape is None or none_in_tuple_or_list(shape) or x is None:
         return None
+
+    if isinstance(shape, (Tensor, Tensor_)):
+        validator.check_tensor_dtype_valid("shape", mstype.TensorType(shape.dtype),
+                                           [mstype.int32, mstype.int64], "BroadcastTo")
+        shape = shape.asnumpy().tolist()
+    else:
+        validator.check_value_type("shape", shape, [tuple], "BroadcastTo")
+        shape = list(shape)
+
     np_data = np.broadcast_to(x.asnumpy(), shape)
     if 0 in shape:
         init_func = Zero()
@@ -1372,3 +1462,210 @@ def infer_value_for_Reshape(x, shape):
         else:
             out = Tensor(x.asnumpy().reshape(shape))
     return out
+
+
+class Ones(Primitive):
+    r"""
+    Creates a tensor filled with value ones.
+
+    Refer to :func:`mindspore.ops.ones` for more details.
+
+    .. warning::
+        For argument `size`, Tensor type input will be deprecated in the future version.
+
+    Inputs:
+        - **shape** (Union[tuple[int], List[int], int, Tensor]) - The specified shape of output tensor.
+        - **type** (:class:`mindspore.dtype`) - The specified type of output tensor.
+
+    Outputs:
+        Tensor, whose dtype and size are defined by input.
+
+    Raises:
+        TypeError: If `shape` is neither an int nor an tuple/list/Tensor of int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> ones = ops.Ones()
+        >>> output = ones((2, 2), mindspore.float32)
+        >>> print(output)
+        [[1. 1.]
+         [1. 1.]]
+        >>> output = ones((3, 3), mindspore.float32)
+        >>> print(output)
+        [[1. 1. 1.]
+         [1. 1. 1.]
+         [1. 1. 1.]]
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('size'),
+        sig.make_sig('type', default=None),
+    )
+
+    @prim_arg_register
+    def __init__(self):
+        pass
+
+    def __call__(self, size, type=None):
+        return _convert_stub(pyboost_ones(self, [size, type if type is None \
+            else handler.dtype_to_type_id('Ones', 'type', type)]))
+
+
+class Zeros(Primitive):
+    r"""
+    Zeros will be deprecated in the future. Please use class `mindspore.ops.zeros` instead.
+
+    Creates a tensor filled with value zeros.
+
+    Creates a tensor with shape described by the first argument and
+    fills it with value zeros in type of the second argument.
+
+    .. warning::
+        For argument `size`, Tensor type input will be deprecated in the future version.
+
+    Inputs:
+        - **shape** (tuple[int], List[int], int, Tensor) - The specified shape of output tensor.
+        - **type** (mindspore.dtype) - The specified type of output tensor.
+
+    Outputs:
+        Tensor, whose dtype and size are defined by input.
+
+    Raises:
+        TypeError: If `shape` is neither an int nor an tuple/list/Tensor of int.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import ops
+        >>> zeros = ops.Zeros()
+        >>> output = zeros((2, 2), mindspore.float32)
+        >>> print(output)
+        [[0. 0.]
+         [0. 0.]]
+
+    """
+
+    __mindspore_signature__ = (
+        sig.make_sig('size'),
+        sig.make_sig('type', default=None),
+    )
+
+    @prim_arg_register
+    def __init__(self):
+        pass
+
+    def __call__(self, size, type=None):
+        return _convert_stub(pyboost_zeros(self, [size, type if type is None else \
+            handler.dtype_to_type_id('Zeros', 'type', type)]))
+
+
+def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mask=None, padding_mask=None,
+                          attn_mask=None, prefix=None, actual_seq_qlen=None, actual_seq_kvlen=None, keep_prob=1.0,
+                          scalar_value=1.0, pre_tokens=2147483647, next_tokens=2147483647, inner_precise=0,
+                          input_layout='BSH', sparse_mode=0):
+    r"""
+    The interface is not open to the public, just for internal use,
+
+    .. math::
+        \begin{array}{ll} \\
+            y = Dropout(Softmax(Mask(scale_value \mul (real_shift + query * key), attn_mask), -1), keep_prob) \\
+            \mul value \\
+        \end{array}
+
+    B -- Batch size
+    S1 -- Sequence length of query.
+    S2 -- Sequence length of key and value.
+    N1 -- Num heads of query. Max value 256.
+    N2 -- Num heads of key and value, and N2 must be a factor of N1.
+    D -- Head size. The value ranges is a multiple of 16, with the max value of 512.
+    H1 -- Hidden size of query, which equals to N1 * D.
+    H2 -- Hidden size of key and value, which equals to N2 * D.
+
+    .. warning::
+        This is an experimental API that is subject to change or deletion.
+
+    Args:
+        query (Tensor[float16, bfloat16]): The query tensor. Input tensor of shape :math:`(B, S1, H1)`,
+            `(B, N1, S1, D)`, `(S1, B, H1)`, `(B, S1, N1, D)` or `(T1, N1, D)`.
+        key (Tensor[float16, bfloat16]): The key tensor. Input tensor of shape :math:`(B, S2, H2)`,
+            `(B, N2, S2, D)`, `(S2, B, H2)`, `(B, S2, N2, D)` or `(T2, N2, D)`.
+        value (Tensor[float16, bfloat16]): The value tensor. Input tensor of shape :math:`(B, S2, H2)`,
+            `(B, N2, S2, D)`, `(S2, B, H2)`, `(B, S2, N2, D)` or `(T2, N2, D)`.
+        head_num (int): The head num of query.
+        real_shift (Union[Tensor[float16, bfloat16], None]): Also known as pse. The position embedding code. If S
+            is greater than 1024 and the mask of the lower triangle is used, enter only the inverse 1024 lines of
+            the lower triangle for memory optimization. Input tensor of shape :math: `(B, N1, S1, S2)`,
+            `(1, N1, S1, S2)`, `(B, N1, 1024, S2)`, `(1, N1, 1024, S2)`.
+            The shape of `real_shift` should be `(B, N1, 1024, S2)` and `(1, N1, 1024, S2)` when input_layout is
+            `TND`.
+        drop_mask (Union[Tensor[uint8], None]): The dropout mask tensor. Input tensor of shape :math:
+            `(B, N1, S1, S2 // 8) or None`.
+        padding_mask (None): Reserved parameter. Not implemented yet.
+        attn_mask (Union[Tensor[uint8], Tensor[bool], None]): The attention mask tensor. For each element, 0
+            indicates retention and 1 indicates discard. Input tensor of shape :math:`(B, N1, S1, S2)`,
+            `(B, 1, S1, S2)`, `(S1, S2)` or (2048, 2048).
+        prefix (Union[List[int64], Tuple[int64] None]): N value of each Batch in the prefix sparse calculation
+            scenario. Input tensor of shape :math:`(B,)`. Not none only when sparse_mode is 5.
+        actual_seq_qlen (Union[List[int64], Tuple[int64], None]): Size of query corresponding to each batch, array
+            with increasing values and the last value equal to T1.
+        actual_seq_kvlen (Union[List[int64], Tuple[int64], None]): Size of key and value corresponding to each batch,
+            array with increasing values and the last value equal to T2.
+        keep_prob (float): The keep probability of dropout. Default: 1.0.
+        scale_value (float): The scale factor of score. Default: 1.0.
+        pre_tokens (int): Parameter for sparse computation, represents how many tokens are counted forward.
+            When sparse_mode is set to 1, 2, 3, or 5, this parameter does not take effect. Default: 2147483647.
+        next_tokens (int): Parameter for sparse computation, represents how many tokens are counted backward.
+            When sparse_mode is set to 1, 2, 3, or 5, this parameter does not take effect. Default: 2147483647.
+        inner_precise (int): The parameter is reserved and not implemented yet. Default: 0.
+        input_layout (str): Specifies the layout of input `query`, key and value. The value can be "BSH", "BNSD",
+            "SBH", "BSND" or "TND". "TND" is an experimental format. Default: "BSH".
+        sparse_mode (int): Indicates sparse mode. Default 0.
+
+            - 0: Indicates the defaultMask mode. If attn_mask is not passed, the mask operation is not performed,
+              and preTokens and nextTokens(internally assigned as INT_MAX) are ignored. If passed in, the full
+              attn_mask matrix (S1 * S2) needs to be passed in, indicating that the part between preTokens and
+              nextTokens needs to be calculated.
+            - 1: Represents allMask, that is, passing in the complete attn_mask matrix.
+            - 2: Representing the leftUpCausal mode corresponds to the lower triangle scenario divided by the left
+              vertex, and the optimized attn_mask matrix (2048*2048) is required.
+            - 3: Representing the rightDownCausal model corresponds to the lower triangle scene divided by the lower
+              right vertex, and the optimized attn_mask matrix (2048*2048) is required.
+            - 4: Represents the band scenario, that is, the part between counting preTokens and nextTokens, and the
+              optimized attn_mask matrix (2048*2048) is required..
+            - 5: Represents the prefix scenario, that is, on the basis of rightDownCasual, a matrix with length S1 and
+              width N is added to the left side. The value of N is obtained by the new input prefix, and the N value
+              of each Batch axis is different.
+            - 6: Represents the global scenario, not implemented yet.
+            - 7: Represents the dilated scenario, not implemented yet.
+            - 8: Represents the block_local scenario, not implemented yet.
+
+    Returns:
+        attention_out (Tensor[float16, bfloat16]), The output of attention, its shape, and data type are the same
+        as the query.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import mindspore.common.dtype as mstype
+        >>> import numpy as np
+        >>> from mindspore import ops, Tensor
+        >>> query = Tensor(np.ones([2, 4, 64]), dtype=mstype.float16)
+        >>> key = Tensor(np.ones([2, 4, 64]), dtype=mstype.float16)
+        >>> value = Tensor(np.ones([2, 4, 64]), dtype=mstype.float16)
+        >>> head_num = 4
+        >>> output = ops.flash_attention_score(query, key, value, head_num)
+        >>> print(output.shape)
+        (2, 4, 64)
+    """
+    rank_op = _get_cache_prim(FlashAttentionScore)(head_num, keep_prob, scalar_value, pre_tokens, next_tokens,
+                                                   inner_precise, input_layout, sparse_mode)
+    return rank_op(query, key, value, real_shift, drop_mask, padding_mask, attn_mask, prefix, actual_seq_qlen,
+                   actual_seq_kvlen)[3]

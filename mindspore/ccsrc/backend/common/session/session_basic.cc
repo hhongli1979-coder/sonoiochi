@@ -206,12 +206,13 @@ bool NeedDiscardTensorProperties(const std::string &op_device_target,
   return true;
 }
 
-ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph, const tensor::TensorPtr &input_tensor,
-                                     const BackendOpRunInfoPtr &op_run_info, int64_t tensor_mask) {
+ParameterPtr ConstructRunOpParameter(const std::shared_ptr<KernelGraph> &graph,
+                                     const tensor::BaseTensorPtr &input_tensor, const BackendOpRunInfoPtr &op_run_info,
+                                     InputType input_type) {
   MS_EXCEPTION_IF_NULL(graph);
   auto param = graph->NewParameter();
   MS_EXCEPTION_IF_NULL(param);
-  if (tensor_mask == kParameterWeightTensorMask) {
+  if (input_type == InputType::kParameter) {
     param->set_default_param(input_tensor);
   }
 
@@ -338,7 +339,7 @@ BaseRef CreateNodeOutputPlaceholder(const AnfNodePtr &anf, const KernelGraphPtr 
   return CreateNodeOutputPlaceholder(item_with_index, graph, input_tensors, indexes, output_indexes);
 }
 
-void CheckInputTensorShape(const TensorPtr &tensor, const CNodePtr &kernel, size_t input_index) {
+void CheckInputTensorShape(const tensor::BaseTensorPtr &tensor, const CNodePtr &kernel, size_t input_index) {
   MS_EXCEPTION_IF_NULL(tensor);
   const auto &tensor_shape = tensor->shape();
   const auto input_shape = common::AnfAlgo::GetPrevNodeOutputInferShape(kernel, input_index);
@@ -354,41 +355,6 @@ void CheckInputTensorShape(const TensorPtr &tensor, const CNodePtr &kernel, size
                         << "] of kernel: " << common::AnfAlgo::GetCNodeName(kernel) << trace::DumpSourceLines(kernel);
     }
   }
-}
-
-void IterateFindTensor(std::vector<ValuePtr> *msTensors, const VectorRef &ref_list) {
-  MS_EXCEPTION_IF_NULL(msTensors);
-  for (size_t i = 0; i < ref_list.size(); ++i) {
-    if (utils::isa<tensor::TensorPtr>(ref_list[i])) {
-      auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(ref_list[i]);
-      MS_EXCEPTION_IF_NULL(tensor_ptr);
-      msTensors->emplace_back(tensor_ptr);
-    } else if (utils::isa<VectorRef>(ref_list[i])) {
-      auto ref_iter = utils::cast<VectorRef>(ref_list[i]);
-      IterateFindTensor(msTensors, ref_iter);
-    } else if (utils::isa<tensor::CSRTensorPtr>(ref_list[i])) {
-      auto csr_tensor = utils::cast<tensor::CSRTensorPtr>(ref_list[i]);
-      MS_EXCEPTION_IF_NULL(csr_tensor);
-      (void)msTensors->emplace_back(csr_tensor);
-    } else {
-      MS_LOG(EXCEPTION) << "The output is not a tensor/sparse tensor";
-    }
-  }
-}
-
-std::vector<ValuePtr> TransformVectorRefToMultiValue(const VectorRef &base_ref) {
-  std::vector<ValuePtr> msTensors;
-  if (utils::isa<VectorRef>(base_ref)) {
-    auto ref_list = utils::cast<VectorRef>(base_ref);
-    IterateFindTensor(&msTensors, ref_list);
-  } else if (utils::isa<tensor::Tensor>(base_ref)) {
-    auto tensor_ptr = utils::cast<std::shared_ptr<tensor::Tensor>>(base_ref);
-    MS_EXCEPTION_IF_NULL(tensor_ptr);
-    (void)msTensors.emplace_back(tensor_ptr);
-  } else {
-    MS_LOG(EXCEPTION) << "The output is not a base ref list or a tensor!";
-  }
-  return msTensors;
 }
 
 bool is_param_scalar(const size_t &param_shape_size, const size_t &input_shape_size) {
@@ -451,6 +417,7 @@ BackendOpRunInfoPtr SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, cons
                                                      const GraphOutputInfo *const graph_output_info) const {
   MS_EXCEPTION_IF_NULL(cnode);
   auto primitive = common::AnfAlgo::GetCNodePrimitive(cnode);
+  MS_EXCEPTION_IF_NULL(primitive);
   const auto &abstract = cnode->abstract();
   if (abstract == nullptr) {
     MS_LOG(EXCEPTION) << "Abstract is nullptr, node = " << cnode->DebugString();
@@ -480,7 +447,7 @@ BackendOpRunInfoPtr SessionBasic::GetSingleOpRunInfo(const CNodePtr &cnode, cons
   for (auto const &value : input_info.input_values) {
     base_op_run_info.expanded_input_values.emplace_back(value);
   }
-  base_op_run_info.input_masks = input_info.input_masks;
+  base_op_run_info.input_types = input_info.input_types;
   base_op_run_info.abstract = abstract;
   base_op_run_info.output_indexes = output_indexes;
   return std::make_shared<BackendOpRunInfo>(base_op_run_info, primitive, false, is_gradient_out);
@@ -627,7 +594,7 @@ void SessionBasic::ReleaseForwardOpOutput(const std::vector<ValuePtr> &input_val
                                           std::map<std::string, size_t> *forward_op_output_tensor_id) const {
   MS_EXCEPTION_IF_NULL(forward_op_output_tensor_id);
   for (const auto &value : input_values) {
-    auto tensor = value->cast<tensor::TensorPtr>();
+    auto tensor = value->cast<tensor::BaseTensorPtr>();
     if (tensor == nullptr) {
       continue;
     }
@@ -647,7 +614,7 @@ void SessionBasic::ReleaseForwardOpOutput(const std::vector<ValuePtr> &input_val
 
 void SessionBasic::HandleOpInputs(const std::set<KernelWithIndex> &input_kernel,
                                   std::map<KernelWithIndex, size_t> *ref_count,
-                                  std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map) const {
+                                  std::map<KernelWithIndex, tensor::BaseTensorPtr> *op_output_map) const {
   MS_EXCEPTION_IF_NULL(ref_count);
   MS_EXCEPTION_IF_NULL(op_output_map);
   for (const auto &kernel_with_index : input_kernel) {
@@ -678,20 +645,20 @@ void SessionBasic::HandleOpInputs(const std::set<KernelWithIndex> &input_kernel,
 
 void SessionBasic::HandleOpOutputs(const AnfNodePtr &kernel, const VectorRef &op_outputs,
                                    const std::map<KernelWithIndex, size_t> &ref_count,
-                                   std::map<KernelWithIndex, tensor::TensorPtr> *op_output_map,
+                                   std::map<KernelWithIndex, tensor::BaseTensorPtr> *op_output_map,
                                    GraphOutputInfo *const graph_output_info) const {
   MS_EXCEPTION_IF_NULL(kernel);
   MS_EXCEPTION_IF_NULL(op_output_map);
   MS_EXCEPTION_IF_NULL(graph_output_info);
   MS_EXCEPTION_IF_NULL(graph_output_info->graph_outputs);
-  auto output_values = TransformVectorRefToMultiValue(op_outputs);
+  auto output_values = common::AnfAlgo::TransformVectorRefToMultiValue(op_outputs);
   if (output_values.size() > op_outputs.size()) {
     MS_LOG(EXCEPTION) << "Op output contains tuple, node = " << kernel->DebugString();
   }
   size_t out_index = 0;
   for (const auto &output_value : output_values) {
     auto kernel_with_index = make_pair(kernel, out_index++);
-    auto output_tensor = output_value->cast<tensor::TensorPtr>();
+    auto output_tensor = output_value->cast<tensor::BaseTensorPtr>();
     bool value_is_tensor = (output_tensor != nullptr);
     if (ref_count.find(kernel_with_index) != ref_count.end() && value_is_tensor) {
       (*op_output_map)[kernel_with_index] = output_tensor;
@@ -790,8 +757,8 @@ TensorPtr SessionBasic::GetParameterOutputTensor(const AnfNodePtr &node,
   return graph_inputs[index];
 }
 
-TensorPtr SessionBasic::GetCNodeOutputTensor(const KernelWithIndex &kernel_with_index,
-                                             const std::map<KernelWithIndex, tensor::TensorPtr> &op_output) const {
+tensor::BaseTensorPtr SessionBasic::GetCNodeOutputTensor(
+  const KernelWithIndex &kernel_with_index, const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output) const {
   const auto &iter = op_output.find(kernel_with_index);
   if (iter == op_output.end()) {
     MS_LOG(EXCEPTION) << "Can not find output tensor of cnode, node = " << kernel_with_index.first->DebugString();
@@ -838,7 +805,7 @@ static inline BaseShapePtr GetShapeFromTuple(const abstract::AbstractTuplePtr &t
 }
 
 void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
-                                     const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
+                                     const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output,
                                      const std::map<AnfNodePtr, size_t> &parameter_index,
                                      const std::vector<tensor::TensorPtr> &graph_inputs, InputInfo *input_info) const {
   MS_EXCEPTION_IF_NULL(cnode);
@@ -873,17 +840,16 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
 
       if (common::AnfAlgo::HasNodeAttr(kAttrMutableKernel, cnode)) {
         auto is_tensor = input_value->isa<tensor::Tensor>();
-        (void)input_info->input_masks.emplace_back(
-          ((is_value_node && !is_forward_output) || !is_tensor) ? kValueNodeMask : kParameterDataTensorMask);
+        (void)input_info->input_types.emplace_back(
+          ((is_value_node && !is_forward_output) || !is_tensor) ? InputType::kConstant : InputType::kOpOutput);
       } else {
-        (void)input_info->input_masks.emplace_back((is_value_node || !is_forward_output) ? kValueNodeMask
-                                                                                         : kParameterDataTensorMask);
+        (void)input_info->input_types.emplace_back((is_value_node || !is_forward_output) ? InputType::kConstant
+                                                                                         : InputType::kOpOutput);
       }
     } else if (real_input->isa<Parameter>()) {
       auto tensor = GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
       input_value = tensor;
-      input_info->input_masks.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
-                                                                  : kParameterDataTensorMask);
+      input_info->input_types.emplace_back(tensor->is_parameter() ? InputType::kParameter : InputType::kInput);
     } else if (real_input->isa<CNode>()) {
       auto tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
       input_value = tensor;
@@ -891,8 +857,7 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
         CheckInputTensorShape(tensor, cnode, i - 1);
       }
       input_info->input_kernel.insert(kernel_with_index);
-      input_info->input_masks.emplace_back(tensor->is_parameter() ? kParameterWeightTensorMask
-                                                                  : kParameterDataTensorMask);
+      input_info->input_types.emplace_back(tensor->is_parameter() ? InputType::kParameter : InputType::kOpOutput);
     } else {
       MS_LOG(EXCEPTION) << "Invalid input node, node = " << real_input->DebugString();
     }
@@ -915,12 +880,13 @@ void SessionBasic::GetOpInputTensors(const CNodePtr &cnode,
       MS_EXCEPTION_IF_NULL(tensor);
       tensor->set_base_shape(base_shape);
     }
+    (void)input_info->input_abs.emplace_back(real_input->abstract());
     (void)input_info->input_values.emplace_back(input_value);
   }
 }
 
 void SessionBasic::GetOpInputTensorsFromCNode(const CNodePtr &cnode,
-                                              const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
+                                              const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output,
                                               const std::map<AnfNodePtr, size_t> &parameter_index,
                                               const std::vector<tensor::TensorPtr> &graph_inputs,
                                               InputInfo *input_info) const {
@@ -957,6 +923,7 @@ void SessionBasic::GetOpInputTensorsFromCNode(const CNodePtr &cnode,
 
   const auto input_num = common::AnfAlgo::GetInputTensorNum(cnode);
   input_info->input_values.resize(input_num);
+  input_info->input_abs.resize(input_num);
   for (size_t i = 1; i <= input_num; ++i) {
     const auto &input = cnode->input(i);
     KernelWithIndex kernel_with_index;
@@ -971,14 +938,14 @@ void SessionBasic::GetOpInputTensorsFromCNode(const CNodePtr &cnode,
     MS_LOG(DEBUG) << "Get" << i << "th input tensor of " << cnode->fullname_with_scope() << " from "
                   << kernel_with_index.first->fullname_with_scope() << "-" << kernel_with_index.second;
     input_info->input_values[i - 1] = input_value;
+    input_info->input_abs[i - 1] = kernel_with_index.first->abstract();
   }
 }
 
-tensor::TensorPtr SessionBasic::GetOpInputTensorByIndex(const CNodePtr &cnode,
-                                                        const std::map<KernelWithIndex, tensor::TensorPtr> &op_output,
-                                                        const std::map<AnfNodePtr, size_t> &parameter_index,
-                                                        const std::vector<tensor::TensorPtr> &graph_inputs,
-                                                        InputInfo *input_info, size_t input_index) const {
+tensor::BaseTensorPtr SessionBasic::GetOpInputTensorByIndex(
+  const CNodePtr &cnode, const std::map<KernelWithIndex, tensor::BaseTensorPtr> &op_output,
+  const std::map<AnfNodePtr, size_t> &parameter_index, const std::vector<tensor::TensorPtr> &graph_inputs,
+  InputInfo *input_info, size_t input_index) const {
   MS_EXCEPTION_IF_NULL(cnode);
   MS_EXCEPTION_IF_NULL(input_info);
   if (input_index >= cnode->size() - 1) {
@@ -993,7 +960,7 @@ tensor::TensorPtr SessionBasic::GetOpInputTensorByIndex(const CNodePtr &cnode,
   if (real_input->isa<Parameter>()) {
     return GetParameterOutputTensor(real_input, parameter_index, graph_inputs);
   } else if (real_input->isa<CNode>()) {
-    tensor::TensorPtr tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
+    tensor::BaseTensorPtr tensor = GetCNodeOutputTensor(kernel_with_index, op_output);
     if (common::AnfAlgo::IsBpropCutOpExecInBackend(real_input)) {
       CheckInputTensorShape(tensor, cnode, input_index);
     }
@@ -1034,7 +1001,6 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
     }
     MS_EXCEPTION_IF_NULL(tensor);
     tensor->set_device_address(address);
-    tensor->SetNeedWait(false);
     MS_LOG(DEBUG) << "Debug address: Output tensor obj " << tensor.get() << ", tensor id " << tensor->id()
                   << ", device address " << tensor->device_address().get();
     if (common::AnfAlgo::IsDynamicShape(node)) {
@@ -1046,32 +1012,6 @@ void SessionBasic::UpdateOutputs(const std::shared_ptr<KernelGraph> &kernel_grap
       tensor->set_sync_status(kNeedSyncHostToDevice);
     }
   }
-}
-
-std::vector<tensor::TensorPtr> SessionBasic::GetInputNeedLockTensors(
-  const GraphId &graph_id, const std::vector<tensor::TensorPtr> &inputs) const {
-  auto graph = GetGraph(graph_id);
-  MS_EXCEPTION_IF_NULL(graph);
-  if (!graph->has_optimizer()) {
-    return {};
-  }
-  auto input_nodes = graph->inputs();
-  bool check_monad = false;
-  if (input_nodes.size() == inputs.size()) {
-    check_monad = true;
-  }
-  std::vector<tensor::TensorPtr> result;
-  for (size_t i = 0; i < inputs.size(); ++i) {
-    if (check_monad && HasAbstractMonad(input_nodes[i])) {
-      continue;
-    }
-    auto &tensor = inputs[i];
-    MS_EXCEPTION_IF_NULL(tensor);
-    if (!tensor->IsGraphOutput()) {
-      result.emplace_back(tensor);
-    }
-  }
-  return result;
 }
 
 void SessionBasic::CreateOutputTensors(const GraphId &graph_id, const std::vector<tensor::TensorPtr> &input_tensors,
@@ -1241,10 +1181,8 @@ void SessionBasic::CreateOutputNode(const CNodePtr &cnode, const std::shared_ptr
 
 std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendOpRunInfoPtr &op_run_info,
                                                                   const std::vector<ValuePtr> &input_values,
-                                                                  const std::vector<int64_t> &tensors_mask) {
-  auto graph = std::make_shared<KernelGraph>();
-  graph->set_graph_id(graph_sum_);
-  graph_sum_++;
+                                                                  const std::vector<InputType> &input_type) {
+  auto graph = NewPynativeKernelGraph();
   std::vector<AnfNodePtr> inputs;
   // set input[0]
   auto op_prim = op_run_info->op_prim;
@@ -1256,18 +1194,18 @@ std::shared_ptr<KernelGraph> SessionBasic::ConstructSingleOpGraph(const BackendO
   }
   (void)inputs.emplace_back(std::make_shared<ValueNode>(new_prim));
   // set input parameter
-  if (input_values.size() != tensors_mask.size()) {
+  if (input_values.size() != input_type.size()) {
     MS_LOG(EXCEPTION) << "Input tensors size " << input_values.size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
+                      << input_type.size();
   }
   for (size_t i = 0; i < input_values.size(); ++i) {
-    if (tensors_mask[i] == kValueNodeMask) {
+    if (input_type[i] == InputType::kConstant) {
       auto value_node = graph->NewValueNode(input_values[i]);
       (void)inputs.emplace_back(value_node);
       continue;
     }
     auto parameter =
-      ConstructRunOpParameter(graph, input_values[i]->cast<tensor::TensorPtr>(), op_run_info, tensors_mask[i]);
+      ConstructRunOpParameter(graph, input_values[i]->cast<tensor::BaseTensorPtr>(), op_run_info, input_type[i]);
     (void)inputs.emplace_back(parameter);
     auto mutable_inputs = graph->MutableInputs();
     MS_EXCEPTION_IF_NULL(mutable_inputs);
@@ -1380,16 +1318,16 @@ void SessionBasic::ProcessInputTensorsForHeterogeneous(const std::string &cur_ta
   }
 }
 
-void SessionBasic::EraseValueNodeTensor(const std::vector<int64_t> &tensors_mask,
+void SessionBasic::EraseValueNodeTensor(const std::vector<InputType> &input_types,
                                         std::vector<tensor::TensorPtr> *input_tensors) const {
   MS_EXCEPTION_IF_NULL(input_tensors);
-  if (input_tensors->size() != tensors_mask.size()) {
-    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors->size() << " should be equal to tensors mask size "
-                      << tensors_mask.size();
+  if (input_tensors->size() != input_types.size()) {
+    MS_LOG(EXCEPTION) << "Input tensors size " << input_tensors->size()
+                      << " should be equal to tensors input type size " << input_types.size();
   }
   std::vector<tensor::TensorPtr> new_input_tensors;
-  for (size_t index = 0; index < tensors_mask.size(); ++index) {
-    if (tensors_mask[index] != kValueNodeMask) {
+  for (size_t index = 0; index < input_types.size(); ++index) {
+    if (input_types[index] != InputType::kConstant) {
       (void)new_input_tensors.emplace_back(input_tensors->at(index));
     }
   }

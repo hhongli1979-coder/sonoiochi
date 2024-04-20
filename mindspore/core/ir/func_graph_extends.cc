@@ -91,12 +91,13 @@ void FuncGraph::GenerateVarParams(const FuncGraphPtr &specialized_graph, int var
   }
 
   // If there is variable argument.
-  if (variable_args_count < 0) {
+  if (variable_args_count + GetDefaultValueCount() < 0) {
     MS_LOG(EXCEPTION) << "For function:" << this->ToString() << ", its argument size: " << pos_args_input_count
-                      << " is less or equal to parameter size: " << GetPositionalArgsCount();
+                      << " is less than parameter size: " << GetPositionalArgsCount();
   }
+  int count_num = variable_args_count < 0 ? pos_args_input_count : GetPositionalArgsCount();
   // Copy other parameters than vararg's firstly.
-  for (size_t i = 0; i < IntToSize(GetPositionalArgsCount()); ++i) {
+  for (size_t i = 0; i < IntToSize(count_num); ++i) {
     specialized_parameter_list->push_back(specialized_graph->parameters()[i]);
   }
   MS_EXCEPTION_IF_NULL(specialized_graph->GetVariableArgParameter());
@@ -142,7 +143,7 @@ void FuncGraph::GenerateKwParams(const FuncGraphPtr &specialized_graph,
     if (param_node == nullptr) {
       if (!has_kwarg()) {
         MS_LOG(DEBUG) << "Not found parameter by name '" << kw_param_name << "'";
-        if (pos_args_input_count + i < specialized_graph->parameters().size()) {
+        if (IntToSize(pos_args_input_count) + i < specialized_graph->parameters().size()) {
           auto kw_param = dyn_cast<Parameter>(specialized_graph->parameters()[IntToSize(pos_args_input_count) + i]);
           if (kw_param != nullptr && (specialized_graph->has_flag(FUNC_GRAPH_FLAG_ARGS_NO_EXPAND) ||
                                       kw_param->name() == "kwargs[" + kw_param_name + "]")) {
@@ -245,6 +246,34 @@ void FuncGraph::GenerateDefaultValue(const FuncGraphPtr &specialized_graph,
 }
 
 FuncGraphPtr FuncGraph::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  if (has_attr(FUNC_GRAPH_FLAG_PROXY_GRAPH)) {
+    auto original_params_size = parameters().size();
+    auto args_size = args_abs_list.size();
+    if (args_size == original_params_size) {
+      MS_LOG(DEBUG) << "proxy function graph: " << ToString();
+      return shared_from_base<FuncGraph>();
+    } else if (args_size < original_params_size) {
+      auto new_params = parameters();
+      new_params.resize(args_size);
+      auto call_node = output()->cast<CNodePtr>();
+      MS_EXCEPTION_IF_NULL(call_node);
+      auto new_inputs = call_node->inputs();
+      new_inputs.resize(new_inputs.size() + args_size - original_params_size);
+
+      set_parameters(new_params);
+      auto new_out = NewCNodeInOrder(new_inputs);
+      set_output(new_out);
+      MS_LOG(INFO) << "The proxy truncates the parameters to match the size. fg: " << ToString()
+                   << ", original args: " << original_params_size << ", call args: " << args_size
+                   << ", new args: " << parameters().size() << ", call inputs: " << new_out->inputs().size();
+      return shared_from_base<FuncGraph>();
+    }
+    MS_LOG(WARNING) << "The number of parameter is wrong. The number of the construct function's parameter is "
+                    << original_params_size << ", but the number of call parameter is " << args_size
+                    << ". graph:" << ToString();
+    return shared_from_base<FuncGraph>();
+  }
+
   std::vector<abstract::AbstractKeywordArgPtr> kwarg_list;
   std::vector<size_t> pos_arg_indexes;
   size_t arguments_count = args_abs_list.size();

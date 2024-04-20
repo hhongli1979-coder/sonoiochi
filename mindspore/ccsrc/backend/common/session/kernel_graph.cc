@@ -105,7 +105,7 @@ void SyncDeviceInfoToValueNode(const ValueNodePtr &value_node, std::vector<std::
   MS_EXCEPTION_IF_NULL(device_formats);
   MS_EXCEPTION_IF_NULL(device_types);
   ValuePtr value = value_node->value();
-  std::vector<tensor::TensorPtr> tensors;
+  std::vector<tensor::BaseTensorPtr> tensors;
   TensorValueToTensor(value, &tensors);
   if (!tensors.empty()) {
     device_formats->clear();
@@ -333,6 +333,18 @@ void KernelGraph::CreateKernelInfoFromNewParameter(const CNodePtr &cnode) const 
   }
 }
 
+void KernelGraph::AddConditionGatherSwitchPair(const AnfNodePtr &condition_gather, const AnfNodePtr &condition_switch) {
+  MS_EXCEPTION_IF_NULL(condition_gather);
+  MS_EXCEPTION_IF_NULL(condition_switch);
+  condition_gather_to_switch_[condition_gather] = condition_switch;
+  MS_LOG(DEBUG) << "Add condition gather node:" << condition_gather->fullname_with_scope()
+                << " and switch node:" << condition_switch->fullname_with_scope() << " for graph:" << ToString();
+}
+
+void KernelGraph::RemoveConditionGatherSwitchPair(const AnfNodePtr &condition_gather) {
+  condition_gather_to_switch_.erase(condition_gather);
+}
+
 void KernelGraph::ResetAssignInputFeatureMapFlag(const CNodePtr &cnode) const {
   if (kOpAssignKernelNameList.find(common::AnfAlgo::GetCNodeName(cnode)) == kOpAssignKernelNameList.end()) {
     MS_LOG(EXCEPTION) << "Only supported to change the node [Assign , AssignSub, AssignAdd] node's input feature map "
@@ -427,6 +439,8 @@ CNodePtr KernelGraph::NewCNode(const CNodePtr &cnode) {
   MS_EXCEPTION_IF_NULL(cnode);
   auto new_cnode = std::make_shared<CNode>(*cnode);
   new_cnode->CloneUserData(cnode);
+  new_cnode->set_scope(cnode->scope());
+  new_cnode->set_fullname_with_scope(cnode->fullname_with_scope());
   // if a cnode is created not from front,this cnode won't be in map,so when replace it,we shouldn't update map
   if (BackendNodeExistInFrontBackendMap(cnode)) {
     FrontBackendlMapUpdate(cnode, new_cnode);
@@ -602,6 +616,7 @@ AnfNodePtr KernelGraph::TransCNodeTuple(const CNodePtr &node) {
     abstract_list.emplace_back(out->abstract()->Clone());
   }
   auto make_tuple = NewCNode(std::move(make_tuple_inputs_list));
+  make_tuple->set_scope(node->scope());
   make_tuple->set_abstract(std::make_shared<abstract::AbstractTuple>(abstract_list));
   return make_tuple;
 }
@@ -1086,9 +1101,12 @@ void KernelGraph::UpdateInternalParameter() {
     }
     MS_LOG(INFO) << "Cache internal parameter: " << parameter->DebugString()
                  << " to front node: " << new_front_node_with_index.first->DebugString()
+                 << " full name: " << new_front_node_with_index.first->fullname_with_scope()
+                 << " node ptr:" << new_front_node_with_index.first
                  << " with index: " << new_front_node_with_index.second
                  << ", from front node: " << front_node_with_index.first->DebugString()
-                 << " with index: " << front_node_with_index.second;
+                 << " full name: " << front_node_with_index.first->fullname_with_scope()
+                 << ", node ptr: " << front_node_with_index.first << " with index: " << front_node_with_index.second;
     internal_parameter_to_front_node_map_[parameter] = new_front_node_with_index;
   }
 }
@@ -1098,6 +1116,11 @@ void KernelGraph::CacheInternalParameterToFrontNode(const AnfNodePtr &parameter,
   if ((parameter == nullptr) || (front_node_with_index.first == nullptr)) {
     return;
   }
+  MS_LOG(DEBUG) << "Cache internal parameter: " << parameter->DebugString()
+                << " to front node: " << front_node_with_index.first->DebugString()
+                << " full name: " << front_node_with_index.first->fullname_with_scope()
+                << " node ptr:" << front_node_with_index.first << " with index: " << front_node_with_index.second
+                << " for graph:" << ToString();
   internal_parameter_to_front_node_map_[parameter] = front_node_with_index;
 }
 
@@ -1165,9 +1188,11 @@ void KernelGraph::CacheGraphOutputToFrontNodeWithIndex(const AnfNodePtrList &bac
     graph_output_to_front_node_map_[backend_output_node] = front_output_node;
     front_node_to_graph_output_map_[front_output_node] = backend_output_node;
     MS_LOG(INFO) << "Backend output: " << backend_output_node.first->fullname_with_scope()
-                 << " with index: " << backend_output_node.second
+                 << " debug string: " << backend_output_node.first->DebugString()
+                 << " node ptr:" << backend_output_node.first << " with index: " << backend_output_node.second
                  << " map to front node: " << front_output_node.first->fullname_with_scope()
-                 << " with index: " << front_output_node.second;
+                 << " debug string: " << front_output_node.first->DebugString()
+                 << " node ptr: " << front_output_node.first << " with index: " << front_output_node.second;
   }
 }
 
@@ -1436,7 +1461,10 @@ bool KernelGraph::IsDatasetGraph() const {
   return false;
 }
 
-std::string KernelGraph::ToString() const { return std::string("kernel_graph_").append(std::to_string(graph_id_)); }
+std::string KernelGraph::ToString() const {
+  std::string prefix = is_from_pynative() ? "pynative_kernel_graph" : "kernel_graph";
+  return prefix.append(std::to_string(graph_id_));
+}
 
 bool KernelGraph::FrontendNodeExistInFrontBackendMap(const AnfNodePtr &frontend_anf) {
   return front_backend_anf_map_.find(frontend_anf) != front_backend_anf_map_.end();

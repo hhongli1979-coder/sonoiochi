@@ -21,16 +21,15 @@ import sys
 import importlib
 from importlib.abc import MetaPathFinder
 
-from mindspore_lite._check_ascend import AscendEnvChecker
 from mindspore_lite.version import __version__
 from mindspore_lite.context import Context
 from mindspore_lite.converter import FmkType, Converter
 from mindspore_lite.model import ModelType, Model, ModelParallelRunner, ModelGroup, ModelGroupFlag
 from mindspore_lite.tensor import DataType, Format, Tensor
 from mindspore_lite.lite_split import split_network, split_ir
-from mindspore_lite.llm_engine import LLMReq, LLMEngineStatus, LLMRole, LLMEngine, LLMClusterInfo
-from mindspore_lite.llm_engine import LLMKVCacheNotExist, LLMWaitProcessTimeOut, LLMRepeatRequest
-from mindspore_lite.llm_engine import LLMRequestAlreadyCompleted, LLMEngineFinalized, LLMParamInvalid
+from mindspore_lite.llm_engine import LLMReq, LLMEngineStatus, LLMRole, LLMEngine, LLMClusterInfo, LLMStatusCode
+from mindspore_lite.llm_engine import LLMException, LLMKVCacheNotExist, LLMWaitProcessTimeOut, LLMRepeatRequest
+from mindspore_lite.llm_engine import LLMRequestAlreadyCompleted, LLMEngineFinalized, LLMParamInvalid, LLMNotYetLink
 from mindspore_lite import lite_infer
 
 
@@ -77,10 +76,6 @@ class MSLiteMetaPathLoader:
 
 
 sys.meta_path.insert(0, MSLiteMetaPathFinder())
-
-# Check Ascend env when setup
-ascend_checker = AscendEnvChecker()
-ascend_checker.check_env()
 
 __all__ = []
 __all__.extend(__version__)

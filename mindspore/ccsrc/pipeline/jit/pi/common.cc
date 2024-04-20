@@ -36,6 +36,7 @@
 #include "pipeline/jit/pi/graph_compiler/parser/byte_code_parser.h"
 #include "pipeline/jit/pi/graph_compiler/utils.h"
 #include "pipeline/jit/pi/utils/utils.h"
+#include "pipeline/jit/pi/graph_guard/guard.h"
 #include "pipeline/jit/pi/graph_guard/strategy.h"
 #include "pipeline/jit/ps/pipeline.h"
 #include "pipeline/pynative/pynative_utils.h"
@@ -57,6 +58,36 @@ static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_g
 std::map<TimeRecorder::RecorderType, TimeRecorder::PerfData> TimeRecorder::data_;
 static std::map<uint64_t, size_t> code_size_execute_python;  // execute count, code size
 static std::map<uint64_t, size_t> code_size_execute_graph;   // execute count, code size
+static void PrintGuardPerf() {
+  std::map<std::string, std::pair<size_t, size_t>> guard_info;
+  std::map<std::string, std::pair<size_t, size_t>> guard_freq_info;
+  std::map<std::string, std::pair<size_t, size_t>> trace_info;
+  std::map<std::string, std::pair<size_t, std::vector<size_t>>> item_info;
+  OptGuardPerf::GetGuardPerf()->GetGuardPerfInfo(&guard_info, &item_info, &trace_info, &guard_freq_info);
+  std::cout << "Guard performance info:" << std::endl;
+  std::cout << "guard, count, total time, success, fail" << std::endl;
+  for (const auto &item : guard_info) {
+    auto iter = guard_freq_info.find(item.first);
+    if (iter != guard_freq_info.end()) {
+      std::cout << "guard:" << item.first << ", " << item.second.first << ", " << item.second.second << ","
+                << iter->second.first << "," << iter->second.second << std::endl;
+    } else {
+      std::cout << "guard:" << item.first << ", " << item.second.first << ", " << item.second.second << std::endl;
+    }
+  }
+  std::cout << "trace, count, total time" << std::endl;
+  for (const auto &item : trace_info) {
+    std::cout << "trace:" << item.first << ", " << item.second.first << ", " << item.second.second << std::endl;
+  }
+  std::cout << "item, count, [stage time]" << std::endl;
+  for (const auto &item : item_info) {
+    std::cout << "item:" << item.first << "," << item.second.first << ", [";
+    for (auto stage : item.second.second) {
+      std::cout << stage << ",";
+    }
+    std::cout << "]" << std::endl;
+  }
+}
 
 // jit compiler initialize
 static void ensureInitialize() {
@@ -77,6 +108,11 @@ static void ensureInitialize() {
       std::cout << i.first << " " << i.second.count << " times, " << (i.second.nano / TimeRecorder::scale) << " seconds"
                 << std::endl;
     }
+
+    if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogGuardPerf)) {
+      PrintGuardPerf();
+    }
+
     size_t sum_code_py =
       std::accumulate(code_size_execute_python.begin(), code_size_execute_python.end(), 0,
                       [](size_t sum, const std::pair<uint64_t, size_t> &i) { return sum + (i.first * i.second); });
@@ -238,8 +274,8 @@ std::string Tracebackes::DumpSummary() const {
 int Tracebackes::FindMaxNameLength(const std::list<Tracebacke> &tbs) const {
   int max_length = 15;
   for (const auto &tb : tbs) {
-    int len1 = tb.func_name_.length();
-    int len2 = tb.changed_func_.length();
+    int len1 = SizeToInt(tb.func_name_.length());
+    int len2 = SizeToInt(tb.changed_func_.length());
     max_length = std::max(max_length, std::max(len1, len2)) + 2;
   }
   max_length = std::min(max_length, 35);
@@ -289,14 +325,14 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
     code = PyFunction_GET_CODE(code);
   }
   if (!PyCode_Check(code)) {
-    return NULL;
+    return nullptr;
   }
   ensureInitialize();
   Py_ssize_t index = (Py_ssize_t)PyThread_tss_get(tss);
   if (index == 0) {
     index = _PyEval_RequestCodeExtraIndex(freeJitCompileResults);
     if (index == -1) {
-      return NULL;
+      return nullptr;
     }
     // ensure index is not 0
     PyThread_tss_set(tss, reinterpret_cast<void *>(index + 1));
@@ -304,17 +340,17 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
     index = index - 1;
   }
 
-  JitCompileResults *c = NULL;
+  JitCompileResults *c = nullptr;
   if (!_PyCode_GetExtra(code, index, reinterpret_cast<void **>(&c))) {
-    if (c != NULL) {
+    if (c != nullptr) {
       return c;
     }
     if (!alloc) {
-      return NULL;
+      return nullptr;
     }
     c = allocJitCompileResults();
-    if (c == NULL) {
-      return NULL;
+    if (c == nullptr) {
+      return nullptr;
     }
     if (!_PyCode_SetExtra(code, index, c)) {
       MS_LOG(DEBUG) << "allocJitCompileResults " << c << " for " << std::string(py::str(code));
@@ -323,7 +359,7 @@ JitCompileResults *getJitCompileResults(PyObject *code, bool alloc) {
     freeJitCompileResults(c);
   }
   PyErr_Clear();
-  return NULL;
+  return nullptr;
 }
 
 static PyFrameObject *RebuildFrame(PyThreadState *tstate, PyCodeObject *co, const PyFrameObject *f) {
@@ -331,8 +367,8 @@ static PyFrameObject *RebuildFrame(PyThreadState *tstate, PyCodeObject *co, cons
   MS_ASSERT(co != nullptr && argc == co->co_argcount + co->co_kwonlyargcount);
   MS_ASSERT((f->f_code->co_flags & CO_VARARGS) == (co->co_flags & CO_VARARGS));
   MS_ASSERT((f->f_code->co_flags & CO_VARKEYWORDS) == (co->co_flags & CO_VARKEYWORDS));
-  argc += (f->f_code->co_flags & CO_VARARGS) ? 1 : 0;
-  argc += (f->f_code->co_flags & CO_VARKEYWORDS) ? 1 : 0;
+  argc += (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARARGS) ? 1 : 0;
+  argc += (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARKEYWORDS) ? 1 : 0;
 
   PyFrameObject *frame = PyFrame_New(tstate, co, f->f_globals, NULL);
   // copy arguments
@@ -403,7 +439,10 @@ static void GuardForFrame(const PyFrameObject *frame, const OptCodePtr &oc, cons
     GRAPH_JIT_LOG_F("Guard on %s by %s!\n", code_name, oc->GetGuard()->GetDescript().c_str());
     return;
   }
-  MS_LOG(DEBUG) << "Guard on " << code_name << " by " << oc->GetGuard()->GetDescript() << "!" << std::endl;
+  if (IS_OUTPUT_ON(mindspore::kDebug)) {
+    // It tooks too much time in Guard's GetDescript function when trace depth is too large.
+    MS_LOG(DEBUG) << "Guard on " << code_name << " by " << oc->GetGuard()->GetDescript() << "!" << std::endl;
+  }
 }
 
 static void ValidateCompiledResults(const JitCompileResults *c) {
@@ -446,6 +485,21 @@ static void MarkBreak(Graph *g) {
   }
 }
 
+std::vector<py::object> GetAllArgs(JitCompileResults *jcr) {
+  auto all_args = PackArgs(jcr->origin_frame_);
+  int argIndex = 0;
+  auto args = py::cast<py::list>(all_args[argIndex]);
+  argIndex = 1;
+  if (all_args[argIndex].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[argIndex].ptr());  // args + vargs
+  }
+  argIndex = 2;
+  if (all_args[argIndex].ptr() != nullptr) {
+    PyList_Append(args.ptr(), all_args[argIndex].ptr());  // args + kwargs
+  }
+  return args.cast<std::vector<py::object>>();
+}
+
 // preprocess before compile, split bytecode to sub-function
 // return whether the code should be modified
 static bool GraphCapture(JitCompileResults *jcr) {
@@ -455,7 +509,30 @@ static bool GraphCapture(JitCompileResults *jcr) {
 
   auto g = GraphBuilder::Creator(jcr->origin_frame_, conf.GetBoolConfig(GraphJitConfig::kTraceFlag));
 
-  (void)g->TraceRun(py::cast<py::list>(PackArgs(jcr->origin_frame_)[0]).cast<std::vector<py::object>>());
+  if (conf.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
+    auto mg = std::dynamic_pointer_cast<MindGraphBuilder>(g);
+    mg->FGAddInputs(GetAllArgs(jcr));
+  }
+  (void)g->TraceRun();
+
+  if (g->StackSize() > 0) {
+    auto block = g->PeekStack(0);
+    auto type = block.type;
+    if (type == SETUP_WITH || type == SETUP_FINALLY
+#if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION == 7)
+        || type == SETUP_EXCEPT
+#endif
+    ) {
+      // something happened in with syntax
+      jcr->code->SetGuard(std::make_shared<OptGuard>());
+      AddConfigToGuard(*jcr->conf, jcr->code->GetGuard());
+      jcr->conf->SetBool<GraphJitConfig::kSkipException>(Py_True);
+      bool code_change = GraphCapture(jcr);
+      g->GetTryBlockStacks().clear();
+      jcr->conf->SetBool<GraphJitConfig::kSkipException>(Py_False);
+      return code_change;
+    }
+  }
 
   if (g->GetGraph()->IsBreakAtLoop() && !g->GetGraph()->RestoreLoopStatus()) {
     jcr->stat = JitCompileResults::NEVER_COMPILE;
@@ -463,8 +540,11 @@ static bool GraphCapture(JitCompileResults *jcr) {
     return false;
   }
 
-  BytecodeInliner inliner(g->GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
-  inliner.Run();
+  // One stage should skip inline process.
+  if (!conf.GetBoolConfig(GraphJitConfig::kTraceFlag)) {
+    BytecodeInliner inliner(g->GetGraph(), py::cast<py::dict>(jcr->origin_frame_->f_globals));
+    inliner.Run();
+  }
 
   auto analyzer = GraphAnalyzer::Creator(g);
   analyzer->Analyze();
@@ -480,6 +560,7 @@ static bool GraphCapture(JitCompileResults *jcr) {
     }
     // reset guard
     jcr->code->SetGuard(std::make_shared<OptGuard>());
+    AddConfigToGuard(*jcr->conf, jcr->code->GetGuard());
     // disable loop unroll
     jcr->conf->SetBool<GraphJitConfig::kLoopUnrolling>(Py_False);
     // restart captured
@@ -508,7 +589,7 @@ static bool GraphCapture(JitCompileResults *jcr) {
   AObject::aobject_mem_pool_.Clear(__FILE__, __LINE__);
 
   bool captured = !analyzer->NeedInterpret() && !conf.GetBoolConfig(GraphJitConfig::kInterpretCapturedCode);
-  if (captured) {
+  if (captured && !jcr->conf->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
     jcr->stat = JitCompileResults::GRAPH_CAPTURED;
   }
   return new_code.ptr() != reinterpret_cast<PyObject *>(jcr->origin_frame_->f_code);
@@ -520,7 +601,7 @@ static void CollectTraceBack(JitCompileResults *c, PyCodeObject *code, bool is_g
   }
   std::string name = Utils::GetPyName(c->origin_frame_->f_code->co_name);
   std::string changed_name = Utils::GetPyName(code->co_name);
-  int code_size = (PyBytes_GET_SIZE(code->co_code)) / sizeof(_Py_CODEUNIT);
+  int code_size = SizeToInt((PyBytes_GET_SIZE(code->co_code)) / sizeof(_Py_CODEUNIT));
   c->tbs->PushTbs({name, changed_name, code_size, is_graph_mode});
 }
 
@@ -528,7 +609,7 @@ std::string GetFuncGraphPhase(const PyFrameObject &frame, const OptCodePtr &oc) 
   std::string phase = py::cast<std::string>(frame.f_code->co_filename) + "_" +
                       std::to_string(frame.f_code->co_firstlineno) + "_" + py::cast<std::string>(frame.f_code->co_name);
   if (oc != nullptr) {
-    phase += oc->GetGuard()->GetDescript();
+    phase += std::to_string(oc->GetGuard()->Info().Id());
   } else {
     for (int i = 0; i < frame.f_code->co_argcount; i++) {
       PyObject *obj = PyTuple_GET_ITEM(frame.f_code->co_varnames, i);
@@ -542,24 +623,29 @@ std::string GetFuncGraphPhase(const PyFrameObject &frame, const OptCodePtr &oc) 
 }
 
 void AddConfigToGuard(const GraphJitConfig &c, OptGuardPtr guard) {
-  std::map<std::string, bool> cfg;
-  cfg[kSpecializeScalar] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeScalar);
-  cfg[kSpecializeContainer] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeContainer);
-  cfg[kSpecializeTensor] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeTensor);
-  guard->UpdateConfig(cfg);
+  std::map<std::string, bool> bool_cfg;
+  std::map<std::string, int> int_cfg;
+  bool_cfg[kSpecializeScalar] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeScalar);
+  bool_cfg[kSpecializeContainer] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeContainer);
+  bool_cfg[kSpecializeTensor] = c.GetBoolConfig(GraphJitConfig::kGuardSpecializeTensor);
+  int_cfg[kGuardRelaxCnt] = c.getIntConfig(GraphJitConfig::kGuardRelaxCount);
+  guard->UpdateConfig(bool_cfg, int_cfg);
 }
 
 void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
   int argc = f->f_code->co_argcount + f->f_code->co_kwonlyargcount;
   PyTupleObject *vargs = NULL;
   PyDictObject *kwargs = NULL;
-  if (f->f_code->co_flags & CO_VARARGS) {
+  if (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARARGS) {
     vargs = _PyTuple_CAST(f->f_localsplus[argc]);
   }
-  if (f->f_code->co_flags & CO_VARKEYWORDS) {
+  if (static_cast<unsigned int>(f->f_code->co_flags) & CO_VARKEYWORDS) {
     kwargs = reinterpret_cast<PyDictObject *>(f->f_localsplus[argc + (vargs ? 1 : 0)]);
   }
   for (int i = 0; i < argc; ++i) {
+    if (f->f_localsplus[i] == nullptr) {
+      continue;
+    }
     RootTracePtr ptr = std::make_shared<RootTrace>(f->f_localsplus[i], mindspore::pijit::TraceType::Param, i);
     guard->GuardOn(ptr, mindspore::pijit::GuardLevel::GDeduce, false);
     if (detach) {
@@ -606,8 +692,8 @@ void AddGuardForParam(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
 void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) {
   PyCodeObject *co = f->f_code;
   const _Py_CODEUNIT *bytecodes = reinterpret_cast<_Py_CODEUNIT *>(PyBytes_AsString(co->co_code));
-  int size = (PyBytes_GET_SIZE(co->co_code)) / sizeof(_Py_CODEUNIT);
-  int exarg = 0;
+  int size = (PyBytes_GET_SIZE(co->co_code)) / SizeToInt(sizeof(_Py_CODEUNIT));
+  unsigned int exarg = 0;
   for (int bci = 0; bci < size; ++bci) {
     int opcode = _Py_OPCODE(bytecodes[bci]);
     int oparg = (exarg << 8) | _Py_OPARG(bytecodes[bci]);
@@ -635,7 +721,6 @@ void AddGuardForGlobals(const PyFrameObject *f, OptGuardPtr guard, bool detach) 
       level = GuardLevel::GId;
     } else if (t == AObject::kTypeTuple || t == AObject::kTypeList || t == AObject::kTypeDict) {
       /**
-       * TODO:
        * graph treat tuple, list, dict as constant variable.
        * add container guard and check it, check contains Tensor
        */
@@ -653,12 +738,18 @@ static void AddGradFlagForParam(bool grad_flag, OptGuardPtr guard, bool detach) 
   CustomizedTracePtr ptr = std::make_shared<CustomizedTrace>(
     grad_flag ? Py_True : Py_False,
     [](PTraceContext context) -> PyObject * {
-      auto pynative_exec = pynative::PyNativeExecutor::GetInstance();
+      static pynative::PyNativeExecutor *pynative_exec = nullptr;
+      if (pynative_exec == nullptr) {
+        pynative_exec = pynative::PyNativeExecutor::GetInstance().get();
+      }
       PyObject *ret = pynative_exec->grad_flag() ? Py_True : Py_False;
       Py_INCREF(ret);
       return ret;
     },
-    [grad_flag]() -> std::string {
+    [grad_flag](bool simple) -> std::string {
+      if (simple) {
+        return std::string("g\\") + std::to_string(grad_flag ? 1 : 0);
+      }
       return std::string("{PyNativeExecutor::GetInstance()->grad_flag == ") + std::to_string(grad_flag) +
              std::string("}(type:") + std::to_string(TraceType::Customized) + std::string(")");
     });
@@ -776,6 +867,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
 
   // new guard code
   c->code = c->codehub->AddOptTarget(OptOption::CreateOptionByPoint(c));
+  AddConfigToGuard(*c->conf, c->code->GetGuard());
   bool code_changed = false;
 
   py::object frame = py::reinterpret_borrow<py::object>(reinterpret_cast<PyObject *>(c->origin_frame_));
@@ -790,6 +882,11 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
       PyFrameObject *f = PrepareCallCompiledCallable(tstate, c->origin_frame_, c);
       frame = py::reinterpret_steal<py::object>(reinterpret_cast<PyObject *>(f));
     }
+    if (c->conf->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
+      PyFrameObject *f = reinterpret_cast<PyFrameObject *>(frame.ptr());
+      GuardForFrame(f, c->code, *c->conf);
+      AddGuardForGlobals(f, c->code->GetGuard(), c->conf->GetBoolConfig(GraphJitConfig::kGuardDetachObject));
+    }
   }
 
   if (c->stat == JitCompileResults::GRAPH_CAPTURED) {
@@ -801,6 +898,11 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
     PyFrameObject *f = reinterpret_cast<PyFrameObject *>(frame.ptr());
     PyFrame_FastToLocals(f);
     GraphCompile(c, f);
+  }
+
+  auto guard = c->code->GetGuard()->Optimize();
+  if (guard != nullptr) {
+    c->code->SetGuard(guard);
   }
 
   CollectTraceBack(c, c->code->GetPythonCode(), c->code->GetNativeFunc() != nullptr);
@@ -821,7 +923,7 @@ static bool JitCompile(PyThreadState *tstate, JitCompileResults *c) {
 
 std::vector<py::object> PackArgs(const PyFrameObject *frame) {
   const Py_ssize_t argc = frame->f_code->co_argcount + frame->f_code->co_kwonlyargcount;
-  bool has_varg = frame->f_code->co_flags & CO_VARARGS;
+  bool has_varg = static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARARGS;
   py::list args(argc);
   py::object vargs;
   py::object kwvargs;
@@ -831,7 +933,7 @@ std::vector<py::object> PackArgs(const PyFrameObject *frame) {
   if (has_varg) {
     vargs = py::reinterpret_borrow<py::object>(frame->f_localsplus[argc]);
   }
-  if (frame->f_code->co_flags & CO_VARKEYWORDS) {
+  if (static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARKEYWORDS) {
     kwvargs = py::reinterpret_borrow<py::object>(frame->f_localsplus[argc + has_varg]);
   }
 
@@ -1009,6 +1111,9 @@ static bool PreferCallGraph(const JitCompileResults *c, py::object args) {
   if (c->code->GetNativeFunc() == nullptr) {
     return false;
   }
+  if (c->conf->GetBoolConfig(GraphJitConfig::kTraceFlag)) {
+    return true;
+  }
   if (!CheckValidReturn(c)) {
     return false;
   }
@@ -1080,13 +1185,20 @@ static bool CheckGuard(JitCompileResults *c, const PyFrameObject *f) {
   runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kCapture, runtime::ProfilerEvent::kCaptureGuard,
                                      "PIJitGuard");
   c->code = nullptr;
-  std::map<std::string, PyObject *> cache;
+  std::map<size_t, PyObject *> cache;
+  std::map<size_t, bool> success;
+  std::map<size_t, bool> fail;
   OptOptionPtr opt = OptOption::CreateOptionByPoint(c);
-  for (auto &oc : c->codehub->GetOptTarget(opt)) {
+  auto set = c->codehub->GetOptTarget(opt);
+  set = OptStrategy::MakeGuardListStrategyByFrame(f, set);
+  for (size_t i = set.size(); i != 0; i--) {
+    auto oc = set[i - 1];
     OptGuardPtr guard = oc->GetGuard();
     bool print_guard = c->conf->GetBoolConfig(GraphJitConfig::kPrintGuard);
-    if (guard != nullptr && guard->Check(f, print_guard, &cache)) {
+    if (guard != nullptr &&
+        guard->Check(f, print_guard, &cache, &success, &fail, c->conf->GetBoolConfig(GraphJitConfig::kLogGuardPerf))) {
       c->code = oc;
+      c->codehub->UpdateOptTarget(opt, oc);
       break;
     }
   }
@@ -1097,8 +1209,30 @@ static bool CheckGuard(JitCompileResults *c, const PyFrameObject *f) {
   return c->code != nullptr;
 }
 
+class JitSyntaxLevelScope {
+ public:
+  explicit JitSyntaxLevelScope(bool enable) : enable_(enable) {
+    if (enable_) {
+      MS_LOG(INFO) << "Start run PIJit with one stage mode";
+      origin_jit_syntax_level_ = common::GetEnv("MS_DEV_JIT_SYNTAX_LEVEL");
+      common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", "0");
+    }
+  }
+  ~JitSyntaxLevelScope() {
+    if (enable_) {
+      common::SetEnv("MS_DEV_JIT_SYNTAX_LEVEL", origin_jit_syntax_level_.c_str());
+    }
+  }
+
+ private:
+  std::string origin_jit_syntax_level_;
+  bool enable_;
+};
+
 static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
   TimeRecorder _time_recorder(TimeRecorder::kTimeCompile, kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kLogPerf));
+
+  JitSyntaxLevelScope jit_syntax_level_scope(c->conf->GetBoolConfig(GraphJitConfig::kTraceFlag));
 
   if (!c->conf->GetBoolConfig(GraphJitConfig::kCompileWithTry)) {
     return JitCompile(tstate, c);
@@ -1108,16 +1242,12 @@ static bool JitCompileWithTry(PyThreadState *tstate, JitCompileResults *c) {
   try {
     compiled = JitCompile(tstate, c);
   } catch (std::exception &e) {
-    PyErr_SetString(PyExc_RuntimeError, e.what());
+    MS_LOG(ERROR) << "got an unexpected c++ error [" << e.what() << "]";
   }
   if (PyErr_Occurred()) {
-    compiled = false;
-  }
-  if (!compiled) {
-    MS_LOG(ERROR) << "compiled failed with " << py::error_already_set().what() << " at "
-                  << std::string(py::str(reinterpret_cast<PyObject *>(c->origin_frame_->f_code)));
-    c->stat = JitCompileResults::NEVER_COMPILE;
+    MS_LOG(ERROR) << "got an unexpected python error [" << py::error_already_set().what() << "]";
     PyErr_Clear();
+    compiled = false;
   }
   return compiled;
 }
@@ -1141,20 +1271,21 @@ py::object test_graph_ir_code_gen(PyFrameObject *frame) {
   auto inliner = std::make_shared<mindspore::pijit::FuncInliner>(func_node);
   inliner->Run();
   int arg_cnt = frame->f_code->co_argcount + frame->f_code->co_kwonlyargcount;
-  if (frame->f_code->co_flags & CO_VARARGS) {
+  if (static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARARGS) {
     arg_cnt++;
   }
   py::list locals = py::reinterpret_steal<py::list>(PyDict_Values(frame->f_locals));
   py::tuple args = py::reinterpret_steal<py::tuple>(PyList_AsTuple(PyList_GetSlice(locals.ptr(), 0, arg_cnt)));
-  py::dict kwargs =
-    (frame->f_code->co_flags & CO_VARKEYWORDS) == 0x0 ? py::dict() : py::cast<py::dict>(locals[arg_cnt]);
+  py::dict kwargs = (static_cast<unsigned int>(frame->f_code->co_flags) & CO_VARKEYWORDS) == 0x0
+                      ? py::dict()
+                      : py::cast<py::dict>(locals[arg_cnt]);
   args = EliminateStubTensor(args);
   mindspore::pijit::AbstractTypeDeducer::Deduce(func_node, args, kwargs);
   func_node->Sort();
   std::cout << func_node->ToString() << std::endl;
   auto func_obj = mindspore::pijit::ByteCodeGenerator::GenFunction(func_node);
   mindspore::pijit::Utils::DisFuncObject(func_obj.ptr());
-  if ((func_node->GetFlags() & CO_VARARGS) != 0) {
+  if ((static_cast<unsigned int>(func_node->GetFlags()) & CO_VARARGS) != 0) {
     auto pos_cnt = args.size() - 1;
     auto var_vargs = py::cast<py::tuple>(args[pos_cnt]);
     auto new_args = py::reinterpret_steal<py::tuple>(PyTuple_New(pos_cnt + var_vargs.size()));
@@ -1251,13 +1382,13 @@ py::list CollectGradientArguments(const PyFrameObject &frame) {
   }
 
   // Collect Variable Arguments
-  if ((frame.f_code->co_flags & CO_VARARGS) != 0x0) {
+  if ((static_cast<unsigned int>(frame.f_code->co_flags) & CO_VARARGS) != 0x0) {
     auto var_args = py::cast<py::tuple>(frame.f_localsplus[frame.f_code->co_argcount]);
     std::for_each(var_args.begin(), var_args.end(), [&arguments](const auto &arg) { arguments.append(arg); });
   }
 
   // Collect Variable Arguments
-  if ((frame.f_code->co_flags & CO_VARKEYWORDS) != 0x0) {
+  if ((static_cast<unsigned int>(frame.f_code->co_flags) & CO_VARKEYWORDS) != 0x0) {
     auto kw_args = py::cast<py::dict>(frame.f_localsplus[frame.f_code->co_argcount + 1]);
     std::for_each(kw_args.begin(), kw_args.end(), [&arguments](const auto &item) { arguments.append(item.second); });
   }
@@ -1266,18 +1397,37 @@ py::list CollectGradientArguments(const PyFrameObject &frame) {
 }
 
 void AutoGrad(PyFrameObject *f, PyObject *ret) {
-  if (!kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kAutoGrad)) {
+  // improve performance for infer
+  if (kPIJitConfigDefault.GetBoolConfig(GraphJitConfig::kInferOnly)) {
     return;
   }
-  if (ret == nullptr || !IsStubTensor(ret)) {
+  // must have a return value and prim must have argument
+  if (ret == nullptr || f->f_code->co_argcount <= 0) {
     return;
   }
-  if (py::cast<py::object>(f->f_code->co_name).cast<std::string>() == "__call__" && f->f_code->co_argcount > 0 &&
-      f->f_localsplus[0] != nullptr && py::isinstance<PrimitivePyAdapter>(f->f_localsplus[0])) {
-    MS_EXCEPTION_IF_CHECK_FAIL(f->f_code->co_kwonlyargcount == 0, "Must not have kw only args.");
-    auto inputs = CollectGradientArguments(*f);
-    grad::FunctionNode::RecordPrimitive(py::cast<py::object>(f->f_localsplus[0]), py::cast<py::object>(ret), inputs);
+  // the call function of primitive
+  if (py::cast<py::object>(f->f_code->co_name).cast<std::string>() != "__call__") {
+    return;
   }
+  // only record primitvie now
+  if (f->f_localsplus[0] == nullptr) {
+    return;
+  }
+  if (!py::isinstance<Primitive>(f->f_localsplus[0]) && !py::isinstance<PrimitivePy>(f->f_localsplus[0]) &&
+      !py::isinstance<PrimitivePyAdapter>(f->f_localsplus[0])) {
+    return;
+  }
+  // gradient info check
+  if (!grad::FunctionNode::HasAttrReqGrad(ret) && !py::isinstance<py::tuple>(ret)) {
+    return;
+  }
+  MS_EXCEPTION_IF_CHECK_FAIL(f->f_code->co_kwonlyargcount == 0, "Must not have kw only args.");
+  auto inputs = CollectGradientArguments(*f);
+  if (!std::any_of(inputs.begin(), inputs.end(),
+                   [](const auto &input) { return grad::FunctionNode::IsRequiresGradient(input); })) {
+    return;
+  }
+  grad::FunctionNode::RecordPrimitive(py::cast<py::object>(f->f_localsplus[0]), py::cast<py::object>(ret), inputs);
 }
 
 #if (PY_MAJOR_VERSION == 3) && (PY_MINOR_VERSION < 9)
@@ -1306,17 +1456,12 @@ PyObject *EvalFrame(PyThreadState *tstate, PyFrameObject *f, int exc) {
   try {
     res = CodeHook(tstate, c, f);
   } catch (py::error_already_set &e) {
-    MS_LOG(ERROR) << "execute failed with " << e.what() << " at "
-                  << std::string(py::str(reinterpret_cast<PyObject *>(f->f_code)));
-
     e.restore();
-  }
-  if (PyErr_Occurred()) {
-    res = py::object();
+  } catch (py::builtin_exception &e) {
+    e.set_error();
   }
   return res.inc_ref().ptr();
 }
-
 }  // namespace pijit
 }  // namespace mindspore
 
@@ -1367,7 +1512,7 @@ py::bool_ pi_jit_should_compile(const py::object &funcHandle, const py::object &
     return true;
   }
 
-  int raw_code_size = (PyBytes_GET_SIZE(reinterpret_cast<PyCodeObject *>(code)->co_code)) / sizeof(_Py_CODEUNIT);
+  auto raw_code_size = (PyBytes_GET_SIZE(reinterpret_cast<PyCodeObject *>(code)->co_code)) / sizeof(_Py_CODEUNIT);
   std::string raw_func_info_name = py::str(code).cast<std::string>();
   std::string raw_func_name = "";
   if (PyFunction_Check(func)) {
@@ -1386,13 +1531,13 @@ py::bool_ pi_jit_should_compile(const py::object &funcHandle, const py::object &
 }
 #else
 
-py::bool_ pi_jit_enable() { return py::bool_(false); }
-py::bool_ pi_jit_disable() { return py::bool_(false); }
-py::bool_ pi_jit_should_compile(const py::object &func, const py::object &tag) {
-  MS_LOG(WARNING) << "GraphJit not support this python version " << PY_MAJOR_VERSION << '.' << PY_MINOR_VERSION
-                  << " only support on python3.9 or python3.7";
+py::bool_ pi_jit_enable() {
+  MS_LOG(ERROR) << "PiJit not support this python version " << PY_MAJOR_VERSION << '.' << PY_MINOR_VERSION
+                << " only support on python3.9 or python3.7";
   return py::bool_(false);
 }
+py::bool_ pi_jit_disable() { return py::bool_(false); }
+py::bool_ pi_jit_should_compile(const py::object &func, const py::object &tag) { return py::bool_(false); }
 
 #endif
 
@@ -1443,6 +1588,39 @@ py::object get_code_extra(const py::object &func) {
   PyDict_SetItemString(result.ptr(), "compile_count_", py::int_(c->compile_count_).ptr());
   PyDict_SetItemString(result.ptr(), "break_count_", py::int_(c->break_count_).ptr());
   return result;
+}
+
+size_t FunctionId(const py::object &callable) {
+  PyObject *op = callable.ptr();
+  if (PyMethod_Check(op)) {
+    op = PyMethod_GET_FUNCTION(op);
+  }
+  if (PyInstanceMethod_Check(op)) {
+    op = PyInstanceMethod_GET_FUNCTION(op);
+  }
+  void *result = op;
+  if (PyCFunction_Check(op)) {
+    // types.BuiltinFunctionType = type(len) same as types.BuiltinMethodType = type(list().append)
+    PyCFunction func = PyCFunction_GET_FUNCTION(op);
+    result = reinterpret_cast<void *>(func);
+  } else if (Py_IS_TYPE(op, &PyMethodDescr_Type)) {
+    // types.MethodDescriptorType = type(list.append)
+    PyCFunction func = reinterpret_cast<PyMethodDescrObject *>(op)->d_method->ml_meth;
+    result = reinterpret_cast<void *>(func);
+  } else if (Py_IS_TYPE(op, &PyWrapperDescr_Type)) {
+    // types.WrapperDescriptorType = type(object.__init__)
+    result = reinterpret_cast<PyWrapperDescrObject *>(op)->d_wrapped;
+  } else if (Py_IS_TYPE(op, &_PyMethodWrapper_Type)) {
+    // types.WrapperDescriptorType = type(object().__str__)
+    PyObject *self = PyObject_GetAttrString(op, "__self__");
+    PyObject *attr = PyObject_GetAttrString(op, "__name__");
+    PyObject *descr = PyObject_GetAttr(reinterpret_cast<PyObject *>(Py_TYPE(self)), attr);
+    result = reinterpret_cast<PyWrapperDescrObject *>(descr)->d_wrapped;
+    Py_DECREF(self);
+    Py_DECREF(attr);
+    Py_DECREF(descr);
+  }
+  return reinterpret_cast<size_t>(result);
 }
 
 }  // namespace mindspore

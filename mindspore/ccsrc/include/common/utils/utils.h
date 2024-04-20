@@ -34,6 +34,22 @@
 #include "ir/dtype/type.h"
 #include "utils/log_adapter.h"
 
+#ifndef MS_UNLIKELY
+#ifdef _MSC_VER
+#define MS_UNLIKELY(x) (x)
+#else
+#define MS_UNLIKELY(x) __builtin_expect(!!(x), 0)
+#endif
+#endif
+
+#ifndef MS_LIKELY
+#ifdef _MSC_VER
+#define MS_LIKELY(x) (x)
+#else
+#define MS_LIKELY(x) __builtin_expect(!!(x), 1)
+#endif
+#endif
+
 namespace mindspore {
 // attr key name
 constexpr auto kAttrSegment = "segment";
@@ -153,6 +169,8 @@ constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
+constexpr auto kAttrRecordWaitEventStreamPairId = "record_wait_event_stream_pair_id";
+constexpr auto kAttrInputMultiStreamSafe = "input_multi_thread_safe";
 constexpr auto kAttrStream = "stream";
 constexpr auto kAttrIndex = "index";
 constexpr auto kAttrSplit = "split";
@@ -300,6 +318,7 @@ constexpr auto kAttrWithRelu = "with_relu";
 constexpr auto kAttrNeedGradFlagOfInputs = "need_grad_flag_of_inputs";
 constexpr auto kAttrIsCNodeNeedGrad = "is_cnode_need_grad";
 constexpr auto kAttrJitLevel = "jit_level";
+constexpr auto kAttrJitLevelO1 = "O1";
 constexpr auto kAttrJitLevelO2 = "O2";
 constexpr auto kAttrCellJitConfigDict = "_jit_config_dict";
 constexpr auto kAttrBinaryOutput = "binary_output";
@@ -360,7 +379,22 @@ constexpr const char kAttrNodeWithoutOutput[] = "node_without_output";
 constexpr char kAttrInputLayout[] = "input_layout";
 constexpr char kAttrKeepProb[] = "keep_prob";
 constexpr char kAttrHeadNum[] = "head_num";
+constexpr auto kAttrFuncGraph = "func_graph";
+constexpr char kAttrScaleValue[] = "scale_value";
+constexpr char kAttrPreTokens[] = "pre_tokens";
+constexpr char kAttrNextTokens[] = "next_tokens";
 constexpr char kAttrSparseMode[] = "sparse_mode";
+constexpr char kAttrEnableLoadBalance[] = "enable_load_balance";
+constexpr char kAttrIsTransA[] = "is_trans_a";
+constexpr char kAttrIsTransB[] = "is_trans_b";
+constexpr char kAttrReduceOp[] = "reduce_op";
+constexpr char kAttrTransposeX1[] = "transpose_x1";
+constexpr char kAttrTransposeX2[] = "transpose_x2";
+constexpr char kAttrCommTurn[] = "comm_turn";
+constexpr char kAttrGatherIndex[] = "gather_index";
+constexpr char kAttrBranchOutputNum[] = "branch_output_num";
+constexpr char kAttrBranchGraphName[] = "branch_graph_name";
+constexpr char kInlineSubGraphName[] = "inline_sub_graph_name";
 
 // FuncGraph Flags
 constexpr auto kFlagIsPynativeBpropGraph = "is_pynative_bprop_graph";
@@ -374,7 +408,8 @@ constexpr auto kFlagIsPyNativeBpropKernelGraph = "is_pynative_bprop_kernel_graph
 constexpr auto kFlagPyNativeWithJitCallGraph = "pynative_with_jit_call_graph";
 constexpr auto kFlagJitCallGraph = "jit_call_graph";
 constexpr auto kFlagJitGraph = "jit_graph";
-constexpr auto kAttrPackFunction = "pack_func";
+constexpr auto kFlagSwitchInline = "switch_inline_graph";
+constexpr auto kFlagIsControlFlow = "is_control_flow";
 
 // custom operator func type
 constexpr auto kCustomTypeAOT = "aot";
@@ -392,6 +427,7 @@ constexpr auto kPrimalAttrSegmentMax = "segment_max";
 constexpr auto kPrimalAttrUniqueId = "unique_id";
 constexpr auto kPrimalAttrForwardUniqueId = "forward_unique_id";
 constexpr auto kPrimalAttrForwardCommNodeUniqueId = "forward_comm_node_unique_id";
+constexpr auto kPrimalAttrMirrorUserId = "mirror_user_id";
 
 // attr value
 constexpr auto kValueTargetSwitch = "target_switch";
@@ -431,9 +467,6 @@ const size_t kCubeSize_C04 = 4;
 const size_t kNiSize = 16;
 const size_t kMemAlignSize = 512;
 const size_t kBNChannelMultipleFactor = 4;
-const int kParameterDataTensorMask = 0;
-const int kParameterWeightTensorMask = 1;
-const int kValueNodeMask = 2;
 constexpr auto kNCHWShapeSize = 4;
 const size_t kMaxTensorIndexDimNums = 8;
 
@@ -482,6 +515,7 @@ constexpr auto kUpdateStateRealInput = 2;
 // index define of Load
 constexpr auto kLoadRealInput = 1;
 constexpr auto kLoadStateInput = 2;
+constexpr auto kGenerateEodMaskOpName = "GenerateEodMask";
 // time transfer unit
 constexpr int kBasicTimeTransferUnit = 1000;
 constexpr int kMaxVectorSize = 10000;
@@ -503,6 +537,13 @@ constexpr size_t kIndex13 = 13;
 constexpr size_t kIndex14 = 14;
 constexpr size_t kIndex15 = 15;
 constexpr size_t kIndex16 = 16;
+constexpr size_t kIndex17 = 17;
+constexpr size_t kIndex18 = 18;
+constexpr size_t kIndex19 = 19;
+constexpr size_t kIndex20 = 20;
+constexpr size_t kIndex21 = 21;
+constexpr size_t kIndex22 = 22;
+constexpr size_t kIndex23 = 23;
 // dim of shape
 constexpr size_t kDim0 = 0;
 constexpr size_t kDim1 = 1;
@@ -637,8 +678,24 @@ constexpr auto kHcclWorldGroup = "hccl_world_group";
 constexpr auto kSyncBnGroup = "sync_bn_group";
 constexpr auto kRankID = "RANK_ID";
 
-// User data key for pyexecute.
+// User data key.
+
+// pyexecute.
 constexpr auto kSyncUserDataHandler = "sync_user_data_handler";
+
+constexpr auto kRealElementsSize = "real_elements_size";
+
+// For expander and pynative grad graph
+enum class InputType {
+  // Scala or Constant tensor, no need to grad
+  kConstant = 0,
+  // Weight parameter tensor
+  kParameter,
+  // Net input tensor
+  kInput,
+  // Other op output tensor
+  kOpOutput,
+};
 
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
 COMMON_EXPORT bool IsOneOfOperator(const std::string &name);
@@ -668,17 +725,18 @@ using OutputInputRefMap = std::map<size_t, size_t>;
 
 using HashTableExportData = std::vector<std::shared_ptr<std::vector<char>>>;
 
-static inline uint64_t GetCurrentUSec() {
+static inline double GetCurrentUSec() {
   auto time_now = std::chrono::system_clock::now();
   auto tv_usec = std::chrono::duration_cast<std::chrono::microseconds>(time_now.time_since_epoch()).count();
-  return static_cast<uint64_t>(tv_usec);
+  return static_cast<double>(tv_usec);
 }
 
-#define PROF_START(stage) uint64_t start_usec_##stage = mindspore::GetCurrentUSec()
-#define PROF_END(stage)                                                                                     \
-  do {                                                                                                      \
-    uint64_t end_usec_##stage = mindspore::GetCurrentUSec();                                                \
-    MS_LOG(INFO) << "[PROF]" << #stage << " costs " << (end_usec_##stage - start_usec_##stage) << " usec."; \
+#define PROF_START(stage) double start_usec_##stage = mindspore::GetCurrentUSec()
+#define PROF_END(stage)                                                                           \
+  do {                                                                                            \
+    double end_usec_##stage = mindspore::GetCurrentUSec();                                        \
+    MS_LOG(INFO) << "[PROF]" << #stage << " costs "                                               \
+                 << (end_usec_##stage - start_usec_##stage) / kBasicTimeTransferUnit << " msec."; \
   } while (0)
 
 #define PROF_MULTI_DEFINE(stage)       \

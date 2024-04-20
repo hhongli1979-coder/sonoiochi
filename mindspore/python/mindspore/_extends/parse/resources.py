@@ -1,6 +1,6 @@
 # This is the Python adaptation and derivative work of Myia (https://github.com/mila-iqia/myia/).
 #
-# Copyright 2020-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -28,12 +28,12 @@ from mindspore.ops.composite import multitype_ops
 from mindspore._c_expression import security
 from . import standard_method as M
 from . import trope as T
-from .namespace import CellNamespace
+from .namespace import ModuleNamespace
 
 # namespace define
-functional_ns = CellNamespace('mindspore.ops.functional')
-composite_ns = CellNamespace('mindspore.ops.composite')
-trope_ns = CellNamespace('mindspore._extends.parse.trope')
+functional_ns = ModuleNamespace('mindspore.ops.functional')
+composite_ns = ModuleNamespace('mindspore.ops.composite')
+trope_ns = ModuleNamespace('mindspore._extends.parse.trope')
 
 SYMBOL_UNDEFINE = 0xFF      # Undefined var and function
 
@@ -171,8 +171,6 @@ if not security.enable_security():
 
 # Convert class object to callable function
 convert_class_to_function_map = {
-    "class 'list'":  M.list_func,
-    "class 'tuple'": M.tuple_func,
     "class 'int'":   M.int_func,
     "class 'float'": M.float_func,
     "class 'bool'":  M.bool_func,

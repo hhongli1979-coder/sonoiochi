@@ -42,6 +42,12 @@ class ActivationBase : public OperatorInfo {
   Status InferTensorMap() override;
   Status InferOutputTensorMap() override;
   Status InferDevMatrixShape() override;
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  Status InferOutputTensorInfo() override;
+
+ private:
+  TensorLayout output_infer_tensor_layout_;
 };
 
 class Activation : public ActivationBase {
@@ -85,6 +91,9 @@ class GeLUInfo : public ActivationOther {
            const PrimitiveAttrs &attrs)
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<GeLUCost>()) {}
   ~GeLUInfo() override = default;
+
+ protected:
+  Status InferForwardCommunicationByLayout() override;
 };
 
 class FastGeLUInfo : public ActivationOther {
@@ -228,6 +237,14 @@ class ReLUInfo : public ActivationOther {
            const PrimitiveAttrs &attrs)
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<ReLUCost>()) {}
   ~ReLUInfo() override = default;
+};
+
+class SiLUInfo : public ActivationOther {
+ public:
+  SiLUInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+           const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<SiLUCost>()) {}
+  ~SiLUInfo() override = default;
 };
 
 class identityInfo : public ActivationOther {
@@ -393,6 +410,14 @@ class IsFiniteInfo : public ActivationOther {
                const PrimitiveAttrs &attrs)
       : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<IsFiniteCost>()) {}
   ~IsFiniteInfo() = default;
+};
+
+class GenerateEodMaskInfo : public ActivationOther {
+ public:
+  GenerateEodMaskInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape,
+                      const PrimitiveAttrs &attrs)
+      : ActivationOther(name, inputs_shape, outputs_shape, attrs, std::make_shared<IsFiniteCost>()) {}
+  ~GenerateEodMaskInfo() = default;
 };
 
 class MishInfo : public ActivationOther {

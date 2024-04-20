@@ -15,7 +15,7 @@
  */
 #ifndef AICPU_KERNELS_NORMALIZED_RANDOM_CHOICE_WITH_MASKL_H_
 #define AICPU_KERNELS_NORMALIZED_RANDOM_CHOICE_WITH_MASKL_H_
-#include "cpu_kernel_utils.h"
+#include "inc/ms_cpu_kernel.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "random/utils.h"
@@ -28,7 +28,7 @@ class RandomChoiceWithMaskCpuKernel : public CpuKernel {
   uint32_t Compute(CpuKernelContext &ctx) override;
 
  private:
-  uint32_t RandomChoiceWithMaskCompute(const CpuKernelContext &ctx);
+  uint32_t RandomChoiceWithMaskCompute(CpuKernelContext &ctx);
 
   int64_t count_target_;
   int64_t seed_;

@@ -717,7 +717,9 @@ void SchedulerHelper::AddMemorySign(AbstractActor *const from_actor, AbstractAct
 KernelGraphPtr SchedulerHelper::FetchKernelGraphByActor(AbstractActor *const actor) {
   MS_EXCEPTION_IF_NULL(actor);
   AnfNode *from_kernel = nullptr;
-  if (actor->type() == KernelTransformType::kKernelActor) {
+  if (actor->type() == KernelTransformType::kKernelActor ||
+      actor->type() == KernelTransformType::kConditionGatherActor ||
+      actor->type() == KernelTransformType::kConditionSwitchActor) {
     auto kernel_actor = dynamic_cast<KernelActor *>(actor);
     MS_EXCEPTION_IF_NULL(kernel_actor);
     from_kernel = kernel_actor->kernel().get();
@@ -785,7 +787,9 @@ void SchedulerHelper::AddMemoryFreeSign(AbstractActor *const from_actor, Abstrac
 void SchedulerHelper::AddSomasInfo(AbstractActor *const actor) {
   MS_EXCEPTION_IF_NULL(actor);
   // Only the kernel actor supports somas.
-  if (actor->type() != KernelTransformType::kKernelActor) {
+  if (actor->type() != KernelTransformType::kKernelActor &&
+      actor->type() != KernelTransformType::kConditionGatherActor &&
+      actor->type() != KernelTransformType::kConditionSwitchActor) {
     return;
   }
   auto kernel_actor = dynamic_cast<KernelActor *>(actor);
@@ -819,7 +823,9 @@ void SchedulerHelper::AddSomasInfoForGraphOutput(AbstractActor *const output_act
   if (ms_context->get_param<int>(MS_CTX_MEMORY_OPTIMIZE_LEVEL) == kOptimizeO0) {
     return;
   }
-  if ((output_actor == nullptr) || (output_actor->type() != KernelTransformType::kKernelActor)) {
+  if ((output_actor == nullptr) || (output_actor->type() != KernelTransformType::kKernelActor &&
+                                    output_actor->type() != KernelTransformType::kConditionSwitchActor &&
+                                    output_actor->type() != KernelTransformType::kConditionGatherActor)) {
     return;
   }
 
@@ -1046,6 +1052,22 @@ void SchedulerHelper::DumpFormatActorSet(const ActorSet *actor_set, std::ofstrea
   MS_EXCEPTION_IF_NULL(actor_set);
   try {
     MS_LOG(DEBUG) << "Start dump format actor set:" << actor_set->name_;
+    if (actor_set->control_actors_ != nullptr) {
+      for (const auto &exit_actor : actor_set->control_actors_->exit_actors_) {
+        if (exit_actor->node() != nullptr) {
+          continue;
+        }
+        auto actors = TopoSortForActor(exit_actor.get());
+        ActorInfoMap actor_info;
+        ofs << "\n\nBase Block : "
+            << exit_actor->GetAID().Name().substr(0, exit_actor->GetAID().Name().find(kExitActorNameSuffix)) << "\n\n";
+        for (size_t i = 0; i < actors.size(); ++i) {
+          DumpActorInfo(actors[i], i, &actor_info, ofs);
+        }
+      }
+      return;
+    }
+
     auto actors = TopoSortForActor(actor_set->output_actor_.get());
     ActorInfoMap actor_info;
     for (size_t i = 0; i < actors.size(); ++i) {

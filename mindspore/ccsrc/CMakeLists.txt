@@ -283,7 +283,12 @@ if(ENABLE_DEBUGGER)
     ms_protobuf_generate(DEBUGGER_PROTO_SRCS DEBUGGER_PROTO_HDRS ${DEBUGGER_PROTO_LIST})
     file(GLOB_RECURSE DEBUGGER_GRPC_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/debug_grpc.proto")
     ms_grpc_generate(DEBUGGER_GRPC_SRCS DEBUGGER_GRPC_HDRS ${DEBUGGER_GRPC_LIST})
-    file(GLOB_RECURSE DUMP_DATA_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/dump_data.proto")
+    file(GLOB_RECURSE DUMP_DATA_PROTO_LIST FOLLOW_SYMLINKS "${ASCEND_PATH}/latest/include/proto/dump_data.proto")
+    list(LENGTH DUMP_DATA_PROTO_LIST PROTO_LEN)
+    if(PROTO_LEN EQUAL 0)
+        message("Can't find dump_data.proto in path: ${ASCEND_PATH}/latest/include/proto, use proto in mindspore path.")
+        file(GLOB_RECURSE DUMP_DATA_PROTO_LIST RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "debug/debugger/dump_data.proto")
+    endif()
     ms_protobuf_generate(DUMP_DATA_PROTO_SRCS DUMP_DATA_PROTO_HDRS ${DUMP_DATA_PROTO_LIST})
     list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_PROTO_SRCS})
     list(APPEND MINDSPORE_PROTO_LIST ${DEBUGGER_GRPC_SRCS})
@@ -381,6 +386,7 @@ set(COMMON_SUB_COMP
         common
         common/debug
         common/expander
+        common/symbol_engine
         )
 
 foreach(_comp ${COMMON_SUB_COMP})
@@ -649,6 +655,7 @@ if(NOT ENABLE_TESTCASES AND NOT (ENABLE_D OR ENABLE_CPU OR ENABLE_GPU))
 endif()
 add_subdirectory(transform/graph_ir)
 add_subdirectory(transform/acl_ir)
+add_subdirectory(transform/symbol)
 add_subdirectory(cxx_api)
 enable_directory_when_only_build_plugins(cxx_api)
 add_subdirectory(c_api)

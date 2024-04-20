@@ -50,13 +50,13 @@ def generate_test_cases(dtype, mode, reduction):
         dy = Tensor(np.array([-1]).astype(dtype))
     backward_net = Net(reduction)
     output = backward_net(prediction, target, dy)
-    if reduction == "mean":
-        output = output / 2
     expect = np.array(expect_list[reduction_list.index(reduction)])
     assert np.allclose(output.asnumpy(), expect)
 
 
 @pytest.mark.level1
+@pytest.mark.platform_arm_ascend_training
+@pytest.mark.platform_x86_ascend_training
 @pytest.mark.env_onecard
 @pytest.mark.parametrize("data_type", [np.float16, np.float32])
 @pytest.mark.parametrize('run_mode', [context.GRAPH_MODE, context.PYNATIVE_MODE])

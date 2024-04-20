@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,7 +17,6 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_IMAGE_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_IMAGE_OPS_DECLARE_H_
 
-#include "op_proto/inc/nn_norm_ops.h"
 #include "transform/graph_ir/custom_op_proto/cust_nn_ops.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "utils/hash_map.h"
@@ -45,11 +44,32 @@ DECLARE_OP_ADAPTER(LogSoftmaxV2)
 DECLARE_OP_USE_INPUT_ATTR(LogSoftmaxV2)
 DECLARE_OP_USE_OUTPUT(LogSoftmaxV2)
 
+DECLARE_OP_ADAPTER(GroupNorm)
+DECLARE_OP_USE_INPUT_ATTR(GroupNorm)
+DECLARE_OP_USE_OUTPUT(GroupNorm)
+
+DECLARE_OP_ADAPTER(GroupNormGrad)
+DECLARE_OP_USE_INPUT_ATTR(GroupNormGrad)
+DECLARE_OP_USE_OUTPUT(GroupNormGrad)
+
+DECLARE_OP_ADAPTER(LayerNormV4)
+DECLARE_OP_USE_INPUT_ATTR(LayerNormV4)
+DECLARE_OP_USE_OUTPUT(LayerNormV4)
+
 DECLARE_OP_ADAPTER(LayerNorm)
 DECLARE_OP_USE_OUTPUT(LayerNorm)
 
 DECLARE_OP_ADAPTER(LayerNormGrad)
 DECLARE_OP_USE_OUTPUT(LayerNormGrad)
+
+DECLARE_OP_ADAPTER(AddLayerNorm)
+DECLARE_OP_USE_OUTPUT(AddLayerNorm)
+
+DECLARE_OP_ADAPTER(LayerNormV3)
+DECLARE_OP_USE_OUTPUT(LayerNormV3)
+
+DECLARE_OP_ADAPTER(LayerNormGradV3)
+DECLARE_OP_USE_OUTPUT(LayerNormGradV3)
 
 DECLARE_OP_ADAPTER(LayerNormBetaGammaBackpropV2)
 DECLARE_OP_USE_OUTPUT(LayerNormBetaGammaBackpropV2)

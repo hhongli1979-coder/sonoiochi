@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2021 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,9 +17,10 @@
 #ifndef MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_CALCULATION_OPS_DECLARE_H_
 #define MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_CALCULATION_OPS_DECLARE_H_
 
-#include "op_proto/inc/nn_calculation_ops.h"
+#include "op_proto/inc/rnn.h"
 #include "transform/graph_ir/op_declare/op_declare_macro.h"
 #include "transform/graph_ir/custom_op_proto/wkv_ops.h"
+#include "transform/graph_ir/custom_op_proto/msda_ops.h"
 #include "utils/hash_map.h"
 
 DECLARE_OP_ADAPTER(BiasAddGrad)
@@ -91,4 +92,13 @@ DECLARE_OP_USE_OUTPUT(WkvGrad)
 
 DECLARE_OP_ADAPTER(Conv2DTranspose)
 DECLARE_OP_USE_OUTPUT(Conv2DTranspose)
+
+DECLARE_OP_ADAPTER(EmbeddingDenseGrad)
+DECLARE_OP_USE_OUTPUT(EmbeddingDenseGrad)
+
+DECLARE_OP_ADAPTER(MultiScaleDeformableAttnFunctionV2)
+DECLARE_OP_USE_OUTPUT(MultiScaleDeformableAttnFunctionV2)
+
+DECLARE_OP_ADAPTER(MultiScaleDeformableAttentionV2Grad)
+DECLARE_OP_USE_OUTPUT(MultiScaleDeformableAttentionV2Grad)
 #endif  // MINDSPORE_CCSRC_TRANSFORM_GRAPH_IR_OP_DECLARE_NN_CALCULATION_OPS_DECLARE_H_

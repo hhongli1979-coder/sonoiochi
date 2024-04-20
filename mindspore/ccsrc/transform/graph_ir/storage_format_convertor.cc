@@ -22,15 +22,63 @@
 #include <memory>
 #include <string>
 #include "graph/types.h"
+#include "ops/conv_pool_ops.h"
 #include "transform/graph_ir/storage_format_config_factory.h"
 #include "ir/func_graph.h"
 #include "include/common/utils/anfalgo.h"
 #include "include/backend/kernel_info.h"
 #include "transform/graph_ir/transform_util.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "ops/framework_op_name.h"
+#include "ops/framework_ops.h"
+#include "ops/nn_optimizer_ops.h"
 
 namespace mindspore::transform {
 namespace {
+AnfNodePtr GetUsedOperator(const AnfNodePtr &node, const NodeUsersMap &node_users, const PrimitivePtr &prim) {
+  auto iter = node_users.find(node);
+  if (iter != node_users.end()) {
+    for (const auto &node_user : iter->second) {
+      if (common::AnfAlgo::GetCNodeName(node_user.first) == prim->name()) {
+        return node_user.first;
+      }
+    }
+  }
+  return nullptr;
+}
+
+bool IsUsedByConv2D(const AnfNodePtr &node, const NodeUsersMap &node_users) {
+  auto load = GetUsedOperator(node, node_users, prim::kPrimLoad);
+  if (load == nullptr) {
+    return false;
+  }
+  if (GetUsedOperator(load, node_users, prim::kPrimConv2D) != nullptr) {
+    return true;
+  }
+  auto cast = GetUsedOperator(load, node_users, prim::kPrimCast);
+  if (cast == nullptr) {
+    return false;
+  }
+  return GetUsedOperator(cast, node_users, prim::kPrimConv2D) != nullptr;
+}
+
+bool IsUsedBySwitch(const AnfNodePtr &node, const NodeUsersMap &node_users) {
+  if (common::AnfAlgo::GetCNodeName(node) != prim::kPrimPartial->name()) {
+    return false;
+  }
+
+  if (GetUsedOperator(node, node_users, prim::kPrimSwitch) != nullptr) {
+    return true;
+  }
+
+  auto make_tuple = GetUsedOperator(node, node_users, prim::kPrimMakeTuple);
+  if (make_tuple != nullptr && GetUsedOperator(make_tuple, node_users, prim::kPrimSwitchLayer) != nullptr) {
+    return true;
+  }
+
+  return false;
+}
+
 std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesSkipVirtualNode(const FuncGraphManagerPtr &manager,
                                                                       const AnfNodePtr &node) {
   std::vector<std::pair<AnfNodePtr, int>> res;
@@ -45,8 +93,14 @@ std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesSkipVirtualNode(const Func
   while (!anf_queue.empty()) {
     auto queue_front = anf_queue.front();
     anf_queue.pop();
-    if (AnfUtils::IsRealKernel(queue_front.first) && common::AnfAlgo::GetCNodeName(queue_front.first) != kCastOpName &&
-        common::AnfAlgo::GetCNodeName(queue_front.first) != kTensorMoveOpName) {
+    // NOTE fix: do not support trans from NC1HWC0 to ND between parameter and Switch-op/switch_layer-op
+    auto momentum_var = GetMomentumVarByAccum(node, node_users_map);
+    if (IsUsedBySwitch(queue_front.first, node_users_map) && (momentum_var != nullptr) &&
+        !IsUsedByConv2D(momentum_var, node_users_map)) {
+      return {};
+    }
+    std::string op_name = common::AnfAlgo::GetCNodeName(queue_front.first);
+    if (AnfUtils::IsRealKernel(queue_front.first) && op_name != kCastOpName && op_name != kTensorMoveOpName) {
       res.push_back(queue_front);
       continue;
     }
@@ -62,13 +116,48 @@ std::vector<std::pair<AnfNodePtr, int>> GetOutputNodesSkipVirtualNode(const Func
 }
 }  // namespace
 
+AnfNodePtr GetMomentumVarByAccum(const AnfNodePtr &node, const NodeUsersMap &node_users) {
+  auto param = node->cast<ParameterPtr>();
+  if (param == nullptr) {
+    return nullptr;
+  }
+
+  auto iter = node_users.find(node);
+  if (iter == node_users.end()) {
+    return nullptr;
+  }
+
+  for (const auto &param_user : iter->second) {
+    auto cnode = param_user.first->cast<CNodePtr>();
+    if (cnode == nullptr) {
+      continue;
+    }
+
+    auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+    if (prim == nullptr || prim->name() != prim::kPrimApplyMomentum->name()) {
+      continue;
+    }
+
+    auto accum = cnode->input(2)->cast<ParameterPtr>();
+    if (accum == nullptr) {
+      continue;
+    }
+
+    if (accum->name() == param->name()) {
+      return cnode->input(1);
+    }
+  }
+
+  return nullptr;
+}
+
 bool StorageFormatConvertor::SetupStorageFormat(const AnfGraphPtr &anf_graph, const AnfNodePtr &param,
                                                 const std::shared_ptr<GeTensorDesc> &desc,
                                                 const std::string &ori_format) {
   MS_EXCEPTION_IF_NULL(anf_graph);
   MS_EXCEPTION_IF_NULL(param);
   MS_EXCEPTION_IF_NULL(desc);
-  if (common::GetEnv("MS_FORMAT_MODE") == "1" || !IsEnableRefMode()) {
+  if (device::ascend::GetFormatMode() == "1" || !IsEnableRefMode()) {
     MS_LOG(INFO) << "Enable format mode or disable ref mode, no need to set storage format";
     return true;
   }
@@ -118,22 +207,24 @@ void StorageFormatConvertor::SetStorageFormatFromConfig(const AnfGraphPtr &anf_g
     }
     // Step 3: check origin shape dims
     auto &storage_format_info = storage_format_info_opt.value();
-    if (storage_format_info.func_ && !storage_format_info.func_(desc)) {
+    auto fmt_opt = storage_format_info.func_(user_node.first, desc);
+    if (!fmt_opt.has_value()) {
       continue;
     }
     // Step 4: update desc and param format
     MS_EXCEPTION_IF_NULL(user_node.first);
-    auto format = GetGeFormat(param, user_node.first, storage_format_info.format_, desc->GetOriginShape().GetDimNum());
+    std::string store_fmt = fmt_opt.value();
+    auto format = GetGeFormat(param, user_node.first, store_fmt, desc->GetOriginShape().GetDimNum());
     MS_LOG(INFO) << "Update desc format from config, graph: " << anf_graph->ToString()
                  << ", used node: " << user_node.first->DebugString() << ", full name: " << user_node.first->ToString()
-                 << ",input idx: " << user_node.second << ", storage format: " << storage_format_info.format_
+                 << ",input idx: " << user_node.second << ", storage format: " << store_fmt
                  << ", pre param: " << param->DebugString() << ", full name: " << param->ToString();
     UpdateTensorDesc(desc, format);
     if (!storage_format_info.expand_dims_.empty()) {
       MS_LOG(INFO) << "Set expand dims rule stub.";
       // desc->SetExpandDimsRule(storage_format_info.expand_dims_);
     }
-    UpdateParameterKernelInfo(param, storage_format_info.format_);
+    UpdateParameterKernelInfo(param, store_fmt);
   }
 }
 

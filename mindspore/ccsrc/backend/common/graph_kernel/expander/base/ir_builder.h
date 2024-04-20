@@ -17,9 +17,11 @@
 #define MINDSPORE_CCSRC_BACKEND_COMMON_GRAPH_KERNEL_EXPANDER_BASE_IR_BUILDER_H_
 
 #include <string>
+#include <vector>
 #include <functional>
 #include <memory>
 #include "utils/hash_map.h"
+#include "kernel/common_utils.h"
 #include "include/common/utils/utils.h"
 #include "backend/common/graph_kernel/expander/base/node.h"
 #include "backend/common/graph_kernel/expander/base/emitter.h"
@@ -38,6 +40,9 @@ class IrBuilder {
     processor_ = processor;
   }
   virtual NodePtrList Expand() = 0;
+
+  /// \brief build a Tensor node from shape
+  NodePtr Tensor(std::vector<int64_t> input) const { return e->EmitValue(std::make_shared<tensor::Tensor>(input)); }
 
   /// \brief build a Tensor node from imm data
   template <typename T>
@@ -85,6 +90,10 @@ class IrBuilder {
   inline NodePtr Cast(const NodePtr &node, const NodePtr &dst_type) const {
     return e->Emit(MetaOp::Cast, {node, dst_type});
   }
+  inline NodePtr Cast(const NodePtr &node, const TypePtr &dst_type) const { return Cast(node, dst_type->type_id()); }
+  inline NodePtr Cast(const NodePtr &node, TypeId dst_type) const {
+    return Cast(node, Value(static_cast<int64_t>(dst_type)));
+  }
   inline NodePtr Concat(const NodePtrList &inputs, const NodePtr &axis) const {
     NodePtrList new_inputs(inputs.cbegin(), inputs.cend());
     new_inputs.push_back(axis);
@@ -113,6 +122,7 @@ class IrBuilder {
   inline NodePtr LogicalOr(const NodePtr &lhs, const NodePtr &rhs) const {
     return e->Emit(MetaOp::LogicalOr, {lhs, rhs});
   }
+  inline NodePtr LogicalNot(const NodePtr &node) const { return e->Emit(MetaOp::LogicalNot, {node}); }
   inline NodePtr MatMul(const NodePtr &a, const NodePtr &b, const NodePtr &transpose_a,
                         const NodePtr &transpose_b) const {
     return e->Emit(MetaOp::MatMul, {a, b, transpose_a, transpose_b});
@@ -128,10 +138,15 @@ class IrBuilder {
   inline NodePtr ReduceSum(const NodePtr &node, const NodePtr &axis, const NodePtr &keepdims) const {
     return e->Emit(MetaOp::ReduceSum, {node, axis, keepdims, Value(false)});
   }
+  inline NodePtr ReduceSum(const NodePtr &node, const ShapeVector &axis, bool keepdims) const {
+    return ReduceSum(node, Tensor(axis), Value(keepdims));
+  }
   inline NodePtr Reshape(const NodePtr &node, const NodePtr &shape) const {
     return e->Emit(MetaOp::Reshape, {node, shape});
   }
+  inline NodePtr Reshape(const NodePtr &node, const ShapeVector &shape) const { return Reshape(node, Tensor(shape)); }
   inline NodePtr Rsqrt(const NodePtr &node) const { return e->Emit(MetaOp::Rsqrt, {node}); }
+  inline NodePtr Reciprocal(const NodePtr &node) const { return e->Emit(MetaOp::Reciprocal, {node}); }
   inline NodePtr Select(const NodePtr &cond, const NodePtr &true_case, const NodePtr &false_case) const {
     return e->Emit(MetaOp::Select, {cond, true_case, false_case});
   }
@@ -142,7 +157,39 @@ class IrBuilder {
     return e->Emit(MetaOp::StridedSlice, {input, begin, end, strides});
   }
   inline NodePtr Sub(const NodePtr &lhs, const NodePtr &rhs) const { return e->Emit(MetaOp::Sub, {lhs, rhs}); }
-  inline NodePtr Tanh(const NodePtr &node) const { return e->Emit(MetaOp::Tanh, {node}); }
+  inline NodePtr Tanh(const NodePtr &node) const {
+    if (processor_ == kernel::kProcessorAiCore) {
+      // Tanh(x) = 1 - 2/(e^{2x}+1)
+      auto tanh_exp = Exp(Mul(node, Tensor(2, node->GetDtype())));
+      auto tanh_add_0 = Add(tanh_exp, Tensor(1, node->GetDtype()));
+      auto tanh_rec = Reciprocal(tanh_add_0);
+      auto tanh_neg = Mul(tanh_rec, Tensor(-2, node->GetDtype()));
+      auto tanh_add_1 = Add(tanh_neg, Tensor(1, node->GetDtype()));
+      return tanh_add_1;
+    }
+    return e->Emit(MetaOp::Tanh, {node});
+  }
+  inline NodePtr Cosh(const NodePtr &node) const {
+    if (processor_ == kernel::kProcessorAiCore) {
+      // Cosh(x) = (e^x + e^{-x})/2
+      auto cosh_exp_pos = Exp(node);
+      auto cosh_exp_neg = Exp(Mul(node, Tensor(-1, node->GetDtype())));
+      auto cosh_add = Add(cosh_exp_pos, cosh_exp_neg);
+      auto cosh_div = Div(cosh_add, Tensor(2, node->GetDtype()));
+      return cosh_div;
+    }
+    return e->Emit(MetaOp::Cosh, {node});
+  }
+  inline NodePtr Sinh(const NodePtr &node) const {
+    if (processor_ == kernel::kProcessorAiCore) {
+      auto sinh_exp_pos = Exp(node);
+      auto sinh_exp_neg = Exp(Mul(node, Tensor(-1, node->GetDtype())));
+      auto sinh_add = Sub(sinh_exp_pos, sinh_exp_neg);
+      auto sinh_div = Div(sinh_add, Tensor(2, node->GetDtype()));
+      return sinh_div;
+    }
+    return e->Emit(MetaOp::Sinh, {node});
+  }
   inline NodePtr TensorScatterAdd(const NodePtr &input, const NodePtr &indices, const NodePtr &update) const {
     return e->Emit(MetaOp::TensorScatterAdd, {input, indices, update});
   }
@@ -160,15 +207,17 @@ class IrBuilder {
 class DefaultIrBuilder : public IrBuilder {
  public:
   using ExpandFunc = std::function<NodePtrList(const DefaultIrBuilder *)>;
-  explicit DefaultIrBuilder(const ExpandFunc &func) : func_(func) {}
+  explicit DefaultIrBuilder(const ExpandFunc &func, const std::string &name) : func_(func), name_(name) {}
   ~DefaultIrBuilder() override = default;
 
   NodePtrList Expand() override { return func_(this); }
 
   const EmitterPtr &emitter() const { return e; }
+  const std::string &name() const { return name_; }
 
  protected:
   ExpandFunc func_;
+  std::string name_;  // name of op
 };
 
 class IrBuilderRegistry {
@@ -186,7 +235,7 @@ class IrBuilderRegistry {
     explicit RegHelper(const std::string &name) : name_(name) {}
     RegHelper &SetBody(const DefaultIrBuilder::ExpandFunc &func) {
       IrBuilderRegistry::Instance().Reg(
-        name_, [func]() { return std::unique_ptr<IrBuilder>(static_cast<IrBuilder *>(new DefaultIrBuilder(func))); });
+        name_, [func, name = this->name_]() { return std::make_unique<DefaultIrBuilder>(func, name); });
       return *this;
     }
 

@@ -17,7 +17,7 @@
 
 #include <iostream>
 #include "Eigen/Dense"
-#include "cpu_kernel_utils.h"
+#include "context/inc/cpu_kernel_utils.h"
 #include "unsupported/Eigen/CXX11/Tensor"
 #include "unsupported/Eigen/FFT"
 #include "utils/eigen_tensor.h"
@@ -43,6 +43,7 @@
   }
 
 namespace {
+static constexpr int M_interleave = 2;
 static constexpr double M_pi = 3.141592653589793238462643383279;
 const uint32_t kOutputNum = 1;
 const uint32_t kInputNum = 1;
@@ -52,8 +53,8 @@ const char *kDCT = "DCT";
 namespace aicpu {
 uint32_t DCTCpuKernel::Compute(CpuKernelContext &ctx) {
   // check params
-  KERNEL_HANDLE_ERROR(NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kDCT);
-  KERNEL_HANDLE_ERROR(DCTCheck(ctx), "[%s] check params failed.", kDCT);
+  CUST_KERNEL_HANDLE_ERROR(ctx, NormalCheck(ctx, kInputNum, kOutputNum), "[%s] check input and output failed.", kDCT);
+  CUST_KERNEL_HANDLE_ERROR(ctx, DCTCheck(ctx), "[%s] check params failed.", kDCT);
 
   Tensor *input = ctx.Input(0);
   auto x_shape_ptr = input->GetTensorShape();
@@ -61,19 +62,19 @@ uint32_t DCTCpuKernel::Compute(CpuKernelContext &ctx) {
   std::vector<int64_t> x_shape = x_shape_ptr->GetDimSizes();
   // get attr values
   AttrValue *attr2 = ctx.GetAttr("n");
-  KERNEL_CHECK_NULLPTR(attr2, KERNEL_STATUS_PARAM_INVALID, "Get param[n] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, attr2, KERNEL_STATUS_PARAM_INVALID, "Get param[n] failed.")
   uint64_t n = attr2->GetInt();
   AttrValue *attr3 = ctx.GetAttr("axis");
-  KERNEL_CHECK_NULLPTR(attr3, KERNEL_STATUS_PARAM_INVALID, "Get param[axis] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, attr3, KERNEL_STATUS_PARAM_INVALID, "Get param[axis] failed.")
   uint64_t axis = attr3->GetInt();
   AttrValue *attr4 = ctx.GetAttr("norm");
-  KERNEL_CHECK_NULLPTR(attr4, KERNEL_STATUS_PARAM_INVALID, "Get param[norm] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, attr4, KERNEL_STATUS_PARAM_INVALID, "Get param[norm] failed.")
   uint64_t norm_type = attr4->GetInt();
   AttrValue *attr5 = ctx.GetAttr("forward");
-  KERNEL_CHECK_NULLPTR(attr5, KERNEL_STATUS_PARAM_INVALID, "Get param[forward] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, attr5, KERNEL_STATUS_PARAM_INVALID, "Get param[forward] failed.")
   bool forward = attr5->GetBool();
   AttrValue *attr6 = ctx.GetAttr("grad");
-  KERNEL_CHECK_NULLPTR(attr6, KERNEL_STATUS_PARAM_INVALID, "Get param[grad] failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, attr6, KERNEL_STATUS_PARAM_INVALID, "Get param[grad] failed.")
   bool grad = attr6->GetBool();
 
   auto input_type = ctx.Input(0)->GetDataType();
@@ -114,17 +115,19 @@ uint32_t DCTCpuKernel::Compute(CpuKernelContext &ctx) {
   } else if (input_type == DT_BOOL) {
     DCT_SWITCH_DIM_CALCULATE(bool, float, float, x_rank)
   } else {
-    KERNEL_LOG_ERROR("DCT kernel data type [%s] not support.", DTypeStr(input_type).c_str());
+    CUST_KERNEL_LOG_ERROR(ctx, "DCT kernel data type [%s] not support.", DTypeStr(input_type).c_str());
     return KERNEL_STATUS_PARAM_INVALID;
   }
   return KERNEL_STATUS_OK;
 }
 
 uint32_t DCTCpuKernel::DCTCheck(CpuKernelContext &ctx) {
-  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
-  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.")
-  KERNEL_CHECK_NULLPTR(ctx.Input(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get input tensor shape failed.")
-  KERNEL_CHECK_NULLPTR(ctx.Output(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID, "Get output tensor shape failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, ctx.Input(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get input data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, ctx.Output(0)->GetData(), KERNEL_STATUS_PARAM_INVALID, "Get output data failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, ctx.Input(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get input tensor shape failed.")
+  CUST_KERNEL_CHECK_NULLPTR(ctx, ctx.Output(0)->GetTensorShape(), KERNEL_STATUS_PARAM_INVALID,
+                            "Get output tensor shape failed.")
 
   return KERNEL_STATUS_OK;
 }
@@ -210,6 +213,9 @@ std::vector<T> TailZeroPadding(T *org_data, const std::vector<int64_t> &x_shape,
 template <typename T1, int x_rank>
 Eigen::Tensor<T1, x_rank, Eigen::RowMajor> Interleave(const Eigen::Tensor<T1, x_rank, Eigen::RowMajor> &in_tensor,
                                                       int axis, const std::vector<int64_t> &x_shape) {
+  if (in_tensor.dimension(axis) < M_interleave) {
+    return in_tensor;
+  }
   // construct even part tensor
   Eigen::array<Eigen::DenseIndex, x_rank> strides;
   Eigen::array<Eigen::DenseIndex, x_rank> offsets;
@@ -385,6 +391,9 @@ Eigen::Tensor<std::complex<T>, x_rank, Eigen::RowMajor> PromoteTypeToComplex(
 template <typename T1, int x_rank>
 Eigen::Tensor<T1, x_rank, Eigen::RowMajor> Deinterleave(const Eigen::Tensor<T1, x_rank, Eigen::RowMajor> &in_tensor,
                                                         int axis, const std::vector<int64_t> &x_shape) {
+  if (in_tensor.dimension(axis) < M_interleave) {
+    return in_tensor;
+  }
   // construct offsets and extends
   Eigen::array<Eigen::DenseIndex, x_rank> offsets_even;
   Eigen::array<Eigen::DenseIndex, x_rank> offsets_odd;
@@ -440,10 +449,12 @@ Eigen::Tensor<T2, x_rank, Eigen::RowMajor> InverseCompute(
   Eigen::TensorMap<Eigen::Tensor<T1, x_rank, Eigen::RowMajor>, Eigen::RowMajor> padded_tensor,
   std::vector<int64_t> padded_shape, int axis, int norm_type, bool grad) {
   // ortho-normalization
-  Eigen::Tensor<T1, x_rank, Eigen::RowMajor> norm_out = OrthoNormalize<T1, x_rank>(padded_tensor, padded_shape, axis);
-  if (grad) {
-    auto temp_out = OrthoNormalize<T1, x_rank>(norm_out, padded_shape, axis);
-    norm_out = temp_out;
+  constexpr int kTwo = 2;
+  Eigen::Tensor<T1, x_rank, Eigen::RowMajor> norm_out;
+  if (norm_type == kTwo) {
+    norm_out = OrthoNormalize<T1, x_rank>(padded_tensor, padded_shape, axis);
+  } else {
+    norm_out = padded_tensor;
   }
 
   Eigen::Tensor<std::complex<T1>, x_rank, Eigen::RowMajor> w4 = ConstructW4Tensor<T1, x_rank>(padded_shape[axis], axis);
@@ -468,11 +479,6 @@ Eigen::Tensor<T2, x_rank, Eigen::RowMajor> InverseCompute(
 
   // de-interleave the result of ifft
   Eigen::Tensor<T2, x_rank, Eigen::RowMajor> out = Deinterleave<T2, x_rank>(ifft_real, axis, padded_shape);
-  if (grad && norm_type != 2) {
-    T2 coeff = static_cast<T2>(2 * padded_shape[axis]);
-    auto temp = coeff * out;
-    out = temp;
-  }
   return out;
 }
 

@@ -20,6 +20,7 @@
 #include "include/common/utils/anfalgo.h"
 #include "transform/acl_ir/acl_helper.h"
 #include "kernel/framework_utils.h"
+#include "utils/trace_base.h"
 
 namespace mindspore {
 namespace kernel {
@@ -41,7 +42,7 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
   if (!std::static_pointer_cast<KernelMod>(kernel_mod_ptr)
          ->Init(primitive, input_kernel_tensors, output_kernel_tensors)) {
     MS_LOG(EXCEPTION) << "#dmsg#Kernel build failed:#dmsg#Initialize acl kernel op[" << anf_node->fullname_with_scope()
-                      << "] failed.";
+                      << "] failed." << trace::DumpSourceLines(anf_node);
   }
 
   auto build_info = AnfAlgo::GetSelectKernelBuildInfo(anf_node);
@@ -61,19 +62,6 @@ KernelModPtr AclOpBuild(const std::shared_ptr<AnfNode> &anf_node) {
     return kernel_mod_ptr;
   }
 
-  std::string format = transform::AclHelper::GetFormatFromAttr(kernel_mod_ptr->primitive());
-  if (format.empty()) {
-    format = kernel_mod_ptr->GetFormatFromInput(input_kernel_tensors);
-  }
-  for (size_t i = 0; i < common::AnfAlgo::GetInputTensorNum(cnode); ++i) {
-    auto shape = common::AnfAlgo::GetPrevNodeOutputInferShape(cnode, i);
-    kernel_mod_ptr->PackageInput(i, format, &shape);
-  }
-  for (size_t i = 0; i < AnfAlgo::GetOutputTensorNum(cnode); ++i) {
-    const auto &shape = common::AnfAlgo::GetOutputInferShape(cnode, i);
-    kernel_mod_ptr->PackageOutput(i, shape);
-  }
-  kernel_mod_ptr->SetNeedConvertHostTensor(true);
   if (kernel::CheckResizeCondition(cnode)) {
     kernel_mod_ptr->SetDynamic(false);
     kernel_mod_ptr->Resize(input_kernel_tensors, output_kernel_tensors);

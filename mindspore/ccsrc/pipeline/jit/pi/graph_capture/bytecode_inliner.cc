@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <string>
 #include "pipeline/jit/pi/graph_capture/graph.h"
+#include "pipeline/jit/pi/graph_capture/side_effect.h"
 #include "pipeline/jit/pi/graph_guard/cache.h"
 #include "pipeline/jit/pi/pi_jit_config.h"
 
@@ -26,11 +27,8 @@ namespace mindspore {
 namespace pijit {
 
 extern std::string PrintInstr(const std::vector<std::unique_ptr<Instr>> &list);
-extern std::vector<ValueNode *> CollectInterpretOutputs(const FrameStates &last_frame, const BitMap &alive,
-                                                        std::vector<int> *alive_locals);
 extern bool CheckMSConstexpr(const py::object &func);
 extern bool CheckJitConstexpr(const py::object &func);
-extern bool ApplyInlinePolicy(Graph *g);
 
 void BytecodeInliner::Run() {
   if (graph_->IsBreakAtLoop() && !graph_->RestoreLoopStatus()) {
@@ -112,7 +110,7 @@ void BytecodeInliner::Rebuild(CodeGenerator *cg) {
 
     // reset bci
     int last_op = cg->GetCode().co_code.back()->op();
-    new_bci = cg->GetCode().co_code.size() - 1 - (last_op == POP_TOP || last_op == STORE_FAST);
+    new_bci = SizeToInt(cg->GetCode().co_code.size()) - 1 - (last_op == POP_TOP || last_op == STORE_FAST);
     node->set_bci(new_bci);
 
     // reset frame status
@@ -141,16 +139,18 @@ void BytecodeInliner::Rebuild() {
   if (last_frame_ != nullptr) {
     BitMap alive = inline_partial_ ? cfg_->GetLiveness()->CollectAlive(0)
                                    : graph_->GetCFG()->GetLiveness()->CollectAlive(graph_->GetStopTraceBci());
-    ns.outputs = CollectInterpretOutputs(*last_frame_, alive, &alive_locals);
+    ns.outputs = Graph::CollectAliveNode(*last_frame_, &alive, &alive_locals);
   } else {
     ns.outputs.push_back(graph_->GetRetVal());
   }
+
   if (graph_->Config().GetBoolConfig(GraphJitConfig::kEnableEliminateUnusedOperation)) {
     // erase dead local between inline and code rebuild
     EraseDeadLocal(ns.outputs);
     EliminateClosureSideEffect();
   }
   Rebuild(&cg);
+
   if (last_frame_ != nullptr) {
     std::for_each(ns.outputs.begin(), ns.outputs.end(), [&cg](ValueNode *i) { cg.LoadValue(i); });
     std::for_each(alive_locals.rbegin(), alive_locals.rend(), [&cg](int i) { cg.NewInstr(STORE_FAST, i); });
@@ -162,7 +162,7 @@ void BytecodeInliner::Rebuild() {
   if (last_frame_ != nullptr) {
     MS_EXCEPTION_IF_CHECK_FAIL(new_frames_.find(cg.GetCode().co_code.size()) == new_frames_.end(),
                                "duplicate frame status");
-    new_break_bci_ = cg.GetCode().co_code.size();
+    new_break_bci_ = SizeToInt(cg.GetCode().co_code.size());
     new_frames_[new_break_bci_] = std::move(last_frame_);
   }
 
@@ -182,6 +182,11 @@ void BytecodeInliner::CollectTracedNodes(Graph *graph) {
     }
     std::copy(call_node->GetParams().begin(), call_node->GetParams().end(), std::back_inserter(traced_nodes_));
     CollectTracedNodes(call_node->GetSubGraph());
+  }
+  if (graph != graph_) {
+    if (graph->GetSideEffect() != nullptr) {
+      graph_->GetSideEffect()->Merge(graph->GetSideEffect());
+    }
   }
 }
 
@@ -219,7 +224,6 @@ void BytecodeInliner::ProcessGraph(Graph *graph, int local_off) {
 
 static bool EliminateSideEffect(Graph *top_graph, Graph *sub_graph) {
   /**
-   * TODO:
    * kFeatureBreakAtInlinedFunc
    * eliminate untracked bytecode side effect after graph break
    * 1. eliminate MAKE_FUNCTION if it has global access and globals is not same as top func
@@ -249,10 +253,19 @@ static bool CanIninePartial(Graph *top_graph, Graph *sub_graph) {
   if (sub_graph->IsBreakAtLoop()) {
     return false;
   }
+  if (top_graph->GetGlobals() == sub_graph->GetGlobals()) {
+    return true;
+  }
   if (!EliminateSideEffect(top_graph, sub_graph)) {
     return false;
   }
-  return ApplyInlinePolicy(sub_graph);
+  for (auto i : sub_graph->GetTracedNodes()) {
+    int op = i->GetOpcode();
+    if (op == MAKE_FUNCTION || op == STORE_GLOBAL || op == DELETE_GLOBAL) {
+      return false;
+    }
+  }
+  return true;
 }
 
 void BytecodeInliner::Reconstruct(ValueNode *node, int local_off) {
@@ -287,7 +300,7 @@ void BytecodeInliner::Reconstruct(ValueNode *node, int local_off) {
   reconstructed_value_ = node;
 
   /**
-   * TODO: if the node not match the instruction opcode, check it's sideeffect
+   * if the node not match the instruction opcode, check it's sideeffect
    */
 }
 
@@ -336,7 +349,6 @@ void BytecodeInliner::FixInstr(Graph *graph, int local_off, std::vector<std::uni
 }
 
 /**
- * TODO:
  * unify the implementations of cfg initialization
  */
 void BytecodeInliner::InitCFG() {
@@ -351,10 +363,10 @@ void BytecodeInliner::InitCFG() {
   for (const auto &i : list) {
     size_t bci = list.size();
     if (Utils::IsNonFall(i->op())) {
-      bci = i->bci() + 1;
+      bci = (size_t)i->bci() + 1;
     }
     if (i->extra_jump() != nullptr) {
-      bci = i->bci() + 1;
+      bci = (size_t)i->bci() + 1;
       if (blocks.find(i->extra_jump()->bci()) == blocks.end()) {
         blocks.insert({i->extra_jump()->bci(), cfg_->NewBBAppend()});
       }
@@ -373,7 +385,7 @@ void BytecodeInliner::InitCFG() {
     if (iter != blocks.end()) {
       back = iter->first;
     } else {
-      back = list.size();
+      back = SizeToInt(list.size());
     }
     cur->set_begin_ci(head);
     cur->set_end_ci(back);
@@ -395,9 +407,6 @@ static bool IsEliminate(ValueNode *v) {
     return true;
   }
   if (Utils::IsGeneralNoSideEffectOp(op)) {
-    if (Utils::IsBinaryMathOp(op) || op == COMPARE_OP) {
-      return v->input(0)->GetVobj()->GetType() != AObject::kTypeAnyValue;
-    }
     return true;
   }
   if (Utils::IsBinaryMathOp(op)) {
@@ -456,7 +465,7 @@ void BytecodeInliner::EliminateClosureSideEffect() {
 
   if (last_frame_ != nullptr) {
     auto iter = std::find_if(cfg_->instr_pool().begin(), cfg_->instr_pool().end(), [](const std::unique_ptr<Instr> &i) {
-      return i->op() == LOAD_DEREF || (i->op() == MAKE_FUNCTION && (i->arg() & 0x08));
+      return i->op() == LOAD_DEREF || (i->op() == MAKE_FUNCTION && ((signed)i->arg() & 0x08));
     });
     if (iter != cfg_->instr_pool().end()) {
       return;

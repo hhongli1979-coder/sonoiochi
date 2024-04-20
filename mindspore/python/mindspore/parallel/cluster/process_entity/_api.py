@@ -18,8 +18,8 @@ import re
 import sys
 import subprocess
 import mindspore.log as logger
-from ._utils import _generate_cmd_args_list, _generate_url, _is_local_ip, _send_scale_num,\
-                    _get_status_and_params
+from ._utils import _generate_cmd_args_list, _generate_cmd_args_list_with_core, _generate_url,\
+                    _is_local_ip, _send_scale_num, _get_status_and_params
 
 class _Node:
     """
@@ -53,7 +53,6 @@ class _MetaServerNode(_Node):
         """
         Runs the MetaServerNode by setting environment variables, setting the MS_ROLE variable to
          "MS_SCHED",  and executing the entrypoint command or script.
-
         """
         super().run()
         os.environ["MS_ROLE"] = "MS_SCHED"
@@ -108,12 +107,15 @@ class _ProcessManager:
         self.master_port = args.master_port
 
         self.worker_num = args.worker_num
+        if self.worker_num <= 0:
+            raise ValueError(f"worker_num must be greater than 0, but got {self.worker_num}.")
         self.local_worker_num = args.local_worker_num
         self.node_rank = args.node_rank
 
         self.log_dir = args.log_dir
         self.join = args.join
         self.cluster_time_out = args.cluster_time_out
+        self.bind_core = args.bind_core
 
         self.cmd = args.task_script
         self.cmd_args = args.task_script_args
@@ -125,9 +127,9 @@ class _ProcessManager:
 
         # Create log directory and set the permission if not exists.
         if self.log_dir and not os.path.exists(self.log_dir):
+            permissions = os.R_OK | os.W_OK | os.X_OK
+            origin_mask = os.umask(permissions << 3 | permissions)
             try:
-                permissions = os.R_OK | os.W_OK | os.X_OK
-                origin_mask = os.umask(permissions << 3 | permissions)
                 mode = permissions << 6
                 os.makedirs(self.log_dir, mode=mode, exist_ok=True)
             finally:
@@ -194,8 +196,18 @@ class _ProcessManager:
                 logger.warning(f"Start worker process with rank id:{node_id}, log file:{log_name}. "
                                "Environment variable [RANK_ID] is exported.")
 
+            cpu_num = subprocess.getoutput("cat /proc/cpuinfo|grep processor|wc -l")
+            if not cpu_num.isdigit():
+                raise RuntimeError("Fail to get cpu number from /proc/cpuinfo.")
+            if self.bind_core:
+                avg = int(cpu_num) // self.local_worker_num
+                cpu_start = avg * i + 1
+                cpu_end = avg * (i + 1)
+                cmd = _generate_cmd_args_list_with_core(self.cmd, self.cmd_args, cpu_start, cpu_end)
+            else:
+                cmd = _generate_cmd_args_list(self.cmd, self.cmd_args)
             cgn = _ComputeGraphNode(self.worker_num, self.master_addr, self.master_port, self.cluster_time_out,
-                                    node_id, _generate_cmd_args_list(self.cmd, self.cmd_args), log_name)
+                                    node_id, cmd, log_name)
             process = cgn.run()
             self.cgn_processes.append(process)
 
@@ -292,8 +304,10 @@ class _ProcessManager:
             time_out_node_log = re.findall(r"node: .* is timed out", scheduler_log)
 
             # Filter out node ids of the processes which exit abnormally.
-            node_id_splitter = lambda l: re.split(" is timed out", re.split("node: ", l)[1])[0]
-            time_out_node_ids = list(node_id_splitter(l) for l in time_out_node_log)
+            def node_id_splitter(id):
+                return re.split(" is timed out", re.split("node: ", id)[1])[0]
+            for id in time_out_node_log:
+                time_out_node_ids.append(node_id_splitter(id))
 
         # If 'time_out_node_ids' is not empty, only analyze logs of these time out nodes.
         # Unless get the error logs of all workers.
@@ -301,13 +315,14 @@ class _ProcessManager:
             os.system(f"cat {scheduler_log_path}|grep -E 'ERROR|CRITICAL|Traceback|Error' -C 5")
             logger.error(f"Time out nodes are {time_out_node_ids}")
             # Get the logs which have these timeout node ids.
-            grepper = lambda id: subprocess.getoutput(f"grep -rn 'This node {id}' {self.log_dir}"
-                                                      "|awk -F: '{print $1}'")
-            log_names = list(grepper(id) for id in time_out_node_ids)
+            def grepper(id):
+                return subprocess.getoutput(f"grep -rn 'This node {id}' {self.log_dir}"" | awk -F: '{print $1}'")
+            log_names = []
+            for id in time_out_node_ids:
+                log_names.append(grepper(id))
             for log in log_names:
-                logger.warning(f"cat log {log} error info and tail log:"
-                               "==========================")
-                os.system(f"cat {os.path.join(self.log_dir, log)}"
-                          "|grep -E 'ERROR|CRITICAL|Traceback|Error' -C 5")
+                logger.error(f"cat log {log} error info and tail log:"
+                             "==========================")
+                os.system(f"cat {log}|grep -E 'ERROR|CRITICAL|Traceback|Error' -C 5")
         else:
             os.system(f"grep -rn -E 'ERROR|CRITICAL|Traceback|Error' -C 5 {self.log_dir}")

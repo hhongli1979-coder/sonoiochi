@@ -50,6 +50,11 @@ enum JitSyntaxLevel : int {
   kLax,         // JIT Fallback fully enabled.
 };
 
+enum DebugLevel : int {
+  kLevelRelease,  // Used for deployment scenarios, compile performance will be better.
+  kLevelDebug,    // For debugging scenarios, compile performance will decrease.
+};
+
 enum class CellReuseLevel { kNoCellReuse, kNoInline, kLazyInline };
 
 const int kGraphMode = 0;
@@ -120,6 +125,9 @@ enum MsCtxParam : unsigned {
   MS_CTX_ENABLE_COMPILE_CACHE,
   MS_CTX_CONV_ALLOW_TF32,
   MS_CTX_MATMUL_ALLOW_TF32,
+  MS_CTX_ENABLE_BEGIN_END_INLINE_OPT,
+  MS_CTX_ENABLE_CONCAT_ELIMINATE_OPT,
+  MS_CTX_ENABLE_FLASH_ATTENTION_LOAD_BALANCE,
   MS_CTX_TYPE_BOOL_END,
 
   // parameter of type int
@@ -128,6 +136,8 @@ enum MsCtxParam : unsigned {
   MS_CTX_MEMORY_OPTIMIZE_LEVEL,
   MS_CTX_SAVE_GRAPHS_FLAG,
   MS_CTX_JIT_SYNTAX_LEVEL,
+  MS_CTX_COMPUTE_COMMUNICATE_FUSION_LEVEL,
+  MS_CTX_DEBUG_LEVEL,
   MS_CTX_TYPE_INT_END,
 
   // parameter of type uint32
@@ -212,6 +222,8 @@ class MS_CORE_API MsContext {
   bool set_backend_policy(const std::string &policy);
   std::string ascend_soc_version() const;
   bool set_ascend_soc_version(const std::string &soc_version);
+  std::string ascend_soc_name() const;
+  void set_ascend_soc_name(const std::string &soc_name);
   // _comm_helper.py will try to dlopen libhccl.so, and minddata will try to dlopen libdvpp_utils.so. if load ascend
   // plugin failed on ascend environment, loading above libraries will crush the process.
   bool IsAscendPluginLoaded() const;
@@ -297,6 +309,7 @@ class MS_CORE_API MsContext {
   mutable std::vector<bool> params_write_status_;
   MsBackendPolicy backend_policy_;
   std::string ascend_soc_version_;
+  std::string ascend_soc_name_ = "ascend";
   bool default_device_target_ = true;
 
   EnvFunc set_env_ = nullptr;

@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,6 +32,7 @@
 #include "include/common/utils/convert_utils_py.h"
 #include "utils/log_adapter.h"
 #include "utils/ms_context.h"
+#include "utils/compile_config.h"
 #include "utils/interpret_node_recorder.h"
 #include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/parse/resolve.h"
@@ -438,6 +439,36 @@ bool ContainsSequenceAnyType(const AbstractBasePtr &abs) {
   return abs->isa<abstract::AbstractAny>();
 }
 
+bool SequenceAllElementsIsScalar(const AbstractBasePtr &abs) {
+  if (abs == nullptr || !abs->isa<abstract::AbstractSequence>()) {
+    return false;
+  }
+  auto seq_abs = abs->cast_ptr<abstract::AbstractSequence>();
+  MS_EXCEPTION_IF_NULL(seq_abs);
+  if (seq_abs->dynamic_len()) {
+    auto element_abs = seq_abs->dynamic_len_element_abs();
+    if (element_abs == nullptr || !element_abs->isa<abstract::AbstractScalar>()) {
+      return false;
+    }
+    auto arg_type = element_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(arg_type);
+    return arg_type->isa<Number>();
+  }
+  const auto &elements = seq_abs->elements();
+  for (size_t item_index = 0; item_index < elements.size(); ++item_index) {
+    const auto &item_abs = elements[item_index];
+    if (item_abs == nullptr || !item_abs->isa<abstract::AbstractScalar>()) {
+      return false;
+    }
+    auto item_arg_type = item_abs->BuildType();
+    MS_EXCEPTION_IF_NULL(item_arg_type);
+    if (!item_arg_type->isa<Number>()) {
+      return false;
+    }
+  }
+  return true;
+}
+
 py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
   MS_EXCEPTION_IF_NULL(abs);
   if (abs->isa<abstract::AbstractList>()) {
@@ -476,7 +507,7 @@ py::object GeneratePyObj(const abstract::AbstractBasePtr &abs) {
 
 bool EnableFallbackListDictInplace() {
   const auto allow_fallback_runtime = (fallback::GetJitSyntaxLevel() >= kCompatible);
-  static const auto allow_inplace_ops = common::GetEnv("MS_DEV_FALLBACK_SUPPORT_LIST_DICT_INPLACE") != "0";
+  static const auto allow_inplace_ops = common::GetCompileConfig("FALLBACK_SUPPORT_LIST_DICT_INPLACE") != "0";
   return allow_fallback_runtime && allow_inplace_ops;
 }
 

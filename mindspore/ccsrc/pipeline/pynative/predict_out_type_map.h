@@ -58,7 +58,6 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"ApplyAdaMax", kTupleTensor3},
                                                        {"ApplyAdadelta", kTupleTensor3},
                                                        {"ApplyAdagrad", kTupleTensor2},
-                                                       {"ApplyAdagradDA", kTupleTensor1},
                                                        {"ApplyAdagradV2", kTupleTensor2},
                                                        {"ApplyAdamWithAmsgrad", kTupleTensor4},
                                                        {"ApplyAdamWithAmsgradV2", kTupleTensor4},
@@ -165,10 +164,12 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"LambNextMVWithDecay", kTupleTensor4},
                                                        {"LambNextRight", kTupleTensor2},
                                                        {"LayerNorm", kTupleTensor3},
+                                                       {"LayerNormV3", kTupleTensor3},
                                                        {"LayerNormExt", kTupleTensor3},
                                                        {"LayerNormBetaGammaBackprop", kTupleTensor2},
                                                        {"LayerNormBetaGammaBackpropV2", kTupleTensor2},
                                                        {"LayerNormGrad", kTupleTensor3},
+                                                       {"LayerNormGradV3", kTupleTensor3},
                                                        {"LayerNormGradGrad", kTupleTensor3},
                                                        {"LayerNormXBackpropV2", kTupleTensor2},
                                                        {"LinearSumAssignment", kTupleTensor2},
@@ -231,6 +232,7 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"SequenceStack", kTypeNone},
                                                        {"SequenceZerosLike", kTypeNone},
                                                        {"Size", kTypeNone},
+                                                       {"SolveTriangularGrad", kTupleTensor2},
                                                        {"SoftmaxCrossEntropyWithLogits", kTupleTensor2},
                                                        {"SoftmaxV2WithDropoutDoMaskV3", kTupleTensor2},
                                                        {"Sort", kTupleTensor2},
@@ -273,7 +275,6 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"TensorToTuple", kTypeNone},
                                                        {"TopK", kTupleTensor2},
                                                        {"TupleGetItem", kTypeNone},
-                                                       {"PackFunc", kTypeAny},
                                                        {"UniformCandidateSampler", kTupleTensor3},
                                                        {"Unique", kTupleTensor2},
                                                        {"UniqueConsecutive", kTupleTensor3},
@@ -293,7 +294,9 @@ inline static PredictOutTypeMap out_type_prediction = {{"ActsULQ", kTupleTensor4
                                                        {"FlashAttentionScore", kTupleTensor4},
                                                        {"FlashAttentionScoreGrad", kTupleTensor4},
                                                        {"SplitTensor", kTypeAny},
-                                                       {"SplitWithSize", kTypeAny}};
+                                                       {"SplitWithSize", kTypeAny},
+                                                       {"SilentCheck", kTupleTensor5},
+                                                       {"MatmulQkv", kTupleTensor3}};
 
 TypePtr PredictOutTypeByName(const std::string &op_name);
 

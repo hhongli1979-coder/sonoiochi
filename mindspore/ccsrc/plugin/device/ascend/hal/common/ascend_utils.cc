@@ -18,10 +18,14 @@
 #include <vector>
 #include <string>
 #include <map>
+#include <fstream>
 #include "utils/dlopen_macro.h"
 #include "acl/error_codes/rt_error_codes.h"
-#include "acl/acl.h"
-#include "acl/acl_base.h"
+#include "transform/symbol/acl_base_symbol.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/acl_symbol.h"
+#include "transform/symbol/symbol_utils.h"
+#include "include/common/debug/common.h"
 
 namespace mindspore {
 namespace device {
@@ -97,6 +101,9 @@ const std::map<uint32_t, std::string> error_msg = {
 };
 
 constexpr auto kUnknowErrorString = "Unknown error occurred";
+
+bool g_acl_initialized = false;
+std::mutex g_acl_init_mutex;
 }  // namespace
 
 std::mutex ErrorManagerAdapter::initialized_mutex_;
@@ -114,7 +121,12 @@ bool ErrorManagerAdapter::Init() {
 }
 
 std::string ErrorManagerAdapter::GetErrorMessage(bool add_title) {
-  const char *message = aclGetRecentErrMsg();
+  int32_t device_id;
+  if (CALL_ASCEND_API(aclrtGetDevice, &device_id) != ACL_SUCCESS) {
+    MS_LOG(INFO) << "The device is not set yet, no need to fetch error from device.";
+    return "";
+  }
+  const char *message = CALL_ASCEND_API(aclGetRecentErrMsg);
   const string error_message = message == nullptr ? "" : message;
   if (error_message.empty() || error_message.find(kUnknowErrorString) != string::npos) {
     return "";
@@ -133,21 +145,6 @@ void ErrorManagerAdapter::MessageHandler(std::ostringstream *oss) {
   }
 }
 
-std::string GetAscendPath() {
-  Dl_info info;
-  if (dladdr(reinterpret_cast<void *>(aclrtGetSocName), &info) == 0) {
-    MS_LOG(INFO) << "Get dladdr failed, skip.";
-    return "";
-  }
-  auto path_tmp = std::string(info.dli_fname);
-  const std::string kLib64 = "lib64";
-  auto pos = path_tmp.find(kLib64);
-  if (pos == std::string::npos) {
-    MS_EXCEPTION(ValueError) << "Get ascend path failed, please check the run package.";
-  }
-  return path_tmp.substr(0, pos);
-}
-
 std::string GetErrorMsg(uint32_t rt_error_code) {
   auto find_iter = error_msg.find(rt_error_code);
   if (find_iter == error_msg.end()) {
@@ -163,7 +160,7 @@ void *callback_thread_func(void *data) {
   auto callback_thread = reinterpret_cast<CallbackThread *>(data);
   while (callback_thread->flag_.load()) {
     try {
-      aclrtProcessReport(callback_thread->default_timeout_);
+      CALL_ASCEND_API(aclrtProcessReport, callback_thread->default_timeout_);
     } catch (const std::exception &ex) {
       MS_LOG(ERROR) << "aclrtProcessReport exception : " << ex.what() << ".";
       break;
@@ -172,6 +169,63 @@ void *callback_thread_func(void *data) {
   MS_LOG(INFO) << "Exit callback thread loop.";
 #endif
   return data;
+}
+
+namespace {
+void GenerateAclInitJson(const string &json_file_path) {
+  nlohmann::json acl_init_json;
+  // generate err_msg_mode
+  acl_init_json["err_msg_mode"] = "1";
+
+  // write to file
+  std::string json_file_str = acl_init_json.dump();
+  std::ofstream json_file(json_file_path);
+  json_file << json_file_str;
+  json_file.close();
+  MS_LOG(INFO) << "Generate aclInit json to file : " << json_file_path;
+}
+}  // namespace
+
+void InitializeAcl() {
+  std::lock_guard<std::mutex> lock(g_acl_init_mutex);
+  if (g_acl_initialized) {
+    return;
+  }
+
+  std::string file_name = "./aclinit.json";
+  auto realpath = Common::CreatePrefixPath(file_name);
+  if (!realpath.has_value()) {
+    MS_LOG(EXCEPTION) << "Failed to get real path: [" << file_name << "] in generate aclInit json file path.";
+  }
+  GenerateAclInitJson(realpath.value());
+
+  auto ret_init = CALL_ASCEND_API(aclInit, realpath.value().c_str());
+  if (ret_init != ACL_ERROR_NONE) {
+    if (ret_init == ACL_ERROR_REPEAT_INITIALIZE) {
+      MS_LOG(EXCEPTION) << "Can't call aclInit multiple times within the same process. "
+                        << "In the Ascend NPU environment, please do not use multiple training frameworks "
+                        << "(such as MindSpore, Torch, Tensorlfow) within a single process.";
+    }
+    MS_LOG(EXCEPTION) << "Call aclInit failed. The acl data dump function will be unusable. Error flag is " << ret_init;
+  } else {
+    MS_LOG(INFO) << "Call aclInit successfully";
+  }
+  g_acl_initialized = true;
+}
+
+std::string GetFormatMode() {
+  auto format_mode = common::GetEnv("MS_FORMAT_MODE");
+  if (format_mode.empty()) {
+    // default set "0" for 910a graph sink, otherwise "1"
+    auto ms_context = MsContext::GetInstance();
+    MS_EXCEPTION_IF_NULL(ms_context);
+    if (ms_context->ascend_soc_version() == "ascend910" && ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK)) {
+      format_mode = "0";
+    } else {
+      format_mode = "1";
+    }
+  }
+  return format_mode;
 }
 }  // namespace ascend
 }  // namespace device

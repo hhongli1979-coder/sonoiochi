@@ -18,7 +18,9 @@
 #include <string>
 #include <vector>
 #include "ops/image_ops.h"
+#include "ops/lite_op_name.h"
 #include "ops/auto_generate/gen_ops_primitive.h"
+#include "ops/auto_generate/gen_ops_name.h"
 #include "ops/ascend_op_name.h"
 
 namespace mindspore::transform {
@@ -61,40 +63,6 @@ OUTPUT_MAP(ResizeBilinearV2) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ResizeBilinearV2, kNameResizeBilinearV2, ADPT_DESC(ResizeBilinearV2))
 REG_ADPT_DESC(ResizeBilinearV2D, kResizeBilinearV2DOpName, ADPT_DESC(ResizeBilinearV2))
 
-// UpsampleTrilinear3d
-INPUT_MAP(UpsampleTrilinear3d) = {{1, INPUT_DESC(x)}};
-INPUT_ATTR_MAP(UpsampleTrilinear3d) = {{kIndex2, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
-                                       {kIndex3, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
-ATTR_MAP(UpsampleTrilinear3d) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())}};
-OUTPUT_MAP(UpsampleTrilinear3d) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UpsampleTrilinear3d, kUpsampleTrilinear3DOpName, ADPT_DESC(UpsampleTrilinear3d))
-
-// UpsampleTrilinear3dGrad
-INPUT_MAP(UpsampleTrilinear3dGrad) = {{1, INPUT_DESC(grad_output)}};
-INPUT_ATTR_MAP(UpsampleTrilinear3dGrad) = {{kIndex2, ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>())},
-                                           {kIndex3, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
-                                           {kIndex4, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
-ATTR_MAP(UpsampleTrilinear3dGrad) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())}};
-OUTPUT_MAP(UpsampleTrilinear3dGrad) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UpsampleTrilinear3dGrad, kUpsampleTrilinear3DGradOpName, ADPT_DESC(UpsampleTrilinear3dGrad))
-
-// UpsampleNearest3d
-INPUT_MAP(UpsampleNearest3d) = {{1, INPUT_DESC(x)}};
-INPUT_ATTR_MAP(UpsampleNearest3d) = {{kIndex2, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
-                                     {kIndex3, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
-ATTR_MAP(UpsampleNearest3d) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(UpsampleNearest3d) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UpsampleNearest3d, kUpsampleNearest3DOpName, ADPT_DESC(UpsampleNearest3d))
-
-// UpsampleNearest3dGrad
-INPUT_MAP(UpsampleNearest3dGrad) = {{1, INPUT_DESC(grad_output)}};
-INPUT_ATTR_MAP(UpsampleNearest3dGrad) = {{kIndex2, ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>())},
-                                         {kIndex3, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
-                                         {kIndex4, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
-ATTR_MAP(UpsampleNearest3dGrad) = EMPTY_ATTR_MAP;
-OUTPUT_MAP(UpsampleNearest3dGrad) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(UpsampleNearest3dGrad, kUpsampleNearest3DGradOpName, ADPT_DESC(UpsampleNearest3dGrad))
-
 // ResizeArea
 INPUT_MAP(ResizeArea) = {{1, INPUT_DESC(images)}, {2, INPUT_DESC(size)}};
 ATTR_INPUT_MAP(ResizeArea) = {{"size", "size"}};
@@ -122,6 +90,42 @@ ATTR_MAP(Resize) = {
 OUTPUT_MAP(Resize) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Resize, kNameResize, ADPT_DESC(Resize))
 
+// UpsampleNearest3d
+INPUT_MAP(UpsampleNearest3d) = {{kIndex1, INPUT_DESC(x)}};
+INPUT_ATTR_MAP(UpsampleNearest3d) = {{kIndex2, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                     {kIndex3, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
+ATTR_MAP(UpsampleNearest3d) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UpsampleNearest3d) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleNearest3d, ops::kNameUpsampleNearest3D, ADPT_DESC(UpsampleNearest3d))
+
+// UpsampleNearest3dGrad
+INPUT_MAP(UpsampleNearest3dGrad) = {{kIndex1, INPUT_DESC(grad_output)}};
+INPUT_ATTR_MAP(UpsampleNearest3dGrad) = {{kIndex2, ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>())},
+                                         {kIndex3, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                         {kIndex4, ATTR_DESC(scales, AnyTraits<std::vector<float>>())}};
+ATTR_MAP(UpsampleNearest3dGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UpsampleNearest3dGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleNearest3dGrad, ops::kNameUpsampleNearest3DGrad, ADPT_DESC(UpsampleNearest3dGrad))
+
+// UpsampleTrilinear3d
+INPUT_MAP(UpsampleTrilinear3d) = {{kIndex1, INPUT_DESC(x)}};
+INPUT_ATTR_MAP(UpsampleTrilinear3d) = {{kIndex2, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                       {kIndex3, ATTR_DESC(scales, AnyTraits<std::vector<float>>())},
+                                       {kIndex4, ATTR_DESC(align_corners, AnyTraits<bool>())}};
+ATTR_MAP(UpsampleTrilinear3d) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UpsampleTrilinear3d) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleTrilinear3d, ops::kNameUpsampleTrilinear3D, ADPT_DESC(UpsampleTrilinear3d))
+
+// UpsampleTrilinear3dGrad
+INPUT_MAP(UpsampleTrilinear3dGrad) = {{kIndex1, INPUT_DESC(grad_output)}};
+INPUT_ATTR_MAP(UpsampleTrilinear3dGrad) = {{kIndex2, ATTR_DESC(input_size, AnyTraits<std::vector<int64_t>>())},
+                                           {kIndex3, ATTR_DESC(output_size, AnyTraits<std::vector<int64_t>>())},
+                                           {kIndex4, ATTR_DESC(scales, AnyTraits<std::vector<float>>())},
+                                           {kIndex5, ATTR_DESC(align_corners, AnyTraits<bool>())}};
+ATTR_MAP(UpsampleTrilinear3dGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(UpsampleTrilinear3dGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(UpsampleTrilinear3dGrad, ops::kNameUpsampleTrilinear3DGrad, ADPT_DESC(UpsampleTrilinear3dGrad))
+
 // CropAndResize
 INPUT_MAP(CropAndResizeD) = {{1, INPUT_DESC(x)}, {2, INPUT_DESC(boxes)}, {3, INPUT_DESC(box_index)}};
 INPUT_ATTR_MAP(CropAndResizeD) = {{4, ATTR_DESC(crop_size, AnyTraits<std::vector<int64_t>>())}};
@@ -129,22 +133,29 @@ ATTR_MAP(CropAndResizeD) = {{"extrapolation_value", ATTR_DESC(extrapolation_valu
                             {"method", ATTR_DESC(method, AnyTraits<std::string>())},
                             {"crop_size", ATTR_DESC(crop_size, AnyTraits<std::vector<int64_t>>())}};
 OUTPUT_MAP(CropAndResizeD) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(CropAndResize, kNameCropAndResize, ADPT_DESC(CropAndResizeD))
+
+// CropAndResize
+CUST_INPUT_MAP(CropAndResize) = {
+  {1, INPUT_DESC(image)}, {2, INPUT_DESC(boxes)}, {3, INPUT_DESC(box_index)}, {4, INPUT_DESC(crop_size)}};
+CUST_ATTR_MAP(CropAndResize) = {{"method", ATTR_DESC(method, AnyTraits<std::string>())},
+                                {"extrapolation_value", ATTR_DESC(extrapolation_value, AnyTraits<float>())}};
+CUST_OUTPUT_MAP(CropAndResize) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CropAndResize, prim::kPrimCropAndResize->name(), CUST_ADPT_DESC(CropAndResize));
 
 // CropAndResizeGradImage
-INPUT_MAP(CropAndResizeGradImage) = {
+CUST_INPUT_MAP(CropAndResizeGradImage) = {
   {1, INPUT_DESC(grads)}, {2, INPUT_DESC(boxes)}, {3, INPUT_DESC(box_index)}, {4, INPUT_DESC(image_size)}};
-ATTR_MAP(CropAndResizeGradImage) = {{"method", ATTR_DESC(method, AnyTraits<std::string>())},
-                                    {"T", ATTR_DESC(T, AnyTraits<GEType>())}};
-OUTPUT_MAP(CropAndResizeGradImage) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(CropAndResizeGradImage, kCropAndResizeGradImageOpName, ADPT_DESC(CropAndResizeGradImage))
+CUST_ATTR_MAP(CropAndResizeGradImage) = {{"method", ATTR_DESC(method, AnyTraits<std::string>())},
+                                         {"T", ATTR_DESC(T, AnyTraits<GEType>())}};
+CUST_OUTPUT_MAP(CropAndResizeGradImage) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CropAndResizeGradImage, kCropAndResizeGradImageOpName, CUST_ADPT_DESC(CropAndResizeGradImage))
 
 // CropAndResizeGradBoxes
-INPUT_MAP(CropAndResizeGradBoxes) = {
+CUST_INPUT_MAP(CropAndResizeGradBoxes) = {
   {1, INPUT_DESC(grads)}, {2, INPUT_DESC(images)}, {3, INPUT_DESC(boxes)}, {4, INPUT_DESC(box_index)}};
-ATTR_MAP(CropAndResizeGradBoxes) = {{"method", ATTR_DESC(method, AnyTraits<std::string>())}};
-OUTPUT_MAP(CropAndResizeGradBoxes) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(CropAndResizeGradBoxes, kCropAndResizeGradBoxesOpName, ADPT_DESC(CropAndResizeGradBoxes))
+CUST_ATTR_MAP(CropAndResizeGradBoxes) = {{"method", ATTR_DESC(method, AnyTraits<std::string>())}};
+CUST_OUTPUT_MAP(CropAndResizeGradBoxes) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(CropAndResizeGradBoxes, kCropAndResizeGradBoxesOpName, CUST_ADPT_DESC(CropAndResizeGradBoxes))
 
 // DecodeImage
 INPUT_MAP(DecodeImage) = {{1, INPUT_DESC(contents)}};
@@ -156,8 +167,8 @@ REG_ADPT_DESC(DecodeImage, kNameDecodeImage, ADPT_DESC(DecodeImage))
 
 // SyncResizeBilinearV2Grad
 INPUT_MAP(SyncResizeBilinearV2Grad) = {{1, INPUT_DESC(grads)}, {2, INPUT_DESC(original_image)}};
-ATTR_MAP(SyncResizeBilinearV2Grad) = {{"size", ATTR_DESC(size, AnyTraits<std::vector<int64_t>>())},
-                                      {"ori_image_size", ATTR_DESC(ori_image_size, AnyTraits<std::vector<int64_t>>())},
+INPUT_ATTR_MAP(SyncResizeBilinearV2Grad) = {{3, ATTR_DESC(size, AnyTraits<std::vector<int64_t>>())}};
+ATTR_MAP(SyncResizeBilinearV2Grad) = {{"ori_image_size", ATTR_DESC(ori_image_size, AnyTraits<std::vector<int64_t>>())},
                                       {"src_start_w", ATTR_DESC(src_start_w, AnyTraits<int64_t>())},
                                       {"dst_start_w", ATTR_DESC(dst_start_w, AnyTraits<int64_t>())},
                                       {"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
@@ -287,8 +298,9 @@ REG_ADPT_DESC(ScaleAndTranslateGrad, prim::kPrimScaleAndTranslateGrad->name(), A
 
 // ResizeBicubicGrad
 INPUT_MAP(ResizeBicubicGrad) = {{1, INPUT_DESC(grads)}, {2, INPUT_DESC(original_image)}};
-ATTR_MAP(ResizeBicubicGrad) = {{"align_corners", ATTR_DESC(align_corners, AnyTraits<bool>())},
-                               {"half_pixel_centers", ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
+INPUT_ATTR_MAP(ResizeBicubicGrad) = {{3, ATTR_DESC(align_corners, AnyTraits<bool>())},
+                                     {4, ATTR_DESC(half_pixel_centers, AnyTraits<bool>())}};
+ATTR_MAP(ResizeBicubicGrad) = EMPTY_ATTR_MAP;
 OUTPUT_MAP(ResizeBicubicGrad) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ResizeBicubicGrad, prim::kPrimResizeBicubicGrad->name(), ADPT_DESC(ResizeBicubicGrad));
 
@@ -299,4 +311,22 @@ ATTR_MAP(ScaleAndTranslate) = {{"kernel_type", ATTR_DESC(kernel_type, AnyTraits<
                                {"antialias", ATTR_DESC(antialias, AnyTraits<bool>())}};
 OUTPUT_MAP(ScaleAndTranslate) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(ScaleAndTranslate, prim::kPrimScaleAndTranslate->name(), ADPT_DESC(ScaleAndTranslate));
+
+// ResizeD
+INPUT_MAP(ResizeD) = {{1, INPUT_DESC(x)}};
+INPUT_ATTR_MAP(ResizeD) = {{2, ATTR_DESC(sizes, AnyTraits<std::vector<int64_t>>())},
+                           {3, ATTR_DESC(scales, AnyTraits<std::vector<float>>())},
+                           {4, ATTR_DESC(coordinate_transformation_mode, AnyTraits<GECoordinateTransformMode>())}};
+ATTR_MAP(ResizeD) = {{"mode", ATTR_DESC(mode, AnyTraits<std::string>())}};
+OUTPUT_MAP(ResizeD) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ResizeD, kResizeDOpName, ADPT_DESC(ResizeD))
+
+INPUT_MAP(ResizeGradD) = {{1, INPUT_DESC(grads)}};
+ATTR_MAP(ResizeGradD) = {
+  {"original_size", ATTR_DESC(original_size, AnyTraits<std::vector<int64_t>>())},
+  {"scales", ATTR_DESC(scales, AnyTraits<std::vector<float>>())},
+  {"mode", ATTR_DESC(mode, AnyTraits<std::string>())},
+  {"coordinate_transformation_mode", ATTR_DESC(coordinate_transformation_mode, AnyTraits<std::string>())}};
+OUTPUT_MAP(ResizeGradD) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(ResizeGradD, kResizeGradDOpName, ADPT_DESC(ResizeGradD))
 }  // namespace mindspore::transform

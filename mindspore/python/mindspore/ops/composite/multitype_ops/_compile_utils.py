@@ -137,7 +137,8 @@ def data_update_by_ops(transfer_type, arg, data, new_index, origin_data, value=N
     elif transfer_type == ValueTransferType.kGatherND:
         if isinstance(new_index, list):
             new_index = handle_multi_dim_index_tensor(new_index, arg)
-        data = F.gather_nd(data, Tensor(new_index))
+        new_index = format_index_tensor(new_index, (None, F.shape(data)[:F.shape(new_index)[-1]]))
+        data = F.gather_nd(data, new_index)
     elif transfer_type == ValueTransferType.kTensorScatterUpdate:
         if isinstance(new_index, list):
             new_index = handle_multi_dim_index_tensor(new_index, arg)
@@ -562,6 +563,7 @@ def _convert_list_index_to_tensor(list_index):
 
     return None
 
+
 class _TensorIndexGetitem(base.TensorIndexGetitem_):
     """
     Getting item of Tensor.
@@ -652,6 +654,7 @@ def tensor_index_by_tensor(data, tensor_index):
     if not F.is_sequence_value_unknown(F.shape(data)):
         const_utils.judge_data_dim(data.ndim, min_data_dim, max_data_dim)
     if const_utils.check_type_isinstance(F.dtype(tensor_index), mstype.Int):
+        tensor_index = F.select(tensor_index < 0, tensor_index + F.shape(data)[0], tensor_index)
         return F.gather(data, tensor_index, 0)
     if const_utils.check_type_isinstance(F.dtype(tensor_index), mstype.Bool):
         return tensor_index_by_bool_tensor(data, tensor_index)
@@ -716,7 +719,7 @@ def tensor_index_by_tuple(data, tuple_index):
         judge_tuple_index_dim(data, tuple_index)
     tuple_index, zero_index, non_zero_shapes = _handle_bool_tensor(tuple_index)
     for non_zero_shape in non_zero_shapes:
-        if F.reduce_min(non_zero_shape) == 0:
+        if 0 in non_zero_shape:
             tuple_index = zero_index
             break
 
@@ -854,10 +857,14 @@ def sequence_to_tensor(value, dtype):
     if value_elements_type == const_utils.ALL_TENSOR:
         value = F.stack(value).astype(dtype)
     elif value_elements_type == const_utils.NO_TENSOR:
-        if isinstance(value, tuple):
-            value = TupleToTensor()(value, dtype)
+        if isinstance(value, list):
+            value = tuple(value)
+
+        if dtype == mstype.float16:
+            value = TupleToTensor()(value, mstype.float32)
+            value = F.cast(value, dtype)
         else:
-            value = TupleToTensor()(tuple(value), dtype)
+            value = TupleToTensor()(value, dtype)
     else:
         new_value = ()
         for ele in value:
@@ -1080,7 +1087,7 @@ def tensor_setitem_by_tuple_with_tensor(data, tuple_index, value):
     tuple_index, _, non_zero_shapes = _handle_bool_tensor(tuple_index)
 
     for non_zero_shape in non_zero_shapes:
-        if F.reduce_min(non_zero_shape) == 0:
+        if 0 in non_zero_shape:
             return data
     value = value.astype(data.dtype)
     special_index, tuple_index, new_value_shape, idx_advanced, _broadcast_data_shape \

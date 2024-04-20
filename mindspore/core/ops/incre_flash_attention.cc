@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -45,7 +45,7 @@ ShapeValueDType GetDimension(const std::vector<ShapeValueDType> &dimensions, con
       for (const auto &dim : dimensions) {
         buffer << dim << ", ";
       }
-      MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], the " << input_name << " should not be equal -1 or equal"
+      MS_LOG(EXCEPTION) << "For primitive[" << op_name << "], the " << input_name << " should not be equal -1 or equal "
                         << baseValue << " but got " << buffer.str();
     }
   }
@@ -54,7 +54,7 @@ ShapeValueDType GetDimension(const std::vector<ShapeValueDType> &dimensions, con
 
 bool IsOptionalInputNone(const AbstractBasePtr &input) {
   MS_EXCEPTION_IF_NULL(input);
-  return input->BuildType()->type_id() == kMetaTypeNone;
+  return input->GetType()->type_id() == kMetaTypeNone;
 }
 
 void CheckInputsShape(const AbstractBasePtr &input, const std::vector<ShapeValueDType> &expect_shape,
@@ -182,21 +182,21 @@ std::vector<int64_t> GetIFADynInputShape(const PrimitivePtr &primitive, const st
 void CheckPaddingAttenMaskShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args,
                                 int64_t B, int64_t S) {
   auto op_name = primitive->name();
-  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputPaddingMaskIndex])) {
-    std::vector<int64_t> padding_mask_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
-      input_args[kIncreFlashAttentionInputPaddingMaskIndex]->BuildShape())[kShape];
-    size_t len_pa = padding_mask_shape.size();
-    if (len_pa > 0 && !padding_mask_shape.empty() && !IsDynamicShape(padding_mask_shape)) {
-      if (padding_mask_shape[0] != B || padding_mask_shape[len_pa - 1] != S) {
-        MS_LOG(EXCEPTION) << op_name << ": The shape of padding_mask must be: "
-                          << "(B ... S)"
-                          << ", but got shape (" << padding_mask_shape[0] << " ... " << padding_mask_shape[len_pa - 1]
-                          << ")";
+  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputPseShiftIndex])) {
+    std::vector<int64_t> pse_shift_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
+      input_args[kIncreFlashAttentionInputPseShiftIndex]->BuildShape())[kShape];
+    size_t len_pa = pse_shift_shape.size();
+    if (len_pa > 0 && !pse_shift_shape.empty() && !IsDynamicShape(pse_shift_shape)) {
+      if ((pse_shift_shape[0] != B && pse_shift_shape[0] != 1) || pse_shift_shape[len_pa - 1] != S) {
+        MS_LOG(EXCEPTION) << op_name << ": The shape of pse_shift must be: "
+                          << "(B ... S) or (1 ... S)"
+                          << ", but got shape (" << pse_shift_shape[0] << " ... " << pse_shift_shape[len_pa - 1] << ")";
       }
     }
   }
 
-  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputAttnMaskIndex])) {
+  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputAttnMaskIndex]) &&
+      IsOptionalInputNone(input_args[kIncreFlashAttentionInputBlockTable])) {
     std::vector<int64_t> atten_mask_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(
       input_args[kIncreFlashAttentionInputAttnMaskIndex]->BuildShape())[kShape];
     size_t len_pa = atten_mask_shape.size();
@@ -244,11 +244,9 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBSH(const PrimitivePtr &primitiv
 
   if (IsDynamicRank(query_shape)) {
     query_shape = std::vector(kInputQueryBSHRank, abstract::Shape::kShapeDimAny);
-  } else if (query_shape[0] > 50) {
-    MS_LOG(EXCEPTION) << op_name << ": The batch must not be bigger than 50, but got " << query_shape[0];
   }
 
-  if (CheckIsFrontend(input_args)) {
+  if (CheckIsFrontend(input_args) && IsOptionalInputNone(input_args[kIncreFlashAttentionInputBlockTable])) {
     if (!IsDynamicShape(query_shape) && !IsDynamicShape(key_shape) && !IsDynamicShape(value_shape)) {
       int64_t B = query_shape[0];
       int64_t Q_H = query_shape[2];
@@ -265,7 +263,12 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBSH(const PrimitivePtr &primitiv
   }
 
   ShapeVector attention_out_shape(kInputQueryBSHRank, abstract::Shape::kShapeDimAny);
-  attention_out_shape[0] = GetDimension({query_shape[0], key_shape[0], value_shape[0]}, op_name, "B");
+  if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputBlockTable])) {
+    // kv: [num_blocks,block_size,hidden_size], q: [batch,seq_length,hidden_size]
+    attention_out_shape[0] = query_shape[0];
+  } else {
+    attention_out_shape[0] = GetDimension({query_shape[0]}, op_name, "B");
+  }
   attention_out_shape[1] = 1;
   attention_out_shape[2] = GetDimension({query_shape[2]}, op_name, "H");  // 2: h_index
   return std::make_shared<abstract::Shape>(attention_out_shape);
@@ -281,16 +284,12 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBNSD(const PrimitivePtr &primiti
   std::vector<int64_t> value_shape = GetIFADynInputShape(primitive, input_args, kIncreFlashAttentionInputValueIndex);
   if (IsDynamicRank(query_shape)) {
     query_shape = std::vector(kInputQueryBNSDRank, abstract::Shape::kShapeDimAny);
-  } else if (query_shape[0] > 50) {
-    MS_LOG(EXCEPTION) << op_name << ": The batch must not be bigger than 50, but got " << query_shape[0];
   }
-
-  if (CheckIsFrontend(input_args)) {
+  if (CheckIsFrontend(input_args) && IsOptionalInputNone(input_args[kIncreFlashAttentionInputBlockTable])) {
     if (!IsDynamicShape(query_shape) && !IsDynamicShape(key_shape) && !IsDynamicShape(value_shape)) {
       int64_t B = query_shape[0];
       int64_t N_Q = query_shape[1];
       int64_t D = query_shape[3];
-      int64_t S = key_shape[2];
       int64_t KV_N = key_shape[1];
       int64_t N = GetValue<int64_t>(primitive->GetAttr("num_heads"));
       int64_t KV_N_ATTR = GetValue<int64_t>(primitive->GetAttr("num_key_value_heads"));
@@ -306,6 +305,8 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBNSD(const PrimitivePtr &primiti
                           << " and " << KV_N;
       }
       CheckInputsShape(input_args[kIncreFlashAttentionInputQueryIndex], {B, N, 1, D}, op_name, "query");
+
+      int64_t S = key_shape[2];
       CheckPaddingAttenMaskShape(primitive, input_args, B, S);
       CheckActualSeqLengthsShapeValue(primitive, input_args, B, S);
       if (key_shape != value_shape) {
@@ -316,10 +317,10 @@ abstract::ShapePtr IncreFlashAttentionInferShapeBNSD(const PrimitivePtr &primiti
   }
 
   ShapeVector attention_out_shape(kInputQueryBNSDRank, abstract::Shape::kShapeDimAny);
-  attention_out_shape[0] = GetDimension({query_shape[0], key_shape[0], value_shape[0]}, op_name, "B");
+  attention_out_shape[0] = GetDimension({query_shape[0]}, op_name, "B");
   attention_out_shape[1] = GetDimension({query_shape[1]}, op_name, "N");
-  attention_out_shape[2] = 1;                                                                           // 2: s_index
-  attention_out_shape[3] = GetDimension({query_shape[3], key_shape[3], value_shape[3]}, op_name, "D");  // 3: d_index
+  attention_out_shape[2] = 1;                                             // 2: s_index
+  attention_out_shape[3] = GetDimension({query_shape[3]}, op_name, "D");  // 3: d_index
   return std::make_shared<abstract::Shape>(attention_out_shape);
 }
 
@@ -338,39 +339,39 @@ void CheckQuantParamType(const PrimitivePtr &prim, const std::vector<AbstractBas
   std::map<std::string, TypePtr> dequant_types;
   const std::set<TypePtr> dequant_valid_types = {kUInt64};
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputDequantScale1])) {
-    (void)dequant_types.emplace("dequant_scale1", input_args[kIncreFlashAttentionInputDequantScale1]->BuildType());
+    (void)dequant_types.emplace("dequant_scale1", input_args[kIncreFlashAttentionInputDequantScale1]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(dequant_types, dequant_valid_types, op_name);
   }
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputDequantScale2])) {
-    (void)dequant_types.emplace("dequant_scale2", input_args[kIncreFlashAttentionInputDequantScale2]->BuildType());
+    (void)dequant_types.emplace("dequant_scale2", input_args[kIncreFlashAttentionInputDequantScale2]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(dequant_types, dequant_valid_types, op_name);
   }
   std::map<std::string, TypePtr> quant_types;
   const std::set<TypePtr> quant_valid_types = {kFloat};
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputQuantScale1])) {
-    (void)quant_types.emplace("quant_scale1", input_args[kIncreFlashAttentionInputQuantScale1]->BuildType());
+    (void)quant_types.emplace("quant_scale1", input_args[kIncreFlashAttentionInputQuantScale1]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(quant_types, quant_valid_types, op_name);
   }
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputQuantScale2])) {
-    (void)quant_types.emplace("quant_scale2", input_args[kIncreFlashAttentionInputQuantScale2]->BuildType());
+    (void)quant_types.emplace("quant_scale2", input_args[kIncreFlashAttentionInputQuantScale2]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(quant_types, quant_valid_types, op_name);
   }
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputQuantOffset2])) {
-    (void)quant_types.emplace("quant_offset2", input_args[kIncreFlashAttentionInputQuantOffset2]->BuildType());
+    (void)quant_types.emplace("quant_offset2", input_args[kIncreFlashAttentionInputQuantOffset2]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(quant_types, quant_valid_types, op_name);
   }
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputAntiquantScale])) {
-    (void)quant_types.emplace("antiquant_scale", input_args[kIncreFlashAttentionInputAntiquantScale]->BuildType());
+    (void)quant_types.emplace("antiquant_scale", input_args[kIncreFlashAttentionInputAntiquantScale]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(quant_types, quant_valid_types, op_name);
   }
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputAntiquantOffset])) {
-    (void)quant_types.emplace("antiquant_offset", input_args[kIncreFlashAttentionInputAntiquantOffset]->BuildType());
+    (void)quant_types.emplace("antiquant_offset", input_args[kIncreFlashAttentionInputAntiquantOffset]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(quant_types, quant_valid_types, op_name);
   }
   std::map<std::string, TypePtr> block_table_types;
   const std::set<TypePtr> block_valid_types = {kInt32};
   if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputBlockTable])) {
-    (void)block_table_types.emplace("block_table", input_args[kIncreFlashAttentionInputBlockTable]->BuildType());
+    (void)block_table_types.emplace("block_table", input_args[kIncreFlashAttentionInputBlockTable]->GetType());
     (void)CheckAndConvertUtils::CheckTensorTypeSame(block_table_types, block_valid_types, op_name);
   }
 }
@@ -379,16 +380,16 @@ TypePtr IncreFlashAttentionInferType(const PrimitivePtr &prim, const std::vector
   auto op_name = prim->name();
   if (CheckIsFrontend(input_args)) {
     CheckQuantParamType(prim, input_args);
-    std::map<std::string, TypePtr> pad_mask_types;
-    const std::set<TypePtr> padding_mask_valid_types = {kFloat16};
-    if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputPaddingMaskIndex])) {
-      (void)pad_mask_types.emplace("padding_mask", input_args[kIncreFlashAttentionInputPaddingMaskIndex]->BuildType());
-      (void)CheckAndConvertUtils::CheckTensorTypeSame(pad_mask_types, padding_mask_valid_types, op_name);
+    std::map<std::string, TypePtr> pse_shift_types;
+    const std::set<TypePtr> pse_shift_valid_types = {kFloat16, kBFloat16};
+    if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputPseShiftIndex])) {
+      (void)pse_shift_types.emplace("pse_shift", input_args[kIncreFlashAttentionInputPseShiftIndex]->GetType());
+      (void)CheckAndConvertUtils::CheckTensorTypeSame(pse_shift_types, pse_shift_valid_types, op_name);
     }
     std::map<std::string, TypePtr> atten_mask_types;
     const std::set<TypePtr> atten_mask_valid_types = {kFloat16, kBool};
     if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputAttnMaskIndex])) {
-      (void)atten_mask_types.emplace("attn_mask", input_args[kIncreFlashAttentionInputAttnMaskIndex]->BuildType());
+      (void)atten_mask_types.emplace("attn_mask", input_args[kIncreFlashAttentionInputAttnMaskIndex]->GetType());
       (void)CheckAndConvertUtils::CheckTensorTypeSame(atten_mask_types, atten_mask_valid_types, op_name);
     }
     auto asl_type = input_args[kIncreFlashAttentionInputActualSeqLengths]->GetType();
@@ -397,24 +398,28 @@ TypePtr IncreFlashAttentionInferType(const PrimitivePtr &prim, const std::vector
       std::map<std::string, TypePtr> asl_types;
       const std::set<TypePtr> acl_valid_types = {kInt64};
       if (!IsOptionalInputNone(input_args[kIncreFlashAttentionInputActualSeqLengths])) {
-        (void)asl_types.emplace("actual_seq_lengths",
-                                input_args[kIncreFlashAttentionInputActualSeqLengths]->BuildType());
+        (void)asl_types.emplace("actual_seq_lengths", input_args[kIncreFlashAttentionInputActualSeqLengths]->GetType());
         (void)CheckAndConvertUtils::CheckTensorTypeSame(asl_types, acl_valid_types, op_name);
       }
     }
   }
 
-  std::map<std::string, TypePtr> qkv_types;
-  const std::set<TypePtr> qkv_valid_types = {kFloat16, kBFloat16};
-  (void)qkv_types.emplace("query", input_args[kIncreFlashAttentionInputQueryIndex]->BuildType());
+  std::map<std::string, TypePtr> q_types;
+  std::map<std::string, TypePtr> kv_types;
+  const std::set<TypePtr> q_valid_types = {kFloat16, kBFloat16};
+  const std::set<TypePtr> kv_valid_types = {kFloat16, kBFloat16, kInt8};
+  TypePtr type;
+  (void)q_types.emplace("query", input_args[kIncreFlashAttentionInputQueryIndex]->GetType());
   if (CheckIsFrontend(input_args)) {
     AbstractBasePtrList elements =
       input_args[kIncreFlashAttentionInputKeyIndex]->cast<abstract::AbstractSequencePtr>()->elements();
-    (void)qkv_types.emplace("key", elements[0]->GetType());
+    (void)kv_types.emplace("key", elements[0]->GetType());
     elements = input_args[kIncreFlashAttentionInputValueIndex]->cast<abstract::AbstractSequencePtr>()->elements();
-    (void)qkv_types.emplace("value", elements[0]->GetType());
+    (void)kv_types.emplace("value", elements[0]->GetType());
+    type = CheckAndConvertUtils::CheckTensorTypeSame(kv_types, kv_valid_types, op_name);
+    MS_EXCEPTION_IF_NULL(type);
   }
-  auto type = CheckAndConvertUtils::CheckTensorTypeSame(qkv_types, qkv_valid_types, op_name);
+  type = CheckAndConvertUtils::CheckTensorTypeSame(q_types, q_valid_types, op_name);
   return type;
 }
 }  // namespace
@@ -422,7 +427,7 @@ TypePtr IncreFlashAttentionInferType(const PrimitivePtr &prim, const std::vector
 AbstractBasePtr IncreFlashAttentionInfer(const abstract::AnalysisEnginePtr &, const PrimitivePtr &primitive,
                                          const std::vector<AbstractBasePtr> &input_args) {
   MS_EXCEPTION_IF_NULL(primitive);
-  CheckAndConvertUtils::CheckInputArgs(input_args, kLessEqual, kIncreFlashAttentionInputsNum, primitive->name());
+  CheckAndConvertUtils::CheckInputArgs(input_args, kEqual, kIncreFlashAttentionInputsNum, primitive->name());
   auto infer_shape = IncreFlashAttentionInferShape(primitive, input_args);
   auto infer_type = IncreFlashAttentionInferType(primitive, input_args);
   return abstract::MakeAbstract(infer_shape, infer_type);
@@ -440,10 +445,28 @@ class MIND_API AGIncreFlashAttentionInfer : public abstract::OpInferBase {
   TypePtr InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const override {
     return IncreFlashAttentionInferType(primitive, input_args);
   }
+
   AbstractBasePtr InferShapeAndType(const abstract::AnalysisEnginePtr &engine, const PrimitivePtr &primitive,
                                     const std::vector<AbstractBasePtr> &input_args) const override {
+    auto op_name = primitive->name();
+    AbstractBasePtr key_arg = input_args[kIncreFlashAttentionInputKeyIndex];
+    AbstractBasePtr value_arg = input_args[kIncreFlashAttentionInputValueIndex];
+    size_t valid_seq_length = 1;
+    if (!(key_arg->isa<abstract::AbstractSequence>() &&
+          key_arg->cast<abstract::AbstractSequencePtr>()->elements().size() == valid_seq_length &&
+          key_arg->cast<abstract::AbstractSequencePtr>()->elements()[0]->isa<abstract::AbstractTensor>())) {
+      MS_LOG(EXCEPTION) << op_name << ": parameter key should be a sequence containing exactly 1 tensor. ";
+    }
+
+    if (!(value_arg->isa<abstract::AbstractSequence>() &&
+          value_arg->cast<abstract::AbstractSequencePtr>()->elements().size() == valid_seq_length &&
+          value_arg->cast<abstract::AbstractSequencePtr>()->elements()[0]->isa<abstract::AbstractTensor>())) {
+      MS_LOG(EXCEPTION) << op_name << ": parameter value should be a sequence containing exactly 1 tensor. ";
+    }
+
     return IncreFlashAttentionInfer(engine, primitive, input_args);
   }
+
   std::set<int64_t> GetValueDependArgIndices() const { return {4}; }  // 4: pos of valuedepend
 };
 

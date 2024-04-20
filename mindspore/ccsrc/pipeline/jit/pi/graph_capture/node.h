@@ -22,9 +22,12 @@
 #include <algorithm>
 #include <utility>
 #include <optional>
+#include <memory>
 #include "utils/log_adapter.h"
 #include "pipeline/jit/pi/graph_capture/abstract_object.h"
+#include "pipeline/jit/pi/graph_capture/constant_info.h"
 #include "pipeline/jit/pi/utils/utils.h"
+#include "pipeline/jit/pi/graph_guard/trace.h"
 
 namespace mindspore {
 namespace pijit {
@@ -37,11 +40,11 @@ class AbstractNode {
     Abstract,
     kInstr,
     Value,
-    Call,     // call node, it is also a value produced operation
-    Param,    // parameter value node
-    CellVar,  // cell value node
-    FreeVar,  // free value node
-    Unbound,  // unbound value node
+    Call,      // call node, it is also a value produced operation
+    Param,     // parameter value node
+    CellVar,   // cell value node
+    FreeVar,   // free value node
+    kUnbound,  // unbound value node
   };
   explicit AbstractNode(Type t) : type_(t), graph_(nullptr), block_(nullptr), marker_(0) {}
   virtual ~AbstractNode() {}
@@ -94,15 +97,10 @@ class InstrNode : public AbstractNode {
 
 class ValueNode : public InstrNode {
  public:
-  static ValueNode UnboundLocal;
+  static ValueNode kUnboundLocal;
 
   ValueNode(AObject *vobj, int opcode, int oparg, const std::vector<ValueNode *> &inputs = {})
-      : InstrNode(Value, opcode, oparg),
-        vobj_(vobj),
-        inputs_(inputs),
-        attr_(false),
-        subscr_(false),
-        is_constant_(false) {}
+      : InstrNode(Value, opcode, oparg), vobj_(vobj), inputs_(inputs), attr_(false), subscr_(false) {}
   virtual ~ValueNode() {}
 
   std::vector<ValueNode *> &getInputs() { return inputs_; }
@@ -128,26 +126,42 @@ class ValueNode : public InstrNode {
   ValueNode *GetParent() { return parent_.value_or(nullptr); }
   void SetParent(ValueNode *parent);
 
-  bool is_constant() const { return is_constant_; }
-  void set_is_constant(bool constant) { is_constant_ = constant; }
+  bool IsConstantValue() const;
+  void SetConstantValue(bool constant);
+  const std::unique_ptr<ConstantInfo> &MakeConstantInfo();
+  const std::unique_ptr<ConstantInfo> &GetConstantInfo() const { return constant_info_; }
+
+  TracePtr GetTrace() { return trace_; }
+  void SetTrace(TracePtr t) { trace_ = t; }
 
  protected:
   ValueNode(Type type, AObject *vobj, int opcode, int oparg, const std::vector<ValueNode *> &inputs = {})
-      : InstrNode(type, opcode, oparg),
-        vobj_(vobj),
-        inputs_(inputs),
-        attr_(false),
-        subscr_(false),
-        is_constant_(false) {}
+      : InstrNode(type, opcode, oparg), vobj_(vobj), inputs_(inputs), attr_(false), subscr_(false) {}
 
  private:
-  AObject *vobj_;                             // NOTE: vobj_ is not compute
-  std::vector<ValueNode *> inputs_;           // which nodes are used, ordered parameter
-  std::map<std::string, ValueNode *> attrs_;  // store attrs
-  bool attr_;                                 // track store attr not implement, marked as modified
-  bool subscr_;                               // track store subscr not implement, marked as modified
-  bool is_constant_;                          // constant results, maybe not const object
-  std::optional<ValueNode *> parent_;         // recode relationship between local and CallNode
+  // value info
+  AObject *vobj_;
+
+  // constant info
+  std::unique_ptr<ConstantInfo> constant_info_;
+
+  // which nodes are used, ordered parameter
+  std::vector<ValueNode *> inputs_;
+
+  // store attrs
+  std::map<std::string, ValueNode *> attrs_;
+
+  // track store attr not implement, marked as modified
+  bool attr_;
+
+  // track store subscr not implement, marked as modified
+  bool subscr_;
+
+  // recode relationship between local and CallNode
+  std::optional<ValueNode *> parent_;
+
+  // Trace cache to be reused
+  TracePtr trace_;
 };
 
 // simulate PyCellObject, oparg is index
@@ -161,13 +175,14 @@ class CellVarNode : public ValueNode {
   auto GetValue() const { return val_; }
   void SetValue(ValueNode *v) { val_ = v; }
   const auto &GetCellOper() const { return cell_oper_; }
-  void AddCellOper(InstrNode *i) { cell_oper_.push_back(i); }
+  auto &GetCellOper() { return cell_oper_; }
+  void AddCellOper(ValueNode *i) { cell_oper_.push_back(i); }
   virtual ~CellVarNode() {}
   std::string ToString() const override;
 
  private:
   ValueNode *val_;
-  std::vector<InstrNode *> cell_oper_;  // record cell operation
+  std::vector<ValueNode *> cell_oper_;  // record cell operation
 };
 
 class ParamNode : public ValueNode {

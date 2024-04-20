@@ -220,6 +220,16 @@ Text Processing
 
     mindspore.ops.NoRepeatNGram
 
+Accuracy-Sensitive Detection
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+.. msplatwarnautosummary::
+    :toctree: ops
+    :nosignatures:
+    :template: classtemplate.rst
+
+    mindspore.ops.silent_check.ASDBase
+
 Mathematical Operators
 ------------------------
 

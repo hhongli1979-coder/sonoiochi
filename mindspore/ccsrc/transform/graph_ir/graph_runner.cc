@@ -1,5 +1,5 @@
 /**
- * Copyright 2019-2022 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -30,7 +30,8 @@
 #include "include/common/utils/callbacks.h"
 #if (defined ENABLE_D) || (defined ENABLE_LITE_ACL)
 #include "transform/graph_ir/callbacks_ge.h"
-#include "common/ge_inner_error_codes.h"
+#include "external/ge_common/ge_api_error_codes.h"
+#include "graph/graph.h"
 #endif
 #include "utils/ms_context.h"
 #include "include/common/utils/scoped_long_running.h"
@@ -400,12 +401,36 @@ Status GraphRunner::UnregisterExternalAllocator(const void *const stream) {
     MS_LOG(ERROR) << "The GE session is null, can't call GE UnregisterExternalAllocator!";
     return Status::FAILED;
   }
+  if (stream == nullptr) {
+    MS_LOG(INFO) << "The input stream is null, no need unregister.";
+    is_allocator_registered = false;
+    return Status::SUCCESS;
+  }
   ge::Status ret = sess_->UnregisterExternalAllocator(stream);
   if (ret != ge::GRAPH_SUCCESS) {
     MS_LOG(ERROR) << "Call GE UnregisterExternalAllocator Failed, ret is: " << ret;
     return Status::FAILED;
   }
   is_allocator_registered = false;
+  return Status::SUCCESS;
+}
+
+Status GraphRunner::CompileGraph(const RunOptions &options) {
+  DfGraphWrapperPtr wrap_ptr = nullptr;
+  auto name = options.name;
+  auto ret = GetWrapper(name, &wrap_ptr);
+  if (ret != Status::SUCCESS) {
+    return ret;
+  }
+
+  MS_LOG(INFO) << "Start compile graph " << name;
+  ge::Status ge_ret = sess_->CompileGraph(static_cast<uint32_t>(wrap_ptr->id_));
+  if (ge_ret != ge::GRAPH_SUCCESS) {
+    MS_LOG(ERROR) << "Call GE CompileGraph Failed, ret is: " << ge_ret;
+    return Status::FAILED;
+  }
+
+  MS_LOG(INFO) << "Compile graph " << name << " success, start to get graph summary.";
   return Status::SUCCESS;
 }
 

@@ -34,7 +34,7 @@
 #include "tools/common/tensor_util.h"
 #include "tools/optimizer/common/gllo_utils.h"
 #include "ops/fusion/mat_mul_fusion.h"
-#include "ops/batch_matmul.h"
+#include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/fusion/conv2d_transpose_fusion.h"
 #include "ops/ops_func_impl/gather.h"
 #include "ops/op_utils.h"
@@ -57,6 +57,8 @@ constexpr size_t kGatherAxisIndex = 3;
 constexpr int kDefaultThreadNum = 4;
 constexpr size_t kEncMaxLen = 16;
 constexpr size_t kModelSizeLimit = static_cast<size_t>(2) * 1024 * 1024 * 1024;
+constexpr int kFakeQuantMinIndex = 1;
+constexpr int kFakeQuantMaxIndex = 2;
 }  // namespace
 
 int GetQuantType(const CNodePtr &cnode, quant::QuantType *quant_type) {
@@ -1139,12 +1141,13 @@ bool IsAntiQuantModeNodes(const AnfNodePtr &node) {
   }
   auto add_node = node->cast<CNodePtr>()->input(kIndexOne);
   if (!utils::isa<CNodePtr>(add_node) || !opt::CheckPrimitiveType(add_node, prim::kPrimAdd)) {
-    MS_LOG(INFO) << "The node is not Add node";
+    MS_LOG(INFO) << "The node is not Add node. ";
     return false;
   }
   auto ascend_antiquant_node = add_node->cast<CNodePtr>()->input(kIndexOne);
   if (!utils::isa<CNodePtr>(ascend_antiquant_node) ||
-      !opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimNPUAntiQuant)) {
+      !(opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimAntiQuant) ||
+        GetCNodePrimitive(ascend_antiquant_node)->name() == "AscendAntiQuant")) {
     MS_LOG(INFO) << "The node is not AscendAntiquant node";
     return false;
   }
@@ -1208,7 +1211,8 @@ STATUS RemoveAntiQuantModeNodes(const FuncGraphPtr &func_graph, const AnfNodePtr
     return RET_OK;
   }
   auto ascend_antiquant_node = add_node->cast<CNodePtr>()->input(kIndexOne);
-  if (!opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimNPUAntiQuant)) {
+  if (!(opt::CheckPrimitiveType(ascend_antiquant_node, prim::kPrimAntiQuant) ||
+        GetCNodePrimitive(ascend_antiquant_node)->name() == "AscendAntiQuant")) {
     MS_LOG(WARNING) << "In AntiQuant mode, the node : " << ascend_antiquant_node->fullname_with_scope()
                     << " is not antiquant node";
     return RET_OK;
@@ -1249,6 +1253,59 @@ std::vector<std::vector<int64_t>> ExtractStrategy(const ValuePtr &stra) {
   }
 
   return strategy;
+}
+
+std::vector<schema::QuantParamT> CalQuantParamWithMinMax(const tensor::TensorPtr &min_value,
+                                                         const tensor::TensorPtr &max_value, bool symmetric) {
+  std::vector<schema::QuantParamT> quant_params;
+  // Ascend fake quant transform support PerLayer && PerChannel quant param
+  if (min_value->ElementsNum() != max_value->ElementsNum()) {
+    MS_LOG(ERROR) << "min value size not equal max value size";
+    return {};
+  }
+  int size = min_value->ElementsNum();
+  auto min_data = reinterpret_cast<float *>(min_value->data_c());
+  auto max_data = reinterpret_cast<float *>(max_value->data_c());
+  for (int i = 0; i < size; i++) {
+    float real_min = *(min_data + i);
+    float real_max = *(max_data + i);
+    schema::QuantParamT quant_param;
+    int bit_num = k8Bit;
+
+    MS_LOG(DEBUG) << "min: " << real_min << " max: " << real_max << " bit_num: " << bit_num << " symmetric"
+                  << symmetric;
+    auto ret = CalQuantizationParams(&quant_param, real_min, real_max, bit_num, symmetric);
+    if (ret != RET_OK) {
+      MS_LOG(ERROR) << "Failed to calculate quant params";
+      return {};
+    }
+    MS_LOG(INFO) << "quant param scale: " << quant_param.scale << " zp: " << quant_param.zeroPoint;
+    quant_params.push_back(quant_param);
+  }
+  return quant_params;
+}
+
+std::vector<schema::QuantParamT> GetQuantParamWithFakeQuantNode(const CNodePtr &fake_quant_node, bool symmetric) {
+  tensor::TensorPtr min_value;
+  tensor::TensorPtr max_value;
+  auto min_input = fake_quant_node->input(kFakeQuantMinIndex + kPrimOffset);
+  if (utils::isa<ParameterPtr>(min_input) && min_input->cast<ParameterPtr>()->has_default() &&
+      min_input->cast<ParameterPtr>()->default_param() != nullptr) {
+    min_value = min_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
+  } else {
+    MS_LOG(ERROR) << "Quant param get min value failed";
+    return {};
+  }
+  auto max_input = fake_quant_node->input(kFakeQuantMaxIndex + kPrimOffset);
+  if (utils::isa<ParameterPtr>(max_input) && max_input->cast<ParameterPtr>()->has_default() &&
+      max_input->cast<ParameterPtr>()->default_param() != nullptr) {
+    max_value = max_input->cast<ParameterPtr>()->default_param()->cast<tensor::TensorPtr>();
+  } else {
+    MS_LOG(ERROR) << "Quant param get max value failed";
+    return {};
+  }
+  auto quant_params = CalQuantParamWithMinMax(min_value, max_value, symmetric);
+  return quant_params;
 }
 
 }  // namespace mindspore::lite::quant

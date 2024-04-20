@@ -31,6 +31,7 @@ namespace mindspore::graphkernel {
 constexpr auto kGraphKernelDumpPath = "graph_kernel_dump";
 constexpr auto kAllTarget = "ALL";
 constexpr auto kOutputsFormat = "outputs_format";
+constexpr auto kAttrToPrim = "to_prim";
 
 using OpWithLevel = std::tuple<std::string, unsigned int, PrimitivePtr>;
 
@@ -142,7 +143,14 @@ class GkUtils {
    */
   static AnfNodePtrList GetGraphKernelNodes(const FuncGraphPtr &func_graph);
 
-  static bool UseAkgCceLib(const AnfNodePtr &node);
+  /**
+   * @brief whether this node uses akg cce or not.
+   */
+  static bool IsAkgCceLibNode(const AnfNodePtr &node);
+
+  static void SetCceOpNotFusion(const AnfNodePtr &node);
+
+  static bool CceOpNotFusion(const AnfNodePtr &node);
 };
 }  // namespace mindspore::graphkernel
 #endif  // MINDSPORE_CCSRC_BACKEND_OPTIMIZER_GRAPH_KERNEL_CORE_GRAPH_KERNEL_UTILS_H_

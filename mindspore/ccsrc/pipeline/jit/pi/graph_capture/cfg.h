@@ -38,7 +38,10 @@ class Instr : public PtrListNodeBase<Instr> {
  public:
   Instr(const Instr &) = delete;
   Instr &operator=(const Instr &) = delete;
-  Instr(int bci, int op, int arg = 0, int line = -1) : bci_(bci), op_(op), arg_(arg), line_(line) {}
+  Instr(int op, int arg, int bci = -1, int line = -1) : bci_(bci), op_(op), arg_(arg), line_(line) {}
+  Instr(int op, int arg, const std::string &name) : Instr(op, arg) { name_ = name; }
+  Instr(int op, int arg, const py::object &cnst) : Instr(op, arg) { cnst_ = cnst; }
+  explicit Instr(int op) : Instr(op, 0) {}
   virtual ~Instr() = default;
 
   int bci() const { return bci_; }
@@ -133,13 +136,13 @@ class Block {
   void RemoveInstr(Instr *instr);
   void RemoveInstrs();
 
-  bool IsTrackBreak() const { return track_result_ & (1 << kTrackBreak); }
-  bool HasPrimitive() const { return track_result_ & (1 << kTrackHasOpsPrimitive); }
-  bool HasTensor() const { return track_result_ & (1 << kTrackHasTensor); }
-  bool HasUnresolvedSideEffect() const { return track_result_ & (1 << kHasGlobalSideEffect); }
-  bool HasAttrSideEffect() const { return track_result_ & (1 << kHasAttrSideEffect); }
-  bool HasClosureSideEffect() const { return track_result_ & (1 << kHasClosureSideEffect); }
-  void SetTrackResult(TrackResult r) { track_result_ = (track_result_ & ~(1 << kNotTrack)) | (1 << r); }
+  bool IsTrackBreak() const { return track_result_ & (1 << IntToSize(kTrackBreak)); }
+  bool HasPrimitive() const { return track_result_ & (1 << IntToSize(kTrackHasOpsPrimitive)); }
+  bool HasTensor() const { return track_result_ & (1 << IntToSize(kTrackHasTensor)); }
+  bool HasUnresolvedSideEffect() const { return track_result_ & (1 << IntToSize(kHasGlobalSideEffect)); }
+  bool HasAttrSideEffect() const { return track_result_ & (1 << IntToSize(kHasAttrSideEffect)); }
+  bool HasClosureSideEffect() const { return track_result_ & (1 << IntToSize(kHasClosureSideEffect)); }
+  void SetTrackResult(TrackResult r) { track_result_ = (track_result_ & ~(1 << IntToSize(kNotTrack))) | (1 << r); }
 
   void AddSuccBB(Block *bb);
   bool RemoveEdge(Block *bb);
@@ -160,7 +163,7 @@ class Block {
   bool is_loop_head_ = false;
   bool is_dead_ = true;
 
-  // TODO(chaiyouheng): remove
+  // (chaiyouheng): remove
   Instrs instrs_;
   int track_result_ = (1 << kNotTrack);
 };

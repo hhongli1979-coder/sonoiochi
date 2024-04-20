@@ -28,6 +28,7 @@
 #include "utils/log_adapter.h"
 #include "include/common/utils/convert_utils.h"
 #include "include/backend/distributed/recovery/recovery_context.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #if defined(__linux__) && defined(WITH_BACKEND)
 #include "runtime/graph_scheduler/rpc_node_scheduler.h"
 #include "runtime/graph_scheduler/embedding_cache_scheduler.h"
@@ -96,6 +97,13 @@ device::StorageInfo GetStorageInfo(const TensorPtr &host_tensor, const DeviceTen
   return {offload_ptr, ""};
 }
 
+void UpdateTracker(const std::string &task_name, const AnfNodePtr &node, const std::string &graph_str,
+                   device::tracker::MemType mem_type, const DeviceTensorPtr &device_tensor) {
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, task_name, node->fullname_with_scope(), graph_str);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, task_name, mem_type, device_tensor->GetSize(),
+                                                 device_tensor->kernel_tensor().get());
+}
+
 void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_tensor, const AnfNodePtr &node,
                     const DeviceContext *device_context, OpContext<DeviceTensor> *const context,
                     GraphExecutionStrategy strategy) {
@@ -109,18 +117,21 @@ void SyncTensorData(const TensorPtr &host_tensor, const DeviceTensorPtr &device_
   auto allocator_type = node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), allocator_type, 0);
   bool need_alloc_memory = !taken_over_by_swap_manager && (device_tensor->GetPtr() == nullptr);
-  if (need_alloc_memory && (!device_context->device_res_manager_->AllocateMemory(device_tensor.get()))) {
-    SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
-                                                device_tensor->GetSize());
-  }
-
-  if (common::IsNeedProfileMemory() && need_alloc_memory) {
-    auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
-    auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
-    MS_LOG(WARNING) << "Need Profile Memory, alloc type: SyncTensorData, device address class ptr: " << output_address
-                    << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
-                    << ", device address size: " << device_tensor->GetSize()
-                    << ", device address addr: " << device_tensor->GetPtr();
+  auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
+  auto mem_type = node->isa<ValueNode>() ? device::tracker::MemType::kConstantValue : device::tracker::MemType::kWeight;
+  if (need_alloc_memory) {
+    UpdateTracker("SyncTensorData", node, graph_str, mem_type, device_tensor);
+    if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
+      SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(strategy, *context, *device_context, node->fullname_with_scope(),
+                                                  device_tensor->GetSize());
+    }
+    if (common::IsNeedProfileMemory()) {
+      auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor.get());
+      MS_LOG(WARNING) << "Need Profile Memory, alloc type: SyncTensorData, device address class ptr: " << output_address
+                      << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
+                      << ", device address size: " << device_tensor->GetSize()
+                      << ", device address addr: " << device_tensor->GetPtr();
+    }
   }
 
   auto get_tensor_by_index = [&host_tensor](size_t index) {
@@ -267,9 +278,10 @@ void UpdateDeviceAddressByRefInputNode(const std::vector<KernelGraphPtr> &graphs
       // address can be modified. And need set `ref_count` to `SIZE_MAX` for avoiding clean. So only support the
       // persistent device tensor.
       if (!IsPersistentDeviceTensor(input_pair.first)) {
-        MS_LOG(EXCEPTION) << "The input parameter: " << input_pair.first->fullname_with_scope()
-                          << " isn't the ref parameter which used by the ref node: "
-                          << output_pair.first->fullname_with_scope();
+        MS_LOG(INFO) << "The input parameter: " << input_pair.first->fullname_with_scope()
+                     << " isn't the ref parameter which used by the ref node: "
+                     << output_pair.first->fullname_with_scope();
+        continue;
       }
 
       MS_LOG(INFO) << "Update the ptr of ref node: " << output_pair.first->fullname_with_scope()
@@ -340,6 +352,9 @@ void UpdateDataNodeDeviceAddressSize(const AnfNodePtr &input_node, const TensorP
   device_address->SetSize(device_address_size);
 }
 }  // namespace
+
+mindspore::HashSet<const tensor::Tensor *> DataPrepareActor::tensors_need_reprepare_ = {};
+
 void DataPrepareActor::Init() {
   MS_EXCEPTION_IF_NULL(graph_compiler_info_);
   strategy_ = graph_compiler_info_->strategy_;
@@ -504,7 +519,7 @@ void DataPrepareActor::PrepareData(const std::vector<std::vector<TensorPtr>> &in
   }
   try {
     auto mode = MsContext::GetInstance()->get_param<int>(MS_CTX_EXECUTION_MODE);
-    if (first_step_ || mode == kPynativeMode) {
+    if (first_step_ || mode == kPynativeMode || !tensors_need_reprepare_.empty()) {
       PrepareDataForDeviceTensorStore(input_tensors, args, context);
     }
     PrepareDataForHostTensorQueue(input_tensors, args, context);
@@ -583,7 +598,11 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
                                              const VectorRef &args, const KernelWithIndex &front_node) const {
   if (!tensors.empty()) {
     MS_EXCEPTION_IF_CHECK_FAIL((tensor_index < tensors.size()), "The tensor index is out of range.");
-    return tensors[tensor_index];
+    auto tensor = tensors[tensor_index];
+    // The tensor needs to be converted to contiguous before being given to the actors.
+    // After the view feature is supported in the graph mode, the following code will be deleted.
+    DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+    return tensor;
   }
 
   MS_EXCEPTION_IF_NULL(front_node.first);
@@ -594,7 +613,11 @@ TensorPtr DataPrepareActor::FetchInputTensor(const std::vector<TensorPtr> &tenso
     return nullptr;
   }
   auto arg_index = iter - graph_compiler_info_->origin_parameters_order_.begin();
-  return FetchInputTensorByArg(args, arg_index, front_node);
+  auto tensor = FetchInputTensorByArg(args, arg_index, front_node);
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+  return tensor;
 }
 
 TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t arg_index,
@@ -612,7 +635,23 @@ TensorPtr DataPrepareActor::FetchInputTensorByArg(const VectorRef &args, size_t 
                  << flatten_tensors.size();
     return nullptr;
   }
-  return flatten_tensors[input_tensor_index];
+
+  auto tensor = flatten_tensors[input_tensor_index];
+  // The tensor needs to be converted to contiguous before being given to the actors.
+  // After the view feature is supported in the graph mode, the following code will be deleted.
+  DeviceAddressUtils::ConvertContiguousTensorSync(tensor);
+
+  if (tensor != nullptr && tensor->update_value_callback() == nullptr && tensor->is_parameter()) {
+    static auto callback = [](const tensor::Tensor *tensor) { tensors_need_reprepare_.insert(tensor); };
+    tensor->set_update_value_callback(callback);
+  }
+
+  if (tensor != nullptr && !tensors_need_reprepare_.empty() && tensor->is_parameter()) {
+    auto erased_num = tensors_need_reprepare_.erase(tensor.get());
+    MS_LOG(DEBUG) << "Erase " << erased_num << " tensor which is reprepared.";
+  }
+
+  return tensor;
 }
 
 size_t DataPrepareActor::FetchInputTensorIndex(const KernelWithIndex &front_node) const {
@@ -773,7 +812,7 @@ void DataPrepareActor::PrepareDataForHostTensorQueueNew(const VectorRef &args, O
 
     auto iter = graph_compiler_info_->origin_parameters_to_backend_parameters_.find(origin_parameter);
     if (iter == graph_compiler_info_->origin_parameters_to_backend_parameters_.end()) {
-      MS_LOG(WARNING) << "Not find the parameter in the origin parameters: " << origin_parameter->fullname_with_scope();
+      MS_LOG(DEBUG) << "Not find the parameter in the origin parameters: " << origin_parameter->fullname_with_scope();
       continue;
     }
 
@@ -907,14 +946,15 @@ void DataPrepareActor::PrepareDataForControlValueNode(const KernelWithIndex &nod
   UpdateRefCount(device_tensor.get(), true);
 
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->DebugString(), device::AllocatorType::kConstantValue, 0);
+  auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
+  UpdateTracker("PrepareDataForControlValueNode", node, graph_str, device::tracker::MemType::kConstantValue,
+                device_tensor);
   if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
-
   if (common::IsNeedProfileMemory()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
-    auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForControlValueNode, device address class ptr: "
                     << output_address << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
                     << ", device address size: " << device_tensor->GetSize()
@@ -959,13 +999,14 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
 
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
                                                      0);
+  auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
+  UpdateTracker("PrepareDataForStringValue", node, graph_str, device::tracker::MemType::kConstantValue, device_tensor);
   if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
   if (common::IsNeedProfileMemory()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
-    auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
                     << output_address << ", device address size: " << device_tensor->GetSize()
                     << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
@@ -976,7 +1017,10 @@ void DataPrepareActor::PrepareDataForStringValue(const ValueNodePtr &node, size_
   auto value = GetValue<std::string>(node_value);
   size_t tensor_size = value.size();
   ShapeVector shape = {1, SizeToLong(tensor_size)};
-  if (!device_tensor->SyncHostToDevice(shape, tensor_size, kObjectTypeString, value.data())) {
+  // account '\0' to string size, keep consistent with method `CreateDeviceAddressForScalarAndString` defined in
+  // `device_address_utils.cc`
+  size_t string_tensor_size = tensor_size + 1;
+  if (!device_tensor->SyncHostToDevice(shape, string_tensor_size, kObjectTypeString, value.data())) {
     std::string error_info = "SyncHostToDevice failed, node name: " + node->fullname_with_scope();
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(real_strategy_, (*context), error_info);
   }
@@ -1017,13 +1061,15 @@ void DataPrepareActor::PrepareDataForSequenceAndScalarValue(const ValueNodePtr &
   device::DynamicMemAllocatorDebugInfo::SetDebugInfo(node->fullname_with_scope(), device::AllocatorType::kConstantValue,
                                                      0);
   // 1. Allocate device memory for value node.
+  auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
+  UpdateTracker("PrepareDataForSequenceAndScalarValue", node, graph_str, device::tracker::MemType::kConstantValue,
+                device_tensor);
   if (!device_context->device_res_manager_->AllocateMemory(device_tensor.get())) {
     SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *device_context, node->fullname_with_scope(),
                                                 device_tensor->GetSize());
   }
   if (common::IsNeedProfileMemory()) {
     auto output_address = reinterpret_cast<uintptr_t>(device_tensor.get());
-    auto graph_str = (node->func_graph() == nullptr) ? "" : node->func_graph()->ToString();
     MS_LOG(WARNING) << "Need Profile Memory, alloc type: PrepareDataForValueNode, device address class ptr: "
                     << output_address << ", device address size: " << device_tensor->GetSize()
                     << ", node: " << node->fullname_with_scope() << ", graph: " << graph_str
@@ -1087,16 +1133,20 @@ void DataPrepareActor::CopyDataFromDeviceTensorStore(const AnfNodePtr &front_nod
     auto type = backend_node->isa<ValueNode>() ? device::AllocatorType::kConstantValue : device::AllocatorType::kWeight;
     device::DynamicMemAllocatorDebugInfo::SetDebugInfo(backend_node->fullname_with_scope(), type, 0);
     bool need_alloc_memory = (another_device_tensor->GetPtr() == nullptr);
+    auto graph_str = (backend_node->func_graph() == nullptr) ? "" : backend_node->func_graph()->ToString();
+    if (need_alloc_memory) {
+      auto mem_type =
+        backend_node->isa<ValueNode>() ? device::tracker::MemType::kConstantValue : device::tracker::MemType::kWeight;
+      UpdateTracker("CopyDataFromDeviceTensorStore", backend_node, graph_str, mem_type, another_device_tensor);
+    }
     if (need_alloc_memory &&
         (!another_device_context->device_res_manager_->AllocateMemory(another_device_tensor.get()))) {
       SET_OPCONTEXT_MEMORY_ALLOC_FAIL_BY_STRATEGY(real_strategy_, *context, *another_device_context,
                                                   backend_node->fullname_with_scope(),
                                                   another_device_tensor->GetSize());
     }
-
     if (common::IsNeedProfileMemory() && need_alloc_memory) {
       auto output_address = reinterpret_cast<uintptr_t>(another_device_tensor.get());
-      auto graph_str = (backend_node->func_graph() == nullptr) ? "" : backend_node->func_graph()->ToString();
       MS_LOG(WARNING) << "Need Profile Memory, alloc type: CopyDataFromDeviceTensorStore, device address class ptr: "
                       << output_address << ", device address size: " << another_device_tensor->GetSize()
                       << ", device address addr: " << another_device_tensor->GetPtr()

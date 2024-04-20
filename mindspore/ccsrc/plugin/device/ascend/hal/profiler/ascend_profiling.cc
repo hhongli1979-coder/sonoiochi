@@ -25,7 +25,9 @@
 #include "plugin/device/ascend/hal/profiler/parallel_strategy_profiling.h"
 #include "plugin/device/ascend/hal/profiler/profiling_framework_data.h"
 #include "runtime/hardware/device_context_manager.h"
-#include "acl/acl_rt.h"
+#include "transform/symbol/acl_prof_symbol.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 using mindspore::device::ascend::ErrorManagerAdapter;
 using mindspore::profiler::ascend::MemoryProfiling;
@@ -35,6 +37,9 @@ namespace profiler {
 namespace ascend {
 namespace {
 PROFILER_REG(kAscendDevice, AscendProfiler);
+
+constexpr auto kAclProfStepStartTag = 60000;
+constexpr auto kAclProfStepEndTag = 60001;
 }  // namespace
 
 std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization", ACL_AICORE_ARITHMETIC_UTILIZATION},
@@ -43,6 +48,7 @@ std::map<std::string, aclprofAicoreMetrics> kAicMetrics{{"ArithmeticUtilization"
                                                         {"MemoryL0", ACL_AICORE_L0B_AND_WIDTH},
                                                         {"ResourceConflictRatio", ACL_AICORE_RESOURCE_CONFLICT_RATIO},
                                                         {"MemoryUB", ACL_AICORE_MEMORY_UB},
+                                                        {"L2Cache", ACL_AICORE_L2_CACHE},
                                                         {"None", ACL_AICORE_NONE}};
 
 std::shared_ptr<AscendProfiler> AscendProfiler::GetInstance() {
@@ -57,6 +63,7 @@ void AscendProfiler::StepProfilingEnable(const bool enable_flag) {
 }
 
 void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id, const std::string &profiling_options) {
+  mindspore::device::ascend::InitializeAcl();
   MS_LOG(INFO) << "Begin to init profiling and call aclprofInit function.";
   profiling_options_ = profiling_options;
   profile_data_path_ = profiling_path;
@@ -73,7 +80,7 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
   } else {
     is_parallel_strategy = true;
   }
-  aclError ret = aclrtSetDevice(static_cast<int32_t>(device_id));
+  aclError ret = CALL_ASCEND_API(aclrtSetDevice, static_cast<int32_t>(device_id));
   if (ret != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "Device " << device_id << " call aclrtSetDevice failed, ret[" << static_cast<int>(ret) << "]";
   }
@@ -83,16 +90,32 @@ void AscendProfiler::Init(const std::string &profiling_path, uint32_t device_id,
 
   MemoryProfiling::GetInstance().SetMemoryProfilingInitialize(profiling_options_);
 
-  aclError aclRet = aclprofInit(profile_data_path_.c_str(), profile_data_path_.length());
+  aclError aclRet = CALL_ASCEND_API(aclprofInit, profile_data_path_.c_str(), profile_data_path_.length());
   if (aclRet != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failed to call aclprofInit function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofInit function. error_code : " << static_cast<int>(aclRet);
+  }
+
+  if (options["hbm_ddr"] == "on") {
+    const char *hbmFreq = "100";
+    aclError hbmRet = CALL_ASCEND_API(aclprofSetConfig, ACL_PROF_SYS_HARDWARE_MEM_FREQ, hbmFreq, strlen(hbmFreq));
+    if (hbmRet != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Failed to set hbm profiling config. error_code : " << static_cast<int>(hbmRet);
+    }
+  }
+
+  if (options["pcie"] == "on") {
+    const char *pcieFreq = "50";
+    aclError pcieRet = CALL_ASCEND_API(aclprofSetConfig, ACL_PROF_SYS_INTERCONNECTION_FREQ, pcieFreq, strlen(pcieFreq));
+    if (pcieRet != ACL_SUCCESS) {
+      MS_LOG(EXCEPTION) << "Failed to set pcie profiling config. error_code : " << static_cast<int>(pcieRet);
+    }
   }
 
   uint32_t device_list[1] = {device_id_};
   uint32_t device_num = 1;
   uint64_t mask = GetOptionsMask();
   aclprofAicoreMetrics aic_metrics = GetAicMetrics();
-  acl_config_ = aclprofCreateConfig(device_list, device_num, aic_metrics, nullptr, GetOptionsMask());
+  acl_config_ = CALL_ASCEND_API(aclprofCreateConfig, device_list, device_num, aic_metrics, nullptr, GetOptionsMask());
   if (acl_config_ == nullptr) {
     MS_LOG(EXCEPTION) << "Failed to call aclprofCreateConfig function.";
   }
@@ -151,9 +174,9 @@ aclprofAicoreMetrics AscendProfiler::GetAicMetrics() const {
 
 void AscendProfiler::Start() {
   MS_LOG(INFO) << "Begin to profiling.";
-  aclError aclRet = aclprofStart(acl_config_);
+  aclError aclRet = CALL_ASCEND_API(aclprofStart, acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failed to call aclprofStart function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStart function. error_code : " << static_cast<int>(aclRet);
   }
 
   MemoryProfiling::GetInstance().StartMemoryProfiling();
@@ -186,9 +209,9 @@ void AscendProfiler::Stop() {
   }
 
   ProfilingDataDumper::GetInstance()->Stop();
-  aclError aclRet = aclprofStop(acl_config_);
+  aclError aclRet = CALL_ASCEND_API(aclprofStop, acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failed to call aclprofStop function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofStop function. error_code : " << static_cast<int>(aclRet);
   }
 
   MemoryProfiling::GetInstance().StopMemoryProfiling();
@@ -196,15 +219,46 @@ void AscendProfiler::Stop() {
   StepProfilingEnable(false);
 }
 
+struct aclprofStepInfoInner {
+  bool startFlag;
+  bool endFlag;
+  uint64_t indexId;
+};
+
+void AscendProfiler::StepStart(uint64_t step_id, void *stream) {
+  acl_stream_ = static_cast<aclrtStream>(stream);
+  acl_prof_step_info_ = CALL_ASCEND_API(aclprofCreateStepInfo);
+  aclprofStepInfoInner *ptr_info = reinterpret_cast<aclprofStepInfoInner *>(acl_prof_step_info_);
+  ptr_info->indexId = step_id;
+  auto ret =
+    CALL_ASCEND_API(aclprofGetStepTimestamp, acl_prof_step_info_, (aclprofStepTag)kAclProfStepStartTag, acl_stream_);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Failed to call aclprofGetStepTimestamp with tag " << kAclProfStepStartTag << ".";
+  }
+}
+
+void AscendProfiler::StepStop() {
+  auto ret =
+    CALL_ASCEND_API(aclprofGetStepTimestamp, acl_prof_step_info_, (aclprofStepTag)kAclProfStepEndTag, acl_stream_);
+  if (ret != ACL_SUCCESS) {
+    MS_LOG(WARNING) << "Failed to call aclprofGetStepTimestamp with tag " << kAclProfStepEndTag << ".";
+  }
+  if (acl_prof_step_info_ != nullptr) {
+    CALL_ASCEND_API(aclprofDestroyStepInfo, acl_prof_step_info_);
+    acl_prof_step_info_ = nullptr;
+  }
+  acl_stream_ = nullptr;
+}
+
 void AscendProfiler::Finalize() {
-  aclError aclRet = aclprofDestroyConfig(acl_config_);
+  aclError aclRet = CALL_ASCEND_API(aclprofDestroyConfig, acl_config_);
   if (aclRet != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestoryConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestoryConfig function. error_code : " << static_cast<int>(aclRet);
   }
   MS_LOG(INFO) << "Begin to finalize profiling";
-  aclRet = aclprofFinalize();
+  aclRet = CALL_ASCEND_API(aclprofFinalize);
   if (aclRet != ACL_SUCCESS) {
-    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function.";
+    MS_LOG(EXCEPTION) << "Failed to call aclprofDestroyConfig function. error_code : " << static_cast<int>(aclRet);
   }
 }
 }  // namespace ascend

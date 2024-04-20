@@ -32,7 +32,6 @@
 #include "tools/converter/adapter/acl/common/utils.h"
 #include "tools/converter/converter_context.h"
 #include "include/registry/pass_registry.h"
-#include "ops/batch_matmul.h"
 #include "ops/custom.h"
 #include "ops/op_utils.h"
 #include "ops/auto_generate/gen_lite_ops.h"
@@ -55,6 +54,7 @@
 #include "tools/optimizer/graph/remove_load_pass.h"
 #include "tools/optimizer/fusion/transpose_fusion.h"
 #include "tools/optimizer/fusion/batchnorm_to_scale_fusion.h"
+#include "tools/optimizer/fusion/groupnormsilu_fusion.h"
 #include "tools/converter/quantizer/quantization_optimizer.h"
 #include "tools/converter/quantizer/insert_quant_node_manager.h"
 #include "tools/converter/parser/unify_format.h"
@@ -62,14 +62,18 @@
 #include "tools/graph_kernel/converter/graph_kernel_optimization.h"
 #include "tools/lite_exporter/fetch_content.h"
 #include "tools/converter/quantizer/quant_helper/ascend_distribute_fake_quant_transform.h"
+#include "tools/converter/quantizer/quant_helper/ffn_full_quant.h"
 #include "tools/converter/adapter/acl/common/acl_types_utils.h"
 #include "tools/optimizer/graph/redundant_op_remove_pass.h"
 #include "src/common/common.h"
 #include "pipeline/jit/ps/parse/resolve.h"
 #include "tools/optimizer/graph/scalar_op_pass.h"
 #include "tools/optimizer/graph/make_list_pass.h"
+#include "tools/optimizer/fusion/add_layernorm_fusion.h"
 #include "tools/common/custom_ascend_utils.h"
 #include "tools/optimizer/graph/attr_to_args_pass.h"
+#include "tools/optimizer/fusion/ffn_fusion.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace opt {
@@ -89,6 +93,11 @@ constexpr auto kDelRedundantTranspose = "DeleteRedundantTranspose";
 constexpr auto kRemoveUnusedAddNodePass = "RemoveUnusedAddNodePass";
 constexpr auto kCustomOpFlashAttentionFusionForCustom = "FlashAttentionFusionForCustom";
 constexpr auto kCustomOpFlashAttentionFusion = "FlashAttentionFusion";
+constexpr auto kCustomOpGroupNormSiluFusion = "GroupNormSiluFusion";
+constexpr auto kCustomOpGeGluV2Fusion = "GeGluV2Fusion";
+constexpr auto kAddLayerNormFusion = "AddLayerNormFusion";
+constexpr auto kFuseAddAndLayernorm = "FuseAddAndLayernorm";
+constexpr auto kCustomOpFFNFusion = "FFNFusion";
 constexpr auto kScalarOpPass = "ScalarOpPass";
 constexpr auto kMakeListPass = "MakeListPass";
 constexpr auto kFuncType = "func_type";
@@ -100,8 +109,8 @@ constexpr auto kOpsTransPose = "Transpose";
 /* 1. For compatibility reasons (on MindIRs with old primitives), ResizeBilinear op still needs to be processed.
    2. ResizeBilinear in core/ops is deprecated, avoid using name string defined in core/ops. */
 constexpr auto kNameResizeBilinear = "ResizeBilinear";
-const std::set<std::string> kSocVersionForAscendCFA = {"Ascend910B1", "Ascend910B2", "Ascend910B2C", "Ascend910B3",
-                                                       "Ascend910B4"};
+const std::set<std::string> kSocVersionForAscendCFA = {"Ascend910B1", "Ascend910B2", "Ascend910B2C",
+                                                       "Ascend910B3", "Ascend910B4", "Ascend310P3"};
 
 STATUS ModifyCNodeFormat(const FuncGraphPtr &func_graph, Format format) {
   MS_ASSERT(func_graph != nullptr);
@@ -568,6 +577,26 @@ STATUS AclPassImpl::MakeListToMakeTuple(const FuncGraphPtr &func_graph) {
   return lite::RET_OK;
 }
 
+STATUS FlashAttentionFusion(const FuncGraphPtr &func_graph) {
+  MS_LOG(INFO) << "using FlashAttention";
+  auto soc_version = AclModelOptions::GetSocName();
+  MS_LOG(INFO) << "soc_version: " << soc_version;
+  MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusion;
+  if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
+    if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
+      MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
+      return lite::RET_ERROR;
+    }
+  } else {
+    MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusionForCustom;
+    if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusionForCustom})) {
+      MS_LOG(ERROR) << kCustomOpFlashAttentionFusionForCustom << " op pass failed.";
+      return lite::RET_ERROR;
+    }
+  }
+  return lite::RET_OK;
+}
+
 STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
   if (CommonPass(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Common pass failed.";
@@ -594,21 +623,38 @@ STATUS AclPassImpl::PreProcGraph(const FuncGraphPtr &func_graph) {
     MS_LOG(INFO) << "plugin_custom_ops: " << plugin_custom_ops;
     if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
         find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FlashAttention") != plugin_custom_ops.end()) {
-      MS_LOG(INFO) << "using FlashAttention";
-      auto soc_version = AclModelOptions::GetSocName();
-      MS_LOG(INFO) << "soc_version: " << soc_version;
-      MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusion;
-      if (kSocVersionForAscendCFA.find(soc_version) != kSocVersionForAscendCFA.end()) {
-        if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusion})) {
-          MS_LOG(ERROR) << kCustomOpFlashAttentionFusion << " op pass failed.";
-          return lite::RET_ERROR;
-        }
-      } else {
-        MS_LOG(INFO) << "run " << kCustomOpFlashAttentionFusionForCustom;
-        if (!lite::RunOptimizerPass(func_graph, {kCustomOpFlashAttentionFusionForCustom})) {
-          MS_LOG(ERROR) << kCustomOpFlashAttentionFusionForCustom << " op pass failed.";
-          return lite::RET_ERROR;
-        }
+      if (FlashAttentionFusion(func_graph) == lite::RET_ERROR) {
+        return lite::RET_ERROR;
+      }
+    }
+    if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "FFN") != plugin_custom_ops.end()) {
+      MS_LOG(INFO) << "using FFN";
+      if (!lite::RunOptimizerPass(func_graph, {kCustomOpFFNFusion})) {
+        MS_LOG(ERROR) << kCustomOpFFNFusion << " op pass failed.";
+        return lite::RET_ERROR;
+      }
+    }
+    if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "AddLayerNorm") != plugin_custom_ops.end()) {
+      MS_LOG(INFO) << "run " << kAddLayerNormFusion << " and " << kFuseAddAndLayernorm;
+      if (!lite::RunOptimizerPass(func_graph, {kAddLayerNormFusion, kFuseAddAndLayernorm})) {
+        MS_LOG(ERROR) << "AddLayerNorm op pass failed.";
+        return lite::RET_ERROR;
+      }
+    }
+    if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+        find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GeGluV2") != plugin_custom_ops.end()) {
+      MS_LOG(INFO) << "using GeGluV2";
+      if (!lite::RunOptimizerPass(func_graph, {kCustomOpGeGluV2Fusion})) {
+        MS_LOG(ERROR) << "GeGluV2 op pass failed.";
+        return lite::RET_ERROR;
+      }
+    }
+    if (find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "All") != plugin_custom_ops.end() ||
+        find(plugin_custom_ops.begin(), plugin_custom_ops.end(), "GroupNormSilu") != plugin_custom_ops.end()) {
+      MS_LOG(INFO) << "using GroupNormSilu";
+      if (!lite::RunOptimizerPass(func_graph, {kCustomOpGroupNormSiluFusion})) {
+        MS_LOG(ERROR) << "GroupNormSilu op pass failed.";
+        return lite::RET_ERROR;
       }
     }
   }
@@ -1080,18 +1126,44 @@ STATUS AclPassImpl::RemoveQuantDtypeCast(const FuncGraphPtr &func_graph) {
   return RET_OK;
 }
 
+STATUS AclPassImpl::PostProcCustomOp(const FuncGraphPtr &func_graph) {
+  auto node_list = TopoSort(func_graph->get_return());
+  for (auto &node : node_list) {
+    if (!utils::isa<CNodePtr>(node)) {
+      continue;
+    }
+    auto cnode = utils::cast<CNodePtr>(node);
+    if (!CheckPrimitiveType(cnode, prim::kPrimCustom)) {
+      continue;
+    }
+    auto prim = GetCNodePrimitive(cnode);
+    CHECK_NULL_RETURN(prim);
+    prim->EraseAttr("attr");
+  }
+
+  MS_LOG(DEBUG) << "Post proc CustomOp success.";
+  return lite::RET_OK;
+}
+
 bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
   MS_LOG(INFO) << "Acl pass run start.";
   if (param_->fmk_type == converter::kFmkTypeOM) {
     // func_graph is already acl custom node
     return true;
   }
+  transform::LoadAscendApiSymbols();
   MS_CHECK_TRUE_MSG(func_graph != nullptr, false, "func_graph is nullptr.");
+
   auto manager = Manage(func_graph, true);
   MS_CHECK_TRUE_MSG(manager != nullptr, false, "manager is nullptr.");
-
   if (PreProcGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Pre proc graph failed.";
+    return false;
+  }
+
+  auto ffn_full_quant_transform = lite::quant::FFNFullQuant(func_graph, param_);
+  if (ffn_full_quant_transform.Transform() != RET_OK) {
+    MS_LOG(ERROR) << "Do FFNFullQuantTransform failed.";
     return false;
   }
 
@@ -1129,6 +1201,11 @@ bool AclPassImpl::Run(const FuncGraphPtr &func_graph) {
     return false;
   }
 #endif
+
+  if (PostProcCustomOp(func_graph) != lite::RET_OK) {
+    MS_LOG(ERROR) << "Post proc CustomOp failed.";
+    return false;
+  }
 
   if (BuildGraph(func_graph) != lite::RET_OK) {
     MS_LOG(ERROR) << "Build graph failed.";

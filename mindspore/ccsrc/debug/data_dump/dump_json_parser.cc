@@ -51,6 +51,7 @@ constexpr auto kDumpInputAndOutput = 0;
 constexpr auto kDumpInputOnly = 1;
 constexpr auto kDumpOutputOnly = 2;
 constexpr auto kMindsporeDumpConfig = "MINDSPORE_DUMP_CONFIG";
+constexpr auto kModel = "model_name";
 }  // namespace
 
 namespace mindspore {
@@ -111,7 +112,7 @@ void DumpJsonParser::CheckGEBackend() {
   std::string backend = context->backend_policy();
   if (backend == "ge") {
     if (e2e_dump_enabled()) {
-      MS_LOG(EXCEPTION) << "E2e dump is not supported on 1980B. Please use async dump.";
+      MS_LOG(WARNING) << "E2e dump only support kernel by kernel mode on Ascend platform.";
     }
     if (dump_mode_ == static_cast<uint32_t>(DUMP_KERNELS_WITH_FLAG)) {
       MS_LOG(EXCEPTION) << "Cell dump is not supported on 1980B. Please set dump_mode to 0 or 1.";
@@ -289,7 +290,7 @@ bool DumpJsonParser::DumpEnabledForIter() const {
 bool DumpJsonParser::DumpToFile(const std::string &filename, const void *data, size_t len, const ShapeVector &shape,
                                 TypeId type) {
   if (filename.empty() || data == nullptr || len == 0) {
-    MS_LOG(ERROR) << "Incorrect parameter.";
+    MS_LOG(WARNING) << "Incorrect parameter.";
     return false;
   }
   std::string npy_suffix = ".npy";
@@ -378,6 +379,10 @@ void DumpJsonParser::ParseCommonDumpSetting(const nlohmann::json &content) {
   }
 
   ParseDumpMode(*dump_mode);
+  if (IsAclDump() && *dump_mode == 1) {
+    auto model = CheckJsonKeyExist(*common_dump_settings, kModel);
+    ParseModel(*model);
+  }
   ParseDumpPath(*common_dump_settings);  // Pass in the whole json string to parse because the path field is optional.
   ParseNetName(*net_name);
   ParseIteration(*iteration);
@@ -638,6 +643,11 @@ void DumpJsonParser::ParseKernels(const nlohmann::json &content) {
   }
 }
 
+void DumpJsonParser::ParseModel(const nlohmann::json &content) {
+  CheckJsonStringType(content, kModel);
+  model_json_ = content;
+}
+
 void DumpJsonParser::ParseSupportDevice(const nlohmann::json &content) {
   CheckJsonArrayType(content, kSupportDevice);
   for (const auto &device : content) {
@@ -661,24 +671,24 @@ void DumpJsonParser::ParseOpDebugMode(const nlohmann::json &content) {
   CheckJsonUnsignedType(content, kOpDebugMode);
   op_debug_mode_ = content;
   switch (op_debug_mode_) {
-    case 0:
+    case static_cast<uint32_t>(DUMP_WHOLE):
       break;
-    case 1:
-    case 2:
-    case 3:
-      if (IsKernelByKernel()) {
-        MS_LOG(EXCEPTION) << "Overflow dump is not supported on KernelByKernel mode.";
-      } else {
-        break;
-      }
-    case 4:
-      if (IsKernelByKernel()) {
+    case static_cast<uint32_t>(DUMP_AICORE_OVERFLOW):
+    case static_cast<uint32_t>(DUMP_ATOMIC_OVERFLOW):
+    case static_cast<uint32_t>(DUMP_BOTH_OVERFLOW):
+      break;
+    case static_cast<uint32_t>(DUMP_LITE_EXCEPTION):
+      if (IsAclDump()) {
         break;
       } else {
-        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3, 4";
+        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
       }
     default:
-      MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3, 4";
+      if (IsAclDump()) {
+        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3, 4";
+      } else {
+        MS_LOG(EXCEPTION) << "Dump Json Parse Failed. op_debug_mode should be 0, 1, 2, 3";
+      }
   }
 }
 
@@ -919,12 +929,14 @@ bool DumpJsonParser::IsHCCLKernelInput(const std::string &kernel_name) const {
   }
   return false;
 }
-bool DumpJsonParser::IsKernelByKernel() {
-  bool is_kbk = false;
-  auto env_enable_kbk = common::GetEnv("GRAPH_OP_RUN");
-  if (!env_enable_kbk.empty() && env_enable_kbk == "1") {
-    is_kbk = true;
+
+bool DumpJsonParser::IsAclDump() {
+  bool is_acl_dump = false;
+  auto env_enable_kbk = common::GetEnv("MS_ACL_DUMP_CFG_PATH");
+  auto dump_enable_kbk = common::GetEnv("MINDSPORE_DUMP_CONFIG");
+  if (!env_enable_kbk.empty() && env_enable_kbk == dump_enable_kbk) {
+    is_acl_dump = true;
   }
-  return is_kbk;
+  return is_acl_dump;
 }
 }  // namespace mindspore

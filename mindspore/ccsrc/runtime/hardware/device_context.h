@@ -17,10 +17,11 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_CONTEXT_H_
 #define MINDSPORE_CCSRC_RUNTIME_HARDWARE_DEVICE_CONTEXT_H_
 
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
-#include <memory>
-#include <map>
+
 #include "include/backend/device_type.h"
 #include "include/backend/device_address.h"
 #include "runtime/device/gsm/swap_manager.h"
@@ -31,9 +32,11 @@
 #include "include/common/utils/anfalgo.h"
 #include "runtime/hardware/deprecated_interface.h"
 #include "runtime/device/auto_mem_offload.h"
+#include "runtime/device/memory_manager.h"
 #include "include/backend/optimizer/graph_optimizer.h"
 #include "runtime/pipeline/task/task.h"
 #include "ir/device_event.h"
+#include "utils/ms_context.h"
 #ifdef __APPLE__
 #include "mindrt/include/async/spinlock.h"
 #endif
@@ -214,6 +217,9 @@ class BACKEND_EXPORT DeviceResManager {
     return false;
   }
 
+  virtual size_t QueryStreamSize() const { return 0L; }
+  virtual std::vector<uint32_t> GetStreamIds() const { return {}; }
+
   // If multi-stream used in pynative mode, other streams must be sync before the graph
   // is executed. Otherwise, out-of-order occurs. Therefore this flag is added.
   // This solution is a temporary solution, this flag will be removed after multi-stream is
@@ -230,6 +236,8 @@ class BACKEND_EXPORT DeviceResManager {
   // Get currently using stream id.
   virtual size_t GetCurrentStreamId() const { return kSizeZero; }
 
+  virtual void *GetStream() const { return nullptr; };
+
   // Destroy a stream bound to the input parameter "stream_id".
   virtual bool DestroyStream(size_t stream_id) const { return false; }
 
@@ -243,11 +251,16 @@ class BACKEND_EXPORT DeviceResManager {
   // Since the current entry for creating streams is not unified, the implementation of the 'SyncStream' and
   // "SyncAllStreams" interfaces are implemented by subclasses.
   virtual bool SyncStream(size_t stream_id) const { return true; }
+
   virtual bool SyncAllStreams() const { return true; }
+
   virtual bool SyncNotDefaultStreams() const { return true; }
 
   // Return default stream id. Normally it's 0.
   virtual size_t DefaultStream() const { return 0; }
+
+  // Create device event for runtime.
+  virtual DeviceEventPtr CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) { return nullptr; }
 
   // Create device event with flag.
   virtual DeviceEventPtr CreateEventWithFlag(bool enable_timing, bool blocking) { return nullptr; };
@@ -267,6 +280,8 @@ class BACKEND_EXPORT DeviceResManager {
 
   std::shared_ptr<SwapManager> swap_manager() const { return swap_manager_; }
 
+  std::shared_ptr<MemoryManager> mem_manager() const { return mem_manager_; }
+
  protected:
   // Ensure the thread safety for allocating device memory.
   mutable std::mutex alloc_mem_mutex_;
@@ -279,6 +294,8 @@ class BACKEND_EXPORT DeviceResManager {
   std::shared_ptr<SwapManager> swap_manager_{nullptr};
 
   DeviceEventPtrList device_events_{};
+
+  std::shared_ptr<MemoryManager> mem_manager_{nullptr};
 
  private:
   template <class... Args>

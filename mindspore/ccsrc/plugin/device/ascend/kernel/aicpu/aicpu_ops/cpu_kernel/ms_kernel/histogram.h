@@ -17,7 +17,7 @@
 #ifndef AICPU_KERNELS_HISTOGRAM_H_
 #define AICPU_KERNELS_HISTOGRAM_H_
 
-#include "cpu_kernel_utils.h"
+#include "inc/ms_cpu_kernel.h"
 
 namespace aicpu {
 class HistogramCpuKernel : public CpuKernel {
@@ -32,7 +32,7 @@ class HistogramCpuKernel : public CpuKernel {
   uint32_t ParamCheck(CpuKernelContext &ctx);
 
   template <typename T, typename InterType>
-  uint32_t DoCompute(const CpuKernelContext &ctx);
+  uint32_t DoCompute(CpuKernelContext &ctx);
 
   double min_attr = 0.0;
   double max_attr = 0.0;

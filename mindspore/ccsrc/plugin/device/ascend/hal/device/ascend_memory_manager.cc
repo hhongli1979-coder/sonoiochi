@@ -16,10 +16,12 @@
 #include <string>
 #include "plugin/device/ascend/hal/device/ascend_memory_manager.h"
 #include "plugin/device/ascend/hal/device/ascend_memory_adapter.h"
+#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "utils/ms_context.h"
-#include "acl/acl_rt.h"
 #ifndef ENABLE_SECURITY
 #include "plugin/device/ascend/hal/profiler/memory_profiling.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 using mindspore::profiler::ascend::MemoryProfiling;
 #endif
@@ -27,7 +29,10 @@ using mindspore::profiler::ascend::MemoryProfiling;
 namespace mindspore {
 namespace device {
 namespace ascend {
-void AscendMemoryManager::Initialize() { (void)AscendMemAdapter::GetInstance().Initialize(); }
+void AscendMemoryManager::Initialize() {
+  (void)AscendMemAdapter::GetInstance().Initialize();
+  memory_pool_ = &(AscendMemoryPool::GetInstance());
+}
 
 void AscendMemoryManager::Finalize() {
   AscendMemoryPool::GetInstance().ReleaseDeviceRes();
@@ -45,13 +50,23 @@ uint64_t AscendMemoryManager::GetMsUsedHbmSize() const { return AscendMemAdapter
 void *AscendMemoryManager::MallocMemFromMemPool(size_t size, bool from_persistent_mem, bool need_recycle,
                                                 uint32_t stream_id) {
   auto align_size = GetCommonAlignSize(size);
-  const auto device_addr =
+  void *device_addr =
     AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
-  return device_addr;
-}
-
-void *AscendMemoryManager::MallocOverflowMemFromMemFromMemPool(size_t size, bool from_persistent_mem) const {
-  const auto device_addr = AscendMemoryPool::GetInstance().AllocOverflowTensorMem(size, from_persistent_mem);
+  if (device_addr != nullptr) {
+    return device_addr;
+  }
+  MS_LOG(INFO) << "Alloc tensor mem failed, will sync streams and try to alloc agagin later.";
+  AscendStreamMng::GetInstance().SyncAllStreams();
+  const int32_t max_alloc_retries = 2;
+  for (int32_t i = 0; i < max_alloc_retries; i++) {
+    MS_LOG(INFO) << "Try to alloc tensor mem again, count : " << i + 1 << ".";
+    std::this_thread::yield();
+    device_addr =
+      AscendMemoryPool::GetInstance().AllocTensorMem(align_size, from_persistent_mem, need_recycle, stream_id);
+    if (device_addr != nullptr) {
+      break;
+    }
+  }
   return device_addr;
 }
 
@@ -106,19 +121,6 @@ uint8_t *AscendMemoryManager::MallocDynamicMem(size_t size, bool communication_m
   return communication_mem ? alloc_address + kMemAlignSize : alloc_address;
 }
 
-// communication memory: [512align_size + data + 512align_size]
-// return the pointer to the start of data address.
-uint8_t *AscendMemoryManager::MallocCommunicationMemFromMemPool(size_t size, uint32_t stream_id) {
-  auto align_size = GetCommunicationAlignSize(size);
-  uint8_t *base_ptr =
-    reinterpret_cast<uint8_t *>(AscendMemoryPool::GetInstance().AllocTensorMem(align_size, false, false, stream_id));
-  if (base_ptr != nullptr) {
-    return base_ptr + kMemAlignSize;
-  }
-  MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Fail to alloc memory, size: " << align_size
-                    << "B, memory statistics:" << AscendMemAdapter::GetInstance().DevMemStatistics();
-}
-
 bool AscendMemoryManager::MallocContinuousMemFromMemPool(const DeviceAddressPtrList &addr_list, size_t /* total_size */,
                                                          std::vector<size_t> size_list, uint32_t stream_id) {
   auto device_ptr_list = MallocContinuousMemFromMemPool(size_list, stream_id);
@@ -147,16 +149,18 @@ size_t AscendMemoryManager::GetAvailableMemSize() {
 
 void AscendMemoryManager::SwapIn(const void *host_ptr, void *device_ptr, size_t mem_size, void *stream) {
   if (stream == nullptr) {
-    auto ret_rt_memcpy = aclrtMemcpy(device_ptr, mem_size, host_ptr, mem_size, ACL_MEMCPY_HOST_TO_DEVICE);
+    auto ret_rt_memcpy =
+      CALL_ASCEND_API(aclrtMemcpy, device_ptr, mem_size, host_ptr, mem_size, ACL_MEMCPY_HOST_TO_DEVICE);
     if (ret_rt_memcpy != ACL_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "SwapIn aclrtMemcpy failed.";
     }
   } else {
-    auto ret_rt_memcpy = aclrtMemcpyAsync(device_ptr, mem_size, host_ptr, mem_size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
+    auto ret_rt_memcpy =
+      CALL_ASCEND_API(aclrtMemcpyAsync, device_ptr, mem_size, host_ptr, mem_size, ACL_MEMCPY_HOST_TO_DEVICE, stream);
     if (ret_rt_memcpy != ACL_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "SwapIn aclrtMemcpyAsync failed.";
     }
-    if (aclrtSynchronizeStreamWithTimeout(stream, -1) != ACL_ERROR_NONE) {
+    if (CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1) != ACL_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
     }
   }
@@ -164,16 +168,18 @@ void AscendMemoryManager::SwapIn(const void *host_ptr, void *device_ptr, size_t 
 
 void AscendMemoryManager::SwapOut(const void *device_ptr, void *host_ptr, size_t mem_size, void *stream) {
   if (stream == nullptr) {
-    auto ret_rt_memcpy = aclrtMemcpy(host_ptr, mem_size, device_ptr, mem_size, ACL_MEMCPY_DEVICE_TO_HOST);
+    auto ret_rt_memcpy =
+      CALL_ASCEND_API(aclrtMemcpy, host_ptr, mem_size, device_ptr, mem_size, ACL_MEMCPY_DEVICE_TO_HOST);
     if (ret_rt_memcpy != ACL_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "SwapOut aclrtMemcpy failed.";
     }
   } else {
-    auto ret_rt_memcpy = aclrtMemcpyAsync(host_ptr, mem_size, device_ptr, mem_size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
+    auto ret_rt_memcpy =
+      CALL_ASCEND_API(aclrtMemcpyAsync, host_ptr, mem_size, device_ptr, mem_size, ACL_MEMCPY_DEVICE_TO_HOST, stream);
     if (ret_rt_memcpy != ACL_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "SwapOut aclrtMemcpyAsync failed.";
     }
-    if (aclrtSynchronizeStreamWithTimeout(stream, -1) != ACL_ERROR_NONE) {
+    if (CALL_ASCEND_API(aclrtSynchronizeStreamWithTimeout, stream, -1) != ACL_ERROR_NONE) {
       MS_EXCEPTION(DeviceProcessError) << "Call runtime aclrtSynchronizeStreamWithTimeout error.";
     }
   }

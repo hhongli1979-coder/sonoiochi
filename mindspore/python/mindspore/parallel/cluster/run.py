@@ -15,7 +15,7 @@
 """Entrypoint of ms_run"""
 import ast
 from argparse import REMAINDER, ArgumentParser
-from .process_entity import  _ProcessManager
+from .process_entity import _ProcessManager
 
 def get_args():
     """
@@ -83,6 +83,13 @@ def get_args():
              "If only scheduler is launched, or spawned worker number is not enough, "
              "other processes will wait for 'cluster_time_out' seconds and then exit. "
              "If this value is negative, other processes will wait infinitely."
+    )
+    parser.add_argument(
+        "--bind_core",
+        default=False,
+        type=ast.literal_eval,
+        choices=[True, False],
+        help="specifies whether msrun should bind cpu cores to spawned processes."
     )
     parser.add_argument(
         "task_script",

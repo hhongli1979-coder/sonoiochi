@@ -16,6 +16,7 @@
 
 #include <set>
 #include <algorithm>
+#include "include/backend/mem_reuse/mem_tracker.h"
 #include "runtime/graph_scheduler/actor/super_kernel_actor.h"
 #include "runtime/graph_scheduler/actor/output_actor.h"
 #include "runtime/graph_scheduler/actor/memory_manager_actor.h"
@@ -182,6 +183,7 @@ void SuperKernelActor::FetchInputDeviceTensor(OpContext<DeviceTensor> *const con
 void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, GetAID().Name(), "", graph_->ToString());
   if (device_contexts_.empty() || device_contexts_[0] == nullptr) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR((*context), "Invalid device context for super kernel actor:" + GetAID().Name());
   }
@@ -191,10 +193,23 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
     MS_LOG(WARNING) << "Need Profile Memory, launch actor name: " << GetAID().Name()
                     << ", kernel graph: " << graph_->ToString();
   }
+  if (!WaitRuntimePipelineFinish(context)) {
+    MS_LOG(INFO) << "Run failed and early stop.";
+    return;
+  }
   FetchInputDeviceTensor(context);
+  for (auto &device_addr : input_device_tensors_) {
+    if (device_addr == nullptr || !device_addr->IsPtrValid()) {
+      continue;
+    }
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UseMemBlock, GetAID().Name(), device_addr->GetPtr());
+  }
   if (memory_alloc_list_.size() > 0) {
-    if (common::IsNeedProfileMemory()) {
-      for (auto &device_tensor : memory_alloc_list_) {
+    for (auto &device_tensor : memory_alloc_list_) {
+      if (device_tensor->IsNotNeedAlloc()) {
+        continue;
+      }
+      if (common::IsNeedProfileMemory()) {
         MS_EXCEPTION_IF_NULL(device_tensor);
         auto &info = device_address_to_node_[device_tensor];
         auto output_address = reinterpret_cast<std::uintptr_t>(device_tensor);
@@ -202,6 +217,9 @@ void SuperKernelActor::Run(OpContext<DeviceTensor> *const context) {
                         << ", kernel graph: " << graph_->ToString() << ", node: " << info.node_full_name
                         << ", device address class ptr: " << output_address << ", device address size: " << info.size;
       }
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, GetAID().Name(),
+                                                     device::tracker::MemType::kGraphOutput, device_tensor->GetSize(),
+                                                     device_tensor->kernel_tensor().get());
     }
     SendMemoryAllocReq(context);
   } else {
@@ -237,6 +255,10 @@ void SuperKernelActor::SendMemoryAllocReq(OpContext<DeviceTensor> *const context
 void SuperKernelActor::OnMemoryAllocFinish(OpContext<DeviceTensor> *const context) {
   MS_EXCEPTION_IF_NULL(context);
   MS_EXCEPTION_IF_NULL(graph_);
+  if (IsRunningFailed(context)) {
+    MS_LOG(INFO) << "Running failed in actor:" << GetAID().Name();
+    return;
+  }
   {
     ProfilerRecorder profiler(ProfilerModule::kRuntime, ProfilerEvent::kPreLaunch, GetAID().Name());
     if (!CopyInputData(context, graph_)) {
@@ -301,7 +323,6 @@ void SuperKernelActor::SendDebugReq(OpContext<DeviceTensor> *const context) {
     SET_OPCONTEXT_FAIL_RET_WITH_ERROR_BY_STRATEGY(GraphExecutionStrategy::kPipeline, (*context),
                                                   "Invalid device context for super kernel actor:" + GetAID().Name());
   }
-  ActorDispatcher::SendSync(*debug_aid_, &DebugActor::DebugForGraph, graph_, device_contexts_[0], context, &GetAID());
   OnDebugFinish(context);
 }
 
@@ -405,6 +426,7 @@ bool SuperKernelActor::CopyInputData(const OpContext<DeviceTensor> *context, con
       // Update Shape.
       node_device_kernel_tensor->SetShape(input_kernel_tensor->GetShape()->Clone());
     }
+
     node_device_tensor->set_user_data(input_device_tensor->user_data());
     node_device_tensor->set_need_sync_user_data(input_device_tensor->need_sync_user_data());
     if (type_ != KernelTransformType::kSuperKernelActor) {

@@ -43,6 +43,7 @@
 #include "utils/convert_utils_base.h"
 #include "utils/log_adapter.h"
 #include "utils/shape_utils.h"
+#include "ir/func_graph.h"
 
 namespace mindspore {
 namespace ops {
@@ -356,7 +357,7 @@ std::bitset<kBitSize> MakeDimMask(std::vector<int64_t> dims, int64_t ndim) {
 abstract::ShapePtr ReduceExtInferShape(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) {
   auto input_shape_ptr = input_args[0]->BuildShape();
   const auto input_shape = CheckAndConvertUtils::ConvertShapePtrToShapeMap(input_shape_ptr)[kShape];
-  int64_t ndim = input_shape.size();
+  int64_t ndim = static_cast<int64_t>(input_shape.size());
   auto dim = GetValue<std::vector<int64_t>>(input_args[1]->BuildValue());
   auto keepdim = GetValue<bool>(input_args[2]->BuildValue());
   std::bitset<kBitSize> mask = MakeDimMask(dim, ndim);
@@ -439,6 +440,20 @@ TypePtr ReduceBaseInferType(const PrimitivePtr &prim, const std::vector<abstract
   auto x_type = input_args[0]->GetType();
   (void)CheckAndConvertUtils::CheckTensorTypeValid("x dtype", x_type, check_list, prim->name());
   return x_type;
+}
+
+BaseShapePtr SetPadShape(const ShapeVector &x_shape, const ArrayValue<int64_t> &paddings) {
+  auto out_shape = x_shape;
+  auto x_rank = x_shape.size();
+  for (size_t i = 0; i < paddings.size() / 2; i++) {
+    auto pad_idx = i * 2;
+    if (out_shape[x_rank - i - 1] != abstract::Shape::kShapeDimAny) {
+      auto paddings_l = paddings[pad_idx];
+      auto paddings_r = paddings[pad_idx + 1];
+      out_shape[x_rank - i - 1] = out_shape[x_rank - i - 1] + paddings_l + paddings_r;
+    }
+  }
+  return std::make_shared<abstract::Shape>(out_shape);
 }
 
 bool ObscureShapeEqual(const ShapeVector &lhs, const ShapeVector &rhs) {
@@ -636,8 +651,9 @@ AbstractBasePtr TensorToSequenceInfer(const PrimitivePtr &primitive, const std::
     abs->CheckAndConvertToDynamicLenSequence();
     return abs;
   }
-
-  if (!x_shape.empty()) {
+  if (x_shape.empty()) {
+    abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
+  } else {
     for (int64_t i = 0; i < x_shape[0]; i++) {
       abs_list.push_back(std::make_shared<abstract::AbstractScalar>(kValueAny, element_type));
     }
@@ -838,7 +854,9 @@ std::set<int64_t> GetInputDependValueList(const PrimitivePtr &op_prim) {
   // input as value depend.
   auto args = op_def->args_;
   for (size_t i = 0; i < args.size(); i++) {
-    if (args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_TENSOR) {
+    if (args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_TENSOR &&
+        args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_TUPLE_TENSOR &&
+        args[i].arg_dtype_ != mindspore::ops::OP_DTYPE::DT_LIST_TENSOR) {
       (void)depend_list.insert(i);
     }
   }
@@ -874,6 +892,11 @@ std::string GetInputNameByIndex(const std::string &op_name, size_t index) {
   return input.arg_name_;
 }
 
+bool HasOpDef(const std::string &op_name) {
+  mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
+  return op_def != nullptr;
+}
+
 size_t GetOpInputsNum(const std::string &op_name) {
   mindspore::ops::OpDefPtr op_def = mindspore::ops::GetOpDef(op_name);
   if (op_def == nullptr) {
@@ -881,6 +904,49 @@ size_t GetOpInputsNum(const std::string &op_name) {
     return SIZE_MAX;
   }
   return op_def->indexes_.size();
+}
+
+// This is used to convert arg with 'prim_init' of cnode convert to attr of primitive.
+// CNode in new mindir can be converted to old mindir by this function.
+// For example, {PrimAvgPool, x, kernel_size, strides, pad_mode, data_format} =>
+//              {PrimAvgPool, x}
+CNodePtr ConvertArgsToAttr(const CNodePtr &cnode) {
+  auto prim = GetValueNode<PrimitivePtr>(cnode->input(0));
+  MS_EXCEPTION_IF_NULL(prim);
+  auto prim_name = prim->name();
+  auto op_def = mindspore::ops::GetOpDef(prim_name);
+  if (op_def == nullptr) {
+    MS_LOG(DEBUG) << "Prim:" << prim->ToString()
+                  << "is not a primitive defined in yaml, cannot convert args to attr, cnode:" << cnode->DebugString();
+    return nullptr;
+  }
+  std::vector<AnfNodePtr> new_node_inputs = {cnode->input(0)};
+  for (size_t arg_index = 0; arg_index < op_def->args_.size(); ++arg_index) {
+    auto arg = op_def->args_[arg_index];
+    if (!arg.as_init_arg_) {
+      // origin is input , put the node input into new node inputs vector
+      (void)new_node_inputs.emplace_back(cnode->input(arg_index + 1));
+      continue;
+    }
+
+    auto arg_input_node = cnode->input(arg_index + 1);
+    if (!arg_input_node->isa<ValueNode>()) {
+      // arg is not ValueNode, Network has dynamic args, not support
+      MS_LOG(INTERNAL_EXCEPTION) << "Node " << cnode->DebugString() << " with arg " << arg_input_node->DebugString()
+                                 << " is dynamic, not supported now.";
+      continue;
+    }
+    auto arg_value_node = arg_input_node->cast<ValueNodePtr>();
+    auto arg_value = arg_value_node->value();
+    prim->AddAttr(arg.arg_name_, arg_value);
+  }
+
+  auto func_graph = cnode->func_graph();
+  MS_EXCEPTION_IF_NULL(func_graph);
+  auto new_node = func_graph->NewCNode(new_node_inputs);
+  new_node->set_abstract(cnode->abstract());
+  new_node->set_fullname_with_scope(cnode->fullname_with_scope());
+  return new_node;
 }
 
 template <typename T>

@@ -93,6 +93,7 @@ bool TrtConverterContext::Serialize(std::string *model) {
   MS_EXCEPTION_IF_NULL(engine_);
 
   std::shared_ptr<nvinfer1::IHostMemory> model_data = TrtPtr(engine_->serialize());
+  MS_EXCEPTION_IF_NULL(model_data);
   *model = string(static_cast<const char *>(model_data->data()), model_data->size());
   return true;
 }
@@ -134,7 +135,7 @@ bool TrtConverterContext::InitValueNodeTable() {
       MS_EXCEPTION_IF_NULL(node_value);
 
       if (node_value->isa<tensor::Tensor>() || node_value->isa<ValueTuple>()) {
-        std::vector<tensor::TensorPtr> tensors;
+        std::vector<tensor::BaseTensorPtr> tensors;
         TensorValueToTensor(node_value, &tensors);
         for (size_t i = 0; i < tensors.size(); i++) {
           const auto &tensor = tensors[i];

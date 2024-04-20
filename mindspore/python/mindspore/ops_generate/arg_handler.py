@@ -19,8 +19,13 @@ from mindspore.ops_generate.gen_ops_inner_prim import DtypeToEnum, StringToEnum
 from mindspore._c_expression import FormatEnum as Format
 from mindspore._c_expression import ReductionEnum as Reduction
 
-arg_invalid_info = lambda op_name, arg_name, arg_val: \
-    f"For '{op_name}', the value of '{arg_name}' is invalid: '{arg_val}'."
+
+def arg_invalid_info(op_name, arg_name, arg_val):
+    """
+    generate invalid msg.
+    """
+    return f"For '{op_name}', the value of '{arg_name}' is invalid: '{arg_val}'."
+
 
 def to_kernel_size(op_name, arg_name, kernel_size):
     """
@@ -72,6 +77,30 @@ def to_dilations(op_name, arg_name, dilation):
             return (dilation[2], dilation[3])
         return dilation
     raise ValueError(arg_invalid_info(op_name, arg_name, dilation))
+
+
+def to_output_padding(op_name, arg_name, output_padding):
+    """
+    convert output_padding: int/tuple[int*4] -> tuple[int*2].
+    """
+    if isinstance(output_padding, int):
+        return (output_padding, output_padding)
+    if isinstance(output_padding, (tuple, list)):
+        if len(output_padding) == 4:
+            return (output_padding[2], output_padding[3])
+        return output_padding
+    raise ValueError(arg_invalid_info(op_name, arg_name, output_padding))
+
+
+def to_2d_paddings(op_name, arg_name, pad):
+    """
+    convert paddings: int -> tuple[int*2].
+    """
+    if isinstance(pad, int):
+        return (pad,) * 2
+    if isinstance(pad, (tuple, list)):
+        return pad
+    raise ValueError(arg_invalid_info(op_name, arg_name, pad))
 
 
 def to_paddings(op_name, arg_name, pad):

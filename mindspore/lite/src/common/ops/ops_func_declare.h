@@ -22,7 +22,6 @@
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "ops/adam.h"
 #include "ops/adder.h"
-#include "ops/addn.h"
 #include "ops/all.h"
 #include "ops/apply_momentum.h"
 #include "ops/assert.h"
@@ -95,8 +94,6 @@
 #include "ops/squeeze.h"
 #include "ops/squared_difference.h"
 #include "ops/stack.h"
-#include "ops/strided_slice.h"
-#include "ops/sub.h"
 #include "ops/switch.h"
 #include "ops/tan.h"
 #include "ops/tanh.h"
@@ -114,7 +111,7 @@
 #include "ops/grad/binary_cross_entropy_grad.h"
 #include "ops/grad/de_conv2d_grad_filter.h"
 #include "ops/grad/div_grad.h"
-#include "ops/grad/dropout_grad.h"
+#include "ops/ops_func_impl/dropout_grad.h"
 #include "ops/grad/flatten_grad.h"
 #include "ops/grad/group_conv2d_grad_input.h"
 #include "ops/grad/log_grad.h"
@@ -185,7 +182,7 @@
 #include "ops/encoder_layer.h"
 #include "ops/scatter_elements.h"
 #include "ops/triu.h"
-#include "ops/tril.h"
+#include "ops/ops_func_impl/tril.h"
 
 namespace mindspore::lite::ops {
 #define FUNC_MSOP2SCHEMAOP_DECLARE(OP) std::unique_ptr<schema::PrimitiveT> MSOp2SchemaOp(const mindspore::ops::OP *op);

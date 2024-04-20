@@ -1,5 +1,5 @@
 /**
- * Copyright 2022 Huawei Technologies Co., Ltd
+ * Copyright 2022-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -26,6 +26,7 @@
 #include <vector>
 
 #include "include/backend/kernel_graph.h"
+#include "mindspore/core/utils/ms_context.h"
 
 namespace mindspore {
 namespace device {
@@ -59,7 +60,6 @@ class ErrorManagerAdapter {
   static bool initialized_;
 };
 
-std::string GetAscendPath();
 std::string GetErrorMsg(uint32_t rt_error_code);
 
 void *callback_thread_func(void *data);
@@ -86,6 +86,9 @@ struct CallbackThread {
 };
 using CallbackThreadPtr = std::shared_ptr<CallbackThread>;
 
+void InitializeAcl();
+
+std::string GetFormatMode();
 }  // namespace ascend
 }  // namespace device
 }  // namespace mindspore

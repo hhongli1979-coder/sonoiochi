@@ -68,6 +68,36 @@ Status ActivationInfo::GetAttrs() {
   return SUCCESS;
 }
 
+Status ActivationBase::CheckInputLayout() {
+  if (inputs_tensor_info_.size() != kSizeOne) {
+    MS_LOG(ERROR) << "The size of input_tensor_layout for " << name_ << " is " << inputs_tensor_info_.size()
+                  << " rather than 1.";
+    return FAILED;
+  }
+  return SUCCESS;
+}
+
+Status ActivationBase::CheckOutputLayout() {
+  if (outputs_tensor_info_.size() != kSizeOne) {
+    MS_LOG(ERROR) << "The size of output_tensor_layout for " << name_ << " is " << outputs_tensor_info_.size()
+                  << " rather than 1.";
+    return FAILED;
+  }
+  if (output_infer_tensor_layout_.tensor_shape_before().array().empty()) {
+    MS_LOG(ERROR) << "Parameter of output tensor layout for " << name_ << " is not allowed to be set by users.";
+    return FAILED;
+  }
+  MS_LOG(INFO) << name_ << ": Using output tensor layout infer by input tensor layout.";
+  return SUCCESS;
+}
+
+Status ActivationBase::InferOutputTensorInfo() {
+  output_infer_tensor_layout_ = inputs_tensor_info_[kIndex0].tensor_layout();
+  TensorInfo output_tensor_info(output_infer_tensor_layout_);
+  outputs_tensor_info_.push_back(output_tensor_info);
+  return SUCCESS;
+}
+
 Status ActivationOther::GetAttrs() {
   if ((inputs_shape_.size() != ACTIVATION_INPUTS_SIZE)) {
     MS_LOG(ERROR) << name_ << " : Inputs shape size(" << inputs_shape_.size() << ") or outputs shape size("
@@ -363,11 +393,11 @@ Status ActivationBase::InferMirrorOps() {
   }
 
   // No need to insert mirror ops
-  if (mirror_ops_.empty()) {
+  if (mirror_ops_.empty() || !ops::HasOpDef(this->prim_name_)) {
     return SUCCESS;
   }
 
-  int64_t to_be_append = ops::GetOpInputsNum(this->prim_name_) - mirror_ops_.size();
+  int64_t to_be_append = SizeToLong(ops::GetOpInputsNum(this->prim_name_)) - SizeToLong(mirror_ops_.size());
   if (to_be_append <= 0) {
     return SUCCESS;
   }
@@ -707,7 +737,6 @@ Status CummaxInfo::GetAttrs() {
     return FAILED;
   }
   axis_ = axis_opt.value();
-
   if (axis_ < 0) {
     axis_ += SizeToLong(inputs_shape_[0].size());
   }
@@ -817,6 +846,8 @@ Status SortInfo::GetAttrs() {
   return SUCCESS;
 }
 
+Status GeLUInfo::InferForwardCommunicationByLayout() { return SUCCESS; }
+
 REGISTER(ActivationInfo);
 REGISTER(GeLUInfo);
 REGISTER(FastGeLUInfo);
@@ -831,6 +862,7 @@ REGISTER(CumminInfo);
 REGISTER(CumProdInfo);
 REGISTER(EluInfo);
 REGISTER(ReLUInfo);
+REGISTER(SiLUInfo);
 REGISTER(identityInfo);
 REGISTER(RepeatElementsInfo);
 REGISTER(ReLU6Info);
@@ -847,6 +879,7 @@ REGISTER(DropoutInfo);
 REGISTER(HShrinkInfo);
 REGISTER(HSigmoidInfo);
 REGISTER(IsFiniteInfo);
+REGISTER(GenerateEodMaskInfo);
 REGISTER(MishInfo);
 REGISTER(RintInfo);
 REGISTER(SeLUInfo);

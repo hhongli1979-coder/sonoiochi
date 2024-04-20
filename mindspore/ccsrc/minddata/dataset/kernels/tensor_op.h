@@ -1,5 +1,5 @@
 /**
- * Copyright 2020-2023 Huawei Technologies Co., Ltd
+ * Copyright 2020-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -86,12 +86,16 @@ constexpr char kDvppAdjustBrightnessOp[] = "DvppAdjustBrightnessOp";
 constexpr char kDvppAdjustContrastOp[] = "DvppAdjustContrastOp";
 constexpr char kDvppAdjustHueOp[] = "DvppAdjustHueOp";
 constexpr char kDvppAdjustSaturationOp[] = "DvppAdjustSaturationOp";
+constexpr char kDvppAffineOp[] = "DvppAffineOp";
+constexpr char kDvppCropOp[] = "DvppCropOp";
 constexpr char kDvppDecodeOp[] = "DvppDecodeOp";
-constexpr char kDvppResizeOp[] = "DvppResizeOp";
+constexpr char kDvppGaussianBlurOp[] = "DvppGaussianBlurOp";
 constexpr char kDvppHorizontalFlipOp[] = "DvppHorizontalFlipOp";
-constexpr char kDvppVerticalFlipOp[] = "DvppVerticalFlipOp";
+constexpr char kDvppPadOp[] = "DvppPadOp";
 constexpr char kDvppPerspectiveOp[] = "DvppPerspectiveOp";
+constexpr char kDvppResizeOp[] = "DvppResizeOp";
 constexpr char kDvppResizedCropOp[] = "DvppResizedCropOp";
+constexpr char kDvppVerticalFlipOp[] = "DvppVerticalFlipOp";
 constexpr char kEqualizeOp[] = "EqualizeOp";
 constexpr char kEraseOp[] = "EraseOp";
 constexpr char kGaussianBlurOp[] = "GaussianBlurOp";
@@ -238,6 +242,7 @@ constexpr char kFillOp[] = "FillOp";
 constexpr char kMaskOp[] = "MaskOp";
 constexpr char kOneHotOp[] = "OneHotOp";
 constexpr char kPadEndOp[] = "PadEndOp";
+constexpr char kParseExampleOp[] = "ParseExampleOp";
 constexpr char kSliceOp[] = "SliceOp";
 constexpr char kToFloat16Op[] = "ToFloat16Op";
 constexpr char kTypeCastOp[] = "TypeCastOp";

@@ -30,6 +30,8 @@ ValuePtr CastScalarToScalar(S in, const TypeId &type_id) {
   switch (type_id) {
     case kNumberTypeInt32:
       return MakeValue(static_cast<int>(in));
+    case kNumberTypeFloat16:
+      return MakeValue(static_cast<float16>(in).int_value());
     case kNumberTypeFloat32:
       return MakeValue(static_cast<float>(in));
     case kNumberTypeBool:
@@ -50,6 +52,8 @@ ValuePtr CastScalarToScalar(S in, const TypeId &type_id) {
       return MakeValue(static_cast<uint16_t>(in));
     case kNumberTypeUInt8:
       return MakeValue(static_cast<uint8_t>(in));
+    case kNumberTypeBFloat16:
+      return MakeValue(static_cast<float16>(in).int_value());
     default:
       MS_LOG(DEBUG) << "Not support cast to dst type: " << TypeIdToType(type_id)->ToString();
       return nullptr;
@@ -111,8 +115,8 @@ PrimitivePtr CastBaseOperation::GetPrimByTypeId(const TypeId &type_id) const {
   auto cast_prim = std::make_shared<Primitive>(kCastOpName);
   std::vector<std::string> input_names = {"x", "dst_type"};
   std::vector<std::string> output_names = {"output"};
-  cast_prim->AddAttr("input_names", MakeValue(input_names));
-  cast_prim->AddAttr("output_names", MakeValue(output_names));
+  (void)cast_prim->AddAttr("input_names", MakeValue(input_names));
+  (void)cast_prim->AddAttr("output_names", MakeValue(output_names));
   type_prim_cache_[type_id] = cast_prim;
   cast_prim->EnableSharedMutex();
   return cast_prim;
@@ -162,7 +166,7 @@ ValuePtr CastBaseOperation::GetDstTypeValue(const TypeId &type_id) const {
   } else if (type_id == kNumberTypeInt64) {
     value = std::make_shared<Int>(k64Bits);
   } else {
-    MS_LOG(EXCEPTION) << "Not support dst type " << type_id;
+    MS_LOG(EXCEPTION) << "Not support dst type " << TypeIdToType(type_id)->ToString();
   }
   MS_EXCEPTION_IF_NULL(value);
   return value;
@@ -208,9 +212,9 @@ void CastBaseOperation::GetDstType(const FrontendOpRunInfoPtr &op_run_info,
       if ((!v->isa<BoolImm>() && v->isa<IntegerImm>())) {
         has_scalar_int64 = true;
       }
-      if (v->isa<tensor::Tensor>()) {
+      if (v->isa<tensor::BaseTensor>()) {
         has_tensor_input = true;
-        auto arg = v->cast<tensor::TensorPtr>();
+        auto arg = v->cast<tensor::BaseTensorPtr>();
         TypeId arg_type_id = arg->data_type();
         auto type_priority = prim::type_map.find(arg_type_id);
         if (type_priority == prim::type_map.end()) {
@@ -219,7 +223,7 @@ void CastBaseOperation::GetDstType(const FrontendOpRunInfoPtr &op_run_info,
         if (arg_type_id == kNumberTypeInt8) {
           has_tensor_int8 = true;
         }
-        int64_t cur_priority = type_priority->second;
+        int64_t cur_priority = static_cast<int64_t>(type_priority->second);
         if (op_run_info->source_type[index] != ops::OP_DTYPE::DT_BEGIN) {
           cur_priority = cur_priority - kLowerPriority;
           if (arg_type_id == kNumberTypeFloat32) {
@@ -264,7 +268,8 @@ TypeId CastBaseOperation::JudgeMaxType(TypeId max_type, bool has_scalar_float32,
 const std::string &CastBaseOperation::TypeIdToMsTypeStr(const TypeId &type_id) const {
   const auto &type_name = type_name_map().find(type_id);
   if (type_name == type_name_map().cend()) {
-    MS_LOG(EXCEPTION) << "For implicit type conversion, not support convert to the type: " << TypeIdToType(type_id);
+    MS_LOG(EXCEPTION) << "For implicit type conversion, not support convert to the type: "
+                      << TypeIdToType(type_id)->ToString();
   }
   return type_name->second;
 }
@@ -284,11 +289,12 @@ bool CastBaseOperation::GetSignatureType(const std::vector<Signature> &signature
   return has_sig_dtype;
 }
 
-tensor::TensorPtr CastBaseOperation::TensorToDstDtypeValue(const ValuePtr &src_value, const TypeId &dst_type_id) const {
+tensor::BaseTensorPtr CastBaseOperation::TensorToDstDtypeValue(const ValuePtr &src_value,
+                                                               const TypeId &dst_type_id) const {
   MS_EXCEPTION_IF_NULL(src_value);
-  auto src_tensor = src_value->cast<tensor::TensorPtr>();
+  auto src_tensor = src_value->cast<tensor::BaseTensorPtr>();
   MS_EXCEPTION_IF_NULL(src_tensor);
-  src_tensor->set_data_type(dst_type_id);
+  (void)src_tensor->set_data_type(dst_type_id);
   return src_tensor;
 }
 
@@ -299,7 +305,7 @@ ValuePtr CastBaseOperation::ScalarToDstDtypeValue(const ValuePtr &src_value,
                                                   const std::pair<TypeId, bool> &dst_type) const {
   MS_EXCEPTION_IF_NULL(src_value);
   // Tensor not do scalar cast
-  if (src_value->isa<tensor::Tensor>()) {
+  if (src_value->isa<tensor::BaseTensor>()) {
     return nullptr;
   } else if (src_value->isa<Int64Imm>()) {
     const auto &int64_v = src_value->cast<Int64ImmPtr>();

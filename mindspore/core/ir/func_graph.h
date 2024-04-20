@@ -41,6 +41,7 @@
 #include "ir/func_graph_transform.h"
 #include "ir/func_graph_base.h"
 #include "abstract/abstract_value.h"
+#include "mindspore/core/symbolic_shape/symbol_engine.h"
 
 namespace mindspore {
 using BaseRefCounterMap = OrderedMap<BaseRef, int, BaseRefHash>;
@@ -86,6 +87,7 @@ const char FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP[] = "primal_of_bprop";
 const char FUNC_GRAPH_FLAG_SPARSE_BPROP[] = "sparse_bprop";
 const char FUNC_GRAPH_FLAG_NO_INLINE[] = "no_inline";
 const char FUNC_GRAPH_FLAG_CELL_REUSE[] = "cell_reuse";
+const char FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER[] = "lazy_inline_order";
 const char FUNC_GRAPH_FLAG_AFTER_BLOCK[] = "after_block";
 const char FUNC_GRAPH_FLAG_CORE[] = "core";
 const char FUNC_GRAPH_FLAG_K_GRAPH[] = "k_graph";
@@ -100,6 +102,8 @@ const char FUNC_GRAPH_FLAG_DUMP[] = "dump";
 const char FUNC_GRAPH_FLAG_DYNAMIC_SHAPE[] = "dynamic_shape";
 const char FUNC_GRAPH_FLAG_NO_RECURSIVE[] = "no_recursive";
 const char FUNC_GRAPH_FLAG_ARGS_NO_EXPAND[] = "args_no_expand";
+const char FUNC_GRAPH_FLAG_PROXY_GRAPH[] = "proxy_graph";
+const char FUNC_GRAPH_FLAG_NO_CHILD_GRAPH[] = "no_child_graph";
 
 const char kFuncGraphFlagUndetermined[] = "undeterminate";
 const char kFuncGraphFlagBackPropEntry[] = "back_prop_entry";
@@ -177,7 +181,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   }
   void SetDefaultValues(const std::vector<std::string> &name_list, const AnfNodePtrList &value_list);
   void ClearDefaultValues();
-  size_t GetDefaultValueCount();
+  size_t GetDefaultValueCount() const;
   std::map<std::string, AnfNodePtr> &parameter_default_value() { return parameter_default_value_; }
   void set_has_vararg(bool has_) { has_vararg_ = has_; }
   bool has_vararg() const { return has_vararg_; }
@@ -390,6 +394,8 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   void set_stage(int64_t stage) { stage_ = stage; }
   int64_t segment() const { return segment_; }
   void set_segment(int64_t segment) { segment_ = segment; }
+  bool dynamic_shape() { return dynamic_shape_; }
+  void set_dynamic_shape(bool dynamic_shape) { dynamic_shape_ = dynamic_shape; }
 
   bool dropped() const { return dropped_; }
   void set_dropped(bool dropped) { dropped_ = dropped; }
@@ -423,13 +429,22 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   const std::string &phase() const { return phase_; }
 
- private:
+  void set_symbol_engine(const SymbolEnginePtr &se) { symbol_engine_ = se; }
+  const SymbolEnginePtr &symbol_engine() const { return symbol_engine_; }
+
   // Only used for func_graph manager to control resource free.
   int attached_mng_cnt() const { return attached_mng_cnt_; }
+
+  // Reserve the func graph, not to release in manager.
+  void set_reserved(bool reserved) { reserved_ = reserved; }
+  bool reserved() const { return reserved_; }
+
+ private:
+  // Only used for func_graph manager to control resource free.
   void IncAttachedMngCnt() { attached_mng_cnt_++; }
   void DecAttachedMngCnt() { attached_mng_cnt_--; }
   // Clear all info from manager.
-  void ClearAllManagerInfo();
+  void ClearAllResource();
 
   // Graph is manipulated by manager and others.
   friend FuncGraphManager;
@@ -484,7 +499,7 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
   // FuncGraphManager. In that special case, Manage() should be called to make the func graph
   // managed.
   std::weak_ptr<FuncGraphManager> manager_;
-  int attached_mng_cnt_ = 0;
+  int attached_mng_cnt_{0};
 
   GraphDebugInfoPtr debug_info_;
   void GenerateKwargReplNode(const FuncGraphPtr &specialized_graph, const AnfNodePtrList &kwarg_keys_tuple_nodes,
@@ -500,13 +515,14 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   int64_t stage_;
   int64_t segment_;
+  bool dynamic_shape_ = false;
   std::unordered_map<AbstractBasePtrList, FuncGraphPtr, abstract::AbstractBasePtrListHasher,
                      abstract::AbstractBasePtrListEqual>
     func_graph_cache_;
 
   // If the graph was changed, it should be dropped in cache data_converter::object_map_
   // which used by ConvertToFuncGraph.
-  bool dropped_ = false;
+  bool dropped_{false};
   // If the graph is a bprop graph, it should has a hash of the bprop function.
   std::string bprop_hash_;
   // If the graph is a bprop graph, it should has a filepath of the bprop function.
@@ -514,15 +530,19 @@ class MS_CORE_API FuncGraph : public FuncGraphBase, public EffectInfoHolder {
 
   // If the graph is decorated with @jit and runs grad process in pynative mode,
   // forward nodes used in grad graph will be added to output for holding output values.
-  bool modify_output_ = false;
+  bool modify_output_{false};
   mindspore::OrderedSet<AnfNodePtr> used_forward_nodes_;
   // If the func_graph is input of switch node, and the condition of switch is AbstractTensor, need set true.
-  bool is_tensor_condition_branch_ = false;
+  bool is_tensor_condition_branch_{false};
   // Corresponding python obj.
-  ValuePtr python_obj_ = nullptr;
+  ValuePtr python_obj_{nullptr};
   std::string phase_;
   // Own all nodes in the func graph.
   std::list<AnfNodePtr> own_nodes_;
+  // the manager of symbolic shape's symbols and operations.
+  SymbolEnginePtr symbol_engine_;
+  // Reserve the func graph, not to release in manager.
+  bool reserved_{false};
 };
 
 inline CNodePtr NewCNode(const AnfNodePtrList &inputs, const FuncGraphPtr &fg) {

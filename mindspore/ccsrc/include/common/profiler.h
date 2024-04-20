@@ -43,7 +43,7 @@ enum class ProfilerStage {
   kPython,
   kCapture,
   kRunGraph,
-  kRunGradGraph,
+  kRunGrad,
   kRunOp,
   kAsnumpy,
   kCompileGradGraph,
@@ -72,6 +72,10 @@ enum class ProfilerEvent {
   kMemoryFree,
   kCopyData,
   kStreamSync,
+  kProcessMultiStream,
+  kWaitKernelsInferFinish,
+  kWaitKernelsResizeFinish,
+  kWaitKernelsLaunchFinish,
 
   // Inner event is not counted in the total time.
   kKernelInferInner,
@@ -83,6 +87,7 @@ enum class ProfilerEvent {
   kPyNativeFrontendTask,
   kPyNativeBackendTask,
   kPyNativeDeviceTask,
+  kPyNativeLaunchTask,
   kPyNativeBpropTask,
   // PyNative inner Event
   kPyNativeGilAcquire,

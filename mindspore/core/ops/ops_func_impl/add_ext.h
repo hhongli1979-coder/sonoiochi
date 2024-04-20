@@ -17,12 +17,13 @@
 #ifndef MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADD_EXT_H_
 #define MINDSPORE_CORE_OPS_OPS_FUNC_IMPL_ADD_EXT_H_
 
+#include <vector>
 #include "mindapi/base/macros.h"
-#include "ops/ops_func_impl/binary_op.h"
+#include "ops/ops_func_impl/binary_ext_op.h"
 
 namespace mindspore {
 namespace ops {
-class MIND_API AddExtFuncImpl : public BinaryOpFuncImpl {};
+class MIND_API AddExtFuncImpl : public BinaryExtOpFuncImpl {};
 }  // namespace ops
 }  // namespace mindspore
 

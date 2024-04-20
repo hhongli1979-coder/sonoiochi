@@ -113,8 +113,6 @@ static std::string GetPyTypeFormat(TypeId data_type) {
   switch (data_type) {
     case TypeId::kNumberTypeFloat16:
       return "e";
-    case TypeId::kNumberTypeBFloat16:
-      return "f";
     case TypeId::kNumberTypeFloat32:
       return py::format_descriptor<float>::format();
     case TypeId::kNumberTypeFloat64:
@@ -417,9 +415,6 @@ void MemCopyFromCacheToHost(void *hashmap_addr, void *host_addr, void *cache_add
 
 void TensorPy::FlushFromCache(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  if (tensor.NeedWait()) {
-    tensor.Wait();
-  }
   tensor.data_sync();
 
   if (tensor.cache_enable()) {
@@ -453,26 +448,73 @@ void TensorPy::FlushFromCache(const Tensor &tensor) {
 }
 
 py::bytes TensorPy::GetBytes(const Tensor &tensor) {
-  py::gil_scoped_release gil_release;
-  if (tensor.NeedWait()) {
-    tensor.Wait();
-  }
+  py::gil_scoped_acquire acquire;
   tensor.data_sync();
   return py::bytes(static_cast<const char *>(tensor.data_c()), tensor.Size());
+}
+
+void CopyFromBuffer(char *dst, size_t dst_size, const char *src, size_t src_size, TypeId data_type) {
+  bool fp16_in_fp32 = (data_type == TypeId::kNumberTypeBFloat16) && (dst_size * 2 == src_size);
+  if (fp16_in_fp32) {
+    int elem_num = static_cast<int>(src_size / sizeof(float));
+    for (int i = 0; i < elem_num; ++i) {
+      auto dst_ptr = static_cast<char *>(dst + i * sizeof(bfloat16));
+      auto src_ptr = static_cast<const char *>(src + sizeof(bfloat16) + i * sizeof(float));
+      errno_t ret = memcpy_s(dst_ptr, sizeof(bfloat16), src_ptr, sizeof(bfloat16));
+      if (ret != EOK) {
+        MS_LOG(EXCEPTION) << "Failed to copy the memory to new tensor:" << ret;
+      }
+    }
+  } else {
+    size_t remain_size = src_size;
+    auto dst_ptr = dst;
+    auto src_ptr = src;
+    while (remain_size > SECUREC_MEM_MAX_LEN) {
+      auto ret = memcpy_s(dst_ptr, SECUREC_MEM_MAX_LEN, src_ptr, SECUREC_MEM_MAX_LEN);
+      if (ret != EOK) {
+        MS_LOG(EXCEPTION) << "Failed to copy the memory to new tensor" << ret;
+      }
+      remain_size -= SECUREC_MEM_MAX_LEN;
+      dst_ptr += SECUREC_MEM_MAX_LEN;
+      src_ptr += SECUREC_MEM_MAX_LEN;
+    }
+    if (remain_size != 0U) {
+      auto ret = memcpy_s(dst_ptr, remain_size, src_ptr, remain_size);
+      if (ret != EOK) {
+        MS_LOG(EXCEPTION) << "Failed to copy the memory to new tensor" << ret;
+      }
+    }
+  }
+}
+
+TensorPtr TensorPy::ConvertBytesToTensor(const py::bytes &bytes_obj, const py::tuple &dims, const TypePtr &type_ptr) {
+  ShapeVector shape;
+  for (size_t i = 0; i < dims.size(); ++i) {
+    shape.push_back(dims[i].cast<int>());
+  }
+  TypeId data_type = type_ptr ? type_ptr->type_id() : TypeId::kTypeUnknown;
+  tensor::TensorPtr tensor = std::make_shared<tensor::Tensor>(data_type, shape);
+  const char *tensor_buf = PYBIND11_BYTES_AS_STRING(bytes_obj.ptr());
+  char *tensor_data_buf = reinterpret_cast<char *>(tensor->data_c());
+  CopyFromBuffer(tensor_data_buf, tensor->Size(), tensor_buf, PYBIND11_BYTES_SIZE(bytes_obj.ptr()), data_type);
+  return tensor;
 }
 
 py::array TensorPy::SyncAsNumpy(const Tensor &tensor) {
   runtime::ProfilerStageRecorder recorder(runtime::ProfilerStage::kAsnumpy);
   {
     py::gil_scoped_release gil_release;
-    if (tensor.NeedWait()) {
-      tensor.Wait();
-    }
     tensor.data_sync();
 
     // Release device address of graph output tensor.
     if (tensor.need_release_device_mem()) {
       const_cast<Tensor &>(tensor).set_device_address(nullptr);
+    }
+
+    // BFloat16 is not supported in numpy.
+    if (tensor.data_type() == kNumberTypeBFloat16) {
+      MS_EXCEPTION(TypeError) << "For asnumpy, the type of tensor cannot be BFloat16, but got "
+                              << TypeIdLabel(tensor.data_type());
     }
   }
   return AsNumpy(tensor);
@@ -496,9 +538,6 @@ py::array TensorPy::AsNumpy(const Tensor &tensor) {
 
 void TensorPy::Offload(const Tensor &tensor) {
   py::gil_scoped_release gil_release;
-  if (tensor.NeedWait()) {
-    tensor.Wait();
-  }
   tensor.data_sync();
 
   // Release device address of graph output tensor.
@@ -552,9 +591,10 @@ void RegMetaTensor(const py::module *m) {
   (void)py::class_<TensorData, TensorDataPtr>(*m, "_TensorData");
   // Define python Tensor class.
   // dtype should define before Tensor, because Tensor init depend dtype
-  (void)py::class_<Tensor, MetaTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
-    .def(py::init([](const Tensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
-    .def(py::init([](const Tensor &tensor, const TypePtr &type_ptr) {
+  (void)py::class_<BaseTensor, MetaTensor, std::shared_ptr<BaseTensor>>(*m, "BaseTensor");
+  (void)py::class_<Tensor, BaseTensor, std::shared_ptr<Tensor>>(*m, "Tensor")
+    .def(py::init([](const BaseTensor &tensor) { return std::make_shared<Tensor>(tensor); }), py::arg("input"))
+    .def(py::init([](const BaseTensor &tensor, const TypePtr &type_ptr) {
            TypeId data_type = type_ptr ? type_ptr->type_id() : kTypeUnknown;
            if (data_type == kTypeUnknown || tensor.data_type() == data_type) {
              return std::make_shared<Tensor>(tensor);
@@ -718,6 +758,20 @@ void RegMetaTensor(const py::module *m) {
                                  >>> print(x.get_bytes())
                                  b'\x01\x00\x02\x00\x03\x00'
                              )mydelimiter")
+    .def("convert_bytes_to_tensor", &TensorPy::ConvertBytesToTensor, R"mydelimiter(
+                             Convert raw data to tensor.
+
+                             Returns:
+                                 Tensor.
+
+                             Examples:
+                                 >>> import mindspore as ms
+                                 >>> from mindspore import Tensor
+                                 >>> x = Tensor([1, 2, 3], ms.int16)
+                                 >>> out = Tensor.convert_bytes_to_tensor(x.get_bytes(), x.shape, x.dtype)
+                                 >>> print(x.asnumpy())
+                                 [1 2 3]
+                             )mydelimiter")
     .def("asnumpy", TensorPy::SyncAsNumpy, R"mydelimiter(
                              Convert tensor to numpy.ndarray.
 
@@ -874,10 +928,11 @@ py::tuple CSRTensorPy::GetPyTupleShape(const CSRTensor &csr_tensor) { return Get
 void RegCSRTensor(const py::module *m) {
   // Define python CSRTensor class.
   (void)py::class_<CSRTensor, std::shared_ptr<CSRTensor>>(*m, "CSRTensor")
-    .def(py::init([](const Tensor &indptr, const Tensor &indices, const Tensor &values, const py::tuple &shape) {
-           return std::make_shared<CSRTensor>(std::make_shared<Tensor>(indptr), std::make_shared<Tensor>(indices),
-                                              std::make_shared<Tensor>(values), GetShapeFromTuple(shape));
-         }),
+    .def(py::init(
+           [](const BaseTensor &indptr, const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
+             return std::make_shared<CSRTensor>(std::make_shared<Tensor>(indptr), std::make_shared<Tensor>(indices),
+                                                std::make_shared<Tensor>(values), GetShapeFromTuple(shape));
+           }),
          py::arg("indptr"), py::arg("indices"), py::arg("values"), py::arg("shape"))
     .def(py::init([](const CSRTensor &csr_tensor) { return std::make_shared<CSRTensor>(csr_tensor); }),
          py::arg("input"))
@@ -895,7 +950,7 @@ py::tuple COOTensorPy::GetPyTupleShape(const COOTensor &coo_tensor) { return Get
 void RegCOOTensor(const py::module *m) {
   // Define python COOTensor class.
   (void)py::class_<COOTensor, std::shared_ptr<COOTensor>>(*m, "COOTensor")
-    .def(py::init([](const Tensor &indices, const Tensor &values, const py::tuple &shape) {
+    .def(py::init([](const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
            return std::make_shared<COOTensor>(std::make_shared<Tensor>(indices), std::make_shared<Tensor>(values),
                                               GetShapeFromTuple(shape));
          }),
@@ -915,7 +970,7 @@ py::tuple RowTensorPy::GetPyTupleShape(const RowTensor &row_tensor) { return Get
 void RegRowTensor(const py::module *m) {
   // Define python RowTensor class.
   (void)py::class_<RowTensor, std::shared_ptr<RowTensor>>(*m, "RowTensor")
-    .def(py::init([](const Tensor &indices, const Tensor &values, const py::tuple &shape) {
+    .def(py::init([](const BaseTensor &indices, const BaseTensor &values, const py::tuple &shape) {
            return std::make_shared<RowTensor>(std::make_shared<Tensor>(indices), std::make_shared<Tensor>(values),
                                               GetShapeFromTuple(shape));
          }),

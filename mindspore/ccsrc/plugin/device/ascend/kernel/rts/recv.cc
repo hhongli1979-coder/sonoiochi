@@ -19,8 +19,8 @@
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "include/backend/anf_runtime_algorithm.h"
 #include "include/common/utils/anfalgo.h"
-#include "acl/acl.h"
-#include "acl/acl_rt.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -35,11 +35,12 @@ bool RecvKernel::Init(const AnfNodePtr &anf_node) {
     MS_LOG(INTERNAL_EXCEPTION) << "RecvKernel has no attr kAttrEventId";
   }
   event_id_ = GetValue<uint32_t>(primitive->GetAttr(kAttrEventId));
+  record_stream_id_ = GetValue<uint32_t>(primitive->GetAttr(kAttrRecordEventStream));
 
   if (common::AnfAlgo::HasNodeAttr(kAttrWaitEvent, anf_node->cast<CNodePtr>())) {
     event_ = reinterpret_cast<aclrtEvent>(GetValue<uintptr_t>(primitive->GetAttr(kAttrWaitEvent)));
   }
-  MS_LOG(INFO) << "recv op event_id_:" << event_id_;
+  MS_LOG(INFO) << "recv op event_id_: " << event_id_ << ", record_stream_id_ : " << record_stream_id_ << ".";
   return true;
 }
 
@@ -47,13 +48,13 @@ bool RecvKernel::Launch(const std::vector<KernelTensor *> &, const std::vector<K
                         const std::vector<KernelTensor *> &, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(event_);
   MS_EXCEPTION_IF_NULL(stream_ptr);
-  auto status = aclrtStreamWaitEvent(stream_ptr, event_);
+  auto status = CALL_ASCEND_API(aclrtStreamWaitEvent, stream_ptr, event_);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(ERROR) << "Recv aclrtStreamWaitEvent failed!";
     return false;
   }
 
-  status = aclrtResetEvent(event_, stream_ptr);
+  status = CALL_ASCEND_API(aclrtResetEvent, event_, stream_ptr);
   if (status != ACL_ERROR_NONE) {
     MS_LOG(EXCEPTION) << "aclrtResetEvent failed, ret:" << status;
   }

@@ -168,7 +168,8 @@ bool GkUtils::IsKeepBasicNode(const AnfNodePtr &node) {
                   [&prim](const std::string &attr_name) -> bool { return prim->HasAttr(attr_name); })) {
     return true;
   }
-  return false;
+  auto cnode = node->cast<CNodePtr>();
+  return (cnode != nullptr && cnode->HasAttr("keep_basic"));
 }
 
 CNodePtr GkUtils::NewRealCNode(const std::vector<AnfNodePtr> &inputs, const FuncGraphPtr &func_graph,
@@ -441,7 +442,7 @@ AnfNodePtrList GkUtils::GetGraphKernelNodes(const FuncGraphPtr &func_graph) {
   return node_list;
 }
 
-bool GkUtils::UseAkgCceLib(const AnfNodePtr &node) {
+bool GkUtils::IsAkgCceLibNode(const AnfNodePtr &node) {
   if (node->isa<CNode>()) {
     auto cnode = dyn_cast_ptr<CNode>(node);
     if (cnode == nullptr) {
@@ -451,4 +452,26 @@ bool GkUtils::UseAkgCceLib(const AnfNodePtr &node) {
   }
   return false;
 }
+
+void GkUtils::SetCceOpNotFusion(const AnfNodePtr &node) {
+  if (node->isa<CNode>()) {
+    auto cnode = dyn_cast_ptr<CNode>(node);
+    if (cnode == nullptr) {
+      return;
+    }
+    cnode->AddAttr("cce_op_not_fusion", MakeValue(true));
+  }
+}
+
+bool GkUtils::CceOpNotFusion(const AnfNodePtr &node) {
+  if (node->isa<CNode>()) {
+    auto cnode = dyn_cast_ptr<CNode>(node);
+    if (cnode == nullptr) {
+      return false;
+    }
+    return cnode->HasAttr("cce_op_not_fusion");
+  }
+  return false;
+}
+
 }  // namespace mindspore::graphkernel

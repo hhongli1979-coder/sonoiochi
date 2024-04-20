@@ -32,6 +32,7 @@
 #include "runtime/pynative/op_runtime_info.h"
 #include "runtime/device/kernel_runtime_manager.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 #include "frontend/operator/ops.h"
 #include "ir/value.h"
 #include "utils/ms_context.h"
@@ -525,7 +526,7 @@ void KernelRuntime::RunOpAssignOutputNodeMemory(const ValuePtr &pre_output_value
   if (pre_output_value == nullptr) {
     return;
   }
-  std::vector<tensor::TensorPtr> pre_output_tensors;
+  std::vector<tensor::BaseTensorPtr> pre_output_tensors;
   TensorValueToTensor(pre_output_value, &pre_output_tensors);
   auto output_nodes = graph.outputs();
   if (pre_output_tensors.size() != output_nodes.size()) {
@@ -672,9 +673,15 @@ void KernelRuntime::GetDeviceAddress(const AnfNodePtr &item,
     (*device_address)->set_host_shape(trans::GetRuntimePaddingShape(item, index));
     MS_LOG(INFO) << "Assign Static Memory for Input node, size:" << tensor_size
                  << " node:" << item->fullname_with_scope() << " debug:" << item->DebugString() << " index: " << index;
-    if (!graph.has_flag(kFlagEnableZeroCopyInGraph) &&
-        mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph.graph_id()) == nullptr) {
-      MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
+    if (!graph.has_flag(kFlagEnableZeroCopyInGraph)) {
+      auto ret_ptr = mem_manager_->MallocMem(kStaticMem, tensor_size, *device_address, graph.graph_id());
+      if (ret_ptr == nullptr) {
+        MS_LOG(EXCEPTION) << "Cannot alloc address when flag is: " << kStaticMem << ", tensor size is: " << tensor_size;
+      }
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "AllocStaticMemory", item->fullname_with_scope(),
+                                                     graph.ToString());
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddCompileTimeMemInfo, "AllocStaticMemory", tensor_size, ret_ptr,
+                                                     device::tracker::MemType::kWeight);
     }
   }
 }
@@ -1004,7 +1011,7 @@ void KernelRuntime::AssignValueNodeTensor(const ValueNodePtr &value_node, const 
   MS_EXCEPTION_IF_NULL(mem_manager_);
   auto ms_context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(ms_context);
-  std::vector<tensor::TensorPtr> tensors;
+  std::vector<tensor::BaseTensorPtr> tensors;
   TensorValueToTensor(node_value, &tensors);
   // Graph id should be passed to record static memory if profiling is enabled.
   auto kernel_info = dynamic_cast<device::KernelInfo *>(value_node->kernel_info());
@@ -1364,6 +1371,7 @@ void KernelRuntime::GenKernelTensorLaunchArgs(const CNodePtr &cnode, std::vector
 #endif
     for (auto index : clean_output_indexes) {
       auto device_address = AnfAlgo::GetOutputAddr(pre_node, index);
+      MS_EXCEPTION_IF_NULL(device_address);
       const auto &input = device_address->kernel_tensor();
       MS_EXCEPTION_IF_NULL(input);
       if (mem_scheduler != nullptr) {

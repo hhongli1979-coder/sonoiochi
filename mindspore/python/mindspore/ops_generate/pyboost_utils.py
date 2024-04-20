@@ -50,22 +50,7 @@ def get_index(index: int):
     :param index:
     :return: str
     """
-    index_map = {
-        0: 'kIndex0',
-        1: 'kIndex1',
-        2: 'kIndex2',
-        3: 'kIndex3',
-        4: 'kIndex4',
-        5: 'kIndex5',
-        6: 'kIndex6',
-        7: 'kIndex7',
-        8: 'kIndex8',
-        9: 'kIndex9',
-        10: 'kIndex10',
-    }
-    if index in index_map:
-        return index_map[index]
-    raise TypeError(f"""Unsupported index {index} for index map.""")
+    return "kIndex" + str(index)
 
 
 def get_convert_type_str(dtype: str, optional):
@@ -187,34 +172,34 @@ def get_input_dtype(dtype: str, optional):
     Convert type
     """
     # add more type here
-    kValueTuplePtr = 'ValueTuplePtr'
+    value_tuple = 'ValueTuplePtr'
     type_convert = {
         'int': 'Int64ImmPtr',
         'float': 'FP32ImmPtr',
         'bool': 'BoolImmPtr',
         'number': 'ScalarPtr',
         'str': 'StringImmPtr',
-        'tensor': 'TensorPtr',
-        'tuple[int]': kValueTuplePtr,
-        'tuple[float]': kValueTuplePtr,
-        'tuple[bool]': kValueTuplePtr,
-        'tuple[tensor]': kValueTuplePtr,
-        'list[int]': kValueTuplePtr,
-        'list[float]': kValueTuplePtr,
-        'list[bool]': kValueTuplePtr,
-        'list[tensor]': kValueTuplePtr,
+        'tensor': 'BaseTensorPtr',
+        'tuple[int]': value_tuple,
+        'tuple[float]': value_tuple,
+        'tuple[bool]': value_tuple,
+        'tuple[tensor]': value_tuple,
+        'list[int]': value_tuple,
+        'list[float]': value_tuple,
+        'list[bool]': value_tuple,
+        'list[tensor]': value_tuple,
     }
-    kValueTuplePtrOptional = 'std::optional<ValueTuplePtr>'
+    value_tuple_optional = 'std::optional<ValueTuplePtr>'
     optional_type_convert = {
         'int': 'std::optional<Int64ImmPtr>',
         'float': 'std::optional<FP32ImmPtr>',
         'bool': 'std::optional<BoolImmPtr>',
         'number': 'std::optional<ScalarPtr>',
         'str': 'std::optional<StringImmPtr>',
-        'tensor': 'std::optional<TensorPtr>',
-        'tuple[int]': kValueTuplePtrOptional,
-        'tuple[float]': kValueTuplePtrOptional,
-        'tuple[bool]': kValueTuplePtrOptional,
+        'tensor': 'std::optional<BaseTensorPtr>',
+        'tuple[int]': value_tuple_optional,
+        'tuple[float]': value_tuple_optional,
+        'tuple[bool]': value_tuple_optional,
     }
     if optional:
         if dtype in optional_type_convert:
@@ -226,7 +211,7 @@ def get_input_dtype(dtype: str, optional):
 
 
 def is_cube(class_name):
-    cube_set = {'Bmm', 'Baddbmm', 'MatMul'}
+    cube_set = {'Bmm', 'Baddbmm', 'MatMulExt', 'Mv'}
     if class_name in cube_set:
         return True
     return False
@@ -283,7 +268,6 @@ def convert_python_func_name_to_c(func_name: str) -> str:
 
 def get_const_number_convert(arg_name, op_arg):
     cpp_type = number_input_to_cpp_type(op_arg.arg_dtype)
-    print(arg_name, op_arg.is_type_id)
     if op_arg.is_type_id:
         return f"TypeId {arg_name}_imm = static_cast<TypeId>(GetValue<{cpp_type}>({arg_name}));\n"
     return f"auto {arg_name}_imm = GetValue<{cpp_type}>({arg_name});\n"
@@ -297,6 +281,8 @@ def get_tuple_input_convert(arg_name, arg_type):
     :return:
     """
     cpp_type = tuple_input_to_cpp_type(arg_type)
+    if cpp_type == "TensorPtr":
+        cpp_type = "BaseTensorPtr"
     return f"std::vector<{cpp_type}> {arg_name}_vector = ConvertValueTupleToVector<{cpp_type}>({arg_name});\n"
 
 
@@ -319,7 +305,7 @@ def convert_types(inputs):
             flag = True
         if 'tuple' in inputs_dtypes[i]:
             data_type = inputs_dtypes[i].split('[')[1].strip(']')
-            if  data_type == 'tensor':
+            if data_type == 'tensor':
                 logging.info("Not support tuple[tensor] input.")
             elif data_type == 'int':
                 inputs_dtypes[i] = 'std::vector<int64_t>'

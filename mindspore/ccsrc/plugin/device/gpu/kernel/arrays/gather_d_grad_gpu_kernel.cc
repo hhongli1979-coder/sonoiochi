@@ -1,5 +1,5 @@
 /**
- * Copyright 2023 Huawei Technologies Co., Ltd
+ * Copyright 2023-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/arrays/gather_d_grad_gpu_kernel.h"
+#include <functional>
 #include "mindspore/core/ops/array_ops.h"
 #include "plugin/device/gpu/kernel/cuda_impl/cuda_ops/complex.h"
 #include "plugin/device/gpu/hal/device/gpu_device_address.h"
@@ -37,8 +38,8 @@ bool GatherDGradGpuKernelMod::LaunchKernel(const std::vector<KernelTensor *> &in
   CHECK_CUDA_RET_WITH_ERROR_NOTRACE(cudaMemsetAsync(output_addr, 0, outputs[kIndex0]->size(), cuda_stream),
                                     "GatherGrad cudaMemSet Failed");
 
-  auto status = GatherGrad(index_addr, grad_addr, output_addr, dims_[kIndex0], dims_[kIndex1], dims_[kIndex2],
-                           dims_[kIndex3], cuda_stream);
+  auto status = GatherGrad(index_addr, grad_addr, output_addr, dim_, index_num_, rank_, output_shape_helper_,
+                           index_shape_helper_, cuda_stream);
   CHECK_CUDA_STATUS(status, kernel_name_);
   return true;
 }
@@ -51,37 +52,33 @@ bool GatherDGradGpuKernelMod::Init(const std::vector<KernelTensor *> &inputs,
   return true;
 }
 
-void GatherDGradGpuKernelMod::CalculateDim(int64_t dim_value) {
-  int64_t rank = SizeToLong(output_shapes_.size());
-
-  if (dim_value < 0) {
-    dim_value += rank;
-  }
-  int64_t dim_before_axis = 1;
-  for (size_t i = 0; i < LongToSize(dim_value); i++) {
-    dim_before_axis *= output_shapes_[i];
-  }
-  size_t dim_at_axis_index = LongToSizeClipNeg(index_shapes_[LongToSize(dim_value)]);
-  size_t dim_at_axis_output = LongToSizeClipNeg(output_shapes_[LongToSize(dim_value)]);
-  int64_t dim_after_axis = 1;
-  for (size_t i = LongToSize(dim_value) + 1; i < output_shapes_.size(); i++) {
-    dim_after_axis *= output_shapes_[i];
-  }
-  dims_[kIndex0] = LongToSize(dim_before_axis);
-  dims_[kIndex1] = dim_at_axis_index;
-  dims_[kIndex2] = dim_at_axis_output;
-  dims_[kIndex3] = LongToSize(dim_after_axis);
-}
-
 int GatherDGradGpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
   auto ret = KernelMod::Resize(inputs, outputs);
-  index_shapes_ = inputs.at(kIndex2)->GetShapeVector();
-  output_shapes_ = outputs.at(kIndex0)->GetShapeVector();
-  grad_shapes_ = inputs.at(kIndex3)->GetShapeVector();
+  auto index_shapes = inputs.at(kIndex2)->GetShapeVector();
+  auto output_shapes = outputs.at(kIndex0)->GetShapeVector();
 
-  int64_t dim_value = inputs[kIndex1]->GetValueWithCheck<int64_t>();
-  CalculateDim(dim_value);
+  if (output_shapes.empty()) {
+    output_shapes = ShapeVector{1};
+  }
+
+  if (index_shapes.empty()) {
+    index_shapes = ShapeVector{1};
+  }
+
+  rank_ = output_shapes.size();
+  auto dim = inputs[kIndex1]->GetValueWithCheck<int64_t>();
+  if (dim < 0) {
+    dim += rank_;
+  }
+  dim_ = static_cast<size_t>(dim);
+  index_num_ =
+    static_cast<size_t>(std::accumulate(index_shapes.begin(), index_shapes.end(), 1, std::multiplies<int64_t>()));
+
+  for (size_t i = 0; i < output_shapes.size(); i++) {
+    output_shape_helper_.shape[i] = static_cast<size_t>(output_shapes[i]);
+    index_shape_helper_.shape[i] = static_cast<size_t>(index_shapes[i]);
+  }
   return static_cast<int>(ret);
 }
 

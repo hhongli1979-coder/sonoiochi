@@ -236,7 +236,6 @@ tensor::TensorPtr CPUKernelRuntime::CreateTensorForOutput(session::KernelGraph *
     }
     (void)bound_addresses->insert(address);
   }
-  tensor->SetNeedWait(true);
   tensor->SetIsGraphOutput();
   return tensor;
 }
@@ -455,9 +454,10 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
   (void)mindspore::RDR::RecordMemAddressInfo(SubModuleId::SM_KERNEL, name);
 #endif
   for (const auto &kernel : kernels) {
-#ifdef ENABLE_PROFILE
-    double start_time = GetTime();
-#endif
+    double start_time = 0;
+    if (IS_OUTPUT_ON(mindspore::kInfo)) {
+      start_time = GetTime();
+    }
     auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
     // akg kernel do not support dynamic shape by now
@@ -487,9 +487,11 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
     profiler_inst->OpDataProducerBegin(kernel->fullname_with_scope(), pid);
 #endif
 #ifdef ENABLE_DUMP_IR
+    kernel::KernelLaunchInfo launch_info = {kernel_inputs, kernel_outputs, kernel_workspaces};
     std::string op_name = kernel->fullname_with_scope();
-    (void)mindspore::RDR::UpdateMemAddress(SubModuleId::SM_KERNEL, name, op_name, kernel_inputs, kernel_outputs,
-                                           kernel_workspaces);
+    kernel::KernelLaunchAddr mem_info;
+    ConvertLaunchInfoToAddr(launch_info, &mem_info);
+    (void)mindspore::RDR::UpdateMemAddress(SubModuleId::SM_KERNEL, name, op_name, mem_info);
 #endif
     try {
       ret = kernel_mod->Launch(kernel_inputs, kernel_workspaces, kernel_outputs, nullptr);
@@ -509,10 +511,10 @@ bool CPUKernelRuntime::Run(const session::KernelGraph &kernel_graph, bool) {
       MS_LOG(EXCEPTION) << "Launch kernel failed." << trace::DumpSourceLines(kernel);
     }
     static_cast<CPUMemoryManager *>(mem_manager_.get())->DecreaseAddressRefCount(kernel);
-#ifdef ENABLE_PROFILE
-    double cost_time = GetTime() - start_time;
-    MS_LOG(INFO) << "cpu kernel: " << kernel->fullname_with_scope() << "  costs " << cost_time * 1e6 << " us";
-#endif
+    if (IS_OUTPUT_ON(mindspore::kInfo)) {
+      double cost_time = GetTime() - start_time;
+      MS_LOG(INFO) << "cpu kernel: " << kernel->fullname_with_scope() << "  costs " << cost_time * 1e6 << " us";
+    }
   }
 #ifndef ENABLE_SECURITY
   if (iter_dump_flag) {

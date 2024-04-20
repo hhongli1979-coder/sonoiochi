@@ -47,6 +47,8 @@ struct PyDataToValueRegister {
 }  // namespace
 using Tensor = mindspore::tensor::Tensor;
 using TensorPtr = mindspore::tensor::TensorPtr;
+using BaseTensor = mindspore::tensor::BaseTensor;
+using BaseTensorPtr = mindspore::tensor::BaseTensorPtr;
 using MetaTensor = mindspore::tensor::MetaTensor;
 using MetaTensorPtr = mindspore::tensor::MetaTensorPtr;
 using CSRTensor = mindspore::tensor::CSRTensor;
@@ -501,7 +503,31 @@ ValuePtr ConvertCellObjToFuncGraph(const py::object &obj, const ValuePtrList &ar
     return nullptr;
   }
   // if the cell object has specified bprop, it has user-defined bprop function parse and record it
-  data_converter::SetFuncGraphByCellObj(func_graph, obj);
+  if (py::hasattr(obj, CUSTOM_BPROP_NAME)) {
+    bool enable_bprop_debug = py::cast<bool>(py::getattr(obj, "bprop_debug"));
+    FuncGraphPtr bprop_graph =
+      enable_bprop_debug ? ConvertToBpropCut(obj) : ConvertToFuncGraph(obj, {}, PYTHON_MOD_GET_BPROP_METHOD);
+    if (bprop_graph != nullptr) {
+      (void)func_graph->transforms().emplace(CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph));
+      (void)bprop_graph->transforms().emplace("primal", FuncGraphTransform(func_graph));
+      func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
+      func_graph->set_flag(FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP, true);
+    }
+  }
+  if (py::hasattr(obj, STAGE_NAME)) {
+    auto stage = py::cast<int>(py::getattr(obj, STAGE_NAME));
+    func_graph->set_stage(stage);
+  }
+  if (py::hasattr(obj, SEGMENT_NAME)) {
+    auto segment = py::cast<int>(py::getattr(obj, SEGMENT_NAME));
+    func_graph->set_segment(segment);
+  }
+  auto cell = py::cast<CellPtr>(obj);
+  if (cell != nullptr && cell->HasAttr(kAttrRandomOpSnapShot)) {
+    auto value = cell->GetAttr(kAttrRandomOpSnapShot);
+    MS_EXCEPTION_IF_NULL(value);
+    func_graph->set_attr(kAttrRandomOpSnapShot, value);
+  }
   return func_graph;
 }
 
@@ -663,6 +689,11 @@ ValuePtr ConvertNumberWithType(const T &obj, const TypePtr &dtype) {
 
 ValuePtr ConvertIntegerWithType(const py::object &obj, const TypePtr &dtype = nullptr) {
   auto obj_int64 = py::cast<int64_t>(obj);
+  // The mutable _Bool class inherits from int, because base class 'bool' is a marked final.
+  if (py::hasattr(obj, "__ms_mutable_bool__")) {
+    bool obj_bool = obj_int64 != 0;
+    return std::make_shared<BoolImm>(obj_bool);
+  }
   if (dtype == nullptr) {
     return std::make_shared<Int64Imm>(obj_int64);
   }
@@ -704,6 +735,7 @@ static const std::vector<DataConvertFuncPtr> &GetDataConvertFuncs() {
     std::make_shared<ByFuncDataConvertFunc>(IsStubTensor, ConvertStubTensor),
     std::make_shared<ByFuncDataConvertFunc>(IsNamedTuple, ConvertNamedTuple),
     std::make_shared<ByTypeDataConvertFunc<Tensor>>(ObjCast<TensorPtr>),
+    std::make_shared<ByTypeDataConvertFunc<BaseTensor>>(ObjCast<BaseTensorPtr>),
     std::make_shared<ByTypeDataConvertFunc<py::tuple>>(ConvertTuple),
     std::make_shared<ByTypeDataConvertFunc<py::list>>(ConvertList),
     std::make_shared<ByTypeDataConvertFunc<py::bool_>>(PyCast<BoolImm, bool>),
@@ -805,6 +837,69 @@ bool ConvertStubData(const py::object &obj, ValuePtr *data, bool use_signature, 
   return ConvertData(obj, data, use_signature, dtype, forbid_reuse);
 }
 
+FuncGraphPtr MakeReusingGraph(const FuncGraphPtr &base_graph) {
+  static int order = 0;
+  base_graph->set_attr(FUNC_GRAPH_FLAG_CELL_LAZY_INLINE_ORDER, MakeValue(++order));
+  MS_LOG(INFO) << "Lazy inline reusing graph: " << base_graph->ToString()
+               << ", args: " << base_graph->parameters().size() << ", parse order: " << order;
+  return base_graph;
+}
+
+FuncGraphPtr MakeCellFuncGraph(const py::object &obj, const std::string &obj_id, const FuncGraphPtr &reusing_graph) {
+  FuncGraphPtr func_graph = std::make_shared<FuncGraph>();
+  // Normalize the name.
+  auto function_name = obj_id;
+  std::replace(function_name.begin(), function_name.end(), '.', '_');
+  std::replace(function_name.begin(), function_name.end(), '<', '_');
+  std::replace(function_name.begin(), function_name.end(), '>', '_');
+  func_graph->debug_info()->set_name(function_name);
+  PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
+  func_graph->set_python_obj(python_obj);
+  func_graph->set_flag(FUNC_GRAPH_FLAG_PROXY_GRAPH, true);
+  func_graph->set_flag(FUNC_GRAPH_FLAG_NO_CHILD_GRAPH, true);
+  std::vector<AnfNodePtr> new_node_inputs;
+  new_node_inputs.push_back(NewValueNode(reusing_graph));
+  for (const auto &origin_param : reusing_graph->parameters()) {
+    auto param = func_graph->add_parameter();
+    param->set_debug_info(origin_param->debug_info());
+    new_node_inputs.push_back(param);
+  }
+  AnfNodePtr out = func_graph->NewCNodeInOrder(new_node_inputs);
+  func_graph->set_output(out);
+  MS_LOG(INFO) << "Lazy inline cell: " << func_graph->ToString() << ", args: " << func_graph->parameters().size();
+  return func_graph;
+}
+
+FuncGraphPtr ProcessLazyInline(const py::object &obj, const ValuePtrList &args_value_list,
+                               const std::string &python_mod_get_parse_method, const std::string &obj_id,
+                               const std::string &obj_key) {
+  ValuePtr key_value = nullptr;
+  FuncGraphPtr reusing_graph = nullptr;
+  bool is_key_cache = data_converter::GetObjectValue(obj_key, &key_value);
+  if (is_key_cache && key_value != nullptr && key_value->isa<FuncGraph>()) {
+    MS_LOG(DEBUG) << "Get the cache data, obj: " << obj_key;
+    reusing_graph = key_value->cast<FuncGraphPtr>();
+  } else {
+    auto base_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+    if (base_graph == nullptr) {
+      MS_LOG(ERROR) << "Parse resolve function error.";
+      return nullptr;
+    }
+    if (Parser::GetTopFuncGraph() == base_graph) {
+      return base_graph;
+    }
+    PyObjectWrapperPtr python_obj = std::make_shared<PyObjectWrapper>(obj, "graph python obj");
+    base_graph->set_python_obj(python_obj);
+    MS_LOG(DEBUG) << "Parse reusing function: " << reusing_graph->ToString();
+    reusing_graph = MakeReusingGraph(base_graph);
+    data_converter::CacheObjectValue(obj_key, reusing_graph);
+  }
+  // Let the original cell graph call the reusable graph.
+  auto func_graph = MakeCellFuncGraph(obj, obj_id, reusing_graph);
+  MS_LOG(DEBUG) << func_graph->ToString() << " calls " << reusing_graph->ToString();
+  return func_graph;
+}
+
 // Convert data to graph
 FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_value_list,
                                 const std::string &python_mod_get_parse_method, bool forbid_reuse) {
@@ -815,26 +910,31 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
   ValuePtr value = nullptr;
   bool is_cache = data_converter::GetObjectValue(obj_id, &value);
   if (is_cache && value != nullptr && value->isa<FuncGraph>()) {
-    MS_LOG(DEBUG) << "Get the cache data, obj: " << obj_id;
     func_graph = value->cast<FuncGraphPtr>();
     if (!func_graph->dropped()) {
       bool has_forbid_reuse_attr = py::hasattr(obj, PYTHON_FUNCTION_FORBID_REUSE);
-      if (forbid_reuse || has_forbid_reuse_attr || pipeline::GetJitLevel() == "O0") {
+      if (forbid_reuse || has_forbid_reuse_attr ||
+          MsContext::GetInstance()->get_param<int>(MS_CTX_DEBUG_LEVEL) == kLevelDebug) {
         return BasicClone(func_graph);
       }
       return func_graph;
     }
   }
-
-  func_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
-  if (func_graph == nullptr) {
-    MS_LOG(ERROR) << "Parse resolve function error.";
-    return nullptr;
+  if (obj_key.find("lazy_inline") != obj_key.npos) {
+    func_graph = ProcessLazyInline(obj, args_value_list, python_mod_get_parse_method, results[0], obj_key);
+    if (func_graph == nullptr) {
+      return nullptr;
+    }
+  } else {
+    func_graph = ParsePythonCode(obj, python_mod_get_parse_method, args_value_list);
+    if (func_graph == nullptr) {
+      MS_LOG(ERROR) << "Parse resolve function error.";
+      return nullptr;
+    }
   }
 
   data_converter::CacheObjectValue(obj_id, func_graph);
   if (!obj_key.empty() && python_mod_get_parse_method == PYTHON_MOD_GET_PARSE_METHOD) {
-    MS_LOG(DEBUG) << "Add graph: " << obj_key << ", func_graph: " << func_graph->ToString();
     data_converter::SetObjGraphValue(obj_key, func_graph);
   }
 
@@ -849,6 +949,7 @@ FuncGraphPtr ConvertToFuncGraph(const py::object &obj, const ValuePtrList &args_
     // Return the clone graph because the graph may be set recomputed later.
     return BasicClone(func_graph);
   }
+
   return func_graph;
 }
 
@@ -993,35 +1094,6 @@ ValuePtr PyDataToStubNode(const py::object &obj) {
   return value;
 }
 
-void SetFuncGraphByCellObj(const FuncGraphPtr &func_graph, const py::object &obj) {
-  // if the cell object has specified bprop, it has user-defined bprop function parse and record it
-  if (py::hasattr(obj, CUSTOM_BPROP_NAME)) {
-    bool enable_bprop_debug = py::cast<bool>(py::getattr(obj, "bprop_debug"));
-    FuncGraphPtr bprop_graph =
-      enable_bprop_debug ? ConvertToBpropCut(obj) : ConvertToFuncGraph(obj, {}, PYTHON_MOD_GET_BPROP_METHOD);
-    if (bprop_graph != nullptr) {
-      (void)func_graph->transforms().emplace(CUSTOM_BPROP_NAME, FuncGraphTransform(bprop_graph));
-      (void)bprop_graph->transforms().emplace("primal", FuncGraphTransform(func_graph));
-      func_graph->set_flag(FUNC_GRAPH_FLAG_DEFER_INLINE, true);
-      func_graph->set_flag(FUNC_GRAPH_FLAG_PRIMAL_OF_BPROP, true);
-    }
-  }
-  if (py::hasattr(obj, STAGE_NAME)) {
-    auto stage = py::cast<int>(py::getattr(obj, STAGE_NAME));
-    func_graph->set_stage(stage);
-  }
-  if (py::hasattr(obj, SEGMENT_NAME)) {
-    auto segment = py::cast<int>(py::getattr(obj, SEGMENT_NAME));
-    func_graph->set_segment(segment);
-  }
-  auto cell = py::cast<CellPtr>(obj);
-  if (cell != nullptr && cell->HasAttr(kAttrRandomOpSnapShot)) {
-    auto value = cell->GetAttr(kAttrRandomOpSnapShot);
-    MS_EXCEPTION_IF_NULL(value);
-    func_graph->set_attr(kAttrRandomOpSnapShot, value);
-  }
-}
-
 void ClearObjectCache() {
   object_map_.clear();
   object_graphs_map_.clear();
@@ -1104,7 +1176,15 @@ TensorPtr ConvertTensorValue(const py::object &obj) {
       return py::getattr(obj, stub::PY_ATTR_TENSOR).cast<tensor::TensorPtr>();
     }
     auto value = stub->WaitValue();
-    return value->cast<tensor::TensorPtr>();
+    auto tensor = value->cast<TensorPtr>();
+    if (tensor == nullptr) {
+      // BaseTensor should convert to Tensor for Graph mode
+      auto base_tensor = value->cast<BaseTensorPtr>();
+      auto real_tensor = std::make_shared<Tensor>(*base_tensor);
+      stub->SetValue(real_tensor);
+      return real_tensor;
+    }
+    return tensor;
   }
   if (!py::isinstance<mindspore::tensor::Tensor>(obj)) {
     return nullptr;

@@ -19,11 +19,12 @@
 #include <algorithm>
 #include <set>
 #include "ir/func_graph.h"
-#include "acl/acl_rt.h"
 #include "utils/ms_context.h"
 #include "utils/convert_utils_base.h"
 #include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_gmem_adapter.h"
+#include "transform/symbol/acl_rt_symbol.h"
+#include "transform/symbol/symbol_utils.h"
 
 namespace mindspore {
 namespace device {
@@ -51,7 +52,7 @@ bool AscendMemAdapter::Initialize() {
     return true;
   }
 
-  auto ret = aclrtGetMemInfo(ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
+  auto ret = CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &device_hbm_free_size_, &device_hbm_total_size_);
   if (ret != ACL_ERROR_NONE || device_hbm_total_size_ == 0) {
     MS_LOG(EXCEPTION) << "Internal Error: Get Device HBM memory size failed, ret = " << ret
                       << ", total HBM size :" << device_hbm_total_size_;
@@ -206,6 +207,8 @@ void AscendMemAdapter::ResetDynamicMemory() {
 }
 
 std::string AscendMemAdapter::DevMemStatistics() const {
+  auto context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(context);
   std::ostringstream oss;
   oss << "\nDevice HBM memory size: " << device_hbm_total_size_ / kMBToByte << "M";
   oss << "\nMindSpore Used memory size: " << ms_used_hbm_size_ / kMBToByte << "M";
@@ -215,6 +218,9 @@ std::string AscendMemAdapter::DevMemStatistics() const {
   if (IsMemoryPoolRecycle()) {
     size_t max_actual = std::max(actual_peak_memory_, (ms_used_hbm_size_ - static_mem_offset_));
     oss << "\nActual peak memory usage: " << max_actual / kMBToByte << "M";
+  } else if (context->IsKByKExecutorMode()) {
+    oss << "\nUsed peak memory usage (without fragments): " << used_peak_memory_ / kMBToByte << "M";
+    oss << "\nActual peak memory usage (with fragments): " << actual_peak_memory_ / kMBToByte << "M";
   }
   oss << "\nDynamic memory size of this graph: " << cur_dynamic_mem_offset_ / kMBToByte << "M";
   oss << std::endl;
@@ -275,7 +281,7 @@ uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
     return AscendGmemAdapter::GetInstance().MmapMemory(size, reinterpret_cast<void *>(ptr));
   }
 
-  auto ret = aclrtMalloc(reinterpret_cast<void **>(&ptr), size, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
+  auto ret = CALL_ASCEND_API(aclrtMalloc, reinterpret_cast<void **>(&ptr), size, ACL_MEM_TYPE_HIGH_BAND_WIDTH);
   if (ret != ACL_RT_SUCCESS) {
     if (ret == ACL_ERROR_RT_MEMORY_ALLOCATION) {
       auto context_ptr = MsContext::GetInstance();
@@ -283,7 +289,7 @@ uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
       unsigned int device_id = context_ptr->get_param<uint32_t>(MS_CTX_DEVICE_ID);
       size_t free = 0;
       size_t total = 0;
-      (void)aclrtGetMemInfo(ACL_HBM_MEM, &free, &total);
+      (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &free, &total);
       MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Malloc device memory failed, size[" << size << "], ret["
                         << ret << "], "
                         << "Device " << device_id << " Available HBM size:" << total << " free size:" << free
@@ -304,7 +310,7 @@ bool AscendMemAdapter::FreeToRts(void *devPtr, const size_t size) const {
     if (AscendGmemAdapter::GetInstance().is_eager_free_enabled()) {
       return AscendGmemAdapter::GetInstance().MunmapMemory(devPtr, size);
     }
-    auto ret = aclrtFree(devPtr);
+    auto ret = CALL_ASCEND_API(aclrtFree, devPtr);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(ERROR) << "aclrtFree mem [" << devPtr << "] fail, ret[" << ret << "]";
       return false;

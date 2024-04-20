@@ -24,6 +24,7 @@ mindspore.scipy.linalg
     mindspore.scipy.linalg.inv
     mindspore.scipy.linalg.lu
     mindspore.scipy.linalg.lu_factor
+    mindspore.scipy.linalg.solve_triangular
 
 mindspore.scipy.optimize
 ------------------------
@@ -49,4 +50,5 @@ mindspore.scipy.fft
     :nosignatures:
     :template: classtemplate_inherited.rst
 
+    mindspore.scipy.fft.dct
     mindspore.scipy.fft.idct

@@ -32,6 +32,7 @@
 #include "ops/image_op_name.h"
 #include "ops/math_op_name.h"
 #include "runtime/device/ms_device_shape_transfer.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "transform/acl_ir/acl_adapter_info.h"
 #include "transform/acl_ir/ge_adapter_info.h"
 #include "ops/op_utils.h"
@@ -182,7 +183,7 @@ void GetInputBuildInfo(const AnfNodePtr &node, const size_t input_num, const Acl
                        const GeAdapterInfoPtr &ge_info, std::vector<std::string> *input_formats,
                        std::vector<std::string> *input_reshape_types) {
   auto input_info = acl_info.inputs();
-  static bool default_format = (common::GetEnv("MS_FORMAT_MODE") == "1");
+  static bool default_format = device::ascend::GetFormatMode() == "1";
   std::vector<size_t> special_inputs;
   for (size_t i = 0; i < input_num; ++i) {
     auto kernel_with_index = common::AnfAlgo::GetPrevNodeOutput(node, i);
@@ -227,7 +228,7 @@ void GetOutputBuildInfo(const AnfNodePtr &node, const size_t output_num, const A
                         const std::vector<std::string> &input_formats, std::vector<std::string> *output_formats) {
   // First use output func.
   auto input_num = common::AnfAlgo::GetInputTensorNum(node);
-  static bool default_format = (common::GetEnv("MS_FORMAT_MODE") == "1");
+  static bool default_format = device::ascend::GetFormatMode() == "1";
   if (!default_format && acl_info.output_selector() != nullptr) {
     auto data_type = common::AnfAlgo::GetOutputInferDataType(node, 0);
     std::vector<ShapeVector> input_shapes;
@@ -257,7 +258,7 @@ void GetOutputBuildInfo(const AnfNodePtr &node, const size_t output_num, const A
 }
 
 void SetOutputIdentityFlag(const AnfNodePtr &node, const std::vector<std::string> &output_formats) {
-  if (common::GetEnv("MS_FORMAT_MODE") == "1" && AclHelper::NeedIdentityFlag(output_formats)) {
+  if (device::ascend::GetFormatMode() == "1" && AclHelper::NeedIdentityFlag(output_formats)) {
     common::AnfAlgo::SetNodeAttr(kAttrAclSpecialFormat, MakeValue(true), node);
   }
 }
@@ -375,7 +376,15 @@ KernelType AclHelper::GetKernelInfoByInputs(const CNodePtr &cnode, const std::sh
     }
 
     if (ge_input_info.type == Ms2GeParamInfo::DYNAMIC) {
-      // process op which has only one dynamic input
+      if (dyn_input_sizes.empty()) {
+        auto input_node = common::AnfAlgo::GetPrevNodeOutput(cnode, ms_real_idx);
+        auto abstract = input_node.first->abstract();
+        MS_EXCEPTION_IF_NULL(abstract);
+        if (abstract->isa<abstract::AbstractTuple>() || abstract->isa<abstract::AbstractList>()) {
+          ms_real_idx += 1;
+          continue;
+        }
+      }
       if (ms_proto_idx >= dyn_input_sizes.size()) {
         MS_LOG(EXCEPTION) << "Attribute " << kAttrDynInputSizes << " of " << cnode->fullname_with_scope() << " is "
                           << dyn_input_sizes << ", of which size is less than " << ms_proto_idx;

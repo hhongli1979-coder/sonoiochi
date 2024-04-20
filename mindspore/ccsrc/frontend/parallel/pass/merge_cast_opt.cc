@@ -49,14 +49,20 @@ bool InsertMakeTupleInput(const AnfNodePtr &node) {
   return true;
 }
 
+bool IsStepIn() {
+  if (parallel::g_device_manager == nullptr) {
+    MS_LOG(INFO) << "parallel::g_device_manager is not initialized.";
+    return false;
+  }
+  if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved()) {
+    return false;
+  }
+  return true;
+}
 }  // namespace
 
 void MergeCastOpt(const FuncGraphPtr &graph) {
-  if (parallel::g_device_manager == nullptr) {
-    MS_LOG(INFO) << "parallel::g_device_manager is not initialized.";
-    return;
-  }
-  if (!parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved()) {
+  if (!IsStepIn()) {
     return;
   }
   auto manager = graph->manager();
@@ -107,6 +113,11 @@ void MergeCastOpt(const FuncGraphPtr &graph) {
         }
         make_tuple_inputs.push_back(depend_second_input);
         maketuple_abs_inputs.push_back(depend_second_input->abstract()->Clone());
+      }
+      if (parallel::ParallelContext::GetInstance()->enable_fine_grained_micro_interleaved() &&
+          make_tuple_inputs.size() > SIZE_TWO) {
+        make_tuple_inputs.erase(make_tuple_inputs.begin() + SIZE_TWO, make_tuple_inputs.end());
+        maketuple_abs_inputs.erase(maketuple_abs_inputs.begin() + SIZE_ONE, maketuple_abs_inputs.end());
       }
       auto new_make_tuple_node = each_graph->NewCNode(make_tuple_inputs);
       new_make_tuple_node->set_abstract(std::make_shared<abstract::AbstractTuple>(maketuple_abs_inputs));

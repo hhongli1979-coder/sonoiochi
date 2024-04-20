@@ -22,10 +22,8 @@ from mindspore.common import dtype as mstype
 from mindspore.ops.primitive import Primitive, PrimitiveWithCheck, PrimitiveWithInfer, prim_attr_register
 from mindspore.ops.operations._pyfunc_registry import add_pyfunc
 from mindspore._c_expression import typing
-from mindspore.ops.auto_generate import Identity
 from mindspore.ops._primitive_cache import _get_cache_prim
-from mindspore.ops._tracefunc import PackFunc
-from ..auto_generate import Assign
+from ..auto_generate import Assign, Identity
 
 
 class Load(PrimitiveWithCheck):
@@ -49,8 +47,6 @@ class Load(PrimitiveWithCheck):
         self.init_prim_io_names(inputs=['ref', 'u'], outputs=['output'])
 
     def __call__(self, *args):
-        if PackFunc.is_tracing() and not PackFunc.current.is_pynative_mode:
-            return super().__call__(*args)
         return _get_cache_prim(Identity)()(args[0])
 
     def check_dtype(self, variable):
@@ -525,8 +521,6 @@ class Depend(Primitive):
         self.add_prim_attr('side_effect_propagate', 1)
 
     def __call__(self, value, expr):
-        if PackFunc.is_tracing() and not PackFunc.current.is_pynative_mode:
-            return super().__call__(value, expr)
         return value
 
 
@@ -828,3 +822,50 @@ class PyFunc(PrimitiveWithInfer):
         logger.warning("The function output are empty tuple. Add a placeholder instead. "
                        "Do not use it as it could be any uninitialized data.")
         return (typing.TensorType(mstype.int32),)
+
+
+class Reusing(Primitive):
+    r"""
+    Make the function graph to be labeled as no inline.
+
+    Refer to :func:`mindspore.ops.Reusing` for more details.
+
+    Inputs:
+        - **input_x** (function) - the function will be labeled as no inline.
+
+    Outputs:
+         function, the function that has been labeled as no inline.
+
+    Supported Platforms:
+        ``Ascend`` ``GPU`` ``CPU``
+
+    Examples:
+        >>> import mindspore
+        >>> from mindspore import Tensor, jit
+        >>> from mindspore.common import dtype as mstype
+        >>> from mindspore import ops
+        >>> def for_body_fun(i,val):
+                x = i *3
+                x = x * val * val
+                return x
+        >>> def fori_loop(lower, upper, body_fun, init_val):
+                body_fun = ops.reusing(body_fun)
+                val = init_val
+                for i in range(lower, upper):
+                    val = body_fun(i, val)
+                return val
+        >>> @jit
+        >>> def call_fori_loop(x):
+                x = fori_loop(1,10,for_body_fun,x)
+                return x
+        >>> x = Tensor([1], mstype.int32)
+        >>> x = call_fori_loop(x)
+        >>> print(x)
+    """
+
+    @prim_attr_register
+    def __init__(self):
+        """Initialize Reusing"""
+
+    def __call__(self, x):
+        return x

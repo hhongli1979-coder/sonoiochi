@@ -3,7 +3,7 @@ if(MSLITE_ENABLE_CONVERTER)
     add_definitions(-DPRIMITIVE_WRITEABLE)
     add_definitions(-DUSE_GLOG)
     set(USE_GLOG on)
-    if(MSLITE_ENABLE_MODEL_ENCRYPTION)
+    if(MSLITE_ENABLE_MODEL_ENCRYPTION AND MSLITE_DEPS_OPENSSL)
         add_compile_definitions(ENABLE_OPENSSL)
     endif()
 
@@ -95,6 +95,8 @@ if(MSLITE_ENABLE_CONVERTER)
                 ${CCSRC_DIR}/kernel/graph_kernel/graph_kernel_json_generator.cc
                 ${CCSRC_DIR}/backend/common/optimizer/optimizer.cc
                 )
+        set_property(SOURCE ${GRAPH_KERNEL_SRC}
+            PROPERTY COMPILE_DEFINITIONS SUBMODULE_ID=mindspore::SubModuleId::SM_GRAPH_KERNEL)
         set(CCSRC_SRC
                 ${CCSRC_SRC}
                 ${GRAPH_KERNEL_SRC}

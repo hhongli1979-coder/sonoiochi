@@ -51,16 +51,6 @@
 #undef OPAQUE
 #endif
 
-#ifndef MS_UNLIKELY
-#ifdef _MSC_VER
-#define MS_UNLIKELY(x) (x)
-#define MS_LIKELY(x) (x)
-#else
-#define MS_LIKELY(x) __builtin_expect(!!(x), 1)
-#define MS_UNLIKELY(x) __builtin_expect(!!(x), 0)
-#endif
-#endif
-
 namespace mindspore {
 enum KernelType : int {
   UNKNOWN_KERNEL_TYPE = 0,
@@ -75,6 +65,7 @@ enum KernelType : int {
   BISHENG_KERNEL,
   ACL_KERNEL,
   OPAPI_KERNEL,
+  INTERNAL_KERNEL,
 };
 
 // PointerRefCount encapsulates pointer and reference count-related operations, and supports custom deleter to free
@@ -230,6 +221,12 @@ using AddressPtrList = std::vector<AddressPtr>;
 using StreamType = void *;
 using abstract::AbstractBase;
 using device::DeviceSynchronizerPtr;
+// The memory info of kernel launch.
+struct KernelLaunchAddr {
+  AddressPtrList inputs_;
+  AddressPtrList outputs_;
+  AddressPtrList workspaces_;
+};
 struct TensorInfo {
   mindspore::Format format;
   abstract::AbstractTensorPtr base_;
@@ -276,6 +273,9 @@ struct KernelDeviceInfo {
 
   // The stream index in all stream array managed by Framework, starting from 0.
   uint32_t stream_id_{0};
+
+  // The launch index on stream managed by framework.
+  std::shared_ptr<int64_t> task_id_on_stream_{nullptr};
 };
 
 // Used to encapsulate host-side related data structures in KernelTensor.
@@ -580,10 +580,18 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void set_device_id(uint32_t device_id) { device_info_->device_id_ = device_id; }
 
   // Get logical stream id.
-  uint32_t stream_id() { return device_info_->stream_id_; }
+  uint32_t stream_id() const { return device_info_->stream_id_; }
 
   // Set logical stream id.
   void set_stream_id(uint32_t stream_id) { device_info_->stream_id_ = stream_id; }
+
+  // Get task id on stream.
+  std::shared_ptr<int64_t> task_id_on_stream() const { return device_info_->task_id_on_stream_; }
+
+  // Set task id on stream.
+  void set_task_id_on_stream(const std::shared_ptr<int64_t> &task_id_on_stream) {
+    device_info_->task_id_on_stream_ = task_id_on_stream;
+  }
 
   // Get user data maintained by the KernelTensor.
   const UserDataPtr &user_data() const { return user_data_; }
@@ -622,6 +630,18 @@ class BACKEND_EXPORT KernelTensor : public AbstractBase {
   void set_tensor_storage_info(const TensorStorageInfoPtr &storage_info) { tensor_storage_info_ = storage_info; }
 
  private:
+  // This is a deprecated function in base class.
+  BaseShapePtr BuildShape() const override {
+    MS_LOG(EXCEPTION) << "Call deprecated function: BuildShape, Please use GetShape instead of BuildShape in "
+                         "operators' infer functions in the `core/ops` directory.";
+  }
+
+  // This is a deprecated function in base class
+  TypePtr BuildType() const override {
+    MS_LOG(EXCEPTION) << "Call deprecated function: BuildType, Please use GetType instead of BuildType in "
+                         "operators' infer functions in the `core/ops` directory.";
+  }
+
   // Set the element data type to KernelTensor for Sequence type(Tuple or List).
   void SetSequenceDType(const TypePtr &element_type);
 
@@ -761,6 +781,10 @@ class BACKEND_EXPORT KernelMod {
   int32_t task_id() const { return task_id_; }
   bool use_kernel_tensor() const { return use_kernel_tensor_; }
   void set_use_kernel_tensor(bool use_kernel_tensor) { use_kernel_tensor_ = use_kernel_tensor; }
+
+  uint32_t record_stream_id() const { return record_stream_id_; }
+  void set_record_stream_id(uint32_t record_stream_id) { record_stream_id_ = record_stream_id; }
+
   virtual bool Finalize() { return true; }
 
  protected:
@@ -781,6 +805,7 @@ class BACKEND_EXPORT KernelMod {
 
   int32_t task_id_ = -1;
   bool use_kernel_tensor_{false};
+  uint32_t record_stream_id_{0};
 };
 using KernelModPtr = std::shared_ptr<KernelMod>;
 
@@ -812,6 +837,8 @@ inline T *GetDeviceAddress(const std::vector<KernelTensor *> &addr_list, size_t 
 }
 
 BACKEND_EXPORT std::vector<std::vector<int64_t>> GetShapes(const std::vector<KernelTensor *> &tensors);
+
+BACKEND_EXPORT void ConvertLaunchInfoToAddr(const KernelLaunchInfo &launch_info, KernelLaunchAddr *mem_info);
 
 template <typename T>
 inline bool CheckNullInput(const std::vector<T> &input_shape) {

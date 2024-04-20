@@ -69,6 +69,7 @@ class BACKEND_EXPORT DumpJsonParser {
   uint32_t cur_dump_iter() const { return cur_dump_iter_; }
   uint32_t input_output() const { return input_output_; }
   void UpdateDumpIter() { ++cur_dump_iter_; }
+  void UpdateDumpIter(int cur_step_count) { cur_dump_iter_ = cur_step_count; }
   bool FileFormatIsNpy() const { return file_format_ == JsonFileFormat::FORMAT_NPY; }
   bool GetIterDumpFlag() const;
   bool DumpEnabledForIter() const;
@@ -87,8 +88,17 @@ class BACKEND_EXPORT DumpJsonParser {
   const std::vector<session::KernelGraph *> &graphs() const { return graphs_; }
   enum JsonDumpMode { DUMP_ALL = 0, DUMP_KERNEL = 1, DUMP_KERNELS_WITH_FLAG = 2 };
   enum JsonFileFormat { FORMAT_NPY = 0, FORMAT_BIN = 1 };
-  static bool IsKernelByKernel();
+  enum JsonInputOutput { DUMP_BOTH = 0, DUMP_INPUT = 1, DUMP_OUTPUT = 2 };
+  enum JosonOpDebugMode {
+    DUMP_WHOLE = 0,
+    DUMP_AICORE_OVERFLOW = 1,
+    DUMP_ATOMIC_OVERFLOW = 2,
+    DUMP_BOTH_OVERFLOW = 3,
+    DUMP_LITE_EXCEPTION = 4
+  };
+  static bool IsAclDump();
   nlohmann::json GetKernelsJson() { return kernels_json_; }
+  nlohmann::json GetModelJson() { return model_json_; }
 
  private:
   DumpJsonParser() = default;
@@ -116,8 +126,9 @@ class BACKEND_EXPORT DumpJsonParser {
   bool trans_flag_{false};
   uint32_t cur_dump_iter_{0};
   bool already_parsed_{false};
-  std::string dump_layer_;
-  nlohmann::json kernels_json_;
+  std::string dump_layer_{""};
+  nlohmann::json kernels_json_ = nlohmann::json::array();
+  nlohmann::json model_json_ = nlohmann::json::array();
 
   // Save graphs for dump.
   std::vector<session::KernelGraph *> graphs_;
@@ -134,6 +145,7 @@ class BACKEND_EXPORT DumpJsonParser {
   void ParseIteration(const nlohmann::json &content);
   void ParseInputOutput(const nlohmann::json &content);
   void ParseKernels(const nlohmann::json &content);
+  void ParseModel(const nlohmann::json &content);
   void ParseSupportDevice(const nlohmann::json &content);
   bool ParseEnable(const nlohmann::json &content) const;
   void ParseOpDebugMode(const nlohmann::json &content);

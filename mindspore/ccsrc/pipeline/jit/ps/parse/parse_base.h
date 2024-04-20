@@ -106,6 +106,7 @@ const char PYTHON_MOD_GET_CONST_LEN[] = "get_const_len";
 const char PYTHON_MOD_CHECK_ATTRS[] = "check_attrs";
 const char PYTHON_MOD_CHECK_IS_SUBCLASS[] = "check_is_subclass";
 const char PYTHON_MOD_GET_METHOD_INFO[] = "get_method_info";
+const char PYTHON_MOD_IS_MS_TENSOR_METHOD[] = "is_ms_tensor_method";
 const char PYTHON_MOD_CAN_CONSTANT_FOLD[] = "can_constant_fold";
 
 const char PYTHON_PARSE_GET_ARGS[] = "get_args";
@@ -197,6 +198,7 @@ const char SEGMENT_NAME[] = "_pipeline_segment";
 
 // Define the Namespace name.
 const char RESOLVE_NAMESPACE_NAME_AST[] = "Ast";                   // For ast type namespace.
+const char RESOLVE_NAMESPACE_NAME_ENTRY[] = "Entry";               // For entry object namespace.
 const char RESOLVE_NAMESPACE_NAME_CLASS_OBJECT[] = "ClassObject";  // For class object itself namespace.
 const char RESOLVE_NAMESPACE_NAME_CLASS_MEMBER[] = "ClassMember";  // For class member namespace.
 const char RESOLVE_NAMESPACE_NAME_SYMBOL_STR[] = "SymbolStr";      // For symbol str namespace.
@@ -255,6 +257,9 @@ FuncGraphPtr ParsePythonCode(const py::object &obj,
                              const std::string &python_mod_get_parse_method = PYTHON_MOD_GET_PARSE_METHOD,
                              const ValuePtrList &args_value_list = {});
 ValuePtr GetArgDefaultValue(const std::string &prim_name, const std::string &arg_name);
+AnfNodePtr TransPropertyToFunc(const FuncGraphPtr &fg, const AnfNodePtr &node, const py::object &property_net_obj,
+                               std::string attr_str);
+void CleanParameterNameCache();
 }  // namespace parse
 }  // namespace mindspore
 

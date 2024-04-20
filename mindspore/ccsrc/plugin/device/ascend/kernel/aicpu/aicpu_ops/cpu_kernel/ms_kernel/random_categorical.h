@@ -15,7 +15,7 @@
  */
 #ifndef AICPU_KERNELS_NORMALIZED_RANDOM_CATEGORICAL_H_
 #define AICPU_KERNELS_NORMALIZED_RANDOM_CATEGORICAL_H_
-#include "cpu_kernel_utils.h"
+#include "inc/ms_cpu_kernel.h"
 #include "utils/eigen_tensor.h"
 #include "utils/kernel_util.h"
 #include "random/utils.h"
@@ -29,7 +29,7 @@ class RandomCategoricalCpuKernel : public CpuKernel {
 
  private:
   template <typename T, typename S>
-  uint32_t RandomCategoricalCompute(const CpuKernelContext &ctx);
+  uint32_t RandomCategoricalCompute(CpuKernelContext &ctx);
 
   int64_t batch_size_;
   int num_classes_;

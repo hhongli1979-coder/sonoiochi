@@ -40,6 +40,9 @@ class ArithmeticBase : public OperatorInfo {
   void ReComputeBatchSplitFlagList() override;
 
  protected:
+  Status CheckInputLayout() override;
+  Status CheckOutputLayout() override;
+  Status InferOutputTensorInfo() override;
   Status GetAttrs() override { return SUCCESS; }
   Status CheckStrategy(const StrategyPtr &strategy) override;
   Status BaseCheckStrategy(const StrategyPtr &strategy);
@@ -49,6 +52,10 @@ class ArithmeticBase : public OperatorInfo {
   Status InferOutputTensorMap() override;
   Status CheckLayoutConfig() override;
   Shapes InferExpandShape();
+
+ private:
+  TensorLayout InferOutputLayout();
+  TensorLayout output_infer_tensor_layout_;
 };
 
 class SubInfo : public ArithmeticBase {
@@ -63,6 +70,9 @@ class AddInfo : public ArithmeticBase {
   AddInfo(const std::string &name, const Shapes &inputs_shape, const Shapes &outputs_shape, const PrimitiveAttrs &attrs)
       : ArithmeticBase(name, inputs_shape, outputs_shape, attrs, std::make_shared<TensorAddCost>()) {}
   ~AddInfo() override = default;
+
+ protected:
+  Status InferForwardCommunicationByLayout() override { return SUCCESS; }
 };
 
 class MulInfo : public ArithmeticBase {

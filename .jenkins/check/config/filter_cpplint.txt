@@ -39,11 +39,18 @@
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/lp_norm_cpu_kernel.cc"                         "build/include"
 "mindspore/mindspore/ccsrc/backend/operator/"                                                      "whitespace/braces"
 "mindspore/mindspore/ccsrc/pybind_api/ir/dtype_py.cc"                                              "whitespace/line_length"
+"mindspore/mindspore/ccsrc/plugin/device/ascend/kernel/ascendc/"                                   "runtime/references"
+"mindspore/mindspore/ccsrc/plugin/device/ascend/kernel/ascendc/"                                   "build/include_subdir"
+"mindspore/mindspore/ccsrc/plugin/device/ascend/kernel/ascendc/"                                   "build/namespaces"
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/linear_sum_assignment_cpu_kernel.cc"           "whitespace/indent"
+"mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/arithmetic_self_cpu_kernel.cc"                 "readability/braces"
 "mindspore/mindspore/ccsrc/runtime/pynative/op_function/func_object.h"                             "runtime/explicit"
 "mindspore/mindspore/ccsrc/runtime/pynative/op_function/func_object.h"
 "mindspore/mindspore/ccsrc/plugin/device/cpu/kernel/dct_cpu_kernel.cc"
 "mindspore/mindspore/ccsrc/debug/data_dump/npy_header.h"
+"mindspore/mindspore/ccsrc/backend/common/mem_reuse/mem_tracker.cc"                                 "whitespace/indent"
+"mindspore/mindspore/ccsrc/frontend/parallel/ops_info/fft_info.h"                                   "readability/namespace"
+"mindspore/mindspore/ccsrc/frontend/parallel/ops_info/fft_info.h"                                   "whitespace/indent"
 
 # Modelzoo
 "mindspore/model_zoo/official/cv/yolov4_tiny/infer/mxbase/src/Yolov4TinyDetection.h"                 "runtime/references"

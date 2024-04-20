@@ -166,6 +166,8 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual bool AsyncHostToDevice(const ShapeVector &, size_t, TypeId, const void *, size_t) const { return true; }
   // Asynchronously copy device memory to host side.
   virtual bool AsyncDeviceToHost(const ShapeVector &, size_t, TypeId, void *, size_t) const { return true; }
+  // Asynchronously copy device memory to host side.
+  virtual bool AsyncDeviceToHost(void *host_ptr, size_t size, void *stream) const { return true; }
   // Synchronously copy device memory to device side.
   virtual bool SyncDeviceToDevice(const DeviceSync *) const { return true; }
   virtual bool SyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
@@ -242,7 +244,7 @@ class DeviceAddress : public mindspore::DeviceSync {
   uint32_t device_id() const { return kernel_tensor_->device_id(); }
 
   void set_stream_id(uint32_t stream_id) { kernel_tensor_->set_stream_id(stream_id); }
-  uint32_t stream_id() { return kernel_tensor_->stream_id(); }
+  const uint32_t stream_id() const { return kernel_tensor_->stream_id(); }
 
   void AddHeldByNode(const std::weak_ptr<ValueNode> &value_node) { (void)held_by_nodes_.emplace_back(value_node); }
   std::vector<std::weak_ptr<ValueNode>> held_by_nodes() const { return held_by_nodes_; }
@@ -309,25 +311,26 @@ class DeviceAddress : public mindspore::DeviceSync {
     return GetDevicePtr() != nullptr;
   }
 
+  virtual bool IsNotNeedAlloc() const { return IsPtrValid() || TEST_FLAG(flag(), device::kDeviceAddressFlagNotUsed); }
+
   using SyncUserDataHandler = void (*)(DeviceAddress *const device_address);
   // Return the valid device ptr.
   virtual void *GetValidPtr(size_t) {
-    auto device_ptr = GetDevicePtr();
     if (user_data() == nullptr || (!need_sync_user_data_)) {
       return GetDevicePtr();
     }
     std::lock_guard<std::recursive_mutex> lock(ptr_mutex_);
     if (!need_sync_user_data_) {
-      return device_ptr;
+      return GetDevicePtr();
     }
     auto sync_handler = user_data()->get<SyncUserDataHandler>(kSyncUserDataHandler);
     if (sync_handler == nullptr) {
       MS_LOG(WARNING) << "For device address:" << this << ", the sync user data handler is null.";
-      return device_ptr;
+      return GetDevicePtr();
     }
     (*sync_handler)(this);
     need_sync_user_data_ = false;
-    return device_ptr;
+    return GetDevicePtr();
   }
 
   // Offload data from device to host and free device memory

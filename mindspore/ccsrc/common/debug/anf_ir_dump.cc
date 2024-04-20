@@ -19,13 +19,16 @@
 #endif
 #include <fstream>
 #include <iomanip>
+#include <nlohmann/json.hpp>
 #include "mindspore/core/ops/structure_ops.h"
 #include "utils/label.h"
 #include "utils/hash_map.h"
 #include "utils/symbolic.h"
+#include "utils/compile_config.h"
 #include "ir/primitive.h"
 #include "ir/func_graph.h"
 #include "ir/graph_utils.h"
+#include "ir/value.h"
 #include "utils/trace_base.h"
 #include "utils/anf_utils.h"
 #include "include/common/utils/anfalgo.h"
@@ -342,6 +345,77 @@ void PrintNodeInputType(std::ostringstream &buffer, const AnfNodePtr &node) {
   }
 }
 
+void PrintNodeOutputSymbolicInfo(std::ostringstream &buffer, const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return;
+  }
+  auto abstract = node->abstract();
+  if (abstract == nullptr) {
+    buffer << "<null>";
+    return;
+  }
+  auto shape = abstract->GetSymbolicShape();
+  auto value = abstract->GetSymbolicValue();
+  if (shape != nullptr || value != nullptr) {
+    if (shape != nullptr) {
+      buffer << "S:" << shape->ToString();
+    }
+    if (value != nullptr) {
+      buffer << "V:" << value->ToString();
+    }
+  } else {
+    buffer << "<null>";
+  }
+}
+
+void PrintNodeInputSymbolicInfo(std::ostringstream &buffer, const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return;
+  }
+  const auto &inputs = GetInputs(node);
+  if (inputs.size() <= 1) {
+    return;
+  }
+  for (size_t i = 1; i < inputs.size(); ++i) {
+    if (i != 1) {
+      buffer << ", ";
+    }
+    PrintNodeOutputSymbolicInfo(buffer, inputs[i]);
+  }
+}
+
+void DumpSymbolicInfo(const AnfNodePtr &node, const FuncGraphPtr &fg, const std::shared_ptr<SubGraphIRInfo> &gsub) {
+  if (node == nullptr || fg == nullptr || gsub == nullptr || fg->symbol_engine() == nullptr) {
+    return;
+  }
+  if (node != fg->get_return()) {
+    gsub->buffer << "      : (";
+    PrintNodeInputSymbolicInfo(gsub->buffer, node);
+    gsub->buffer << ") -> (";
+    PrintNodeOutputSymbolicInfo(gsub->buffer, node);
+    gsub->buffer << ")";
+  } else {
+    gsub->buffer << "      : (";
+    PrintNodeInputSymbolicInfo(gsub->buffer, node);
+    gsub->buffer << ")";
+  }
+  gsub->buffer << std::endl;
+}
+
+void PrintParamSymbolicShape(std::ostringstream &buffer, const AnfNodePtr &node) {
+  if (node == nullptr) {
+    return;
+  }
+  auto abstract = node->abstract();
+  if (abstract == nullptr) {
+    return;
+  }
+  SymbolPtr shape = abstract->GetSymbolicShape();
+  if (shape != nullptr) {
+    buffer << " : " << shape->ToString();
+  }
+}
+
 void GatherInputAndOutputInferType(std::ostringstream &buffer, const AnfNodePtr &node) {
   buffer << "      : (";
   PrintNodeInputType(buffer, node);
@@ -430,6 +504,7 @@ int32_t DumpParams(const FuncGraphPtr &graph, std::ostringstream &buffer, Ordere
     buffer << "%para" << para_num << "_" << parameter_ptr->name() << ": ";
     // Print parameters' type and shape
     PrintNodeOutputType(buffer, param);
+    PrintParamSymbolicShape(buffer, param);
     if (parameter_ptr->has_default()) {
       buffer << "  :  has_default";
     }
@@ -834,6 +909,14 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, const Ordere
     return;
   }
 
+  // Print for TopoSort circle indicator only.
+  if (node->has_user_data(kTopoSortCircle)) {
+    auto num = node->user_data<size_t>(kTopoSortCircle);
+    MS_EXCEPTION_IF_NULL(num);
+    gsub->buffer << "\n#------------------------> " << (*num) << "\n";
+  }
+
+  // Print node's name.
   if (node != sub_graph->get_return()) {
     gsub->buffer << "  %" << gsub->local_var << "(" << node->ToString() << ")"
                  << " = ";
@@ -871,6 +954,9 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, const Ordere
     // Print shape info
     DumpShape(node, sub_graph, gsub);
 
+    // Print symbolic shape or symbolic value
+    DumpSymbolicInfo(node, sub_graph, gsub);
+
     // Print kernel info
     DumpKernelInfo(node, gsub);
   } else {
@@ -903,6 +989,16 @@ void OutputOrderList(const FuncGraphPtr &sub_graph, std::ostringstream &oss) {
       oss << '#' << std::setw(width) << i << ": " << node->DebugString() << '\n';
     }
     ++i;
+  }
+}
+
+void DumpSymbolEngine(const FuncGraphPtr &sub_graph, std::ostringstream &oss, int format_level) {
+  if (format_level <= kAdvancedLevel) {
+    return;
+  }
+  if (sub_graph->symbol_engine() != nullptr && sub_graph->symbol_engine()->func_graph() == sub_graph) {
+    oss << "\nsymbol engine details:\n";
+    oss << sub_graph->symbol_engine()->DumpText();
   }
 }
 
@@ -990,6 +1086,10 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
         }
         oss << std::endl;
       }
+      if (sg.first->symbol_engine() != nullptr) {
+        oss << "subgraph symbol engine: " << sg.first->symbol_engine()->ToString() << " : "
+            << sg.first->symbol_engine().get() << std::endl;
+      }
       oss << "subgraph instance: " << sg.first->ToString() << " : " << sg.first.get() << std::endl;
 
       // Dump side effect info.
@@ -1034,6 +1134,7 @@ void DumpSubgraph(const OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>
     oss << sg.second->buffer.str();
     oss << "}" << std::endl;
     OutputOrderList(sg.first, oss);
+    DumpSymbolEngine(sg.first, oss, format_level);
     oss << std::endl;
     oss << std::endl;
   }
@@ -1123,7 +1224,7 @@ DumpConfig GetDumpConfig() {
   }
   parsed = true;
   // Start parse config.
-  std::string str(common::GetEnv("MS_DEV_DUMP_IR_CONFIG"));
+  std::string str(common::GetCompileConfig("DUMP_IR_CONFIG"));
   auto constexpr max_string_len = 100;
   if (str.size() > max_string_len) {
     MS_LOG(WARNING) << "Dump ir config length exceed max length: " << max_string_len;
@@ -1149,20 +1250,12 @@ void GetEnvDumpIrLineLevel(LocDumpMode *dump_location) {
   }
 }
 
-#ifdef ENABLE_DUMP_IR
-void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name, LocDumpMode dump_location,
-            const std::string &target_file) {
-  GetEnvDumpIrLineLevel(&dump_location);
-  if (graph == nullptr) {
-    return;
-  }
-  auto path = GetSaveGraphsPathName(Common::AddId(filename, ".ir"));
-  bool need_dump = Common::CheckIfPrintIrPass(filename);
-  if (!need_dump) {
-    return;
-  }
+void SaveIRFile(const std::string &filename, const std::string &str, const std::string &target_file) {
+  std::string path;
   if (!target_file.empty()) {
     path = target_file;
+  } else {
+    path = GetSaveGraphsPathName(filename);
   }
   auto realpath = Common::CreatePrefixPath(path);
   if (!realpath.has_value()) {
@@ -1172,32 +1265,121 @@ void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_fu
 
   ChangeFileMode(realpath.value(), S_IWUSR);
   std::ofstream fout(realpath.value());
-  std::ostringstream oss;
-  std::ostringstream buffer;
   if (!fout.is_open()) {
     MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
     return;
   }
 
-  auto nodes = TopoSort(graph->get_return(), SuccDeeperSimple, AlwaysInclude);
-  OrderedMap<AnfNodePtr, int32_t> para_map;
-  // Dump global info
-  int32_t total_para = DumpParams(graph, oss, &para_map);
+  // Output all content.
+  fout << str;
+  fout.close();
+  // Set file mode to read only by user
+  ChangeFileMode(realpath.value(), S_IRUSR);
+}
 
-  OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> sub_graphs;
-  // Dump ir in each sub graph
-  DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
+#ifdef ENABLE_DUMP_IR
+nlohmann::ordered_json ToJson(const CNodePtr &para_node, const int64_t global_rank_id,
+                              std::unordered_map<std::string, std::vector<uint32_t>> group_map) {
+  nlohmann::ordered_json args;
+  MS_EXCEPTION_IF_NULL(para_node);
+  auto abs = para_node->abstract();
+  MS_EXCEPTION_IF_NULL(abs);
+  auto prim = GetCNodePrimitive(para_node);
+  MS_EXCEPTION_IF_NULL(prim);
+  args["op_name"] = para_node->UniqueName();
+  args["op_type"] = prim->name();
+  args["shape"] = abs->BuildShape()->ToString();
+  args["data_type"] = abs->BuildType()->ToString();
+  args["global_rank_id"] = std::to_string(global_rank_id);
+  std::string group_name = "";
+  std::string group = "group";
+  if (prim->HasAttr(group)) {
+    group_name = GetValue<std::string>(prim->GetAttr(group));
+  }
+  args["comm_group_name"] = group_name;
+  if (prim->HasAttr(kAttrGroupRankIds)) {
+    auto value_ptr = prim->GetAttr(kAttrGroupRankIds);
+    args["comm_group_rank_ids"] = value_ptr->ToString();
+    if (group_map.find(group_name) != group_map.end()) {
+      std::ostringstream oss;
+      oss << "(";
+      const std::vector<uint32_t> group_ranks = group_map[group_name];
+      (void)std::copy(group_ranks.begin(), group_ranks.end() - 1, std::ostream_iterator<int>(oss, ","));
+      oss << group_ranks.back() << ")";
+      args["comm_group_rank_ids"] = oss.str();
+    }
+  }
+  if (prim->HasAttr(kAttrSrcRank) && prim->HasAttr(kAttrSrTag)) {
+    args["src_rank"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrSrcRank)));
+    args["sr_tag"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrSrTag)));
+  }
+  if (prim->HasAttr(kAttrDestRank) && prim->HasAttr(kAttrSrTag)) {
+    args["dest_rank"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrDestRank)));
+    args["sr_tag"] = std::to_string(GetValue<int64_t>(prim->GetAttr(kAttrSrTag)));
+  }
+  return args;
+}
 
-  DumpGlobalInfoEntry(graph, buffer, sub_graphs.size());
-  buffer << oss.str();
-  // Output global info
-  fout << buffer.str() << std::endl;
-  buffer.str(std::string());
-  buffer.clear();
+void DumpParallelInfo(const FuncGraphPtr &graph, size_t *op_id, nlohmann::ordered_json *args,
+                      const int64_t global_rank_id,
+                      const std::unordered_map<std::string, std::vector<uint32_t>> &group_map) {
+  MS_EXCEPTION_IF_NULL(graph);
+  std::list<CNodePtr> graph_orders = graph->GetOrderedCnodes();
+  for (auto &node : graph_orders) {
+    MS_EXCEPTION_IF_NULL(node);
+    if (IsValueNode<FuncGraph>(node->input(0))) {
+      FuncGraphPtr sub_graph = node->input(0)->cast<ValueNodePtr>()->value()->cast<FuncGraphPtr>();
+      DumpParallelInfo(sub_graph, op_id, args, global_rank_id, group_map);
+    } else if (common::AnfAlgo::IsCommunicationOp(node)) {
+      (*args)[std::to_string(*op_id)] = ToJson(node, global_rank_id, group_map);
+      *op_id = *op_id + 1;
+    } else if (node->input(0)->isa<CNode>() && node->input(0)->abstract() != nullptr) {
+      auto abs = node->input(0)->abstract();
+      if (abs->isa<abstract::FuncGraphAbstractClosure>()) {
+        const auto &abstract_func_graph = abs->cast<abstract::FuncGraphAbstractClosurePtr>();
+        MS_EXCEPTION_IF_NULL(abstract_func_graph->func_graph());
+        DumpParallelInfo(abstract_func_graph->func_graph(), op_id, args, global_rank_id, group_map);
+      } else if (abs->isa<abstract::PartialAbstractClosure>()) {
+        const auto &abstract_partial_func = abs->cast<abstract::PartialAbstractClosurePtr>();
+        const auto &abstract_fn = abstract_partial_func->fn();
+        if (abstract_fn->isa<abstract::FuncGraphAbstractClosure>()) {
+          const auto &abstract_func_graph = abstract_fn->cast<abstract::FuncGraphAbstractClosurePtr>();
+          MS_EXCEPTION_IF_NULL(abstract_func_graph->func_graph());
+          DumpParallelInfo(abstract_func_graph->func_graph(), op_id, args, global_rank_id, group_map);
+        }
+      }
+    }
+  }
+}
 
-  // Output each sub graph
-  DumpSubgraph(&sub_graphs, graph, &para_map, buffer);
-  fout << buffer.str();
+void DumpParallelJson(const std::string &filename, const FuncGraphPtr &graph, const int64_t global_rank_id,
+                      const std::unordered_map<std::string, std::vector<uint32_t>> &group_map) {
+  if (graph == nullptr) {
+    return;
+  }
+  std::string save_path = "";
+  if (!common::GetEnv("MA_LOG_DIR").empty()) {
+    save_path = common::GetEnv("MA_LOG_DIR");
+  }
+  auto path = GetSaveGraphsPathName(filename, save_path);
+  auto realpath = Common::CreatePrefixPath(path);
+  if (!realpath.has_value()) {
+    MS_LOG(ERROR) << "Get real path failed, path=" << path;
+    return;
+  }
+
+  ChangeFileMode(realpath.value(), S_IWUSR);
+  std::ofstream fout(realpath.value());
+  if (!fout.is_open()) {
+    MS_LOG(ERROR) << "Open dump file '" << realpath.value() << "' failed!" << ErrnoToString(errno);
+    return;
+  }
+  size_t op_id = 0;
+  nlohmann::ordered_json args;
+  args["hccl_algo"] = common::GetEnv("HCCL_ALGO");
+  DumpParallelInfo(graph, &op_id, &args, global_rank_id, group_map);
+  constexpr size_t json_dump_mode = 2;
+  fout << args.dump(json_dump_mode);
 
   fout.close();
   // Set file mode to read only by user
@@ -1213,33 +1395,53 @@ void DumpIRHead(const FuncGraphPtr &top_func, std::ostringstream &ofs) {
   ofs << std::endl;
 }
 
-void DumpIR(std::ostringstream &graph_buffer, const FuncGraphPtr &graph, bool dump_full_name,
-            LocDumpMode dump_location) {
-  GetEnvDumpIrLineLevel(&dump_location);
+void DumpIR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name, LocDumpMode dump_location,
+            const std::string &target_file) {
   if (graph == nullptr) {
     return;
   }
-  std::ostringstream oss;
-  auto nodes = TopoSort(graph->get_return(), SuccDeeperSimple, AlwaysInclude);
+  // Id auto increment in AddId(), and CheckIfPrintIrPass() would check id, so we call AddId() in advance.
+  auto filename_with_id = Common::AddId(filename, ".ir");
+  bool need_dump = Common::CheckIfPrintIrPass(filename);
+  if (!need_dump) {
+    return;
+  }
+
+  std::ostringstream out_oss;
+  DumpIR(out_oss, graph, dump_full_name, dump_location, false);
+  SaveIRFile(filename_with_id, out_oss.str(), target_file);
+}
+
+void DumpIR(std::ostringstream &out_oss, const FuncGraphPtr &graph, bool dump_full_name, int dump_location,
+            bool avoid_circle) {
+  if (graph == nullptr) {
+    return;
+  }
+  auto nodes =
+    TopoSort(graph->get_return(), avoid_circle ? SuccIncoming : SuccDeeperSimple, AlwaysInclude, avoid_circle);
+
   OrderedMap<AnfNodePtr, int32_t> para_map;
-  int32_t total_para = DumpParams(graph, oss, &para_map);
-
-  graph_buffer << "\n";
-
+  std::ostringstream param_oss;
+  int32_t total_para = DumpParams(graph, param_oss, &para_map);
   OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> sub_graphs;
-  // Dump ir in each sub graph
-  DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
+  // Check If update dump_location option by compile config
+  GetEnvDumpIrLineLevel(reinterpret_cast<LocDumpMode *>(&dump_location));
+  // Output ir in each sub graph
+  DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, static_cast<LocDumpMode>(dump_location));
 
-  // Dump global info
-  DumpGlobalInfoEntry(graph, graph_buffer, sub_graphs.size());
-  graph_buffer << oss.str();
+  if (!avoid_circle) {
+    // Output global info
+    DumpGlobalInfoEntry(graph, out_oss, sub_graphs.size());
+    // Output parameters info
+    out_oss << param_oss.str();
+  }
+
   // Output each sub graph
-  DumpSubgraph(&sub_graphs, graph, &para_map, graph_buffer);
+  DumpSubgraph(&sub_graphs, graph, &para_map, out_oss);
 }
 
 void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool dump_full_name,
                   LocDumpMode dump_location) {
-  GetEnvDumpIrLineLevel(&dump_location);
   if (graph == nullptr) {
     return;
   }
@@ -1266,6 +1468,7 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
   OrderedMap<AnfNodePtr, int32_t> para_map;
   int32_t total_para = DumpParams(graph, buffer, &para_map);
   OrderedMap<FuncGraphPtr, std::shared_ptr<SubGraphIRInfo>> sub_graphs;
+  GetEnvDumpIrLineLevel(&dump_location);
   // Dump ir in each sub graph
   DumpIRInSubgraph(nodes, &para_map, &sub_graphs, total_para, dump_full_name, dump_location);
   // Dump global info
@@ -1283,9 +1486,8 @@ void DumpIRForRDR(const std::string &filename, const FuncGraphPtr &graph, bool d
   // Set file mode to read only by user
   ChangeFileMode(realpath.value(), S_IRUSR);
 }
-
 #else
-void DumpIR(const std::string &, const FuncGraphPtr &, bool, LocDumpMode, const std::string &) {
+void DumpIR(const std::string &, const FuncGraphPtr &, bool, LocDumpMode, const std::string &, bool) {
   static bool already_printed = false;
   if (already_printed) {
     return;
@@ -1295,7 +1497,7 @@ void DumpIR(const std::string &, const FuncGraphPtr &, bool, LocDumpMode, const 
                   << "please recompile source to enable it. See help of building script.";
 }
 
-void DumpIR(std::ostringstream &, const FuncGraphPtr &, bool, LocDumpMode) {
+void DumpIR(std::ostringstream &, const FuncGraphPtr &, bool, int, bool) {
   static bool already_printed = false;
   if (already_printed) {
     return;
@@ -1515,5 +1717,25 @@ void ExportIR(const std::string &, const FuncGraphPtr &) {
   MS_LOG(WARNING) << "The functionality of dumping function graph IR is disabled, "
                   << "please recompile to enable it. See help of building script.";
 }
+#endif
+
+#ifdef ENABLE_DUMP_IR
+// Register DumpIR Privider.
+struct DumpIRPrividerRegister {
+  DumpIRPrividerRegister() noexcept {
+    DumpIRPrividerFunction func = &DumpIR;
+    SetDumpIRPrivider(func);
+  }
+  ~DumpIRPrividerRegister() = default;
+} dump_ir_provider_register;
+
+// Register DumpIR Storage.
+struct DumpIRStorageRegister {
+  DumpIRStorageRegister() noexcept {
+    DumpIRStorageFunction func = &SaveIRFile;
+    SetDumpIRStorage(func);
+  }
+  ~DumpIRStorageRegister() = default;
+} dump_ir_storage_register;
 #endif
 }  // namespace mindspore

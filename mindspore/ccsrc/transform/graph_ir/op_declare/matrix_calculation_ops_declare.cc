@@ -101,19 +101,13 @@ ATTR_MAP(ScatterNdSub) = {{"use_locking", ATTR_DESC(use_locking, AnyTraits<bool>
 OUTPUT_MAP(ScatterNdSub) = {{0, OUTPUT_DESC(var)}};
 REG_ADPT_DESC(ScatterNdSub, kNameScatterNdSub, ADPT_DESC(ScatterNdSub))
 
-// MatMul
-INPUT_MAP(MatMul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(MatMul) = {{"transpose_x1", ATTR_DESC(transpose_x1, AnyTraits<bool>())},
-                    {"transpose_x2", ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
-OUTPUT_MAP(MatMul) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatMul, kNameMatMul, ADPT_DESC(MatMul))
-
 // MatMulV2
 INPUT_MAP(MatMulV2) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}, {3, INPUT_DESC(bias)}};
-ATTR_MAP(MatMulV2) = {{"transpose_a", ATTR_DESC(transpose_x1, AnyTraits<bool>())},
-                      {"transpose_b", ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
+ATTR_MAP(MatMulV2) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(MatMulV2) = {{kIndex4, ATTR_DESC(transpose_x1, AnyTraits<bool>())},
+                            {kIndex5, ATTR_DESC(transpose_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(MatMulV2) = {{0, OUTPUT_DESC(y)}};
-REG_ADPT_DESC(MatMulV2, prim::kPrimMatMulV2->name(), ADPT_DESC(MatMulV2))
+REG_ADPT_DESC(MatMulV2, prim::kPrimMatMul->name(), ADPT_DESC(MatMulV2))
 REG_ADPT_DESC(MatMulV2Duplicate, prim::kPrimMatMulV2->name(), ADPT_DESC(MatMulV2))
 
 // MatrixDiagD
@@ -169,9 +163,10 @@ OUTPUT_MAP(DiagPartD) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(DiagPartD, kNameDiagPartD, ADPT_DESC(DiagPartD))
 
 // BatchMatMul
-INPUT_MAP(BatchMatMul) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
-ATTR_MAP(BatchMatMul) = {{"transpose_a", ATTR_DESC(adj_x1, AnyTraits<bool>())},
-                         {"transpose_b", ATTR_DESC(adj_x2, AnyTraits<bool>())}};
+INPUT_MAP(BatchMatMul) = {{kIndex1, INPUT_DESC(x1)}, {kIndex2, INPUT_DESC(x2)}};
+ATTR_MAP(BatchMatMul) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(BatchMatMul) = {{kIndex3, ATTR_DESC(adj_x1, AnyTraits<bool>())},
+                               {kIndex4, ATTR_DESC(adj_x2, AnyTraits<bool>())}};
 OUTPUT_MAP(BatchMatMul) = {{0, OUTPUT_DESC(y)}};
 
 // BatchMatMul->BatchMatMulV2
@@ -251,8 +246,9 @@ OUTPUT_MAP(MatrixDiagV3) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(MatrixDiagV3, kNameMatrixDiagV3, ADPT_DESC(MatrixDiagV3))
 
 // Tril
-INPUT_MAP(Tril) = {{1, INPUT_DESC(x)}};
-ATTR_MAP(Tril) = {{"diagonal", ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
+INPUT_MAP(Tril) = {{kIndex1, INPUT_DESC(x)}};
+ATTR_MAP(Tril) = EMPTY_ATTR_MAP;
+INPUT_ATTR_MAP(Tril) = {{kIndex2, ATTR_DESC(diagonal, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Tril) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Tril, kNameTril, ADPT_DESC(Tril))
 
@@ -261,7 +257,7 @@ INPUT_MAP(Eye) = EMPTY_INPUT_MAP;
 ATTR_MAP(Eye) = EMPTY_ATTR_MAP;
 INPUT_ATTR_MAP(Eye) = {{1, ATTR_DESC(num_rows, AnyTraits<int64_t>())},
                        {2, ATTR_DESC(num_columns, AnyTraits<int64_t>())},
-                       {3, ATTR_DESC(dtype, AnyTraits<GEType>())}};
+                       {3, ATTR_DESC(dtype, AnyTraits<GEType>(), AnyTraits<int64_t>())}};
 OUTPUT_MAP(Eye) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Eye, kNameEye, ADPT_DESC(Eye));
 
@@ -322,4 +318,11 @@ ATTR_MAP(SparseTensorDenseMatMul) = {{"adjoint_a", ATTR_DESC(adjoint_a, AnyTrait
                                      {"adjoint_b", ATTR_DESC(adjoint_b, AnyTraits<bool>())}};
 OUTPUT_MAP(SparseTensorDenseMatMul) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(SparseTensorDenseMatMul, kNameSparseTensorDenseMatmul, ADPT_DESC(SparseTensorDenseMatMul));
+
+// IndexPut
+CUST_INPUT_MAP(IndexPut) = {{1, INPUT_DESC(x1)}, {2, INPUT_DESC(x2)}};
+CUST_DYN_INPUT_MAP(IndexPut) = {{3, DYN_INPUT_DESC(indices)}};
+CUST_ATTR_MAP(IndexPut) = {{"accumulate", ATTR_DESC(accumulate, AnyTraits<int64_t>())}};
+CUST_OUTPUT_MAP(IndexPut) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(IndexPut, prim::kPrimIndexPut->name(), CUST_ADPT_DESC(IndexPut));
 }  // namespace mindspore::transform

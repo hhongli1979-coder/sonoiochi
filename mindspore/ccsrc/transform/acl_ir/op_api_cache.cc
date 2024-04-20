@@ -23,7 +23,8 @@ thread_local int g_hash_offset = 0;
 typedef void (*AddTensorAddrToCachedList)(void *addr);
 
 void GatherInfo(mindspore::kernel::KernelTensor *tensor) {
-  if (tensor == nullptr) {
+  if (tensor == nullptr || tensor->type_id() == kMetaTypeNone) {
+    MemcpyToBuf("None", 5);
     return;
   }
 
@@ -76,7 +77,7 @@ void GatherInfo(const std::vector<mindspore::kernel::KernelTensor *> &tensor_lis
   }
 }
 
-void GatherInfo(const mindspore::tensor::TensorPtr &tensor) {
+void GatherInfo(const mindspore::tensor::BaseTensorPtr &tensor) {
   if (tensor == nullptr) {
     return;
   }
@@ -120,7 +121,7 @@ void GatherInfo(const mindspore::tensor::TensorPtr &tensor) {
   add_tensor_addr_to_cached_list_func(tensor->device_address()->GetMutablePtr());
 }
 
-void GatherInfo(const std::optional<TensorPtr> &tensor) {
+void GatherInfo(const std::optional<tensor::BaseTensorPtr> &tensor) {
   // "ot" for optional tensor
   MemcpyToBuf("ot", 2);
   if (tensor.has_value()) {
@@ -128,14 +129,33 @@ void GatherInfo(const std::optional<TensorPtr> &tensor) {
   }
 }
 
-void GatherInfo(const std::vector<TensorPtr> &tensors) {
+void GatherInfo(const std::vector<tensor::BaseTensorPtr> &tensors) {
+  for (const auto &tensor : tensors) {
+    GatherInfo(tensor);
+  }
+}
+
+void GatherInfo(const mindspore::tensor::TensorPtr &tensor) { GatherInfo(tensor->cast<tensor::BaseTensorPtr>()); }
+
+void GatherInfo(const std::optional<tensor::TensorPtr> &tensor) {
+  // "ot" for optional tensor
+  MemcpyToBuf("ot", 2);
+  if (tensor.has_value()) {
+    GatherInfo(tensor.value());
+  }
+}
+
+void GatherInfo(const std::vector<tensor::TensorPtr> &tensors) {
   for (const auto &tensor : tensors) {
     GatherInfo(tensor);
   }
 }
 
 void GatherInfo(const ScalarPtr &scalar) {
-  MS_EXCEPTION_IF_NULL(scalar);
+  if (scalar == nullptr) {
+    MemcpyToBuf("None", 5);
+    return;
+  }
   // "s" for scalar
   MemcpyToBuf("s", 1);
   if (scalar->isa<BoolImm>()) {
@@ -150,6 +170,21 @@ void GatherInfo(const ScalarPtr &scalar) {
   } else if (scalar->isa<Int32Imm>()) {
     auto value = GetValue<int32_t>(scalar);
     MemcpyToBuf(&value, sizeof(int32_t));
+  } else if (scalar->isa<Int8Imm>()) {
+    auto value = GetValue<int8_t>(scalar);
+    MemcpyToBuf(&value, sizeof(int8_t));
+  } else if (scalar->isa<Int16Imm>()) {
+    auto value = GetValue<int16_t>(scalar);
+    MemcpyToBuf(&value, sizeof(int16_t));
+  } else if (scalar->isa<UInt8Imm>()) {
+    auto value = GetValue<uint8_t>(scalar);
+    MemcpyToBuf(&value, sizeof(uint8_t));
+  } else if (scalar->isa<FP64Imm>()) {
+    auto value = GetValue<double>(scalar);
+    MemcpyToBuf(&value, sizeof(double));
+  } else if (scalar->isa<BF16Imm>()) {
+    auto value = GetValue<bfloat16>(scalar);
+    MemcpyToBuf(&value, sizeof(int16_t));
   } else {
     MS_LOG(EXCEPTION) << "Currently not support value: " << scalar->ToString();
   }
@@ -183,7 +218,7 @@ void GatherInfo(const std::optional<string> &s) {
 void GatherInfo() {}
 
 void RefreshAddr(mindspore::kernel::KernelTensor *tensor) {
-  if (tensor == nullptr) {
+  if (tensor == nullptr || tensor->type_id() == kMetaTypeNone) {
     return;
   }
 
@@ -262,7 +297,7 @@ void gen_hash_tmp(const uint64_t *blocks, const int block_num, const uint32_t se
   *rhax = hax;
 }
 
-uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0d7) {
+uint64_t gen_hash(const void *key, const int len, const uint32_t seed) {
   const uint8_t *data = (const uint8_t *)key;
   // the length of each block is 16 bytes
   const int block_num = len / 16;
@@ -354,9 +389,8 @@ uint64_t gen_hash(const void *key, const int len, const uint32_t seed = 0xdeadb0
       has ^= t1;
       [[fallthrough]];
       {}
-    default:
-      [[fallthrough]];
-      {}
+    default: {
+    }
   }
 
   has ^= static_cast<uint64_t>(len);

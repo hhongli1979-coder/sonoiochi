@@ -16,22 +16,19 @@
 
 #include "plugin/device/gpu/kernel/pyboost/customize/contiguous.h"
 #include "kernel/pyboost/customize/op_common.h"
-#include "plugin/device/gpu/hal/device/gpu_device_manager.h"
 
 namespace mindspore {
 namespace kernel {
 namespace pyboost {
 
-tensor::TensorPtr ContiguousGPUCustomize(const std::shared_ptr<OpRunner> &op, const TensorPtr &input_tensor) {
+tensor::BaseTensorPtr ContiguousGPUCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_tensor) {
   MS_LOG(DEBUG) << "Call start";
   auto output_tensor = ContiguousTensorOpProcess(op, input_tensor);
   if (output_tensor != nullptr) {
     return output_tensor;
   }
 
-  // No need to get default_stream here, after the multi-stream feature is complete.
-  auto stream = device::gpu::GPUDeviceManager::GetInstance().default_stream();
-  return CopyCustomizeCall(op, input_tensor, stream);
+  return CopyCustomizeCall(op, input_tensor);
 }
 }  // namespace pyboost
 }  // namespace kernel

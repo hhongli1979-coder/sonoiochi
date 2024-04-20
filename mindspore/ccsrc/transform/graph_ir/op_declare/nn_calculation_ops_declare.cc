@@ -1,5 +1,5 @@
 /**
- * Copyright 2019 Huawei Technologies Co., Ltd
+ * Copyright 2019-2024 Huawei Technologies Co., Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -226,7 +226,7 @@ ATTR_MAP(DeformableOffsetsGrad) = {
   {"strides", ATTR_DESC(strides, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"pads", ATTR_DESC(pads, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"ksize", ATTR_DESC(ksize, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
-  {"data_format", ATTR_DESC(data_format, AnyTraits<std::string>())},
+  {"format", ATTR_DESC(data_format, AnyTraits<std::string>())},
   {"dilations", ATTR_DESC(dilations, AnyTraits<std::vector<int64_t>>(), AnyTraits<std::vector<int64_t>>())},
   {"deformable_groups", ATTR_DESC(deformable_groups, AnyTraits<int64_t>())},
   {"modulated", ATTR_DESC(modulated, AnyTraits<bool>())}};
@@ -308,4 +308,34 @@ ATTR_MAP(Conv2DTranspose) = {
   {"offset", ATTR_DESC(offset_x, AnyTraits<int64_t>())}};
 OUTPUT_MAP(Conv2DTranspose) = {{0, OUTPUT_DESC(y)}};
 REG_ADPT_DESC(Conv2DTransposeV2, kNameConv2DTransposeV2, ADPT_DESC(Conv2DTranspose))
+
+// EmbeddingDenseBackward
+INPUT_MAP(EmbeddingDenseGrad) = {{kIndex1, INPUT_DESC(grad)}, {kIndex2, INPUT_DESC(indices)}};
+INPUT_ATTR_MAP(EmbeddingDenseGrad) = {{kIndex3, ATTR_DESC(num_weights, AnyTraits<int64_t>())},
+                                      {kIndex4, ATTR_DESC(padding_idx, AnyTraits<int64_t>())},
+                                      {kIndex5, ATTR_DESC(scale_grad_by_freq, AnyTraits<bool>())}};
+ATTR_MAP(EmbeddingDenseGrad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(EmbeddingDenseGrad) = {{0, OUTPUT_DESC(y)}};
+REG_ADPT_DESC(EmbeddingDenseBackward, ops::kNameEmbeddingDenseBackward, ADPT_DESC(EmbeddingDenseGrad))
+
+// MultiScaleDeformableAttnFunctionV2
+INPUT_MAP(MultiScaleDeformableAttnFunctionV2) = {{1, INPUT_DESC(value)},
+                                                 {2, INPUT_DESC(value_spatial_shapes)},
+                                                 {3, INPUT_DESC(value_level_start_index)},
+                                                 {4, INPUT_DESC(sampling_locations)},
+                                                 {5, INPUT_DESC(attention_weights)}};
+ATTR_MAP(MultiScaleDeformableAttnFunctionV2) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(MultiScaleDeformableAttnFunctionV2) = {{0, OUTPUT_DESC(output)}};
+REG_ADPT_DESC(MultiScaleDeformableAttnFunctionV2, kNameMultiScaleDeformableAttnFunctionV2,
+              ADPT_DESC(MultiScaleDeformableAttnFunctionV2))
+
+// MultiScaleDeformableAttentionV2Grad
+INPUT_MAP(MultiScaleDeformableAttentionV2Grad) = {
+  {1, INPUT_DESC(value)},        {2, INPUT_DESC(spatial_shapes)}, {3, INPUT_DESC(level_start_index)},
+  {4, INPUT_DESC(sampling_loc)}, {5, INPUT_DESC(attn_weight)},    {6, INPUT_DESC(grad_output)}};
+ATTR_MAP(MultiScaleDeformableAttentionV2Grad) = EMPTY_ATTR_MAP;
+OUTPUT_MAP(MultiScaleDeformableAttentionV2Grad) = {
+  {0, OUTPUT_DESC(grad_value)}, {1, OUTPUT_DESC(grad_sampling_loc)}, {2, OUTPUT_DESC(grad_attn_weight)}};
+REG_ADPT_DESC(MultiScaleDeformableAttentionV2Grad, kNameMultiScaleDeformableAttentionV2Grad,
+              ADPT_DESC(MultiScaleDeformableAttentionV2Grad))
 }  // namespace mindspore::transform

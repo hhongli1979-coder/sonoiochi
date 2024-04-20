@@ -70,6 +70,7 @@
 #include "plugin/device/gpu/hal/device/gpu_device_synchronizer.h"
 #include "include/common/profiler.h"
 #include "ops/ascend_op_name.h"
+#include "runtime/device/device_address_utils.h"
 #include "runtime/pipeline/task/kernel_task.h"
 
 namespace mindspore {
@@ -247,16 +248,15 @@ void GPUDeviceContext::Destroy() {
   initialized_ = false;
 }
 
-// GPU use default stream id currently, so stream id would be ignored.
-void *GPUDeviceResManager::AllocateMemory(size_t size, uint32_t /*stream_id*/) const {
+void *GPUDeviceResManager::AllocateMemory(size_t size, uint32_t stream_id) const {
   MS_EXCEPTION_IF_NULL(mem_manager_);
   if (!BindDeviceToCurrentThread(false)) {
     return nullptr;
   }
   if (swap_manager_ != nullptr) {
-    return swap_manager_->AllocDeviceMemory(size);
+    return swap_manager_->AllocDeviceMemory(size, stream_id);
   }
-  return mem_manager_->MallocMemFromMemPool(size, false, false);
+  return mem_manager_->MallocMemFromMemPool(size, false, false, stream_id);
 }
 
 void GPUDeviceResManager::FreeMemory(void *ptr) const {
@@ -287,11 +287,11 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
     return false;
   }
   void *device_ptr;
-  // GPU use default stream id currently, so stream id would be ignored.
   if (swap_manager_ != nullptr) {
-    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize());
+    device_ptr = swap_manager_->AllocDeviceMemory(address->GetSize(), address->stream_id());
   } else {
-    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(), false);
+    device_ptr = mem_manager_->MallocMemFromMemPool(address->GetSize(), address->from_persistent_mem(), false,
+                                                    address->stream_id());
   }
   if (!device_ptr) {
     return false;
@@ -302,9 +302,8 @@ bool GPUDeviceResManager::AllocateMemory(DeviceAddress *const &address) const {
   return true;
 }
 
-// GPU use default stream id currently, so stream id would be ignored.
 std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vector<size_t> &size_list,
-                                                                  uint32_t /*stream_id*/) const {
+                                                                  uint32_t stream_id) const {
   if (!BindDeviceToCurrentThread(false)) {
     std::vector<void *> ptr_list;
     return ptr_list;
@@ -317,9 +316,9 @@ std::vector<void *> GPUDeviceResManager::AllocateContinuousMemory(const std::vec
     (void)align_size_list.emplace_back(align_size);
   }
   if (swap_manager_ != nullptr) {
-    return swap_manager_->AllocDeviceContinuousMem(align_size_list);
+    return swap_manager_->AllocDeviceContinuousMem(align_size_list, stream_id);
   }
-  return mem_manager_->MallocContinuousMemFromMemPool(align_size_list);
+  return mem_manager_->MallocContinuousMemFromMemPool(align_size_list, stream_id);
 }
 
 namespace {
@@ -500,10 +499,6 @@ void RunOpHardwareOptimize(const KernelGraphPtr &kernel_graph) {
   MS_EXCEPTION_IF_NULL(kernel_graph);
   auto optimizer = std::make_shared<opt::GraphOptimizer>();
   auto pm = std::make_shared<opt::PassManager>();
-  if (kernel_graph->has_attr(kAttrPackFunction)) {
-    kernel_graph->SetKernelObjectTypesForUnrealNodes();
-    pm->AddPass(std::make_shared<opt::InsertTypeTransformOp>("insert_type_transform_op"));
-  }
   pm->AddPass(std::make_shared<opt::ReducePrecisionFusion>("reduce_precision"));
   optimizer->AddPassManager(pm);
   (void)optimizer->Optimize(kernel_graph);
@@ -830,15 +825,11 @@ bool GPUKernelExecutor::LaunchKernel(const CNodePtr &kernel, const std::vector<K
   if (!profiler_inst->GetEnableFlag() || !profiler_inst->GetOpTimeFlag()) {
 #endif
     auto lock = LockLaunchKernel(stream);
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
     ret = DoLaunchKernel(kernel, inputs, workspace, outputs, kernel_mod, stream);
-    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
 #ifndef ENABLE_SECURITY
   } else {
     auto lock = LockLaunchKernel(stream);
-    MS_LOG(DEBUG) << "Begin launch kernel: " << kernel->fullname_with_scope();
     ret = LaunchKernelWithProfiling(kernel, inputs, workspace, outputs, kernel_mod, stream);
-    MS_LOG(DEBUG) << "End launch kernel: " << kernel->fullname_with_scope();
   }
 #endif
   if (!ret) {
@@ -917,6 +908,12 @@ bool GPUDeviceResManager::CreateStreamWithPriority(size_t *stream_id, int32_t pr
   return GPUDeviceManager::GetInstance().CreateStreamWithPriority(stream_id, priority);
 }
 
+size_t GPUDeviceResManager::QueryStreamSize() const { return GPUDeviceManager::GetInstance().QueryStreamSize(); }
+
+std::vector<uint32_t> GPUDeviceResManager::GetStreamIds() const {
+  return GPUDeviceManager::GetInstance().GetStreamIds();
+}
+
 bool GPUDeviceResManager::single_op_multi_stream_enable() const {
   return GPUDeviceManager::GetInstance().single_op_multi_stream_enable();
 }
@@ -987,6 +984,17 @@ uint32_t GPUKernelExecutor::GetRankID() const {
   return rank_id;
 }
 
+// cudaEventRecordDefault 0x0 | cudaEventRecordExternal 0x1 | cudaEventWaitExternal 0x1, no need to set again.
+DeviceEventPtr GPUDeviceResManager::CreateRuntimeEvent(bool enable_blocking, bool enable_record_wait) {
+  if (!enable_blocking && !enable_record_wait) {
+    MS_LOG(INTERNAL_EXCEPTION) << "Bad parameters, enable_blocking is false and enable_record_wait is false.";
+  }
+  uint32_t flag = cudaEventDefault;
+  flag |= cudaEventDisableTiming;
+  flag |= cudaEventBlockingSync;
+  return std::make_shared<GpuEvent>(flag);
+}
+
 DeviceEventPtr GPUDeviceResManager::CreateEventWithFlag(bool enable_timing, bool blocking) {
   uint32_t flag =
     (blocking ? cudaEventBlockingSync : cudaEventDefault) | (enable_timing ? cudaEventDefault : cudaEventDisableTiming);
@@ -1009,16 +1017,28 @@ bool GPUKernelExecutor::ExecuteKernelTask(const runtime::KernelTaskType &task_ty
   auto task = GetTaskByTaskType(task_type, task_context);
   MS_EXCEPTION_IF_NULL(task);
 
-  // 需要补充PROFILER_END
-  // PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch,
-  // kernel->fullname_with_scope(), false);
+  uint64_t start_time = 0;
+  PROFILER_START(start_time);
   auto lock = LockLaunchKernel(stream);
-
   auto ret = task->RunWithRet();
   if (!ret) {
     MS_LOG(EXCEPTION) << "Exec task failed, task_type:" << task_type;
   }
-  return ret;
+
+  // Sync running.
+  auto ms_context = MsContext::GetInstance();
+  MS_EXCEPTION_IF_NULL(ms_context);
+  if ((ms_context->get_param<int>(MS_CTX_EXECUTION_MODE) == kPynativeMode) &&
+      ms_context->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE) && !res_manager_->SyncAllStreams()) {
+    return false;
+  }
+
+  runtime::DeviceAddressUtils::ProcessCrossStreamAddress("Contiguous", device_context_, stream_id, input_addr_list,
+                                                         output_addr_list);
+  PROFILER_END(start_time, runtime::ProfilerModule::kKernel, runtime::ProfilerEvent::kKernelLaunch, "Contiguous",
+               false);
+
+  return true;
 }
 
 bool GPUDeviceResManager::LoadCollectiveCommLib() {
