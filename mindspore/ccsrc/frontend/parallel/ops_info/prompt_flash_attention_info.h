@@ -55,8 +55,9 @@ class PromptFlashAttentionInfo : public OperatorInfo {
   int64_t head_num_;
   int64_t kv_head_num_;
   std::string input_layout_;
-  int64_t dp_;
-  int64_t mp_;
+  int64_t user_set_seq_split_;
+  int64_t user_set_batch_split_;
+  int64_t user_set_head_split_;
   int64_t sparse_mode_;
   std::vector<bool> optinal_inputs_;
   size_t atten_mask_rank_ = 0;
