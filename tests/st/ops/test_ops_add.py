@@ -180,6 +180,7 @@ def test_ops_bool(context_mode):
     Description: test sub backward
     Expectation: success
     """
+    os.environ["GRAPH_OP_RUN"] = "1"
     ms.context.set_context(mode=context_mode)
 
     add_cell = AddCell()
@@ -193,3 +194,4 @@ def test_ops_bool(context_mode):
     expect = np.ones_like(y)
 
     np.testing.assert_allclose(output, expect, rtol=rtol)
+    del os.environ["GRAPH_OP_RUN"]
