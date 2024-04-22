@@ -26,7 +26,10 @@
 #include "external/ge/ge_ir_build.h"
 #include "cxx_api/model/acl/acl_model_options.h"
 
+int SaveModel(const ge::ModelBufferData &model);
+
 namespace mindspore {
+
 class MS_API ModelConverter {
  public:
   ModelConverter() : options_() {}
@@ -41,7 +44,7 @@ class MS_API ModelConverter {
   Buffer BuildAirModel(const transform::DfGraphPtr &graph, const std::map<std::string, std::string> &init_options,
                        const std::map<std::string, std::string> &build_options) const;
   Buffer LoadAscendIRInner(const Buffer &model_data);
-  Status SaveModel(const ge::ModelBufferData &model) const;
+  // Status SaveModel(const ge::ModelBufferData &model) const;
 
   std::weak_ptr<AclModelOptions> options_;
 };
