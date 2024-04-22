@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <utility>
 #include <set>
+#include "frontend/operator/composite/do_signature.h"
 #include "pipeline/jit/ps/static_analysis/static_analysis.h"
 #include "pipeline/jit/ps/action.h"
 #include "pipeline/jit/ps/parse/parse_base.h"
@@ -334,6 +335,22 @@ bool FuncGraphBuilder::GetInputNodesAndAbstracts(const ValuePtr &callable_value,
   return true;
 }
 
+void FuncGraphBuilder::DoPrimitiveDtypeAutoCast(const ValuePtr &callable_value, vector<AnfNodePtr> &input_node_list,
+                                                std::vector<AbstractBasePtr> input_abs_list) {
+  std::string prim_name = callable_value->cast<PrimitivePtr>()->name();
+  AnfNodePtr callable_node = input_node_list[0];
+  std::vector<AnfNodePtr> params_list(input_node_list.cbegin() + 1, input_node_list.cend());
+
+  // if need to do auto cast, it will add CNode(s) to graph. The added CNode(s) will do auto-cast
+  input_node_list = prim::GetNewInputsBySignatures(graph_, prim_name, callable_value, input_abs_list, params_list, true);
+  input_node_list.resize(params_list.size()); // input_node_list[size:] are useless here, can be simply removed
+  input_node_list.insert(input_node_list.begin(), callable_node);
+
+  input_abs_list.clear();
+  std::transform(input_node_list.cbegin() + 1, input_node_list.cend(), std::back_inserter(input_abs_list),
+                 [](const AnfNodePtr &node) { return node->abstract(); });
+}
+
 AbstractBasePtr FuncGraphBuilder::DoInferAndCheck(const ValuePtr &callable_value,
                                                   const vector<AbstractBasePtr> &input_abs_list) {
   auto abs = EvalValue(callable_value, input_abs_list);
@@ -354,6 +371,11 @@ py::object FuncGraphBuilder::TryToAddNode(const ValuePtr &callable_value, const 
   std::vector<AbstractBasePtr> input_abs_list;
   if (!GetInputNodesAndAbstracts(callable_value, inputs_obj, &input_node_list, &input_abs_list)) {
     return py::object();
+  }
+
+  // Do parameter dtype auto cast. Ex. param1 is fp16, param2 is fp32, then maybe cast param1 to fp32
+  if (callable_value->isa<Primitive>() && callable_value->cast<PrimitivePtr>()->has_signature()) {
+    DoPrimitiveDtypeAutoCast(callable_value, input_node_list, input_abs_list);
   }
 
   // Do infer and check callable.

@@ -65,7 +65,8 @@ void RaiseExceptionForCheckParameter(const std::string &func_name, size_t i, con
 
 std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph, const std::string &func_name,
                                                  const ValuePtr &function, const AbstractBasePtrList &args_abs_list,
-                                                 const std::vector<AnfNodePtr> &params_list);
+                                                 const std::vector<AnfNodePtr> &params_list,
+                                                 bool need_abstract = false);
 AnfNodePtr GenerateCNode(const FuncGraphPtr &func_graph, const std::string &func_name, const ValuePtr &function,
                          const AbstractBasePtrList &args_abs_list, const AnfNodePtrList &old_node_inputs);
 }  // namespace prim
