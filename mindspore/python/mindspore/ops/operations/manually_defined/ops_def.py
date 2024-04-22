@@ -1669,3 +1669,11 @@ def flash_attention_score(query, key, value, head_num, real_shift=None, drop_mas
                                                    inner_precise, input_layout, sparse_mode)
     return rank_op(query, key, value, real_shift, drop_mask, padding_mask, attn_mask, prefix, actual_seq_qlen,
                    actual_seq_kvlen)[3]
+
+
+def infer_value_for_Stack(input_x, axis):
+    """Infer the output value for Stack."""
+    if input_x is None or None in input_x or axis is None:
+        return None
+    input_np_array = [item.asnumpy() for item in input_x]
+    return Tensor(np.stack(input_np_array, axis=axis))

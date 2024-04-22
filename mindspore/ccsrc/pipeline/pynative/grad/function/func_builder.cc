@@ -178,19 +178,6 @@ NodePtr FuncBuilder::EmitValue(const ValuePtr &value) {
   return node;
 }
 
-NodePtr FuncBuilder::Stack(const NodePtr &x, const ValuePtr &axis_value) {
-  NodePtrList node_inputs = FlattenNode(x);
-  int64_t axis = GetValue<int64_t>(axis_value);
-  return Stack(node_inputs, axis);
-}
-
-NodePtr FuncBuilder::Stack(const NodePtrList &x, int64_t axis) {
-  std::vector<int64_t> dyn_size{static_cast<int64_t>(x.size()), -1};
-  expander::DAttr attrs{std::make_pair(kAttrDynInputSizes, MakeValue(dyn_size)),
-                        std::make_pair("axis", MakeValue(axis))};
-  return Emit(kStackOpName, x, attrs);
-}
-
 NodePtr FuncBuilder::BatchNormGrad(const NodePtrList &inputs, bool is_scale_or_bias_grad) {
   return pass_forward_->BatchNormGradToBNInferGrad(inputs, is_scale_or_bias_grad);
 }

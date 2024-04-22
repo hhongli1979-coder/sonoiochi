@@ -28,7 +28,6 @@
 #include "tools/optimizer/common/helper.h"
 #include "ops/gru.h"
 #include "ops/squeeze.h"
-#include "ops/stack.h"
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "src/common/utils.h"
 #include "tools/common/tensor_util.h"

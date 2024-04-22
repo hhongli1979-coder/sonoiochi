@@ -39,7 +39,7 @@ TEST_F(TestViewUnstack, View) {
   std::vector<ValuePtr> inputs_unstack_size;
   inputs_unstack_size.push_back(input_tensor);
   inputs_unstack_size.push_back(input_axis);
-  ASSERT_TRUE(UnstackCalc(prim, inputs_unstack_size).empty());
+  ASSERT_FALSE(UnstackCalc(prim, inputs_unstack_size).empty());
 
   // test nullptr
   std::vector<ValuePtr> inputs_unstack_null;
@@ -54,7 +54,7 @@ TEST_F(TestViewUnstack, View) {
 
   std::vector<ValuePtr> inputs_unstack;
   inputs_unstack.push_back(input_tensor);
-  prim->AddAttr(kAxis, input_axis);
+  inputs_unstack.push_back(input_axis);
   auto storage_info_vec = UnstackCalc(prim, inputs_unstack);
   std::vector<int64_t> expect_shape({1, 5});
   size_t expect_size = 2;
@@ -69,8 +69,10 @@ TEST_F(TestViewUnstack, View) {
   // test is_contiguous
   int64_t axis_data_2 = 2;
   input_axis = MakeValue(axis_data_2);
-  prim->AddAttr(kAxis, input_axis);
-  storage_info_vec = UnstackCalc(prim, inputs_unstack);
+  std::vector<ValuePtr> inputs_unstack_2;
+  inputs_unstack_2.push_back(input_tensor);
+  inputs_unstack_2.push_back(input_axis);
+  storage_info_vec = UnstackCalc(prim, inputs_unstack_2);
   std::vector<int64_t> expect_shape_2({2, 1});
   size_t expect_size_2 = 5;
   ASSERT_TRUE(storage_info_vec.size() == expect_size_2);

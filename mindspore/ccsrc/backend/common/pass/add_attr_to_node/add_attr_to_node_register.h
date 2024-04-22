@@ -54,6 +54,7 @@ const AnfNodePtr TensorShapeAddDtype(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr HShrinkModifyLambd(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr ExtractVolumePatchesFormatTranspose(const FuncGraphPtr &, const AnfNodePtr &);
 const AnfNodePtr ImagFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
+const AnfNodePtr UnstackFusionProcess(const FuncGraphPtr &, const AnfNodePtr &);
 
 using AddAttrToNodeImpl = const AnfNodePtr (*)(const FuncGraphPtr &, const AnfNodePtr &);
 

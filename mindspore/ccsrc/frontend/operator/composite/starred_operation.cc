@@ -148,8 +148,7 @@ FuncGraphPtr StarredUnpack::GenerateFuncGraph(const AbstractBasePtrList &args_ab
   } else if (unpack_arg->isa<AbstractTensor>()) {
     auto input = ret_graph->add_parameter();
     auto prim = prim::kPrimUnstack;
-    auto unstack_node = ret_graph->NewCNodeInOrder({NewValueNode(prim), input});
-    prim->set_attr(kAttrAxis, MakeValue(static_cast<int64_t>(0)));
+    auto unstack_node = ret_graph->NewCNodeInOrder({NewValueNode(prim), input, NewValueNode(static_cast<int64_t>(0))});
     ret_graph->set_output(unstack_node);
     return ret_graph;
   }

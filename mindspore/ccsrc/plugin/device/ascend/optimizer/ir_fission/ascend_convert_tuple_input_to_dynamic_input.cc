@@ -41,11 +41,20 @@ const AnfNodePtr AscendConvertTupleInputToDynamicInput::Process(const FuncGraphP
   // since the input should be unfolded before some function, this pass should be in front of concat_fission,
   // pack_fission, addn_fission, and HandleControlFlow
 
-  static const PrimitiveSet need_unfold_calculate_node = {
-    prim::kPrimAddN,          prim::kPrimConcatD,       prim::kPrimPack,           prim::kPrimStack,
-    prim::kPrimPrint,         prim::kPrimConcat,        prim::kPrimAccumulateNV2,  prim::kPrimMeshgrid,
-    prim::kPrimTensorSummary, prim::kPrimDynamicStitch, prim::kPrimParallelConcat, prim::kPrimIncreFlashAttention,
-    prim::kPrimIdentityN,     prim::kPrimConcatOffset,  prim::kPrimAllFinite};
+  static const PrimitiveSet need_unfold_calculate_node = {prim::kPrimAddN,
+                                                          prim::kPrimConcatD,
+                                                          prim::kPrimStack,
+                                                          prim::kPrimPrint,
+                                                          prim::kPrimConcat,
+                                                          prim::kPrimAccumulateNV2,
+                                                          prim::kPrimMeshgrid,
+                                                          prim::kPrimTensorSummary,
+                                                          prim::kPrimDynamicStitch,
+                                                          prim::kPrimParallelConcat,
+                                                          prim::kPrimIncreFlashAttention,
+                                                          prim::kPrimIdentityN,
+                                                          prim::kPrimConcatOffset,
+                                                          prim::kPrimAllFinite};
 
   static const PrimitiveSet need_unfold_control_node = {prim::kPrimSwitchLayer, prim::kPrimCall, prim::kPrimSwitch,
                                                         prim::kPrimCallInline};

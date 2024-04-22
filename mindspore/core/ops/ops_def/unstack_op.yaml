@@ -1,0 +1,24 @@
+#operator unstack
+unstack:
+    args:
+        input_x:
+            dtype: tensor
+        axis:
+            dtype: int
+            default: 0
+            prim_init: True
+        num:
+            dtype: int
+            default: None
+            prim_init: True
+    returns:
+        output:
+            dtype: tuple[tensor]
+    function:
+        disable: True
+    view: True
+    dispatch:
+        enable: True
+        CPU: UnstackCPU
+        GPU: UnstackGPU
+        Ascend: UnstackAscend
