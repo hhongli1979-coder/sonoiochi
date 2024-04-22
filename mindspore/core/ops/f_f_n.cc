@@ -49,7 +49,13 @@ enum FFNInputIndex : size_t {
   kInputOffset,
   kInputDeqScale1,
   kInputDeqScale2,
-  kMaxInputNumber,  // 10
+  KInputAntiquant_scale1,  // 10
+  KInputAntiquant_scale2,
+  KInputAntiquant_offset1,
+  KInputAntiquant_offset2,
+  KInputActivation,
+  KInputinnerPrecise,
+  kMaxInputNumber,  //16
 };
 
 constexpr int64_t kWeightShapeRank = 2;
