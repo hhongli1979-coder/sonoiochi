@@ -300,7 +300,7 @@ AnfNodePtr MatMulAllReduceFusion::Process(const std::string &pattern_name, const
 
   // replace allreduce to MatMulAllReduce
   (void)manager->Replace(allreduce_cnode, matmul_allreduce_cnode);
-  MS_LOG(DEBUG) << "MatMulAllReduce replace success";
+  MS_LOG(INFO) << "MatMulAllReduce replace success";
   return matmul_allreduce_cnode;
 }
 }  // namespace mindspore::opt
