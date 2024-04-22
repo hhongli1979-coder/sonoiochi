@@ -23,8 +23,8 @@
 #include "cpu_kernel/utils/fft_helper.h"
 #include "inc/kernel_log.h"
 #include "base/bfloat16.h"
-#include <vector>
 #include <securec.h>
+#include <vector>
 
 namespace aicpu {
 const char *const kInputNName = "n";

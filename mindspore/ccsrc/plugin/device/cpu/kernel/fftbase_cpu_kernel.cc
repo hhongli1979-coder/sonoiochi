@@ -15,8 +15,8 @@
  */
 
 #include "plugin/device/cpu/kernel/fftbase_cpu_kernel.h"
-#include "ops/op_utils.h"
 #include "kernel/kernel.h"
+#include "ops/op_utils.h"
 #include "utils/fft_helper.h"
 
 namespace mindspore {
