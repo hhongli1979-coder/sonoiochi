@@ -15,7 +15,7 @@
  */
 
 #include "plugin/device/gpu/kernel/nn/adaptive_avg_pool2d_gpu_kernel.h"
-#include "ops/adaptive_avg_pool_2d.h"
+#include "ops/ops_func_impl/adaptive_avg_pool_2d.h"
 
 namespace mindspore {
 namespace kernel {
