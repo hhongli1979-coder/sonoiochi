@@ -1764,9 +1764,9 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context);
 
   if (common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT") != "") {
-    SOFT_MEMORY_LIMIT = static_cast<Memory>(stoll(common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT")));
+    SOFT_MEMORY_LIMIT = static_cast<Memory>(stoll(common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT"))*kGBToByte);
   } else {
-    SOFT_MEMORY_LIMIT = static_cast<Memory>(device::ascend::AscendMemAdapter::GetInstance().FreeDevMemSize());
+    SOFT_MEMORY_LIMIT = static_cast<Memory>(context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY) * kGBToByte);
   }
   HARD_MEMORY_LIMIT = static_cast<Memory>(context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY) * kGBToByte);
 
