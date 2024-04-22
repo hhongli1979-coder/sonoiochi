@@ -583,11 +583,15 @@ For example: 1-D to N-D discrete Fourier transform and its inverse transform, di
     mindspore.numpy.fft.fftn
     mindspore.numpy.fft.fftshift
     mindspore.numpy.fft.rfft
+    mindspore.numpy.fft.rfft2
+    mindspore.numpy.fft.rfftn
     mindspore.numpy.fft.ifft
     mindspore.numpy.fft.ifft2
     mindspore.numpy.fft.ifftn
     mindspore.numpy.fft.ifftshift
     mindspore.numpy.fft.irfft
+    mindspore.numpy.fft.irfft2
+    mindspore.numpy.fft.irfftn
 
 Interact With MindSpore Functions
 ---------------------------------

@@ -461,11 +461,15 @@ Reduction函数
     mindspore.ops.fftn
     mindspore.ops.fftshift
     mindspore.ops.rfft
+    mindspore.ops.rfft2
+    mindspore.ops.rfftn
     mindspore.ops.ifft
     mindspore.ops.ifft2
     mindspore.ops.ifftn
     mindspore.ops.ifftshift
     mindspore.ops.irfft
+    mindspore.ops.irfft2
+    mindspore.ops.irfftn
 
 Tensor操作函数
 ----------------
