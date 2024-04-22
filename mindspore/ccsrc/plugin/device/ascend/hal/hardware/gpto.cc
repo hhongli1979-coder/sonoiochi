@@ -1837,9 +1837,9 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   }
 
 #if GPTO_DEBUG == 1
-  MS_LOG(INFO) << "Start GPTO PrintGraphExecutionOrder";
-  kernel_graph->PrintGraphExecutionOrder();
-  MS_LOG(INFO) << "End GPTO PrintGraphExecutionOrder";
+  MS_LOG(INFO) << "Start GPTO PrintGraphExecuteOrder";
+  kernel_graph->PrintGraphExecuteOrder();
+  MS_LOG(INFO) << "End GPTO PrintGraphExecuteOrder";
 
   // Output log file with all info (scheduling and events)
   MS_LOG(INFO) << "Start printing output log file";
