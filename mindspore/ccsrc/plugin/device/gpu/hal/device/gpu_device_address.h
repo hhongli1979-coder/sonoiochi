@@ -55,6 +55,7 @@ class GPUDeviceAddress : public LoadableDeviceAddress {
     SetDevicePtrDeleter();
   }
   ~GPUDeviceAddress() override;
+  void DeviceSynchronizerInit() override;
 
   bool SyncDeviceToHost(size_t size, void *host_ptr) const override;
   bool SyncHostToDevice(size_t size, const void *host_ptr) const override;

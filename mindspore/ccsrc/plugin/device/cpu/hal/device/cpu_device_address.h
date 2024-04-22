@@ -56,6 +56,7 @@ class BACKEND_EXPORT CPUDeviceAddress : public DeviceAddress {
   }
 
   ~CPUDeviceAddress() override = default;
+  void DeviceSynchronizerInit() override;
 
   bool SyncDeviceToHost(const ShapeVector &shape, size_t size, TypeId type, void *host_ptr) const override;
   bool SyncHostToDevice(const ShapeVector &shape, size_t size, TypeId type, const void *host_ptr,

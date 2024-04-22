@@ -378,12 +378,6 @@ DeviceAddressPtr GPUDeviceResManager::CreateDeviceAddress(void *ptr, size_t size
                                             stream_id);
 }
 
-void GPUDeviceResManager::CreateDeviceSynchronizerDefault(const DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(device_address->kernel_tensor());
-  device_address->set_device_synchronizer(std::make_shared<GPUDeviceSynchronizer>());
-}
-
 void GPUKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
   MS_EXCEPTION_IF_NULL(graph);
   auto kernel_graph = graph->cast<KernelGraphPtr>();

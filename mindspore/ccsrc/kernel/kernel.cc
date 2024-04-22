@@ -111,17 +111,10 @@ KernelTensor::KernelTensor(const abstract::BaseShapePtr &shape, const TypePtr &t
 }
 
 KernelTensor::KernelTensor(const AddressCommonPtr &address_common, const abstract::BaseShapePtr &shape,
-                           const TypePtr &type, const ValuePtr &value, void *device_ptr, size_t size,
-                           const std::string &format, TypeId dtype_id, const ShapeVector &host_shape,
-                           const string &device_name, uint32_t device_id, const UserDataPtr &user_data)
+                           const TypePtr &type, const ValuePtr &value, const ShapeVector &host_shape,
+                           const UserDataPtr &user_data)
     : KernelTensor(shape, type, value) {
   address_common_ = address_common;
-  address_common_->pointer_ref_count_->set_ptr(device_ptr);
-  address_common_->size_ = size;
-  address_common_->format_ = GetFormatFromStrToEnum(format);
-  address_common_->dtype_id_ = dtype_id;
-  address_common_->device_name_ = device_name;
-  address_common_->device_id_ = device_id;
   host_shape_ = host_shape;
   user_data_ = user_data;
 }

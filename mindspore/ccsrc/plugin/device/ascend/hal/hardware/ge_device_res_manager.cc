@@ -211,16 +211,6 @@ DeviceAddressPtr GeDeviceResManager::CreateDeviceAddress(void *ptr, size_t size,
   }
 }
 
-void GeDeviceResManager::CreateDeviceSynchronizerDefault(const DeviceAddressPtr &device_address) {
-  MS_EXCEPTION_IF_NULL(device_address);
-  MS_EXCEPTION_IF_NULL(device_address->kernel_tensor());
-  if (!is_use_cpu_memory_) {
-    device_address->set_device_synchronizer(std::make_shared<AscendDeviceSynchronizer>());
-  } else {
-    device_address->set_device_synchronizer(std::make_shared<cpu::CPUDeviceSynchronizer>());
-  }
-}
-
 void GeDeviceResManager::GeSetContextOptions(const std::shared_ptr<MsContext> &ms_context_ptr,
                                              transform::SessionOptions *options) {
   MS_EXCEPTION_IF_NULL(options);

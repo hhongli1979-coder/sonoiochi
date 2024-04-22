@@ -22,6 +22,7 @@
 #include "plugin/device/cpu/hal/device/cpu_hash_table_util.h"
 #ifndef ENABLE_SECURITY
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #endif
 
 namespace mindspore {
@@ -72,6 +73,8 @@ bool SyncUserDataToDevice(const UserDataPtr &user_data, const void *host_ptr, si
   return true;
 }
 }  // namespace
+
+void CPUDeviceAddress::DeviceSynchronizerInit() { set_device_synchronizer(std::make_shared<CPUDeviceSynchronizer>()); }
 
 void CPUDeviceAddress::SetDevicePtrDeleter() {
   const auto &kernel_tensor = this->kernel_tensor();

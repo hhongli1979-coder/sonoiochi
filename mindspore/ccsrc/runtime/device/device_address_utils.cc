@@ -955,13 +955,13 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
   if (device_address->kernel_tensor() != nullptr) {
     return;
   }
-  const auto address_common = device_address->address_common();
+  const auto &address_common = device_address->address_common();
   MS_EXCEPTION_IF_NULL(address_common);
   auto real_kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    address_common, std::make_shared<abstract::TensorShape>(tensor->shape()), tensor->ToAbstract()->GetType(), tensor,
-    device_address->GetMutablePtr(), device_address->GetSize(), device_address->format(), tensor->data_type(),
-    tensor->shape(), address_common->device_name_, address_common->device_id_);
+    address_common, std::make_shared<abstract::TensorShape>(tensor->shape()),
+    std::make_shared<TensorType>(TypeIdToType(tensor->data_type())), tensor, tensor->shape());
   device_address->set_kernel_tensor(real_kernel_tensor);
+  device_address->DeviceSynchronizerInit();
 }
 
 void DeviceAddressUtils::CreateKernelTensor(const ValuePtr &input_value) {
@@ -983,13 +983,12 @@ void DeviceAddressUtils::CreateKernelTensor(const device::DeviceAddressPtr &devi
   }
   const auto address_common = device_address->address_common();
   MS_EXCEPTION_IF_NULL(address_common);
-  auto shape = abs->GetShape();
-  auto type = abs->GetType();
-  auto real_kernel_tensor = std::make_shared<kernel::KernelTensor>(
-    address_common, shape, type, nullptr, device_address->GetMutablePtr(), device_address->GetSize(),
-    device_address->format(), address_common->dtype_id_, shape->GetShapeVector(), address_common->device_name_,
-    address_common->device_id_);
+  const auto &shape = abs->GetShape();
+  const auto &type = abs->GetType();
+  auto real_kernel_tensor =
+    std::make_shared<kernel::KernelTensor>(address_common, shape, type, nullptr, shape->GetShapeVector());
   device_address->set_kernel_tensor(real_kernel_tensor);
+  device_address->DeviceSynchronizerInit();
 }
 
 device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceContext *device_context, size_t stream_id,
@@ -999,7 +998,7 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   MS_EXCEPTION_IF_NULL(tensor);
   auto addr = tensor->device_address();
   if (addr != nullptr) {
-    auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(addr);
+    auto device_address = std::static_pointer_cast<device::DeviceAddress>(addr);
     MS_EXCEPTION_IF_NULL(device_address);
     CreateKernelTensor(device_address, tensor);
     if (device_address->GetPtr() != nullptr) {

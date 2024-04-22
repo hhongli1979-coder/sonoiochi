@@ -37,7 +37,7 @@ void GatherInfo(mindspore::kernel::KernelTensor *tensor) {
     reinterpret_cast<AddTensorAddrToCachedList>(add_tensor_addr_to_cached_list);
   MS_EXCEPTION_IF_NULL(add_tensor_addr_to_cached_list_func);
 
-  auto shape = tensor->GetShapeVector();
+  const auto &shape = tensor->GetShapeVector();
   const auto shape_size = shape.size();
   // view shape
   if (!shape.empty()) {
@@ -78,7 +78,7 @@ void GatherInfo(const device::DeviceAddressPtr &device_address) {
     reinterpret_cast<AddTensorAddrToCachedList>(add_tensor_addr_to_cached_list);
   MS_EXCEPTION_IF_NULL(add_tensor_addr_to_cached_list_func);
 
-  auto shape = device_address->GetShapeVector();
+  const auto &shape = device_address->GetShapeVector();
   const auto shape_size = shape.size();
   // view shape
   if (!shape.empty()) {

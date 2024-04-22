@@ -210,10 +210,6 @@ class BACKEND_EXPORT DeviceResManager {
     MS_LOG(EXCEPTION) << "Unimplemented interface.";
   }
 
-  virtual void CreateDeviceSynchronizerDefault(const DeviceAddressPtr &device_address) {
-    MS_LOG(EXCEPTION) << "Unimplemented interface.";
-  }
-
   // Create a stream with assigning a stream id, the assigned stream id will be written to the parameter '*stream_id'.
   virtual bool CreateStream(size_t *stream_id) const {
     MS_LOG(WARNING) << "Unimplemented interface: 'CreateStream'.";

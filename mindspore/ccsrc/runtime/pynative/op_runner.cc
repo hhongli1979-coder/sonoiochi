@@ -769,16 +769,7 @@ std::vector<kernel::KernelTensor *> GetOutputKernelTensors(const std::vector<Edg
   return output_kernel_tensors;
 }
 }  // namespace
-void CreateKernelTensor(const ValuePtr &input_value) {
-  if (input_value->isa<tensor::BaseTensor>()) {
-    auto tensor = input_value->cast<tensor::BaseTensorPtr>();
-    if (tensor->device_address() != nullptr) {
-      auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
-      MS_EXCEPTION_IF_NULL(device_address);
-      runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
-    }
-  }
-}
+
 std::vector<tensor::BaseTensorPtr> OpRunner::GetTensorWithoutValueMask(
   const session::BackendOpRunInfoPtr &op_run_info) {
   MS_EXCEPTION_IF_NULL(op_run_info);
@@ -790,7 +781,7 @@ std::vector<tensor::BaseTensorPtr> OpRunner::GetTensorWithoutValueMask(
                       << input_masks.size();
   }
   for (size_t index = 0; index < input_masks.size(); ++index) {
-    CreateKernelTensor(input_values[index]);
+    runtime::DeviceAddressUtils::CreateKernelTensor(input_values[index]);
     if (input_masks.at(index) != InputType::kConstant) {
       if (!input_values[index]->isa<tensor::BaseTensor>()) {
         MS_LOG(EXCEPTION) << "The " << index << "' input shoulde be a Tensor, but got "

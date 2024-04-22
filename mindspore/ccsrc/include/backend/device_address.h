@@ -104,7 +104,10 @@ class DeviceAddress : public mindspore::DeviceSync {
   explicit DeviceAddress(const KernelTensorPtr &kernel_tensor)
       : kernel_tensor_(kernel_tensor), address_common_(kernel_tensor_->address_common()) {}
 
-  explicit DeviceAddress(void *ptr, size_t size) { address_common_ = std::make_shared<AddressCommon>(ptr, size); }
+  explicit DeviceAddress(void *ptr, size_t size) {
+    address_common_ = std::make_shared<AddressCommon>(ptr, size);
+    kernel_tensor_ = std::make_shared<KernelTensor>();
+  }
   explicit DeviceAddress(void *ptr, size_t size, const string &format, TypeId type_id) {
     kernel_tensor_ = std::make_shared<KernelTensor>();
     address_common_ = kernel_tensor_->address_common();
@@ -187,15 +190,17 @@ class DeviceAddress : public mindspore::DeviceSync {
   virtual bool AsyncDeviceToDevice(const ShapeVector &, size_t, TypeId, const void *, const std::string &) const {
     return true;
   }
+  virtual void DeviceSynchronizerInit() { MS_LOG(EXCEPTION) << "Not implemented."; }
 
   // Get kernel tensor pointer.
   const KernelTensorPtr &kernel_tensor() const { return kernel_tensor_; }
   void set_kernel_tensor(const KernelTensorPtr &kernel_tensor) {
     kernel_tensor_ = kernel_tensor;
-    kernel_tensor_->set_address_common(address_common_);
+    address_common_ = kernel_tensor_->address_common();
   }
 
   void set_device_synchronizer(const DeviceSynchronizerPtr &device_synchronizer) {
+    MS_EXCEPTION_IF_NULL(kernel_tensor_);
     kernel_tensor_->set_device_synchronizer(device_synchronizer);
   }
 
