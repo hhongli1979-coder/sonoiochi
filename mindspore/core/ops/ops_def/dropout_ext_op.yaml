@@ -1,0 +1,29 @@
+#operator dropout_ext
+dropout_ext:
+  args:
+    x:
+      dtype: tensor
+    p:
+      dtype: float
+      default: 0.5
+      prim_init: True
+    Seed0:
+      dtype: int
+      default: 0
+      prim_init: True
+    Seed1:
+      dtype: int
+      default: 0
+      prim_init: True
+  labels:
+    side_effect_hidden: True
+  returns:
+    output:
+      dtype: tensor
+    mask:
+      dtype: tensor
+  function:
+    disable: True
+  dispatch:
+    enable: True
+    Ascend: DropoutExtAscend

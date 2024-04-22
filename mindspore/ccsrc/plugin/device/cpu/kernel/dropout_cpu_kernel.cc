@@ -39,14 +39,6 @@ bool DropoutCpuKernelMod::Init(const std::vector<KernelTensor *> &inputs, const 
                   << " and " << kDropoutOutputsNum << ", but got " << inputs.size() << " and " << outputs.size();
     return false;
   }
-  keep_prob_ = inputs[kIndex1]->GetValueWithCheck<float>();
-  if (keep_prob_ <= 0.0 || keep_prob_ > 1.0) {
-    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the 'keep_prob' must be in (0.0, 1.0], but got " << keep_prob_;
-  }
-  uint64_t seed0 = static_cast<uint64_t>(inputs[kIndex2]->GetValueWithCheck<int64_t>());
-  uint64_t seed1 = static_cast<uint64_t>(inputs[kIndex3]->GetValueWithCheck<int64_t>());
-  uint64_t init_seed = random::GetSeed(seed0, seed1);
-  rng_.seed(init_seed);
   return MatchKernelFunc(kernel_name_, inputs, outputs);
 }
 
@@ -59,6 +51,14 @@ int DropoutCpuKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const
   for (const auto &d : input_shape_) {
     tensor_size_ *= LongToSize(d);
   }
+  keep_prob_ = inputs[kIndex1]->GetValueWithCheck<float>();
+  if (keep_prob_ <= 0.0 || keep_prob_ > 1.0) {
+    MS_LOG(EXCEPTION) << "For '" << kernel_name_ << ", the 'keep_prob' must be in (0.0, 1.0], but got " << keep_prob_;
+  }
+  uint64_t seed0 = static_cast<uint64_t>(inputs[kIndex2]->GetValueWithCheck<int64_t>());
+  uint64_t seed1 = static_cast<uint64_t>(inputs[kIndex3]->GetValueWithCheck<int64_t>());
+  uint64_t init_seed = random::GetSeed(seed0, seed1);
+  rng_.seed(init_seed);
   return static_cast<int>(KRET_OK);
 }
 
