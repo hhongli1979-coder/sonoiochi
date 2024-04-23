@@ -27,8 +27,10 @@ from pyboost_utils import AclnnUtils, get_dtypes
 auto_gen = ''
 
 
-def gen_h(op_name, aclnn_name, op_yaml, kernelmod_h_path, need_update_shape):
+def gen_h(op_name, aclnn_name, op_yaml, kernelmod_h_path, option):
     """generate h files"""
+    need_update_shape = option['need_update_shape']
+    ignore_idx = option['ignore_idx']
     kernelmod_name = op_yaml.get('dispatch').get("Ascend")
     h_head = f"""
 #ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_{op_name.upper()}_ACLNN{auto_gen.upper()}_KERNEL_MOD_H_
@@ -44,6 +46,11 @@ def gen_h(op_name, aclnn_name, op_yaml, kernelmod_h_path, need_update_shape):
 """
     if not need_update_shape:
         update_shape = ""
+    ignore_input_addr = f"""
+  std::vector<size_t> GetLaunchIgnoredInputAddressIdx() const override {{ return {{{ignore_idx}}}; }}
+"""
+    if ignore_idx is None:
+        ignore_input_addr = ""
     h_body = f"""
 namespace mindspore {{
 namespace kernel {{
@@ -56,6 +63,7 @@ class {kernelmod_name} : public AclnnKernelMod {{
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
   {update_shape}
+  {ignore_input_addr}
 
  private:
   DEFINE_GET_WORKSPACE_FOR_RESIZE()
@@ -74,8 +82,9 @@ class {kernelmod_name} : public AclnnKernelMod {{
     gen_utils.check_change_and_replace_file(old_file, temp_file)
 
 
-def gen_cc(op_name, class_name, op_yaml, kernelmod_cc_path, need_update_shape):
+def gen_cc(op_name, class_name, op_yaml, kernelmod_cc_path, option):
     """generate cc files"""
+    need_update_shape = option['need_update_shape']
     kernelmod_name = op_yaml.get('dispatch').get("Ascend")
     cc_head = f"""
 #include "plugin/device/ascend/kernel/opapi/aclnn{auto_gen}/{op_name}_aclnn_kernel.h"
@@ -165,11 +174,11 @@ MS_ACLNN_KERNEL_FACTORY_REG({class_name}, {kernelmod_name});
     gen_utils.check_change_and_replace_file(old_file, temp_file)
 
 
-def generate(op_name, class_name, op_yaml, h_and_cc, need_update_shape):
+def generate(op_name, class_name, op_yaml, h_and_cc, option):
     """generate cc and h files"""
     aclnn_name = AclnnUtils.get_aclnn_interface(class_name)
-    gen_h(op_name, aclnn_name, op_yaml, h_and_cc, need_update_shape)
-    gen_cc(op_name, class_name, op_yaml, h_and_cc, need_update_shape)
+    gen_h(op_name, aclnn_name, op_yaml, h_and_cc, option)
+    gen_cc(op_name, class_name, op_yaml, h_and_cc, option)
 
 
 def gen_aclnn_kernel(op_name, need_update_shape=False, auto=False):
@@ -208,7 +217,11 @@ def gen_aclnn_kernel(op_name, need_update_shape=False, auto=False):
     if op_class is not None and op_class.get("name") is not None:
         class_name = op_class.get("name")
     kernelmod_h_and_cc_path = os.path.join(work_path, aclnn_path + '{}_aclnn_kernel'.format(op_name))
-    generate(op_name, class_name, op_yaml, kernelmod_h_and_cc_path, need_update_shape)
+    ignore_idx = op_yaml.get("ignore_input_addr_idx")
+    option = {}
+    option['need_update_shape'] = need_update_shape
+    option['ignore_idx'] = ignore_idx
+    generate(op_name, class_name, op_yaml, kernelmod_h_and_cc_path, option)
 
 
 def get_registed_ops(file_path='mindspore/ccsrc/plugin/device/ascend/kernel/opapi/'):

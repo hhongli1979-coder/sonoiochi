@@ -90,6 +90,9 @@
       # Optional. The 'device_name' can be set as 'CPU', 'GPU' or 'Ascend' and the value is a function name. If this item eixst, it means pyboost function cannot be
       # auto generated in specified device target and the specified function defined manually will act as pyboost function.
       <device_name>: <value>
+    
+    # Optional. The 'ignore_input_addr_idx' is a fixed key. The item is used to mark the position of the inputs which doesn't need device address.
+    <ignore_input_addr_idx>: <value>
 ```
 
 ### operators definitions will be auto generated when build MindSpore package
