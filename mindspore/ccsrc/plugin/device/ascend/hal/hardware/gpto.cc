@@ -725,7 +725,7 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const size_t graph_id, co
 
 void InitializeTasks(std::vector<std::shared_ptr<Task>> &tasks, std::unordered_map<TaskId, Time> &can_start,
                      std::unordered_map<TaskId, size_t> &unprocessed_parents,
-                     td::set<std::shared_ptr<Task>, TaskSortFunction> &candidate_tasks) {
+                     std::set<std::shared_ptr<Task>, TaskSortFunction> &candidate_tasks) {
   for (auto &task : tasks) {
     const auto &id = task->id();
     can_start[id] = 0;
@@ -738,7 +738,7 @@ void InitializeTasks(std::vector<std::shared_ptr<Task>> &tasks, std::unordered_m
 
 void InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &type_to_num_cores_map, size_t &count,
                                  std::unordered_map<TaskType, std::set<ProcessingElement, SortByLoad>> &PEs_load,
-                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> PEs_start) {
+                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> PEs_start, bool pe_load_sort) {
   for (const auto &type_to_num : type_to_num_cores_map) {
     const auto &type = type_to_num.first;
     const auto &num_cores = type_to_num.second;
@@ -788,7 +788,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   std::unordered_map<TaskType, std::vector<ProcessingElement>> PEs_start;
   MS_LOG(INFO) << "Started Processing Element Initialization";
   size_t count = 0;
-  InitializeProcessingElement(type_to_num_cores_map, count);
+  InitializeProcessingElement(type_to_num_cores_map, count, pe_load_sort);
   MS_LOG(INFO) << "Finished Processing Element Initialization";
 
   // Task graph scheduling loop
