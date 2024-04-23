@@ -23,6 +23,7 @@
 #include <memory>
 #include <unordered_map>
 #include <string>
+#include <set>
 
 #include "mindspore/core/ir/anf.h"
 #include "mindspore/core/ir/manager.h"
@@ -172,7 +173,7 @@ class Tensor {
     consumers_ = t.consumers_;
   }
 
-  ~Tensor() { consumers_.clear(); };
+  ~Tensor() { consumers_.clear(); }
 
   const size_t &id() const { return id_; }
   const Memory &weight() const { return weight_; }
@@ -409,7 +410,7 @@ bool VerifyScheduling(std::vector<std::shared_ptr<Task>> &);
 
 // Printing log files
 void PrintLog(const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const FuncGraphPtr &, size_t,
-              std::set<std::shared_ptr<Tensor>> &tensors);
+              const std::set<std::shared_ptr<Tensor>> &tensors);
 void PrintLogBaseline(const SchedulingInput &, const std::vector<std::shared_ptr<CNode>> &,
                       std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task>> *, const FuncGraphPtr &,
                       size_t);

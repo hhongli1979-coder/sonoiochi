@@ -120,20 +120,18 @@ bool SortByWeightMax(const std::shared_ptr<Task> &task1, const std::shared_ptr<T
   return task1->subgraph_id() < task2->subgraph_id() ||
          (task1->subgraph_id() == task2->subgraph_id()
           //&& task1->subgraph_id() == SIZE_MAX
-          && (task1->weight() > task2->weight() || (task1->weight() == task2->weight() && task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order());
-    ;
+          && (task1->weight() > task2->weight() || (task1->weight() == task2->weight() && task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order());
 }
 
 bool SortByWeightMin(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
   return task1->subgraph_id() < task2->subgraph_id() ||
          (task1->subgraph_id() == task2->subgraph_id()
           //&& task1->subgraph_id() == SIZE_MAX
-          && (task1->weight() < task2->weight() || (task1->weight() == task2->weight() && task1->id() < task2->id())))
-    //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order());
-    ;
+          && (task1->weight() < task2->weight() || (task1->weight() == task2->weight() && task1->id() < task2->id())));
+  //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order());
 }
 
 bool SortBySuccDiff(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
@@ -143,10 +141,9 @@ bool SortBySuccDiff(const std::shared_ptr<Task> &task1, const std::shared_ptr<Ta
           && (task1->succ_diff_type() > task2->succ_diff_type() ||
               (task1->succ_diff_type() == task2->succ_diff_type() && task1->weight() > task2->weight()) ||
               (task1->succ_diff_type() == task2->succ_diff_type() && task1->weight() == task2->weight() &&
-               task1->id() < task2->id())))
-    //	||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order());
-    ;
+               task1->id() < task2->id())));
+  //	||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order());
 }
 
 bool SortByBottomLevelMax(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
@@ -156,10 +153,9 @@ bool SortByBottomLevelMax(const std::shared_ptr<Task> &task1, const std::shared_
           && (task1->bottom_level() > task2->bottom_level() ||
               (task1->bottom_level() == task2->bottom_level() && task1->weight() > task2->weight()) ||
               (task1->bottom_level() == task2->bottom_level() && task1->weight() == task2->weight() &&
-               task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 bool SortByBottomLevelMin(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
@@ -169,10 +165,9 @@ bool SortByBottomLevelMin(const std::shared_ptr<Task> &task1, const std::shared_
           && (task1->bottom_level() < task2->bottom_level() ||
               (task1->bottom_level() == task2->bottom_level() && task1->weight() > task2->weight()) ||
               (task1->bottom_level() == task2->bottom_level() && task1->weight() == task2->weight() &&
-               task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order());
-    ;
+               task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order());
 }
 
 bool SortByTopLevelMax(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
@@ -182,10 +177,9 @@ bool SortByTopLevelMax(const std::shared_ptr<Task> &task1, const std::shared_ptr
           && (task1->top_level() > task2->top_level() ||
               (task1->top_level() == task2->top_level() && task1->weight() > task2->weight()) ||
               (task1->top_level() == task2->top_level() && task1->weight() == task2->weight() &&
-               task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 bool SortByTopLevelMin(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
@@ -195,10 +189,9 @@ bool SortByTopLevelMin(const std::shared_ptr<Task> &task1, const std::shared_ptr
           && (task1->top_level() < task2->top_level() ||
               (task1->top_level() == task2->top_level() && task1->weight() > task2->weight()) ||
               (task1->top_level() == task2->top_level() && task1->weight() == task2->weight() &&
-               task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 bool SortByBottomTopLevelMaxSum(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
@@ -209,10 +202,9 @@ bool SortByBottomTopLevelMaxSum(const std::shared_ptr<Task> &task1, const std::s
               (task1->top_level() + task1->bottom_level() == task2->top_level() + task2->bottom_level() &&
                task1->weight() > task2->weight()) ||
               (task1->top_level() + task1->bottom_level() == task2->top_level() + task2->bottom_level() &&
-               task1->weight() == task2->weight() && task1->id() < task2->id())))
-    //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->weight() == task2->weight() && task1->id() < task2->id())));
+  //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 bool SortByBottomTopLevelMinSum(const std::shared_ptr<Task> &task1, const std::shared_ptr<Task> &task2) {
@@ -223,10 +215,9 @@ bool SortByBottomTopLevelMinSum(const std::shared_ptr<Task> &task1, const std::s
               (task1->top_level() + task1->bottom_level() == task2->top_level() + task2->bottom_level() &&
                task1->weight() > task2->weight()) ||
               (task1->top_level() + task1->bottom_level() == task2->top_level() + task2->bottom_level() &&
-               task1->weight() == task2->weight() && task1->id() < task2->id())))
-    //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->weight() == task2->weight() && task1->id() < task2->id())));
+  //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // Ishfaq Ahmad, Yu-Kwong Kwok, and Min-You Wu.
@@ -241,10 +232,9 @@ bool SortByBottomTopLevelComposite(const std::shared_ptr<Task> &task1, const std
               (task1->bottom_level() - task1->top_level() == task2->bottom_level() - task2->top_level() &&
                task1->weight() > task2->weight()) ||
               (task1->bottom_level() - task1->top_level() == task2->bottom_level() - task2->top_level() &&
-               task1->weight() == task2->weight() && task1->id() < task2->id())))
-    //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->weight() == task2->weight() && task1->id() < task2->id())));
+  //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // Behrooz Shirazi, Mingfang Wang, and Girish Pathak.
@@ -255,10 +245,9 @@ bool SortByWeightedLength(const std::shared_ptr<Task> &task1, const std::shared_
          (task1->subgraph_id() == task2->subgraph_id()
           //&& task1->subgraph_id() == SIZE_MAX
           && (task1->weighted_length() > task2->weighted_length() ||
-              (task1->weighted_length() == task2->weighted_length() && task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+              (task1->weighted_length() == task2->weighted_length() && task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // DFS with weights for tie breaking
@@ -268,10 +257,9 @@ bool SortByDepthMax(const std::shared_ptr<Task> &task1, const std::shared_ptr<Ta
           //&& task1->subgraph_id() == SIZE_MAX
           &&
           (task1->depth() > task2->depth() || (task1->depth() == task2->depth() && task1->weight() > task2->weight()) ||
-           (task1->depth() == task2->depth() && task1->weight() == task2->weight() && task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+           (task1->depth() == task2->depth() && task1->weight() == task2->weight() && task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // BFS with weights for tie breaking
@@ -281,10 +269,9 @@ bool SortByDepthMin(const std::shared_ptr<Task> &task1, const std::shared_ptr<Ta
           //&& task1->subgraph_id() == SIZE_MAX
           &&
           (task1->depth() < task2->depth() || (task1->depth() == task2->depth() && task1->weight() > task2->weight()) ||
-           (task1->depth() == task2->depth() && task1->weight() == task2->weight() && task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+           (task1->depth() == task2->depth() && task1->weight() == task2->weight() && task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // Sort by predecessor to comm
@@ -295,10 +282,9 @@ bool SortByPredComm(const std::shared_ptr<Task> &task1, const std::shared_ptr<Ta
           && (task1->pred_comm() < task2->pred_comm() ||
               (task1->pred_comm() == task2->pred_comm() && task1->bottom_level() > task2->bottom_level()) ||
               (task1->pred_comm() == task2->pred_comm() && task1->bottom_level() == task2->bottom_level() &&
-               task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // Sort by predecessor to comm + DFS
@@ -306,13 +292,12 @@ bool SortByPredCommDepth(const std::shared_ptr<Task> &task1, const std::shared_p
   return task1->subgraph_id() < task2->subgraph_id() ||
          (task1->subgraph_id() == task2->subgraph_id()
           //&& task1->subgraph_id() == SIZE_MAX
-          &&
-          (task1->pred_comm() < task2->pred_comm() ||
-           (task1->pred_comm() == task2->pred_comm() && task1->depth() > task2->depth()) ||
-           (task1->pred_comm() == task2->pred_comm() && task1->depth() == task2->depth() && task1->id() < task2->id())))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+          && (task1->pred_comm() < task2->pred_comm() ||
+              (task1->pred_comm() == task2->pred_comm() && task1->depth() > task2->depth()) ||
+              (task1->pred_comm() == task2->pred_comm() && task1->depth() == task2->depth() &&
+               task1->id() < task2->id())));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // Sort by predecessor to cube + bottom level
@@ -323,10 +308,9 @@ bool SortByPredCube(const std::shared_ptr<Task> &task1, const std::shared_ptr<Ta
           && (task1->pred_cube() < task2->pred_cube() ||
               (task1->pred_cube() == task2->pred_cube() && task1->bottom_level() > task2->bottom_level()) ||
               (task1->pred_cube() == task2->pred_cube() && task1->bottom_level() == task2->bottom_level() &&
-               task1->id() < task2->id())))
-    //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+               task1->id() < task2->id())));
+  //||(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // Sort by greedy height of memory (maintained dynamically)
@@ -335,10 +319,9 @@ bool SortByGreedyHeight(const std::shared_ptr<Task> &task1, const std::shared_pt
          (task1->subgraph_id() == task2->subgraph_id()
           //&& task1->subgraph_id() == SIZE_MAX
           && (task1->mem_impact() < task2->mem_impact() ||
-              (task1->mem_impact() == task2->mem_impact() && SortByBottomLevelMax(task1, task2))))
-    //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
-    // task2->original_order())
-    ;
+              (task1->mem_impact() == task2->mem_impact() && SortByBottomLevelMax(task1, task2))));
+  //||	(task1->subgraph_id() == task2->subgraph_id() && task1->subgraph_id() < SIZE_MAX && task1->original_order() <
+  // task2->original_order())
 }
 
 // Sorting by load for processing elements
@@ -1206,7 +1189,7 @@ KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t 
 
 void ExtractRealTensors(const SchedulingInput &scheduling_input,
                         std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr,
-                        std::set<std::shared_ptr<Tensor>> &tensors) {
+                        std::set<std::shared_ptr<Tensor>> *tensors) {
   size_t tensor_count = 0;
   const auto &tasks = scheduling_input.tasks;
 
@@ -1226,7 +1209,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
       task->out_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New output tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
-      tensors.insert(new_tensor);
+      tensors->insert(new_tensor);
     }
 
     // Extract each node's workspace tensor
@@ -1239,7 +1222,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
       task->workspace_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New workspace tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
-      tensors.insert(new_tensor);
+      tensors->insert(new_tensor);
     }
   }
 
@@ -1286,7 +1269,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
         if (input_tensor->type() == TensorType::kWorkspace) {
           input_tensor->set_type(TensorType::kOutput);
         }
-        tensors.insert(input_tensor);  // TODO: remove eventually
+        tensors->insert(input_tensor);  // TODO(): remove eventually
       }
     } else {  // atomic clean input case
       auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1309,7 +1292,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
             if (index > pre_task->out_tensors().size()) {
               MS_LOG(DEBUG) << "Output index " << index << " exceed input node [" << pre_node->fullname_with_scope()
                             << "]'s outputs size " << pre_task->out_tensors().size();
-              continue;  // TODO: replace above INFO by INTERNAL_EXCEPTION and remove continue (everywhere)
+              continue;  // TODO(): replace above INFO by INTERNAL_EXCEPTION and remove continue (everywhere)
             }
             auto input_tensor = pre_task->out_tensors()[index];
             MS_EXCEPTION_IF_NULL(input_tensor);
@@ -1319,8 +1302,8 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
               input_tensor->set_type(TensorType::kOutput);
             }
             input_tensor->consumers().insert(task);
-            tensors.insert(input_tensor);  // TODO: remove eventually
-                                           //
+            tensors->insert(input_tensor);  // TODO(): remove eventually
+                                            //
           }
         }
 
@@ -1341,8 +1324,8 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
               input_tensor->set_type(TensorType::kOutput);
             }
             input_tensor->consumers().insert(task);
-            tensors.insert(input_tensor);  // TODO: remove eventually (not use extra storage)
-                                           //
+            tensors->insert(input_tensor);  // TODO(): remove eventually (not use extra storage)
+                                            //
           }
         }
       }
@@ -1616,7 +1599,7 @@ SchedulingInput gpto::ExtractSchedulingInput(const std::vector<CNodePtr> &cnode_
 
   InsertEdges(cnode_vec, cnode_to_task_map_ptr);
   ContractUnrealTasks(cnode_to_task_map_ptr);
-  ExtractRealTensors(scheduling_input, cnode_to_task_map_ptr, tensors);
+  ExtractRealTensors(scheduling_input, cnode_to_task_map_ptr, &tensors);
 
   // Start Step 2 ConditionSwitch/Gather for inline: identify matching switch/gather pairs
 
@@ -1781,7 +1764,7 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   std::vector<CNodePtr> cnode_vec(cnode_list.cbegin(), cnode_list.cend());
   std::unordered_map<CNodePtr, TaskPtr> cnode_to_task;
   std::set<std::shared_ptr<Tensor>>
-    tensors;  // TODO: remove this data structure eventually, and only use out_tensors/in_tensors within tasks
+    tensors;  // TODO(): remove this data structure eventually, and only use out_tensors/in_tensors within tasks
 
   MS_LOG(INFO) << "Start ExtractSchedulingInput";
   SchedulingInput scheduling_input = gpto::ExtractSchedulingInput(cnode_vec, &cnode_to_task, tensors);
@@ -1820,10 +1803,8 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   std::sort(task_times.begin(), task_times.end(),
             [](Interval x, Interval y) { return x.start < y.start || (x.start == y.start && x.end < y.end); });
   std::vector<CNodePtr> new_order;
-  for (auto interval : task_times) {
-    new_order.push_back(cnode_vec[interval.id]);
-  }
-  std::transform(dependencies.cbegin(), dependencies.cend(), std::back_inserter(new_order));
+  std::transform(task_times.cbegin(), task_times.cend(), std::back_inserter(new_order),
+                 [](const auto &interval) { return cnode_vec[interval.id]; });
 
   graph->cast<KernelGraphPtr>()->set_execution_order(new_order);
 

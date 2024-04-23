@@ -22,6 +22,7 @@
 #include <string>
 #include <set>
 #include <map>
+#include <utility>
 #include "runtime/hardware/device_context.h"
 #include "runtime/device/memory_manager.h"
 #include "runtime/device/kernel_runtime.h"
