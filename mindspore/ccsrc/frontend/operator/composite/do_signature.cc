@@ -87,41 +87,9 @@ void GetTypeInfo(const std::vector<TypePtr> &input_types, std::vector<TypeId> *a
   }
 }
 
-AbstractBasePtr GetAbstractOfAutoCast(const CNodePtr &cnode) {
-  if (cnode->abstract()) {
-    return cnode->abstract();
-  }
-  // the first input of an auto-cast cnode should be a Primitive
-  auto prim = cnode->input(0)->cast<ValueNodePtr>()->value()->cast<PrimitivePtr>();
-  MS_EXCEPTION_IF_NULL(prim);
-
-  std::vector<AbstractBasePtr> abs_list;
-  std::transform(cnode->inputs().begin() + 1, cnode->inputs().end(), std::back_inserter(abs_list),
-                 [](const AnfNodePtr &node) {
-                   if (!node->abstract()) {
-                     if (node->isa<ValueNode>()) {
-                       node->set_abstract(node->cast<ValueNodePtr>()->value()->ToAbstract());
-                     } else if (node->isa<CNode>()){
-                       node->set_abstract(GetAbstractOfAutoCast(node->cast<CNodePtr>()));
-                     } else {
-                       MS_LOG(ERROR) << "the input type of auto-cast CNode should be a ValueNode or a CNode, "
-                                        "but actual is: " << node->ToString();
-                     }
-                   }
-                   return node->abstract();
-                 });
-  auto eval_res = abstract::EvalOnePrim(prim, abs_list);
-  if (eval_res) {
-    return eval_res->abstract();
-  } else {
-    MS_LOG(ERROR) << "auto cast cnode analyze abstract failed";
-    return nullptr;
-  }
-}
-
 void DoAutoCast(const std::vector<Signature> &signature, const std::vector<TypePtr> &input_types,
                 const FuncGraphPtr &graph, const std::pair<ValuePtr, std::set<size_t>> &write_indices_pair,
-                std::vector<AnfNodePtr> *op_inputs, bool need_abstract) {
+                std::vector<AnfNodePtr> *op_inputs) {
   MS_EXCEPTION_IF_NULL(graph);
   std::vector<SignatureEnumDType> dtypes;
   (void)std::transform(signature.begin(), signature.end(), std::back_inserter(dtypes),
@@ -169,10 +137,6 @@ void DoAutoCast(const std::vector<Signature> &signature, const std::vector<TypeP
     } else if (current_type_id != target_type_id) {
       PrimitivePtr cast_op = contain_tensor ? prim::kPrimCast : prim::kPrimScalarCast;
       (*op_inputs)[i] = graph->NewCNodeAfter(param, {NewValueNode(cast_op), param, target_type_node});
-    }
-    if (need_abstract) {
-      auto cnode = (*op_inputs)[i]->cast<CNodePtr>();
-      cnode->set_abstract(GetAbstractOfAutoCast(cnode));
     }
   }
 }
@@ -229,7 +193,7 @@ TypePtr GetMixedPrecisionTargetType(const FuncGraphPtr &func_graph) {
 
 std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph, const std::string &func_name,
                                                  const ValuePtr &function, const AbstractBasePtrList &args_abs_list,
-                                                 const std::vector<AnfNodePtr> &params_list, bool need_abstract) {
+                                                 const std::vector<AnfNodePtr> &params_list) {
   // args: original inputs
   auto &signature = GetSignature(function);
   std::size_t sig_size = signature.size();
@@ -280,7 +244,7 @@ std::vector<AnfNodePtr> GetNewInputsBySignatures(const FuncGraphPtr &func_graph,
   // process default
   ProcessDefault(func_name, args_abs_list.size(), signature, has_var, &op_inputs);
   auto write_indices_pair = std::make_pair(function, write_indices);
-  DoAutoCast(signature, input_types, func_graph, write_indices_pair, &op_inputs, need_abstract);
+  DoAutoCast(signature, input_types, func_graph, write_indices_pair, &op_inputs);
   return op_inputs;
 }
 
