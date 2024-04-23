@@ -30,7 +30,7 @@
 namespace mindspore {
 // namespace to support composite operators definition
 namespace prim {
-using ArgsPairList = std::vector<std::pair<AnfNodePtr, TypePtr>>;
+using ArgsList = std::vector<AnfNodePtr>;
 
 class Reduce : public MetaFuncGraph {
  public:
@@ -40,15 +40,21 @@ class Reduce : public MetaFuncGraph {
   MS_DECLARE_PARENT(Reduce, MetaFuncGraph);
   FuncGraphPtr GenerateFromTypes(const TypePtrList &args_abs_list) override;
  private:
-  AnfNodePtr Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+  AnfNodePtr Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsList &args,const TypePtr &types_first);
   template<typename T>
-  AnfNodePtr SequenceReduce(const T &type, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+  AnfNodePtr SequenceReduce(size_t seqence_size, const FuncGraphPtr &func_graph,
+                              const AnfNodePtr &fn_arg, const ArgsList &args);
   template<typename T>
-  AnfNodePtr SequenceReduceNoInit(const T &type, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsPairList &arg_pairs);
+  AnfNodePtr SequenceReduceNoInit(size_t seqence_size, const FuncGraphPtr &func_graph,
+                                    const AnfNodePtr &fn_arg, const ArgsList &args);
   template<typename T>
   PrimitivePtr GetPrimSquenceGetItem();
+
+  template<typename T>
+  size_t VerifyArgsAndGetElementsSize(const T &type);
+
+  AnfNodePtr DictionaryReduce(const DictionaryPtr &type, const FuncGraphPtr &func_graph,const AnfNodePtr &fn_arg,
+                              const ArgsList &args);
 };
 }  // namespace prim
 }  // namespace mindspore
