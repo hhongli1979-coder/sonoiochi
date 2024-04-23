@@ -14,7 +14,7 @@
 # ============================================================================
 """mint nn functional."""
 from __future__ import absolute_import
-from mindspore.ops.extend import max_pool2d_ext as max_pool2d
+from mindspore.ops.extend import max_pool2d
 from mindspore.ops.functional import (
     conv_transpose2d,
     grid_sample
@@ -36,7 +36,7 @@ from mindspore.ops.functional import pad_ext as pad
 # 8
 from mindspore.ops.functional import layer_norm
 # 9
-
+from mindspore.ops.function.nn_func import interpolate_ext as interpolate
 # 10
 
 # 11
@@ -239,7 +239,7 @@ __all__ = [
     # 8
     'layer_norm',
     # 9
-
+    'interpolate',
     # 10
 
     # 11
