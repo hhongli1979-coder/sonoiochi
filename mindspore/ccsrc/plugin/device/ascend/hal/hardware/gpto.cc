@@ -995,10 +995,10 @@ void gpto::PrintLog(const SchedulingOutput &output, const std::vector<std::pair<
   std::sort(tensors_vec.begin(), tensors_vec.end(),
             [](const TensorPtr lhs, const TensorPtr rhs) { return lhs->id() < rhs->id(); });
   for (const auto &tensor : tensors_vec) {
-    std::string consumers = "";
-    for (const auto &consumer : tensor->consumers()) {
-      consumers += std::to_string(consumer->id()) + ";";
-    }
+    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers, [](std::string consumers_str, const auto &consumers){
+      return consumers_str += std::to_string(consumer->id()) + ";";
+    });
+
     out_file << "TENSOR id=" << std::to_string(tensor->id()) << ", weight=" << std::to_string(tensor->weight())
              << ", source=" << std::to_string(tensor->source()->id()) << ", consumers=" << consumers << "\n";
   }
@@ -1774,8 +1774,6 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   MS_LOG(INFO) << "Hard Memory value: " << HARD_MEMORY_LIMIT;
 
   MS_EXCEPTION_IF_NULL(graph);
-  auto manager = graph->manager();
-  MS_EXCEPTION_IF_NULL(manager);
 
   KernelGraphPtr kernel_graph = graph->cast<KernelGraphPtr>();
   const size_t graph_id = kernel_graph->graph_id();
