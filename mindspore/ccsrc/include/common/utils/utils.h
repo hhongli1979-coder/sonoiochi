@@ -169,6 +169,8 @@ constexpr auto kAttrRecordEvent = "record_event";
 constexpr auto kAttrWaitEvent = "wait_event";
 constexpr auto kAttrRecordEventStream = "record_event_stream";
 constexpr auto kAttrWaitEventStream = "wait_event_stream";
+constexpr auto kAttrRecordWaitEventStreamPairId = "record_wait_event_stream_pair_id";
+constexpr auto kAttrInputMultiStreamSafe = "input_multi_thread_safe";
 constexpr auto kAttrStream = "stream";
 constexpr auto kAttrIndex = "index";
 constexpr auto kAttrSplit = "split";
@@ -685,6 +687,8 @@ enum class InputType {
   kInput,
   // Other op output tensor
   kOpOutput,
+  // Default
+  kUnkown,
 };
 
 COMMON_EXPORT bool IsOneOfCustomAkgType(const std::string &name);
