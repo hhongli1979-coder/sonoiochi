@@ -1738,11 +1738,9 @@ Memory gpto::MemoryLowerBound(std::vector<std::shared_ptr<Task>> &tasks, std::ve
         task_lb += tensor->weight();
       } else {
         if (nodes_dependency[task->id()].IsBitTrue(source->id())) {
-          for (const auto &consumer : consumers) {
-            if (nodes_dependency[consumer->id()].IsBitTrue(task->id())) {
-              task_lb += tensor->weight();
-              break;
-            }
+          if (std::any_of(consumers.cbegin(), consumers.cend(),
+                          [](auto &consumer) { nodes_dependency[consumer->id()].IsBitTrue(task->id()) })) {
+            task_lb += tensor->weight();
           }
         }
       }
@@ -1825,13 +1823,14 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   for (auto interval : task_times) {
     new_order.push_back(cnode_vec[interval.id]);
   }
+  std::transform(dependencies.cbegin(), dependencies.cend(), std::back_inserter(new_order));
+
   graph->cast<KernelGraphPtr>()->set_execution_order(new_order);
 
   // Get dependencies (events) corresponding to computed schedule
   std::vector<std::pair<TaskId, TaskId>> dependencies = gpto::ScheduleToEvents(scheduling_output);
-  for (auto dep : dependencies) {
-    events.push_back(std::make_pair(cnode_vec[dep.first], cnode_vec[dep.second]));
-  }
+  std::transform(dependencies.cbegin(), dependencies.cend(), std::back_inserter(events),
+                 [](const auto &dep) { return std::make_pair(cnode_vec[dep.first], cnode_vec[dep.second]); });
 
 #if GPTO_DEBUG == 1
   MS_LOG(INFO) << "Start GPTO PrintGraphExecuteOrder";
