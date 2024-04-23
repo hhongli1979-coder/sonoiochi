@@ -365,6 +365,13 @@ class Task {
 using TaskPtr = std::shared_ptr<Task>;
 using TaskSortFunction = bool (*)(std::shared_ptr<Task> const &, std::shared_ptr<Task> const &);
 
+// Sorting by load for processing elements
+struct SortByLoad {
+  bool operator()(const ProcessingElement &pe1, const ProcessingElement &pe2) const {
+    return pe1.load < pe2.load || (pe1.load == pe2.load && pe1.id < pe2.id);
+  }
+};
+
 // GPTO Scheduling definitions
 struct SchedulingInput {
   std::vector<std::shared_ptr<Task>> tasks;
@@ -382,11 +389,10 @@ SchedulingInput ExtractSchedulingInput(const std::vector<CNodePtr> &, std::unord
                                        std::set<std::shared_ptr<Tensor>> &);
 SchedulingOutput Process(SchedulingInput &, const size_t, const FuncGraphPtr &, const std::set<TensorPtr> &);
 void InitializeTasks(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskId, Time> &,
-                     std::unordered_map<TaskId, size_t> &,
-                     std::set<std::shared_ptr<Task>, TaskSortFunction> &);
+                     std::unordered_map<TaskId, size_t> &, std::set<std::shared_ptr<Task>, TaskSortFunction> &);
 void InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &, size_t &,
                                  std::unordered_map<TaskType, std::set<ProcessingElement, SortByLoad>> &,
-                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> &, bool );
+                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> &, bool);
 SchedulingOutput ProcessCore(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskType, int32_t> &,
                              const TaskSortFunction &, bool);
 

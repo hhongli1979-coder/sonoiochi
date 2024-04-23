@@ -325,13 +325,6 @@ bool SortByGreedyHeight(const std::shared_ptr<Task> &task1, const std::shared_pt
   // task2->original_order())
 }
 
-// Sorting by load for processing elements
-struct SortByLoad {
-  bool operator()(const ProcessingElement &pe1, const ProcessingElement &pe2) const {
-    return pe1.load < pe2.load || (pe1.load == pe2.load && pe1.id < pe2.id);
-  }
-};
-
 // Get PEs description
 std::unordered_map<TaskType, int32_t> GetPEs() {
   std::unordered_map<TaskType, int32_t> new_pem;
@@ -724,8 +717,8 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const size_t graph_id, co
 }
 
 void gpto::InitializeTasks(std::vector<std::shared_ptr<Task>> &tasks, std::unordered_map<TaskId, Time> &can_start,
-                     std::unordered_map<TaskId, size_t> &unprocessed_parents,
-                     std::set<std::shared_ptr<Task>, TaskSortFunction> &candidate_tasks) {
+                           std::unordered_map<TaskId, size_t> &unprocessed_parents,
+                           std::set<std::shared_ptr<Task>, TaskSortFunction> &candidate_tasks) {
   for (auto &task : tasks) {
     const auto &id = task->id();
     can_start[id] = 0;
@@ -737,8 +730,9 @@ void gpto::InitializeTasks(std::vector<std::shared_ptr<Task>> &tasks, std::unord
 }
 
 void gpto::InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &type_to_num_cores_map, size_t &count,
-                                 std::unordered_map<TaskType, std::set<ProcessingElement, SortByLoad>> &PEs_load,
-                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> &PEs_start, bool pe_load_sort) {
+                                       std::unordered_map<TaskType, std::set<ProcessingElement, SortByLoad>> &PEs_load,
+                                       std::unordered_map<TaskType, std::vector<ProcessingElement>> &PEs_start,
+                                       bool pe_load_sort) {
   for (const auto &type_to_num : type_to_num_cores_map) {
     const auto &type = type_to_num.first;
     const auto &num_cores = type_to_num.second;
@@ -788,7 +782,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   std::unordered_map<TaskType, std::vector<ProcessingElement>> PEs_start;
   MS_LOG(INFO) << "Started Processing Element Initialization";
   size_t count = 0;
-  InitializeProcessingElement(type_to_num_cores_map, count, pe_load_sort);
+  InitializeProcessingElement(type_to_num_cores_map, count, PEs_load, PEs_start, pe_load_sort);
   MS_LOG(INFO) << "Finished Processing Element Initialization";
 
   // Task graph scheduling loop
@@ -961,7 +955,7 @@ bool gpto::VerifyDAG(std::vector<std::shared_ptr<Task>> &tasks) {
 }
 
 void gpto::PrintLog(const SchedulingOutput &output, const std::vector<std::pair<TaskId, TaskId>> &dependencies,
-                    const FuncGraphPtr &graph, const size_t graph_id, std::set<std::shared_ptr<Tensor>> &tensors) {
+                    const FuncGraphPtr &graph, const size_t graph_id, const std::set<TensorPtr> &tensors) {
   std::stringstream ss;
   ss << graph;
   std::ofstream out_file("gpto_out_" + std::to_string(graph_id) + "_" + ss.str() + ".log",
@@ -1200,8 +1194,8 @@ KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t 
   return prenode;
 }
 
-void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input,
-                                   std::set<std::shared_ptr<Tensor>> *tensors, std::vector<std::shared_ptr<Task>> &tasks) {
+void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std::set<TensorPtr> &tensors,
+                                   std::vector<TaskPtr> &tasks) {
   size_t tensor_count = 0;
 
   // Looping over tasks to obtain output and workspace tensors (somas style)
@@ -1220,7 +1214,7 @@ void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input,
       task->out_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New output tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
-      tensors->insert(new_tensor);
+      tensors.insert(new_tensor);
     }
 
     // Extract each node's workspace tensor
@@ -1233,16 +1227,15 @@ void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input,
       task->workspace_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New workspace tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
-      tensors->insert(new_tensor);
+      tensors.insert(new_tensor);
     }
   }
 }
 
 void ExtractRealTensors(const SchedulingInput &scheduling_input,
-                        std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr,
-                        std::set<std::shared_ptr<Tensor>> *tensors) {
+                        std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr, std::set<TensorPtr> &tensors) {
   const auto &tasks = scheduling_input.tasks;
-  ExtractOutputWorkspaceTensors(scheduling_input, &tensors, tasks);
+  ExtractOutputWorkspaceTensors(scheduling_input, tensors, tasks);
 
   // Looping over tasks to obtain input tensors after all outputs have been saved (somas style)
   for (auto &task : tasks) {
@@ -1287,7 +1280,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
         if (input_tensor->type() == TensorType::kWorkspace) {
           input_tensor->set_type(TensorType::kOutput);
         }
-        tensors->insert(input_tensor);  // TODO(ioannis) : remove eventually
+        tensors.insert(input_tensor);  // TODO(ioannis) : remove eventually
       }
     } else {  // atomic clean input case
       auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1320,8 +1313,8 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
               input_tensor->set_type(TensorType::kOutput);
             }
             input_tensor->consumers().insert(task);
-            tensors->insert(input_tensor);  // TODO(ioannis) : remove eventually
-                                            //
+            tensors.insert(input_tensor);  // TODO(ioannis) : remove eventually
+                                           //
           }
         }
 
@@ -1342,8 +1335,8 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
               input_tensor->set_type(TensorType::kOutput);
             }
             input_tensor->consumers().insert(task);
-            tensors->insert(input_tensor);  // TODO(ioannis) : remove eventually (not use extra storage)
-                                            //
+            tensors.insert(input_tensor);  // TODO(ioannis) : remove eventually (not use extra storage)
+                                           //
           }
         }
       }
@@ -1617,7 +1610,7 @@ SchedulingInput gpto::ExtractSchedulingInput(const std::vector<CNodePtr> &cnode_
 
   InsertEdges(cnode_vec, cnode_to_task_map_ptr);
   ContractUnrealTasks(cnode_to_task_map_ptr);
-  ExtractRealTensors(scheduling_input, cnode_to_task_map_ptr, &tensors);
+  ExtractRealTensors(scheduling_input, cnode_to_task_map_ptr, tensors);
 
   // Start Step 2 ConditionSwitch/Gather for inline: identify matching switch/gather pairs
 
@@ -1739,8 +1732,9 @@ Memory gpto::MemoryLowerBound(std::vector<std::shared_ptr<Task>> &tasks, std::ve
         task_lb += tensor->weight();
       } else {
         if (nodes_dependency[task->id()].IsBitTrue(source->id())) {
-          if (std::any_of(consumers.cbegin(), consumers.cend(),
-                          [](auto &consumer) { nodes_dependency[consumer->id()].IsBitTrue(task->id()) })) {
+          if (std::any_of(consumers.cbegin(), consumers.cend(), [&nodes_dependency, &task](auto &consumer) {
+                nodes_dependency[consumer->id()].IsBitTrue(task->id());
+              })) {
             task_lb += tensor->weight();
           }
         }
@@ -1829,7 +1823,7 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   // Get dependencies (events) corresponding to computed schedule
   std::vector<std::pair<TaskId, TaskId>> dependencies = gpto::ScheduleToEvents(scheduling_output);
   std::transform(dependencies.cbegin(), dependencies.cend(), std::back_inserter(events),
-                 [](const auto &dep) { return std::make_pair(cnode_vec[dep.first], cnode_vec[dep.second]); });
+                 [&cnode_vec](const auto &dep) { return std::make_pair(cnode_vec[dep.first], cnode_vec[dep.second]); });
 
 #if GPTO_DEBUG == 1
   MS_LOG(INFO) << "Start GPTO PrintGraphExecuteOrder";
