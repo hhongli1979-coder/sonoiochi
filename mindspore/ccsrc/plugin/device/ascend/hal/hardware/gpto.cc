@@ -995,9 +995,10 @@ void gpto::PrintLog(const SchedulingOutput &output, const std::vector<std::pair<
   std::sort(tensors_vec.begin(), tensors_vec.end(),
             [](const TensorPtr lhs, const TensorPtr rhs) { return lhs->id() < rhs->id(); });
   for (const auto &tensor : tensors_vec) {
-    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers, [](std::string consumers_str, const auto &consumers){
-      return consumers_str += std::to_string(consumer->id()) + ";";
-    });
+    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers,
+                                            [](std::string consumers_str, const auto &consumers) {
+                                              return consumers_str += std::to_string(consumer->id()) + ";";
+                                            });
 
     out_file << "TENSOR id=" << std::to_string(tensor->id()) << ", weight=" << std::to_string(tensor->weight())
              << ", source=" << std::to_string(tensor->source()->id()) << ", consumers=" << consumers << "\n";
@@ -1053,10 +1054,10 @@ void gpto::PrintLogForILP(const SchedulingInput &input, const SchedulingOutput &
   }
   // Print tensor info
   for (const auto &tensor : tensors) {
-    std::string consumers = "";
-    for (const auto &consumer : tensor->consumers()) {
-      consumers += std::to_string(consumer->id()) + ";";
-    }
+    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers,
+                                            [](std::string consumers_str, const auto &consumers) {
+                                              return consumers_str += std::to_string(consumer->id()) + ";";
+                                            });
     out_file << "TENSOR id=" << std::to_string(tensor->id()) << ", weight=" << std::to_string(tensor->weight())
              << ", source=" << std::to_string(tensor->source()->id()) << ", consumers=" << consumers << "\n";
   }
@@ -1397,9 +1398,7 @@ size_t CalculateCubeCost(CNodePtr cnode) {
   size_t m = 0;
   size_t n = 0;
   std::vector<size_t> tmp;
-  for (auto dim : shape_1) {
-    tmp.push_back(dim);
-  }
+  std::copy(shape_1.begin(), shape_1.end(), back_inserter(tmp));
   for (auto dim : shape_2) {
     bool found_in_input = std::find(tmp.begin(), tmp.end(), dim) != tmp.end();
     bool found_in_output = std::find(shape_out.begin(), shape_out.end(), dim) != shape_out.end();
@@ -1764,7 +1763,7 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   MS_EXCEPTION_IF_NULL(context);
 
   if (common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT") != "") {
-    SOFT_MEMORY_LIMIT = static_cast<Memory>(stoll(common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT"))*kGBToByte);
+    SOFT_MEMORY_LIMIT = static_cast<Memory>(stoll(common::GetEnv("MS_ENABLE_GPTO_MEMORY_LIMIT")) * kGBToByte);
   } else {
     SOFT_MEMORY_LIMIT = static_cast<Memory>(context->get_param<float>(MS_CTX_MAX_DEVICE_MEMORY) * kGBToByte);
   }
