@@ -1195,7 +1195,7 @@ KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t 
 }
 
 void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std::set<TensorPtr> &tensors,
-                                   std::vector<TaskPtr> &tasks) {
+                                   const std::vector<TaskPtr> &tasks) {
   size_t tensor_count = 0;
 
   // Looping over tasks to obtain output and workspace tensors (somas style)
@@ -1732,9 +1732,8 @@ Memory gpto::MemoryLowerBound(std::vector<std::shared_ptr<Task>> &tasks, std::ve
         task_lb += tensor->weight();
       } else {
         if (nodes_dependency[task->id()].IsBitTrue(source->id())) {
-          if (std::any_of(consumers.cbegin(), consumers.cend(), [&nodes_dependency, &task](auto &consumer) {
-                nodes_dependency[consumer->id()].IsBitTrue(task->id());
-              })) {
+          if (std::any_of(consumers.cbegin(), consumers.cend(),
+                          [&](auto &consumer) { return nodes_dependency[consumer->id()].IsBitTrue(task->id()); })) {
             task_lb += tensor->weight();
           }
         }
@@ -1816,7 +1815,7 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
             [](Interval x, Interval y) { return x.start < y.start || (x.start == y.start && x.end < y.end); });
   std::vector<CNodePtr> new_order;
   std::transform(task_times.cbegin(), task_times.cend(), std::back_inserter(new_order),
-                 [](const auto &interval) { return cnode_vec[interval.id]; });
+                 [&cnode_vec](const auto &interval) { return cnode_vec[interval.id]; });
 
   graph->cast<KernelGraphPtr>()->set_execution_order(new_order);
 
