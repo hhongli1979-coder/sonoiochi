@@ -381,6 +381,12 @@ namespace gpto {  // Graph Parallel Topology Optimizer
 SchedulingInput ExtractSchedulingInput(const std::vector<CNodePtr> &, std::unordered_map<CNodePtr, TaskPtr> *,
                                        std::set<std::shared_ptr<Tensor>> &);
 SchedulingOutput Process(SchedulingInput &, const size_t, const FuncGraphPtr &, const std::set<TensorPtr> &);
+void InitializeTasks(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskId, Time> &,
+                     std::unordered_map<TaskId, size_t> &,
+                     std::set<std::shared_ptr<Task>, TaskSortFunction> &);
+void InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &, size_t &,
+                                 std::unordered_map<TaskType, std::set<ProcessingElement, SortByLoad>> &,
+                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> &, bool );
 SchedulingOutput ProcessCore(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskType, int32_t> &,
                              const TaskSortFunction &, bool);
 

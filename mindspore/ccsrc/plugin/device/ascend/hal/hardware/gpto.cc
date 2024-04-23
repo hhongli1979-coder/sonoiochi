@@ -723,7 +723,7 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const size_t graph_id, co
   return output;
 }
 
-void InitializeTasks(std::vector<std::shared_ptr<Task>> &tasks, std::unordered_map<TaskId, Time> &can_start,
+void gpto::InitializeTasks(std::vector<std::shared_ptr<Task>> &tasks, std::unordered_map<TaskId, Time> &can_start,
                      std::unordered_map<TaskId, size_t> &unprocessed_parents,
                      std::set<std::shared_ptr<Task>, TaskSortFunction> &candidate_tasks) {
   for (auto &task : tasks) {
@@ -736,9 +736,9 @@ void InitializeTasks(std::vector<std::shared_ptr<Task>> &tasks, std::unordered_m
   }
 }
 
-void InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &type_to_num_cores_map, size_t &count,
+void gpto::InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &type_to_num_cores_map, size_t &count,
                                  std::unordered_map<TaskType, std::set<ProcessingElement, SortByLoad>> &PEs_load,
-                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> PEs_start, bool pe_load_sort) {
+                                 std::unordered_map<TaskType, std::vector<ProcessingElement>> &PEs_start, bool pe_load_sort) {
   for (const auto &type_to_num : type_to_num_cores_map) {
     const auto &type = type_to_num.first;
     const auto &num_cores = type_to_num.second;
@@ -992,7 +992,7 @@ void gpto::PrintLog(const SchedulingOutput &output, const std::vector<std::pair<
             [](const TensorPtr lhs, const TensorPtr rhs) { return lhs->id() < rhs->id(); });
   for (const auto &tensor : tensors_vec) {
     std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers,
-                                            [](std::string consumers_str, const auto &consumers) {
+                                            [](std::string consumers_str, const auto &consumer) {
                                               return consumers_str += std::to_string(consumer->id()) + ";";
                                             });
 
@@ -1051,7 +1051,7 @@ void gpto::PrintLogForILP(const SchedulingInput &input, const SchedulingOutput &
   // Print tensor info
   for (const auto &tensor : tensors) {
     std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers,
-                                            [](std::string consumers_str, const auto &consumers) {
+                                            [](std::string consumers_str, const auto &consumer) {
                                               return consumers_str += std::to_string(consumer->id()) + ";";
                                             });
     out_file << "TENSOR id=" << std::to_string(tensor->id()) << ", weight=" << std::to_string(tensor->weight())
@@ -1201,9 +1201,8 @@ KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t 
 }
 
 void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input,
-                                   std::set<std::shared_ptr<Tensor>> *tensors) {
+                                   std::set<std::shared_ptr<Tensor>> *tensors, std::vector<std::shared_ptr<Task>> &tasks) {
   size_t tensor_count = 0;
-  const auto &tasks = scheduling_input.tasks;
 
   // Looping over tasks to obtain output and workspace tensors (somas style)
   for (auto &task : tasks) {
@@ -1242,7 +1241,8 @@ void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input,
 void ExtractRealTensors(const SchedulingInput &scheduling_input,
                         std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr,
                         std::set<std::shared_ptr<Tensor>> *tensors) {
-  ExtractOutputWorkspaceTensors(scheduling_input, &tensors);
+  const auto &tasks = scheduling_input.tasks;
+  ExtractOutputWorkspaceTensors(scheduling_input, &tensors, tasks);
 
   // Looping over tasks to obtain input tensors after all outputs have been saved (somas style)
   for (auto &task : tasks) {
