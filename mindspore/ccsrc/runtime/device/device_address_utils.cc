@@ -37,6 +37,7 @@
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/debugger/debugger.h"
 #include "include/backend/debug/data_dump/dump_json_parser.h"
+#include "include/backend/device_type.h"
 #endif
 
 namespace mindspore {
@@ -871,6 +872,10 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   auto addr = tensor->device_address();
   if (addr != nullptr) {
     auto device_address = std::dynamic_pointer_cast<device::DeviceAddress>(addr);
+    if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
+      // CPU or GPU View CreateDeviceAddress without KernelTensor
+      CreateKernelTensor(device_address, tensor);
+    }
     if (device_address->GetDeviceType() == device_context->GetDeviceType()) {
       MS_LOG(DEBUG) << "Already have device address of tensor " << tensor->id();
       return;
@@ -885,6 +890,10 @@ void DeviceAddressUtils::CreateInputTensorAddress(const DeviceContext *device_co
   auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
     nullptr, tensor_size, tensor->shape(), kernel::GetFormatFromEnumToStr(format), tensor->data_type(),
     device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
+  if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
+    // CPU or GPU need KernelTensor to LaunchKernel
+    CreateKernelTensor(device_address, tensor);
+  }
 
   MS_EXCEPTION_IF_NULL(device_address);
   device_address->set_from_persistent_mem(tensor->is_parameter());
@@ -1000,7 +1009,6 @@ device::DeviceAddressPtr DeviceAddressUtils::CreateInputAddress(const DeviceCont
   if (addr != nullptr) {
     auto device_address = std::static_pointer_cast<device::DeviceAddress>(addr);
     MS_EXCEPTION_IF_NULL(device_address);
-    CreateKernelTensor(device_address, tensor);
     if (device_address->GetPtr() != nullptr) {
       MS_LOG(DEBUG) << "Input tensor already have address " << device_address.get() << " and device Ptr "
                     << device_address->GetPtr();
@@ -1138,7 +1146,10 @@ void DeviceAddressUtils::CreateOutputTensorAddress(const DeviceContext *device_c
     auto device_address = device_context->device_res_manager_->CreateDeviceAddress(
       nullptr, tensor_size, tensor->shape(), kernel::GetFormatFromEnumToStr(format), tensor->data_type(),
       device_context->device_context_key().device_name_, device_context->device_context_key().device_id_, stream_id);
-
+    if (device_address->GetDeviceType() != device::DeviceType::kAscend) {
+      // CPU or GPU need KernelTensor to LaunchKernel
+      CreateKernelTensor(device_address, tensor);
+    }
     MS_EXCEPTION_IF_NULL(device_address);
     tensor->set_device_address(device_address);
     MS_LOG(DEBUG) << "Create output tensor device address " << device_address << " for " << i

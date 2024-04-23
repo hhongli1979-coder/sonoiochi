@@ -299,7 +299,6 @@ void PyBoostUtils::GetKernelTensor(const DeviceContext *device_context, size_t s
   const auto &device_address = std::dynamic_pointer_cast<device::DeviceAddress>(tensor->device_address());
   MS_EXCEPTION_IF_NULL(device_address);
   (void)device_address_list->emplace_back(device_address);
-  runtime::DeviceAddressUtils::CreateKernelTensor(device_address, tensor);
   const auto &kernel_tensor = device_address->kernel_tensor();
   MS_EXCEPTION_IF_NULL(kernel_tensor);
   (void)kernel_tensor_list->emplace_back(kernel_tensor.get());
