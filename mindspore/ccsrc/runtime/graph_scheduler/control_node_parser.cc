@@ -2825,12 +2825,11 @@ KernelWithIndex ControlNodeParser::FetchBackendOutputByKernelGraph(const KernelG
   if (output_iter != group_info_iter->second->front_output_nodes_.end()) {
     return output_iter->second.first;
   }
-  const auto &backend_iter =
-    std::find_if(group_info_iter->second->front_output_nodes_.begin(),
-                 group_info_iter->second->front_output_nodes_.end(), [front_node_with_index](const auto &pair) {
-                   return pair.first == common::AnfAlgo::VisitKernelWithReturnType(front_node_with_index.first,
-                                                                                   front_node_with_index.second);
-                 });
+  const auto &backend_iter = std::find_if(
+    group_info_iter->second->front_output_nodes_.begin(), group_info_iter->second->front_output_nodes_.end(),
+    [front_node_with_index](const auto &pair) {
+      return front_node_with_index == common::AnfAlgo::VisitKernelWithReturnType(pair.first.first, pair.first.second);
+    });
   if (backend_iter == group_info_iter->second->front_output_nodes_.end()) {
     return {nullptr, 0};
   }
