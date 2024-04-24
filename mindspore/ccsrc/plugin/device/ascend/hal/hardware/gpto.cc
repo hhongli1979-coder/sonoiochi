@@ -752,10 +752,10 @@ void gpto::InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &ty
   }
 }
 
-TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunction> &candidate_tasks) {
+TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunction> *candidate_tasks) {
   bool flag = false;
   TaskPtr selected_task;
-  for (auto it = candidate_tasks.begin(); it != candidate_tasks.end(); ++it) {
+  for (auto it = (*candidate_tasks).begin(); it != (*candidate_tasks).end(); ++it) {
     selected_task = *it;
     if ((cur_mem_peak + selected_task->mem_impact() <= SOFT_MEMORY_LIMIT) ||
         (selected_task->subgraph_id() < SIZE_MAX)) {  // ignore for conditional
@@ -764,7 +764,7 @@ TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunc
     }
   }
   if (flag == false) {
-    selected_task = *(candidate_tasks.begin());
+    selected_task = *((*candidate_tasks).begin());
   }
   return selected_task;
 }
@@ -810,7 +810,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   Time last_comm_end = 0;
   while (!candidate_tasks.empty()) {
     // Select task and schedule it (memory-aware), save info for output
-    TaskPtr selected_task = SelectTaskToSchedule(cur_mem_peak, candidate_tasks);
+    TaskPtr selected_task = SelectTaskToSchedule(cur_mem_peak, &candidate_tasks);
     const auto &selected_id = selected_task->id();
 
     // Maintain memory peak information
@@ -1551,27 +1551,27 @@ void gpto::PrintLogBaseline(const SchedulingInput &input, const std::vector<CNod
   out_file.close();
 }
 
-void InitializeTaskInlineCondition(const CNodePtr &cnode, TaskPtr &task,
-                                   std::unordered_map<TaskPtr, std::pair<size_t, size_t>> &switch_attribute_ids,
-                                   std::unordered_map<TaskPtr, std::pair<size_t, size_t>> &gather_attribute_ids,
+void InitializeTaskInlineCondition(const CNodePtr &cnode, TaskPtr *task,
+                                   std::unordered_map<TaskPtr, std::pair<size_t, size_t>> *switch_attribute_ids,
+                                   std::unordered_map<TaskPtr, std::pair<size_t, size_t>> *gather_attribute_ids,
                                    size_t i) {
-  task->set_original_order(i);
+  (*task)->set_original_order(i);
   if (cnode->HasAttr(kInlineSubGraphName)) {  // ConditionSwitch
-    task->set_condition_switch(true);
+    (*task)->set_condition_switch(true);
     std::string s = cnode->GetAttr(kInlineSubGraphName)->ToString();
     std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
     std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
-    switch_attribute_ids[task] = std::make_pair(std::stoll(s1.substr(s1.find("kernel_graph") + 12)),
-                                                std::stoll(s2.substr(s2.find("kernel_graph") + 12)));
-    MS_LOG(DEBUG) << "Task ConditionSwitch " << task->id() << " with attribute kInlineSubGraphName" << s;
+    (*switch_attribute_ids)[(*task)] = std::make_pair(std::stoll(s1.substr(s1.find("kernel_graph") + 12)),
+                                                      std::stoll(s2.substr(s2.find("kernel_graph") + 12)));
+    MS_LOG(DEBUG) << "Task ConditionSwitch " << (*task)->id() << " with attribute kInlineSubGraphName" << s;
   } else if (cnode->HasAttr(kAttrBranchGraphName)) {  // ConditionGather
-    task->set_condition_gather(true);
+    (*task)->set_condition_gather(true);
     std::string s = cnode->GetAttr(kAttrBranchGraphName)->ToString();
     std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
     std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
-    gather_attribute_ids[task] = std::make_pair(std::stoll(s2.substr(s2.find("kernel_graph") + 12)),
-                                                std::stoll(s1.substr(s1.find("kernel_graph") + 12)));
-    MS_LOG(DEBUG) << "Task ConditionGather " << task->id() << " with attribute kAttrBranchGraphName" << s;
+    (*gather_attribute_ids)[(*task)] = std::make_pair(std::stoll(s2.substr(s2.find("kernel_graph") + 12)),
+                                                      std::stoll(s1.substr(s1.find("kernel_graph") + 12)));
+    MS_LOG(DEBUG) << "Task ConditionGather " << (*task)->id() << " with attribute kAttrBranchGraphName" << s;
   }
 }
 
@@ -1582,7 +1582,7 @@ struct Comp {
 };
 
 void UpdateTasksInlineCondition(std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr,
-                                std::map<TaskPtr, TaskPtr, Comp> &switch_gather) {
+                                std::map<TaskPtr, TaskPtr, Comp> *switch_gather) {
   size_t count_condition = SIZE_MAX - 1;
   std::unordered_map<size_t, size_t> unprocessed_parents;
   std::queue<TaskPtr> tasks_to_visit;
@@ -1592,7 +1592,7 @@ void UpdateTasksInlineCondition(std::unordered_map<CNodePtr, TaskPtr> *cnode_to_
     unprocessed_parents[task->id()] = task->parents().size();
   }
 
-  for (auto &it : switch_gather) {
+  for (auto &it : (*switch_gather)) {
     const auto &switch_task = it.first;
     const auto &gather_task = it.second;
     MS_LOG(DEBUG) << "Assign subgraph id " << count_condition << " to tasks under ConditionSwitch task "
@@ -1616,7 +1616,7 @@ void UpdateTasksInlineCondition(std::unordered_map<CNodePtr, TaskPtr> *cnode_to_
       MS_LOG(DEBUG) << "Assign subgraph id " << count_condition << " to task " << selected_task->id() << " name "
                     << selected_task->name();
       if (selected_task->name().find("ConditionSwitch") != std::string::npos) {
-        for (auto gather_child : switch_gather[selected_task]->children()) {
+        for (auto gather_child : (*switch_gather)[selected_task]->children()) {
           unprocessed_parents[gather_child->id()] -= 1;
           if (unprocessed_parents[gather_child->id()] == 0) {
             if (gather_child != gather_task) {
@@ -1683,7 +1683,7 @@ SchedulingInput gpto::ExtractSchedulingInput(const std::vector<CNodePtr> &cnode_
     task->AssignWeight(weight);
 
     // Start Step 1 ConditionSwitch/Gather for inline: save attributes
-    InitializeTaskInlineCondition(cnode, task, switch_attribute_ids, gather_attribute_ids, i);
+    InitializeTaskInlineCondition(cnode, &task, &switch_attribute_ids, &gather_attribute_ids, i);
     // End Step 1 ConditionSwitch/Gather for inline
 
     (*cnode_to_task_map_ptr)[cnode] = task;
@@ -1726,7 +1726,7 @@ SchedulingInput gpto::ExtractSchedulingInput(const std::vector<CNodePtr> &cnode_
                   << gather_task->id();
   }
   // End Step 2 ConditionSwitch/Gather for inline
-  UpdateTasksInlineCondition(cnode_to_task_map_ptr, switch_gather);
+  UpdateTasksInlineCondition(cnode_to_task_map_ptr, &switch_gather);
   // Start Step 3 ConditionSwitch/Gather for inline: traverse each Condition/Switch gather block to assign proper ids
   // for scheduling Assumption 1: switch and nodes before gather have no predecessors/descendants outside the block
   // Assumption 2: conditional switch does not have conditional gather as a child
