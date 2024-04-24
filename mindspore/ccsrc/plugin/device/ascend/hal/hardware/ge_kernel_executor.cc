@@ -1007,7 +1007,10 @@ void GeKernelExecutor::PreprocessBeforeRun(const FuncGraphPtr &graph) const {
     }
   }
 
-  auto sched_events = opt::GPTO(graph);
+  std::vector<std::pair<CNodePtr, CNodePtr>> sched_events;
+  if (common::GetEnv("MS_ENABLE_GPTO") == "1") {
+    opt::GPTO(graph, &sched_events);
+  }
   DoSomas(NOT_NULL(graph), sched_events);
 
   profiler::CollectHostInfo("Ascend", "PreprocessBeforeRun", "GePreprocess", 1, 0, 1);

@@ -634,8 +634,7 @@ enum class PEsSort { kSortByLoad = 0, kSortByValidStart, kNumPEsSort };
 
 constexpr std::string_view PE_NAME_SORT[] = {"SortByLoad", "SortByValidStart"};
 
-SchedulingOutput gpto::Process(SchedulingInput &input, const size_t graph_id, const FuncGraphPtr &graph,
-                               const std::set<std::shared_ptr<Tensor>> &tensors) {
+SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::shared_ptr<Tensor>> &tensors) {
   std::vector<std::shared_ptr<Task>> *tasks = &(input.tasks);
   auto type_to_num_cores_map = GetPEs();
   SchedulingOutput output{{}, SIZE_MAX, HARD_MEMORY_LIMIT};
@@ -960,9 +959,10 @@ bool gpto::VerifyDAG(std::vector<std::shared_ptr<Task>> &tasks) {
 }
 
 void gpto::PrintLog(const SchedulingOutput &output, const std::vector<std::pair<TaskId, TaskId>> &dependencies,
-                    const FuncGraphPtr &graph, const size_t graph_id, const std::set<TensorPtr> &tensors) {
+                    const KernelGraphPtr &kernel_graph, const std::set<TensorPtr> &tensors) {
+  const size_t graph_id = kernel_graph->graph_id();
   std::stringstream ss;
-  ss << graph;
+  ss << kernel_graph;
   std::ofstream out_file("gpto_out_" + std::to_string(graph_id) + "_" + ss.str() + ".log",
                          std::ios::out | std::ios::trunc);
   if (!out_file.is_open()) {
@@ -1002,10 +1002,11 @@ void gpto::PrintLog(const SchedulingOutput &output, const std::vector<std::pair<
   out_file.close();
 }
 
-void gpto::PrintLogForILP(const SchedulingInput &input, const SchedulingOutput &output, const size_t graph_id,
-                          const FuncGraphPtr &graph, const Time lower, const std::set<TensorPtr> &tensors) {
+void gpto::PrintLogForILP(const SchedulingInput &input, const SchedulingOutput &output,
+                          const KernelGraphPtr &kernel_graph, const Time lower, const std::set<TensorPtr> &tensors) {
+  const size_t graph_id = kernel_graph->graph_id();
   std::stringstream ss;
-  ss << graph;
+  ss << kernel_graph;
   std::ofstream out_file("gpto_out_ilp_" + std::to_string(graph_id) + "_" + ss.str() + ".log",
                          std::ios::out | std::ios::trunc);
   if (!out_file.is_open()) {
@@ -1485,11 +1486,12 @@ size_t CalculateProfilingCost(const CNodePtr &cnode) {
   return weight;
 }
 
-void gpto::PrintLogBaseline(const SchedulingInput &input, const std::vector<CNodePtr> &execution_order,
+void gpto::PrintLogBaseline(const SchedulingInput &input,
                             std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_gpto_map_ptr,
-                            const FuncGraphPtr &graph, const size_t graph_id) {
+                            const KernelGraphPtr &kernel_graph) {
+  const size_t graph_id = kernel_graph->graph_id();
   std::stringstream ss;
-  ss << graph;
+  ss << kernel_graph;
   std::ofstream out_file("comp_comm_scheduling_baseline_" + std::to_string(graph_id) + "_" + ss.str() + ".log",
                          std::ios::out | std::ios::trunc);
   if (!out_file.is_open()) {
@@ -1500,7 +1502,7 @@ void gpto::PrintLogBaseline(const SchedulingInput &input, const std::vector<CNod
   std::unordered_map<TaskId, Time> taskid_to_end_value;
   std::unordered_map<TaskId, Time> taskid_to_start_value;
   size_t makespan = 0;
-
+  const std::vector<CNodePtr> execution_order = kernel_graph->execution_order();
   for (size_t i = 0; i < execution_order.size(); i++) {
     const auto &cnode = execution_order[i];
 
@@ -1764,12 +1766,7 @@ Memory gpto::MemoryLowerBound(std::vector<std::shared_ptr<Task>> &tasks, std::ve
   return max_lb;
 }
 
-std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
-  std::vector<std::pair<CNodePtr, CNodePtr>> events;
-  if (common::GetEnv("MS_ENABLE_GPTO") != "1") {
-    return events;
-  }
-
+void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CNodePtr>> *events) {
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
 
@@ -1783,14 +1780,12 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   MS_LOG(INFO) << "Soft Memory value: " << SOFT_MEMORY_LIMIT;
   MS_LOG(INFO) << "Hard Memory value: " << HARD_MEMORY_LIMIT;
 
-  MS_EXCEPTION_IF_NULL(graph);
+  MS_EXCEPTION_IF_NULL(kernel_graph);
 
-  KernelGraphPtr kernel_graph = graph->cast<KernelGraphPtr>();
-  const size_t graph_id = kernel_graph->graph_id();
-  MS_LOG(INFO) << "Start Scheduling Subgraph " << graph << " with id " << graph_id << " and Execution order size "
-               << kernel_graph->execution_order().size();
+  MS_LOG(INFO) << "Start Scheduling Subgraph " << kernel_graph << " with id " << kernel_graph->graph_id()
+               << " and Execution order size " << kernel_graph->execution_order().size();
 
-  std::list<CNodePtr> cnode_list = graph->GetOrderedCnodes();
+  std::list<CNodePtr> cnode_list = kernel_graph->GetOrderedCnodes();
   std::vector<CNodePtr> cnode_vec(cnode_list.cbegin(), cnode_list.cend());
   std::unordered_map<CNodePtr, TaskPtr> cnode_to_task;
   std::set<std::shared_ptr<Tensor>>
@@ -1801,17 +1796,17 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   MS_LOG(INFO) << "End ExtractSchedulingInput";
   if (scheduling_input.tasks.size() == 0) {
     MS_LOG(WARNING) << "Scheduling input doesn't have tasks to continue... skip";
-    return events;
+    return;
   }
 
 #if GPTO_DEBUG == 1
   MS_LOG(INFO) << "Start Baseline Greedy Scheduling";
-  gpto::PrintLogBaseline(scheduling_input, kernel_graph->execution_order(), &cnode_to_task, graph, graph_id);
+  gpto::PrintLogBaseline(scheduling_input, &cnode_to_task, kernel_graph);
   MS_LOG(INFO) << "End Baseline Greedy Scheduling";
 #endif
 
   MS_LOG(INFO) << "Start GPTO Process";
-  auto scheduling_output = gpto::Process(scheduling_input, graph_id, graph, tensors);
+  auto scheduling_output = gpto::Process(scheduling_input, tensors);
   MS_LOG(INFO) << "End GPTO Process";
 
 #if GPTO_DEBUG == 1
@@ -1836,11 +1831,11 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   std::transform(task_times.cbegin(), task_times.cend(), std::back_inserter(new_order),
                  [&cnode_vec](const auto &interval) { return cnode_vec[interval.id]; });
 
-  graph->cast<KernelGraphPtr>()->set_execution_order(new_order);
+  kernel_graph->set_execution_order(new_order);
 
   // Get dependencies (events) corresponding to computed schedule
   std::vector<std::pair<TaskId, TaskId>> dependencies = gpto::ScheduleToEvents(scheduling_output);
-  std::transform(dependencies.cbegin(), dependencies.cend(), std::back_inserter(events),
+  std::transform(dependencies.cbegin(), dependencies.cend(), std::back_inserter((*events)),
                  [&cnode_vec](const auto &dep) { return std::make_pair(cnode_vec[dep.first], cnode_vec[dep.second]); });
 
 #if GPTO_DEBUG == 1
@@ -1850,11 +1845,9 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
 
   // Output log file with all info (scheduling and events)
   MS_LOG(INFO) << "Start printing output log file";
-  gpto::PrintLog(scheduling_output, dependencies, graph, graph_id, tensors);
+  gpto::PrintLog(scheduling_output, dependencies, kernel_graph, tensors);
   MS_LOG(INFO) << "End printing output log file";
 #endif
-
-  return events;
 }
 }  // namespace opt
 }  // namespace mindspore

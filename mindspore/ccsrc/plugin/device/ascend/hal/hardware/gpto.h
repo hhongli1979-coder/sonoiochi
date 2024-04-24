@@ -387,7 +387,7 @@ namespace gpto {  // Graph Parallel Topology Optimizer
 // Main functionality
 SchedulingInput ExtractSchedulingInput(const std::vector<CNodePtr> &, std::unordered_map<CNodePtr, TaskPtr> *,
                                        std::set<std::shared_ptr<Tensor>> *);
-SchedulingOutput Process(SchedulingInput &, const size_t, const FuncGraphPtr &, const std::set<TensorPtr> &);
+SchedulingOutput Process(SchedulingInput &, const std::set<TensorPtr> &);
 void InitializeTasks(std::vector<std::shared_ptr<Task>> &, std::unordered_map<TaskId, Time> &,
                      std::unordered_map<TaskId, size_t> &, std::set<std::shared_ptr<Task>, TaskSortFunction> &);
 void InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &, size_t &,
@@ -421,16 +421,15 @@ bool VerifyDAG(std::vector<std::shared_ptr<Task>> &);
 bool VerifyScheduling(std::vector<std::shared_ptr<Task>> &);
 
 // Printing log files
-void PrintLog(const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const FuncGraphPtr &, size_t,
+void PrintLog(const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const KernelGraphPtr &,
               const std::set<std::shared_ptr<Tensor>> &tensors);
-void PrintLogBaseline(const SchedulingInput &, const std::vector<std::shared_ptr<CNode>> &,
-                      std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task>> *, const FuncGraphPtr &,
-                      size_t);
-void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, size_t, const FuncGraphPtr &, const Time,
+void PrintLogBaseline(const SchedulingInput &, std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task>> *,
+                      const KernelGraphPtr &);
+void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, const KernelGraphPtr &, const Time,
                     const std::set<TensorPtr> &);
 }  // namespace gpto
 // Integration function
-std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &);
+void GPTO(const KernelGraphPtr &, std::vector<std::pair<CNodePtr, CNodePtr>> *);
 }  // namespace opt
 }  // namespace mindspore
 #endif  // MINDSPORE_CCSRC_PLUGIN_DEVICE_ASCEND_HAL_HARDWARE_GPTO_H_
