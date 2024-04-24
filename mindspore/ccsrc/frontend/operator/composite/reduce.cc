@@ -272,7 +272,7 @@ FuncGraphPtr Reduce::GenerateFromTypes(const TypePtrList &args_abs_list) {
   //2: The first parameter is the binary operation, and the second parameter is the sequence or the dictionary.
   if(args_size  < kTwoArgs ) MS_EXCEPTION(TypeError) << "reduce expects at least 2 arguments, but got " << args_size ;
   if(args_size  > kThreeArgs ) MS_EXCEPTION(TypeError) << "reduce expects at most 3 arguments, but got " << args_size ;
-  for (std::size_t i = 1; i < size; ++i) {
+  for (std::size_t i = 1; i < args_size; ++i) {
     MS_LOG(DEBUG) << "GenerateFromTypes for elements from " << args_abs_list[i]->ToString() << ".";
     args.push_back(res_fg->add_parameter());
   }
