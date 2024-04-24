@@ -34,6 +34,7 @@ constexpr size_t kGBToByte = 1024 << 20;
 // The smallest memory request size, if it is smaller than this size, the device memory request may fail
 // Set experience value to 10M
 const size_t kMinimumAllocMem = 10 << 20;
+const size_t kVmmMemAlignSize = 1 << 21; // 2M
 
 thread_local AllocatorDebugInfo DynamicMemAllocatorDebugInfo::debug_info_;
 
@@ -200,10 +201,11 @@ std::vector<DeviceMemPtr> DynamicMemPoolBestFit::AllocContinuousTensorMem(const 
 }
 
 size_t DynamicMemPoolBestFit::AlignMemorySize(size_t size) const {
+  size_t align_size = IsEnableVmm() ? kVmmMemAlignSize : kDynamicMemAlignSize;
   if (size == 0) {
-    return kDynamicMemAlignSize;
+    return align_size;
   }
-  return ((size + kDynamicMemAlignSize - 1) / kDynamicMemAlignSize) * kDynamicMemAlignSize;
+  return ((size + align_size - 1) / align_size) * align_size;
 }
 
 DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_persistent_mem, uint32_t stream_id) {
