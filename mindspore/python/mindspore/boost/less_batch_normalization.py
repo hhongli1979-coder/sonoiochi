@@ -23,7 +23,6 @@ from mindspore.common import Tensor, Parameter
 from mindspore.common import dtype as mstype
 from mindspore.common.initializer import initializer
 
-
 __all__ = ["CommonHeadLastFN", "LessBN"]
 
 
@@ -55,6 +54,7 @@ class CommonHeadLastFN(Cell):
         >>> net = CommonHeadLastFN(3, 4)
         >>> output = net(input)
     """
+
     def __init__(self,
                  in_channels,
                  out_channels,
@@ -125,11 +125,12 @@ class LessBN(Cell):
     def __init__(self, network, fn_flag=False):
         super(LessBN, self).__init__()
         self.network = network
-        self.network.set_boost("less_bn")
-        self.network.update_cell_prefix()
-        if fn_flag:
-            self._convert_to_less_bn_net(self.network)
-        self.network.add_flags(defer_inline=True)
+        if "less_bn" not in self.network.get_flags():
+            self.network.set_boost("less_bn")
+            self.network.update_cell_prefix()
+            if fn_flag:
+                self._convert_to_less_bn_net(self.network)
+            self.network.add_flags(defer_inline=True)
 
     @staticmethod
     def _convert_dense(subcell):

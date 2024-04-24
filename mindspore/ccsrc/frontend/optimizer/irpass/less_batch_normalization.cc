@@ -412,7 +412,9 @@ AnfNodePtr LessBatchNormalization::operator()(const OptimizerPtr &optimizer, con
   const auto &fg = node->func_graph();
   MS_EXCEPTION_IF_NULL(fg);
   if (!fg->has_attr(kLessBatchNormalizationPassName)) {
-    return nullptr;
+    if (common::GetEnv("LESS_BN").empty()) {
+      return nullptr;
+    }
   }
   match_pattern_ = 0;
   while (match_pattern_ < kNeedMatchPattern.size()) {
