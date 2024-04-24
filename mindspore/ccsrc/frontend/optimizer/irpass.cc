@@ -44,6 +44,7 @@
 #include "frontend/optimizer/irpass/merge_addn.h"
 #include "frontend/optimizer/irpass/accumulaten_eliminate.h"
 #include "frontend/optimizer/irpass/less_batch_normalization.h"
+#include "frontend/optimizer/irpass/add_less_bn_flag.h"
 #include "frontend/optimizer/irpass/minmax_grad.h"
 #include "frontend/optimizer/irpass/param_replace.h"
 #include "frontend/optimizer/irpass/partial_eliminate.h"
@@ -208,6 +209,7 @@ OptimizeIRPassLib::OptimizeIRPassLib() {
   less_batch_normalization_ =
     MakeSubstitution(std::make_shared<LessBatchNormalization>(), "less_batch_normalization",
                      {prim::kPrimAdd, prim::kPrimReLU6, prim::kPrimMatMul, prim::kPrimMakeTuple, prim::kPrimMaxPool});
+  add_less_bn_flag_ = MakeSubstitution(std::make_shared<AddLessBNFlag>(), "add_less_batch_flag", prim::kPrimBatchNorm);
 
   // inline
   inline_ = MakeSubstitution(std::make_shared<Inliner>(), "inline", IsCNodeGraph);
