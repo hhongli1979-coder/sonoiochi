@@ -752,6 +752,23 @@ void gpto::InitializeProcessingElement(std::unordered_map<TaskType, int32_t> &ty
   }
 }
 
+TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunction> &candidate_tasks) {
+  bool flag = false;
+  TaskPtr selected_task;
+  for (auto it = candidate_tasks.begin(); it != candidate_tasks.end(); ++it) {
+    selected_task = *it;
+    if ((cur_mem_peak + selected_task->mem_impact() <= SOFT_MEMORY_LIMIT) ||
+        (selected_task->subgraph_id() < SIZE_MAX)) {  // ignore for conditional
+      flag = true;
+      break;
+    }
+  }
+  if (flag == false) {
+    selected_task = *(candidate_tasks.begin());
+  }
+  return selected_task;
+}
+
 SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
                                    std::unordered_map<TaskType, int32_t> &type_to_num_cores_map,
                                    const TaskSortFunction &sortPtr, bool pe_load_sort) {
@@ -793,19 +810,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   Time last_comm_end = 0;
   while (!candidate_tasks.empty()) {
     // Select task and schedule it (memory-aware), save info for output
-    bool flag = false;
-    TaskPtr selected_task;
-    for (auto it = candidate_tasks.begin(); it != candidate_tasks.end(); ++it) {
-      selected_task = *it;
-      if ((cur_mem_peak + selected_task->mem_impact() <= SOFT_MEMORY_LIMIT) ||
-          (selected_task->subgraph_id() < SIZE_MAX)) {  // ignore for conditional
-        flag = true;
-        break;
-      }
-    }
-    if (flag == false) {
-      selected_task = *(candidate_tasks.begin());
-    }
+    TaskPtr selected_task = SelectTaskToSchedule(cur_mem_peak, candidate_tasks);
     const auto &selected_id = selected_task->id();
 
     // Maintain memory peak information
@@ -1194,7 +1199,7 @@ KernelWithIndex GetVisitKernelWithReturnType(const AnfNodePtr &ori_node, size_t 
   return prenode;
 }
 
-void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std::set<TensorPtr> &tensors,
+void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std::set<TensorPtr> *tensors,
                                    const std::vector<TaskPtr> &tasks) {
   size_t tensor_count = 0;
 
@@ -1214,7 +1219,7 @@ void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std:
       task->out_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New output tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
-      tensors.insert(new_tensor);
+      tensors->insert(new_tensor);
     }
 
     // Extract each node's workspace tensor
@@ -1227,13 +1232,13 @@ void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std:
       task->workspace_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New workspace tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
-      tensors.insert(new_tensor);
+      tensors->insert(new_tensor);
     }
   }
 }
 
 void ExtractRealTensors(const SchedulingInput &scheduling_input,
-                        std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr, std::set<TensorPtr> &tensors) {
+                        std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr, std::set<TensorPtr> *tensors) {
   const auto &tasks = scheduling_input.tasks;
   ExtractOutputWorkspaceTensors(scheduling_input, tensors, tasks);
 
@@ -1280,7 +1285,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
         if (input_tensor->type() == TensorType::kWorkspace) {
           input_tensor->set_type(TensorType::kOutput);
         }
-        tensors.insert(input_tensor);  // TODO(ioannis) : remove eventually
+        tensors->insert(input_tensor);  // TODO(someone) : remove eventually
       }
     } else {  // atomic clean input case
       auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
@@ -1303,7 +1308,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
             if (index > pre_task->out_tensors().size()) {
               MS_LOG(DEBUG) << "Output index " << index << " exceed input node [" << pre_node->fullname_with_scope()
                             << "]'s outputs size " << pre_task->out_tensors().size();
-              continue;  // TODO(ioannis) : replace above INFO by INTERNAL_EXCEPTION and remove continue (everywhere)
+              continue;  // TODO(someone) : replace above INFO by INTERNAL_EXCEPTION and remove continue (everywhere)
             }
             auto input_tensor = pre_task->out_tensors()[index];
             MS_EXCEPTION_IF_NULL(input_tensor);
@@ -1313,8 +1318,8 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
               input_tensor->set_type(TensorType::kOutput);
             }
             input_tensor->consumers().insert(task);
-            tensors.insert(input_tensor);  // TODO(ioannis) : remove eventually
-                                           //
+            tensors->insert(input_tensor);  // TODO(someone) : remove eventually
+                                            //
           }
         }
 
@@ -1335,8 +1340,8 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
               input_tensor->set_type(TensorType::kOutput);
             }
             input_tensor->consumers().insert(task);
-            tensors.insert(input_tensor);  // TODO(ioannis) : remove eventually (not use extra storage)
-                                           //
+            tensors->insert(input_tensor);  // TODO(someone) : remove eventually (not use extra storage)
+                                            //
           }
         }
       }
@@ -1546,105 +1551,38 @@ void gpto::PrintLogBaseline(const SchedulingInput &input, const std::vector<CNod
   out_file.close();
 }
 
-SchedulingInput gpto::ExtractSchedulingInput(const std::vector<CNodePtr> &cnode_vec,
-                                             std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr,
-                                             std::set<std::shared_ptr<Tensor>> &tensors) {
-  SchedulingInput scheduling_input;  // to fill in and return
-  std::unordered_map<TaskPtr, std::pair<size_t, size_t>> switch_attribute_ids, gather_attribute_ids;
-
-  // Create a task per node
-  for (size_t i = 0; i < cnode_vec.size(); ++i) {
-    const auto &cnode = cnode_vec[i];
-
-    std::shared_ptr<Task> task =
-      std::make_shared<Task>(i, GetRealType(cnode), GetType(cnode), cnode->fullname_with_scope());
-    task->set_cnode(cnode);
-    Time weight = 0;
-    if (common::GetEnv("MS_ENABLE_GPTO_PROF_FILE") != "") {
-      weight = CalculateProfilingCost(cnode);
-    } else {
-      if (!AnfUtils::IsRealKernel(cnode)) {  // CASE 1: not real kernel node
-        weight = 1;
-      } else if (task->real_type() == kComp) {  // CASE 2: comp node of type Vector
-        weight = CalculateVectorCost(cnode);
-      } else if (task->real_type() == kCube) {  // CASE 3: comp node of type Cube
-        weight = CalculateCubeCost(cnode);
-      } else {  // CASE 4: comm node
-        weight = CalculateCommCost(cnode);
-      }
-    }
-
-    task->AssignWeight(weight);
-
-    // Start Step 1 ConditionSwitch/Gather for inline: save attributes
-    task->set_original_order(i);
-    if (cnode->HasAttr(kInlineSubGraphName)) {  // ConditionSwitch
-      task->set_condition_switch(true);
-      std::string s = cnode->GetAttr(kInlineSubGraphName)->ToString();
-      std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
-      std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
-      switch_attribute_ids[task] = std::make_pair(std::stoll(s1.substr(s1.find("kernel_graph") + 12)),
-                                                  std::stoll(s2.substr(s2.find("kernel_graph") + 12)));
-      MS_LOG(DEBUG) << "Task ConditionSwitch " << task->id() << " with attribute kInlineSubGraphName" << s;
-    } else if (cnode->HasAttr(kAttrBranchGraphName)) {  // ConditionGather
-      task->set_condition_gather(true);
-      std::string s = cnode->GetAttr(kAttrBranchGraphName)->ToString();
-      std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
-      std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
-      gather_attribute_ids[task] = std::make_pair(std::stoll(s2.substr(s2.find("kernel_graph") + 12)),
-                                                  std::stoll(s1.substr(s1.find("kernel_graph") + 12)));
-      MS_LOG(DEBUG) << "Task ConditionGather " << task->id() << " with attribute kAttrBranchGraphName" << s;
-    }
-    // End Step 1 ConditionSwitch/Gather for inline
-
-    (*cnode_to_task_map_ptr)[cnode] = task;
-
-    MS_LOG(DEBUG) << "Task " << task->id() << " with name " << cnode->UniqueName() << " and CNodePtr " << cnode
-                  << " with weight " << task->weight() << " and type " << GetType(cnode);
-
-    if (AnfUtils::IsRealKernel(
-          cnode)) {  // only maintain real kernels in vector of tasks, the rest will be contracted later
-      scheduling_input.tasks.push_back(task);
-    }
+void InitializeTaskInlineCondition(const CNodePtr &cnode, TaskPtr &task,
+                                   std::unordered_map<TaskPtr, std::pair<size_t, size_t>> &switch_attribute_ids,
+                                   std::unordered_map<TaskPtr, std::pair<size_t, size_t>> &gather_attribute_ids,
+                                   size_t i) {
+  task->set_original_order(i);
+  if (cnode->HasAttr(kInlineSubGraphName)) {  // ConditionSwitch
+    task->set_condition_switch(true);
+    std::string s = cnode->GetAttr(kInlineSubGraphName)->ToString();
+    std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
+    std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
+    switch_attribute_ids[task] = std::make_pair(std::stoll(s1.substr(s1.find("kernel_graph") + 12)),
+                                                std::stoll(s2.substr(s2.find("kernel_graph") + 12)));
+    MS_LOG(DEBUG) << "Task ConditionSwitch " << task->id() << " with attribute kInlineSubGraphName" << s;
+  } else if (cnode->HasAttr(kAttrBranchGraphName)) {  // ConditionGather
+    task->set_condition_gather(true);
+    std::string s = cnode->GetAttr(kAttrBranchGraphName)->ToString();
+    std::string s1 = s.substr(s.find('(') + 1, s.find(',') - 1);
+    std::string s2 = s.substr(s.find(',') + 1, s.find(')') - 1);
+    gather_attribute_ids[task] = std::make_pair(std::stoll(s2.substr(s2.find("kernel_graph") + 12)),
+                                                std::stoll(s1.substr(s1.find("kernel_graph") + 12)));
+    MS_LOG(DEBUG) << "Task ConditionGather " << task->id() << " with attribute kAttrBranchGraphName" << s;
   }
+}
 
-  InsertEdges(cnode_vec, cnode_to_task_map_ptr);
-  ContractUnrealTasks(cnode_to_task_map_ptr);
-  ExtractRealTensors(scheduling_input, cnode_to_task_map_ptr, tensors);
-
-  // Start Step 2 ConditionSwitch/Gather for inline: identify matching switch/gather pairs
-
-  ComputeDepthAndTopLevel(scheduling_input.tasks);  // if kept here, do not call again later in Process()
-  struct Comp {
-    bool operator()(const TaskPtr t1, const TaskPtr t2) const {
-      return t1->depth() < t2->depth() || (t1->depth() == t2->depth() && t1->id() < t2->id());
-    }
-  };
-  std::map<TaskPtr, TaskPtr, Comp> switch_gather;
-  for (auto &switch_it : switch_attribute_ids) {
-    const auto &switch_task = switch_it.first;
-    auto switch_pair = switch_it.second;
-
-    std::unordered_map<TaskPtr, std::pair<size_t, size_t>>::iterator gather_it;
-    for (gather_it = gather_attribute_ids.begin(); gather_it != gather_attribute_ids.end(); ++gather_it) {
-      if (gather_it->second == switch_pair) {
-        break;
-      }
-    }
-    if (gather_it == gather_attribute_ids.end()) {
-      MS_LOG(INTERNAL_EXCEPTION) << "Could not find matching ConditionGather for a given ConditionSwitch "
-                                 << switch_pair;
-    }
-    const auto &gather_task = gather_it->first;
-    switch_gather[switch_task] = gather_task;
-    MS_LOG(DEBUG) << "Mapped ConditionSwitch task " << switch_task->id() << " to ConditionGather task "
-                  << gather_task->id();
+struct Comp {
+  bool operator()(const TaskPtr t1, const TaskPtr t2) const {
+    return t1->depth() < t2->depth() || (t1->depth() == t2->depth() && t1->id() < t2->id());
   }
-  // End Step 2 ConditionSwitch/Gather for inline
+};
 
-  // Start Step 3 ConditionSwitch/Gather for inline: traverse each Condition/Switch gather block to assign proper ids
-  // for scheduling Assumption 1: switch and nodes before gather have no predecessors/descendants outside the block
-  // Assumption 2: conditional switch does not have conditional gather as a child
+void UpdateTasksInlineCondition(std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr,
+                                std::map<TaskPtr, TaskPtr, Comp> &switch_gather) {
   size_t count_condition = SIZE_MAX - 1;
   std::unordered_map<size_t, size_t> unprocessed_parents;
   std::queue<TaskPtr> tasks_to_visit;
@@ -1712,6 +1650,87 @@ SchedulingInput gpto::ExtractSchedulingInput(const std::vector<CNodePtr> &cnode_
     }
     count_condition--;
   }
+}
+
+SchedulingInput gpto::ExtractSchedulingInput(const std::vector<CNodePtr> &cnode_vec,
+                                             std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr,
+                                             std::set<std::shared_ptr<Tensor>> *tensors) {
+  SchedulingInput scheduling_input;  // to fill in and return
+  std::unordered_map<TaskPtr, std::pair<size_t, size_t>> switch_attribute_ids, gather_attribute_ids;
+
+  // Create a task per node
+  for (size_t i = 0; i < cnode_vec.size(); ++i) {
+    const auto &cnode = cnode_vec[i];
+
+    std::shared_ptr<Task> task =
+      std::make_shared<Task>(i, GetRealType(cnode), GetType(cnode), cnode->fullname_with_scope());
+    task->set_cnode(cnode);
+    Time weight = 0;
+    if (common::GetEnv("MS_ENABLE_GPTO_PROF_FILE") != "") {
+      weight = CalculateProfilingCost(cnode);
+    } else {
+      if (!AnfUtils::IsRealKernel(cnode)) {  // CASE 1: not real kernel node
+        weight = 1;
+      } else if (task->real_type() == kComp) {  // CASE 2: comp node of type Vector
+        weight = CalculateVectorCost(cnode);
+      } else if (task->real_type() == kCube) {  // CASE 3: comp node of type Cube
+        weight = CalculateCubeCost(cnode);
+      } else {  // CASE 4: comm node
+        weight = CalculateCommCost(cnode);
+      }
+    }
+
+    task->AssignWeight(weight);
+
+    // Start Step 1 ConditionSwitch/Gather for inline: save attributes
+    InitializeTaskInlineCondition(cnode, task, switch_attribute_ids, gather_attribute_ids, i);
+    // End Step 1 ConditionSwitch/Gather for inline
+
+    (*cnode_to_task_map_ptr)[cnode] = task;
+
+    MS_LOG(DEBUG) << "Task " << task->id() << " with name " << cnode->UniqueName() << " and CNodePtr " << cnode
+                  << " with weight " << task->weight() << " and type " << GetType(cnode);
+
+    if (AnfUtils::IsRealKernel(
+          cnode)) {  // only maintain real kernels in vector of tasks, the rest will be contracted later
+      scheduling_input.tasks.push_back(task);
+    }
+  }
+
+  InsertEdges(cnode_vec, cnode_to_task_map_ptr);
+  ContractUnrealTasks(cnode_to_task_map_ptr);
+  ExtractRealTensors(scheduling_input, cnode_to_task_map_ptr, tensors);
+
+  // Start Step 2 ConditionSwitch/Gather for inline: identify matching switch/gather pairs
+
+  ComputeDepthAndTopLevel(scheduling_input.tasks);  // if kept here, do not call again later in Process()
+
+  std::map<TaskPtr, TaskPtr, Comp> switch_gather;
+  for (auto &switch_it : switch_attribute_ids) {
+    const auto &switch_task = switch_it.first;
+    auto switch_pair = switch_it.second;
+
+    std::unordered_map<TaskPtr, std::pair<size_t, size_t>>::iterator gather_it;
+    for (gather_it = gather_attribute_ids.begin(); gather_it != gather_attribute_ids.end(); ++gather_it) {
+      if (gather_it->second == switch_pair) {
+        break;
+      }
+    }
+    if (gather_it == gather_attribute_ids.end()) {
+      MS_LOG(INTERNAL_EXCEPTION) << "Could not find matching ConditionGather for a given ConditionSwitch "
+                                 << switch_pair;
+    }
+    const auto &gather_task = gather_it->first;
+    switch_gather[switch_task] = gather_task;
+    MS_LOG(DEBUG) << "Mapped ConditionSwitch task " << switch_task->id() << " to ConditionGather task "
+                  << gather_task->id();
+  }
+  // End Step 2 ConditionSwitch/Gather for inline
+  UpdateTasksInlineCondition(cnode_to_task_map_ptr, switch_gather);
+  // Start Step 3 ConditionSwitch/Gather for inline: traverse each Condition/Switch gather block to assign proper ids
+  // for scheduling Assumption 1: switch and nodes before gather have no predecessors/descendants outside the block
+  // Assumption 2: conditional switch does not have conditional gather as a child
+
   // End Step 3 ConditionSwitch/Gather for inline
 
   return scheduling_input;
@@ -1775,10 +1794,10 @@ std::vector<std::pair<CNodePtr, CNodePtr>> GPTO(const FuncGraphPtr &graph) {
   std::vector<CNodePtr> cnode_vec(cnode_list.cbegin(), cnode_list.cend());
   std::unordered_map<CNodePtr, TaskPtr> cnode_to_task;
   std::set<std::shared_ptr<Tensor>>
-    tensors;  // TODO(ioannis) : remove this data structure eventually, and only use out_tensors/in_tensors within tasks
+    tensors;  // TODO(someone) : remove this data structure eventually, and only use out_tensors/in_tensors within tasks
 
   MS_LOG(INFO) << "Start ExtractSchedulingInput";
-  SchedulingInput scheduling_input = gpto::ExtractSchedulingInput(cnode_vec, &cnode_to_task, tensors);
+  SchedulingInput scheduling_input = gpto::ExtractSchedulingInput(cnode_vec, &cnode_to_task, &tensors);
   MS_LOG(INFO) << "End ExtractSchedulingInput";
   if (scheduling_input.tasks.size() == 0) {
     MS_LOG(WARNING) << "Scheduling input doesn't have tasks to continue... skip";
