@@ -46,6 +46,8 @@ enum IndexOfSquence : size_t{kSquenceFirstElemIndex = 0,kSquenceSecondElemIndex 
 
 enum SquenceSize : size_t{kNoneElem = 0,kOneElem = 1,kTwoElems = 2};
 
+enum AgrsSize : size_t {kOneArg = 1,kTwoArgs = 2,kThreeArgs = 3};
+
 // Template detached compilation, displaying the declaration template type.
 template PrimitivePtr Reduce::GetPrimSquenceGetItem<ListPtr>();
 
@@ -263,12 +265,12 @@ FuncGraphPtr Reduce::GenerateFromTypes(const TypePtrList &args_abs_list) {
   ArgsList args;
   AnfNodePtr fn_param = nullptr;
   fn_param = res_fg->add_parameter();
-  std::size_t size = args_abs_list.size();
+  std::size_t args_size = args_abs_list.size() - 1;
   //The number of input parameters can only be 3 or 2
   //3: The first parameter is the function, the second parameter is the sequence or the dictionary, and the third parameter is the initial value.
   //2: The first parameter is the function, and the second parameter is the sequence or the dictionary.
-  if(size < 2 ) MS_EXCEPTION(TypeError) << "reduce expects at least 2 arguments, but got " << size;
-  if(size > 3) MS_EXCEPTION(TypeError) << "reduce expects at most 3 arguments, but got " << size;
+  if(size < kTwoArgs ) MS_EXCEPTION(TypeError) << "reduce expects at least 2 arguments, but got " << size;
+  if(size > kThreeArgs ) MS_EXCEPTION(TypeError) << "reduce expects at most 3 arguments, but got " << size;
   for (std::size_t i = 1; i < size; ++i) {
     MS_LOG(DEBUG) << "GenerateFromTypes for elements from " << args_abs_list[i]->ToString() << ".";
     args.push_back(res_fg->add_parameter());
