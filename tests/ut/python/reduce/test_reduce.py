@@ -1,8 +1,5 @@
 import mindspore as ms
 from mindspore.ops import composite as C
-from mindspore import context
-from functools import reduce
-import numpy as np
 import pytest
 
 reduce_ms = C.reduce
@@ -180,7 +177,6 @@ def test_sub_tuples_3():
     a = (2,3)
     result = op_init_jit(sub_jit,a,1)
     assert result == ((1-2)-3)
-
 
 @ms.jit
 def test_sub_tuples_4():
@@ -387,14 +383,13 @@ def test_sub_lists_2():
     assert result == pytest.approx((1.1-2.1))
 
 @ms.jit
-def test_sub_tuples_3():
+def test_sub_lists_3():
     a = [2,3]
     result = op_init_jit(sub_jit,a,1)
     assert result == ((1-2)-3)
 
-
 @ms.jit
-def test_sub_tuples_4():
+def test_sub_lists_4():
     a = [2.1,3.1]
     result = op_init_jit(sub_jit,a,1.1)
     assert result == pytest.approx(((1.1-2.1)-3.1))
