@@ -6690,6 +6690,51 @@ def top_k(input_x, k, sorted=True):
     top_k_ = _get_cache_prim(P.TopK)(sorted)
     return top_k_(input_x, k)
 
+def repeat_interleave_ext(tensor, repeats, axis=None, output_size=None):
+    r"""
+    Repeat elements of a tensor.
+
+    Args:
+        tensor (Tensor): the input tensor.
+        repeats (Union[int, list, tuple, Tensor]) the number of repetitions for each element
+        axis (int, optional) the axis along wich to repeat, if None, defaults to 0.
+        output_size (int, optional): Calculated output size along specified axis.
+
+    Returns:
+        Tensor, one-hot tensor.
+
+    Supported Platforms:
+        ``Ascend``
+
+    Examples:
+        >>> import mindspore
+        >>> import numpy as np
+        >>> from mindspore import mint
+        >>> from mindspore import Tensor
+        >>> tensor = Tensor(np.array([0, 1, 2], [3, 4, 5]), mindspore.int32)
+        >>> repeats = 2
+        >>> axis = 0
+        >>> output = mint.repeat_interleave(tensor, repeats, axis)
+        >>> print(output)
+        [[0. 1. 2.]
+        [0. 1. 2.]
+        [3. 4. 5.]
+        [3. 4. 5.]]
+    """
+    if axis is None:
+        tensor = tensor.ravel()
+        axis = 0
+
+    size = tensor.shape[axis]
+    if output_size is None:
+        if isinstance(repeats, int):
+            output_size = size*repeats
+        elif len(repeats) == 1:
+            output_size = size*repeats[0]
+        else:
+            output_size = sum(repeats)
+
+    return repeat_interleave_ext_op(tensor, repeats, axis, output_size)
 
 __all__ = [
     'unique',
@@ -6822,6 +6867,7 @@ __all__ = [
     'sequence_mask',
     'repeat_elements',
     'repeat_interleave',
+    'repeat_interleave_ext',
     'argwhere',
     'column_stack',
     'hstack',

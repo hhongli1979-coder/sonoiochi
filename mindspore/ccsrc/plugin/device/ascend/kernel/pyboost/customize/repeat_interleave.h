@@ -28,7 +28,8 @@ namespace mindspore {
 namespace kernel {
 namespace pyboost {
 tensor::BaseTensorPtr RepeatInterleaveAscendCustomize(const std::shared_ptr<OpRunner> &op,
-                                                      const BaseTensorPtr &input_tensor, const BaseTensorPtr &repeats,
+                                                      const BaseTensorPtr &input_tensor,
+                                                      const BaseTensorPtr &repeats,
                                                       const std::optional<Int64ImmPtr> &axis,
                                                       const std::optional<Int64ImmPtr> &output_size);
 }  // namespace pyboost
