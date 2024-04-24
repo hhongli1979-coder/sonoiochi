@@ -269,7 +269,7 @@ void DfGraphManager::AoeGeGraph() {
   if (wait_optimize_graphs_.empty()) {
     return;
   }
-  MS_LOG(DEBUG) << "start optimized graph";
+  MS_LOG(ERROR) << "start optimized graph";
   std::set<string> optimized_graph_names_;
 #ifndef ENABLE_LITE_ACL
   py::gil_scoped_release release;
@@ -288,11 +288,11 @@ void DfGraphManager::AoeGeGraph() {
     }
     AoeUtil::GetInstance().SaveOptimizedGraph(wrapper->id_);
     optimized_graph_names_.insert(graph_name);
-    MS_LOG(DEBUG) << "Optimized Graph " << graph_name << " success";
+    MS_LOG(ERROR) << "Optimized Graph " << graph_name << " success";
   }
   AoeUtil::GetInstance().RemoveWaitOptimizedGraph(optimized_graph_names_);
   optimized_graph_names_.clear();
-  MS_LOG(DEBUG) << "optimized graph end";
+  MS_LOG(ERROR) << "optimized graph end";
 }
 }  // namespace transform
 }  // namespace mindspore
