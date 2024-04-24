@@ -138,9 +138,13 @@ bool MultiStreamController::DispatchRecordWaitEvent(const DeviceContext *device_
   return true;
 }
 
-bool MultiStreamController::SyncStream(const DeviceContext *device_context, size_t stream_id) {
+bool MultiStreamController::SyncStreamAndWaitEvent(const DeviceContext *device_context, size_t stream_id) {
   auto &device_res_manager = device_context->device_res_manager_;
   bool ret = device_res_manager->SyncStream(stream_id);
+  if (!ret) {
+    return ret;
+  }
+
   auto mem_manager = device_res_manager->mem_manager();
   if (mem_manager != nullptr) {
     auto task_id_on_stream = GetTaskIdOnStream(device_context, stream_id);
@@ -149,23 +153,38 @@ bool MultiStreamController::SyncStream(const DeviceContext *device_context, size
   return ret;
 }
 
-bool MultiStreamController::SyncAllStreams(const DeviceContext *device_context) {
+bool MultiStreamController::SyncAllStreamsAndWaitEvents(const DeviceContext *device_context) {
   auto &device_res_manager = device_context->device_res_manager_;
   bool ret = device_res_manager->SyncAllStreams();
+  if (!ret) {
+    return ret;
+  }
+
   auto mem_manager = device_res_manager->mem_manager();
   if (mem_manager != nullptr) {
-    mem_manager->SyncAllEvents();
+    auto &stream_ids = device_res_manager->GetStreamIds();
+    for (auto stream_id : stream_ids) {
+      auto task_id_on_stream = GetTaskIdOnStream(device_context, stream_id);
+      mem_manager->WaitEvent(task_id_on_stream, stream_id);
+    }
   }
   return ret;
 }
 
-bool MultiStreamController::SyncNotDefaultStreams(const DeviceContext *device_context) {
+bool MultiStreamController::SyncNotDefaultStreamsAndWaitEvents(const DeviceContext *device_context) {
   auto &device_res_manager = device_context->device_res_manager_;
   bool ret = device_res_manager->SyncNotDefaultStreams();
+  if (!ret) {
+    return ret;
+  }
+
   auto mem_manager = device_res_manager->mem_manager();
   if (mem_manager != nullptr) {
-    auto stream_ids = device_res_manager->GetStreamIds();
+    auto &stream_ids = device_res_manager->GetStreamIds();
     for (auto stream_id : stream_ids) {
+      if (stream_id == kDefaultStreamIndex) {
+        continue;
+      }
       auto task_id_on_stream = GetTaskIdOnStream(device_context, stream_id);
       mem_manager->WaitEvent(task_id_on_stream, stream_id);
     }

@@ -63,7 +63,7 @@ void StreamPy::Synchronize() {
   MS_LOG(DEBUG) << "stream_id:" << stream_id_;
   runtime::OpExecutor::GetInstance().WaitAll();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx_);
-  (void)device::MultiStreamController::GetInstance()->SyncStream(device_ctx_, stream_id_);
+  (void)device::MultiStreamController::GetInstance()->SyncStreamAndWaitEvent(device_ctx_, stream_id_);
 }
 
 std::string StreamPy::ToStringRepr() const {
@@ -100,7 +100,7 @@ void Synchronize() {
   auto device_ctx = GetDeviceCtx();
   runtime::OpExecutor::GetInstance().WaitAll();
   device::MultiStreamController::GetInstance()->Refresh(device_ctx);
-  (void)device::MultiStreamController::GetInstance()->SyncAllStreams(device_ctx);
+  (void)device::MultiStreamController::GetInstance()->SyncAllStreamsAndWaitEvents(device_ctx);
 }
 
 StreamPyPtr CurrentStream() {
