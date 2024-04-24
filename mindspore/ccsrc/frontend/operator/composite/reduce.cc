@@ -137,6 +137,7 @@ AnfNodePtr Reduce::DictionaryReduce(const DictionaryPtr &type, const FuncGraphPt
 
 // Tuples ans Lists without initial value.
 // T is ListPtr or TuplePtr.
+// Squence is List or Tuple.
 template<typename T>
 AnfNodePtr Reduce::SequenceReduceNoInit(size_t squence_size, const FuncGraphPtr &func_graph,
                                     const AnfNodePtr &fn_arg, const ArgsList &args){
@@ -173,6 +174,7 @@ AnfNodePtr Reduce::SequenceReduceNoInit(size_t squence_size, const FuncGraphPtr 
 
 // Tuples ans Lists with initial value.
 // T is ListPtr or TuplePtr.
+// Squence is List or Tuple.
 template<typename T>
 AnfNodePtr Reduce::SequenceReduce(size_t seqence_size, const FuncGraphPtr &func_graph,
                               const AnfNodePtr &fn_arg, const ArgsList &args){
