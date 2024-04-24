@@ -86,6 +86,11 @@ void DebugActor::Debug(const AnfNodePtr &node, const KernelLaunchAddr *launch_in
   MS_EXCEPTION_IF_NULL(node);
   MS_EXCEPTION_IF_NULL(device_context);
   MS_EXCEPTION_IF_NULL(op_context);
+  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
+  if (profiler->IsInitialized()) {
+    MS_LOG(WARNING) << "DebugActor::Debug profiler RETURN";
+    return;
+  }
   std::lock_guard<std::mutex> locker(debug_mutex_);
 
   if (!node->isa<CNode>()) {
@@ -147,21 +152,11 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
                                   OpContext<DeviceTensor> *const op_context, const AID *) {
   MS_LOG(INFO) << "Debug on step begin.";
   auto context = MsContext::GetInstance();
-  auto is_kbyk = context->IsKByKExecutorMode();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   device_ctx_ = device_contexts[0];
-  auto profiler = profiler::Profiler::GetInstance(kAscendDevice);
-  if ((profiler == nullptr || !profiler->IsInitialized()) &&
-      device_ctx_->GetDeviceType() == device::DeviceType::kAscend) {
-    auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-    if (common::GetEnv("MS_ACL_DUMP_CFG_PATH") == common::GetEnv("MINDSPORE_DUMP_CONFIG")) {
-      ACLDump(device_id, graphs, is_kbyk);
-    }
-  }
   if (backend == "ge") {
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported except for acl dump.";
-    datadump::DumpGraphBoundary::GetInstance().InitEnableFlag();
     return;
   }
   MS_EXCEPTION_IF_NULL(op_context);
@@ -212,17 +207,8 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
   step_count = total_running_count_;
-  if (dump_flag) {
-    auto registered_dumper = datadump::DataDumperRegister::Instance().GetDumperForBackend(device::DeviceType::kAscend);
-    if (registered_dumper != nullptr) {
-      device_ctx_->device_res_manager_->SyncAllStreams();
-      registered_dumper->Finalize();
-    }
-    dump_flag = false;
-  }
   if (backend == "ge") {
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported except for acl dump.";
-    datadump::DumpGraphBoundary::GetInstance().DataDrop(device_ctx_);
     return;
   }
   MS_EXCEPTION_IF_NULL(op_context);
