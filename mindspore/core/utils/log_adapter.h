@@ -37,6 +37,13 @@
 #undef google
 #endif
 
+#if !defined(_WIN32) && !defined(_WIN64) && !defined(__ANDROID__) && !defined(ANDROID) && !defined(__APPLE__)
+#define USING_LINUX
+#endif
+#ifdef USING_LINUX
+#include "stacktrace.h"
+#endif
+
 #undef SM_DEBUG
 
 // NOTICE: when relative path of 'log_adapter.h' changed, macro 'LOG_HDR_FILE_REL_PATH' must be changed
@@ -126,11 +133,18 @@ static inline std::string SupportedExceptionsToString() {
 
 struct LocationInfo {
   LocationInfo(const char *file, int line, const char *func) : file_(file), line_(line), func_(func) {}
+#ifdef USING_LINUX
+  LocationInfo(const char *file, int line, const char *func, const StackTrace<STACKTRACE_DEPTH> &stacktrace)
+      : file_(file), line_(line), func_(func), stacktrace_(stacktrace) {}
+#endif
   ~LocationInfo() = default;
 
   const char *file_;
   int line_;
   const char *func_;
+#ifdef USING_LINUX
+  const StackTrace<STACKTRACE_DEPTH> stacktrace_;
+#endif
 };
 
 template <class T, typename std::enable_if<std::is_enum<T>::value, int>::type = 0>
@@ -309,7 +323,19 @@ class MS_CORE_API LogWriter {
   ExceptionType exception_type_;
   bool is_internal_exception_;
 };
+#ifdef USING_LINUX
+#define MSLOG_IF(level, condition, excp_type)                                                           \
+  !(condition) ? void(0)                                                                                \
+               : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__,        \
+                                                              generate_stacktrace<STACKTRACE_DEPTH>()), \
+                                      level, SUBMODULE_ID, excp_type) < mindspore::LogStream()
 
+#define MSLOG_THROW(excp_type, is_internal_exception)                                                    \
+  mindspore::LogWriter(                                                                                  \
+    mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__, generate_stacktrace<STACKTRACE_DEPTH>()), \
+    mindspore::kException, SUBMODULE_ID, excp_type, is_internal_exception) ^                             \
+    mindspore::LogStream()
+#else
 #define MSLOG_IF(level, condition, excp_type)                                                                          \
   !(condition) ? void(0)                                                                                               \
                : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, SUBMODULE_ID, \
@@ -319,6 +345,7 @@ class MS_CORE_API LogWriter {
   mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), mindspore::kException, \
                        SUBMODULE_ID, excp_type, is_internal_exception) ^                                  \
     mindspore::LogStream()
+#endif
 
 #define MATCH_LEVEL(level)                                                         \
   static_cast<int>(level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID] && \
