@@ -38,7 +38,8 @@ from .math_func import (
     baddbmm,
     bmm,
     add,
-    sub
+    sub,
+    cumsum
 )
 
 from .nn_func import (

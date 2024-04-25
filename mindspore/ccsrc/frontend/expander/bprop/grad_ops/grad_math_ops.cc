@@ -3196,5 +3196,13 @@ REG_BPROP_BUILDER("SumExt").SetUnusedInputs({i0, i4}).SetBody(BODYFUNC(ib) {
 
   return {ib->Cast(dx, ib->GetDtype(input)), ib->OutZeros(axis), ib->OutZeros(keep_dims), ib->OutZeros(dtype)};
 });
+
+REG_BPROP_BUILDER("CumSumExt").SetUnusedInputs({i0}).SetBody(BODYFUNC(ib) {
+  auto axis = ib->GetInput(kIndex1);
+  auto dtype = ib->GetInput(kIndex2);
+  auto dout = ib->GetInput(kIndex4);
+  return {ib->CumSum(dout, axis, false, true), ib->OutZeros(axis), ib->OutZeros(dtype)};
+});
+
 REG_BPROP_BUILDERS_END
 }  // namespace mindspore::expander::bprop

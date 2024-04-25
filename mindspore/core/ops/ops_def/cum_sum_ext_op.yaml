@@ -1,0 +1,22 @@
+#operator cum_sum
+cum_sum_ext:
+  args:
+    input:
+      dtype: tensor
+    axis:
+      dtype: int
+    ptype:
+      dtype: TypeId
+      default: None
+      prim_init: False
+      arg_handler: dtype_to_type_id
+  returns:
+    output:
+      dtype: tensor
+  function:
+    disable: False
+  class:
+    name: CumSumExt
+  dispatch:
+    enable: True
+    Ascend: CumSumExtAscend
