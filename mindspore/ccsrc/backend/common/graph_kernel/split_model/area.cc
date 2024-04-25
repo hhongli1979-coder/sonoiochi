@@ -23,7 +23,7 @@ EdgeRelation GetRelation(const PrimOpPtr &node, const NodePtr &input) {
   if (node->compute_type() != NodePattern::ELEMWISE) {
     return EdgeRelation::INJECTIVE;
   }
-  if (node->inputs().size() == 1) {
+  if (node->inputs().size() == 1 || node->op() == "Cast") {
     // single input elemwise op has no broadcast
     return EdgeRelation::INJECTIVE;
   }
