@@ -265,7 +265,7 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool f
     if (mem_buf->status_ == DynamicMemBufStatus::kMemBufEagerFree && IsEnableVmm()) {
       MS_LOG(DEBUG) << "Find eager free memory, mem_buf_size[" << mem_buf->size_ << "] mem_buf_address["
                     << mem_buf->device_addr_ << "], need size: " << size;
-      auto ret = MmapDeviceMem(size, &mem_buf->device_addr_);
+      auto ret = MmapDeviceMem(size, mem_buf->device_addr_);
       if (ret != size) {
         return nullptr;
       }
@@ -395,7 +395,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBufByEagerFree(size_t size,
     return mem_addr;
   }
 
-  auto alloc_size = IsEnableVmm() ? MemAllocUnitSize(from_persistent_mem) : total_mem_size();
+  auto alloc_size = std::max(size, total_mem_size());
   MS_LOG(INFO) << "Try to alloc eager free mem block, size : " << alloc_size << ".";
   DeviceMemPtr device_addr = nullptr;
   auto real_alloc_size = AllocDeviceMemByEagerFree(alloc_size, &device_addr);
@@ -417,6 +417,14 @@ DeviceMemPtr DynamicMemPoolBestFit::CreateMemBlockAndMemBuf(size_t size, bool fr
   auto mem_buf = std::make_shared<DynamicMemBuf>(mem_block->device_addr(), mem_buf_status, mem_block->size(), stream_id,
                                                  DynamicMemAllocatorDebugInfo::GetDebugInfo().name_,
                                                  DynamicMemAllocatorDebugInfo::GetDebugInfo().type_);
+  if (mem_buf->status_ == DynamicMemBufStatus::kMemBufEagerFree && IsEnableVmm()) {
+    MS_LOG(DEBUG) << "Find eager free memory, mem_buf_size[" << mem_buf->size_ << "] mem_buf_address["
+                  << mem_buf->device_addr_ << "], need size: " << size;
+    auto ret = MmapDeviceMem(size, mem_buf->device_addr_);
+    if (ret != size) {
+      return nullptr;
+    }
+  }
   // Add map of new memory buf in the block
   (void)mem_block->block_all_mem_buf_map_.emplace(mem_block->device_addr(), mem_buf);
   // Split memory buf
