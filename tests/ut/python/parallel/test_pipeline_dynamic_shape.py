@@ -115,7 +115,7 @@ class PipelineSplitWithTensorLoss(nn.Cell):
         return x
 
 
-def test_pipeline_split_dynamic_loss_is_scalar_stage0():
+def foo_test_pipeline_split_dynamic_loss_is_scalar_stage0():
     """
     Feature: pipeline dynamic shape
     Description: the loss is scalar

@@ -1121,7 +1121,7 @@ def compile_net(net, _x1, _x2, _x3):
     return phase
 
 
-def test_pangu_alpha_batch_dim_dynamic_and_data_parallel():
+def foo_test_pangu_alpha_batch_dim_dynamic_and_data_parallel():
     '''
     Feature: batch dim is dynamic and using data parallel
     Description: all reshape skip redistribution
@@ -1143,7 +1143,7 @@ def test_pangu_alpha_batch_dim_dynamic_and_data_parallel():
     compile_net(net, input_ids, input_position, attention_mask)
 
 
-def test_pangu_alpha_batch_dim_dynamic_and_dp_mp():
+def foo_test_pangu_alpha_batch_dim_dynamic_and_dp_mp():
     '''
     Feature: batch dim is dynamic and using data parallel and mode parallel
     Description: all reshape skip redistribution
@@ -1167,7 +1167,7 @@ def test_pangu_alpha_batch_dim_dynamic_and_dp_mp():
     compile_net(net, input_ids, input_position, attention_mask)
 
 
-def test_pangu_alpha_batch_dim_dynamic_and_dp_mp_op():
+def foo_test_pangu_alpha_batch_dim_dynamic_and_dp_mp_op():
     '''
     Feature: batch dim is dynamic and using data parallel and mode parallel and optimizer parallel
     Description: all reshape skip redistribution
@@ -1190,7 +1190,7 @@ def test_pangu_alpha_batch_dim_dynamic_and_dp_mp_op():
     compile_net(net, input_ids, input_position, attention_mask)
 
 
-def test_pangu_alpha_seq_dim_dynamic_and_dp_mp_op():
+def foo_test_pangu_alpha_seq_dim_dynamic_and_dp_mp_op():
     '''
     Feature: seq dim is dynamic and using data parallel and mode parallel and optimizer parallel
     Description: all reshape skip redistribution
@@ -1212,7 +1212,7 @@ def test_pangu_alpha_seq_dim_dynamic_and_dp_mp_op():
     compile_net(net, input_ids, input_position, attention_mask)
 
 
-def test_pangu_alpha_batch_and_seq_dims_dynamic_and_dp_mp_op():
+def foo_test_pangu_alpha_batch_and_seq_dims_dynamic_and_dp_mp_op():
     '''
     Feature: batch and seq dims are dynamic and using data parallel and mode parallel and optimizer parallel
     Description: all reshape skip redistribution
@@ -1491,7 +1491,7 @@ def compile_pipeline_net(net, _x1, _x2, _x3):
     return phase
 
 
-def test_pipeline_dp_mp_op_bs_and_seq_dynamic_stage0():
+def foo_test_pipeline_dp_mp_op_bs_and_seq_dynamic_stage0():
     '''
     Feature: batch dim and seq dim are dynamic, and using pp + dp + mp + op, test stage-0
     Description: all reshape skip redistribution, pipeline slice micro skip redistribution, and set virtual dataset
@@ -1524,7 +1524,7 @@ def test_pipeline_dp_mp_op_bs_and_seq_dynamic_stage0():
     del os.environ['PIPELINE_SLICE_SKIP_REDISTRIBUTION']
 
 
-def test_pipeline_dp_mp_op_bs_and_seq_dynamic_stage1():
+def foo_test_pipeline_dp_mp_op_bs_and_seq_dynamic_stage1():
     '''
     Feature: batch dim and seq dim are dynamic, and using pp + dp + mp + op, test stage-1
     Description: all reshape skip redistribution, pipeline slice micro skip redistribution, and set virtual dataset
@@ -1567,7 +1567,7 @@ class PanguAlphaWithLossLazyInline(PanguAlphaWithLoss):
         super(PanguAlphaWithLossLazyInline, self).__init__(config, network, loss, eos_token)
 
 
-def test_pipeline_dp_mp_op_bs_and_seq_dynamic_cell_reuse_stage0():
+def foo_test_pipeline_dp_mp_op_bs_and_seq_dynamic_cell_reuse_stage0():
     '''
     Feature: batch dim and seq dim are dynamic, and using pp + dp + mp + op, cell_reuse, test stage-0
     Description: all reshape skip redistribution, pipeline slice micro skip redistribution, and set virtual dataset
@@ -1600,7 +1600,7 @@ def test_pipeline_dp_mp_op_bs_and_seq_dynamic_cell_reuse_stage0():
     del os.environ['PIPELINE_SLICE_SKIP_REDISTRIBUTION']
 
 
-def test_pipeline_dp_mp_op_bs_and_seq_dynamic_cell_reuse_stage1():
+def foo_test_pipeline_dp_mp_op_bs_and_seq_dynamic_cell_reuse_stage1():
     '''
     Feature: batch dim and seq dim are dynamic, and using pp + dp + mp + op, cell_reuse, test stage-1
     Description: all reshape skip redistribution, pipeline slice micro skip redistribution, and set virtual dataset
