@@ -110,30 +110,35 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
 
   auto insert_size = size;
   auto insert_addr = addr;
-  auto insert_handles = std::vector<aclrtDrvMemHandle>();
+
+  auto merge_left = [&insert_size, &insert_addr, &handles](std::map<DeviceMemPtr, VmmSegment>::iterator it) {
+    insert_size += it->second.size;
+    insert_addr = it->first;
+    handles.insert(handles.begin(), it->second.handles.begin(), it->second.handles.end());
+  };
+
+  auto merge_right = [&insert_size, &handles](std::map<DeviceMemPtr, VmmSegment>::iterator it) {
+    insert_size += it->second.size;
+    handles.insert(handles.end(), it->second.handles.begin(), it->second.handles.end());
+  };
+
   auto it = vmm_map_.upper_bound(addr);
-  if (it != vmm_map_.begin()) {
-    auto pre_it = it;
-    --pre_it;
-    if (pre_it != vmm_map_.begin() && AddressOffset(pre_it->first, pre_it->second.size) == addr) {
-      // merge with left
-      insert_handles.insert(insert_handles.end(), pre_it->second.handles.begin(), pre_it->second.handles.end());
-      insert_size += pre_it->second.size;
-      insert_addr = pre_it->first;
-      vmm_map_.erase(pre_it);
-    }
-    insert_handles.insert(insert_handles.end(), handles.begin(), handles.end());
+  if (it != vmm_map_.end()) {
     if (AddressOffset(addr, size) == it->first) {
       // merge with right
-      insert_handles.insert(insert_handles.end(), it->second.handles.begin(), it->second.handles.end());
-      insert_size += it->second.size;
+      merge_right(it);
       vmm_map_.erase(it);
     }
   }
-  if (insert_handles.empty()) {
-    insert_handles = handles;
+  if (it != vmm_map_.begin()) {
+    auto pre_it = it;
+    --pre_it;
+    if (AddressOffset(pre_it->first, pre_it->second.size) == addr) {
+      merge_left(pre_it);
+      vmm_map_.erase(pre_it);
+    }
   }
-  vmm_map_[insert_addr] = {insert_size, insert_handles};
+  vmm_map_[insert_addr] = {insert_size, handles};
   return size;
 }
 
