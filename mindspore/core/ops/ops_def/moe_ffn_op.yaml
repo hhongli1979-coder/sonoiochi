@@ -1,0 +1,38 @@
+#operator moe_ffn
+moe_ffn:
+    args:
+        x:
+            dtype: tensor
+        expertTokens:
+            dtype: tuple[int]
+            type_cast: tensor
+        weight1:
+            dtype: tensor
+        bias1:
+            dtype: tensor
+            default: None
+        weight2:
+            dtype: tensor
+        bias2:
+            dtype: tensor
+            default: None
+        scale:
+            dtype: tensor
+            default: None
+        offset:
+            dtype: tensor
+            default: None
+        deqScale1:
+            dtype: tensor
+            default: None
+        deqScale2:
+            dtype: tensor
+            default: None
+    returns:
+        y:
+            dtype: tensor
+    class:
+        name: MoeFFN
+    dispatch:
+        Ascend: MoeFFNAscend
+        enable: True
