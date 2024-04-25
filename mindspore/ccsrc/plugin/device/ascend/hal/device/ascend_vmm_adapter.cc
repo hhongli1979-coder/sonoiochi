@@ -73,9 +73,7 @@ void AscendVmmAdapter::ClearAllMemory() {
   all_reserve_mems_.clear();
 }
 
-AscendVmmAdapter::~AscendVmmAdapter() {
-  ClearAllMemory();
-}
+AscendVmmAdapter::~AscendVmmAdapter() { ClearAllMemory(); }
 
 size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr addr) {
   MS_EXCEPTION_IF_NULL(addr);
@@ -160,6 +158,18 @@ size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
       right_reserve_handles.push_back(vmm_seg.handles[i]);
     }
   }
+  MS_EXCEPTION_IF_CHECK_FAIL(
+    (left_reserve_handles.size() + unmap_handles.size() + right_reserve_handles.size()) == vmm_seg.handles.size(),
+    "The size of handles is not equal to the size of vmm segment.");
+  MS_EXCEPTION_IF_CHECK_FAIL(
+    offset % kVmmAlignSize == 0 && size % kVmmAlignSize == 0 && (vmm_seg.size - offset - size) % kVmmAlignSize == 0,
+    "The offset and size must be multiple of 2MB.");
+  MS_EXCEPTION_IF_CHECK_FAIL(offset / kVmmAlignSize == left_reserve_handles.size(),
+                             "The size of left_reserve_handles is not equal to the offset.");
+  MS_EXCEPTION_IF_CHECK_FAIL(size / kVmmAlignSize == unmap_handles.size(),
+                             "The size of unmap_handles is not equal to the size.");
+  MS_EXCEPTION_IF_CHECK_FAIL((vmm_seg.size - offset - size) / kVmmAlignSize == right_reserve_handles.size(),
+                             "The size of right_reserve_handles is not equal to the right size.");
   vmm_map_.erase(it);
   if (!left_reserve_handles.empty()) {
     vmm_map_[key_addr] = {offset, left_reserve_handles};
