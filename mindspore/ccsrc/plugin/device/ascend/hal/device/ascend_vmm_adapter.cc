@@ -15,8 +15,6 @@
  */
 #include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
 #include <tuple>
-
-#include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "utils/convert_utils_base.h"
 
 namespace mindspore {
@@ -111,24 +109,31 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
   }
 
   auto insert_size = size;
+  auto insert_addr = addr;
+  auto insert_handles = std::vector<aclrtDrvMemHandle>();
   auto it = vmm_map_.upper_bound(addr);
   if (it != vmm_map_.begin()) {
     auto pre_it = it;
     --pre_it;
+    if (pre_it != vmm_map_.begin() && AddressOffset(pre_it->first, pre_it->second.size) == addr) {
+      // merge with left
+      insert_handles.insert(insert_handles.end(), pre_it->second.handles.begin(), pre_it->second.handles.end());
+      insert_size += pre_it->second.size;
+      insert_addr = pre_it->first;
+      vmm_map_.erase(pre_it);
+    }
+    insert_handles.insert(insert_handles.end(), handles.begin(), handles.end());
     if (AddressOffset(addr, size) == it->first) {
       // merge with right
-      handles.insert(handles.end(), it->second.handles.begin(), it->second.handles.end());
+      insert_handles.insert(insert_handles.end(), it->second.handles.begin(), it->second.handles.end());
       insert_size += it->second.size;
       vmm_map_.erase(it);
     }
-    if (pre_it != vmm_map_.begin() && AddressOffset(pre_it->first, pre_it->second.size) == addr) {
-      // merge with left
-      handles.insert(handles.begin(), pre_it->second.handles.begin(), pre_it->second.handles.end());
-      insert_size += pre_it->second.size;
-      vmm_map_.erase(pre_it);
-    }
   }
-  vmm_map_[addr] = {insert_size, handles};
+  if (insert_handles.empty()) {
+    insert_handles = handles;
+  }
+  vmm_map_[insert_addr] = {insert_size, insert_handles};
   return size;
 }
 
