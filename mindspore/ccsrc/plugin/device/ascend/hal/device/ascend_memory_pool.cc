@@ -192,6 +192,10 @@ size_t AscendMemoryPool::FreeDeviceMemByEagerFree(const DeviceMemPtr addr, const
   }
 }
 
+size_t AscendMemoryPool::MmapDeviceMem(const size_t size, const DeviceMemPtr addr) {
+  return AscendVmmAdapter::GetInstance().MmapDeviceMem(size, addr);
+}
+
 bool AscendMemoryPool::FreeDeviceMem(const DeviceMemPtr &addr) {
   MS_EXCEPTION_IF_NULL(addr);
   int64_t max_actual = ActualPeakStatistics();

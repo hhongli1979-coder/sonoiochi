@@ -34,7 +34,7 @@ constexpr size_t kGBToByte = 1024 << 20;
 // The smallest memory request size, if it is smaller than this size, the device memory request may fail
 // Set experience value to 10M
 const size_t kMinimumAllocMem = 10 << 20;
-const size_t kVmmMemAlignSize = 1 << 21; // 2M
+const size_t kVmmMemAlignSize = 1 << 21;  // 2M
 
 thread_local AllocatorDebugInfo DynamicMemAllocatorDebugInfo::debug_info_;
 
@@ -215,7 +215,7 @@ DeviceMemPtr DynamicMemPoolBestFit::FindAvailableMemBuf(size_t size, bool from_p
     // Check total used max memory limits, since real occupy memory size equals to used mem size plus idle mem size.
     // Eager free mem may occupy some memory, so total_mem_size need multiply by a factor.
     float threshold_factor = 0.8f;
-    size_t threshold = static_cast<size_t>(total_mem_size() * threshold_factor);
+    size_t threshold = IsEnableVmm() ? total_mem_size() : static_cast<size_t>(total_mem_size() * threshold_factor);
     if (TotalUsedMemStatistics() + TotalUsedByEventMemStatistics() + TotalIdleMemStatistics() + size <= threshold) {
       addr = FindMemBufByStatus(size, from_persistent_mem, DynamicMemBufStatus::kMemBufEagerFree, stream_id);
     }
@@ -262,6 +262,14 @@ DeviceMemPtr DynamicMemPoolBestFit::FindMemBufInSpecifiedMng(size_t size, bool f
     }
     mem_buf->allocator_name_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().name_;
     mem_buf->allocator_type_ = DynamicMemAllocatorDebugInfo::GetDebugInfo().type_;
+    if (mem_buf->status_ == DynamicMemBufStatus::kMemBufEagerFree && IsEnableVmm()) {
+      MS_LOG(DEBUG) << "Find eager free memory, mem_buf_size[" << mem_buf->size_ << "] mem_buf_address["
+                    << mem_buf->device_addr_ << "], need size: " << size;
+      auto ret = MmapDeviceMem(size, &mem_buf->device_addr_);
+      if (ret != size) {
+        return nullptr;
+      }
+    }
     // Remove map of old idle memory buf
     (void)mem_buf_map.erase(iter);
     // Divide memory buf
@@ -332,7 +340,8 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBuf(size_t size, bool from_
   }
 
   // Try eager free routine.
-  if (is_trigger_eager_free_) {
+  if (IsEnableVmm() || is_trigger_eager_free_) {
+    is_trigger_eager_free_ = true;
     return AddMemBlockAndMemBufByEagerFree(size, from_persistent_mem, stream_id);
   }
 
@@ -386,7 +395,7 @@ DeviceMemPtr DynamicMemPoolBestFit::AddMemBlockAndMemBufByEagerFree(size_t size,
     return mem_addr;
   }
 
-  auto alloc_size = total_mem_size();
+  auto alloc_size = IsEnableVmm() ? MemAllocUnitSize(from_persistent_mem) : total_mem_size();
   MS_LOG(INFO) << "Try to alloc eager free mem block, size : " << alloc_size << ".";
   DeviceMemPtr device_addr = nullptr;
   auto real_alloc_size = AllocDeviceMemByEagerFree(alloc_size, &device_addr);
@@ -467,7 +476,7 @@ const size_t DynamicMemPoolBestFit::FreeIdleMemsByEagerFree() {
     size_t real_free_size = 0;
     const auto &stream_ids = mem_mng->GetStreamIds();
     for (const auto &stream_id : stream_ids) {
-      auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufEagerFree);
+      auto key = std::make_pair(stream_id, DynamicMemBufStatus::kMemBufIdle);
       auto &&iter = mem_mng->mem_bufs_.find(key);
       if (iter == mem_mng->mem_bufs_.end()) {
         continue;

@@ -14,14 +14,7 @@
  * limitations under the License.
  */
 #include "plugin/device/ascend/hal/device/ascend_vmm_adapter.h"
-#include <pthread.h>
-#include <sys/types.h>
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <unistd.h>
-
 #include <tuple>
-#include "transform/symbol/symbol_utils.h"
 
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
 #include "utils/convert_utils_base.h"
@@ -84,24 +77,14 @@ AscendVmmAdapter::~AscendVmmAdapter() {
   ClearAllMemory();
 }
 
-size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
+size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr addr) {
   MS_EXCEPTION_IF_NULL(addr);
-
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   auto device_id = context->get_param<uint32_t>(MS_CTX_DEVICE_ID);
-
-  size_t align_size = GetRoundUpAlignSize(size);
-  // aclrtReserveMemAddress
-  auto ret = aclrtReserveMemAddress(addr, align_size, 0, NULL, 1);
-  all_reserve_mems_.push_back(*addr);
-  if (ret != ACL_ERROR_NONE) {
-    MS_LOG(WARNING) << "Reserve memory address failed.";
-    return 0;
-  }
   // aclrtMallocPhysical
   // aclrtMapMem
-  auto handle_size = GetHandleSize(align_size);
+  auto handle_size = GetHandleSize(size);
   std::vector<aclrtDrvMemHandle> handles;
   handles.reserve(handle_size);
 
@@ -114,21 +97,34 @@ size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
     prop.location.type = ACL_MEM_LOCATION_TYPE_DEVICE;
     prop.location.id = device_id;
     prop.reserve = 0;
-    ret = aclrtMallocPhysical(&handle, kVmmAlignSize, &prop, 0);
+    auto ret = aclrtMallocPhysical(&handle, kVmmAlignSize, &prop, 0);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(WARNING) << "Malloc physical memory failed.";
-      UmapAndReleaseHandles(*addr, handles);
+      UmapAndReleaseHandles(addr, handles);
       return 0;
     }
-    ret = aclrtMapMem(AddressOffset(*addr, i * kVmmAlignSize), kVmmAlignSize, 0, handle, 0);
+    ret = aclrtMapMem(AddressOffset(addr, i * kVmmAlignSize), kVmmAlignSize, 0, handle, 0);
     if (ret != ACL_ERROR_NONE) {
       MS_LOG(WARNING) << "Map memory failed.";
-      UmapAndReleaseHandles(*addr, handles);
+      UmapAndReleaseHandles(addr, handles);
       return 0;
     }
     handles.push_back(handle);
   }
-  vmm_map_[*addr] = {align_size, handles};
+  vmm_map_[addr] = {size, handles};
+  return size;
+}
+
+size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
+  MS_EXCEPTION_IF_NULL(addr);
+  size_t align_size = GetRoundUpAlignSize(size);
+  // aclrtReserveMemAddress
+  auto ret = aclrtReserveMemAddress(addr, align_size, 0, NULL, 1);
+  all_reserve_mems_.push_back(*addr);
+  if (ret != ACL_ERROR_NONE) {
+    MS_LOG(WARNING) << "Reserve memory address failed.";
+    return 0;
+  }
   return align_size;
 }
 

@@ -33,6 +33,7 @@ class AscendMemoryPool : public DynamicMemPoolBestFit {
 
   size_t AllocDeviceMem(size_t size, DeviceMemPtr *addr) override;
   bool FreeDeviceMem(const DeviceMemPtr &addr) override;
+  size_t MmapDeviceMem(const size_t size, const DeviceMemPtr addr) override;
   size_t GetMaxUsedMemSize() const override;
   size_t free_mem_size() override;
   uint64_t total_mem_size() const override;
