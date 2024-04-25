@@ -33,6 +33,8 @@ class Stream(Stream_):
         priority (int, optional): priority of the stream, lower numbers represent higher priorities.
             By default, streams have priority ``0``.
         kwargs (dict): keyword arguments.
+
+    For a quick start of using Stream, please refer to `Illustration of stream management <https://www.mindspore.cn/docs/en/r2.3/api_python/samples/hal/stream_manager.html>`_ .
     """
     def __init__(self, priority=0, **kwargs):
         self.init_finished = False
