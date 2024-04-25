@@ -32,7 +32,10 @@ bool AclnnKernelMod::Init(const std::vector<KernelTensor *> &inputs, const std::
 
 int AclnnKernelMod::Resize(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) {
   auto ret = KernelMod::Resize(inputs, outputs);
-  GetWorkSpaceInfo(inputs, outputs);
+  if (need_update_) {
+    GetWorkSpaceInfo(inputs, outputs);
+    need_update_ = false;
+  }
   return ret;
 }
 
