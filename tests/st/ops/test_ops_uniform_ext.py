@@ -18,6 +18,7 @@ import numpy as np
 import pytest
 
 import mindspore
+from mindspore.ops.operations.random_ops import UniformExt
 from mindspore.nn import Cell
 
 from tests.st.ops.dynamic_shape.test_op_utils import TEST_OP
@@ -28,7 +29,7 @@ rtol = 1e-3
 class UniformExtCell(Cell):
     def __init__(self):
         super().__init__()
-        self.uniform = mindspore.ops.UniformExt()
+        self.uniform = UniformExt()
 
     def construct(self, x, from_, to, seed, offset):
         return self.uniform(x, from_, to, seed, offset)
@@ -103,7 +104,7 @@ def test_op(jit_level):
     """
     os.environ['GRAPH_OP_RUN'] = '1'
     x1 = random_input((10, 10))
-    x2 = random_input((10, 10))
+    x2 = random_input((10, 10, 10))
 
     from_ = 90.0
     to = 100.0
