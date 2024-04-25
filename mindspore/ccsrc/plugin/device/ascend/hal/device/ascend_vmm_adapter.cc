@@ -109,7 +109,26 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     }
     handles.push_back(handle);
   }
-  vmm_map_[addr] = {size, handles};
+
+  auto insert_size = size;
+  auto it = vmm_map_.upper_bound(addr);
+  if (it != vmm_map_.begin()) {
+    auto pre_it = it;
+    --pre_it;
+    if (AddressOffset(addr, size) == it->first) {
+      // merge with right
+      handles.insert(handles.end(), it->second.handles.begin(), it->second.handles.end());
+      insert_size += it->second.size;
+      vmm_map_.erase(it);
+    }
+    if (pre_it != vmm_map_.begin() && AddressOffset(pre_it->first, pre_it->second.size) == addr) {
+      // merge with left
+      handles.insert(handles.begin(), pre_it->second.handles.begin(), pre_it->second.handles.end());
+      insert_size += pre_it->second.size;
+      vmm_map_.erase(pre_it);
+    }
+  }
+  vmm_map_[addr] = {insert_size, handles};
   return size;
 }
 
