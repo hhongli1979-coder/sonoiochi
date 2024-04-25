@@ -41,11 +41,11 @@ void UmapAndReleaseHandles(const DeviceMemPtr addr, const std::vector<aclrtDrvMe
   for (size_t i = 0; i < handles.size(); i++) {
     auto ret = aclrtUnmapMem(AddressOffset(addr, i * kVmmAlignSize));
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(WARNING) << "Unmap memory failed.";
+      MS_LOG(ERROR) << "Unmap memory failed.";
     }
     ret = aclrtFreePhysical(handles[i]);
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(WARNING) << "Free physical memory failed.";
+      MS_LOG(ERROR) << "Free physical memory failed.";
     }
   }
 }
@@ -97,13 +97,13 @@ size_t AscendVmmAdapter::MmapDeviceMem(const size_t size, const DeviceMemPtr add
     prop.reserve = 0;
     auto ret = aclrtMallocPhysical(&handle, kVmmAlignSize, &prop, 0);
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(WARNING) << "Malloc physical memory failed.";
+      MS_LOG(ERROR) << "Malloc physical memory failed.";
       UmapAndReleaseHandles(addr, handles);
       return 0;
     }
     ret = aclrtMapMem(AddressOffset(addr, i * kVmmAlignSize), kVmmAlignSize, 0, handle, 0);
     if (ret != ACL_ERROR_NONE) {
-      MS_LOG(WARNING) << "Map memory failed.";
+      MS_LOG(ERROR) << "Map memory failed.";
       UmapAndReleaseHandles(addr, handles);
       return 0;
     }
@@ -120,7 +120,7 @@ size_t AscendVmmAdapter::AllocDeviceMem(size_t size, DeviceMemPtr *addr) {
   auto ret = aclrtReserveMemAddress(addr, align_size, 0, NULL, 1);
   all_reserve_mems_.push_back(*addr);
   if (ret != ACL_ERROR_NONE) {
-    MS_LOG(WARNING) << "Reserve memory address failed.";
+    MS_LOG(ERROR) << "Reserve memory address failed.";
     return 0;
   }
   return align_size;
@@ -130,16 +130,16 @@ size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
   auto handle_size = GetHandleSize(size);
   auto key_addr = FindVmmSegment(addr);
   if (key_addr == nullptr) {
-    MS_LOG(WARNING) << "Can not find the vmm segment.";
+    MS_LOG(ERROR) << "Can not find the vmm segment.";
     return 0;
   }
   auto it = vmm_map_.find(key_addr);
   if (it == vmm_map_.end()) {
-    MS_LOG(WARNING) << "Can not find the vmm segment.";
+    MS_LOG(ERROR) << "Can not find the vmm segment.";
     return 0;
   }
   if (it->second.size < size) {
-    MS_LOG(WARNING) << "The size is bigger than the vmm segment.";
+    MS_LOG(ERROR) << "The size is bigger than the vmm segment.";
     return 0;
   }
   auto offset = CalAddressOffset(addr, key_addr);
