@@ -80,11 +80,25 @@ ValueNodePtr CreateKeepProbValueNode(const FuncGraphPtr &func_graph, const AnfNo
   // Step1: get keep_prob
   float keep_prob = 0.5;
   if (common::AnfAlgo::GetCNodeName(cnode) == kDropoutOpName) {
-    auto keep_prob_v = cnode->input(kIndex2)->cast<ValueNodePtr>()->value();
-    keep_prob = ops::GetScalarValue<float>(keep_prob_v).value();
+    auto keep_prob_v = GetValueNode(cnode->input(kIndex2));
+    if (keep_prob_v == nullptr) {
+      return nullptr;
+    }
+    auto keep_prob_opt = ops::GetScalarValue<float>(keep_prob_v);
+    if (!keep_prob_opt.has_value()) {
+      return nullptr;
+    }
+    keep_prob = keep_prob_opt.value();
   } else if (common::AnfAlgo::GetCNodeName(cnode) == kDropoutGradOpName) {
-    auto keep_prob_v = cnode->input(kIndex3)->cast<ValueNodePtr>()->value();
-    keep_prob = ops::GetScalarValue<float>(keep_prob_v).value();
+    auto keep_prob_v = GetValueNode(cnode->input(kIndex3));
+    if (keep_prob_v == nullptr) {
+      return nullptr;
+    }
+    auto keep_prob_opt = ops::GetScalarValue<float>(keep_prob_v);
+    if (!keep_prob_opt.has_value()) {
+      return nullptr;
+    }
+    keep_prob = keep_prob_opt.value();
   } else {
     keep_prob = common::AnfAlgo::GetNodeAttr<float>(node, kAttrKeepProb);
   }
@@ -350,6 +364,9 @@ class BuildKeepProbValue {
       grad_input_type_id = GetInputXDataType(dropout_grad_cnode);
     }
     auto keep_prob_value = CreateKeepProbValueNode(func_graph, dropout_grad_cnode, grad_input_type_id);
+    if (keep_prob_value == nullptr) {
+      return nullptr;
+    }
     return keep_prob_value;
   }
 };
@@ -368,6 +385,9 @@ AnfNodePtr BuildDropoutDoMask(const PatternMap &m, const AnfNodePtr &) {
   }
   auto grad_input_shape = GetDropoutInputShape(dropout_grad_cnode->input(kIndex1));
   auto keep_prob_value = CreateKeepProbValueNode(func_graph, dropout_grad_cnode, grad_input_type_id);
+  if (keep_prob_value == nullptr) {
+    return nullptr;
+  }
   auto use_v3 = WhetherUseDropoutV3(dropout_grad_cnode, grad_input_shape);
 
   // DropoutGrad may not in the same graph with Dropout in heterogeneous scene, and mask input which is a parameter
@@ -454,6 +474,9 @@ const AnfNodePtr DropoutAndDropoutGradUnifyMindIR::Process(const FuncGraphPtr &f
 
   auto inputx_type_id = GetInputXDataType(dropout_node);
   auto keep_prob_value = CreateKeepProbValueNode(func_graph, dropout_node, inputx_type_id);
+  if (keep_prob_value == nullptr) {
+    return nullptr;
+  }
   auto dropout_input = dropout_cnode->input(kIndex1);
   auto input_shape = GetDropoutInputShape(dropout_input);
   auto use_v3 = WhetherUseDropoutV3(dropout_cnode, input_shape);
@@ -522,6 +545,9 @@ const AnfNodePtr DropoutUnifyMindIR0::Process(const FuncGraphPtr &func_graph, co
   MS_EXCEPTION_IF_NULL(dropout_node);
   auto inputx_type_id = GetInputXDataType(dropout_node);
   auto keep_prob_value = CreateKeepProbValueNode(func_graph, dropout_node, inputx_type_id);
+  if (keep_prob_value == nullptr) {
+    return nullptr;
+  }
 
   auto dropout_cnode = dropout_node->cast<CNodePtr>();
   MS_EXCEPTION_IF_NULL(dropout_cnode);
@@ -591,15 +617,17 @@ const AnfNodePtr DropoutUnifyMindIR1::Process(const FuncGraphPtr &func_graph, co
   auto dropout_input = dropout_cnode->input(kIndex1);
   auto input_shape = GetDropoutInputShape(dropout_input);
   auto use_v3 = WhetherUseDropoutV3(dropout_cnode, input_shape);
+  auto keep_prob_value = CreateKeepProbValueNode(func_graph, dropout_cnode, inputx_type_id);
+  if (keep_prob_value == nullptr) {
+    return nullptr;
+  }
   // CreateDropoutGenMask
   CNodePtr dropout_gen_mask = nullptr;
   if (dropout_cnode->HasAttr(kAttrRecomputeId)) {
     dropout_gen_mask = GetRecomputeDropoutGenMask(func_graph, dropout_cnode);
   }
   if (dropout_gen_mask == nullptr) {
-    dropout_gen_mask = CreateDropoutGenMaskCNode(func_graph, dropout_cnode,
-                                                 CreateKeepProbValueNode(func_graph, dropout_cnode, inputx_type_id),
-                                                 input_shape, use_v3);
+    dropout_gen_mask = CreateDropoutGenMaskCNode(func_graph, dropout_cnode, keep_prob_value, input_shape, use_v3);
   }
 
   // CreateDropoutDoMask
