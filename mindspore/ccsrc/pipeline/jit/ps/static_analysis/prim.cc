@@ -127,6 +127,15 @@ AnfNodePtr GetNodeAfterArgHandler(const AnfNodePtr &node, const std::string &op_
     {NewValueNode(arg_handler_fg), NewValueNode(op_name), NewValueNode(op_arg.arg_name_), node});
 }
 
+EvalResultPtr DoSignatureEvaluator::EvalPrim(const FuncGraphPtr &func_graph,
+                                                          const PrimitivePtr &primitive,
+                                                          const AnfNodePtrList &input_param_list,
+                                                          const AbstractBasePtrList &input_abs_list) {
+  // todo 重构下面的GenerateNewNodeBySignatures()，提取出不依赖 AnalysisEnginePtr &engine、AnfNodeConfigPtr &out_conf 的公共部分。
+  return nullptr;
+}
+
+// 没在yaml中的老算子，还是走这里的逻辑
 CNodePtr DoSignatureEvaluator::GenerateNewNodeBySignatures(const ValuePtr &func,
                                                            const AbstractBasePtrList &args_abs_list,
                                                            const AnalysisEnginePtr &engine,
@@ -151,6 +160,7 @@ CNodePtr DoSignatureEvaluator::GenerateNewNodeBySignatures(const ValuePtr &func,
                          MS_EXCEPTION_IF_NULL(node);
                          return node;
                        });
+  // 在这里做1.参数类型自动转换；2.添加默认值参数节点
   auto op_inputs = prim::GetNewInputsBySignatures(fg, prim_->ToString(), func, args_abs_list, args_inputs);
   AnfNodePtrList new_inputs{NewValueNode(func)};
   (void)std::copy(op_inputs.begin(), op_inputs.end(), std::back_inserter(new_inputs));
@@ -2621,7 +2631,7 @@ AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
     MS_EXCEPTION_IF_NULL(eval_result);
     return eval_result->abstract();
   };
-  // Generate primitive default args.
+  // Generate primitive default args. 为带默认值的参数添加节点
   MS_LOG(DEBUG) << "For Primitive[ " << prim_name << "], before processing default args, the number of init args is "
                 << init_args_list.size() << " and the number of call args is " << call_args_list.size();
   auto call_nodes = GeneratePrimitiveDefaultArgs(prim_name, call_args_list, op_call_args, false);
@@ -2634,13 +2644,16 @@ AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
     MS_LOG(DEBUG) << "Process signatures for Primitive[" << prim_name << "].";
     AbstractBasePtrList call_abs_list;
     (void)std::transform(call_nodes.cbegin(), call_nodes.cend(), std::back_inserter(call_abs_list), eval_func);
+    // 1.为带默认值的参数添加节点；2.做参数类型自动转换
     call_nodes = prim::GetNewInputsBySignatures(fg, prim_name, prim, call_abs_list, call_nodes);
     // Process arg_handler.
+    // 主要是做参数类型自动转换
     for (size_t i = 0; i < op_init_args.size(); i++) {
       auto abs_node = eval_func(init_nodes[i]);
       init_nodes[i] = GetNodeAfterArgHandler(init_nodes[i], prim_name, op_init_args[i], abs_node, fg);
     }
   }
+  // 主要是做参数类型自动转换
   for (size_t i = 0; i < op_call_args.size(); i++) {
     auto abs_node = eval_func(call_nodes[i]);
     call_nodes[i] = GetNodeAfterArgHandler(call_nodes[i], prim_name, op_call_args[i], abs_node, fg);
@@ -2653,6 +2666,7 @@ AnfNodePtr CheckAndConvertPrimitiveArgs(const PrimitivePtr &prim,
   (void)std::transform(init_nodes.cbegin(), init_nodes.cend(), std::back_inserter(init_abs_list), eval_func);
   MS_LOG(DEBUG) << "For Primitive[" << prim_name << "], the number of init args is " << init_nodes.size()
                 << " and the number of call args is " << call_nodes.size();
+  // 1.再做一次参数类型自动转换；2.校验参数类型是否合法
   if (!ValidateAndConvertArgsType(prim_name, op_call_args, call_abs_list, fg, &call_nodes) ||
       !ValidateAndConvertArgsType(prim_name, op_init_args, init_abs_list, fg, &init_nodes)) {
     std::vector<std::string> op_type_list;
@@ -2768,6 +2782,14 @@ AnfNodePtr ConvertWeakNode(const AnfNodeWeakPtr &weak_node) {
 }
 }  // namespace
 
+EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const FuncGraphPtr &func_graph,
+                                                          const PrimitivePtr &primitive,
+                                                          const AnfNodePtrList &input_param_list,
+                                                          const AbstractBasePtrList &input_abs_list) {
+  // todo 重构下面的EvalPrim()，提取出不依赖 AnalysisEnginePtr &engine、AnfNodeConfigPtr &out_conf 的公共部分。
+  return nullptr;
+}
+
 EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePtr &engine,
                                                           const AbstractBasePtrList &args_abs_list, const ConfigPtr &,
                                                           const AnfNodeConfigPtr &out_conf) {
@@ -2783,6 +2805,7 @@ EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePt
   MS_EXCEPTION_IF_NULL(fg);
 
   auto prim_name = prim_func->name();
+  // 只有yaml中存在的算子，才可以走DoTransPrimitiveFunctionEvaluator
   auto op_def = mindspore::ops::GetOpDef(prim_name);
   if (op_def == nullptr) {
     MS_LOG(INTERNAL_EXCEPTION) << "DoTransPrimitiveFunction only supports Primitive with OpDef, but got " << prim_name
@@ -2828,6 +2851,7 @@ EvalResultPtr DoTransPrimitiveFunctionEvaluator::EvalPrim(const AnalysisEnginePt
                        std::back_inserter(prim_call_arg_nodes), ConvertWeakNode);
 
   auto args_pair = std::make_pair(prim_init_arg_nodes, prim_call_arg_nodes);
+  // 调用这个方法，做参数类型自动转换等逻辑
   auto new_cnode = CheckAndConvertPrimitiveArgs(prim_func, args_pair, engine, out_conf, false);
   auto new_conf = engine->MakeConfig(new_cnode, out_conf->context(), out_conf->func_graph());
   MS_LOG(INFO) << "Prim: " << prim_func->name() << ", " << cnode->DebugString() << ", " << new_cnode->DebugString();
