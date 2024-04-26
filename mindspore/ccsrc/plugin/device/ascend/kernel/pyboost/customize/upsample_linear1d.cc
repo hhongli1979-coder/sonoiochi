@@ -68,9 +68,9 @@ tensor::BaseTensorPtr UpsampleLinear1DAscendCustomize(const std::shared_ptr<OpRu
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       // Call aclnnUpsampleLinear1d
       UpsampleLinear1DAscendCall(op, device_context, input_tensor, output_size_vector, scales, align_corners_val,
                                  outputs);

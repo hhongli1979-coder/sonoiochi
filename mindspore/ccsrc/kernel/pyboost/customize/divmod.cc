@@ -34,14 +34,12 @@ void FloorDivCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_te
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
 
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor, y_tensor);
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpInputs(op, x_tensor, y_tensor);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     std::vector<AbstractBasePtr> input_abs{x_tensor->ToAbstract(), y_tensor->ToAbstract()};
-    const auto &input_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, x_tensor, y_tensor);
-    const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, input_abs, x_tensor, y_tensor);
+    const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
     const auto primitive = std::make_shared<Primitive>(prim::kPrimFloorDiv->name());
     PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());
@@ -59,14 +57,12 @@ void TruncCall(const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &input_t
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
 
-    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpInputs(op, input_tensor);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     std::vector<AbstractBasePtr> input_abs{input_tensor->ToAbstract()};
-    const auto &input_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), input_abs, input_tensor);
-    const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, input_abs, input_tensor);
+    const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
     const auto primitive = std::make_shared<Primitive>(prim::kPrimTrunc->name());
     PyBoostUtils::LaunchKernel(primitive, device_context, input_address_info, output_address_info, op->stream_id());

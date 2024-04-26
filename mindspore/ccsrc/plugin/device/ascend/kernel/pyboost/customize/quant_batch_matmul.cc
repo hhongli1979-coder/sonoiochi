@@ -58,9 +58,9 @@ tensor::BaseTensorPtr QuantMatmulV3AscendCustomize(const std::shared_ptr<OpRunne
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor);
+      PyBoostUtils::MallocOpInputs(op, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       QuantMatmulV3AscendCall(op, device_context, x1_tensor, x2_tensor, scale_tensor, offset_tensor, bias_tensor,
                               transpose_x1_imm, transpose_x2_imm, outputs);
       MS_LOG(DEBUG) << "Run device task QuantMatmulV3 end";

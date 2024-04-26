@@ -67,9 +67,9 @@ tensor::BaseTensorPtr UpsampleNearest1DGradAscendCustomize(const std::shared_ptr
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, gradout_tensor);
+      PyBoostUtils::MallocOpInputs(op, gradout_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       // Call aclnnUpsampleNearest1DGrad
       UpsampleNearest1DGradAscendCall(op, device_context, gradout_tensor, input_size_vector, output_size_vector, scales,
                                       outputs);

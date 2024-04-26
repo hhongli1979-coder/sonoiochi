@@ -48,8 +48,8 @@ void TileAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
     MS_LOG(DEBUG) << "Run device task Tile start";
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
-    PyBoostUtils::MallocOpInputs(device_context, input_x_tensor);
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpInputs(op, input_x_tensor);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     LAUNCH_ACLNN(aclnnRepeat, device_context, op->stream_id(), input_x_tensor, multiples_vector, outputs[0]);
     MS_LOG(DEBUG) << "Run device task Tile end";

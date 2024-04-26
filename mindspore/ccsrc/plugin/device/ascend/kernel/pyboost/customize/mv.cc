@@ -39,9 +39,9 @@ tensor::BaseTensorPtr MvAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, input_tensor, vec_tensor);
+    PyBoostUtils::MallocOpInputs(op, input_tensor, vec_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     // cubeMathType: 0 - KEEP_DTYPE, 1 - ALLOW_FP32_DOWN_PRECISION
     auto cube_math_type = GetCubeMathType();

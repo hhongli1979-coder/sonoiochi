@@ -56,9 +56,9 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(op->device_context(), dout_tensor, input_tensor, weight_tensor, bias_tensor);
+      PyBoostUtils::MallocOpInputs(op, dout_tensor, input_tensor, weight_tensor, bias_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(op->device_context(), op->outputs());
+      PyBoostUtils::MallocOpOutputs(op, op->outputs());
 
       const auto &dout_shape = dout_tensor->shape();
       const size_t dout_dims = 4;

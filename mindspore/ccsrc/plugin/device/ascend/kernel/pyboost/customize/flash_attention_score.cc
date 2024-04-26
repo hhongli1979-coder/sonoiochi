@@ -119,9 +119,9 @@ tensor::BaseTensorPtr FlashAttentionScoreAscendCustomize(
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, query, key, value, real_shift, drop_mask, padding_mask, attn_mask);
+      PyBoostUtils::MallocOpInputs(op, query, key, value, real_shift, drop_mask, padding_mask, attn_mask);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       FlashAttentionScoreAscendCall(op, device_context, query, key, value, real_shift, drop_mask, padding_mask,
                                     attn_mask, prefix, actual_seq_qlen, actual_seq_kvlen, head_num, keep_prob,

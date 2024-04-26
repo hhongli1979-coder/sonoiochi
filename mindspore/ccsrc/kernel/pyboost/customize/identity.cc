@@ -17,6 +17,8 @@
 #include "mindspore/ccsrc/kernel/pyboost/customize/identity.h"
 #include <memory>
 #include <utility>
+#include "kernel/pyboost/pyboost_utils.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace mindspore {
 namespace kernel {
@@ -31,18 +33,21 @@ void IdentityCustomizeCallWithoutContigous(const std::shared_ptr<OpRunner> &op, 
     auto input_x_address = std::dynamic_pointer_cast<device::DeviceAddress>(x_tensor->device_address());
 
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    PyBoostUtils::MallocOpInputs(op, x_tensor);
 
     // Malloc for output tensors
     auto launch_device_address = runtime::DeviceAddressUtils::CreateDeviceAddress(
       op->device_context(), outputs[0], x_tensor->storage_info()->ori_shape, op->stream_id());
+
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "IdentityCustomizeCallWithoutContigous", "");
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
+                                                   launch_device_address->GetSize(), launch_device_address.get());
     if (!device_context->device_res_manager_->AllocateMemory(launch_device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
 
     // Get inputs kernel tensors, the not-tensor value will malloc here
-    const auto &input_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), x_tensor);
+    const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, op->input_abs(), x_tensor);
 
     // Get outputs kernel tensors
     std::vector<kernel::KernelTensor *> output_kernel_tensor_list{launch_device_address->kernel_tensor().get()};
@@ -66,17 +71,15 @@ void IdentityCustomizeCall(const std::shared_ptr<OpRunner> &op, const BaseTensor
     const auto &outputs = op->outputs();
 
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    PyBoostUtils::MallocOpInputs(op, x_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     // Get inputs kernel tensors, the not-tensor value will malloc here
-    const auto &input_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), x_tensor);
+    const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, op->input_abs(), x_tensor);
 
     // Get outputs kernel tensors
-    const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
     PyBoostUtils::LaunchKernel(op->primitive(), op->device_context(), input_address_info, output_address_info,
                                op->stream_id());

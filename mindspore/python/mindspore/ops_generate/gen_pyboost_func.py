@@ -99,7 +99,7 @@ def generate_malloc_input(need_malloc_tensors):
         args_list += f'{item}, '
     args_list = args_list[:-2]
     if args_list:
-        malloc_inputs += f'PyBoostUtils::MallocOpInputs(device_context, {args_list});\n'
+        malloc_inputs += f'PyBoostUtils::MallocOpInputs(op, {args_list});\n'
     return malloc_inputs
 
 
@@ -116,7 +116,7 @@ def generate_get_inputs_kernel_tensors(call_args):
     args_list = args_list[:-2]
     if args_list:
         inputs_kernel_tensors += f'const auto &input_address_info = PyBoostUtils::GetAddressInfo(' \
-                                 f'device_context, op->stream_id(), op->input_abs(), {args_list});\n'
+                                 f'device_context, op, op->input_abs(), {args_list});\n'
     return inputs_kernel_tensors
 
 

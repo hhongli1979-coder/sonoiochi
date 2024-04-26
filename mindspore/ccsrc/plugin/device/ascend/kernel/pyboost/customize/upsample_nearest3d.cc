@@ -66,9 +66,9 @@ tensor::BaseTensorPtr UpsampleNearest3DAscendCustomize(const std::shared_ptr<OpR
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       // Call aclnnUpsampleNearest3d
       UpsampleNearest3DAscendCall(op, device_context, input_tensor, output_size_vector, scales, outputs);
     }));

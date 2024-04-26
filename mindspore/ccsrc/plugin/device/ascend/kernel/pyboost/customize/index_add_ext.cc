@@ -37,8 +37,8 @@ tensor::BaseTensorPtr IndexAddExtAscendCustomize(const std::shared_ptr<OpRunner>
     std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, index_tensor, source_tensor, axis_imm, alpha]() {
       auto device_context = op->device_context();
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, index_tensor, source_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+      PyBoostUtils::MallocOpInputs(op, input_tensor, index_tensor, source_tensor);
+      PyBoostUtils::MallocOpOutputs(op, op->outputs());
 
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       LAUNCH_ACLNN(aclnnIndexAdd, device_context, op->stream_id(), input_tensor, axis_imm, index_tensor, source_tensor,
