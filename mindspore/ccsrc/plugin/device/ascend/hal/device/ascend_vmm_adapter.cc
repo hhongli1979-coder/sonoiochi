@@ -176,35 +176,35 @@ size_t AscendVmmAdapter::EagerFreeDeviceMem(const DeviceMemPtr addr, const size_
   std::vector<aclrtDrvMemHandle> left_reserve_handles;
   std::vector<aclrtDrvMemHandle> unmap_handles;
   std::vector<aclrtDrvMemHandle> right_reserve_handles;
-  auto &vmm_seg = it->second;
   // | ---- left_reserve_handles -- | -- unmap_handles -- | ---- right_reserve_handles -- |
-  for (size_t i = 0; i < vmm_seg.handles.size(); i++) {
+  for (size_t i = 0; i < it->second.handles.size(); i++) {
     if (i < left_reserve_handle_size) {
-      left_reserve_handles.push_back(vmm_seg.handles[i]);
+      left_reserve_handles.push_back(it->second.handles[i]);
     } else if (i < left_reserve_handle_size + handle_size) {
-      unmap_handles.push_back(vmm_seg.handles[i]);
+      unmap_handles.push_back(it->second.handles[i]);
     } else {
-      right_reserve_handles.push_back(vmm_seg.handles[i]);
+      right_reserve_handles.push_back(it->second.handles[i]);
     }
   }
+  auto vmm_seg_size = it->second.size;
   MS_EXCEPTION_IF_CHECK_FAIL(
-    (left_reserve_handles.size() + unmap_handles.size() + right_reserve_handles.size()) == vmm_seg.handles.size(),
+    (left_reserve_handles.size() + unmap_handles.size() + right_reserve_handles.size()) == it->second.handles.size(),
     "The size of handles is not equal to the size of vmm segment.");
   MS_EXCEPTION_IF_CHECK_FAIL(
-    offset % kVmmAlignSize == 0 && size % kVmmAlignSize == 0 && (vmm_seg.size - offset - size) % kVmmAlignSize == 0,
+    offset % kVmmAlignSize == 0 && size % kVmmAlignSize == 0 && (vmm_seg_size - offset - size) % kVmmAlignSize == 0,
     "The offset and size must be multiple of 2MB.");
   MS_EXCEPTION_IF_CHECK_FAIL(offset / kVmmAlignSize == left_reserve_handles.size(),
                              "The size of left_reserve_handles is not equal to the offset.");
   MS_EXCEPTION_IF_CHECK_FAIL(size / kVmmAlignSize == unmap_handles.size(),
                              "The size of unmap_handles is not equal to the size.");
-  MS_EXCEPTION_IF_CHECK_FAIL((vmm_seg.size - offset - size) / kVmmAlignSize == right_reserve_handles.size(),
+  MS_EXCEPTION_IF_CHECK_FAIL((vmm_seg_size - offset - size) / kVmmAlignSize == right_reserve_handles.size(),
                              "The size of right_reserve_handles is not equal to the right size.");
   vmm_map_.erase(it);
   if (!left_reserve_handles.empty()) {
     vmm_map_[key_addr] = {offset, left_reserve_handles};
   }
   if (!right_reserve_handles.empty()) {
-    vmm_map_[AddressOffset(addr, size)] = {vmm_seg.size - offset - size, right_reserve_handles};
+    vmm_map_[AddressOffset(addr, size)] = {vmm_seg_size - offset - size, right_reserve_handles};
   }
   UmapAndReleaseHandles(addr, unmap_handles);
   return size;
