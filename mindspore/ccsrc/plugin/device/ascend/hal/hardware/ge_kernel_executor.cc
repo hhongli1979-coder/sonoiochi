@@ -16,6 +16,7 @@
 #include "plugin/device/ascend/hal/hardware/ge_kernel_executor.h"
 #include <utility>
 #include <algorithm>
+
 #include "include/common/utils/parallel_context.h"
 #include "include/common/profiler.h"
 #include "mindspore/core/ops/array_ops.h"
