@@ -91,7 +91,7 @@ def test_basic(context_mode):
     assert not np.allclose(expect1, expect2, rtol=rtol)
     del os.environ['GRAPH_OP_RUN']
 
-@pytest.mark.level0
+@pytest.mark.level1
 @pytest.mark.env_onecard
 @pytest.mark.parametrize('jit_level', ["O0", "O2"])
 @pytest.mark.platform_arm_ascend_training
