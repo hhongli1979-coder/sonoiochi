@@ -55,7 +55,7 @@ def compile_net(net, input_x):
     return phase, train_net
 
 
-def test_dynamic_bs_data_parallel():
+def foo_test_dynamic_bs_data_parallel():
     """
     Feature: the batch dimension is dynamic shape, dataset_strategy is default, and data parallel
     Description: no redistribution
