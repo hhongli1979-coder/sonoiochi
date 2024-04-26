@@ -17,25 +17,51 @@
 #ifndef MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_DEBUG_ACTOR_H_
 #define MINDSPORE_CCSRC_RUNTIME_FRAMEWORK_ACTOR_DEBUG_ACTOR_H_
 
-#include <vector>
 #include <map>
-#include <set>
+#include <memory>
 #include <mutex>
+#include <set>
 #include <string>
+#include <vector>
 #include "runtime/graph_scheduler/actor/actor_common.h"
 #include "runtime/graph_scheduler/device_tensor_store.h"
 #include "runtime/hardware/device_context.h"
 #ifdef ENABLE_DEBUGGER
 #include "include/backend/debug/data_dump/dump_utils.h"
 #endif
+#include "ir/dtype/tensor_type.h"
 
 namespace mindspore {
 namespace runtime {
+using abstract::TensorShapePtr;
 using device::DeviceAddressPtr;
 using kernel::KernelTensor;
 using kernel::KernelTensorPtr;
 using mindspore::device::DeviceContext;
 using mindspore::kernel::KernelLaunchAddr;
+
+class StatisticKernel {
+ public:
+  StatisticKernel(const DeviceContext *device_context, string kernel_name)
+      : device_context_(device_context), kernel_name_(kernel_name) {
+    MS_LOG(WARNING) << "ENTER STATISTICKERNEL CONSTRUCT";
+    kernel_mod_ = device_context_->GetKernelExecutor(false)->CreateKernelMod(kernel_name);
+  }
+  void SetOutputShape(const uint32_t stream_id, const TensorShapePtr shape);
+  void SetOutputType(const uint32_t stream_id, const TensorTypePtr type);
+  void AllocOutputTensor(const uint32_t stream_id, size_t size, const TensorShapePtr shape, const TensorTypePtr type);
+  void SyncExecKernel(const uint32_t stream_id, KernelTensor *input, float *value);
+  void ReleaseAllStream();
+
+ private:
+  const DeviceContext *device_context_{nullptr};
+  string kernel_name_;
+  kernel::KernelModPtr kernel_mod_;
+  std::map<uint32_t, DeviceAddressPtr> stream_id2out_address_;
+};
+
+using StatisticKernelPtr = std::shared_ptr<StatisticKernel>;
+using StatisticKernelManager = std::map<std::string, StatisticKernelPtr>;
 
 // The debug actor is used to debug and dump kernel info, it gets the kernel real time execution info in the device, so
 // it is synchronous and blocked.
@@ -68,11 +94,16 @@ class DebugActor : public ActorBase {
  private:
   // Check kernel output is finite or not synchronously.
   bool CheckFinite(const DeviceContext *device_context, const std::vector<KernelTensor *> &inputs);
+
+  void ComputeStatistic(const DeviceContext *device_context, const std::vector<KernelTensor *> &inputs,
+                        const string &full_name);
+
   // Release device memory for AllFinite kernel.
   void Finalize() override;
 
   std::map<const DeviceContext *, kernel::KernelModPtr> finite_kernel_mods_;
   std::map<const DeviceContext *, std::map<uint32_t, DeviceAddressPtr>> finite_output_device_addresses_;
+  StatisticKernelManager statistic_kernel_manager_;
 
   // class members
   uint32_t exec_order_ = 0;
