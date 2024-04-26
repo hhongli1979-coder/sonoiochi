@@ -11,5 +11,4 @@ transpose:
   view: True
   dispatch:
     enable: True
-
-
+  ignore_input_addr_idx: 1
