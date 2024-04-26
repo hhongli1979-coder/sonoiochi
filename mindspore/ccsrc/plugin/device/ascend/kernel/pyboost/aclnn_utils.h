@@ -22,35 +22,11 @@
 #include <vector>
 #include "transform/acl_ir/op_api_exec.h"
 #include "runtime/device/device_address_utils.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
-#define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                    \
-  do {                                                                                                             \
-    static const std::string aclnn_name = #aclnn_api;                                                              \
-    runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                   \
-                                             runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);      \
-    auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);                                   \
-    auto [ws_size, executor_handle, release_function] = GEN_EXECUTOR(aclnn_name, __VA_ARGS__);                     \
-    if (ws_size == 0) {                                                                                            \
-      RUN_OP_API_ASYNC(aclnn_name, nullptr, 0, executor_handle, stream_ptr, release_function);                      \
-    } else {                                                                                                        \
-      auto workspace_device_address =                                                                               \
-        runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context, stream_id, ws_size);                    \
-      RUN_OP_API_ASYNC(aclnn_name, workspace_device_address->GetMutablePtr(), ws_size, executor_handle, stream_ptr, \
-                       release_function);                                                                           \
-    }                                                                                                              \
-    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);              \
-    if (sync) {                                                                                                    \
-      if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                      \
-        MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                            \
-      }                                                                                                            \
-    } else {                                                                                                       \
-      runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, __VA_ARGS__);  \
-    }                                                                                                              \
-  } while (false)
-
-#define LAUNCH_ACLNN_SYNC(aclnn_api, device_context, stream_id, ...)                                                \
-  [](const std::string &aclnn_name, const device::DeviceContext *device_context, size_t real_stream_id,             \
-     auto &... args) -> auto {                                                                                      \
+#define LAUNCH_ACLNN(aclnn_api, device_context, stream_id, ...)                                                     \
+  do {                                                                                                              \
+    static const std::string aclnn_name = #aclnn_api;                                                               \
     runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                    \
                                              runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);       \
     auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);                                    \
@@ -58,6 +34,7 @@
     if (ws_size == 0) {                                                                                             \
       RUN_OP_API_ASYNC(aclnn_name, nullptr, 0, executor_handle, stream_ptr, release_function);                      \
     } else {                                                                                                        \
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", aclnn_name, "");                          \
       auto workspace_device_address =                                                                               \
         runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context, stream_id, ws_size);                    \
       RUN_OP_API_ASYNC(aclnn_name, workspace_device_address->GetMutablePtr(), ws_size, executor_handle, stream_ptr, \
@@ -72,6 +49,33 @@
       runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, __VA_ARGS__);   \
     }                                                                                                               \
   } while (false)
+
+#define LAUNCH_ACLNN_SYNC(aclnn_api, device_context, stream_id, ...)                                                \
+  [](const std::string &aclnn_name, const device::DeviceContext *device_context, size_t real_stream_id,             \
+     auto &... args) -> auto {                                                                                      \
+    runtime::ProfilerRecorder aclnn_profiler(runtime::ProfilerModule::kPynative,                                    \
+                                             runtime::ProfilerEvent::kPyBoostLaunchAclnn, aclnn_name, false);       \
+    auto stream_ptr = device_context->device_res_manager_->GetStream(stream_id);                                    \
+    auto [ws_size, executor_handle, release_function] = GEN_EXECUTOR(aclnn_name, __VA_ARGS__);                      \
+    if (ws_size == 0) {                                                                                             \
+      RUN_OP_API_ASYNC(aclnn_name, nullptr, 0, executor_handle, stream_ptr, release_function);                      \
+    } else {                                                                                                        \
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", aclnn_name, "");                          \
+      auto workspace_device_address =                                                                               \
+        runtime::DeviceAddressUtils::CreateWorkspaceAddress(device_context, stream_id, ws_size);                    \
+      RUN_OP_API_ASYNC(aclnn_name, workspace_device_address->GetMutablePtr(), ws_size, executor_handle, stream_ptr, \
+                       release_function);                                                                           \
+    }                                                                                                               \
+    static auto sync = MsContext::GetInstance()->get_param<bool>(MS_CTX_ENABLE_PYNATIVE_SYNCHRONIZE);               \
+    if (sync) {                                                                                                     \
+      if (!device::ascend::AscendStreamMng::GetInstance().SyncAllStreams()) {                                       \
+        MS_LOG(EXCEPTION) << "SyncStream failed for op " << aclnn_name;                                             \
+      }                                                                                                             \
+    } else {                                                                                                        \
+      runtime::DeviceAddressUtils::ProcessCrossStreamAddress(aclnn_name, device_context, stream_id, __VA_ARGS__);   \
+    }                                                                                                               \
+  }                                                                                                                 \
+  while (false)
 
 namespace mindspore {
 namespace kernel {

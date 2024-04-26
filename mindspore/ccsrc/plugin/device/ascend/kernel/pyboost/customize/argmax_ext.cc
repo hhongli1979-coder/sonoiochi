@@ -51,9 +51,9 @@ tensor::TensorPtr ArgMaxAscendCustomize(const std::shared_ptr<OpRunner> &op, con
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, input_x_imm);
+    PyBoostUtils::MallocOpInputs(op, input_x_imm);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     LAUNCH_ACLNN(aclnnArgMax, device_context, op->stream_id(), input_x_imm, dim_imm, keepdim_imm, outputs[0]);
     MS_LOG(DEBUG) << "Run device task ArgMax end";

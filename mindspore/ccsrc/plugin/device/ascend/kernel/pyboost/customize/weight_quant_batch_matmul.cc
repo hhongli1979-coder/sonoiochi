@@ -94,10 +94,10 @@ tensor::TensorPtr WeightQuantBatchMatmulV2AscendCustomize(
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, x_tensor_trans, weight_tensor_trans, antiquant_scale_tensor,
+      PyBoostUtils::MallocOpInputs(op, x_tensor_trans, weight_tensor_trans, antiquant_scale_tensor,
                                    antiquant_offset_tensor, quant_scale_tensor, quant_offset_tensor, bias_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       WeightQuantBatchMatmulV2AscendCall(op, device_context, x_tensor_trans, weight_tensor_trans,
                                          antiquant_scale_tensor, antiquant_offset_tensor, quant_scale_tensor,
                                          quant_offset_tensor, bias_tensor, antiquant_group_size_imm, outputs);

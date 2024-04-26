@@ -64,9 +64,9 @@ tensor::BaseTensorPtr AvgPool2DAscendCustomize(const std::shared_ptr<OpRunner> &
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input);
+      PyBoostUtils::MallocOpInputs(op, input);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       // Call aclnnAvgPool2d
       AvgPool2DAscendCall(op, device_context, input, kernel_size_val, stride_val, padding_val, ceil_mode_val,
                           count_include_pad_val, divisor_override_val, outputs);

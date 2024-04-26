@@ -50,9 +50,9 @@ tensor::TensorPtr SoftmaxAscendCustomize(const std::shared_ptr<OpRunner> &op, co
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, logits_tensor);
+    PyBoostUtils::MallocOpInputs(op, logits_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     // Call aclnnSoftmax
     SoftmaxAscendCall(op, device_context, logits_tensor, dim, outputs);
     MS_LOG(DEBUG) << "Run device task Softmax end";

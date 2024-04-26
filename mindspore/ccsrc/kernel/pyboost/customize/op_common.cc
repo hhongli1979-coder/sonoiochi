@@ -48,20 +48,18 @@ tensor::BaseTensorPtr CopyCustomizeCall(const std::shared_ptr<OpRunner> &op, con
   const auto &op_outputs = op->outputs();
 
   // Malloc for input tensors
-  PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+  PyBoostUtils::MallocOpInputs(op, input_tensor);
   // Malloc for output tensors
-  PyBoostUtils::MallocOpOutputs(device_context, op_outputs);
+  PyBoostUtils::MallocOpOutputs(op, op_outputs);
 
   const auto &input_device_sync = input_tensor->device_address();
   MS_EXCEPTION_IF_NULL(input_device_sync);
   if (input_device_sync->GetTensorStorageInfo() == nullptr) {
     op->set_primitive(prim::kPrimTensorMove);
     // Get inputs kernel tensors, the not-tensor value will malloc here
-    const auto &input_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), op->input_abs(), input_tensor);
+    const auto &input_address_info = PyBoostUtils::GetAddressInfo(device_context, op, op->input_abs(), input_tensor);
     // Get outputs kernel tensors
-    const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, op_outputs);
+    const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, op_outputs);
 
     const auto &output_device_address =
       std::dynamic_pointer_cast<device::DeviceAddress>(op->output(0)->device_address());

@@ -17,6 +17,7 @@
 #include "plugin/device/gpu/hal/device/gpu_kernel_task.h"
 #include "plugin/device/gpu/kernel/arrays/contiguous_gpu_kernel.h"
 #include "plugin/device/gpu/kernel/arrays/copy_with_slice_gpu_kernel.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
 
 namespace {
 // dim will be 9, when op is pixel shuffle
@@ -29,6 +30,9 @@ kernel::KernelTensorPtr MallocMemoryForDeviceAddress(const device::DeviceAddress
   if (!device_address) {
     return std::make_shared<kernel::KernelTensor>();
   }
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "Contiguous", "");
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
+                                                 device_address->GetSize(), device_address);
   if (device_address->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";
@@ -44,6 +48,9 @@ kernel::KernelTensorPtr MallocMemoryAndCopyValue(const device::DeviceAddressPtr 
   if (!device_address) {
     return std::make_shared<kernel::KernelTensor>();
   }
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "Contiguous", "");
+  device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kWorkSpace,
+                                                 device_address->GetSize(), device_address);
   if (device_address->GetPtr() == nullptr) {
     if (!device_context->device_res_manager_->AllocateMemory(device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate device memory failed!";

@@ -22,14 +22,13 @@ if (kernel_attr_pair.first || op_name() == "Cast") {
     // Malloc for input tensors
     ${malloc_inputs}
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     // Get inputs kernel tensors, the not-tensor value will malloc here
     ${get_inputs_kernel_tensors}
 
     // Get outputs kernel tensors
-    const auto &output_address_info =
-      PyBoostUtils::GetAddressInfo(device_context, op->stream_id(), {op->output_abs()}, outputs);
+    const auto &output_address_info = PyBoostUtils::GetAddressInfo(device_context, op, {op->output_abs()}, outputs);
 
     PyBoostUtils::LaunchKernel(primitive(), op->device_context(),
                                input_address_info, output_address_info);

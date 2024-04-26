@@ -47,10 +47,10 @@ void BatchNormGradExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const 
       const auto &outputs = op->outputs();
       std::vector<uint8_t> output_mask{1, 1, 1};
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, dout_tensor, input_tensor, weight_tensor, running_mean_tensor,
+      PyBoostUtils::MallocOpInputs(op, dout_tensor, input_tensor, weight_tensor, running_mean_tensor,
                                    runnning_var_tensor, saved_mean_tensor, saved_rstd_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnBatchNormBackward, device_context, op->stream_id(), dout_tensor, input_tensor, weight_tensor,
                    running_mean_tensor, runnning_var_tensor, saved_mean_tensor, saved_rstd_tensor, training_imm,

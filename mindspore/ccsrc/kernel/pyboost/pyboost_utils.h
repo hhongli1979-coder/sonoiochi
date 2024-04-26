@@ -21,11 +21,12 @@
 #include <string>
 #include <utility>
 #include <vector>
-#include "include/common/utils/tensor_future.h"
 #include "runtime/pynative/op_executor.h"
 #include "mindspore/core/ops/view/view_strides_calculator.h"
 #include "runtime/device/device_address_utils.h"
 #include "kernel/pyboost/pyboost_kernel_extra_func.h"
+#include "include/backend/mem_reuse/mem_tracker.h"
+#include "kernel/pyboost/op_runner.h"
 
 namespace mindspore {
 namespace kernel {
@@ -62,14 +63,15 @@ class BACKEND_EXPORT PyBoostUtils {
   }
 
   template <typename... T>
-  static void MallocOpInputs(const DeviceContext *device_context, const T &... args) {
+  static void MallocOpInputs(const OpPtr &op, const T &... args) {
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op->primitive()->name(), "");
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocInput,
                                        runtime::ProfilerRecorder::kNoName, false);
-    (runtime::DeviceAddressUtils::MallocForInput(device_context, args), ...);
+    (runtime::DeviceAddressUtils::MallocForInput(op->device_context(), args), ...);
   }
 
   template <typename... T>
-  static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, size_t stream_id,
+  static AddressInfoPair GetAddressInfo(const DeviceContext *device_context, const OpPtr &op,
                                         const std::vector<AbstractBasePtr> &input_abs, const T &... args) {
     std::vector<kernel::KernelTensor *> kernel_tensor_list;
     // Kernel tensor is a raw ppointer, device address need to be returned.
@@ -77,7 +79,8 @@ class BACKEND_EXPORT PyBoostUtils {
     size_t index = 0;
     auto get_index = [&index]() { return index; };
     auto add_index = [&index]() { return index++; };
-    (GetKernelTensor(device_context, stream_id, input_abs[add_index()], get_index(), &kernel_tensor_list,
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op->primitive()->name(), "");
+    (GetKernelTensor(device_context, op->stream_id(), input_abs[add_index()], get_index(), &kernel_tensor_list,
                      &device_address_list, args),
      ...);
     return std::make_pair(kernel_tensor_list, device_address_list);
@@ -149,10 +152,11 @@ class BACKEND_EXPORT PyBoostUtils {
   }
 
   // Create output tensor device address without kernel tensor
-  static void MallocOpOutputs(const DeviceContext *device_context, const std::vector<TensorPtr> &outputs) {
+  static void MallocOpOutputs(const OpPtr &op, const std::vector<TensorPtr> &outputs) {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostMallocOutput,
                                        runtime::ProfilerRecorder::kNoName, false);
-    runtime::DeviceAddressUtils::MallocForOutputs(device_context, outputs);
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", op->primitive()->name(), "");
+    runtime::DeviceAddressUtils::MallocForOutputs(op->device_context(), outputs);
   }
 
   // Create workspace device address with kernel tensor

@@ -28,8 +28,10 @@
 #include "ir/tensor.h"
 #include "include/backend/visible.h"
 #include "abstract/ops/primitive_infer_map.h"
+#include "kernel/common_utils.h"
+#include "runtime/hardware/device_context.h"
+#include "include/common/profiler.h"
 #include "kernel/pyboost/ring_buffer.h"
-#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace tensor {
@@ -37,9 +39,11 @@ using BaseTensorPtr = tensor::TensorPtr;
 }
 namespace kernel {
 namespace pyboost {
-using BaseTensorPtr = tensor::TensorPtr;
+using TensorPtr = tensor::TensorPtr;
+using BaseTensorPtr = tensor::BaseTensorPtr;
 using GradFunc = std::function<void()>;
 constexpr size_t kAbstractCacheSize = 8192;
+using DeviceContext = device::DeviceContext;
 
 // OpRunner is a base class for operators.
 // OpRunner records the operator's input abstract,
@@ -62,7 +66,6 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   const AbstractBasePtr &output_abs() const { return output_abs_; }
   void set_output_abs(const AbstractBasePtr &output_abs) { output_abs_ = output_abs; }
   const DeviceContext *device_context() const { return device_context_; }
-  const std::vector<pynative::DeviceAddressPromisePtr> &device_sync_promises() const { return device_sync_promises_; }
   const std::vector<tensor::TensorPtr> &outputs() const { return outputs_; }
   void set_outputs(const std::vector<tensor::TensorPtr> &outputs) { outputs_ = outputs; }
   void set_stream_id(size_t stream_id) { stream_id_ = stream_id; }
@@ -86,7 +89,7 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   static AbstractBasePtr ConvertAbstract(const ValuePtr &t) { return t->ToAbstract(); }
 
   // Tensor is held by Abstract, may lead to memory leak.
-  static AbstractBasePtr ConvertAbstract(const TensorPtr &t) {
+  static AbstractBasePtr ConvertAbstract(const tensor::TensorPtr &t) {
     auto abs = t->GetAbstractCache();
     abs->set_value(kValueAny);
     t->set_abstract(abs);
@@ -139,11 +142,7 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferOutput,
                                        primitive_->name(), false);
     (input_abs_.emplace_back(ConvertAbstract(args)), ...);
-    output_abs_ = PyBoostUtils::InferByOpDef(primitive_, input_abs_);
-    MS_EXCEPTION_IF_NULL(output_abs_);
-    MS_LOG(DEBUG) << "PyBoost infer output " << output_abs_->ToString();
-    PyBoostUtils::CreateOutputTensor(output_abs_, &outputs_);
-    abstract_cache_.Push(output_abs_);
+    CreateOutputTensorByInfer();
   }
 
   // A static function used for the "customize" operator to generate the operator's output Tensor.
@@ -152,10 +151,13 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
     runtime::ProfilerRecorder profiler(runtime::ProfilerModule::kPynative, runtime::ProfilerEvent::kPyBoostInferOutput,
                                        op->primitive()->name(), false);
     (op->input_abs_.emplace_back(ConvertAbstract(args)), ...);
-    op->output_abs_ = PyBoostUtils::InferByOpDef(op->primitive(), op->input_abs_);
-    PyBoostUtils::CreateOutputTensor(op->output_abs_, &op->outputs_);
-    abstract_cache_.Push(op->output_abs_);
+    CreateOutputTensorByInfer(op);
   }
+
+ private:
+  void CreateOutputTensorByInfer();
+
+  static void CreateOutputTensorByInfer(const std::shared_ptr<OpRunner> &op);
 
  protected:
   // Op primitive, may delete latter.
@@ -166,8 +168,6 @@ class BACKEND_EXPORT OpRunner : public std::enable_shared_from_this<OpRunner> {
   // Forward output for grad.
   std::vector<tensor::TensorPtr> outputs_{};
   const DeviceContext *device_context_{nullptr};
-  // Device address promise for multi-stage pipeline.
-  std::vector<pynative::DeviceAddressPromisePtr> device_sync_promises_;
   // If the grad_func is not a null pointer,
   // the operator will calculate the grad.
   GradFunc grad_func_{nullptr};
