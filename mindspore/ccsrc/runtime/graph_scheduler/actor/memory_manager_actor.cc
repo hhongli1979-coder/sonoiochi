@@ -136,8 +136,7 @@ void MemoryManagerActor::AllocateContinuousMemory(const std::vector<std::vector<
       device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(
         AddMemInfo, from_aid.Name(), device::tracker::MemType::kContinuousMemory, alloc_list[index]->GetSize(),
         alloc_list[index]->kernel_tensor().get());
-      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, alloc_list[index]->kernel_tensor().get(),
-                                                     dev_ptr_list[index]);
+      device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, alloc_list[index].get(), dev_ptr_list[index]);
       alloc_list[index]->set_ptr(dev_ptr_list[index]);
       alloc_list[index]->SetSize(size_list[index]);
       alloc_list[index]->set_from_mem_pool(true);
@@ -347,8 +346,7 @@ void MemoryManagerActor::FreeSomasMemory(SomasInfo *const somas_info, const Devi
     output_address->set_from_mem_pool(true);
     device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(UpdateMemInfo, output_address->kernel_tensor().get(),
                                                    device::tracker::MemType::kSomasOutput);
-    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, output_address->kernel_tensor().get(),
-                                                   output_address->GetPtr());
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(BindDevicePtr, output_address, output_address->GetPtr());
     FreeMemoryByRefCount(output_address, device_context, from_aid.Name());
   }
 

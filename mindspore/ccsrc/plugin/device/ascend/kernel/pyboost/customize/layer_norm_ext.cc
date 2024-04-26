@@ -47,9 +47,9 @@ void LayerNormExtAscendCustomize(const std::shared_ptr<OpRunner> &op, const Base
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, weight_opt_tensor, bias_opt_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor, weight_opt_tensor, bias_opt_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnLayerNorm, device_context, op->stream_id(), input_tensor, normalized_shape_vector,
                    weight_opt_tensor, bias_opt_tensor, eps_imm, outputs[0], outputs[1], outputs[2]);

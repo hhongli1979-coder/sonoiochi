@@ -43,9 +43,9 @@ std::tuple<tensor::BaseTensorPtr, tensor::BaseTensorPtr, tensor::BaseTensorPtr> 
 
   const auto &outputs = op->outputs();
   // Malloc for input tensors
-  PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+  PyBoostUtils::MallocOpInputs(op, input_tensor);
   // Malloc for output tensors
-  PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::MallocOpOutputs(op, outputs);
   // Run sync
   auto return_value = LAUNCH_ACLNN_SYNC(aclnnUniqueDim, device_context, stream_id, input_tensor, sorted_imm,
                                         return_inverse_imm, dim_imm, outputs[0], outputs[1], outputs[2]);

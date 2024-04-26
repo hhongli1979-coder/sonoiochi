@@ -19,6 +19,7 @@
 
 #include "kernel/pyboost/op_runner.h"
 #include "kernel/pyboost/op_register.h"
+#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace kernel {

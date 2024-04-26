@@ -66,9 +66,9 @@ tensor::BaseTensorPtr AvgPool2DGradAscendCustomize(const std::shared_ptr<OpRunne
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, grad, image);
+      PyBoostUtils::MallocOpInputs(op, grad, image);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
       // Call aclnnAvgPool2dBackward
       AvgPool2DGradAscendCall(op, device_context, grad, image, kernel_size_val, stride_val, padding_val, ceil_mode_val,
                               count_include_pad_val, divisor_override_val, outputs);

@@ -43,9 +43,9 @@ tensor::BaseTensorPtr ReluGradAscendCustomize(const std::shared_ptr<OpRunner> &o
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, dy_tensor, y_tensor);
+    PyBoostUtils::MallocOpInputs(op, dy_tensor, y_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     ScalarPtr threshold = std::make_shared<FP32Imm>(0);
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     ReluGradAscendCall(op, device_context, dy_tensor, y_tensor, threshold, outputs);

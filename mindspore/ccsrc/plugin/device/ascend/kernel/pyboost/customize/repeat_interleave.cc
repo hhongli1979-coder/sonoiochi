@@ -43,9 +43,9 @@ tensor::BaseTensorPtr RepeatInterleaveAscendCustomize(const std::shared_ptr<OpRu
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, repeats);
+      PyBoostUtils::MallocOpInputs(op, input_tensor, repeats);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnRepeatInterleaveWithDim, device_context, op->stream_id(), input_tensor, repeats, axis_imm,
                    output_size_imm, outputs[0]);

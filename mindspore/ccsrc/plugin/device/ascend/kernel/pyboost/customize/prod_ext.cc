@@ -48,8 +48,8 @@ tensor::BaseTensorPtr ProdExtAscendCustomize(const std::shared_ptr<OpRunner> &op
     PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, out_dtype]() {
       auto device_context = op->device_context();
 
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-      PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+      PyBoostUtils::MallocOpInputs(op, input_tensor);
+      PyBoostUtils::MallocOpOutputs(op, op->outputs());
 
       MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
       LAUNCH_ACLNN(aclnnProd, device_context, op->stream_id(), input_tensor, out_dtype, op->output(0));
@@ -60,8 +60,8 @@ tensor::BaseTensorPtr ProdExtAscendCustomize(const std::shared_ptr<OpRunner> &op
       std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, axis_imm, keep_dims_imm, out_dtype]() {
         auto device_context = op->device_context();
 
-        PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-        PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+        PyBoostUtils::MallocOpInputs(op, input_tensor);
+        PyBoostUtils::MallocOpOutputs(op, op->outputs());
 
         MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
         LAUNCH_ACLNN(aclnnProdDim, device_context, op->stream_id(), input_tensor, axis_imm, keep_dims_imm, out_dtype,

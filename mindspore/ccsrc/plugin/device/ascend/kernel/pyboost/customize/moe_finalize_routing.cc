@@ -45,10 +45,10 @@ void MoeFinalizeRoutingAscendCustomize(const std::shared_ptr<OpRunner> &op, cons
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, expanded_x_tensor, x1_tensor, x2_tensor, bias_tensor, scales_tensor,
+      PyBoostUtils::MallocOpInputs(op, expanded_x_tensor, x1_tensor, x2_tensor, bias_tensor, scales_tensor,
                                    expanded_row_idx_tensor, expaned_expert_idx_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnMoeFinalizeRouting, device_context, op->stream_id(), expanded_x_tensor, x1_tensor, x2_tensor,
                    bias_tensor, scales_tensor, expanded_row_idx_tensor, expaned_expert_idx_tensor, outputs[kIndex0]);

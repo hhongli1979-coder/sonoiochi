@@ -50,9 +50,9 @@ void NormAscendCustomize(const std::shared_ptr<OpRunner> &op, const BaseTensorPt
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_x_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_x_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnLinalgVectorNorm, device_context, op->stream_id(), input_x_tensor, ord_scalar, dim_vector,
                    keepdim_imm, out_dtype, outputs[kIndex0]);

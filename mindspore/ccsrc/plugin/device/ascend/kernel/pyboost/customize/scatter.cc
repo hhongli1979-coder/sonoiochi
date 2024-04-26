@@ -19,6 +19,7 @@
 #include "runtime/hardware/device_context_manager.h"
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
+#include "kernel/pyboost/pyboost_utils.h"
 
 namespace mindspore {
 namespace kernel {
@@ -44,9 +45,9 @@ tensor::BaseTensorPtr ScatterAscendCustomize(const std::shared_ptr<OpRunner> &op
       auto device_context = op->device_context();
       const auto &outputs = op->outputs();
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, input_tensor, index_tensor, src_tensor);
+      PyBoostUtils::MallocOpInputs(op, input_tensor, index_tensor, src_tensor);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnScatter, device_context, op->stream_id(), input_tensor, dim_imm, index_tensor, src_tensor,
                    reduce_imm, outputs[0]);

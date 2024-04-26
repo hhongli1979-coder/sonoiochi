@@ -45,9 +45,9 @@ tensor::BaseTensorPtr NonZeroAscendCustomize(const std::shared_ptr<OpRunner> &op
   // exec aclnnNonzero
   const auto &outputs = op->outputs();
   // Malloc for input tensors
-  PyBoostUtils::MallocOpInputs(device_context, input_tensor);
+  PyBoostUtils::MallocOpInputs(op, input_tensor);
   // Malloc for output tensors
-  PyBoostUtils::MallocOpOutputs(device_context, outputs);
+  PyBoostUtils::MallocOpOutputs(op, outputs);
   auto return_values = LAUNCH_ACLNN_SYNC(aclnnNonzero, device_context, op->stream_id(), input_tensor, outputs[0]);
   auto &all_acl_tensor = std::get<2>(return_values);
 

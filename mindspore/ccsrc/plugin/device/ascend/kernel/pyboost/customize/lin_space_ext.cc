@@ -33,7 +33,7 @@ tensor::BaseTensorPtr LinSpaceExtAscendCustomize(const std::shared_ptr<OpRunner>
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
 
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnLinspace, device_context, op->stream_id(), start, end, steps_value, outputs[0]);
     MS_LOG(DEBUG) << op->primitive()->name() << " Launch end";

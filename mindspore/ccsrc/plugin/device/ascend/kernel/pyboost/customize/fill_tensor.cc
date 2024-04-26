@@ -36,9 +36,9 @@ tensor::BaseTensorPtr FillTensorAscendCustomize(const std::shared_ptr<OpRunner> 
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for output tensors
-    PyBoostUtils::MallocOpInputs(device_context, fill_value);
+    PyBoostUtils::MallocOpInputs(op, fill_value);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     MS_LOG(DEBUG) << "Call FillTensor start";
     LAUNCH_ACLNN(aclnnInplaceFillTensor, device_context, op->stream_id(), outputs[0], fill_value);
     MS_LOG(DEBUG) << "Launch FillTensor end";

@@ -55,9 +55,9 @@ tensor::BaseTensorPtr OneHotExtAscendCustomize(const std::shared_ptr<OpRunner> &
       const auto &outputs = op->outputs();
       int64_t axis_imm = -1;
       // Malloc for input tensors
-      PyBoostUtils::MallocOpInputs(device_context, tensor_tensor, on_value, off_value);
+      PyBoostUtils::MallocOpInputs(op, tensor_tensor, on_value, off_value);
       // Malloc for output tensors
-      PyBoostUtils::MallocOpOutputs(device_context, outputs);
+      PyBoostUtils::MallocOpOutputs(op, outputs);
 
       LAUNCH_ACLNN(aclnnOneHot, device_context, op->stream_id(), tensor_tensor, num_class_imm, on_value, off_value,
                    axis_imm, outputs[0]);

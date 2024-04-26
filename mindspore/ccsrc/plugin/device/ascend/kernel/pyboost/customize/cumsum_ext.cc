@@ -38,8 +38,8 @@ tensor::BaseTensorPtr CumsumExtAscendCustomize(const std::shared_ptr<OpRunner> &
   PyBoostUtils::DispatchRun(std::make_shared<runtime::PyBoostDeviceTask>([op, input_tensor, dim_value, out_dtype]() {
     auto device_context = op->device_context();
 
-    PyBoostUtils::MallocOpInputs(device_context, input_tensor);
-    PyBoostUtils::MallocOpOutputs(device_context, op->outputs());
+    PyBoostUtils::MallocOpInputs(op, input_tensor);
+    PyBoostUtils::MallocOpOutputs(op, op->outputs());
 
     MS_LOG(DEBUG) << op->primitive()->name() << " Call start";
     LAUNCH_ACLNN(aclnnCumsum, device_context, op->stream_id(), input_tensor, dim_value, out_dtype, op->output(0));

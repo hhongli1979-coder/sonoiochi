@@ -44,10 +44,14 @@ void IdentityCustomizeCallWithoutContigous(const std::shared_ptr<OpRunner> &op, 
     auto input_shape = x_tensor->storage_info()->ori_shape;
     const auto &output_shape = x_tensor->storage_info()->ori_shape;
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    PyBoostUtils::MallocOpInputs(op, x_tensor);
+
     // Malloc for output tensors
     auto launch_device_address = runtime::DeviceAddressUtils::CreateDeviceAddress(
       op->device_context(), outputs[0], x_tensor->storage_info()->ori_shape, op->stream_id());
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddTask, "PyNative", "Identity", "");
+    device::tracker::CALL_MEMORY_TRACKER_WITH_FILE(AddMemInfo, "PyNative", device::tracker::MemType::kPyNativeOutput,
+                                                   launch_device_address->GetSize(), launch_device_address);
     if (!device_context->device_res_manager_->AllocateMemory(launch_device_address.get())) {
       MS_LOG(EXCEPTION) << "Allocate memory failed";
     }
@@ -103,9 +107,9 @@ void IdentityCustomizeCall(const std::shared_ptr<OpRunner> &op, const BaseTensor
     auto input_shape = x_tensor->shape();
     auto output_shape = outputs[0]->shape();
     // Malloc for input tensors
-    PyBoostUtils::MallocOpInputs(device_context, x_tensor);
+    PyBoostUtils::MallocOpInputs(op, x_tensor);
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
 
     auto identity_kernel = std::make_shared<kernel::AclKernelMod>();
     auto input_x_address = std::dynamic_pointer_cast<device::DeviceAddress>(x_tensor->device_address());

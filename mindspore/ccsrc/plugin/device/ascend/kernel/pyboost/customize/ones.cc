@@ -34,7 +34,7 @@ tensor::BaseTensorPtr OnesAscendCustomize(const std::shared_ptr<OpRunner> &op, c
     auto device_context = op->device_context();
     const auto &outputs = op->outputs();
     // Malloc for output tensors
-    PyBoostUtils::MallocOpOutputs(device_context, outputs);
+    PyBoostUtils::MallocOpOutputs(op, outputs);
     MS_LOG(DEBUG) << "Call Ones start";
     LAUNCH_ACLNN(aclnnInplaceOne, device_context, op->stream_id(), outputs[0]);
     MS_LOG(DEBUG) << "Launch Ones end";
