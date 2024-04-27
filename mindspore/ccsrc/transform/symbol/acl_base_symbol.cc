@@ -51,6 +51,7 @@ void LoadAclBaseApiSymbol(const std::string &ascend_path) {
   aclSetTensorFormat_ = DlsymAscendFuncObj(aclSetTensorFormat, base_handler);
   aclSetTensorPlaceMent_ = DlsymAscendFuncObj(aclSetTensorPlaceMent, base_handler);
   aclSetTensorShape_ = DlsymAscendFuncObj(aclSetTensorShape, base_handler);
+  dlclose(base_handler);
   MS_LOG(INFO) << "Load acl base api success!";
 }
 

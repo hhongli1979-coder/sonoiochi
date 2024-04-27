@@ -53,6 +53,7 @@ void LoadAclOpApiSymbol(const std::string &ascend_path) {
   aclopSetAttrListString_ = DlsymAscendFuncObj(aclopSetAttrListString, handler);
   aclopSetAttrString_ = DlsymAscendFuncObj(aclopSetAttrString, handler);
   aclopSetModelDir_ = DlsymAscendFuncObj(aclopSetModelDir, handler);
+  dlclose(handler);
   MS_LOG(INFO) << "Load ascend op api success!";
 }
 

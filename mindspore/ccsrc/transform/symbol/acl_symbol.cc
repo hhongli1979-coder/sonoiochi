@@ -34,6 +34,7 @@ void LoadAclApiSymbol(const std::string &ascend_path) {
   aclInit_ = DlsymAscendFuncObj(aclInit, base_handler);
   aclGetRecentErrMsg_ = DlsymAscendFuncObj(aclGetRecentErrMsg, base_handler);
   aclFinalize_ = DlsymAscendFuncObj(aclFinalize, base_handler);
+  dlclose(base_handler);
   MS_LOG(INFO) << "Load acl base api success!";
 }
 

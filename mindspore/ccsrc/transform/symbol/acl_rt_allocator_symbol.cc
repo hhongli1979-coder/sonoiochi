@@ -46,6 +46,7 @@ void LoadAclAllocatorApiSymbol(const std::string &ascend_path) {
     DlsymAscendFuncObj(aclrtAllocatorSetGetAddrFromBlockFuncToDesc, handler);
   aclrtAllocatorSetObjToDesc_ = DlsymAscendFuncObj(aclrtAllocatorSetObjToDesc, handler);
   aclrtAllocatorUnregister_ = DlsymAscendFuncObj(aclrtAllocatorUnregister, handler);
+  dlclose(handler);
   MS_LOG(INFO) << "Load acl allocator api success!";
 }
 

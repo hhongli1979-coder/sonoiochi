@@ -117,6 +117,7 @@ void LoadAclRtApiSymbol(const std::string &ascend_path) {
   aclrtSynchronizeStream_ = DlsymAscendFuncObj(aclrtSynchronizeStream, handler);
   aclrtSynchronizeStreamWithTimeout_ = DlsymAscendFuncObj(aclrtSynchronizeStreamWithTimeout, handler);
   aclrtGetSocName_ = DlsymAscendFuncObj(aclrtGetSocName, handler);
+  dlclose(handler);
   MS_LOG(INFO) << "Load acl rt api success!";
 }
 
