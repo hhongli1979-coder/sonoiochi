@@ -40,11 +40,12 @@ class AGCustomInfer : public abstract::OpInferBase {
 #if !defined(_WIN32) && !defined(_WIN64)
     constexpr auto kFuncName = "func_name";
     constexpr auto kAOTFuncType = "aot";
+    constexpr auto kAclNNFuncType = "aclnn";
     auto func_type = GetValue<std::string>(primitive->GetAttr(kAttrFuncType));
     const auto &exec_info = GetValue<std::string>(primitive->GetAttr(kFuncName));
-    if (func_type != kAOTFuncType) {
+    if (func_type != kAOTFuncType && func_type != kAclNNFuncType) {
       MS_LOG(EXCEPTION) << "The custom operator of type '" << func_type
-                        << "' does not support dynamic shape yet, func name:" << exec_info;
+                        << "' does not support shape inference in cpp yet, func name:" << exec_info;
     }
 
     auto kernel_name = primitive->name();
