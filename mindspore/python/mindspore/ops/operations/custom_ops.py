@@ -392,7 +392,7 @@ class Custom(ops.PrimitiveWithInfer):
         super().__init__("Custom")
 
         self.supported_targets = [ASCEND, GPU, CPU]
-        self.supported_func_type = ["hybrid", "akg", "tbe", "aicpu", "aot", "pyfunc", "julia"]
+        self.supported_func_type = ["hybrid", "akg", "tbe", "aicpu", "aot", "pyfunc", "julia", "aclnn"]
         self.log_prefix = "For '{}', 'func_type': {}, 'func': {}".format(self.name, func_type, func)
         self.func = func
         self.func_type = func_type
@@ -418,7 +418,7 @@ class Custom(ops.PrimitiveWithInfer):
             self.add_prim_attr("fn_id", func_id)
 
         self.out_shape = out_shape
-        if self.out_shape is None and self.func_type == "aot":
+        if self.out_shape is None and self.func_type in ["aot", "aclnn"]:
             self.add_prim_attr("cpp_infer_shape", True)
         self.out_dtype = out_dtype
         self.bprop = bprop
@@ -480,7 +480,7 @@ class Custom(ops.PrimitiveWithInfer):
                 logger.warning("{}, 'out_dtype' is an empty tuple. Add a placeholder instead. "
                                "Not recommend to use it as it could be any uninitialized data.".format(self.log_prefix))
                 infer_dtype = mstype.int32
-        if self.func_type == "aot":
+        if self.func_type in ["aot", "aclnn"]:
             if infer_shape is None:
                 logger.warning("{}, 'out_shape' is None. Add a placeholder instead. "
                                "A CPP version of infer shape function is required "
@@ -531,7 +531,44 @@ class Custom(ops.PrimitiveWithInfer):
                 raise Exception("{}, function {} is not found in source file {}!"
                                 .format(self.log_prefix, func, source_file))
 
+    def _check_aot_func(self):
+        """Check the source code and bin lib for aot type custom op"""
+        if not isinstance(self.func, str):
+            raise TypeError("{}, 'func' must be of type str, but got {}".format(
+                self.log_prefix, type(self.func)))
+        file_name_list = self.func.split(":")
+        if len(file_name_list) != 2:
+            raise TypeError(
+                "{}, 'func' should be like 'file_name:func_name', but got {}".format(
+                    self.log_prefix, self.func))
+        file_path = os.path.abspath(file_name_list[0])
+        if os.environ.get('MS_CUSTOM_AOT_WHITE_LIST') is None:
+            if Custom.custom_aot_warning:
+                logger.info("{}, no white list is set and it might cause problems. "
+                            "Set the legal path of the file in MS_CUSTOM_AOT_WHITE_LIST"
+                            .format(self.log_prefix))
+                Custom.custom_aot_warning = False
+        else:
+            legal_path = os.path.abspath(os.environ.get('MS_CUSTOM_AOT_WHITE_LIST'))
+            if legal_path not in file_path:
+                raise TypeError(
+                    "{}, the legal path for the file is {}, but the file is {}".format(
+                        self.log_prefix, legal_path, file_path))
+        if file_path.endswith(("cu", "cpp", "cc")):
+            file_path = _compile_aot(file_path)
+            self.func = file_path + ":" + file_name_list[1]
+
+    def _check_aclnn_func(self):
+        """Check whether ASCEND_CUSTOM_OPP_PATH is set for aclnn type custom op"""
+        self.add_prim_attr("acl_nn_kernel", True)
+        if os.environ.get('ASCEND_CUSTOM_OPP_PATH') is None:
+            if Custom.custom_aot_warning:
+                raise ValueError(
+                    "{}, the path to ASCEND_CUSTOM_OPP_PATH does not exist".format(
+                        self.log_prefix))
+
     def _check_platform(self):
+        """Check the platform"""
         if platform.system() != 'Linux':
             raise Exception("Custom op only supported on Linux platform currently.")
 
@@ -541,31 +578,10 @@ class Custom(ops.PrimitiveWithInfer):
             raise ValueError("{}, 'func_type' must be one of {}, but got {}"
                              .format(self.log_prefix, self.supported_func_type, self.func_type))
         if self.func_type == "aot":
-            if not isinstance(self.func, str):
-                raise TypeError("{}, 'func' must be of type str, but got {}".format(
-                    self.log_prefix, type(self.func)))
-            file_name_list = self.func.split(":")
-            if len(file_name_list) != 2:
-                raise TypeError(
-                    "{}, 'func' should be like 'file_name:func_name', but got {}".format(
-                        self.log_prefix, self.func))
-            file_path = os.path.abspath(file_name_list[0])
-            if os.environ.get('MS_CUSTOM_AOT_WHITE_LIST') is None:
-                if Custom.custom_aot_warning:
-                    logger.info("{}, no white list is set and it might cause problems. "
-                                "Set the legal path of the file in MS_CUSTOM_AOT_WHITE_LIST"
-                                .format(self.log_prefix))
-                    Custom.custom_aot_warning = False
-            else:
-                legal_path = os.path.abspath(os.environ.get('MS_CUSTOM_AOT_WHITE_LIST'))
-                if legal_path not in file_path:
-                    raise TypeError(
-                        "{}, the legal path for the file is {}, but the file is {}".format(
-                            self.log_prefix, legal_path, file_path))
-            if file_path.endswith(("cu", "cpp", "cc")):
-                file_path = _compile_aot(file_path)
-                self.func = file_path + ":" + file_name_list[1]
-
+            self._check_aot_func()
+        elif self.func_type == "aclnn":
+            self._check_aot_func()
+            self._check_aclnn_func()
         elif self.func_type == "julia":
             self._check_julia_func()
         elif self.func_type == HYBRID_TYPE:
@@ -715,7 +731,7 @@ class Custom(ops.PrimitiveWithInfer):
             self.uniq_name = reg_info[OP_NAME]
             self.add_prim_attr("uniq_name", self.uniq_name)
 
-        if self.func_type in ["aot", "aicpu"]:
+        if self.func_type in ["aot", "aicpu", "aclnn"]:
             if reg_info.get(KEY_ATTR) is not None and isinstance(reg_info[KEY_ATTR], list):
                 for item in reg_info[KEY_ATTR]:
                     if isinstance(item, dict) and item.get("value") is not None:
@@ -863,7 +879,7 @@ class Custom(ops.PrimitiveWithInfer):
             return reg_info[IMPLY_TYPE]
         # Infer imply_type from func_type
         func_type_to_imply_type = {"hybrid": AKG, "akg": AKG, "tbe": TBE, "aicpu": "AiCPU", "pyfunc": target,
-                                   "julia": target, "aot": "BiSheng" if target == ASCEND else target}
+                                   "julia": target, "aot": "BiSheng" if target == ASCEND else target, "aclnn": "AclNN"}
         return func_type_to_imply_type.get(self.func_type, AKG)
 
     def _save_attr(self, reg_info):
@@ -878,6 +894,8 @@ class Custom(ops.PrimitiveWithInfer):
             return value
 
         tensor_inputs = _get_value_list("inputs")
+        tensor_outputs = _get_value_list("outputs")
+        self.add_prim_attr("arg_num", len(tensor_inputs)+len(tensor_outputs))
         attr = _get_value_list(KEY_ATTR)
         input_names = []  # include tensor input names and attr input names
         attr_names = []
