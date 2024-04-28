@@ -1,0 +1,36 @@
+#operator add_layer_norm
+add_layer_norm:
+  args:
+    x1:
+      dtype: tensor
+    x2:
+      dtype: tensor
+    gamma:
+      dtype: tensor
+    beta:
+      dtype: tensor
+    bias:
+      dtype: tensor
+      default: None
+    epsilon:
+      dtype: float
+      default: 1e-5
+    additionalOut:
+      dtype: bool
+      default: false
+  returns:
+    y:
+      dtype: tensor
+    mean:
+      dtype: tensor
+    rstd:
+      dtype: tensor
+    x:
+      dtype: tensor
+  function:
+    disable: True
+  class:
+    disable: True
+  dispatch:
+    enable: True
+    Ascend: AddLayerNormAscend

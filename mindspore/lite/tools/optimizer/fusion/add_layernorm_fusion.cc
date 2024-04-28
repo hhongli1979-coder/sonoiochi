@@ -22,7 +22,7 @@
 #include "ops/nn_ops.h"
 #include "ops/fusion/activation.h"
 #include "ops/lite_ops.h"
-#include "ops/add_layernorm.h"
+#include "ops/auto_generate/gen_ops_primitive.h"
 #include "ops/auto_generate/gen_lite_ops.h"
 #include "include/common/utils/utils.h"
 #include "tools/optimizer/common/gllo_utils.h"
