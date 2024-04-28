@@ -1,4 +1,4 @@
-# Copyright 2020-2023 Huawei Technologies Co., Ltd
+# Copyright 2020-2024 Huawei Technologies Co., Ltd
 #
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
@@ -132,6 +132,10 @@ class _BatchNorm(Cell):
     def construct(self, x):
         x_shape = self.shape(x)
         reshaped_x = x
+        self.gamma = self.cast(self.gamma, mstype.float32)
+        self.beta = self.cast(self.beta, mstype.float32)
+        self.moving_mean = self.cast(self.moving_mean, mstype.float32)
+        self.moving_variance = self.cast(self.moving_variance, mstype.float32)
         if len(x_shape) == 2:
             reshaped_x = self.reshape(x, (x_shape[0], x_shape[1], 1, 1))
         elif len(x_shape) == 3:
