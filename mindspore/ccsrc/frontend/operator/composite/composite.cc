@@ -41,6 +41,7 @@
 #include "utils/ms_context.h"
 #include "include/common/utils/utils.h"
 #include "pipeline/jit/ps/parse/resolve.h"
+#include "mindspore/core/ops/auto_generate/gen_ops_primitive.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
@@ -2139,9 +2140,8 @@ FuncGraphPtr Next::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
 }
 
 FuncGraphPtr TupleFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
-  if (args_abs_list.size() > 1) {
-    MS_LOG(EXCEPTION) << "For 'TupleFunc', the number of input should be 0 or 1, but got " << args_abs_list.size();
-  }
+  constexpr auto size_limit = 1;
+  abstract::CheckLimitArgsSize("TupleFunc", args_abs_list, size_limit);
   auto fg = std::make_shared<FuncGraph>();
   fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   if (args_abs_list.size() == 0) {
@@ -2191,9 +2191,8 @@ FuncGraphPtr TupleFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_li
 }
 
 FuncGraphPtr ListFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
-  if (args_abs_list.size() > 1) {
-    MS_LOG(EXCEPTION) << "For 'ListFunc', the number of input should be 0 or 1, but got " << args_abs_list.size();
-  }
+  constexpr auto size_limit = 1;
+  abstract::CheckLimitArgsSize("ListFunc", args_abs_list, size_limit);
   auto fg = std::make_shared<FuncGraph>();
   fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
   if (args_abs_list.size() == 0) {
@@ -2241,5 +2240,112 @@ FuncGraphPtr ListFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_lis
   fg->set_output(ret);
   return fg;
 }
+
+// General Python buildin type cast function graph generator
+FuncGraphPtr TypeCastFunc::GenerateFuncGraph(const AbstractBasePtrList &args_abs_list) {
+  abstract::CheckLimitArgsSize("CastFunc_" + py_func_name_, args_abs_list, limit_args_size_);
+  auto fg = std::make_shared<FuncGraph>();
+  fg->set_flag(FUNC_GRAPH_FLAG_CORE, true);
+
+  // For empty input, return value node directly
+  if (args_abs_list.empty()) {
+    auto out = NewValueNode(default_value_);
+    fg->set_output(out);
+    return fg;
+  }
+
+  if (!CheckCastable(args_abs_list)) {
+    // For bool function, empty dict, list, set, dict return false
+    if (type_id_ == kNumberTypeBool) {
+      auto input_abs = args_abs_list[0];
+      MS_EXCEPTION_IF_NULL(input_abs);
+      ValueNodePtr out = nullptr;
+      if (input_abs->isa<AbstractSequence>()) {
+        auto abs_seq = input_abs->cast<AbstractSequencePtr>();
+        out = NewValueNode(MakeValue<bool>(abs_seq->size()));
+      }
+      if (input_abs->isa<AbstractDictionary>()) {
+        auto abs_dict = input_abs->cast<AbstractDictionaryPtr>();
+        out = NewValueNode(MakeValue<bool>(abs_dict->size()));
+      }
+      if (out != nullptr) {
+        (void)fg->add_parameter();
+        fg->set_output(out);
+        return fg;
+      }
+    }
+
+    // For non-tensor input and string type, convert to PyInterpret
+    AnfNodePtrList local_key_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    AnfNodePtrList local_value_inputs = {NewValueNode(prim::kPrimMakeTuple)};
+    std::stringstream script_buffer;
+    script_buffer << py_func_name_ << "(";
+    for (size_t i = 0; i < args_abs_list.size(); ++i) {
+      auto input = fg->add_parameter();
+      const std::string data_str = "__data__" + std::to_string(i);
+      script_buffer << data_str << ", ";
+      (void)local_key_inputs.emplace_back(NewValueNode(data_str));
+      if (type_id_ == kObjectTypeString && args_abs_list[i]->isa<AbstractTensor>() &&
+          args_abs_list[i]->BuildValue() != kValueAny) {
+        (void)local_value_inputs.emplace_back(NewValueNode(args_abs_list[i]->BuildValue()->ToString()));
+      } else {
+        (void)local_value_inputs.emplace_back(input);
+      }
+    }
+    script_buffer << ")";
+    const auto &script = script_buffer.str();
+    auto local_key_node = fg->NewCNode(local_key_inputs);
+    auto local_value_node = fg->NewCNode(local_value_inputs);
+    auto local_dict_node = fg->NewCNode({NewValueNode(prim::kPrimMakeDict), local_key_node, local_value_node});
+    auto ret = fallback::CreatePyInterpretCNode(fg, script, py::dict(), local_dict_node);
+    fg->set_output(ret);
+    return fg;
+  }
+
+  // For tensor input, do type case directly
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  auto tensor_dim = input_abs->GetShape()->GetShapeVector();
+  if (tensor_dim.size() == 0 || (tensor_dim.size() == 1 && tensor_dim[0] == 1)) {
+    auto input = fg->add_parameter();
+    auto ret = fg->NewCNode({NewValueNode(std::make_shared<Primitive>(prim::kPrimCast->name())), input,
+                             NewValueNode(std::make_shared<Int64Imm>(static_cast<int64_t>(type_id_)))});
+    fg->set_output(ret);
+    return fg;
+  }
+  if (type_id_ == kNumberTypeBool) {
+    MS_EXCEPTION(ValueError) << "The truth value of an array with more than one element is ambiguous.";
+  } else {
+    MS_EXCEPTION(ValueError) << "Can not convert Tensor with more than one element to Scalar, "
+                             << "while the data's shape is " << tensor_dim;
+  }
+}
+
+bool TypeCastFunc::CheckCastable(const AbstractBasePtrList &args_abs_list) {
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  return input_abs->isa<AbstractTensor>();
+}
+
+bool IntFunc::CheckCastable(const AbstractBasePtrList &args_abs_list) {
+  // IntFunc with base argument, convert to PyInterpret
+  auto input_abs = args_abs_list[0];
+  MS_EXCEPTION_IF_NULL(input_abs);
+  if (args_abs_list.size() > 1) {
+    if (!input_abs->BuildValue()->isa<StringImm>()) {
+      MS_LOG(EXCEPTION) << "Func int() can't convert non-string with explicit base";
+    }
+    auto base_abs = args_abs_list[1];
+    MS_EXCEPTION_IF_NULL(base_abs);
+    if (!base_abs->BuildValue()->isa<Int64Imm>()) {
+      MS_LOG(EXCEPTION) << "For CastFunc_int, the 'base' argument must be a constant integer.";
+    }
+    return false;
+  }
+
+  return input_abs->isa<AbstractTensor>();
+}
+
+bool StrFunc::CheckCastable(const AbstractBasePtrList &args_abs_list) { return false; }
 }  // namespace prim
 }  // namespace mindspore

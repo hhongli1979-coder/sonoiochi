@@ -42,7 +42,6 @@ from ...ops.operations.math_ops import Median
 from ...ops.operations._inner_ops import Format
 from ...ops.operations import _csr_ops
 from ...ops.operations import _map_tensor_ops
-from ...ops.operations._sequence_ops import TensorToScalar
 from ...ops.primitive import constexpr, _primexpr
 from ...common import dtype as mstype
 from ...ops.operations._sequence_ops import ListAppend, ListInsert, SequenceMax, SequenceMin, \
@@ -2301,124 +2300,6 @@ def itemset(data, *args):
     """Implementation of `itemset`."""
     return compile_utils.tensor_itemset(data, *args)
 
-
-@constexpr
-def cast_to_str(data):
-    return str(data)
-
-
-def str_func(*data):
-    """Implementation of `str`."""
-    data_len = len(data)
-    if data_len >= 2:
-        const_utils.raise_type_error("str() requires 0 or 1 arguments.")
-    if data_len == 0:
-        return ''
-    data = data[0]
-    if F.isconstant(data):
-        return cast_to_str(data)
-    return data.__str__()
-
-
-@constexpr
-def cast_to_bool(data):
-    return bool(data)
-
-
-def bool_func(*data):
-    """Implementation of `bool`."""
-    data_len = len(data)
-    if data_len >= 2:
-        const_utils.raise_type_error("bool() requires 0 or 1 arguments.")
-    if data_len == 0:
-        return False
-    data = data[0]
-    if isinstance(data, (Tensor, Tensor_)):
-        tensor_shape = F.shape(data)
-        tensor_shape_len = len(tensor_shape)
-        if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
-            data = F.cast(data, mstype.bool_)
-            return TensorToScalar()(data)
-        raise ValueError("The truth value of an array with more than one element is ambiguous.")
-    if not F.isconstant(data):
-        if hasattr(data, "__bool__"):
-            return data.__bool__()
-        if hasattr(data, "__len__"):
-            return len(data) != 0
-        return F.scalar_cast(data, mstype.bool_)
-    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
-        raise TypeError("bool() does not support sparse tensor input.")
-    return cast_to_bool(data)
-
-
-@constexpr
-def cast_to_int(*data):
-    target = data[0]
-    if isinstance(target, (Tensor, Tensor_)):
-        target = Tensor(target, internal=True)
-    if len(data) == 1:
-        return int(target)
-    return int(target, data[1])
-
-
-def int_func(*data):
-    """Implementation of `int`."""
-    data_len = len(data)
-    if data_len >= 3:
-        const_utils.raise_type_error("int() requires 0, 1 or 2 arguments.")
-    if data_len == 0:
-        return 0
-    target = data[0]
-    base = 10
-    if data_len == 2:
-        base = data[1]
-    if not F.isconstant(target):
-        if base != 10:
-            const_utils.raise_type_error("int() does not support non-constant input when 'base' is specified.")
-        if isinstance(target, Tensor):
-            tensor_shape = F.shape(target)
-            tensor_shape_len = len(tensor_shape)
-            if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
-                target = F.cast(target, mstype.int64)
-                return TensorToScalar()(target)
-            raise ValueError(f"Can not convert Tensor with more than one element to Scalar, "
-                             f"while the data's shape is : {tensor_shape}")
-        return F.scalar_cast(target, mstype.int64)
-    if isinstance(target, (CSRTensor, COOTensor, RowTensorInner)):
-        const_utils.raise_type_error(
-            "int() does not support sparse tensor input.")
-    return cast_to_int(*data)
-
-
-@constexpr
-def cast_to_float(data):
-    if isinstance(data, (Tensor, Tensor_)):
-        data = Tensor(data, internal=True)
-    return float(data)
-
-
-def float_func(*data):
-    """Implementation of `float`."""
-    data_len = len(data)
-    if data_len >= 2:
-        const_utils.raise_type_error("float() requires 0 or 1 arguments.")
-    if data_len == 0:
-        return 0.0
-    data = data[0]
-    if not F.isconstant(data):
-        if isinstance(data, Tensor):
-            tensor_shape = F.shape(data)
-            tensor_shape_len = len(tensor_shape)
-            if tensor_shape_len == 0 or (tensor_shape_len == 1 and tensor_shape[0] == 1):
-                data = F.cast(data, mstype.float32)
-                return TensorToScalar()(data)
-            raise ValueError(f"Can not convert Tensor with more than one element to Scalar, "
-                             f"while the data's shape is: {tensor_shape}")
-        return F.scalar_cast(data, mstype.float32)
-    if isinstance(data, (CSRTensor, COOTensor, RowTensorInner)):
-        const_utils.raise_type_error(
-            "float() does not support sparse tensor input.")
-    return cast_to_float(data)
 
 
 def list_func(data):

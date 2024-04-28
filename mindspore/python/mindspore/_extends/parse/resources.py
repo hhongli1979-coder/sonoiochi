@@ -169,13 +169,6 @@ convert_object_map = {
 if not security.enable_security():
     convert_object_map[T.print] = F.print_
 
-# Convert class object to callable function
-convert_class_to_function_map = {
-    "class 'int'":   M.int_func,
-    "class 'float'": M.float_func,
-    "class 'bool'":  M.bool_func,
-    "class 'str'":   M.str_func
-}
 
 constant_fold_functions = [
     abs,

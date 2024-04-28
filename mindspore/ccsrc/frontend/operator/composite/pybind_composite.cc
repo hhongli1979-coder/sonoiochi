@@ -171,13 +171,6 @@ void RegCompositeOpsGroup(const py::module *m) {
   // Reg Next
   (void)py::class_<Next, MetaFuncGraph, std::shared_ptr<Next>>(*m, "Next_").def(py::init<std::string &>());
 
-  // Reg TupleFunc
-  (void)py::class_<TupleFunc, MetaFuncGraph, std::shared_ptr<TupleFunc>>(*m, "TupleFunc_")
-    .def(py::init<std::string &>());
-
-  // Reg ListFunc
-  (void)py::class_<ListFunc, MetaFuncGraph, std::shared_ptr<ListFunc>>(*m, "ListFunc_").def(py::init<std::string &>());
-
   // Reg VmapGeneralPreprocess
   (void)py::class_<VmapGeneralPreprocess, MetaFuncGraph, std::shared_ptr<VmapGeneralPreprocess>>(
     *m, "VmapGeneralPreprocess_")
