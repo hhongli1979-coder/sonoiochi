@@ -235,7 +235,7 @@ class FASInputLayoutMode {
   }
 };
 
-class MOEFFNActivationMode {
+class FFNActivationMode {
  public:
   static std::string ConvertEnumToString(int64_t id) {
     static const std::vector<std::string> activation_mode = {

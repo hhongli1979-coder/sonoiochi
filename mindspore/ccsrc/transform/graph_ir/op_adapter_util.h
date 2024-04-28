@@ -139,7 +139,7 @@ std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GEReduction>);
 
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<FASInputLayoutMode>);
 
-std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<MOEFFNActivationMode>);
+std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<FFNActivationMode>);
 
 std::string ConvertAnyUtil(const ValuePtr &value, const AnyTraits<GECoordinateTransformMode>);
 

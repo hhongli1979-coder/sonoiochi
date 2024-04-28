@@ -656,7 +656,7 @@ class OpAdapter : public BaseOpAdapter {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
-  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<MOEFFNActivationMode> anyTraitsGE) {
+  static std::string ConvertAny(const ValuePtr &value, const AnyTraits<FFNActivationMode> anyTraitsGE) {
     return ConvertAnyUtil(value, anyTraitsGE);
   }
 
@@ -835,7 +835,7 @@ class OpAdapter : public BaseOpAdapter {
     return ret;
   }
 
-  static std::string GetAttrType(const AnyTraits<MOEFFNActivationMode> anyTraitsGE) {
+  static std::string GetAttrType(const AnyTraits<FFNActivationMode> anyTraitsGE) {
     std::string ret{};
     return ret;
   }

@@ -13,8 +13,8 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_MOE_FFN_ACLNN_KERNEL_MOD_H_
-#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_MOE_FFN_ACLNN_KERNEL_MOD_H_
+#ifndef MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_FFN_ACLNN_KERNEL_MOD_H_
+#define MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_FFN_ACLNN_KERNEL_MOD_H_
 
 #include <memory>
 #include <vector>
@@ -24,11 +24,11 @@
 namespace mindspore {
 namespace kernel {
 
-class MoeFFNAscend : public AclnnKernelMod {
+class FFNAscend : public AclnnKernelMod {
  public:
-  MoeFFNAscend() : AclnnKernelMod(std::move("aclnnFFN")) {}
+  FFNAscend() : AclnnKernelMod(std::move("aclnnFFN")) {}
 
-  ~MoeFFNAscend() = default;
+  ~FFNAscend() = default;
   bool Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
               const std::vector<KernelTensor *> &outputs, void *stream_ptr) override;
   void GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &outputs) override;
@@ -42,4 +42,4 @@ class MoeFFNAscend : public AclnnKernelMod {
 }  // namespace kernel
 }  // namespace mindspore
 
-#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_MOE_FFN_ACLNN_KERNEL_MOD_H_
+#endif  // MINDSPORE_CCSRC_BACKEND_KERNEL_COMPILER_FFN_ACLNN_KERNEL_MOD_H_

@@ -1,5 +1,5 @@
-#operator moe_ffn
-moe_ffn:
+#operator ffn
+ffn:
     args:
         x:
             dtype: tensor
@@ -54,7 +54,7 @@ moe_ffn:
         y:
             dtype: tensor
     class:
-        name: MoeFFN
+        name: FFN
     dispatch:
-        Ascend: MoeFFNAscend
+        Ascend: FFNAscend
         enable: True

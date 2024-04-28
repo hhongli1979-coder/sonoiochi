@@ -40,7 +40,7 @@ from mindspore.communication.management import GlobalComm, get_rank, _get_group,
 from mindspore.common.api import _pynative_executor
 from mindspore.common._register_for_adapter import ms_adapter_registry
 from mindspore import ops
-from mindspore._c_expression import pyboost_moe_ffn
+from mindspore._c_expression import pyboost_ffn
 from ..auto_generate import TensorCopySlices, SiLU, Cummin, ExtractImagePatches, DecoderKVCache, PromptKVCache, \
     ApplyCamePart1, ApplyCamePart2, ApplyCamePart3, ApplyCamePart4
 
@@ -2671,7 +2671,7 @@ class FFN(Primitive):
         sig.make_sig('x'),
         sig.make_sig('weight1'),
         sig.make_sig('weight2'),
-        sig.make_sig('experTokens'),
+        sig.make_sig('experTokens', default=None),
         sig.make_sig('bias1', default=None),
         sig.make_sig('bias2', default=None),
         sig.make_sig('scale', default=None),
@@ -2693,7 +2693,7 @@ class FFN(Primitive):
                  scale=None, offset=None, deqScale1=None, deqScale2=None,
                  antiquant_scale1=None, antiquant_scale2=None, antiquant_offset1=None,
                  antiquant_offset2=None):
-        return _convert_stub(pyboost_moe_ffn(self, [x, weight1, weight2,
+        return _convert_stub(pyboost_ffn(self, [x, weight1, weight2,
                                                     expertTokens, bias1,
                                                     bias2, scale, offset,
                                                     deqScale1, deqScale2,

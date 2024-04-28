@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-#include "plugin/device/ascend/kernel/pyboost/customize/moe_ffn.h"
+#include "plugin/device/ascend/kernel/pyboost/customize/ffn.h"
 #include <string>
 #include <memory>
 #include "plugin/device/ascend/hal/device/ascend_stream_manager.h"
@@ -23,10 +23,10 @@
 #include "plugin/device/ascend/kernel/pyboost/aclnn_utils.h"
 #include "transform/graph_ir/op_adapter_base.h"
 namespace mindspore {
-using mindspore::transform::MOEFFNActivationMode;
+using mindspore::transform::FFNActivationMode;
 namespace kernel {
 namespace pyboost {
-tensor::BaseTensorPtr MoeFFNAscendCustomize(
+tensor::BaseTensorPtr FFNAscendCustomize(
   const std::shared_ptr<OpRunner> &op, const BaseTensorPtr &x_tensor, const BaseTensorPtr &weight1_tensor,
   const BaseTensorPtr &weight2_tensor, const std::optional<ValueTuplePtr> &expertTokens,
   const std::optional<BaseTensorPtr> &bias1_tensor, const std::optional<BaseTensorPtr> &bias2_tensor,
@@ -40,7 +40,7 @@ tensor::BaseTensorPtr MoeFFNAscendCustomize(
                           antiquant_scale2, antiquant_offset1, antiquant_offset2);
   std::string activation_string = "fastgelu";
   auto activation_imm = GetValue<int64_t>(activation);
-  activation_string = MOEFFNActivationMode::ConvertEnumToString(activation_imm);
+  activation_string = FFNActivationMode::ConvertEnumToString(activation_imm);
   std::vector<int64_t> expertTokens_array;
   if (expertTokens.has_value()) {
     expertTokens_array = ConvertValueTupleToVector<int64_t>(expertTokens.value());

@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 #include <set>
-#include "ops/ops_func_impl/moe_ffn.h"
+#include "ops/ops_func_impl/ffn.h"
 #include "ops/op_utils.h"
 #include "utils/check_convert_utils.h"
 
 namespace mindspore {
 namespace ops {
-BaseShapePtr MoeFFNFuncImpl::InferShape(const PrimitivePtr &primitive,
+BaseShapePtr FFNFuncImpl::InferShape(const PrimitivePtr &primitive,
                                         const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
@@ -28,7 +28,7 @@ BaseShapePtr MoeFFNFuncImpl::InferShape(const PrimitivePtr &primitive,
   return x_shape;
 }
 
-TypePtr MoeFFNFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
+TypePtr FFNFuncImpl::InferType(const PrimitivePtr &primitive, const std::vector<AbstractBasePtr> &input_args) const {
   MS_EXCEPTION_IF_NULL(primitive);
   MS_EXCEPTION_IF_NULL(input_args[kInputIndex0]);
   auto x_type = input_args[kInputIndex0]->BuildType();

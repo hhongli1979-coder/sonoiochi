@@ -14,16 +14,16 @@
  * limitations under the License.
  */
 #include <string>
-#include "plugin/device/ascend/kernel/opapi/aclnn/moe_ffn_aclnn_kernel.h"
+#include "plugin/device/ascend/kernel/opapi/aclnn/ffn_aclnn_kernel.h"
 #include "transform/graph_ir/op_adapter_base.h"
 namespace mindspore {
-using mindspore::transform::MOEFFNActivationMode;
+using mindspore::transform::FFNActivationMode;
 namespace kernel {
-void MoeFFNAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
+void FFNAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                                     const std::vector<KernelTensor *> &outputs) {
   std::string activation_string = "fastgelu";
   auto activation_imm = transform::ConvertKernelTensor<int64_t>(inputs[kIndex14]);
-  activation_string = MOEFFNActivationMode::ConvertEnumToString(activation_imm);
+  activation_string = FFNActivationMode::ConvertEnumToString(activation_imm);
   auto expertTokens = inputs[kIndex3];
   MS_EXCEPTION_IF_NULL(expertTokens);
   if (expertTokens->type_id() != kMetaTypeNone) {
@@ -36,12 +36,12 @@ void MoeFFNAscend::GetWorkSpaceInfo(const std::vector<KernelTensor *> &inputs,
                         innerPrecise_, outputs[kIndex0]);
 }
 
-bool MoeFFNAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
+bool FFNAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::vector<KernelTensor *> &workspace,
                           const std::vector<KernelTensor *> &outputs, void *stream_ptr) {
   MS_EXCEPTION_IF_NULL(stream_ptr);
   std::string activation_string = "fastgelu";
   auto activation_imm = transform::ConvertKernelTensor<int64_t>(inputs[kIndex14]);
-  activation_string = MOEFFNActivationMode::ConvertEnumToString(activation_imm);
+  activation_string = FFNActivationMode::ConvertEnumToString(activation_imm);
   ParseGenExecutor(GEN_EXECUTOR_BOOST(
     op_type_, hash_id_, inputs[kIndex0], inputs[kIndex1], inputs[kIndex2], expertTokens_array, inputs[kIndex4],
     inputs[kIndex5], inputs[kIndex6], inputs[kIndex7], inputs[kIndex8], inputs[kIndex9], inputs[kIndex10],
@@ -50,6 +50,6 @@ bool MoeFFNAscend::Launch(const std::vector<KernelTensor *> &inputs, const std::
   return true;
 }
 
-MS_ACLNN_KERNEL_FACTORY_REG(MoeFFN, MoeFFNAscend);
+MS_ACLNN_KERNEL_FACTORY_REG(FFN, FFNAscend);
 }  // namespace kernel
 }  // namespace mindspore
