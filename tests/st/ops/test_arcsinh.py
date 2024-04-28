@@ -18,6 +18,7 @@ import mindspore as ms
 import mindspore.nn as nn
 from mindspore import Tensor
 from mindspore import ops
+from tests.mark_utils import arg_mark
 
 
 class Arcsinh(nn.Cell):
@@ -25,15 +26,17 @@ class Arcsinh(nn.Cell):
         return ops.arcsinh(x)
 
 
-@pytest.mark.level2
-@pytest.mark.platform_x86_cpu
-@pytest.mark.platform_arm_cpu
-@pytest.mark.platform_x86_gpu_training
-@pytest.mark.platform_arm_ascend_training
-@pytest.mark.platform_x86_ascend_training
-@pytest.mark.env_onecard
+@pytest.mark.level0
+# @pytest.mark.platform_x86_cpu
+# @pytest.mark.platform_arm_cpu
+# @pytest.mark.platform_x86_gpu_training
+# @pytest.mark.platform_arm_ascend_training
+# @pytest.mark.platform_x86_ascend_training
+# @pytest.mark.env_onecard
+@arg_mark(plat_marks=['cpu_linux', 'cpu_windows', 'cpu_macos'], level_mark='level', card_mark='onecard',
+          essential_mark='unessential')
 @pytest.mark.parametrize('mode', [ms.GRAPH_MODE, ms.PYNATIVE_MODE])
-def test_ops_arcsinh(mode):
+def test_wrong_level_add_old_level(mode):
     """
     Feature: ops.arcsinh
     Description: Verify the result of arcsinh

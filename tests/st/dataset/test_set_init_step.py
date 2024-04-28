@@ -21,6 +21,8 @@ import mindspore.nn as nn
 from mindspore import Callback, context, ops
 from mindspore.train import Model
 
+from tests.mark_utils import arg_mark
+
 
 class SaveLossCallback(Callback):
     """
@@ -170,13 +172,14 @@ class TestBreakpointTraining:
         dataset_size = 20
         self.validate_retrain_loss_equal_to_normal_train(mode, "CPU", sink_mode, dataset_size, init_step)
 
-    @pytest.mark.level0
+    # @pytest.mark.level0
     @pytest.mark.platform_x86_gpu_training
-    @pytest.mark.platform_arm_ascend_training
-    @pytest.mark.env_onecard
+    # @pytest.mark.platform_arm_ascend_training
+    # @pytest.mark.env_onecard
+    @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
     @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
     @pytest.mark.parametrize("sink_mode_and_size", ((False, -1), (True, -1), (True, 10)))
-    def test_set_init_step_device(self, mode, sink_mode_and_size: tuple):
+    def test_new_add_old_mark(self, mode, sink_mode_and_size: tuple):
         """
         Feature: Pipeline resuming
         Description: Test resuming training by model.train on GPU and Ascend
@@ -208,10 +211,11 @@ class TestBreakpointTraining:
     @pytest.mark.level0
     @pytest.mark.platform_x86_gpu_training
     @pytest.mark.platform_arm_ascend_training
-    @pytest.mark.env_onecard
+    # @pytest.mark.env_onecard
+    @arg_mark(plat_marks=['platform_ascend'], level_mark='level0', card_mark='onecard', essential_mark='unessential')
     @pytest.mark.parametrize("mode", (context.GRAPH_MODE, context.PYNATIVE_MODE))
     @pytest.mark.parametrize("sink_mode_and_size", ((False, -1), (True, -1), (True, 10)))
-    def test_set_init_step_at_intermediate_step_device(self, mode, sink_mode_and_size: tuple):
+    def test_repeate_mark(self, mode, sink_mode_and_size: tuple):
         """
         Feature: Pipeline resuming
         Description: Test setting the resuming step to the intermediate step of epoch on GPU and Ascend
