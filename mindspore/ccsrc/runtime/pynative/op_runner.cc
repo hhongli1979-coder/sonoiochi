@@ -781,6 +781,7 @@ std::vector<tensor::BaseTensorPtr> OpRunner::GetTensorWithoutValueMask(
                       << input_masks.size();
   }
   for (size_t index = 0; index < input_masks.size(); ++index) {
+    runtime::DeviceAddressUtils::CreateKernelTensor(input_values[index]);
     if (input_masks.at(index) != InputType::kConstant) {
       if (!input_values[index]->isa<tensor::BaseTensor>()) {
         MS_LOG(EXCEPTION) << "The " << index << "' input shoulde be a Tensor, but got "
