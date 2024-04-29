@@ -1785,16 +1785,7 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
   MS_LOG(INFO) << "Start Scheduling Subgraph " << kernel_graph << " with id " << kernel_graph->graph_id()
                << " and Execution order size " << kernel_graph->execution_order().size();
 
-  std::list<CNodePtr> cnode_list;
-  auto nodes = TopoSort(kernel_graph->return_node());
-  for (const auto &node : nodes) {
-    auto cnode = dyn_cast<CNode>(node);
-    if (cnode == nullptr) {
-      continue;
-    }
-    (void)cnode_list.emplace_back(std::move(cnode));
-  }
-
+  std::list<CNodePtr> cnode_list = kernel_graph->GetOrderedCnodes();
   std::vector<CNodePtr> cnode_vec(cnode_list.cbegin(), cnode_list.cend());
   std::unordered_map<CNodePtr, TaskPtr> cnode_to_task;
   std::set<std::shared_ptr<Tensor>>
