@@ -20,26 +20,24 @@
 #include <string>
 #include <memory>
 
+#include "mindapi/base/macros.h"
+
 namespace mindspore {
-class TraceInfo;
-using TraceInfoPtr = std::shared_ptr<TraceInfo>;
-class Location;
-using LocationPtr = std::shared_ptr<Location>;
 class DebugInfo;
 using DebugInfoPtr = std::shared_ptr<DebugInfo>;
 
 class TraceInfo {
  public:
-  explicit TraceInfo(const DebugInfoPtr &info) : debug_info_(info) {}
+  MS_CORE_API explicit TraceInfo(const DebugInfoPtr &info);
   TraceInfo(const TraceInfo &other) = default;
   TraceInfo &operator=(const TraceInfo &) = default;
   virtual ~TraceInfo() = default;
   virtual std::string name() const { return ""; }
   virtual std::string symbol() const { return ""; }
   virtual std::string full_name() const { return name(); }
-  virtual TraceInfoPtr clone() { return std::make_shared<TraceInfo>(*this); }
+  virtual std::shared_ptr<TraceInfo> clone() { return std::make_shared<TraceInfo>(*this); }
   virtual std::string action_name() const { return ""; }
-  void set_debug_info(const DebugInfoPtr &info) { debug_info_ = info; }
+  void set_debug_info(const DebugInfoPtr &info);
   const DebugInfoPtr &debug_info() const { return debug_info_; }
   template <typename T>
   bool isa() const {
@@ -49,6 +47,7 @@ class TraceInfo {
  protected:
   DebugInfoPtr debug_info_;
 };
+using TraceInfoPtr = std::shared_ptr<TraceInfo>;
 
 #define MS_DECLARE_TRACE_NAME_SYMBOL(trace_name, trace_symbol) \
   std::string name() const override { return trace_name; }     \

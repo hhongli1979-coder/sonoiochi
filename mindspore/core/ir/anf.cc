@@ -146,20 +146,23 @@ KernelInfoDevicePtr AnfNode::kernel_info_ptr() const { return user_data<KernelIn
 
 void AnfNode::set_kernel_info(const KernelInfoDevicePtr &kernel_info) { set_user_data(kKernelInfoKey, kernel_info); }
 
-NodeDebugInfoPtr AnfNode::debug_info() {
+// Guarantee the debug info.
+void AnfNode::CheckDebugInfo() {
   MS_EXCEPTION_IF_NULL(debug_info_);
-  if (debug_info_->get_node() == nullptr) {
+  if (debug_info_->node() == nullptr) {
     debug_info_->set_node(shared_from_base<AnfNode>());
   }
+}
+
+NodeDebugInfoPtr AnfNode::debug_info() {
+  CheckDebugInfo();
   return debug_info_;
 }
 
 void AnfNode::set_debug_info(const NodeDebugInfoPtr &debug_info) {
   MS_EXCEPTION_IF_NULL(debug_info);
   debug_info_ = debug_info;
-  if (debug_info_->get_node() == nullptr) {
-    debug_info_->set_node(shared_from_base<AnfNode>());
-  }
+  debug_info_->set_node(shared_from_base<AnfNode>());
 }
 
 std::size_t AnfNode::hash() const { return PointerHash<AnfNode>{}(this); }

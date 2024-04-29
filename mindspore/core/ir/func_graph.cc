@@ -176,11 +176,15 @@ ValuePtr FuncGraph::get_attr(const std::string &key) const {
 }
 
 CNodePtr FuncGraph::NewCNodeWeak(AnfNodeWeakPtrList &&weak_inputs) {
-  return std::make_shared<CNode>(std::move(weak_inputs), shared_from_base<FuncGraph>());
+  auto res = std::make_shared<CNode>(std::move(weak_inputs), shared_from_base<FuncGraph>());
+  res->CheckDebugInfo();
+  return res;
 }
 
 CNodePtr FuncGraph::NewCNodeWeak(const AnfNodeWeakPtrList &weak_inputs) {
-  return std::make_shared<CNode>(weak_inputs, shared_from_base<FuncGraph>());
+  auto res = std::make_shared<CNode>(weak_inputs, shared_from_base<FuncGraph>());
+  res->CheckDebugInfo();
+  return res;
 }
 
 CNodePtr FuncGraph::NewCNode(AnfNodePtrList &&inputs) {
@@ -188,7 +192,9 @@ CNodePtr FuncGraph::NewCNode(AnfNodePtrList &&inputs) {
   weak_inputs.reserve(inputs.size());
   std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(weak_inputs),
                  [](const AnfNodePtr &node) { return AnfNodeWeakPtr(node); });
-  return std::make_shared<CNode>(std::move(weak_inputs), shared_from_base<FuncGraph>());
+  auto res = std::make_shared<CNode>(std::move(weak_inputs), shared_from_base<FuncGraph>());
+  res->CheckDebugInfo();
+  return res;
 }
 
 CNodePtr FuncGraph::NewCNode(const AnfNodePtrList &inputs) {
@@ -196,7 +202,9 @@ CNodePtr FuncGraph::NewCNode(const AnfNodePtrList &inputs) {
   weak_inputs.reserve(inputs.size());
   std::transform(inputs.cbegin(), inputs.cend(), std::back_inserter(weak_inputs),
                  [](const AnfNodePtr &node) { return AnfNodeWeakPtr(node); });
-  return std::make_shared<CNode>(std::move(weak_inputs), shared_from_base<FuncGraph>());
+  auto res = std::make_shared<CNode>(std::move(weak_inputs), shared_from_base<FuncGraph>());
+  res->CheckDebugInfo();
+  return res;
 }
 
 CNodePtr FuncGraph::NewCNodeInOrderWeak(AnfNodeWeakPtrList &&weak_inputs) {

@@ -807,7 +807,7 @@ void DumpLocationInCurrentScope(const DebugInfoPtr &debug_info, const std::share
   HashSet<std::string> visited_locations;
   for (const auto &cur_debug_info : need_dump_debug_infos) {
     if (cur_debug_info->location() != nullptr) {
-      auto prefix = cur_debug_info->inlined() ? "      # inlined:" : "      # ";
+      auto prefix = cur_debug_info->inlined() ? "      # inlined: " : "      # ";
       auto debug_info_str = trace::GetDebugInfoStr(cur_debug_info, "", kSourceLineTipDiscard);
       if (visited_locations.find(debug_info_str) == visited_locations.cend()) {
         gsub->buffer << prefix << debug_info_str << "\n";
@@ -934,7 +934,45 @@ void DumpCNode(const CNodePtr &node, const FuncGraphPtr &sub_graph, const Ordere
 
   // Print node's name.
   if (node != sub_graph->get_return()) {
-    gsub->buffer << "  %" << gsub->local_var << "(" << node->ToString() << ")"
+    gsub->buffer << "  %" << gsub->local_var << "(";
+    // Debug only.
+    gsub->buffer << node << "/";
+    gsub->buffer << "[" << node->debug_info() << ", " << node->debug_info()->node() << "]";
+    MS_LOG(ERROR) << "Dump " << node->ToString() << "[" << node->debug_info() << ", " << node->debug_info()->node()
+                  << "]";
+    if (node->ToString().find("U_") == 0) {
+      DebugInfoPtr root_info = node->debug_info();
+      while (root_info != nullptr) {
+        auto root_trace_info = root_info->trace_info();
+        if (root_trace_info == nullptr) {
+          break;
+        }
+        if (root_info->trace_info()->isa<mindspore::TraceParse>() ||
+            root_info->trace_info()->isa<mindspore::TraceResolve>() ||
+            root_info->trace_info()->isa<mindspore::TraceExpandJ>() ||
+            root_info->trace_info()->isa<mindspore::TraceGenMetaFuncGraph>() ||
+            root_info->trace_info()->isa<mindspore::TraceGenerateVarArg>() ||
+            root_info->trace_info()->isa<mindspore::TraceGenerateKwArg>()) {
+          break;
+        }
+        root_info = root_trace_info->debug_info();
+        auto node_debug_info = std::dynamic_pointer_cast<NodeDebugInfo>(root_info);
+        if (node_debug_info != nullptr) {
+          MS_LOG(ERROR) << "trace node: " << root_trace_info->name() << "  [" << root_info << ", "
+                        << node_debug_info->node() << "]";
+        } else {
+          MS_LOG(ERROR) << "trace non-node: " << root_trace_info->name() << "  [" << root_info << ", "
+                        << root_info->name() << ", " << root_info->debug_name() << "]";
+        }
+      }
+      if (!root_info->name().empty()) {
+        MS_LOG(ERROR) << "trace name: " << root_info->name();
+      } else {
+        MS_LOG(ERROR) << "trace name: " << root_info->debug_name();
+      }
+    }
+
+    gsub->buffer << node->ToString() << ")"
                  << " = ";
     gsub->local_var_map[node] = gsub->local_var++;
   } else {

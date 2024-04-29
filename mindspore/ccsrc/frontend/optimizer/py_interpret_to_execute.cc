@@ -231,6 +231,7 @@ CNodePtr Transform(const CNodePtr &cnode, const FuncGraphManagerPtr &manager,
   constexpr auto input_index_two = 2;
   constexpr auto input_index_three = 3;
   auto new_cnode = std::make_shared<CNode>(*cnode);
+  new_cnode->CheckDebugInfo();
   new_cnode->CloneUserData(cnode);
   new_cnode->set_input(0, NewValueNode(prim::kPrimPyExecute));
   auto &first_input = cnode->input(input_index_one);

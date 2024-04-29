@@ -155,6 +155,16 @@ DebugInfoPtr DebugInfo::Copy() const {
   new_debug_info->unique_id_ = unique_id_;
   new_debug_info->through_copy_unique_id_ = through_copy_unique_id_;
   new_debug_info->inlined_ = inlined_;
+  // Copy bound node.
+  auto node_debug_info = dynamic_cast<NodeDebugInfo *>(const_cast<DebugInfo *>(this));
+  if (node_debug_info != nullptr) {
+    if (node_debug_info->node() == nullptr) {
+      MS_LOG(ERROR) << "Not bound node for NodeDebugInfo.";
+    }
+    new_debug_info->set_node(node_debug_info->node());
+  } else {
+    MS_LOG(WARNING) << "Should not copy Non-NodeDebugInfo as NodeDebugInfo.";
+  }
   return new_debug_info;
 }
 
@@ -211,7 +221,7 @@ std::vector<DebugInfoPtr> CopyDebugInfoLink(const DebugInfoPtr &start, const Deb
   auto cur_debug_info = start;
   std::vector<DebugInfoPtr> copy_debug_infos;
   (void)start->unique_id_through_copy();
-  while (True) {
+  while (true) {
     MS_EXCEPTION_IF_NULL(cur_debug_info);
     copy_debug_infos.push_back(cur_debug_info->Copy());
     if (cur_debug_info == end) {
@@ -294,15 +304,19 @@ std::string NodeDebugInfo::debug_name() {
   if (!name_.empty()) {
     return name_;
   }
-  std::string prefix = "Unbound_";
+  std::string prefix = "U_";
   if (node_.lock() != nullptr) {
     std::ostringstream oss;
     oss << node_.lock()->type_name() << "_";
     prefix = oss.str();
+  } else {
+    MS_LOG(ERROR) << "The node debug info has no bound node. " << this;
   }
   name_ = prefix + std::to_string(get_id());
   return name_;
 }
+
+void NodeDebugInfo::set_node(const AnfNodePtr &node) { node_ = AnfNodeWeakPtr(node); }
 
 DebugInfoPtr NodeDebugInfo::Copy() const {
   auto new_debug_info = std::make_shared<NodeDebugInfo>();
@@ -337,6 +351,35 @@ LocationPtr GraphDebugInfo::location() const {
 }
 
 void GraphDebugInfo::set_deco_location(const LocationPtr &deco_list_loc) { deco_loc_ = deco_list_loc; }
+
+inline TraceContext::TraceContext(const LocationPtr &loc) : location_(loc) {
+  auto top = TraceManager::CurrentContextInfo();
+  if (top != nullptr) {
+    trace_info_ = top->trace_info();
+  }
+  if (location_ != nullptr) {
+    MS_LOG(DEBUG) << "location_: " << location_->DebugString();
+  } else {
+    MS_LOG(DEBUG) << "location_ is null";
+  }
+}
+
+inline TraceContext::TraceContext(const TraceInfoPtr &trace_info) : trace_info_(trace_info) {
+  if (trace_info->debug_info() != nullptr && trace_info->debug_info()->location() != nullptr &&
+      !trace_info->debug_info()->location()->invalid()) {
+    location_ = trace_info->debug_info()->location();
+  } else {
+    auto top = TraceManager::CurrentContextInfo();
+    if (top != nullptr) {
+      location_ = top->location();
+    }
+  }
+  if (location_ != nullptr) {
+    MS_LOG(DEBUG) << "location_: " << location_->DebugString();
+  } else {
+    MS_LOG(DEBUG) << "location_ is null";
+  }
+}
 
 TraceContextPtr TraceManager::CurrentContextInfo() {
   if (!trace_context_stack_.empty()) {
