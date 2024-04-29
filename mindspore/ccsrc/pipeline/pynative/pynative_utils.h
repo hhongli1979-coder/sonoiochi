@@ -82,7 +82,6 @@ struct Common {
   static tensor::TensorPtr ConvertToContiguousTensor(const tensor::TensorPtr &tensor, bool requires_grad);
   static ValuePtr ConvertToContiguousValue(const ValuePtr &v, bool requires_grad);
   static size_t GetValueSize(const ValuePtr &v);
-  static tensor::TensorPtr ConvertToContiguousTensor(const tensor::TensorPtr &tensor);
   static ValuePtr CreateTensorByConstantValue(const ValuePtr &value);
   template <typename T>
   static std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "",
