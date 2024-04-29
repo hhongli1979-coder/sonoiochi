@@ -186,9 +186,9 @@ class VLogStream {
 
 constexpr int kVlogDefaultLevel = 100;
 
-enum MsVlogLevelRange : int {kVLogLevelMin = 101,kVLogLevelMax=999,kVLogLevelRange=999-101+1};
+enum MsVlogLevelRange : int { kVLogLevelMin = 101, kVLogLevelMax = 999, kVLogLevelRange = 999 - 101 + 1 };
 
-enum MsSpecifiedVlogLevel : int{kRuntime = static_cast<int>(MsVlogLevelRange::kVLogLevelMin),kBackend,kFrontend};
+enum MsSpecifiedVlogLevel : int { kRuntime = static_cast<int>(MsVlogLevelRange::kVLogLevelMin), kBackend, kFrontend };
 
 enum MsLogLevel : int { kDebug = 0, kInfo, kWarning, kError, kException };
 
@@ -291,8 +291,8 @@ class MS_CORE_API LogWriter {
         exception_type_(excp_type),
         is_internal_exception_(is_internal_exception) {}
 
-  //Overloaded constructors.
-  LogWriter(const LocationInfo &location,int vlog_level,SubModuleId submodule,
+  // Overloaded constructors.
+  LogWriter(const LocationInfo &location, int vlog_level, SubModuleId submodule,
             ExceptionType excp_type = NoExceptionType, bool is_internal_exception = false)
       : location_(location),
         vlog_level_(vlog_level),
@@ -305,7 +305,6 @@ class MS_CORE_API LogWriter {
   ///
   /// \param[in] stream The input log stream.
   void operator<(const LogStream &stream) const noexcept;
-
 
   void operator<(const VLogStream &stream) const noexcept;
 
@@ -360,92 +359,80 @@ class MS_CORE_API LogWriter {
   bool is_internal_exception_;
 };
 
-//FileReadWriteLock to protect file read and write.
+// FileReadWriteLock to protect file read and write.
 class MS_CORE_API FileReadWriteLock {
-public:
-    static FileReadWriteLock& GetInstance() {
-        return *instance;
-    }
+ public:
+  static FileReadWriteLock &GetInstance() { return *instance; }
 
-    void LockWrite() {
-        rw_mutex.lock();
-    }
+  void LockWrite() { rw_mutex.lock(); }
 
-    void UnlockWrite() {
-        rw_mutex.unlock();
-    }
+  void UnlockWrite() { rw_mutex.unlock(); }
 
-    void LockRead() {
-        rw_mutex.lock_shared();
-    }
+  void LockRead() { rw_mutex.lock_shared(); }
 
-    void UnlockRead() {
-        rw_mutex.unlock_shared();
-    }
-private:
-    std::shared_mutex rw_mutex;
-    static FileReadWriteLock* instance;
-    FileReadWriteLock() {}
-    FileReadWriteLock(const FileReadWriteLock&) = delete;
-    FileReadWriteLock& operator=(const FileReadWriteLock&) = delete;
+  void UnlockRead() { rw_mutex.unlock_shared(); }
+
+ private:
+  std::shared_mutex rw_mutex;
+  static FileReadWriteLock *instance;
+  FileReadWriteLock() {}
+  FileReadWriteLock(const FileReadWriteLock &) = delete;
+  FileReadWriteLock &operator=(const FileReadWriteLock &) = delete;
 };
 
-//Use RAII to make sure lock is released when leaving scope.
+// Use RAII to make sure lock is released when leaving scope.
 class MS_CORE_API ReadLockGuard {
-public:
-  explicit ReadLockGuard(mindspore::FileReadWriteLock& rw_lock) : rw_lock_(rw_lock) {
-    rw_lock_.LockRead();
-  }
-  
-  ~ReadLockGuard() {
-    rw_lock_.UnlockRead();
-  }
+ public:
+  explicit ReadLockGuard(mindspore::FileReadWriteLock &rw_lock) : rw_lock_(rw_lock) { rw_lock_.LockRead(); }
 
-  ReadLockGuard(const ReadLockGuard&) = delete;
-  ReadLockGuard& operator=(const ReadLockGuard&) = delete;
+  ~ReadLockGuard() { rw_lock_.UnlockRead(); }
 
-private:
-  mindspore::FileReadWriteLock& rw_lock_;
+  ReadLockGuard(const ReadLockGuard &) = delete;
+  ReadLockGuard &operator=(const ReadLockGuard &) = delete;
+
+ private:
+  mindspore::FileReadWriteLock &rw_lock_;
 };
 
-//Use RAII to make sure lock is released when leaving scope.
+// Use RAII to make sure lock is released when leaving scope.
 class MS_CORE_API WriteLockGuard {
-public:
-  explicit WriteLockGuard(mindspore::FileReadWriteLock& rw_lock) : rw_lock_(rw_lock) {
-    rw_lock_.LockWrite();
-  }
-  
-  ~WriteLockGuard() {
-    rw_lock_.UnlockWrite();
-  }
-  
-  WriteLockGuard(const WriteLockGuard&) = delete;
-  WriteLockGuard& operator=(const WriteLockGuard&) = delete;
+ public:
+  explicit WriteLockGuard(mindspore::FileReadWriteLock &rw_lock) : rw_lock_(rw_lock) { rw_lock_.LockWrite(); }
 
-private:
-  mindspore::FileReadWriteLock& rw_lock_;
+  ~WriteLockGuard() { rw_lock_.UnlockWrite(); }
+
+  WriteLockGuard(const WriteLockGuard &) = delete;
+  WriteLockGuard &operator=(const WriteLockGuard &) = delete;
+
+ private:
+  mindspore::FileReadWriteLock &rw_lock_;
 };
 
-#define MS_VLOG_IF(level, condition, excp_type)                                                                          \
+#define MS_VLOG_IF(level, condition, excp_type)                                                                        \
   !(condition) ? void(0)                                                                                               \
                : mindspore::LogWriter(mindspore::LocationInfo(FILE_NAME, __LINE__, __FUNCTION__), level, SUBMODULE_ID, \
                                       excp_type) < mindspore::VLogStream()
 
-//Check if the verbose level is enabled.
-inline bool MS_VLOG_IS_ON(int verbose_level){
+// Check if the verbose level is enabled.
+inline bool MS_VLOG_IS_ON(int verbose_level) {
   ReadLockGuard lock_guard(mindspore::FileReadWriteLock::GetInstance());
-  if(verbose_level < mindspore::MsVlogLevelRange::kVLogLevelMin || verbose_level > mindspore::MsVlogLevelRange::kVLogLevelMax) return false;
-  if(mindspore::g_ms_submodule_vlog_levles_is_enbled[SUBMODULE_ID][verbose_level-mindspore::MsVlogLevelRange::kVLogLevelMin]==true) return true;
+  if (verbose_level < mindspore::MsVlogLevelRange::kVLogLevelMin ||
+      verbose_level > mindspore::MsVlogLevelRange::kVLogLevelMax)
+    return false;
+  if (mindspore::g_ms_submodule_vlog_levles_is_enbled[SUBMODULE_ID][verbose_level -
+                                                                    mindspore::MsVlogLevelRange::kVLogLevelMin] == true)
+    return true;
   return false;
 }
 
-#define MS_VLOG(verboselevel) MS_VLOG_IF((static_cast<int>(verboselevel)),\
-                                          MS_VLOG_IS_ON(static_cast<int>(verboselevel)),mindspore::NoExceptionType)
+#define MS_VLOG(verboselevel)                                                                 \
+  MS_VLOG_IF((static_cast<int>(verboselevel)), MS_VLOG_IS_ON(static_cast<int>(verboselevel)), \
+             mindspore::NoExceptionType)
 
 inline bool IS_OUTPUT_ON(enum MsLogLevel level) noexcept(true) {
   return (static_cast<int>(level) >= mindspore::g_ms_submodule_log_levels[SUBMODULE_ID] &&
           static_cast<int>(level) <= static_cast<int>(mindspore::this_thread_max_log_level));
-}                                      
+}
 
 #define MSLOG_IF(level, condition, excp_type)                                                                          \
   !(condition) ? void(0)                                                                                               \

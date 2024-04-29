@@ -44,7 +44,7 @@ int g_ms_submodule_log_levels[NUM_SUBMODUES] = {MsLogLevel::kWarning};
 bool g_ms_submodule_vlog_levles_is_enbled[NUM_SUBMODUES][kVLogLevelRange] = {{false}};
 
 // Initialize the FileReadWriteLock instance.
-mindspore::FileReadWriteLock* mindspore::FileReadWriteLock::instance = new mindspore::FileReadWriteLock();
+mindspore::FileReadWriteLock *mindspore::FileReadWriteLock::instance = new mindspore::FileReadWriteLock();
 
 #if defined(_WIN32) || defined(_WIN64)
 enum MsLogLevel this_thread_max_log_level = MsLogLevel::kException;
@@ -359,16 +359,18 @@ void LogWriter::OutputLog(const std::ostringstream &msg) const {
 #endif
 }
 
-void LogWriter::OutputVLog(const std::ostringstream &msg) const{
+void LogWriter::OutputVLog(const std::ostringstream &msg) const {
 #ifdef USE_GLOG
 #define google mindspore_private
   auto submodule_name = GetSubModuleName(submodule_);
   google::LogMessage("", 0, GetGlogLevel(log_level_)).stream()
 #ifdef _MSC_VER
-    << "[" <<"VLOG"<< this->vlog_level_ << "] " << submodule_name << "("
+    << "["
+    << "VLOG" << this->vlog_level_ << "] " << submodule_name << "("
     << "," << std::hex
 #else
-    << "[" <<"VLOG"<< this->vlog_level_ << "] " << submodule_name << "(" << getpid() << "," << std::hex
+    << "["
+    << "VLOG" << this->vlog_level_ << "] " << submodule_name << "(" << getpid() << "," << std::hex
 #endif
     << std::this_thread::get_id() << std::dec << "," << GetProcName() << "):" << GetTimeString() << " "
     << "[" << location_.file_ << ":" << location_.line_ << "] " << location_.func_ << "] " << msg.str() << std::endl;
@@ -535,20 +537,16 @@ class LogConfigLexer {
     return LogConfigToken::INVALID;
   }
 
-  LogConfigToken VLogGetNext(std::string *const ptr){
+  LogConfigToken VLogGetNext(std::string *const ptr) {
     char ch = SkipWhiteSpace();
     static const std::map<char, LogConfigToken> single_char_vlog_map = {
-    {'{', LogConfigToken::LEFT_BRACE},
-    {'}', LogConfigToken::RIGHT_BRACE},
-    {',', LogConfigToken::COMMA},
-    {':', LogConfigToken::COLON},
-    {'#', LogConfigToken::DIVISION},
-    {'\0', LogConfigToken::EOS},
+      {'{', LogConfigToken::LEFT_BRACE}, {'}', LogConfigToken::RIGHT_BRACE}, {',', LogConfigToken::COMMA},
+      {':', LogConfigToken::COLON},      {'#', LogConfigToken::DIVISION},    {'\0', LogConfigToken::EOS},
     };
     auto iter = single_char_vlog_map.find(ch);
     if (iter != single_char_vlog_map.end()) {
       if (ptr != nullptr) {
-        //Get a character, which is not a number, letter, or # or, or : or \0
+        // Get a character, which is not a number, letter, or # or, or : or \0
         *ptr = std::string(1, ch);
       }
       ++cur_idx_;
@@ -574,10 +572,9 @@ class LogConfigLexer {
       }
       return LogConfigToken::NUMBER;
     }
-    return LogConfigToken::INVALID;  
-    }
+    return LogConfigToken::INVALID;
+  }
 
- 
  private:
   std::string buffer_;
   size_t cur_idx_;
@@ -655,7 +652,7 @@ class LogConfigParser {
   // e.g. MS_SUBMODULE_LOG_v={PARSER:101, ANALYZER:#102#103, PIPELINE:103}
   // PARSER will output all logs with level >= 101, ANALYZER will output all logs with level == 102 and level == 103,
   // PIPELINE will output all logs with level >= 103.
-  std::map<std::string, std::string> PraseModuleVLog(){
+  std::map<std::string, std::string> PraseModuleVLog() {
     std::map<std::string, std::string> vlog_levels;
     bool flag_error = false;
     std::string text;
@@ -681,39 +678,39 @@ class LogConfigParser {
       }
 
       tok = lexer.VLogGetNext(&text);
-      if (!Expect(LogConfigToken::DIVISION, tok) && !Expect(LogConfigToken::NUMBER,tok)) {
+      if (!Expect(LogConfigToken::DIVISION, tok) && !Expect(LogConfigToken::NUMBER, tok)) {
         flag_error = true;
         break;
       }
 
-      if(LogConfigToken::NUMBER == tok){
+      if (LogConfigToken::NUMBER == tok) {
         val = text;
-        vlog_levels[key]+=val;
+        vlog_levels[key] += val;
         val.clear();
         tok = lexer.VLogGetNext(&text);
-      }else if(LogConfigToken::DIVISION == tok){
-        do{
+      } else if (LogConfigToken::DIVISION == tok) {
+        do {
           tok = lexer.VLogGetNext(&val);
-          if (!Expect(LogConfigToken::NUMBER,tok)) {
+          if (!Expect(LogConfigToken::NUMBER, tok)) {
             val.clear();
             flag_error = true;
             goto clean_up;
           }
-          vlog_levels[key]+=("#"+val);
+          vlog_levels[key] += ("#" + val);
           val.clear();
           tok = lexer.VLogGetNext(&text);
-        }while(tok == LogConfigToken::DIVISION);
-        }
+        } while (tok == LogConfigToken::DIVISION);
+      }
     } while (tok == LogConfigToken::COMMA);
 
-clean_up:
+  clean_up:
     if (!flag_error && !Expect(LogConfigToken::RIGHT_BRACE, tok)) {
       flag_error = true;
     }
     if (flag_error) {
       vlog_levels.clear();
     }
-    return vlog_levels;  
+    return vlog_levels;
   }
 
  private:
@@ -734,7 +731,6 @@ bool ParseLogLevel(const std::string &str_level, MsLogLevel *ptr_level) {
   }
   return false;
 }
-
 
 static MsLogLevel GetGlobalLogLevel() {
 #ifdef USE_GLOG
@@ -787,13 +783,11 @@ void InitSubModulesLogLevel() {
   }
 }
 
-
-
-void ParseVLogLevelsAndSet(const std::string& str_vlog_level_permodule, bool* vlog_level_permodule){
+void ParseVLogLevelsAndSet(const std::string &str_vlog_level_permodule, bool *vlog_level_permodule) {
   // When str_vlog_level_permodule.size() == 3, it means that the user wants to enable range vlog levels, such as 101.
-  if(str_vlog_level_permodule.size() == 3){
-    for(size_t index = 0; index < str_vlog_level_permodule.size(); ++index){
-      if(IsDigit(str_vlog_level_permodule[index]) == false) return;
+  if (str_vlog_level_permodule.size() == 3) {
+    for (size_t index = 0; index < str_vlog_level_permodule.size(); ++index) {
+      if (IsDigit(str_vlog_level_permodule[index]) == false) return;
     }
     constexpr char number_start = '0';
     int ch1 = str_vlog_level_permodule[0];
@@ -803,89 +797,91 @@ void ParseVLogLevelsAndSet(const std::string& str_vlog_level_permodule, bool* vl
     ch2 = ch2 - number_start;
     ch3 = ch3 - number_start;
     int num_vlog_level_permodule_min = ch1 * 100 + ch2 * 10 + ch3;
-    for(size_t index = num_vlog_level_permodule_min; index <= mindspore::MsVlogLevelRange::kVLogLevelMax; ++index){
-      vlog_level_permodule[index-mindspore::MsVlogLevelRange::kVLogLevelMin] = true;  
+    for (size_t index = num_vlog_level_permodule_min; index <= mindspore::MsVlogLevelRange::kVLogLevelMax; ++index) {
+      vlog_level_permodule[index - mindspore::MsVlogLevelRange::kVLogLevelMin] = true;
     }
-  // When str_vlog_level_permodule.size() > 3, it means that the user wants to enable specific vlog levels,such as #102#103.
-  }else if(str_vlog_level_permodule.size() > 3){
+    // When str_vlog_level_permodule.size() > 3, it means that the user wants to enable specific vlog levels,such as
+    // #102#103.
+  } else if (str_vlog_level_permodule.size() > 3) {
     // Use regular expressions to match eg: #102#103.
     std::regex pattern("#\\d+");
     std::sregex_iterator begin(str_vlog_level_permodule.begin(), str_vlog_level_permodule.end(), pattern);
     std::sregex_iterator end;
-    for (std::sregex_iterator i = begin; i != end; ++i){
+    for (std::sregex_iterator i = begin; i != end; ++i) {
       std::smatch match_specified_vlog_level = *i;
       std::string str_match_specified_vlog_level = match_specified_vlog_level.str();
       int num_vlog_level_permodule_is_enabled = std::stoi(str_match_specified_vlog_level.substr(1));
-      if(num_vlog_level_permodule_is_enabled >= mindspore::MsVlogLevelRange::kVLogLevelMin 
-      && num_vlog_level_permodule_is_enabled <= mindspore::MsVlogLevelRange::kVLogLevelMax){
-        vlog_level_permodule[num_vlog_level_permodule_is_enabled-mindspore::MsVlogLevelRange::kVLogLevelMin] = true;
+      if (num_vlog_level_permodule_is_enabled >= mindspore::MsVlogLevelRange::kVLogLevelMin &&
+          num_vlog_level_permodule_is_enabled <= mindspore::MsVlogLevelRange::kVLogLevelMax) {
+        vlog_level_permodule[num_vlog_level_permodule_is_enabled - mindspore::MsVlogLevelRange::kVLogLevelMin] = true;
       }
     }
   }
 }
 
-//statically nitialize submodule's vlog level from environment variable VLOG_v and MS_SUBMODULE_VLOG_v.
-void InitSubModulesVLogLevel(){
+// statically nitialize submodule's vlog level from environment variable VLOG_v and MS_SUBMODULE_VLOG_v.
+void InitSubModulesVLogLevel() {
   auto str_vlog_level = GetEnv("VLOG_v");
-  for(int i = 0;i < mindspore::SubModuleId::NUM_SUBMODUES; ++i){
+  for (int i = 0; i < mindspore::SubModuleId::NUM_SUBMODUES; ++i) {
     ParseVLogLevelsAndSet(str_vlog_level, g_ms_submodule_vlog_levles_is_enbled[i]);
   }
   auto submodule = GetEnv("MS_SUBMODULE_VLOG_v");
   LogConfigParser parser(submodule);
   auto configs = parser.PraseModuleVLog();
-  for(const auto& cfg : configs){
+  for (const auto &cfg : configs) {
     int mod_idx = -1;
-    for(int i = 0;i < static_cast<int>(NUM_SUBMODUES); ++i){
+    for (int i = 0; i < static_cast<int>(NUM_SUBMODUES); ++i) {
       if (cfg.first == GetSubModuleName(static_cast<SubModuleId>(i))) {
         mod_idx = i;
         break;
       }
     }
-    if(mod_idx < 0){{
-      MS_LOG(WARNING) << "Undefined module name " << cfg.first << ", ignore it";
-      continue;
+    if (mod_idx < 0) {
+      {
+        MS_LOG(WARNING) << "Undefined module name " << cfg.first << ", ignore it";
+        continue;
+      }
+      bool *vlog_level_permodule = g_ms_submodule_vlog_levles_is_enbled[mod_idx];
+      ParseVLogLevelsAndSet(cfg.second, vlog_level_permodule);
     }
-    bool* vlog_level_permodule = g_ms_submodule_vlog_levles_is_enbled[mod_idx];
-    ParseVLogLevelsAndSet(cfg.second, vlog_level_permodule);
-  }
   }
 }
 
 // Dynamically change submodule's vlog level by signal handler.
 // When receive SIGUSR1, change all vlog levels to VLOG_v.
 // When receive SIGUSR2, change specific vlog levels according to the MS_SUBMODULE_VLOG_v.
-void ChangeSubModulesVLogLevelSignalHandler(int signum){
-  if(signum == SIGUSR1){
+void ChangeSubModulesVLogLevelSignalHandler(int signum) {
+  if (signum == SIGUSR1) {
     auto str_vlog_level = GetEnv("VLOG_v");
-    //Get the write lock before changing the vlog levels.
+    // Get the write lock before changing the vlog levels.
     mindspore::WriteLockGuard lock_guard(mindspore::FileReadWriteLock::GetInstance());
-    for(int i = 0;i < mindspore::SubModuleId::NUM_SUBMODUES;++i){
-      for(int j = 0;j < mindspore::MsVlogLevelRange::kVLogLevelRange;j++){
+    for (int i = 0; i < mindspore::SubModuleId::NUM_SUBMODUES; ++i) {
+      for (int j = 0; j < mindspore::MsVlogLevelRange::kVLogLevelRange; j++) {
         g_ms_submodule_vlog_levles_is_enbled[i][j] = false;
       }
     }
-    for(int i = 0;i < mindspore::SubModuleId::NUM_SUBMODUES; ++i){
+    for (int i = 0; i < mindspore::SubModuleId::NUM_SUBMODUES; ++i) {
       ParseVLogLevelsAndSet(str_vlog_level, g_ms_submodule_vlog_levles_is_enbled[i]);
     }
-  }else if(signum == SIGUSR2){
+  } else if (signum == SIGUSR2) {
     auto submodule = GetEnv("MS_SUBMODULE_VLOG_v");
     LogConfigParser parser(submodule);
     auto configs = parser.PraseModuleVLog();
-    for(const auto& cfg : configs){
+    for (const auto &cfg : configs) {
       int mod_idx = -1;
-      for(int i = 0;i < static_cast<int>(NUM_SUBMODUES); ++i){
+      for (int i = 0; i < static_cast<int>(NUM_SUBMODUES); ++i) {
         if (cfg.first == GetSubModuleName(static_cast<SubModuleId>(i))) {
           mod_idx = i;
           break;
         }
       }
-      if(mod_idx < 0){
+      if (mod_idx < 0) {
         MS_LOG(WARNING) << "Undefined module name " << cfg.first << ", ignore it";
         continue;
       }
-      bool* vlog_level_permodule = g_ms_submodule_vlog_levles_is_enbled[mod_idx];
+      bool *vlog_level_permodule = g_ms_submodule_vlog_levles_is_enbled[mod_idx];
       mindspore::WriteLockGuard lock_guard(mindspore::FileReadWriteLock::GetInstance());
-      for(int i = 0;i < mindspore::MsVlogLevelRange::kVLogLevelRange;i++){
+      for (int i = 0; i < mindspore::MsVlogLevelRange::kVLogLevelRange; i++) {
         vlog_level_permodule[i] = false;
       }
       ParseVLogLevelsAndSet(cfg.second, vlog_level_permodule);
@@ -893,13 +889,11 @@ void ChangeSubModulesVLogLevelSignalHandler(int signum){
   }
 }
 
-//Register signal handler to the function of dynamically changing vlog levels.
-void ChangeSubModulesVLogLevel(){
+// Register signal handler to the function of dynamically changing vlog levels.
+void ChangeSubModulesVLogLevel() {
   signal(SIGUSR1, ChangeSubModulesVLogLevelSignalHandler);
   signal(SIGUSR2, ChangeSubModulesVLogLevelSignalHandler);
 }
-
-
 
 const std::string GetSubModuleName(SubModuleId module_id) {
   static const char sub_module_names[NUM_SUBMODUES][kNameMaxLength] = {
