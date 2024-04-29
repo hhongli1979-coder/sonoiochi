@@ -517,6 +517,7 @@ void RedistributionPreNode(const CNodePtr &cnode, const FuncGraphManagerPtr &man
 }
 
 Shapes GetNodeShape(const AnfNodePtr &node) {
+  std::cout << "jjr node:" << node->fullname_with_scope() << std::endl;
   MS_EXCEPTION_IF_NULL(node);
   Shapes shapes;
   if (IsValueNode<ValueList>(node) || IsValueNode<ValueTuple>(node)) {
