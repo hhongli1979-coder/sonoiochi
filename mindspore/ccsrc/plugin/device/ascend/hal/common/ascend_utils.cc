@@ -186,20 +186,10 @@ void InitializeAcl() {
   g_acl_initialized = true;
 }
 
-std::string GetFormatMode(const AnfNodePtr &node) {
+std::string GetFormatMode(const AnfNodePtr & /* unused */) {
   auto format_mode = common::GetEnv("MS_FORMAT_MODE");
   if (format_mode.empty()) {
-    // default set "1", except graph sink or matmul in 910a
     format_mode = "1";
-    auto ms_context = MsContext::GetInstance();
-    MS_EXCEPTION_IF_NULL(ms_context);
-    if (ms_context->ascend_soc_version() == "ascend910") {
-      std::string op_type = node != nullptr && node->isa<CNode>() ? AnfUtils::GetCNodeName(node) : "";
-      static std::unordered_set<std::string> matmul_ops = {kMatMulOpName, kMatMulV2OpName, kBatchMatMulOpName};
-      if (ms_context->get_param<bool>(MS_CTX_IS_MULTI_GRAPH_SINK) || matmul_ops.find(op_type) != matmul_ops.end()) {
-        format_mode = "0";
-      }
-    }
   }
   return format_mode;
 }

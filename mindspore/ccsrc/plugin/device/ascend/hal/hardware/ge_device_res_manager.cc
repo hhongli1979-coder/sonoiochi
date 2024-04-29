@@ -24,6 +24,7 @@
 #include "plugin/device/ascend/hal/device/ascend_device_synchronizer.h"
 #include "plugin/device/ascend/hal/device/ascend_event.h"
 #include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
+#include "plugin/device/ascend/hal/common/ascend_utils.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "include/transform/graph_ir/utils.h"
 #include "graph/types.h"
@@ -225,8 +226,8 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
     options["ge.constLifecycle"] = "graph";
 
     options["ge.exec.formatMode"] = "0";
-    auto format_mode = common::GetEnv("MS_FORMAT_MODE");
-    if (format_mode == "1" || (format_mode.empty() && ms_context->ascend_soc_version() != "ascend910")) {
+    auto format_mode = GetFormatMode();
+    if (format_mode == "1") {
       MS_LOG(INFO) << "Set GE option ge.exec.formatMode to 1.";
       options["ge.exec.formatMode"] = "1";
     }
