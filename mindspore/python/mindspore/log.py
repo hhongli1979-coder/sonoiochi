@@ -32,7 +32,6 @@ import errno
 import signal
 import glob
 import atexit
-import signal
 
 if platform.system() != "Windows":
     import fcntl
@@ -45,7 +44,7 @@ _setup_logger_lock = threading.Lock()
 # The lock for setting up the vlogger
 _setup_vlogger_lock = threading.Lock()
 
-# The lock for setting up the vlogger environment
+#The lock for setting up the vlogger environment
 _setenv_vlogger_lock = threading.Lock()
 
 # When getting the logger, Used to check whether
@@ -65,7 +64,6 @@ MAX_BYTES = '52428800'
 BACKUP_COUNT = '30'
 # The default log level
 LOGGER_LEVEL = '2'
-
 # The default vlog level
 VLOGGER_LEVEL_MIN = '101'
 VLOGGER_LEVEL_MAX = '999'
@@ -92,7 +90,7 @@ _gloglevel_to_name = {
 }
 
 # The mapping of logger configurations to glog configurations
-_confmap_dict = {'vlog_level': 'VLOG_v', 'level': 'GLOG_v', 'console': 'GLOG_logtostderr', 'filepath': 'GLOG_log_dir',
+_confmap_dict = {'vlog_level':'VLOG_v', 'level': 'GLOG_v', 'console': 'GLOG_logtostderr', 'filepath': 'GLOG_log_dir',
                  'maxBytes': 'logger_maxBytes', 'backupCount': 'logger_backupCount',
                  'stderr_level': 'GLOG_stderrthreshold'}
 
@@ -186,7 +184,6 @@ def _get_logger():
     logger = _setup_logger(_adapt_cfg(kwargs))
     return logger
 
-
 def _get_vlogger(kwargs):
     """
     Get vlogger instance.
@@ -201,8 +198,6 @@ def _get_vlogger(kwargs):
     return vlogger
 
 # adapter vlog config.
-
-
 def _adapt_vlog_cfg(kwargs):
     """
     Adapt vlog configurations to glog configurations.
@@ -228,7 +223,6 @@ def _adapt_vlog_cfg(kwargs):
     kwargs['backupCount'] = int(kwargs.get('backupCount', BACKUP_COUNT))
     return kwargs
 
-
 def _adapt_cfg(kwargs):
     """
     Glog configurations converted to logger configurations.
@@ -253,28 +247,24 @@ def _adapt_cfg(kwargs):
     return kwargs
 
 
+
 def vlog(vlog_level_in, msg, *args, **vlog_kwargs):
     """
-    Log a message with vlog_level on the MindSpore logger.
+    Log a message with severity 'INFO' on the MindSpore logger.
 
     Examples:
         >>> from mindspore import log as logger
         >>> logger.vlog(101,"The arg(%s) is: %r", name, arg)
-
-    Args:
-        vlog_level_in (int): The vlog level that the user want to output.
-        msg (str): The message to log.
     """
     # Verify vlog_level_in [VLOGGER_LEVEL_MIN, VLOGGER_LEVEL_MAX].
     if vlog_level_in < int(VLOGGER_LEVEL_MIN) or vlog_level_in > int(VLOGGER_LEVEL_MAX):
         warning(f'Incorrect vlog(vlog_level,msg), please check the configuration of vlog(vlog_level,msg), '
-                f'desired vlog(101,msg)-vlog(999,msg) '
-                f'But got vlog({vlog_level_in},msg).')
+                f'desired vlog(101,msg)-vlog(999,msg) But got vlog({vlog_level_in},msg).')
     # Get the kwargs in envrionment variables.
     kwargs = _get_env_config()
     global STATIC_VERIFY_NUM
     # Ensure that environment variables are validated only once.
-    if STATIC_VERIFY_NUM == 0:
+    if STATIC_VERIFY_NUM is 0:
         _verify_config(kwargs)
         STATIC_VERIFY_NUM = STATIC_VERIFY_NUM + 1
     # If the vlog_level is None, not to print vlog.
@@ -282,10 +272,10 @@ def vlog(vlog_level_in, msg, *args, **vlog_kwargs):
         return
     # If the vlog_level is not None, verify its legitimacy.
     # When the length of 'vlog_level' is 3, it means that the user wants to enable range vlog levels, such as 101.
-    if (len(kwargs['vlog_level']) == 3 and vlog_level_in >= int(kwargs['vlog_level'])):
+    if(len(kwargs['vlog_level']) == 3 and vlog_level_in >= int(kwargs['vlog_level'])):
         # Append the LOG_LEVEL to the message header.
         extra = vlog_kwargs.pop('extra', {})
-        extra['vlog_level_name'] = 'VLOG' + str(vlog_level_in)
+        extra['custom_text'] = 'VLOG' + str(vlog_level_in)
         vlog_kwargs['extra'] = extra
         _get_vlogger(kwargs).info(msg, *args, **vlog_kwargs)
     # When the length of 'vlog_level' > 3, it means that the user wants to enable single vlog level, such as 1.
@@ -298,9 +288,10 @@ def vlog(vlog_level_in, msg, *args, **vlog_kwargs):
         # If the vlog_level_in in vlog_levels_list, print vlog.
         if vlog_level_in in vlog_levels_list:
             extra = vlog_kwargs.pop('extra', {})
-            extra['vlog_level_name'] = 'VLOG' + str(vlog_level_in)
+            extra['custom_text'] = 'VLOG' + str(vlog_level_in)
             vlog_kwargs['extra'] = extra
             _get_vlogger(kwargs).info(msg, *args, **vlog_kwargs)
+
 
 
 def info(msg, *args, **kwargs):
@@ -356,10 +347,9 @@ def get_level():
         '0'
     """
     # level and glog level mapping dictionary
-    level_to_glog_level = dict(zip(_name_to_level.values(), _gloglevel_to_name.keys()))  # 10映射到1
+    level_to_glog_level = dict(zip(_name_to_level.values(), _gloglevel_to_name.keys()))# 10映射到1
 
-    return level_to_glog_level.get(_get_logger().getEffectiveLevel())  # 返回对应的logger日志级别，logger里面是10，就返回1
-
+    return level_to_glog_level.get(_get_logger().getEffectiveLevel())#返回对应的logger日志级别，logger里面是10，就返回1
 
 def get_vlog_level():
     """
@@ -378,7 +368,12 @@ def get_vlog_level():
     """
     kwargs = _get_env_config()
     _verify_config(kwargs)
-    return kwargs['vlog_level']
+    if kwargs.get('vlog_level') is None:
+        return None
+    else:
+        return kwargs['vlog_level']
+
+
 
 
 def _get_formatter():
@@ -393,7 +388,6 @@ def _get_formatter():
                 '[%(filepath)s:%(lineno)d] %(message)s'
     return formatter
 
-
 def _get_vlog_formatter():
     """
     Get the string of vlog formatter.
@@ -402,7 +396,7 @@ def _get_vlog_formatter():
     Returns:
         str, the string of vlog formatter.
     """
-    formatter = '[%(vlog_level_name)s] %(sub_module)s(%(process)d:' \
+    formatter = '[%(custom_text)s] %(sub_module)s(%(process)d:' \
                 '%(thread)d,%(processName)s):%(asctime)s ' \
                 '[%(filepath)s:%(lineno)d] %(message)s'
     return formatter
@@ -477,6 +471,7 @@ def _verify_config(kwargs):
     if vlog_level is not None:
         _verify_vlog_level_static(vlog_level)
 
+
     level = kwargs.get('level', None)
     if level is not None:
         _verify_level(level)
@@ -518,7 +513,6 @@ def _verify_config(kwargs):
                 raise ValueError(f'Incorrect value, the value of {_confmap_dict["backupCount"]} must be positive '
                                  f'integer. But got {_confmap_dict["backupCount"]}:{backup_count}')
 
-
 def _verify_vlog_level_static(vlog_level):
     """
     Verify vlog level.
@@ -534,24 +528,20 @@ def _verify_vlog_level_static(vlog_level):
         vlog_levels = re.findall(pattern, vlog_level)
         if vlog_levels == []:
             warning(f'Incorrect vlog level, please check the configuration of VLOG_v, '
-                    f'desired vlog level: 101-999,#101-#999. '
-                    f'But got {vlog_level}.')
+                    f'desired vlog level: 101-999,#101-#999. But got {vlog_level}.')
         vlog_levels_list = [int(vlog_level[1:]) for vlog_level in vlog_levels]
         # Verify each vlog level in vlog_levels_list.
         for vlog_level_item in vlog_levels_list:
             if vlog_level_item < int(VLOGGER_LEVEL_MIN) or vlog_level > int(VLOGGER_LEVEL_MAX):
                 warning(f'Incorrect vlog level, please check the configuration of VLOG_v, '
-                        f'desired vlog level: 101-999,#101-#999. '
-                        f'But got #{vlog_level_item}.')
+                        f'desired vlog level: 101-999,#101-#999. But got #{vlog_level_item}.')
     # When the length of 'vlog_level' is 3, it means that the user wants to enable range vlog levels, such as 101.
-    elif len(vlog_level) == 3 and vlog_level.isdigit() \
-            and int(VLOGGER_LEVEL_MIN) <= int(vlog_level) <= int(VLOGGER_LEVEL_MAX):
+    elif len(vlog_level) == 3 and vlog_level.isdigit() and \
+         int(VLOGGER_LEVEL_MIN) <= int(vlog_level) <= int(VLOGGER_LEVEL_MAX):
         pass
     else:
         warning(f'Incorrect vlog level, please check the configuration of VLOG_v, '
-                f'desired vlog level: 101-999,#101-#999. '
-                f'But got {vlog_level}.')
-
+                f'desired vlog level: 101-999,#101-#999. But got {vlog_level}.')
 
 def _verify_level(level):
     """
@@ -595,7 +585,10 @@ def get_log_config():
     handler = logger.handlers[0]
     config_dict = {}
     config_dict['GLOG_v'] = get_level()
-    config_dict['VLOG_v'] = get_vlog_level()
+    if get_vlog_level() is not None:
+        config_dict['VLOG_v'] = get_vlog_level()
+    else:
+        pass
     config_dict['GLOG_logtostderr'] = STD_ON
 
     if handler.name == 'FileHandler':
@@ -702,6 +695,23 @@ def _create_logfile_dir(kwargs):
         os.makedirs(log_dir, exist_ok=True)
     return log_dir
 
+def _create_vlogfile_dir(kwargs):
+    """
+    create vlogs dir
+    Args:
+        kwargs (dict): The dictionary of vlog configurations.
+    Returns:
+        Log_dir: Create subdirectory.
+        Examples:
+        >>> /rank_0/vlogs
+    """
+    vlog_dir = os.path.realpath(kwargs.get('filepath'))
+    rank_id = _get_rank_id()
+    vlog_dir += '/rank_' + rank_id + '/vlogs'
+    if not os.path.exists(vlog_dir):
+        os.makedirs(vlog_dir, exist_ok=True)
+    return vlog_dir
+
 
 def _setup_logger(kwargs):
     """
@@ -792,14 +802,13 @@ def _setup_logger(kwargs):
 
 def _setup_vlogger(kwargs):
     """
-    Set up the logger.Get a logger to output verbose logs.
-    The logger's level is INFO.
+    Set up the logger.
 
     Args:
         kwargs (dict): The dictionary of log configurations.
             - console (bool): Whether to output log to stdout. Default: True.
             - vlog_level (str): Log level. Default: None.
-            - level (str): Log level. Default: INFO.
+            - level (str): Log level. Default: WARNING.
             - filepath (str): The path for saving logs, if console is false, a file path must be assigned.
             - maxBytes (int): The Maximum value of a log file for rotating, only valid if console is false.
               Default: 52428800.
@@ -812,7 +821,7 @@ def _setup_vlogger(kwargs):
     sub_module = 'ME'
     # The name of Base log file
     pid = str(os.getpid())
-    log_name = 'mindspore.vlog.' + pid
+    vlog_name = 'mindspore.vlog.' + pid
 
     global VERBOSE_LOGGER
 
@@ -821,12 +830,13 @@ def _setup_vlogger(kwargs):
         if VERBOSE_LOGGER:
             return VERBOSE_LOGGER
 
-        logger = logging.getLogger(name=f'{sub_module}.{log_name}')
+        # The vlog_name is static, resiger a new logger.
+        logger = logging.getLogger(name=f'{sub_module}.{vlog_name}')
         # Override findCaller on the logger, Support for getting log record
         logger.findCaller = _find_caller
         console = kwargs.get('console', True)
-        # Set log level
-        logger.setLevel(kwargs.get('level', logging.INFO))
+        # Set log level INFO.
+        logger.setLevel(logging.INFO)
         # Set "propagate" attribute to False, stop searching up the hierarchy,
         # avoid to load the handler of the root logger
         logger.propagate = False
@@ -846,8 +856,9 @@ def _setup_vlogger(kwargs):
         # Set rotatingFileHandler for the file appender
         else:
             # filepath cannot be null, checked in function _verify_config ()
-            logfile_dir = _create_logfile_dir(kwargs)
-            file_name = f'{logfile_dir}/{log_name}'
+            logfile_dir = _create_vlogfile_dir(kwargs)
+            # All vlog information will be output to the file.
+            file_name = f'{logfile_dir}/{vlog_name}'
             logfile_handler = _MultiCompatibleRotatingFileHandler(
                 filename=file_name,
                 # Rotating max bytes, default is 50M
@@ -859,17 +870,6 @@ def _setup_vlogger(kwargs):
             logfile_handler.name = 'FileHandler'
             logfile_handler.formatter = _DataFormatter(sub_module, formatter)
             logger.addHandler(logfile_handler)
-
-            with open(file_name, 'a'):
-                # Modify the permission of Log file
-                os.chmod(file_name, stat.S_IREAD | stat.S_IWRITE)
-
-            # Write the file and output warning and error logs to stderr
-            console_handler = logging.StreamHandler(sys.stderr)
-            console_handler.name = 'StreamHandler'
-            console_handler.formatter = _DataFormatter(sub_module, formatter)
-            console_handler.setLevel(kwargs.get('stderr_level', logging.INFO))
-            logger.addHandler(console_handler)
 
         VERBOSE_LOGGER = logger
 
@@ -914,7 +914,7 @@ class _LogActionOnce:
 
 def _is_vlog_valid(vlog_level):
     """
-    Check if the vlog level is valid in the non-blocking server.
+    Check if the vlog level is valid.
 
     Args:
         vlog_level (str): The vlog level.
@@ -926,7 +926,7 @@ def _is_vlog_valid(vlog_level):
     if vlog_level is None:
         return False
     # When the length of vlog_level is 3, it means that the user wants to enable range vlog levels, such as 101.
-    elif len(vlog_level) == 3 and vlog_level.isdigit() \
+    elif len(vlog_level) == 3 and vlog_level.isdigit()\
          and int(VLOGGER_LEVEL_MIN) <= int(vlog_level) <= int(VLOGGER_LEVEL_MAX):
         return True
     # When the length of vlog_level is more than 3, it means that the user wants to enable a specific vlog levels,
@@ -953,14 +953,6 @@ def _is_vlog_valid(vlog_level):
 
 
 class _NonBlockingServer:
-    """
-    A Non-blocking server to receive the vlog level from user ,
-    and set the vlog level to the environment variable VLOG_v or MS_SUBMODULE_VLOG_v.
-    The server will kill -USR1 or -USR2 to the current process to inform C++ to set the vlog level.
-    -USR1: Set the vlog level to the environment variable VLOG_v.
-    -USR2: Set the vlog level to the environment variable MS_SUBMODULE_VLOG_v.
-    """
-
     def __init__(self, socket_file):
         self.socket_file = socket_file
         self.server_socket = self.setup_server_socket()
@@ -970,6 +962,7 @@ class _NonBlockingServer:
         self.data_recv = {}
 
         self.epoll.register(self.server_socket.fileno(), select.EPOLLIN)
+
 
     def setup_server_socket(self):
         if os.path.exists(self.socket_file):
@@ -981,15 +974,17 @@ class _NonBlockingServer:
         server_socket.setblocking(False)
         return server_socket
 
+
     def recv_all(self, sock, length):
         data = b''
         while len(data) < length:
             more = sock.recv(length - len(data))
             if not more:
-                warning('was expecting %d bytes but only received %d bytes before the socket closed'
-                         % (length, len(data)))
+                warning('was expecting %d bytes but only received %d bytes before the socket closed' %
+                        (length, len(data)))
             data += more
         return data.decode()
+
 
     def process_data(self, data):
         # Python verify the VLOG_v.
@@ -1011,6 +1006,7 @@ class _NonBlockingServer:
             signal_number = signal.SIGUSR2
             os.kill(pid, signal_number)
 
+
     def run(self):
         try:
             while True:
@@ -1025,12 +1021,14 @@ class _NonBlockingServer:
         finally:
             self.cleanup()
 
+
     def handle_new_connection(self):
         connection, address = self.server_socket.accept()
         connection.setblocking(False)
         self.epoll.register(connection.fileno(), select.EPOLLIN)
         self.connections[connection.fileno()] = connection
         self.addresses[connection.fileno()] = address
+
 
     def handle_incoming_data(self, fileno):
         connection = self.connections[fileno]
@@ -1049,6 +1047,7 @@ class _NonBlockingServer:
         except ConnectionResetError:
             self.cleanup_connection(fileno)
 
+
     def handle_connection_hangup(self, fileno):
         self.cleanup_connection(fileno)
 
@@ -1065,18 +1064,7 @@ class _NonBlockingServer:
         self.epoll.close()
         self.server_socket.close()
 
-
-def InitVLOG(script_name=None):
-    """
-    Init dynamic vlog.
-
-    Args:
-        script_name (str): The name of the script, used to relate the running script. Default: None.
-                           If the script_name is None, it can be set by SetVLOG() without script_name.
-
-    Returns:
-        None.
-    """
+def init_dynamic_vlog(script_name=None):
     socket_file = None
     directory = f'/tmp/{script_name}'
     if script_name is not None and not os.path.exists(directory):
@@ -1091,12 +1079,14 @@ def InitVLOG(script_name=None):
     # Create a thread to run the server.
     server_thread = threading.Thread(target=server.run, daemon=True)
     server_thread.start()
+    return server
 
 
 class Client:
     def __init__(self, socket_file):
         self.socket_file = socket_file
         self.socket = self.connect_to_server()
+
 
     def connect_to_server(self):
         # Create a socket
@@ -1110,6 +1100,7 @@ class Client:
             warning(f"Failed to connect to the server: {e}")
             return None
 
+
     def send_data(self, model, message):
         if self.socket is None:
             warning("Failed to connect to the server: Socket is None")
@@ -1119,10 +1110,10 @@ class Client:
         data_size = len(data_encoded)
         # Convert the data size to bytes and send it.
         data_size_encoded = data_size.to_bytes(4, byteorder='big')
-
         # Send the data size and data.
         self.socket.sendall(data_size_encoded)
         self.socket.sendall(data_encoded)
+
 
     def close_connection(self):
         if self.socket is None:
@@ -1130,8 +1121,7 @@ class Client:
         # Close the socket
         self.socket.close()
 
-
-def SetVLOG(model, vlog_level, script_name=None):
+def set_vlog_level(model, vlog_level, script_name=None):
     """
     Dynamically set the vlog level.
 
@@ -1141,7 +1131,7 @@ def SetVLOG(model, vlog_level, script_name=None):
                           If model is 'VLOG_v', the vlog level should be 101 or #101#102#103.
                           If model is 'MS_SUBMODULE_VLOG_v', the vlog level should be {PIPELINE:101,DEBUG:#102#103}.
         script_name (str): The name of the script, used to relate the running script. Default: None.
-                           When user want to set the vlog level for all scripts without special script_name, 
+                           When user want to set the vlog level for all scripts without special script_name,
                            the script_name should not be set.
 
 
@@ -1150,7 +1140,7 @@ def SetVLOG(model, vlog_level, script_name=None):
     """
     pattern = None
     # If script_name is None, search for all sockets in /tmp/mindspore_vlog_uds_socket_*
-    if script_name == None:
+    if script_name is None:
         pattern = '/tmp/mindspore_vlog_uds_socket_*'
     # Else, search for sockets in /tmp/{script_name}/mindspore_vlog_uds_socket_*
     else:
@@ -1179,3 +1169,5 @@ def SetVLOG(model, vlog_level, script_name=None):
             # Close the connection
             if 'client' in vars():
                 client.close_connection()
+
+
