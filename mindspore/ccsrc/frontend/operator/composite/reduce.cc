@@ -15,24 +15,25 @@
  */
 
 #include "frontend/operator/composite/reduce.h"
+
 #include <algorithm>
 #include <memory>
+#include <type_traits>
+#include <typeinfo>
 #include <utility>
 #include <vector>
-#include <typeinfo>
-#include <type_traits>
 
-#include "mindspore/core/ops/sequence_ops.h"
-#include "ir/anf.h"
-#include "ir/func_graph.h"
-#include "abstract/abstract_value.h"
 #include "abstract/abstract_function.h"
+#include "abstract/abstract_value.h"
 #include "abstract/dshape.h"
+#include "frontend/operator/ops.h"
 #include "include/common/fallback.h"
 #include "include/common/pybind_api/api_register.h"
-#include "pipeline/jit/ps/debug/trace.h"
-#include "frontend/operator/ops.h"
+#include "ir/anf.h"
+#include "ir/func_graph.h"
+#include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/utils/ms_context.h"
+#include "pipeline/jit/ps/debug/trace.h"
 #include "pipeline/jit/ps/fallback.h"
 
 namespace mindspore {
@@ -40,219 +41,193 @@ namespace mindspore {
 namespace prim {
 using FuncGraphAbstractClosure = mindspore::abstract::FuncGraphAbstractClosure;
 
-enum InputArgsSize : size_t{kSequenceNoInit = 1,kSequenceAndInit = 2,kDictionaryAndInit = 2};
+enum InputArgsSize : size_t { kSequenceNoInit = 1, kSequenceAndInit = 2, kDictionaryAndInit = 2 };
 
-enum IndexOfSquence : size_t{kSquenceFirstElemIndex = 0,kSquenceSecondElemIndex = 1};
+enum IndexOfSequence : size_t { kSequenceFirstElemIndex = 0, kSequenceSecondElemIndex = 1 };
 
-enum SquenceSize : size_t{kNoneElem = 0,kOneElem = 1,kTwoElems = 2};
+enum SequenceSize : size_t { kNoneElem = 0, kOneElem = 1, kTwoElems = 2 };
 
-enum AgrsSize : size_t {kOneArg = 1,kTwoArgs = 2,kThreeArgs = 3};
+enum AgrsSize : size_t { kOneArg = 1, kTwoArgs = 2, kThreeArgs = 3 };
 
-// Template detached compilation, displaying the declaration template type.
-template PrimitivePtr Reduce::GetPrimSquenceGetItem<ListPtr>();
-
-template PrimitivePtr Reduce::GetPrimSquenceGetItem<TuplePtr>();
-
-template AnfNodePtr Reduce::SequenceReduceNoInit<ListPtr>(size_t squence_size, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsList &args);
-
-template AnfNodePtr Reduce::SequenceReduceNoInit<TuplePtr>(size_t squence_size, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsList &args);
-
-template AnfNodePtr Reduce::SequenceReduce<ListPtr>(size_t squence_size, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsList &args);
-
-template AnfNodePtr Reduce::SequenceReduce<TuplePtr>(size_t squence_size, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsList &args);   
-
-template size_t Reduce::VerifyArgsAndGetElementsSize<TuplePtr>(const TuplePtr &type);
-
-template size_t Reduce::VerifyArgsAndGetElementsSize<ListPtr>(const ListPtr &type);
-
-template size_t Reduce::VerifyArgsAndGetElementsSize<DictionaryPtr>(const DictionaryPtr &type);
-
-// Get the prim::kPrimListGetItem or prim::kPrimTupleGetItem based on the input type T.
-template<typename T>
-PrimitivePtr Reduce::GetPrimSquenceGetItem(){
-  if(typeid(T) == typeid(ListPtr)){
-    std::cout<<"GetPrimSquenceGetItem<ListPtr> called"<<std::endl;
+// Get the prim::kPrimListGetItem or prim::kPrimTupleGetItem based on the input
+// type.
+inline PrimitivePtr Reduce::GetPrimSequenceGetItem(const TypePtr &type) {
+  if (type->type_id() == kObjectTypeList) {
+    MS_LOG(DEBUG) << "GetPrimListGetItem called";
     return prim::kPrimListGetItem;
-  }else if(typeid(T) == typeid(TuplePtr)){
-    std::cout<<"GetPrimSquenceGetItem<TuplePtr> called"<<std::endl;
+  }
+  if (type->type_id() == kObjectTypeTuple || type->type_id() == kObjectTypeDictionary) {
+    MS_LOG(DEBUG) << "GetPrimSquenceGetItem called";
     return prim::kPrimTupleGetItem;
-  }else return nullptr;
+  }
+  MS_LOG(EXCEPTION) << "Expect a tuple, list or dictionary, but got " << type->ToString();
 }
 
-//Verify arguments and get the sequence size or dictionary size.
-template<typename T>
-size_t Reduce::VerifyArgsAndGetElementsSize(const T &type) {
-// Reject template types other than tuples, lists and dictionaries.
-    static_assert(
-        std::is_same<T, TuplePtr>::value || 
-        std::is_same<T, ListPtr>::value ||
-        std::is_same<T, DictionaryPtr>::value,
-        "The input type T must either be TuplePtr, ListPtr or DictionaryPtr."
-    );
-    size_t size = 0;
-    //Get the sequence size.
-    if constexpr (std::is_same<T, TuplePtr>::value || std::is_same<T, ListPtr>::value) {
-        size = type->elements().size();
-        if (type->dynamic_len()) {
-            MS_LOG(EXCEPTION)<<"For 'reduce()', the dynamic length input is unsupported in graph mode";
-        }
-    //Get the dictionary size.
-    } else if constexpr (std::is_same<T, DictionaryPtr>::value) {
-        size = type->key_values().size();
+// Verify arguments and get the sequence size or dictionary size.
+inline size_t Reduce::VerifyArgsAndGetElementsSize(const TypePtr &type) {
+  size_t size = 0;
+  // Get the sequence size.
+  if (type->type_id() == kObjectTypeTuple) {
+    auto tuple = std::dynamic_pointer_cast<Tuple>(type);
+    if (tuple->dynamic_len()) {
+      MS_LOG(EXCEPTION) << "For 'reduce()', the dynamic length input is"
+                           "unsupported in graph mode";
     }
-    return size;
+    size = tuple->elements().size();
+  } else if (type->type_id() == kObjectTypeList) {
+    auto list = std::dynamic_pointer_cast<List>(type);
+    if (list->dynamic_len()) {
+      MS_LOG(EXCEPTION) << "For 'reduce()', the dynamic length input is"
+                           "unsupported in graph mode";
+    }
+    size = list->elements().size();
+  } else if (type->type_id() == kObjectTypeDictionary) {
+    auto dict = std::dynamic_pointer_cast<Dictionary>(type);
+    size = dict->key_values().size();
+  } else {
+    MS_LOG(EXCEPTION) << "Expect a tuple, list or dictionary, but got " << type->ToString();
+  }
+  return size;
 }
 
-//When use reduce() in dictionary,such as use reduce() in the tuple of dictionary's keys.
-//DictionaryReduce() make the dictionary's keys to be the tuple,and call the SequenceReduce() function.
-AnfNodePtr Reduce::DictionaryReduce(const DictionaryPtr &type, const FuncGraphPtr &func_graph,const AnfNodePtr &fn_arg,
-                                   const ArgsList &args){
+// When use reduce() in dictionary,such as use reduce() in the tuple of
+// dictionary's keys. DictionaryReduce() make the dictionary's keys to be the
+// tuple,and call the SequenceReduce() function.
+AnfNodePtr Reduce::DictionaryReduce(const TypePtr &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                                    const AnfNodePtrList &args) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(type);
-  size_t squence_size = VerifyArgsAndGetElementsSize<DictionaryPtr>(type);
-  CNodePtr call_node = nullptr;
-  //Get the dict parameter's keys,making the keys to be the tuple.
-  //Now,call_node is a tuple of keys.
-  call_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimDictGetKeys), args[0]});
+  // Get the dict parameter's keys,making the keys to be the tuple.
+  // Now,call_node is a tuple of keys.
+  CNodePtr call_node = func_graph->NewCNodeInOrder({NewValueNode(prim::kPrimDictGetKeys), args[0]});
   size_t args_size = args.size();
-  ArgsList new_args;
+  AnfNodePtrList new_args;
   new_args.push_back(call_node);
 
-  //Add a initial value to the tuple of keys,and call the SequenceReduce() function.
-  //The args[1] is a initial value.
-  if(args_size == kDictionaryAndInit) {
+  // Add a initial value to the tuple of keys,and call the SequenceReduce()
+  // function. The args[1] is a initial value.
+  if (args_size == kDictionaryAndInit) {
     new_args.push_back(args[1]);
-    return SequenceReduce<TuplePtr>(squence_size,func_graph,fn_arg,new_args);
+    return SequenceReduce(type, func_graph, fn_arg, new_args);
   }
 
-  //If the agrs have no initial value,call the SequenceReduceNoInit() function.
-  return SequenceReduceNoInit<TuplePtr>(squence_size,func_graph,fn_arg,new_args);
+  // If the args have no initial value, call the SequenceReduceNoInit() function.
+  return SequenceReduceNoInit(type, func_graph, fn_arg, new_args);
 }
 
-// Tuples ans Lists without initial value.
-// T is ListPtr or TuplePtr.
+// Tuples and Lists without initial value.
 // Sequence is List or Tuple.
-template<typename T>
-AnfNodePtr Reduce::SequenceReduceNoInit(size_t squence_size, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsList &args){
-  // Reject template types other than tuples and lists.
-  static_assert(std::is_same<T, TuplePtr>::value || std::is_same<T, ListPtr>::value,
-                "The input type T must either be TuplePtr or ListPtr.");
+AnfNodePtr Reduce::SequenceReduceNoInit(const TypePtr &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                                        const AnfNodePtrList &args) {
+  MS_EXCEPTION_IF_NULL(type);
   MS_EXCEPTION_IF_NULL(func_graph);
-  //Legitimacy verification of input arguments.
-  if(squence_size == kNoneElem){
-    MS_EXCEPTION(TypeError)<<"reduce() of empty sequence with no initial value";
+  size_t sequence_size = VerifyArgsAndGetElementsSize(type);
+  // Legitimacy verification of input arguments.
+  if (sequence_size == kNoneElem) {
+    MS_EXCEPTION(TypeError) << "reduce() of empty sequence with no initial value";
   }
   CNodePtr call_node = nullptr;
-  // Get the prim::kPrimListGetItem or prim::kPrimTupleGetItem based on the input type T.
-  auto prim_squence_get_item = GetPrimSquenceGetItem<T>();
-  // Tuple has only one element, return the element, such as reduce(lambda x,y:x+y,(1,)) = 1.
-  if(squence_size == kOneElem){
-    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
-                          args[0], NewValueNode(SizeToLong(0))});
-  // Tuple has two or more elements.
-  }else if(squence_size >= kTwoElems){
-    call_node = func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
-                          args[0], NewValueNode(SizeToLong(0))});
-    for(size_t i = 1;i < squence_size;i++){
+  // Get the prim::kPrimListGetItem or prim::kPrimTupleGetItem based on the
+  // input type.
+  auto prim_sequence_get_item = GetPrimSequenceGetItem(type);
+  // Tuple has only one element, return the element, such as reduce(lambda
+  // x,y:x+y,(1,)) = 1.
+  if (sequence_size == kOneElem) {
+    call_node =
+      func_graph->NewCNodeInOrder({NewValueNode(prim_sequence_get_item), args[0], NewValueNode(SizeToLong(0))});
+    // Tuple has two or more elements.
+  } else if (sequence_size >= kTwoElems) {
+    call_node =
+      func_graph->NewCNodeInOrder({NewValueNode(prim_sequence_get_item), args[0], NewValueNode(SizeToLong(0))});
+    for (size_t i = 1; i < sequence_size; i++) {
       std::vector<AnfNodePtr> inputs;
       inputs.push_back(fn_arg);
       inputs.push_back(call_node);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
-                          args[0], NewValueNode(SizeToLong(i))}));
+      inputs.push_back(
+        func_graph->NewCNodeInOrder({NewValueNode(prim_sequence_get_item), args[0], NewValueNode(SizeToLong(i))}));
       call_node = func_graph->NewCNodeInOrder(inputs);
     }
   }
   return call_node;
 }
 
-
-// Tuples ans Lists with initial value.
-// T is ListPtr or TuplePtr.
+// Tuples and Lists with initial value.
 // Sequence is List or Tuple.
-template<typename T>
-AnfNodePtr Reduce::SequenceReduce(size_t seqence_size, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsList &args){
-  // Reject template types other than tuples and lists.
-  static_assert(std::is_same<T, TuplePtr>::value || std::is_same<T, ListPtr>::value,
-                "The input type T must either be TuplePtr or ListPtr.");
+AnfNodePtr Reduce::SequenceReduce(const TypePtr &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                                  const AnfNodePtrList &args) {
+  MS_EXCEPTION_IF_NULL(type);
   MS_EXCEPTION_IF_NULL(func_graph);
-  //Legitimacy verification of input arguments.
-
+  // Legitimacy verification of input arguments.
+  size_t sequence_size = VerifyArgsAndGetElementsSize(type);
   CNodePtr call_node = nullptr;
-  // If sequence has no element, return the initial value.Such as reduce(lambda x,y:x+y,[],10) = 10.
-  if(seqence_size == kNoneElem){
+  // If sequence has no element, return the initial value.
+  // Such as reduce(lambdax,y:x+y,[],10) = 10.
+  if (sequence_size == kNoneElem) {
     return args[1];
   }
-  // Get the prim::kPrimListGetItem or prim::kPrimTupleGetItem based on the input type T.
-  auto prim_squence_get_item = GetPrimSquenceGetItem<T>();
-  for(size_t i = 0;i < seqence_size;i++){
+  // Get the prim::kPrimListGetItem or prim::kPrimTupleGetItem based on the
+  // input type.
+  auto prim_sequence_get_item = GetPrimSequenceGetItem(type);
+  for (size_t i = 0; i < sequence_size; i++) {
     std::vector<AnfNodePtr> inputs;
     inputs.push_back(fn_arg);
-    // When dealing with the first sequence element, need to take out the first sequence element and do a binary operation with the initial value.
-    if(i == kSquenceFirstElemIndex){
+    // When dealing with the first sequence element, need to take out the first
+    // sequence element and do a binary operation with the initial value.
+    if (i == kSequenceFirstElemIndex) {
       inputs.push_back(args[1]);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
-                          args[0], NewValueNode(SizeToLong(i))}));;
+      inputs.push_back(
+        func_graph->NewCNodeInOrder({NewValueNode(prim_sequence_get_item), args[0], NewValueNode(SizeToLong(i))}));
       call_node = func_graph->NewCNodeInOrder(inputs);
-    }else if(i >= kSquenceSecondElemIndex){
+    } else if (i >= kSequenceSecondElemIndex) {
       inputs.push_back(call_node);
-      inputs.push_back(func_graph->NewCNodeInOrder({NewValueNode(prim_squence_get_item), 
-                          args[0], NewValueNode(SizeToLong(i))}));;
+      inputs.push_back(
+        func_graph->NewCNodeInOrder({NewValueNode(prim_sequence_get_item), args[0], NewValueNode(SizeToLong(i))}));
       call_node = func_graph->NewCNodeInOrder(inputs);
     }
   }
   return call_node;
 }
 
-//Based on the input type,call the corresponding SequenceReduce() or DictionaryReduce() function.
-AnfNodePtr Reduce::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsList &args,const TypePtr &types_first) {
+// Based on the input type,call the corresponding SequenceReduce() or
+// DictionaryReduce() function.
+AnfNodePtr Reduce::Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const AnfNodePtrList &args,
+                        const TypePtr &types_first) {
   MS_EXCEPTION_IF_NULL(func_graph);
   MS_EXCEPTION_IF_NULL(types_first);
-  //Get the input argments's size. 
+  // Get the input argments's size.
   size_t args_size = args.size();
   auto args_first = args[0];
   auto id = types_first->type_id();
-  //Determine if the incoming parameter has an initial value.
-  if(args_size == kSequenceNoInit){
-    switch(id){
-      case kObjectTypeList:{
-        auto type_list = std::static_pointer_cast<List>(types_first);
-        return SequenceReduceNoInit<ListPtr>(VerifyArgsAndGetElementsSize(type_list), func_graph, fn_arg, args);
+  // Determine if the incoming parameter has an initial value.
+  if (args_size == kSequenceNoInit) {
+    switch (id) {
+      case kObjectTypeList: {
+        return SequenceReduceNoInit(types_first, func_graph, fn_arg, args);
       }
-      case kObjectTypeTuple:{
-        auto type_tuple = std::static_pointer_cast<Tuple>(types_first);//转成tuple类型
-        return SequenceReduceNoInit<TuplePtr>(VerifyArgsAndGetElementsSize(type_tuple), func_graph, fn_arg, args);
+      case kObjectTypeTuple: {
+        return SequenceReduceNoInit(types_first, func_graph, fn_arg, args);
       }
-      case kObjectTypeDictionary:{
-        auto type_dict = std::static_pointer_cast<Dictionary>(types_first);
-        return DictionaryReduce(type_dict, func_graph, fn_arg, args);
+      case kObjectTypeDictionary: {
+        return DictionaryReduce(types_first, func_graph, fn_arg, args);
       }
       default:
         MS_EXCEPTION(TypeError) << "reduce() arg 2 must support iteration";
     }
-  }else if(args_size == kSequenceAndInit){
-    switch(id){
-      case kObjectTypeList:{
-        auto type_list = std::static_pointer_cast<List>(types_first);
-        return SequenceReduce<ListPtr>(VerifyArgsAndGetElementsSize(type_list), func_graph, fn_arg, args);
+  } else if (args_size == kSequenceAndInit) {
+    switch (id) {
+      case kObjectTypeList: {
+        return SequenceReduce(types_first, func_graph, fn_arg, args);
       }
-      case kObjectTypeTuple:{
-        auto type_tuple = std::static_pointer_cast<Tuple>(types_first);
-        return SequenceReduce<TuplePtr>(VerifyArgsAndGetElementsSize(type_tuple), func_graph, fn_arg, args);
+      case kObjectTypeTuple: {
+        return SequenceReduce(types_first, func_graph, fn_arg, args);
       }
-      case kObjectTypeDictionary:{
-        auto type_dict = std::static_pointer_cast<Dictionary>(types_first);
-        return DictionaryReduce(type_dict, func_graph, fn_arg, args);
+      case kObjectTypeDictionary: {
+        return DictionaryReduce(types_first, func_graph, fn_arg, args);
       }
       default:
         MS_EXCEPTION(TypeError) << "reduce() arg 2 must support iteration";
     }
-  }else{
+  } else {
     return nullptr;
   }
 }
@@ -263,15 +238,21 @@ FuncGraphPtr Reduce::GenerateFromTypes(const TypePtrList &args_abs_list) {
   res_fg->set_flag(FUNC_GRAPH_FLAG_SPECIALIZE_PARAMETER, true);
   res_fg->debug_info()->set_name("reduce");
 
-  ArgsList args;
+  AnfNodePtrList args;
   AnfNodePtr fn_param = nullptr;
   fn_param = res_fg->add_parameter();
   std::size_t args_size = args_abs_list.size();
-  //The number of input parameters can only be 3 or 2
-  //3: The first parameter is the  binary operation, the second parameter is the sequence or the dictionary, and the third parameter is the initial value.
-  //2: The first parameter is the binary operation, and the second parameter is the sequence or the dictionary.
-  if(args_size  < kTwoArgs ) MS_EXCEPTION(TypeError) << "reduce expects at least 2 arguments, but got " << args_size ;
-  if(args_size  > kThreeArgs ) MS_EXCEPTION(TypeError) << "reduce expects at most 3 arguments, but got " << args_size ;
+  // The number of input parameters can only be 3 or 2
+  // 3: The 1st parameter is the  binary operation, the 2nd parameter is
+  // the sequence or the dictionary, and the 3rd parameter is the initial value.
+  // 2: The 1st parameter is the binary operation, and the 2nd
+  // parameter is the sequence or the dictionary.
+  if (args_size < kTwoArgs) {
+    MS_EXCEPTION(TypeError) << "reduce expects at least 2 arguments, but got " << args_size;
+  }
+  if (args_size > kThreeArgs) {
+    MS_EXCEPTION(TypeError) << "reduce expects at most 3 arguments, but got " << args_size;
+  }
   for (std::size_t i = 1; i < args_size; ++i) {
     MS_LOG(DEBUG) << "GenerateFromTypes for elements from " << args_abs_list[i]->ToString() << ".";
     args.push_back(res_fg->add_parameter());
@@ -279,5 +260,5 @@ FuncGraphPtr Reduce::GenerateFromTypes(const TypePtrList &args_abs_list) {
   res_fg->set_output(Make(res_fg, fn_param, args, args_abs_list[1]));
   return res_fg;
 }
-}// namespace prim
-}// namespace mindspore
+}  // namespace prim
+}  // namespace mindspore

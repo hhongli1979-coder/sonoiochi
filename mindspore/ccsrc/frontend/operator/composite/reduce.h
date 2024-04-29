@@ -19,42 +19,36 @@
 
 #include <memory>
 #include <set>
+#include <string>
 #include <utility>
 #include <vector>
-#include <string>
 
+#include "frontend/operator/composite/multitype_funcgraph.h"
 #include "ir/dtype.h"
 #include "ir/meta_func_graph.h"
-#include "frontend/operator/composite/multitype_funcgraph.h"
 
 namespace mindspore {
 // namespace to support composite operators definition
 namespace prim {
-using ArgsList = std::vector<AnfNodePtr>;
 
 class Reduce : public MetaFuncGraph {
  public:
-  explicit Reduce(string& name): MetaFuncGraph(name){
-  }
+  explicit Reduce(string &name) : MetaFuncGraph(name) {}
   ~Reduce() override = default;
   MS_DECLARE_PARENT(Reduce, MetaFuncGraph);
   FuncGraphPtr GenerateFromTypes(const TypePtrList &args_abs_list) override;
+
  private:
-  AnfNodePtr Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const ArgsList &args,const TypePtr &types_first);
-  template<typename T>
-  AnfNodePtr SequenceReduce(size_t seqence_size, const FuncGraphPtr &func_graph,
-                              const AnfNodePtr &fn_arg, const ArgsList &args);
-  template<typename T>
-  AnfNodePtr SequenceReduceNoInit(size_t seqence_size, const FuncGraphPtr &func_graph,
-                                    const AnfNodePtr &fn_arg, const ArgsList &args);
-  template<typename T>
-  PrimitivePtr GetPrimSquenceGetItem();
-
-  template<typename T>
-  size_t VerifyArgsAndGetElementsSize(const T &type);
-
-  AnfNodePtr DictionaryReduce(const DictionaryPtr &type, const FuncGraphPtr &func_graph,const AnfNodePtr &fn_arg,
-                              const ArgsList &args);
+  AnfNodePtr Make(const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg, const AnfNodePtrList &args,
+                  const TypePtr &types_first);
+  AnfNodePtr SequenceReduce(const TypePtr &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                            const AnfNodePtrList &args);
+  AnfNodePtr SequenceReduceNoInit(const TypePtr &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                                  const AnfNodePtrList &args);
+  inline PrimitivePtr GetPrimSequenceGetItem(const TypePtr &type);
+  inline size_t VerifyArgsAndGetElementsSize(const TypePtr &type);
+  AnfNodePtr DictionaryReduce(const TypePtr &type, const FuncGraphPtr &func_graph, const AnfNodePtr &fn_arg,
+                              const AnfNodePtrList &args);
 };
 }  // namespace prim
 }  // namespace mindspore

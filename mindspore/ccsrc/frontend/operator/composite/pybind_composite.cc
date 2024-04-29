@@ -194,9 +194,7 @@ void RegCompositeOpsGroup(const py::module *m) {
     .def(py::init<std::string &>());
 
   // Reg Reduce_
-  (void)py::class_<Reduce,MetaFuncGraph,std::shared_ptr<Reduce>>(*m,"Reduce_")
-    .def(py::init<std::string &>());
-
+  (void)py::class_<Reduce, MetaFuncGraph, std::shared_ptr<Reduce>>(*m, "Reduce_").def(py::init<std::string &>());
 }
 }  // namespace prim
 }  // namespace mindspore
