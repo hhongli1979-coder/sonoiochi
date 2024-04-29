@@ -26,6 +26,7 @@
 #include "plugin/device/ascend/hal/device/ascend_pin_mem_pool.h"
 #include "plugin/device/cpu/hal/device/cpu_device_synchronizer.h"
 #include "include/transform/graph_ir/utils.h"
+#include "include/common/utils/parallel_context.h"
 #include "graph/types.h"
 #include "transform/symbol/acl_rt_symbol.h"
 #include "transform/symbol/symbol_utils.h"
@@ -225,6 +226,13 @@ void GeDeviceResManager::CreateSessionAndGraphRunner() {
     options["ge.constLifecycle"] = "graph";
 
     options["ge.exec.formatMode"] = "0";
+    // NOTE: When set MS_FORMAT_MODE="0" can trigger some bugs of of Ascend backend in parallel pipeline mode,
+    //       so set MS_FORMAT_MODE="1" to avoid it, must remove this code when the bug was fixed.
+    auto stage_num = parallel::ParallelContext::GetInstance()->pipeline_stage_split_num();
+    if (stage_num > 1) {
+      MS_LOG(DEBUG) << "Set MS_FORMAT_MODE to 1 for multiple pipeline stages";
+      common::SetEnv("MS_FORMAT_MODE", "1");
+    }
     auto format_mode = common::GetEnv("MS_FORMAT_MODE");
     if (format_mode == "1" || (format_mode.empty() && ms_context->ascend_soc_version() != "ascend910")) {
       MS_LOG(INFO) << "Set GE option ge.exec.formatMode to 1.";
