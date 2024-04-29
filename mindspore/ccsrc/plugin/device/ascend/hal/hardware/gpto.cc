@@ -1792,7 +1792,7 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
     if (cnode == nullptr) {
       continue;
     }
-    (void)cnodes.emplace_back(std::move(cnode));
+    (void)cnode_list.emplace_back(std::move(cnode));
   }
 
   std::vector<CNodePtr> cnode_vec(cnode_list.cbegin(), cnode_list.cend());
