@@ -22,5 +22,3 @@ mean_ext:
         Ascend: MeanExtAscend
         CPU: MeanExtCPU
         GPU: MeanExtGPU
-    function:
-        name: mean
