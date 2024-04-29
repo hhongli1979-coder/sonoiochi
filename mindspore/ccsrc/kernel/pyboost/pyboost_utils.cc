@@ -213,8 +213,6 @@ void PyBoostUtils::CreateOutputTensor(const DeviceContext *device_context, const
                                      runtime::ProfilerRecorder::kNoName, false);
   auto output_tensor = std::make_shared<tensor::BaseTensor>(input->data_type(), storage_info->shape);
   output_tensor->set_need_pipeline_sync(true);
-  output_tensor->set_contiguous_callback(
-    [](const DeviceSyncPtr &device_address) -> DeviceSyncPtr { return ContiguousByDeviceAddress(device_address); });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);

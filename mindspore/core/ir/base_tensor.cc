@@ -86,8 +86,7 @@ BaseTensor::BaseTensor(const BaseTensor &tensor)
       sync_status_(tensor.sync_status_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       data_(tensor.data_),
-      base_shape_ptr_(tensor.base_shape_ptr_),
-      contiguous_callback_(tensor.contiguous_callback_) {
+      base_shape_ptr_(tensor.base_shape_ptr_) {
   user_data_ = tensor.user_data_;
   set_device_info(tensor.device_info());
 }
@@ -101,8 +100,7 @@ BaseTensor::BaseTensor(const BaseTensor &tensor, TypeId data_type)
       sync_status_(tensor.sync_status_),
       auto_grad_meta_data_(tensor.auto_grad_meta_data_),
       data_(MakeTensorData(data_type, tensor.shape_, tensor.data_->data(), tensor.data_type_)),
-      base_shape_ptr_(tensor.base_shape_ptr_),
-      contiguous_callback_(tensor.contiguous_callback_) {
+      base_shape_ptr_(tensor.base_shape_ptr_) {
   user_data_ = tensor.user_data_;
   set_device_info(tensor.device_info());
 }
@@ -117,8 +115,6 @@ BaseTensor &BaseTensor::operator=(const BaseTensor &tensor) {
   sync_status_ = tensor.sync_status_;
   device_sync_ = tensor.device_sync_;
   need_pipeline_sync_ = tensor.need_pipeline_sync_;
-  lazy_callback_ = tensor.lazy_callback_;
-  contiguous_callback_ = tensor.contiguous_callback_;
   user_data_ = tensor.user_data_;
   base_shape_ptr_ = tensor.base_shape_ptr_;
   auto_grad_meta_data_ = tensor.auto_grad_meta_data_;
@@ -246,7 +242,10 @@ bool BaseTensor::ValueEqual(const BaseTensor &tensor) const {
 }
 
 void BaseTensor::ExecuteLazyTask() const {
-  if (lazy_callback_ != nullptr && need_pipeline_sync_) {
+  if (!need_pipeline_sync_) {
+    return;
+  }
+  if (lazy_callback_ != nullptr) {
     lazy_callback_();
   }
 
@@ -308,7 +307,6 @@ void BaseTensor::set_device_address(const DeviceSyncPtr &device_sync, bool need_
 BaseTensor &BaseTensor::AssignValue(const BaseTensor &tensor) {
   if (this != &tensor) {
     ExecuteLazyTask();
-    contiguous_callback_ = tensor.contiguous_callback_;
     MetaTensor::operator=(tensor);
     device_sync_ = tensor.device_address();
     need_pipeline_sync_ = tensor.need_pipeline_sync_;

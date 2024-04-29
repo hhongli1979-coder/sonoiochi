@@ -305,6 +305,9 @@ void ForwardExecutor::Init() {
   python_adapter::set_python_env_flag(true);
   runtime::OpExecutor::GetInstance().RegisterForwardCallback(
     []() { runtime::Pipeline::Get().frontend_stage()->Wait(); });
+  tensor::Tensor::RegisterContiguousCallback([](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
+    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
+  });
 }
 
 void ForwardExecutor::RefreshForwardCallback() {
@@ -999,9 +1002,6 @@ void ForwardExecutor::CreateViewOutputTensor(const FrontendOpRunInfoPtr &op_run_
   MS_EXCEPTION_IF_NULL(storage_info);
   auto output_tensor = std::make_shared<tensor::Tensor>(input_tensor->data_type(), storage_info->shape);
   output_tensor->set_need_pipeline_sync(true);
-  output_tensor->set_contiguous_callback([this](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
-    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
-  });
 
   auto input_device_address = std::dynamic_pointer_cast<device::DeviceAddress>(input_tensor->device_address());
   MS_EXCEPTION_IF_NULL(input_device_address);
@@ -1072,6 +1072,10 @@ void ForwardExecutor::ChildAfterFork() {
   MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork.";
   MS_LOG(DEBUG) << "Reinitialize frontend_queue_.";
   runtime::Pipeline::Get().frontend_stage()->ChildAfterFork();
+  // Reset callback after fork.
+  tensor::Tensor::RegisterContiguousCallback([](const DeviceSyncPtr &device_address) -> DeviceSyncPtr {
+    return TensorContiguousCallback(device_address, device_address->GetTensorStorageInfo());
+  });
   MS_LOG(DEBUG) << "ForwardExecutor reinitialize after fork done.";
 }
 }  // namespace pynative

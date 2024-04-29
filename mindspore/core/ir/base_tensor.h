@@ -901,10 +901,11 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   /// \param[in] lazy_callback Wait for async tasks finish before data_sync.
   static void RegisterLazyCallback(const std::function<void(void)> &lazy_callback) { lazy_callback_ = lazy_callback; }
 
-  /// \brief Set contiguous callback function to this BaseTensor
+  /// \brief Set contiguous callback function to BaseTensor
   ///
   /// \param[in] contiguous_callback The callback from backend when need to make tensor contiguous.
-  void set_contiguous_callback(const std::function<DeviceSyncPtr(const DeviceSyncPtr &)> &contiguous_callback) {
+  static void RegisterContiguousCallback(
+    const std::function<DeviceSyncPtr(const DeviceSyncPtr &)> &contiguous_callback) {
     contiguous_callback_ = contiguous_callback;
   }
 
@@ -999,7 +1000,7 @@ class MS_CORE_API BaseTensor : public MetaTensor {
   // Tensor base shape which contain dynamic shape info.
   BaseShapePtr base_shape_ptr_{nullptr};
   inline static std::function<void(void)> lazy_callback_{nullptr};
-  std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
+  inline static std::function<DeviceSyncPtr(const DeviceSyncPtr &)> contiguous_callback_{nullptr};
 };
 
 // Convert shape vector to string.
