@@ -343,7 +343,7 @@ std::unordered_map<TaskType, int32_t> GetPEs() {
 
 // Auxiliary subroutines and lower bounds
 void gpto::ComputeDepthAndTopLevel(std::vector<std::shared_ptr<Task>> &tasks) {
-  MS_LOG(INFO) << "Top Level: Start Initialization";
+  MS_LOG(DEBUG) << "Top Level: Start Initialization";
   std::unordered_map<TaskId, size_t> unprocessed_parents;
   std::queue<std::shared_ptr<Task>> tasks_to_visit;
   // Initialization loop
@@ -355,8 +355,8 @@ void gpto::ComputeDepthAndTopLevel(std::vector<std::shared_ptr<Task>> &tasks) {
       tasks_to_visit.push(tasks[j]);
     }
   }
-  MS_LOG(INFO) << "Top Level: End Initialization";
-  MS_LOG(INFO) << "Top Level: Start Traversal Loop";
+  MS_LOG(DEBUG) << "Top Level: End Initialization";
+  MS_LOG(DEBUG) << "Top Level: Start Traversal Loop";
   while (!tasks_to_visit.empty()) {
     const auto &selected_task = tasks_to_visit.front();
     // Update candidate tasks
@@ -371,11 +371,11 @@ void gpto::ComputeDepthAndTopLevel(std::vector<std::shared_ptr<Task>> &tasks) {
     }
     tasks_to_visit.pop();
   }
-  MS_LOG(INFO) << "Top Level: End Traversal Loop";
+  MS_LOG(DEBUG) << "Top Level: End Traversal Loop";
 }
 
 void gpto::ComputeBottomLevelAndWeightedLength(std::vector<std::shared_ptr<Task>> &tasks) {
-  MS_LOG(INFO) << "Bottom Level: Start Initialization";
+  MS_LOG(DEBUG) << "Bottom Level: Start Initialization";
   std::unordered_map<TaskId, size_t> unprocessed_children;
   std::unordered_map<TaskId, double> children_sum;
   std::unordered_map<TaskId, double> children_max;
@@ -388,8 +388,8 @@ void gpto::ComputeBottomLevelAndWeightedLength(std::vector<std::shared_ptr<Task>
       tasks_to_visit.push(task);
     }
   }
-  MS_LOG(INFO) << "Bottom Level: End Initialization";
-  MS_LOG(INFO) << "Bottom Level: Start Traversal Loop";
+  MS_LOG(DEBUG) << "Bottom Level: End Initialization";
+  MS_LOG(DEBUG) << "Bottom Level: Start Traversal Loop";
   while (!tasks_to_visit.empty()) {
     const auto &selected_task = tasks_to_visit.front();
     // Update candidate tasks
@@ -411,7 +411,7 @@ void gpto::ComputeBottomLevelAndWeightedLength(std::vector<std::shared_ptr<Task>
     }
     tasks_to_visit.pop();
   }
-  MS_LOG(INFO) << "Bottom Level: End Traversal Loop";
+  MS_LOG(DEBUG) << "Bottom Level: End Traversal Loop";
 }
 
 void gpto::ComputePredComm(std::vector<std::shared_ptr<Task>> &tasks) {
@@ -659,7 +659,7 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
   // Loop over all sorting combinations
   std::unordered_map<std::shared_ptr<Task>, Time> best_start, best_end;  // to use in verify dependencies only
   std::string best_solution = "";
-  MS_LOG(INFO) << "Start loop multiple scheduling functions";
+  MS_LOG(DEBUG) << "Start loop multiple scheduling functions";
   for (size_t task_sort = 0; task_sort < static_cast<size_t>(kNumTaskSort); ++task_sort) {
     for (size_t pes_sort = 0; pes_sort < static_cast<size_t>(PEsSort::kNumPEsSort); ++pes_sort) {
       if (common::GetEnv("MS_ENABLE_GPTO_ALGO") != "") {  // force specific heuristic
@@ -685,7 +685,7 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
       }
     }
   }
-  MS_LOG(INFO) << "End loop multiple scheduling functions";
+  MS_LOG(DEBUG) << "End loop multiple scheduling functions";
 
   if (best_solution == "") {
     MS_LOG(EXCEPTION) << "Hard memory limit is not satisfied by any scheduling memory estimate, exiting...";
@@ -990,7 +990,7 @@ void gpto::PrintLog(const SchedulingOutput &output, const std::vector<std::pair<
   std::sort(tensors_vec.begin(), tensors_vec.end(),
             [](const TensorPtr lhs, const TensorPtr rhs) { return lhs->id() < rhs->id(); });
   for (const auto &tensor : tensors_vec) {
-    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers,
+    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), std::string{},
                                             [](std::string consumers_str, const auto &consumer) {
                                               return consumers_str += std::to_string(consumer->id()) + ";";
                                             });
@@ -1050,7 +1050,7 @@ void gpto::PrintLogForILP(const SchedulingInput &input, const SchedulingOutput &
   }
   // Print tensor info
   for (const auto &tensor : tensors) {
-    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), consumers,
+    std::string consumers = std::accumulate(tensor->consumers().begin(), tensor->consumers().end(), std::string{},
                                             [](std::string consumers_str, const auto &consumer) {
                                               return consumers_str += std::to_string(consumer->id()) + ";";
                                             });
@@ -1785,7 +1785,16 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
   MS_LOG(INFO) << "Start Scheduling Subgraph " << kernel_graph << " with id " << kernel_graph->graph_id()
                << " and Execution order size " << kernel_graph->execution_order().size();
 
-  std::list<CNodePtr> cnode_list = kernel_graph->GetOrderedCnodes();
+  std::list<CNodePtr> cnode_list;
+  auto nodes = TopoSort(kernel_graph->return_node());
+  for (const auto &node : nodes) {
+    auto cnode = dyn_cast<CNode>(node);
+    if (cnode == nullptr) {
+      continue;
+    }
+    (void)cnodes.emplace_back(std::move(cnode));
+  }
+
   std::vector<CNodePtr> cnode_vec(cnode_list.cbegin(), cnode_list.cend());
   std::unordered_map<CNodePtr, TaskPtr> cnode_to_task;
   std::set<std::shared_ptr<Tensor>>
@@ -1799,17 +1808,15 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
     return;
   }
 
-#if GPTO_DEBUG == 1
-  MS_LOG(INFO) << "Start Baseline Greedy Scheduling";
-  gpto::PrintLogBaseline(scheduling_input, &cnode_to_task, kernel_graph);
-  MS_LOG(INFO) << "End Baseline Greedy Scheduling";
-#endif
-
   MS_LOG(INFO) << "Start GPTO Process";
   auto scheduling_output = gpto::Process(scheduling_input, tensors);
   MS_LOG(INFO) << "End GPTO Process";
 
 #if GPTO_DEBUG == 1
+  MS_LOG(INFO) << "Start Baseline Greedy Scheduling";
+  gpto::PrintLogBaseline(scheduling_input, &cnode_to_task, kernel_graph);
+  MS_LOG(INFO) << "End Baseline Greedy Scheduling";
+
   // Memory lower bound (for comparison only)
   std::vector<DynamicBitSet> nodes_dependency;
 
