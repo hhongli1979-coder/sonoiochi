@@ -110,6 +110,9 @@ class ITensorSummary {
   virtual const uint64_t neg_inf_count() const = 0;
   virtual const uint64_t pos_inf_count() const = 0;
   virtual const uint64_t zero_count() const = 0;
+  virtual const double pos_avg() const = 0;
+  virtual const double neg_avg() const = 0;
+
 };
 
 template <typename T>
@@ -135,6 +138,8 @@ class TensorSummary : public ITensorSummary {
   const uint64_t neg_inf_count() const override { return neg_inf_count_; }
   const uint64_t pos_inf_count() const override { return pos_inf_count_; }
   const uint64_t zero_count() const override { return zero_count_; }
+  const double pos_avg() const override { return pos_avg_; }
+  const double neg_avg() const override { return neg_avg_; }
 
  private:
   const T *current_tensor_ptr_;
@@ -144,6 +149,8 @@ class TensorSummary : public ITensorSummary {
   double min_;
   double max_;
   double avg_;
+  double pos_sum_;
+  double neg_sum_;
   bool is_bool_;
   uint64_t neg_zero_count_;
   uint64_t pos_zero_count_;
@@ -152,6 +159,8 @@ class TensorSummary : public ITensorSummary {
   uint64_t inf_count_;
   uint64_t nan_count_;
   uint64_t zero_count_;
+  double pos_avg_;
+  double neg_avg_;
   double epsilon_;
   bool mean_sd_cal_enabled_;
   VarianceAndMeanCalculator current_mean_variance_;

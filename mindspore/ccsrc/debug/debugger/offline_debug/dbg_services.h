@@ -135,7 +135,7 @@ struct TensorBaseData {
 struct TensorStatData {
   TensorStatData(uint64_t data_size, int dtype, const std::vector<int64_t> &shape, bool is_bool, double max_value,
                  double min_value, double avg_value, int count, int neg_zero_count, int pos_zero_count, int nan_count,
-                 int neg_inf_count, int pos_inf_count, int zero_count)
+                 int neg_inf_count, int pos_inf_count, int zero_count, double pos_avg, double neg_avg)
       : data_size_(data_size),
         dtype_(dtype),
         shape_(shape),
@@ -149,7 +149,9 @@ struct TensorStatData {
         nan_count_(nan_count),
         neg_inf_count_(neg_inf_count),
         pos_inf_count_(pos_inf_count),
-        zero_count_(zero_count) {}
+        zero_count_(zero_count),
+        pos_avg_(pos_avg),
+        neg_avg_(neg_avg) {}
 
   const uint64_t data_size() const { return data_size_; }
   const int dtype() const { return dtype_; }
@@ -165,6 +167,8 @@ struct TensorStatData {
   const uint64_t neg_inf_count() const { return neg_inf_count_; }
   const uint64_t pos_inf_count() const { return pos_inf_count_; }
   const uint64_t zero_count() const { return zero_count_; }
+  const double pos_avg() const { return pos_avg_; }
+  const double neg_avg() const { return neg_avg_; }
 
   uint64_t data_size_;
   int dtype_;
@@ -180,6 +184,9 @@ struct TensorStatData {
   uint64_t neg_inf_count_;
   uint64_t pos_inf_count_;
   uint64_t zero_count_;
+  double pos_avg_;
+  double neg_avg_;
+
 };
 
 class DbgServices {

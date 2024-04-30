@@ -387,7 +387,8 @@ void AddTensorStatInfo(const DebugServices::TensorStat &tensor_statistics,
     tensor_statistics.data_size, tensor_statistics.dtype, tensor_statistics.shape, tensor_statistics.is_bool,
     tensor_statistics.max_value, tensor_statistics.min_value, tensor_statistics.avg_value, tensor_statistics.count,
     tensor_statistics.neg_zero_count, tensor_statistics.pos_zero_count, tensor_statistics.nan_count,
-    tensor_statistics.neg_inf_count, tensor_statistics.pos_inf_count, tensor_statistics.zero_count);
+    tensor_statistics.neg_inf_count, tensor_statistics.pos_inf_count, tensor_statistics.zero_count,
+    tensor_statistics.pos_avg, tensor_statistics.neg_avg);
   tensors_read_stat->push_back(tensor_data_item);
 }
 

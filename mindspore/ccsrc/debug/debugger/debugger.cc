@@ -1164,6 +1164,8 @@ void AddTensorStatInfo(const DebugServices::TensorStat &tensor_stat,
   tensor_statistics->set_neg_inf_count(tensor_stat.neg_inf_count);
   tensor_statistics->set_pos_inf_count(tensor_stat.pos_inf_count);
   tensor_statistics->set_zero_count(tensor_stat.zero_count);
+  tensor_statistics->set_pos_avg(tensor_stat.pos_avg);
+  tensor_statistics->set_neg_avg(tensor_stat.neg_avg);
 
   tensor_summary_list->push_back(tensor_summary_item);
 }

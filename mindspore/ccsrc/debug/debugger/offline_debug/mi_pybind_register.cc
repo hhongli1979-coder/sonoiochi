@@ -76,7 +76,8 @@ PYBIND11_MODULE(_mindspore_offline_debug, m) {
 
   (void)py::class_<TensorStatData>(m, "TensorStatData")
     .def(
-      py::init<uint64_t, int, std::vector<int64_t>, bool, double, double, double, int, int, int, int, int, int, int>())
+      py::init<uint64_t, int, std::vector<int64_t>, bool, double, double, double, int, int, int, int, int, int, int,
+      double, double>())
     .def("data_size", &TensorStatData::data_size)
     .def("dtype", &TensorStatData::dtype)
     .def("shape", &TensorStatData::shape)
@@ -90,6 +91,8 @@ PYBIND11_MODULE(_mindspore_offline_debug, m) {
     .def("nan_count", &TensorStatData::nan_count)
     .def("neg_inf_count", &TensorStatData::neg_inf_count)
     .def("pos_inf_count", &TensorStatData::pos_inf_count)
-    .def("zero_count", &TensorStatData::zero_count);
+    .def("zero_count", &TensorStatData::zero_count)
+    .def("pos_avg", &TensorStatData::pos_avg)
+    .def("neg_avg", &TensorStatData::neg_avg);
 }
 }  //  namespace mindspore
