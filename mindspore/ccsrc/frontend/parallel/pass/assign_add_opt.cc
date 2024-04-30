@@ -27,6 +27,7 @@
 #include "mindspore/core/ops/nn_optimizer_ops.h"
 #include "frontend/parallel/ops_info/ops_utils.h"
 #include "frontend/parallel/device_manager.h"
+#include "frontend/parallel/step_parallel_utils.h"
 #include "frontend/parallel/pass/pass_utils.h"
 #include "mindspore/core/ops/framework_ops.h"
 #include "mindspore/core/utils/convert_utils_base.h"
@@ -36,7 +37,7 @@ namespace mindspore {
 namespace parallel {
 namespace {
 constexpr auto kAttrConcatN = "N";
-constexpr auto kAttrCastDw = "CastDw";
+constexpr auto kAttrMergePreNode = "MergePreNode";
 constexpr size_t kPartialPreIndex = 2;
 
 CNodePtr GetMatmulDwNodeFront(const std::vector<CNodePtr> &matmul_dw_nodes,
@@ -196,23 +197,32 @@ void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGra
   merged_matmul->AddPrimalAttr(FORWARD_UNIQUE_ID_LIST, MakeValue<std::vector<std::string>>(unique_ids));
   auto replace_node = merged_matmul;
   // concat1 -> merged_matmul -> assign_add
-  if (matmul_dw_node_front->HasAttr(kAttrCastDw)) {
+  if (matmul_dw_node_front->HasAttr(kAttrMergePreNode)) {
     auto matmul_users = manager->node_users()[matmul_dw_node_front];
-    CNodePtr cast_node = nullptr;
-    for (const auto &user_pair : matmul_users) {
-      if (IsPrimitiveCNode(user_pair.first, prim::kPrimCast) &&
-          user_pair.first->cast<CNodePtr>()->HasAttr(kAttrCastDw)) {
-        cast_node = user_pair.first->cast<CNodePtr>();
-      }
-    }
-    if (!cast_node) {
+    auto assign_add_origin_front_nodes = GetOutputNodesWithFilter(matmul_dw_node_front, [&](const AnfNodePtr &anode) {
+      return IsPrimitiveCNode(anode, prim::kPrimDepend) || IsPrimitiveCNode(anode, prim::kPrimCast);
+    });
+    if (assign_add_origin_front_nodes.empty()) {
       return;
     }
-    std::vector<AnfNodePtr> cast_inputs{cast_node->input(0), merged_matmul, cast_node->input(kIndex2)};
-    auto new_cast = each_graph->NewCNode(cast_inputs);
-    new_cast->set_abstract(cast_node->abstract()->Clone());
-    new_cast->abstract()->set_shape(merged_matmul->abstract()->GetShapeTrack());
-    replace_node = new_cast;
+    auto assign_add_origin_front_node = assign_add_origin_front_nodes.front().first->cast<CNodePtr>();
+    MS_EXCEPTION_IF_NULL(assign_add_origin_front_node);
+    if (!IsPrimitiveCNode(assign_add_origin_front_node, prim::kPrimAssignAdd)) {
+      return;
+    }
+    for (const auto &user_pair : matmul_users) {
+      if ((IsPrimitiveCNode(user_pair.first, prim::kPrimCast) ||
+           IsPrimitiveCNode(user_pair.first, prim::kPrimDepend)) &&
+          user_pair.first->cast<CNodePtr>()->HasAttr(kAttrMergePreNode)) {
+        manager->SetEdge(user_pair.first, user_pair.second, merged_matmul);
+      }
+    }
+
+
+    if (IsPrimitiveCNode(assign_add_origin_front_node->input(kIndex2), prim::kPrimCast) ||
+        IsPrimitiveCNode(assign_add_origin_front_node->input(kIndex2), prim::kPrimDepend)) {
+      replace_node = assign_add_origin_front_node->input(kIndex2)->cast<CNodePtr>();
+    }
   }
 
   std::vector<AnfNodePtr> assign_add_inputs{NewValueNode(prim::kPrimAssignAdd->Clone()), pair.first, replace_node};
@@ -225,47 +235,47 @@ void MergeMultiMatmulAssignAdd(const FuncGraphManagerPtr &manager, const FuncGra
 
 bool IsSameMatMul(const std::vector<CNodePtr> &matmul_dw_nodes) {
   auto matmul_dw_nodes_front = matmul_dw_nodes.front();
-  return std::all_of(matmul_dw_nodes.begin(), matmul_dw_nodes.end(),
-                     [&matmul_dw_nodes_front](const CNodePtr &matmul_dw_node) {
-                       auto transpose_a1 = GetMatMulTransposeValue(matmul_dw_nodes_front, TRANSPOSE_A);
-                       auto transpose_a2 = GetMatMulTransposeValue(matmul_dw_node, TRANSPOSE_A);
-                       auto transpose_b1 = GetMatMulTransposeValue(matmul_dw_nodes_front, TRANSPOSE_B);
-                       auto transpose_b2 = GetMatMulTransposeValue(matmul_dw_node, TRANSPOSE_B);
-                       if (!(matmul_dw_nodes_front->HasAttr(kAttrCastDw) == matmul_dw_node->HasAttr(kAttrCastDw))) {
-                         return false;
-                       }
+  return std::all_of(
+    matmul_dw_nodes.begin(), matmul_dw_nodes.end(), [&matmul_dw_nodes_front](const CNodePtr &matmul_dw_node) {
+      auto transpose_a1 = GetMatMulTransposeValue(matmul_dw_nodes_front, TRANSPOSE_A);
+      auto transpose_a2 = GetMatMulTransposeValue(matmul_dw_node, TRANSPOSE_A);
+      auto transpose_b1 = GetMatMulTransposeValue(matmul_dw_nodes_front, TRANSPOSE_B);
+      auto transpose_b2 = GetMatMulTransposeValue(matmul_dw_node, TRANSPOSE_B);
+      if (!(matmul_dw_nodes_front->HasAttr(kAttrMergePreNode) == matmul_dw_node->HasAttr(kAttrMergePreNode))) {
+        return false;
+      }
 
-                       if (transpose_a1 != transpose_a2 || transpose_b1 != transpose_b2) {
-                         return false;
-                       }
-                       auto input_node_a1 = matmul_dw_nodes_front->input(1);
-                       auto input_node_a2 = matmul_dw_node->input(1);
-                       auto input_node_a1_shape = input_node_a1->abstract()->BuildShape();
-                       MS_EXCEPTION_IF_NULL(input_node_a1_shape);
-                       MS_EXCEPTION_IF_NULL(input_node_a1_shape->cast<abstract::ShapePtr>());
-                       auto input_node_a1_shape_element = input_node_a1_shape->cast<abstract::ShapePtr>()->shape();
-                       auto input_node_a2_shape = input_node_a2->abstract()->BuildShape();
-                       MS_EXCEPTION_IF_NULL(input_node_a2_shape);
-                       MS_EXCEPTION_IF_NULL(input_node_a2_shape->cast<abstract::ShapePtr>());
-                       auto input_node_a2_shape_element = input_node_a2_shape->cast<abstract::ShapePtr>()->shape();
-                       if (input_node_a1_shape_element != input_node_a2_shape_element) {
-                         return false;
-                       }
-                       auto input_node_b1 = matmul_dw_nodes_front->input(kIndex2);
-                       auto input_node_b2 = matmul_dw_node->input(kIndex2);
-                       auto input_node_b1_shape = input_node_b1->abstract()->BuildShape();
-                       MS_EXCEPTION_IF_NULL(input_node_b1_shape);
-                       MS_EXCEPTION_IF_NULL(input_node_b1_shape->cast<abstract::ShapePtr>());
-                       auto input_node_b1_shape_element = input_node_b1_shape->cast<abstract::ShapePtr>()->shape();
-                       auto input_node_b2_shape = input_node_b2->abstract()->BuildShape();
-                       MS_EXCEPTION_IF_NULL(input_node_b2_shape);
-                       MS_EXCEPTION_IF_NULL(input_node_b2_shape->cast<abstract::ShapePtr>());
-                       auto input_node_b2_shape_element = input_node_b2_shape->cast<abstract::ShapePtr>()->shape();
-                       if (input_node_b1_shape_element != input_node_b2_shape_element) {
-                         return false;
-                       }
-                       return true;
-                     });
+      if (transpose_a1 != transpose_a2 || transpose_b1 != transpose_b2) {
+        return false;
+      }
+      auto input_node_a1 = matmul_dw_nodes_front->input(1);
+      auto input_node_a2 = matmul_dw_node->input(1);
+      auto input_node_a1_shape = input_node_a1->abstract()->BuildShape();
+      MS_EXCEPTION_IF_NULL(input_node_a1_shape);
+      MS_EXCEPTION_IF_NULL(input_node_a1_shape->cast<abstract::ShapePtr>());
+      auto input_node_a1_shape_element = input_node_a1_shape->cast<abstract::ShapePtr>()->shape();
+      auto input_node_a2_shape = input_node_a2->abstract()->BuildShape();
+      MS_EXCEPTION_IF_NULL(input_node_a2_shape);
+      MS_EXCEPTION_IF_NULL(input_node_a2_shape->cast<abstract::ShapePtr>());
+      auto input_node_a2_shape_element = input_node_a2_shape->cast<abstract::ShapePtr>()->shape();
+      if (input_node_a1_shape_element != input_node_a2_shape_element) {
+        return false;
+      }
+      auto input_node_b1 = matmul_dw_nodes_front->input(kIndex2);
+      auto input_node_b2 = matmul_dw_node->input(kIndex2);
+      auto input_node_b1_shape = input_node_b1->abstract()->BuildShape();
+      MS_EXCEPTION_IF_NULL(input_node_b1_shape);
+      MS_EXCEPTION_IF_NULL(input_node_b1_shape->cast<abstract::ShapePtr>());
+      auto input_node_b1_shape_element = input_node_b1_shape->cast<abstract::ShapePtr>()->shape();
+      auto input_node_b2_shape = input_node_b2->abstract()->BuildShape();
+      MS_EXCEPTION_IF_NULL(input_node_b2_shape);
+      MS_EXCEPTION_IF_NULL(input_node_b2_shape->cast<abstract::ShapePtr>());
+      auto input_node_b2_shape_element = input_node_b2_shape->cast<abstract::ShapePtr>()->shape();
+      if (input_node_b1_shape_element != input_node_b2_shape_element) {
+        return false;
+      }
+      return true;
+    });
 }
 
 bool SkipAssignAddEliminate(const FuncGraphManagerPtr &manager,
@@ -279,18 +289,27 @@ bool SkipAssignAddEliminate(const FuncGraphManagerPtr &manager,
     return true;
   }
   // Check all input of assignadd node is matmul
+  AnfNodePtr depend_rely_node = nullptr;
   for (const auto &assign_add_node : assign_add_map_pair.second) {
-    if (IsPrimitiveCNode(assign_add_node->cast<CNodePtr>()->input(kIndex2), prim::kPrimMatMul)) {
-      auto matmul_node = assign_add_node->cast<CNodePtr>()->input(kIndex2)->cast<CNodePtr>();
+    auto assign_add_input =
+      GetInputNodeWithFilter(assign_add_node->cast<CNodePtr>()->input(kIndex2), [&](const CNodePtr &cnode) {
+        bool filter = false;
+        if (IsPrimitiveCNode(cnode, prim::kPrimCast)) {
+          filter = true;
+        }
+        if (IsPrimitiveCNode(cnode, prim::kPrimDepend)) {
+          if (depend_rely_node == nullptr) {
+            depend_rely_node = cnode->cast<CNodePtr>()->input(kIndex2);
+          }
+          filter = cnode->cast<CNodePtr>()->input(kIndex2) == depend_rely_node;
+        }
+        cnode->AddAttr(kAttrMergePreNode, MakeValue(true));
+        return std::make_pair(filter, 1);
+      });
+    if (IsPrimitiveCNode(assign_add_input, prim::kPrimMatMul)) {
+      auto matmul_node = assign_add_input->cast<CNodePtr>();
+      matmul_node->AddAttr(kAttrMergePreNode, MakeValue(true));
       (void)matmul_dw_nodes->emplace_back(matmul_node);
-    } else if (IsPrimitiveCNode(assign_add_node->cast<CNodePtr>()->input(kIndex2), prim::kPrimCast)) {
-      auto cast_node = assign_add_node->cast<CNodePtr>()->input(kIndex2)->cast<CNodePtr>();
-      if (IsPrimitiveCNode(cast_node->input(1), prim::kPrimMatMul)) {
-        auto matmul_node = cast_node->input(1)->cast<CNodePtr>();
-        (void)matmul_dw_nodes->emplace_back(matmul_node);
-        matmul_node->AddAttr(kAttrCastDw, MakeValue(true));
-        cast_node->AddAttr(kAttrCastDw, MakeValue(true));
-      }
     } else {
       matmul_dw_nodes->clear();
       break;
