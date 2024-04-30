@@ -105,10 +105,7 @@ using Memory = int64_t;  // maintain memory as signed integer, since memory impa
 using TaskId = size_t;
 using PeId = size_t;
 enum TaskType { kNone = 0, kComp, kComm, kCube };
-enum TensorType {
-  kOutput = 0,
-  kWorkspace
-};  // kOutput: from one task to another, kWorkspace: workspace or to other subgraphs
+enum TensorType { kSimple = 0, kWorkspace, kGraphInput, kGraphOutput };
 
 struct ProcessingElement {
   PeId id;
@@ -152,36 +149,64 @@ class Task;
 class Tensor {
  private:
   size_t id_;
+  Memory original_weight_;
   Memory weight_;
   std::shared_ptr<Task> source_;
   TensorType type_;
   std::set<std::shared_ptr<Task>> consumers_;
+  // TODO(someone) : eliminate below attributes relevant to ref node (if possible, in final version)
+  bool ref_in_;
+  bool ref_out_;
+  std::shared_ptr<Tensor> ref_in_tensor_;
+  std::set<std::shared_ptr<Tensor>> ref_out_tensors_;
+  std::set<std::shared_ptr<Task>> ref_out_tensors_sources_;
 
  public:
-  Tensor(const size_t id, const Memory weight, const std::shared_ptr<Task> source, const TensorType type) {
+  Tensor(const size_t id, const Memory original_weight, const Memory weight, const std::shared_ptr<Task> source,
+         const TensorType type) {
     id_ = id;
+    original_weight_ = original_weight;
     weight_ = weight;
     source_ = source;
     type_ = type;
+    ref_in_ = false;
+    ref_out_ = false;
+    ref_in_tensor_ = nullptr;
   }
 
   Tensor(const Tensor &t) {
     id_ = t.id_;
+    original_weight_ = t.original_weight_;
     weight_ = t.weight_;
     source_ = t.source_;
     type_ = t.type_;
     consumers_ = t.consumers_;
+    ref_in_ = t.ref_in_;
+    ref_out_ = t.ref_out_;
+    ref_in_tensor_ = t.ref_in_tensor_;
+    ref_out_tensors_ = t.ref_out_tensors_;
   }
 
   ~Tensor() { consumers_.clear(); }
 
   const size_t &id() const { return id_; }
+  const Memory &original_weight() const { return original_weight_; }
   const Memory &weight() const { return weight_; }
   const std::shared_ptr<Task> &source() { return source_; }
   const TensorType &type() const { return type_; }
   std::set<std::shared_ptr<Task>> &consumers() { return consumers_; }
+  const bool &ref_in() { return ref_in_; }
+  const bool &ref_out() { return ref_out_; }
+  const std::shared_ptr<Tensor> &ref_in_tensor() { return ref_in_tensor_; }
+  std::set<std::shared_ptr<Tensor>> &ref_out_tensors() { return ref_out_tensors_; }
+  std::set<std::shared_ptr<Task>> &ref_out_tensors_sources() { return ref_out_tensors_sources_; }
 
   void set_type(TensorType type) { type_ = type; }
+  void set_original_weight(Memory original_weight) { original_weight_ = original_weight; }
+  void set_weight(Memory weight) { weight_ = weight; }
+  void set_ref_in(bool ref_in) { ref_in_ = ref_in; }
+  void set_ref_out(bool ref_out) { ref_out_ = ref_out; }
+  void set_ref_in_tensor(std::shared_ptr<Tensor> ref_in_tensor) { ref_in_tensor_ = ref_in_tensor; }
 };
 using TensorPtr = std::shared_ptr<Tensor>;
 
@@ -404,10 +429,14 @@ void ComputePredCube(std::vector<std::shared_ptr<Task>> &);
 
 // Memory-aware scheduling
 void InitializeMemoryImpact(std::vector<std::shared_ptr<Task>> &);
-void ComputeAncestorsDescendants(const std::vector<std::shared_ptr<Task>> &,
-                                 std::vector<DynamicBitSet> &);  // only needed for memory lower bound
-Memory MemoryLowerBound(std::vector<std::shared_ptr<Task>> &, std::vector<DynamicBitSet> &,
-                        std::set<std::shared_ptr<Tensor>> &);
+[[maybe_unused]] void ComputeAncestorsDescendants(const std::vector<std::shared_ptr<Task>> &,
+                                                  std::vector<DynamicBitSet> &);  // only needed for memory lower bound
+[[maybe_unused]] Memory MemoryLowerBound(std::vector<std::shared_ptr<Task>> &, std::vector<DynamicBitSet> &,
+                                         std::set<std::shared_ptr<Tensor>> &);
+void GraphOutputProcess(const KernelGraphPtr &, std::unordered_map<CNodePtr, TaskPtr> *);
+void RefNodeProcess(const KernelGraphPtr &, std::unordered_map<CNodePtr, TaskPtr> *);
+bool RuntimeNodeProcess(const session::KernelGraph &,
+                        std::unordered_map<CNodePtr, TaskPtr> *);  // TODO(someone) : implement logic like in acl_somas
 
 // Makespan lower bounds
 Time LowerBoundBottomLevel(std::vector<std::shared_ptr<Task>> &);
@@ -421,12 +450,16 @@ bool VerifyDAG(std::vector<std::shared_ptr<Task>> &);
 bool VerifyScheduling(std::vector<std::shared_ptr<Task>> &);
 
 // Printing log files
-void PrintLog(const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const KernelGraphPtr &,
-              const std::set<std::shared_ptr<Tensor>> &tensors);
-void PrintLogBaseline(const SchedulingInput &, std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task>> *,
-                      const KernelGraphPtr &);
-void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, const KernelGraphPtr &, const Time,
-                    const std::set<TensorPtr> &);
+[[maybe_unused]] void PrintLog(
+  const SchedulingOutput &, const std::vector<std::pair<TaskId, TaskId>> &, const FuncGraphPtr &, size_t,
+  const std::set<std::shared_ptr<Tensor>> &tensors);  // TODO(someone) : print task, edge, tensor info
+[[maybe_unused]] void PrintLogBaseline(
+  const SchedulingInput &, const std::vector<std::shared_ptr<CNode>> &,
+  std::unordered_map<std::shared_ptr<CNode>, std::shared_ptr<Task>> *, const FuncGraphPtr &,
+  size_t);  // TODO(someone) : estimate baseline makespan (done) and memory, compare to gpto
+            // solution and only accept gpto solution if better than baseline
+[[maybe_unused]] void PrintLogForILP(const SchedulingInput &, const SchedulingOutput &, size_t, const FuncGraphPtr &,
+                                     const Time, const std::set<TensorPtr> &);
 }  // namespace gpto
 // Integration function
 void GPTO(const KernelGraphPtr &, std::vector<std::pair<CNodePtr, CNodePtr>> *);

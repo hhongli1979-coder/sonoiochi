@@ -41,9 +41,11 @@
 
 #define GPTO_DEBUG 0
 
-static mindspore::opt::Memory SOFT_MEMORY_LIMIT;  // same as hard limit below, if no user input
-static mindspore::opt::Memory HARD_MEMORY_LIMIT;  // preset value to capture max size of 910B
-constexpr size_t kGBToByte = 1073741824;          // 1GB
+static mindspore::opt::Memory SOFT_MEMORY_LIMIT;
+static mindspore::opt::Memory HARD_MEMORY_LIMIT;  // preset value to capture max device size
+static mindspore::opt::Memory parameter_size = 0;
+constexpr size_t kGBToByte = 1073741824;
+constexpr size_t kKilo = 1024;
 
 namespace mindspore {
 namespace opt {
@@ -440,7 +442,7 @@ void gpto::InitializeMemoryImpact(std::vector<std::shared_ptr<Task>> &tasks) {
   for (auto &task : tasks) {
     Memory out_weight = 0, workspace_weight = 0;
     for (auto &tensor : task->out_tensors()) {
-      if (tensor->type() == kWorkspace) {
+      if (tensor->type() == kWorkspace) {  // out_tensor with no consumers
         workspace_weight += tensor->weight();
       } else {
         out_weight += tensor->weight();
@@ -450,8 +452,9 @@ void gpto::InitializeMemoryImpact(std::vector<std::shared_ptr<Task>> &tasks) {
       workspace_weight += tensor->weight();
     }
     task->set_workspace_memory(workspace_weight);
-    // task->set_mem_impact(out_weight);
     task->set_mem_impact(out_weight + workspace_weight);
+    MS_LOG(DEBUG) << " Memory Impact for task " << task->id() << " is " << task->mem_impact() << ", workspace is "
+                  << workspace_weight;
   }
 }
 
@@ -650,7 +653,7 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
 
   // Preprocessing: values computation for necessary sorting
   ComputeBottomLevelAndWeightedLength(*tasks);
-  // ComputeDepthAndTopLevel(*tasks); // Qlready called earlier, necessary for nested conditional blocks
+  // ComputeDepthAndTopLevel(*tasks); // already called earlier, necessary for nested conditional blocks
   ComputePredComm(*tasks);
   if (common::GetEnv("MS_ENABLE_GPTO_MODE") == "3") {
     ComputePredCube(*tasks);
@@ -672,8 +675,10 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
                                               (pes_sort == static_cast<size_t>(PEsSort::kSortByLoad)));
       if ((solution.makespan < output.makespan ||
            (solution.makespan == output.makespan && solution.memory_peak < output.memory_peak)) &&
-          solution.memory_peak <= HARD_MEMORY_LIMIT) {
-        output = solution;
+          solution.memory_peak + parameter_size <=
+            HARD_MEMORY_LIMIT) {  // TODO(someone) : ok for inline; for proper non-inline, we need to modify logic,
+                                  // check if the sum of all subgraphs memory_peak values, plus the parameter size of
+                                  // root graph, respects the hard memory limit        output = solution;
         best_solution = TASK_SORT_NAMES[task_sort];
         for (const auto &task : *tasks) {
           best_start[task] = task->start();
@@ -688,7 +693,8 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
   MS_LOG(DEBUG) << "End loop multiple scheduling functions";
 
   if (best_solution == "") {
-    MS_LOG(EXCEPTION) << "Hard memory limit is not satisfied by any scheduling memory estimate, exiting...";
+    output.makespan = SIZE_MAX;
+    return output;
   }
 
   // Print stats about best solution
@@ -704,8 +710,11 @@ SchedulingOutput gpto::Process(SchedulingInput &input, const std::set<std::share
                     1) *
                    100)
                << "%";
-  MS_LOG(INFO) << "Peak memory estimate of best solution is " << output.memory_peak;
-
+  MS_LOG(INFO) << "Tensor peak memory estimate of best solution " << output.memory_peak << " ("
+               << output.memory_peak / (kKilo * kKilo) << " MB)";
+  MS_LOG(INFO) << "Parameter memory estimate " << parameter_size << " (" << parameter_size / (kKilo * kKilo) << " MB)";
+  MS_LOG(INFO) << "Total memory estimate " << output.memory_peak + parameter_size << " ("
+               << (output.memory_peak + parameter_size) / (kKilo * kKilo) << " MB)";
   // Save best solution start/end values
   for (const auto &task : *tasks) {
     task->set_start(best_start[task]);
@@ -756,7 +765,8 @@ TaskPtr SelectTaskToSchedule(Memory cur_mem_peak, std::set<TaskPtr, TaskSortFunc
   TaskPtr selected_task;
   for (auto it = (*candidate_tasks).begin(); it != (*candidate_tasks).end(); ++it) {
     selected_task = *it;
-    if ((cur_mem_peak + selected_task->mem_impact() <= SOFT_MEMORY_LIMIT) ||
+    if ((cur_mem_peak + selected_task->mem_impact() - last_workspace_memory[selected_task->gpto_type()] <=
+         SOFT_MEMORY_LIMIT) ||
         (selected_task->subgraph_id() < SIZE_MAX)) {  // ignore for conditional
       flag = true;
       break;
@@ -805,7 +815,9 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
   MS_LOG(INFO) << "Started Scheduling Main Loop";
   output.memory_peak = 0;
   Memory cur_mem_peak = 0;
-  std::unordered_map<TaskType, Memory> last_workspace_memory;  // comp/comm for now -> originally 0 by definition here
+  std::unordered_map<TaskType, Memory> last_workspace_memory;  // comp/comm for now
+  last_workspace_memory[kComp] = 0;
+  last_workspace_memory[kComm] = 0;
   Time last_comm_end = 0;
   while (!candidate_tasks.empty()) {
     // Select task and schedule it (memory-aware), save info for output
@@ -814,6 +826,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
 
     // Maintain memory peak information
     cur_mem_peak += selected_task->mem_impact() - last_workspace_memory[selected_task->gpto_type()];
+    MS_LOG(DEBUG) << "Current memory peak " << cur_mem_peak << " after task " << selected_task->id();
     last_workspace_memory[selected_task->gpto_type()] = selected_task->workspace_memory();
     output.memory_peak = std::max(output.memory_peak, cur_mem_peak);
 
@@ -837,11 +850,14 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
     // Update makespan
     output.makespan = std::max(output.makespan, selected_task->end());
 
-    // Update memory impact values (no need for workspace memory removal here; only using as first estimate)
+    // Update memory impact values (no need for workspace memory removal here)
     for (auto &in_tensor : selected_task->in_tensors()) {
-      const auto &tid = in_tensor->id();
+      const size_t &tid = in_tensor->id();
       left_consumers[tid].erase(selected_task);
       if (left_consumers[tid].size() == 1) {
+        if (in_tensor->type() == kGraphOutput) {
+          continue;
+        }
         auto last_consumer = *(left_consumers[tid].begin());
         auto it = candidate_tasks.find(last_consumer);
         if (it != candidate_tasks.end()) {
@@ -855,7 +871,7 @@ SchedulingOutput gpto::ProcessCore(std::vector<std::shared_ptr<Task>> &tasks,
     }
     // Update out-tensors of selected node
     for (auto &out_tensor : selected_task->out_tensors()) {
-      if (out_tensor->consumers().size() == 1) {
+      if (out_tensor->consumers().size() == 1 && out_tensor->type() != kGraphOutput) {
         auto last_consumer = *(out_tensor->consumers().begin());
         last_consumer->set_mem_impact(last_consumer->mem_impact() - out_tensor->weight());
       }
@@ -1215,8 +1231,8 @@ void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std:
       if (weight == 0) {
         weight = GetAlignedSize(1);
       }
-      std::shared_ptr<Tensor> new_tensor =
-        std::make_shared<Tensor>(tensor_count, weight, task, kWorkspace);  // initially kWorkspace, since no consumers
+      std::shared_ptr<Tensor> new_tensor = std::make_shared<Tensor>(
+        tensor_count, size, weight, task, kWorkspace);  // initially kWorkspace, since no consumers
       task->out_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New output tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
@@ -1229,7 +1245,7 @@ void ExtractOutputWorkspaceTensors(const SchedulingInput &scheduling_input, std:
       if (weight == 0) {
         weight = GetAlignedSize(1);
       }
-      std::shared_ptr<Tensor> new_tensor = std::make_shared<Tensor>(tensor_count, weight, task, kWorkspace);
+      std::shared_ptr<Tensor> new_tensor = std::make_shared<Tensor>(tensor_count, size, weight, task, kWorkspace);
       task->workspace_tensors().push_back(new_tensor);
       MS_LOG(DEBUG) << "New workspace tensor " << tensor_count << " source id " << task->id() << " weight " << weight;
       tensor_count++;
@@ -1243,13 +1259,16 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
   const auto &tasks = scheduling_input.tasks;
   ExtractOutputWorkspaceTensors(scheduling_input, tensors, tasks);
 
-  // Looping over tasks to obtain input tensors after all outputs have been saved (somas style)
+  // Looping over tasks to obtain input tensors after all outputs have been saved
+  parameter_size = 0;
+  static std::unordered_set<void *> parameter_set;
   for (auto &task : tasks) {
     const auto &kernel = task->cnode();
     const auto &kernel_mod = AnfAlgo::GetKernelMod(kernel);
     MS_EXCEPTION_IF_NULL(kernel_mod);
 
     if (common::AnfAlgo::GetCNodeName(kernel) != kMemSetOpName) {  // standard input case
+      const auto &input_size_list = AnfAlgo::GetNodeInputSizeList(kernel);
       auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(kernel);
       for (size_t i = 0; i < input_tensor_num; i++) {
         auto input_node = kernel->input(i + 1);
@@ -1261,8 +1280,26 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
                                      << input_node->DebugString() << "]'s input " << i << " is MakeTuple";
         }
 
-        if (!AnfUtils::IsRealCNodeKernel(prenode_index.first)) {  // somas input parameter case, ignore for now
+        if (!AnfUtils::IsRealCNodeKernel(prenode_index.first)) {  // somas input parameter case
           MS_LOG(DEBUG) << "Input  [" << prenode_index.first->fullname_with_scope() << "] is not a real cnode kernel.";
+          MS_LOG(DEBUG) << "Checking input parameter";
+          auto op_name = common::AnfAlgo::GetCNodeName(kernel);
+          TypeId input_origin_type = common::AnfAlgo::GetPrevNodeOutputInferDataType(kernel, i);
+          if ((op_name == kDynamicRNNOpName || op_name == kDynamicGRUV2OpName) && input_origin_type == kMetaTypeNone) {
+            continue;
+          }
+          size_t input_size = 0;
+          if (i >= input_size_list.size()) {
+            MS_LOG(INFO) << "Node: " << kernel->fullname_with_scope() << " input idx: " << i
+                         << " greater than the size of input_size_list: " << input_size_list.size()
+                         << ", so use 0 as parameter size.";
+          } else {
+            input_size = input_size_list.at(i);
+          }
+          if (parameter_set.find(prenode_index.first.get()) == parameter_set.end()) {
+            parameter_set.insert(prenode_index.first.get());
+            parameter_size += input_size;
+          }
           continue;
         }
         auto iter = cnode_to_task_map_ptr->find(prenode_index.first->cast<CNodePtr>());
@@ -1284,7 +1321,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
         task->in_tensors().push_back(input_tensor);
         MS_LOG(DEBUG) << "Tensor " << input_tensor->id() << " has new consumer " << task->id();
         if (input_tensor->type() == TensorType::kWorkspace) {
-          input_tensor->set_type(TensorType::kOutput);
+          input_tensor->set_type(TensorType::kSimple);
         }
         tensors->insert(input_tensor);  // TODO(someone) : remove eventually
       }
@@ -1316,7 +1353,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
             task->in_tensors().push_back(input_tensor);
             //
             if (input_tensor->type() == TensorType::kWorkspace) {
-              input_tensor->set_type(TensorType::kOutput);
+              input_tensor->set_type(TensorType::kSimple);
             }
             input_tensor->consumers().insert(task);
             tensors->insert(input_tensor);  // TODO(someone) : remove eventually
@@ -1338,7 +1375,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
             task->in_tensors().push_back(input_tensor);
             //
             if (input_tensor->type() == TensorType::kWorkspace) {
-              input_tensor->set_type(TensorType::kOutput);
+              input_tensor->set_type(TensorType::kSimple);
             }
             input_tensor->consumers().insert(task);
             tensors->insert(input_tensor);  // TODO(someone) : remove eventually (not use extra storage)
@@ -1348,6 +1385,7 @@ void ExtractRealTensors(const SchedulingInput &scheduling_input,
       }
     }
   }
+  parameter_set.clear();  // TODO(someone) : care for parameter_size/set only for root graph in no-inline case?
 }
 
 size_t CalculateVectorCost(CNodePtr cnode) {
@@ -1745,17 +1783,24 @@ Memory gpto::MemoryLowerBound(std::vector<std::shared_ptr<Task>> &tasks, std::ve
   for (const auto &task : tasks) {
     Memory task_lb = 0;
     for (const auto &tensor : tensors) {
-      // if (tensor->type() == 1) continue; // ignore workspace for now
+      if (tensor->ref_out() || tensor->weight() == 0) {
+        continue;
+      }
       const auto &source = tensor->source();
       const auto &consumers = tensor->consumers();
 
-      if (task == source || consumers.count(task) > 0) {
+      if (task == source || consumers.count(task) > 0) {  // tensor is source or consumer of task
         task_lb += tensor->weight();
       } else {
         if (nodes_dependency[task->id()].IsBitTrue(source->id())) {
-          if (std::any_of(consumers.cbegin(), consumers.cend(),
-                          [&](auto &consumer) { return nodes_dependency[consumer->id()].IsBitTrue(task->id()); })) {
+          if (tensor->type() == kGraphOutput) {  // semilifelong end logic
             task_lb += tensor->weight();
+          } else {
+            if (std::any_of(consumers.cbegin(), consumers.cend(),
+                            [&](auto &consumer) { return nodes_dependency[consumer->id()].IsBitTrue(task->id()); })) {
+              task_lb += tensor->weight();
+              break;
+            }
           }
         }
       }
@@ -1763,7 +1808,160 @@ Memory gpto::MemoryLowerBound(std::vector<std::shared_ptr<Task>> &tasks, std::ve
     task->set_lower_bound(task_lb);
     max_lb = std::max(max_lb, task_lb);
   }
+  MS_LOG(INFO) << "Memory Lower bound for tensors " << max_lb << " (" << max_lb / (kKilo * kKilo) << " MB)";
   return max_lb;
+}
+
+void gpto::GraphOutputProcess(const KernelGraphPtr &graph,
+                              std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr) {
+  size_t count = 0;
+  auto outputs = common::AnfAlgo::GetAllOutputWithIndex(graph->output());
+  auto &cnode_to_task_map = *cnode_to_task_map_ptr;
+  for (auto &output : outputs) {
+    auto output_with_index = common::AnfAlgo::FetchRealNodeSkipMonadControl(output);
+    auto output_kernel = output_with_index.first;
+    MS_EXCEPTION_IF_NULL(output_kernel);
+    while (AnfUtils::IsRealCNodeKernel(output_kernel) &&
+           cnode_to_task_map.find(output_kernel->cast<CNodePtr>()) == cnode_to_task_map.end()) {
+      auto cnode = output_kernel->cast<CNodePtr>();
+      if (!common::AnfAlgo::IsNopNode(cnode)) {
+        MS_LOG(INTERNAL_EXCEPTION) << "Node[" << cnode->fullname_with_scope()
+                                   << "] doesn't exist in cnode_to_task_map and is not a nop node!!!";
+      }
+      output_with_index = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(1), 0, false);
+      output_kernel = output_with_index.first;
+    }
+
+    if (!AnfUtils::IsRealCNodeKernel(output_kernel)) {
+      continue;
+    }
+
+    auto output_index = output_with_index.second;
+    auto iter = cnode_to_task_map.find(output_kernel->cast<CNodePtr>());
+    if (iter != cnode_to_task_map.end()) {
+      auto &node = iter->second;
+      MS_EXCEPTION_IF_NULL(node);
+      if (output_index <= node->out_tensors().size()) {
+        auto &tensor = node->out_tensors()[output_index];
+        tensor->set_type(kGraphOutput);  // if need_reuse_graph_output (default is true), then treat as semilifelong
+                                         // end, otherwise set to 0
+        MS_LOG(INFO) << "GPTO Tensor " << tensor->id() << " with size " << tensor->weight() << " is kGraphOutput";
+        count++;
+      } else {
+        MS_LOG(INTERNAL_EXCEPTION) << "Graph's output node " << output_kernel->fullname_with_scope()
+                                   << "'s output index" << output_index << " is larger than its output tensor number "
+                                   << node->out_tensors().size();
+      }
+    } else {
+      MS_LOG(INTERNAL_EXCEPTION) << "Can't find task for graph output node " << output_kernel->fullname_with_scope();
+    }
+  }
+  MS_LOG(INFO) << "Found " << count << " graph output tensors for GPTO";
+}
+
+void gpto::RefNodeProcess(const KernelGraphPtr &graph, std::unordered_map<CNodePtr, TaskPtr> *cnode_to_task_map_ptr) {
+  auto &cnode_to_task_map = *cnode_to_task_map_ptr;
+  auto &kernel_cnodes = graph->execution_order();
+  size_t total_output_size = 0;
+  size_t total_input_size = 0;
+  std::vector<std::pair<TensorPtr, TensorPtr>> in_out_vector;
+
+  // Loop to obtain ref node pairs
+  for (const auto &kernel : kernel_cnodes) {
+    auto kernel_mod = AnfAlgo::GetKernelMod(kernel);
+    if (kernel_mod == nullptr) {
+      MS_LOG(WARNING) << "Kernel mode is NULL Of " << kernel->fullname_with_scope();
+      continue;
+    }
+    auto output_sizes = kernel_mod->GetOutputSizeList();
+    size_t output_index = 0;
+    for (const auto &size : output_sizes) {
+      auto out_index = output_index;
+      output_index++;
+      session::AnfWithOutIndex out_pair(kernel, out_index);
+      if (graph->IsInRefOutputMap(out_pair)) {
+        auto origin_pair = graph->GetRefCorrespondOutput(out_pair);
+        MS_EXCEPTION_IF_NULL(origin_pair.first);
+        auto &node = cnode_to_task_map[kernel];
+        MS_EXCEPTION_IF_NULL(node);
+        auto output_tensor = node->out_tensors()[out_index];
+        MS_EXCEPTION_IF_NULL(output_tensor);
+        total_output_size += size;
+
+        if (!AnfUtils::IsRealCNodeKernel(origin_pair.first)) {
+          output_tensor->set_type(kGraphInput);
+          output_tensor->set_weight(0);
+          continue;
+        }
+
+        if (cnode_to_task_map.find(origin_pair.first->cast<CNodePtr>()) == cnode_to_task_map.end()) {
+          auto cnode = origin_pair.first->cast<CNodePtr>();
+          if (!common::AnfAlgo::IsNopNode(cnode)) {
+            MS_LOG(INTERNAL_EXCEPTION) << "Node[" << origin_pair.first->fullname_with_scope() << "] find input node["
+                                       << cnode->fullname_with_scope()
+                                       << "] doesn't exist in nodes_map and is not a nop node!!!!";
+          }
+          origin_pair = common::AnfAlgo::VisitKernelWithReturnType(cnode->input(1), 0, false);
+        }
+        if (!origin_pair.first->isa<CNode>()) {
+          MS_LOG(INTERNAL_EXCEPTION) << "The origin_pair.first is not a cnode. Info origin_pair.first: "
+                                     << origin_pair.first->DebugString();
+        }
+        auto ori_node = origin_pair.first->cast<CNodePtr>();
+        auto ori_index = origin_pair.second;
+        if (cnode_to_task_map.find(ori_node.get()->cast<CNodePtr>()) == cnode_to_task_map.end()) {
+          MS_LOG(EXCEPTION)
+            << "The ori_node is not included in cnode_to_task_map constructed from exec_order of graph. Info ori_node: "
+            << ori_node->DebugString();
+        }
+        auto &repeat_node = cnode_to_task_map[ori_node];
+        MS_EXCEPTION_IF_NULL(repeat_node);
+        auto input_tensor = repeat_node->out_tensors()[ori_index];
+        MS_EXCEPTION_IF_NULL(input_tensor);
+        output_tensor->set_ref_out(true);
+        if (output_tensor->source()->id() == 755) {
+          MS_LOG(INFO) << "REFOUT " << output_tensor->id() << " " << output_tensor->type() << " "
+                       << output_tensor->source()->id();
+        }
+        input_tensor->set_ref_in(true);
+        output_tensor->set_ref_in_tensor(input_tensor);
+        input_tensor->ref_out_tensors().insert(output_tensor);
+        input_tensor->ref_out_tensors_sources().insert(output_tensor->source());
+        in_out_vector.push_back(std::make_pair(input_tensor, output_tensor));
+        total_input_size += input_tensor->weight();
+
+        MS_LOG(INFO) << "RefNode: input " << input_tensor->id() << " output " << output_tensor->id();
+      }
+    }
+  }
+
+  // Loop to update ref node tensor sizes and update graph logic
+  for (auto &in_out : in_out_vector) {
+    auto input_tensor = in_out.first;
+    auto output_tensor = in_out.second;
+
+    if (input_tensor->original_weight() == 0 || output_tensor->original_weight() == 0) {
+      input_tensor->set_weight(0);
+      output_tensor->set_weight(0);
+    } else if (input_tensor->weight() < output_tensor->weight()) {
+      // input_tensor->set_weight(output_tensor->weight()); // TODO(someone) : optimize peak memory estimate special
+      // cases
+      output_tensor->set_weight(0);
+    }
+
+    for (auto &out_consumer : output_tensor->consumers()) {
+      input_tensor->consumers().insert(out_consumer);
+      auto it = std::find(out_consumer->in_tensors().begin(), out_consumer->in_tensors().end(), output_tensor);
+      if (it != out_consumer->in_tensors().end()) {
+        out_consumer->in_tensors().erase(it);
+      }
+      out_consumer->in_tensors().push_back(input_tensor);
+    }
+    auto it = std::find(output_tensor->source()->out_tensors().begin(), output_tensor->source()->out_tensors().end(),
+                        output_tensor);
+    output_tensor->source()->out_tensors().erase(it);
+  }
+  MS_LOG(INFO) << "Special Tensor total size: RefNode: input " << total_input_size << " output " << total_output_size;
 }
 
 void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CNodePtr>> *events) {
@@ -1788,8 +1986,8 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
   std::list<CNodePtr> cnode_list = kernel_graph->GetOrderedCnodes();
   std::vector<CNodePtr> cnode_vec(cnode_list.cbegin(), cnode_list.cend());
   std::unordered_map<CNodePtr, TaskPtr> cnode_to_task;
-  std::set<std::shared_ptr<Tensor>>
-    tensors;  // TODO(someone) : remove this data structure eventually, and only use out_tensors/in_tensors within tasks
+  std::set<std::shared_ptr<Tensor>> tensors;  // TODO(someone) : remove this data structure eventually to save
+                                              // memory/time: only use out_tensors/in_tensors within tasks
 
   MS_LOG(INFO) << "Start ExtractSchedulingInput";
   SchedulingInput scheduling_input = gpto::ExtractSchedulingInput(cnode_vec, &cnode_to_task, &tensors);
@@ -1799,16 +1997,39 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
     return;
   }
 
+  MS_LOG(INFO) << "Start Graph Output Process";
+  gpto::GraphOutputProcess(kernel_graph,
+                           &cnode_to_task);  //  kGraphOutput: "semilifelong end" functionality by default in memory
+                                             //  estimated in source's memory impact and never "deallocated"
+  MS_LOG(INFO) << "End Graph Output Process";
+
+  MS_LOG(INFO) << "Start Ref Node Process";
+  gpto::RefNodeProcess(kernel_graph, &cnode_to_task);
+  MS_LOG(INFO) << "End Ref Node Process";
+
   MS_LOG(INFO) << "Start GPTO Process";
   auto scheduling_output = gpto::Process(scheduling_input, tensors);
   MS_LOG(INFO) << "End GPTO Process";
+
+  if (scheduling_output.makespan == SIZE_MAX) {
+    MS_LOG(EXCEPTION)
+      << "Hard memory limit is not satisfied by any solution's memory estimate, exiting GPTO...";  // TODO(someone) :
+                                                                                                   // return
+                                                                                                   // success/failure
+                                                                                                   // flag, and, if
+                                                                                                   // failure, continue
+                                                                                                   // withe base
+                                                                                                   // scheduling and
+                                                                                                   // event generation
+    return events;
+  }
 
 #if GPTO_DEBUG == 1
   MS_LOG(INFO) << "Start Baseline Greedy Scheduling";
   gpto::PrintLogBaseline(scheduling_input, &cnode_to_task, kernel_graph);
   MS_LOG(INFO) << "End Baseline Greedy Scheduling";
 
-  // Memory lower bound (for comparison only)
+  // Memory lower bound (optional: for analysis only)
   std::vector<DynamicBitSet> nodes_dependency;
 
   MS_LOG(INFO) << "Start Compute Ancestors Descendants";
@@ -1816,8 +2037,7 @@ void GPTO(const KernelGraphPtr &kernel_graph, std::vector<std::pair<CNodePtr, CN
   MS_LOG(INFO) << "End Compute Ancestors Descendants";
 
   MS_LOG(INFO) << "Start Memory Lower Bound";
-  Time memory_lb = gpto::MemoryLowerBound(scheduling_input.tasks, nodes_dependency, tensors);
-  MS_LOG(INFO) << "Memory Lower Bound value: " << memory_lb;
+  gpto::MemoryLowerBound(scheduling_input.tasks, nodes_dependency, tensors);
   MS_LOG(INFO) << "End Memory Lower Bound";
 #endif
 
