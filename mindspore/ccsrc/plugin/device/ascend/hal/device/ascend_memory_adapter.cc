@@ -131,7 +131,7 @@ bool AscendMemAdapter::DeInitialize() {
 
   auto ret = FreeToRts(device_mem_base_addr_, ms_used_hbm_size_);
   if (ret) {
-    MS_LOG(INFO) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
+    MS_LOG(WARNING) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
     if (common::IsNeedProfileMemory() || common::IsNeedMemoryStatistic()) {
       MS_LOG(WARNING) << " Ascend Memory Adapter deinitialize success, statistics:" << DevMemStatistics();
     }
@@ -291,8 +291,8 @@ uint8_t *AscendMemAdapter::MallocFromRts(size_t size) const {
       size_t total = 0;
       (void)CALL_ASCEND_API(aclrtGetMemInfo, ACL_HBM_MEM, &free, &total);
       MS_LOG(EXCEPTION) << "#umsg#Framework Error Message:#umsg#Malloc device memory failed, size[" << size << "], ret["
-                        << ret << "], "
-                        << "Device " << device_id << " Available HBM size:" << total << " free size:" << free
+                        << ret << "], " << "Device " << device_id << " Available HBM size:" << total
+                        << " free size:" << free
                         << " may be other processes occupying this card, check as: ps -ef|grep python";
     } else {
       MS_EXCEPTION(DeviceProcessError) << "rtMalloc mem size[" << size << "] fail, ret[" << ret << "]";
