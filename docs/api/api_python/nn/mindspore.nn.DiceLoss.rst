@@ -24,7 +24,7 @@ mindspore.nn.DiceLoss
         Tensor，shape为每样本采样的Dice系数的Tensor。
 
     异常：
-        - **ValueError** - `logits` 的维度与 `labels` 不同。
+        - **ValueError** - 把 `logits` 与 `labels` shape为1的维去掉后，它们的shape仍不相同。
         - **TypeError** - `logits` 或 `labels` 的类型不是Tensor。
 
 
