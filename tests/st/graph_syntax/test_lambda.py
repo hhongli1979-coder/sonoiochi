@@ -83,7 +83,7 @@ def test_lambda_location_2():
     class Net(nn.Cell):
         def __init__(self, y):
             super(Net, self).__init__()
-            self.func = nn.ReLU() if y < 1 else lambda x: x + 1
+            self.func = (lambda x: x + 2) if y < 1 else lambda x: x + 1
 
         def construct(self, x):
             out = self.func(x)
@@ -92,6 +92,9 @@ def test_lambda_location_2():
     net = Net(2)
     out = net(4)
     assert out == 5
+    net2 = Net(0)
+    out2 = net2(4)
+    assert out2 == 6
 
 
 @pytest.mark.level0

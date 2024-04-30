@@ -499,6 +499,10 @@ class ParseFunctionAst {
 
   py::object GetAstNode();
 
+  py::object GetAstLambdaNode();
+
+  std::vector<py::object> BFSTraverseASTTree(py::list &node);
+
   py::str GetAstNodeText(const py::object &node);
 
   py::list GetArgs(const py::object &func_node);

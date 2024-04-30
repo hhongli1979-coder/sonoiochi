@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <stack>
 #include <regex>
+#include <queue>
 #include "mindspore/core/ops/structure_ops.h"
 #include "mindspore/core/ops/sequence_ops.h"
 #include "mindspore/core/ops/framework_ops.h"
@@ -541,24 +542,18 @@ void Parser::TransformParallelCall() {
 FuncGraphPtr Parser::ParseFuncGraph() {
   // Get ast FunctionDef node
   py::object node = ast_->GetAstNode();
-  constexpr char function_def_name[] = "FunctionDef";
-  constexpr char lambda_name[] = "Lambda";
   FunctionBlockPtr fn_block = nullptr;
   MS_EXCEPTION_IF_NULL(ast_->GetNodeType(node));
-  if (ast_->GetNodeType(node)->node_name() == function_def_name) {
-    fn_block = ParseDefFunction(node);
-  } else {
-    auto lambda_node = python_adapter::GetPyObjAttr(node, "value");
-    if (py::isinstance<py::none>(lambda_node) || ast_->GetNodeType(lambda_node)->node_name() != lambda_name) {
-      MS_INTERNAL_EXCEPTION(TypeError) << "Parse Lambda Function Fail. Node type must be Lambda, but got "
-                                       << ast_->GetNodeType(lambda_node)->node_name() << ". Please check lambda"
-                                       << " expression to make sure it is defined on a separate line.\n For example, "
-                                       << "the code 'func = nn.ReLU() if y < 1 else lambda x: x + 1' rewritten as\n"
-                                       << "'if y < 1:\n    func = nn.ReLU()\nelse:\n    func = lambda x: x + 1\n'"
-                                       << "will solve the problem.";
-    }
+  bool is_lambda_func =
+    python_adapter::CallPyFn(PYTHON_MOD_PARSE_MODULE, PYTHON_MOD_IS_LAMBDA_FUNCTION, ast_->obj()).cast<bool>();
+  if (is_lambda_func) {
+    auto lambda_node = ast_->GetAstLambdaNode();
+    MS_EXCEPTION_IF_NULL(ast_->GetNodeType(lambda_node));
     fn_block = ParseLambdaFunction(lambda_node);
+  } else {
+    fn_block = ParseDefFunction(node);
   }
+
   if (errcode() != PARSE_SUCCESS) {
     MS_LOG(ERROR) << "Parse function error, code is " << errcode();
     return nullptr;
@@ -4550,8 +4545,7 @@ void Parser::PrintPhiArgMaps(const std::map<ParameterPtr, std::set<AnfNodePtr>> 
     return;
   }
   std::ostringstream oss;
-  oss << "==============================Start=============================="
-      << "\n";
+  oss << "==============================Start==============================" << "\n";
   size_t m = 0;
   for (const auto &[phi, args] : phi_to_args) {
     MS_EXCEPTION_IF_NULL(phi);
@@ -4573,8 +4567,7 @@ void Parser::PrintPhiArgMaps(const std::map<ParameterPtr, std::set<AnfNodePtr>> 
       oss << "    phis[" << n++ << "]: " << phi->DebugString() << "\n";
     }
   }
-  oss << "===============================End==============================="
-      << "\n";
+  oss << "===============================End===============================" << "\n";
   MS_LOG(DEBUG) << "\n" << oss.str();
 }
 
@@ -4674,8 +4667,7 @@ std::shared_ptr<std::map<ParameterPtr, AnfNodePtr>> Parser::CollectRemovablePhiA
   if (IS_OUTPUT_ON(mindspore::kDebug)) {
     size_t m = 0;
     std::ostringstream oss;
-    oss << "=====================Need removed phis and args====================="
-        << "\n";
+    oss << "=====================Need removed phis and args=====================" << "\n";
     for (const auto &[phi, arg] : *need_remove_phi_args) {
       MS_EXCEPTION_IF_NULL(phi);
       oss << "phi[" << m << "]: " << phi->DebugString() << "\n";
@@ -4854,6 +4846,62 @@ py::object ParseFunctionAst::GetAstNode() {
   py::list tree_body = python_adapter::GetPyObjAttr(ast_tree_, "body");
   py::object ast_node = tree_body[0];
   return ast_node;
+}
+
+std::vector<py::object> ParseFunctionAst::BFSTraverseASTTree(py::list &tree_body) {
+  std::vector<py::object> lambda_nodes = {};
+  std::queue<py::object> node_queue;
+  py::object parent = py::none();
+
+  // Check lambda node and store parent node
+  auto lambda_check = [&lambda_nodes, &node_queue, &parent, this](py::object node) {
+    if (py::isinstance<py::none>(node) || py::isinstance<py::str>(node)) {
+      return;
+    }
+    constexpr char lambda_str[] = "<ast.Lambda";
+    const std::string node_str = py::str(node);
+    if (node_str.find(lambda_str) == 0) {
+      lambda_nodes.emplace_back(node);
+    }
+    node_queue.push(node);
+  };
+
+  for (size_t i = 0; i < tree_body.size(); ++i) {
+    lambda_check(tree_body[i]);
+  }
+
+  while (!node_queue.empty()) {
+    auto current_node = node_queue.front();
+    node_queue.pop();
+    parent = current_node;
+
+    // Traverse children nodes based on _fields attribute
+    auto fields = python_adapter::GetPyObjAttr(current_node, "_fields");
+    if (py::isinstance<py::none>(fields)) {
+      continue;
+    }
+    for (const auto &field : fields) {
+      py::object element = python_adapter::GetPyObjAttr(current_node, py::str(field));
+      if (py::isinstance<py::list>(element)) {
+        auto children = py::cast<std::vector<py::object>>(element);
+        std::for_each(children.begin(), children.end(), lambda_check);
+      } else {
+        lambda_check(element);
+      }
+    }
+  }
+  return lambda_nodes;
+}
+
+// Get lambda nodes from ast tree
+py::object ParseFunctionAst::GetAstLambdaNode() {
+  py::list tree_body = python_adapter::GetPyObjAttr(ast_tree_, "body");
+  auto lambda_nodes = BFSTraverseASTTree(tree_body);
+  if (lambda_nodes.size() == 1) {
+    return lambda_nodes[0];
+  }
+  return python_adapter::CallPyModFn(module_, PYTHON_MOD_COMPARE_LAMBDA_OBJ, ast_tokens_, obj_,
+                                     lambda_nodes);
 }
 
 // Get ast tokens node text.

@@ -359,6 +359,45 @@ def is_lambda_function(obj):
     return False
 
 
+def compare_func_obj(func_obj1, func_obj2):
+    """Compare two lambda func object"""
+    if not isinstance(func_obj1, types.FunctionType):
+        return False
+    code1 = func_obj1.__code__
+    code2 = func_obj2.__code__
+    # Compare func code attribute:
+    #  1. 'co_code': representing function execution instructions
+    #  2. 'co_consts': representing function used consts
+    #  3. 'co_varnames': representing function variable's name
+    # TODO: ADD more attributes
+    attrs_to_compare = ['co_code', 'co_consts', 'co_varnames']
+    for attr in attrs_to_compare:
+        if getattr(code1, attr) != getattr(code2, attr):
+            return False
+    # Compare default parameters value
+    return func_obj1.__defaults__ == func_obj2.__defaults__
+
+
+def compare_lambda_obj(ast_tokens, obj, lambda_nodes):
+    """Compare lambda ast node with python func object"""
+    if not isinstance(lambda_nodes, list):
+        return None
+    if not isinstance(obj, types.FunctionType):
+        return False
+    if not lambda_nodes:
+        return None
+    for node in lambda_nodes:
+        try:
+            source_code = ast_tokens.get_text(node)
+            lambda_obj = eval(source_code)
+            if compare_func_obj(lambda_obj, obj):
+                return node
+        except:
+            logger.debug("Cannot convert str: %s to python object.", lambda_func_str)
+            continue
+    return None
+
+
 def get_obj_type(obj):
     """Get the obj type."""
     logger.debug("Get object type: %r", obj)
@@ -1163,53 +1202,6 @@ class Parser:
                 return SYNTAX_UNSUPPORTED_EXTERNAL_TYPE
         return SYNTAX_SUPPORTED
 
-    def compare_lambda_func_code(self, lambda_func):
-        """Compare lambda func with self.fn"""
-        if not isinstance(lambda_func, types.FunctionType):
-            return False
-        code1 = self.fn.__code__
-        code2 = lambda_func.__code__
-        # Compare func code attribute:
-        #  1. 'co_code': representing function execution instructions
-        #  2. 'co_consts': representing function used consts
-        #  3. 'co_varnames': representing function variable's name
-        attrs_to_compare = ['co_code', 'co_consts', 'co_varnames']
-        for attr in attrs_to_compare:
-            if getattr(code1, attr) != getattr(code2, attr):
-                return False
-        # Compare default parameters value
-        return self.fn.__defaults__ == lambda_func.__defaults__
-
-    def get_lambda_function_str(self, lambda_ast_node):
-        """Parse lambda function str from original ast node"""
-        for node in ast.walk(lambda_ast_node):
-            if not isinstance(node, ast.Lambda):
-                continue
-            # Unparse lambda function string and then compare with self.fn
-            lambda_func_str = astunparse.unparse(node)
-            try:
-                lambda_obj = eval(lambda_func_str)
-            except:
-                logger.debug("Cannot convert str: %s to python object.", lambda_func_str)
-                continue
-            if self.compare_lambda_func_code(lambda_obj):
-                logger.debug("Find lambda function str: %s", lambda_func_str)
-                self.col_offset = node.col_offset
-                return lambda_func_str
-        logger.debug("Cannot find lambda function as default parameter, fn: %r", self.fn)
-        raise OSError(f"Mindspore can not parse this functuion object.")
-
-    def check_lambda_expr(self, original_src):
-        """Check if original_src is an irregular lambda function expression"""
-        if not is_lambda_function(self.fn):
-            return None
-        parse_node = ast.parse(dedent(original_src)).body[0]
-        # If original_src is a standard lambda function or a simple assign expr, parse it directly
-        if isinstance(parse_node, (ast.Expr, ast.Assign)) and isinstance(parse_node.value, ast.Lambda):
-            return None
-        logger.debug("fn is a lambda expression requires manual parsing: %r", self.fn)
-        return parse_node
-
     def parse(self):
         """Parse the function or method."""
         logger.debug("fn: %r", self.fn)
@@ -1238,15 +1230,11 @@ class Parser:
                     raise e
             self.lines, self.line_offset = source_lines
             original_src = ''.join(self.lines)
-            lambda_ast_tree = self.check_lambda_expr(original_src)
-            if lambda_ast_tree is not None:
-                original_src = self.get_lambda_function_str(lambda_ast_tree)
             hexstr = hashlib.sha256(original_src.encode()).hexdigest()
             ast_tokens_cache = Parser.ast_cache.get(hexstr)
             if not ast_tokens_cache:
                 src = dedent(original_src)
-                if lambda_ast_tree is None:
-                    self.col_offset = len(original_src.split('\n')[0]) - len(src.split('\n')[0])
+                self.col_offset = len(original_src.split('\n')[0]) - len(src.split('\n')[0])
                 logger.debug("Get source: %s", src)
                 try:
                     ast_tokens = asttokens.ASTTokens(src, parse=True)
