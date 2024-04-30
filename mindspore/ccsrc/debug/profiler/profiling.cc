@@ -292,6 +292,8 @@ uint64_t GetClockSyscnt() {
 
 void CollectHostInfo(const std::string &module_name, const std::string &event, const std::string &stage, int level,
                      int profile_framework, int start_end, const std::map<std::string, std::string> &custom_info) {
+
+MS_LOG(ERROR) << "## CollectHostInfo func is called.";
 #ifndef ENABLE_SECURITY
 #ifndef __linux__
   return;
