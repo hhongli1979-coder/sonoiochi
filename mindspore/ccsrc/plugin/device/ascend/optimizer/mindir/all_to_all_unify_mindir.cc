@@ -33,21 +33,6 @@ constexpr size_t kCNodePrimitiveIdx = 0;
 constexpr size_t kAllToAllInputIdx = 1;
 constexpr auto kAttrIrUnified = "ir_unified";
 
-void ChangePrimitiveToAllToAllV(const AnfNodePtr &node) {
-  MS_EXCEPTION_IF_NULL(node);
-  auto neighbor_exchange = node->cast<CNodePtr>();
-  MS_EXCEPTION_IF_NULL(neighbor_exchange);
-
-  if (neighbor_exchange->size() == kCNodePrimitiveIdx) {
-    MS_LOG(INTERNAL_EXCEPTION) << "Inputs should not be empty for cnode " << node->DebugString()
-                               << trace::DumpSourceLines(neighbor_exchange);
-  }
-
-  auto prim = GetValueNode<PrimitivePtr>(neighbor_exchange->input(kCNodePrimitiveIdx));
-  MS_EXCEPTION_IF_NULL(prim);
-  prim->Named::operator=(Named(kAllToAllvOpName));
-}
-
 uint32_t GetRankSize(const std::string &group) {
   uint32_t rank_size;
   if (!CommManager::GetInstance().GetRankSize(group, &rank_size)) {
@@ -248,8 +233,10 @@ const AnfNodePtr NeighborExchangeUnifyMindIR::Process(const FuncGraphPtr &graph,
                                                       const EquivPtr &) const {
   MS_EXCEPTION_IF_NULL(graph);
   MS_EXCEPTION_IF_NULL(node);
-  ChangePrimitiveToAllToAllV(node);
-  return node;
+  auto neighbor_exchange = node->cast<CNodePtr>();
+  MS_EXCEPTION_IF_NULL(neighbor_exchange);
+  auto all_to_all_v = CreateAllToAllvNode(graph, neighbor_exchange);
+  return all_to_all_v;
 }
 
 std::vector<std::string> AllToAllUnifyMindIR::MustExistPrimitiveName() const {
