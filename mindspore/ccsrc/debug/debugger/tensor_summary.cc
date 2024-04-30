@@ -220,6 +220,12 @@ void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
     inf_count_ += cur_summary.inf_count_;
     nan_count_ += cur_summary.nan_count_;
     zero_count_ += cur_summary.zero_count_;
+    pos_sum_ += cur_summary.pos_sum_;
+    neg_sum_ += cur_summary.neg_sum_;
+  }
+  if (num_elements_ > 0) {
+    pos_avg_ = pos_sum_ / num_elements_;
+    neg_avg_ = neg_sum_ / num_elements_;
   }
 }
 
@@ -231,6 +237,8 @@ void TensorSummary<T>::TensorStatistics(DbgDataType dtype_value) {
  */
 template <typename T>
 void TensorSummary<T>::TensorStatisticsSingleThread() {
+  pos_sum_ = 0;
+  neg_sum_ = 0;
   MeanCalculator mean_calc = MeanCalculator();
   for (size_t i = 0; i < num_elements_; ++i) {
     auto current_value = static_cast<double>(current_tensor_ptr_[i]);
@@ -256,10 +264,19 @@ void TensorSummary<T>::TensorStatisticsSingleThread() {
       }
       max_ = std::max(max_, current_value);
       min_ = std::min(min_, current_value);
+      if (current_value > 0) {
+        pos_sum_ += current_value;
+      } else {
+        neg_sum_ += current_value;
+      }
       mean_calc.ProcessElement(current_value);
     }
   }
   avg_ = mean_calc.GetMean();
+  if (num_elements_ > 0) {
+    pos_avg_ = pos_sum_ / num_elements_;
+    neg_avg_ = neg_sum_ / num_elements_;
+  }
 }
 
 /*

@@ -168,6 +168,8 @@ message Statistics {
  uint64 neg_inf_count = 9;
  uint64 pos_inf_count = 10;
  uint64 zero_count = 11;
+ float pos_avg = 12;
+ float neg_avg = 13;
 }
 
 message TensorBase{

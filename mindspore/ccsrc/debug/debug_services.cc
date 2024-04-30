@@ -253,7 +253,8 @@ DebugServices::TensorStat DebugServices::GetTensorStatistics(const std::shared_p
                               base_summary_ptr->avg_value(), base_summary_ptr->count(),
                               base_summary_ptr->neg_zero_count(), base_summary_ptr->pos_zero_count(),
                               base_summary_ptr->nan_count(), base_summary_ptr->neg_inf_count(),
-                              base_summary_ptr->pos_inf_count(), base_summary_ptr->zero_count(), md5);
+                              base_summary_ptr->pos_inf_count(), base_summary_ptr->zero_count(),
+                              base_summary_ptr->pos_avg(), base_summary_ptr->neg_avg(), md5);
 
   return tensor_stat_data;
 }

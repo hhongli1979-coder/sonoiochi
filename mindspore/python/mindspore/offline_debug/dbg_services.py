@@ -376,7 +376,8 @@ class DbgServices:
                                               elem.max_value(), elem.min_value(),
                                               elem.avg_value(), elem.count(), elem.neg_zero_count(),
                                               elem.pos_zero_count(), elem.nan_count(), elem.neg_inf_count(),
-                                              elem.pos_inf_count(), elem.zero_count())
+                                              elem.pos_inf_count(), elem.zero_count(),
+                                              elem.pos_avg(), elem.neg_avg())
             tensor_stat_data_list_ret.append(tensor_stat_data)
         return tensor_stat_data_list_ret
 
