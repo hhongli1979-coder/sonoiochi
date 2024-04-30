@@ -60,6 +60,7 @@ class DebugActor : public ActorBase {
  private:
   // class members
   uint32_t exec_order_ = 0;
+  DeviceContext *device_ctx_ = nullptr;
 
   // Support multi-thread.
   std::mutex debug_mutex_;

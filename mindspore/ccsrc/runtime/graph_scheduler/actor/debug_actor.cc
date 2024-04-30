@@ -148,6 +148,7 @@ void DebugActor::DebugOnStepBegin(const std::vector<KernelGraphPtr> &graphs,
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
+  device_ctx_ = device_contexts[0];
   if (backend == "ge") {
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
     return;
@@ -241,6 +242,7 @@ void DebugActor::DebugOnStepEnd(OpContext<DeviceTensor> *const op_context, const
   auto context = MsContext::GetInstance();
   MS_EXCEPTION_IF_NULL(context);
   std::string backend = context->backend_policy();
+  device_ctx_->device_res_manager_->SyncAllStreams();
   if (backend == "ge") {
     MS_LOG(INFO) << "On GE backend, debug_actor is not supported.";
     return;
