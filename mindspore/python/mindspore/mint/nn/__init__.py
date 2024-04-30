@@ -20,7 +20,7 @@ Predefined building blocks or computing units to construct neural networks.
 from __future__ import absolute_import
 from mindspore.nn.extend import *
 from mindspore.nn.extend import basic, embedding
-from mindspore.nn.extend import MaxPool2dExt as MaxPool2d
+from mindspore.nn.extend import MaxPool2d
 # 1
 
 # 2
@@ -36,9 +36,10 @@ from mindspore.nn.extend import MaxPool2dExt as MaxPool2d
 # 7
 
 # 8
-
+from mindspore.nn.extend.layer import normalization
+from mindspore.nn.extend.layer.normalization import *
 # 9
-
+from mindspore.nn.layer.basic import UpsampleExt as Upsample
 # 10
 
 # 11
@@ -240,7 +241,7 @@ __all__ = [
     # 8
 
     # 9
-
+    'Upsample',
     # 10
 
     # 11
@@ -426,3 +427,4 @@ __all__ = [
 
 __all__.extend(basic.__all__)
 __all__.extend(embedding.__all__)
+__all__.extend(normalization.__all__)

@@ -89,7 +89,8 @@ struct Common {
   static void CheckAndSetAbstract(const OpGradInfoPtr &op_grad_info);
 
   template <typename T>
-  static std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "") {
+  static std::string PrintDebugInfo(std::vector<T> items, const std::string &info_header = "",
+                                    bool is_print_tensor_data = false) {
     static constexpr size_t end_char_size = 2;
     std::ostringstream buf;
     buf << info_header;
@@ -98,9 +99,9 @@ struct Common {
         MS_LOG(DEBUG) << "The " << i << "'th item is nullptr!";
         continue;
       }
-      if (items[i]->template isa<tensor::BaseTensor>()) {
+      if (items[i]->template isa<tensor::BaseTensor>() && is_print_tensor_data) {
         auto tensor = items[i]->template cast<tensor::BaseTensorPtr>();
-        auto grad = std::make_shared<tensor::Tensor>(*tensor);
+        auto grad = std::make_shared<tensor::BaseTensor>(*tensor);
         grad->data_sync();
         buf << i << "th: "
             << "ptr " << items[i].get() << ", " << grad->ToStringRepr() << ", ";
@@ -229,7 +230,7 @@ struct AutoGrad {
   static void BuildFakeBpropCNode(const CNodePtr &cnode, std::vector<CNodePtr> *outputs);
   static CallBackFn CreateGraphCallBack(const FuncGraphPtr &call_graph, const std::string &cache_key,
                                         const GraphCallCondition &graph_call_condition);
-  static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim);
+  static PrimitivePyPtr BuildBpropCutPrim(const PrimitivePtr &prim, bool is_need_recompute = false);
   static void ClearAutoGradStaticCache();
 };
 
