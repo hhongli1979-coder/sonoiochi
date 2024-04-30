@@ -204,10 +204,10 @@ bool Somas::Assign(const KernelGraphPtr &graph_ptr) {
     return false;
   }
 #ifndef ENABLE_SECURITY
-  if (context_ptr->CanDump(kIntroductory)) {
-    std::string file_name = "somas_input_graph_" + std::to_string(graph_ptr->graph_id()) + ".ir";
-    DumpIR(file_name, graph_ptr, true, kWholeStack);
-  }
+  // if (context_ptr->CanDump(kIntroductory)) {
+  std::string file_name = "somas_input_graph_" + std::to_string(graph_ptr->graph_id()) + ".ir";
+  DumpIR(file_name, graph_ptr, true, kWholeStack);
+  // }
 #endif
   return Assign(*graph_ptr);
 }
@@ -257,7 +257,7 @@ bool Somas::ConfigSomas(const session::KernelGraph &graph) {
   enable_cache_ = GetEnableCacheFlag(graph);
   depend_exec_order_ = GetDependExecOrderFlag(graph);
   auto debug_config = GetDebugConfig();
-  save_debug_info_ = debug_config.first;
+  save_debug_info_ = true;
   debug_info_path_ = debug_config.second;
   streams_groups_ = GetStreamGroupInfo();
   un_reuse_node_type_.clear();
