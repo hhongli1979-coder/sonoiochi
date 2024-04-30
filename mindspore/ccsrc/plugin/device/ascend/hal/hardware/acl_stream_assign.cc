@@ -40,52 +40,38 @@ void AclStreamAssign::AssignStream(const NotNull<KernelGraphPtr> &kernel_graph,
     MS_LOG(INFO) << "Not stream assign when pynative forward.";
     return;
   }
-  if (common::GetEnv("MS_ENABLE_GPTO") != "1") {
-    bool enable_multi_stream = false;
-    for (const auto &node : kernels) {
-      if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
-        continue;
-      }
-      auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(node);
-      // for runtime speed up
-      bool input_multi_graph_safe = true;
-      for (size_t i = 0; i < input_tensor_num; i++) {
-        auto input_node = node->input(i + 1);
-        MS_EXCEPTION_IF_NULL(input_node);
-        auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
-        auto real_input = kernel_with_index.first;
-        // input from other graph
-        if (real_input->isa<Parameter>()) {
-          input_multi_graph_safe = false;
-        }
-      }
-      if (input_multi_graph_safe) {
-        node->AddAttr(kAttrInputMultiStreamSafe, MakeValue(true));
-      }
-      if (common::AnfAlgo::IsCommunicationOp(node)) {
-        AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
-        enable_multi_stream = true;
-      } else {
-        AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
+  bool enable_multi_stream = false;
+  for (const auto &node : kernels) {
+    if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
+      continue;
+    }
+    auto input_tensor_num = common::AnfAlgo::GetInputTensorNum(node);
+    // for runtime speed up
+    bool input_multi_graph_safe = true;
+    for (size_t i = 0; i < input_tensor_num; i++) {
+      auto input_node = node->input(i + 1);
+      MS_EXCEPTION_IF_NULL(input_node);
+      auto kernel_with_index = common::AnfAlgo::VisitKernelWithReturnType(input_node, 0, true);
+      auto real_input = kernel_with_index.first;
+      // input from other graph
+      if (real_input->isa<Parameter>()) {
+        input_multi_graph_safe = false;
       }
     }
-    kernel_graph->set_enable_multi_stream(enable_multi_stream);
-  } else {
-    for (const auto &node : kernels) {
-      if (AnfAlgo::IsKernelSelectBackoffOp(node)) {
-        continue;
-      }
-      if (common::AnfAlgo::IsCommunicationOp(node)) {
-        AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
-      } else {
-        AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
-        common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
-      }
+    if (input_multi_graph_safe) {
+      node->AddAttr(kAttrInputMultiStreamSafe, MakeValue(true));
+    }
+    if (common::AnfAlgo::IsCommunicationOp(node)) {
+      AnfAlgo::SetStreamId(kWorldGroupStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kWorldGroupStreamIndex), node);
+      enable_multi_stream = true;
+    } else {
+      AnfAlgo::SetStreamId(kDefaultStreamIndex, node.get());
+      common::AnfAlgo::SetNodeAttr(kAttrStreamId, MakeValue(kDefaultStreamIndex), node);
     }
   }
+  kernel_graph->set_enable_multi_stream(enable_multi_stream);
+
   for (size_t i = 1; i < kernels.size(); ++i) {
     if (common::AnfAlgo::GetCNodeName(kernels[i - 1]) == kMemSetOpName) {
       auto stream_id = AnfAlgo::GetStreamId(kernels[i]);
@@ -172,55 +158,35 @@ void AclStreamAssign::UpdateEventsToExecutionOrder(
   auto exec_kernels = kernel_graph->execution_order();
   std::vector<CNodePtr> new_exec_orders;
 
-  if (common::GetEnv("MS_ENABLE_GPTO") != "1") {
-    std::set<size_t> streams_set;
-    for (auto &kernel : exec_kernels) {
-      auto process_stream_id = AnfAlgo::GetStreamId(kernel);
-      if (process_stream_id != kDefaultStreamIndex) {
-        streams_set.insert(process_stream_id);
-      }
+  std::set<size_t> streams_set;
+  for (auto &kernel : exec_kernels) {
+    auto process_stream_id = AnfAlgo::GetStreamId(kernel);
+    if (process_stream_id != kDefaultStreamIndex) {
+      streams_set.insert(process_stream_id);
     }
-    for (const auto &stream : streams_set) {
-      AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, stream, &new_exec_orders);
+  }
+  for (const auto &stream : streams_set) {
+    AddBoundarySendRecvKernel(kernel_graph, kDefaultStreamIndex, stream, &new_exec_orders);
+  }
+  for (auto &kernel : exec_kernels) {
+    auto before_iter = recv_before_node.find(kernel);
+    if (before_iter != recv_before_node.end()) {
+      (void)std::copy(before_iter->second.begin(), before_iter->second.end(), std::back_inserter(new_exec_orders));
     }
-    for (auto &kernel : exec_kernels) {
-      auto before_iter = recv_before_node.find(kernel);
-      if (before_iter != recv_before_node.end()) {
-        (void)std::copy(before_iter->second.begin(), before_iter->second.end(), std::back_inserter(new_exec_orders));
-      }
-      new_exec_orders.push_back(kernel);
-      auto after_iter = send_after_node.find(kernel);
-      if (after_iter != send_after_node.end()) {
-        (void)std::copy(after_iter->second.begin(), after_iter->second.end(), std::back_inserter(new_exec_orders));
-      }
+    new_exec_orders.push_back(kernel);
+    auto after_iter = send_after_node.find(kernel);
+    if (after_iter != send_after_node.end()) {
+      (void)std::copy(after_iter->second.begin(), after_iter->second.end(), std::back_inserter(new_exec_orders));
     }
-    auto graph_output = kernel_graph->output();
-    auto graph_output_iter = recv_before_node.find(graph_output);
-    if (graph_output_iter != recv_before_node.end()) {
-      (void)std::copy(graph_output_iter->second.begin(), graph_output_iter->second.end(),
-                      std::back_inserter(new_exec_orders));
-    }
-    for (const auto &stream : streams_set) {
-      AddBoundarySendRecvKernel(kernel_graph, stream, kDefaultStreamIndex, &new_exec_orders);
-    }
-  } else {
-    for (auto &kernel : exec_kernels) {
-      auto before_iter = recv_before_node.find(kernel);
-      if (before_iter != recv_before_node.end()) {
-        (void)std::copy(before_iter->second.begin(), before_iter->second.end(), std::back_inserter(new_exec_orders));
-      }
-      new_exec_orders.push_back(kernel);
-      auto after_iter = send_after_node.find(kernel);
-      if (after_iter != send_after_node.end()) {
-        (void)std::copy(after_iter->second.begin(), after_iter->second.end(), std::back_inserter(new_exec_orders));
-      }
-    }
-    auto graph_output = kernel_graph->output();
-    auto graph_output_iter = recv_before_node.find(graph_output);
-    if (graph_output_iter != recv_before_node.end()) {
-      (void)std::copy(graph_output_iter->second.begin(), graph_output_iter->second.end(),
-                      std::back_inserter(new_exec_orders));
-    }
+  }
+  auto graph_output = kernel_graph->output();
+  auto graph_output_iter = recv_before_node.find(graph_output);
+  if (graph_output_iter != recv_before_node.end()) {
+    (void)std::copy(graph_output_iter->second.begin(), graph_output_iter->second.end(),
+                    std::back_inserter(new_exec_orders));
+  }
+  for (const auto &stream : streams_set) {
+    AddBoundarySendRecvKernel(kernel_graph, stream, kDefaultStreamIndex, &new_exec_orders);
   }
   kernel_graph->set_execution_order(new_exec_orders);
   MS_LOG(DEBUG) << "Finish UpdateEventsToExecutionOrder.";
