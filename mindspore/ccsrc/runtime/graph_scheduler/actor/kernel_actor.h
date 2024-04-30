@@ -261,6 +261,11 @@ class KernelActor : public DebugAwareActor {
 
   // The stream resource of the KernelActor to launch kernel.
   void *stream_{nullptr};
+
+  bool is_multi_stream_process_skipped_{false};
+  bool is_kernel_inputs_cross_stream_{false};
+  // Cross stream input kernel tensors.
+  std::vector<KernelTensor *> cross_stream_kernel_tensors_;
 };
 
 using KernelActorPtr = std::shared_ptr<KernelActor>;

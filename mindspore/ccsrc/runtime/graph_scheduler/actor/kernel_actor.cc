@@ -110,10 +110,39 @@ void KernelActor::Init() {
     MS_LOG(WARNING) << "cnode is not a func graph value node : " << kernel_->DebugString() << ".";
     return;
   }
-  auto multi_stream_safe_value = cnode->GetAttr(kAttrInputMultiStreamSafe);
-  if (multi_stream_safe_value != nullptr) {
-    is_multi_stream_safe_ = GetValue<bool>(multi_stream_safe_value);
-    MS_LOG(DEBUG) << "cnode : " << cnode->DebugString() << " is thread safe.";
+  auto device_context = device_context_[0];
+  if (device_context->GetDeviceType() == DeviceType::kCPU) {
+    MS_LOG(WARNING) << "kernel : " << cnode->DebugString() << " is cpu kernel.";
+    is_multi_stream_process_skipped_ = true;
+    return;
+  }
+  // Check if input is cross streams.
+  auto stream_id = kernel_info_->stream_id();
+  auto &&inputs = cnode->inputs();
+  for (auto &input : inputs) {
+    if (input->isa<CNode> || input->isa<ValueNode> || input->isa<Parameter>) {
+      if (AnfAlgo::GetStreamId(input) != stream_id) {
+        is_kernel_inputs_cross_stream_ = true;
+        break;
+      }
+    } else {
+      MS_LOG(ERROR) << "unknown anf node input : " << intput->DebugString();
+    }
+  }
+
+  if (is_kernel_inputs_cross_stream_) {
+    for (auto &input_kernel_tensor : input_kernel_tensors_) {
+      if (input_kernel_tensor->stream_id() == stream_id) {
+        continue;
+      }
+      (void)cross_stream_kernel_tensors_.emplace_back(input_kernel_tensor);
+    }
+
+    auto multi_stream_safe_value = cnode->GetAttr(kAttrInputMultiStreamSafe);
+    if (multi_stream_safe_value != nullptr) {
+      is_multi_stream_safe_ = GetValue<bool>(multi_stream_safe_value);
+      MS_LOG(DEBUG) << "cnode : " << cnode->DebugString() << " is thread safe.";
+    }
   }
 }
 
@@ -862,7 +891,7 @@ bool KernelActor::LaunchKernel(OpContext<DeviceTensor> *const context) {
   }
 
   // Cpu not support stream lock with LaunchKernel.
-  if (!ActorDispatcher::enable_multi_stream()) {
+  if (!ActorDispatcher::enable_multi_stream() || is_multi_stream_process_skipped_) {
     MS_LOG(DEBUG) << "Begin launch kernel: " << kernel_->fullname_with_scope();
     auto ret = device_contexts_[0]->GetKernelExecutor(false)->LaunchKernel(
       kernel_, input_kernel_tensors_, workspace_kernel_tensors_, output_kernel_tensors_, kernel_mod_, stream_);
@@ -886,18 +915,28 @@ void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
   ProfilerRecorder profiler(ProfilerModule::kKernel, ProfilerEvent::kProcessMultiStream, GetAID().Name());
   auto device_context = device_contexts_[0];
   auto stream_id = kernel_info_->stream_id();
+  MS_LOG(DEBUG) << "device context : " << device_context
+                << ", name : " << device_context->device_context_key().device_name_ << ", stream id : " << stream_id
+                << ", actor name : " << GetAID().Name() << ".";
   // Update output_kernel_tensors_ with task id on stream.
   auto multi_stream_controller = device::MultiStreamController::GetInstance();
   auto task_id_on_stream = multi_stream_controller->LaunchTaskIdOnStream(device_context, stream_id);
-  MS_LOG(DEBUG) << "Launch stream_id : " << stream_id << ", task id : " << task_id_on_stream
-                << ", kernel : " << GetAID().Name() << ".";
+  if (INT64_MAX == task_id_on_stream) {
+    *task_id_on_stream_ = 0;
+    MS_LOG(INFO) << "Skip ProcessMultiStream since kernel type is CPU.";
+    return;
+  }
   *task_id_on_stream_ = task_id_on_stream;
+
+  if (!is_kernel_inputs_cross_stream_) {
+    return;
+  }
 
   // Process wait stream.
   if (is_stream_recv_actor_) {
     // Note: wait node start to launch. Event was record on send node, so, we can releases events on send node stream.
-    // Release events on send node means memory stream id is recv node stream id and user stream id is send node stream
-    // id.
+    // Release events on send node means memory stream id is recv node stream id and user stream id is send node
+    // stream id.
     auto user_stream_id = kernel_mod_->record_stream_id();
     auto memory_stream_id = stream_id;
     if (stream_send_actor_ == nullptr) {
@@ -920,8 +959,10 @@ void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
 
   std::vector<std::pair<uint32_t, void *>> cross_stream_addresses;
   std::vector<KernelTensor *> cross_stream_kernel_tensors;
-  for (const auto &input_kernel_tensor : input_kernel_tensors_) {
-    if (stream_id == input_kernel_tensor->stream_id()) {
+  for (const auto &input_kernel_tensor : cross_stream_kernel_tensors_) {
+    if (input_kernel_tensor->task_id_on_stream() == nullptr) {
+      MS_LOG(WARNING) << "Cross_stream_kernel_tensor : " << cross_stream_kernel_tensor
+                      << " task id on stream is nullptr, will skip multi stream process.";
       continue;
     }
     if (input_kernel_tensor->pointer_ref_count()->ref_count() == SIZE_MAX &&
@@ -938,11 +979,6 @@ void KernelActor::ProcessMultiStream(OpContext<DeviceTensor> *const context) {
       // Input kernel tensor is memory stream id, this is important.
       auto user_stream_id = stream_id;
       auto memory_stream_id = cross_stream_kernel_tensor->stream_id();
-      if (cross_stream_kernel_tensor->task_id_on_stream() == nullptr) {
-        MS_LOG(WARNING) << "Cross_stream_kernel_tensor : " << cross_stream_kernel_tensor
-                        << " task id on stream is nullptr, will skip multi stream process.";
-        continue;
-      }
       auto memory_task_id_on_stream = *cross_stream_kernel_tensor->task_id_on_stream();
       auto safe_task_id_on_stream =
         multi_stream_controller->QueryTaskIdOnStream(device_context, user_stream_id, memory_stream_id);
